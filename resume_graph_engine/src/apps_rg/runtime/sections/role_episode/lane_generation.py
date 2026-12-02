@@ -436,12 +436,15 @@ def run_role_episode_generation_stage(
                 for g in cur_x2
                 if not g.get("pass")
             ]
-            x1d_fail_msgs = [
-                f"{j.get('provider_key')}(score={j.get('score')}): {f}"
-                for j in cur_x1d
-                if not j.get("advisory_only") and not bool(j.get("pass", True))
-                for f in (j.get("findings") or [])
-            ]
+            x1d_fail_msgs: list[str] = []
+            for j in cur_x1d:
+                if j.get("advisory_only") or bool(j.get("pass", True)):
+                    continue
+                rat = str(j.get("rationale") or "").strip()
+                if rat:
+                    x1d_fail_msgs.append(f"{j.get('provider_key')}(score={j.get('score')}) rationale: {rat[:320]}")
+                for f in (j.get("findings") or []):
+                    x1d_fail_msgs.append(f"{j.get('provider_key')}(score={j.get('score')}): {f}")
             critique = "; ".join((x2_fail_msgs + x1d_fail_msgs)[:6]) or "Ground every claim strictly in ALLOWED_SOURCE_FACT_IDS."
             rw_receipt["critique"] = critique
             rw_receipt["attempts_used"] = _rw_attempt + 1
@@ -463,8 +466,11 @@ def run_role_episode_generation_stage(
                     else ""
                 )
                 shape_note = (
-                    "Rewrite narrative_sentence as one crisp active executive sentence (15 to 42 words, zero 'frontier AI' / 'partner-led deployments' / target-company employment claims, "
-                    f"zero companion bullet metric replay, pairwise cosine <= 0.30 against companion bullets) citing only ALLOWED_SOURCE_FACT_IDS.{overlap_hint}"
+                    "Rewrite narrative_sentence as ONE crisp, natural executive sentence (20 to 34 words, zero 'Operationalized' openers, "
+                    "zero AI filler like 'reducing barriers' or stacked participial tails, zero 'frontier AI' / 'partner-led deployments' / "
+                    "target-company employment claims, zero companion bullet metric replay, pairwise cosine <= 0.30 against companion bullets) "
+                    "that directly frames the role's distinct executive remit and operating scope from ROLE_HEADER and ALLOWED_SOURCE_FACT_IDS "
+                    f"while leaving granular delivery mechanics to the companion bullets.{overlap_hint}"
                 )
             rewrite_msgs = [
                 *messages,

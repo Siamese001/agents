@@ -189,6 +189,100 @@ def is_competencies_pool_generation(gen_meta: dict[str, Any] | None) -> bool:
     return mode.startswith("model_competencies_graph_pool")
 
 
+_FORBIDDEN_PARTNER_ROOT_EXACT = frozenset(
+    {
+        "employment_exp_ey_001",
+        "reb_ey_data_governance",
+        "fact_consulting_001",
+    }
+)
+
+
+def is_forbidden_partner_root_id(fact_id: str) -> bool:
+    """Return True if a fact/root id belongs to InsurTech or EY (forbidden under partner category)."""
+    low = str(fact_id or "").strip().lower()
+    if not low:
+        return False
+    return (
+        "insurtech" in low
+        or low.startswith(("reb_ey_", "exp_ey_", "bul_ey_", "employment_exp_ey"))
+        or "_ey_" in low
+        or low in _FORBIDDEN_PARTNER_ROOT_EXACT
+    )
+
+
+def _forbidden_partner_fact_ids_from_plan(
+    selected_plan: dict[str, Any] | None,
+    allowed_fact_ids: set[str] | None,
+) -> set[str]:
+    """Collect all InsurTech/EY fact/root IDs that must never back ccb_partner_applied_ai_architecture."""
+    out: set[str] = {
+        fid
+        for fid in (allowed_fact_ids or set())
+        if is_forbidden_partner_root_id(fid)
+    }
+    plan = selected_plan if isinstance(selected_plan, dict) else {}
+    for row in plan.get("facts") or []:
+        if not isinstance(row, dict):
+            continue
+        lane = str(row.get("employer_lane") or row.get("employer") or "").strip().lower()
+        row_ids = [
+            str(x).strip()
+            for x in (
+                row.get("fact_id"),
+                row.get("role_episode_bundle_id"),
+                row.get("employer_node_id"),
+                *(row.get("source_fact_ids") or []),
+            )
+            if str(x).strip()
+        ]
+        if lane in {"insurtech", "ey"} or any(is_forbidden_partner_root_id(x) for x in row_ids):
+            out.update(row_ids)
+    return out
+
+
+def category_has_forbidden_partner_root(
+    cat: dict[str, Any],
+    forbidden_partner_fact_ids: set[str] | None = None,
+) -> bool:
+    """Return True if a category or any of its terms binds to a forbidden InsurTech/EY root."""
+    forbidden = forbidden_partner_fact_ids or set()
+    for fid in _category_source_fact_ids(cat):
+        if fid in forbidden or is_forbidden_partner_root_id(fid):
+            return True
+    return False
+
+
+def _partner_safe_fallback_fact_ids(
+    fallback_allowed_facts: list[str],
+    forbidden_partner_fids: set[str],
+) -> list[str]:
+    """Choose partner-safe allowed fact IDs, preferring Unify/IBM/governance roots over InsurTech/EY."""
+    safe = [
+        fid
+        for fid in fallback_allowed_facts
+        if fid not in forbidden_partner_fids and not is_forbidden_partner_root_id(fid)
+    ]
+    preferred = [
+        fid
+        for fid in safe
+        if fid.startswith(
+            (
+                "reb_unify_",
+                "bul_unify_",
+                "exp_unify_",
+                "reb_ibm_",
+                "bul_ibm_",
+                "exp_ibm_",
+                "fact_partnerships_gtm_",
+                "fact_solutions_",
+                "fact_governance_",
+            )
+        )
+    ]
+    return (preferred or safe)[:2]
+
+
 def build_competencies_targeting_context(
     runtime_payload: dict[str, Any],
     *,
@@ -233,6 +327,7 @@ def build_competencies_targeting_context(
         for fid in sorted(allowed)
         if fid.startswith(("fact_", "exp_", "bul_", "reb_"))
     ]
+    forbidden_partner_fids = _forbidden_partner_fact_ids_from_plan(selected_plan, allowed)
     governed_required_candidates: list[dict[str, Any]] = []
     for family, bundle_id in REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.items():
         record = records_by_id.get(bundle_id)
@@ -247,7 +342,17 @@ def build_competencies_targeting_context(
             selected_graph_evidence_plan=selected_plan,
             allowed_fact_ids=allowed,
         )
-        if not fact_ids and fallback_allowed_facts:
+        if bundle_id == "ccb_partner_applied_ai_architecture":
+            fact_ids = [
+                fid
+                for fid in fact_ids
+                if fid not in forbidden_partner_fids and not is_forbidden_partner_root_id(fid)
+            ]
+            if not fact_ids and fallback_allowed_facts:
+                fact_ids = _partner_safe_fallback_fact_ids(
+                    fallback_allowed_facts, forbidden_partner_fids
+                )
+        elif not fact_ids and fallback_allowed_facts:
             # Narrow frozen slices can bind all allocated roots outside a required
             # family's default linked_source_fact_ids; anchor the baseline to the
             # active slice's allowed proof IDs so the 8th required family is never
@@ -316,6 +421,7 @@ def build_competencies_targeting_context(
         "allowed_fact_ids_count": len(allowed),
         "allowed_fact_ids": sorted(allowed),
         "allowed_skill_ids": sorted(skill_ids),
+        "forbidden_partner_fact_ids": sorted(forbidden_partner_fids),
         "allocation_assignments": comp_alloc_assignments,
         "governed_required_bundle_candidates": governed_required_candidates,
     }
@@ -811,6 +917,7 @@ def preserve_allocated_competency_terms_in_merged(
     *,
     allowed_fact_ids: set[str] | None = None,
     allocation_assignments: list[dict[str, Any]] | None = None,
+    forbidden_partner_fact_ids: set[str] | None = None,
 ) -> dict[str, Any]:
     """Preserve model-authored allocated claim-unit terms across governed bundle completion.
 
@@ -819,7 +926,8 @@ def preserve_allocated_competency_terms_in_merged(
     model-authored terms tagged with ``allocation_claim_unit_id`` (``competencies:skill:NN``)
     would otherwise be overwritten and lost before ``reconcile_competencies_allocation_claim_units``.
     This helper retains every verbatim model-authored allocated term in the best matching
-    merged category without fabricating prose or relaxing downstream reconciliation gates.
+    merged category without fabricating prose or relaxing downstream reconciliation gates, and
+    never routes InsurTech/EY source facts into ``ccb_partner_applied_ai_architecture``.
     """
     categories = [
         copy.deepcopy(c)
@@ -830,6 +938,9 @@ def preserve_allocated_competency_terms_in_merged(
         return merged_parsed
 
     allowed = {str(x).strip() for x in (allowed_fact_ids or set()) if str(x).strip()}
+    forbidden_partner = {
+        str(x).strip() for x in (forbidden_partner_fact_ids or set()) if str(x).strip()
+    }
     assignment_by_unit: dict[str, dict[str, Any]] = {}
     assignment_by_skill: dict[str, dict[str, Any]] = {}
     for row in allocation_assignments or ():
@@ -844,6 +955,57 @@ def preserve_allocated_competency_terms_in_merged(
         if skid and skid not in assignment_by_skill:
             assignment_by_skill[skid] = row
 
+    def _term_forbids_partner_bundle(term: dict[str, Any], uid: str) -> bool:
+        assignment = assignment_by_unit.get(uid) or {}
+        candidates = [
+            str(term.get("source_fact_id") or "").strip(),
+            *(str(f).strip() for f in (term.get("source_fact_ids") or [])),
+            str(assignment.get("fact_id") or "").strip(),
+            str(assignment.get("root_id") or "").strip(),
+            str(assignment.get("role_episode_bundle_id") or "").strip(),
+            str(assignment.get("skill_id") or "").strip(),
+            *(str(s).strip() for s in (term.get("source_skill_ids") or term.get("graph_skill_node_ids") or [])),
+        ]
+        return any(
+            cid and (cid in forbidden_partner or is_forbidden_partner_root_id(cid))
+            for cid in candidates
+        )
+
+    # Relocate any InsurTech/EY allocated term already sitting inside the partner category
+    # so x2_partner_terms_source_roots_forbid_insurtech_ey cannot be tripped by a merged partner row.
+    relocated_from_partner: dict[str, tuple[str, dict[str, Any]]] = {}
+    has_non_partner_cat = any(
+        str(c.get("competency_bundle_id") or "").strip() != "ccb_partner_applied_ai_architecture"
+        for c in categories
+    )
+    if has_non_partner_cat:
+        for cat in categories:
+            if str(cat.get("competency_bundle_id") or "").strip() != "ccb_partner_applied_ai_architecture":
+                continue
+            kept_terms: list[Any] = []
+            for term in cat.get("terms") or ():
+                if isinstance(term, dict):
+                    uid = str(term.get("allocation_claim_unit_id") or "").strip()
+                    if uid and _term_forbids_partner_bundle(term, uid):
+                        relocated_from_partner[uid] = ("", copy.deepcopy(term))
+                        continue
+                kept_terms.append(term)
+            if relocated_from_partner:
+                cat["terms"] = kept_terms
+                cat["source_fact_ids"] = [
+                    str(f).strip()
+                    for f in (cat.get("source_fact_ids") or [])
+                    if str(f).strip()
+                    and str(f).strip() not in forbidden_partner
+                    and not is_forbidden_partner_root_id(str(f).strip())
+                ]
+                if cat.get("allocation_claim_unit_ids"):
+                    cat["allocation_claim_unit_ids"] = [
+                        str(u).strip()
+                        for u in (cat.get("allocation_claim_unit_ids") or [])
+                        if str(u).strip() and str(u).strip() not in relocated_from_partner
+                    ]
+
     present_units: set[str] = set()
     for cat in categories:
         for term in cat.get("terms") or ():
@@ -852,7 +1014,7 @@ def preserve_allocated_competency_terms_in_merged(
                 if uid:
                     present_units.add(uid)
 
-    authored_by_unit: dict[str, tuple[str, dict[str, Any]]] = {}
+    authored_by_unit: dict[str, tuple[str, dict[str, Any]]] = dict(relocated_from_partner)
     for path in paths:
         parsed = getattr(path, "parsed", None)
         if not isinstance(parsed, dict):
@@ -924,8 +1086,19 @@ def preserve_allocated_competency_terms_in_merged(
         )
 
     def _pick_target_category(src_bundle: str, term: dict[str, Any], uid: str) -> dict[str, Any]:
-        if src_bundle:
-            for cat in categories:
+        forbids_partner = _term_forbids_partner_bundle(term, uid)
+        eligible_categories = [
+            cat
+            for cat in categories
+            if not (
+                forbids_partner
+                and str(cat.get("competency_bundle_id") or "").strip()
+                == "ccb_partner_applied_ai_architecture"
+            )
+        ] or categories
+
+        if src_bundle and not (forbids_partner and src_bundle == "ccb_partner_applied_ai_architecture"):
+            for cat in eligible_categories:
                 if str(cat.get("competency_bundle_id") or "").strip() == src_bundle:
                     return cat
         assignment = assignment_by_unit.get(uid) or {}
@@ -934,10 +1107,10 @@ def preserve_allocated_competency_terms_in_merged(
         term_text_low = str(term.get("text") or "").lower()
         blob = f"{skill_id} {root_id} {term_text_low}"
         preferred_bundles: tuple[str, ...] = ()
-        if any(tok in blob for tok in ("partner", "alliance", "cosell", "co_sell", "regulator")):
+        if not forbids_partner and any(tok in blob for tok in ("partner", "alliance", "cosell", "co_sell")):
             preferred_bundles = ("ccb_partner_applied_ai_architecture", "ccb_runtime_governance")
-        elif any(tok in blob for tok in ("soc2", "control", "compliance", "risk", "credit", "solvency", "liability", "actuarial", "stochastic")):
-            preferred_bundles = ("ccb_runtime_governance", "ccb_engineering_leadership", "ccb_distributed_systems_engineering")
+        elif any(tok in blob for tok in ("regulator", "nydfs", "naic", "soc2", "control", "compliance", "risk", "credit", "solvency", "liability", "actuarial", "stochastic")):
+            preferred_bundles = ("ccb_runtime_governance", "ccb_distributed_systems_engineering", "ccb_engineering_leadership")
         elif any(tok in blob for tok in ("retrieval", "graph", "context", "grounding")):
             preferred_bundles = ("ccb_retrieval_context_engineering", "ccb_agentic_platforms")
         elif any(tok in blob for tok in ("cloud", "tco", "aws", "migration", "insurtech", "modernization", "distributed")):
@@ -945,12 +1118,16 @@ def preserve_allocated_competency_terms_in_merged(
         elif any(tok in blob for tok in ("observability", "reliability", "eval", "llmops")):
             preferred_bundles = ("ccb_llmops_reliability", "ccb_runtime_governance")
         elif any(tok in blob for tok in ("commercial", "product", "gtm")):
-            preferred_bundles = ("ccb_platform_productization", "ccb_partner_applied_ai_architecture")
+            preferred_bundles = (
+                ("ccb_platform_productization", "ccb_engineering_leadership")
+                if forbids_partner
+                else ("ccb_platform_productization", "ccb_partner_applied_ai_architecture")
+            )
         for pref in preferred_bundles:
-            for cat in categories:
+            for cat in eligible_categories:
                 if str(cat.get("competency_bundle_id") or "").strip() == pref:
                     return cat
-        return min(categories, key=lambda c: (_cat_alloc_count(c), len(c.get("terms") or [])))
+        return min(eligible_categories, key=lambda c: (_cat_alloc_count(c), len(c.get("terms") or [])))
 
     for uid in sorted(authored_by_unit):
         src_bundle, term = authored_by_unit[uid]
@@ -1150,6 +1327,7 @@ __all__ = [
     "CompetenciesSelectionGate",
     "build_competencies_rejected_neighbor_audit",
     "build_competencies_targeting_context",
+    "category_has_forbidden_partner_root",
     "competencies_candidate_support_score",
     "competencies_initial_sc_path_count",
     "competencies_max_sc_path_count",
@@ -1158,6 +1336,7 @@ __all__ = [
     "evaluate_competencies_selection_quality",
     "high_signal_competencies_selection_score",
     "is_competencies_pool_generation",
+    "is_forbidden_partner_root_id",
     "max_competencies_regen_rounds",
     "merge_competencies_graph_pool_top_eight",
     "min_competencies_selection_score",

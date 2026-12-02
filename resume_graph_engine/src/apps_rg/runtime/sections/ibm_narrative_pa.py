@@ -111,24 +111,28 @@ def _theme_budget_block(companion_text: str = "") -> str:
         "vocabulary into the opening clause makes that family impossible to ledger-cover. "
         "Each clause names AT MOST TWO families - move the third family's vocabulary into "
         "the ', establishing' clause or drop it entirely.",
-        "- THESIS SHAPE (follow this intent, not a fixed string): choose ONE value-outcome "
-        "executive through-line stating concretely what was built or modernized at IBM and what "
-        "business, operational, or compliance outcome it produced (grounded in graph_business_outcome); "
-        "never write practice-leadership-only filler. Do not enumerate four program families in the "
-        "opening clause. Strong pattern: 'Anchored governed <mechanism> transformation at IBM, "
-        "establishing <operating discipline> that accelerated <plain business outcome> across "
-        "regulated accounts.' Keep each clause to at most two theme families, and prefer two or "
-        "three material families total over the full four-family budget.",
+        "- THESIS SHAPE & NATURAL EXECUTIVE VOICE (follow this intent, not a fixed string): open "
+        "directly with the Partner executive remit and operating charter at IBM across regulated "
+        "banking and insurance accounts (enterprise AWS cloud, analytics/BI governance, and partner "
+        "solution advisory grounded in the allowed IBM facts), leaving granular bullet implementations "
+        "to the companion bullets. Keep it crisp and readable on first pass (22–36 words preferred). "
+        "Do NOT force robotic ', establishing ... that converted ...' clause pileups and do NOT stack "
+        "abstract consulting buzzwords ('traceable operating choices', 'executive buyer alignment'). "
+        "Do not enumerate four program families in the opening clause. Natural single-sentence "
+        "executive framing (such as 'Owned IBM's regulated banking and insurance cloud modernization "
+        "and analytics advisory charter, aligning AWS architecture governance with executive client "
+        "outcomes.') is strongly preferred over synthetic ', establishing' boilerplate.\n"
         "- GRAPH-ROOT CAUSALITY LAW: a claim_ledger row that cites two bul_ibm_* roots must use "
         "descriptive leadership wording such as 'Led' or 'Owned', never causal/result verbs such as "
         "drove, driving, yielded, resulted, increased, reduced, generated, or delivered. If a causal "
-        "verb is essential, that row may cite exactly one bullet root.",
+        "verb is essential, that row may cite exactly one bullet root.\n"
         "- OPENER LAW (deterministic opener gate; PRODUCT_SHAPE carries the gate ID): the sentence "
         "MUST begin with a past-tense action verb. NEVER open with a preposition or "
         "scene-setting lead-in (At/In/As/With/During/While/Throughout/Across/Within/From/"
         "Upon/Amid) - 'At IBM, ...' is auto-rejected. Avoid mechanical openers led/"
-        "successfully/also/built/delivered/designed/implemented/architected/scaled/productized; "
-        "prefer Drove, Owned, Championed, Operationalized, Established, Anchored, Stewarded. "
+        "successfully/also/built/delivered/designed/implemented/architected/scaled/productized "
+        "and avoid robotic AI filler openers like 'Operationalized'; "
+        "prefer Owned, Drove, Directed, Anchored, Stewarded, Championed. "
         "Keep the employer anchor 'IBM' mid-sentence, never as the opener.",
     ]
     mechanism_terms = _companion_mechanism_terms(companion_text)
@@ -292,8 +296,8 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
         "- Return RAW JSON only: first character {, last character }. No markdown fences.\n"
         "- Required JSON keys: narrative_sentence, selected_fact_plan, claim_ledger, jd_alignment, "
         "gap_notes, change_log, self_check.\n"
-        "- narrative_sentence: exactly one sentence; third person or implied subject; include the employer anchor "
-        f"\"IBM\" once; no em dash; no inline source tags; preferred 34–48 words, hard max {NARRATIVE_MAX_WORDS} words.\n"
+        "- narrative_sentence: exactly one crisp executive sentence; third person or implied subject; include the employer anchor "
+        f"\"IBM\" once; no em dash; no inline source tags; preferred 22–36 words, hard max {NARRATIVE_MAX_WORDS} words.\n"
         "- claim_ledger: rows {claim_text, source_fact_ids}; claim_text non-empty after trim; "
         "source_fact_ids non-empty, ALLOWED_SOURCE_FACT_IDS only; each material theme needs matching bul_ibm_* "
         "(see claim_ledger_coverage_contract in spec).\n"
@@ -332,10 +336,13 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
 def _u0(companion_text: str) -> str:
     companion_nonempty = bool(str(companion_text or "").strip())
     closing = (
-        "Write exactly one narrative_sentence: synthesize accepted IBM bullets into a north-star role thesis, "
-        "polished SVP-level executive prose, third person or implied subject, "
-        f"IBM as employer anchor once, one period, preferred 34–48 words and hard max {NARRATIVE_MAX_WORDS} words. "
-        "Use one clean executive through-line; do not write a five-bullet summary. "
+        "Write exactly one crisp narrative_sentence: open directly with the Partner executive remit and charter at "
+        "IBM across regulated banking and insurance accounts (enterprise AWS cloud, analytics/BI governance, and "
+        "partner solution advisory grounded in allowed facts and supported companion mechanisms), "
+        "polished SVP-level executive prose readable on first pass, third person or implied subject, "
+        f"IBM as employer anchor once, one period, preferred 22–36 words and hard max {NARRATIVE_MAX_WORDS} words. "
+        "Use one clean executive through-line without compressing companion bullet fragments or using AI filler "
+        "('Operationalized', robotic ', establishing ... that converted ...' clause chains); do not write a five-bullet summary. "
         "Do not restate companion metrics in narrative_sentence; use conceptual language while preserving exact "
         "source attribution in claim_ledger."
     )

@@ -151,7 +151,10 @@ def decompose_ibm_narrative_claim_ledger_by_clause(
             new_led.extend({"claim_text": clause, "source_fact_ids": extras[j : j + 2]} for j in range(0, len(extras), 2))
     else:
         grounded = set(ibm_narrative_material_fact_ids_for_sentence(narrative, companion_bullet_texts)) | set(ibm_narrative_mechanism_fact_ids_for_sentence(narrative, companion_bullet_texts))
-        new_led.append({"claim_text": narrative.rstrip(".!?"), "source_fact_ids": (sorted(t for t in grounded if t in allowed_bul) or allowed_bul[:2])[:2]})
+        grounded_allowed = sorted(t for t in grounded if t in allowed_bul) or allowed_bul[:2]
+        clause_text = narrative.rstrip(".!?")
+        for j in range(0, len(grounded_allowed), 2):
+            new_led.append({"claim_text": clause_text, "source_fact_ids": grounded_allowed[j : j + 2]})
     parsed["claim_ledger"] = new_led
     parsed["change_log"] = [*(parsed.get("change_log") if isinstance(parsed.get("change_log"), list) else []), {"operation": "decompose_ibm_narrative_claim_ledger_by_clause", "reason": "clause_level_bul_ibm_theme_binding"}]
 
