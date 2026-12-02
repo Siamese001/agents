@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from apps_rg.config.runtime_env import get_runtime_env_str
 import os
+import copy
 from pathlib import Path
 import sys
 from typing import Any
@@ -50,6 +51,62 @@ def _competencies_display_text(categories: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def _sanitize_categories_for_judge_packet(
+    categories: list[dict[str, Any]],
+    *,
+    allowed_fact_packet: dict[str, Any] | list[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    """Strip held internal C03 / unallowed skill IDs and align visible category_label for GRADE_ONLY judges."""
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        is_held_internal_competency_skill_id,
+    )
+
+    allowed_ids: set[str] = set()
+    if isinstance(allowed_fact_packet, dict):
+        for raw in allowed_fact_packet.get("allowed_fact_ids") or []:
+            if str(raw or "").strip():
+                allowed_ids.add(str(raw).strip())
+        for row in allowed_fact_packet.get("facts") or []:
+            if isinstance(row, dict) and str(row.get("fact_id") or "").strip():
+                allowed_ids.add(str(row["fact_id"]).strip())
+    elif isinstance(allowed_fact_packet, list):
+        for row in allowed_fact_packet:
+            if isinstance(row, dict) and str(row.get("fact_id") or "").strip():
+                allowed_ids.add(str(row["fact_id"]).strip())
+
+    def _keep_skill_id(raw_sid: Any) -> bool:
+        sid = str(raw_sid or "").strip()
+        if not sid or is_held_internal_competency_skill_id(sid):
+            return False
+        if allowed_ids and sid not in allowed_ids:
+            return False
+        return True
+
+    sanitized: list[dict[str, Any]] = []
+    for raw_cat in categories or []:
+        if not isinstance(raw_cat, dict):
+            continue
+        cat = copy.deepcopy(raw_cat)
+        display_lbl = str(cat.get("resume_display_label") or "").strip()
+        cat_lbl = str(cat.get("category_label") or "").strip()
+        if display_lbl and display_lbl != cat_lbl:
+            if cat_lbl:
+                cat.setdefault("taxonomy_category_label", cat_lbl)
+            cat["category_label"] = display_lbl
+        if isinstance(cat.get("graph_skill_node_ids"), list):
+            cat["graph_skill_node_ids"] = [
+                str(s).strip() for s in cat["graph_skill_node_ids"] if _keep_skill_id(s)
+            ]
+        for term in cat.get("terms") or []:
+            if not isinstance(term, dict):
+                continue
+            for sk_key in ("source_skill_ids", "graph_skill_node_ids"):
+                if isinstance(term.get(sk_key), list):
+                    term[sk_key] = [str(s).strip() for s in term[sk_key] if _keep_skill_id(s)]
+        sanitized.append(cat)
+    return sanitized
+
+
 def run_competencies_judges(
     *,
     competency_categories: list[dict[str, Any]] | None = None,
@@ -66,12 +123,16 @@ def run_competencies_judges(
     **_extra: Any,
 ) -> list[JudgeOutput]:
     cand_in = dict(candidate_output) if isinstance(candidate_output, dict) else {}
-    cats = list(
+    raw_cats = list(
         competency_categories
         or competencies
         or cand_in.get("competency_categories")
         or cand_in.get("competencies")
         or []
+    )
+    cats = _sanitize_categories_for_judge_packet(
+        raw_cats,
+        allowed_fact_packet=allowed_fact_packet,
     )
     display = resume_display_text or str(cand_in.get("resume_display_text") or "") or _competencies_display_text(cats)
     cand = dict(cand_in)

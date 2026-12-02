@@ -780,6 +780,11 @@ def run_competencies_lane_execution(
             allocation_v3_sync = synchronize_competencies_allocation_bindings_to_categories(
                 parsed
             )
+            from apps_rg.runtime.reasoning.competencies_graph_pool import (
+                align_competency_category_display_labels,
+            )
+
+            align_competency_category_display_labels(parsed)
             if _allow_comp_prose_mutation:
                 _ensure_allocation_plan_coverage(parsed, selected_plan=selected_graph_plan)
             # Keep the claim ledger's allocation identity after the final
@@ -1220,6 +1225,11 @@ def run_competencies_lane_execution(
                     allowed_fact_ids=allowed_fact_ids,
                 )
             _cand_v3_sync = synchronize_competencies_allocation_bindings_to_categories(cand_parsed)
+            from apps_rg.runtime.reasoning.competencies_graph_pool import (
+                align_competency_category_display_labels,
+            )
+
+            align_competency_category_display_labels(cand_parsed)
             rebuild_claim_ledger_from_competencies(cand_parsed, allowed_fact_ids)
             _cand_disc_ledger = build_competencies_graph_authority_discrepancy_ledger(
                 selected_plan=_cand_graph_plan,

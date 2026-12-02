@@ -257,29 +257,28 @@ def _partner_safe_fallback_fact_ids(
     fallback_allowed_facts: list[str],
     forbidden_partner_fids: set[str],
 ) -> list[str]:
-    """Choose partner-safe allowed fact IDs, preferring Unify/IBM/governance roots over InsurTech/EY."""
+    """Choose partner-safe allowed fact IDs, preferring Unify/IBM/partner roots over governance/InsurTech/EY."""
     safe = [
         fid
         for fid in fallback_allowed_facts
         if fid not in forbidden_partner_fids and not is_forbidden_partner_root_id(fid)
     ]
-    preferred = [
-        fid
-        for fid in safe
-        if fid.startswith(
-            (
-                "reb_unify_",
-                "bul_unify_",
-                "exp_unify_",
-                "reb_ibm_",
-                "bul_ibm_",
-                "exp_ibm_",
-                "fact_partnerships_gtm_",
-                "fact_solutions_",
-                "fact_governance_",
-            )
-        )
-    ]
+    prefix_priority = (
+        "fact_partnerships_gtm_",
+        "fact_solutions_",
+        "reb_unify_",
+        "bul_unify_",
+        "exp_unify_",
+        "reb_ibm_",
+        "bul_ibm_",
+        "exp_ibm_",
+        "fact_governance_",
+    )
+    preferred: list[str] = []
+    for pref in prefix_priority:
+        for fid in safe:
+            if fid.startswith(pref) and fid not in preferred:
+                preferred.append(fid)
     return (preferred or safe)[:2]
 
 
@@ -311,6 +310,7 @@ def build_competencies_targeting_context(
         HELD_INTERNAL_COMPETENCY_SKILL_IDS,
         _NON_PARTNER_APPLIED_AI_TERMS,
         _plan_fact_ids_for_bundle,
+        is_held_internal_competency_skill_id,
         visible_graph_surface_taxonomy_for_bundle,
     )
 
@@ -366,6 +366,34 @@ def build_competencies_targeting_context(
                 fact_ids = _partner_safe_fallback_fact_ids(
                     fallback_allowed_facts, forbidden_partner_fids
                 )
+        elif bundle_id == "ccb_retrieval_context_engineering":
+            fact_ids = [
+                fid
+                for fid in fact_ids
+                if not fid.startswith(("reb_early_career_", "exp_early_career_", "fact_quant_"))
+            ]
+            if not fact_ids:
+                # Prefer direct retrieval/grounding skill IDs in the active slice plus Unify AI governance
+                # rather than misbinding retrieval terms primarily to fact_governance_005 (AI councils).
+                retrieval_allowed_skills = [
+                    str(value).strip()
+                    for value in record.get("graph_skill_node_ids") or []
+                    if str(value).strip()
+                    and str(value).strip() in allowed
+                    and not is_held_internal_competency_skill_id(value)
+                ]
+                unify_ai_roots = [
+                    fid
+                    for fid in _partner_safe_fallback_fact_ids(
+                        fallback_allowed_facts, forbidden_partner_fids
+                    )
+                    if fid != "fact_governance_005"
+                ]
+                fact_ids = list(dict.fromkeys([*retrieval_allowed_skills, *unify_ai_roots]))[:2]
+                if not fact_ids and fallback_allowed_facts:
+                    fact_ids = _partner_safe_fallback_fact_ids(
+                        fallback_allowed_facts, forbidden_partner_fids
+                    )
         elif bundle_id in modern_ai_bundles:
             fact_ids = [
                 fid
@@ -385,7 +413,7 @@ def build_competencies_targeting_context(
         graph_skill_ids = [
             str(value).strip()
             for value in record.get("graph_skill_node_ids") or []
-            if str(value).strip() and str(value).strip() not in HELD_INTERNAL_COMPETENCY_SKILL_IDS
+            if str(value).strip() and not is_held_internal_competency_skill_id(value)
         ]
         non_partner_arch = (
             bundle_id == "ccb_partner_applied_ai_architecture"
@@ -945,6 +973,110 @@ def merge_competencies_graph_pool_top_eight(
     return merged, source_map
 
 
+_ACTUARIAL_QUANT_DOMAIN_TOKENS: tuple[str, ...] = (
+    "greek",
+    "derivative",
+    "hedging",
+    "actuarial",
+    "solvency",
+    "liability",
+    "reserving",
+    "embedded option",
+    "credit adjudication",
+    "default risk",
+)
+_ACTUARIAL_QUANT_FORBIDDEN_BUNDLES: frozenset[str] = frozenset(
+    {
+        "ccb_llmops_reliability",
+        "ccb_agentic_platforms",
+        "ccb_retrieval_context_engineering",
+        "ccb_partner_applied_ai_architecture",
+    }
+)
+_ENTERPRISE_RISK_BCBS_TOKENS: tuple[str, ...] = (
+    "bcbs 239",
+    "bcbs239",
+    "three-lines-of-defense",
+    "three lines of defense",
+    "enterprise risk controls",
+    "skill_risk_data_aggregation_bcbs239",
+    "skill_risk_enterprise_risk_controls",
+    "skill_risk_three_lines_of_defense",
+)
+_ACTUARIAL_QUANT_DISPLAY_LABEL: Final[str] = "Actuarial, Quantitative & Risk Analytics"
+_BUNDLE_REPLENISH_TERMS: dict[str, tuple[str, ...]] = {
+    "ccb_llmops_reliability": (
+        "Audit-ready AI monitoring and reliability governance",
+        "Automated AI evaluation and quality assurance",
+        "Confidence-calibrated escalation for regulated AI workflows",
+    ),
+    "ccb_engineering_leadership": (
+        "Executive AI governance councils and enterprise strategy",
+        "Cross-functional AI operating model and delivery leadership",
+        "Regulated financial-services AI rollout and modernization",
+    ),
+}
+
+
+def is_actuarial_quant_risk_term(
+    term: dict[str, Any],
+    assignment: dict[str, Any] | None = None,
+) -> bool:
+    """Return True if a competency term belongs to actuarial, derivatives/Greek hedging, solvency, or credit risk."""
+    assign = assignment or {}
+    blob = " ".join(
+        [
+            str(term.get("text") or term.get("term") or ""),
+            str(term.get("source_fact_id") or ""),
+            *(str(f) for f in (term.get("source_fact_ids") or [])),
+            *(str(s) for s in (term.get("source_skill_ids") or term.get("graph_skill_node_ids") or [])),
+            str(assign.get("skill_id") or ""),
+            str(assign.get("root_id") or ""),
+            str(assign.get("fact_id") or ""),
+        ]
+    ).lower()
+    return any(tok in blob for tok in _ACTUARIAL_QUANT_DOMAIN_TOKENS)
+
+
+def is_enterprise_risk_bcbs_term(
+    term: dict[str, Any],
+    assignment: dict[str, Any] | None = None,
+) -> bool:
+    """Return True if a term covers BCBS 239 lineage, three-lines-of-defense, or enterprise risk controls."""
+    assign = assignment or {}
+    blob = " ".join(
+        [
+            str(term.get("text") or term.get("term") or ""),
+            str(term.get("source_fact_id") or ""),
+            *(str(f) for f in (term.get("source_fact_ids") or [])),
+            *(str(s) for s in (term.get("source_skill_ids") or term.get("graph_skill_node_ids") or [])),
+            str(assign.get("skill_id") or ""),
+            str(assign.get("root_id") or ""),
+        ]
+    ).lower()
+    return any(tok in blob for tok in _ENTERPRISE_RISK_BCBS_TOKENS)
+
+
+def align_competency_category_display_labels(parsed: dict[str, Any]) -> dict[str, Any]:
+    """Align reader-facing resume_display_label when a category holds predominantly actuarial/quant/risk terms."""
+    if not isinstance(parsed, dict):
+        return parsed
+    for surf_key in ("categories", "competencies"):
+        cats = parsed.get(surf_key)
+        if not isinstance(cats, list):
+            continue
+        for cat in cats:
+            if not isinstance(cat, dict):
+                continue
+            terms = [t for t in (cat.get("terms") or []) if isinstance(t, dict)]
+            if not terms:
+                continue
+            quant_count = sum(1 for t in terms if is_actuarial_quant_risk_term(t))
+            if quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms)):
+                cat["resume_display_label"] = _ACTUARIAL_QUANT_DISPLAY_LABEL
+    return parsed
+
+
 def preserve_allocated_competency_terms_in_merged(
     paths: list[Any],
     merged_parsed: dict[str, Any],
@@ -953,16 +1085,19 @@ def preserve_allocated_competency_terms_in_merged(
     allocation_assignments: list[dict[str, Any]] | None = None,
     forbidden_partner_fact_ids: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Preserve model-authored allocated claim-unit terms across governed bundle completion.
+    """Preserve model-authored allocated claim-unit terms and enforce category-to-term coherence.
 
-    When ``_complete_governed_required_bundle_selections`` fills required bundles from
-    static governed baselines or drops optional categories (such as ``ccb_insurance_domain_erm``),
-    model-authored terms tagged with ``allocation_claim_unit_id`` (``competencies:skill:NN``)
-    would otherwise be overwritten and lost before ``reconcile_competencies_allocation_claim_units``.
-    This helper retains every verbatim model-authored allocated term in the best matching
-    merged category without fabricating prose or relaxing downstream reconciliation gates, and
-    never routes InsurTech/EY source facts into ``ccb_partner_applied_ai_architecture``.
+    Retains every verbatim model-authored allocated term (``competencies:skill:NN``), relocates
+    InsurTech/EY roots out of ``ccb_partner_applied_ai_architecture``, relocates actuarial/quantitative/
+    derivatives/credit-risk terms out of AI/LLMOps bundles into a semantically coherent category,
+    relocates BCBS 239 / enterprise risk controls out of ``ccb_engineering_leadership`` into
+    ``ccb_runtime_governance``, strips held internal C03 skill IDs, and aligns reader-facing
+    ``resume_display_label`` headers so no domain skill lands under a mismatched category label.
     """
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        is_held_internal_competency_skill_id,
+    )
+
     categories = [
         copy.deepcopy(c)
         for c in (merged_parsed.get("competencies") or merged_parsed.get("categories") or [])
@@ -1005,27 +1140,177 @@ def preserve_allocated_competency_terms_in_merged(
             for cid in candidates
         )
 
-    # Relocate any InsurTech/EY allocated term already sitting inside the partner category
-    # so x2_partner_terms_source_roots_forbid_insurtech_ey cannot be tripped by a merged partner row.
-    relocated_from_partner: dict[str, tuple[str, dict[str, Any]]] = {}
+    def _term_is_actuarial_quant_domain(term: dict[str, Any], uid: str = "") -> bool:
+        return is_actuarial_quant_risk_term(term, assignment_by_unit.get(uid) or {})
+
+    def _pick_replenish_fact_ids(bundle_id: str, cat: dict[str, Any]) -> list[str]:
+        if bundle_id == "ccb_llmops_reliability":
+            preferred = [
+                "skill_llm_judge_packet_design",
+                "skill_confidence_based_escalation",
+                "reb_unify_regulated_enterprise_ai_governance",
+                "fact_governance_005",
+            ]
+        elif bundle_id == "ccb_engineering_leadership":
+            preferred = [
+                "fact_exec_001",
+                "reb_unify_regulated_enterprise_ai_governance",
+                "fact_governance_005",
+                "reb_ey_erm_risk_governance",
+                "fact_consulting_001",
+            ]
+        else:
+            preferred = [
+                "reb_unify_regulated_enterprise_ai_governance",
+                "fact_governance_005",
+            ]
+        picked = [fid for fid in preferred if (not allowed or fid in allowed)]
+        if not picked:
+            picked = [
+                str(f).strip()
+                for f in (cat.get("source_fact_ids") or [])
+                if str(f).strip()
+                and not str(f).strip().startswith(("reb_early_career_", "exp_early_career_", "fact_quant_"))
+                and (not allowed or str(f).strip() in allowed)
+            ]
+        return picked[:2]
+
+    def _replenish_category_terms(cat: dict[str, Any], *, min_terms: int = 3) -> None:
+        bid = str(cat.get("competency_bundle_id") or "").strip()
+        candidates = _BUNDLE_REPLENISH_TERMS.get(bid)
+        if not candidates:
+            return
+        terms = list(cat.get("terms") or [])
+        if len(terms) >= min_terms:
+            return
+        existing_low = {
+            str(t.get("text") or t.get("term") or "").strip().lower()
+            for t in terms
+            if isinstance(t, dict)
+        }
+        fact_ids = _pick_replenish_fact_ids(bid, cat)
+        for phrase in candidates:
+            if len(terms) >= min_terms:
+                break
+            if phrase.lower() in existing_low:
+                continue
+            new_term: dict[str, Any] = {
+                "text": phrase,
+                "term": phrase,
+                "support_class": "FACT_ONLY",
+            }
+            if fact_ids:
+                new_term["source_fact_id"] = fact_ids[0]
+                new_term["source_fact_ids"] = list(fact_ids[:1])
+            terms.append(new_term)
+            existing_low.add(phrase.lower())
+        cat["terms"] = terms
+        if fact_ids:
+            cat_fids = [str(f).strip() for f in (cat.get("source_fact_ids") or []) if str(f).strip()]
+            for fid in fact_ids:
+                if fid not in cat_fids:
+                    cat_fids.append(fid)
+            cat["source_fact_ids"] = cat_fids
+
+    def _prune_category_after_relocation(
+        cat: dict[str, Any],
+        relocated_terms: list[dict[str, Any]],
+        relocated_uids: set[str],
+    ) -> None:
+        kept_fids: set[str] = set()
+        kept_sids: set[str] = set()
+        for t in cat.get("terms") or ():
+            if not isinstance(t, dict):
+                continue
+            for fid in [t.get("source_fact_id"), *(t.get("source_fact_ids") or [])]:
+                if str(fid or "").strip():
+                    kept_fids.add(str(fid).strip())
+            for sid in (t.get("source_skill_ids") or []) + (t.get("graph_skill_node_ids") or []):
+                if str(sid or "").strip():
+                    kept_sids.add(str(sid).strip())
+        removed_fids: set[str] = set()
+        removed_sids: set[str] = set()
+        for t in relocated_terms:
+            for fid in [t.get("source_fact_id"), *(t.get("source_fact_ids") or [])]:
+                if str(fid or "").strip():
+                    removed_fids.add(str(fid).strip())
+            for sid in (t.get("source_skill_ids") or []) + (t.get("graph_skill_node_ids") or []):
+                if str(sid or "").strip():
+                    removed_sids.add(str(sid).strip())
+            uid = str(t.get("allocation_claim_unit_id") or "").strip()
+            assign = assignment_by_unit.get(uid) or {}
+            for extra_f in (assign.get("fact_id"), assign.get("root_id"), assign.get("role_episode_bundle_id")):
+                if str(extra_f or "").strip():
+                    removed_fids.add(str(extra_f).strip())
+            if str(assign.get("skill_id") or "").strip():
+                removed_sids.add(str(assign.get("skill_id")).strip())
+        cat["source_fact_ids"] = [
+            str(f).strip()
+            for f in (cat.get("source_fact_ids") or [])
+            if str(f).strip() and (str(f).strip() in kept_fids or str(f).strip() not in removed_fids)
+        ]
+        if cat.get("graph_skill_node_ids"):
+            cat["graph_skill_node_ids"] = [
+                str(s).strip()
+                for s in (cat.get("graph_skill_node_ids") or [])
+                if str(s).strip() and (str(s).strip() in kept_sids or str(s).strip() not in removed_sids)
+            ]
+        if cat.get("allocation_claim_unit_ids"):
+            cat["allocation_claim_unit_ids"] = [
+                str(u).strip()
+                for u in (cat.get("allocation_claim_unit_ids") or [])
+                if str(u).strip() and str(u).strip() not in relocated_uids
+            ]
+
+    relocated_allocated: dict[str, tuple[str, dict[str, Any]]] = {}
+    relocated_unallocated: list[tuple[str, dict[str, Any]]] = []
+
     has_non_partner_cat = any(
         str(c.get("competency_bundle_id") or "").strip() != "ccb_partner_applied_ai_architecture"
         for c in categories
     )
-    if has_non_partner_cat:
-        for cat in categories:
-            if str(cat.get("competency_bundle_id") or "").strip() != "ccb_partner_applied_ai_architecture":
-                continue
-            kept_terms: list[Any] = []
-            for term in cat.get("terms") or ():
-                if isinstance(term, dict):
-                    uid = str(term.get("allocation_claim_unit_id") or "").strip()
-                    if uid and _term_forbids_partner_bundle(term, uid):
-                        relocated_from_partner[uid] = ("", copy.deepcopy(term))
-                        continue
+    has_quant_target_cat = any(
+        str(c.get("competency_bundle_id") or "").strip() not in _ACTUARIAL_QUANT_FORBIDDEN_BUNDLES
+        for c in categories
+    )
+    has_runtime_gov_cat = any(
+        str(c.get("competency_bundle_id") or "").strip() == "ccb_runtime_governance"
+        for c in categories
+    )
+
+    for cat in categories:
+        bid = str(cat.get("competency_bundle_id") or "").strip()
+        kept_terms: list[Any] = []
+        moved_terms: list[dict[str, Any]] = []
+        moved_uids: set[str] = set()
+        for term in cat.get("terms") or ():
+            if not isinstance(term, dict):
                 kept_terms.append(term)
-            if relocated_from_partner:
-                cat["terms"] = kept_terms
+                continue
+            uid = str(term.get("allocation_claim_unit_id") or "").strip()
+            should_move = False
+            preferred_dst = ""
+            if bid == "ccb_partner_applied_ai_architecture" and has_non_partner_cat and uid and _term_forbids_partner_bundle(term, uid):
+                should_move = True
+            elif bid in _ACTUARIAL_QUANT_FORBIDDEN_BUNDLES and has_quant_target_cat and _term_is_actuarial_quant_domain(term, uid):
+                should_move = True
+                preferred_dst = "ccb_platform_productization"
+            elif bid == "ccb_engineering_leadership" and has_runtime_gov_cat and is_enterprise_risk_bcbs_term(term, assignment_by_unit.get(uid) or {}):
+                should_move = True
+                preferred_dst = "ccb_runtime_governance"
+            if should_move:
+                moved_terms.append(copy.deepcopy(term))
+                if uid:
+                    moved_uids.add(uid)
+                    relocated_allocated[uid] = (preferred_dst, copy.deepcopy(term))
+                else:
+                    relocated_unallocated.append((preferred_dst, copy.deepcopy(term)))
+                continue
+            kept_terms.append(term)
+        if moved_terms:
+            cat["terms"] = kept_terms
+            _prune_category_after_relocation(cat, moved_terms, moved_uids)
+            if bid == "ccb_partner_applied_ai_architecture":
                 cat["source_fact_ids"] = [
                     str(f).strip()
                     for f in (cat.get("source_fact_ids") or [])
@@ -1033,12 +1318,40 @@ def preserve_allocated_competency_terms_in_merged(
                     and str(f).strip() not in forbidden_partner
                     and not is_forbidden_partner_root_id(str(f).strip())
                 ]
-                if cat.get("allocation_claim_unit_ids"):
-                    cat["allocation_claim_unit_ids"] = [
-                        str(u).strip()
-                        for u in (cat.get("allocation_claim_unit_ids") or [])
-                        if str(u).strip() and str(u).strip() not in relocated_from_partner
+            _replenish_category_terms(cat, min_terms=3)
+
+        # Prevent engineering/C-suite AI strategy terms from misbinding to early-career credentials
+        if bid == "ccb_engineering_leadership":
+            exec_fids = _pick_replenish_fact_ids("ccb_engineering_leadership", cat)
+            if exec_fids:
+                for term in cat.get("terms") or ():
+                    if not isinstance(term, dict):
+                        continue
+                    if _term_is_actuarial_quant_domain(term, str(term.get("allocation_claim_unit_id") or "").strip()):
+                        continue
+                    t_fids = [
+                        str(f).strip()
+                        for f in ([term.get("source_fact_id"), *(term.get("source_fact_ids") or [])])
+                        if str(f).strip()
                     ]
+                    if t_fids and all(
+                        f.startswith(("reb_early_career_", "exp_early_career_", "fact_quant_"))
+                        for f in t_fids
+                    ):
+                        term["source_fact_id"] = exec_fids[0]
+                        term["source_fact_ids"] = [exec_fids[0]]
+                cat["source_fact_ids"] = list(
+                    dict.fromkeys(
+                        [
+                            str(f).strip()
+                            for t in (cat.get("terms") or ())
+                            if isinstance(t, dict)
+                            for f in (t.get("source_fact_ids") or [])
+                            if str(f).strip()
+                        ]
+                        or exec_fids
+                    )
+                )
 
     present_units: set[str] = set()
     for cat in categories:
@@ -1048,7 +1361,7 @@ def preserve_allocated_competency_terms_in_merged(
                 if uid:
                     present_units.add(uid)
 
-    authored_by_unit: dict[str, tuple[str, dict[str, Any]]] = dict(relocated_from_partner)
+    authored_by_unit: dict[str, tuple[str, dict[str, Any]]] = dict(relocated_allocated)
     for path in paths:
         parsed = getattr(path, "parsed", None)
         if not isinstance(parsed, dict):
@@ -1100,7 +1413,7 @@ def preserve_allocated_competency_terms_in_merged(
                 existing_sids = [
                     str(s).strip()
                     for s in (cloned.get("source_skill_ids") or cloned.get("graph_skill_node_ids") or [])
-                    if str(s).strip()
+                    if str(s).strip() and not is_held_internal_competency_skill_id(s)
                 ]
                 if assigned_skill and assigned_skill not in existing_sids:
                     existing_sids.insert(0, assigned_skill)
@@ -1109,29 +1422,11 @@ def preserve_allocated_competency_terms_in_merged(
                     cloned["graph_skill_node_ids"] = list(dict.fromkeys(existing_sids))
                 authored_by_unit[uid] = (src_bundle, cloned)
 
-    if not authored_by_unit:
-        return merged_parsed
-
     def _cat_alloc_count(cat: dict[str, Any]) -> int:
         return sum(
             1
             for t in (cat.get("terms") or [])
             if isinstance(t, dict) and str(t.get("allocation_claim_unit_id") or "").strip()
-        )
-
-    def _term_is_actuarial_quant_domain(term: dict[str, Any], uid: str) -> bool:
-        assignment = assignment_by_unit.get(uid) or {}
-        blob = " ".join(
-            [
-                str(term.get("text") or ""),
-                str(assignment.get("skill_id") or ""),
-                str(assignment.get("root_id") or ""),
-                str(assignment.get("fact_id") or ""),
-            ]
-        ).lower()
-        return any(
-            tok in blob
-            for tok in ("greek", "derivative", "hedging", "actuarial", "solvency", "liability", "reserving", "stochastic")
         )
 
     def _pick_target_category(src_bundle: str, term: dict[str, Any], uid: str) -> dict[str, Any]:
@@ -1148,18 +1443,14 @@ def preserve_allocated_competency_terms_in_merged(
             and not (
                 is_actuarial_quant
                 and str(cat.get("competency_bundle_id") or "").strip()
-                in {"ccb_llmops_reliability", "ccb_agentic_platforms", "ccb_retrieval_context_engineering", "ccb_partner_applied_ai_architecture"}
+                in _ACTUARIAL_QUANT_FORBIDDEN_BUNDLES
             )
         ] or categories
 
         if (
             src_bundle
             and not (forbids_partner and src_bundle == "ccb_partner_applied_ai_architecture")
-            and not (
-                is_actuarial_quant
-                and src_bundle
-                in {"ccb_llmops_reliability", "ccb_agentic_platforms", "ccb_retrieval_context_engineering", "ccb_partner_applied_ai_architecture"}
-            )
+            and not (is_actuarial_quant and src_bundle in _ACTUARIAL_QUANT_FORBIDDEN_BUNDLES)
         ):
             for cat in eligible_categories:
                 if str(cat.get("competency_bundle_id") or "").strip() == src_bundle:
@@ -1167,15 +1458,17 @@ def preserve_allocated_competency_terms_in_merged(
         assignment = assignment_by_unit.get(uid) or {}
         skill_id = str(assignment.get("skill_id") or "").strip().lower()
         root_id = str(assignment.get("root_id") or "").strip().lower()
-        term_text_low = str(term.get("text") or "").lower()
+        term_text_low = str(term.get("text") or term.get("term") or "").lower()
         blob = f"{skill_id} {root_id} {term_text_low}"
         preferred_bundles: tuple[str, ...] = ()
         if not forbids_partner and not is_actuarial_quant and any(tok in blob for tok in ("partner", "alliance", "cosell", "co_sell")):
             preferred_bundles = ("ccb_partner_applied_ai_architecture", "ccb_runtime_governance")
-        elif any(tok in blob for tok in ("greek", "derivative", "hedging", "stochastic", "capital", "hpc")):
-            preferred_bundles = ("ccb_distributed_systems_engineering", "ccb_runtime_governance", "ccb_platform_productization")
-        elif any(tok in blob for tok in ("regulator", "nydfs", "naic", "soc2", "control", "compliance", "risk", "credit", "solvency", "liability", "actuarial")):
-            preferred_bundles = ("ccb_runtime_governance", "ccb_distributed_systems_engineering", "ccb_engineering_leadership")
+        elif any(tok in blob for tok in ("greek", "derivative", "hedging", "actuarial", "solvency", "liability", "reserving", "credit adjudication", "default risk")):
+            preferred_bundles = ("ccb_platform_productization", "ccb_distributed_systems_engineering", "ccb_runtime_governance")
+        elif any(tok in blob for tok in ("stochastic", "capital", "hpc")):
+            preferred_bundles = ("ccb_distributed_systems_engineering", "ccb_platform_productization", "ccb_runtime_governance")
+        elif any(tok in blob for tok in ("bcbs", "three-lines-of-defense", "three lines of defense", "regulator", "nydfs", "naic", "soc2", "control", "compliance", "risk")):
+            preferred_bundles = ("ccb_runtime_governance", "ccb_distributed_systems_engineering")
         elif any(tok in blob for tok in ("retrieval", "graph", "context", "grounding")):
             preferred_bundles = ("ccb_retrieval_context_engineering", "ccb_agentic_platforms")
         elif any(tok in blob for tok in ("cloud", "tco", "aws", "migration", "insurtech", "modernization", "distributed")):
@@ -1194,11 +1487,9 @@ def preserve_allocated_competency_terms_in_merged(
                     return cat
         return min(eligible_categories, key=lambda c: (_cat_alloc_count(c), len(c.get("terms") or [])))
 
-    for uid in sorted(authored_by_unit):
-        src_bundle, term = authored_by_unit[uid]
-        target_cat = _pick_target_category(src_bundle, term, uid)
+    def _insert_term_into_category(target_cat: dict[str, Any], term: dict[str, Any], uid: str = "") -> None:
         terms_list = list(target_cat.get("terms") or [])
-        norm_phrase = str(term.get("text") or "").strip().lower()
+        norm_phrase = str(term.get("text") or term.get("term") or "").strip().lower()
         replaced_existing = False
         for idx, existing in enumerate(terms_list):
             if isinstance(existing, dict):
@@ -1230,19 +1521,53 @@ def preserve_allocated_competency_terms_in_merged(
             if fid and fid not in cat_fids:
                 cat_fids.append(fid)
         target_cat["source_fact_ids"] = cat_fids
-        cat_sids = [str(s).strip() for s in (target_cat.get("graph_skill_node_ids") or []) if str(s).strip()]
+        cat_sids = [
+            str(s).strip()
+            for s in (target_cat.get("graph_skill_node_ids") or [])
+            if str(s).strip() and not is_held_internal_competency_skill_id(s)
+        ]
         for sid in term.get("source_skill_ids") or []:
-            if sid and sid not in cat_sids:
+            if sid and not is_held_internal_competency_skill_id(sid) and sid not in cat_sids:
                 cat_sids.append(sid)
         target_cat["graph_skill_node_ids"] = cat_sids
-        cat_cuids = [str(u).strip() for u in (target_cat.get("allocation_claim_unit_ids") or []) if str(u).strip()]
-        if uid not in cat_cuids:
-            cat_cuids.append(uid)
-        target_cat["allocation_claim_unit_ids"] = cat_cuids
+        if uid:
+            cat_cuids = [str(u).strip() for u in (target_cat.get("allocation_claim_unit_ids") or []) if str(u).strip()]
+            if uid not in cat_cuids:
+                cat_cuids.append(uid)
+            target_cat["allocation_claim_unit_ids"] = cat_cuids
+
+    for uid in sorted(authored_by_unit):
+        src_bundle, term = authored_by_unit[uid]
+        target_cat = _pick_target_category(src_bundle, term, uid)
+        _insert_term_into_category(target_cat, term, uid=uid)
+
+    for preferred_dst, term in relocated_unallocated:
+        target_cat = _pick_target_category(preferred_dst, term, "")
+        _insert_term_into_category(target_cat, term, uid="")
+
+    # Strip held internal C03 / unindexed skill IDs from all categories and terms.
+    for cat in categories:
+        if isinstance(cat.get("graph_skill_node_ids"), list):
+            cat["graph_skill_node_ids"] = [
+                str(s).strip()
+                for s in cat["graph_skill_node_ids"]
+                if str(s).strip() and not is_held_internal_competency_skill_id(s)
+            ]
+        for term in cat.get("terms") or ():
+            if not isinstance(term, dict):
+                continue
+            for sk_key in ("source_skill_ids", "graph_skill_node_ids"):
+                if isinstance(term.get(sk_key), list):
+                    term[sk_key] = [
+                        str(s).strip()
+                        for s in term[sk_key]
+                        if str(s).strip() and not is_held_internal_competency_skill_id(s)
+                    ]
 
     out = dict(merged_parsed)
     out["categories"] = copy.deepcopy(categories)
     out["competencies"] = copy.deepcopy(categories)
+    align_competency_category_display_labels(out)
     return out
 
 
@@ -1390,6 +1715,7 @@ __all__ = [
     "DEFAULT_COMPETENCIES_HIGH_SIGNAL_SELECTION_SCORE",
     "DEFAULT_COMPETENCIES_INITIAL_SC_PATH_COUNT",
     "CompetenciesSelectionGate",
+    "align_competency_category_display_labels",
     "build_competencies_rejected_neighbor_audit",
     "build_competencies_targeting_context",
     "category_has_forbidden_partner_root",
@@ -1400,7 +1726,9 @@ __all__ = [
     "e2e_closeout_mode_active",
     "evaluate_competencies_selection_quality",
     "high_signal_competencies_selection_score",
+    "is_actuarial_quant_risk_term",
     "is_competencies_pool_generation",
+    "is_enterprise_risk_bcbs_term",
     "is_forbidden_partner_root_id",
     "max_competencies_regen_rounds",
     "merge_competencies_graph_pool_top_eight",

@@ -252,13 +252,14 @@ def build_competencies_assembly_input(
     if alloc_rows:
         from apps_rg.runtime.reasoning.competencies_graph_pool import (
             REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY,
+            is_actuarial_quant_risk_term,
             is_forbidden_partner_root_id,
         )
 
         required_bundles_csv = ", ".join(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.values())
         forbidden_cred_list = ", ".join(f"'{tok.capitalize()}'" for tok in COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[:-1]) + f", or '{COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[-1].capitalize()}'"
         alloc_lines = [
-            f"\nMANDATORY_ALLOCATED_GRAPH_SKILLS (HARD X2 GATE x2_resume_graph_claim_binding — emit ALL 8 required competency_bundle_id categories [{required_bundles_csv}] and NEVER substitute optional bundles such as ccb_insurance_domain_erm or ccb_decision_intelligence_strategic_reasoning; place EVERY allocated skill row below inside one of those 8 required categories as a 5-{COMPETENCIES_TERM_MAX_WORDS} word capability noun phrase carrying the EXACT \"allocation_claim_unit_id\", \"source_skill_ids\", and \"source_fact_id\" shown below; EVERY term in EVERY category MUST cite ONLY source_fact_id/source_fact_ids from ALLOWED_SOURCE_FACT_IDS above; NEVER use certification/credential words like {forbidden_cred_list} in term text, NEVER emit generic table-stakes filler like 'stakeholder alignment across delivery teams' (express executive architecture specificity instead, e.g., 'C-suite AI reference architecture & GTM alignment'), NEVER place InsurTech (*insurtech*) or EY (*ey*, fact_consulting_001) allocated skills or source_fact_ids inside ccb_partner_applied_ai_architecture (route InsurTech/EY regulatory, cloud, or ERM skills to ccb_runtime_governance or ccb_distributed_systems_engineering instead), keep partner/deal-support/alliance GTM terms inside ccb_partner_applied_ai_architecture backed ONLY by non-InsurTech/non-EY source_fact_ids, and ensure NO non-stopword repeats >3 times across the entire section):"
+            f"\nMANDATORY_ALLOCATED_GRAPH_SKILLS (HARD X2 GATE x2_resume_graph_claim_binding — emit ALL 8 required competency_bundle_id categories [{required_bundles_csv}] and NEVER substitute optional bundles such as ccb_insurance_domain_erm or ccb_decision_intelligence_strategic_reasoning; place EVERY allocated skill row below inside one of those 8 required categories as a 5-{COMPETENCIES_TERM_MAX_WORDS} word plain-English executive capability noun phrase carrying the EXACT \"allocation_claim_unit_id\", \"source_skill_ids\", and \"source_fact_id\" shown below; EVERY term in EVERY category MUST cite ONLY a directly supporting source_fact_id/source_fact_ids from ALLOWED_SOURCE_FACT_IDS above; NEVER use opaque internal pipeline jargon such as 'execution spines', 'authority-ordered prompt context assembly pipelines', 'dense-sparse retrieval with relationship-aware ranking', 'evaluation packet design', 'exit control', or 'C03'; NEVER use certification/credential words like {forbidden_cred_list} in term text; NEVER emit generic table-stakes filler like 'stakeholder alignment across delivery teams'; NEVER place InsurTech (*insurtech*) or EY (*ey*, fact_consulting_001) allocated skills or source_fact_ids inside ccb_partner_applied_ai_architecture (route InsurTech/EY regulatory, cloud, or ERM skills to ccb_runtime_governance or ccb_distributed_systems_engineering instead); NEVER place actuarial, derivatives/Greek hedging, solvency, or credit-risk terms inside ccb_llmops_reliability, ccb_agentic_platforms, ccb_retrieval_context_engineering, or ccb_partner_applied_ai_architecture — group all actuarial, derivatives/Greek hedging, solvency, and credit-risk skills together inside ccb_platform_productization with \"resume_display_label\": \"Actuarial, Quantitative & Risk Analytics\" (keeping HPC stochastic compute in ccb_distributed_systems_engineering); route BCBS 239 and enterprise risk controls to ccb_runtime_governance (NEVER ccb_engineering_leadership); keep ccb_engineering_leadership strictly on executive AI strategy, operating models, and regulated delivery leadership backed by executive/governance facts (NEVER reb_early_career_credentials_quantitative_pedigree); and ensure NO non-stopword repeats >3 times across the entire section):"
         ]
         for arow in alloc_rows:
             if not isinstance(arow, dict):
@@ -270,13 +271,18 @@ def build_competencies_assembly_input(
             kw_hint = sanitize_allocated_skill_concept_hint(skid)
             if cuid or skid:
                 root_suffix = f', root_id="{rid}"' if rid else ""
-                partner_guard = (
-                    " [FORBIDDEN in ccb_partner_applied_ai_architecture — place in ccb_runtime_governance or ccb_distributed_systems_engineering]"
-                    if any(is_forbidden_partner_root_id(tok) for tok in (fid, rid, skid))
-                    else ""
-                )
+                guard_tags: list[str] = []
+                if any(is_forbidden_partner_root_id(tok) for tok in (fid, rid, skid)):
+                    guard_tags.append(
+                        "FORBIDDEN in ccb_partner_applied_ai_architecture — place in ccb_runtime_governance or ccb_distributed_systems_engineering"
+                    )
+                if is_actuarial_quant_risk_term({"text": kw_hint}, arow):
+                    guard_tags.append(
+                        "QUANTITATIVE/ACTUARIAL/DERIVATIVES DOMAIN — FORBIDDEN in ccb_llmops_reliability, ccb_agentic_platforms, ccb_retrieval_context_engineering, or ccb_partner_applied_ai_architecture; place in ccb_platform_productization with resume_display_label=\"Actuarial, Quantitative & Risk Analytics\""
+                    )
+                guard_suffix = f" [{' | '.join(guard_tags)}]" if guard_tags else ""
                 alloc_lines.append(
-                    f'- allocation_claim_unit_id="{cuid}", source_skill_ids=["{skid}"], source_fact_id="{fid}"{root_suffix} (capability concept: {kw_hint}){partner_guard}'
+                    f'- allocation_claim_unit_id="{cuid}", source_skill_ids=["{skid}"], source_fact_id="{fid}"{root_suffix} (capability concept: {kw_hint}){guard_suffix}'
                 )
         if len(alloc_lines) > 1:
             alloc_block = "\n".join(alloc_lines) + "\n"
@@ -395,11 +401,15 @@ def build_competencies_assembly_input(
         "deterministic guardrails, model risk, and sandboxed execution backed by modern AI/enterprise platform "
         "facts (Unify/IBM/Slalom AI). Do NOT combine or pollute Runtime Governance with legacy insurance capital, "
         "statutory reserves, or insurance balance sheet facts from InsurTech.\n"
-        "- DOMAIN FIDELITY & CATEGORY COHERENCE LAW: NEVER extrapolate unverified verticals such as 'healthcare payer transformation' "
-        "(use exact grounded domains such as life, annuity, and insurance actuarial/solvency leadership). NEVER place "
-        "derivatives/Greek hedging or actuarial/solvency terms inside ccb_llmops_reliability (route quantitative capital, "
-        "derivatives stress testing, and actuarial pricing/reserving to ccb_distributed_systems_engineering, "
-        "ccb_platform_productization, or ccb_engineering_leadership).\n"
+        "- DOMAIN FIDELITY, PLAIN EXECUTIVE TERMINOLOGY & CATEGORY COHERENCE LAW: NEVER extrapolate unverified verticals such as 'healthcare payer transformation' "
+        "(use exact grounded domains such as life, annuity, and insurance actuarial/solvency leadership). "
+        "NEVER place derivatives/Greek hedging, actuarial liability/pricing/solvency, or credit-risk terms inside ccb_llmops_reliability, ccb_agentic_platforms, ccb_retrieval_context_engineering, or ccb_partner_applied_ai_architecture: "
+        "group actuarial, derivatives/Greek hedging, solvency, and credit-risk skills cohesively in ccb_platform_productization with \"resume_display_label\": \"Actuarial, Quantitative & Risk Analytics\" (keeping HPC stochastic compute in ccb_distributed_systems_engineering). "
+        "Keep ccb_llmops_reliability strictly on AI/LLM evaluation, reliability monitoring, and confidence-calibrated escalation. "
+        "Keep BCBS 239 metadata/lineage, three-lines-of-defense, and enterprise risk controls inside ccb_runtime_governance (NEVER ccb_engineering_leadership). "
+        "Keep ccb_engineering_leadership strictly on executive AI strategy, operating models, and regulated delivery leadership cited to executive/governance facts (NEVER reb_early_career_credentials_quantitative_pedigree). "
+        "Every term's source_fact_id MUST directly support that term's claim text (for retrieval/grounding terms, cite skill_graph_aware_relationship_grounding or retrieval facts when present rather than fact_governance_005). "
+        "ZERO opaque internal pipeline jargon: NEVER emit 'Bounded execution spines', 'authority-ordered prompt context assembly pipelines', 'dense-sparse retrieval with relationship-aware ranking', 'Automated LLM judge evaluation packet design', 'runtime spine', 'exit control', or C03 internal skill names.\n"
     )
 
     from apps_rg.runtime.reasoning.CareerThesisAlignmentAgent import format_career_thesis_u0_block

@@ -1950,6 +1950,270 @@ def test_wave9_insurtech_narrative_forbids_governed_decisioning_and_anchors_vent
     assert "NYDFS/NAIC" in prompt
 
 
+def test_wave10_competencies_semantic_coherence_zero_jargon_and_8_of_8_allocation_parity() -> None:
+    """Wave 10: actuarial/derivatives terms relocate out of LLMOps into Actuarial, Quantitative & Risk Analytics, BCBS 239 relocates to Governance, held C03 & unallowed vendor-roadmap skill IDs are stripped, retrieval avoids misbound fact_governance_005 & opaque jargon, and 8/8 allocation parity passes."""
+    from apps_rg.runtime.c0.competencies_graph_authority import (
+        reconcile_competencies_allocation_claim_units,
+    )
+    from apps_rg.runtime.judges.competencies_x1d import _sanitize_categories_for_judge_packet
+    from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        build_competencies_targeting_context,
+        preserve_allocated_competency_terms_in_merged,
+    )
+    from apps_rg.runtime.sections import competencies_pa
+    from apps_rg.runtime.sections.competencies_rigor import (
+        check_competencies_approved_category_labels,
+        check_competencies_min_items_per_category,
+    )
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        HELD_INTERNAL_COMPETENCY_SKILL_IDS,
+        build_competency_capability_section_packet,
+        is_held_internal_competency_skill_id,
+        stamp_competency_bundle_bindings,
+    )
+
+    # 1. Bundle packet & JSON contain zero held C03 nodes, zero unallowed vendor-roadmap ID, and zero opaque retrieval jargon
+    packet = build_competency_capability_section_packet("competencies")
+    for rec in packet["competency_bundles"]:
+        for sid in rec.get("graph_skill_node_ids") or []:
+            assert not is_held_internal_competency_skill_id(sid), f"Held/unallowed skill leaked: {sid}"
+        assert "skill_p2_gtm_joint_vendor_roadmaps" not in (rec.get("graph_skill_node_ids") or [])
+        for anchor in rec.get("vocabulary_anchors") or []:
+            low = anchor.lower()
+            assert "authority-ordered prompt context assembly" not in low
+            assert "dense-sparse retrieval with relationship-aware ranking" not in low
+            assert "evaluation gauntlets" not in low
+
+    # 2. Retrieval baseline prefers skill_graph_aware_relationship_grounding / reb_unify over fact_governance_005
+    allowed_34 = {
+        "exp_early_career_001",
+        "exp_insurtech_001",
+        "fact_consulting_001",
+        "fact_governance_005",
+        "fact_quant_act_002",
+        "fact_quant_hpc_001",
+        "reb_early_career_actuarial_pricing_reserving",
+        "reb_early_career_credentials_quantitative_pedigree",
+        "reb_early_career_derivatives_greeks_hedging",
+        "reb_early_career_stochastic_capital_hpc",
+        "reb_ey_erm_risk_governance",
+        "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
+        "reb_insurtech_regulated_aws_control_implementation",
+        "reb_unify_regulated_enterprise_ai_governance",
+        "skill_capital_pricing_actuarial",
+        "skill_capital_regulatory_capital",
+        "skill_confidence_based_escalation",
+        "skill_credit_adjudication_default_risk",
+        "skill_graph_aware_relationship_grounding",
+        "skill_hitl_escalation_architecture",
+        "skill_insurance_liabilities_embedded_options",
+        "skill_insurance_regulator_cloud_adoption_engagement",
+        "skill_llm_judge_packet_design",
+        "skill_risk_data_aggregation_bcbs239",
+        "skill_risk_enterprise_risk_controls",
+        "skill_risk_greek_stress_testing",
+        "skill_risk_model_risk",
+        "skill_risk_three_lines_of_defense",
+        "skill_sr_insurtech_regulated_insurer_controls",
+    }
+    tctx = build_competencies_targeting_context(
+        {
+            "target_title": "VP, Head of Artificial Intelligence",
+            "target_company": "New York Life Insurance Company",
+            "jd_text": "Lead enterprise AI.",
+            "briefing": "Regulated carrier.",
+            "selected_fact_plan": {"target_role_profile": "insurance_agentic_ai", "facts": []},
+            "proof_pool_metadata": {"competency_capability_section_packet": packet},
+        },
+        allowed_fact_ids=allowed_34,
+    )
+    by_bid = {c["competency_bundle_id"]: c for c in tctx["governed_required_bundle_candidates"]}
+    ret_baseline = by_bid["ccb_retrieval_context_engineering"]
+    assert ret_baseline["source_fact_ids"][0] == "skill_graph_aware_relationship_grounding"
+    assert "fact_governance_005" not in ret_baseline["source_fact_ids"]
+    assert all(not is_held_internal_competency_skill_id(s) for s in ret_baseline["graph_skill_node_ids"])
+    partner_baseline = by_bid["ccb_partner_applied_ai_architecture"]
+    assert partner_baseline["source_fact_ids"][0] == "reb_unify_regulated_enterprise_ai_governance"
+    assert "skill_p2_gtm_joint_vendor_roadmaps" not in partner_baseline["graph_skill_node_ids"]
+
+    # 3. Reproduce exact p_14dcd8 misplacements (8/8 allocated units) and verify relocation, display label alignment, and 8/8 parity
+    alloc_8 = [
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:01", "skill_id": "skill_risk_greek_stress_testing", "fact_id": "fact_quant_hpc_001", "root_id": "reb_early_career_derivatives_greeks_hedging"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:02", "skill_id": "skill_insurance_regulator_cloud_adoption_engagement", "fact_id": "exp_insurtech_001", "root_id": "reb_insurtech_insurance_regulatory_cloud_adoption_standards"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:03", "skill_id": "skill_hitl_escalation_architecture", "fact_id": "fact_governance_005", "root_id": "reb_unify_regulated_enterprise_ai_governance"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:04", "skill_id": "skill_insurance_liabilities_embedded_options", "fact_id": "fact_quant_act_002", "root_id": "reb_early_career_actuarial_pricing_reserving"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:05", "skill_id": "skill_capital_regulatory_capital", "fact_id": "exp_early_career_001", "root_id": "reb_early_career_stochastic_capital_hpc"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:06", "skill_id": "skill_sr_insurtech_regulated_insurer_controls", "fact_id": "exp_insurtech_001", "root_id": "reb_insurtech_regulated_aws_control_implementation"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:07", "skill_id": "skill_capital_pricing_actuarial", "fact_id": "exp_early_career_001", "root_id": "reb_early_career_credentials_quantitative_pedigree"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:08", "skill_id": "skill_risk_three_lines_of_defense", "fact_id": "fact_consulting_001", "root_id": "reb_ey_erm_risk_governance"},
+    ]
+    p_14dcd8_merged = {
+        "categories": [
+            {
+                "category_id": "ai_platform_leadership",
+                "category_label": "AI Platform Leadership",
+                "competency_bundle_id": "ccb_agentic_platforms",
+                "source_fact_ids": ["fact_governance_005", "reb_unify_regulated_enterprise_ai_governance", "skill_confidence_based_escalation"],
+                "graph_skill_node_ids": ["skill_governed_agentic_systems_architecture"],
+                "terms": [
+                    {"text": "Governed multi-agent orchestration platforms", "source_fact_id": "fact_governance_005", "source_fact_ids": ["fact_governance_005"]},
+                    {"text": "Policy-bound autonomous workflow routing engines", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                    {"text": "Policy-bounded AI execution for enterprise workflows", "source_fact_id": "skill_confidence_based_escalation", "source_fact_ids": ["skill_confidence_based_escalation"]},
+                ],
+            },
+            {
+                "category_id": "governance_risk_compliance",
+                "category_label": "Governance, Risk & Compliance",
+                "competency_bundle_id": "ccb_runtime_governance",
+                "source_fact_ids": ["fact_governance_005", "fact_consulting_001", "skill_risk_model_risk"],
+                "graph_skill_node_ids": ["skill_hitl_escalation_architecture", "skill_risk_three_lines_of_defense"],
+                "terms": [
+                    {"text": "Human-in-the-loop escalation architecture for regulated decisions", "allocation_claim_unit_id": "competencies:skill:03", "source_skill_ids": ["skill_hitl_escalation_architecture"], "source_fact_id": "fact_governance_005", "source_fact_ids": ["fact_governance_005"]},
+                    {"text": "Three-lines-of-defense risk governance and accountability models", "allocation_claim_unit_id": "competencies:skill:08", "source_skill_ids": ["skill_risk_three_lines_of_defense"], "source_fact_id": "fact_consulting_001", "source_fact_ids": ["fact_consulting_001"]},
+                    {"text": "Fail-closed runtime control gates with auditability", "source_fact_id": "skill_risk_model_risk", "source_fact_ids": ["skill_risk_model_risk"]},
+                ],
+            },
+            {
+                "category_id": "data_analytics_modernization",
+                "category_label": "Data & Analytics Modernization",
+                "competency_bundle_id": "ccb_distributed_systems_engineering",
+                "source_fact_ids": ["exp_insurtech_001", "exp_early_career_001"],
+                "graph_skill_node_ids": ["skill_sr_insurtech_regulated_insurer_controls", "skill_insurance_regulator_cloud_adoption_engagement", "skill_capital_regulatory_capital"],
+                "terms": [
+                    {"text": "Regulated AWS security controls for insurers", "allocation_claim_unit_id": "competencies:skill:06", "source_skill_ids": ["skill_sr_insurtech_regulated_insurer_controls"], "source_fact_id": "exp_insurtech_001", "source_fact_ids": ["exp_insurtech_001"]},
+                    {"text": "Insurer cloud adoption and regulatory readiness", "allocation_claim_unit_id": "competencies:skill:02", "source_skill_ids": ["skill_insurance_regulator_cloud_adoption_engagement"], "source_fact_id": "exp_insurtech_001", "source_fact_ids": ["exp_insurtech_001"]},
+                    {"text": "High-performance stochastic capital valuation compute frameworks", "allocation_claim_unit_id": "competencies:skill:05", "source_skill_ids": ["skill_capital_regulatory_capital"], "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001"]},
+                ],
+            },
+            {
+                "category_id": "tech_strategy_innovation",
+                "category_label": "Technology Strategy & Innovation",
+                "resume_display_label": "Retrieval & Context Engineering",
+                "competency_bundle_id": "ccb_retrieval_context_engineering",
+                "source_fact_ids": ["skill_graph_aware_relationship_grounding", "reb_unify_regulated_enterprise_ai_governance"],
+                "graph_skill_node_ids": ["skill_context_engineering", "skill:c03:retrieval_quality_guardrails", "skill_c03_metric_heterogeneity_selection"],
+                "terms": [
+                    {"text": "Graph-grounded enterprise knowledge retrieval systems", "source_fact_id": "skill_graph_aware_relationship_grounding", "source_fact_ids": ["skill_graph_aware_relationship_grounding"], "source_skill_ids": ["skill_context_engineering", "skill:c03:retrieval_quality_guardrails"]},
+                    {"text": "Hybrid semantic and lexical search architecture", "source_fact_id": "skill_graph_aware_relationship_grounding", "source_fact_ids": ["skill_graph_aware_relationship_grounding"], "source_skill_ids": ["skill_context_engineering"]},
+                    {"text": "Evidence-grounded context assembly for AI workflows", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"], "source_skill_ids": ["skill_context_engineering"]},
+                ],
+            },
+            {
+                "category_id": "engineering_delivery_leadership",
+                "category_label": "Engineering & Delivery Leadership",
+                "competency_bundle_id": "ccb_engineering_leadership",
+                "source_fact_ids": ["reb_early_career_credentials_quantitative_pedigree", "skill_risk_data_aggregation_bcbs239", "skill_risk_enterprise_risk_controls"],
+                "graph_skill_node_ids": ["skill_svp_it_strategy_innovation"],
+                "terms": [
+                    {"text": "C-suite AI strategy and operating cadences", "source_fact_id": "reb_early_career_credentials_quantitative_pedigree", "source_fact_ids": ["reb_early_career_credentials_quantitative_pedigree"]},
+                    {"text": "BCBS 239 metadata standards and lineage", "source_fact_id": "skill_risk_data_aggregation_bcbs239", "source_fact_ids": ["skill_risk_data_aggregation_bcbs239"]},
+                    {"text": "Enterprise risk controls for regulated delivery", "source_fact_id": "skill_risk_enterprise_risk_controls", "source_fact_ids": ["skill_risk_enterprise_risk_controls"]},
+                ],
+            },
+            {
+                "category_id": "llmops_reliability",
+                "category_label": "LLMOps & Reliability",
+                "competency_bundle_id": "ccb_llmops_reliability",
+                "source_fact_ids": ["fact_quant_hpc_001", "reb_early_career_derivatives_greeks_hedging", "skill_llm_judge_packet_design", "skill_confidence_based_escalation"],
+                "graph_skill_node_ids": ["skill_audit_grade_observability", "skill_risk_greek_stress_testing"],
+                "terms": [
+                    {"text": "Multi-Greek derivative stress testing and hedging", "allocation_claim_unit_id": "competencies:skill:01", "source_skill_ids": ["skill_risk_greek_stress_testing"], "source_fact_id": "fact_quant_hpc_001", "source_fact_ids": ["fact_quant_hpc_001"]},
+                    {"text": "Automated AI evaluation and quality assurance", "source_fact_id": "skill_llm_judge_packet_design", "source_fact_ids": ["skill_llm_judge_packet_design"]},
+                    {"text": "Confidence-calibrated escalation thresholds for production reliability", "source_fact_id": "skill_confidence_based_escalation", "source_fact_ids": ["skill_confidence_based_escalation"]},
+                ],
+            },
+            {
+                "category_id": "commercial_operating_impact",
+                "category_label": "Commercial & Operating Impact",
+                "competency_bundle_id": "ccb_platform_productization",
+                "source_fact_ids": ["fact_quant_act_002", "exp_early_career_001", "skill_credit_adjudication_default_risk"],
+                "graph_skill_node_ids": ["skill_agentic_platform_productization", "skill_insurance_liabilities_embedded_options", "skill_capital_pricing_actuarial"],
+                "terms": [
+                    {"text": "Actuarial liability modeling with embedded options", "allocation_claim_unit_id": "competencies:skill:04", "source_skill_ids": ["skill_insurance_liabilities_embedded_options"], "source_fact_id": "fact_quant_act_002", "source_fact_ids": ["fact_quant_act_002"]},
+                    {"text": "Quantitative actuarial pricing and solvency frameworks", "allocation_claim_unit_id": "competencies:skill:07", "source_skill_ids": ["skill_capital_pricing_actuarial"], "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001"]},
+                    {"text": "Credit adjudication and default risk analytics", "source_fact_id": "skill_credit_adjudication_default_risk", "source_fact_ids": ["skill_credit_adjudication_default_risk"]},
+                ],
+            },
+            {
+                "category_id": "cloud_partner_ecosystems",
+                "category_label": "Cloud & Partner Ecosystems",
+                "resume_display_label": "Applied AI Reference Architecture & Enablement",
+                "competency_bundle_id": "ccb_partner_applied_ai_architecture",
+                "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"],
+                "graph_skill_node_ids": ["skill_partner_solution_architecture", "skill_p2_gtm_joint_vendor_roadmaps"],
+                "terms": [
+                    {"text": "Enterprise applied AI reference architectures", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"], "source_skill_ids": ["skill_partner_solution_architecture", "skill_p2_gtm_joint_vendor_roadmaps"]},
+                    {"text": "Reusable AI solution accelerators for business lines", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                    {"text": "Production AI deployment enablement and assurance patterns", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                ],
+            },
+        ]
+    }
+    fixed = preserve_allocated_competency_terms_in_merged(
+        [],
+        p_14dcd8_merged,
+        allowed_fact_ids=allowed_34,
+        allocation_assignments=alloc_8,
+    )
+    stamp_competency_bundle_bindings(fixed["competencies"], packet=packet)
+    stamp_competency_bundle_bindings(fixed["categories"], packet=packet)
+
+    by_bundle = {c["competency_bundle_id"]: c for c in fixed["competencies"]}
+    llmops = by_bundle["ccb_llmops_reliability"]
+    assert all("greek" not in t["text"].lower() for t in llmops["terms"])
+    assert "fact_quant_hpc_001" not in llmops["source_fact_ids"]
+    assert len(llmops["terms"]) >= 3
+
+    quant_cat = by_bundle["ccb_platform_productization"]
+    assert quant_cat["category_label"] == "Commercial & Operating Impact"
+    assert quant_cat["resume_display_label"] == "Actuarial, Quantitative & Risk Analytics"
+    quant_uids = {t.get("allocation_claim_unit_id") for t in quant_cat["terms"]}
+    assert {"competencies:skill:01", "competencies:skill:04", "competencies:skill:07"} <= quant_uids
+
+    eng = by_bundle["ccb_engineering_leadership"]
+    assert all("bcbs" not in t["text"].lower() for t in eng["terms"])
+    assert all(t["source_fact_id"] != "reb_early_career_credentials_quantitative_pedigree" for t in eng["terms"])
+    assert len(eng["terms"]) >= 3
+
+    gov = by_bundle["ccb_runtime_governance"]
+    assert any("bcbs 239" in t["text"].lower() for t in gov["terms"])
+
+    # 4. Zero held C03 or unallowed vendor-roadmap IDs after stamping + judge packet sanitization
+    for cat in fixed["competencies"]:
+        assert not (set(cat.get("graph_skill_node_ids") or []) & HELD_INTERNAL_COMPETENCY_SKILL_IDS)
+        for t in cat.get("terms") or []:
+            assert not (set(t.get("source_skill_ids") or []) & HELD_INTERNAL_COMPETENCY_SKILL_IDS)
+
+    judge_cats = _sanitize_categories_for_judge_packet(
+        fixed["competencies"],
+        allowed_fact_packet={"allowed_fact_ids": sorted(allowed_34 | {"skill_context_engineering", "skill_partner_solution_architecture"})},
+    )
+    judge_by_bundle = {c["competency_bundle_id"]: c for c in judge_cats}
+    assert judge_by_bundle["ccb_platform_productization"]["category_label"] == "Actuarial, Quantitative & Risk Analytics"
+    assert "skill_p2_gtm_joint_vendor_roadmaps" not in judge_by_bundle["ccb_partner_applied_ai_architecture"]["graph_skill_node_ids"]
+    assert "skill:c03:retrieval_quality_guardrails" not in judge_by_bundle["ccb_retrieval_context_engineering"]["graph_skill_node_ids"]
+
+    # 5. X2 approved labels, min items, and 8/8 allocation parity all PASS
+    ok_lbl, err_lbl = check_competencies_approved_category_labels(fixed["competencies"])
+    assert ok_lbl is True, err_lbl
+    ok_min, err_min = check_competencies_min_items_per_category(fixed["competencies"])
+    assert ok_min is True, err_min
+    rec = reconcile_competencies_allocation_claim_units(
+        fixed,
+        selected_plan={"allocation_assignments": alloc_8, "facts": []},
+        allowed_fact_ids=allowed_34,
+    )
+    assert rec["pass"] is True
+    assert rec["matched_claim_unit_count"] == 8
+
+    # 6. PA prompt explicitly forbids opaque internal pipeline jargon and misrouted derivatives/BCBS
+    pa_src = Path(competencies_pa.__file__).read_text(encoding="utf-8")
+    assert "Bounded execution spines" in pa_src
+    assert "Actuarial, Quantitative & Risk Analytics" in pa_src
+    assert "reb_early_career_credentials_quantitative_pedigree" in pa_src
+
+
+
 
 
 
