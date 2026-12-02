@@ -320,6 +320,24 @@ def ibm_narrative_material_fact_ids_for_sentence(
                     "financial institutions",
                     "regulated banking",
                 }
+            elif fid == "bul_ibm_002" and normalized_phrase in {
+                "cloud modernization",
+                "infrastructure modernization",
+                "modernization",
+                "migration",
+                "modernizing",
+                "migrating",
+            }:
+                normalized_family_phrases = {
+                    "cloud modernization",
+                    "aws modernization",
+                    "infrastructure modernization",
+                    "modernization",
+                    "migration",
+                    "modernizing",
+                    "migrating",
+                    "cloud native",
+                }
             elif fid == "bul_ibm_005" and normalized_phrase in {
                 "partnership",
                 "partner",

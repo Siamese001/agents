@@ -273,6 +273,13 @@ _NON_PARTNER_APPLIED_AI_TERMS: tuple[str, ...] = (
     "reusable AI solution accelerators for business lines",
     "production AI deployment enablement and assurance patterns",
 )
+HELD_INTERNAL_COMPETENCY_SKILL_IDS: frozenset[str] = frozenset(
+    {
+        "skill_c03_metric_heterogeneity_selection",
+        "skill_c03_reverse_traversal_receipts",
+        "skill_c03_sibling_skill_rejection_reasoning",
+    }
+)
 
 VISIBLE_GRAPH_TERMS_MIN = 3
 VISIBLE_GRAPH_TERMS_MAX = 3
@@ -917,8 +924,12 @@ def _bundle_allowed_linked_facts(
             "agentic_platforms",
             "runtime_governance",
             "retrieval_context_engineering",
-            "engineering_leadership",
-        } and root_id.startswith(("reb_ey_", "exp_ey_")):
+            "partner_applied_ai_architecture",
+        } and root_id.startswith(
+            ("reb_ey_", "exp_ey_", "reb_early_career_", "exp_early_career_", "fact_quant_", "reb_insurtech_", "exp_insurtech_")
+        ):
+            continue
+        if rec.get("capability_family") == "engineering_leadership" and root_id.startswith(("reb_ey_", "exp_ey_")):
             continue
         _append_allowed_source_fact(out, fact.get("fact_id") or fact.get("role_episode_bundle_id"), allowed=allowed)
         for fid in fact.get("source_fact_ids") or []:
@@ -998,9 +1009,17 @@ def hydrate_competency_bundle_graph_evidence(
         # Replace projection-default facts unless the category already cites this bundle.
         cat["source_fact_ids"] = existing_linked or list(linked_facts)
 
-        skills = [str(s) for s in (rec.get("graph_skill_node_ids") or []) if str(s).strip()]
+        skills = [
+            str(s)
+            for s in (rec.get("graph_skill_node_ids") or [])
+            if str(s).strip() and str(s).strip() not in HELD_INTERNAL_COMPETENCY_SKILL_IDS
+        ]
         if skills:
-            current_skills = [str(s) for s in (cat.get("graph_skill_node_ids") or []) if str(s).strip()]
+            current_skills = [
+                str(s)
+                for s in (cat.get("graph_skill_node_ids") or [])
+                if str(s).strip() and str(s).strip() not in HELD_INTERNAL_COMPETENCY_SKILL_IDS
+            ]
             for sid in skills:
                 if sid not in current_skills:
                     current_skills.append(sid)
@@ -1142,14 +1161,14 @@ def _category_skill_ids(cat: dict[str, Any], rec: dict[str, Any]) -> list[str]:
     out: list[str] = []
     for raw in list(cat.get("graph_skill_node_ids") or []) + list(rec.get("graph_skill_node_ids") or []):
         sid = str(raw).strip()
-        if sid and sid not in out:
+        if sid and sid not in HELD_INTERNAL_COMPETENCY_SKILL_IDS and sid not in out:
             out.append(sid)
     for term in cat.get("terms") or []:
         if not isinstance(term, dict):
             continue
         for raw in list(term.get("source_skill_ids") or []) + list(term.get("graph_skill_node_ids") or []):
             sid = str(raw).strip()
-            if sid and sid not in out:
+            if sid and sid not in HELD_INTERNAL_COMPETENCY_SKILL_IDS and sid not in out:
                 out.append(sid)
     return out
 
@@ -1200,8 +1219,12 @@ def _plan_fact_ids_for_bundle(
             "agentic_platforms",
             "runtime_governance",
             "retrieval_context_engineering",
-            "engineering_leadership",
-        } and root_id.startswith(("reb_ey_", "exp_ey_")):
+            "partner_applied_ai_architecture",
+        } and root_id.startswith(
+            ("reb_ey_", "exp_ey_", "reb_early_career_", "exp_early_career_", "fact_quant_", "reb_insurtech_", "exp_insurtech_")
+        ):
+            continue
+        if rec.get("capability_family") == "engineering_leadership" and root_id.startswith(("reb_ey_", "exp_ey_")):
             continue
         _append(fact.get("fact_id"))
         _append(fact.get("role_episode_bundle_id"))
@@ -1279,8 +1302,12 @@ def _plan_fact_ids_for_bundle(
             "agentic_platforms",
             "runtime_governance",
             "retrieval_context_engineering",
-            "engineering_leadership",
-        } and root_id.startswith(("reb_ey_", "exp_ey_")):
+            "partner_applied_ai_architecture",
+        } and root_id.startswith(
+            ("reb_ey_", "exp_ey_", "reb_early_career_", "exp_early_career_", "fact_quant_", "reb_insurtech_", "exp_insurtech_")
+        ):
+            continue
+        if rec.get("capability_family") == "engineering_leadership" and root_id.startswith(("reb_ey_", "exp_ey_")):
             continue
         fact_text = " ".join(
             str(fact.get(field) or "")
@@ -1409,7 +1436,7 @@ def enrich_competencies_visible_graph_surface(
         return {}
 
     target_profile = str((selected_graph_evidence_plan or {}).get("target_role_profile") or "").strip()
-    if target_profile == "insurance_it_strategy":
+    if target_profile in {"insurance_it_strategy", "insurance_agentic_ai"}:
         active_bundle_order, order_policy = INSURANCE_IT_STRATEGY_COMPETENCIES_BUNDLE_ORDER, "insurance_it_strategy_relevance_first"
     elif target_profile == "svp_agentic_engineering":
         active_bundle_order, order_policy = AGENTIC_ENGINEERING_COMPETENCIES_BUNDLE_ORDER, "svp_agentic_engineering_relevance_first"

@@ -658,7 +658,7 @@ def run_competencies_lane_execution(
                 or (selected_fact_plan.get("target_role_profile") if isinstance(selected_fact_plan, dict) else "")
                 or ""
             ).strip()
-            if _init_prof == "insurance_it_strategy":
+            if _init_prof in {"insurance_it_strategy", "insurance_agentic_ai"}:
                 _init_bundle_order = _INS_ORDER
             elif _init_prof == "svp_agentic_engineering":
                 _init_bundle_order = _AGENTIC_ORDER
@@ -1145,7 +1145,7 @@ def run_competencies_lane_execution(
             or (selected_fact_plan.get("target_role_profile") if isinstance(selected_fact_plan, dict) else "")
             or ""
         ).strip()
-        if _target_prof == "insurance_it_strategy":
+        if _target_prof in {"insurance_it_strategy", "insurance_agentic_ai"}:
             _bundle_order = INSURANCE_IT_STRATEGY_COMPETENCIES_BUNDLE_ORDER
         elif _target_prof == "svp_agentic_engineering":
             _bundle_order = AGENTIC_ENGINEERING_COMPETENCIES_BUNDLE_ORDER
