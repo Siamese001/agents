@@ -323,6 +323,14 @@ def parse_stream(ndjson: str) -> dict[str, Any]:
     return {"init_model": init_model, "tool_calls": [k[1] for k in tools], "result": result}
 
 
+def _is_transient_model_catalog_race(text: str) -> bool:
+    low = str(text or "").lower()
+    return (
+        "invalid model selection" in low
+        or "not recognized as a known model" in low
+    )
+
+
 def run_agy(
     prompt: str,
     *,
@@ -339,37 +347,52 @@ def run_agy(
         raise AgyTransportError(f"prompt too large for argv transport: {len(prompt)} chars")
     binary = (_resolver or resolve_agy_bin)(agy_bin)
     env = {k: v for k, v in os.environ.items() if k not in KEY_ENV_VARS}
-    with tempfile.TemporaryDirectory(prefix="agy_transport_") as tmp:
-        settings = Path(tmp) / "no_tools_settings.json"
-        settings.write_text(json.dumps(NO_TOOLS_SETTINGS), encoding="utf-8")
-        argv = [binary, "-p", prompt, "--model", model, "--output-format", "stream-json", "--settings", str(settings)]
-        norm_effort = str(effort or "").strip().lower()
-        if norm_effort in {"low", "medium", "high", "xhigh", "max"} and not model.endswith(
-            ("-low", "-medium", "-high", "-xhigh", "-max")
-        ):
-            argv += ["--effort", norm_effort]
-        if json_schema is not None:
-            argv += ["--json-schema", json.dumps(json_schema)]
-        try:
-            with _acquire_cli_slot() as queue_wait_s:
-                proc = subprocess.run(
-                    argv,
-                    cwd=tmp,
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    timeout=timeout_s,
-                    check=False,
-                    shell=False,
-                )
-        except subprocess.TimeoutExpired as exc:
-            raise AgyTransportError(f"agy timed out after {timeout_s}s") from exc
-        except OSError as exc:
-            raise AgyTransportError(f"agy failed to start: {exc}") from exc
-        stray = [p.name for p in Path(tmp).iterdir() if p.name != settings.name]
-    parsed = parse_stream(proc.stdout)
-    res = parsed["result"]
+    max_attempts = 3
+    parsed: dict[str, Any] = {}
+    res: dict[str, Any] | None = None
+    proc: subprocess.CompletedProcess[str] | None = None
+    stray: list[str] = []
+    queue_wait_s = 0.0
+    for attempt in range(1, max_attempts + 1):
+        with tempfile.TemporaryDirectory(prefix="agy_transport_") as tmp:
+            settings = Path(tmp) / "no_tools_settings.json"
+            settings.write_text(json.dumps(NO_TOOLS_SETTINGS), encoding="utf-8")
+            argv = [binary, "-p", prompt, "--model", model, "--output-format", "stream-json", "--settings", str(settings)]
+            norm_effort = str(effort or "").strip().lower()
+            if norm_effort in {"low", "medium", "high", "xhigh", "max"} and not model.endswith(
+                ("-low", "-medium", "-high", "-xhigh", "-max")
+            ):
+                argv += ["--effort", norm_effort]
+            if json_schema is not None:
+                argv += ["--json-schema", json.dumps(json_schema)]
+            try:
+                with _acquire_cli_slot() as queue_wait_s:
+                    proc = subprocess.run(
+                        argv,
+                        cwd=tmp,
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        timeout=timeout_s,
+                        check=False,
+                        shell=False,
+                    )
+            except subprocess.TimeoutExpired as exc:
+                raise AgyTransportError(f"agy timed out after {timeout_s}s") from exc
+            except OSError as exc:
+                raise AgyTransportError(f"agy failed to start: {exc}") from exc
+            stray = [p.name for p in Path(tmp).iterdir() if p.name != settings.name]
+        parsed = parse_stream(proc.stdout)
+        res = parsed["result"]
+        if proc.returncode != 0 or res is None:
+            combined_err = f"{proc.stderr} {(res or {}).get('error') or ''}"
+            if attempt < max_attempts and _is_transient_model_catalog_race(combined_err):
+                if not os.environ.get("PYTEST_CURRENT_TEST"):
+                    time.sleep(2.0 * attempt)
+                continue
+        break
+    assert proc is not None
     if proc.returncode != 0 or res is None:
         err_msg = (
             f"agy exit={proc.returncode}, result={'missing' if res is None else res.get('status')}: "

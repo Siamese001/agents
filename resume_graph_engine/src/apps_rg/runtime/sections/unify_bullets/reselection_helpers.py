@@ -26,6 +26,7 @@ from apps_rg.runtime.validators.unify_bullets_x2 import (
 from ._parent import parent_attr
 from .lane_constants import REPO_ROOT, write_json
 from .metric_surfaces import _authoritative_selected_fact_plan
+from .normalization import active_unify_bullet_slot_ids
 from .provider_io import bullets_display_text, enrich_unify_parsed_for_x2
 from .repairs import normalize_unify_parsed_without_ledger_synthesis
 
@@ -80,8 +81,6 @@ def build_unify_reselection_callbacks(
             invalid_reason=new_invalid if new_parse_status != "OK" else None,
             claim_id_prefix="unify_bullets_claim",
         )
-        from apps_rg.runtime.sections.unify_role_episode_evidence import active_unify_bullet_slot_ids
-
         _cov_fn = parent_attr("build_unify_bullets_text_claim_coverage", build_unify_bullets_text_claim_coverage)
         _active_slots = active_unify_bullet_slot_ids(runtime_payload)
         try:

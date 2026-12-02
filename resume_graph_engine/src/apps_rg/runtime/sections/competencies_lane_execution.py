@@ -979,7 +979,7 @@ def run_competencies_lane_execution(
         for f in comp_plan_facts
         if isinstance(f, dict)
     ]
-    comp_target_ids: list[str] = sorted(str(x) for x in allowed_fact_ids if str(x).strip())
+    comp_target_ids: list[str] = []
     rendered_bundle_ids = {
         str(cat.get("competency_bundle_id") or "").strip()
         for cat in competencies
@@ -996,6 +996,9 @@ def run_competencies_lane_execution(
             s = str(sfid or "").strip()
             if s and s not in comp_target_ids:
                 comp_target_ids.append(s)
+    for x in sorted(str(v) for v in allowed_fact_ids if str(v).strip()):
+        if x not in comp_target_ids:
+            comp_target_ids.append(x)
     for bundle in (pp_x2.get("competency_capability_bundles") or []) if isinstance(pp_x2, dict) else []:
         if not isinstance(bundle, dict):
             continue
@@ -1013,7 +1016,7 @@ def run_competencies_lane_execution(
         compact_schema=True,
         include_backing_bundles=True,
         max_backing_bundles_per_id=1,
-        max_total_backing_bundles=4,
+        max_total_backing_bundles=8,
     )
     comp_allowed_fact_packet = {
         "allowed_fact_ids": sorted(
