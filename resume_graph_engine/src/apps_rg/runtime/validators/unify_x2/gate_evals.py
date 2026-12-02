@@ -202,7 +202,7 @@ def _eval_unify_scope_and_leakage(
         coverage_threshold: Any = "active_pool_bullet_ids"
         coverage_msg = "Every output bullet_id and ledger root must be in active proof pool."
     else:
-        required_bullet_ids = set(UNIFY_BULLET_IDS)
+        required_bullet_ids = bound_visible_fact_ids if bound_visible_fact_ids else set(UNIFY_BULLET_IDS)
         coverage_ok = required_bullet_ids <= output_ids and required_bullet_ids <= ledger_roots
         coverage_threshold = sorted(required_bullet_ids)
         coverage_msg = "Every bul_unify_* bullet must appear in output and claim_ledger."

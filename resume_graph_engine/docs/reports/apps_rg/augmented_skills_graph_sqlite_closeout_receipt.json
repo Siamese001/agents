@@ -11,19 +11,19 @@
   ],
   "COMMANDS_RUN": [
     {
-      "command": "/Users/amitayer/Git/agents/.worktrees/feat_ibm_insurance_graph_skills/../../.venv/bin/python /Users/amitayer/Git/agents/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/src/apps_rg/fact_inventory/run_w4_w14_multilane_section_projection.py",
+      "command": "<REPO_ROOT>/.worktrees/feat_ibm_insurance_graph_skills/../../.venv/bin/python <REPO_ROOT>/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/src/apps_rg/fact_inventory/run_w4_w14_multilane_section_projection.py",
       "exit_code": 0,
       "stdout_tail": "",
       "stderr_tail": ""
     },
     {
-      "command": "/Users/amitayer/Git/agents/.worktrees/feat_ibm_insurance_graph_skills/../../.venv/bin/python /Users/amitayer/Git/agents/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/src/apps_rg/fact_inventory/run_w14_senior_role_offline_traversal.py",
+      "command": "<REPO_ROOT>/.worktrees/feat_ibm_insurance_graph_skills/../../.venv/bin/python <REPO_ROOT>/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/src/apps_rg/fact_inventory/run_w14_senior_role_offline_traversal.py",
       "exit_code": 0,
       "stdout_tail": "",
       "stderr_tail": ""
     }
   ],
-  "SQLITE_DB_PATH": "/Users/amitayer/Git/agents/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
+  "SQLITE_DB_PATH": "<REPO_ROOT>/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
   "TABLES_CREATED": [
     "graph_nodes",
     "graph_nodes_fts",
@@ -59,7 +59,7 @@
   "VALIDATION_RESULTS": {
     "status": "PASS",
     "issues": [],
-    "sqlite_db_path": "/Users/amitayer/Git/agents/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
+    "sqlite_db_path": "<REPO_ROOT>/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
     "graph_version": "master_skills_arsenal_graph_v1",
     "graph_hash": "35d82c87805ceb298ccf31b7479bda4f26e2d3ab1f23cd972a275f3ba233572c",
     "c03_sqlite_materializer_code_version": "c03_sqlite_materializer.v20260718.lossless_types_signatures_full_digest",
@@ -94,11 +94,11 @@
   ],
   "NEXT_RECOMMENDED_WAVE": "wire_c03_sqlite_context_into_section_prompt_assembly_read_only",
   "materialization_summary": {
-    "sqlite_db_path": "/Users/amitayer/Git/agents/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
+    "sqlite_db_path": "<REPO_ROOT>/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
     "graph_version": "master_skills_arsenal_graph_v1",
     "graph_hash": "35d82c87805ceb298ccf31b7479bda4f26e2d3ab1f23cd972a275f3ba233572c",
     "materialized_at": "2026-11-11T14:17:21Z",
-    "materialized_from": "/Users/amitayer/Git/agents/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json",
+    "materialized_from": "<REPO_ROOT>/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json",
     "c03_sqlite_materializer_code_version": "c03_sqlite_materializer.v20260718.lossless_types_signatures_full_digest",
     "node_count_json": 376,
     "edge_count_json": 2482,

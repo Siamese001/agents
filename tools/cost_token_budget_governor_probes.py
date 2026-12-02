@@ -200,19 +200,19 @@ def run_pillar_6_live_probes(repo_root: Path, profiles_data: dict[str, Any]) -> 
             receipt={"validation_reason": "RESPONSE_SCHEMA_VALIDATION", "lifecycle": {"response_headers_received": True}},
             cause=ValueError("invalid json"),
         )
-        if not pg._is_retryable_gemini_transport_error(transient_err):
-            gaps.append("_is_retryable_gemini_transport_error rejected transient pre-header timeout")
-        if pg._is_retryable_gemini_transport_error(schema_err):
-            gaps.append("_is_retryable_gemini_transport_error falsely retried non-retryable schema error")
+        if not pg.is_retryable_ide_cli_transport_error(transient_err):
+            gaps.append("is_retryable_ide_cli_transport_error rejected transient pre-header timeout")
+        if pg.is_retryable_ide_cli_transport_error(schema_err):
+            gaps.append("is_retryable_ide_cli_transport_error falsely retried non-retryable schema error")
 
-        delay = pg._gemini_retry_delay_seconds(
+        delay = pg.compute_ide_cli_retry_delay_seconds(
             transport_attempt=2,
             base_seconds=0.5,
             max_seconds=4.0,
             uniform=lambda _a, _b: 0.0,
         )
         if abs(delay - 1.0) > 1e-6:
-            gaps.append(f"_gemini_retry_delay_seconds expected 1.0s on attempt 2, got {delay}")
+            gaps.append(f"compute_ide_cli_retry_delay_seconds expected 1.0s on attempt 2, got {delay}")
 
         # Live zero-provider guard verification across all 6 ZERO_COUNTER_KEYS
         counter_keys = tuple(getattr(zlq, "ZERO_COUNTER_KEYS", ()))

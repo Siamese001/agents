@@ -66,6 +66,7 @@ def test_e2e_json_success_flow(tmp_path: Path, capsys: pytest.CaptureFixture):
     args = parser.parse_args([
         "e2e",
         "--demo",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])
@@ -118,6 +119,7 @@ def test_e2e_json_blocked_flow(tmp_path: Path, capsys: pytest.CaptureFixture):
     args = parser.parse_args([
         "e2e",
         "--demo",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])
@@ -192,6 +194,7 @@ def test_e2e_json_resume_skipped_flow(tmp_path: Path, capsys: pytest.CaptureFixt
     args = parser.parse_args([
         "e2e",
         "--skip-resume",
+        "--no-research",
         "--demo",
         "--artifact-dir", str(tmp_path),
         "--json",
@@ -245,6 +248,7 @@ def test_e2e_json_child_output_isolation_strict(tmp_path: Path, capsys: pytest.C
     args = parser.parse_args([
         "e2e",
         "--demo",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])

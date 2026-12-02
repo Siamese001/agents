@@ -478,12 +478,13 @@ def build_metric_outcome_stories(
     return units
 
 
+BGE_M3_EMBEDDING_DIM = 1024
 _PACKED_BGE_M3_CACHE: dict[tuple[str, str], tuple[str, bytes]] = {}
 
 
 def _pack_normalized_float32_vector(values: Sequence[float]) -> tuple[str, bytes]:
     """Pack a 1024-dim float vector as exact L2-normalized little-endian float32 bytes (4096B)."""
-    if len(values) != 1024:
+    if len(values) != BGE_M3_EMBEDDING_DIM:
         raise ValueError(f"Expected 1024-dim vector, observed {len(values)}")
     norm = math.sqrt(sum(float(x) * float(x) for x in values)) or 1.0
     packed = struct.pack("<1024f", *(float(x) / norm for x in values))
@@ -498,10 +499,10 @@ def _encode_unit_vector_1024(unit_id: str, text_sha256: str) -> tuple[str, bytes
     """Fallback deterministic 1024-dim L2-normalized float32 vector when local BGE-M3 weights are absent."""
     raw_floats: list[float] = []
     block_idx = 0
-    while len(raw_floats) < 1024:
+    while len(raw_floats) < BGE_M3_EMBEDDING_DIM:
         digest = hashlib.sha256(f"{unit_id}:{text_sha256}:{block_idx}".encode()).digest()
         for offset in range(0, 32, 2):
-            if len(raw_floats) >= 1024:
+            if len(raw_floats) >= BGE_M3_EMBEDDING_DIM:
                 break
             uint16_val = int.from_bytes(digest[offset : offset + 2], "little")
             raw_floats.append((uint16_val / 65535.0) - 0.1)

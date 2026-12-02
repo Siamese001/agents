@@ -42,6 +42,9 @@ EXPECTED_LANES: tuple[str, ...] = (
     "unify_bullets",
     "unify_narrative",
 )
+W5_GENERATED_LANE_COUNT = 11
+W5_RESEARCH_EVENT_COUNT = 17
+W5_CANONICAL_STAGE_COUNT = 21
 
 EXPECTED_STAGE_IDS: tuple[str, ...] = (
     "FRESH_PREFLIGHT",
@@ -705,7 +708,7 @@ def _verify_historical_model_routes(
         "token_accounting_outcome_exact": inventory.get("token_accounting_outcome")
         == "FALSE_FAILURE_TOTAL_VS_OUTPUT",
         "artifact_count_exact": inventory.get("artifact_count") == 56,
-        "research_counts_exact": research.get("usage_event_count") == len(events) == 17
+        "research_counts_exact": research.get("usage_event_count") == len(events) == W5_RESEARCH_EVENT_COUNT
         and research.get("usage_event_model_counts")
         == event_model_counts
         == _RESEARCH_EXP.get("event_model_counts", {})
@@ -720,7 +723,7 @@ def _verify_historical_model_routes(
         "research_success_attempts_exact": research.get("successful_attempts")
         == successful_attempts,
         "lane_rows_exact": lane_rows_match,
-        "lane_counts_exact": generation.get("lane_count") == len(lanes) == 11
+        "lane_counts_exact": generation.get("lane_count") == len(lanes) == W5_GENERATED_LANE_COUNT
         and lane_ids == set(EXPECTED_LANES),
         "model_failure_counts_exact": generation.get("target_claude_lane_count")
         == target_claude_count

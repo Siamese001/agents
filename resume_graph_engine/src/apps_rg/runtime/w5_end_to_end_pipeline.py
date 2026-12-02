@@ -303,8 +303,10 @@ def _saved_judge_inventory(source: Path) -> dict[str, Any]:
     claude_results = [
         row for row in results if "claude" in str(row["model_actual"]).lower()
     ]
+    from apps_rg.runtime.zero_llm_qualification import W5_CANONICAL_STAGE_COUNT
+
     checks = {
-        "canonical_result_count_exact": len(results) == 21,
+        "canonical_result_count_exact": len(results) == W5_CANONICAL_STAGE_COUNT,
         "all_results_model_backed_pass": all(
             row["pass"] is True
             and row["evaluator_mode"] == "MODEL_BACKED"
@@ -479,8 +481,10 @@ def _historical_model_route_inventory(source: Path) -> dict[str, Any]:
             }
         )
 
+    from apps_rg.runtime.zero_llm_qualification import W5_RESEARCH_EVENT_COUNT
+
     checks = {
-        "apps_research_event_count_exact": len(events) == 17,
+        "apps_research_event_count_exact": len(events) == W5_RESEARCH_EVENT_COUNT,
         "apps_research_event_models_exact": event_model_counts
         == _RESEARCH_EXP.get("event_model_counts", {}),
         "apps_research_event_providers_exact": event_provider_counts
@@ -646,8 +650,10 @@ def _stage_contract_inventory(
                 "evidence_bindings": bindings,
             }
         )
+    from apps_rg.runtime.zero_llm_qualification import W5_CANONICAL_STAGE_COUNT
+
     checks = {
-        "entry_count_exact": len(entries) == len(EXPECTED_STAGE_IDS) == 21,
+        "entry_count_exact": len(entries) == len(EXPECTED_STAGE_IDS) == W5_CANONICAL_STAGE_COUNT,
         "stage_sequence_exact": [row["stage_id"] for row in entries]
         == list(EXPECTED_STAGE_IDS),
         "sequence_numbers_exact": [row["sequence"] for row in entries]

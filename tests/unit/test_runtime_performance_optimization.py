@@ -16,9 +16,6 @@ import time
 from pathlib import Path
 import pytest
 
-from agents.context.provenance import ContextSnapshot
-from agents.gateway.contracts import CapabilityRequest, CapabilityResponse, ModelTier
-from agents.gateway.model_gateway import ModelCapabilityGateway
 from agents.observability.events import AgentEventEnvelope, AgentEventType
 from agents.orchestration.state_contracts import (
     RecoveryBudget,
@@ -192,77 +189,6 @@ def test_sqlite_event_store_append_many_atomic_transaction(tmp_path: Path) -> No
 
 
 # ---------------------------------------------------------------------------
-# Wave 3: Capability Gateway Batch & Async Dispatch
-# ---------------------------------------------------------------------------
-
-def test_capability_gateway_execute_batch() -> None:
-    """Verify execute_batch runs multiple requests concurrently and preserves ordering."""
-    gateway = ModelCapabilityGateway()
-
-    # Register a simulated adapter with a tiny simulated latency
-    def delayed_adapter(req: CapabilityRequest) -> CapabilityResponse:
-        time.sleep(0.01)
-        return CapabilityResponse(
-            content=f"Response for {req.capability_name}",
-            provider="test",
-            model_id="test-model",
-            status="SUCCESS",
-        )
-
-    gateway.register_adapter("cap_a", delayed_adapter)
-    gateway.register_adapter("cap_b", delayed_adapter)
-    gateway.register_adapter("cap_c", delayed_adapter)
-
-    snapshot = ContextSnapshot(snapshot_id="snap_batch", items=(), max_token_budget=1000)
-    requests = [
-        CapabilityRequest(capability_name="cap_a", prompt_snapshot=snapshot),
-        CapabilityRequest(capability_name="cap_b", prompt_snapshot=snapshot),
-        CapabilityRequest(capability_name="cap_c", prompt_snapshot=snapshot),
-    ]
-
-    t0 = time.perf_counter()
-    responses = gateway.execute_batch(requests, max_workers=3, batch_id="batch_perf_123")
-    elapsed = time.perf_counter() - t0
-
-    assert len(responses) == 3
-    assert responses[0].content == "Response for cap_a"
-    assert responses[1].content == "Response for cap_b"
-    assert responses[2].content == "Response for cap_c"
-    assert responses[0].batch_id == "batch_perf_123"
-    assert responses[1].batch_id == "batch_perf_123"
-    assert responses[2].batch_id == "batch_perf_123"
-    # Concurrent execution of 3 x 10ms tasks should finish in ~10-25ms, not 30ms+
-    assert elapsed < 0.15
-
-
-def test_capability_gateway_async_execute() -> None:
-    """Verify async_execute runs non-blockingly inside an asyncio event loop via registered adapter."""
-    gateway = ModelCapabilityGateway()
-    gateway.register_adapter(
-        "async_test",
-        lambda req: CapabilityResponse(
-            content=f"Async result for {req.capability_name}",
-            provider="test_async",
-            model_id="test-async-v1",
-            status="SUCCESS",
-        ),
-    )
-    snapshot = ContextSnapshot(snapshot_id="snap_async", items=(), max_token_budget=1000)
-    req = CapabilityRequest(
-        capability_name="async_test",
-        prompt_snapshot=snapshot,
-        correlation_id="corr_async_456",
-    )
-
-    async def _runner() -> CapabilityResponse:
-        return await gateway.async_execute(req)
-
-    response = asyncio.run(_runner())
-    assert response.status == "SUCCESS"
-    assert response.correlation_id == "corr_async_456"
-    assert "Async result for async_test" in response.content
-
-
 # ---------------------------------------------------------------------------
 # Wave 4: Pre-Commit Gate Accelerated Performance Bounds
 # ---------------------------------------------------------------------------
@@ -271,7 +197,7 @@ def test_precommit_gate_performance_on_explicit_files() -> None:
     """Verify pre-commit quality gate executes on explicit files in under 0.5s."""
     sample_files = [
         REPO_ROOT / "agents" / "cli.py",
-        REPO_ROOT / "agents" / "gateway" / "model_gateway.py",
+        REPO_ROOT / "agents" / "orchestration" / "engine.py",
         REPO_ROOT / "tools" / "verify_commit.py",
     ]
     t0 = time.perf_counter()

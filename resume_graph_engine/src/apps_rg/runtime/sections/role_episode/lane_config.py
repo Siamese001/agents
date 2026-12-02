@@ -142,6 +142,94 @@ _ROLE_LANES: dict[str, RoleEpisodeLaneConfig] = {
 }
 
 
+def resolve_role_episode_allocated_bullet_ids(
+    cfg: RoleEpisodeLaneConfig,
+    *,
+    facts: list[dict[str, Any]] | None = None,
+    selected_fact_plan: dict[str, Any] | None = None,
+    allowed: list[str] | None = None,
+) -> tuple[str, ...]:
+    """Return ordered allocated ``{bullet_prefix}_NNN`` slot IDs from frozen plan/facts."""
+    prefix = f"{cfg.bullet_prefix}_"
+    found: list[str] = []
+    if isinstance(selected_fact_plan, dict):
+        for row in selected_fact_plan.get("allocation_assignments") or ():
+            if not isinstance(row, dict):
+                continue
+            row_sec = str(row.get("section_id") or "").strip()
+            if row_sec and row_sec != cfg.section_id:
+                continue
+            cuid = str(row.get("claim_unit_id") or "").strip()
+            slot = cuid.rsplit(":", 1)[-1] if ":" in cuid else cuid
+            if slot.startswith(prefix) and slot not in found:
+                found.append(slot)
+    fact_rows = facts if facts is not None else (
+        selected_fact_plan.get("facts") if isinstance(selected_fact_plan, dict) else None
+    )
+    if not found and isinstance(fact_rows, list):
+        for fact in fact_rows:
+            if not isinstance(fact, dict):
+                continue
+            fid = str(fact.get("fact_id") or "").strip()
+            if fid.startswith(prefix) and fid not in found:
+                found.append(fid)
+    if not found and allowed:
+        for raw in allowed:
+            fid = str(raw or "").strip()
+            if fid.startswith(prefix) and "_metric_" not in fid and fid not in found:
+                found.append(fid)
+    return tuple(found)
+
+
+def resolve_role_episode_expected_bullet_count(
+    cfg: RoleEpisodeLaneConfig,
+    *,
+    facts: list[dict[str, Any]] | None = None,
+    selected_fact_plan: dict[str, Any] | None = None,
+    allowed: list[str] | None = None,
+    fallback: int | None = None,
+) -> int:
+    """Resolve dynamic target bullet count from frozen allocation/facts before static fallback."""
+    from apps_rg.runtime.reasoning.employment_bullet_pool import FINAL_BULLET_COUNT
+
+    if isinstance(selected_fact_plan, dict):
+        assignments = selected_fact_plan.get("allocation_assignments")
+        if isinstance(assignments, list):
+            section_rows = [
+                row
+                for row in assignments
+                if isinstance(row, dict)
+                and str(row.get("section_id") or "").strip() in ("", cfg.section_id)
+            ]
+            if section_rows:
+                return len(section_rows)
+            if (
+                cfg.section_id in ("ey_bullets", "early_career_bullets")
+                and not (facts or selected_fact_plan.get("facts"))
+            ):
+                return 0
+    allocated_ids = resolve_role_episode_allocated_bullet_ids(
+        cfg,
+        facts=facts,
+        selected_fact_plan=selected_fact_plan,
+        allowed=allowed,
+    )
+    if allocated_ids:
+        return len(allocated_ids)
+    if isinstance(selected_fact_plan, dict):
+        budget = selected_fact_plan.get("slot_budget_profile")
+        if isinstance(budget, dict) and isinstance(budget.get(cfg.section_id), int):
+            return int(budget[cfg.section_id])
+    fact_rows = facts if facts is not None else (
+        selected_fact_plan.get("facts") if isinstance(selected_fact_plan, dict) else None
+    )
+    if isinstance(fact_rows, list) and 1 <= len(fact_rows) <= 4:
+        return len(fact_rows)
+    if fallback is not None:
+        return int(fallback)
+    return int(FINAL_BULLET_COUNT.get(cfg.section_id, ROLE_EPISODE_FINAL_BULLET_COUNT))
+
+
 def _max_output_tokens_for_lane(cfg: RoleEpisodeLaneConfig) -> int:
     return int(ROLE_EPISODE_MAX_OUTPUT_TOKENS_BY_SECTION.get(cfg.section_id, MAX_OUTPUT_TOKENS))
 

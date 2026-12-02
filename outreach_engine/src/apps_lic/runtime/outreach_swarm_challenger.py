@@ -14,6 +14,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Sequence
 
+from apps_lic.domain.validators import OUTREACH_BRIEF_SNIPPET_MAX_CHARS
 from apps_lic.runtime.spine_contracts import (
     ExecutionMode,
     SpineStageId,
@@ -132,7 +133,7 @@ class ValuePropositionDrafter:
                 )
             elif "trim length" in d.lower():
                 words = current.split()
-                if len(words) > 150:
+                if len(words) > OUTREACH_BRIEF_SNIPPET_MAX_CHARS:
                     current = " ".join(words[:140]) + "."
 
         return re.sub(r"\s+", " ", current).strip()

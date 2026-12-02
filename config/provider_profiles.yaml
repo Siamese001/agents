@@ -22,7 +22,7 @@ wave10a_policy:
   default_provider: external_claude
   external_default_status: claude_default_for_apps_rg_e2e
 
-ide_argon4_routing_policy:
+ide_carbon4_routing_policy:
   interactive_ide_enabled: true
   antigravity_sdk_config_adapter: infrastructure.sdks_mcps.client_wrappers.load_agent_config_from_profile
   marginal_api_cost_per_mtok_usd: 0.0
@@ -52,7 +52,7 @@ ide_argon4_routing_policy:
   external_api_retained_only_for:
     - headless_unattended_batch_ci
     - cross_family_x1d_dual_provider_proof_judging
-  frontier_external_retention_defense: "Headless external generation retains claude-sonnet-5 (low effort) and gpt-5.6-luna (low effort) because strict ALLOWED_SOURCE_FACT_IDS and 6-sentence SRFS_FIVE_PART_EXEC_ARCH_V1 schemas cause 3x-4x retry cascades on smaller external models; interactive IDE execution routes through Argon 4 High/Medium at $0.00 marginal API cost with full thinking separation and identical deterministic validators."
+  frontier_external_retention_defense: "Headless external generation retains claude-sonnet-5 (low effort) and gpt-5.6-luna (low effort) because strict ALLOWED_SOURCE_FACT_IDS and 6-sentence SRFS_FIVE_PART_EXEC_ARCH_V1 schemas cause 3x-4x retry cascades on smaller external models; interactive IDE execution routes through Carbon 4 High/Medium at $0.00 marginal API cost with full thinking separation and identical deterministic validators."
   executive_summary_synthesis_calibration:
     prompt_assembler_ref: apps_rg/runtime/sections/executive_summary_pa.py#compile_executive_summary_prompt
     template_ref: apps_rg/prompt_assembly/templates/executive_summary.generate_scratch_v1.yaml
@@ -211,10 +211,10 @@ profiles:
 # the SSOT is unreadable or incomplete.
 judge_models:
   enhanced:
-    gemini_pro: gemini-4-argon-high
+    gemini_pro: gemini-4-carbon-high
     openai_chatgpt: gpt-5.6-luna
   standard:
-    gemini_pro: gemini-4-argon-medium
+    gemini_pro: gemini-4-carbon-medium
     openai_chatgpt: gpt-5.6-luna
 
 # IDE CLI transport: the headless Antigravity CLI (`agy -p`), signed-in session, no API keys.
@@ -224,25 +224,25 @@ judge_models:
 ide_cli_judging:
   transport: ide_cli
   cli_env_var: AGY_CLI_BIN
-  # Slot one keeps the judge_models Argon pin for provider key gemini_pro. Slot two (provider key openai_chatgpt)
-  # resolves to a distinct IDE model pin that never equals the lane's writer or Slot one's Argon pin.
+  # Slot one keeps the judge_models Carbon pin for provider key gemini_pro. Slot two (provider key openai_chatgpt)
+  # resolves to a distinct IDE model pin that never equals the lane's writer or Slot one's Carbon pin.
   second_judge_by_writer_maker:
-    anthropic: gpt-oss-120b-medium
+    anthropic: gemini-4-hydrogen-medium
     openai: gemini-4-neon-medium
-    google: gpt-oss-120b-medium
+    google: gemini-4-hydrogen-medium
   quota_backup_second_judge_by_writer_maker:
     anthropic:
       - gemini-4-neon-medium
       - gemini-3.8-flash-high
     openai:
-      - gpt-oss-120b-medium
+      - gemini-4-hydrogen-medium
       - gemini-3.8-flash-high
     google:
       - gemini-4-neon-high
       - gemini-3.8-flash-high
   quota_backup_first_judge_by_tier:
     enhanced:
-      - gemini-4-argon-medium
+      - gemini-4-carbon-medium
       - gemini-4-neon-high
     standard:
       - gemini-4-neon-medium
@@ -259,14 +259,14 @@ ide_cli_generation:
     - gemini-4-neon-high
     - gemini-4-neon-medium
     - gemini-3.8-flash-medium
-    - gpt-oss-120b-medium
+    - gemini-4-hydrogen-medium
   model_map:
     claude-sonnet-5-5-high: gemini-4-neon-medium
     claude-sonnet-5-5-medium: gemini-4-neon-medium
   quota_backup_models:
     - claude-sonnet-5-5-medium
     - gemini-3.8-flash-medium
-    - gpt-oss-120b-medium
+    - gemini-4-hydrogen-medium
 
 judge_model_governance:
   owner: apps_rg.section_proof_judges
@@ -340,8 +340,10 @@ runtime_limits:
     timeout_seconds: 90
     total_budget_seconds: 150
   section_dispatch:
-    lane_timeout_seconds: 240
-    run_timeout_seconds: 480
+    lane_timeout_seconds: 480
+    run_timeout_seconds: 1200
+    patch_run_timeout_seconds: 900
+    patch_lane_timeout_seconds: 480
   # W1 external-model spend guard.  This is a conservative reservation of
 
   # estimated input plus requested maximum output, not a truncation policy.

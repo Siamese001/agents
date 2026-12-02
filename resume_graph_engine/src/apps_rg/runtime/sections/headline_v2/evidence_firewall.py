@@ -194,8 +194,72 @@ def snapshot_raw_jd_alignment(parsed: dict[str, Any]) -> None:
     if isinstance(jd0 := parsed.get("jd_alignment"), dict):
         parsed["raw_jd_alignment"] = json.loads(json.dumps(jd0))
 
-def build_headline_allowed_fact_packet(*, selected_fact_plan: dict[str, Any], proof_pool_ref: str, proof_pool_digest: str) -> list[dict[str, Any]]:
-    packet = [dict(row) for row in list(selected_fact_plan.get("facts") or []) if isinstance(row, dict)]
+def build_headline_allowed_fact_packet(
+    *,
+    selected_fact_plan: dict[str, Any],
+    proof_pool_ref: str,
+    proof_pool_digest: str,
+    allowed_fact_ids: set[str] | list[str] | None = None,
+    proof_pool_metadata: Mapping[str, Any] | None = None,
+    repo_root: Path | None = None,
+) -> list[dict[str, Any]]:
+    from apps_rg.runtime.c0.c0_fact_anchor import hydrate_judge_allowed_fact_packet_rows
+
+    existing = [dict(row) for row in list(selected_fact_plan.get("facts") or []) if isinstance(row, dict)]
+    target_ids: list[str] = []
+
+    def _add_id(raw: Any) -> None:
+        val = str(raw or "").strip()
+        if val and val not in target_ids:
+            target_ids.append(val)
+
+    for fid in sorted(str(x) for x in (allowed_fact_ids or []) if str(x).strip()):
+        _add_id(fid)
+
+    employer_roots = selected_fact_plan.get("selected_employer_roots")
+    if isinstance(employer_roots, Mapping):
+        for root_list in employer_roots.values():
+            if isinstance(root_list, list):
+                for rid in root_list:
+                    _add_id(rid)
+
+    req_cov = selected_fact_plan.get("requirement_coverage")
+    if isinstance(req_cov, Mapping):
+        for rid in req_cov.get("selected_root_ids") or []:
+            _add_id(rid)
+
+    pos_bundles = (
+        proof_pool_metadata.get("headline_positioning_bundles")
+        if isinstance(proof_pool_metadata, Mapping)
+        else None
+    )
+    if isinstance(pos_bundles, list):
+        for bundle in pos_bundles:
+            if not isinstance(bundle, Mapping):
+                continue
+            for fid in bundle.get("linked_source_fact_ids") or []:
+                _add_id(fid)
+
+    # Always include the candidate's verified current executive role headers backing the headline prefix.
+    for emp_id in ("exp_slalom_001", "exp_unify_001"):
+        _add_id(emp_id)
+
+    packet = hydrate_judge_allowed_fact_packet_rows(
+        existing_facts=existing,
+        target_ids=target_ids,
+        repo_root=repo_root or REPO_ROOT,
+        compact_schema=False,
+        include_backing_bundles=True,
+        max_backing_bundles_per_id=1,
+        max_total_backing_bundles=4,
+    )
     if proof_pool_ref:
-        packet.append({"fact_id": "__proof_pool_anchor__", "kind": "proof_pool_anchor", "proof_pool_ref": proof_pool_ref.replace("\\", "/"), "proof_pool_digest": proof_pool_digest})
+        packet.append(
+            {
+                "fact_id": "__proof_pool_anchor__",
+                "kind": "proof_pool_anchor",
+                "proof_pool_ref": proof_pool_ref.replace("\\", "/"),
+                "proof_pool_digest": proof_pool_digest,
+            }
+        )
     return packet

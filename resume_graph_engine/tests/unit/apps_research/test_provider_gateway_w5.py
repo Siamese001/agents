@@ -1,485 +1,211 @@
+"""Keyless Antigravity IDE CLI provider gateway tests for apps_research."""
+
 from __future__ import annotations
 
 import ast
-import io
 import json
-import socket
-import types
-import urllib.error
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from apps_model_telemetry.external_model_usage import (
-    LEDGER_FILENAME,
-    external_model_usage_scope,
-)
 from apps_research.config.model_pins import (
     apps_rg_handoff_judge_pin,
     company_brief_generation_pin,
 )
+from apps_research.integrations import ide_cli_research_gateway as gateway
 from apps_research.integrations.provider_gateway import (
+    GATEWAY_ID,
+    PROVIDER_RECEIPT_SCHEMA,
     AppsResearchProviderGatewayError,
-    invoke_gemini_handoff_judge,
-    invoke_openai_company_brief,
+    invoke_ide_cli_company_brief,
+    invoke_ide_cli_judge,
+    redact_sensitive_mapping,
+)
+from infrastructure.sdks_mcps.agy_cli_transport import (
+    AgyQuotaExhaustedError,
+    clear_agy_quota_cooldowns,
 )
 
 
-def _ledger(root: Path) -> list[dict]:
-    return [
-        json.loads(line)
-        for line in (root / LEDGER_FILENAME).read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-
-
-def _openai_client(*, model: str, choices: list, usage: dict | None = None):
-    response = types.SimpleNamespace(
-        id="openai-response-w5",
-        model=model,
-        choices=choices,
-        usage=usage,
-    )
-
-    class _Completions:
-        def create(self, **_kwargs):
-            return response
-
-    return types.SimpleNamespace(
-        chat=types.SimpleNamespace(completions=_Completions())
-    )
-
-
-def _choice(text: str):
-    return types.SimpleNamespace(message=types.SimpleNamespace(content=text))
-
-
-def test_openai_success_is_written_only_after_all_validations(tmp_path: Path) -> None:
+def test_invoke_ide_cli_company_brief_seals_receipt_and_ledger(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    clear_agy_quota_cooldowns()
     pin = company_brief_generation_pin()
-    with external_model_usage_scope(
-        artifact_dir=tmp_path,
-        run_id="run-w5",
-        trace_id="trace-w5",
-        app_id="apps_research",
-        stage="L2.apps_research_company_brief",
-    ):
-        result = invoke_openai_company_brief(
-            messages=[{"role": "user", "content": "digest-only fixture"}],
-            max_completion_tokens=100,
-            application_validator=json.loads,
-            client_factory=lambda: _openai_client(
-                model=pin.model,
-                choices=[_choice('{"ok": true}')],
-                usage={"input_tokens": 5, "output_tokens": 3, "total_tokens": 8},
+    calls: list[dict[str, object]] = []
+
+    def _fake_agy(prompt: str, *, model: str, json_schema=None, effort=None, timeout_s=None):
+        calls.append({"prompt": prompt, "model": model, "effort": effort, "timeout_s": timeout_s})
+        return SimpleNamespace(
+            model_requested=model,
+            model_reported=pin.model,
+            status="SUCCESS",
+            response='{"company_archetype": "platform"}',
+            structured_output={"company_archetype": "platform"},
+            usage={"prompt_tokens": 110, "completion_tokens": 45, "total_tokens": 155},
+            conversation_id="conv-brief-1",
+            duration_seconds=0.8,
+        )
+
+    ledger = tmp_path / "usage.jsonl"
+    result = invoke_ide_cli_company_brief(
+        messages=[
+            {"role": "system", "content": "System instructions"},
+            {"role": "user", "content": "Synthesize Acme"},
+        ],
+        run_id="run-1",
+        trace_id="trace-1",
+        json_mode=True,
+        ledger_path=ledger,
+        agy_runner=_fake_agy,
+    )
+
+    assert len(calls) == 1
+    assert calls[0]["model"] == pin.model
+    assert calls[0]["effort"] == pin.reasoning_effort
+    assert result.receipt["schema_version"] == PROVIDER_RECEIPT_SCHEMA
+    assert result.receipt["gateway_id"] == GATEWAY_ID
+    assert result.receipt["provider"] == "ide_cli"
+    assert result.receipt["observed_model"] == pin.model
+    assert result.receipt["lifecycle"]["ide_cli_invoked"] is True
+    assert result.receipt["lifecycle"]["sdk_response_returned"] is False
+    assert result.receipt["overall_success"] is True
+    assert result.parsed == {"company_archetype": "platform"}
+    rows = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(rows) == 1
+    assert rows[0]["total_tokens"] == 155
+    assert "Synthesize Acme" not in json.dumps(rows[0])
+
+
+def test_invoke_ide_cli_judge_fails_closed_on_timeout_empty_and_pin_mismatch() -> None:
+    clear_agy_quota_cooldowns()
+    judge_pin = apps_rg_handoff_judge_pin()
+
+    with pytest.raises(AppsResearchProviderGatewayError) as timeout_exc:
+        invoke_ide_cli_judge(
+            prompt="Evaluate brief",
+            run_id="r1",
+            trace_id="t1",
+            agy_runner=lambda *_a, **_k: (_ for _ in ()).throw(TimeoutError("hung subprocess")),
+        )
+    assert timeout_exc.value.receipt["terminal_status"] == "TRANSPORT_TIMEOUT"
+
+    with pytest.raises(AppsResearchProviderGatewayError) as mismatch_exc:
+        invoke_ide_cli_judge(
+            prompt="Evaluate brief",
+            run_id="r2",
+            trace_id="t2",
+            agy_runner=lambda _p, **k: SimpleNamespace(
+                model_reported="unexpected-model",
+                response='{"verdict": "PASS"}',
+                structured_output=None,
+                usage={"total_tokens": 10},
+                conversation_id="c1",
             ),
         )
+    assert mismatch_exc.value.receipt["terminal_status"] == "MODEL_PIN_MISMATCH"
 
-    assert result.output == {"ok": True}
-    assert result.receipt["overall_success"] is True
-    assert result.receipt["model_pin_valid"] is True
-    terminal = [row for row in _ledger(tmp_path) if row.get("gateway_id")]
-    assert len(terminal) == 1
-    assert terminal[0]["outcome"] == "SUCCESS"
-    assert terminal[0]["overall_success"] is True
+    with pytest.raises(AppsResearchProviderGatewayError) as empty_exc:
+        invoke_ide_cli_judge(
+            prompt="Evaluate brief",
+            run_id="r3",
+            trace_id="t3",
+            agy_runner=lambda _p, **k: SimpleNamespace(
+                model_reported=judge_pin.model,
+                response="   ",
+                structured_output=None,
+                usage={"total_tokens": 10},
+                conversation_id="c2",
+            ),
+        )
+    assert empty_exc.value.receipt["terminal_status"] == "EMPTY_RESPONSE"
 
 
-@pytest.mark.parametrize(
-    ("observed_model", "choices", "validator", "reason", "schema", "pin_valid", "app_valid"),
-    [
-        ("PIN", [], lambda text: text, "RESPONSE_SCHEMA_VALIDATION", False, False, False),
-        ("wrong-model", [_choice("valid")], lambda text: text, "MODEL_PIN_VALIDATION", True, False, False),
-        ("PIN", [_choice("not-json")], json.loads, "APPLICATION_OUTPUT_VALIDATION", True, True, False),
-    ],
-)
-def test_openai_invalid_response_never_writes_success(
-    tmp_path: Path,
-    observed_model: str,
-    choices: list,
-    validator,
-    reason: str,
-    schema: bool,
-    pin_valid: bool,
-    app_valid: bool,
-) -> None:
+def test_quota_exhaustion_fails_over_once_and_blocks_double_cooldown() -> None:
+    clear_agy_quota_cooldowns()
     pin = company_brief_generation_pin()
-    resolved_model = pin.model if observed_model == "PIN" else observed_model
-    with external_model_usage_scope(
-        artifact_dir=tmp_path,
-        run_id="run-w5-fail",
-        trace_id="trace-w5-fail",
-        app_id="apps_research",
-        stage="L2.apps_research_company_brief",
-    ):
-        with pytest.raises(AppsResearchProviderGatewayError) as raised:
-            invoke_openai_company_brief(
-                messages=[{"role": "user", "content": "digest-only fixture"}],
-                max_completion_tokens=100,
-                application_validator=validator,
-                client_factory=lambda: _openai_client(
-                    model=resolved_model,
-                    choices=choices,
-                ),
-            )
+    attempted: list[str] = []
 
-    receipt = raised.value.receipt
-    assert receipt["validation_reason"] == reason
-    assert receipt["transport_response_received"] is True
-    assert receipt["response_schema_valid"] is schema
-    assert receipt["model_pin_valid"] is pin_valid
-    assert receipt["application_output_valid"] is app_valid
-    assert receipt["overall_success"] is False
-    terminal = [row for row in _ledger(tmp_path) if row.get("gateway_id")]
-    assert len(terminal) == 1
-    assert terminal[0]["outcome"] != "SUCCESS"
-    assert terminal[0]["overall_success"] is False
+    def _failover_runner(_prompt: str, *, model: str, **_kwargs):
+        attempted.append(model)
+        if model == pin.model:
+            raise AgyQuotaExhaustedError("429 quota exhausted on primary")
+        return SimpleNamespace(
+            model_reported=model,
+            response="Grounded failover output",
+            structured_output=None,
+            usage={"prompt_tokens": 20, "completion_tokens": 15, "total_tokens": 35},
+            conversation_id="conv-failover",
+        )
+
+    res = invoke_ide_cli_company_brief(
+        prompt="Generate brief",
+        run_id="r-failover",
+        trace_id="t-failover",
+        agy_runner=_failover_runner,
+    )
+    assert attempted == [pin.model, pin.quota_failover_model]
+    assert res.model == pin.quota_failover_model
+    assert res.receipt["terminal_status"] == "SUCCESS"
+
+    clear_agy_quota_cooldowns()
+    with pytest.raises(AppsResearchProviderGatewayError) as both_exhausted:
+        invoke_ide_cli_company_brief(
+            prompt="Generate brief",
+            run_id="r-exhausted",
+            trace_id="t-exhausted",
+            agy_runner=lambda *_a, **_k: (_ for _ in ()).throw(
+                AgyQuotaExhaustedError("rate limit exceeded")
+            ),
+        )
+    assert both_exhausted.value.receipt["terminal_status"] == "QUOTA_EXHAUSTED"
+    clear_agy_quota_cooldowns()
 
 
-def test_gemini_invalid_application_output_never_writes_success(tmp_path: Path) -> None:
-    pin = apps_rg_handoff_judge_pin()
-    raw = {
-        "responseId": "gemini-response-w5",
-        "modelVersion": pin.model,
-        "usageMetadata": {"promptTokenCount": 4, "candidatesTokenCount": 1},
-        "candidates": [],
+def test_unavailable_ide_cli_fails_closed_without_fake_bypass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clear_agy_quota_cooldowns()
+    monkeypatch.setattr(gateway, "ide_cli_ready", lambda **_kwargs: (False, "agy binary not found"))
+    with pytest.raises(AppsResearchProviderGatewayError) as exc_info:
+        invoke_ide_cli_judge(prompt="Evaluate brief", run_id="r-unavail", trace_id="t-unavail")
+    assert exc_info.value.receipt["terminal_status"] == "IDE_CLI_UNAVAILABLE"
+
+
+def test_redaction_strips_secret_headers_and_tokens() -> None:
+    redacted = redact_sensitive_mapping(
+        {
+            "authorization": "Bearer supersecret-token",
+            "x-api-key": "sk-secret123456",
+            "nested": {"note": "failed with AIzaAbCdEfGhIjKlMnOp"},
+        }
+    )
+    assert redacted["authorization"] == "[REDACTED]"
+    assert redacted["x-api-key"] == "[REDACTED]"
+    assert "AIza" not in redacted["nested"]["note"]
+
+
+def test_apps_research_tree_imports_zero_paid_provider_sdks() -> None:
+    package_root = Path(__file__).resolve().parents[4] / "apps_research"
+    forbidden_roots = {
+        "openai",
+        "anthropic",
+        "litellm",
+        "tavily",
+        "google.generativeai",
+        "google.genai",
     }
-
-    class _Response:
-        status = 200
-        headers = {"x-request-id": "gemini-response-w5"}
-
-        def read(self) -> bytes:
-            return json.dumps(raw).encode("utf-8")
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args) -> bool:
-            return False
-
-    with external_model_usage_scope(
-        artifact_dir=tmp_path,
-        run_id="run-gemini-w5",
-        trace_id="trace-gemini-w5",
-        app_id="apps_research",
-        stage="L2.X2_research_semantic_gate",
-    ):
-        with pytest.raises(AppsResearchProviderGatewayError) as raised:
-            invoke_gemini_handoff_judge(
-                url="https://example.invalid/gemini",
-                body=b"{}",
-                method="POST",
-                headers={},
-                timeout=1.0,
-                urlopen=lambda *_args, **_kwargs: _Response(),
-                application_validator=lambda _response: (_ for _ in ()).throw(
-                    ValueError("response had no text part")
-                ),
-            )
-
-    assert raised.value.receipt["response_schema_valid"] is True
-    assert raised.value.receipt["model_pin_valid"] is True
-    assert raised.value.receipt["application_output_valid"] is False
-    assert all(row["outcome"] != "SUCCESS" for row in _ledger(tmp_path))
-
-
-def test_gemini_response_body_transport_error_has_terminal_failure(
-    tmp_path: Path,
-) -> None:
-    class _Response:
-        status = 200
-        headers = {"x-request-id": "gemini-response-read-error"}
-
-        def read(self) -> bytes:
-            raise OSError("connection reset while reading response")
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args) -> bool:
-            return False
-
-    with external_model_usage_scope(
-        artifact_dir=tmp_path,
-        run_id="run-gemini-read-fail",
-        trace_id="trace-gemini-read-fail",
-        app_id="apps_research",
-        stage="L2.X2_research_semantic_gate",
-    ):
-        with pytest.raises(AppsResearchProviderGatewayError) as raised:
-            invoke_gemini_handoff_judge(
-                url="https://example.invalid/gemini",
-                body=b"{}",
-                method="POST",
-                headers={},
-                timeout=1.0,
-                urlopen=lambda *_args, **_kwargs: _Response(),
-                application_validator=lambda response: response,
-            )
-
-    assert raised.value.receipt["validation_reason"] == "READ_RESPONSE_BODY"
-    assert raised.value.receipt["transport_response_received"] is True
-    assert raised.value.receipt["response_schema_valid"] is False
-    assert raised.value.receipt["overall_success"] is False
-    terminal = [row for row in _ledger(tmp_path) if row.get("gateway_id")]
-    assert len(terminal) == 1
-    assert terminal[0]["outcome"] == "READ_RESPONSE_BODY"
-
-
-def test_gemini_retries_header_timeout_with_one_logical_attempt(tmp_path: Path) -> None:
-    pin = apps_rg_handoff_judge_pin()
-    calls = {"count": 0}
-    delays: list[float] = []
-
-    class _Response:
-        status = 200
-        headers = {"x-request-id": "gemini-retry-success"}
-
-        def read(self) -> bytes:
-            return json.dumps(
-                {
-                    "responseId": "gemini-retry-success",
-                    "modelVersion": pin.model,
-                    "usageMetadata": {"promptTokenCount": 4, "candidatesTokenCount": 1},
-                    "candidates": [{"content": {"parts": [{"text": "{\"ok\":true}"}]}}],
-                }
-            ).encode("utf-8")
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args) -> bool:
-            return False
-
-    def flaky_urlopen(*_args, **_kwargs):
-        calls["count"] += 1
-        if calls["count"] == 1:
-            raise socket.timeout("injected header timeout")
-        return _Response()
-
-    with external_model_usage_scope(
-        artifact_dir=tmp_path,
-        run_id="run-gemini-retry",
-        trace_id="trace-gemini-retry",
-        app_id="apps_research",
-        stage="X3",
-    ):
-        result = invoke_gemini_handoff_judge(
-            url="https://example.invalid/gemini",
-            body=b"{}",
-            method="POST",
-            headers={},
-            timeout=1.0,
-            urlopen=flaky_urlopen,
-            application_validator=lambda response: response["candidates"][0]["content"]["parts"][0]["text"],
-            max_transport_attempts=2,
-            retry_backoff_base_seconds=1.0,
-            retry_backoff_max_seconds=3.0,
-            sleep=delays.append,
-            uniform=lambda _low, high: high,
-        )
-
-    assert result.output == '{"ok":true}'
-    assert result.receipt["transport_attempt_count"] == 2
-    assert result.receipt["retry_count"] == 1
-    assert calls["count"] == 2
-    assert delays == [3.0]
-    terminal = [row for row in _ledger(tmp_path) if row.get("gateway_id")]
-    assert [row["transport_attempt"] for row in terminal] == [1, 2]
-    assert len({row["logical_attempt_id"] for row in terminal}) == 1
-    assert terminal[0]["remote_outcome"] == "REMOTE_OUTCOME_UNKNOWN"
-    assert terminal[0]["overall_success"] is False
-    assert terminal[1]["retry_reason"] == "retry_after_wait_response_headers"
-    assert terminal[1]["overall_success"] is True
-
-
-@pytest.mark.parametrize("status_code", [400, 401])
-def test_gemini_does_not_retry_request_or_authentication_failure(
-    tmp_path: Path,
-    status_code: int,
-) -> None:
-    calls = {"count": 0}
-
-    def unauthorized(*_args, **_kwargs):
-        calls["count"] += 1
-        raise urllib.error.HTTPError(
-            "https://example.invalid/gemini",
-            status_code,
-            "Bad Request" if status_code == 400 else "Unauthorized",
-            hdrs=None,
-            fp=io.BytesIO(b'{"error":"bad credential"}'),
-        )
-
-    with external_model_usage_scope(
-        artifact_dir=tmp_path,
-        run_id="run-gemini-auth",
-        trace_id="trace-gemini-auth",
-        app_id="apps_research",
-        stage="X3",
-    ):
-        with pytest.raises(AppsResearchProviderGatewayError) as raised:
-            invoke_gemini_handoff_judge(
-                url="https://example.invalid/gemini",
-                body=b"{}",
-                method="POST",
-                headers={},
-                timeout=1.0,
-                urlopen=unauthorized,
-                application_validator=lambda response: response,
-                max_transport_attempts=2,
-                sleep=lambda _delay: pytest.fail("authentication failures must not retry"),
-            )
-
-    assert calls["count"] == 1
-    assert raised.value.receipt["transport_attempt_count"] == 1
-    assert raised.value.receipt["retry_count"] == 0
-    terminal = [row for row in _ledger(tmp_path) if row.get("gateway_id")]
-    assert len(terminal) == 1
-    assert terminal[0]["validation_reason"] == "HTTP_RESPONSE"
-
-
-def test_gemini_exhausted_header_timeouts_remain_fail_closed(tmp_path: Path) -> None:
-    calls = {"count": 0}
-
-    def always_timeout(*_args, **_kwargs):
-        calls["count"] += 1
-        raise socket.timeout("injected persistent timeout")
-
-    with external_model_usage_scope(
-        artifact_dir=tmp_path,
-        run_id="run-gemini-timeout",
-        trace_id="trace-gemini-timeout",
-        app_id="apps_research",
-        stage="X3",
-    ):
-        with pytest.raises(AppsResearchProviderGatewayError) as raised:
-            invoke_gemini_handoff_judge(
-                url="https://example.invalid/gemini",
-                body=b"{}",
-                method="POST",
-                headers={},
-                timeout=1.0,
-                urlopen=always_timeout,
-                application_validator=lambda response: response,
-                max_transport_attempts=2,
-                retry_backoff_base_seconds=0.0,
-                retry_backoff_max_seconds=0.0,
-            )
-
-    assert calls["count"] == 2
-    assert raised.value.receipt["transport_attempt_count"] == 2
-    assert raised.value.receipt["retry_count"] == 1
-    terminal = [row for row in _ledger(tmp_path) if row.get("gateway_id")]
-    assert [row["transport_attempt"] for row in terminal] == [1, 2]
-    assert all(row["overall_success"] is False for row in terminal)
-    assert all(row["remote_outcome"] == "REMOTE_OUTCOME_UNKNOWN" for row in terminal)
-
-
-@pytest.mark.parametrize(
-    ("raw_body", "expected_reason"),
-    [
-        (
-            json.dumps(
-                {
-                    "responseId": "wrong-model",
-                    "modelVersion": "unexpected-model",
-                    "candidates": [{"content": {"parts": [{"text": "valid"}]}}],
-                }
-            ).encode("utf-8"),
-            "MODEL_PIN_VALIDATION",
-        ),
-        (b"not-json", "RESPONSE_SCHEMA_VALIDATION"),
-    ],
-)
-def test_gemini_never_retries_model_or_schema_validation_failure(
-    tmp_path: Path,
-    raw_body: bytes,
-    expected_reason: str,
-) -> None:
-    calls = {"count": 0}
-
-    class _Response:
-        status = 200
-        headers = {"x-request-id": "validation-failure"}
-
-        def read(self) -> bytes:
-            return raw_body
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args) -> bool:
-            return False
-
-    def invalid_response(*_args, **_kwargs):
-        calls["count"] += 1
-        return _Response()
-
-    with external_model_usage_scope(
-        artifact_dir=tmp_path,
-        run_id="run-gemini-validation",
-        trace_id="trace-gemini-validation",
-        app_id="apps_research",
-        stage="X3",
-    ):
-        with pytest.raises(AppsResearchProviderGatewayError) as raised:
-            invoke_gemini_handoff_judge(
-                url="https://example.invalid/gemini",
-                body=b"{}",
-                method="POST",
-                headers={},
-                timeout=1.0,
-                urlopen=invalid_response,
-                application_validator=lambda response: response,
-                max_transport_attempts=2,
-                sleep=lambda _delay: pytest.fail("validation failures must not retry"),
-            )
-
-    assert calls["count"] == 1
-    assert raised.value.receipt["validation_reason"] == expected_reason
-    assert raised.value.receipt["transport_attempt_count"] == 1
-
-
-def test_apps_research_model_calls_exist_only_in_the_approved_gateway() -> None:
-    source_root = Path(__file__).resolve().parents[3] / "src" / "apps_research"
-    forbidden: list[str] = []
-    for path in source_root.rglob("*.py"):
-        relative = path.relative_to(source_root).as_posix()
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    violations: list[str] = []
+    for py_file in sorted(package_root.rglob("*.py")):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
         for node in ast.walk(tree):
-            if isinstance(node, (ast.Import, ast.ImportFrom)):
-                imported = (
-                    [alias.name for alias in node.names]
-                    if isinstance(node, ast.Import)
-                    else [str(node.module or "")]
-                )
-                provider_sdk = any(
-                    name == "openai"
-                    or name.startswith("openai.")
-                    or name == "anthropic"
-                    or name.startswith("anthropic.")
-                    or name.startswith("google.genai")
-                    or name.startswith("google.generativeai")
-                    for name in imported
-                )
-                if provider_sdk and relative != "integrations/llm_client.py":
-                    forbidden.append(f"{relative}:{node.lineno}:provider_sdk_import")
-            if not isinstance(node, ast.Call):
-                continue
-            rendered = ast.unparse(node.func)
-            model_call = rendered.endswith(
-                (
-                    "chat.completions.create",
-                    "responses.create",
-                    "models.generate_content",
-                    "generate_content",
-                )
-            )
-            if model_call and relative != "integrations/provider_gateway.py":
-                forbidden.append(f"{relative}:{node.lineno}:{rendered}")
-            if rendered in {"urllib.request.urlopen", "urlopen"} and relative not in {
-                "integrations/provider_gateway.py",
-                "integrations/search_retrieval.py",
-                "integrations/searxng_readiness.py",
-            }:
-                forbidden.append(f"{relative}:{node.lineno}:{rendered}")
-    assert forbidden == []
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name in forbidden_roots or alias.name.split(".")[0] in {"openai", "anthropic", "litellm", "tavily"}:
+                        violations.append(f"{py_file.relative_to(package_root)}:{alias.name}")
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                if node.module in forbidden_roots or node.module.split(".")[0] in {"openai", "anthropic", "litellm", "tavily"}:
+                    violations.append(f"{py_file.relative_to(package_root)}:{node.module}")
+    assert violations == []

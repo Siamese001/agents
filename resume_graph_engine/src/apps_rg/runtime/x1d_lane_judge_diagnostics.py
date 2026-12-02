@@ -137,6 +137,10 @@ def _infer_execution_attempted(blob: dict[str, Any] | None, rollup_enum: str) ->
     return bool(str(stat or rollup_enum).strip())
 
 
+X1D_DIAGNOSTIC_ERR_TAIL_MAX_CHARS = 560
+X1D_DIAGNOSTIC_JOINED_MAX_CHARS = 720
+
+
 def _quality_reason_tail(blob: dict[str, Any] | None, mapped: str) -> str:
     if mapped != "MODEL_BACKED_FAIL" or not blob:
         return ""
@@ -147,7 +151,7 @@ def _quality_reason_tail(blob: dict[str, Any] | None, mapped: str) -> str:
             if str(f).strip():
                 parts.append(str(f).strip())
         joined = "; ".join(parts)
-        return joined[:720] + ("…" if len(joined) > 720 else "")
+        return joined[:X1D_DIAGNOSTIC_JOINED_MAX_CHARS] + ("…" if len(joined) > X1D_DIAGNOSTIC_JOINED_MAX_CHARS else "")
     return ""
 
 
@@ -321,7 +325,7 @@ def build_x1d_lane_judge_diagnostics(
             err_tail = ""
             if isinstance(blob, dict) and blob.get("exact_provider_error"):
                 er = str(blob.get("exact_provider_error"))
-                err_tail = er[:560] + ("…" if len(er) > 560 else "")
+                err_tail = er[:X1D_DIAGNOSTIC_ERR_TAIL_MAX_CHARS] + ("…" if len(er) > X1D_DIAGNOSTIC_ERR_TAIL_MAX_CHARS else "")
 
             mb_explicit = isinstance(blob, dict) and str(blob.get("evaluator_mode") or "") == "MODEL_BACKED"
             model_backed_flag = mapped in {"MODEL_BACKED_PASS", "MODEL_BACKED_FAIL"} or mb_explicit

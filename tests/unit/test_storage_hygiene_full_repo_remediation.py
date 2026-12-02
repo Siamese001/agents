@@ -200,3 +200,80 @@ def test_post_merge_quick_hygiene_prunes_pycache_and_preserves_venv(tmp_path: Pa
     assert not pkg_pycache.exists()
     assert venv_pycache.is_dir()
 
+
+def test_storage_hygiene_prunes_stale_teamwork_and_temp_triage_while_preserving_live_state(tmp_path: Path) -> None:
+    """Verify stale >24h .agents/teamwork files and tmp* triage leaks are remediated while preserving live packets."""
+    sandbox = _init_sandbox(tmp_path)
+    stale_tw = sandbox / ".agents" / "teamwork" / "ORIGINAL_REQUEST.md"
+    stale_tw.parent.mkdir(parents=True)
+    stale_tw.write_text("stale teamwork prompt\n", encoding="utf-8")
+    old_ts = time.time() - 95000
+    os.utime(stale_tw, (old_ts, old_ts))
+
+    triage_dir = sandbox / "data" / "eval" / "triage" / "apps_lic"
+    triage_dir.mkdir(parents=True)
+    leaked_pkt = triage_dir / "apps_lic_triage_temp_leak.json"
+    leaked_pkt.write_text(
+        json.dumps({"app_id": "apps_lic", "candidate_id": "apps_lic_triage_temp_leak", "run_id": "tmpjw16at7g"}),
+        encoding="utf-8",
+    )
+    real_pkt = triage_dir / "apps_lic_triage_prod_keep.json"
+    real_pkt.write_text(
+        json.dumps({"app_id": "apps_lic", "candidate_id": "apps_lic_triage_prod_keep", "run_id": "run_20261128_001"}),
+        encoding="utf-8",
+    )
+
+    pre = run_six_pillar_hygiene_audit(repo_root=sandbox, sidecars_root=DEFAULT_SIDECARS_ROOT, remediate=False)
+    assert pre["status"] == "FINDINGS"
+    assert ".agents/teamwork/ORIGINAL_REQUEST.md" in pre["stale_files"]
+    assert pre["sprawl"]["unretained_temp_triage_count"] == 1
+
+    post = run_six_pillar_hygiene_audit(repo_root=sandbox, sidecars_root=DEFAULT_SIDECARS_ROOT, remediate=True)
+    assert post["status"] == "PASS"
+    assert post["is_clean"] is True
+    assert not stale_tw.exists()
+    assert not (sandbox / ".agents" / "teamwork").exists()
+    assert not leaked_pkt.exists()
+    assert real_pkt.is_file()
+
+
+def test_pr_governance_and_validate_eval_rubrics_suppress_bytecode_and_triage_count_drift(tmp_path: Path) -> None:
+    """Verify pr_governance emits zero __pycache__ and staged triage files do not inflate holdout data counts."""
+    from tools.validate_eval_rubrics import _validate_data_holdout_surface, _validate_eval_harness_flywheel_health
+
+    sandbox = _init_sandbox(tmp_path)
+    (sandbox / "data" / "eval" / "golden").mkdir(parents=True)
+    (sandbox / "data" / "eval" / "golden" / "sample.json").write_text('{"ok": true}\n', encoding="utf-8")
+    triage_dir = sandbox / "data" / "eval" / "triage" / "apps_rg"
+    triage_dir.mkdir(parents=True)
+    (triage_dir / "staged_ok.json").write_text(
+        json.dumps({"app_id": "apps_rg", "candidate_id": "apps_rg_triage_001", "run_id": "prod_001"}),
+        encoding="utf-8",
+    )
+
+    f_cnt, counts, errs = _validate_data_holdout_surface(sandbox)
+    assert errs == []
+    assert f_cnt == 1
+    assert counts["data"] == 1
+
+    bad_pkt = triage_dir / "malformed.json"
+    bad_pkt.write_text("{broken", encoding="utf-8")
+    fw_errs = _validate_eval_harness_flywheel_health(sandbox)
+    assert any("malformed.json: invalid triage JSON" in e for e in fw_errs)
+
+    import sys
+
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+    proc = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "tools" / "pr_governance.py"), "-C", str(sandbox), "worktrees"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 0
+    assert not (REPO_ROOT / "tools" / "pr_governance_core" / "__pycache__").exists()
+    assert not (sandbox / "tools" / "__pycache__").exists()
+
+

@@ -35,7 +35,7 @@ from apps_rg.runtime.validators.headline_x2 import (
 )
 from apps_rg.runtime.w3_execution_path_labels import BUCKET_GOVERNED_PA_L2_EXIT
 
-HL = "SVP Engineering | Governed Agentic Platforms | Runtime Infrastructure | Regulated Delivery"
+HL = "AI Architect | Governed Agentic Platforms | Runtime Infrastructure | Regulated Delivery"
 
 
 def test_internal_normalize_calls_only_pass_supported_keywords() -> None:
@@ -58,14 +58,14 @@ def test_internal_normalize_calls_only_pass_supported_keywords() -> None:
 
 def test_machine_phrase_repair_compacts_live_keyword_stack_without_new_claims() -> None:
     headline = (
-        "SVP Engineering | Hyperscaler Alliance Co-Sell | "
+        "AI Architect | Hyperscaler Alliance Co-Sell | "
         "Runtime Governance Telemetry Controls | Enterprise Solution Portfolio Expansion"
     )
 
     repaired, changes = headline_lane._rewrite_machine_headline_segments(headline)
 
     assert repaired == (
-        "SVP Engineering | Hyperscaler Alliance Co-Sell | Runtime Governance | "
+        "AI Architect | Hyperscaler Alliance Co-Sell | Runtime Governance | "
         "Enterprise Portfolio Expansion"
     )
     assert headline_word_count(repaired) == 10
@@ -77,14 +77,14 @@ def test_machine_phrase_repair_compacts_live_keyword_stack_without_new_claims() 
 
 def test_machine_phrase_repair_lifts_quota_label_to_enterprise_scope() -> None:
     headline = (
-        "SVP Engineering | Hyperscaler Alliance Co-Sell | Runtime Governance | "
+        "AI Architect | Hyperscaler Alliance Co-Sell | Runtime Governance | "
         "Portfolio Quota Leadership"
     )
 
     repaired, changes = headline_lane._rewrite_machine_headline_segments(headline)
 
     assert repaired == (
-        "SVP Engineering | Hyperscaler Alliance Co-Sell | Runtime Governance | "
+        "AI Architect | Hyperscaler Alliance Co-Sell | Runtime Governance | "
         "Enterprise Portfolio Leadership"
     )
     assert headline_executive_abstraction_report(repaired)[
@@ -200,9 +200,9 @@ def test_text_claim_coverage_requires_token_overlap_not_substring_false_positive
 
 
 def test_normalize_repairs_runtime_spine_and_short_cosell_headline() -> None:
-    hl = "SVP Engineering | Governed Runtime Spine | Databricks Lakehouse | Partner Co-Sell"
+    hl = "AI Architect | Governed Runtime Spine | Databricks Lakehouse | Partner Co-Sell"
     expected = (
-        "SVP Engineering | Runtime Governance Architecture | "
+        "AI Architect | Runtime Governance Architecture | "
         "Databricks Lakehouse | Partner Co-Sell Motions"
     )
     allowed = {
@@ -275,14 +275,14 @@ def test_normalize_repairs_runtime_spine_and_short_cosell_headline() -> None:
 def test_word_count_expansion_repairs_live_hyphenated_alliance_cosell_candidate() -> None:
     """Keep the runtime word counter authoritative when a model splits Co-Sell."""
     candidate = (
-        "SVP Engineering | Alliance Co-Sell | Runtime Governance | "
+        "AI Architect | Alliance Co-Sell | Runtime Governance | "
         "Enterprise Sales Leadership"
     )
 
     assert headline_word_count(candidate) == 9
     expanded = headline_lane.deterministic_headline_word_count_expand(candidate)
     assert expanded == (
-        "SVP Engineering | Alliance Co-Sell Motions | Runtime Governance | "
+        "AI Architect | Alliance Co-Sell Motions | Runtime Governance | "
         "Enterprise Sales Leadership"
     )
     assert headline_word_count(expanded) == 10
@@ -293,11 +293,11 @@ def test_word_count_expansion_repairs_live_hyphenated_alliance_cosell_candidate(
 
 def test_normalize_repairs_governed_data_infrastructure_headline_segment() -> None:
     hl = (
-        "SVP Engineering | Governed Data Infrastructure | "
+        "AI Architect | Governed Data Infrastructure | "
         "Hyperscaler Alliance Co-Sell | Regulated Insurance Platforms"
     )
     expected = (
-        "SVP Engineering | Distributed Cloud Data Governance | "
+        "AI Architect | Distributed Cloud Data Governance | "
         "Hyperscaler Alliance Co-Sell | Regulated Insurance Platforms"
     )
     allowed = {
@@ -489,16 +489,16 @@ def test_weak_payload_silent_row_drop_fails() -> None:
 
 _CS_RECEIPT = "headline_content_signal_repair_receipt.json"
 _CS_GATE_ID = "x2_headline_governance_or_regulated_ai_signal_required"
-PRE_HL_NO_GOV = "SVP Engineering | Distributed AI Infrastructure | Retrieval Context Engineering | Platform Productization"
-GOV_HL = "SVP Engineering | Governed Agentic AI Platforms | Runtime Governance Gates | Regulated Enterprise Delivery"
-NO_GOV_REGEN_HL = "SVP Engineering | Distributed AI Platforms | Retrieval Context Systems | Platform Productization Scale"
-SHORT_GOV_HL = "SVP Engineering | Governed Platforms | Runtime Gates | Regulated Delivery"
+PRE_HL_NO_GOV = "AI Architect | Distributed AI Infrastructure | Retrieval Context Engineering | Platform Productization"
+GOV_HL = "AI Architect | Governed Agentic AI Platforms | Runtime Governance Gates | Regulated Enterprise Delivery"
+NO_GOV_REGEN_HL = "AI Architect | Distributed AI Platforms | Retrieval Context Systems | Platform Productization Scale"
+SHORT_GOV_HL = "AI Architect | Governed Platforms | Runtime Gates | Regulated Delivery"
 RETRY8_OPAQUE_HL = (
-    "SVP Engineering | Governed Runtime Reliability | Distributed Partner Solution "
+    "AI Architect | Governed Runtime Reliability | Distributed Partner Solution "
     "Infrastructure | Agentic Context Evaluation Platform"
 )
 RESUME_NATIVE_HL = (
-    "SVP Engineering | Runtime Governance | Partner Solution Architecture | Agentic AI Platforms"
+    "AI Architect | Runtime Governance | Partner Solution Architecture | Agentic AI Platforms"
 )
 
 
@@ -517,7 +517,7 @@ def test_resume_native_clarity_report_rejects_retry8_opaque_noun_stacks() -> Non
 
 def test_retry14_repeated_runtime_pillars_fail_prejudge_clarity() -> None:
     headline = (
-        "SVP Engineering | Alliance GTM Leadership | Runtime Reliability Governance | "
+        "AI Architect | Alliance GTM Leadership | Runtime Reliability Governance | "
         "Telemetry Evaluation Runtime"
     )
 
@@ -852,15 +852,15 @@ class TestHeadlineContentSignalRepairRung:
         from apps_rg.runtime.section_repair_ledger import init_ledger
 
         initial = (
-            "SVP Engineering | Alliance Co-Sell Motions | Runtime Governance Telemetry | "
+            "AI Architect | Alliance Co-Sell Motions | Runtime Governance Telemetry | "
             "Quota Aligned Solution Pursuits"
         )
         candidate = (
-            "SVP Engineering | Alliance Co-Sell | Runtime Governance | "
+            "AI Architect | Alliance Co-Sell | Runtime Governance | "
             "Enterprise Sales Leadership"
         )
         expected = (
-            "SVP Engineering | Hyperscaler Alliance Revenue | Runtime Governance | "
+            "AI Architect | Hyperscaler Alliance Revenue | Runtime Governance | "
             "Agentic AI Platforms"
         )
         init_ledger(tmp_path, section_id="headline", run_id="csr-test")
@@ -894,7 +894,7 @@ class TestHeadlineContentSignalRepairRung:
 
         monkeypatch.setenv("APPS_RG_HEADLINE_DETERMINISTIC_CLARITY_TRIM", "1")
         initial = (
-            "SVP Engineering | Hyperscaler Alliance Co-Sell | Runtime Reliability Governance | "
+            "AI Architect | Hyperscaler Alliance Co-Sell | Runtime Reliability Governance | "
             "Enterprise Portfolio Expansion Leadership"
         )
         init_ledger(tmp_path, section_id="headline", run_id="csr-test")
@@ -1034,7 +1034,7 @@ _SPEC_GATE_ID = "x2_headline_technical_specificity_floor_met"
 def test_retry13_graph_bound_partnership_headline_counts_partner_family_and_abstraction():
     """A required graph positioning family must not disappear at the X2 vocabulary seam."""
     headline = (
-        "SVP Engineering | Alliance GTM Partnerships | "
+        "AI Architect | Alliance GTM Partnerships | "
         "Runtime Reliability Governance | Telemetry Rollback Controls"
     )
 
@@ -1046,11 +1046,11 @@ def test_retry13_graph_bound_partnership_headline_counts_partner_family_and_abst
         "segments_missing_executive_abstraction"
     ] == []
 # governance present, only ONE positioning family (runtime_governance) -> specificity arm.
-SPEC_FLOOR_HL = "SVP Engineering | Runtime Governance Gates | Deterministic Policy Controls | Resilient Delivery Programs"
+SPEC_FLOOR_HL = "AI Architect | Runtime Governance Gates | Deterministic Policy Controls | Resilient Delivery Programs"
 # no governance signal AND only one positioning family (platform_productization) -> both arms.
-BOTH_ARMS_HL = "SVP Engineering | Retrieval Context Programs | Platform Productization Roadmaps | Resilient Delivery Leadership"
+BOTH_ARMS_HL = "AI Architect | Retrieval Context Programs | Platform Productization Roadmaps | Resilient Delivery Leadership"
 # regen result that still matches only one family (governance present) -> rejected.
-SPEC_STILL_ONE_HL = "SVP Engineering | Runtime Governance Gates | Deterministic Policy Controls | Resilient Program Delivery Leadership"
+SPEC_STILL_ONE_HL = "AI Architect | Runtime Governance Gates | Deterministic Policy Controls | Resilient Program Delivery Leadership"
 
 
 class TestHeadlineContentSignalSpecificityArm:
@@ -1233,24 +1233,24 @@ class TestHeadlineContentSignalSpecificityArm:
 _NARROW_GATE_ID = "x2_headline_no_narrowing_it_labels"
 _DEMOTE_GATE_ID = "x2_headline_generic_it_strategy_demote_forbidden"
 # Verbatim live failure shape: governance ok, 2 families, one narrowing label.
-LIVE_NARROWING_HL = "SVP Engineering | Retrieval Telemetry Governance | AI Lifecycle Standardization | HPC Microservices Architecture"
+LIVE_NARROWING_HL = "AI Architect | Retrieval Telemetry Governance | AI Lifecycle Standardization | HPC Microservices Architecture"
 # No governance signal + 2 families + narrowing label -> governance+narrowing combo.
-GOV_PLUS_NARROWING_HL = "SVP Engineering | Distributed AI Infrastructure | Digital Transformation Programs | Platform Productization"
+GOV_PLUS_NARROWING_HL = "AI Architect | Distributed AI Infrastructure | Digital Transformation Programs | Platform Productization"
 # All three arms fire.
-TRIPLE_ARM_HL = "SVP Engineering | Digital Transformation Leadership | Program Management Excellence | Innovation Team Leadership"
+TRIPLE_ARM_HL = "AI Architect | Digital Transformation Leadership | Program Management Excellence | Innovation Team Leadership"
 # Regen with governance + 2 families but STILL carrying a narrowing label -> rejected.
-NARROWING_REGEN_STILL_DIRTY_HL = "SVP Engineering | Runtime Governance Gates | Agentic AI Platforms | Digital Transformation Leadership"
+NARROWING_REGEN_STILL_DIRTY_HL = "AI Architect | Runtime Governance Gates | Agentic AI Platforms | Digital Transformation Leadership"
 
 
 def test_graph_content_repair_triggers_and_accepts_full_x2_content_contract(
     tmp_path, monkeypatch
 ) -> None:
     failed = (
-        "SVP Engineering | Quota-Aligned Client Expansion | "
+        "AI Architect | Quota-Aligned Client Expansion | "
         "Multi-Agent Runtime Governance | Partner Portfolio Oversight"
     )
     repaired = (
-        "SVP Engineering | Quota-Aligned Platform Leadership | "
+        "AI Architect | Quota-Aligned Platform Leadership | "
         "Runtime Reliability Governance | Enterprise Partner Portfolio"
     )
     facts = [
@@ -1326,15 +1326,15 @@ def test_retry29_recomputes_trigger_after_abstraction_fix_exposes_opaque_segment
     """Bounded retries must target the candidate's defect, not the stale first defect."""
 
     failed = (
-        "SVP Engineering | Runtime Telemetry Governance | "
+        "AI Architect | Runtime Telemetry Governance | "
         "Quota-Aligned Pursuit Execution | Alliance Co-Sell Motions"
     )
     abstraction_fixed_but_opaque = (
-        "SVP Engineering | Runtime Telemetry Governance | "
+        "AI Architect | Runtime Telemetry Governance | "
         "Enterprise Quota-Aligned Solution Leadership | Alliance Co-Sell Motions"
     )
     repaired = (
-        "SVP Engineering | Runtime Telemetry Governance | "
+        "AI Architect | Runtime Telemetry Governance | "
         "Enterprise Solution Leadership | Alliance Co-Sell Motions"
     )
     facts = [
@@ -1427,11 +1427,11 @@ def test_retry32_repairs_orphan_frozen_headline_allocation_before_acceptance(
     tmp_path, monkeypatch
 ) -> None:
     failed = (
-        "SVP Engineering | Runtime Reliability Leadership | "
+        "AI Architect | Runtime Reliability Leadership | "
         "Telemetry Governance Controls | Alliance Co-Sell Leadership"
     )
     repaired = (
-        "SVP Engineering | Runtime Reliability Governance | "
+        "AI Architect | Runtime Reliability Governance | "
         "Enterprise Solution Leadership | Alliance Co-Sell Motions"
     )
     facts = [
@@ -1628,10 +1628,10 @@ class TestHeadlineContentSignalNarrowingArm:
         # other arm headers absent (they did not fire)
         assert _CS_GATE_ID not in emphasis
         assert _SPEC_GATE_ID not in emphasis
-        # constraint reminder preserved (prefix, pipes, word count, no metrics/employers)
-        assert "SVP Engineering | " in emphasis
+        # constraint reminder preserved (value-prop segment 1, pipes, word count, no metrics/employers)
+        assert "capability-first value-proposition Segment 1" in emphasis
         assert "three ' | ' " in emphasis or "three ' | '" in emphasis
-        assert "10 to 13 total words" in emphasis
+        assert "10 to 14 total words" in emphasis
         assert "no metrics" in emphasis
         assert "no employer" in emphasis
 

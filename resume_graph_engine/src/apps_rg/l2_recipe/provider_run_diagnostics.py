@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import Any
 
 
+PROVIDER_DIAGNOSTICS_MAX_TEXT_CHARS = 24000
+
+
 def redact_endpoint(url: str) -> str:
     """Redact host in http(s) URLs; keep scheme and port if present."""
     s = str(url or "").strip()
@@ -35,8 +38,8 @@ def write_provider_generation_diagnostics(
         snip = base / "outputs" / "raw_provider_text_snippet.txt"
         snip.parent.mkdir(parents=True, exist_ok=True)
         txt = raw_provider_text
-        if len(txt) > 24_000:
-            txt = txt[:24_000] + "\n... [truncated for diagnostics file]\n"
+        if len(txt) > PROVIDER_DIAGNOSTICS_MAX_TEXT_CHARS:
+            txt = txt[:PROVIDER_DIAGNOSTICS_MAX_TEXT_CHARS] + "\n... [truncated for diagnostics file]\n"
         snip.write_text(txt, encoding="utf-8")
         refs = payload.setdefault("artifact_refs", {})
         refs["raw_provider_text_snippet_relpath"] = "outputs/raw_provider_text_snippet.txt"

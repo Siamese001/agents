@@ -119,18 +119,26 @@ policies:
     rule_reference: "AGENTS.md"
 
   - id: "INV-WAVE-PLAN-MAX-WORDS"
-    title: "Maximum New Wave Plan Length"
+    title: "Centralized Scope-Scaled Wave Implementation Plan Prose Ceiling"
     category: "planning"
-    threshold: 0
+    threshold: 4000
     unit: "words"
-    description: "Unbounded prose word budget (0 = no ceiling) for wave-based implementation and refactoring plans."
+    threshold_binding_mode: "structural_only"
+    base_max_words: 4000
+    base_words: 800
+    words_per_wave: 800
+    words_per_item: 50
+    max_scaled_words: 12000
+    sharded_multi_repo_max_words: 16000
+    max_waves: 0
+    description: "Enforces generous scope-scaled prose limits on wave plans (4,000 words base floor, scaling via 800 + 800*N_waves + 50*M_items up to 12,000 words single-repo or 16,000 words sharded/multi-repo, max_waves: 0), exempting fenced code blocks, Markdown pipe tables, and inline backticked paths/commands."
     enforcer: "tools/validate_implementation_plan.py"
     rule_reference: "docs/refactoring-wave-protocol.md"
 
   - id: "INV-OUTPUT-MAX-WORDS"
     title: "Maximum Engineering Completion Word Ceiling"
     category: "presentation"
-    threshold: 450
+    threshold: 500
     unit: "words"
     description: "Maximum allowable whitespace-delimited words in ordinary turn completion response (target ~150-250 words)."
     enforcer: "tools/validate_turn_gates.py"

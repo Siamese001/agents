@@ -167,36 +167,23 @@ class HeadlineQualityResult:
 # Helper: tokenize headline to lowercase words
 # ---------------------------------------------------------------------------
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    APPROVED_HEADLINE_VALUE_PROP_ANCHORS,
+    validate_headline_value_prop_segment1,
+)
 from apps_rg.runtime.quality.text_units import tokenize_text as _tokenize
 
 
-_ALLOWED_HEADLINE_PREFIXES: tuple[str, ...] = (
-    "SVP Engineering",
-    "SVP Enterprise Architecture",
-    "SVP AI Strategy",
-    "SVP IT Strategy",
-    "SVP Agentic Transformation",
-    "SVP Transformation",
-    "SVP Technology Strategy",
-    "SVP Enterprise AI",
-    "SVP Agentic AI Platforms",
-    "Partner",
-    "Executive Director",
-    "Managing Director",
-)
+_ALLOWED_HEADLINE_PREFIXES: tuple[str, ...] = APPROVED_HEADLINE_VALUE_PROP_ANCHORS
 
 
 def _segments_xyz(headline_line: str) -> list[str]:
-    """Return X, Y, Z segments (2-4) if pipe format valid, else full text."""
+    """Return all 4 capability segments when pipe format is valid, else full text."""
     h = (headline_line or "").strip()
-    if h.count(" | ") == 3 and (h.startswith("SVP ") or any(h.startswith(f"{p} ") for p in ("Senior Vice President", "Executive Director", "Managing Director", "Partner"))):
+    if h.count(" | ") == 3:
         parts = [p.strip() for p in h.split(" | ")]
-        if len(parts) == 4 and (
-            parts[0] in _ALLOWED_HEADLINE_PREFIXES
-            or (parts[0].startswith("SVP ") and len(parts[0].split()) in (2, 3, 4))
-            or (parts[0].startswith(("Senior Vice President", "Executive Director", "Managing Director", "Partner")) and len(parts[0].split()) <= 4)
-        ):
-            return parts[1:]
+        if len(parts) == 4 and all(parts):
+            return parts
     return [h]
 
 
@@ -209,7 +196,7 @@ def check_headline_positioning_families(
     headline_line: str,
     min_families: int = 2,
 ) -> HeadlineQualityResult:
-    """Require ≥min_families positioning family signals in the headline X/Y/Z segments.
+    """Require >=min_families positioning family signals across the 4 capability segments.
 
     Matches against both exact phrase patterns and single token signals.
     """
@@ -244,7 +231,7 @@ def check_headline_positioning_families(
             else (
                 f"Only {len(matched_unique)} positioning families detected "
                 f"(need {min_families}): {matched_unique}. "
-                "Headline must preserve SVP Engineering positioning families "
+                "Headline must preserve executive capability positioning families "
                 "(Agentic AI Platforms, Distributed AI Infrastructure, Runtime Governance, etc.)"
             )
         ),
@@ -253,47 +240,23 @@ def check_headline_positioning_families(
 
 
 # ---------------------------------------------------------------------------
-# Gate: seniority floor (explicit SVP Engineering prefix)
+# Gate: capability-first Segment 1 executive value proposition (no inflated job titles)
 # ---------------------------------------------------------------------------
 
 
 def check_headline_seniority_floor(headline_line: str) -> HeadlineQualityResult:
-    """Segment 0 must be an approved SVP prefix (e.g. 'SVP Engineering', 'SVP Enterprise Architecture', 'SVP AI Strategy')."""
+    """Segment 1 must express verified executive capabilities/value proposition, never an inflated job title."""
     h = (headline_line or "").strip()
     parts = [p.strip() for p in h.split(" | ")] if " | " in h else [h]
     seg0 = parts[0] if parts else ""
-    seg0_low = seg0.lower()
-    is_narrowing = any(
-        label in seg0_low
-        for label in (
-            "it transformation",
-            "it modernization",
-            "data modernization",
-            "cloud transformation",
-            "digital transformation",
-            "innovation leadership",
-        )
-    )
-    # Bare "Senior Vice President" without domain specialization degrades Segment 1.
-    passed = not is_narrowing and seg0 != "Senior Vice President" and (
-        seg0 in _ALLOWED_HEADLINE_PREFIXES
-        or (seg0.startswith("SVP ") and len(seg0.split()) in (2, 3, 4))
-        or (seg0.startswith(("Executive Director", "Managing Director", "Partner")) and len(seg0.split()) <= 4)
-    )
+    passed, reason = validate_headline_value_prop_segment1(seg0)
     return HeadlineQualityResult(
         gate_id="x2_headline_seniority_floor",
         passed=passed,
         observed_value=seg0,
-        threshold="SVP [Engineering/Enterprise Architecture/Strategy]",
-        failure_reason=(
-            None
-            if passed
-            else (
-                f"First segment {seg0!r} is not an approved SVP prefix. "
-                "Headline must open with a senior SVP title to preserve seniority posture."
-            )
-        ),
-        signals=["svp_engineering_present"] if passed else [],
+        threshold="Capability-first executive value proposition (2-5 words, zero inflated job titles)",
+        failure_reason=reason,
+        signals=["value_prop_segment1_present"] if passed else [],
     )
 
 
@@ -303,15 +266,12 @@ def check_headline_seniority_floor(headline_line: str) -> HeadlineQualityResult:
 
 
 def check_headline_no_narrowing_it_labels(headline_line: str) -> HeadlineQualityResult:
-    """Fail if headline X/Y/Z segments contain phrases from the narrowing/demoting IT label blocklist."""
+    """Fail if any headline segment contains phrases from the narrowing/demoting IT label blocklist."""
     h = (headline_line or "").strip()
-    if " | " in h and h.startswith(("SVP ", "Executive Director", "Managing Director", "Partner")):
-        xyz_text = " | ".join(p.strip() for p in h.split(" | ")[1:]).lower()
-    else:
-        xyz_text = h.lower()
+    full_text = " | ".join(p.strip() for p in h.split(" | ")).lower() if " | " in h else h.lower()
     # "Cloud Data Modernization" is an approved compact 3-word positioning phrase;
     # strip "cloud data modernization" before checking standalone "data modernization".
-    scrubbed = xyz_text.replace("cloud data modernization", "cloud data platforms")
+    scrubbed = full_text.replace("cloud data modernization", "cloud data platforms")
     found: list[str] = [label for label in NARROWING_IT_LABELS if label in scrubbed]
     passed = len(found) == 0
     return HeadlineQualityResult(
@@ -324,15 +284,18 @@ def check_headline_no_narrowing_it_labels(headline_line: str) -> HeadlineQuality
             if passed
             else (
                 f"Narrowing IT strategy/generic labels detected: {found}. "
-                "These phrases demote the SVP Engineering / Agentic AI positioning posture."
+                "These phrases demote the executive capability positioning posture."
             )
         ),
         signals=[f"narrowing_label:{f}" for f in found],
     )
 
 
+HEADLINE_COMPACT_MAX_NON_SEP_CHARS = 115
+
+
 def check_headline_compact_four_segment_format(headline_line: str) -> HeadlineQualityResult:
-    """Enforce compact 4-segment pipe format: 4 segments, <=3 words/segment, <=12 words, <=95 non-separator chars, zero dollar metrics."""
+    """Enforce compact 4-segment pipe format: 4 segments, capability-first Segment 1 (2-5w), X/Y/Z (2-4w), <=14 words, <=115 non-sep chars, zero dollar metrics."""
     h = (headline_line or "").strip()
     parts = [p.strip() for p in h.split(" | ")] if " | " in h else ([h] if h else [])
     seg_wcs = [len(p.split()) for p in parts]
@@ -341,12 +304,14 @@ def check_headline_compact_four_segment_format(headline_line: str) -> HeadlineQu
     raw_len = len(h)
     has_dollar = bool(re.search(r"\$\s*\d", h))
     seg0 = parts[0] if parts else ""
+    seg0_ok, _ = validate_headline_value_prop_segment1(seg0)
     passed = (
         len(parts) == 4
-        and seg0 != "Senior Vice President"
-        and all(2 <= wc <= 3 for wc in seg_wcs)
-        and total_wc <= 12
-        and char_len <= 95
+        and seg0_ok
+        and (2 <= seg_wcs[0] <= 5)
+        and all(2 <= wc <= 4 for wc in seg_wcs[1:])
+        and total_wc <= 14
+        and char_len <= HEADLINE_COMPACT_MAX_NON_SEP_CHARS
         and raw_len <= 140
         and not has_dollar
     )
@@ -360,13 +325,14 @@ def check_headline_compact_four_segment_format(headline_line: str) -> HeadlineQu
             "char_length": char_len,
             "raw_length": raw_len,
             "has_dollar_metric": has_dollar,
+            "segment1_valid": seg0_ok,
         },
-        threshold="4 segments, 2-3 words/segment, <=12 words, <=95 chars, zero dollar metrics",
+        threshold="4 segments, value-prop seg1 (2-5w), X/Y/Z 2-4w, <=14 words, <=115 non-sep chars, zero dollar metrics",
         failure_reason=(
             None
             if passed
             else (
-                f"Compact 4-segment format violated: segments={len(parts)}, "
+                f"Compact 4-segment format violated: segments={len(parts)}, seg1_valid={seg0_ok}, "
                 f"seg_words={seg_wcs}, total_words={total_wc}, chars={char_len}, raw_chars={raw_len}, dollar={has_dollar}"
             )
         ),

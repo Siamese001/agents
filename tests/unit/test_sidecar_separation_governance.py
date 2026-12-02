@@ -18,7 +18,7 @@ from tools.validate_sidecar_separation import (
 
 
 def test_live_sidecar_separation_passes_with_zero_collisions() -> None:
-    """Verify live global sidecars have zero Agents background schedules while all 5 prompts bind dedicated auditors."""
+    """Verify live global sidecars have zero Agents background schedules while all 7 UI automations bind dedicated auditors."""
     result = validate_sidecar_separation(
         repo_root=REPO_ROOT,
         sidecars_root=DEFAULT_SIDECARS_ROOT,
@@ -325,7 +325,7 @@ def test_prefix_prewarm_semantic_fact_digest_and_shared_disk_briefing_cache(tmp_
 
     prof_doc, prof_err = load_yaml_strict(REPO_ROOT / "config" / "provider_profiles.yaml")
     assert prof_err is None
-    argon = prof_doc.get("ide_argon4_routing_policy") or {}
+    argon = prof_doc.get("ide_carbon4_routing_policy") or {}
     assert argon.get("interactive_ide_enabled") is True
     assert argon.get("thinking_separation_guaranteed") is True
     assert "executive_summary" in (argon.get("high_reasoning_roles") or [])
@@ -499,6 +499,55 @@ def test_multi_repo_external_sidecar_passes_and_ide_judge_drift_preflight_succee
     from ops_scripts.run_ide_judge_drift import main as run_ide_judge_drift_main
 
     assert run_ide_judge_drift_main(["--check-preflight"]) == 0
+
+
+def test_seven_ui_automations_display_name_and_agents_md_count_parity(tmp_path: Path) -> None:
+    """Verify all 7 UI automation display names and AGENTS.md launcher count are enforced fail-closed."""
+    from tools.audit_governance_harmonization import audit_governance_harmonization
+
+    assert len(EXPECTED_AGENTS_SIDECARS) == 7
+    routing_text = (REPO_ROOT / ".agents" / "rules" / "sidecar-automation-routing.md").read_text(encoding="utf-8")
+    for sidecar_id, spec in EXPECTED_AGENTS_SIDECARS.items():
+        assert spec["display_name"] in routing_text, sidecar_id
+
+    # Counterfactual 1: UI sidecar display_name drift fails closed
+    fake_sidecars = tmp_path / "sidecars"
+    fake_sidecars.mkdir(parents=True)
+    for child in DEFAULT_SIDECARS_ROOT.iterdir():
+        src = child / "sidecar.json"
+        if child.is_dir() and src.is_file():
+            dst_dir = fake_sidecars / child.name
+            dst_dir.mkdir(parents=True)
+            doc = json.loads(src.read_text(encoding="utf-8"))
+            if child.name == "agents-architecture-cost-governance":
+                doc["display_name"] = "Stale Renamed UI Automation"
+            (dst_dir / "sidecar.json").write_text(json.dumps(doc, indent=2), encoding="utf-8")
+
+    sep_res = validate_sidecar_separation(repo_root=REPO_ROOT, sidecars_root=fake_sidecars)
+    assert sep_res["status"] == "FAIL"
+    assert any("display_name 'Stale Renamed UI Automation' mismatches expected UI automation name" in v for v in sep_res["violations"])
+
+    # Counterfactual 2: AGENTS.md stale launcher count fails closed in harmonization audit
+    fake_repo = tmp_path / "harm_repo"
+    (fake_repo / "config" / "governance").mkdir(parents=True)
+    (fake_repo / "tools").mkdir(parents=True)
+    for rel in (
+        "AGENTS.md",
+        "config/governance/policy_registry.yaml",
+        "config/governance/risk_lanes_policy.json",
+        "tools/validate_sidecar_separation.py",
+        "tools/prompt_scope_isolation.py",
+    ):
+        src_p = REPO_ROOT / rel
+        dst_p = fake_repo / rel
+        dst_p.parent.mkdir(parents=True, exist_ok=True)
+        txt = src_p.read_text(encoding="utf-8")
+        if rel == "AGENTS.md":
+            txt = txt.replace("7 consolidated manual launchers", "5 consolidated manual launchers")
+        dst_p.write_text(txt, encoding="utf-8")
+
+    harm_res = audit_governance_harmonization(fake_repo)
+    assert any("5 consolidated manual launchers" in f["message"] for f in harm_res["findings"])
 
 
 

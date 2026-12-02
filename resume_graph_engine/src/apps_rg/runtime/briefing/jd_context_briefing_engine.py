@@ -26,6 +26,10 @@ class JDContextBriefingResult:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
+JD_BRIEFING_MIN_LINE_CHARS = 15
+JD_BRIEFING_MAX_LINE_CHARS = 120
+
+
 def _extract_key_phrases(text: str, max_items: int = 4) -> list[str]:
     """Heuristic extraction of key technical/domain requirements from JD text."""
     if not text:
@@ -35,7 +39,7 @@ def _extract_key_phrases(text: str, max_items: int = 4) -> list[str]:
     keywords = ("experience", "lead", "build", "design", "architect", "scale", "cloud", "ai", "platform", "senior")
     for line in lines:
         lower = line.lower()
-        if any(kw in lower for kw in keywords) and 15 <= len(line) <= 120:
+        if any(kw in lower for kw in keywords) and JD_BRIEFING_MIN_LINE_CHARS <= len(line) <= JD_BRIEFING_MAX_LINE_CHARS:
             candidates.append(line)
             if len(candidates) >= max_items:
                 break

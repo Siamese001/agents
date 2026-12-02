@@ -1,5 +1,14 @@
 """Deterministic evaluation harness for apps_rg and apps_lic."""
 
+import contextlib
+import sys
+
+sys.dont_write_bytecode = True
+with contextlib.suppress(ImportError):
+    from infrastructure.runtime.bytecode_hygiene import reap_bootstrap_pycache
+
+    reap_bootstrap_pycache(__file__)
+
 from apps_eval.contracts import (
     CURRENT_EVAL_MANIFEST_SCHEMA_VERSION,
     CURRENT_EVAL_RECORD_SCHEMA_VERSION,

@@ -32,13 +32,18 @@ DEFAULT_RESEARCH_JUDGE_TIMEOUT_S = 240
 
 
 def _default_research_judge_model_id() -> str:
-    cfg_path = Path(__file__).resolve().parents[3] / "config" / "provider_profiles.yaml"
-    if cfg_path.is_file():
-        doc = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-        pin = str(((doc.get("judge_models") or {}).get("standard") or {}).get("gemini_pro") or "").strip()
-        if pin:
-            return pin
-    raise RuntimeError("Missing judge_models.standard.gemini_pro in config/provider_profiles.yaml")
+    try:
+        from apps_research.config.model_pins import apps_rg_handoff_judge_pin  # noqa: PLC0415
+
+        return apps_rg_handoff_judge_pin().model
+    except Exception:  # guardian: allow-broad-exception -- fall back to repository judge config if app pin unavailable
+        cfg_path = Path(__file__).resolve().parents[3] / "config" / "provider_profiles.yaml"
+        if cfg_path.is_file():
+            doc = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+            pin = str(((doc.get("judge_models") or {}).get("standard") or {}).get("gemini_pro") or "").strip()
+            if pin:
+                return pin
+    raise RuntimeError("Missing apps_rg_handoff_judge pin in apps_research/judge_profile.company_brief.v1.yaml")
 
 
 def run_research_brief_preflight(
@@ -107,6 +112,31 @@ def evaluate_research_brief_v3(
     return preflight, scorecard
 
 
+def _verbatim_corpus_for_payload(payload: Any) -> str:
+    """Build a lossless verbatim verification corpus containing both JSON and unescaped leaf text.
+
+    ``json.dumps`` escapes newlines as ``\\n`` and quotes as ``\\"``, which causes
+    genuine verbatim multi-line quotes from ``company_brief_text`` to fail exact
+    substring verification unless unescaped string fields are included alongside
+    the serialized JSON packet.
+    """
+    parts: list[str] = [json.dumps(payload, ensure_ascii=False)]
+
+    def _collect(node: Any) -> None:
+        if isinstance(node, str):
+            if node:
+                parts.append(node)
+        elif isinstance(node, Mapping):
+            for val in node.values():
+                _collect(val)
+        elif isinstance(node, (list, tuple)):
+            for item in node:
+                _collect(item)
+
+    _collect(payload)
+    return "\n".join(parts)
+
+
 def run_research_brief_ide_cli_judge(
     *,
     artifact_id: str,
@@ -123,6 +153,7 @@ def run_research_brief_ide_cli_judge(
         AGY_CLI_ENV_VAR,
         AgyTransportError,
         ide_cli_ready,
+        resolve_agy_bin,
         run_agy,
     )
 
@@ -147,7 +178,7 @@ def run_research_brief_ide_cli_judge(
 
     env = snapshot_process_env() if environ is None else environ
     bin_path = str(agy_bin or env.get(AGY_CLI_ENV_VAR) or "")
-    ok, _why = ide_cli_ready(bin_path or None)
+    ok, _why = ide_cli_ready(bin_path or None, allow_default_app_bundle=True)
     if not ok:
         return preflight, build_skipped_v3_scorecard(
             bundle=bundle,
@@ -155,6 +186,7 @@ def run_research_brief_ide_cli_judge(
             rubric_sha256=reg.rubric_sha256,
             reason="BLOCKED_IDE_CLI_UNAVAILABLE",
         )
+    resolved_bin = bin_path or resolve_agy_bin(None, allow_default_app_bundle=True)
     model_slug = _default_research_judge_model_id()
     effort = str(
         get_judge_ide_router_v3().select_ide_reasoning_effort(
@@ -165,14 +197,19 @@ def run_research_brief_ide_cli_judge(
     )
     raw_t = str(env.get(RESEARCH_JUDGE_TIMEOUT_ENV) or "").strip()
     timeout_s = int(raw_t) if raw_t.isdigit() and int(raw_t) > 0 else DEFAULT_RESEARCH_JUDGE_TIMEOUT_S
+    no_tools_guard = (
+        "EXECUTION CONSTRAINT: Tool calling is disabled for this evaluation call. "
+        "Do NOT call search_web or any other tool. Return your JSON verdict directly.\n\n"
+    )
+    eval_prompt = prompt if no_tools_guard.strip() in prompt else (no_tools_guard + prompt)
     try:
         res = run_agy(
-            prompt,
+            eval_prompt,
             model=model_slug,
             json_schema=build_v3_response_schema(profile),
             effort=effort,
             timeout_s=timeout_s,
-            agy_bin=bin_path,
+            agy_bin=resolved_bin,
         )
         raw_obj = res.structured_output if isinstance(res.structured_output, dict) else res.response
         scorecard = parse_and_seal_v3_verdict(
@@ -182,7 +219,7 @@ def run_research_brief_ide_cli_judge(
             rubric_sha256=reg.rubric_sha256,
             judge_model_id=res.model_reported or model_slug,
             artifact_disk_path=artifact_path,
-            verify_verbatim_in=json.dumps(bundle.payload, ensure_ascii=False),
+            verify_verbatim_in=_verbatim_corpus_for_payload(bundle.payload),
             conversation_id=res.conversation_id,
             usage=res.usage,
         )

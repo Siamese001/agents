@@ -39,10 +39,15 @@ from apps_eval.qrels.weight_calibration import (  # noqa: E402
     CANONICAL_QRELS_RRF_WEIGHTS,
     run_holdout_isolated_weight_calibration,
 )
+from infrastructure.candidate_evidence.qrels_runtime_loader import (  # noqa: E402
+    SEALED_CALIBRATION_BUNDLE_SCHEMA,
+    seal_qrels_calibration_bundle_v2,
+)
 from tools.audit_qrels_coverage import audit_qrels_coverage  # noqa: E402
 
 
 _BATCH_FP_RE = re.compile(r"^batch\s*(\d+)\s*#\s*([0-9a-f]{8})$", re.IGNORECASE)
+QRELS_MIN_HOLDOUT_PASSAGES = 60
 
 
 def parse_batch_reply_with_tags(
@@ -168,6 +173,36 @@ def cmd_record_batch(repo_root: Path, batch_index: int, reply_text: str) -> dict
         "batch_interim_qwk": batch_qwk,
         "batch_interim_krippendorff_alpha": batch_alpha,
     }
+
+
+def _write_sealed_v2_bundle_on_pass(
+    qdir: Path,
+    cov_report: Mapping[str, Any],
+    pool_data: Mapping[str, Any],
+    weight_report: Mapping[str, Any],
+) -> None:
+    if cov_report.get("gate_status") != "PASS":
+        return
+    opt_w = dict(weight_report["optimal_configuration"]["weights"])
+    sealed_bundle = seal_qrels_calibration_bundle_v2(
+        {
+            "schema": SEALED_CALIBRATION_BUNDLE_SCHEMA,
+            "project_id": "agents",
+            "corpus_digest": str(pool_data.get("corpus_digest") or ""),
+            "rrf_k": 60,
+            "global_weights": opt_w,
+            "route_weights": {
+                "factual_metric": opt_w,
+                "multi_constraint": opt_w,
+                "entity_timeline": opt_w,
+            },
+            "tau_abstain": float(weight_report["abstention_calibration"]["tau_abstain"]),
+            "abstention_calibration": dict(weight_report["abstention_calibration"]),
+        }
+    )
+    (qdir / "calibration_bundle.v2.json").write_text(
+        json.dumps(sealed_bundle, indent=2) + "\n", encoding="utf-8"
+    )
 
 
 def finalize_wave2_and_wave3(repo_root: Path) -> dict[str, Any]:
@@ -321,10 +356,11 @@ def finalize_wave2_and_wave3(repo_root: Path) -> dict[str, Any]:
         pool_path,
         receipt_output_path=repo_root / "reports/qrels_coverage_audit_receipt.json",
         min_total_human_labels=200,
-        min_holdout_passages=60,
+        min_holdout_passages=QRELS_MIN_HOLDOUT_PASSAGES,
         ci95_lower_floor=0.70,
         expected_grader_sha256=grader_sha,
     )
+    _write_sealed_v2_bundle_on_pass(qdir, cov_report, pool_data, weight_report)
     return {
         "status": cov_report["gate_status"],
         "grader_immutability_verified": grader_immutability_ok,

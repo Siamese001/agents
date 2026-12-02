@@ -162,7 +162,10 @@ def aggregate_disjoint_ide_jury_verdicts(
     ):
         central_members = [
             {
-                "evaluator_kind": "antigravity_ide_blind_subagent_judge",
+                "evaluator_kind": str(mv.get("evaluator_kind") or "antigravity_headless_blind_judge"),
+                "requested_model_id": str(mv.get("requested_model_id") or mv.get("judge_model_id") or ""),
+                "raw_response_sha256": str(mv.get("raw_response_sha256") or ""),
+                "runner_invocation_record": mv.get("runner_invocation_record"),
                 "judge_model_family": fam,
                 "bundle_digest": shared_bd,
                 "artifact_sha256": canonical_sha,
@@ -171,7 +174,7 @@ def aggregate_disjoint_ide_jury_verdicts(
                 "normalized_unit_score": u_sc,
                 "verdict": v_str,
                 "critical_veto_triggered": bool(mv.get("critical_veto_triggered", False)),
-                "external_http_call_count": 0,
+                "external_http_call_count": int(mv.get("external_http_call_count", 0)),
             }
             for mv, fam, u_sc, v_str in zip(member_verdicts, families, unit_scores, verdicts)
         ]

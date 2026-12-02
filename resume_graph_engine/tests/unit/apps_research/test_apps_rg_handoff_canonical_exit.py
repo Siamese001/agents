@@ -92,10 +92,9 @@ def _provider_evidence(pin, *, trace_id: str, suffix: str) -> dict:
         "provider_response_id": f"response-{suffix}",
         "lifecycle": {
             "local_dispatch_started": True,
-            "request_bytes_sent": False,
-            "response_headers_received": pin.provider == "google_gemini",
-            "first_byte_received": pin.provider == "google_gemini",
-            "sdk_response_returned": pin.provider == "external_openai",
+            "request_bytes_sent": True,
+            "ide_cli_invoked": pin.provider == "ide_cli",
+            "sdk_response_returned": False,
             "remote_outcome": "PROVIDER_RESPONDED",
         },
         "transport_response_received": True,
@@ -520,9 +519,14 @@ def test_u0_signal_requires_canonical_exit_for_auto_research(tmp_path: Path) -> 
 
 
 def test_u0_binding_reaches_authorized_briefing_signal() -> None:
-    source = Path("src/apps_rg/runtime/bindings/u0_binding.py").read_text(
-        encoding="utf-8"
-    )
+    source = (
+        Path(__file__).resolve().parents[3]
+        / "src"
+        / "apps_rg"
+        / "runtime"
+        / "bindings"
+        / "u0_binding.py"
+    ).read_text(encoding="utf-8")
     assert "briefing_supplied_at_u0(app_payload)" in source
 
 

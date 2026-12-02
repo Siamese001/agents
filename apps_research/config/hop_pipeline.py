@@ -41,15 +41,6 @@ _STAGE_SPECS: list[HopStageSpec] = [
         outputs=("company_brief",),
         required=True,
     ),
-    HopStageSpec(
-        stage_id=3,
-        stage_name="research_assembly",
-        engine_module="apps_research.engines.hop_research_assembly_engine",
-        engine_class="HopResearchAssemblyEngine",
-        inputs=("research_request", "retrieved_research", "company_brief"),
-        outputs=("research_artifact",),
-        required=True,
-    ),
 ]
 
 

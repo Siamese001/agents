@@ -46,6 +46,8 @@ def _create_clean_sandbox(sandbox: Path) -> None:
         "audit_mock_reachability.py",
         "verify_main_readiness.py",
         "validate_sidecar_separation.py",
+        "render_automation_catalog.py",
+        "run_drift_gate.py",
         "validate_turn_gates.py",
         "zero_bugfix_constraint_gate.py",
         "hook_dispatch.py",

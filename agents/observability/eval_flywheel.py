@@ -38,6 +38,7 @@ DEFAULT_LEARNING_DIR = resolve_primary_repo_root() / "artifacts" / "learning"
 DEFAULT_CALIBRATION_HISTORY_PATH = DEFAULT_LEARNING_DIR / "judge_calibration_history.json"
 DEFAULT_GRADUATION_STATE_PATH = DEFAULT_LEARNING_DIR / "capability_graduation_state.json"
 DEFAULT_TRIAGE_ROOT = resolve_primary_repo_root() / "data" / "eval" / "triage"
+FLYWHEEL_CALIBRATION_SERIES_CAP = 200
 
 logger = logging.getLogger(__name__)
 
@@ -179,8 +180,8 @@ class EvalFlywheelEngine:
         for criterion, score, source_run in observations:
             bucket = list(series.get(criterion) or [])
             bucket.append({"score": round(float(score), 6), "run_id": source_run, "recorded_at": now})
-            if len(bucket) > 200:
-                bucket = bucket[-200:]
+            if len(bucket) > FLYWHEEL_CALIBRATION_SERIES_CAP:
+                bucket = bucket[-FLYWHEEL_CALIBRATION_SERIES_CAP:]
             series[criterion] = bucket
 
         calibrator = JudgeCalibrator()

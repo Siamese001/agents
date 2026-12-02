@@ -656,13 +656,16 @@ class ResumeRunRecoveryAgent:
                 collect_sealed_c0_manifest_for_lanes,
             )
             from apps_rg.runtime.env_bootstrap import temporary_env_override
+            from apps_rg.runtime.providers.wallclock_http_guard import (
+                start_reserved_patch_deadline_env,
+            )
 
             sealed_c0_lanes = collect_sealed_c0_manifest_for_lanes(
                 self.artifact_dir,
                 plan.target_lanes,
                 raw_request=raw_request,
             )
-            env_updates: dict[str, str | None] = {}
+            env_updates: dict[str, str | None] = dict(start_reserved_patch_deadline_env())
             if sealed_c0_lanes:
                 manifest_path = self.artifact_dir / RECOVERY_SEALED_C0_MANIFEST_FILENAME
                 manifest_path.write_text(

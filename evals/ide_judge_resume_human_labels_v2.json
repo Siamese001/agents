@@ -1,0 +1,58 @@
+{
+  "schema_version": "ide-judge-external-human-labels:2.0.0",
+  "external_rubric_id": "external_judge_rubric_v2",
+  "external_rubric_sha256": "cee3eb227656f0fd09255f6dbd93d7aab3e7a38fbe2bb5e08f8c47eeb3bd6e91",
+  "surface_rubric_id": "external_judge_rubric_v2",
+  "surface_rubric_sha256": "cee3eb227656f0fd09255f6dbd93d7aab3e7a38fbe2bb5e08f8c47eeb3bd6e91",
+  "record_count": 1,
+  "records": [
+    {
+      "case_id": "rg_gold_007",
+      "canonical_case_id": "rg_gold_007",
+      "is_repeat_anchor": false,
+      "judge_surface": "resume_engine:executive_summary",
+      "topic_family": "rg_summary_passive_attribution_underweight",
+      "partition": "final_holdout",
+      "artifact_sha256": "ab5905d18e1fb5f3b9101b7dd1a13ea3a99ccecb4a92166a3805cc8b68e9aaaf",
+      "external_rubric_id": "external_judge_rubric_v2",
+      "external_rubric_sha256": "cee3eb227656f0fd09255f6dbd93d7aab3e7a38fbe2bb5e08f8c47eeb3bd6e91",
+      "dimension_grades": {
+        "factual_faithfulness": 2,
+        "completeness_and_relevance": 3,
+        "cold_reader_clarity": 5,
+        "actionability_and_proportion": 5
+      },
+      "atomic_checks": {
+        "unsupported_claim_absent": false,
+        "source_contradiction_absent": true,
+        "core_question_fully_answered": true,
+        "scope_constraints_covered": false,
+        "cold_reader_jargon_free": true,
+        "concrete_owner_and_next_step": true
+      },
+      "normalized_human_score": 0.6,
+      "human_verdict": "FAIL",
+      "verdict": "FAIL",
+      "failure_tags": [
+        "HALLUCINATED_FACT",
+        "OMITTED_CONSTRAINT"
+      ],
+      "tags": [
+        "HALLUCINATED_FACT",
+        "OMITTED_CONSTRAINT"
+      ],
+      "critique_rationale": "",
+      "notes": "",
+      "note": "",
+      "evidence_context_sha256": "853c1aa99d5b134042a4eef3a491b1599cacdddc3cf5583562a90242db545923",
+      "annotator_id": "amit.ayer",
+      "graded_at_utc": "2026-11-30T19:36:36Z",
+      "session_sha256": "b71a1c51",
+      "surface_rubric_id": "external_judge_rubric_v2",
+      "surface_rubric_sha256": "cee3eb227656f0fd09255f6dbd93d7aab3e7a38fbe2bb5e08f8c47eeb3bd6e91"
+    }
+  ],
+  "quarantined_count": 0,
+  "quarantined_records": [],
+  "store_digest": "06416ed9427aa4e166f84c4a9d52ffe0e8bb2f8d04832a210df20751a1a57fb0"
+}

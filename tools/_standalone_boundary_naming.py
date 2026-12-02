@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 from typing import Any, NamedTuple, Sequence
 
-CORE_GOVERNANCE_LINTERS_SHA256 = "ce67eb66cc81019cba979e3d1ddc4ea9309726d78736ab5d8c7f7f2a5bc62217"
+CORE_GOVERNANCE_LINTERS_SHA256 = "8db2ad4319fd739a69b9eec41b2f4babdb7e1b28f968e48f072d2958efa0daff"
 
 PROHIBITED_PATH_MODEL_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?i)\bgpt[0-9_\-a-z]*\b"),
@@ -38,7 +38,7 @@ MODEL_GUARDIAN_RE = re.compile(
 LAYER_GUARDIAN_RE = re.compile(r"#\s*guardian:\s*allow-layer-violation\s*--\s*(.+)", re.IGNORECASE)
 DEFAULT_EXEMPT_PATH_REGEXES: tuple[str, ...] = (
     r"^\.git/", r"^\.venv/", r"(?:^|/)__pycache__/", r"(?:^|/)\.pytest_cache/",
-    r"^\.agents/", r"^archive/", r"^scratch/",
+    r"^\.agents/", r"^archive/", r"^scratch/", r"(?:^|/)antigravity(?:-cli|-ide|-test)?/brain/",
 )
 DEFAULT_FORBIDDEN_IMPORTS: tuple[str, ...] = (
     "tests", "fixtures", "archive", "archives", "docs", "pytest", "unittest.mock",
@@ -99,7 +99,10 @@ def scan_path_for_model_tokens(
     exempt_patterns: Sequence[str | re.Pattern[str]] = DEFAULT_EXEMPT_PATH_REGEXES,
     exempt_package_prefixes: Sequence[str] = (),
 ) -> list[NamingViolation]:
-    norm = re.sub(r"^(?:.*/)?\.worktrees/[^/]+/", "", rel_path.replace("\\", "/"))
+    raw_norm = rel_path.replace("\\", "/")
+    if re.search(r"(?:^|/)antigravity(?:-cli|-ide|-test)?/brain/", raw_norm):
+        return []
+    norm = re.sub(r"^(?:.*/)?\.worktrees/[^/]+/", "", raw_norm)
     if is_model_path_exempt(norm, exempt_patterns=exempt_patterns, exempt_package_prefixes=exempt_package_prefixes):
         return []
     return [NamingViolation(rel_path, tok, detail) for tok, detail in _find_subpath_model_tokens(norm)]
@@ -239,13 +242,16 @@ def extract_top_level_import_specs(content: str) -> list[list[Any]]:
                 t = st.test
                 if (isinstance(t, ast.Name) and t.id == "TYPE_CHECKING") or (isinstance(t, ast.Attribute) and t.attr == "TYPE_CHECKING"):
                     continue
-                _walk(st.body); _walk(st.orelse)
+                _walk(st.body)
+                _walk(st.orelse)
             elif isinstance(st, ast.Import):
                 specs.extend([a.name, 0, []] for a in st.names)
             elif isinstance(st, ast.ImportFrom):
                 specs.append([st.module or "", int(st.level or 0), [a.name for a in st.names if a.name != "*"]])
             elif isinstance(st, (ast.Try, ast.With, ast.AsyncWith, ast.For, ast.AsyncFor, ast.While, ast.ClassDef)):
-                _walk(st.body); _walk(getattr(st, "orelse", ())); _walk(getattr(st, "finalbody", ()))
+                _walk(st.body)
+                _walk(getattr(st, "orelse", ()))
+                _walk(getattr(st, "finalbody", ()))
                 for h in getattr(st, "handlers", ()):
                     _walk(h.body)
     _walk(tree.body)
@@ -285,17 +291,22 @@ def find_import_cycles_tarjan(adj: dict[str, set[str]]) -> list[list[str]]:
     index, stack, on_stack, indices, lowlink, cycles = 0, [], set(), {}, {}, []
     def strongconnect(v: str) -> None:
         nonlocal index
-        indices[v] = lowlink[v] = index; index += 1
-        stack.append(v); on_stack.add(v)
+        indices[v] = lowlink[v] = index
+        index += 1
+        stack.append(v)
+        on_stack.add(v)
         for w in sorted(adj.get(v, ())):
             if w not in indices:
-                strongconnect(w); lowlink[v] = min(lowlink[v], lowlink[w])
+                strongconnect(w)
+                lowlink[v] = min(lowlink[v], lowlink[w])
             elif w in on_stack:
                 lowlink[v] = min(lowlink[v], indices[w])
         if lowlink[v] == indices[v]:
             scc: list[str] = []
             while True:
-                w = stack.pop(); on_stack.remove(w); scc.append(w)
+                w = stack.pop()
+                on_stack.remove(w)
+                scc.append(w)
                 if w == v:
                     break
             if len(scc) > 1 or (len(scc) == 1 and v in adj.get(v, ())):

@@ -21,7 +21,7 @@ from apps_rg.runtime.validators.headline_quality_x2 import (
 )
 
 _STRONG = (
-    "SVP Engineering | Agentic AI Platforms | Runtime Governance | "
+    "Enterprise AI Platform Leader | Agentic AI Platforms | Runtime Governance | "
     "Distributed AI Infrastructure"
 )
 
@@ -59,18 +59,22 @@ class TestPositioningFamilies:
 
 
 class TestSeniorityFloor:
-    def test_svp_engineering_prefix_passes(self) -> None:
+    def test_value_prop_segment1_passes(self) -> None:
         res = check_headline_seniority_floor(_STRONG)
         assert res.passed is True
-        assert res.signals == ["svp_engineering_present"]
+        assert res.signals == ["value_prop_segment1_present"]
 
     def test_other_prefix_fails(self) -> None:
         res = check_headline_seniority_floor("Senior Engineer | A | B | C")
         assert res.passed is False
         assert res.failure_reason is not None
 
+    def test_inflated_job_title_fails(self) -> None:
+        assert check_headline_seniority_floor("SVP Engineering | A | B | C").passed is False
+        assert check_headline_seniority_floor("SVP Engineering").passed is False
+
     def test_no_pipe_single_segment(self) -> None:
-        assert check_headline_seniority_floor("SVP Engineering").passed is True
+        assert check_headline_seniority_floor("Enterprise AI Platform Leader").passed is True
         assert check_headline_seniority_floor("Director").passed is False
 
     def test_gate_id(self) -> None:

@@ -53,7 +53,7 @@ def dispatch_outreach_research_briefing(
             "job_description_text": request.job_description_text,
         }
         sig = inspect.signature(bridge.fetch)
-        for k in ("force_fresh", "timeout_seconds", "max_retries", "cost_limit_usd"):
+        for k in ("force_fresh", "allow_static_brief_opt_in", "timeout_seconds", "max_retries", "cost_limit_usd"):
             if k in sig.parameters:
                 fetch_kwargs[k] = getattr(request, k)
 

@@ -88,7 +88,7 @@
           "tokens": 45604,
           "output_sha256": "08a68b113f70b8f96ba5e744e798cbb466045723a256428cc41f2e8e6e373380",
           "matches_canned_stub": false,
-          "artifact_file": "/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/executive_summary_run1.json",
+          "artifact_file": "<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/executive_summary_run1.json",
           "x2": {
             "all_x2_pass": true,
             "gates": {
@@ -129,7 +129,7 @@
           "tokens": 50448,
           "output_sha256": "a7af8a06fd611e3ec2dd9f7760295882f4bfae797396fe03ed175ac4e3107c62",
           "matches_canned_stub": false,
-          "artifact_file": "/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/executive_summary_run2.json",
+          "artifact_file": "<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/executive_summary_run2.json",
           "x2": {
             "all_x2_pass": true,
             "gates": {
@@ -170,7 +170,7 @@
           "tokens": 48740,
           "output_sha256": "ba95178654142aeb4e6f3c8a2710961841b542518472e5dcd2e2ce8bde90b531",
           "matches_canned_stub": false,
-          "artifact_file": "/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/executive_summary_run3.json",
+          "artifact_file": "<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/executive_summary_run3.json",
           "x2": {
             "all_x2_pass": true,
             "gates": {
@@ -263,7 +263,7 @@
           "tokens": 43891,
           "output_sha256": "b7cee982418357e098232e83bb974575651691eee90d197b8fad0d51b91a927d",
           "matches_canned_stub": false,
-          "artifact_file": "/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/unify_bullets_run1.json",
+          "artifact_file": "<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/unify_bullets_run1.json",
           "x2": {
             "all_x2_pass": true,
             "gates": {
@@ -305,7 +305,7 @@
           "tokens": 43936,
           "output_sha256": "3a201e67511543a324d1e17172d5b5fc930252d38fadba454ebde7f343796ce9",
           "matches_canned_stub": false,
-          "artifact_file": "/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/unify_bullets_run2.json",
+          "artifact_file": "<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/unify_bullets_run2.json",
           "x2": {
             "all_x2_pass": true,
             "gates": {
@@ -347,7 +347,7 @@
           "tokens": 40391,
           "output_sha256": "9f8fffcd9085962879c668eed28886e3ba26aaeb5472c01365f2b17b6fdcb5ae",
           "matches_canned_stub": false,
-          "artifact_file": "/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/unify_bullets_run3.json",
+          "artifact_file": "<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/unify_bullets_run3.json",
           "x2": {
             "all_x2_pass": true,
             "gates": {
@@ -442,7 +442,7 @@
           "tokens": 45691,
           "output_sha256": "05a4a3b707c1f399698c98e68872f1b3dc15009e1d0f8dcc42aab8b4421fff2e",
           "matches_canned_stub": false,
-          "artifact_file": "/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/headline_run1.json",
+          "artifact_file": "<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/headline_run1.json",
           "x2": {
             "all_x2_pass": true,
             "gates": {
@@ -484,7 +484,7 @@
           "tokens": 38144,
           "output_sha256": "35bf26bfd3e85ebced47107344bbb699c6ab315392ed3f97223c88352e601389",
           "matches_canned_stub": false,
-          "artifact_file": "/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/headline_run2.json",
+          "artifact_file": "<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/headline_run2.json",
           "x2": {
             "all_x2_pass": true,
             "gates": {
@@ -526,7 +526,7 @@
           "tokens": 51976,
           "output_sha256": "6013e54eaa04a2391cf1b3b422a6019299de969fd04bfad31acdc344f77e9132",
           "matches_canned_stub": false,
-          "artifact_file": "/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/headline_run3.json",
+          "artifact_file": "<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/headline_run3.json",
           "x2": {
             "all_x2_pass": true,
             "gates": {

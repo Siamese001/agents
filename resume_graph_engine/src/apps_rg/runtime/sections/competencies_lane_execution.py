@@ -964,21 +964,69 @@ def run_competencies_lane_execution(
             judge_keys = [j.strip() for j in COMPETENCIES_DEFAULT_X1D_JUDGES.split(",") if j.strip()]
     _judge_target_kw = extract_lane_targeting_kwargs(args)
 
+    from apps_rg.runtime.c0.c0_fact_anchor import hydrate_judge_allowed_fact_packet_rows
+
     comp_plan_facts = list((effective_sfp_c or {}).get("facts") or bullet_rows or [])
+    comp_base_facts = [
+        {
+            "fact_id": f.get("fact_id"),
+            "role_episode_bundle_id": f.get("role_episode_bundle_id"),
+            "claim_text": f.get("claim_text"),
+            "domain": f.get("domain"),
+            "allowed_graph_evidence_ids": f.get("allowed_graph_evidence_ids"),
+            "raw_chunk": str(f.get("raw_chunk") or ""),
+        }
+        for f in comp_plan_facts
+        if isinstance(f, dict)
+    ]
+    comp_target_ids: list[str] = sorted(str(x) for x in allowed_fact_ids if str(x).strip())
+    rendered_bundle_ids = {
+        str(cat.get("competency_bundle_id") or "").strip()
+        for cat in competencies
+        if isinstance(cat, dict) and str(cat.get("competency_bundle_id") or "").strip()
+    }
+    for cat in competencies:
+        if not isinstance(cat, dict):
+            continue
+        for sid in cat.get("graph_skill_node_ids") or []:
+            s = str(sid or "").strip()
+            if s and s not in comp_target_ids:
+                comp_target_ids.append(s)
+        for sfid in cat.get("source_fact_ids") or []:
+            s = str(sfid or "").strip()
+            if s and s not in comp_target_ids:
+                comp_target_ids.append(s)
+    for bundle in (pp_x2.get("competency_capability_bundles") or []) if isinstance(pp_x2, dict) else []:
+        if not isinstance(bundle, dict):
+            continue
+        bid = str(bundle.get("competency_bundle_id") or "").strip()
+        if rendered_bundle_ids and bid and bid not in rendered_bundle_ids:
+            continue
+        for sfid in bundle.get("linked_source_fact_ids") or []:
+            s = str(sfid or "").strip()
+            if s and s not in comp_target_ids:
+                comp_target_ids.append(s)
+    comp_hydrated_facts = hydrate_judge_allowed_fact_packet_rows(
+        existing_facts=comp_base_facts,
+        target_ids=comp_target_ids,
+        repo_root=REPO_ROOT,
+        compact_schema=True,
+        include_backing_bundles=True,
+        max_backing_bundles_per_id=1,
+        max_total_backing_bundles=4,
+    )
     comp_allowed_fact_packet = {
-        "allowed_fact_ids": sorted(str(x) for x in allowed_fact_ids),
-        "facts": [
+        "allowed_fact_ids": sorted(
             {
-                "fact_id": f.get("fact_id"),
-                "role_episode_bundle_id": f.get("role_episode_bundle_id"),
-                "claim_text": f.get("claim_text"),
-                "domain": f.get("domain"),
-                "allowed_graph_evidence_ids": f.get("allowed_graph_evidence_ids"),
-                "raw_chunk": str(f.get("raw_chunk") or "")[:1500],
+                *(str(x) for x in allowed_fact_ids if str(x).strip()),
+                *(
+                    str(row.get("fact_id") or "").strip()
+                    for row in comp_hydrated_facts
+                    if isinstance(row, dict) and str(row.get("fact_id") or "").strip()
+                ),
             }
-            for f in comp_plan_facts
-            if isinstance(f, dict)
-        ],
+        ),
+        "facts": comp_hydrated_facts,
     }
     comp_targeting_context = {
         "target_title": str(args.target_title or ""),
@@ -1462,6 +1510,8 @@ def run_competencies_lane_execution(
         pre_gate_summary = {"pass": not pre_x2_failed, "failed_gates": list(pre_x2_failed)}
         x1d_outputs = run_competencies_judges(
             competencies=competencies,
+            competency_categories=competencies,
+            resume_display_text=display_text,
             claim_ledger=claim_ledger,
             judge_keys=judge_keys,
             companion_context=companion_context,
@@ -1523,6 +1573,8 @@ def run_competencies_lane_execution(
                     comp_packet_snap = comp_packet_path.read_bytes() if comp_packet_path.is_file() else None
                     cand_x1d_outputs = run_competencies_judges(
                         competencies=c_comps,
+                        competency_categories=c_comps,
+                        resume_display_text=c_disp,
                         claim_ledger=c_ledger,
                         judge_keys=judge_keys,
                         companion_context=companion_context,

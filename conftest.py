@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import sys
 from pathlib import Path
 
@@ -10,6 +11,19 @@ sys.dont_write_bytecode = True
 _REPO_ROOT = Path(__file__).resolve().parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
+
+with contextlib.suppress(ImportError):
+    from infrastructure.runtime.bytecode_hygiene import reap_bootstrap_pycache
+
+    reap_bootstrap_pycache(__file__)
+
+
+def pytest_sessionfinish(session: object, exitstatus: int) -> None:
+    """Ensure pytest assertion-rewritten root conftest bytecode does not pollute repo root."""
+    with contextlib.suppress(ImportError):
+        from infrastructure.runtime.bytecode_hygiene import reap_bootstrap_pycache
+
+        reap_bootstrap_pycache(__file__)
 
 _RG_SRC = _REPO_ROOT / "resume_graph_engine" / "src"
 if str(_RG_SRC) not in sys.path:

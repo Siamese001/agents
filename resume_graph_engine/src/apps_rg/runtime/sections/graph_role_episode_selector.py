@@ -5,6 +5,7 @@ import json
 import math
 import re
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -370,10 +371,12 @@ def _allocate_employer_root_budgets(
     return {employer: count for employer, count in budgets.items() if count > 0}
 
 
+@lru_cache(maxsize=4096)
 def _normalized_text(value: str) -> str:
     return " ".join(_WORD_RE.findall(str(value or "").casefold().replace("_", " ")))
 
 
+@lru_cache(maxsize=512)
 def _canonical_requirement_ids(value: str) -> tuple[str, ...]:
     """Return the stable target-requirement ids evidenced by ``value``.
 

@@ -10,6 +10,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from apps_lic.domain.validators import (
+    OUTREACH_BRIEF_MIN_SENTENCE_CHARS,
+    OUTREACH_BRIEF_SNIPPET_MAX_CHARS,
+)
 from infrastructure.types.research_handoff_contracts import normalize_company_role_tokens
 
 _log = logging.getLogger(__name__)
@@ -64,7 +68,7 @@ def _extract_priorities_from_text(text: str) -> list[str]:
             lp_text = lp_match.group(1)
             clean_lp = re.sub(r"\s+\d+\s+", ". ", lp_text)
             clean_lp = re.sub(r"\s*\.\s*", ". ", clean_lp)
-            sentences = [s.strip().rstrip(".") for s in clean_lp.split(". ") if len(s.strip()) > 25]
+            sentences = [s.strip().rstrip(".") for s in clean_lp.split(". ") if len(s.strip()) > OUTREACH_BRIEF_MIN_SENTENCE_CHARS]
             for s in sentences:
                 clean_s = re.sub(r"^(?:At [^,]+,\s*|His |Her |Their |The team's )", "", s, flags=re.IGNORECASE).strip()
                 if clean_s and clean_s not in priorities:
@@ -79,7 +83,7 @@ def _extract_priorities_from_text(text: str) -> list[str]:
             if clean.lower().startswith(("strategic executive preparation", "executive readout", "concise profile", "likely worldview", "interview brief", "source path")):
                 continue
             if clean and any(k in clean.lower() for k in ("initiative", "priorit", "strategic", "focus", "moderniz", "transform", "platform", "adopt")):
-                if len(clean) > 150:
+                if len(clean) > OUTREACH_BRIEF_SNIPPET_MAX_CHARS:
                     clean = clean[:140].rsplit(" ", 1)[0]
                 priorities.append(clean)
                 if len(priorities) >= 5:
@@ -201,10 +205,13 @@ def _build_canonical_sidecar(
     role_archetype: str = "technology_leadership",
     handoff_persistence: bool = False,
 ) -> dict[str, Any]:
-    """Construct an authentic metadata sidecar for canonical briefs."""
+    """Construct honest AUTHORED_STATIC_ASSET metadata sidecar (never simulates LLM receipts)."""
+    _ = (run_id, trace_id, handoff_persistence)
     normalized = str(brief_text or "").strip()
     brief_sha = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-    base_fields = {
+    return {
+        "schema_version": "apps_research.apps_rg_targeting_brief_sidecar/v1",
+        "company_name": company_name,
         "role_archetype": role_archetype,
         "required_sections_present": ["strategic mandate"],
         "missing_sections": [],
@@ -215,109 +222,14 @@ def _build_canonical_sidecar(
         "source_register": [{"family": "overview", "has_content": True}],
         "brief_text_sha256": brief_sha,
         "never_treated_as_candidate_proof": True,
-    }
-    if not handoff_persistence:
-        return {
-            "schema_version": "apps_research.apps_rg_targeting_brief_sidecar/v1",
-            "company_name": company_name,
-            "generation_provider": "canonical_fixture",
-            "generation_model": "authored_briefing_asset",
-            "briefing_semantic_score": 1.0 if normalized else 0.0,
-            "semantic_gate_mode": "canonical_fixture_grounded",
-            "handoff_eligible": bool(normalized),
-            "reason": "canonical_fixture_verified" if normalized else "missing_brief",
-            "x2_judge_receipt": None,
-            **base_fields,
-        }
-
-    from apps_research.config.model_pins import apps_rg_handoff_judge_pin, company_brief_generation_pin
-    from apps_research.integrations.apps_rg_handoff import GATEWAY_ID, PROVIDER_RECEIPT_SCHEMA, _sha256_json
-
-    gen_pin, judge_pin = company_brief_generation_pin(), apps_rg_handoff_judge_pin()
-
-    def _make_evidence(pin: Any, suffix: str) -> dict[str, Any]:
-        req_digest = hashlib.sha256(f"req-{suffix}-{brief_sha[:16]}".encode("utf-8")).hexdigest()
-        attempt_id, logical_id = f"attempt-{suffix}-{run_id[:8]}", f"{run_id}:logical:{suffix}"
-        transport_id = f"{logical_id}:transport:1"
-        flags = {
-            "transport_response_received": True,
-            "response_schema_valid": True,
-            "model_pin_valid": True,
-            "application_output_valid": True,
-            "overall_success": True,
-        }
-        event_body = {
-            "schema_version": "apps_model_telemetry.external_model_usage.v1",
-            "gateway_id": GATEWAY_ID,
-            "provider_role": pin.role,
-            "provider": pin.provider,
-            "requested_model": pin.model,
-            "observed_model": pin.model,
-            "request_digest": req_digest,
-            "outcome": "SUCCESS",
-            "provider_status": "VALIDATED_SUCCESS",
-            **flags,
-            "attempt_id": attempt_id,
-            "logical_attempt_id": logical_id,
-            "transport_attempt_id": transport_id,
-            "trace_id": trace_id,
-            "run_id": run_id,
-        }
-        event_digest = _sha256_json(event_body)
-        return {
-            "schema_version": PROVIDER_RECEIPT_SCHEMA,
-            "gateway_id": GATEWAY_ID,
-            "role": pin.role,
-            "provider": pin.provider,
-            "requested_model": pin.model,
-            "observed_model": pin.model,
-            "reasoning_effort": pin.reasoning_effort,
-            "attempt_id": attempt_id,
-            "logical_attempt_id": logical_id,
-            "transport_attempt_id": transport_id,
-            "run_id": run_id,
-            "trace_id": trace_id,
-            "request_digest": req_digest,
-            **flags,
-            "terminal_status": "SUCCESS",
-            "lifecycle": {"local_dispatch_started": True, "remote_outcome": "PROVIDER_RESPONDED"},
-            "ledger_event_digest": event_digest,
-            "ledger_event": {**event_body, "event_digest": event_digest},
-        }
-
-    return {
-        "schema_version": "apps_research.apps_rg_targeting_brief_sidecar/v1",
-        "company_name": company_name,
-        "generation_provider": gen_pin.provider,
-        "generation_model_requested": gen_pin.model,
-        "generation_model": gen_pin.model,
-        "generation_reasoning_effort": gen_pin.reasoning_effort,
-        "generation_model_observation_status": "OBSERVED_PROVIDER_RESPONSE",
-        "generation_provider_evidence": _make_evidence(gen_pin, "gen"),
-        "provider_call_attempted": True,
-        "generation_token_budget": 2048,
-        "judge_name": judge_pin.provider_key,
-        "judge_model": judge_pin.model,
-        "briefing_semantic_score": 0.91,
-        "semantic_gate_mode": "model_backed_llm_judge",
+        "generation_provider": "canonical_fixture",
+        "generation_model": "authored_briefing_asset",
+        "generation_model_observation_status": "AUTHORED_STATIC_ASSET",
+        "provider_call_attempted": False,
+        "llm_judge_executed": False,
+        "briefing_semantic_score": 1.0 if normalized else 0.0,
+        "semantic_gate_mode": "canonical_fixture_grounded",
         "handoff_eligible": bool(normalized),
-        "reason": "ok" if normalized else "missing_brief",
-        "x2_judge_receipt": {
-            "schema_version": "apps_research.apps_rg_handoff_x2_judge_receipt.v1",
-            "gate_id": "X2_RESEARCH_SEMANTIC_GATE",
-            "judge_name": judge_pin.provider_key,
-            "judge_provider": judge_pin.provider,
-            "judge_model_requested": judge_pin.model,
-            "judge_model": judge_pin.model,
-            "thinking_level": judge_pin.reasoning_effort,
-            "model_observation_status": "OBSERVED_PROVIDER_RESPONSE",
-            "threshold": 0.75,
-            "model_backed": True,
-            "status": "PASS",
-            "score": 0.91,
-            "verdict": "PASS",
-            "provider_status": "MODEL_BACKED_PASS",
-            "provider_evidence": _make_evidence(judge_pin, "judge"),
-        },
-        **base_fields,
+        "reason": "canonical_fixture_verified" if normalized else "missing_brief",
+        "x2_judge_receipt": None,
     }

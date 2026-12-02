@@ -295,8 +295,76 @@ def run_research_via_spine(
         trace_id,
         topic,
     )
+    l1_plan = L1PlanContract(
+        request_id=validated_request.request_id,
+        run_id=validated_request.run_id,
+        app_id="apps_research",
+        trace_id=trace_id,
+        task_plan=(str(topic),),
+        required_capabilities=("company_brief", "c0_retrieval"),
+        grounding_required=True,
+        apps_research_call_required=True,
+        model_generation_required=True,
+        write_authority_present=False,
+    )
+    route_contract = RouteContract(
+        request_id=validated_request.request_id,
+        run_id=validated_request.run_id,
+        app_id="apps_research",
+        trace_id=trace_id,
+        route_id="R3_SIMPLE_GROUNDED_READ",
+        l3_required=False,
+        grounding_required=True,
+        model_generation_required=True,
+        write_authority_present=False,
+        execution_form="SINGLE_STEP",
+    )
+    retrieval_plan = RetrievalPlan(
+        request_id=validated_request.request_id,
+        run_id=validated_request.run_id,
+        app_id="apps_research",
+        trace_id=trace_id,
+        topic=str(topic),
+        route_id="R3_SIMPLE_GROUNDED_READ",
+    )
     record = runner.run_governed_e2e(request, inject_chunks=inject_chunks)
     u0_receipt["child_run_id"] = str(getattr(record, "run_id", "") or "")
+    fec_contract = FinalEvidenceContract(
+        request_id=validated_request.request_id,
+        run_id=u0_receipt["child_run_id"],
+        app_id="apps_research",
+        trace_id=trace_id,
+        retrieval_sources=tuple(
+            getattr(item, "uri", "")
+            for item in (getattr(record, "evidence_items", ()) or ())
+            if getattr(item, "uri", "")
+        ),
+        support_target_met=bool(getattr(record, "grounded", False)),
+        evidence_sufficiency_score=float(getattr(record, "support_coverage", 0.0) or 0.0),
+    )
+    exit_packet = ExitReviewPacket(
+        run_id=u0_receipt["child_run_id"],
+        request_id=validated_request.request_id,
+        trace_root=str(jd_context.get("trace_root") or trace_id),
+        app_id="apps_research",
+        task_class="company_research",
+        created_at=u0_receipt.get("created_at") or "",
+        gate_mesh_summary={
+            "grounded": bool(getattr(record, "grounded", False)),
+            "c0_raw_count": int(getattr(record, "c0_raw_count", 0) or 0),
+        },
+        x1_checkout_result={"disposition": str(getattr(record, "disposition", ""))},
+        x2_aggregation_result={"support_coverage": float(getattr(record, "support_coverage", 0.0) or 0.0)},
+        eligible=bool(getattr(record, "grounded", False)) and not bool(getattr(record, "hop_terminal_error", "")),
+    )
+    u0_receipt["r3_contracts"] = {
+        "l1_plan_request_id": getattr(l1_plan, "request_id", validated_request.request_id),
+        "route_id": getattr(route_contract, "route_id", "R3_SIMPLE_GROUNDED_READ"),
+        "retrieval_plan_topic": getattr(retrieval_plan, "topic", str(topic)),
+        "final_evidence_support_target_met": bool(getattr(fec_contract, "support_target_met", False)),
+        "exit_review_eligible": bool(getattr(exit_packet, "eligible", False)),
+        "exit_review_packet": exit_packet.as_dict() if hasattr(exit_packet, "as_dict") else {},
+    }
     receipt_bytes = json.dumps(
         u0_receipt,
         ensure_ascii=False,

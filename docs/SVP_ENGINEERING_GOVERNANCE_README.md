@@ -85,7 +85,7 @@ python tools/lint_architecture_boundaries.py
 Beyond code structure, the platform continuously audits operational economics and workspace state:
 
 - **Tokenomics & Multi-Tier Caching ROI (`>= 2.5x` Pareto Floor)**: [`tools/cost_token_budget_auditor.py`](../tools/cost_token_budget_auditor.py) evaluates 8 pillars of token efficiency, prompt caching, and bounded retry ceilings.
-- **Autonomous Sidecar Isolation (`INV-REPO-SEPARATION-AGENTS-ONLY`)**: [`tools/validate_sidecar_separation.py`](../tools/validate_sidecar_separation.py) verifies namespace, prompt, and schedule separation across the 7 scheduled automation agents.
+- **Autonomous Sidecar Isolation (`INV-REPO-SEPARATION-AGENTS-ONLY`)**: [`tools/validate_sidecar_separation.py`](../tools/validate_sidecar_separation.py) verifies namespace, prompt, and schedule separation across the 7 on-demand UI automation launchers (`0` active background schedules).
 - **Storage & Worktree Hygiene**: [`tools/storage_worktree_hygiene.py`](../tools/storage_worktree_hygiene.py) audits SQLite WAL health, stale worktrees, and merged branch pruning.
 - **Serialized FIFO PR Merge Queue**: [`tools/pr_governance.py`](../tools/pr_governance.py) enforces trunk reservation locking (`.git/governed_merge_queue.lock`), automatic branch catch-up, and two-parent `--no-ff` merges into `main`.
 

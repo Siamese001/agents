@@ -113,6 +113,7 @@ artifacts/adg_clean/
 artifacts/reports/test_enforcement/
 data/cache/
 data/corpus/
+data/eval/triage/
 data/external/
 data/manifests/
 data/memory/
@@ -224,6 +225,7 @@ apps_rg/scripts/generated_resume_*.json
 .keep-worktree
 # Antigravity Ephemeral / State
 plans/
+.agents/teamwork/
 .zero_loss_backups/
 memory/
 
@@ -246,3 +248,9 @@ artifacts/governance/*_receipt.json
 .sidecar_active_run.lock
 
 
+
+# Runtime vector caches created by tests and local runs (never commit)
+resume_graph_engine/artifacts/apps_rg/cache/
+
+# Wave 0 egress: never track generated bare_runs DOCX artifacts
+resume_graph_engine/artifacts/apps_rg/bare_runs/**/*.docx

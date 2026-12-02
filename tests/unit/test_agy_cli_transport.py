@@ -80,6 +80,7 @@ def test_call_uses_deny_all_settings_and_isolated_cwd_and_timeout(fake):
     assert calls["kw"]["timeout"] == 77 and calls["kw"]["shell"] is False
     assert "agy_transport_" in calls["kw"]["cwd"]
     assert "write_file(*)" in t.NO_TOOLS_SETTINGS["permissions"]["deny"]
+    assert "search_web(*)" in t.NO_TOOLS_SETTINGS["permissions"]["deny"]
     assert t.NO_TOOLS_SETTINGS["permissions"]["allow"] == []
 
 

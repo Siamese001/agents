@@ -1,6 +1,6 @@
 <tailored_resume>
 # Amit Ayer
-Boca Raton, FL | +1-917-239-3830 | amitayer1@gmail.com  
+Boca Raton, FL | +1-917-239-3830 | Siamese001@users.noreply.github.com  
 linkedin.com/in/amitayer1 | github.com/Siamese001/Agentic-Workflow
 
 ## EXECUTIVE SUMMARY
@@ -81,6 +81,6 @@ Anthropic’s focus on reliable, interpretable, steerable AI strongly aligns wit
 
 Best regards,  
 Amit Ayer  
-+1-917-239-3830 | amitayer1@gmail.com  
++1-917-239-3830 | Siamese001@users.noreply.github.com  
 linkedin.com/in/amitayer1
 </outreach_email>

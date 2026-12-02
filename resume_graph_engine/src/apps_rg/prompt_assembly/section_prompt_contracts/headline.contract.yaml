@@ -16,7 +16,7 @@ x1d_judge_profile_ref: apps_rg/runtime/judges/headline_x1d.py
 locked_fields: []
 llm_generation_allowed: true
 notes: >
-  Template headline_tailor_v1 v1.5: North Star SVP Engineering | X | Y | Z with creative fact-grounded X/Y/Z;
+  Template headline_tailor_v1 v1.6: North Star capability-first value-proposition Segment 1 | X | Y | Z (zero inflated job titles) with creative fact-grounded X/Y/Z;
   JD/briefing/target/companion are targeting-only; C0 + allowed_fact_ids are proof.
   W8 ledger-only citations: resume display text must not contain inline source/citation tags.
   Proof binds via claim_ledger / source_fact_ids / evidence_ids (and gap_notes when applicable).

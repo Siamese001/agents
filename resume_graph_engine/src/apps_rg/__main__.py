@@ -552,6 +552,7 @@ def _run_product_from_cli(args: argparse.Namespace) -> dict[str, Any]:
         dispatch_kwargs["manual_brief"] = brief_text
     from apps_rg.runtime.env_bootstrap import temporary_env_override
     from apps_rg.runtime.providers.wallclock_http_guard import (
+        SECTION_RUN_BUDGET_ENV,
         WHOLE_RUN_DEADLINE_ENV,
         resolve_section_run_timeout_s,
     )
@@ -571,7 +572,9 @@ def _run_product_from_cli(args: argparse.Namespace) -> dict[str, Any]:
     else:
         whole_timeout_s = resolve_section_run_timeout_s()
     if not get_env_str(WHOLE_RUN_DEADLINE_ENV, "").strip():
-        cache_env_updates[WHOLE_RUN_DEADLINE_ENV] = f"{time.monotonic() + whole_timeout_s:.6f}"
+        # Defer starting WHOLE_RUN_DEADLINE_ENV until after apps_research completes
+        # so pre-U0 research latency never starves Phase 1 section generation.
+        cache_env_updates[SECTION_RUN_BUDGET_ENV] = f"{whole_timeout_s:.6f}"
     with temporary_env_override(cache_env_updates):
         result = run_canonical_apps_rg_from_cli_primitives(**dispatch_kwargs)
     sys.stderr.write("[resume_engine] Evaluating product output and receipts...\n")

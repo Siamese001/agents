@@ -37,7 +37,7 @@ def _default_trajectory_judge_model_id(repo_root: Path | None = None) -> str:
         pin = str(((doc.get("judge_models") or {}).get("enhanced") or {}).get("gemini_pro") or "").strip()
         if pin:
             return pin
-    return "antigravity-argon-high"
+    raise ValueError("Missing judge_models.enhanced.gemini_pro in config/provider_profiles.yaml")
 
 
 def build_trajectory_judge_packet(trace: RunTrace | Mapping[str, Any]) -> dict[str, Any]:

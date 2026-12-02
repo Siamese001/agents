@@ -392,10 +392,10 @@ def run_pillar_3_live_probes(repo_root: Path) -> list[str]:
         gaps.append(err or "Missing semantic_cache_persistence_quarantine.py")
     ccj, err = load_repo_module(
         repo_root,
-        "apps_research/engines/judges/cache_compatibility_judge.py",
+        "apps_research/engines/judges/v3_brief_judge.py",
     )
     if err or ccj is None:
-        gaps.append(err or "Missing apps_research/engines/judges/cache_compatibility_judge.py")
+        gaps.append(err or "Missing apps_research/engines/judges/v3_brief_judge.py")
 
     if gaps:
         return gaps
@@ -474,13 +474,14 @@ def run_pillar_3_live_probes(repo_root: Path) -> list[str]:
             if assertion.get("durable_persistence_claim_allowed") is not False:
                 gaps.append("Direct Chroma bypass assertion falsely permitted durable persistence claim")
 
-        judge_cls = getattr(ccj, "CacheCompatibilityJudge", None)
-        if judge_cls is None:
-            gaps.append("CacheCompatibilityJudge class missing")
+        preflight_fn = getattr(ccj, "run_research_brief_preflight", None)
+        eval_v3_fn = getattr(ccj, "evaluate_research_brief_v3", None)
+        if not callable(preflight_fn) or not callable(eval_v3_fn):
+            gaps.append("v3_brief_judge exports missing")
         else:
-            judge_inst = judge_cls()
-            if getattr(judge_inst, "dimension", "") != "cache_compatibility":
-                gaps.append("CacheCompatibilityJudge dimension mismatch")
+            pf = preflight_fn({"company_name": "ProbeCorp", "summary": "Verified brief [Source: probe]."})
+            if not getattr(pf, "passed", False):
+                gaps.append("run_research_brief_preflight failed on clean grounded probe payload")
     except Exception as exc:  # guardian: allow-broad-exception -- record runtime failure in pillar gaps
         gaps.append(f"Pillar 3 execution failure: {type(exc).__name__}: {exc}")
 
@@ -564,7 +565,11 @@ def run_pillar_4_live_probes(repo_root: Path, model_pin: str) -> tuple[list[str]
                         company_name="Citi", target_role="Head of AI Strategy",
                         job_description_text="Lead enterprise AI strategy and governance.", force_fresh=False,
                     )
-                    res1 = resolver.GovernedBriefingResolver.resolve(**citi_req, auto_research=True)
+                    res1 = resolver.GovernedBriefingResolver.resolve(
+                        **citi_req,
+                        auto_research=True,
+                        allow_static_brief_opt_in=True,
+                    )
                     resolver.GovernedBriefingResolver.clear_cache()
                     res2 = resolver.GovernedBriefingResolver.resolve(**citi_req, auto_research=False)
                 if (

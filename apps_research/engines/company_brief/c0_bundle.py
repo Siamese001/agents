@@ -50,7 +50,9 @@ class _CompanyBriefC0BundleMixin:
         """Build the 7-object C0 output bundle from research findings + synthesis."""
         from apps_research.integrations.search_retrieval import retrieval_config_snapshot  # noqa: PLC0415
         from apps_research.prompt_assembly.consumer_briefs import extract_jd_text  # noqa: PLC0415
-        from apps_research.reasoning.research_multi_agent import run_dialectical_evidence_triad
+        from apps_research.engines.company_brief.contradiction_check import (
+            run_dialectical_evidence_triad,
+        )
 
         describe_contract = _cbe("describe_jd_retrieval_contract")
         profile_req_families = _cbe("_PROFILE_REQUIRED_FAMILIES")

@@ -11,7 +11,7 @@
   "header": {
     "name": "Amit Ayer",
     "phone": "+1-917-239-3830",
-    "email": "amitayer1@gmail.com",
+    "email": "Siamese001@users.noreply.github.com",
     "linkedin": "linkedin.com/in/amitayer1",
     "github": "github.com/Siamese001/Agentic-Workflow",
     "location": "Boca Raton, FL"

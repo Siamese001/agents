@@ -11,6 +11,9 @@ import sys
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+sys.dont_write_bytecode = True
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+
 
 def _find_repo_root() -> Path:
     script_repo = Path(__file__).resolve().parents[2]
@@ -133,6 +136,8 @@ def bootstrap_shared_venv(repo_root: Path | None = None) -> Optional[Path]:
     """Attach the shared repository .venv site-packages to sys.path when running in an isolated worktree."""
     import site
 
+    sys.dont_write_bytecode = True
+    os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
     for candidate_root in _candidate_venv_roots(repo_root):
         venv_dir = candidate_root / ".venv"
         if not venv_dir.is_dir():
@@ -195,6 +200,7 @@ def sanitized_git_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     """Returns a copy of os.environ with worktree-polluting GIT_* variables removed."""
     env = {k: v for k, v in os.environ.items() if k not in _BANNED_GIT_ENV_VARS}
     env["GIT_TERMINAL_PROMPT"] = "0"
+    env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
     if extra:
         env.update(extra)
     return env
@@ -345,6 +351,17 @@ def check_disjoint_base_advance_equivalence(
             return False, "git_diff_failed"
         main_changed = {line.strip() for line in proc.stdout.splitlines() if line.strip()}
         branch_changed = {line.strip() for line in branch_diff_files if line.strip()}
+        try:
+            from apps_eval._core_governance_bridge import expand_reverse_python_importers
+
+            main_expanded = set(expand_reverse_python_importers(root, sorted(main_changed), max_callers=40, hops=1))
+            branch_expanded = set(expand_reverse_python_importers(root, sorted(branch_changed), max_callers=40, hops=1))
+            if "__HUB_EXCEEDED__" in main_expanded or "__HUB_EXCEEDED__" in branch_expanded:
+                return False, "reverse_importer_hub_exceeded"
+            main_changed |= main_expanded
+            branch_changed |= branch_expanded
+        except (ImportError, OSError, ValueError):
+            return False, "reverse_importer_expansion_failed"
         overlap = sorted(main_changed.intersection(branch_changed))
         if overlap:
             return False, f"overlapping_files:{','.join(overlap[:5])}"

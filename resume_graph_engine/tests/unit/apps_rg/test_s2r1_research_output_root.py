@@ -117,7 +117,16 @@ def test_mock_publication_cannot_authorize_research_stage(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from resume_graph_engine.tests.support.mock_apps_research_bridge import MockAppsResearchBridge
+
     monkeypatch.setenv("APPS_RG_MOCK_RESEARCH", "1")
+    monkeypatch.setattr(
+        "apps_rg.integrations.apps_research_bridge.AppsResearchBridge",
+        lambda **_kw: MockAppsResearchBridge(
+            confidence_score=0.88,
+            artifact_runs_root=_kw.get("artifact_runs_root"),
+        ),
+    )
     run_root = tmp_path / "successful_run"
 
     ok, reason, brief_path = orch._run_r3r4_research_hop(

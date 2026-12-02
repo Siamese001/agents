@@ -6,7 +6,7 @@
   "timestamp_utc": "2026-10-05T14:04:00Z",
   "git": {
     "branch": "feat/graph-skills-deep-traversal-review",
-    "worktree": "/Users/amitayer/Git/agents/.worktrees/graph-skills-deep-traversal-review"
+    "worktree": "<REPO_ROOT>/.worktrees/graph-skills-deep-traversal-review"
   },
   "snapshot": {
     "backup_manifest": "resume_graph_engine/artifacts/apps_rg/fact_inventory/backups/snapshot_manifest_20261005_134759.json",

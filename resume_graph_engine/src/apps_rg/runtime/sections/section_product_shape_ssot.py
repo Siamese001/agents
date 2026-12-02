@@ -38,9 +38,9 @@ from apps_rg.runtime.validators.competencies_quality_x2 import GENERIC_CATEGORY_
 
 # Headline (aligned with headline_x2 headline_runtime_self_check_truth)
 HEADLINE_WORD_MIN = 10
-HEADLINE_WORD_MAX = 13
+HEADLINE_WORD_MAX = 14
 HEADLINE_MAX_CHARS = 140
-HEADLINE_SEGMENT_PREFIX = "SVP Engineering"
+HEADLINE_SEGMENT_PREFIX = "Enterprise AI Platform Leader"
 HEADLINE_PIPE_SEPARATORS = 3
 HEADLINE_SEGMENT_COUNT = 4
 
@@ -296,7 +296,8 @@ def _headline_shape() -> SectionProductShape:
         x2_module_ref="apps_rg/runtime/validators/headline_x2.py",
         display_field="headline_line",
         shape_summary=(
-            f"{HEADLINE_SEGMENT_COUNT} segments; prefix {HEADLINE_SEGMENT_PREFIX!r}; "
+            f"{HEADLINE_SEGMENT_COUNT} segments; capability-first value-proposition Segment 1 "
+            f"(e.g. {HEADLINE_SEGMENT_PREFIX!r}, zero inflated job titles); "
             f"{HEADLINE_PIPE_SEPARATORS} pipe separators; "
             f"{HEADLINE_WORD_MIN}-{HEADLINE_WORD_MAX} words total; one line only; "
             ">=1 segment MUST carry a governance/regulated-AI signal (e.g. 'Governed', "
@@ -322,11 +323,11 @@ def _headline_shape() -> SectionProductShape:
             "x2_headline_raw_model_schema_valid",
         ),
         required_any_text_patterns=(
-            r"10\s*[-–]\s*13",
-            r"10 to 13",
+            r"10\s*[-–]\s*14",
+            r"10 to 14",
         ),
         required_all_text_patterns=(
-            "SVP Engineering",
+            "value proposition",
             "jd_used_as_proof",
             "briefing_used_as_proof",
             "companion_used_as_proof",

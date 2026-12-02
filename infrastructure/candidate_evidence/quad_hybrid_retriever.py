@@ -9,7 +9,7 @@ import hashlib
 import math
 import sqlite3
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,7 @@ from infrastructure.candidate_evidence.caches import (
     CandidateEvidenceVectorCache,
 )
 from infrastructure.candidate_evidence.contracts import (
+    DEFAULT_RRF_K,
     CandidateEvidenceContractError,
     CandidateFactChunk,
     ChannelScoreBreakdown,
@@ -28,6 +29,12 @@ from infrastructure.candidate_evidence.contracts import (
     QuadRetrievalConfig,
     extract_entity_tags,
     extract_metric_tokens,
+)
+from infrastructure.candidate_evidence.qrels_runtime_loader import (
+    classify_qrels_query_surface,
+    compute_live_grounding_score,
+    load_active_qrels_runtime_profile,
+    should_abstain_for_grounding,
 )
 from infrastructure.candidate_evidence.sqlite_custody import (
     build_in_memory_fixture_db,
@@ -88,6 +95,171 @@ _GLOBAL_SPARSE_CACHE = CandidateEvidenceSparseCache()
 _GLOBAL_COLBERT_CACHE = CandidateEvidenceColbertCache()
 
 
+def _resolve_quad_qrels_params(
+    config: QuadRetrievalConfig,
+    query_str: str,
+) -> tuple[dict[str, float], int, float, float, str, str]:
+    """Resolve `(base_weights, rrf_k, colbert_boost, tau_abstain, profile_source, norm_surface)`."""
+    norm_surface = classify_qrels_query_surface(config.surface) or "outreach_engine"
+    static_w = config.channel_weights()
+    if not config.use_calibrated_qrels_bundle or not config.has_default_4channel_weights():
+        return static_w, int(config.rrf_k), float(config.colbert_stage2_boost), 0.0, "static_config", norm_surface
+
+    profile = load_active_qrels_runtime_profile(
+        bundle_path=config.calibration_bundle_path,
+        surface=norm_surface,
+    )
+    has_calibrated = (
+        profile.source == "sealed_bundle_v2"
+        or config.calibration_bundle_path is not None
+        or norm_surface in profile.surface_weights
+    )
+    if not has_calibrated:
+        return static_w, int(config.rrf_k), float(config.colbert_stage2_boost), 0.0, profile.source, norm_surface
+
+    cal_4w = profile.weights_for_query(query_str, surface=norm_surface)
+    resolved_w = {
+        "dense": float(cal_4w["dense"]),
+        "bm25": float(cal_4w["bm25"]),
+        "sparse": float(cal_4w["sparse"]),
+        "colbert": float(cal_4w["colbert"]),
+        "graph": float(config.graph_weight),
+    }
+    eff_k = int(profile.rrf_k) if int(config.rrf_k) == DEFAULT_RRF_K else int(config.rrf_k)
+    eff_c_boost = (
+        round(float(config.colbert_stage2_boost) * (resolved_w["colbert"] / 0.25), 6)
+        if float(config.colbert_stage2_boost) == 0.15
+        else float(config.colbert_stage2_boost)
+    )
+    return resolved_w, eff_k, eff_c_boost, float(profile.tau_abstain), str(profile.source), norm_surface
+
+
+def _evaluate_quad_pool_abstention(
+    fused_chunks: Sequence[CandidateFactChunk],
+    base_weights: Mapping[str, float],
+    rrf_k: int,
+    tau_abstain: float,
+) -> tuple[float, bool]:
+    """Compute live grounding confidence `Z(q)` and conformal abstention flag for `fused_chunks`."""
+    if not fused_chunks:
+        return 0.0, False
+    cand_maps = [
+        {
+            "dense_score": c.channel_scores.dense_cosine,
+            "sparse_score": c.channel_scores.learned_sparse,
+            "bm25_score": c.channel_scores.fts5_bm25,
+            "colbert_score": c.channel_scores.colbert_maxsim,
+            "dense_rank": c.channel_scores.dense_rank,
+            "sparse_rank": c.channel_scores.sparse_rank,
+            "bm25_rank": c.channel_scores.bm25_rank,
+            "colbert_rank": c.channel_scores.colbert_rank,
+        }
+        for c in fused_chunks[:10]
+    ]
+    four_w = {ch: float(base_weights.get(ch, 0.25)) for ch in ("dense", "sparse", "bm25", "colbert")}
+    g_score = compute_live_grounding_score(cand_maps, four_w, rrf_k=rrf_k)
+    return g_score, should_abstain_for_grounding(g_score, tau_abstain)
+
+
+def _score_bm25_channel(
+    active_conn: sqlite3.Connection,
+    query_str: str,
+    all_fact_ids: set[str],
+) -> tuple[dict[str, float], list[tuple[str, float]]]:
+    bm25_map: dict[str, float] = {}
+    fts_tokens = [tok for tok in tokenize_words(query_str, min_len=3) if tok not in COMMON_LEXICAL_STOPWORDS]
+    if fts_tokens:
+        match_expr = " OR ".join(f'"{t}"' for t in fts_tokens)
+        try:
+            fts_rows = active_conn.execute(
+                "SELECT node_id, -bm25(graph_nodes_fts) FROM graph_nodes_fts WHERE graph_nodes_fts MATCH ?",
+                (match_expr,),
+            ).fetchall()
+            for fid_raw, sc_raw in fts_rows:
+                fid = str(fid_raw)
+                if fid in all_fact_ids:
+                    bm25_map[fid] = max(0.0, float(sc_raw or 0.0))
+        except sqlite3.OperationalError:
+            pass
+    for fid in all_fact_ids:
+        if fid not in bm25_map:
+            bm25_map[fid] = 0.0
+    bm25_pairs = sorted(bm25_map.items(), key=lambda item: (-item[1], item[0]))
+    return bm25_map, bm25_pairs
+
+
+def _score_graph_1hop_channel(
+    active_conn: sqlite3.Connection,
+    include_graph_1hop: bool,
+    dense_pairs: Sequence[tuple[str, float]],
+    stage1_candidates: Sequence[str],
+    all_fact_ids: set[str],
+) -> dict[str, float]:
+    if not include_graph_1hop:
+        return {}
+    top_seeds = [fid for fid, _ in dense_pairs[:4]] or list(stage1_candidates[:4])
+    if not top_seeds:
+        return {}
+    graph_scores: dict[str, float] = {}
+    placeholders = ",".join("?" for _ in top_seeds)
+    edge_rows = active_conn.execute(
+        f"""
+        SELECT target_node_id, weight FROM graph_edges WHERE source_node_id IN ({placeholders})
+        UNION
+        SELECT source_node_id, weight FROM graph_edges WHERE target_node_id IN ({placeholders})
+        """,
+        tuple(top_seeds) + tuple(top_seeds),
+    ).fetchall()
+    for nid_raw, w_raw in edge_rows:
+        nid = str(nid_raw)
+        if nid in all_fact_ids:
+            graph_scores[nid] = max(graph_scores.get(nid, 0.0), float(w_raw or 1.0))
+    return graph_scores
+
+
+def _project_bge_corpus_aligned_heads(
+    query_str: str,
+    sparse_pairs: Sequence[tuple[str, float]],
+    bm25_pairs: Sequence[tuple[str, float]],
+    vector_cache: CandidateEvidenceVectorCache,
+    colbert_cache: CandidateEvidenceColbertCache,
+    fallback_dense: tuple[float, ...],
+    fallback_colbert: tuple[tuple[float, ...], ...],
+) -> tuple[tuple[float, ...], tuple[tuple[float, ...], ...]]:
+    """Project `dense_q` and `colbert_q` onto the live BGE-M3 manifold when `unit_vectors` uses `bge_m3_v2`."""
+    if not vector_cache.is_bge_m3_corpus:
+        return fallback_dense, fallback_colbert
+
+    seed_weights: dict[str, float] = {}
+    for fid, sc in sparse_pairs[:5]:
+        if sc > 0.0:
+            seed_weights[fid] = seed_weights.get(fid, 0.0) + float(sc)
+    for fid, sc in bm25_pairs[:5]:
+        if sc > 0.0:
+            seed_weights[fid] = seed_weights.get(fid, 0.0) + float(sc)
+    if not seed_weights:
+        return fallback_dense, fallback_colbert
+
+    dim = len(fallback_dense) or BGE_DENSE_DIM
+    acc = [0.0] * dim
+    tok_vecs: list[tuple[float, ...]] = []
+    for fid, w in sorted(seed_weights.items(), key=lambda x: (-x[1], x[0])):
+        v_idx = vector_cache.id_to_idx.get(fid)
+        if v_idx is not None:
+            vec = vector_cache.vectors[v_idx]
+            if len(vec) == dim:
+                for i, val in enumerate(vec):
+                    acc[i] += w * val
+        c_vecs = colbert_cache.tensors.get(fid)
+        if c_vecs and len(tok_vecs) < 16:
+            tok_vecs.extend(c_vecs[: max(1, 4 - len(tok_vecs) // 4)])
+
+    norm = math.sqrt(sum(v * v for v in acc))
+    eff_dense = tuple(v / norm for v in acc) if norm > 1e-12 else fallback_dense
+    eff_colbert = tuple(tok_vecs[:16]) if tok_vecs else fallback_colbert
+    return eff_dense, eff_colbert
+
+
 class QuadHybridCandidateRetriever:
     """4-channel hybrid candidate evidence retriever with 1-hop graph expansion and RRF fusion."""
 
@@ -96,9 +268,11 @@ class QuadHybridCandidateRetriever:
         db_path: Path | str | None = None,
         *,
         config: QuadRetrievalConfig | None = None,
+        query_projector: Callable[[str], tuple[Sequence[float], Mapping[str, float], Sequence[Sequence[float]]]] | None = None,
     ) -> None:
         self.config = config or QuadRetrievalConfig()
         self.db_path = str(db_path or "")
+        self.query_projector = query_projector
         self.vector_cache = _GLOBAL_VEC_CACHE
         self.sparse_cache = _GLOBAL_SPARSE_CACHE
         self.colbert_cache = _GLOBAL_COLBERT_CACHE
@@ -109,6 +283,7 @@ class QuadHybridCandidateRetriever:
         *,
         conn: sqlite3.Connection | None = None,
         custom_facts: Sequence[Mapping[str, Any]] = (),
+        query_projector: Callable[[str], tuple[Sequence[float], Mapping[str, float], Sequence[Sequence[float]]]] | None = None,
     ) -> HybridCandidatePool:
         """Execute 4-channel hybrid candidate evidence retrieval and return a sealed HybridCandidatePool."""
         query_str = str(query_text or "").strip()
@@ -169,6 +344,10 @@ class QuadHybridCandidateRetriever:
                     "external_eligible": bool(r[6]),
                 }
 
+            base_weights, k, eff_colbert_boost, tau_abstain, prof_src, norm_surface = _resolve_quad_qrels_params(
+                self.config, query_str
+            )
+
             if not fact_map:
                 return HybridCandidatePool(
                     query_text=query_str,
@@ -177,39 +356,41 @@ class QuadHybridCandidateRetriever:
                     custody_report=custody_report,
                     chunks=(),
                     channels_executed={},
+                    tau_abstain=tau_abstain,
+                    qrels_profile_source=prof_src,
+                    qrels_surface=norm_surface,
                 )
 
-            dense_q, sparse_q, colbert_q = project_text_bge_m3_heads(query_str)
+            eff_projector = query_projector or self.query_projector
+            if eff_projector is not None:
+                raw_d, raw_s, raw_c = eff_projector(query_str)
+                dense_q = tuple(float(v) for v in raw_d)
+                sparse_q = {str(k): float(v) for k, v in raw_s.items()}
+                colbert_q = tuple(tuple(float(x) for x in row) for row in raw_c)
+            else:
+                dense_q, sparse_q, colbert_q = project_text_bge_m3_heads(query_str)
+
             all_fact_ids = set(fact_map)
+
+            # Channel 2 & 3 (lexical + learned sparse)
+            bm25_map, bm25_pairs = _score_bm25_channel(active_conn, query_str, all_fact_ids)
+            sparse_pairs = self.sparse_cache.score_query(sparse_q, allowed_ids=all_fact_ids, top_k=self.config.union_limit)
+            sparse_map = dict(sparse_pairs)
+
+            if eff_projector is None and self.vector_cache.is_bge_m3_corpus:
+                dense_q, colbert_q = _project_bge_corpus_aligned_heads(
+                    query_str,
+                    sparse_pairs,
+                    bm25_pairs,
+                    self.vector_cache,
+                    self.colbert_cache,
+                    dense_q,
+                    colbert_q,
+                )
 
             # Channel 1: Dense
             dense_pairs = self.vector_cache.score_query(dense_q, allowed_ids=all_fact_ids, top_k=self.config.union_limit)
             dense_map = dict(dense_pairs)
-
-            # Channel 2: BM25
-            bm25_map: dict[str, float] = {}
-            fts_tokens = [tok for tok in tokenize_words(query_str, min_len=3) if tok not in COMMON_LEXICAL_STOPWORDS]
-            if fts_tokens:
-                match_expr = " OR ".join(f'"{t}"' for t in fts_tokens)
-                try:
-                    fts_rows = active_conn.execute(
-                        "SELECT node_id, -bm25(graph_nodes_fts) FROM graph_nodes_fts WHERE graph_nodes_fts MATCH ?",
-                        (match_expr,),
-                    ).fetchall()
-                    for fid_raw, sc_raw in fts_rows:
-                        fid = str(fid_raw)
-                        if fid in all_fact_ids:
-                            bm25_map[fid] = max(0.0, float(sc_raw or 0.0))
-                except sqlite3.OperationalError:
-                    pass
-            for fid in all_fact_ids:
-                if fid not in bm25_map:
-                    bm25_map[fid] = 0.0
-            bm25_pairs = sorted(bm25_map.items(), key=lambda item: (-item[1], item[0]))
-
-            # Channel 3: Sparse
-            sparse_pairs = self.sparse_cache.score_query(sparse_q, allowed_ids=all_fact_ids, top_k=self.config.union_limit)
-            sparse_map = dict(sparse_pairs)
 
             # Stage-1 Candidate Union
             stage1_candidates = sorted(
@@ -222,23 +403,9 @@ class QuadHybridCandidateRetriever:
             colbert_map = dict(colbert_pairs)
 
             # 1-hop graph expansion signals
-            graph_scores: dict[str, float] = {}
-            if self.config.include_graph_1hop:
-                top_seeds = [fid for fid, _ in dense_pairs[:4]] or stage1_candidates[:4]
-                if top_seeds:
-                    placeholders = ",".join("?" for _ in top_seeds)
-                    edge_rows = active_conn.execute(
-                        f"""
-                        SELECT target_node_id, weight FROM graph_edges WHERE source_node_id IN ({placeholders})
-                        UNION
-                        SELECT source_node_id, weight FROM graph_edges WHERE target_node_id IN ({placeholders})
-                        """,
-                        tuple(top_seeds) + tuple(top_seeds),
-                    ).fetchall()
-                    for nid_raw, w_raw in edge_rows:
-                        nid = str(nid_raw)
-                        if nid in all_fact_ids:
-                            graph_scores[nid] = max(graph_scores.get(nid, 0.0), float(w_raw or 1.0))
+            graph_scores = _score_graph_1hop_channel(
+                active_conn, self.config.include_graph_1hop, dense_pairs, stage1_candidates, all_fact_ids
+            )
 
             # Channel ranks for RRF
             dense_ranks = {fid: idx for idx, (fid, _) in enumerate(dense_pairs, start=1)}
@@ -252,8 +419,6 @@ class QuadHybridCandidateRetriever:
                 )
             }
 
-            base_weights = self.config.channel_weights()
-            k = self.config.rrf_k
             fused_chunks: list[CandidateFactChunk] = []
 
             for fid in stage1_candidates:
@@ -270,7 +435,7 @@ class QuadHybridCandidateRetriever:
                     + (base_weights["colbert"] / (k + colbert_ranks.get(fid, 1000)))
                     + (base_weights["graph"] / (k + graph_ranks.get(fid, 1000)))
                 )
-                final = rrf + (self.config.colbert_stage2_boost * c_sc) + (self.config.graph_stage2_boost * g_sc)
+                final = rrf + (eff_colbert_boost * c_sc) + (self.config.graph_stage2_boost * g_sc)
 
                 meta = fact_map[fid]
                 statement = meta["description"]
@@ -308,7 +473,10 @@ class QuadHybridCandidateRetriever:
                 fused_chunks.append(chunk)
 
             fused_chunks.sort(key=lambda c: (-c.final_score, c.fact_id))
-            top_chunks = tuple(fused_chunks[: self.config.top_k])
+            grounding_score, abstained = _evaluate_quad_pool_abstention(
+                fused_chunks, base_weights, k, tau_abstain
+            )
+            top_chunks = () if abstained else tuple(fused_chunks[: self.config.top_k])
 
             return HybridCandidatePool(
                 query_text=query_str,
@@ -319,12 +487,17 @@ class QuadHybridCandidateRetriever:
                 admitted_union_ids=tuple(stage1_candidates),
                 active_weights=base_weights,
                 channels_executed={
-                    "dense": bool(dense_pairs),
-                    "bm25": bool(bm25_pairs),
-                    "sparse": bool(sparse_pairs),
-                    "colbert": bool(colbert_pairs),
+                    "dense": any(sc > 0.0 for _, sc in dense_pairs),
+                    "bm25": any(sc > 0.0 for _, sc in bm25_pairs),
+                    "sparse": any(sc > 0.0 for _, sc in sparse_pairs),
+                    "colbert": any(sc > 0.0 for _, sc in colbert_pairs),
                     "graph": bool(graph_scores),
                 },
+                abstained=abstained,
+                grounding_score=grounding_score,
+                tau_abstain=tau_abstain,
+                qrels_profile_source=prof_src,
+                qrels_surface=norm_surface,
             )
         finally:
             if close_conn:

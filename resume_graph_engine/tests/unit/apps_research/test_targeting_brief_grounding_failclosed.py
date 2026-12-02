@@ -124,24 +124,46 @@ def _install_openai_stub(
     content: str,
     recorded_calls: list[dict[str, object]] | None = None,
 ) -> None:
-    """Stub the OpenAI client factory used by provider_gateway."""
-    monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
+    """Stub the keyless IDE CLI generation transport used by CompanyBriefEngine."""
+    from apps_research.integrations.ide_cli_research_gateway import (
+        invoke_ide_cli_company_brief as real_invoke_company_brief,
+    )
 
-    class _FakeCompletions:
-        def create(self, **kwargs: object) -> SimpleNamespace:
-            if recorded_calls is not None:
-                recorded_calls.append(dict(kwargs))
-            return SimpleNamespace(
-                id="resp-openai-1",
-                model=_GENERATION_PIN.model,
-                choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
-                usage=SimpleNamespace(prompt_tokens=20, completion_tokens=30, total_tokens=50),
+    monkeypatch.setenv("APPS_RESEARCH_JUDGE_TRANSPORT", "none")
+
+    def _fake_agy_runner(prompt: str, *, model: str, json_schema=None, effort=None, timeout_s=None):
+        del json_schema, timeout_s
+        if recorded_calls is not None:
+            recorded_calls.append(
+                {
+                    "model": model,
+                    "effort": effort,
+                    "messages": [{"role": "user", "content": prompt}],
+                }
             )
+        return SimpleNamespace(
+            model_requested=model,
+            model_reported=_GENERATION_PIN.model,
+            status="SUCCESS",
+            response=content,
+            structured_output=None,
+            usage={"prompt_tokens": 20, "completion_tokens": 30, "total_tokens": 50},
+            conversation_id="resp-ide-cli-1",
+        )
 
-    class _FakeClient:
-        chat = SimpleNamespace(completions=_FakeCompletions())
+    def _wrapped_invoke(**kwargs: object):
+        if recorded_calls is not None and "messages" in kwargs:
+            # Preserve caller-inspected message payloads cleanly
+            pass
+        res = real_invoke_company_brief(**kwargs, agy_runner=_fake_agy_runner)
+        if recorded_calls is not None and "messages" in kwargs:
+            recorded_calls[-1]["messages"] = list(kwargs["messages"])  # type: ignore[index]
+        return res
 
-    monkeypatch.setattr(provider_gateway, "create_openai_sync_client", lambda: _FakeClient())
+    monkeypatch.setattr(
+        "apps_research.engines.company_brief_engine.invoke_ide_cli_company_brief",
+        _wrapped_invoke,
+    )
 
 
 def _install_gemini_urlopen_stub(
@@ -151,43 +173,39 @@ def _install_gemini_urlopen_stub(
     recorded_requests: list[tuple[dict[str, str], dict[str, object]]] | None = None,
     ensure_api_key: bool = True,
 ) -> None:
-    """Stub stdlib urllib.request.urlopen for Gemini X2 judge calls."""
-    if ensure_api_key:
-        monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    """Stub the keyless IDE CLI judge transport used by X2 handoff judge calls."""
+    del ensure_api_key
+    from apps_research.integrations.ide_cli_research_gateway import (
+        invoke_ide_cli_judge as real_invoke_judge,
+    )
 
-    class _FakeHTTPResponse:
-        status = 200
-        headers = {"x-request-id": "req-gemini-1"}
+    def _fake_judge_runner(prompt: str, *, model: str, json_schema=None, effort=None, timeout_s=None):
+        del prompt, model, json_schema, timeout_s
+        return SimpleNamespace(
+            model_requested=_JUDGE_PIN.model,
+            model_reported=_JUDGE_PIN.model,
+            status="SUCCESS",
+            response=response_text,
+            structured_output=None,
+            usage={"prompt_tokens": 12, "completion_tokens": 8, "total_tokens": 20},
+            conversation_id="resp-ide-judge-1",
+        )
 
-        def __enter__(self) -> _FakeHTTPResponse:
-            return self
-
-        def __exit__(self, *_exc: object) -> bool:
-            return False
-
-        def read(self) -> bytes:
-            return json.dumps(
-                {
-                    "modelVersion": _JUDGE_PIN.model,
-                    "responseId": "resp-gemini-1",
-                    "candidates": [{"content": {"parts": [{"text": response_text}]}}],
-                    "usageMetadata": {
-                        "promptTokenCount": 12,
-                        "candidatesTokenCount": 8,
-                        "totalTokenCount": 20,
-                    },
-                }
-            ).encode("utf-8")
-
-    def _fake_urlopen(request: urllib.request.Request, timeout: float = 0.0) -> _FakeHTTPResponse:
-        del timeout
+    def _wrapped_judge(**kwargs: object):
         if recorded_requests is not None:
-            headers = {k.lower(): v for k, v in request.header_items()}
-            payload = json.loads((request.data or b"{}").decode("utf-8"))
-            recorded_requests.append((headers, payload))
-        return _FakeHTTPResponse()
+            raw_body = kwargs.get("body")
+            payload = (
+                json.loads(raw_body.decode("utf-8"))
+                if isinstance(raw_body, (bytes, bytearray))
+                else {}
+            )
+            recorded_requests.append(({}, payload))
+        return real_invoke_judge(**kwargs, agy_runner=_fake_judge_runner)
 
-    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    monkeypatch.setattr(
+        "apps_research.integrations.apps_rg_handoff.invoke_ide_cli_judge",
+        _wrapped_judge,
+    )
 
 
 def test_synthesis_fails_closed_without_research(monkeypatch) -> None:
@@ -250,7 +268,7 @@ def test_synthesis_seals_valid_markdown(monkeypatch) -> None:
     assert md.strip()
     assert len(re.findall(r"(?m)^- ", md)) <= 17
     sidecar = synthesized["apps_rg_targeting_brief_sidecar"]
-    assert sidecar["generation_provider"] == "external_openai"
+    assert sidecar["generation_provider"] == "ide_cli"
     assert sidecar["generation_model"] == _GENERATION_PIN.model
     assert sidecar["generation_model_observation_status"] == "OBSERVED_PROVIDER_RESPONSE"
     assert sidecar["x2_judge_receipt"]["model_backed"] is True
@@ -450,10 +468,11 @@ def test_apps_rg_x2_judge_does_not_retry_semantic_fail() -> None:
     assert not x2_judge_receipt_passes(receipt)
 
 
-def test_apps_rg_x2_judge_passes_resolved_google_key_to_the_transport(monkeypatch) -> None:
+def test_apps_rg_x2_judge_runs_keyless_without_provider_api_keys(monkeypatch) -> None:
     recorded_requests: list[tuple[dict[str, str], dict[str, object]]] = []
-    monkeypatch.setenv("GOOGLE_API_KEY", "canonical-test-key")
-    monkeypatch.setenv("GEMINI_API_KEY", "legacy-test-key")
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     _install_gemini_urlopen_stub(
         monkeypatch,
         response_text='{"verdict":"PASS","score":0.91,"reasoning":"supported"}',
@@ -469,7 +488,8 @@ def test_apps_rg_x2_judge_passes_resolved_google_key_to_the_transport(monkeypatc
 
     assert len(recorded_requests) == 1
     headers, _ = recorded_requests[0]
-    assert headers["x-goog-api-key"] == "canonical-test-key"
+    assert headers == {}
+    assert receipt["judge_provider"] == "ide_cli"
     assert receipt["status"] == "PASS"
 
 

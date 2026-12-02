@@ -191,15 +191,17 @@ def run_antipattern_wave_suites(repo_root: Path, target_suites: list[str] | None
 
 
 def run_outreach_rigor_parity_gate(repo_root: Path) -> CheckResult:
-    """Verify outreach_engine rigor parity (Citi/AIG/Brown & Brown briefs, 8-slot PA, X1D quorum, 4-format 0644 export)."""
+    """Verify outreach_engine rigor parity using real derived campaigns, research handoff artifacts, and fail-closed exports."""
     start = time.perf_counter()
     violations: list[str] = []
     for p in (repo_root, repo_root / "outreach_engine" / "src", repo_root / "resume_graph_engine" / "src"):
         if p.is_dir() and str(p) not in sys.path:
             sys.path.insert(0, str(p))
     try:
+        from apps_lic.domain.models import CandidateProfileLoader, TargetOpportunity
         from apps_lic.judges.evaluator import GradeOnlyJudgePacket, evaluate_x1d_judge_quorum, load_x1d_exit_rubric
         from apps_lic.pipeline.briefing_resolver import GovernedBriefingResolver
+        from apps_lic.pipeline.orchestrator import OutreachOrchestrator
         from apps_lic.prompt_assembly.compiler import OutreachPromptCompiler
         from apps_lic.runtime.final_outreach_outputs import (
             CANONICAL_OUTREACH_EXPORT_FILENAMES,
@@ -212,83 +214,88 @@ def run_outreach_rigor_parity_gate(repo_root: Path) -> CheckResult:
             ("AIG", "SVP Enterprise Architecture", "aig_svp_enterprise_architecture_briefing.md"),
             ("Brown & Brown", "Chief AI Architect", "brown_brown_chief_ai_architect_briefing.md"),
         )
+        candidate = CandidateProfileLoader.load_default()
+        if not candidate.grounded_facts:
+            violations.append("CandidateProfileLoader.load_default() returned zero grounded_facts")
+            anchor_fact = None
+        else:
+            anchor_fact = candidate.grounded_facts[0]
+
+        orchestrator = OutreachOrchestrator()
         GovernedBriefingResolver.clear_cache()
-        for company, role, brief_fname in targets:
-            brief_file = repo_root / "outreach_engine" / "config" / "targeting" / brief_fname
-            if not brief_file.is_file():
-                violations.append(f"Missing targeting brief file: {brief_fname}")
-                continue
-            res = GovernedBriefingResolver.resolve(
-                company_name=company,
-                target_role=role,
-                job_description_text=f"Lead enterprise AI architecture for {company} ({role}).",
-                auto_research=True,
-                force_fresh=False,
-            )
-            if not res.is_verified or len(res.briefing_text.strip()) < 100:
-                violations.append(f"GovernedBriefingResolver failed verified resolution for {company} ({role})")
-
-        pa_compiled = OutreachPromptCompiler().compile(
-            candidate_claims=["[fact_id:fact_platform_001] Led enterprise AI governance across 4 divisions."],
-            untrusted_brief="Citi enterprise AI governance and model risk mandate.",
-            allowed_fact_ids={"fact_platform_001"},
-        )
-        if (
-            pa_compiled.slot_order != ("S0", "D0", "I0", "C0", "E0", "Y0", "U0", "R0")
-            or not pa_compiled.has_no_fabrication_oath
-            or not pa_compiled.untrusted_fenced
-            or len(pa_compiled.prompt_hash) != 64
-        ):
-            violations.append("OutreachPromptCompiler 8-slot PA verification failed")
-
-        rubric = load_x1d_exit_rubric()
-        packet = GradeOnlyJudgePacket(
-            run_id="release_gate_x1d",
-            mission_id="mission_citi",
-            touches=(
-                {
-                    "touch_number": 1,
-                    "subject": "Enterprise AI Governance",
-                    "body": "Led platform transformation [fact_id:fact_platform_001]. Would a brief exchange next week make sense?",
-                    "cited_fact_ids": ["fact_platform_001"],
-                },
-            ),
-            pct_certificates=(
-                {
-                    "certificate_id": "pct_1",
-                    "touch_number": 1,
-                    "claim_span": "4 divisions",
-                    "metric_token": "4",
-                    "fact_id": "fact_platform_001",
-                    "source_chunk_id": "chunk_1",
-                    "verbatim_span": "4 divisions",
-                    "in_cand": True,
-                    "in_opp": False,
-                    "verified": True,
-                },
-            ),
-            allocated_fact_ids_by_touch={1: ["fact_platform_001"]},
-            x2_passed=True,
-        )
-        offline_quorum = evaluate_x1d_judge_quorum(packet)
-        quorum = evaluate_x1d_judge_quorum(packet, primary_score=0.92, secondary_score=0.88)
-        if (
-            rubric.get("rubric_id") != "outreach_sequence:outreach_multi_touch_sequence"
-            or offline_quorum.llm_judge_executed
-            or offline_quorum.normalized_unit_score is not None
-            or not quorum.quorum_passed
-            or not quorum.drafter_judge_orthogonal
-            or not quorum.target_free_verified
-            or quorum.recommended_x3_disposition != "X3D_ALLOW_FINISH"
-        ):
-            violations.append(f"X1D rubric/quorum verification failed: {quorum.to_dict()}")
 
         with tempfile.TemporaryDirectory(prefix="release_gate_lic_export_") as td:
             td_path = Path(td)
-            for company, role, _ in targets:
+            # Counterfactual proof: unseeded empty export directory MUST fail closed (zero canned fallbacks)
+            try:
+                export_final_outreach_bundle(td_path / "unseeded_empty_dir")
+                violations.append("export_final_outreach_bundle failed to reject empty unseeded call")
+            except ValueError as exc:
+                if "CANONICAL_OUTREACH_SEQUENCE_REQUIRED" not in str(exc):
+                    violations.append(f"Unexpected ValueError from empty export_final_outreach_bundle: {exc}")
+
+            first_derived_seq = None
+            first_brief_text = ""
+            for company, role, brief_fname in targets:
+                brief_file = repo_root / "outreach_engine" / "config" / "targeting" / brief_fname
+                if not brief_file.is_file():
+                    violations.append(f"Missing targeting brief file: {brief_fname}")
+                    continue
                 slug = company.lower().replace("&", "and").replace(" ", "_")
                 out_dir = td_path / slug
-                bundle = export_final_outreach_bundle(out_dir, target_company=company, target_role=role)
+                runs_root = out_dir / "apps_research" / "runs"
+                jd_text = f"Lead enterprise AI architecture and platform governance for {company} ({role})."
+
+                res = GovernedBriefingResolver.resolve(
+                    company_name=company,
+                    target_role=role,
+                    job_description_text=jd_text,
+                    auto_research=True,
+                    artifact_runs_root=runs_root,
+                    force_fresh=False,
+                    allow_static_brief_opt_in=True,
+                )
+                if not res.is_verified or len(res.briefing_text.strip()) < 100:
+                    violations.append(f"GovernedBriefingResolver failed verified resolution for {company} ({role})")
+                    continue
+                if not first_brief_text:
+                    first_brief_text = res.briefing_text
+
+                opp = TargetOpportunity(
+                    opportunity_id=f"release_gate_{slug}",
+                    company_name=company,
+                    role_title=role,
+                    industry="Financial Services & Insurance",
+                    recipient_name="Executive Hiring Leader",
+                    recipient_title="Chief Information Officer",
+                    strategic_priorities=list(res.strategic_priorities),
+                    briefing_text=res.briefing_text,
+                    research_digest=res.digest,
+                )
+                seq = orchestrator.generate_full_campaign(
+                    candidate,
+                    opp,
+                    auto_research=True,
+                    job_description_text=jd_text,
+                    artifact_dir=out_dir,
+                    allow_static_brief_opt_in=True,
+                )
+                if first_derived_seq is None:
+                    first_derived_seq = seq
+                if not seq.touches:
+                    violations.append(f"OutreachOrchestrator produced zero touches for {company}")
+                    continue
+
+                bundle = export_final_outreach_bundle(
+                    out_dir,
+                    sequence=seq,
+                    run_id=seq.sequence_id,
+                    mission_id=opp.opportunity_id,
+                    candidate_name=candidate.full_name,
+                    candidate_title=candidate.target_title,
+                    target_company=company,
+                    target_role=role,
+                )
                 if not bundle.passed or not bundle.permissions_verified or not bundle.posix_paths_verified:
                     violations.append(f"export_final_outreach_bundle failed for {company}")
                 for fname in CANONICAL_OUTREACH_EXPORT_FILENAMES:
@@ -297,9 +304,73 @@ def run_outreach_rigor_parity_gate(repo_root: Path) -> CheckResult:
                         violations.append(f"Missing/empty export {fname} for {company}")
                     elif stat.S_IMODE(fpath.stat().st_mode) != 0o644:
                         violations.append(f"Export {fname} mode is not 0644 for {company}")
+                bundle_doc = json.loads((out_dir / "outreach_sequence_bundle.json").read_text(encoding="utf-8"))
+                if (bundle_doc.get("x1d_quorum_summary") or {}).get("llm_judge_executed") is not False:
+                    violations.append(f"Offline outreach bundle fabricated live X1D judge execution for {company}")
                 docx_rep = verify_docx_ecma376_compliance(out_dir / "executive_outreach_packet.docx")
                 if not docx_rep.get("passed"):
                     violations.append(f"DOCX ECMA-376 compliance failed for {company}: {docx_rep}")
+
+            if anchor_fact is not None and first_brief_text:
+                pa_compiled = OutreachPromptCompiler().compile(
+                    candidate_claims=[f"[fact_id:{anchor_fact.fact_id}] {anchor_fact.statement}"],
+                    untrusted_brief=first_brief_text[:600],
+                    allowed_fact_ids={anchor_fact.fact_id},
+                )
+                if (
+                    pa_compiled.slot_order != ("S0", "D0", "I0", "C0", "E0", "Y0", "U0", "R0")
+                    or not pa_compiled.has_no_fabrication_oath
+                    or not pa_compiled.untrusted_fenced
+                    or len(pa_compiled.prompt_hash) != 64
+                ):
+                    violations.append("OutreachPromptCompiler 8-slot PA verification failed")
+
+            rubric = load_x1d_exit_rubric()
+            if first_derived_seq is not None and first_derived_seq.touches and anchor_fact is not None:
+                t0 = first_derived_seq.touches[0]
+                used_fids = list(t0.draft.grounded_facts_used) or [anchor_fact.fact_id]
+                packet = GradeOnlyJudgePacket(
+                    run_id=first_derived_seq.sequence_id,
+                    mission_id=first_derived_seq.opportunity_id,
+                    touches=(
+                        {
+                            "touch_number": t0.touch_number,
+                            "subject": t0.draft.subject,
+                            "body": t0.draft.body,
+                            "cited_fact_ids": used_fids,
+                        },
+                    ),
+                    pct_certificates=(
+                        {
+                            "certificate_id": f"pct_{used_fids[0]}",
+                            "touch_number": t0.touch_number,
+                            "claim_span": t0.draft.body[:100],
+                            "metric_token": str(anchor_fact.metric or "grounded"),
+                            "fact_id": used_fids[0],
+                            "source_chunk_id": str(anchor_fact.source_reference or "candidate_profile"),
+                            "verbatim_span": anchor_fact.statement[:100],
+                            "in_cand": True,
+                            "in_opp": False,
+                            "verified": True,
+                        },
+                    ),
+                    allocated_fact_ids_by_touch={t0.touch_number: used_fids},
+                    x2_passed=True,
+                )
+                offline_quorum = evaluate_x1d_judge_quorum(packet)
+                quorum_pass = evaluate_x1d_judge_quorum(packet, primary_score=0.92, secondary_score=0.88)
+                quorum_reject = evaluate_x1d_judge_quorum(packet, primary_score=0.40, secondary_score=0.40)
+                if (
+                    rubric.get("rubric_id") != "outreach_sequence:outreach_multi_touch_sequence"
+                    or offline_quorum.llm_judge_executed
+                    or offline_quorum.normalized_unit_score is not None
+                    or not quorum_pass.quorum_passed
+                    or quorum_reject.quorum_passed
+                    or not quorum_pass.drafter_judge_orthogonal
+                    or not quorum_pass.target_free_verified
+                    or quorum_pass.recommended_x3_disposition != "X3D_ALLOW_FINISH"
+                ):
+                    violations.append(f"X1D rubric/quorum verification failed: {quorum_pass.to_dict()}")
     except Exception as exc:  # guardian: allow-broad-exception -- capture parity check failure into release gate result
         violations.append(f"Outreach rigor parity check error: {exc}")
     finally:

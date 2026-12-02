@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import logging
-import os
+from infrastructure.config.env_loader import get_env_str
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -113,26 +113,51 @@ class GovernedAppRunner:
 
     def __init__(self, collection: str = "process_docs") -> None:
         self._collection = collection
+        self._last_c0_error: str = ""
         self._hitl_controller: Any = None
         self._hitl_run_state_store: Any = None
         self._cached_router: Any = None
 
     def _l1_plan(self, topic: str) -> _PlanOutput:
-        return _PlanOutput(
-            sub_queries=(topic,),
-            fallback_used=True,
-            error="",
-        )
+        cleaned = str(topic or "").strip()
+        if not cleaned:
+            return _PlanOutput(sub_queries=(), fallback_used=True, error="empty topic rejected")
+        try:
+            from apps_research.engines.query_decomposer import decompose_coverage_families  # noqa: PLC0415
+
+            plans = decompose_coverage_families(cleaned)
+            queries = tuple(p.query for p in plans if getattr(p, "query", "").strip())
+            if queries:
+                return _PlanOutput(sub_queries=queries, fallback_used=False, error="")
+        except Exception as exc:  # guardian: allow-broad-exception -- bounded L1 fallback surfaced via error
+            return _PlanOutput(
+                sub_queries=(cleaned,),
+                fallback_used=True,
+                error=f"{type(exc).__name__}: {exc}",
+            )
+        return _PlanOutput(sub_queries=(cleaned,), fallback_used=True, error="no coverage families generated")
 
     async def _l1_plan_async(self, topic: str) -> _PlanOutput:
         return self._l1_plan(topic)
 
     def _l0_route(self, query: str) -> _RouteOutput:
+        low = str(query or "").lower()
+        keywords = tuple(str(k).lower() for k in (self.ROUTING_KEYWORDS or ()) if str(k).strip())
+        matched = [kw for kw in keywords if kw in low]
+        if matched:
+            confidence = round(min(0.95, 0.70 + 0.05 * len(matched)), 4)
+            return _RouteOutput(
+                intent=query,
+                target_name=self.ROUTING_TARGET or "research_assembly",
+                confidence=confidence,
+                fallback_used=False,
+                error="",
+            )
         return _RouteOutput(
             intent=query,
             target_name=self.ROUTING_TARGET or "research_assembly",
-            confidence=0.88,
-            fallback_used=False,
+            confidence=0.50,
+            fallback_used=True,
             error="",
         )
 
@@ -145,13 +170,39 @@ class GovernedAppRunner:
         *,
         inject_chunks: list[Any] | None = None,
     ) -> tuple[int, Any]:
-        raw_count = len(inject_chunks or ())
-        return raw_count, None
+        docs: list[Any] = list(inject_chunks or ())
+        c0_err = ""
+        from apps_research.integrations import search_retrieval  # noqa: PLC0415
+
+        if search_retrieval.is_retrieval_configured():
+            try:
+                docs.extend(search_retrieval.retrieve(query, top_k=5))
+            except Exception as exc:  # guardian: allow-broad-exception -- retrieval failure recorded honestly for fail-closed gating
+                c0_err = f"{type(exc).__name__}: {exc}"
+        elif not docs:
+            c0_err = "web retrieval provider disabled/unconfigured and no inject_chunks supplied"
+        self._last_c0_error = c0_err
+        if not docs:
+            return 0, {"docs": [], "urls": (), "error": c0_err}
+        urls = tuple(
+            dict.fromkeys(
+                str(
+                    getattr(d, "url", None)
+                    or (d.get("source") or d.get("url") if isinstance(d, Mapping) else "")
+                    or ""
+                ).strip()
+                for d in docs
+            )
+        )
+        return len(docs), {"docs": docs, "urls": tuple(u for u in urls if u), "error": c0_err}
 
     def _l2_execute(self, query: str, bundle: Any) -> tuple[bool, str]:
         return True, ""
 
     def _l5_gate(self, bundle: Any) -> tuple[bool, str, str]:
+        docs = bundle.get("docs") if isinstance(bundle, Mapping) else ()
+        if not docs:
+            return False, "abstain_insufficient_grounding", "no grounded evidence chunks available"
         return True, "allow_response", ""
 
     def _l6_eval(self, bundle: Any, run_id: str) -> tuple[bool, str]:
@@ -182,13 +233,31 @@ class GovernedAppRunner:
 
         plan = self._l1_plan(query)
         route = self._l0_route(query)
+        self._last_c0_error = ""
         c0_raw_count, bundle = self._c0_retrieve(query, inject_chunks=inject_chunks)
         c0_shaped_count = c0_raw_count
+        c0_err = (
+            str(bundle.get("error") or "")
+            if isinstance(bundle, Mapping)
+            else str(getattr(self, "_last_c0_error", "") or "")
+        )
         l2_ok, l2_err = self._l2_execute(query, bundle)
         l5_ok, gate_disposition, l5_err = self._l5_gate(bundle)
         l6_ok, l6_err = self._l6_eval(bundle, run_id)
 
-        errors = [e for e in (plan.error, route.error, l2_err, l5_err, l6_err) if e]
+        grounded = bool(c0_shaped_count > 0 and l2_ok and l5_ok)
+        support_coverage = (
+            round(min(1.0, c0_shaped_count / max(1, len(plan.sub_queries))), 4)
+            if grounded
+            else 0.0
+        )
+        citation_count = (
+            len(bundle.get("urls") or ())
+            if isinstance(bundle, Mapping)
+            else c0_shaped_count
+        )
+
+        errors = [e for e in (plan.error, route.error, c0_err, l2_err, l5_err, l6_err) if e]
         aggregate_error = "; ".join(errors) if errors else ""
 
         return GovernedAppRunRecord(
@@ -204,17 +273,17 @@ class GovernedAppRunner:
             c0_raw_count=c0_raw_count,
             c0_shaped_count=c0_shaped_count,
             c0_collection=self._collection,
-            disposition="proceed" if l5_ok else "abstain",
+            disposition="proceed" if (l5_ok and grounded) else "abstain",
             gate_disposition=gate_disposition,
-            grounded=True,
-            citation_count=c0_shaped_count,
-            support_coverage=0.92,
+            grounded=grounded,
+            citation_count=citation_count,
+            support_coverage=support_coverage,
             l6_ingested=l6_ok,
             l2_executed=l2_ok,
             error=aggregate_error,
             l1_error=plan.error,
             l0_error=route.error,
-            c0_error="",
+            c0_error=c0_err,
             l2_error=l2_err,
             l5_error=l5_err,
             l6_error=l6_err,

@@ -137,7 +137,14 @@ def _handle_patch_run(args: argparse.Namespace) -> int:
 
     export_info: dict[str, Any] = {}
     if not dry_run:
-        bundle = export_final_outreach_bundle(run_dir)
+        try:
+            bundle = export_final_outreach_bundle(run_dir)
+        except ValueError as exc:
+            msg = f"Cannot export uninitialized outreach run directory {run_dir.as_posix()}: {exc}"
+            if getattr(args, "json", False):
+                print(json.dumps({"status": "FAILED", "error": msg}, indent=2))
+            sys.stderr.write(f"Error: {msg}\n")
+            return 1
         export_info = bundle.to_dict()
         receipt_path = run_dir / "patch_run_receipt.json"
         receipt_payload = {

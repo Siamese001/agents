@@ -31,6 +31,8 @@ from .lane_config import (
     ROLE_EPISODE_PROOF_TEXT_RENDERER_VERSION,
     _json_hash,
     _role_header,
+    resolve_role_episode_allocated_bullet_ids,
+    resolve_role_episode_expected_bullet_count,
 )
 from .materialization import (
     _claim_ledger_from_bullets,
@@ -112,12 +114,20 @@ def run_role_episode_generation_stage(
         parsed = {"bullets": [], "claim_ledger": [], "jd_alignment": {"targeting_only": True}}
         parse_error = ""
     elif cfg.is_bullet_lane and is_employment_bullet_lane(sid):
-        allocated_bullet_ids = tuple(
-            str(f.get("fact_id") or "").strip()
-            for f in (facts or [])
-            if isinstance(f, dict) and str(f.get("fact_id") or "").startswith(f"{cfg.bullet_prefix}_")
+        allocated_bullet_ids = resolve_role_episode_allocated_bullet_ids(
+            cfg,
+            facts=facts,
+            selected_fact_plan=selected_fact_plan,
+            allowed=allowed_fact_ids,
         )
         effective_required_ids = allocated_bullet_ids or REQUIRED_BULLET_IDS.get(sid, ())
+        expected_bullet_count = resolve_role_episode_expected_bullet_count(
+            cfg,
+            facts=facts,
+            selected_fact_plan=selected_fact_plan,
+            allowed=allowed_fact_ids,
+            fallback=len(effective_required_ids) if effective_required_ids else None,
+        )
         provider_result, raw_output, parsed, parse_error, generation_meta = (
             parent_attr("generate_bullet_lane_with_sc_and_claude", generate_bullet_lane_with_sc_and_claude)(
                 section_lane=sid,
@@ -129,6 +139,9 @@ def run_role_episode_generation_stage(
                     cfg=cfg,
                     allowed=allowed_fact_ids,
                     allow_prose_mutation=False,
+                    expected_bullet_count=expected_bullet_count,
+                    facts=facts,
+                    selected_fact_plan=selected_fact_plan,
                 ),
                 artifact_dir=artifact_dir,
                 run_id=run_id,
@@ -189,6 +202,18 @@ def run_role_episode_generation_stage(
 
     header = parent_attr("_role_header", _role_header)(base, cfg, args)
     if cfg.is_bullet_lane:
+        allocated_bullet_ids_mat = resolve_role_episode_allocated_bullet_ids(
+            cfg,
+            facts=facts,
+            selected_fact_plan=selected_fact_plan,
+            allowed=allowed_fact_ids,
+        )
+        expected_bullet_count_mat = resolve_role_episode_expected_bullet_count(
+            cfg,
+            facts=facts,
+            selected_fact_plan=selected_fact_plan,
+            allowed=allowed_fact_ids,
+        )
         bullets, generation_receipt = parent_attr("_materialize_bullet_generation", _materialize_bullet_generation)(
             cfg=cfg,
             parsed=parsed,
@@ -197,6 +222,8 @@ def run_role_episode_generation_stage(
             facts=facts,
             allowed=allowed_fact_ids,
             graph_packet_digest=pool.proof_pool_digest,
+            selected_fact_plan=selected_fact_plan,
+            expected_bullet_count=expected_bullet_count_mat,
         )
         if generation_meta:
             parent_attr("_reconcile_final_materialized_selection_gate", _reconcile_final_materialized_selection_gate)(
@@ -204,6 +231,7 @@ def run_role_episode_generation_stage(
                 section_id=sid,
                 bullets=bullets,
                 generation_meta=generation_meta,
+                required_bullet_ids=allocated_bullet_ids_mat or REQUIRED_BULLET_IDS.get(sid, ()),
             )
             generation_receipt.update(
                 {

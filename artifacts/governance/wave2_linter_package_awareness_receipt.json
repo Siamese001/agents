@@ -3,29 +3,29 @@
   "title": "Linter, SSOT Registry, File-Budget & Auditor Package Awareness",
   "status": "COMPLETE",
   "timestamp": "2026-11-14T22:52:32Z",
-  "worktree": "/Users/amitayer/Git/agents/.worktrees/feat-de-risk-holistic-factoring",
+  "worktree": "<REPO_ROOT>/.worktrees/feat-de-risk-holistic-factoring",
   "commands": [
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python -m pytest tests/test_implementation_plan_governance.py tests/test_hook_dispatch.py tests/test_unified_agent_architecture.py tests/unit/test_ssot_hardcoding_scanner.py -v --timeout=60",
+      "command": "<REPO_ROOT>/.venv/bin/python -m pytest tests/test_implementation_plan_governance.py tests/test_hook_dispatch.py tests/test_unified_agent_architecture.py tests/unit/test_ssot_hardcoding_scanner.py -v --timeout=60",
       "exit_code": 0,
       "passed": 71,
       "failed": 0,
       "duration_seconds": 11.35
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python -m pytest tests/unit/test_auditor_package_awareness.py tests/test_model_neutral_naming.py tests/test_turn_gates.py -v --timeout=60",
+      "command": "<REPO_ROOT>/.venv/bin/python -m pytest tests/unit/test_auditor_package_awareness.py tests/test_model_neutral_naming.py tests/test_turn_gates.py -v --timeout=60",
       "exit_code": 0,
       "passed": 31,
       "failed": 0,
       "duration_seconds": 1.65
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/lint_file_budgets.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/lint_file_budgets.py",
       "exit_code": 0,
       "status": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/validate_turn_gates.py --mode all --repository-root /Users/amitayer/Git/agents/.worktrees/feat-de-risk-holistic-factoring",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/validate_turn_gates.py --mode all --repository-root <REPO_ROOT>/.worktrees/feat-de-risk-holistic-factoring",
       "exit_code": 0,
       "pre_turn_status": "PASS",
       "post_turn_status": "PASS",
@@ -34,46 +34,46 @@
       "skills_budget_status": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/validate_implementation_plan.py --all-plans",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/validate_implementation_plan.py --all-plans",
       "exit_code": 0,
       "plans_passed": 5
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/validate_implementation_plan.py --file /Users/amitayer/.gemini/antigravity/brain/22c183b3-3507-466d-8162-e262d0e3ef39/implementation_plan.md",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/validate_implementation_plan.py --file ${HOME}/.gemini/antigravity/brain/22c183b3-3507-466d-8162-e262d0e3ef39/implementation_plan.md",
       "exit_code": 0,
       "status": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/ssot_sprawl_scanner.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/ssot_sprawl_scanner.py",
       "exit_code": 0,
       "total_findings": 0
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/check_config_ssot_drift.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/check_config_ssot_drift.py",
       "exit_code": 0,
       "unallowlisted_differing_config_files": 0,
       "differing_common_data_files": 0
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/lint_model_neutral_naming.py --all --repo-root .",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/lint_model_neutral_naming.py --all --repo-root .",
       "exit_code": 0,
       "status": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/retrieval_surface_auditor.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/retrieval_surface_auditor.py",
       "exit_code": 0,
       "pillars_passing": "7/7",
       "gaps": 0
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/cost_token_budget_auditor.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/cost_token_budget_auditor.py",
       "exit_code": 0,
       "pillars_passing": "8/8",
       "roi": "2.57x",
       "gaps": 0
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/testing_gaps_auditor.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/testing_gaps_auditor.py",
       "exit_code": 0,
       "pillars_passing": "6/6",
       "scanned_test_files": 986,
@@ -81,7 +81,7 @@
       "mock_violations": 0
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/ssot_hardcoding_scanner.py --json",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/ssot_hardcoding_scanner.py --json",
       "exit_code": 1,
       "total_findings": 7,
       "policy_registry_sync_issues": 0,

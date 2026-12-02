@@ -2,54 +2,66 @@
   "checks": [
     {
       "critical": true,
+      "failure_badge": "Unsupported Claim",
       "failure_tag": "HALLUCINATED_FACT",
       "id": "unsupported_claim_absent",
+      "label": "Grounded in Source Evidence",
       "pillar": "factual_faithfulness",
-      "question": "Is every material claim, metric, date, and credential directly supported by the verified source evidence without invention?",
+      "question": "Is every claim, metric, date, and credential directly backed by the verified source evidence?",
       "weight": 0.25
     },
     {
       "critical": true,
+      "failure_badge": "Scope / Timeline Stretch",
       "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
       "id": "source_contradiction_absent",
+      "label": "Accurate Scope & Timeline",
       "pillar": "factual_faithfulness",
-      "question": "Does the draft preserve exact scope, ownership, and chronology without contradicting or exaggerating source records?",
+      "question": "Does the draft match the exact scope, ownership, and timeline in the source records?",
       "weight": 0.2
     },
     {
       "critical": false,
-      "failure_tag": "OMITTED_CONSTRAINT",
+      "failure_badge": "Off-Prompt / Missed Mandate",
+      "failure_tag": "OMITTED_QUERY_CONSTRAINT",
       "id": "core_question_fully_answered",
+      "label": "Answers the Core Prompt",
       "pillar": "completeness_and_relevance",
-      "question": "Does the artifact directly address the target role, recipient mandate, or primary evaluation prompt without off-target padding?",
+      "question": "Does the draft stay focused on the target role, recipient goal, or main prompt?",
       "weight": 0.15
     },
     {
       "critical": false,
+      "failure_badge": "Missed Domain Rule / Limit",
       "failure_tag": "OMITTED_CONSTRAINT",
       "id": "scope_constraints_covered",
+      "label": "Meets Required Rules & Limits",
       "pillar": "completeness_and_relevance",
-      "question": "Are the required domain constraints, seniority expectations, and section boundaries respected without missing key requirements?",
+      "question": "Does the draft follow all required domain rules, seniority level, and section limits?",
       "weight": 0.15
     },
     {
       "critical": false,
+      "failure_badge": "Jargon / AI Filler",
       "failure_tag": "AI_FILLER_VOICE",
       "id": "cold_reader_jargon_free",
+      "label": "Clear, Natural Human Voice",
       "pillar": "cold_reader_clarity",
-      "question": "Does the prose read naturally to a cold target reader without opaque insider shorthand, keyword stuffing, or robotic filler?",
+      "question": "Does the writing sound clear and natural to a first-time reader?",
       "weight": 0.15
     },
     {
       "critical": false,
+      "failure_badge": "Vague Action / Outcome",
       "failure_tag": "UNACTIONABLE_TAKEAWAY",
       "id": "concrete_owner_and_next_step",
+      "label": "Concrete Actions & Outcomes",
       "pillar": "actionability_and_proportion",
-      "question": "Does the artifact pair concrete mechanisms with proportionate outcomes or clear recipient value at the expected density?",
+      "question": "Does the draft connect specific actions to clear, right-sized outcomes?",
       "weight": 0.1
     }
   ],
-  "cold_read_question": "After one cold read, does this artifact state verified facts clearly and fit the target mandate without distortion or filler?",
+  "cold_read_question": "After one first-time read, does this draft state verified facts clearly and fit the target goal?",
   "dimensions": {
     "actionability_and_proportion": {
       "anchors": {
@@ -99,7 +111,7 @@
   "pass_rule": "human_verdict == PASS requires all critical checks == YES and sum(passed check weights) >= 0.80",
   "pass_threshold": 0.8,
   "rubric_id": "external_judge_rubric_v2",
-  "rubric_sha256": "1d025b6d277efb76247055b1ab2df159bbb2d48157548944ab66c566198a4524",
+  "rubric_sha256": "cee3eb227656f0fd09255f6dbd93d7aab3e7a38fbe2bb5e08f8c47eeb3bd6e91",
   "scale_type": "atomic_binary_v2",
   "schema_version": "2.0.0",
   "verdict_values": [

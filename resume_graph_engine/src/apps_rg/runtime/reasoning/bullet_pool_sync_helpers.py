@@ -33,7 +33,17 @@ def resolve_employment_lane_sc_budgets(
     adaptive_sc_fn: Any,
     max_regen_fn: Any,
 ) -> tuple[int, int, bool, int, int]:
-    frozen_materialized = bool((targeting_context or {}).get("frozen_allocation_materialized"))
+    from apps_rg.runtime.reasoning.employment_bullet_pool import (
+        ide_cli_frozen_single_draft_active,
+        self_consistency_path_override,
+    )
+
+    explicit_override = self_consistency_path_override()
+    frozen_flag = bool((targeting_context or {}).get("frozen_allocation_materialized"))
+    frozen_materialized = (
+        (frozen_flag or ide_cli_frozen_single_draft_active())
+        and explicit_override is None
+    )
     initial_paths = 1 if frozen_materialized else sc_path_count_fn(section_lane)
     max_paths = 1 if frozen_materialized else max_sc_path_count_fn(section_lane)
     adaptive_sc = False if frozen_materialized else adaptive_sc_fn(section_lane)
@@ -51,7 +61,17 @@ def resolve_competencies_lane_sc_budgets(
     max_regen_fn: Any,
     single_path_override: bool = False,
 ) -> tuple[int, int]:
-    frozen_materialized = bool((targeting_context or {}).get("frozen_allocation_materialized")) or single_path_override
+    from apps_rg.runtime.reasoning.employment_bullet_pool import (
+        ide_cli_frozen_single_draft_active,
+        self_consistency_path_override,
+    )
+
+    explicit_override = self_consistency_path_override()
+    frozen_flag = bool((targeting_context or {}).get("frozen_allocation_materialized"))
+    frozen_materialized = single_path_override or (
+        (frozen_flag or ide_cli_frozen_single_draft_active())
+        and explicit_override is None
+    )
     max_regen = 0 if (judge_mode == "mocked" or frozen_materialized) else max_regen_fn()
     max_paths = 1 if frozen_materialized else max_sc_path_count_fn(section_lane)
     return max_paths, max_regen

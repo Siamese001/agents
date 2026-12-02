@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0.0",
+  "lock_sha256": "262d0014eb06bea81df02ebb645cfe17550b6ea2ca3c63a762285a40e401b784",
+  "servers": {
+    "fetch": {
+      "tools": [
+        {
+          "name": "fetch",
+          "description": "Fetches a URL from the internet and extracts its contents as markdown.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "deepwiki": {
+      "tools": [
+        {
+          "name": "read_wiki_structure",
+          "description": "Get a list of documentation topics for a GitHub repository.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "repoName": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "read_wiki_contents",
+          "description": "View documentation about a GitHub repository.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "repoName": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "ask_question",
+          "description": "Ask any question about a GitHub repository.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "repoName": {
+                "type": "string"
+              },
+              "question": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

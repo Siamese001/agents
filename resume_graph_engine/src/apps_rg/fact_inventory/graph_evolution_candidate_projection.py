@@ -174,12 +174,14 @@ def _candidate_cluster(version: Mapping[str, Any], graph: Mapping[str, Any]) -> 
 
 
 def _check_vectors(vectors: Sequence[Sequence[float]], *, expected_count: int) -> None:
+    from apps_rg.fact_inventory.semantic_units import BGE_M3_EMBEDDING_DIM
+
     if len(vectors) != expected_count:
         raise GraphEvolutionCandidateProjectionError(
             "BGE-M3 vector count does not match candidate cluster universe"
         )
     for index, vector in enumerate(vectors):
-        if len(vector) != 1024 or not all(math.isfinite(float(value)) for value in vector):
+        if len(vector) != BGE_M3_EMBEDDING_DIM or not all(math.isfinite(float(value)) for value in vector):
             raise GraphEvolutionCandidateProjectionError(f"BGE-M3 vector contract invalid at index {index}")
         norm = math.sqrt(math.fsum(float(value) ** 2 for value in vector))
         if not math.isclose(norm, 1.0, rel_tol=0.0, abs_tol=1e-5):

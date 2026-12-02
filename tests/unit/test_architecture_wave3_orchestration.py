@@ -217,9 +217,20 @@ def test_workflow_execution_engine_fail_closed(tmp_path: Path):
 def test_e2e_cli_runs_through_workflow_engine(tmp_path: Path):
     """Verify that agents e2e executes through the workflow engine and writes workflow_state.json."""
     parser = agents_cli._build_parser()
-    args = parser.parse_args(["e2e", "--skip-resume", "--demo", "--artifact-dir", str(tmp_path)])
+    args = parser.parse_args(["e2e", "--no-research", "--skip-resume", "--demo", "--artifact-dir", str(tmp_path)])
 
-    with patch("apps_lic.__main__.main", return_value=0):
+    def _fake_outreach(argv, prog=None):
+        _ = prog
+        if "--artifact-dir" in argv:
+            odir = Path(argv[argv.index("--artifact-dir") + 1])
+            odir.mkdir(parents=True, exist_ok=True)
+            (odir / "campaign_sequence.json").write_text(
+                json.dumps({"touches": [{"channel": "inmail", "body": "Ok"}]}),
+                encoding="utf-8",
+            )
+        return 0
+
+    with patch("apps_lic.__main__.main", side_effect=_fake_outreach):
         code = agents_cli.run_e2e(args)
         assert code == 0
 

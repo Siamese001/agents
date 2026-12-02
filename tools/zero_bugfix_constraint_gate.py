@@ -49,7 +49,7 @@ def validate_zero_bugfix_constraint_floor(repo_root: Path | None = None) -> dict
     root = Path(repo_root or ROOT).resolve()
     issues: list[str] = []
 
-    # 1. Policy registry thresholds (INV-WAVE-PLAN-MAX-WORDS == 0, INV-ZERO-BUGFIX-BLAST-RADIUS-CAP == 0)
+    # 1. Policy registry thresholds (INV-WAVE-PLAN-MAX-WORDS == 4000, INV-ZERO-BUGFIX-BLAST-RADIUS-CAP == 0)
     pol_path = root / "config" / "governance" / "policy_registry.yaml"
     if pol_path.is_file():
         raw = yaml.safe_load(pol_path.read_text(encoding="utf-8"))
@@ -59,9 +59,9 @@ def validate_zero_bugfix_constraint_floor(repo_root: Path | None = None) -> dict
             if isinstance(p, dict) and p.get("id")
         }
         plan_words_pol = policies.get("INV-WAVE-PLAN-MAX-WORDS")
-        if plan_words_pol is not None and int(plan_words_pol.get("threshold", 0) or 0) != 0:
+        if plan_words_pol is not None and int(plan_words_pol.get("threshold", 0) or 0) != 4000:
             issues.append(
-                f"INV-WAVE-PLAN-MAX-WORDS must remain 0 (unbounded), found {plan_words_pol.get('threshold')}"
+                f"INV-WAVE-PLAN-MAX-WORDS must match core-governance global threshold (4000), found {plan_words_pol.get('threshold')}"
             )
         zero_cap_pol = policies.get("INV-ZERO-BUGFIX-BLAST-RADIUS-CAP")
         if zero_cap_pol is not None and int(zero_cap_pol.get("threshold", 0) or 0) != 0:

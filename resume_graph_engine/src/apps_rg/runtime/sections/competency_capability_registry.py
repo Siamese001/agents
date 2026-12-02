@@ -245,12 +245,14 @@ _PROSE_SENTENCE_RE = re.compile(r"[a-z],?\s+(?:and|with|to|for|by|that|which)\s+
 
 
 def _looks_like_prose(text: str) -> bool:
+    from apps_rg.runtime.validators.competencies_x2 import COMPETENCY_TERM_MAX_WORDS
+
     s = str(text or "").strip()
     if not s:
         return False
     if s.endswith(".") and len(s.split()) > 8:
         return True
-    if len(s.split()) > 9:
+    if len(s.split()) > COMPETENCY_TERM_MAX_WORDS:
         return True
     if _PROSE_SENTENCE_RE.search(s) and len(s.split()) > 7:
         return True

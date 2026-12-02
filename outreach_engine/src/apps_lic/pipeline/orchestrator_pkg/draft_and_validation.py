@@ -71,6 +71,7 @@ class OutreachDraftAndValidationBase:
         artifact_runs_root: Path | None = None,
         trace_id: str = "",
         force_fresh: bool = False,
+        allow_static_brief_opt_in: bool = False,
     ) -> TargetOpportunity:
         """Resolves target briefing via GovernedBriefingResolver if not already sealed."""
         if not force_fresh and opportunity.sealed_resolution is not None:
@@ -87,6 +88,7 @@ class OutreachDraftAndValidationBase:
             artifact_runs_root=artifact_runs_root,
             trace_id=trace_id,
             force_fresh=force_fresh,
+            allow_static_brief_opt_in=bool(allow_static_brief_opt_in or self.offline_smoke),
         )
 
         priorities = list(opportunity.strategic_priorities) or list(resolution.strategic_priorities or [])
@@ -123,6 +125,7 @@ class OutreachDraftAndValidationBase:
         artifact_dir: Path | str | None = None,
         trace_id: str = "",
         force_fresh: bool = False,
+        allow_static_brief_opt_in: bool = False,
     ) -> tuple[OutreachMessageDraft, AuthoritativeVerdict]:
         """Generates and validates a single grounded outreach draft with governed briefing."""
         a_dir = Path(artifact_dir) if artifact_dir else None
@@ -136,6 +139,7 @@ class OutreachDraftAndValidationBase:
             artifact_runs_root=artifact_runs_root,
             trace_id=trace_id,
             force_fresh=force_fresh,
+            allow_static_brief_opt_in=allow_static_brief_opt_in,
         )
 
         upgraded_from: str | None = None

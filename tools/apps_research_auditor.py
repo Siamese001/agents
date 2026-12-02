@@ -98,8 +98,11 @@ def _audit_pillar_2_search_endpoint_fail_closed(repo_root: Path) -> dict[str, An
                 os.environ["SEARXNG_BASE_URL"] = prior
 
         tav_path = repo_root / "apps_research" / "integrations" / "tavily_retrieval.py"
-        if not tav_path.is_file():
-            gaps.append("Missing apps_research/integrations/tavily_retrieval.py")
+        if tav_path.is_file():
+            gaps.append("Retired paid fallback module must be absent: apps_research/integrations/tavily_retrieval.py")
+        gw_path = repo_root / "apps_research" / "integrations" / "ide_cli_research_gateway.py"
+        if not gw_path.is_file():
+            gaps.append("Missing keyless IDE gateway: apps_research/integrations/ide_cli_research_gateway.py")
     except Exception as exc:  # guardian: allow-broad-exception -- report pillar failure deterministically
         gaps.append(f"Pillar 2 search endpoint fail-closed error: {type(exc).__name__}: {exc}")
 
@@ -204,10 +207,19 @@ def _audit_pillar_5_model_pins_and_domain_contracts(repo_root: Path) -> dict[str
         gen_pin = model_pins.company_brief_generation_pin()
         judge_pin = model_pins.apps_rg_handoff_judge_pin()
         approved = load_approved_provider_models(repo_root)
+        if gen_pin.provider != "ide_cli":
+            gaps.append(f"company_brief_generation_pin provider must be ide_cli, got {gen_pin.provider!r}")
+        if judge_pin.provider != "ide_cli":
+            gaps.append(f"apps_rg_handoff_judge_pin provider must be ide_cli, got {judge_pin.provider!r}")
         if not gen_pin.model or (approved and gen_pin.model.lower() not in approved):
             gaps.append(f"company_brief_generation_pin unapproved model: {gen_pin.model}")
         if not judge_pin.model or (approved and judge_pin.model.lower() not in approved):
             gaps.append(f"apps_rg_handoff_judge_pin unapproved model: {judge_pin.model}")
+
+        from apps_research.engines.judges.coverage_depth_judge import CoverageDepthJudge
+
+        if getattr(CoverageDepthJudge, "IS_STUB", True) is not False:
+            gaps.append("CoverageDepthJudge.IS_STUB must be False")
 
         contract_dir = repo_root / "apps_research" / "config" / "domain_contract"
         for req_name in (
@@ -238,6 +250,14 @@ def _audit_pillar_6_handoffs_and_ast_hygiene(repo_root: Path) -> dict[str, Any]:
         from apps_lic.integrations import managed_research_delegation as lic_del_mod
         from apps_rg.integrations import apps_research_bridge as rg_bridge_mod
         from apps_rg.integrations import managed_research_delegation as rg_del_mod
+        import inspect
+
+        rg_opt = inspect.signature(rg_bridge_mod.AppsResearchBridge.fetch).parameters.get("allow_static_brief_opt_in")
+        if rg_opt is None or rg_opt.default is not False:
+            gaps.append("apps_rg AppsResearchBridge.fetch must default allow_static_brief_opt_in=False")
+        lic_opt = inspect.signature(lic_bridge_mod.AppsResearchBridge.fetch).parameters.get("allow_static_brief_opt_in")
+        if lic_opt is None or lic_opt.default is not False:
+            gaps.append("apps_lic AppsResearchBridge.fetch must default allow_static_brief_opt_in=False")
 
         with tempfile.TemporaryDirectory(prefix="apps_research_aud_") as td:
             td_path = Path(td)

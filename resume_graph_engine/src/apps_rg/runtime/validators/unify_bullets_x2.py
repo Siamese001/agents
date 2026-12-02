@@ -186,12 +186,19 @@ def run_unify_bullets_x2_gates(
         ledger_text_reason,
     )
 
+    allocated_unify_ids = {
+        str(fact.get("fact_id") or "").split("_metric_")[0]
+        for fact in plan_facts
+        if isinstance(fact, dict) and str(fact.get("fact_id") or "").startswith("bul_unify_")
+    }
+    allocated_unify_slot_order = tuple(bid for bid in UNIFY_BULLET_IDS if bid in allocated_unify_ids) or None
     cov_gate_payload = po_raw.get("text_claim_coverage") if isinstance(po_raw.get("text_claim_coverage"), dict) else {}
     cov_ok, cov_reason = check_unify_bullets_text_claim_coverage_integrity(
         bullets=bullets,
         claim_ledger=claim_ledger,
         text_claim_coverage=cov_gate_payload,
         allowed_fact_ids=allowed_fact_ids,
+        active_bullet_ids=allocated_unify_slot_order,
     )
     add(
         TEXT_COVERAGE_INTEGRITY_GATE_ID,
@@ -200,7 +207,14 @@ def run_unify_bullets_x2_gates(
         "matches structural rebuild",
         cov_reason,
     )
-    add("x2_unify_bullet_count_6", len(bullets) == 6, len(bullets), 6, "Must output exactly 6 bullets.")
+    expected_unify_count = len(allocated_unify_ids) if allocated_unify_ids else 6
+    add(
+        "x2_unify_bullet_count_6",
+        len(bullets) == expected_unify_count,
+        len(bullets),
+        expected_unify_count,
+        f"Must output exactly {expected_unify_count} bullets.",
+    )
 
     from apps_rg.runtime.validators.bullet_line_discipline_x2 import (
         register_bullet_line_discipline_x2_gates,

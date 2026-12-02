@@ -48,13 +48,18 @@ def build_cli_parser() -> argparse.ArgumentParser:
     e2e_parser.add_argument(
         "--research-status",
         choices=("disabled", "optional", "enabled"),
-        default="disabled",
-        help="Lifecycle governance status for upstream company research (apps_research). Default: disabled",
+        default="enabled",
+        help="Lifecycle governance status for upstream company research (apps_research). Default: enabled",
     )
     e2e_parser.add_argument(
         "--with-research",
         action="store_true",
         help="Explicitly enable upstream company & role research via apps_research",
+    )
+    e2e_parser.add_argument(
+        "--no-research",
+        action="store_true",
+        help="Explicitly skip Stage 1 upstream company & role research (apps_research)",
     )
     e2e_parser.add_argument("--skip-resume", action="store_true", help="Skip Stage 2 resume tailoring")
     e2e_parser.add_argument("--artifact-dir", help="Directory to persist run outputs")
@@ -101,7 +106,7 @@ def build_stage_research_handler(
             summary_payload["stages"]["company_research"] = {
                 "configured_status": research_label,
                 "status": "SKIPPED",
-                "reason": "Research stage explicitly disabled or decoupled in current CLI profile",
+                "reason": "Research stage explicitly skipped (--no-research, --offline-smoke, --brief, or --research-status disabled)",
                 "latency_ms": lat_ms,
                 "failure_reasons": [],
             }
@@ -120,8 +125,9 @@ def build_stage_research_handler(
             )
 
             research_artifact_dir = base_dir / "research"
-            research_artifact_dir.mkdir(parents=True, exist_ok=True)
-            bridge = AppsResearchBridge(artifact_runs_root=research_artifact_dir)
+            research_runs_root = research_artifact_dir / "runs"
+            research_runs_root.mkdir(parents=True, exist_ok=True)
+            bridge = AppsResearchBridge(artifact_runs_root=research_runs_root)
 
             jd_text = ""
             if args.jd:
@@ -138,6 +144,11 @@ def build_stage_research_handler(
                 company_name=company,
                 job_title=role,
                 research_authorized=True,
+                allow_static_brief_opt_in=bool(
+                    getattr(args, "demo", False)
+                    or getattr(args, "offline_smoke", False)
+                    or getattr(args, "brief", None)
+                ),
                 job_description_ref=args.jd or "",
                 job_description_text=jd_text,
             )
@@ -322,8 +333,8 @@ def build_stage_outreach_handler(
             outreach_args.append("--demo")
         if getattr(args, "offline_smoke", False):
             outreach_args.append("--offline-smoke")
-            if not research_enabled:
-                outreach_args.append("--no-research")
+        if not research_enabled and not args.brief:
+            outreach_args.append("--no-research")
 
         outreach_args.extend(["--company", company, "--role", role])
 

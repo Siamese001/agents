@@ -1,7 +1,7 @@
 # Cost, Token Budget & Provider Routing Remediation Plan
 
 ## Executive Summary
-This wave-based remediation plan resolves the 6-pillar cost, token budget, prompt prefix caching, and provider routing findings identified during the Stage IV-A (`agents-cost-token-budget`) audit of `/Users/amitayer/Git/agents`. Every planned remediation meets the mandatory $\text{ROI} \ge 2.5\times$ economic efficiency admission gate, eliminates all 13 hardcoded model literal violations reported by `tools/lint_model_neutral_naming.py`, enforces bounded embedding client timeouts and SHA-256 deduplication in `apps_research`, and elevates static consumer brief instructions into the system message prefix to maximize provider prompt caching hit rates.
+This wave-based remediation plan resolves the 6-pillar cost, token budget, prompt prefix caching, and provider routing findings identified during the Stage IV-A (`agents-cost-token-budget`) audit of `<REPO_ROOT>`. Every planned remediation meets the mandatory $\text{ROI} \ge 2.5\times$ economic efficiency admission gate, eliminates all 13 hardcoded model literal violations reported by `tools/lint_model_neutral_naming.py`, enforces bounded embedding client timeouts and SHA-256 deduplication in `apps_research`, and elevates static consumer brief instructions into the system message prefix to maximize provider prompt caching hit rates.
 
 ## Wave 1: Provider Profile Conformance & Explicit Token Budget Caps
 
@@ -22,7 +22,7 @@ Eliminate all 13 hardcoded model literals across `apps_research/engines/research
 - Scoped unit tests in `tests/test_research_retrieval_engine.py` and `tests/test_model_neutral_naming.py` pass with `--timeout=60`.
 
 ### Runtime Receipt & Completion Gate
-- **Run:** `python3 tools/lint_model_neutral_naming.py && /Users/amitayer/Git/agents/.venv/bin/pytest tests/test_research_retrieval_engine.py tests/test_model_neutral_naming.py -v --timeout=60`
+- **Run:** `python3 tools/lint_model_neutral_naming.py && <REPO_ROOT>/.venv/bin/pytest tests/test_research_retrieval_engine.py tests/test_model_neutral_naming.py -v --timeout=60`
 - **Input:** Production Python modules in `apps_research/` and `scripts/local_llm/`, plus unit test suites.
 - **Expected:** Exit code `0`; 0 model-neutral naming violations; 100% test pass rate.
 - **Verify independently:** Inspect `artifacts/governance/model_literal_baseline.json` (`file_counts == {}`) and AST of `apps_research/engines/research_retrieval_engine.py`.
@@ -45,7 +45,7 @@ Enforce deterministic character compaction (`max_chars=12000`) on raw job descri
 - Scoped unit tests in `resume_graph_engine/tests/unit/apps_research/test_apps_rg_targeting_brief_prompt.py` pass with `--timeout=60`.
 
 ### Runtime Receipt & Completion Gate
-- **Run:** `/Users/amitayer/Git/agents/.venv/bin/pytest resume_graph_engine/tests/unit/apps_research/test_apps_rg_targeting_brief_prompt.py outreach_engine/tests/test_research_cost_optimization.py -v --timeout=60`
+- **Run:** `<REPO_ROOT>/.venv/bin/pytest resume_graph_engine/tests/unit/apps_research/test_apps_rg_targeting_brief_prompt.py outreach_engine/tests/test_research_cost_optimization.py -v --timeout=60`
 - **Input:** Oversized JD fixtures (>12,000 chars) and mocked OpenAI synthesis gateway calls.
 - **Expected:** Exit code `0`; JD text bounded to `<= 12000` chars; system message prefix verified before user message.
 - **Verify independently:** Inspect message ordering and `extract_jd_text` return length via Python one-liner inspection.

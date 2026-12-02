@@ -8,15 +8,18 @@ app_id: apps_research
 task_class: company_brief
 schema_version: "1.0"
 
-# Approved model lanes. CompanyBriefEngine implements exactly this primary lane.
+# Approved model lanes. CompanyBriefEngine implements exactly this keyless IDE CLI lane.
 approved_model_lanes:
-  # Primary lane: OpenAI-compatible synthesis path used by CompanyBriefEngine.
+  # Primary lane: keyless Antigravity IDE CLI synthesis path used by CompanyBriefEngine.
   primary:
     lane_id: research_synthesis_primary
-    provider: external_openai
-    provider_key: openai_chatgpt
-    model: gpt-5.6-terra
+    provider: ide_cli
+    provider_key: agy_ide_cli
+    model: gemini-4-neon-medium
+    quota_failover_model: gemini-3.8-flash-medium
     reasoning_effort: medium
+    transport: ide_cli
+    cli_env_var: AGY_CLI_BIN
     owner: apps_research.company_brief
     review_after: "2026-11-07"
     
@@ -27,10 +30,11 @@ approved_model_lanes:
     
     capacity:
       max_concurrent: 4
-      timeout_seconds: 120
+      timeout_seconds: 180
       
     reliability:
-      credential_env_var: OPENAI_API_KEY
+      transport: ide_cli
+      cli_env_var: AGY_CLI_BIN
       circuit_breaker_threshold: 3
       
 # Lane selection policy
@@ -91,7 +95,8 @@ health_monitoring:
   enabled: true
   
   checks:
-    - credential_env_var: OPENAI_API_KEY
+    - transport: ide_cli
+      cli_env_var: AGY_CLI_BIN
       interval_seconds: 30
       timeout_seconds: 5
       
@@ -105,8 +110,8 @@ health_monitoring:
     - success_rate
     - token_throughput
 
-# Cost/performance tradeoffs (for future budget controls)
+# Cost/performance tradeoffs
 tradeoffs:
-  note: "External providers are metered; keep company-brief synthesis scoped to reviewed sources."
+  note: "Keyless Antigravity IDE CLI transport ($0.00 marginal API cost); keep company-brief synthesis scoped to reviewed sources."
   prioritize: quality_over_speed
-  accept_latency: up_to_30_seconds
+  accept_latency: up_to_180_seconds

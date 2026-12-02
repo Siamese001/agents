@@ -24,12 +24,6 @@ if str(ROOT) not in sys.path:
 if str(ROOT / "resume_graph_engine" / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "resume_graph_engine" / "src"))
 
-from agents.context.provenance import ContextItem, ContextSnapshot, ContextSourceType
-from agents.gateway.contracts import CapabilityRequest, CapabilityResponse, ModelTier
-from agents.gateway.model_gateway import (
-    GatewayUnregisteredCapabilityError,
-    ModelCapabilityGateway,
-)
 from apps_rg.bare_pipeline import run_bare_deterministic_e2e
 from apps_rg.runtime.local_provider import (
     ProviderGateway,
@@ -47,63 +41,13 @@ from infrastructure.live_execution import (
     LiveExecutionError,
     api_key,
     reject_mock_environment,
+    require_live_pipeline,
 )
+from infrastructure.sdks_mcps import client_wrappers
 from infrastructure.sdks_mcps.client_wrappers import (
     create_local_openai_client,
-    create_openai_client,
-    create_openai_sync_client,
 )
 from tools.lint_model_neutral_naming import check_path_model_neutrality
-
-
-# -----------------------------------------------------------------------------
-# 1. Antigravity IDE Execution When No Model Is Specified (No API Key)
-# -----------------------------------------------------------------------------
-
-def test_antigravity_ide_default_execution_without_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verify ModelCapabilityGateway fails closed when unregistered and executes explicit adapters without API keys."""
-    # Ensure all provider API keys are stripped from environment and disk reload is disabled
-    monkeypatch.setattr("infrastructure.live_execution.load_agent_environment", lambda *a, **kw: None)
-    for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
-        monkeypatch.delenv(key, raising=False)
-
-    gateway = ModelCapabilityGateway()
-    item = ContextItem(
-        source_id="req-ide-prompt",
-        source_type=ContextSourceType.REQUEST,
-        content="Evaluate default model registry behavior in Antigravity IDE",
-    )
-    snapshot = ContextSnapshot(
-        snapshot_id="snap-ide-001",
-        items=(item,),
-        max_token_budget=1000,
-    )
-    request = CapabilityRequest(
-        capability_name="antigravity_ide_task",
-        prompt_snapshot=snapshot,
-        model_tier=ModelTier.REASONING,
-    )
-
-    with pytest.raises(GatewayUnregisteredCapabilityError, match="UNREGISTERED_CAPABILITY_ADAPTER"):
-        gateway.execute(request)
-
-    def _ide_adapter(req: CapabilityRequest) -> CapabilityResponse:
-        return CapabilityResponse(
-            content=f"Antigravity IDE handled capability '{req.capability_name}'",
-            provider="antigravity_ide",
-            model_id="ide-session-local",
-            status="SUCCESS",
-        )
-
-    gateway.register_adapter("antigravity_ide_task", _ide_adapter)
-    response = gateway.execute(request)
-
-    assert response.status == "SUCCESS"
-    assert response.provider == "antigravity_ide"
-    assert response.model_id == "ide-session-local"
-    assert "Antigravity IDE handled capability 'antigravity_ide_task'" in response.content
-    assert len(response.observation_digest) == 64
-    assert response.is_success is True
 
 
 def test_antigravity_bare_deterministic_pipeline_without_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -159,20 +103,20 @@ def test_api_key_rejects_placeholder_and_dummy_keys() -> None:
 
 
 def test_client_wrappers_fail_closed_without_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verify SDK client wrapper factories fail closed immediately without live credentials."""
+    """Verify api_key & commercial SDK cleanup fail closed while keyless IDE CLI readiness verifies agy."""
     monkeypatch.setattr("infrastructure.live_execution.load_agent_environment", lambda *a, **kw: None)
     for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
         monkeypatch.delenv(key, raising=False)
 
-    with pytest.raises(LiveExecutionError, match="LIVE_CREDENTIAL_ERROR"):
-        create_openai_client()
+    for retired in ("create_openai_client", "create_openai_sync_client", "create_gemini_model"):
+        assert not hasattr(client_wrappers, retired)
 
-    with pytest.raises(LiveExecutionError, match="LIVE_CREDENTIAL_ERROR"):
-        create_openai_sync_client()
-
-    for provider in ("anthropic", "gemini", "google"):
+    for provider in ("openai", "anthropic", "gemini", "google"):
         with pytest.raises(LiveExecutionError, match="LIVE_CREDENTIAL_ERROR"):
             api_key(provider)
+
+    with pytest.raises(LiveExecutionError, match="IDE_CLI_UNAVAILABLE"):
+        require_live_pipeline(["ide_cli"], environ={})
 
     monkeypatch.delenv("LOCAL_OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("LOCAL_OPENAI_BASE_URL", raising=False)

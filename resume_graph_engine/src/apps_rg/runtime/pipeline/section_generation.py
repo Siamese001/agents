@@ -9,8 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
-from agents.orchestration.services.section_generation import SectionGenerationRequest
-
 
 @dataclass(frozen=True, slots=True)
 class SectionOutput:
@@ -44,12 +42,8 @@ class SectionGenerationService:
         """Execute generation for a specific section lane."""
         handler = self._handlers.get(section_id)
         if not handler:
-            # Default nominal section generator if no handler registered
-            return SectionOutput(
-                section_id=section_id,
-                content=f"# {section_id.title()}\n\nContent for {section_id}.",
-                is_success=True,
-                metadata={"default_handler": True},
+            raise RuntimeError(
+                f"UNREGISTERED_SECTION_HANDLER: No live handler registered for section '{section_id}'"
             )
 
         try:

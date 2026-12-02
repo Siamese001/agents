@@ -565,9 +565,44 @@ def format_ibm_role_episode_evidence_pack(
         ]
         for sig in bundle.get("executive_scope_signals") or []:
             lines.append(f"    - {sig}")
-        lines.append("  architecture_scope_signals:")
-        for sig in bundle.get("architecture_scope_signals") or []:
-            lines.append(f"    - {sig}")
+        _slot_anchor = _slot_fact.get("fact_anchor") if isinstance(_slot_fact.get("fact_anchor"), dict) else {}
+        _raw_chunk = str(
+            _slot_anchor.get("resolved_raw_chunk")
+            or _slot_fact.get("raw_chunk")
+            or ""
+        ).strip()
+        skill_ids = list(bundle.get("graph_skill_node_ids") or [])
+        _allowed_phrase_blob = " ".join(
+            str(p)
+            for sid in skill_ids
+            for p in ((skill_index.get(sid) or {}).get("allowed_phrases") or [])[:5]
+        ).lower()
+        _grounding_corpus = f"{_raw_chunk.lower()} {_allowed_phrase_blob}".strip()
+        _unanchored_jargon = (
+            "dimensional modeling",
+            "semantic view",
+            "semantic views",
+            "semantic layer",
+            "lineage control",
+            "lineage controls",
+            "metadata lineage",
+        )
+        _arch_signals = [
+            str(sig).strip()
+            for sig in (bundle.get("architecture_scope_signals") or [])
+            if str(sig).strip()
+            and not (
+                _raw_chunk
+                and any(
+                    tok in str(sig).lower() and tok not in _grounding_corpus
+                    for tok in _unanchored_jargon
+                )
+            )
+        ]
+        if _arch_signals:
+            lines.append("  architecture_scope_signals:")
+            for sig in _arch_signals:
+                lines.append(f"    - {sig}")
         lines.append(f"  operating_context: {bundle.get('operating_context')}")
         lines.append(
             "  bullet_intent: Compose a qualitative, outcome-oriented bullet grounded in slot_fact_story with NO numeric metric."
@@ -578,20 +613,24 @@ def format_ibm_role_episode_evidence_pack(
         lines.append(f"    claim_action: {bundle.get('claim_action')}")
         lines.append(f"    claim_scope: {bundle.get('claim_scope')}")
         lines.append(f"    claim_outcome: {_slot_outcome}")
-        _slot_fact = _plan_fact_by_slot.get(slot_id) or {}
         _story = str(_slot_fact.get("claim_text") or "").strip()
-        if _story:
+        if _story or _raw_chunk:
             lines.append(
-                "  slot_fact_story (X1D GRADING ANCHOR — this bullet MUST restate THIS activity; "
-                "do not substitute the bundle theme for it. EVERY bullet must ALSO satisfy ALL of: "
+                "  slot_fact_story (X1D GRADING ANCHOR — this bullet MUST restate THIS activity "
+                "and restrict ALL technical mechanism phrasing strictly to verbatim bound_skills.allowed_phrases "
+                "and verbatim_grounding_anchor/raw_chunk atoms; NEVER invent ungrounded technical sub-phrases "
+                "such as 'dimensional BI semantic views' or 'metadata lineage controls' unless present verbatim "
+                "below. EVERY bullet must ALSO satisfy ALL of: "
                 "(1) open with a STRONG executive verb (Led/Directed/Drove/Owned/Architected — never "
                 "the ledger's weak verb like 'Conducted'); (2) carry an organizational scale signal "
                 "(enterprise/portfolio/cross-functional); (3) name >=1 concrete technology or "
-                "mechanism token IN the sentence (e.g. platform, architecture, AWS, BI, "
-                "microservices, pipeline, infrastructure) — a bullet with zero named tech fails "
+                "mechanism token grounded verbatim below — a bullet with zero named tech fails "
                 "the deterministic specificity gate even when the story is faithful):"
             )
-            lines.append(f"    activity: {_story[:400]}")
+            if _story:
+                lines.append(f"    activity: {_story[:400]}")
+            if _raw_chunk:
+                lines.append(f"    verbatim_grounding_anchor (raw_chunk): {_raw_chunk[:600]}")
             _mr = str(_slot_fact.get("metric_raw") or "").strip()
             if _mr:
                 lines.append(
@@ -600,16 +639,27 @@ def format_ibm_role_episode_evidence_pack(
             else:
                 lines.append("    approved_metric: (none — qualitative bullet)")
 
-        skill_ids = list(bundle.get("graph_skill_node_ids") or [])
         if skill_ids:
-            lines.append("  bound_skills (graph authority — vocabulary anchors only):")
+            lines.append("  bound_skills (graph authority — verbatim allowed_phrases anchors only):")
             for sid in skill_ids:
                 sk = skill_index.get(sid) or {}
                 phrases = ", ".join(list(sk.get("allowed_phrases") or [])[:5])
                 lines.append(f"    - {sid} | allowed_phrases: {phrases}")
         lines.append("  proof_atoms (structured tokens only — no prose):")
         if vocab:
-            lines.append(f"    - mechanism_vocab: {vocab}")
+            _filtered_vocab = [
+                tok
+                for tok in vocab
+                if not (
+                    _raw_chunk
+                    and any(
+                        uj in str(tok).lower() and uj not in _grounding_corpus
+                        for uj in _unanchored_jargon
+                    )
+                )
+            ]
+            if _filtered_vocab:
+                lines.append(f"    - mechanism_vocab: {_filtered_vocab}")
 
         slot_blocks.append("\n".join(lines))
 

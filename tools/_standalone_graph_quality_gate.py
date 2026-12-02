@@ -1,17 +1,9 @@
-from __future__ import annotations
-CORE_GOVERNANCE_BUNDLE_SHA256 = "55f21b247eb0c0d94baf3e0706c0eceb746d0bfced4d9efe34186d86c6209afc"
-#!/usr/bin/env python3
-"""Centralized Domain-Blank Graph Explorer Behavioral, Contrast & Cross-Repo Firewall Gate.
+"""Auto-synced standalone Graph Explorer behavioral, contrast & firewall gate fallback for CI."""
 
-Enforces three airgapped quality invariants without sharing HTML templates, servers, or data:
-1. INV-GRAPH-FIREWALL-ZERO-CROSS-REPO-SPILL: Zero foreign repo tokens, prefixes, or ports (8080/8081/8082).
-2. INV-GRAPH-WCAG-THEME-PARITY: Light & dark CSS token completeness, WCAG contrast (>=4.5 text, >=3.0 UI),
-   5-band confidence filter wiring, and viewport zoom controls.
-3. INV-GRAPH-HOP-FORCE-MONOTONICITY: Headless Node VM simulation proving 1-Hop < 2-Hop < 3-Hop <= Off,
-   zero disconnected islands, Force minDist > 12px, and search-pick filter clearing.
-"""
+from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -19,6 +11,9 @@ import shutil
 import subprocess
 import tempfile
 from typing import Any, Sequence
+
+CORE_GOVERNANCE_GRAPH_GATE_SHA256 = "b02b5a6806316af434788aab6803587ae5918638e9ce6353f06d7f7bafb98e62"
+CORE_GOVERNANCE_BUNDLE_SHA256 = "b02b5a6806316af434788aab6803587ae5918638e9ce6353f06d7f7bafb98e62"
 
 INV_FIREWALL = "INV-GRAPH-FIREWALL-ZERO-CROSS-REPO-SPILL"
 INV_CONTRAST = "INV-GRAPH-WCAG-THEME-PARITY"
@@ -40,14 +35,18 @@ FIREWALL_BLOCKLISTS: dict[str, tuple[str, ...]] = {
     "port_8081": (
         "127.0.0.1:8080", "localhost:8080", ":8080/", "127.0.0.1:8082", "localhost:8082", ":8082/",
         "long_goodbye.sqlite", "apps_lg", "v23_nodes", "v23_edges", "v23_scenes", "v23_paragraphs",
-        "v23_edge_assertions", "Long-Goodbye", "Long Goodbye", "NextEra", "Partner Airgap",
+        "v23_edge_assertions", "Long-Goodbye", "Long Goodbye", "Partner Airgap",
         "build_azure_partner_portal_package", "unified_portfolio_explorer_template",
     ),
     "port_8082": (
         "127.0.0.1:8080", "localhost:8080", ":8080/", "127.0.0.1:8081", "localhost:8081", ":8081/",
         "augmented_skills_graph", "apps_rg", "resume_graph_engine", "outreach_engine", "Agents Repo - Career",
-        "NextEra", "Partner Airgap", "Slalom", "employment_exp_slalom", "SVP_ENGINEERING_AI_PLATFORM",
+        "Partner Airgap", "SVP_ENGINEERING_AI_PLATFORM",
     ),
+}
+FIREWALL_HASH_BLOCKLISTS: dict[str, frozenset[str]] = {
+    "port_8080": frozenset(), "port_8081": frozenset({"276cc4711fb44f39"}),
+    "port_8082": frozenset({"276cc4711fb44f39", "630a78299ecbe3d5", "dafb0853c34bd28d"}),
 }
 
 REQUIRED_THEME_VARS: tuple[str, ...] = ("--bg-main", "--bg-card", "--text-main", "--text-muted", "--primary", "--primary-fg")
@@ -206,13 +205,11 @@ if (G.handleSearchInput && elementsById.has("graphSearchDropdown") && f2.length 
 console.log(JSON.stringify({ counts: [f1.length, f2.length, f3.length, fOff.length], minDists: [md1, md2, md3, mdOff], connected: [c1, c2, c3], searchCleared, searchHopGrowth }));
 """
 
-
 def resolve_profile_name(profile: str) -> str:
     key = str(profile or "").strip().lower().replace("-", "_")
     if key not in PROFILE_ALIASES:
         raise ValueError(f"Unknown graph firewall profile '{profile}'. Expected one of: {sorted(PROFILE_ALIASES)}")
     return PROFILE_ALIASES[key]
-
 
 def _parse_color_rgb(raw: str) -> tuple[int, int, int] | None:
     val = raw.strip().split("!")[0].strip()
@@ -223,7 +220,6 @@ def _parse_color_rgb(raw: str) -> tuple[int, int, int] | None:
     m_rgb = _RGB_RE.match(val)
     return (int(m_rgb.group(1)), int(m_rgb.group(2)), int(m_rgb.group(3))) if m_rgb else None
 
-
 def compute_wcag_contrast(rgb_a: tuple[int, int, int], rgb_b: tuple[int, int, int]) -> float:
     def _lum(rgb: tuple[int, int, int]) -> float:
         ch = [(max(0.0, min(1.0, c / 255.0))) for c in rgb]
@@ -232,7 +228,6 @@ def compute_wcag_contrast(rgb_a: tuple[int, int, int], rgb_b: tuple[int, int, in
 
     l1, l2 = _lum(rgb_a), _lum(rgb_b)
     return round((max(l1, l2) + 0.05) / (min(l1, l2) + 0.05), 2)
-
 
 def verify_cross_repo_firewall(html_text: str, profile: str, *, extra_payload_texts: Sequence[str] = ()) -> list[str]:
     prof = resolve_profile_name(profile)
@@ -243,8 +238,12 @@ def verify_cross_repo_firewall(html_text: str, profile: str, *, extra_payload_te
             if token in blob:
                 violations.append(f"{INV_FIREWALL} [{prof}]: forbidden cross-repo token '{token}' found in {src_name}")
                 break
+    h_set = FIREWALL_HASH_BLOCKLISTS.get(prof, frozenset())
+    for src_name, blob in (corpora if h_set else ()):
+        for w in set(re.findall(r"[A-Za-z0-9_]+", blob)):
+            if hashlib.sha256(w.lower().encode()).hexdigest()[:16] in h_set:
+                violations.append(f"{INV_FIREWALL} [{prof}]: forbidden cross-repo token '{w}' found in {src_name}")
     return violations
-
 
 def verify_contrast_and_surface_parity(html_text: str) -> list[str]:
     violations: list[str] = []
@@ -271,7 +270,6 @@ def verify_contrast_and_surface_parity(html_text: str) -> list[str]:
     if 'id="graphCanvas"' not in html_text or ("zoomInBtn" not in html_text and "zoomAroundCenter" not in html_text):
         violations.append(f"{INV_CONTRAST}: missing graphCanvas or viewport zoom controls")
     return violations
-
 
 def verify_behavioral_multihop_and_force_vm(
     html_text: str, *, portal_html_text: str = "", min_pair_dist_px: float = 12.0
@@ -317,7 +315,6 @@ def verify_behavioral_multihop_and_force_vm(
         violations.append(f"{INV_BEHAVIOR}: search-picked node failed 1-Hop < 2-Hop expansion")
     return violations, metrics
 
-
 def run_graph_explorer_quality_gate(
     html_text: str, *, profile: str, portal_html_text: str = "", extra_payload_texts: Sequence[str] = (), run_vm: bool = True
 ) -> dict[str, Any]:
@@ -329,7 +326,6 @@ def run_graph_explorer_quality_gate(
     vm_errs, vm_metrics = verify_behavioral_multihop_and_force_vm(html_text, portal_html_text=portal_html_text) if run_vm else ([], {})
     all_errs = [*fw_errs, *ct_errs, *vm_errs]
     return {"passed": len(all_errs) == 0, "profile": prof, "violation_count": len(all_errs), "violations": all_errs, "vm_metrics": vm_metrics}
-
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Centralized Graph Explorer Quality & Cross-Repo Firewall Gate.")
@@ -349,7 +345,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     res = run_graph_explorer_quality_gate(args.html.read_text(encoding="utf-8"), profile=args.profile, portal_html_text=portal_txt)
     print(json.dumps(res, indent=2))
     return 0 if res["passed"] else 1
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

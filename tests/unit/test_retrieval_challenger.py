@@ -17,10 +17,6 @@ from apps_research.reasoning.retrieval_challenger import (
     RetrievalDisposition,
     RetrievalDeliberationReceipt,
 )
-from apps_research.services.research_service import (
-    CertifiedResearchResult,
-    ResearchService,
-)
 
 
 def test_retrieval_challenger_certifies_grounded_claims() -> None:
@@ -133,33 +129,3 @@ def test_retrieval_deliberation_receipt_serialization(tmp_path: Path) -> None:
     loaded = json.loads(written_path.read_text(encoding="utf-8"))
     assert loaded["query"] == "Provenance serialization test"
     assert loaded["final_disposition"] == "VERIFIED"
-
-
-def test_research_service_end_to_end_synthesis() -> None:
-    """ResearchService must filter ungrounded claims and output certified findings."""
-    service = ResearchService()
-    query = "Autonomous agent verification"
-    candidate_claims = (
-        "Autonomous agents require fail-closed execution bounds.",
-        "Unbounded retry loops always achieve optimal convergence.",  # Ungrounded / false
-    )
-    sources = (
-        {
-            "id": "gov_spec",
-            "title": "Agentic Governance Invariants",
-            "content": "Autonomous agents require fail-closed execution bounds to prevent runaway cost.",
-        },
-    )
-
-    result = service.synthesize_research(
-        query=query,
-        candidate_claims=candidate_claims,
-        sources=sources,
-    )
-
-    assert len(result.certified_findings) == 1
-    assert "Autonomous agents require fail-closed execution bounds." in result.certified_findings
-    assert len(result.unverified_findings_rejected) == 1
-    assert "Unbounded retry loops always achieve optimal convergence." in result.unverified_findings_rejected
-    assert result.is_fully_grounded is False
-    assert result.receipt.groundedness_score == 0.50

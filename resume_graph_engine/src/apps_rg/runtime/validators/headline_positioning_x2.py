@@ -49,15 +49,15 @@ class HeadlinePositioningResult:
 
 
 def platform_or_runtime_signal_families_matched(headline_line: str) -> list[str]:
-    """Platform/runtime positioning families matched in X/Y/Z segments (segments 2..4)."""
-    blob = " ".join(headline_line.split(" | ")[1:]).lower() if " | " in headline_line else headline_line.lower()
+    """Platform/runtime positioning families matched across all 4 capability segments."""
+    blob = " ".join(headline_line.split(" | ")).lower() if " | " in headline_line else headline_line.lower()
     tokens = set(blob.replace("|", " ").split())
     return _families_matched(blob, tokens, PLATFORM_RUNTIME_SIGNAL_FAMILIES)
 
 
 def governance_signal_families_matched(headline_line: str) -> list[str]:
-    """Governance/regulated-AI families matched by the gate's exact blob/token predicate."""
-    blob = " ".join(headline_line.split(" | ")[1:]).lower() if " | " in headline_line else headline_line.lower()
+    """Governance/regulated-AI families matched across all 4 capability segments."""
+    blob = " ".join(headline_line.split(" | ")).lower() if " | " in headline_line else headline_line.lower()
     tokens = set(blob.replace("|", " ").split())
     return _families_matched(blob, tokens, GOVERNANCE_SIGNAL_FAMILIES)
 
@@ -254,7 +254,7 @@ def run_headline_positioning_x2_gates(
         None if bindings["fact_or_lineage"] else "No source_fact_ids or graph_lineage_refs bound in output.",
     )
 
-    # SVP Engineering seniority (HARD)
+    # Capability-first executive value proposition Segment 1 (HARD; rejects inflated job titles)
     sen0 = check_headline_seniority_floor(headline_line)
     add(
         "x2_headline_svp_engineering_seniority_required",
@@ -267,24 +267,12 @@ def run_headline_positioning_x2_gates(
         "x2_headline_seniority_floor_met",
         sen0.passed,
         sen0.observed_value,
-        "segment 0 is approved SVP prefix",
+        "segment 1 is capability-first executive value proposition (no inflated job title)",
         sen0.failure_reason,
     )
 
-    # Platform OR runtime signal present (HARD)
-    blob = " ".join(headline_line.split(" | ")[1:]).lower() if " | " in headline_line else headline_line.lower()
-    tokens = set(blob.replace("|", " ").split())
-    platform_runtime_families = (
-        "agentic_ai_platforms",
-        "distributed_ai_infrastructure",
-        "runtime_governance",
-        "platform_productization",
-        "enterprise_ai_architecture",
-        "executive_transformation_strategy",
-        "pe_due_diligence_value_creation",
-        "enterprise_operating_model",
-    )
-    pr_hit = _families_matched(blob, tokens, platform_runtime_families)
+    # Platform OR runtime signal present across the 4 capability segments (HARD)
+    pr_hit = platform_or_runtime_signal_families_matched(headline_line)
     add(
         "x2_headline_platform_or_runtime_signal_required",
         bool(pr_hit),

@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0.0",
+  "description": "Approved portfolio allowlist for agents Wave 0 local egress gate (Decision 32 + Option 1).",
+  "allow_token_hashes": [
+    "630a78299ecbe3d5",
+    "dafb0853c34bd28d"
+  ],
+  "allow_paths": [
+    "artifacts/certification/review/agentic_core/compiler_output/final_requirement_signoff_report.xlsx",
+    "config/release_signer/release_signer.pub.pem",
+    "outreach_engine/tests/test_adversarial_council_remediation.py",
+    "outreach_engine/tests/test_outreach_e2e_non_mock_edge_cases.py",
+    "outreach_engine/tests/test_validators.py",
+    "resume_graph_engine/artifacts/apps_rg/slalom_extraction/exclusion_log.json",
+    "resume_graph_engine/artifacts/apps_rg/slalom_extraction/slalom_candidates.json",
+    "resume_graph_engine/artifacts/apps_rg/slalom_extraction/slalom_source_inventory.json",
+    "resume_graph_engine/config/release_signer/release_signer.pub.pem",
+    "resume_graph_engine/tests/unit/apps_rg/test_full_resume_llm_coherence.py",
+    "resume_graph_engine/tests/unit/test_slalom_augmentation_adversarial.py",
+    "resume_graph_engine/tests/unit/test_slalom_augmentation_e2e.py",
+    "tests/test_hook_dispatch.py",
+    "tests/test_turn_gates.py",
+    "tests/unit/outreach_engine/test_evals_judge_construct_validity.py",
+    "tests/unit/test_agents_graph_explorer.py",
+    "tests/unit/test_graph_hygiene_studio_mcp_v4.py",
+    "tests/unit/test_hook_plan_layman_exemption.py",
+    "tools/hitl_governance.py",
+    "tools/validate_sidecar_separation.py"
+  ]
+}

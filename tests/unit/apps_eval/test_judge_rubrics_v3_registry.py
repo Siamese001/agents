@@ -104,8 +104,8 @@ def test_ide_blind_protocol_orthogonality_routes_argon_to_neon_zero_egress() -> 
     bundle = build_sealed_blind_judge_bundle(
         artifact_id="art-ide-1",
         raw_input={"text": "Grounded executive headline."},
-        author_model_family="argon",
+        author_model_family="carbon",
         rubric_id="resume_sections:headline",
     )
-    assert bundle.author_model_family == "argon"
+    assert bundle.author_model_family == "carbon"
     assert bundle.required_judge_family == "neon"

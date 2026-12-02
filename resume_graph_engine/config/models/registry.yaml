@@ -221,7 +221,7 @@ models:
     status: active
     deprecated_on: null
     retire_after: null
-    replacement: gemini-4-argon-medium
+    replacement: gemini-4-carbon-medium
     capabilities:
       - text_generation
       - structured_json_generation
@@ -239,9 +239,9 @@ models:
     hf_revision: null
     artifact_sha256: null
 
-  gemini-4-argon-medium:
+  gemini-4-carbon-medium:
     provider: google_gemini
-    snapshot_id: gemini-4-argon-medium
+    snapshot_id: gemini-4-carbon-medium
     status: active
     deprecated_on: null
     retire_after: null
@@ -259,13 +259,13 @@ models:
       cache_write_multiplier: 1.00
       pricing_version: "2026-10-01"
       effective_date: "2026-10-01"
-      source: ide_argon4_in_process
+      source: ide_carbon4_in_process
     hf_revision: null
     artifact_sha256: null
 
-  gemini-4-argon-high:
+  gemini-4-carbon-high:
     provider: google_gemini
-    snapshot_id: gemini-4-argon-high
+    snapshot_id: gemini-4-carbon-high
     status: active
     deprecated_on: null
     retire_after: null
@@ -283,7 +283,7 @@ models:
       cache_write_multiplier: 1.00
       pricing_version: "2026-10-01"
       effective_date: "2026-10-01"
-      source: ide_argon4_in_process
+      source: ide_carbon4_in_process
     hf_revision: null
     artifact_sha256: null
 
@@ -703,7 +703,7 @@ roles:
 
   # Proof judges
   proof_judge.enhanced.gemini_pro:
-    model: gemini-4-argon-high
+    model: gemini-4-carbon-high
     provider: gemini_pro
     tier: frontier
     proof_eligible: true
@@ -727,7 +727,7 @@ roles:
       max_output_tokens: 8192
 
   proof_judge.standard.gemini_pro:
-    model: gemini-4-argon-medium
+    model: gemini-4-carbon-medium
     provider: gemini_pro
     tier: mid
     proof_eligible: true
@@ -899,7 +899,7 @@ roles:
       reasoning_effort: medium
 
   apps_research.apps_rg_handoff_judge:
-    model: gemini-4-argon-high
+    model: gemini-4-carbon-high
     provider: google_gemini
     tier: frontier
     proof_eligible: false

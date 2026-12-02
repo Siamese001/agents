@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -133,6 +134,7 @@ class _Slot:
     allowed_employer_lanes: tuple[str, ...] = ()
 
 
+@lru_cache(maxsize=16384)
 def stable_edge_id(source: str, edge_type: str, target: str) -> str:
     """Return deterministic edge identifier from source, edge_type, and target."""
     payload = {"source": str(source), "edge_type": str(edge_type), "target": str(target)}

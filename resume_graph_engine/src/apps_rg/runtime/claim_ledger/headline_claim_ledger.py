@@ -34,17 +34,8 @@ def build_headline_canonical_claim_ledger_v2(
     )
 
 
-_ALLOWED_HEADLINE_PREFIXES: tuple[str, ...] = (
-    "SVP Engineering",
-    "SVP Agentic Transformation",
-    "SVP Transformation",
-    "SVP Technology Strategy",
-    "SVP Enterprise AI",
-    "SVP Agentic AI Platforms",
-    "Senior Vice President",
-    "Partner",
-    "Executive Director",
-    "Managing Director",
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    validate_headline_value_prop_segment1,
 )
 
 
@@ -55,12 +46,8 @@ def _headline_positioning_segments(headline_line: str) -> tuple[str, str, str] |
     parts = [p.strip() for p in hl.split(_HEADLINE_SEP)]
     if len(parts) != 4 or not all(parts):
         return None
-    seg0 = parts[0]
-    if not (
-        seg0 in _ALLOWED_HEADLINE_PREFIXES
-        or (seg0.startswith("SVP ") and len(seg0.split()) in (2, 3, 4))
-        or (seg0.startswith(("Senior Vice President", "Executive Director", "Managing Director", "Partner")) and len(seg0.split()) <= 4)
-    ):
+    seg0_ok, _ = validate_headline_value_prop_segment1(parts[0])
+    if not seg0_ok:
         return None
     return parts[1], parts[2], parts[3]
 

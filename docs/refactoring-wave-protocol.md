@@ -6,7 +6,7 @@ Operate as a convergence-driven, **subtraction-first** engineering system in whi
 
 - Every root-cause bug discovered before or during refactoring is traced across coupled upstream producers, shared domain contracts, consumers, validators, and tests without artificial file-count, subsystem-span, or blast-radius caps (`INV-REFACTOR-EXTENT-UNBOUNDED`).
 - Refactoring must **reduce net complexity** rather than slicing bloated spaghetti into dozens of micro-files behind facades (`INV-DELETE-BEFORE-DECOMPOSE`).
-- Directional inter-subsystem, storage-interface, and unidirectional layer boundaries (`tools/ssot_boundary_auditor.py`, `tools/lint_architecture_boundaries.py`, `tools/lint_layer_imports.py`) remain strictly enforced, with zero artificial file-size or line-ratchet ceilings (`INV-BUDGET-FILE-LINES = 0`).
+- Directional inter-subsystem, storage-interface, and unidirectional layer boundaries (`tools/ssot_boundary_auditor.py`, `tools/lint_architecture_boundaries.py`, `tools/lint_layer_imports.py`) remain strictly enforced, with zero artificial file-size or line-ratchet ceilings (`INV-BUDGET-FILE-LINES = 0`), while wave plans follow the centralized `INV-WAVE-PLAN-MAX-WORDS` (`4,000` words base floor, scaling via `800 + 800 * N_waves + 50 * M_items` up to `12,000` words single-repo or `16,000` words sharded/multi-repo, exempting fenced code blocks, Markdown pipe tables, and inline backticked paths/commands).
 
 ---
 

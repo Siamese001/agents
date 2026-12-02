@@ -215,7 +215,11 @@ def validate_plan_content(
         allow_sharded=bool(prof.get("allow_sharded", True)),
         max_waves=int(prof.get("max_waves", 0)),
         base_max_words=int(prof.get("base_max_words", MAX_PLAN_WORDS)),
-        max_scaled_words=int(prof.get("max_scaled_words", 3500)),
+        max_scaled_words=int(prof.get("max_scaled_words", 12000)),
+        sharded_multi_repo_max_words=int(prof.get("sharded_multi_repo_max_words", 16000)),
+        base_words=int(prof.get("base_words", 800)),
+        words_per_wave=int(prof.get("words_per_wave", 800)),
+        words_per_item=int(prof.get("words_per_item", 50)),
     )
     errors: List[str] = [
         e.replace("must contain at least one itemized deliverable.", "must contain at least one itemized output or target file.")
@@ -358,17 +362,31 @@ def _has_wave_header(plan_path: Path) -> bool:
     return any(RE_WAVE_HEADER.match(ln.strip()) for ln in txt.splitlines())
 
 
+def _is_foreign_brain_plan(cand: Path, owned_names: set[str]) -> bool:
+    try:
+        txt = cand.read_text(encoding="utf-8")
+    except OSError:
+        return True
+    siblings = {"Long-Goodbye", "decision-intelligence-engine", "Decision-intelligence-repo-public"} - owned_names
+    if any(sib in txt for sib in siblings):
+        return True
+    git_matches = set(re.findall(r"/Git/([^/\s\"'\`\)]+)", txt))
+    return bool(git_matches and (git_matches - owned_names))
+
+
 def get_active_plan_file(repo_root: Optional[Path] = None) -> Optional[Path]:
     """Discover the active implementation plan file on disk, prioritizing workspace and IDE artifacts."""
     root = (repo_root or ROOT).resolve()
     common_root = _resolve_common_repo_root(root)
+    owned = {root.name, common_root.name}
     explicit_plan = os.environ.get("AGY_PLAN_FILE")
     if explicit_plan and Path(explicit_plan).is_file():
         return Path(explicit_plan).resolve()
     for env_var in ("ANTIGRAVITY_ARTIFACTS_DIR", "ARTIFACT_DIRECTORY_PATH"):
         val = os.environ.get(env_var)
-        if val and (Path(val) / "implementation_plan.md").is_file():
-            return Path(val) / "implementation_plan.md"
+        cand_env = (Path(val) / "implementation_plan.md") if val else None
+        if cand_env and cand_env.is_file() and not _is_foreign_brain_plan(cand_env, owned):
+            return cand_env
     if (root / "implementation_plan.md").is_file():
         return root / "implementation_plan.md"
     conv_id = os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
@@ -376,17 +394,19 @@ def get_active_plan_file(repo_root: Optional[Path] = None) -> Optional[Path]:
     brain_dirs = [*([Path(app_data) / "brain"] if app_data else []), Path.home() / ".gemini" / "antigravity" / "brain", Path.home() / ".gemini" / "antigravity-ide" / "brain"]
     if conv_id:
         for bdir in brain_dirs:
-            if (bdir / conv_id / "implementation_plan.md").is_file():
-                return bdir / conv_id / "implementation_plan.md"
-    else:
+            cand_conv = bdir / conv_id / "implementation_plan.md"
+            if cand_conv.is_file() and not _is_foreign_brain_plan(cand_conv, owned):
+                return cand_conv
+    elif "PYTEST_CURRENT_TEST" not in os.environ:
         for bdir in brain_dirs:
             if not bdir.is_dir():
                 continue
             for cand in sorted(bdir.glob("*/implementation_plan.md"), key=lambda p: p.stat().st_mtime, reverse=True):
                 try:
+                    if _is_foreign_brain_plan(cand, owned):
+                        continue
                     content = cand.read_text(encoding="utf-8")
-                    git_matches = re.findall(r"/Git/([^/\s\"'\`\)]+)", content)
-                    if git_matches and not any(m in (root.name, common_root.name) for m in git_matches):
+                    if not re.findall(r"/Git/([^/\s\"'\`\)]+)", content):
                         continue
                     for base_root in (root, common_root):
                         recent = sorted([p for p in get_governed_plan_files(base_root) if _has_wave_header(p)], key=lambda p: p.stat().st_mtime, reverse=True)

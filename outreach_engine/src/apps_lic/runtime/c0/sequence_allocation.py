@@ -11,14 +11,20 @@ import json
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from infrastructure.candidate_evidence.contracts import (
     CandidateFactChunk,
     CustodyCheckReport,
     HybridCandidatePool,
+    QuadRetrievalConfig,
     extract_metric_tokens,
 )
+from infrastructure.candidate_evidence.quad_hybrid_retriever import (
+    QuadHybridCandidateRetriever,
+)
+from infrastructure.config.env_loader import get_outreach_candidate_graph_db_path
 from infrastructure.types.metric_lexical_primitives import (
     normalize_dollar_token,
 )
@@ -337,4 +343,111 @@ def solve_sequence_allocation(
         reserve_repair_pool_facts=tuple(reserve_chunks),
         touch_angle_assignments=angle_assignments,
         uniqueness_receipt=uniqueness_receipt,
+    )
+
+
+_DEFAULT_PROFILE_SOURCE_REFS: frozenset[str] = frozenset(
+    {
+        "canonical_architecture_profile",
+        "canonical_care_profile",
+        "canonical_platform_profile",
+        "canonical_efficiency_profile",
+    }
+)
+
+
+def _is_default_profile_candidate(candidate: Any) -> bool:
+    """Return True when candidate relies only on static default profile or prior live graph facts."""
+    grounded = list(getattr(candidate, "grounded_facts", ()) or ())
+    if not grounded:
+        return False
+    saw_default = False
+    for fact in grounded:
+        src = str(getattr(fact, "source_reference", "") or "").strip()
+        if src in _DEFAULT_PROFILE_SOURCE_REFS:
+            saw_default = True
+        elif not src.startswith("candidate_evidence:"):
+            return False
+    return saw_default
+
+
+def _build_opportunity_retrieval_query(candidate: Any, opportunity: Any) -> str:
+    """Construct a focused outreach-surface retrieval query from target opportunity context."""
+    parts: list[str] = []
+    for raw in (
+        getattr(opportunity, "role_title", ""),
+        getattr(opportunity, "company_name", ""),
+        getattr(opportunity, "industry", ""),
+    ):
+        text = str(raw or "").strip()
+        if text:
+            parts.append(text)
+    for prio in getattr(opportunity, "strategic_priorities", ()) or ():
+        text = str(prio or "").strip()
+        if text:
+            parts.append(text)
+    for long_attr in ("briefing_text", "research_digest"):
+        text = str(getattr(opportunity, long_attr, "") or "").strip()
+        if text:
+            parts.append(text[:400])
+    query = " ".join(parts).strip()
+    if query:
+        return query
+    return str(getattr(candidate, "target_title", "") or "executive leadership").strip()
+
+
+def retrieve_calibrated_lead_fact_for_opportunity(
+    candidate: Any,
+    opportunity: Any,
+    audience_persona: Any = None,
+    *,
+    bundle_path: str | Path | None = None,
+    db_path: str | Path | None = None,
+) -> Any | None:
+    """Select lead proof fact dynamically via calibrated 4-channel Outreach QRELS retrieval."""
+    if not _is_default_profile_candidate(candidate):
+        return None
+
+    resolved_db = Path(db_path) if db_path is not None else get_outreach_candidate_graph_db_path()
+    if not resolved_db.is_file():
+        return None
+
+    cfg = QuadRetrievalConfig(
+        top_k=6,
+        surface="outreach_engine",
+        calibration_bundle_path=str(bundle_path) if bundle_path is not None else None,
+        allow_fallback_hydration=False,
+    )
+    query_text = _build_opportunity_retrieval_query(candidate, opportunity)
+    pool = QuadHybridCandidateRetriever(db_path=resolved_db, config=cfg).retrieve(query_text)
+    if pool.abstained or not pool.chunks:
+        return None
+
+    persona_val = str(getattr(audience_persona, "value", audience_persona) or "executive_contact").lower()
+    favored_cats = (
+        {"leadership", "scale", "delivery"}
+        if "recruiter" in persona_val
+        else {"governance", "scale", "strategy", "architecture"}
+    )
+
+    best_chunk = pool.chunks[0]
+    best_score = -1.0
+    for idx, chunk in enumerate(pool.chunks[:6]):
+        score = float(chunk.final_score) - (idx * 1e-4)
+        if chunk.primary_metric_token:
+            score += 0.001
+        if str(chunk.category or "").lower() in favored_cats:
+            score += 0.002
+        if score > best_score:
+            best_score = score
+            best_chunk = chunk
+
+    from apps_lic.domain.models import CandidateFact
+
+    return CandidateFact(
+        fact_id=best_chunk.fact_id,
+        category=str(best_chunk.category or "experience"),
+        statement=best_chunk.verbatim_span,
+        metric=best_chunk.primary_metric_token or None,
+        source_reference=f"candidate_evidence:{best_chunk.fact_id}",
     )

@@ -38,6 +38,7 @@ from .lane_config import (
     _facts_from_plan,
     _normalize_source_ids,
     _sentence,
+    resolve_role_episode_expected_bullet_count,
 )
 from .materialization import _claim_ledger_from_bullets, _display_text
 from .narrative_binding import _narrative_from_parsed, _targeting_only_experience_hits
@@ -177,17 +178,20 @@ def _x2_gates(
         "early_career_bullets",
         "early_career_narrative",
     )
+    selected_plan_obj = l2.get("selected_fact_plan") if isinstance(l2.get("selected_fact_plan"), dict) else None
+    plan_facts = _facts_from_plan(selected_plan_obj or {})
     allocated_assignments = (
-        (l2.get("selected_fact_plan") or {}).get("allocation_assignments")
-        if isinstance(l2.get("selected_fact_plan"), dict)
+        selected_plan_obj.get("allocation_assignments")
+        if isinstance(selected_plan_obj, dict)
         else None
     )
     allocated_count = len(allocated_assignments) if isinstance(allocated_assignments, list) and allocated_assignments else None
     is_ey = is_optional_lane and (allocated_count == 0 or not display_text)
-    expected_bullet_count = (
-        allocated_count
-        if allocated_count is not None
-        else FINAL_BULLET_COUNT.get(cfg.section_id, ROLE_EPISODE_FINAL_BULLET_COUNT)
+    expected_bullet_count = resolve_role_episode_expected_bullet_count(
+        cfg,
+        facts=plan_facts if plan_facts else None,
+        selected_fact_plan=selected_plan_obj,
+        allowed=allowed,
     )
     gates = [
         _x2_gate(
@@ -454,7 +458,7 @@ def _judge_rows(
             "claim_text": f.get("claim_text"),
             "domain": f.get("domain"),
             "allowed_graph_evidence_ids": f.get("allowed_graph_evidence_ids"),
-            "raw_chunk": str(f.get("raw_chunk") or "")[:1500],
+            "raw_chunk": str(f.get("raw_chunk") or ""),
         }
         for f in list(sfp.get("facts") or [])
         if isinstance(f, dict)

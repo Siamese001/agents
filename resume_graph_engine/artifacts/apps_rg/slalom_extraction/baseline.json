@@ -4,8 +4,8 @@
   "wave": 1,
   "status": "COMPLETED",
   "agents_repository": {
-    "root": "/Users/amitayer/Git/agents",
-    "worktree": "/Users/amitayer/Git/agents/.worktrees/slalom-agentic-outcomes",
+    "root": "<REPO_ROOT>",
+    "worktree": "<REPO_ROOT>/.worktrees/slalom-agentic-outcomes",
     "branch": "feat/resume-slalom-agentic-outcomes",
     "head_commit": "79326b6fe4759aee67ff1a5c74a9a3eedca57386",
     "git_status": "clean",
@@ -19,7 +19,7 @@
     }
   },
   "decision_intelligence_engine_repository": {
-    "root": "/Users/amitayer/Git/decision-intelligence-engine",
+    "root": "${HOME}/Git/decision-intelligence-engine",
     "branch": "main",
     "head_commit": "f63fee470e83181693dd602f0885deb173c4c963",
     "access_mode": "read_only",

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
 from apps_rg.runtime.sections.graph_evidence_contract import require_section_packet, require_selected_graph_evidence_plan
@@ -32,6 +32,60 @@ UNIFY_BULLET_SLOT_BUNDLE_MAP: dict[str, str] = {
     "bul_unify_006": "reb_unify_platform_commercialization_leadership",
 }
 UNIFY_METRIC_PROTECTED_BULLET_SLOT_IDS: set[str] = {"bul_unify_004", "bul_unify_006"}
+
+
+def active_unify_bullet_slot_ids(
+    runtime_payload: Mapping[str, Any] | None,
+) -> tuple[str, ...]:
+    """Return exact allocated bul_unify_* slot IDs from the frozen plan/bundle map.
+
+    Falls back to all 6 ``UNIFY_BULLET_SLOT_IDS`` only when no narrower slot
+    allocation is present in ``selected_fact_plan`` or ``unify_bullet_slot_bundle_map_resolved``.
+    """
+    payload = runtime_payload if isinstance(runtime_payload, Mapping) else {}
+    plan = payload.get("selected_fact_plan") if isinstance(payload.get("selected_fact_plan"), Mapping) else {}
+    meta = payload.get("proof_pool_metadata") if isinstance(payload.get("proof_pool_metadata"), Mapping) else {}
+    selected_graph = (
+        meta.get("selected_graph_evidence_plan")
+        if isinstance(meta.get("selected_graph_evidence_plan"), Mapping)
+        else {}
+    )
+
+    found: list[str] = []
+    for row in plan.get("allocation_assignments") or ():
+        if not isinstance(row, Mapping):
+            continue
+        if str(row.get("section_id") or "").strip() not in ("", "unify_bullets"):
+            continue
+        cuid = str(row.get("claim_unit_id") or "").strip()
+        slot = cuid.rsplit(":", 1)[-1] if ":" in cuid else cuid
+        if slot in UNIFY_BULLET_SLOT_IDS and slot not in found:
+            found.append(slot)
+    if not found:
+        for cand in (
+            payload.get("unify_bullet_slot_bundle_map_resolved"),
+            plan.get("unify_bullet_slot_bundle_map_resolved"),
+            selected_graph.get("unify_bullet_slot_bundle_map_resolved"),
+            meta.get("unify_bullet_slot_bundle_map_resolved"),
+        ):
+            if isinstance(cand, Mapping) and cand:
+                ordered = [s for s in UNIFY_BULLET_SLOT_IDS if s in cand and str(cand.get(s) or "").strip()]
+                if ordered:
+                    found = ordered
+                    break
+    if not found:
+        plan_slot_ids: list[str] = []
+        for fact in plan.get("facts") or ():
+            if not isinstance(fact, Mapping):
+                continue
+            fid = str(fact.get("fact_id") or "").strip()
+            if fid in UNIFY_BULLET_SLOT_IDS and fid not in plan_slot_ids:
+                plan_slot_ids.append(fid)
+        if len(plan_slot_ids) >= 2:
+            found = plan_slot_ids
+    if not found:
+        return UNIFY_BULLET_SLOT_IDS
+    return tuple(s for s in UNIFY_BULLET_SLOT_IDS if s in found)
 
 _BUNDLE_AXIS_TOKEN_BY_ID: dict[str, str] = {
     f"reb_unify_{axis}": axis for axis in (
@@ -232,7 +286,8 @@ def build_unify_graph_traversal_sufficiency_receipt(
     bundle_by_id = {str(b["role_episode_bundle_id"]): b for b in bundles}
     eligible_ids = [str(b["role_episode_bundle_id"]) for b in bundles]
     selected_ids: list[str] = []
-    for slot_id in UNIFY_BULLET_SLOT_IDS:
+    active_slot_ids = tuple(s for s in UNIFY_BULLET_SLOT_IDS if s in slot_bundle_map) or UNIFY_BULLET_SLOT_IDS
+    for slot_id in active_slot_ids:
         bid = str(slot_bundle_map.get(slot_id) or "").strip()
         if bid and bid not in selected_ids:
             selected_ids.append(bid)
@@ -264,11 +319,12 @@ def build_unify_graph_traversal_sufficiency_receipt(
     selected_axes = [_axis_for_bundle(bid) for bid in selected_ids]
     # The visible Unify slots are deliberately bound to the runtime-resolved,
     # externally eligible bundle map.  Validate graph depth against that
-    # immutable slot contract instead of a stale role-family list which can
-    # name an internal-only root prohibited from résumé prose.
+    # immutable active slot contract (never unallocated slots with empty bundles)
+    # instead of a stale 6-slot or role-family list.
     required_axes = [
-        _axis_for_bundle(str(slot_bundle_map.get(slot_id) or ""))
-        for slot_id in UNIFY_BULLET_SLOT_IDS
+        axis
+        for slot_id in active_slot_ids
+        if (axis := _axis_for_bundle(str(slot_bundle_map.get(slot_id) or "").strip()))
     ]
     missing_axes = [axis for axis in required_axes if axis not in selected_axes]
 
@@ -400,8 +456,17 @@ def attach_role_episode_bundles_to_proof_pool_metadata(
         plan = out.get("selected_graph_evidence_plan") if isinstance(out.get("selected_graph_evidence_plan"), dict) else {}
         target_role_profile = str(plan.get("role_family_key") or plan.get("target_role_profile") or out.get("role_family_key") or out.get("target_role_profile") or "").strip()
         frozen_slot_map = plan.get("unify_bullet_slot_bundle_map_resolved") or out.get("unify_bullet_slot_bundle_map_resolved")
-        if isinstance(frozen_slot_map, dict) and set(frozen_slot_map) == set(UNIFY_BULLET_SLOT_IDS) and all(str(frozen_slot_map.get(s) or "").strip() for s in UNIFY_BULLET_SLOT_IDS):
-            slot_bundle_map = {s: str(frozen_slot_map[s]).strip() for s in UNIFY_BULLET_SLOT_IDS}
+        if (
+            isinstance(frozen_slot_map, dict)
+            and frozen_slot_map
+            and set(frozen_slot_map).issubset(set(UNIFY_BULLET_SLOT_IDS))
+            and all(str(v or "").strip() for v in frozen_slot_map.values())
+        ):
+            slot_bundle_map = {
+                s: str(frozen_slot_map[s]).strip()
+                for s in UNIFY_BULLET_SLOT_IDS
+                if s in frozen_slot_map
+            }
         else:
             slot_bundle_map = resolve_unify_bullet_slot_bundle_map_with_fallback(target_role_profile, repo_root=repo_root)
         out["unify_bullet_slot_bundle_map_resolved"] = slot_bundle_map
@@ -515,20 +580,47 @@ def format_unify_role_episode_evidence_pack(
         if inferred_role_family_key in graph_profile_keys:
             _role_family_key = inferred_role_family_key
     meta = runtime_payload.get("proof_pool_metadata") if isinstance(runtime_payload.get("proof_pool_metadata"), dict) else {}
-    slot_bundle_map = meta.get("unify_bullet_slot_bundle_map_resolved")
-    if not isinstance(slot_bundle_map, dict) or not slot_bundle_map:
+    frozen_candidates = (
+        selected_graph_plan.get("unify_bullet_slot_bundle_map_resolved"),
+        plan.get("unify_bullet_slot_bundle_map_resolved"),
+        meta.get("unify_bullet_slot_bundle_map_resolved"),
+    )
+    frozen_map = next(
+        (
+            cand
+            for cand in frozen_candidates
+            if isinstance(cand, dict)
+            and cand
+            and set(cand).issubset(set(UNIFY_BULLET_SLOT_IDS))
+            and all(str(v or "").strip() for v in cand.values())
+        ),
+        None,
+    )
+    if frozen_map is not None:
+        slot_bundle_map = {
+            s: str(frozen_map[s]).strip()
+            for s in UNIFY_BULLET_SLOT_IDS
+            if s in frozen_map
+        }
+    else:
         slot_bundle_map = resolve_unify_bullet_slot_bundle_map(_role_family_key)
+    for fact in plan.get("facts") or []:
+        if not isinstance(fact, dict):
+            continue
+        fid = str(fact.get("fact_id") or "").strip()
+        reb_id = str(fact.get("role_episode_bundle_id") or "").strip()
+        if fid in UNIFY_BULLET_SLOT_IDS and reb_id and get_bundle_by_id(reb_id):
+            slot_bundle_map[fid] = reb_id
     runtime_payload["unify_bullet_slot_bundle_map_resolved"] = slot_bundle_map
     if isinstance(meta, dict):
         meta["unify_bullet_slot_bundle_map_resolved"] = slot_bundle_map
-        meta.setdefault(
-            "unify_graph_traversal_sufficiency_receipt",
+        meta["unify_graph_traversal_sufficiency_receipt"] = (
             build_unify_graph_traversal_sufficiency_receipt(
                 section_id=section_id,
                 target_role_profile=_role_family_key,
                 slot_bundle_map=slot_bundle_map,
                 packet=packet,
-            ),
+            )
         )
     slot_blocks: list[str] = []
     selected_metric_by_slot: dict[str, str] = {}
@@ -539,7 +631,8 @@ def format_unify_role_episode_evidence_pack(
         metric_ids = [str(mid).strip() for mid in (fact.get("metric_outcome_ids") or []) if str(mid).strip()]
         if slot_id in UNIFY_BULLET_SLOT_IDS and len(metric_ids) == 1:
             selected_metric_by_slot[slot_id] = metric_ids[0]
-    for slot_id in UNIFY_BULLET_SLOT_IDS:
+    active_slot_ids = tuple(s for s in UNIFY_BULLET_SLOT_IDS if s in slot_bundle_map) or UNIFY_BULLET_SLOT_IDS
+    for slot_id in active_slot_ids:
         bundle_id = slot_bundle_map.get(slot_id, "")
         bundle = get_bundle_by_id(bundle_id) if bundle_id else None
         if not bundle:

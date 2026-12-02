@@ -6,7 +6,7 @@
   "timestamp_utc": "2026-10-05T19:05:00Z",
   "git": {
     "branch": "feat/graph-skills-deep-traversal-review",
-    "worktree": "/Users/amitayer/Git/agents/.worktrees/graph-skills-deep-traversal-review",
+    "worktree": "<REPO_ROOT>/.worktrees/graph-skills-deep-traversal-review",
     "builder_commit": "f0f03aab6e68750e6774c68fe8904e1079498830"
   },
   "type_registry": {
@@ -163,8 +163,8 @@
     }
   },
   "verification_commands": [
-    "PYTHONPATH=resume_graph_engine/src /Users/amitayer/Git/agents/.venv/bin/python resume_graph_engine/src/apps_rg/fact_inventory/validate_graph_topology.py",
-    "PYTHONPATH=resume_graph_engine/src /Users/amitayer/Git/agents/.venv/bin/python resume_graph_engine/src/apps_rg/fact_inventory/validate_c03_graph_hardening.py",
-    "PYTHONPATH=resume_graph_engine/src /Users/amitayer/Git/agents/.venv/bin/python -m pytest resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_graph_sqlite_freshness_w0.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_edge_assertion_lineage_w1.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_edge_confidence_evidence_w2.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_graph_skills_graph_v2_w3.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_graph_topology_invariants_w3.py -v --timeout=180"
+    "PYTHONPATH=resume_graph_engine/src <REPO_ROOT>/.venv/bin/python resume_graph_engine/src/apps_rg/fact_inventory/validate_graph_topology.py",
+    "PYTHONPATH=resume_graph_engine/src <REPO_ROOT>/.venv/bin/python resume_graph_engine/src/apps_rg/fact_inventory/validate_c03_graph_hardening.py",
+    "PYTHONPATH=resume_graph_engine/src <REPO_ROOT>/.venv/bin/python -m pytest resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_graph_sqlite_freshness_w0.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_edge_assertion_lineage_w1.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_edge_confidence_evidence_w2.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_graph_skills_graph_v2_w3.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_graph_topology_invariants_w3.py -v --timeout=180"
   ]
 }

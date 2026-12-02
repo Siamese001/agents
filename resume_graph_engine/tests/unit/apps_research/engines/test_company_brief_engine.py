@@ -136,22 +136,38 @@ def _patch_company_brief_gateways(
     )
     payload = _FULL_SYNTHESIS_JSON if openai_content is None else openai_content
 
-    class _StubCompletions:
-        def create(self, **kwargs):
-            if captured_messages is not None:
-                captured_messages.append(list(kwargs.get("messages") or []))
-            return SimpleNamespace(
-                id="resp-company-brief-test",
-                model=generation_pin.model,
-                choices=[SimpleNamespace(message=SimpleNamespace(content=payload))],
-                usage={"prompt_tokens": 120, "completion_tokens": 80, "total_tokens": 200},
+    def _fake_run_agy(prompt, *, model, json_schema=None, effort=None, timeout_s=None, **_kwargs):
+        if captured_messages is not None:
+            sys_part = ""
+            usr_part = prompt
+            if "[SYSTEM]\n" in prompt and "\n\n[USER]\n" in prompt:
+                sys_part, usr_part = prompt.split("\n\n[USER]\n", 1)
+                sys_part = sys_part.replace("[SYSTEM]\n", "", 1)
+            captured_messages.append(
+                [
+                    {"role": "system", "content": sys_part},
+                    {"role": "user", "content": usr_part},
+                ]
             )
+        return SimpleNamespace(
+            model_requested=model,
+            model_reported=generation_pin.model,
+            status="SUCCESS",
+            response=payload,
+            structured_output=None,
+            usage={"prompt_tokens": 120, "completion_tokens": 80, "total_tokens": 200},
+            conversation_id="resp-company-brief-test",
+        )
 
-    stub_client = SimpleNamespace(chat=SimpleNamespace(completions=_StubCompletions()))
     monkeypatch.setattr(
-        "apps_research.integrations.provider_gateway.create_openai_sync_client",
-        lambda: stub_client,
+        "apps_research.integrations.ide_cli_research_gateway.ide_cli_ready",
+        lambda **_kwargs: (True, "mock-agy"),
     )
+    monkeypatch.setattr(
+        "apps_research.integrations.ide_cli_research_gateway.run_agy",
+        _fake_run_agy,
+    )
+    monkeypatch.setenv("APPS_RESEARCH_JUDGE_TRANSPORT", "none")
     if x2_receipt is not None:
         monkeypatch.setattr(
             "apps_research.integrations.apps_rg_handoff.run_apps_rg_handoff_x2_judge",
@@ -321,7 +337,7 @@ class TestBuildSynthesisPrompt:
         assert "Acme Corp" in prompt
         assert "python, data" in prompt
         assert "founded 2010" in prompt
-        assert "strictly JSON" in prompt
+        assert "structured JSON" in prompt
 
     def test_empty_findings_marked(self, monkeypatch, engine):
         captured: list[list[dict[str, str]]] = []

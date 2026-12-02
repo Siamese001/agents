@@ -34,7 +34,9 @@ def normalize_judge_family(raw_family: str) -> str:
     low = str(raw_family or "").strip().lower()
     if low == "disjoint_jury":
         return "disjoint_jury"
-    for tok in ("neon", "carbon", "argon"):
+    if "argon" in low:
+        raise ValueError(f"Retired judge model family 'argon' is prohibited: {raw_family!r}")
+    for tok in ("neon", "carbon", "hydrogen"):
         if tok in low:
             return tok
     if not low:
@@ -222,11 +224,14 @@ class ExternalRubricDriftReport:
     ppi_pass_rate: float = 0.0
     cohort_power_tier: str = "UNDERPOWERED_PILOT"
     failure_tag_detection_recall: dict[str, float] = field(default_factory=dict)
+    advisory_check_warnings: tuple[str, ...] = ()
+    per_check_metrics: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)
         payload["drift_codes"] = list(self.drift_codes)
         payload["rogan_gladen_ci_95"] = list(self.rogan_gladen_ci_95)
+        payload["advisory_check_warnings"] = list(self.advisory_check_warnings)
         return payload
 
 
@@ -425,8 +430,22 @@ class IDEJudgeDriftEvaluator:
             h_verdicts,
             j_verdicts,
         ):
-            paired_human.append({"case_id": rec.case_id, "human_verdict": h_v, "normalized_human_score": h_s})
-            paired_judge[rec.case_id] = {"normalized_unit_score": j_s, "verdict": j_v}
+            v_obj = judge_verdicts_by_case[rec.case_id]
+            paired_human.append(
+                {
+                    "case_id": rec.case_id,
+                    "human_verdict": h_v,
+                    "normalized_human_score": h_s,
+                    "atomic_checks": dict(rec.atomic_checks),
+                }
+            )
+            paired_judge[rec.case_id] = {
+                "normalized_unit_score": j_s,
+                "verdict": j_v,
+                "atomic_checks": v_obj.get("atomic_checks"),
+                "checks": v_obj.get("checks"),
+                "check_verdicts": v_obj.get("check_verdicts"),
+            }
 
         central_summary = get_judge_v3_rigor_engine().evaluate_judge_v3_drift_summary(paired_human, paired_judge)
         kappa = float(central_summary["cohens_kappa"])
@@ -458,6 +477,11 @@ class IDEJudgeDriftEvaluator:
             ece=ece,
             order_bias=order_bias,
         )
+        for c_code in central_summary.get("drift_codes") or ():
+            if str(c_code).startswith("CRITICAL_CHECK_") and c_code not in drift_codes:
+                drift_codes.append(str(c_code))
+        advisory_warnings = tuple(str(w) for w in (central_summary.get("advisory_check_warnings") or ()))
+        per_check_metrics = dict(central_summary.get("per_check_metrics") or {})
         drift_detected = len(drift_codes) > 0
         return _build_sealed_report(
             judge_surface=judge_surface,
@@ -485,6 +509,8 @@ class IDEJudgeDriftEvaluator:
             ppi_pass_rate=ppi["ppi_pass_rate"],
             cohort_power_tier=classify_cohort_power(len(h_scores)),
             failure_tag_detection_recall=tag_recall,
+            advisory_check_warnings=advisory_warnings,
+            per_check_metrics=per_check_metrics,
         )
 
 

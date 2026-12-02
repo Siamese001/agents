@@ -31,7 +31,7 @@ def _write_receipt_pair(
         "evaluator_kind": "llm_judge",
         "llm_judge_executed": llm_executed,
         "author_model_family": "anthropic",
-        "judge_model_id": "gemini-4-argon-high",
+        "judge_model_id": "gemini-4-carbon-high",
         "judge_model_family": families[0] if families else "",
         "judge_model_families": families,
         "distinct_families": len(set(families)),
@@ -61,19 +61,19 @@ def test_graph_hygiene_pr_judge_receipt_gate_fail_closed_and_2family_pass(tmp_pa
     assert "MISSING_BOUND_JUDGE_RECEIPT" in res_missing["violations"][0]["reasons"]
 
     # 2. Single-family receipt fails closed (requires min_distinct_families=2)
-    _write_receipt_pair(tmp_path, families=["argon"])
+    _write_receipt_pair(tmp_path, families=["carbon"])
     res_single = verify_diff_judge_receipts(changed, tmp_path, surfaces=DEFAULT_JUDGE_GOVERNED_SURFACES)
     assert res_single["status"] == "FAIL"
     assert any("INSUFFICIENT_DISTINCT_FAMILIES" in r for r in res_single["violations"][0]["reasons"])
 
     # 3. Stale/tampered disk artifact SHA-256 fails closed
-    _write_receipt_pair(tmp_path, families=["argon", "openai"], tamper_artifact_after=True)
+    _write_receipt_pair(tmp_path, families=["carbon", "neon"], tamper_artifact_after=True)
     res_stale = verify_diff_judge_receipts(changed, tmp_path, surfaces=DEFAULT_JUDGE_GOVERNED_SURFACES)
     assert res_stale["status"] == "FAIL"
     assert "STALE_ARTIFACT_RECEIPT_SHA256" in res_stale["violations"][0]["reasons"]
 
     # 4. Authentic disk-hash-matched 2-family receipt passes
-    _write_receipt_pair(tmp_path, families=["argon", "openai"], tamper_artifact_after=False)
+    _write_receipt_pair(tmp_path, families=["carbon", "neon"], tamper_artifact_after=False)
     res_ok = verify_diff_judge_receipts(changed, tmp_path, surfaces=DEFAULT_JUDGE_GOVERNED_SURFACES)
     assert res_ok["status"] == "PASS", res_ok
     assert res_ok["triggered_surfaces"][0]["surface_id"] == "agents_graph_hygiene"

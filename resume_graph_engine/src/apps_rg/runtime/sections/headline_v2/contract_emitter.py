@@ -237,7 +237,14 @@ def _finalize_headline_v2(ctx: dict[str, Any]) -> dict[str, Any]:
     judge_keys = [j.strip() for j in args.x1d_judges.split(",") if j.strip()]
     judge_allowed_mock = bool(args.mock_judges and getattr(args, "allow_test_mock_judges", False))
     judge_mode = "mocked" if judge_allowed_mock else "blocked_if_unavailable"
-    allowed_fact_packet = build_headline_allowed_fact_packet(selected_fact_plan=effective_sfp_h, proof_pool_ref=str(pool.proof_pool_ref or ""), proof_pool_digest=str(pool.proof_pool_digest or ""))
+    allowed_fact_packet = build_headline_allowed_fact_packet(
+        selected_fact_plan=effective_sfp_h,
+        proof_pool_ref=str(pool.proof_pool_ref or ""),
+        proof_pool_digest=str(pool.proof_pool_digest or ""),
+        allowed_fact_ids=allowed_fact_ids,
+        proof_pool_metadata=proof_pool_metadata if isinstance(proof_pool_metadata, dict) else None,
+        repo_root=repo_root,
+    )
     raw_output_for_x2 = json.dumps(parsed_for_x2, ensure_ascii=False, separators=(",", ":")) if ("```" in raw_output and isinstance(parsed_for_x2, dict)) else raw_output
     pre_judge_hl = headline_line
     headline_line, claim_ledger, canon_doc, coverage, x1d = execute_headline_judges_with_final_display_gate(headline_line=headline_line, parsed=parsed if isinstance(parsed, dict) else None, parsed_for_x2=parsed_for_x2, claim_ledger=claim_ledger, canon_doc=canon_doc, coverage=coverage, allowed_fact_ids=allowed_fact_ids, proof_pool_metadata=proof_pool_metadata if isinstance(proof_pool_metadata, dict) else None, runtime_payload=runtime_payload, judge_keys=judge_keys, companion_context=companion_context, judge_mode=judge_mode, judge_allowed_mock=judge_allowed_mock, artifact_dir=artifact_dir, allowed_fact_packet=allowed_fact_packet, target_title=str(args.target_title or ""), target_company=str(args.target_company or ""), word_min=HEADLINE_WORD_MIN, word_max=HEADLINE_WORD_MAX, word_count_fn=headline_word_count, has_valid_prefix_fn=has_valid_headline_prefix, clarity_report_fn=headline_resume_native_clarity_report, evaluate_grounding_fn=evaluate_headline_literal_grounding, coerce_segment_ledger_fn=coerce_segment_claim_ledger_rows, recite_bundle_fn=recite_canonical_segments_to_bundle_facts, repair_grounding_fn=repair_headline_segment_citations_for_grounding, normalize_ledger_fn=normalize_headline_claim_ledger, build_canon_fn=build_headline_canonical_claim_ledger_v2, build_coverage_fn=build_headline_text_claim_coverage, run_judges_fn=_hl_override("run_headline_judges", run_headline_judges), write_json_fn=write_json)

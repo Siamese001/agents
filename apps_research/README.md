@@ -24,9 +24,7 @@ Both consumer briefs treat the JD as data, preserve only verified company facts,
 
 ## Quick Start
 
-Product runs require the local `agentic_searxng` Docker container. The CLI
-starts/restarts it, sets `restart=unless-stopped`, probes JSON search, and then
-uses `SEARXNG_BASE_URL` or `http://localhost:8080`.
+Product runs default to keyless direct public web retrieval (`APPS_RESEARCH_SEARCH_PROVIDER=direct_public_web`), querying Google News RSS, Wikipedia API, Wikidata plus official company websites (SSRF-guarded), DuckDuckGo Instant Answer API, SEC EDGAR filings, and Hacker News Algolia with zero Docker containers or commercial API keys. Self-hosted SearXNG remains available as an explicit opt-in via `APPS_RESEARCH_SEARCH_PROVIDER=searxng` with `SEARXNG_BASE_URL` set, and offline fail-closed execution is available via `APPS_RESEARCH_SEARCH_PROVIDER=disabled`.
 
 ```bash
 # Generate a topic brief

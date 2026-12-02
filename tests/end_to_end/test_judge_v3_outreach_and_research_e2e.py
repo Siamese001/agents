@@ -27,7 +27,7 @@ from apps_lic.judges.ide_cli_judge import (
     OUTREACH_X1D_JUDGE_SCHEMA,
     _score_v3_payload,
 )
-from apps_research.engines.judges import claim_support_judge, coverage_depth_judge
+from apps_research.engines.judges import coverage_depth_judge
 from apps_research.engines.judges.v3_brief_judge import evaluate_research_brief_v3
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -147,8 +147,7 @@ def test_outreach_panel_marks_stage_a_deterministic_with_null_unit_score_and_blo
 
 
 def test_apps_research_v3_brief_judge_and_zero_false_calibrated_stubs() -> None:
-    assert claim_support_judge.IS_STUB is True
-    assert claim_support_judge.IS_CALIBRATED is False
+    assert coverage_depth_judge.IS_STUB is False
     assert coverage_depth_judge.IS_CALIBRATED is False
 
     # Offline / no-LLM call emits honest SKIPPED_NO_LLM with normalized_unit_score=None
@@ -271,7 +270,7 @@ def test_outreach_yaml_transport_company_brief_engine_marker_and_trajectory_gove
         trace,
         author_model_family="anthropic",
         llm_raw_response=traj_resp,
-        judge_model_id="gemini-4-argon-high",
+        judge_model_id="gemini-4-carbon-high",
         repo_root=REPO_ROOT,
     )
     assert pf_t.passed is True

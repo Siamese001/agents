@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.runtime.contracts.metric_lexical_primitives import surface_norm
+
+ACTION_OPENER_SENTENCE_MAX_WORDS = 22
 from apps_rg.runtime.validators.exec_summary_x2.constants import (
     ACTION_VERB_OPENERS,
     ALLOWED_MODELS,
@@ -117,7 +119,7 @@ def check_synthesis_quality(text: str) -> tuple[bool, str | None]:
             if not words:
                 continue
             first = words[0].lower().strip(",.;:")
-            if first in ACTION_VERB_OPENERS and len(words) <= 22:
+            if first in ACTION_VERB_OPENERS and len(words) <= ACTION_OPENER_SENTENCE_MAX_WORDS:
                 short_action_sentences += 1
         if short_action_sentences >= 4:
             return False, "One short proof-style sentence per fact (bullet conversion pattern)"

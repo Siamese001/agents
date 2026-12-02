@@ -111,6 +111,31 @@ class ProgressReporter:  # pragma: no cover - exercised via the public dispatche
 
 _WAVE_ABORT_EXEC_STATUS = f"pre_run_blocked:{PHASE1_PRIOR_LANE_FAILED_BLOCKER}"
 _DEPENDENCY_FAILED_BLOCKER = "UPSTREAM_DEPENDENCY_FAILED"
+IDE_CLI_DEFAULT_PHASE1_MAX_PARALLEL = 3
+
+
+def resolve_effective_phase1_max_parallel(
+    requested_max_parallel: int,
+    *,
+    ctx: LaneExecutionContext | None = None,
+    selected_count: int = 1,
+) -> int:
+    """Resolve effective Phase-1 parallel worker cap, throttling live ide_cli runs to 3 unless pinned."""
+    cap = max(1, min(int(requested_max_parallel), max(1, int(selected_count))))
+    explicit_env = str(get_runtime_env_str("APPS_RG_PHASE1_MAX_PARALLEL", "") or "").strip()
+    if explicit_env.isdigit():
+        return cap
+    if ctx is not None:
+        if bool(getattr(ctx, "lane_mock_judges", False)):
+            return cap
+        provider = getattr(ctx, "lane_provider", "")
+        if isinstance(provider, str) and "mock" in provider.strip().lower():
+            return cap
+    from apps_rg.runtime.providers.ide_cli_generation import uses_ide_cli_generation
+
+    if uses_ide_cli_generation():
+        return min(cap, IDE_CLI_DEFAULT_PHASE1_MAX_PARALLEL)
+    return cap
 
 
 def _skipped_prior_lane_abort(lane: str) -> LaneDispatchOutcome:
@@ -316,7 +341,11 @@ def dispatch_phase1_lanes_managed(
     dependencies = section_dag_dependencies(lanes=selected)
     pending = set(selected)
     running: dict[Future[Any], tuple[str, float, threading.Event]] = {}
-    cap = max(1, min(int(max_parallel), len(selected) or 1))
+    cap = resolve_effective_phase1_max_parallel(
+        max_parallel,
+        ctx=ctx,
+        selected_count=len(selected) or 1,
+    )
 
     with DaemonWorkerPool(max_workers=cap, thread_name_prefix="apps-rg-lane") as pool:
         while pending or running:
@@ -432,7 +461,9 @@ def dispatch_phase1_lanes_managed(
 
 __all__ = [
     "AntigravityCancelledError",
+    "IDE_CLI_DEFAULT_PHASE1_MAX_PARALLEL",
     "LaneWave",
     "cancel_antigravity_response_async",
     "dispatch_phase1_lanes_managed",
+    "resolve_effective_phase1_max_parallel",
 ]

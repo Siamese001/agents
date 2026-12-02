@@ -213,9 +213,9 @@ def _audit_pillar_1_provider_pinning_and_effort(
         try:
             gen_pin = pins_mod.company_brief_generation_pin()
             judge_pin = pins_mod.apps_rg_handoff_judge_pin()
-            if gen_pin.provider != "external_openai" or not gen_pin.model:
+            if gen_pin.provider != "ide_cli" or not gen_pin.model:
                 gaps.append(f"company_brief_generation_pin invalid: {gen_pin}")
-            if judge_pin.provider != "google_gemini" or judge_pin.reasoning_effort != "high":
+            if judge_pin.provider != "ide_cli" or judge_pin.reasoning_effort != "high":
                 gaps.append(f"apps_rg_handoff_judge_pin invalid: {judge_pin}")
         except Exception as exc:  # guardian: allow-broad-exception -- report pin resolver failure
             gaps.append(f"apps_research/config/model_pins.py execution failed: {type(exc).__name__}: {exc}")
@@ -477,7 +477,7 @@ def _audit_pillar_8_thought_leadership_and_roi(repo_root: Path) -> dict[str, Any
             gaps.append(f"prompt_cache.json_text produced non-compact output: {rendered}")
 
     prof_doc, _ = load_yaml_strict(repo_root / "config" / "provider_profiles.yaml")
-    argon_policy = (prof_doc.get("ide_argon4_routing_policy") or {}) if isinstance(prof_doc, dict) else {}
+    argon_policy = ((prof_doc.get("ide_carbon4_routing_policy") or prof_doc.get("ide_argon4_routing_policy")) or {}) if isinstance(prof_doc, dict) else {}
     if not argon_policy.get("interactive_ide_enabled") or not argon_policy.get("thinking_separation_guaranteed"):
         gaps.append("config/provider_profiles.yaml missing active ide_argon4_routing_policy with thinking_separation_guaranteed")
     if not argon_policy.get("high_reasoning_roles") or not argon_policy.get("medium_reasoning_roles"):

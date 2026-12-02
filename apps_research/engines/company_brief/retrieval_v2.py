@@ -92,7 +92,11 @@ class _CompanyBriefRetrievalV2Mixin:
         ).encode("utf-8")
         config_digest = "sha256:" + hashlib.sha256(config_bytes).hexdigest()
         base_url_origin = str(config_snapshot.get("base_url_origin") or "").rstrip("/")
-        endpoint = f"{base_url_origin}/search" if base_url_origin else "UNCONFIGURED"
+        provider_name = str(config_snapshot.get("provider") or "").strip()
+        if provider_name == "direct_public_web":
+            endpoint = f"{base_url_origin}/direct" if base_url_origin else "https://public-web-feeds/direct"
+        else:
+            endpoint = f"{base_url_origin}/search" if base_url_origin else "UNCONFIGURED"
 
         def _fetch(plan: Any) -> tuple[str, str, dict[str, Any], list[Any]]:
             search_queries = (plan.query, *plan.supplemental_queries)

@@ -14,14 +14,17 @@ All SQLite reads execute strictly via read-only URI (`mode=ro`) with `PRAGMA que
 from __future__ import annotations
 
 import argparse
-from collections import Counter, defaultdict
 import datetime as dt
 import difflib
+import hashlib
 import json
-from pathlib import Path
+import os
 import re
 import sqlite3
 import sys
+import tempfile
+from collections import Counter, defaultdict
+from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -1018,11 +1021,13 @@ def run_graph_hygiene_audit(
     total_actionable_items = sum(int(c["item_count"]) for c in clusters)
     is_clean = len(p0_clusters) == 0 and len(p1_clusters) == 0 and regression_gates["status"] == "PASS"
 
+    db_sha256 = hashlib.sha256(target_db.read_bytes()).hexdigest() if target_db.is_file() else ""
     report: dict[str, Any] = {
         "schema_version": "agents.graph_hygiene_consolidation_audit.v1",
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "repo_root": str(resolved_root),
         "db_path": str(target_db),
+        "db_sha256": db_sha256,
         "read_only": True,
         "status": "PASS" if is_clean else "FINDINGS_OPEN",
         "is_clean": is_clean,
@@ -1123,8 +1128,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         judge_clusters=selected_judge_clusters,
     )
     if args.output is not None:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        out_path = args.output.expanduser().resolve()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        body = json.dumps(report, indent=2) + "\n"
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{out_path.name}.", suffix=".tmp", dir=str(out_path.parent))
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(body)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_path, out_path)
+        except Exception:
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+            raise
 
     if args.markdown:
         print(render_cluster_markdown_preview(report))

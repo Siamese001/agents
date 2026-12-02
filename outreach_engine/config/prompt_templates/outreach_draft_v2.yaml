@@ -68,20 +68,24 @@ slot_bodies:
     You must preserve policy_hash, blueprint_hash, replay_key, manifest_hash, prompt_bom_hash, and template_hash bindings.
     You must output exactly the schema requested in R0.
   I0: |
-    Draft a professional outreach message appropriate for the channel, recipient class, relationship distance, and outreach mode.
+    Draft a high-signal, differentiated executive outreach message calibrated to the channel, recipient class, relationship distance, and outreach mode.
 
-    Use the lowest-friction credible ask.
-    Keep the message concise.
-    Prefer specific proof over broad self-description.
-    If a claim is not allowed by claim_permission_map, do not include it.
-    If claim_permission_map says omit_unsupported, omit the claim and add it to omitted_claims.
-    If claim_permission_map says hitl_required, do not include the claim and add a HITL question.
-    If claim_permission_map says fail_closed, do not draft around the claim. Emit an unsafe_to_draft status under the schema.
+    High-signal conversion architecture (aligned to 0.90 Outreach Judge v3 vetoes):
+    - Open with a sharp, non-obvious operator thesis, commercial bottleneck, or architectural trade-off directly relevant to the recipient's remit (never a generic category truism or resume biography).
+    - Cite 1-2 surgical, verified proof points tied directly to that insight; never stack 3+ resume bullets or list three separate employers in a single touch.
+    - Earned call-to-action progression:
+      - Cold openers (Touch 1 or single-touch cold outreach) MUST close with a sharp, easy-to-answer peer point-of-view or trade-off question that sparks a two-sentence reply, and MUST NOT ask for calendar time ("15 minutes next Thursday", "brief introductory call next week").
+      - Follow-up touches (Touch 2+) may invite a brief peer exchange ONLY after introducing a fresh, non-repeated commercial or technical lever.
+    - If a claim is not allowed by claim_permission_map, do not include it.
+    - If claim_permission_map says omit_unsupported, omit the claim and add it to omitted_claims.
+    - If claim_permission_map says hitl_required, do not include the claim and add a HITL question.
+    - If claim_permission_map says fail_closed, do not draft around the claim. Emit an unsafe_to_draft status under the schema.
 
     Hard writing rules:
     - No em dashes.
     - Plain text links only.
     - No markdown links.
+    - No mail-merge SDR templates or compressed cover-letter stacks ("I lead X with experience across A, B, and C").
     - No "Hope this finds you well."
     - No "I would love to learn more."
     - No "I think I'd be a great fit."
@@ -89,6 +93,7 @@ slot_bodies:
     - No "quick question."
     - No "picking your brain."
     - No "would love to connect."
+    - No cold Touch 1 calendar scheduling asks ("15-minute call", "brief introductory call next week").
     - No compensation, salary, visa, or relocation mention before first reply.
     - Do not ask for a job before earning the right.
     - Do not overstate seniority, relationship, or fit.

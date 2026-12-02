@@ -136,16 +136,26 @@ def produce_fec(
         c0_summary = {"depth_profile": depth_profile}
 
     # ------------------------------------------------------------------
-    # Synthesis provenance
+    # Synthesis provenance (fail closed on missing / placeholder models)
     # ------------------------------------------------------------------
     synthesis_text = ""
-    synthesis_model = "stub"
+    synthesis_model = ""
     if isinstance(synthesis_output, dict):
-        synthesis_text = synthesis_output.get("text", "")
-        synthesis_model = synthesis_output.get("provider", "stub")
+        synthesis_text = str(synthesis_output.get("text") or "")
+        synthesis_model = str(
+            synthesis_output.get("model") or synthesis_output.get("provider") or ""
+        ).strip()
     elif hasattr(synthesis_output, "text"):
         synthesis_text = str(synthesis_output.text or "")
-        synthesis_model = getattr(synthesis_output, "model", "governed_gateway")
+        synthesis_model = str(
+            getattr(synthesis_output, "model", "")
+            or getattr(synthesis_output, "provider", "")
+            or ""
+        ).strip()
+    if not synthesis_model or synthesis_model.lower() == "stub":
+        raise FECValidationError(
+            "synthesis_output must record an observed non-stub model/provider for FEC provenance"
+        )
 
     output_hash = _hashlib.sha256(synthesis_text.encode()).hexdigest()[:32]
 

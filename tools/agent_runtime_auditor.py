@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behavioral 5-Pillar Core Agent Runtime & Orchestration Assurance Auditor (Agent 3).
+"""Behavioral 5-Pillar Core Agent Runtime & Orchestration Assurance Auditor (Agent 2/7).
 
 Verifies foundational agent runtime safety across all components of `agents/`:
 1. Subagent 10-Field Delegation Contract AST Scanner & Governance Compliance.
@@ -212,6 +212,65 @@ def audit_pillar_2_state_machine_invariants(repo_root: Path) -> dict[str, Any]:
 
         if not invalid_raised:
             gaps.append("WorkflowStateMachine failed to reject illegal transition to COMPLETED")
+
+        if (repo_root / "agents" / "orchestration" / "engine.py").is_file():
+            from agents.orchestration.engine import FeedbackController, WorkflowExecutionEngine
+            from agents.orchestration.primitives import OrchestrationPrimitive, WorkflowStatus, WorkflowStep
+            from agents.orchestration.state_contracts import RecoveryBudget
+
+            seen: list[str] = []
+            with tempfile.TemporaryDirectory(prefix="rt_dag_") as td:
+                engine = WorkflowExecutionEngine(
+                    workflow_id="wf-dag-audit",
+                    artifact_dir=Path(td),
+                    budget=RecoveryBudget(max_schema_repairs=1),
+                )
+                steps = [
+                    WorkflowStep(
+                        step_id="skip_branch",
+                        primitive=OrchestrationPrimitive.BRANCH,
+                        predicate=lambda _ctx: False,
+                        handler=lambda _ctx: {"never": True},
+                    ),
+                    WorkflowStep(
+                        step_id="p_one",
+                        primitive=OrchestrationPrimitive.PARALLEL,
+                        handler=lambda _ctx: (seen.append("p_one") or {"ok": True}),
+                    ),
+                    WorkflowStep(
+                        step_id="p_two",
+                        primitive=OrchestrationPrimitive.PARALLEL,
+                        handler=lambda _ctx: (seen.append("p_two") or {"ok": True}),
+                    ),
+                    WorkflowStep(
+                        step_id="join_after",
+                        primitive=OrchestrationPrimitive.JOIN,
+                        handler=lambda ctx: {"joined": bool(ctx.get("step_p_one") and ctx.get("step_p_two"))},
+                    ),
+                    WorkflowStep(
+                        step_id="repair_step",
+                        primitive=OrchestrationPrimitive.SEQUENCE,
+                        handler=lambda _ctx: {"status": "FAILED", "failure_kind": "SCHEMA", "error": "missing field"},
+                        repair_handler=lambda _ctx, _rep: {"fixed": True},
+                    ),
+                ]
+                report = engine.execute_plan(steps)
+                skip_res = report.step_results.get("skip_branch")
+                join_res = report.step_results.get("join_after")
+                rep_res = report.step_results.get("repair_step")
+                if report.final_status != WorkflowStatus.COMPLETED:
+                    gaps.append(f"WorkflowExecutionEngine DAG audit failed: status={report.final_status}")
+                if (
+                    skip_res is None
+                    or str(skip_res.status).upper() != "SKIPPED"
+                    or set(seen) != {"p_one", "p_two"}
+                    or join_res is None
+                    or not (join_res.output or {}).get("joined")
+                    or rep_res is None
+                    or not (rep_res.output or {}).get("fixed")
+                ):
+                    gaps.append("WorkflowExecutionEngine failed BRANCH predicate skip, PARALLEL execution, JOIN, or FeedbackController repair")
+                _ = FeedbackController(default_budget=RecoveryBudget())
 
     except Exception as exc:
         gaps.append(f"Pillar 2 state machine invariant check failed with error: {exc}")
@@ -446,7 +505,10 @@ def audit_pillar_6_provider_resilience_and_sla_hierarchy(repo_root: Path) -> dic
         if mp.is_file():
             checked_surfaces += 1
             try:
-                ast.parse(mp.read_text(encoding="utf-8"), filename=str(mp))
+                src_text = mp.read_text(encoding="utf-8")
+                ast.parse(src_text, filename=str(mp))
+                if mod_rel == "agents/live_preflight.py" and 'DEFAULT_LIVE_PROVIDERS: tuple[str, ...] = ("ide_cli",)' not in src_text:
+                    gaps.append("agents/live_preflight.py DEFAULT_LIVE_PROVIDERS must default exclusively to ('ide_cli',)")
                 behavioral_probes_passed += 1
             except SyntaxError as exc:
                 gaps.append(f"{mod_rel} failed AST parse: {exc}")

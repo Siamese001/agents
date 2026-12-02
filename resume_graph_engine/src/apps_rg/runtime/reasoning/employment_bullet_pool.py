@@ -144,6 +144,18 @@ def is_employment_bullet_lane(section_lane: str) -> bool:
     return str(section_lane or "").strip().lower() in EMPLOYMENT_BULLET_LANES
 
 
+def self_consistency_path_override() -> int | None:
+    """Explicit operator override for self-consistency sample path count."""
+
+    raw = get_runtime_env_str("APPS_RG_SELF_CONSISTENCY_PATHS", "").strip()
+    if not raw:
+        return None
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        return None
+
+
 def self_consistency_path_cap() -> int | None:
     """Optional operator ceiling across every provider self-consistency lane."""
 
@@ -161,7 +173,45 @@ def _apply_self_consistency_path_cap(requested: int) -> int:
     return min(requested, cap) if cap is not None else requested
 
 
-def sc_path_count_for_lane(section_lane: str) -> int:
+def ide_cli_frozen_single_draft_active(
+    *,
+    frozen_allocation_materialized: bool | None = None,
+) -> bool:
+    """Return True when keyless ide_cli generation should run single-draft passthrough.
+
+    Activates when `uses_ide_cli_generation()` is True, a frozen whole-resume graph
+    allocation binds slot contracts (either explicitly flagged or via
+    `APPS_RG_RESUME_GRAPH_ALLOCATION_PLAN`), and the caller did not explicitly pin
+    `APPS_RG_SELF_CONSISTENCY_PATHS`.
+    """
+    if self_consistency_path_override() is not None:
+        return False
+    from apps_rg.runtime.c0.allocation.contracts_and_validation import ALLOCATION_PLAN_ENV
+
+    frozen = (
+        bool(frozen_allocation_materialized)
+        if frozen_allocation_materialized is not None
+        else bool(str(get_runtime_env_str(ALLOCATION_PLAN_ENV, "") or "").strip())
+    )
+    if not frozen:
+        return False
+    from apps_rg.runtime.providers.ide_cli_generation import uses_ide_cli_generation
+
+    return uses_ide_cli_generation()
+
+
+def sc_path_count_for_lane(
+    section_lane: str,
+    *,
+    frozen_allocation_materialized: bool | None = None,
+) -> int:
+    override = self_consistency_path_override()
+    if override is not None:
+        return _apply_self_consistency_path_cap(override)
+    if ide_cli_frozen_single_draft_active(
+        frozen_allocation_materialized=frozen_allocation_materialized
+    ):
+        return 1
     lane = str(section_lane or "").strip().lower()
     if lane in SC_PATH_COUNT_BY_LANE:
         requested = SC_PATH_COUNT_BY_LANE[lane]
@@ -188,7 +238,18 @@ def adaptive_sc_enabled_for_lane(section_lane: str) -> bool:
     return lane in ADAPTIVE_EMPLOYMENT_BULLET_LANES
 
 
-def max_sc_path_count_for_lane(section_lane: str) -> int:
+def max_sc_path_count_for_lane(
+    section_lane: str,
+    *,
+    frozen_allocation_materialized: bool | None = None,
+) -> int:
+    override = self_consistency_path_override()
+    if override is not None:
+        return _apply_self_consistency_path_cap(override)
+    if ide_cli_frozen_single_draft_active(
+        frozen_allocation_materialized=frozen_allocation_materialized
+    ):
+        return 1
     lane = str(section_lane or "").strip().lower()
     if lane in MAX_SC_PATH_COUNT_BY_LANE:
         requested = MAX_SC_PATH_COUNT_BY_LANE[lane]
@@ -243,9 +304,35 @@ def build_employment_targeting_context(
     """JD + briefing + skills proof metadata for Claude selection (targeting only, not proof)."""
     from apps_rg.runtime.reasoning.bullet_fact_entailment import build_slot_entailment_corpus
 
+    from apps_rg.runtime.c0.allocation.contracts_and_validation import ALLOCATION_PLAN_ENV
+
     pp = runtime_payload.get("proof_pool_metadata") or {}
+    sfp = runtime_payload.get("selected_fact_plan") or {}
     lane = str(section_lane or "").strip().lower()
     allowed_fact_ids = [str(x) for x in (runtime_payload.get("allowed_fact_ids") or []) if str(x).strip()]
+    frozen_materialized = bool(
+        pp.get("frozen_allocation_materialized")
+        or (isinstance(sfp, dict) and sfp.get("allocation_assignments"))
+        or str(get_runtime_env_str(ALLOCATION_PLAN_ENV, "") or "").strip()
+    )
+    allocated_slot_count = 0
+    if isinstance(sfp, dict):
+        alloc_rows = [
+            row
+            for row in (sfp.get("allocation_assignments") or [])
+            if isinstance(row, dict) and str(row.get("section_id") or "").strip() in ("", lane)
+        ]
+        if alloc_rows:
+            allocated_slot_count = len(alloc_rows)
+        else:
+            slot_prefix = f"bul_{lane.removesuffix('_bullets')}_"
+            plan_slot_ids = [
+                str(f.get("fact_id") or "").strip()
+                for f in (sfp.get("facts") or [])
+                if isinstance(f, dict) and str(f.get("fact_id") or "").strip().startswith(slot_prefix)
+            ]
+            if plan_slot_ids:
+                allocated_slot_count = len(dict.fromkeys(plan_slot_ids))
     ctx: dict[str, Any] = {
         "target_title": runtime_payload.get("target_title"),
         "target_company": runtime_payload.get("target_company"),
@@ -255,18 +342,17 @@ def build_employment_targeting_context(
         "briefing_used_as_proof": False,
         "skills_graph_ref": pp.get("graph_ref") or pp.get("augmented_skills_graph_ref"),
         "proof_pool_type": pp.get("proof_pool_type"),
-        "frozen_allocation_materialized": bool(pp.get("frozen_allocation_materialized")),
-        "selection_method": (runtime_payload.get("selected_fact_plan") or {}).get("selection_method"),
-        "pool_path_count": sc_path_count_for_lane(lane),
-        "max_pool_path_count": max_sc_path_count_for_lane(lane),
+        "frozen_allocation_materialized": frozen_materialized,
+        "selection_method": sfp.get("selection_method") if isinstance(sfp, dict) else None,
+        "pool_path_count": sc_path_count_for_lane(lane, frozen_allocation_materialized=frozen_materialized),
+        "max_pool_path_count": max_sc_path_count_for_lane(lane, frozen_allocation_materialized=frozen_materialized),
         "adaptive_sc_enabled": adaptive_sc_enabled_for_lane(lane),
         "min_selection_score": min_selection_score_for_lane(lane),
-        "final_bullet_count": FINAL_BULLET_COUNT.get(lane, 0),
+        "final_bullet_count": allocated_slot_count or FINAL_BULLET_COUNT.get(lane, 0),
         "allowed_fact_ids": allowed_fact_ids,
         "selector_requires_valid_candidates": bool(allowed_fact_ids),
     }
     # W4.3 (G15/G17): per-slot numeric-entailment corpus from the C0-pool selected_fact_plan
-    sfp = runtime_payload.get("selected_fact_plan") or {}
     ctx["slot_entailment_corpus"] = build_slot_entailment_corpus(lane, sfp)
     ctx["slot_fact_anchors"] = {
         str(f.get("fact_id") or ""): dict(f.get("fact_anchor") or {})
@@ -623,6 +709,7 @@ __all__ = [
     "build_employment_targeting_context",
     "adaptive_sc_enabled_for_lane",
     "evaluate_employment_selection_quality",
+    "ide_cli_frozen_single_draft_active",
     "is_employment_bullet_lane",
     "is_employment_pool_generation",
     "max_employment_regen_rounds",
@@ -630,4 +717,6 @@ __all__ = [
     "min_selection_score_for_lane",
     "regen_extra_path_count_for_lane",
     "sc_path_count_for_lane",
+    "self_consistency_path_cap",
+    "self_consistency_path_override",
 ]

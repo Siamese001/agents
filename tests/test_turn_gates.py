@@ -311,8 +311,8 @@ Wave 1 completed cleanly!
         self.assertEqual(result["checks"]["decisive_recommendation_gate"]["status"], "FAIL")
 
     def test_post_turn_gate_rejects_responses_exceeding_300_words(self) -> None:
-        """Verify post-turn gate enforces the 450-word ceiling."""
-        overlong = " ".join(["clear"] * 460)
+        """Verify post-turn gate enforces the 500-word ceiling."""
+        overlong = " ".join(["clear"] * 520)
         result = validate_post_turn_gate(
             repo_root=ROOT,
             candidate_response=overlong,

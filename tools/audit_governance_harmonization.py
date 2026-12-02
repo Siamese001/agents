@@ -200,6 +200,10 @@ def _check_policy_and_threshold_parity(repo_root: Path) -> list[dict[str, Any]]:
                     ),
                 }
             )
+        from tools.render_automation_catalog import audit_automation_catalog
+
+        for msg in audit_automation_catalog(repo_root)["findings"]:
+            findings.append({"severity": "CRITICAL", "category": "threshold_drift", "message": msg})
     return findings
 
 
@@ -251,14 +255,20 @@ def _check_broken_script_refs(repo_root: Path) -> tuple[list[dict[str, Any]], li
 
 def _check_hooks_parity(repo_root: Path) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
-    hooks_path = repo_root / ".agents" / "hooks.json"
+    local_hooks_path = repo_root / ".agents" / "hooks.json"
+    central_hooks_path = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "hooks.json"
+    using_centralized = not local_hooks_path.is_file()
+    hooks_path = central_hooks_path if using_centralized else local_hooks_path
     dispatch_path = repo_root / "tools" / "hook_dispatch.py"
     if not hooks_path.is_file() or not dispatch_path.is_file():
         return [
             {
                 "severity": "CRITICAL",
                 "category": "hooks_parity",
-                "message": "Missing .agents/hooks.json or tools/hook_dispatch.py.",
+                "message": (
+                    "Missing hooks.json (checked .agents/hooks.json and centralized "
+                    "core-governance/hooks.json) or tools/hook_dispatch.py."
+                ),
             }
         ]
     dispatch_text = dispatch_path.read_text(encoding="utf-8", errors="ignore")
@@ -269,9 +279,28 @@ def _check_hooks_parity(repo_root: Path) -> list[dict[str, Any]]:
                 {
                     "severity": "CRITICAL",
                     "category": "hooks_parity",
-                    "message": f"Hook handler '{hook_name}' referenced in .agents/hooks.json not found in tools/hook_dispatch.py.",
+                    "message": f"Hook handler '{hook_name}' referenced in {hooks_path.name} not found in tools/hook_dispatch.py.",
                 }
             )
+    if using_centralized:
+        referenced_scripts = sorted(set(re.findall(r"(/[^\s\"']+\.py)\b", hooks_text)))
+        if not referenced_scripts:
+            findings.append(
+                {
+                    "severity": "CRITICAL",
+                    "category": "hooks_parity",
+                    "message": "Centralized core-governance/hooks.json references no Python hook scripts.",
+                }
+            )
+        for script_str in referenced_scripts:
+            if not Path(script_str).is_file():
+                findings.append(
+                    {
+                        "severity": "CRITICAL",
+                        "category": "hooks_parity",
+                        "message": f"Centralized hook script '{script_str}' referenced in core-governance/hooks.json does not exist on disk.",
+                    }
+                )
     return findings
 
 

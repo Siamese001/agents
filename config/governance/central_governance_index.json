@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0.0",
+  "generated_by": "core-governance/mcp/nine_layer_hydrator.py",
+  "mcp_tools": [
+    {
+      "name": "open_lg_workbench",
+      "server_id": "01-lg-graph-hygiene_lg_graph_hygiene_server",
+      "visibility": ["model", "app"],
+      "resource_uri": "ui://lg-workbench/app.html"
+    },
+    {
+      "name": "open_graph_hygiene_studio",
+      "server_id": "02-agent-graph-hygiene_graph_hygiene_server",
+      "visibility": ["model", "app"],
+      "resource_uri": "ui://graph-hygiene-studio/app.html"
+    },
+    {
+      "name": "open_die_workbench",
+      "server_id": "03-die-graph-hygiene_workbench_tool_schemas",
+      "visibility": ["model", "app"],
+      "resource_uri": "ui://adjudication-workbench/app.html"
+    },
+    {
+      "name": "open_die_graph_explorer",
+      "server_id": "04-die-graph-explorer_explorer_tool_schemas",
+      "visibility": ["model", "app"],
+      "resource_uri": "ui://die-graph-explorer/app.html"
+    },
+    {
+      "name": "open_eval_flywheel_studio",
+      "server_id": "eval-flywheel_flywheel_tool_schemas",
+      "visibility": ["model", "app"],
+      "resource_uri": "ui://eval-flywheel/app.html"
+    },
+    {
+      "name": "open_judge_calibration_studio",
+      "server_id": "judge-calibration_judge_calibration_server",
+      "visibility": ["model", "app"],
+      "resource_uri": "ui://judge-calibration/app.html"
+    }
+  ]
+}

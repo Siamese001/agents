@@ -329,7 +329,7 @@ class GraphSkillEmbeddingIndex:
         section_id: str | None = None,
     ) -> list[dict[str, Any]]:
         """Execute 4-modality hybrid retrieval (Dense + Learned Sparse + BM25 + ColBERT MaxSim) over the index."""
-        from apps_rg.runtime.bge_multi_head import project_text_multi_head
+        from apps_rg.runtime.bge_multi_head import encode_texts_bge_m3_multi_head
         from apps_rg.runtime.graph_skill_hybrid_retrieval import (
             bm25_rank,
             colbert_maxsim_rank,
@@ -340,19 +340,21 @@ class GraphSkillEmbeddingIndex:
         dense_rows = self.query(query_vector, k=max(k, 10000), section_id=section_id)
         if not dense_rows:
             return []
-        allowed_ids = {str(r["assertion_id"]) for r in dense_rows}
+        ordered_aids = sorted({str(r["assertion_id"]) for r in dense_rows})
+        allowed_ids = set(ordered_aids)
         assertions = {
             str(r.get("assertion_id") or ""): str(r.get("embedding_text") or "")
             for r in corpus.get("assertions") or []
             if isinstance(r, Mapping) and str(r.get("assertion_id") or "") in allowed_ids
         }
-        q_head = project_text_multi_head(query_text)
-        doc_sparse: dict[str, dict[str, float]] = {}
-        doc_colbert: dict[str, tuple[tuple[float, ...], ...]] = {}
-        for aid in sorted(allowed_ids):
-            d_head = project_text_multi_head(assertions.get(aid, aid))
-            doc_sparse[aid] = d_head.learned_sparse_weights
-            doc_colbert[aid] = d_head.colbert_vectors
+        _, batch_heads = encode_texts_bge_m3_multi_head(
+            [query_text, *(assertions.get(aid, aid) for aid in ordered_aids)],
+            batch_size=64,
+            max_colbert_tokens=16,
+        )
+        q_head = batch_heads[0]
+        doc_sparse = {aid: mh.learned_sparse_weights for aid, mh in zip(ordered_aids, batch_heads[1:])}
+        doc_colbert = {aid: tuple(tuple(v) for v in mh.colbert_vectors) for aid, mh in zip(ordered_aids, batch_heads[1:])}
 
         sparse_rows = learned_sparse_rank(q_head.learned_sparse_weights, doc_sparse)
         bm25_rows = bm25_rank(query_text, assertions)

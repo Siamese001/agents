@@ -636,9 +636,22 @@ def validate_canonical_section_plan(plan: Mapping[str, Any]) -> list[str]:
     return failures
 
 
+def _fast_copy_json_tree(value: Any) -> Any:
+    """Copy nested JSON-like containers without copy.deepcopy memo overhead."""
+    if isinstance(value, dict):
+        return {k: _fast_copy_json_tree(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_fast_copy_json_tree(v) for v in value]
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    if isinstance(value, tuple):
+        return tuple(_fast_copy_json_tree(v) for v in value)
+    return deepcopy(value)
+
+
 def finalize_canonical_section_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
     """Stamp one immutable canonical plan digest across nested receipts."""
-    out = deepcopy(dict(plan))
+    out = _fast_copy_json_tree(dict(plan))
     out["schema_version"] = CANONICAL_PLAN_SCHEMA_VERSION
     out.pop("plan_id", None)
     out.pop("plan_digest", None)

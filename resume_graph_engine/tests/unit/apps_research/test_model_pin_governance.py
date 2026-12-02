@@ -41,15 +41,16 @@ def test_provider_and_judge_profiles_are_the_only_requested_pin_sources() -> Non
     )
     assert generation.role == "company_brief_generation"
     assert generation.owner == "apps_research.company_brief"
-    assert generation.model == "gpt-5.6-terra"
+    assert generation.model == "gemini-4-neon-medium"
+    assert generation.quota_failover_model == "gemini-3.8-flash-medium"
     assert (generation.provider_key, generation.provider) == (
-        "openai_chatgpt",
-        "external_openai",
+        "agy_ide_cli",
+        "ide_cli",
     )
     assert generation.reasoning_effort == "medium"
     assert judge.role == "apps_rg_handoff_judge"
-    assert judge.model == "gemini-4-argon-high"
-    assert (judge.provider_key, judge.provider) == ("gemini_pro", "google_gemini")
+    assert judge.model == "gemini-4-carbon-medium"
+    assert (judge.provider_key, judge.provider) == ("ide_gemini_carbon", "ide_cli")
     assert judge.model == judge_profile["apps_rg_handoff_judge"]["model"]
     assert judge.reasoning_effort == "high"
     assert active_model_manifest() == (generation, judge)
@@ -67,7 +68,7 @@ def test_apps_research_rejects_claude_provider_drift(monkeypatch: pytest.MonkeyP
         return payload
 
     monkeypatch.setattr(model_pins, "_load_profile", drifted)
-    with pytest.raises(AppsResearchModelPinError, match="external_openai"):
+    with pytest.raises(AppsResearchModelPinError, match="ide_cli"):
         company_brief_generation_pin()
 
 

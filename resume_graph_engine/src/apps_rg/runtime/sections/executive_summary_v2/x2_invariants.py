@@ -4,8 +4,9 @@ from __future__ import annotations
 import re
 from typing import Any, Mapping, Sequence
 
-MIN_SENTENCES, MAX_SENTENCES = 3, 4
-MIN_CHARS, MAX_CHARS, MAX_CHARS_PER_SENTENCE, MAX_WORDS = 420, 680, 210, 110
+from apps_rg.runtime.validators import executive_summary_x2 as _shape
+MIN_SENTENCES, MAX_SENTENCES, MAX_WORDS = _shape.EXEC_SUMMARY_MIN_SENTENCES, _shape.EXEC_SUMMARY_MAX_SENTENCES, _shape.EXEC_SUMMARY_MAX_WORDS
+MIN_CHARS, MAX_CHARS, MAX_CHARS_PER_SENTENCE = _shape.EXEC_SUMMARY_MIN_CHARS, _shape.EXEC_SUMMARY_MAX_CHARS, _shape.EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE
 
 EXEC_SUMMARY_V2_CORE_GATE_IDS: tuple[str, ...] = (
     "x2_v2_non_empty_display_text", "x2_v2_sentence_band_3_to_4", "x2_v2_visual_char_band_420_to_680",

@@ -33,8 +33,19 @@ def _competencies_display_text(categories: list[dict[str, Any]]) -> str:
     lines: list[str] = []
     for row in categories or []:
         if isinstance(row, dict):
-            label = str(row.get("category") or row.get("label") or "").strip()
-            terms = ", ".join(str(t) for t in (row.get("terms") or row.get("skills") or []) if str(t).strip())
+            label = str(
+                row.get("resume_display_label")
+                or row.get("category_label")
+                or row.get("category")
+                or row.get("label")
+                or ""
+            ).strip()
+            raw_terms = row.get("terms") or row.get("skills") or []
+            terms = ", ".join(
+                t_txt
+                for t in raw_terms
+                if (t_txt := (str(t.get("text") or t.get("term") or "").strip() if isinstance(t, dict) else str(t).strip()))
+            )
             lines.append(f"{label}: {terms}".strip(": "))
     return "\n".join(lines)
 
@@ -42,6 +53,7 @@ def _competencies_display_text(categories: list[dict[str, Any]]) -> str:
 def run_competencies_judges(
     *,
     competency_categories: list[dict[str, Any]] | None = None,
+    competencies: list[dict[str, Any]] | None = None,
     candidate_output: dict[str, Any] | None = None,
     claim_ledger: list[dict[str, Any]] | None = None,
     judge_keys: list[str] | None = None,
@@ -53,9 +65,18 @@ def run_competencies_judges(
     resume_display_text: str = "",
     **_extra: Any,
 ) -> list[JudgeOutput]:
-    cats = list(competency_categories or (candidate_output or {}).get("competency_categories") or [])
-    display = resume_display_text or str((candidate_output or {}).get("resume_display_text") or "") or _competencies_display_text(cats)
-    cand = dict(candidate_output or {"competency_categories": cats, "resume_display_text": display})
+    cand_in = dict(candidate_output) if isinstance(candidate_output, dict) else {}
+    cats = list(
+        competency_categories
+        or competencies
+        or cand_in.get("competency_categories")
+        or cand_in.get("competencies")
+        or []
+    )
+    display = resume_display_text or str(cand_in.get("resume_display_text") or "") or _competencies_display_text(cats)
+    cand = dict(cand_in)
+    cand["competency_categories"] = cats
+    cand["resume_display_text"] = display
     packet_path = (artifact_base / "competencies_judge_packet.json") if artifact_base else None
     outputs = run_policy_section_judges(
         "competencies",

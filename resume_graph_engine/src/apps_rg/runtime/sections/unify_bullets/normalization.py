@@ -10,6 +10,9 @@ from apps_rg.runtime.validators.fact_id_typo_repair import (
     repair_fact_id_against_allowlist,
     repair_unify_bullet_surface_id,
 )
+from apps_rg.runtime.sections.unify_role_episode_evidence import (
+    active_unify_bullet_slot_ids,
+)
 from apps_rg.runtime.validators.unify_bullets_x2 import UNIFY_BULLET_IDS
 from .lane_constants import BULLET_ID_ALIASES, extract_unify_employment
 
@@ -106,18 +109,68 @@ def _unify_slot_bound_source_scope(
     return scopes
 
 
+_NON_FACT_GRAPH_ID_PREFIXES: tuple[str, ...] = (
+    "metric_",
+    "reb_",
+    "skill_",
+    "employment_",
+)
+
+
+def is_non_fact_graph_id(token: str) -> bool:
+    """Return True for graph provenance IDs that belong in change_log, not source_fact_ids."""
+    cleaned = str(token or "").strip()
+    return any(cleaned.startswith(prefix) for prefix in _NON_FACT_GRAPH_ID_PREFIXES)
+
+
+def partition_non_fact_graph_ids(
+    source_fact_ids: list[str],
+) -> tuple[list[str], list[str], list[str], list[str]]:
+    """Split source_fact_ids into (fact_ids, metric_ids, skill_ids, bundle_ids)."""
+    fact_ids: list[str] = []
+    metric_ids: list[str] = []
+    skill_ids: list[str] = []
+    bundle_ids: list[str] = []
+    for raw in source_fact_ids:
+        token = str(raw or "").strip()
+        if not token:
+            continue
+        if token.startswith("metric_"):
+            if token not in metric_ids:
+                metric_ids.append(token)
+        elif token.startswith("skill_"):
+            if token not in skill_ids:
+                skill_ids.append(token)
+        elif token.startswith("reb_"):
+            if token not in bundle_ids:
+                bundle_ids.append(token)
+        elif token.startswith("employment_"):
+            continue
+        else:
+            if token not in fact_ids:
+                fact_ids.append(token)
+    return fact_ids, metric_ids, skill_ids, bundle_ids
+
+
 def _clamp_unify_sources_to_slot(
     source_fact_ids: list[str],
     *,
     bullet_id: str,
     scope_by_slot: dict[str, set[str]],
 ) -> tuple[list[str], list[str]]:
+    fact_only, metric_ids, skill_ids, bundle_ids = partition_non_fact_graph_ids(source_fact_ids)
+    non_fact_dropped = [*metric_ids, *skill_ids, *bundle_ids]
     scope = scope_by_slot.get(bullet_id)
     if not scope:
-        return list(dict.fromkeys(source_fact_ids)), []
+        kept_unscoped = list(dict.fromkeys(fact_only))
+        if bullet_id and bullet_id not in kept_unscoped and not any(
+            str(s).split("_metric_", 1)[0] == bullet_id for s in kept_unscoped
+        ):
+            kept_unscoped.insert(0, bullet_id)
+        return kept_unscoped, list(dict.fromkeys(non_fact_dropped))
     kept: list[str] = []
-    dropped: list[str] = []
-    for source_id in source_fact_ids:
+    dropped: list[str] = list(non_fact_dropped)
+    for source_id in fact_only:
         base_id = str(source_id).split("_metric_", 1)[0]
         if source_id in scope or base_id == bullet_id:
             if source_id not in kept:
@@ -140,11 +193,13 @@ def _normalize_unify_claim_ledger(
         return
     for entry in led:
         if isinstance(entry, dict):
-            entry["source_fact_ids"] = _normalize_unify_source_fact_id_list(
+            normalized = _normalize_unify_source_fact_id_list(
                 entry.get("source_fact_ids"),
                 remap=remap,
                 allowed=allowed,
             )
+            fact_only, _, _, _ = partition_non_fact_graph_ids(normalized)
+            entry["source_fact_ids"] = fact_only
 
 
 _UNIFY_ARCHIVE_PARAPHRASE_REPAIRS: dict[str, str] = {

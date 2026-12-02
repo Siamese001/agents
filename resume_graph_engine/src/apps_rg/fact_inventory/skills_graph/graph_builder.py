@@ -388,6 +388,38 @@ def _ensure_fact_node(
         "updated_at": ts,
     }
 
+_SYNTHESIZED_ROLE_PILLAR_HINTS: dict[str, tuple[str, ...]] = {
+    "DATA_ANALYTICS_LEADERSHIP": (
+        "pillar_cloud_data_aws",
+        "pillar_agentic_ai_platforms",
+        "pillar_enterprise_portfolio_governance",
+        "pillar_regulatory_governance",
+        "pillar_executive_leadership",
+    ),
+    "HEALTHCARE_PAYER_DATA_AI": (
+        "pillar_agentic_ai_platforms",
+        "pillar_regulatory_governance",
+        "pillar_actuarial_foundation",
+        "pillar_cloud_data_aws",
+        "pillar_enterprise_risk_controls",
+    ),
+    "PE_OPERATING_PARTNER_TRANSFORMATION": (
+        "pillar_executive_leadership",
+        "pillar_agentic_ai_platforms",
+        "pillar_strategic_finance_saas",
+        "pillar_revenue_commercialization",
+        "pillar_cloud_data_aws",
+    ),
+}
+
+_DEFAULT_PROJECTION_PILLAR_HINTS: tuple[str, ...] = (
+    "pillar_agentic_ai_platforms",
+    "pillar_cloud_data_aws",
+    "pillar_regulatory_governance",
+    "pillar_executive_leadership",
+)
+
+
 def _resolve_projection_pillar_hints(
     role_family_key: str,
     *,
@@ -397,10 +429,15 @@ def _resolve_projection_pillar_hints(
     projection_to_taxonomy = {v: k for k, v in TAXONOMY_TO_PROJECTION_ROLE.items()}
     tax_id = projection_to_taxonomy.get(role_family_key, role_family_key)
     for row in taxonomy.get("role_families") or []:
-        if isinstance(row, dict) and str(row.get("id") or "") == tax_id:
+        if isinstance(row, dict) and str(row.get("id") or "") in (role_family_key, tax_id):
             raw = row.get("proposed_pillar_ids") or []
-            return tuple(str(p).strip() for p in raw if str(p).strip())
-    return ()
+            resolved = tuple(str(p).strip() for p in raw if str(p).strip())
+            if resolved:
+                return resolved
+    return _SYNTHESIZED_ROLE_PILLAR_HINTS.get(
+        role_family_key,
+        _SYNTHESIZED_ROLE_PILLAR_HINTS.get(tax_id, _DEFAULT_PROJECTION_PILLAR_HINTS),
+    )
 
 
 def process_edge_section_eligibility(

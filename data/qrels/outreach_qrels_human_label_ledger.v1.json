@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0.0",
+  "project_id": "agents-outreach",
+  "corpus_digest": "cdde98918e70d146e1295a4e2e8f4fe6754c88fb7e154d9e313a65b5c826f40f",
+  "target_human_queries": 50,
+  "target_human_passage_labels": 200,
+  "total_human_queries": 0,
+  "total_human_passage_labels": 0,
+  "remaining_queries_to_collect": 50,
+  "remaining_passage_labels_to_collect": 200,
+  "human_graded_queries": [],
+  "frozen_blind_grader_module": "apps_eval/qrels/qrels_blind_grader.py",
+  "frozen_blind_grader_sha256": "7d1e48195843e98e007f19d41da6284aa1336b35b062face827507d955014fea"
+}

@@ -307,16 +307,38 @@ class GovernedResearchRun(GovernedAppRunner):
             float(core.support_coverage or 0.0),
             max((getattr(item, "confidence", 0.0) for item in evidence_items), default=0.0),
         )
+        hop_terminal_error = str(hop_payload.get("terminal_error") or "").strip()
+        effective_grounded = bool(
+            getattr(core, "grounded", False)
+            and not hop_terminal_error
+            and (int(getattr(core, "c0_raw_count", 0) or 0) > 0 or bool(evidence_items))
+        )
+        effective_support = (
+            0.0
+            if not effective_grounded and int(getattr(core, "c0_raw_count", 0) or 0) == 0
+            else float(getattr(core, "support_coverage", 0.0) or 0.0)
+        )
+        effective_confidence = float(confidence_score) if (effective_grounded or evidence_items) else 0.0
+        effective_disposition = "proceed" if (effective_grounded and core.disposition == "proceed") else "abstain"
+        effective_gate_disp = (
+            core.gate_disposition
+            if effective_grounded
+            else (core.gate_disposition if "abstain" in core.gate_disposition else "abstain_ungrounded_research")
+        )
         company_brief_text = _company_brief_text_from_fec(fec_ctx)
         record = build_app_record(
             GovernedE2ERunRecord, core,
             aliases={"topic": "query"},
+            grounded=effective_grounded,
+            support_coverage=effective_support,
+            disposition=effective_disposition,
+            gate_disposition=effective_gate_disp,
             hop_checkpoints=hop_payload["checkpoints"],
-            hop_terminal_error=hop_payload["terminal_error"],
+            hop_terminal_error=hop_terminal_error,
             research_depth_profile=fec_ctx.get("research_depth_profile"),
             fec_run_context=fec_ctx,
             evidence_items=evidence_items,
-            confidence_score=confidence_score,
+            confidence_score=effective_confidence,
             company_brief_text=company_brief_text,
         )
 

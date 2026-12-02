@@ -8,10 +8,13 @@ description: Judge profile for company brief evaluation
 # Executable model-backed judge used only for the governed apps_rg targeting
 # handoff. The generic W9 gateway below remains PROFILE_ONLY.
 apps_rg_handoff_judge:
-  provider_key: gemini_pro
-  provider: google_gemini
-  model: gemini-4-argon-high
+  provider_key: ide_gemini_carbon
+  provider: ide_cli
+  model: gemini-4-carbon-medium
+  quota_failover_model: gemini-3.8-flash-high
   reasoning_effort: high
+  transport: ide_cli
+  cli_env_var: AGY_CLI_BIN
   owner: apps_research.apps_rg_handoff
   review_after: "2026-11-07"
   receipt_identity_source: observed_provider_response

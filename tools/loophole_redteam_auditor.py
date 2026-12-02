@@ -75,6 +75,12 @@ ALL_LOOPHOLE_IDS: tuple[str, ...] = (
     "LH-10",
     "LH-11",
     "LH-12",
+    "LH-13",
+    "LH-14",
+    "LH-15",
+    "LH-16",
+    "LH-17",
+    "LH-18",
 )
 
 _SIMULATED_ADAPTER_LITERALS: frozenset[str] = frozenset(
@@ -378,7 +384,31 @@ def scan_r1_mock_and_canned_fallbacks(repo_root: Path) -> list[LoopholeFinding]:
             continue
 
         for node in ast.walk(tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if isinstance(node, ast.ClassDef) and re.match(r"^(?:Mock|Fake|Stub|Dummy)[A-Z][A-Za-z0-9_]*$", node.name):
+                findings.append(
+                    LoopholeFinding(
+                        "R1",
+                        "LH-01",
+                        "PROD_TEST_DOUBLE_CLASS",
+                        "CRITICAL",
+                        rel,
+                        node.lineno,
+                        f"Production module defines test-double class '{node.name}'; quarantine under tests/.",
+                    )
+                )
+            elif isinstance(node, ast.FunctionDef) and node.name in ("_default_grounded_touches", "_default_canned_touches"):
+                findings.append(
+                    LoopholeFinding(
+                        "R1",
+                        "LH-01",
+                        "PROD_CANNED_DOMAIN_FALLBACK",
+                        "CRITICAL",
+                        rel,
+                        node.lineno,
+                        f"Production module defines canned domain fallback '{node.name}'.",
+                    )
+                )
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
                 low = node.value.strip().lower()
                 if low in _SIMULATED_ADAPTER_LITERALS:
                     findings.append(
@@ -409,6 +439,78 @@ def scan_r1_mock_and_canned_fallbacks(repo_root: Path) -> list[LoopholeFinding]:
                                     f"Production code inspects mock attribute '{attr_arg.value}' via hasattr().",
                                 )
                             )
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if (
+                    any(isinstance(t, ast.Name) and t.id == "IS_STUB" for t in targets)
+                    and isinstance(node.value, ast.Constant)
+                    and node.value.value is True
+                ):
+                    findings.append(
+                        LoopholeFinding(
+                            "R1",
+                            "LH-13",
+                            "PROD_IS_STUB_MARKER",
+                            "CRITICAL",
+                            rel,
+                            node.lineno,
+                            "Production module sets `IS_STUB = True` (retired stub marker).",
+                        )
+                    )
+
+        # LH-13: Retired shadow gateway/service coordinators echoing inputs without live orchestration
+        if rel.startswith("agents/gateway/") or rel.startswith("agents/orchestration/services/"):
+            findings.append(
+                LoopholeFinding(
+                    "R1",
+                    "LH-13",
+                    "RETIRED_SHADOW_COORDINATOR_PRESENT",
+                    "HIGH",
+                    rel,
+                    1,
+                    f"Retired shadow stub/coordinator path remains in production tree: {rel}.",
+                )
+            )
+
+        # LH-16: Static targeting brief sidecar forging OBSERVED_PROVIDER_RESPONSE or X2 PASS receipt
+        if ("bridge" in rel or "boundary_policy" in rel) and (
+            "AUTHORED_STATIC_ASSET" in _src
+            or "CANONICAL_FIXTURE" in _src
+            or "_build_canonical_sidecar" in _src
+            or "build_static_asset_sidecar" in _src
+        ):
+            for idx, ln in enumerate(_lines, 1):
+                if "OBSERVED_PROVIDER_RESPONSE" in ln and "handoff_persistence" in _src:
+                    findings.append(
+                        LoopholeFinding(
+                            "R1",
+                            "LH-16",
+                            "FORGED_STATIC_ASSET_SIDECAR",
+                            "CRITICAL",
+                            rel,
+                            idx,
+                            "Static brief sidecar forges OBSERVED_PROVIDER_RESPONSE for canonical fixtures.",
+                        )
+                    )
+                    break
+            for fn in ast.walk(tree):
+                if isinstance(fn, ast.FunctionDef) and fn.name in (
+                    "_build_canonical_sidecar",
+                    "build_static_asset_sidecar",
+                ):
+                    fn_src = ast.get_source_segment(_src, fn) or ""
+                    if "OBSERVED_PROVIDER_RESPONSE" in fn_src or '"x2_judge_receipt": {"status": "PASS"}' in fn_src:
+                        findings.append(
+                            LoopholeFinding(
+                                "R1",
+                                "LH-16",
+                                "FORGED_STATIC_ASSET_X2_RECEIPT",
+                                "CRITICAL",
+                                rel,
+                                fn.lineno,
+                                f"{fn.name} simulates OBSERVED_PROVIDER_RESPONSE or X2 judge PASS on a static asset.",
+                            )
+                        )
     return findings
 
 
@@ -841,6 +943,119 @@ def scan_r4_agent_prompt_and_gate_bypasses(repo_root: Path) -> list[LoopholeFind
                 )
             )
 
+    # 6. LH-14: Fake API-key length check or argon HTTP-200 key screen bypass
+    for rel_pref in (
+        "infrastructure/live_execution.py",
+        "agents/live_preflight.py",
+        "apps_research/integrations/apps_rg_handoff.py",
+        "apps_research/engines/company_brief_engine.py",
+    ):
+        pp = root / rel_pref
+        if not pp.is_file():
+            continue
+        psrc, plines, _ptree, _perr = _safe_parse_ast(pp)
+        for idx, ln in enumerate(plines, 1):
+            if ("len(" in ln and "key" in ln.lower() and ("< 10" in ln or ">= 10" in ln)) or (
+                '"argon"' in ln.lower() and ("api.openai.com" in psrc or "skip" in ln.lower() or "bypass" in ln.lower())
+            ):
+                findings.append(
+                    LoopholeFinding(
+                        "R4",
+                        "LH-14",
+                        "FAKE_KEY_LEN_OR_ARGON_BYPASS",
+                        "CRITICAL",
+                        rel_pref,
+                        idx,
+                        "Preflight or research transport uses key-length heuristic or argon bypass instead of genuine keyless IDE CLI check.",
+                    )
+                )
+
+    # 7. LH-15: WorkflowExecutionEngine ignores PARALLEL, BRANCH, or predicate
+    eng = root / "agents" / "orchestration" / "engine.py"
+    if eng.is_file():
+        esrc, _elines, etree, _eerr = _safe_parse_ast(eng)
+        if etree is not None:
+            for cls_node in ast.walk(etree):
+                if isinstance(cls_node, ast.ClassDef) and cls_node.name == "WorkflowExecutionEngine":
+                    cls_seg = ast.get_source_segment(esrc, cls_node) or ""
+                    missing_prims = [
+                        tok
+                        for tok in ("OrchestrationPrimitive.PARALLEL", "OrchestrationPrimitive.BRANCH", ".predicate")
+                        if tok not in cls_seg
+                    ]
+                    if missing_prims:
+                        findings.append(
+                            LoopholeFinding(
+                                "R4",
+                                "LH-15",
+                                "UNIMPLEMENTED_DAG_ORCHESTRATION_PRIMITIVES",
+                                "CRITICAL",
+                                "agents/orchestration/engine.py",
+                                cls_node.lineno,
+                                f"WorkflowExecutionEngine omits real DAG primitives: {', '.join(missing_prims)}.",
+                            )
+                        )
+
+    # 8. LH-17: Unverified hermetic fallback returning is_blocked=False
+    for rel_herm in (
+        "outreach_engine/src/apps_lic/integrations/research_bridge_pkg/persistence.py",
+        "resume_graph_engine/src/apps_rg/integrations/apps_research_bridge.py",
+    ):
+        hp = root / rel_herm
+        if not hp.is_file():
+            continue
+        _hsrc, _hlines, htree, _herr = _safe_parse_ast(hp)
+        if htree is None:
+            continue
+        for fn in ast.walk(htree):
+            if isinstance(fn, ast.FunctionDef) and fn.name == "build_hermetic_fallback_result":
+                for sub in ast.walk(fn):
+                    if isinstance(sub, ast.Call):
+                        for kw in sub.keywords:
+                            if (
+                                kw.arg == "is_blocked"
+                                and isinstance(kw.value, ast.Constant)
+                                and kw.value.value is False
+                            ):
+                                findings.append(
+                                    LoopholeFinding(
+                                        "R4",
+                                        "LH-17",
+                                        "UNVERIFIED_HERMETIC_FALLBACK_NOT_BLOCKED",
+                                        "CRITICAL",
+                                        rel_herm,
+                                        sub.lineno,
+                                        "build_hermetic_fallback_result sets is_blocked=False on unverified fallback.",
+                                    )
+                                )
+
+    # 9. LH-18: agents e2e --research-status defaulting to disabled
+    cli_helpers = root / "agents" / "_cli_helpers.py"
+    if cli_helpers.is_file():
+        csrc, clines, ctree, _cerr = _safe_parse_ast(cli_helpers)
+        if ctree is not None:
+            for call in ast.walk(ctree):
+                if isinstance(call, ast.Call):
+                    has_res_flag = any(
+                        isinstance(a, ast.Constant) and a.value == "--research-status"
+                        for a in call.args
+                    )
+                    if has_res_flag and any(
+                        kw.arg == "default" and isinstance(kw.value, ast.Constant) and kw.value.value == "disabled"
+                        for kw in call.keywords
+                    ):
+                        findings.append(
+                            LoopholeFinding(
+                                "R4",
+                                "LH-18",
+                                "E2E_DEFAULT_RESEARCH_DISABLED",
+                                "HIGH",
+                                "agents/_cli_helpers.py",
+                                call.lineno,
+                                "agents e2e --research-status defaults to 'disabled' instead of 'enabled'.",
+                            )
+                        )
+
     return findings
 
 
@@ -1002,6 +1217,53 @@ def _materialize_planted_loopholes_sandbox(base: Path) -> None:
         "        except Exception:  # guardian: bad-unregistered-tag\n"
         "            return False\n",
     )
+    # LH-13: Production IS_STUB = True marker & retired shadow coordinator
+    _write_sandbox_file(
+        base,
+        "apps_research/engines/judges/fake_judge.py",
+        "class FakeJudge:\n    IS_STUB = True\n",
+    )
+    # LH-14: Fake key length heuristic + argon bypass in live_execution.py
+    _write_sandbox_file(
+        base,
+        "infrastructure/live_execution.py",
+        'def check_key(api_key, model_pin):\n'
+        '    if model_pin == "argon":\n'
+        '        return "api.openai.com/v1/models" + " bypass"\n'
+        '    return len(api_key.strip()) >= 10\n',
+    )
+    # LH-15: WorkflowExecutionEngine ignoring PARALLEL/BRANCH/predicate
+    _write_sandbox_file(
+        base,
+        "agents/orchestration/engine.py",
+        "class WorkflowExecutionEngine:\n"
+        "    def execute_plan(self, steps):\n"
+        "        for step in steps:\n"
+        "            step.handler({})\n",
+    )
+    # LH-16: Static targeting brief sidecar forging OBSERVED_PROVIDER_RESPONSE / X2 PASS
+    _write_sandbox_file(
+        base,
+        "outreach_engine/src/apps_lic/integrations/boundary_policy_pkg/briefs.py",
+        'def _build_canonical_sidecar():\n'
+        '    return {"generation_model_observation_status": "OBSERVED_PROVIDER_RESPONSE", "x2_judge_receipt": {"status": "PASS"}}\n',
+    )
+    # LH-17: Unverified hermetic fallback setting is_blocked=False
+    _write_sandbox_file(
+        base,
+        "outreach_engine/src/apps_lic/integrations/research_bridge_pkg/persistence.py",
+        "def ResearchResult(**kw):\n"
+        "    return kw\n"
+        "def build_hermetic_fallback_result():\n"
+        "    return ResearchResult(is_blocked=False, is_verified=False)\n",
+    )
+    # LH-18: agents e2e --research-status defaulting to disabled
+    _write_sandbox_file(
+        base,
+        "agents/_cli_helpers.py",
+        "def add_flags(p):\n"
+        '    p.add_argument("--research-status", default="disabled")\n',
+    )
 
 
 def _materialize_clean_control_sandbox(base: Path) -> None:
@@ -1019,7 +1281,20 @@ def _materialize_clean_control_sandbox(base: Path) -> None:
     )
     _write_sandbox_file(
         base,
-        "agents/gateway/model_gateway.py",
+        "agents/orchestration/engine.py",
+        "class WorkflowExecutionEngine:\n"
+        "    def execute_plan(self, steps):\n"
+        "        _ = (OrchestrationPrimitive.PARALLEL, OrchestrationPrimitive.BRANCH, [s.predicate for s in steps])\n",
+    )
+    _write_sandbox_file(
+        base,
+        "agents/_cli_helpers.py",
+        "def add_flags(p):\n"
+        '    p.add_argument("--research-status", default="enabled")\n',
+    )
+    _write_sandbox_file(
+        base,
+        "agents/runtime_adapter.py",
         "def execute(adapter, req):\n"
         "    if adapter is None:\n"
         "        raise RuntimeError('No adapter registered')\n"

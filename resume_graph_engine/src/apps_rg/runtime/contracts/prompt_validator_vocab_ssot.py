@@ -15,20 +15,176 @@ import re
 # Headline shared vocabulary (headline_pa, ExecutiveVoiceRepairAgent, headline_x2)
 # ---------------------------------------------------------------------------
 
-APPROVED_HEADLINE_SENIORITY_PREFIXES: tuple[str, ...] = (
-    "SVP Engineering",
-    "SVP Enterprise Architecture",
-    "SVP AI Strategy",
-    "SVP IT Strategy",
-    "SVP Agentic Transformation",
-    "SVP Transformation",
-    "SVP Enterprise AI",
-    "SVP Technology Strategy",
-    "SVP Agentic AI Platforms",
-    "Partner",
-    "Executive Director",
-    "Managing Director",
+APPROVED_HEADLINE_VALUE_PROP_ANCHORS: tuple[str, ...] = (
+    "Enterprise AI Transformation Leader",
+    "Regulated Agentic AI Architect",
+    "Production AI Platform Leader",
+    "Enterprise AI & Risk Executive",
+    "Agentic AI Systems Leader",
+    "Enterprise AI Platform Leader",
+    "AI Partner Ecosystem Leader",
+    "Applied AI Platform Leader",
+    "Cloud Data Platform Architect",
 )
+
+# Backward-compatible symbol alias pointing to capability-first value-proposition anchors.
+APPROVED_HEADLINE_SENIORITY_PREFIXES: tuple[str, ...] = APPROVED_HEADLINE_VALUE_PROP_ANCHORS
+
+# Reject unverified/inflated corporate job titles in Segment 1 (the headline expresses
+# what the candidate brings to the table, never an unheld employer or target job title).
+INFLATED_HEADLINE_JOB_TITLE_RE: re.Pattern[str] = re.compile(
+    r"^\s*(?:"
+    r"svp\b|"
+    r"senior\s+vice\s+president\b|"
+    r"evp\b|"
+    r"executive\s+vice\s+president\b|"
+    r"vp\b|"
+    r"vice\s+president\b|"
+    r"chief\s+[a-z]+\s+officer\b|"
+    r"(?:cto|cio|caio|cdo|ciso|ceo|coo|cfo)\b|"
+    r"managing\s+director\b|"
+    r"executive\s+director\b|"
+    r"senior\s+partner\b|"
+    r"partner\b|"
+    r"principal\s+director\b|"
+    r"head\s+of\b"
+    r")",
+    re.IGNORECASE,
+)
+
+_HEADLINE_SEGMENT1_NARROWING_LABELS: tuple[str, ...] = (
+    "it strategy",
+    "data modernization",
+    "cloud transformation",
+    "digital transformation",
+    "innovation leadership",
+    "technology strategy",
+    "technology innovation",
+    "it transformation",
+    "it modernization",
+    "ai lifecycle standardization",
+    "lakehouse microservices",
+    "annual contract value",
+    "cloud and ai vendors",
+    "data & analytics modernization",
+    "technology strategy & innovation",
+    "cloud & partner ecosystems",
+)
+
+_HEADLINE_SEGMENT1_BANNED_FILLERS_RE: re.Pattern[str] = re.compile(
+    r"(?:\bvisionary\b|\bthought\s+leader\b|\binnovation\s+leadership\b|\bdigital\s+transformation\b|"
+    r"\bstrategic\s+leader\b|\bai\s+evangelist\b|\btechnology\s+evangelist\b)",
+    re.IGNORECASE,
+)
+
+_HEADLINE_SEGMENT1_DOMAIN_TOKENS: frozenset[str] = frozenset({
+    "ai",
+    "ml",
+    "llm",
+    "llmops",
+    "agentic",
+    "agent",
+    "platform",
+    "platforms",
+    "architecture",
+    "architect",
+    "governance",
+    "governed",
+    "regulated",
+    "regulatory",
+    "enterprise",
+    "cloud",
+    "data",
+    "risk",
+    "systems",
+    "infrastructure",
+    "runtime",
+    "analytics",
+    "partner",
+    "partners",
+    "ecosystem",
+    "ecosystems",
+    "product",
+    "productization",
+    "commercialization",
+    "transformation",
+    "insurance",
+    "financial",
+    "applied",
+    "production",
+    "distributed",
+    "delivery",
+    "operating",
+    "strategy",
+    "advisory",
+    "portfolio",
+    "modernization",
+})
+
+_HEADLINE_SEGMENT1_POSTURE_TOKENS: frozenset[str] = frozenset({
+    "leader",
+    "leadership",
+    "architect",
+    "architecture",
+    "executive",
+    "builder",
+    "strategist",
+    "operator",
+    "platforms",
+    "platform",
+    "systems",
+    "governance",
+    "transformation",
+    "delivery",
+    "commercialization",
+    "ecosystems",
+    "ecosystem",
+    "infrastructure",
+    "advisory",
+    "advisor",
+})
+
+
+def validate_headline_value_prop_segment1(segment1: str) -> tuple[bool, str | None]:
+    """Validate Segment 1 as a capability-first executive value proposition (zero inflated job titles)."""
+    seg = (segment1 or "").strip()
+    if not seg:
+        return False, "first segment is empty"
+    words = [w for w in seg.split() if w.strip()]
+    if len(words) < 2 or len(words) > 5:
+        return (
+            False,
+            f"first segment must be 2 to 5 words expressing executive capability/value proposition (got {len(words)} words: {seg!r})",
+        )
+    if re.search(r"[\d$%]", seg):
+        return False, f"first segment must not contain digits or metrics (got {seg!r})"
+    if INFLATED_HEADLINE_JOB_TITLE_RE.search(seg):
+        return (
+            False,
+            f"first segment must lead with executive capabilities/value proposition, not an unverified/inflated corporate job title (got {seg!r})",
+        )
+    seg_low = seg.lower()
+    scrubbed = seg_low.replace("cloud data modernization", "cloud data platforms")
+    narrow_hits = [lbl for lbl in _HEADLINE_SEGMENT1_NARROWING_LABELS if lbl in scrubbed]
+    if narrow_hits:
+        return (
+            False,
+            f"first segment contains narrowing IT label(s) {narrow_hits} (got {seg!r})",
+        )
+    if _HEADLINE_SEGMENT1_BANNED_FILLERS_RE.search(seg):
+        return False, f"first segment contains banned generic filler phrase (got {seg!r})"
+    tokens = set(re.findall(r"[a-z]+", seg_low))
+    if not (tokens & _HEADLINE_SEGMENT1_DOMAIN_TOKENS):
+        return (
+            False,
+            f"first segment lacks a grounded capability/domain signal (got {seg!r})",
+        )
+    if not (tokens & _HEADLINE_SEGMENT1_POSTURE_TOKENS):
+        return (
+            False,
+            f"first segment lacks an executive capability/leadership posture signal (got {seg!r})",
+        )
+    return True, None
 
 HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS: tuple[str, ...] = (
     "Platforms",
@@ -159,6 +315,10 @@ EXPERIENCE_STRONG_ACTION_VERBS: frozenset[str] = frozenset({
     "resolved", "resolve", "closed", "close",
     "shortened", "shorten", "tightened", "tighten", "halved", "halve",
     "trimmed", "trim", "curtailed", "curtail", "shaped", "shape", "codified", "codify",
+    "lifted", "lift", "raised", "raise", "boosted", "boost", "elevated", "elevate",
+    "connected", "connect", "integrated", "integrate", "migrated", "migrate",
+    "coordinated", "coordinate", "executed", "execute",
+    "co-architected", "co-led", "co-developed",
     "re-architected", "rearchitected", "re-engineered", "reengineered",
     "re-platformed", "replatformed",
 })
@@ -202,6 +362,7 @@ NARRATIVE_AUTHORITY_SIGNALS: frozenset[str] = frozenset({
 
 __all__ = [
     "APPROVED_HEADLINE_SENIORITY_PREFIXES",
+    "APPROVED_HEADLINE_VALUE_PROP_ANCHORS",
     "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
     "COMPETENCIES_TERM_MAX_WORDS",
     "COMPETENCIES_TERM_MIN_WORDS",
@@ -212,9 +373,11 @@ __all__ = [
     "HEADLINE_FORBIDDEN_PLUMBING_LABELS",
     "HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS",
     "HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS",
+    "INFLATED_HEADLINE_JOB_TITLE_RE",
     "NARRATIVE_AUTHORITY_SIGNALS",
     "NARRATIVE_CONSULTING_PHRASES",
     "NARRATIVE_STRONG_VERBS",
     "NARRATIVE_WEAK_VERBS",
     "sanitize_allocated_skill_concept_hint",
+    "validate_headline_value_prop_segment1",
 ]

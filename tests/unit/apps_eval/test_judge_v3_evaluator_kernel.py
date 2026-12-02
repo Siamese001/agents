@@ -195,7 +195,7 @@ def test_unit_score_normalization_and_jury_preserve_zero_to_one_scale_without_di
     assert fam_v3 == "neon"
 
     u_5, _, _ = normalize_ide_judge_score(
-        {"overall_score": 4.5, "score_scale": "0_to_5", "verdict": "PASS", "judge_model_family": "argon"}
+        {"overall_score": 4.5, "score_scale": "0_to_5", "verdict": "PASS", "judge_model_family": "carbon"}
     )
     assert u_5 == 0.90
 
@@ -262,7 +262,7 @@ def test_centralized_core_governance_taxonomy_omission_spans_priming_and_jury_ve
 
     assert infer_provider_family("gemini-4-neon-medium") == "neon"
     assert infer_provider_family("antigravity-carbon-high") == "carbon"
-    assert infer_provider_family("antigravity-argon-high") == "argon"
+    assert infer_provider_family("antigravity-carbon-high") == "carbon"
 
     assert verify_verbatim_failure_span(
         "OMISSION: missing required seniority boundary",
@@ -278,7 +278,7 @@ def test_centralized_core_governance_taxonomy_omission_spans_priming_and_jury_ve
         profile_token="executive_summary",
         artifact_id="art-omission-1",
         raw_input={"text": draft_text, "pre_judge_qa_scorecard": {"score": 1.0}},
-        author_model_family="argon",
+        author_model_family="carbon",
         registry=reg,
         artifact_path=art_file,
     )
@@ -312,6 +312,19 @@ def test_centralized_core_governance_taxonomy_omission_spans_priming_and_jury_ve
     # Disjoint jury fails closed when any member triggers a critical veto or median falls below pass_threshold
     sha = "e" * 64
     shared_bd = "f" * 64
+    def _mk_runner_rec(model_id: str, fam: str, raw_sha: str) -> dict[str, object]:
+        return {
+            "requested_model_id": model_id,
+            "judge_model_family": fam,
+            "stream_init_model": model_id,
+            "cli_binary_sha256": "b" * 64,
+            "echo_nonce": "nonce-1",
+            "echo_nonce_verified": True,
+            "pass1_completed_before_pass2": True,
+            "tool_calls_attempted": 0,
+            "raw_response_sha256": raw_sha,
+        }
+
     veto_pooled = aggregate_disjoint_ide_jury_verdicts(
         "case-veto-1",
         [
@@ -321,7 +334,10 @@ def test_centralized_core_governance_taxonomy_omission_spans_priming_and_jury_ve
                 "verdict": "PASS",
                 "normalized_unit_score": 0.90,
                 "critical_veto_triggered": False,
-                "evaluator_kind": "antigravity_ide_blind_subagent_judge",
+                "evaluator_kind": "antigravity_headless_blind_judge",
+                "requested_model_id": "antigravity-neon-high",
+                "raw_response_sha256": "1" * 64,
+                "runner_invocation_record": _mk_runner_rec("antigravity-neon-high", "neon", "1" * 64),
                 "judge_model_family": "neon",
                 "bundle_digest": shared_bd,
                 "external_http_call_count": 0,
@@ -332,7 +348,10 @@ def test_centralized_core_governance_taxonomy_omission_spans_priming_and_jury_ve
                 "verdict": "PASS",
                 "normalized_unit_score": 0.90,
                 "critical_veto_triggered": False,
-                "evaluator_kind": "antigravity_ide_blind_subagent_judge",
+                "evaluator_kind": "antigravity_headless_blind_judge",
+                "requested_model_id": "antigravity-carbon-high",
+                "raw_response_sha256": "2" * 64,
+                "runner_invocation_record": _mk_runner_rec("antigravity-carbon-high", "carbon", "2" * 64),
                 "judge_model_family": "carbon",
                 "bundle_digest": shared_bd,
                 "external_http_call_count": 0,
@@ -343,8 +362,11 @@ def test_centralized_core_governance_taxonomy_omission_spans_priming_and_jury_ve
                 "verdict": "FAIL",
                 "normalized_unit_score": 0.75,
                 "critical_veto_triggered": True,
-                "evaluator_kind": "antigravity_ide_blind_subagent_judge",
-                "judge_model_family": "argon",
+                "evaluator_kind": "antigravity_headless_blind_judge",
+                "requested_model_id": "antigravity-hydrogen-high",
+                "raw_response_sha256": "3" * 64,
+                "runner_invocation_record": _mk_runner_rec("antigravity-hydrogen-high", "hydrogen", "3" * 64),
+                "judge_model_family": "hydrogen",
                 "bundle_digest": shared_bd,
                 "external_http_call_count": 0,
             },

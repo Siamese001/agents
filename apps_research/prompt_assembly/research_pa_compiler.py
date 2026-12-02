@@ -7,14 +7,14 @@ Prompt Assembly owns compilation ONLY. This module MUST NOT:
 - retrieve new information (forbidden: tavily_retrieval, reranker_adapter, etc.)
 - route requests (forbidden: route_registry lookups)
 - execute tools (forbidden: any tool call)
-- call providers (forbidden: openai, anthropic, llm_client, etc.)
+- call providers (forbidden: openai, anthropic, paid SDK clients, etc.)
 - mutate L4 state (forbidden: research_brief_uwg_writer, DurableWriteGateway, etc.)
 - emit Exit disposition (forbidden: Exit v6, x3_dispositions, etc.)
 - approve egress (forbidden: UWG admission gate)
 - approve writes (forbidden: CommitRequest, StateStore, etc.)
 
 L2 owns execution.
-Provider gateway (llm_client.py) owns model invocation.
+Provider gateway (ide_cli_research_gateway.py) owns model invocation.
 Exit v6 owns final disposition.
 UWG (research_brief_uwg_writer.py) owns durable write admission.
 

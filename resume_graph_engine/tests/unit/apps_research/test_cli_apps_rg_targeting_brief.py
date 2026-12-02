@@ -77,10 +77,9 @@ def _provider_evidence(pin, *, trace_id: str, suffix: str) -> dict:
         "provider_response_id": f"response-{suffix}",
         "lifecycle": {
             "local_dispatch_started": True,
-            "request_bytes_sent": False,
-            "response_headers_received": pin.provider == "google_gemini",
-            "first_byte_received": pin.provider == "google_gemini",
-            "sdk_response_returned": pin.provider == "external_openai",
+            "request_bytes_sent": True,
+            "ide_cli_invoked": pin.provider == "ide_cli",
+            "sdk_response_returned": False,
             "remote_outcome": "PROVIDER_RESPONDED",
         },
         "transport_response_received": True,
@@ -179,90 +178,13 @@ def _sidecar_for(brief: str, *, trace_id: str) -> dict:
     }
 
 
-def test_cli_jd_path_writes_fresh_apps_rg_briefing(monkeypatch, tmp_path: Path) -> None:
+def test_apps_research_main_enforces_internal_library_boundary(capsys) -> None:
     from apps_research import __main__ as main_mod
-    from apps_model_telemetry.external_model_usage import (
-        current_external_model_usage_context,
-    )
 
-    jd_path = tmp_path / "jd.txt"
-    jd_path.write_text("Lead partner solution architecture for Claude.", encoding="utf-8")
-    runs_root = tmp_path / "runs"
-
-    captured = {}
-
-    def _fake_run(request):
-        captured["request"] = request
-        captured["usage_context"] = current_external_model_usage_context()
-        return _FakeRecord(
-            run_id="research-run-test",
-            topic="Anthropic",
-            company_brief_text=_VALID_APPS_RG_BRIEF,
-            fec_run_context={
-                "company_brief": {
-                    "company": "Anthropic",
-                    "apps_rg_targeting_brief_sidecar": _sidecar_for(
-                        _VALID_APPS_RG_BRIEF,
-                        trace_id="research-run-test",
-                    ),
-                }
-            },
-        )
-
-    monkeypatch.setattr(main_mod, "_run_research_record", _fake_run)
-    monkeypatch.setattr(main_mod, "_apps_research_runs_root", lambda: runs_root)
-    monkeypatch.setattr(main_mod, "_ensure_searxng_runtime_ready", lambda: None)
-
-    code = main_mod._run_profile_spine(
-        [
-            "--target-company",
-            "Anthropic",
-            "--target-role",
-            "Manager of Applied AI Architecture, Partnerships",
-            "--jd",
-            str(jd_path),
-        ]
-    )
-
-    assert code == 0
-    request = captured["request"]
-    assert captured["usage_context"] == {
-        "artifact_dir": str(runs_root),
-        "run_id": request.trace_id,
-        "stage": "L2.apps_research_company_brief",
-        "section_id": "",
-        "trace_id": request.trace_id,
-        "app_id": "apps_research",
-    }
-    assert request.jd_context["output_format"] == "apps_rg_targeting_brief_v1"
-    assert request.jd_context["synthesis_template"] == "apps_rg_targeting_brief_synthesis_v1"
-    briefing = runs_root / "research-run-test" / "briefing.md"
-    company_json = runs_root / "research-run-test" / "company_brief.json"
-    assert briefing.read_text(encoding="utf-8").startswith("Anthropic - Manager")
-    assert '"company": "Anthropic"' in company_json.read_text(encoding="utf-8")
-    handoff_v2 = json.loads(
-        (runs_root / "research-run-test" / "apps_research_apps_rg_handoff_v2.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    assert handoff_v2["schema_version"] == "apps_research.apps_rg_handoff.v2"
-    assert handoff_v2["identity"]["consumer_app_id"] == "apps_rg"
-    assert handoff_v2["identity"]["brief_sha256"] == (
-        "sha256:" + hashlib.sha256(briefing.read_bytes()).hexdigest()
-    )
-    assert handoff_v2["identity"]["jd_sha256"].startswith("sha256:")
-    assert set(handoff_v2["mandatory_gate_receipts"]) == {
-        "G5",
-        "G6",
-        "G7",
-        "G21",
-        "G24",
-        "G26",
-    }
-    assert handoff_v2["exit_authorization"]["x3_code"] == "X3D_ALLOW_FINISH"
-    assert not (
-        runs_root / "research-run-test" / "apps_research_briefing_envelope.json"
-    ).exists()
+    assert main_mod.main(["--target-company", "Anthropic"]) == 1
+    captured = capsys.readouterr()
+    assert "APPS_RG_CLI_VIOLATION" in captured.err
+    assert "python -m apps_rg run" in captured.err
 
 
 def test_shared_targeting_writer_persists_producer_owned_bundle(tmp_path: Path) -> None:
@@ -303,185 +225,71 @@ def test_shared_targeting_writer_persists_producer_owned_bundle(tmp_path: Path) 
     assert artifacts["company_brief_json"]["artifact_ref"] == str(
         bundle.company_brief_path.resolve()
     )
+    handoff_v2 = json.loads(
+        (bundle.briefing_path.parent / "apps_research_apps_rg_handoff_v2.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert set(handoff_v2["mandatory_gate_receipts"]) == {
+        "G5",
+        "G6",
+        "G7",
+        "G21",
+        "G24",
+        "G26",
+    }
+    assert handoff_v2["exit_authorization"]["x3_code"] == "X3D_ALLOW_FINISH"
 
 
-def test_generic_writer_preserves_legacy_metadata(monkeypatch, tmp_path: Path) -> None:
-    from apps_research import __main__ as main_mod
+def test_targeting_writer_fails_closed_without_targeting_markdown(tmp_path: Path) -> None:
+    import pytest
+    from apps_research.integrations.apps_rg_handoff import (
+        persist_apps_rg_targeting_brief_artifacts,
+    )
 
-    monkeypatch.setattr(main_mod, "_apps_research_runs_root", lambda: tmp_path / "runs")
     record = _FakeRecord(
-        run_id="generic-run",
-        topic="AI infrastructure",
-        company_brief_text="Generic research briefing",
+        run_id="research-empty-md",
+        topic="Anthropic",
+        company_brief_text="   ",
+        fec_run_context={"company_brief": {"company": "Anthropic"}},
     )
-    request = SimpleNamespace(
-        trace_id="generic-trace",
-        topic="AI infrastructure",
-        mode="brief",
-        depth_profile="standard",
-        jd_context={},
-    )
-
-    artifact_path = main_mod._write_research_artifacts(record, request)
-
-    metadata_path = artifact_path.parent / "run_metadata.json"
-    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    assert artifact_path.name == "briefing.md"
-    assert metadata["run_id"] == "generic-run"
-    assert metadata["targeting_format"] == ""
-    assert metadata["apps_research_apps_rg_handoff_v2_path"] == ""
-
-
-def test_cli_jd_path_fails_closed_without_targeting_markdown(
-    monkeypatch, tmp_path: Path
-) -> None:
-    from apps_research import __main__ as main_mod
-
-    jd_path = tmp_path / "jd.txt"
-    jd_path.write_text("Partner architecture JD", encoding="utf-8")
-    monkeypatch.setattr(main_mod, "_apps_research_runs_root", lambda: tmp_path / "runs")
-    monkeypatch.setattr(main_mod, "_ensure_searxng_runtime_ready", lambda: None)
-    monkeypatch.setattr(
-        main_mod,
-        "_run_research_record",
-        lambda _request: _FakeRecord(
-            run_id="research-run-empty",
-            topic="Anthropic",
-            company_brief_text="",
-            hop_terminal_error="missing_real_brief",
-        ),
-    )
-
-    code = main_mod._run_profile_spine(
-        ["--target-company", "Anthropic", "--target-role", "Manager", "--jd", str(jd_path)]
-    )
-
-    assert code == 1
-    assert not (tmp_path / "runs" / "research-run-empty" / "briefing.md").exists()
-
-
-def test_cli_jd_path_fails_closed_on_stub_targeting_markdown(
-    monkeypatch, tmp_path: Path
-) -> None:
-    from apps_research import __main__ as main_mod
-
-    jd_path = tmp_path / "jd.txt"
-    jd_path.write_text("Partner architecture JD", encoding="utf-8")
-    monkeypatch.setattr(main_mod, "_apps_research_runs_root", lambda: tmp_path / "runs")
-    monkeypatch.setattr(main_mod, "_ensure_searxng_runtime_ready", lambda: None)
-    monkeypatch.setattr(
-        main_mod,
-        "_run_research_record",
-        lambda _request: _FakeRecord(
-            run_id="research-run-stub",
-            topic="Anthropic",
-            company_brief_text=(
-                "Stub Company\n\n"
-                "Stub executive summary from L2 execution\n"
-                "- Finding 1\n"
-            ),
-            hop_terminal_error="stub_fallback",
-        ),
-    )
-
-    code = main_mod._run_profile_spine(
-        ["--target-company", "Anthropic", "--target-role", "Manager", "--jd", str(jd_path)]
-    )
-
-    assert code == 1
-    assert not (tmp_path / "runs" / "research-run-stub" / "briefing.md").exists()
-
-
-def test_cli_dry_run_no_longer_enables_stub(monkeypatch) -> None:
-    from apps_research import __main__ as main_mod
-
-    called = False
-
-    def _fake_run(_request):
-        nonlocal called
-        called = True
-        return _FakeRecord(
-            run_id="should-not-run",
-            topic="Anthropic",
-            company_brief_text="brief",
+    with pytest.raises((ValueError, RuntimeError)):
+        persist_apps_rg_targeting_brief_artifacts(
+            record=record,
+            target_company="Anthropic",
+            target_role="Partner Architect",
+            jd_text="Partner architecture JD",
+            runs_root=tmp_path / "runs",
         )
 
-    monkeypatch.setattr(main_mod, "_run_research_record", _fake_run)
 
-    code = main_mod._run_profile_spine(["--target-company", "Anthropic", "--dry-run"])
-
-    assert code == 1
-    assert called is False
-
-
-def test_cli_warms_searxng_before_research(monkeypatch, tmp_path: Path) -> None:
-    from apps_research import __main__ as main_mod
-
-    jd_path = tmp_path / "jd.txt"
-    jd_path.write_text("Lead partner solution architecture for Claude.", encoding="utf-8")
-    calls: list[str] = []
-
-    def _fake_preflight():
-        calls.append("preflight")
-
-    def _fake_run(_request):
-        calls.append("research")
-        return _FakeRecord(
-            run_id="research-run-test",
-            topic="Anthropic",
-            company_brief_text=_VALID_APPS_RG_BRIEF,
-            fec_run_context={
-                "company_brief": {
-                    "company": "Anthropic",
-                    "apps_rg_targeting_brief_sidecar": _sidecar_for(
-                        _VALID_APPS_RG_BRIEF,
-                        trace_id="research-run-test",
-                    ),
-                }
-            },
-        )
-
-    monkeypatch.setattr(main_mod, "_ensure_searxng_runtime_ready", _fake_preflight)
-    monkeypatch.setattr(main_mod, "_run_research_record", _fake_run)
-    monkeypatch.setattr(main_mod, "_apps_research_runs_root", lambda: tmp_path / "runs")
-
-    code = main_mod._run_profile_spine(
-        ["--target-company", "Anthropic", "--target-role", "Manager", "--jd", str(jd_path)]
+def test_targeting_writer_fails_closed_on_stub_targeting_markdown(tmp_path: Path) -> None:
+    import pytest
+    from apps_research.integrations.apps_rg_handoff import (
+        persist_apps_rg_targeting_brief_artifacts,
     )
 
-    assert code == 0
-    assert calls == ["preflight", "research"]
-
-
-def test_cli_blocks_before_research_when_searxng_preflight_fails(
-    monkeypatch, tmp_path: Path
-) -> None:
-    from apps_research import __main__ as main_mod
-
-    jd_path = tmp_path / "jd.txt"
-    jd_path.write_text("Lead partner solution architecture for Claude.", encoding="utf-8")
-    called = False
-
-    def _fake_preflight():
-        raise RuntimeError("SearXNG Docker readiness failed")
-
-    def _fake_run(_request):
-        nonlocal called
-        called = True
-        return _FakeRecord(
-            run_id="should-not-run",
-            topic="Anthropic",
-            company_brief_text=_VALID_APPS_RG_BRIEF,
+    stub_text = "## JD Complement\n- Placeholder stub response offline template for Anthropic."
+    record = _FakeRecord(
+        run_id="research-stub-md",
+        topic="Anthropic",
+        company_brief_text=stub_text,
+        fec_run_context={
+            "company_brief": {
+                "company": "Anthropic",
+                "apps_rg_targeting_brief_sidecar": _sidecar_for(
+                    stub_text,
+                    trace_id="research-stub-md",
+                ),
+            }
+        },
+    )
+    with pytest.raises((ValueError, RuntimeError)):
+        persist_apps_rg_targeting_brief_artifacts(
+            record=record,
+            target_company="Anthropic",
+            target_role="Partner Architect",
+            jd_text="Partner architecture JD",
+            runs_root=tmp_path / "runs",
         )
 
-    monkeypatch.setattr(main_mod, "_ensure_searxng_runtime_ready", _fake_preflight)
-    monkeypatch.setattr(main_mod, "_run_research_record", _fake_run)
-    monkeypatch.setattr(main_mod, "_apps_research_runs_root", lambda: tmp_path / "runs")
-
-    code = main_mod._run_profile_spine(
-        ["--target-company", "Anthropic", "--target-role", "Manager", "--jd", str(jd_path)]
-    )
-
-    assert code == 1
-    assert called is False
-    assert not (tmp_path / "runs").exists()

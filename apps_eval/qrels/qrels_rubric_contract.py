@@ -98,6 +98,31 @@ QRELS_REJECTION_TAGS: tuple[dict[str, str], ...] = (
 )
 
 VALID_QRELS_REJECTION_TAG_IDS: frozenset[str] = frozenset(t["id"] for t in QRELS_REJECTION_TAGS)
+CORE_GOVERNANCE_AGENTS_TAG_ALIASES: dict[str, str] = {
+    "MISSING_SCOPE": "MISSING_SCOPE",
+    "MISSING SCOPE": "MISSING_SCOPE",
+    "MISSING_PROOF": "MISSING_PROOF",
+    "MISSING PROOF": "MISSING_PROOF",
+    "IMPRECISE_BOUNDARY": "IMPRECISE_BOUNDARY",
+    "ROLE/ERA BLUR": "IMPRECISE_BOUNDARY",
+    "ADJACENT_SUBTOPIC": "ADJACENT_SUBTOPIC",
+    "ADJACENT WORK": "ADJACENT_SUBTOPIC",
+    "ERA_OR_ROLE_TRANSFER": "ERA_OR_ROLE_TRANSFER",
+    "OTHER ROLE/ERA": "ERA_OR_ROLE_TRANSFER",
+    "STRUCTURAL_STUB": "STRUCTURAL_STUB",
+    "GENERIC STUB": "STRUCTURAL_STUB",
+    "RAW_FRAGMENT_OR_SURFACE": "RAW_FRAGMENT_OR_SURFACE",
+    "SURFACE MISMATCH": "RAW_FRAGMENT_OR_SURFACE",
+    "WRONG_ENTITY_OR_SCOPE": "WRONG_ENTITY_OR_SCOPE",
+    "WRONG EMPLOYER": "WRONG_ENTITY_OR_SCOPE",
+    "KEYWORD_TRAP": "KEYWORD_TRAP",
+    "KEYWORD TRAP": "KEYWORD_TRAP",
+    "OUT_OF_SCOPE_QUERY": "OUT_OF_SCOPE_QUERY",
+    "OUT-OF-SCOPE QUERY": "OUT_OF_SCOPE_QUERY",
+    "OUT OF SCOPE QUERY": "OUT_OF_SCOPE_QUERY",
+    "GUARDRAIL_OR_INELIGIBLE": "GUARDRAIL_OR_INELIGIBLE",
+    "POLICY RESTRICTED": "GUARDRAIL_OR_INELIGIBLE",
+}
 VALID_QRELS_QUARANTINE_REASONS: frozenset[str] = frozenset(
     {"ABSTAIN_INSUFFICIENT_EVIDENCE", "DEFECTIVE_QUERY"}
 )
@@ -255,22 +280,20 @@ def validate_qrels_atomic_checks(raw: Mapping[str, Any] | None) -> dict[str, boo
 
 
 def validate_qrels_rejection_tags(raw: Sequence[str] | str | None) -> tuple[str, ...]:
-    """Validate structured QRELS rejection taxonomy tags."""
+    """Validate structured QRELS rejection taxonomy tags (native v1 + core-governance Layer-1/Layer-2)."""
     if not raw:
         return ()
-    tokens = [
-        t.strip().upper()
-        for t in (raw.split(",") if isinstance(raw, str) else raw)
-        if str(t).strip()
-    ]
+    raw_items = re.split(r"[,+;]", raw) if isinstance(raw, str) else list(raw)
+    tokens = [str(t).strip() for t in raw_items if str(t).strip()]
     unique: list[str] = []
     for tok in tokens:
-        if tok not in VALID_QRELS_REJECTION_TAG_IDS:
-            raise ValueError(
-                f"Unknown QRELS rejection tag {tok!r}; expected subset of {sorted(VALID_QRELS_REJECTION_TAG_IDS)}."
-            )
-        if tok not in unique:
-            unique.append(tok)
+        up = tok.upper()
+        norm = up if up in VALID_QRELS_REJECTION_TAG_IDS else CORE_GOVERNANCE_AGENTS_TAG_ALIASES.get(up)
+        if norm is None:
+            allowed = sorted(set(VALID_QRELS_REJECTION_TAG_IDS) | set(CORE_GOVERNANCE_AGENTS_TAG_ALIASES.values()))
+            raise ValueError(f"Unknown QRELS rejection tag {tok!r}; expected subset of {allowed}.")
+        if norm not in unique:
+            unique.append(norm)
     return tuple(unique)
 
 

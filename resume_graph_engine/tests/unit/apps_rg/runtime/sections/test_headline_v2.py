@@ -37,7 +37,7 @@ def test_headline_v2_loc_budget_and_shared_vocab_symmetry() -> None:
 
 
 def test_headline_v2_enforce_zero_post_llm_prose_mutation_on_real_llm() -> None:
-    raw_hl = "SVP Engineering | Governed Runtime Spine | Alliance Co-Sell | Enterprise Partner Enablement"
+    raw_hl = "Enterprise AI Platform Leader | Governed Runtime Spine | Alliance Co-Sell | Enterprise Partner Enablement"
     doc = {
         "headline_line": raw_hl,
         "claim_ledger": [
@@ -59,7 +59,7 @@ def test_headline_v2_enforce_zero_post_llm_prose_mutation_on_real_llm() -> None:
 
 
 def test_headline_v2_clarity_and_ledger_segment_coercion() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    hl = "Enterprise AI Platform Leader | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
     report = headline_resume_native_clarity_report(hl)
     assert report["pass"] is True
     assert report["opaque_segments"] == []
@@ -67,7 +67,7 @@ def test_headline_v2_clarity_and_ledger_segment_coercion() -> None:
     ensure_claim_ledger(hl, parsed, {"bul_unify_001", "bul_unify_002"})
     assert len(parsed["claim_ledger"]) == 3
     mock_out = build_mock_output({"selected_fact_plan": {"section_id": "headline", "facts": []}, "allowed_fact_ids": ["bul_unify_001"]})
-    assert mock_out["headline_line"].startswith("SVP Engineering | ")
+    assert mock_out["headline_line"].startswith("Enterprise AI Platform Leader | ")
     assert candidate_3word_subsequences("Three Lines Governance") == ["Regulated Insurance Governance"]
     args = build_headline_lane_args(provider="external_claude", temperature=0.35, x1d_judges="gemini_pro", mock_judges=False, target_title="SVP", target_company="Truist", jd_text="JD", briefing="Brief")
     assert args.provider == "external_claude"

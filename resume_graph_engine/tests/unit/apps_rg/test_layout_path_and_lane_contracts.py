@@ -343,7 +343,7 @@ def test_headline_gates_final_display_text_blocks_overlap_and_rejects_bad_voice_
     assert any("segment_overlap" in issue for issue in gate_receipt["issues"])
 
     # Case 2: Valid grounded headline passes pre-judge, and overlapping voice-repair candidate is rejected
-    clean_hl = "SVP Engineering | Governed Agentic Platforms | Distributed Cloud Infrastructure | Regulated Delivery"
+    clean_hl = "Enterprise AI Platform Leader | Governed Agentic Platforms | Distributed Cloud Infrastructure | Regulated Delivery"
     clean_ledger = _coerce_segment_claim_ledger_rows(clean_hl, ["bul_unify_001"])
     from apps_rg.runtime.sections import ExecutiveVoiceRepairAgent
 

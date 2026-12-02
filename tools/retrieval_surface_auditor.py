@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behavioral 7-Pillar Research & Hybrid Retrieval Surface Auditor (Agent 4).
+"""Behavioral 7-Pillar Research & Hybrid Retrieval Surface Auditor (Agent 3/7).
 
 Replaces print-only inline scripts and static cache receipt checks with live,
 fail-closed behavioral verification across:

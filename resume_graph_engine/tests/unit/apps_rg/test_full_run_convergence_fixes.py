@@ -1,0 +1,1439 @@
+"""Unit tests for Full 11/11 E2E Resume Convergence fixes (Waves 1 to 4)."""
+from __future__ import annotations
+
+import json
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+
+
+# ---------------------------------------------------------------------------
+# Wave 1: Keyless IDE CLI Single-Draft Passthrough & Scaled Repair Budgets
+# ---------------------------------------------------------------------------
+
+
+def test_wave1_ide_cli_frozen_allocation_defaults_self_consistency_to_single_draft(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps_rg.runtime.c0.allocation.contracts_and_validation import ALLOCATION_PLAN_ENV
+    from apps_rg.runtime.reasoning.bullet_lane_self_consistency import self_consistency_path_count
+    from apps_rg.runtime.reasoning.bullet_pool_sync_helpers import (
+        resolve_competencies_lane_sc_budgets,
+        resolve_employment_lane_sc_budgets,
+    )
+    from apps_rg.runtime.reasoning.employment_bullet_pool import (
+        adaptive_sc_enabled_for_lane,
+        build_employment_targeting_context,
+        ide_cli_frozen_single_draft_active,
+        max_employment_regen_rounds,
+        max_sc_path_count_for_lane,
+        sc_path_count_for_lane,
+    )
+    from apps_rg.runtime.validators.executive_summary_x2 import required_judges_for_section
+
+    monkeypatch.delenv("APPS_RG_SELF_CONSISTENCY_PATHS", raising=False)
+    monkeypatch.delenv("APPS_RG_SELF_CONSISTENCY_PATH_CAP", raising=False)
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "ide_cli")
+
+    # Without a frozen allocation, explicit multi-path defaults remain intact
+    monkeypatch.delenv(ALLOCATION_PLAN_ENV, raising=False)
+    assert ide_cli_frozen_single_draft_active() is False
+    assert self_consistency_path_count("unify_bullets") == 2
+    assert self_consistency_path_count("ibm_bullets") == 2
+    assert self_consistency_path_count("competencies") == 4
+
+    # With ide_cli + frozen whole-resume graph allocation, every bullet/competencies lane defaults to 1
+    monkeypatch.setenv(ALLOCATION_PLAN_ENV, "/tmp/fake_frozen_allocation_plan.json")
+    assert ide_cli_frozen_single_draft_active() is True
+    for lane in (
+        "slalom_bullets",
+        "unify_bullets",
+        "ibm_bullets",
+        "insurtech_bullets",
+        "ey_bullets",
+        "competencies",
+    ):
+        assert self_consistency_path_count(lane) == 1, lane
+        assert max_sc_path_count_for_lane(lane) == 1, lane
+
+    ctx = build_employment_targeting_context(
+        {
+            "allowed_fact_ids": ["bul_unify_001"],
+            "selected_fact_plan": {"facts": [], "allocation_assignments": [{"section_id": "unify_bullets"}]},
+        },
+        section_lane="unify_bullets",
+    )
+    assert ctx["frozen_allocation_materialized"] is True
+    init_p, max_p, adap, cfg_r, max_r = resolve_employment_lane_sc_budgets(
+        section_lane="unify_bullets",
+        targeting_context=ctx,
+        judge_mode="blocked_if_unavailable",
+        sc_path_count_fn=sc_path_count_for_lane,
+        max_sc_path_count_fn=max_sc_path_count_for_lane,
+        adaptive_sc_fn=adaptive_sc_enabled_for_lane,
+        max_regen_fn=max_employment_regen_rounds,
+    )
+    assert (init_p, max_p, adap, cfg_r, max_r) == (1, 1, False, 0, 0)
+
+    comp_max_p, comp_max_r = resolve_competencies_lane_sc_budgets(
+        section_lane="competencies",
+        targeting_context={"frozen_allocation_materialized": True},
+        judge_mode="blocked_if_unavailable",
+        max_sc_path_count_fn=max_sc_path_count_for_lane,
+        max_regen_fn=lambda: 2,
+    )
+    assert (comp_max_p, comp_max_r) == (1, 0)
+
+    # Explicit env override wins over single-draft default
+    monkeypatch.setenv("APPS_RG_SELF_CONSISTENCY_PATHS", "3")
+    assert ide_cli_frozen_single_draft_active() is False
+    assert self_consistency_path_count("unify_bullets") == 3
+    assert max_sc_path_count_for_lane("unify_bullets") == 3
+
+    # External API transport keeps normal multi-path defaults even when allocation plan is set
+    monkeypatch.delenv("APPS_RG_SELF_CONSISTENCY_PATHS", raising=False)
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "external_api")
+    assert ide_cli_frozen_single_draft_active() is False
+    assert self_consistency_path_count("unify_bullets") == 2
+
+    # Cross-family blind Judge v3 evaluators remain required and untouched
+    for section in ("headline", "executive_summary"):
+        judges = required_judges_for_section(section)
+        assert len(judges) == 2
+        assert set(judges) == {"gemini_pro", "openai_chatgpt"}
+    for section in ("unify_bullets", "competencies"):
+        assert len(required_judges_for_section(section)) >= 1
+
+
+def test_wave1_mirrored_provider_profiles_and_scaled_timeout_resolvers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps_rg.runtime.orchestration.patch_run import (
+        DEFAULT_PATCH_LANE_TIMEOUT_SECONDS,
+        DEFAULT_PATCH_RUN_TIMEOUT_SECONDS,
+        resolve_patch_lane_timeout_s,
+        resolve_patch_run_timeout_s,
+    )
+    from apps_rg.runtime.providers.wallclock_http_guard import (
+        DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS,
+        WHOLE_RUN_DEADLINE_ENV,
+        resolve_reserved_patch_budget_s,
+        resolve_section_lane_timeout_s,
+        resolve_section_run_timeout_s,
+    )
+
+    root_cfg_path = REPO_ROOT / "config" / "provider_profiles.yaml"
+    app_cfg_path = REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "config" / "provider_profiles.yaml"
+    assert root_cfg_path.read_text(encoding="utf-8") == app_cfg_path.read_text(encoding="utf-8")
+
+    cfg = yaml.safe_load(app_cfg_path.read_text(encoding="utf-8"))
+    sd = cfg["runtime_limits"]["section_dispatch"]
+    assert sd["lane_timeout_seconds"] == 480
+    assert sd["run_timeout_seconds"] == 1200
+    assert sd["patch_run_timeout_seconds"] == 900
+    assert sd["patch_lane_timeout_seconds"] == 480
+
+    for env_key in (
+        "APPS_RG_SECTION_LANE_TIMEOUT_SECONDS",
+        "APPS_RG_SECTION_RUN_TIMEOUT_SECONDS",
+        "APPS_RG_SECTION_RUN_BUDGET_SECONDS",
+        "APPS_RG_PATCH_LANE_TIMEOUT_SECONDS",
+        "APPS_RG_PATCH_RUN_TIMEOUT_SECONDS",
+        WHOLE_RUN_DEADLINE_ENV,
+    ):
+        monkeypatch.delenv(env_key, raising=False)
+
+    assert DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS == 1200.0
+    assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 480.0
+    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 900.0
+    assert resolve_section_lane_timeout_s() == 480.0
+    assert resolve_section_run_timeout_s() == 1200.0
+    assert resolve_reserved_patch_budget_s() == 900.0
+    assert resolve_patch_run_timeout_s() == 900.0
+    assert resolve_patch_lane_timeout_s() == 480.0
+
+
+def test_wave1_phase1_dispatcher_caps_ide_cli_parallelism_to_3_unless_pinned(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from apps_rg.runtime.orchestration.managed_section_lane_dispatcher import (
+        IDE_CLI_DEFAULT_PHASE1_MAX_PARALLEL,
+        dispatch_phase1_lanes_managed,
+        resolve_effective_phase1_max_parallel,
+    )
+    from apps_rg.runtime.orchestration.section_lane_executor import LaneExecutionContext
+
+    live_ctx = LaneExecutionContext(
+        sections_root=str(tmp_path / "lanes"),
+        target_company="New York Life",
+        target_role="VP, Head of Artificial Intelligence",
+        job_description_ref="",
+        job_description_text="Lead enterprise AI platforms.",
+        manual_brief="",
+        lane_provider=lambda _lane: "external_claude",
+        lane_x1d_judges="gemini_pro,openai_chatgpt",
+        lane_mock_judges=False,
+    )
+
+    monkeypatch.delenv("APPS_RG_PHASE1_MAX_PARALLEL", raising=False)
+    monkeypatch.setenv("APPS_RG_MODULAR_R4_SECTIONS_ROOT", "")
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "ide_cli")
+    assert IDE_CLI_DEFAULT_PHASE1_MAX_PARALLEL == 3
+    assert resolve_effective_phase1_max_parallel(7, ctx=live_ctx, selected_count=11) == 3
+
+    # Runtime concurrency proof across 7 independent Stage-0 lanes
+    active = 0
+    peak = 0
+    lock = threading.Lock()
+
+    def _dispatch(**kwargs: Any) -> dict[str, Any]:
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        time.sleep(0.05)
+        with lock:
+            active -= 1
+        return {"section": str(kwargs.get("section") or ""), "exit_status": "success"}
+
+    stage0_lanes = (
+        "competencies",
+        "slalom_bullets",
+        "unify_bullets",
+        "ibm_bullets",
+        "insurtech_bullets",
+        "executive_summary",
+        "headline",
+    )
+    outcomes = dispatch_phase1_lanes_managed(
+        stage0_lanes,
+        live_ctx,
+        dispatch_fn=_dispatch,
+        parallel=True,
+        max_parallel=7,
+    )
+    assert len(outcomes) == 7
+    assert peak <= 3
+
+    # Explicit operator pin overrides the ide_cli cap
+    monkeypatch.setenv("APPS_RG_PHASE1_MAX_PARALLEL", "7")
+    assert resolve_effective_phase1_max_parallel(7, ctx=live_ctx, selected_count=11) == 7
+
+    # External API transport keeps requested parallelism
+    monkeypatch.delenv("APPS_RG_PHASE1_MAX_PARALLEL", raising=False)
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "external_api")
+    assert resolve_effective_phase1_max_parallel(7, ctx=live_ctx, selected_count=11) == 7
+
+
+# ---------------------------------------------------------------------------
+# Wave 2: Value-Proposition Headline (Capabilities First, Zero Title Inflation)
+# ---------------------------------------------------------------------------
+
+
+def _headline_gate_kwargs(headline: str, **overrides: Any) -> dict[str, Any]:
+    parts = [p.strip() for p in headline.split(" | ")]
+    claim_ledger = (
+        [{"claim_text": seg, "source_fact_ids": ["bul_1"]} for seg in parts[1:4]]
+        if len(parts) == 4
+        else [{"claim_text": headline, "source_fact_ids": ["bul_1"]}]
+    )
+    parsed = {
+        "headline_line": headline,
+        "selected_fact_plan": {
+            "section_id": "headline",
+            "required_fact_ids": ["bul_1"],
+            "facts": [
+                {
+                    "fact_id": "bul_1",
+                    "claim_text": (
+                        "Architected Regulated Agentic Platforms, Production Model Governance, "
+                        "Financial Risk Systems, Distributed AI Infrastructure, Runtime Governance Controls, "
+                        "Regulated Enterprise Systems, Cloud Data Platforms, and Regulated Delivery Platforms."
+                    ),
+                }
+            ],
+        },
+        "claim_ledger": claim_ledger,
+        "jd_alignment": {
+            "targeting_only": True,
+            "jd_used_as_proof": False,
+            "briefing_used_as_proof": False,
+            "selected_theme": "regulated_agentic_ai",
+            "anti_stuffing_check": "passed",
+        },
+        "gap_notes": [],
+        "change_log": [],
+        "self_check": {},
+    }
+    base: dict[str, Any] = {
+        "parsed_output": parsed,
+        "claim_ledger": claim_ledger,
+        "jd_text": "Lead enterprise artificial intelligence platforms and governance.",
+        "target_company": "New York Life Insurance Company",
+        "target_title": "VP, Head of Artificial Intelligence",
+        "resume_support_blob": json.dumps({"employment": [], "header": {"name": "Amit Ayer"}}),
+        "employer_names_lower": ["slalom", "unify consulting", "ibm"],
+        "allowed_fact_ids": {"bul_1"},
+        "runtime_generation_status": "MOCKED",
+        "provider_requested": "mock",
+        "provider_attempted": "mock",
+        "raw_output": json.dumps(parsed),
+        "x1d_judges": [
+            {"provider_key": "gemini_pro", "evaluator_mode": "MOCKED", "provider_blocked": False},
+            {"provider_key": "openai_chatgpt", "evaluator_mode": "MOCKED", "provider_blocked": False},
+        ],
+        "companion_context": "",
+        "text_claim_coverage": {
+            "schema": "headline_text_claim_coverage_v1",
+            "overall_pass": True,
+            "segments": [],
+        },
+    }
+    base.update(overrides)
+    return base
+
+
+@pytest.mark.parametrize(
+    "headline",
+    [
+        "Enterprise AI Transformation Leader | Regulated Agentic Platforms | Production Model Governance | Financial Risk Systems",
+        "Regulated Agentic AI Architect | Distributed AI Infrastructure | Runtime Governance Controls | Financial Risk Systems",
+        "Production AI Platform Leader | Regulated Agentic Platforms | Runtime Governance Controls | Financial Risk Systems",
+        "Enterprise AI & Risk Executive | Regulated Agentic Platforms | Runtime Governance Controls | Cloud Data Platforms",
+        "Agentic AI Systems Leader | Enterprise AI Architecture | Runtime Governance Controls | Regulated Delivery Platforms",
+    ],
+)
+def test_wave2_capability_first_value_prop_headlines_pass_all_gates(headline: str) -> None:
+    from apps_rg.runtime.claim_ledger.headline_claim_ledger import _headline_positioning_segments
+    from apps_rg.runtime.validators.headline_quality_x2 import (
+        check_headline_compact_four_segment_format,
+        check_headline_no_narrowing_it_labels,
+        check_headline_positioning_families,
+        check_headline_seniority_floor,
+    )
+    from apps_rg.runtime.validators.headline_x2 import (
+        has_valid_headline_prefix,
+        run_headline_x2_gates,
+    )
+
+    assert has_valid_headline_prefix(headline) is True
+    assert _headline_positioning_segments(headline) is not None
+    assert check_headline_seniority_floor(headline).passed is True
+    assert check_headline_no_narrowing_it_labels(headline).passed is True
+    assert check_headline_positioning_families(headline, min_families=2).passed is True
+    assert check_headline_compact_four_segment_format(headline).passed is True
+
+    gates = run_headline_x2_gates(headline_line=headline, **_headline_gate_kwargs(headline))
+    failed = [g.gate_id for g in gates if not g.pass_]
+    assert failed == [], f"Unexpected X2 failures for {headline!r}: {failed}"
+
+
+@pytest.mark.parametrize(
+    "inflated_headline",
+    [
+        "SVP Engineering | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
+        "SVP Enterprise Architecture | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
+        "Senior Vice President AI | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
+        "Chief AI Officer | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
+        "CTO | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
+        "VP Artificial Intelligence | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems",
+    ],
+)
+def test_wave2_inflated_job_titles_fail_closed(inflated_headline: str) -> None:
+    from apps_rg.runtime.validators.headline_quality_x2 import check_headline_seniority_floor
+    from apps_rg.runtime.validators.headline_x2 import (
+        has_valid_headline_prefix,
+        run_headline_x2_gates,
+    )
+
+    assert has_valid_headline_prefix(inflated_headline) is False
+    assert check_headline_seniority_floor(inflated_headline).passed is False
+    gates = run_headline_x2_gates(
+        headline_line=inflated_headline,
+        **_headline_gate_kwargs(inflated_headline),
+    )
+    failed = {g.gate_id for g in gates if not g.pass_}
+    assert "x2_headline_pipe_four_segments" in failed
+    assert "x2_headline_no_title_inflation" in failed
+
+
+def test_wave2_narrowing_labels_name_leaks_metrics_and_duplicates_fail_closed() -> None:
+    from apps_rg.runtime.validators.headline_quality_x2 import (
+        check_headline_no_narrowing_it_labels,
+        check_headline_seniority_floor,
+    )
+    from apps_rg.runtime.validators.headline_x2 import run_headline_x2_gates
+
+    # Narrowing IT label in Segment 1
+    narrow = "IT Modernization Leader | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems"
+    assert check_headline_seniority_floor(narrow).passed is False
+    assert check_headline_no_narrowing_it_labels(narrow).passed is False
+
+    # Candidate personal name leak
+    name_leak = "Amit Ayer AI Leader | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems"
+    gates_name = run_headline_x2_gates(headline_line=name_leak, **_headline_gate_kwargs(name_leak))
+    assert "x2_headline_no_candidate_name_tokens" in {g.gate_id for g in gates_name if not g.pass_}
+
+    # Metric token leak
+    metric_hl = "Enterprise AI Platform Leader | $22M Agentic Platforms | Production ML Governance | Financial Risk Systems"
+    gates_metric = run_headline_x2_gates(headline_line=metric_hl, **_headline_gate_kwargs(metric_hl))
+    assert "x2_headline_no_metrics" in {g.gate_id for g in gates_metric if not g.pass_}
+
+    # Duplicate segment themes
+    dup_hl = "Enterprise AI Platform Leader | Regulated Agentic Platforms | Regulated Agentic Platforms | Financial Risk Systems"
+    gates_dup = run_headline_x2_gates(headline_line=dup_hl, **_headline_gate_kwargs(dup_hl))
+    assert "x2_headline_segments_quality" in {g.gate_id for g in gates_dup if not g.pass_}
+
+
+def test_wave2_anchor_derivation_and_template_have_zero_svp_title_contradictions() -> None:
+    from apps_rg.runtime.sections.headline_positioning_evidence import derive_headline_title_anchor
+    from apps_rg.runtime.validators.headline_x2 import has_valid_headline_prefix
+
+    for role in (
+        "VP, Head of Artificial Intelligence",
+        "SVP Engineering",
+        "Senior Vice President, Enterprise Architecture",
+        "Chief AI Officer",
+        "Head of Forward Deployed Engineering",
+    ):
+        anchor = derive_headline_title_anchor(role)
+        assert has_valid_headline_prefix(f"{anchor} | Agentic AI Platforms | Runtime Governance | Regulated Systems"), anchor
+        assert not anchor.startswith(("SVP", "Senior Vice President", "VP", "Chief", "CTO")), anchor
+
+    template_text = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "prompt_assembly"
+        / "templates"
+        / "headline_tailor_v1.yaml"
+    ).read_text(encoding="utf-8")
+    assert "exact prefix SVP Engineering" not in template_text
+    assert "must start with an approved SVP" not in template_text
+    assert "value proposition" in template_text.lower()
+
+
+# ---------------------------------------------------------------------------
+# Wave 3: Unify 5-Slot Parity, Slalom Display Authority, & InsurTech 3-Slot
+# ---------------------------------------------------------------------------
+
+
+def test_wave3_unify_5slot_traversal_receipt_has_zero_empty_axes() -> None:
+    from apps_rg.runtime.sections.unify_role_episode_evidence import (
+        build_unify_graph_traversal_sufficiency_receipt,
+        build_unify_role_episode_section_packet,
+    )
+
+    packet = build_unify_role_episode_section_packet("unify_bullets")
+    slot_map_5 = {
+        "bul_unify_001": "reb_unify_agentic_platform_architecture",
+        "bul_unify_002": "reb_unify_hyperscaler_joint_solution_architecture",
+        "bul_unify_003": "reb_unify_distributed_ecosystem_engineering",
+        "bul_unify_005": "reb_unify_partner_channel_cosell",
+        "bul_unify_006": "reb_unify_platform_commercialization_leadership",
+    }
+    receipt = build_unify_graph_traversal_sufficiency_receipt(
+        section_id="unify_bullets",
+        target_role_profile="insurance_it_strategy",
+        slot_bundle_map=slot_map_5,
+        packet=packet,
+    )
+    axis_cov = receipt["role_specific_axis_coverage"]
+    assert "" not in axis_cov["required_axes"]
+    assert axis_cov["missing_axes"] == []
+    assert len(axis_cov["required_axes"]) == 5
+    assert receipt["selected_role_episode_root_count"] == 5
+    assert receipt["candidate_conservation"]["pass"] is True
+
+
+def test_wave3_unify_5slot_normalization_drops_unallocated_004_and_strips_graph_ids() -> None:
+    from apps_rg.runtime.sections.unify_bullets.normalization import active_unify_bullet_slot_ids
+    from apps_rg.runtime.sections.unify_bullets.repairs import normalize_unify_parsed_without_ledger_synthesis
+    from apps_rg.runtime.sections.unify_bullets_pa import _legacy_i0
+    from apps_rg.runtime.validators.unify_x2.gate_evals import _eval_unify_scope_and_leakage
+
+    allocated_slots = ("bul_unify_001", "bul_unify_002", "bul_unify_003", "bul_unify_005", "bul_unify_006")
+    plan_facts = [
+        {"fact_id": "bul_unify_001", "candidate_fact_id": "fact_engineering_platform_001", "claim_text": "Architected governed agentic AI platform."},
+        {"fact_id": "bul_unify_002", "candidate_fact_id": "fact_partnerships_gtm_004", "claim_text": "Directed hyperscaler joint solution roadmaps."},
+        {"fact_id": "bul_unify_003", "candidate_fact_id": "fact_engineering_platform_005", "claim_text": "Built distributed lakehouse and API services."},
+        {"fact_id": "bul_unify_005", "candidate_fact_id": "fact_partnerships_gtm_001", "claim_text": "Built global AI partner co-sell channel program."},
+        {"fact_id": "bul_unify_006", "candidate_fact_id": "fact_engineering_platform_006", "claim_text": "Commercialized AI platform generating $22M IP-led revenue."},
+    ]
+    allowed_ids = {
+        "bul_unify_001", "bul_unify_002", "bul_unify_003", "bul_unify_005", "bul_unify_006",
+        "fact_engineering_platform_001", "fact_partnerships_gtm_004", "fact_engineering_platform_005",
+        "fact_partnerships_gtm_001", "fact_engineering_platform_006",
+    }
+    runtime_payload = {
+        "unify_header": {
+            "employer": "Unify Consulting",
+            "title": "SVP Engineering, Agentic AI Platforms",
+            "location": "Boca Raton, FL",
+            "start_date": "2023-02",
+            "end_date": "present",
+        },
+        "selected_fact_plan": {
+            "section_id": "unify_bullets",
+            "facts": plan_facts,
+            "unify_bullet_slot_bundle_map_resolved": {
+                "bul_unify_001": "reb_unify_agentic_platform_architecture",
+                "bul_unify_002": "reb_unify_hyperscaler_joint_solution_architecture",
+                "bul_unify_003": "reb_unify_distributed_ecosystem_engineering",
+                "bul_unify_005": "reb_unify_partner_channel_cosell",
+                "bul_unify_006": "reb_unify_platform_commercialization_leadership",
+            },
+        },
+        "allowed_fact_ids": sorted(allowed_ids),
+    }
+
+    assert active_unify_bullet_slot_ids(runtime_payload) == allocated_slots
+    i0 = _legacy_i0(runtime_payload)
+    assert "Exactly 5 bullets" in i0
+    assert "bul_unify_005" in i0
+    assert "bul_unify_004" not in i0
+
+    # Simulate model emitting unallocated bul_unify_004 AND leaking metric_*/reb_*/skill_* into source_fact_ids
+    parsed_raw = {
+        "bullets": [
+            {
+                "bullet_id": "bul_unify_001",
+                "bullet_text": "Architected governed agentic control planes enforcing deterministic routing across enterprise workflows.",
+                "source_fact_ids": ["bul_unify_001", "fact_engineering_platform_001", "reb_unify_agentic_platform_architecture", "skill_governed_agentic_systems_architecture"],
+                "has_metric": False,
+                "metric_raw": "",
+            },
+            {
+                "bullet_id": "bul_unify_002",
+                "bullet_text": "Directed hyperscaler joint solution roadmaps accelerating executive pre-sales alignment.",
+                "source_fact_ids": ["bul_unify_002", "fact_partnerships_gtm_004", "metric_unify_presales_executive_architecture_alignment"],
+                "has_metric": False,
+                "metric_raw": "",
+            },
+            {
+                "bullet_id": "bul_unify_003",
+                "bullet_text": "Engineered distributed Databricks lakehouse services sustaining high-availability AI operations.",
+                "source_fact_ids": ["bul_unify_003", "fact_engineering_platform_005", "skill_sr_cloud_data_platform_engineering"],
+                "has_metric": False,
+                "metric_raw": "",
+            },
+            {
+                "bullet_id": "bul_unify_004",
+                "bullet_text": "Unallocated duplicate bullet that must be dropped cleanly.",
+                "source_fact_ids": ["fact_engineering_platform_006", "metric_unify_22m_ip_led_revenue", "reb_unify_platform_commercialization_leadership", "skill_agentic_platform_productization"],
+                "has_metric": True,
+                "metric_raw": "$22M",
+            },
+            {
+                "bullet_id": "bul_unify_005",
+                "bullet_text": "Established global AI partner co-sell motions driving 30% bundling expansion across enterprise accounts.",
+                "source_fact_ids": ["bul_unify_005", "fact_partnerships_gtm_001", "metric_unify_cosell_bundling_upsell_30pct", "skill_partner_co_selling"],
+                "has_metric": True,
+                "metric_raw": "30%",
+            },
+            {
+                "bullet_id": "bul_unify_006",
+                "bullet_text": "Commercialized reusable agentic AI services producing $22M IP-led revenue and 20% gross-margin expansion.",
+                "source_fact_ids": ["bul_unify_006", "fact_engineering_platform_006", "metric_unify_22m_ip_led_revenue", "reb_unify_platform_commercialization_leadership", "skill_ai_platform_commercialization"],
+                "has_metric": True,
+                "metric_raw": "$22M",
+            },
+        ],
+        "change_log": [
+            {"bullet_id": bid, "graph_skill_node_ids": [], "metric_outcome_ids": []}
+            for bid in ("bul_unify_001", "bul_unify_002", "bul_unify_003", "bul_unify_004", "bul_unify_005", "bul_unify_006")
+        ],
+        "claim_ledger": [],
+    }
+
+    normalized = normalize_unify_parsed_without_ledger_synthesis(
+        parsed_raw, runtime_payload, allow_prose_mutation=False
+    )
+    assert normalized is not None
+    emitted_ids = [b["bullet_id"] for b in normalized["bullets"]]
+    assert emitted_ids == list(allocated_slots)
+    assert "bul_unify_004" not in emitted_ids
+    for row in normalized["bullets"]:
+        for sid in row["source_fact_ids"]:
+            assert not sid.startswith(("metric_", "reb_", "skill_")), sid
+    for cl in normalized["claim_ledger"]:
+        for sid in cl["source_fact_ids"]:
+            assert not sid.startswith(("metric_", "reb_", "skill_")), sid
+    # Stripped graph provenance retained in change_log
+    cl_006 = next(r for r in normalized["change_log"] if isinstance(r, dict) and r.get("bullet_id") == "bul_unify_006")
+    assert "metric_unify_22m_ip_led_revenue" in cl_006["metric_outcome_ids"]
+    assert "skill_ai_platform_commercialization" in cl_006["graph_skill_node_ids"]
+
+    scope_ok, _sids, _thr, scope_fail, _ser, cov_ok, out_ids, _lr, _ct, _cm, _mg = _eval_unify_scope_and_leakage(
+        bullets=normalized["bullets"],
+        parsed_output=normalized,
+        po_raw=normalized,
+        claim_ledger=normalized["claim_ledger"],
+        allowed_fact_ids=allowed_ids,
+        proof_pool_metadata={"proof_pool_type": "augmented_skills_graph"},
+        plan_raw=runtime_payload["selected_fact_plan"],
+        plan_facts=plan_facts,
+    )
+    assert scope_ok is True, scope_fail
+    assert cov_ok is True
+    assert out_ids == set(allocated_slots)
+
+
+@pytest.mark.parametrize("slot_count", [3, 4])
+def test_wave3_slalom_passthrough_sets_display_text_authority_and_dynamic_count(slot_count: int) -> None:
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+    from apps_rg.runtime.sections.role_episode.materialization import _materialize_bullet_generation
+    from apps_rg.runtime.sections.role_episode.x2_gates import run_role_episode_x2_gates
+
+    cfg = _ROLE_LANES["slalom_bullets"]
+    base_facts = [
+        {
+            "fact_id": "bul_slalom_001",
+            "claim_text": "Architected production multi-agent orchestration across utility AI engagements targeting 20% call-center deflection.",
+        },
+        {
+            "fact_id": "bul_slalom_002",
+            "claim_text": "Productized modular agentic architecture with strict boundary contracts compressing engineering turnaround with zero drift.",
+        },
+        {
+            "fact_id": "bul_slalom_003",
+            "claim_text": "Directed Google Cloud, Anthropic Claude, and OpenAI partner co-sell scaling Gemini Enterprise from 750 to 5,750+ seats.",
+        },
+        {
+            "fact_id": "bul_slalom_004",
+            "claim_text": "Engineered outcome-based agentic evaluation harnesses enforcing 100% gate conformance across enterprise workflows.",
+        },
+    ]
+    facts = base_facts[:slot_count]
+    allowed = [f["fact_id"] for f in facts]
+    selected_plan = {
+        "facts": facts,
+        "allocation_assignments": [
+            {"section_id": "slalom_bullets", "claim_unit_id": f"slalom_bullets:{fid}"}
+            for fid in allowed
+        ],
+    }
+    parsed = {
+        "bullets": [
+            {"bullet_id": f["fact_id"], "bullet_text": f["claim_text"], "source_fact_ids": [f["fact_id"]]}
+            for f in facts
+        ]
+    }
+    bullets, receipt = _materialize_bullet_generation(
+        cfg=cfg,
+        parsed=parsed,
+        parse_error="",
+        provider_runtime_generation_status="REAL_LLM",
+        facts=facts,
+        allowed=allowed,
+        graph_packet_digest="digest://slalom",
+        selected_fact_plan=selected_plan,
+    )
+    assert len(bullets) == slot_count
+    assert receipt["final_materialized_acceptance_ok"] is True
+    assert receipt["display_text_authority"] == "model_selected_graph_bound_surface"
+    assert receipt["generation_method"] == "llm_selected_graph_bound_surface"
+
+    l2 = {
+        "bullets": bullets,
+        "claim_ledger": [{"claim_text": b["bullet_text"], "source_fact_ids": b["source_fact_ids"]} for b in bullets],
+        "selected_fact_plan": selected_plan,
+        "role_episode_bundle_consumed": True,
+        **receipt,
+    }
+    gates = {
+        g["gate_id"]: g
+        for g in run_role_episode_x2_gates(
+            section_id="slalom_bullets",
+            l2=l2,
+            allowed=allowed,
+            runtime_generation_status="REAL_LLM",
+        )
+    }
+    assert gates["x2_slalom_bullets_display_text_proof_authorized"]["pass"] is True
+    assert gates[f"x2_slalom_bullets_bullet_count_{slot_count}"]["pass"] is True
+
+    # Negative witness: empty display_text_authority with paraphrased text must fail closed
+    l2_bad = {
+        **l2,
+        "display_text_authority": "",
+        "bullets": [{**bullets[0], "bullet_text": "Paraphrased bullet text not matching verbatim claim."}],
+    }
+    bad_gates = {
+        g["gate_id"]: g
+        for g in run_role_episode_x2_gates(
+            section_id="slalom_bullets",
+            l2=l2_bad,
+            allowed=allowed,
+            runtime_generation_status="REAL_LLM",
+        )
+    }
+    assert bad_gates["x2_slalom_bullets_display_text_proof_authorized"]["pass"] is False
+
+
+def test_wave3_insurtech_3slot_allocation_preserves_bul_insurtech_003() -> None:
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+    from apps_rg.runtime.sections.role_episode.materialization import (
+        _materialize_bullet_generation,
+        _normalize_role_episode_bullet_pool_parsed,
+    )
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt
+    from apps_rg.runtime.sections.role_episode.x2_gates import run_role_episode_x2_gates
+
+    cfg = _ROLE_LANES["insurtech_bullets"]
+    facts = [
+        {
+            "fact_id": "bul_insurtech_001",
+            "claim_text": "Directed AWS modernization of monolithic policy-administration workloads through 7 zero-rollback migration waves.",
+        },
+        {
+            "fact_id": "bul_insurtech_002",
+            "claim_text": "Implemented SOC 2-aligned AWS controls, audit logging, and KMS encryption securing regulated insurer analytics.",
+        },
+        {
+            "fact_id": "bul_insurtech_003",
+            "claim_text": "Established an AWS shared-responsibility safety operating model accelerating regulated carrier cloud adoption.",
+        },
+    ]
+    allowed = [f["fact_id"] for f in facts]
+    selected_plan = {
+        "facts": facts,
+        "slot_budget_profile": {"insurtech_bullets": 3},
+        "allocation_assignments": [
+            {"section_id": "insurtech_bullets", "claim_unit_id": f"insurtech_bullets:{fid}"}
+            for fid in allowed
+        ],
+    }
+    prompt_text = _compiled_prompt(
+        cfg,
+        {"selected_fact_plan": selected_plan, "allowed_fact_ids": allowed},
+    )
+    assert "exactly 3 bullets" in prompt_text
+
+    # Model emits non-canonical bullet_id names (insurtech_bullet_1..3) just like full_resume_17e9f0d3089b
+    raw_parsed = {
+        "bullets": [
+            {"bullet_id": f"insurtech_bullet_{i + 1}", "bullet_text": f["claim_text"], "source_fact_ids": [f["fact_id"]]}
+            for i, f in enumerate(facts)
+        ]
+    }
+    normalized = _normalize_role_episode_bullet_pool_parsed(
+        raw_parsed,
+        cfg=cfg,
+        allowed=allowed,
+        allow_prose_mutation=False,
+        facts=facts,
+        selected_fact_plan=selected_plan,
+    )
+    assert [b["bullet_id"] for b in normalized["bullets"]] == allowed
+
+    bullets, receipt = _materialize_bullet_generation(
+        cfg=cfg,
+        parsed=normalized,
+        parse_error="",
+        provider_runtime_generation_status="REAL_LLM",
+        facts=facts,
+        allowed=allowed,
+        graph_packet_digest="digest://insurtech",
+        selected_fact_plan=selected_plan,
+    )
+    assert [b["bullet_id"] for b in bullets] == allowed
+    assert receipt["display_text_authority"] == "model_selected_graph_bound_surface"
+    assert receipt["final_materialized_acceptance_ok"] is True
+
+    l2 = {
+        "bullets": bullets,
+        "claim_ledger": [{"claim_text": b["bullet_text"], "source_fact_ids": b["source_fact_ids"]} for b in bullets],
+        "selected_fact_plan": selected_plan,
+        "role_episode_bundle_consumed": True,
+        **receipt,
+    }
+    gates = {
+        g["gate_id"]: g
+        for g in run_role_episode_x2_gates(
+            section_id="insurtech_bullets",
+            l2=l2,
+            allowed=allowed,
+            runtime_generation_status="REAL_LLM",
+        )
+    }
+    assert gates["x2_insurtech_bullets_bullet_count_3"]["pass"] is True
+    assert gates["x2_insurtech_bullets_display_text_proof_authorized"]["pass"] is True
+
+
+# ---------------------------------------------------------------------------
+# Wave 4: Competencies Allocation Reconciliation & IBM Grounding / Selector
+# ---------------------------------------------------------------------------
+
+
+def test_wave4_competencies_preserves_all_8_allocated_skills_under_governed_completion() -> None:
+    from apps_rg.runtime.c0.competencies_graph_authority import (
+        reconcile_competencies_allocation_claim_units,
+        synchronize_competencies_allocation_bindings_to_categories,
+    )
+    from apps_rg.runtime.judges.bullet_pool_claude_selector import (
+        _complete_governed_required_bundle_selections,
+        _merge_competencies_graph_pool_with_audit,
+    )
+    from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
+    from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY,
+        evaluate_competencies_selection_quality,
+    )
+
+    alloc_assignments = [
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:01", "skill_id": "skill_insurance_regulator_cloud_adoption_engagement", "fact_id": "exp_insurtech_001", "root_id": "reb_insurtech_insurance_regulatory_cloud_adoption_standards"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:02", "skill_id": "skill_public_vs_private_cloud_tco_framing", "fact_id": "exp_insurtech_001", "root_id": "reb_insurtech_public_vs_private_cloud_strategy"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:03", "skill_id": "skill_credit_adjudication_default_risk", "fact_id": "exp_ey_001", "root_id": "reb_ey_erm_risk_governance"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:04", "skill_id": "skill_sr_insurtech_cto_it_enablement", "fact_id": "exp_insurtech_001", "root_id": "reb_insurtech_founder_led_market_creation"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:05", "skill_id": "skill_graph_aware_relationship_grounding", "fact_id": "fact_governance_002", "root_id": "reb_unify_regulated_enterprise_ai_governance"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:06", "skill_id": "skill_sr_insurtech_regulated_insurer_controls", "fact_id": "exp_insurtech_001", "root_id": "reb_insurtech_regulated_aws_control_implementation"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:07", "skill_id": "skill_quant_stochastic_modeling", "fact_id": "fact_certs_001", "root_id": "reb_early_career_credentials_quantitative_pedigree"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:08", "skill_id": "skill_insurance_liabilities_insurance_liabilities", "fact_id": "fact_quant_act_003", "root_id": "reb_early_career_actuarial_pricing_reserving"},
+    ]
+    allowed_fact_ids = {row["fact_id"] for row in alloc_assignments} | {row["root_id"] for row in alloc_assignments}
+    allowed_skill_ids = {row["skill_id"] for row in alloc_assignments}
+
+    # Path 0 emits all 8 allocated skills (including 3 inside optional ccb_insurance_domain_erm)
+    model_parsed = {
+        "categories": [
+            {
+                "category_label": "Model Risk Governance & AI Runtime Control Gates",
+                "competency_bundle_id": "ccb_runtime_governance",
+                "source_fact_ids": ["exp_insurtech_001"],
+                "graph_skill_node_ids": ["skill_sr_insurtech_regulated_insurer_controls"],
+                "terms": [
+                    {"text": "Regulated insurer security controls on AWS", "source_fact_id": "exp_insurtech_001", "source_fact_ids": ["exp_insurtech_001"], "source_skill_ids": ["skill_sr_insurtech_regulated_insurer_controls"], "allocation_claim_unit_id": "competencies:skill:06"},
+                ],
+            },
+            {
+                "category_label": "Retrieval & Context Engineering",
+                "competency_bundle_id": "ccb_retrieval_context_engineering",
+                "source_fact_ids": ["fact_governance_002"],
+                "graph_skill_node_ids": ["skill_graph_aware_relationship_grounding"],
+                "terms": [
+                    {"text": "Graph-aware relationship grounding for enterprise retrieval", "source_fact_id": "fact_governance_002", "source_fact_ids": ["fact_governance_002"], "source_skill_ids": ["skill_graph_aware_relationship_grounding"], "allocation_claim_unit_id": "competencies:skill:05"},
+                ],
+            },
+            {
+                "category_label": "Distributed Systems & Cloud Data Engineering",
+                "competency_bundle_id": "ccb_distributed_systems_engineering",
+                "source_fact_ids": ["exp_insurtech_001"],
+                "graph_skill_node_ids": ["skill_public_vs_private_cloud_tco_framing", "skill_sr_insurtech_cto_it_enablement"],
+                "terms": [
+                    {"text": "Public versus private cloud TCO framing", "source_fact_id": "exp_insurtech_001", "source_fact_ids": ["exp_insurtech_001"], "source_skill_ids": ["skill_public_vs_private_cloud_tco_framing"], "allocation_claim_unit_id": "competencies:skill:02"},
+                    {"text": "Cloud-native insurtech modernization and IT enablement", "source_fact_id": "exp_insurtech_001", "source_fact_ids": ["exp_insurtech_001"], "source_skill_ids": ["skill_sr_insurtech_cto_it_enablement"], "allocation_claim_unit_id": "competencies:skill:04"},
+                ],
+            },
+            {
+                "category_label": "Insurance Domain & Enterprise Risk Management",
+                "competency_bundle_id": "ccb_insurance_domain_erm",
+                "source_fact_ids": ["fact_quant_act_003", "fact_certs_001", "exp_ey_001"],
+                "graph_skill_node_ids": ["skill_insurance_liabilities_insurance_liabilities", "skill_quant_stochastic_modeling", "skill_credit_adjudication_default_risk"],
+                "terms": [
+                    {"text": "Actuarial pricing and insurance liability modeling", "source_fact_id": "fact_quant_act_003", "source_fact_ids": ["fact_quant_act_003"], "source_skill_ids": ["skill_insurance_liabilities_insurance_liabilities"], "allocation_claim_unit_id": "competencies:skill:08"},
+                    {"text": "Quantitative stochastic modeling for solvency regimes", "source_fact_id": "fact_certs_001", "source_fact_ids": ["fact_certs_001"], "source_skill_ids": ["skill_quant_stochastic_modeling"], "allocation_claim_unit_id": "competencies:skill:07"},
+                    {"text": "Credit adjudication and default risk analytics", "source_fact_id": "exp_ey_001", "source_fact_ids": ["exp_ey_001"], "source_skill_ids": ["skill_credit_adjudication_default_risk"], "allocation_claim_unit_id": "competencies:skill:03"},
+                ],
+            },
+            {
+                "category_label": "Partner Applied AI Architecture",
+                "competency_bundle_id": "ccb_partner_applied_ai_architecture",
+                "source_fact_ids": ["exp_insurtech_001"],
+                "graph_skill_node_ids": ["skill_insurance_regulator_cloud_adoption_engagement"],
+                "terms": [
+                    {"text": "Insurance regulator cloud adoption standards engagement", "source_fact_id": "exp_insurtech_001", "source_fact_ids": ["exp_insurtech_001"], "source_skill_ids": ["skill_insurance_regulator_cloud_adoption_engagement"], "allocation_claim_unit_id": "competencies:skill:01"},
+                ],
+            },
+        ],
+    }
+
+    # Governed baseline path (path_index=10000) carries all 8 required bundles WITHOUT allocated skill terms
+    baseline_categories = []
+    for fam, bundle_id in REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.items():
+        baseline_categories.append(
+            {
+                "category_label": f"Label {fam}",
+                "competency_bundle_id": bundle_id,
+                "candidate_origin": "governed_required_bundle_baseline",
+                "source_fact_ids": ["fact_governance_002"],
+                "graph_skill_node_ids": ["skill_graph_aware_relationship_grounding"],
+                "terms": [
+                    {"text": f"Baseline anchor one for {fam}", "term": f"Baseline anchor one for {fam}", "source_fact_id": "fact_governance_002", "source_fact_ids": ["fact_governance_002"], "source_skill_ids": ["skill_graph_aware_relationship_grounding"]},
+                    {"text": f"Baseline anchor two for {fam}", "term": f"Baseline anchor two for {fam}", "source_fact_id": "fact_governance_002", "source_fact_ids": ["fact_governance_002"], "source_skill_ids": ["skill_graph_aware_relationship_grounding"]},
+                    {"text": f"Baseline anchor three for {fam}", "term": f"Baseline anchor three for {fam}", "source_fact_id": "fact_governance_002", "source_fact_ids": ["fact_governance_002"], "source_skill_ids": ["skill_graph_aware_relationship_grounding"]},
+                ],
+            }
+        )
+
+    paths = [
+        SelfConsistencyPath(path_index=0, temperature=0.3, provider_result=None, raw_output="", parsed=model_parsed, parse_error="", runtime_generation_status="REAL_LLM"),
+        SelfConsistencyPath(path_index=10000, temperature=0.0, provider_result=None, raw_output="", parsed={"categories": baseline_categories}, parse_error="", runtime_generation_status="REAL_LLM"),
+    ]
+    targeting_context = {
+        "allowed_fact_ids": sorted(allowed_fact_ids),
+        "allowed_skill_ids": sorted(allowed_skill_ids),
+        "allocation_assignments": alloc_assignments,
+    }
+    # Even if every model category fails initial threshold and governed completion fills all 8 from baseline:
+    selections, additions, _dropped = _complete_governed_required_bundle_selections(
+        paths,
+        [],
+        min_score_threshold=0.72,
+        targeting_context=targeting_context,
+    )
+    assert len(additions) == 8
+    merged, _source_map, _audit = _merge_competencies_graph_pool_with_audit(
+        paths,
+        selections,
+        base_parsed=model_parsed,
+        targeting_context=targeting_context,
+        min_score_threshold=0.72,
+    )
+    gate = evaluate_competencies_selection_quality(
+        selections=selections,
+        merged_parsed=merged,
+        min_score=0.72,
+    )
+    assert gate.ok is True
+    assert gate.missing_capability_families == ()
+
+    selected_plan = {"allocation_assignments": alloc_assignments, "facts": []}
+    rec = reconcile_competencies_allocation_claim_units(
+        merged,
+        selected_plan=selected_plan,
+        allowed_fact_ids=allowed_fact_ids,
+    )
+    assert rec["pass"] is True
+    assert rec["matched_claim_unit_count"] == 8
+    assert rec["unmatched_claim_unit_ids"] == []
+    assert rec["visible_wording_changed"] is False
+
+    sync_rec = synchronize_competencies_allocation_bindings_to_categories(merged)
+    assert sync_rec["pass"] is True
+    assert sync_rec["copied_claim_unit_count"] == 8
+
+    # Negative witness: removing a required fact from allowed_fact_ids must still fail closed
+    rec_missing_fact = reconcile_competencies_allocation_claim_units(
+        merged,
+        selected_plan=selected_plan,
+        allowed_fact_ids=allowed_fact_ids - {"fact_quant_act_003"},
+    )
+    assert rec_missing_fact["pass"] is False
+    assert "competencies:skill:08" in rec_missing_fact["unmatched_claim_unit_ids"]
+
+
+def test_wave4_ibm_3slot_selector_gate_density_and_episode_grounding(tmp_path: Path) -> None:
+    from apps_rg.runtime.judges.bullet_pool_claude_selector import _employment_bullet_selection_prompt
+    from apps_rg.runtime.reasoning.employment_bullet_pool import (
+        build_employment_targeting_context,
+        employment_pool_x1d_judge_rows,
+        evaluate_employment_selection_quality,
+    )
+    from apps_rg.runtime.sections.ibm_bullets_pa import _legacy_i0
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import format_ibm_role_episode_evidence_pack
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_experience_bullet_evidence_density
+
+    # 1. 3-slot IBM selector prompt and quality gate must evaluate against 3 allocated slots, not 5
+    required_3 = ("bul_ibm_001", "bul_ibm_002", "bul_ibm_003")
+    sel_prompt = _employment_bullet_selection_prompt(
+        section_id="ibm_bullets",
+        pool_text="[bul_ibm_001] ...\n[bul_ibm_002] ...\n[bul_ibm_003] ...",
+        required_bullet_ids=required_3,
+        targeting_context={"jd_text": "Lead AI", "briefing": ""},
+        min_score_threshold=0.86,
+        selector_name="anthropic_claude",
+    )
+    assert "Pick the top 3 bullets" in sel_prompt
+    assert '"final_bullet_count":3' in sel_prompt
+
+    selections = [
+        {"bullet_id": "bul_ibm_001", "path_index": 0, "score": 0.92, "passes": True},
+        {"bullet_id": "bul_ibm_002", "path_index": 0, "score": 0.91, "passes": True},
+        {"bullet_id": "bul_ibm_003", "path_index": 1, "score": 0.93, "passes": True},
+    ]
+    merged_3 = {
+        "bullets": [
+            {"bullet_id": bid, "bullet_text": f"Bullet {bid}", "source_fact_ids": [bid]}
+            for bid in required_3
+        ]
+    }
+    gate_ok = evaluate_employment_selection_quality(
+        section_lane="ibm_bullets",
+        required_bullet_ids=required_3,
+        selections=selections,
+        merged_parsed=merged_3,
+        min_score=0.86,
+    )
+    assert gate_ok.ok is True
+    assert gate_ok.final_bullet_count == 3
+
+    (tmp_path / "bullet_pool_selection.json").write_text(
+        json.dumps({"selections": selections}),
+        encoding="utf-8",
+    )
+    judge_rows = employment_pool_x1d_judge_rows(
+        artifact_dir=tmp_path,
+        section_id="ibm_bullets",
+        gen_meta={"selection_gate": gate_ok.to_dict()},
+    )
+    assert len(judge_rows) == 1
+    assert judge_rows[0]["provider_status"] == "MODEL_BACKED_PASS"
+    assert judge_rows[0]["pass"] is True
+
+    # Negative witness: score below 0.86 still fails closed
+    bad_selections = [
+        *selections[:2],
+        {"bullet_id": "bul_ibm_003", "path_index": 1, "score": 0.80, "passes": True},
+    ]
+    gate_bad = evaluate_employment_selection_quality(
+        section_lane="ibm_bullets",
+        required_bullet_ids=required_3,
+        selections=bad_selections,
+        merged_parsed=merged_3,
+        min_score=0.86,
+    )
+    assert gate_bad.ok is False
+
+    # Targeting context reflects allocated 3-slot count
+    tctx = build_employment_targeting_context(
+        {
+            "selected_fact_plan": {
+                "facts": [{"fact_id": bid} for bid in required_3],
+                "allocation_assignments": [{"section_id": "ibm_bullets", "claim_unit_id": f"ibm_bullets:{bid}"} for bid in required_3],
+            },
+            "allowed_fact_ids": list(required_3),
+        },
+        section_lane="ibm_bullets",
+    )
+    assert tctx["final_bullet_count"] == 3
+
+    # 2. Path 1 bul_ibm_001 infinitive outcome ("to accelerate modernization pipeline conversion") passes density
+    density = check_experience_bullet_evidence_density(
+        "bul_ibm_001",
+        "Led enterprise IBM-AWS alliance co-sell motions, partner solution architecture, and SI/ISV joint go-to-market programs across regulated banking and insurance accounts by aligning cloud and predictive ML roadmaps to accelerate modernization pipeline conversion.",
+    )
+    assert density.passed is True
+
+    # 3. IBM evidence pack suppresses unanchored dimensional/semantic-view/lineage jargon when absent from raw_chunk
+    ibm_payload = {
+        "ibm_header": {
+            "employer": "IBM",
+            "title": "Lead Client Partner",
+            "location": "Edgewater, NJ",
+            "start_date": "2017-04",
+            "end_date": "2022-10",
+        },
+        "allowed_fact_ids": ["bul_ibm_003", "fact_governance_003"],
+        "selected_fact_plan": {
+            "section_id": "ibm_bullets",
+            "role_family_key": "INSURER_IT_AI_ENABLEMENT",
+            "facts": [
+                {
+                    "fact_id": "bul_ibm_003",
+                    "role_episode_bundle_id": "reb_ibm_data_modeling_bi_decision_support",
+                    "claim_text": "Built decision-support data models and BI views that connected modernization programs to executive operating decisions.",
+                    "metric_raw": "traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio",
+                    "metric_outcome_id": "metric_ibm_modeling_delivery_cost_assumption_traceability",
+                    "fact_anchor": {
+                        "resolved_raw_chunk": "Built decision-support data models and BI views that connected modernization programs to executive operating decisions. Converted fragmented financial-services data into governed models for portfolio, budget, and delivery visibility."
+                    },
+                }
+            ],
+        },
+    }
+    pack_text = format_ibm_role_episode_evidence_pack(ibm_payload, section_id="ibm_bullets")
+    assert "verbatim_grounding_anchor (raw_chunk):" in pack_text
+    assert "Dimensional modeling and executive BI semantic views" not in pack_text
+    assert "Data-quality and lineage controls embedded in reporting workflows" not in pack_text
+    assert "verbatim bound_skills.allowed_phrases" in _legacy_i0(ibm_payload, active_bullet_ids=("bul_ibm_003",))
+
+
+def test_wave5_competencies_judge_packet_populates_categories_and_display_text(tmp_path: Path) -> None:
+    """Fix 1: run_competencies_judges must serialize real categories + clean display text (never empty [])."""
+    from apps_rg.runtime.judges import competencies_x1d
+
+    sample_categories = [
+        {
+            "category_label": "Cloud & Partner Ecosystems",
+            "terms": [
+                {"text": "Hyperscaler partner alliance GTM solution execution", "term": "Hyperscaler partner alliance GTM solution execution"},
+                {"text": "Joint cloud-native deployment blueprint co-architecture"},
+            ],
+            "source_fact_ids": ["fact_solutions_001"],
+        },
+        {
+            "category_label": "AI Platform Leadership",
+            "resume_display_label": "Governed Agentic AI Platform Architecture",
+            "terms": [
+                {"text": "governed multi-agent orchestration control planes"},
+                {"text": "policy-bound execution architecture for AI agents"},
+            ],
+            "source_fact_ids": ["fact_solutions_001"],
+        },
+    ]
+
+    # Legacy caller kwarg `competencies=` (used by competencies_lane_execution.py) must populate packet
+    outputs = competencies_x1d.run_competencies_judges(
+        competencies=sample_categories,
+        claim_ledger=[{"claim_text": "Cloud & Partner Ecosystems", "source_fact_ids": ["fact_solutions_001"]}],
+        judge_keys=["gemini_pro"],
+        mode="mocked",
+        artifact_base=tmp_path,
+    )
+    assert len(outputs) == 1
+    packet = json.loads((tmp_path / "competencies_judge_packet.json").read_text(encoding="utf-8"))
+    cand = packet["candidate_output"]
+    assert len(cand["competency_categories"]) == 2
+    display = cand["resume_display_text"]
+    assert "Cloud & Partner Ecosystems: Hyperscaler partner alliance GTM solution execution" in display
+    assert "Governed Agentic AI Platform Architecture: governed multi-agent orchestration control planes" in display
+    assert "{'text':" not in display
+
+    # Explicit `competencies_lane_execution.py` call sites must also forward competency_categories + resume_display_text
+    lane_src = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "runtime"
+        / "sections"
+        / "competencies_lane_execution.py"
+    ).read_text(encoding="utf-8")
+    assert "competency_categories=competencies" in lane_src
+    assert "resume_display_text=display_text" in lane_src
+    assert "competency_categories=c_comps" in lane_src
+    assert "resume_display_text=c_disp" in lane_src
+
+
+def test_wave5_unify_ibm_insurtech_evidence_density_and_negative_witnesses() -> None:
+    """Fix 2 & 3: legitimate graph-grounded bullets on Unify, IBM, and InsurTech pass density; capability-only still fail."""
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_experience_bullet_evidence_density
+
+    # Positive witnesses from full_resume_6b9088c46f8e real LLM outputs
+    unify_res = check_experience_bullet_evidence_density(
+        "bul_unify_006",
+        "Lifted enterprise upsell rates by 30% through a global AI channel program that launched co-sell bundling motions with cloud and streaming vendors around partner-ready analytics frameworks.",
+    )
+    assert unify_res.passed is True, unify_res.failure_reason
+    assert unify_res.score == 3
+    assert "strong_verb:lifted" in unify_res.signals
+
+    ibm_res = check_experience_bullet_evidence_density(
+        "bul_ibm_001",
+        "Led IBM-AWS alliance co-sell motions, partner solution architecture, and SI/ISV joint GTM programs across enterprise banking and insurance accounts to align AWS partner sales, solution architects, and C-suite sponsors on cloud, streaming data, and predictive ML modernization roadmaps.",
+    )
+    assert ibm_res.passed is True, ibm_res.failure_reason
+    assert ibm_res.score == 3
+
+    insurtech_res = check_experience_bullet_evidence_density(
+        "bul_insurtech_002",
+        "Connected AWS cloud modernization to policy administration, Guidewire-adjacent workflows, and core insurance data models by aligning core integration patterns across carrier systems to streamline operations.",
+    )
+    assert insurtech_res.passed is True, insurtech_res.failure_reason
+    assert insurtech_res.score == 3
+    assert "strong_verb:connected" in insurtech_res.signals
+
+    # Negative witnesses MUST still fail closed (no weakening of capability-only or outcome-less floors)
+    raw_insurtech_fact = check_experience_bullet_evidence_density(
+        "bul_insurtech_002",
+        "Connected AWS modernization to policy administration, Guidewire-adjacent workflows, and core insurance data models.",
+    )
+    assert raw_insurtech_fact.passed is False
+    assert "business_or_delivery_outcome" in (raw_insurtech_fact.failure_reason or "")
+
+    cap_only = check_experience_bullet_evidence_density(
+        "bul_unify_001",
+        "Forged co-selling frameworks with SIs and ISVs around reusable AI platform services.",
+    )
+    assert cap_only.passed is False
+    assert "business_or_delivery_outcome" in (cap_only.failure_reason or "")
+
+    ibm_no_outcome = check_experience_bullet_evidence_density(
+        "bul_ibm_003",
+        "Led AWS solution architecture mapping for enterprise financial-services pursuits.",
+    )
+    assert ibm_no_outcome.passed is False
+    assert "business_or_delivery_outcome" in (ibm_no_outcome.failure_reason or "")
+
+
+def test_wave5_headline_template_and_prompts_prevent_governance_narrowing() -> None:
+    """Fix 4: headline template and prompt adapters prevent narrowing Segment 1 to a governance-only specialist."""
+    template_text = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "prompt_assembly"
+        / "templates"
+        / "headline_tailor_v1.yaml"
+    ).read_text(encoding="utf-8")
+    assert "BREADTH RULE FOR SEGMENT 1" in template_text
+    assert "Enterprise AI Governance Leader" in template_text
+    assert "NEVER put an unverified or inflated corporate job title in Segment 1" in template_text
+
+    headline_pa_src = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "runtime"
+        / "sections"
+        / "headline_pa.py"
+    ).read_text(encoding="utf-8")
+    assert "Enterprise AI Governance Leader" in headline_pa_src
+
+    role_compiler_src = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "runtime"
+        / "sections"
+        / "role_episode"
+        / "prompt_compiler.py"
+    ).read_text(encoding="utf-8")
+    assert "streamlining carrier operations" in role_compiler_src
+    assert "anchor the role's concrete executive remit and operating context" in role_compiler_src
+
+
+# ---------------------------------------------------------------------------
+# Wave 7: Complete Judge Fact Packets, Unify 5-Slot Coverage, & Patch-Run Sync
+# ---------------------------------------------------------------------------
+
+
+def test_wave7_competencies_and_headline_allowed_fact_packet_hydration() -> None:
+    """Fix 1 & 2: competencies and headline hydrate all allowed_fact_ids + verified AI platform evidence."""
+    from apps_rg.runtime.c0.c0_fact_anchor import hydrate_judge_allowed_fact_packet_rows
+    from apps_rg.runtime.sections.headline_v2.evidence_firewall import build_headline_allowed_fact_packet
+
+    rge_root = REPO_ROOT / "resume_graph_engine"
+
+    # 1. Competencies: existing plan has 1 bundle; allowed_fact_ids includes fact/skill/metric/exp IDs
+    comp_existing = [
+        {
+            "fact_id": "reb_unify_regulated_enterprise_ai_governance",
+            "role_episode_bundle_id": "reb_unify_regulated_enterprise_ai_governance",
+            "claim_text": "Established regulated financial-services AI governance.",
+            "domain": "Regulated AI Governance",
+            "allowed_graph_evidence_ids": ["reb_unify_regulated_enterprise_ai_governance"],
+            "raw_chunk": "Established regulated financial-services AI governance and model-risk controls.",
+        }
+    ]
+    comp_targets = [
+        "reb_unify_regulated_enterprise_ai_governance",
+        "fact_solutions_001",
+        "fact_governance_005",
+        "exp_insurtech_001",
+        "metric_slalom_cloud_partner_cosell_initiatives",
+        "skill_context_engineering",
+        "skill_dense_sparse_exact_retrieval_design",
+        "skill_sr_microservices_integration_platform",
+        "skill_confluent_streaming_platforms",
+    ]
+    hydrated_comp = hydrate_judge_allowed_fact_packet_rows(
+        existing_facts=comp_existing,
+        target_ids=comp_targets,
+        repo_root=rge_root,
+        compact_schema=True,
+        include_backing_bundles=True,
+        max_backing_bundles_per_id=1,
+        max_total_backing_bundles=4,
+    )
+    comp_ids = {str(r.get("fact_id") or "") for r in hydrated_comp}
+    for req_id in comp_targets:
+        assert req_id in comp_ids, f"Missing hydrated competencies fact_id: {req_id}"
+    for row in hydrated_comp:
+        assert str(row.get("claim_text") or "").strip()
+        assert str(row.get("raw_chunk") or "").strip()
+
+    # 2. Headline: plan facts only have 3 insurance rows, while positioning bundles + employer roots hold AI Platform proof
+    hl_plan = {
+        "facts": [
+            {
+                "fact_id": "reb_insurtech_aws_guidewire_core_modernization",
+                "claim_text": "Connected AWS modernization to Guidewire-adjacent workflows.",
+                "raw_chunk": "Connected AWS modernization to policy administration and core insurance data models.",
+            }
+        ],
+        "selected_employer_roots": {
+            "slalom": ["reb_slalom_ecosystem_accelerators"],
+            "unify": ["reb_unify_hyperscaler_joint_solution_architecture"],
+        },
+    }
+    hl_meta = {
+        "headline_positioning_bundles": [
+            {
+                "positioning_family": "agentic_ai_platforms",
+                "linked_source_fact_ids": ["fact_engineering_platform_001"],
+            },
+            {
+                "positioning_family": "enterprise_ai_architecture",
+                "linked_source_fact_ids": ["fact_engineering_platform_002"],
+            },
+        ]
+    }
+    hl_packet = build_headline_allowed_fact_packet(
+        selected_fact_plan=hl_plan,
+        proof_pool_ref="apps_rg/fact_inventory/master_skills_arsenal_ledger.json",
+        proof_pool_digest="deadbeef",
+        allowed_fact_ids={
+            "reb_insurtech_aws_guidewire_core_modernization",
+            "exp_insurtech_001",
+            "skill_guidewire_insurancesuite_modernization",
+        },
+        proof_pool_metadata=hl_meta,
+        repo_root=rge_root,
+    )
+    hl_ids = {str(r.get("fact_id") or "") for r in hl_packet}
+    assert "reb_insurtech_aws_guidewire_core_modernization" in hl_ids
+    assert "exp_insurtech_001" in hl_ids
+    assert "skill_guidewire_insurancesuite_modernization" in hl_ids
+    assert "reb_slalom_ecosystem_accelerators" in hl_ids
+    assert "reb_unify_hyperscaler_joint_solution_architecture" in hl_ids
+    assert "fact_engineering_platform_001" in hl_ids
+    assert "exp_slalom_001" in hl_ids
+    assert "exp_unify_001" in hl_ids
+    assert "__proof_pool_anchor__" in hl_ids
+
+
+def test_wave7_unify_bullets_5_slot_text_claim_coverage_omits_unallocated_004() -> None:
+    """Fix 3: 5-slot Unify budgets (001,002,003,005,006) pass coverage without requiring unallocated bul_unify_004."""
+    from apps_rg.runtime.validators.unify_x2.coverage_checks import (
+        build_unify_bullets_text_claim_coverage,
+        check_unify_bullets_text_claim_coverage_integrity,
+    )
+
+    five_slots = ("bul_unify_001", "bul_unify_002", "bul_unify_003", "bul_unify_005", "bul_unify_006")
+    bullets = [
+        {"bullet_id": bid, "bullet_text": f"Delivered verified enterprise platform outcome for {bid}.", "source_fact_ids": [bid]}
+        for bid in five_slots
+    ]
+    claim_ledger = [
+        {"claim_text": f"Delivered verified enterprise platform outcome for {bid}.", "source_fact_ids": [bid]}
+        for bid in five_slots
+    ]
+    allowed_5 = set(five_slots) | {"fact_engineering_platform_001", "fact_governance_002"}
+
+    cov = build_unify_bullets_text_claim_coverage(bullets, claim_ledger, allowed_5, active_bullet_ids=five_slots)
+    assert cov["overall_pass"] is True
+    assert [row["bullet_id"] for row in cov["sentences"]] == list(five_slots)
+    assert "bul_unify_004" not in [row["bullet_id"] for row in cov["sentences"]]
+
+    ok, reason = check_unify_bullets_text_claim_coverage_integrity(
+        bullets, claim_ledger, cov, allowed_5, active_bullet_ids=five_slots
+    )
+    assert ok is True, reason
+
+    # Also works when active_bullet_ids is omitted and allowed_fact_ids reflects the 5-slot budget
+    cov_inferred = build_unify_bullets_text_claim_coverage(bullets, claim_ledger, allowed_5)
+    assert cov_inferred["overall_pass"] is True
+    assert [row["bullet_id"] for row in cov_inferred["sentences"]] == list(five_slots)
+
+    # Negative witness: when all 6 slots are allocated and bul_unify_004 is missing, coverage MUST still fail
+    all_6_allowed = allowed_5 | {"bul_unify_004"}
+    cov_missing = build_unify_bullets_text_claim_coverage(bullets, claim_ledger, all_6_allowed)
+    assert cov_missing["overall_pass"] is False
+
+
+def test_wave7_insurtech_3slot_companion_finalization_and_patch_run_sync(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Fix 4: 3-slot insurtech_bullets passes companion finalization and patch_run honors prior AUTHORIZED states."""
+    from types import SimpleNamespace
+    from apps_rg.runtime.orchestration.patch_run_wave_dispatch import dispatch_patch_lanes_wave_parallel
+    from apps_rg.runtime.validators.companion_bullet_finalization import (
+        ACCEPTED_FINALIZED_COMPANION_STATUS,
+        evaluate_companion_bullet_lane_finalized,
+    )
+
+    # 1. Dynamic 3-slot insurtech_bullets passes evaluate_companion_bullet_lane_finalized
+    l2_3slot = {
+        "section_id": "insurtech_bullets",
+        "product_quality_status": "PASS",
+        "runtime_generation_status": "REAL_LLM",
+        "bullets": [
+            {"bullet_id": "bul_insurtech_001", "bullet_text": "A"},
+            {"bullet_id": "bul_insurtech_002", "bullet_text": "B"},
+            {"bullet_id": "bul_insurtech_003", "bullet_text": "C"},
+        ],
+        "selected_fact_plan": {
+            "slot_budget_profile": {"insurtech_bullets": 3},
+            "facts": [
+                {"fact_id": "bul_insurtech_001"},
+                {"fact_id": "bul_insurtech_002"},
+                {"fact_id": "bul_insurtech_003"},
+            ],
+        },
+    }
+    status, reason = evaluate_companion_bullet_lane_finalized(
+        upstream_section_id="insurtech_bullets",
+        l2_data=l2_3slot,
+        x3_code="X3_ALLOW",
+        expected_bullet_ids=("bul_insurtech_001", "bul_insurtech_002"),
+    )
+    assert status == ACCEPTED_FINALIZED_COMPANION_STATUS, reason
+
+    # Negative witness: wrong-employer bullet ID still fails closed
+    l2_bad = {
+        **l2_3slot,
+        "bullets": [
+            {"bullet_id": "bul_insurtech_001", "bullet_text": "A"},
+            {"bullet_id": "bul_ibm_002", "bullet_text": "B"},
+        ],
+    }
+    bad_status, bad_reason = evaluate_companion_bullet_lane_finalized(
+        upstream_section_id="insurtech_bullets",
+        l2_data=l2_bad,
+        x3_code="X3_ALLOW",
+        expected_bullet_ids=("bul_insurtech_001", "bul_insurtech_002"),
+    )
+    assert bad_status == "NOT_FINALIZED"
+    assert "bullet_ids_mismatch" in bad_reason
+
+    # 2. patch_run recognizes insurtech_bullets AUTHORIZED:X3_ALLOW in plan.lane_states and dispatches insurtech_narrative
+    sections_root = tmp_path / "lanes"
+    sections_root.mkdir(parents=True, exist_ok=True)
+    dispatched: list[str] = []
+
+    def _fake_dispatch(*, plan: Any, lane: str, lane_provider: str, cancel_event: Any = None) -> dict[str, Any]:
+        dispatched.append(lane)
+        return {"exit_status": "success", "x3_disposition": "X3_ALLOW", "artifact_dir": str(sections_root / lane)}
+
+    plan = SimpleNamespace(
+        repo=tmp_path,
+        run_dir=tmp_path,
+        target_lanes=["insurtech_narrative"],
+        lane_states={
+            "insurtech_bullets": {
+                "lane": "insurtech_bullets",
+                "authorized": True,
+                "state": "AUTHORIZED:X3_ALLOW",
+            }
+        },
+    )
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "ide_cli")
+    res = dispatch_patch_lanes_wave_parallel(
+        plan,
+        lane_provider="external_openai",
+        dispatch=_fake_dispatch,
+        sections_root=sections_root,
+        lane_timeout=30.0,
+        run_timeout=60.0,
+        clock_start=time.monotonic(),
+    )
+    assert dispatched == ["insurtech_narrative"]
+    assert res["insurtech_narrative"]["exit_status"] == "success"
+    assert res["insurtech_narrative"].get("fault") != "upstream_not_finalized"
+
+
+

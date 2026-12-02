@@ -2,7 +2,7 @@
   "receipt_id": "rcpt_wave1_authoritative_json",
   "wave": 1,
   "status": "PASSED",
-  "command": "/Users/amitayer/Git/agents/.venv/bin/pytest tests/unit/test_agents_cli_e2e.py -v --timeout=60",
+  "command": "<REPO_ROOT>/.venv/bin/pytest tests/unit/test_agents_cli_e2e.py -v --timeout=60",
   "deliverables": [
     "agents/e2e_output.py",
     "agents/cli.py",

@@ -3,7 +3,7 @@
   "title": "Shared Domain Contracts & Monolith Decomposition",
   "status": "COMPLETE",
   "timestamp": "2026-11-14T23:33:42Z",
-  "worktree": "/Users/amitayer/Git/agents/.worktrees/feat-de-risk-holistic-factoring",
+  "worktree": "<REPO_ROOT>/.worktrees/feat-de-risk-holistic-factoring",
   "ratchet_clamp": {
     "entries_before": 195,
     "entries_after": 183,
@@ -27,18 +27,18 @@
   },
   "commands": [
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/lint_file_budgets.py --clamp",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/lint_file_budgets.py --clamp",
       "exit_code": 0,
       "status": "PASS",
       "tightened_ceilings": 106
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/lint_file_budgets.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/lint_file_budgets.py",
       "exit_code": 0,
       "status": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/pytest tests/unit/resume_graph_engine/test_role_episode_and_bullet_lanes.py resume_graph_engine/tests/unit/apps_rg/validators/test_executive_summary_x2_runtime_proof.py resume_graph_engine/tests/unit/apps_research/engines/test_company_brief_engine.py resume_graph_engine/tests/unit/apps_rg/test_bullet_adjudicator_and_aggregation.py resume_graph_engine/tests/unit/apps_rg/test_unify_bullets_graph_hardening.py -v --timeout=60",
+      "command": "<REPO_ROOT>/.venv/bin/pytest tests/unit/resume_graph_engine/test_role_episode_and_bullet_lanes.py resume_graph_engine/tests/unit/apps_rg/validators/test_executive_summary_x2_runtime_proof.py resume_graph_engine/tests/unit/apps_research/engines/test_company_brief_engine.py resume_graph_engine/tests/unit/apps_rg/test_bullet_adjudicator_and_aggregation.py resume_graph_engine/tests/unit/apps_rg/test_unify_bullets_graph_hardening.py -v --timeout=60",
       "exit_code": 1,
       "total_collected": 117,
       "passed": 114,
@@ -52,22 +52,22 @@
       ]
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/lint_layer_imports.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/lint_layer_imports.py",
       "exit_code": 0,
       "status": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/lint_architecture_boundaries.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/lint_architecture_boundaries.py",
       "exit_code": 0,
       "status": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/lint_model_neutral_naming.py --all --repo-root .",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/lint_model_neutral_naming.py --all --repo-root .",
       "exit_code": 0,
       "status": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/ssot_boundary_auditor.py --json",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/ssot_boundary_auditor.py --json",
       "exit_code": 1,
       "dim_1_cross_subsystem_encapsulation": "PASS",
       "dim_2_layer_and_purity_boundaries": "PASS",
@@ -81,32 +81,32 @@
       "dim_10_prompt_to_code_numeric_parity": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/verify_commit.py --files <125 Wave 3 files>",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/verify_commit.py --files <125 Wave 3 files>",
       "exit_code": 0,
       "files_checked": 125,
       "status": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/validate_turn_gates.py --mode all --repository-root /Users/amitayer/Git/agents/.worktrees/feat-de-risk-holistic-factoring",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/validate_turn_gates.py --mode all --repository-root <REPO_ROOT>/.worktrees/feat-de-risk-holistic-factoring",
       "exit_code": 0,
       "pre_turn_status": "PASS",
       "post_turn_status": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/retrieval_surface_auditor.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/retrieval_surface_auditor.py",
       "exit_code": 0,
       "pillars_passing": "7/7",
       "gaps": 0
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/cost_token_budget_auditor.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/cost_token_budget_auditor.py",
       "exit_code": 0,
       "pillars_passing": "8/8",
       "roi": "2.57x",
       "gaps": 0
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/testing_gaps_auditor.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/testing_gaps_auditor.py",
       "exit_code": 0,
       "pillars_passing": "6/6",
       "scanned_test_files": 986,

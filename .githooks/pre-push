@@ -14,12 +14,27 @@ if [ -x "$REPO_ROOT/.venv/bin/python" ]; then
 elif [ -x "$MAIN_REPO/.venv/bin/python" ]; then
     PYTHON_BIN="$MAIN_REPO/.venv/bin/python"
     PYTEST_BIN="$MAIN_REPO/.venv/bin/pytest"
+elif [ -x "$HOME/.local/share/agy-mcp/.venv/bin/python" ]; then
+    PYTHON_BIN="$HOME/.local/share/agy-mcp/.venv/bin/python"
+    PYTEST_BIN="$HOME/.local/share/agy-mcp/.venv/bin/pytest"
 else
     PYTHON_BIN="python3"
     PYTEST_BIN="pytest"
 fi
 
-CHANGED_FILES=$(git diff --name-only main...HEAD 2>/dev/null || true)
+# 0. Fail-closed Egress Sanitization Gate
+EGRESS_SCRIPT="$REPO_ROOT/tools/_standalone_egress_gate.py"
+if [ ! -f "$EGRESS_SCRIPT" ] && [ -f "$HOME/.gemini/config/plugins/core-governance/mcp/egress_sanitization_gate.py" ]; then
+    EGRESS_SCRIPT="$HOME/.gemini/config/plugins/core-governance/mcp/egress_sanitization_gate.py"
+fi
+if [ ! -f "$EGRESS_SCRIPT" ]; then
+    echo "[EGRESS-GATE] FAIL CLOSED: egress sanitization gate script missing." >&2
+    exit 2
+fi
+# Public portfolio repo: allow configured author email while keeping fail-closed content/path/secret/token egress checks active.
+"$PYTHON_BIN" -B "$EGRESS_SCRIPT" --repo "$REPO_ROOT" --stdin-pre-push --json || exit 2
+
+CHANGED_FILES=$(git diff --name-only --diff-filter=ACMR main...HEAD 2>/dev/null || true)
 
 # 1. Turn gates (all modes)
 echo "-> 1. Validating all turn gates..."

@@ -33,6 +33,7 @@ from apps_rg.runtime.providers.external_provider import ExternalProvider
 from apps_rg.runtime.providers.provider_gateway import ProviderProfile
 
 FIRST_PERSON_RE = re.compile(r"\b(?:I|me|my|mine|we|our|us)\b")
+PARITY_PROBE_TOKEN_BUDGET = 2800
 APPROVED_HEADLINE_PREFIXES = (
     "SVP Agentic Transformation",
     "SVP Engineering",
@@ -324,7 +325,7 @@ def run_generation_probe(args: argparse.Namespace) -> int:
             environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": os.environ["AGY_CLI_BIN"]},
         )
         print(f"[{call_idx}/{planned_gen_calls}] Generating {lane} run {run_no}/{args.runs} with {model}...", flush=True)
-        res = prov.generate(SimpleNamespace(prompt_blocks=blocks), token_budget=2800, timeout_seconds=300)
+        res = prov.generate(SimpleNamespace(prompt_blocks=blocks), token_budget=PARITY_PROBE_TOKEN_BUDGET, timeout_seconds=300)
         if res.runtime_generation_status != "REAL_LLM":
             return {
                 "lane": lane,

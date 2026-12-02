@@ -6,7 +6,7 @@
   "timestamp_utc": "2026-10-05T19:56:00Z",
   "git": {
     "branch": "feat/graph-skills-deep-traversal-review",
-    "worktree": "/Users/amitayer/Git/agents/.worktrees/graph-skills-deep-traversal-review",
+    "worktree": "<REPO_ROOT>/.worktrees/graph-skills-deep-traversal-review",
     "base_commit": "4a730d8e35a8a1ad36ea7b8e2fb926948165e365"
   },
   "hitl_resolution": {

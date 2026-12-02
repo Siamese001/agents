@@ -225,15 +225,17 @@ def compute_idf_cosine_similarity(
 
 
 def _default_dense_embedder(texts: Sequence[str]) -> list[list[float]]:
-    """Compute dense vectors using apps_rg BGE multi-head projection."""
-    from apps_rg.runtime.bge_multi_head import project_text_multi_head
+    """Compute dense vectors in a single batch using apps_rg BGE multi-head projection."""
+    if not texts:
+        return []
+    from apps_rg.runtime.bge_multi_head import encode_texts_bge_m3_multi_head
 
+    _, items = encode_texts_bge_m3_multi_head([str(t) for t in texts], batch_size=64, max_colbert_tokens=8)
     vectors: list[list[float]] = []
-    for t in texts:
-        mh = project_text_multi_head(t)
+    for mh in items:
         vec = list(mh.dense_vector)
         if not vec:
-            raise ValueError("Empty dense_vector returned from project_text_multi_head")
+            raise ValueError("Empty dense_vector returned from encode_texts_bge_m3_multi_head")
         vectors.append(vec)
     return vectors
 

@@ -151,6 +151,9 @@ def dispatch_patch_lanes_wave_parallel(
     from apps_rg.runtime.integrated_lane_evidence_packaging import (
         emit_integrated_lane_pre_run_failure,
     )
+    from apps_rg.runtime.orchestration.managed_section_lane_dispatcher import (
+        resolve_effective_phase1_max_parallel,
+    )
     from apps_rg.runtime.orchestration.section_lane_concurrency import resolve_max_parallel
     from apps_rg.runtime.product_output_policy import (
         phase1_dispatch_hard_failed,
@@ -176,7 +179,36 @@ def dispatch_patch_lanes_wave_parallel(
     failed_lanes: dict[str, str] = {}
     total_lanes = len(plan.target_lanes)
     lane_idx_map = {lane: i for i, lane in enumerate(plan.target_lanes, start=1)}
-    max_workers_cap = resolve_max_parallel(default=6)
+    raw_max_workers = resolve_max_parallel(default=6)
+    max_workers_cap = resolve_effective_phase1_max_parallel(
+        raw_max_workers,
+        selected_count=max(1, total_lanes),
+    )
+
+    def _upstream_already_authorized_in_prior_states(upstream_lane: str) -> bool:
+        """True when an upstream bullet lane was already banked AUTHORIZED before patch_run."""
+        prior_map = getattr(plan, "lane_states", None)
+        if isinstance(prior_map, dict):
+            prior_entry = prior_map.get(upstream_lane)
+            if isinstance(prior_entry, dict):
+                if bool(prior_entry.get("authorized")):
+                    return True
+                state_str = str(prior_entry.get("state") or "")
+                if state_str.startswith("AUTHORIZED:"):
+                    return True
+            elif isinstance(prior_entry, str) and prior_entry.startswith("AUTHORIZED:"):
+                return True
+        prior_states_attr = getattr(plan, "prior_states", None)
+        if isinstance(prior_states_attr, dict):
+            st_val = prior_states_attr.get(upstream_lane)
+            if isinstance(st_val, str) and st_val.startswith("AUTHORIZED:"):
+                return True
+            if isinstance(st_val, dict) and (
+                bool(st_val.get("authorized"))
+                or str(st_val.get("state") or "").startswith("AUTHORIZED:")
+            ):
+                return True
+        return False
 
     for wave_lanes in execution_waves_for_lanes(plan.target_lanes):
         ready_lanes: list[str] = []
@@ -258,12 +290,15 @@ def dispatch_patch_lanes_wave_parallel(
             upstream = NARRATIVE_UPSTREAM_BULLET_LANE.get(lane)
             if upstream is not None:
                 expected_ids = tuple(REQUIRED_BULLET_IDS.get(upstream, ()))
-                if not companion_accepted_in_modular_sections_root(
+                upstream_ready = _upstream_already_authorized_in_prior_states(
+                    upstream
+                ) or companion_accepted_in_modular_sections_root(
                     repo,
                     sections_root,
                     upstream_section_id=upstream,
                     expected_bullet_ids=expected_ids,
-                ):
+                )
+                if not upstream_ready:
                     results[lane] = {
                         "fault": "upstream_not_finalized",
                         "upstream_lane": upstream,

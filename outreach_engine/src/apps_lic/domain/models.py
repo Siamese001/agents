@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -154,7 +154,10 @@ class CandidateProfileLoader:
                 and cls._cached_mtime == current_mtime
                 and not overrides
             ):
-                return cls._cached_profile
+                return replace(
+                    cls._cached_profile,
+                    verified_facts=list(cls._cached_profile.verified_facts),
+                )
 
             try:
                 data = json.loads(resolved.read_text(encoding="utf-8"))
@@ -166,7 +169,7 @@ class CandidateProfileLoader:
                 cls._cached_profile = profile
                 cls._cached_mtime = current_mtime
                 cls._cached_path = resolved
-            return profile
+            return replace(profile, verified_facts=list(profile.verified_facts))
 
     @classmethod
     def clear_cache(cls) -> None:

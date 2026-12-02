@@ -11,8 +11,9 @@ from typing import TYPE_CHECKING, Any, Mapping
 from apps_rg.config_root import get_provider_profiles_path
 from apps_rg.runtime.judges.v3_section_judge import V3_JUDGE_SYSTEM_PROMPT, build_section_v3_response_schema
 from apps_rg.runtime.providers.agy_cli_transport import (
-    AGY_CLI_ENV_VAR, AgyTransportError, ide_cli_ready, is_agy_model_quota_cooled_down,
-    is_agy_quota_error, list_agy_models, mark_agy_model_quota_exhausted, run_agy,
+    AGY_CLI_ENV_VAR, AgyTransportError, DEFAULT_MACOS_AGY_HELPER_PATHS, ide_cli_ready,
+    is_agy_model_quota_cooled_down, is_agy_quota_error, list_agy_models,
+    mark_agy_model_quota_exhausted, run_agy,
 )
 import yaml
 
@@ -64,11 +65,21 @@ def uses_ide_cli_judges(environ: Mapping[str, str] | None = None) -> bool:
     return judge_transport(environ) == "ide_cli"
 
 
+def _resolve_cli_bin_path(environ: Mapping[str, str], agy_bin: str | None = None) -> str:
+    var = str(_judging_cfg().get("cli_env_var") or AGY_CLI_ENV_VAR)
+    explicit = str(agy_bin or environ.get(var) or "").strip()
+    if explicit:
+        return explicit
+    for cand in DEFAULT_MACOS_AGY_HELPER_PATHS:
+        if Path(cand).is_file() and os.access(cand, os.X_OK):
+            return cand
+    return ""
+
+
 def ide_cli_unavailable_reason(environ: Mapping[str, str] | None = None) -> str:
     from apps_rg.runtime.env_bootstrap import snapshot_process_env
     env = snapshot_process_env() if environ is None else environ
-    var = str(_judging_cfg().get("cli_env_var") or AGY_CLI_ENV_VAR)
-    ok, why = ide_cli_ready(str(env.get(var) or "") or None)
+    ok, why = ide_cli_ready(_resolve_cli_bin_path(env) or None)
     return "" if ok else why
 
 
@@ -111,7 +122,7 @@ def maker_of(model_id: str | None) -> str:
 
 def _ide_family_token(slug: str | None) -> str:
     low = str(slug or "").strip().lower()
-    for fam in ("neon", "carbon", "argon"):
+    for fam in ("neon", "carbon", "hydrogen"):
         if fam in low.replace("_", "-").split("-") or low == fam:
             return fam
     return ""
@@ -231,10 +242,12 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
     cli_model, active_effort, _ = ordered[0]
     req_path = x._artifact_path(provider_key, "provider_request", artifact_base=artifact_base)
     x._write_artifact(req_path, {"transport": "ide_cli", "provider_key": provider_key, "section_id": sid, "resolved_model": cli_model, "model_requested": model_requested or model, "reasoning_effort": active_effort, "attempt": attempt, "input_hash": input_hash, "prompt_sha256": hashlib.sha256(full_prompt.encode("utf-8")).hexdigest(), "blind_to_deterministic_gates": True, "api_key_used": False})
+    from apps_rg.runtime.env_bootstrap import snapshot_process_env
+    effective_bin = _resolve_cli_bin_path(snapshot_process_env(), agy_bin) or None
     res, last_exc = None, None
     for idx_c, (cand_slug, cand_eff, _) in enumerate(ordered):
         try:
-            res = run_agy(full_prompt, model=cand_slug, json_schema=schema, effort=cand_eff, timeout_s=_timeout_s(), agy_bin=agy_bin)
+            res = run_agy(full_prompt, model=cand_slug, json_schema=schema, effort=cand_eff, timeout_s=_timeout_s(), agy_bin=effective_bin)
             break
         except AgyTransportError as exc:
             last_exc = exc
@@ -287,7 +300,7 @@ def verify_ide_cli_preflight(environ: Mapping[str, str] | None = None, *, agy_bi
     if not required:
         return {"ide_cli_active": False, "pinned_models": {}, "verified_models": [], "available_count": 0}
     var = str(_judging_cfg().get("cli_env_var") or AGY_CLI_ENV_VAR)
-    resolved_bin = str(agy_bin or env.get(var) or "")
+    resolved_bin = _resolve_cli_bin_path(env, agy_bin)
     ok, reason = ide_cli_ready(resolved_bin or None)
     if not ok:
         raise IdeCliJudgeConfigError(f"IDE CLI preflight failed: {reason}")
@@ -295,4 +308,4 @@ def verify_ide_cli_preflight(environ: Mapping[str, str] | None = None, *, agy_bi
     missing = [p for p in required if p not in set(available)]
     if missing:
         raise IdeCliJudgeConfigError(f"IDE CLI preflight: pinned models {missing} missing from `agy models`")
-    return {"ide_cli_active": True, "cli_env_var": var, "pinned_models": pins_by_role, "verified_models": required, "available_count": len(available)}
+    return {"ide_cli_active": True, "cli_env_var": var, "cli_bin": resolved_bin, "pinned_models": pins_by_role, "verified_models": required, "available_count": len(available)}

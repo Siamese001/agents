@@ -2,7 +2,7 @@
   "receipt_id": "rcpt_wave2_integration_flows",
   "wave": 2,
   "status": "PASSED",
-  "command": "/Users/amitayer/Git/agents/.venv/bin/pytest tests/integration/test_agents_cli_e2e_json.py -v --timeout=60",
+  "command": "<REPO_ROOT>/.venv/bin/pytest tests/integration/test_agents_cli_e2e_json.py -v --timeout=60",
   "deliverables": [
     "tests/integration/test_agents_cli_e2e_json.py",
     "tests/unit/test_agents_cli_e2e.py"

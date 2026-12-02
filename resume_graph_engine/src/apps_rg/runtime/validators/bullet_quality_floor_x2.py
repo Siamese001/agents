@@ -66,18 +66,21 @@ _FIRST_WORD_RE = re.compile(r"^\s*([a-zA-Z]+(?:-[a-zA-Z]+)?)")
 # governed, orchestration, production, coverage, blueprints) are excluded so
 # capability-only bullets cannot pass without stating why the work mattered.
 _OUTCOME_SIGNAL_PATTERN = re.compile(
-    r"\b(?:generated|increased|grew|improved|reduced|cut|compress(?:ed|ing|ion)|accelerated|"
+    r"\b(?:generated|increased|grew|improved|reduced|cut|compress(?:ed|ing|ion)|accelerat(?:e|ed|ing|ion)|"
     r"expanded|scal(?:ed|ing)|converted|strengthen(?:ed|ing)|operationalized|"
     r"enabl(?:ed|ing)|adopt(?:ed|ion|ing)|remediat(?:ed|ing|ion)|"
     r"eliminat(?:ed|ing)|prevent(?:ed|ing)|mitigat(?:ed|ing)|protect(?:ed|ing)|"
     r"sustain(?:ed|ing)|unlock(?:ed|ing)|achiev(?:ed|ing)|secur(?:ed|ing)|"
     r"lower(?:ed|ing)|de-risk(?:ed|ing)|safeguard(?:ed|ing)|"
+    r"lifted|lift(?:ed|ing)|boost(?:ed|ing)|raised|elevat(?:ed|ing)|streamlin(?:e|ed|ing)|"
     r"high[-\s]+availability|uptime|reliab(?:ility|le)|resilien(?:ce|t)|audit(?:able|-ready|-grade)|"
     r"validat(?:e|ed|ing|ion|ions)?|explainability|traceab(?:le|ility)|"
     r"risk\s+(?:reduction|remediation|control|visibility)|"
     r"compliance\s+(?:readiness|evidence|coverage|workflows?)|renewal|revenue|margin|"
-    r"roi|value\s+propositions?|acv|arr|contract\s+value|portfolio\s+transparency|"
-    r"retention|expansion|downtime|false[- ]positives?|"
+    r"roi|value\s+propositions?|value[- ]realization|acv|arr|contract\s+value|portfolio\s+transparency|"
+    r"pipeline\s+conversion|retention|expansion(?:\s+readiness)?|adoption\s+progress|downtime|false[- ]positives?|"
+    r"security\s+sign[- ]off|modernization\s+roadmaps?|"
+    r"align(?:ed|ing)?\s+[^.,;]{3,120}\s+on\s+[^.,;]{3,140}\s+(?:roadmaps?|modernization|adoption|execution|strategy)|"
     r"cost\s+(?:reduction|savings|optimization)|time[- ]to[- ](?:market|production|value)|"
     r"(?:that|which)\s+standardiz(?:ed|ing)|"
     r"cycle\s+time|latency|throughput|opportunity\s+progression)\b",

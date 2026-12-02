@@ -41,7 +41,7 @@ from apps_research.engines.query_decomposer import (  # noqa: F401
 )
 from apps_research.integrations.provider_gateway import (
     AppsResearchProviderGatewayError,
-    invoke_openai_company_brief,
+    invoke_ide_cli_company_brief,
 )
 from apps_research.prompt_assembly.company_brief_prompts import COMPANY_BRIEF_STATIC_SYSTEM_PROMPT
 from apps_research.reasoning.adaptive_research_loop import (  # noqa: F401
@@ -74,10 +74,10 @@ CompanyBriefProviderProfileError = AppsResearchModelPinError
 def _company_brief_primary_openai_model() -> str:
     """Resolve the runtime synthesis model from the provider-profile SSOT."""
     pin = company_brief_generation_pin()
-    if pin.provider != "external_openai":
+    if pin.provider != "ide_cli":
         raise CompanyBriefProviderProfileError(
             "CompanyBriefEngine currently supports only approved_model_lanes.primary.provider="
-            f"external_openai; got {pin.provider!r}"
+            f"ide_cli; got {pin.provider!r}"
         )
     return pin.model
 
@@ -108,6 +108,24 @@ def _source_repository_root(start: Path | None = None) -> Path:
     raise FileNotFoundError(f"could not locate repository root from {current}")
 
 
+_LEGAL_SUFFIX_TAILS: tuple[tuple[str, ...], ...] = (
+    ("insurance", "company"),
+    ("insurance", "co"),
+    ("life", "insurance", "company"),
+    ("corporation",),
+    ("incorporated",),
+    ("company",),
+    ("limited",),
+    ("corp",),
+    ("inc",),
+    ("llc",),
+    ("llp",),
+    ("ltd",),
+    ("plc",),
+    ("co",),
+)
+
+
 def _company_identity_matches(*, company_name: str, document: dict[str, Any]) -> bool:
     """Return whether a retrieved document unambiguously names the company."""
     identity = " ".join(str(company_name or "").casefold().split())
@@ -118,21 +136,44 @@ def _company_identity_matches(*, company_name: str, document: dict[str, Any]) ->
     haystack = " ".join(
         str(document.get(field) or "") for field in ("title", "url", "snippet")
     ).casefold()
-    if len(tokens) == 1:
-        pattern = rf"(?<![a-z0-9]){re.escape(tokens[0])}(?![a-z0-9])"
-    elif "&" in identity or re.search(r"\band\b", identity):
-        pattern = (
-            r"(?<![a-z0-9])"
-            + r"\s*(?:&|and)\s*".join(re.escape(token) for token in tokens)
-            + r"(?![a-z0-9])"
-        )
-    else:
-        pattern = (
-            r"(?<![a-z0-9])"
-            + r"(?:[\s\-_/,.]+)".join(re.escape(token) for token in tokens)
-            + r"(?![a-z0-9])"
-        )
-    return bool(re.search(pattern, haystack))
+
+    def _matches_tokens(toks: list[str], raw_identity: str) -> bool:
+        if len(toks) == 1:
+            pattern = rf"(?<![a-z0-9]){re.escape(toks[0])}(?![a-z0-9])"
+        elif "&" in raw_identity or re.search(r"\band\b", raw_identity):
+            pattern = (
+                r"(?<![a-z0-9])"
+                + r"\s*(?:&|and)\s*".join(re.escape(token) for token in toks)
+                + r"(?![a-z0-9])"
+            )
+        else:
+            pattern = (
+                r"(?<![a-z0-9])"
+                + r"(?:[\s\-_/,.''’]+)".join(re.escape(token) for token in toks)
+                + r"(?![a-z0-9])"
+            )
+        return bool(re.search(pattern, haystack))
+
+    if _matches_tokens(tokens, identity):
+        return True
+
+    # Strip trailing corporate/legal suffixes (e.g. "New York Life Insurance Company" -> "New York Life")
+    # while requiring an unambiguous brand stem (>=2 tokens or a single >=4-char brand token).
+    stem = list(tokens)
+    changed = True
+    while changed and len(stem) > 1:
+        changed = False
+        for suffix in _LEGAL_SUFFIX_TAILS:
+            slen = len(suffix)
+            if len(stem) > slen and tuple(stem[-slen:]) == suffix:
+                candidate = stem[:-slen]
+                if len(candidate) >= 2 or (len(candidate) == 1 and len(candidate[0]) >= 4):
+                    stem = candidate
+                    changed = True
+                    break
+    if stem != tokens and _matches_tokens(stem, " ".join(stem)):
+        return True
+    return False
 
 
 _log = logging.getLogger(__name__)
@@ -414,47 +455,108 @@ class CompanyBriefEngine(
             run_research_brief_ide_cli_judge,
         )
 
-        judge_transport = get_env_str(RESEARCH_JUDGE_TRANSPORT_ENV, "").strip().lower()
-        public_brief_view = {k: v for k, v in brief.items() if not str(k).startswith("_")}
-        if judge_transport == "ide_cli":
-            _, brief_scorecard = run_research_brief_ide_cli_judge(
-                artifact_id=f"company_brief:{topic}",
-                brief_payload=public_brief_view,
-                profile_token="company_research_brief:company_brief_synthesis",
-                author_model_family="openai",
-            )
-        else:
-            _, brief_scorecard = evaluate_research_brief_v3(
-                artifact_id=f"company_brief:{topic}",
-                brief_payload=public_brief_view,
-                profile_token="company_research_brief:company_brief_synthesis",
-                author_model_family="openai",
-                llm_raw_response=None,
-            )
-        brief["_judge_v3_scorecard"] = brief_scorecard.to_dict()
-
+        judge_transport = get_env_str(RESEARCH_JUDGE_TRANSPORT_ENV, "ide_cli").strip().lower()
+        author_family = (
+            "neon"
+            if "neon" in APPS_RESEARCH_BRIEF_MODEL.lower()
+            else ("anthropic" if "claude" in APPS_RESEARCH_BRIEF_MODEL.lower() else "openai")
+        )
+        is_targeting_only = (
+            synthesized.get("synthesis_template") == "apps_rg_targeting_brief_synthesis_v1"
+            and brief.get("targeting_brief_disposition") == "SEALED"
+            and bool(brief.get("apps_rg_targeting_brief_text"))
+        )
+        t_card = None
         if brief.get("targeting_brief_disposition") == "SEALED" and brief.get("apps_rg_targeting_brief_text"):
+            verified_external_sources: list[dict[str, str]] = []
+            for fam, blob in research_findings.items():
+                if not (blob or "").strip():
+                    continue
+                for line in blob.splitlines():
+                    stripped = line.strip()
+                    if stripped.startswith("- "):
+                        verified_external_sources.append(
+                            {"family": str(fam), "evidence": stripped[2:][:320]}
+                        )
+                        if len(verified_external_sources) >= 30:
+                            break
+                if len(verified_external_sources) >= 30:
+                    break
             t_payload = {
                 "company_name": topic,
                 "targeting_brief_text": brief.get("apps_rg_targeting_brief_text"),
                 "sidecar": brief.get("apps_rg_targeting_brief_sidecar") or {},
+                "verified_source_urls": list(
+                    (c0_bundle.get("source_portfolio_summary") or {}).get("source_urls") or []
+                )[:30],
+                "verified_external_sources": verified_external_sources,
             }
-            if judge_transport == "ide_cli":
+            if judge_transport in {"", "ide_cli"}:
                 _, t_card = run_research_brief_ide_cli_judge(
                     artifact_id=f"targeting_brief:{topic}",
                     brief_payload=t_payload,
                     profile_token="company_research_brief:targeting_brief_handoff",
-                    author_model_family="openai",
+                    author_model_family=author_family,
                 )
             else:
                 _, t_card = evaluate_research_brief_v3(
                     artifact_id=f"targeting_brief:{topic}",
                     brief_payload=t_payload,
                     profile_token="company_research_brief:targeting_brief_handoff",
-                    author_model_family="openai",
+                    author_model_family=author_family,
                     llm_raw_response=None,
                 )
             brief["_targeting_judge_v3_scorecard"] = t_card.to_dict()
+
+        if is_targeting_only and t_card is not None:
+            brief_scorecard = t_card
+        else:
+            public_brief_view = {
+                k: v
+                for k, v in brief.items()
+                if not str(k).startswith("_")
+                and not (k == "apps_rg_targeting_brief_text" and brief.get("company_brief_text"))
+            }
+            if judge_transport in {"", "ide_cli"}:
+                _, brief_scorecard = run_research_brief_ide_cli_judge(
+                    artifact_id=f"company_brief:{topic}",
+                    brief_payload=public_brief_view,
+                    profile_token="company_research_brief:company_brief_synthesis",
+                    author_model_family=author_family,
+                )
+            else:
+                _, brief_scorecard = evaluate_research_brief_v3(
+                    artifact_id=f"company_brief:{topic}",
+                    brief_payload=public_brief_view,
+                    profile_token="company_research_brief:company_brief_synthesis",
+                    author_model_family=author_family,
+                    llm_raw_response=None,
+                )
+        brief["_judge_v3_scorecard"] = brief_scorecard.to_dict()
+
+        if judge_transport in {"", "ide_cli"} and (
+            not brief_scorecard.passed or (t_card is not None and not t_card.passed)
+        ):
+            failed_card = t_card if (t_card is not None and not t_card.passed) else brief_scorecard
+            brief["targeting_brief_disposition"] = "BLOCKED"
+            brief["handoff_eligible"] = False
+            brief["apps_rg_targeting_brief_text"] = ""
+            brief["company_brief_text"] = ""
+            brief["targeting_brief_block_reason"] = (
+                f"judge_v3_failed:{failed_card.status}"
+                + (
+                    f":checks={','.join(failed_card.failed_check_ids)}"
+                    if getattr(failed_card, "failed_check_ids", ())
+                    else ""
+                )
+                + (
+                    f":preflight={','.join(failed_card.preflight_failed_gates)}"
+                    if getattr(failed_card, "preflight_failed_gates", ())
+                    else ""
+                )
+            )
+            gate_verdict = "BLOCKED"
+            brief["gate_verdict"] = "BLOCKED"
 
         _emit_company_brief_marker(
             accepted=str(gate_verdict).upper() == "PASS",

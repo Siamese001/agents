@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+STATE="${1:-}"
+[ "$STATE" = "prepared" ] || exit 0
+ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+PY="$ROOT_DIR/.venv/bin/python"
+[ -x "$PY" ] || PY="$HOME/.local/share/agy-mcp/.venv/bin/python"
+[ -x "$PY" ] || PY="$(command -v python3)"
+GATE="$ROOT_DIR/tools/_standalone_dsse_merge_authority.py"
+[ -f "$GATE" ] || GATE="$HOME/.gemini/config/plugins/core-governance/mcp/dsse_and_merge_authority.py"
+if [ -f "$GATE" ]; then
+    exec "$PY" "$GATE" --reference-transaction "$STATE" "$ROOT_DIR"
+fi
+exit 0

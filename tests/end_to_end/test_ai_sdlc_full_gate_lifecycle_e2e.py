@@ -41,10 +41,10 @@ def test_lane_classification_end_to_end_cli() -> None:
     data = json.loads(proc.stdout)
     assert data["effective_lane"] == 2
     assert data["lanes_touched"] == [0, 2]
-    assert len(data["required_readiness_stages"]) == 10
+    assert len(data["required_readiness_stages"]) == 12
 
 
-def test_tier2_readiness_dry_run_records_10_stages_and_lane() -> None:
+def test_tier2_readiness_dry_run_records_12_stages_and_lane() -> None:
     proc = subprocess.run(
         [
             sys.executable,
@@ -71,14 +71,15 @@ def test_tier2_readiness_dry_run_records_10_stages_and_lane() -> None:
     try:
         assert receipt["dry_run"] is True
         assert receipt["terminal_outcome"] == "DRY_RUN_PREVIEW"
-        assert receipt["total_stages"] == 10
-        assert receipt["stages_evaluated"] == 10
+        assert receipt["total_stages"] == 12
+        assert receipt["stages_evaluated"] == 12
         assert "effective_lane" in receipt
         stage_names = [s["stage_name"] for s in receipt["stages"]]
         assert "7. Eval Construct Validity & Unmocked E2E Pinning" in stage_names
         assert "8. Diff-Scoped Unmocked Domain Eval Shield" in stage_names
         assert "9. Governance Harmonization & SSOT Drift Audit" in stage_names
         assert "10. Testing Gaps, Handoff Contracts & Mock Reachability" in stage_names
+        assert "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate" in stage_names
     finally:
         preview_path.unlink(missing_ok=True)
 

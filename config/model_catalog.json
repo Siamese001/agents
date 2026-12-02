@@ -156,46 +156,6 @@
         "gemini_generate_content_v1beta": "maxOutputTokens"
       }
     },
-    "gemini-4-argon-medium": {
-      "provider": "google_gemini",
-      "capability_class": "text_generation_and_judging",
-      "endpoints": [
-        "gemini_generate_content_v1beta",
-        "ide_cli"
-      ],
-      "reasoning_efforts": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "temperature_parameter": "omit",
-      "structured_output": true,
-      "proof_eligible": true,
-      "thinking_mode": "thinking_level",
-      "max_output_tokens_parameters": {
-        "gemini_generate_content_v1beta": "maxOutputTokens"
-      }
-    },
-    "gemini-4-argon-high": {
-      "provider": "google_gemini",
-      "capability_class": "text_generation_and_judging",
-      "endpoints": [
-        "gemini_generate_content_v1beta",
-        "ide_cli"
-      ],
-      "reasoning_efforts": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "temperature_parameter": "omit",
-      "structured_output": true,
-      "proof_eligible": true,
-      "thinking_mode": "thinking_level",
-      "max_output_tokens_parameters": {
-        "gemini_generate_content_v1beta": "maxOutputTokens"
-      }
-    },
     "gpt-5.6-terra": {
       "provider": "openai",
       "capability_class": "text_generation",
@@ -265,20 +225,6 @@
         "chat_completions": "max_completion_tokens"
       }
     },
-    "gpt-oss-120b-medium": {
-      "provider": "openai_open_weights",
-      "capability_class": "text_generation_and_judging",
-      "endpoints": [
-        "ide_cli"
-      ],
-      "reasoning_efforts": [
-        "medium"
-      ],
-      "temperature_parameter": "omit",
-      "structured_output": true,
-      "proof_eligible": true,
-      "max_output_tokens_parameters": {}
-    },
     "claude-opus-5-5-high": {
       "provider": "anthropic",
       "capability_class": "text_generation_and_judging",
@@ -292,48 +238,6 @@
       "structured_output": true,
       "proof_eligible": true,
       "max_output_tokens_parameters": {}
-    },
-    "gemini-4-neon-high": {
-      "provider": "google_gemini",
-      "capability_class": "text_generation_and_judging",
-      "endpoints": [
-        "gemini_generate_content_v1beta",
-        "ide_cli"
-      ],
-      "reasoning_efforts": [
-        "low",
-        "medium",
-        "high",
-        "xhigh"
-      ],
-      "temperature_parameter": "omit",
-      "structured_output": true,
-      "proof_eligible": true,
-      "thinking_mode": "thinking_level",
-      "max_output_tokens_parameters": {
-        "gemini_generate_content_v1beta": "maxOutputTokens"
-      }
-    },
-    "gemini-4-neon-medium": {
-      "provider": "google_gemini",
-      "capability_class": "text_generation_and_judging",
-      "endpoints": [
-        "gemini_generate_content_v1beta",
-        "ide_cli"
-      ],
-      "reasoning_efforts": [
-        "low",
-        "medium",
-        "high",
-        "xhigh"
-      ],
-      "temperature_parameter": "omit",
-      "structured_output": true,
-      "proof_eligible": true,
-      "thinking_mode": "thinking_level",
-      "max_output_tokens_parameters": {
-        "gemini_generate_content_v1beta": "maxOutputTokens"
-      }
     },
     "gemini-3.8-flash-high": {
       "provider": "google_gemini",
@@ -366,6 +270,130 @@
         "low",
         "medium",
         "high"
+      ],
+      "temperature_parameter": "omit",
+      "structured_output": true,
+      "proof_eligible": true,
+      "thinking_mode": "thinking_level",
+      "max_output_tokens_parameters": {
+        "gemini_generate_content_v1beta": "maxOutputTokens"
+      }
+    },
+    "gemini-4-carbon-medium": {
+      "provider": "google_gemini",
+      "capability_class": "text_generation_and_judging",
+      "endpoints": [
+        "gemini_generate_content_v1beta",
+        "ide_cli"
+      ],
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "temperature_parameter": "omit",
+      "structured_output": true,
+      "proof_eligible": true,
+      "thinking_mode": "thinking_level",
+      "max_output_tokens_parameters": {
+        "gemini_generate_content_v1beta": "maxOutputTokens"
+      }
+    },
+    "gemini-4-carbon-high": {
+      "provider": "google_gemini",
+      "capability_class": "text_generation_and_judging",
+      "endpoints": [
+        "gemini_generate_content_v1beta",
+        "ide_cli"
+      ],
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "temperature_parameter": "omit",
+      "structured_output": true,
+      "proof_eligible": true,
+      "thinking_mode": "thinking_level",
+      "max_output_tokens_parameters": {
+        "gemini_generate_content_v1beta": "maxOutputTokens"
+      }
+    },
+    "gemini-4-neon-medium": {
+      "provider": "google_gemini",
+      "capability_class": "text_generation_and_judging",
+      "endpoints": [
+        "gemini_generate_content_v1beta",
+        "ide_cli"
+      ],
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "temperature_parameter": "omit",
+      "structured_output": true,
+      "proof_eligible": true,
+      "thinking_mode": "thinking_level",
+      "max_output_tokens_parameters": {
+        "gemini_generate_content_v1beta": "maxOutputTokens"
+      }
+    },
+    "gemini-4-neon-high": {
+      "provider": "google_gemini",
+      "capability_class": "text_generation_and_judging",
+      "endpoints": [
+        "gemini_generate_content_v1beta",
+        "ide_cli"
+      ],
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "temperature_parameter": "omit",
+      "structured_output": true,
+      "proof_eligible": true,
+      "thinking_mode": "thinking_level",
+      "max_output_tokens_parameters": {
+        "gemini_generate_content_v1beta": "maxOutputTokens"
+      }
+    },
+    "gemini-4-hydrogen-medium": {
+      "provider": "google_gemini",
+      "capability_class": "text_generation_and_judging",
+      "endpoints": [
+        "gemini_generate_content_v1beta",
+        "ide_cli"
+      ],
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "temperature_parameter": "omit",
+      "structured_output": true,
+      "proof_eligible": true,
+      "thinking_mode": "thinking_level",
+      "max_output_tokens_parameters": {
+        "gemini_generate_content_v1beta": "maxOutputTokens"
+      }
+    },
+    "gemini-4-hydrogen-high": {
+      "provider": "google_gemini",
+      "capability_class": "text_generation_and_judging",
+      "endpoints": [
+        "gemini_generate_content_v1beta",
+        "ide_cli"
+      ],
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
       ],
       "temperature_parameter": "omit",
       "structured_output": true,

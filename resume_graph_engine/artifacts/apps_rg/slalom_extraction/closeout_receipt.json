@@ -4,7 +4,7 @@
   "wave": 6,
   "status": "COMPLETED",
   "verification": {
-    "worktree_path": "/Users/amitayer/Git/agents/.worktrees/slalom-agentic-outcomes",
+    "worktree_path": "<REPO_ROOT>/.worktrees/slalom-agentic-outcomes",
     "worktree_branch": "feat/resume-slalom-agentic-outcomes",
     "path_containment_verified": true,
     "main_repo_clean": true,

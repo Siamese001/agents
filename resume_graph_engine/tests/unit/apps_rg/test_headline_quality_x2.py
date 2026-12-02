@@ -11,9 +11,9 @@ from apps_rg.runtime.validators.headline_quality_x2 import (
 from apps_rg.runtime.validators.headline_x2 import has_valid_headline_prefix
 
 
-def test_compact_four_segment_svp_enterprise_architecture_passes() -> None:
+def test_compact_four_segment_value_prop_headline_passes() -> None:
     hl = (
-        "SVP Enterprise Architecture | Agentic AI Platforms "
+        "Enterprise AI Platform Leader | Agentic AI Platforms "
         "| Cloud Data Modernization | Regulated Insurance Governance"
     )
     assert has_valid_headline_prefix(hl)
@@ -23,12 +23,22 @@ def test_compact_four_segment_svp_enterprise_architecture_passes() -> None:
     assert check_headline_compact_four_segment_format(hl).passed is True
 
 
-def test_target_title_domain_terms_permitted_in_segment_one() -> None:
-    for seg0 in ("SVP Enterprise Architecture", "SVP AI Strategy", "SVP IT Strategy"):
+def test_capability_value_prop_terms_permitted_and_inflated_job_titles_rejected() -> None:
+    for seg0 in (
+        "Enterprise AI Transformation Leader",
+        "Regulated Agentic AI Architect",
+        "Production AI Platform Leader",
+    ):
         hl = f"{seg0} | Agentic AI Platforms | Cloud Data Modernization | Regulated Insurance Governance"
+        assert has_valid_headline_prefix(hl) is True
         assert check_headline_seniority_floor(hl).passed is True
         assert check_headline_no_narrowing_it_labels(hl).passed is True
         assert check_headline_compact_four_segment_format(hl).passed is True
+
+    for inflated in ("SVP Engineering", "SVP Enterprise Architecture", "Chief AI Officer", "CTO"):
+        hl = f"{inflated} | Agentic AI Platforms | Cloud Data Modernization | Regulated Insurance Governance"
+        assert has_valid_headline_prefix(hl) is False
+        assert check_headline_seniority_floor(hl).passed is False
 
 
 def test_bare_senior_vice_president_prefix_rejected() -> None:
@@ -38,15 +48,15 @@ def test_bare_senior_vice_president_prefix_rejected() -> None:
     assert check_headline_compact_four_segment_format(hl).passed is False
 
 
-def test_four_word_segment_and_dollar_metrics_rejected_by_compact_format_gate() -> None:
+def test_overlong_and_dollar_metrics_rejected_by_compact_format_gate() -> None:
     overlong = (
-        "SVP Enterprise Architecture | Governed Agentic AI Platforms "
-        "| Cloud Data Modernization | Regulated Insurance Governance"
+        "Enterprise AI Transformation Leader | Governed Enterprise Agentic AI Platforms "
+        "| Cloud Data Platform Modernization | Regulated Insurance Governance Controls"
     )
     assert check_headline_compact_four_segment_format(overlong).passed is False
 
     with_dollar = (
-        "SVP Enterprise Architecture | $22M AI Platforms "
+        "Enterprise AI Platform Leader | $22M AI Platforms "
         "| Cloud Data Modernization | Regulated Insurance Governance"
     )
     assert check_headline_compact_four_segment_format(with_dollar).passed is False

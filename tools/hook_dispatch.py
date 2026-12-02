@@ -662,15 +662,54 @@ def evaluate_centralized_labeling_studio_guard(
     return False, ""
 
 
+def _is_agents_scoped_write(payload: Dict[str, Any], target_file: str, repo_root: Path) -> bool:
+    """Return True only when the write targets the `agents` repository or an active `agents` CWD session."""
+    root_resolved = repo_root.resolve()
+    raw_cwd = str(payload.get("cwd") or payload.get("workspaceRoot") or "").strip()
+    if raw_cwd:
+        try:
+            cp = Path(raw_cwd).expanduser().resolve()
+            cwd_in_agents = cp == root_resolved or root_resolved in cp.parents
+        except OSError:
+            cwd_in_agents = False
+    elif payload.get("_cli_invocation"):
+        try:
+            cp = Path.cwd().resolve()
+            cwd_in_agents = cp == root_resolved or root_resolved in cp.parents
+        except OSError:
+            cwd_in_agents = False
+    else:
+        cwd_in_agents = True
+
+    if not target_file:
+        return cwd_in_agents
+    p = Path(target_file).expanduser()
+    if not p.is_absolute():
+        return cwd_in_agents or not raw_cwd
+    try:
+        resolved = p.resolve()
+    except OSError:
+        return False
+    if resolved == root_resolved or root_resolved in resolved.parents:
+        return True
+    norm = resolved.as_posix()
+    if cwd_in_agents and "/.gemini/" in norm and "/brain/" in norm:
+        return True
+    return False
+
+
 def handle_pre_file_write(payload: Dict[str, Any], repo_root: Path) -> int:
     """PreToolUse combined file-write guard: main-branch isolation + stage/subagent telemetry."""
+    tool_call = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else payload
+    args = tool_call.get("args") if isinstance(tool_call.get("args"), dict) else (tool_call if isinstance(tool_call, dict) else {})
+    target_file = str(args.get("TargetFile") or args.get("Path") or args.get("path") or "").strip()
+    if not _is_agents_scoped_write(payload, target_file, repo_root):
+        return emit_decision("allow")
+
     scope_blocked, scope_reason = _evaluate_repo_scope_pre_tool(payload, repo_root)
     if scope_blocked:
         sys.stderr.write(f"\n[Antigravity Hook BLOCK] {scope_reason}\n")
         return emit_decision("deny", reason=scope_reason)
-    tool_call = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else payload
-    args = tool_call.get("args") if isinstance(tool_call.get("args"), dict) else (tool_call if isinstance(tool_call, dict) else {})
-    target_file = str(args.get("TargetFile") or args.get("Path") or args.get("path") or "").strip()
     content_blob = str(args.get("CodeContent") or args.get("Content") or args.get("Replacement") or "")
 
     html_blocked, html_reason = evaluate_centralized_labeling_studio_guard(target_file, content_blob)

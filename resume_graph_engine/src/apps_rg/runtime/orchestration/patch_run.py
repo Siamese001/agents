@@ -47,18 +47,30 @@ PATCH_RUN_PREFLIGHT_ARTIFACT = "patch_run_preflight_receipt.json"
 _WHOLE_RUN_ENVELOPE_ENV = "APPS_RG_WHOLE_RUN_ENVELOPE"
 _CORRELATED_CLI_RUN_ENV = "APPS_RG_CORRELATED_CLI_RUN"
 
-DEFAULT_PATCH_LANE_TIMEOUT_SECONDS = 240.0
-DEFAULT_PATCH_RUN_TIMEOUT_SECONDS = 240.0
+DEFAULT_PATCH_LANE_TIMEOUT_SECONDS = 480.0  # ssot: exempt(HARDCODED_TIMEOUT)
+DEFAULT_PATCH_RUN_TIMEOUT_SECONDS = 900.0  # ssot: exempt(HARDCODED_TIMEOUT)
 
 
 def _patch_log_stream() -> Any:
     return sys.stderr if get_runtime_env_str(_WHOLE_RUN_ENVELOPE_ENV) == "1" else sys.stdout
 
 
+def _ssot_patch_timeout_seconds(ssot_path: str, fallback: float) -> float:
+    from apps_rg.runtime.section_model_limits import runtime_limit_float
+
+    try:
+        return max(5.0, float(runtime_limit_float(ssot_path)))
+    except Exception:  # guardian: allow-broad-exception -- emergency fallback if SSOT unavailable in thin unit test
+        return fallback
+
+
 def resolve_patch_lane_timeout_s(override: float | None = None) -> float:
     if override is not None and override > 0:
         return float(override)
-    base = DEFAULT_PATCH_LANE_TIMEOUT_SECONDS
+    base = _ssot_patch_timeout_seconds(
+        "section_dispatch.patch_lane_timeout_seconds",
+        DEFAULT_PATCH_LANE_TIMEOUT_SECONDS,
+    )
     for env_key in ("APPS_RG_PATCH_LANE_TIMEOUT_SECONDS", "APPS_RG_SECTION_LANE_TIMEOUT_SECONDS"):
         raw = get_runtime_env_str(env_key, "").strip()
         if raw:
@@ -80,7 +92,10 @@ def resolve_patch_lane_timeout_s(override: float | None = None) -> float:
 def resolve_patch_run_timeout_s(override: float | None = None) -> float:
     if override is not None and override > 0:
         return float(override)
-    base = DEFAULT_PATCH_RUN_TIMEOUT_SECONDS
+    base = _ssot_patch_timeout_seconds(
+        "section_dispatch.patch_run_timeout_seconds",
+        DEFAULT_PATCH_RUN_TIMEOUT_SECONDS,
+    )
     for env_key in ("APPS_RG_PATCH_RUN_TIMEOUT_SECONDS", "APPS_RG_SECTION_RUN_TIMEOUT_SECONDS"):
         raw = get_runtime_env_str(env_key, "").strip()
         if raw:

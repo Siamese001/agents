@@ -40,6 +40,7 @@ class RequestForResumeBriefing:
     min_confidence_threshold: float = 0.60
     job_description_ref: str = ""
     job_description_text: str = ""
+    allow_static_brief_opt_in: bool = False
 
 
 @dataclass(frozen=True)
@@ -173,16 +174,21 @@ def dispatch_resume_research_briefing(
             dispatch_duration_ms=_utc_ms() - t_start,
         )
     try:
-        research_result = bridge.fetch(
-            company_name=request.company_name,
-            job_title=request.job_title,
-            capability_ref=request.research_capability_ref,
-            request_id=request.request_id,
-            run_id=request.run_id,
-            trace_id=request.trace_id,
-            job_description_ref=request.job_description_ref,
-            job_description_text=request.job_description_text,
-        )
+        import inspect
+
+        fetch_kwargs: dict[str, Any] = {
+            "company_name": request.company_name,
+            "job_title": request.job_title,
+            "capability_ref": request.research_capability_ref,
+            "request_id": request.request_id,
+            "run_id": request.run_id,
+            "trace_id": request.trace_id,
+            "job_description_ref": request.job_description_ref,
+            "job_description_text": request.job_description_text,
+        }
+        if "allow_static_brief_opt_in" in inspect.signature(bridge.fetch).parameters:
+            fetch_kwargs["allow_static_brief_opt_in"] = request.allow_static_brief_opt_in
+        research_result = bridge.fetch(**fetch_kwargs)
     except Exception as exc:  # noqa: BLE001
         return ResearchDispatchFailure(
             request_id=request.request_id,

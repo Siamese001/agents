@@ -12,11 +12,6 @@ if str(RG_SRC) not in sys.path:
     sys.path.insert(0, str(RG_SRC))
 
 from agents.e2e_output import emit_authoritative_lifecycle_json, isolate_child_output
-from agents.orchestration.services.executive_summary_repair import (
-    ExecutiveSummaryRepairService,
-    RepairResult,
-    RepairRule,
-)
 from agents.persistence.ports import ArtifactStore, EventStore, StateRepository
 from apps_research.reasoning.query_decomposition_agent import (
     DecompositionSummary,
@@ -69,18 +64,6 @@ from apps_rg.runtime.validators import (
 
 def test_agents_ports_repair_and_e2e_output_behavior() -> None:
     assert StateRepository is not None and EventStore is not None and ArtifactStore is not None
-
-    rule = RepairRule(
-        name="strip_double_spaces",
-        pattern="  ",
-        replacement=" ",
-        description="Collapse double spaces",
-    )
-    svc = ExecutiveSummaryRepairService(rules=[rule])
-    res = svc.repair("Enterprise  platform transformation.")
-    assert isinstance(res, RepairResult)
-    assert res.repaired_text == "Enterprise platform transformation."
-    assert res.was_modified is True
 
     buf = io.StringIO()
     with isolate_child_output() as captured:

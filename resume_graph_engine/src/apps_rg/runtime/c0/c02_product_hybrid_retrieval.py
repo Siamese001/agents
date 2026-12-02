@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import hashlib
+from pathlib import Path
+from infrastructure.candidate_evidence.qrels_runtime_loader import (
+    compute_live_grounding_score,
+    load_active_qrels_runtime_profile,
+    should_abstain_for_grounding,
+)
 from infrastructure.config.env_loader import get_env_str
 from typing import Any
 
@@ -69,13 +76,100 @@ def normalize_section_app_payload(app_payload: dict[str, Any]) -> dict[str, Any]
 
 
 def _mark_hybrid_enrichment_item(item: EvidenceItem) -> EvidenceItem:
-    from dataclasses import replace
-
     return replace(
         item,
         authority_class=AUTHORITY_CLASS_SPINE_ENRICHMENT,
         source_owner_or_authority="product_hybrid_retrieval_non_authoritative",
     )
+
+
+def _extract_c02_query_text(payload: dict[str, Any], section_id: str) -> str:
+    jd = payload.get("jd_payload") or {}
+    parts = [
+        str(jd.get("target_role") or payload.get("target_role") or ""),
+        str(jd.get("jd_text") or payload.get("jd_text") or ""),
+        section_id,
+    ]
+    return " ".join(p.strip() for p in parts if p and p.strip())
+
+
+def _score_single_c02_item(
+    it: EvidenceItem,
+    d_rk: int,
+    l_rk: int,
+    w_dense_eff: float,
+    w_lex_eff: float,
+    k_val: int,
+    apply_replace: bool,
+) -> tuple[dict[str, Any], float, EvidenceItem]:
+    d_sc = float(getattr(it, "dense_score", 0.0) or 0.0)
+    b_sc = float(getattr(it, "bm25_score", 0.0) or 0.0)
+    b_norm = (b_sc / (1.0 + b_sc)) if b_sc > 1.0 else max(0.0, b_sc)
+    cand_map = {
+        "dense_score": d_sc,
+        "bm25_score": b_sc,
+        "dense_rank": d_rk if d_sc > 0.0 else None,
+        "bm25_rank": l_rk if b_sc > 0.0 else None,
+    }
+    rrf_sc = (
+        (w_dense_eff / (k_val + d_rk) if d_sc > 0.0 else 0.0)
+        + (w_lex_eff / (k_val + l_rk) if b_sc > 0.0 else 0.0)
+    )
+    cal_conf = round(0.65 * (w_dense_eff * max(0.0, d_sc) + w_lex_eff * b_norm) + 0.35 * (k_val * rrf_sc), 6)
+    out_it = replace(it, confidence_score=cal_conf) if apply_replace else it
+    return cand_map, cal_conf, out_it
+
+
+def _apply_qrels_calibration_to_c02_items(
+    items: list[EvidenceItem],
+    *,
+    section_id: str,
+    payload: dict[str, Any],
+    bundle_path: str | Path | None = None,
+) -> tuple[list[EvidenceItem], bool, float, dict[str, Any]]:
+    """Re-rank bounded C0.2 items and evaluate `tau_abstain` under active QRELS runtime profile."""
+    profile = load_active_qrels_runtime_profile(
+        bundle_path=bundle_path or payload.get("qrels_bundle_path"),
+        surface="resume_graph_engine",
+    )
+    w = profile.weights_for_query(
+        _extract_c02_query_text(payload, section_id),
+        surface="resume_graph_engine",
+    )
+    meta = {
+        "qrels_profile_source": profile.source,
+        "qrels_bundle_sha256": profile.bundle_sha256,
+        "active_qrels_weights": dict(w),
+        "tau_abstain": profile.tau_abstain,
+    }
+    if not items:
+        return [], False, 0.0, meta
+
+    dense_sorted = sorted(range(len(items)), key=lambda i: (-float(getattr(items[i], "dense_score", 0.0) or 0.0), i))
+    lex_sorted = sorted(range(len(items)), key=lambda i: (-float(getattr(items[i], "bm25_score", 0.0) or 0.0), i))
+    d_rank = {idx: rk for rk, idx in enumerate(dense_sorted, start=1)}
+    l_rank = {idx: rk for rk, idx in enumerate(lex_sorted, start=1)}
+    k_val = max(1, int(profile.rrf_k))
+    is_sealed = profile.source == "sealed_bundle_v2"
+    w_dense_eff = float(w.get("dense", 0.25)) + 0.5 * float(w.get("colbert", 0.10))
+    w_lex_eff = float(w.get("bm25", 0.45)) + float(w.get("sparse", 0.20)) + 0.5 * float(w.get("colbert", 0.10))
+
+    cand_maps: list[dict[str, Any]] = []
+    scored_indices: list[tuple[float, int, EvidenceItem]] = []
+    for idx, it in enumerate(items):
+        c_map, cal_conf, out_it = _score_single_c02_item(
+            it, d_rank[idx], l_rank[idx], w_dense_eff, w_lex_eff, k_val, is_sealed
+        )
+        cand_maps.append(c_map)
+        scored_indices.append((cal_conf, idx, out_it))
+
+    grounding_score = compute_live_grounding_score(cand_maps, w, rrf_k=k_val)
+    if should_abstain_for_grounding(grounding_score, profile.tau_abstain):
+        return [], True, grounding_score, meta
+    if is_sealed:
+        scored_indices.sort(key=lambda t: (-t[0], t[1]))
+        return [t[2] for t in scored_indices], False, grounding_score, meta
+    return list(items), False, grounding_score, meta
 
 
 def _lane_status_from_refs(
@@ -150,68 +244,17 @@ def _enforce_mandatory_lanes(
             )
 
 
-def perform_product_hybrid_retrieval(
-    *,
-    section_id: str,
-    app_payload: dict[str, Any],
-    evidence_digest: str,
-    timestamp_iso: str,
-    chromadb_path: str | None = None,
-) -> dict[str, Any]:
-    """Run bounded hybrid read for one section; return enrichment items + vector query receipt."""
-    hybrid_required = product_hybrid_retrieval_required(section_id)
-    if not hybrid_required:
-        lanes = {"dense": "not_run", "sparse": "not_run", "metadata": "not_run"}
-        return {
-            "required": False,
-            "enrichment_items": [],
-            "c02_vector_query": build_product_hybrid_truth_receipt(
-                section_id=section_id,
-                product_hybrid_required=False,
-                product_hybrid_attempted=False,
-                dense_attempted=False,
-                sparse_attempted=False,
-                bm25_available=True,
-                failure_reason=NOT_REQUIRED_REASON,
-                lanes=lanes,
-                retrieval_mode="ledger_graph_primary_only",
-            ),
-            "c0_metrics_patch": {},
-        }
-
-    from apps_rg.runtime.bindings.c0_binding import (
-        C0_METADATA_FILTER_REF,
-        C0EvidenceGapError,
-        C0_QUERY_VEC_REF_BGE,
-        _perform_bounded_section_retrieval,
-    )
+def _open_c02_fact_vectors_collection(chroma_path: str, section_id: str) -> Any:
+    from apps_rg.runtime.bindings.c0_binding import C0EvidenceGapError
+    from apps_rg.runtime.c0.c0_perf_sync_helpers import get_or_open_verified_collection
+    from apps_rg.runtime.c0.chroma_persistent_client import ensure_apps_rg_chroma_client
     from apps_rg.runtime.chroma_precomputed_collection import (
         assert_collection_embedding_parity,
         get_precomputed_embeddings_collection_for_query,
-        persistent_chroma_client,
     )
-    from apps_rg.runtime.embedding_settings import (
-        apply_apps_rg_embedding_env_guards,
-        resolve_apps_rg_embedding_settings,
-    )
-
-    chroma_path = (chromadb_path or get_env_str("CHROMA_PERSIST_DIR", "") or "").strip()
-    if not chroma_path:
-        raise C0EvidenceGapError(
-            f"C0.2 product hybrid mandatory for {section_id!r}: CHROMA_PERSIST_DIR required"
-        )
-
-    apply_apps_rg_embedding_env_guards(chroma_persist_dir=chroma_path)
-    emb = resolve_apps_rg_embedding_settings(chroma_persist_dir=chroma_path)
-    if emb.route_result == "FAIL_CLOSED":
-        raise C0EvidenceGapError(emb.decisive_reason)
-
-    payload = normalize_section_app_payload(app_payload)
-    from apps_rg.runtime.c0.c0_perf_sync_helpers import get_or_open_verified_collection
-    from apps_rg.runtime.c0.chroma_persistent_client import ensure_apps_rg_chroma_client
 
     try:
-        fv_col = get_or_open_verified_collection(
+        return get_or_open_verified_collection(
             chroma_path=chroma_path,
             collection_name="fact_vectors",
             ensure_client_fn=ensure_apps_rg_chroma_client,
@@ -220,68 +263,77 @@ def perform_product_hybrid_retrieval(
         )
     except RuntimeError as exc:
         if "C0.2 embedding parity violation" in str(exc):
-            raise C0EvidenceGapError(
-                f"C0.2 product hybrid dense lane for {section_id!r}: {exc}"
-            ) from exc
+            raise C0EvidenceGapError(f"C0.2 product hybrid dense lane for {section_id!r}: {exc}") from exc
         raise C0EvidenceGapError(
             f"C0.2 product hybrid dense lane required for {section_id!r} but "
             f"fact_vectors collection is unavailable at {chroma_path!r}: {exc}. "
             + _C0_REMEDIATION_HINT
         ) from exc
-    except Exception as exc:  # guardian: allow-broad-exception -- Chroma collection error taxonomy varies by version; classify as C0 evidence gap.
+    except Exception as exc:  # guardian: allow-broad-exception -- Chroma collection error taxonomy varies by version
         raise C0EvidenceGapError(
             f"C0.2 product hybrid dense lane required for {section_id!r} but "
             f"fact_vectors collection is unavailable at {chroma_path!r}: {exc}. "
             + _C0_REMEDIATION_HINT
         ) from exc
 
-    extra, _verdicts, status, sparse_refs, _scores, _traces = _perform_bounded_section_retrieval(
-        chroma_path,
-        payload,
-        evidence_digest,
-        timestamp_iso,
-        chroma_collection=fv_col,
-        section_id_filter=section_id,
-    )
 
-    selected_count = len(extra)
-    # G6: a dense lane completes ONLY with selected evidence. _perform_bounded_section_retrieval
-    # guarantees status=="PASS" <=> selected_count>0; assert it so a future regression that emits
-    # PASS-but-empty fails loud instead of silently mapping to a not_run lane.
-    if status == "PASS" and selected_count == 0:
-        raise C0EvidenceGapError(
-            f"C0.2 dense lane for {section_id!r} reported PASS with zero selected evidence — "
-            f"PASS-but-empty is invalid. " + _C0_REMEDIATION_HINT
-        )
-    dense_completed = status == "PASS" and selected_count > 0
-    sparse_refs_list = list(sparse_refs)
-    metadata_completed = dense_completed
-    lanes = _lane_status_from_refs(
-        dense_completed=dense_completed,
-        sparse_refs=sparse_refs_list,
-        metadata_completed=metadata_completed,
-    )
-    _enforce_mandatory_lanes(
-        section_id=section_id,
-        lanes=lanes,
-        sparse_refs=sparse_refs_list,
-    )
-    retrieval_mode = _retrieval_mode_from_lanes(lanes)
-    enrichment = [_mark_hybrid_enrichment_item(it) for it in extra]
+def _not_required_c02_result(section_id: str) -> dict[str, Any]:
+    lanes = {"dense": "not_run", "sparse": "not_run", "metadata": "not_run"}
+    return {
+        "required": False,
+        "abstained": False,
+        "enrichment_items": [],
+        "c02_vector_query": build_product_hybrid_truth_receipt(
+            section_id=section_id,
+            product_hybrid_required=False,
+            product_hybrid_attempted=False,
+            dense_attempted=False,
+            sparse_attempted=False,
+            bm25_available=True,
+            failure_reason=NOT_REQUIRED_REASON,
+            lanes=lanes,
+            retrieval_mode="ledger_graph_primary_only",
+        ),
+        "c0_metrics_patch": {},
+    }
 
+
+def _assemble_c02_hybrid_response(
+    *,
+    section_id: str,
+    chroma_path: str,
+    dense_completed: bool,
+    lanes: dict[str, str],
+    sparse_refs_list: list[str],
+    status: str,
+    calibrated_extra: list[EvidenceItem],
+    abstained: bool,
+    grounding_score: float,
+    qrels_meta: dict[str, Any],
+    query_vec_ref: str,
+    metadata_filter_ref: str,
+) -> dict[str, Any]:
+    retrieval_mode = "abstained_below_tau_abstain" if abstained else _retrieval_mode_from_lanes(lanes)
+    enrichment = [_mark_hybrid_enrichment_item(it) for it in calibrated_extra]
     dense_refs = [f"dense:fact_vectors:{chroma_path}"] if dense_completed else []
-    bm25_ok = bm25_available_from_sparse_refs(
-        sparse_refs_list, sparse_lane=str(lanes.get("sparse") or "not_run")
-    )
-    fail_reason = failure_reason_for_hybrid_miss(
-        product_hybrid_required=True,
-        product_hybrid_attempted=True,
-        lanes=lanes,
-        sparse_refs=sparse_refs_list,
-        base_reason=PRODUCT_HYBRID_REASON if dense_completed else "product_hybrid_dense_lane_incomplete",
+    bm25_ok = bm25_available_from_sparse_refs(sparse_refs_list, sparse_lane=str(lanes.get("sparse") or "not_run"))
+    base_r = PRODUCT_HYBRID_REASON if dense_completed else "product_hybrid_dense_lane_incomplete"
+    fail_reason = (
+        "qrels_tau_abstain_threshold_not_met"
+        if abstained
+        else failure_reason_for_hybrid_miss(
+            product_hybrid_required=True,
+            product_hybrid_attempted=True,
+            lanes=lanes,
+            sparse_refs=sparse_refs_list,
+            base_reason=base_r,
+        )
     )
     return {
         "required": True,
+        "abstained": abstained,
+        "grounding_score": grounding_score,
+        "tau_abstain": qrels_meta["tau_abstain"],
         "enrichment_items": enrichment,
         "c02_vector_query": build_product_hybrid_truth_receipt(
             section_id=section_id,
@@ -296,17 +348,96 @@ def perform_product_hybrid_retrieval(
             hybrid_enrichment_item_count=len(enrichment),
             dense_search_refs=dense_refs,
             sparse_search_refs=sparse_refs_list,
-            status=status,
+            status="ABSTAINED" if abstained else status,
         ),
         "c0_metrics_patch": {
             "dense_search_refs": dense_refs,
             "sparse_search_refs": sparse_refs_list,
             "chroma_dense_lane_completed": dense_completed,
-            "query_vec_ref": C0_QUERY_VEC_REF_BGE if dense_completed else "",
-            "metadata_filter_ref": C0_METADATA_FILTER_REF if metadata_completed else "",
-            "metadata_filter_refs": [C0_METADATA_FILTER_REF] if metadata_completed else [],
+            "query_vec_ref": query_vec_ref if dense_completed else "",
+            "metadata_filter_ref": metadata_filter_ref if dense_completed else "",
+            "metadata_filter_refs": [metadata_filter_ref] if dense_completed else [],
+            "qrels_abstained": abstained,
+            "qrels_grounding_score": grounding_score,
+            **qrels_meta,
         },
     }
+
+
+def perform_product_hybrid_retrieval(
+    *,
+    section_id: str,
+    app_payload: dict[str, Any],
+    evidence_digest: str,
+    timestamp_iso: str,
+    chromadb_path: str | None = None,
+    calibration_bundle_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Run bounded hybrid read for one section; return enrichment items + vector query receipt."""
+    if not product_hybrid_retrieval_required(section_id):
+        return _not_required_c02_result(section_id)
+
+    from apps_rg.runtime.bindings.c0_binding import (
+        C0_METADATA_FILTER_REF,
+        C0EvidenceGapError,
+        C0_QUERY_VEC_REF_BGE,
+        _perform_bounded_section_retrieval,
+    )
+    from apps_rg.runtime.embedding_settings import (
+        apply_apps_rg_embedding_env_guards,
+        resolve_apps_rg_embedding_settings,
+    )
+
+    chroma_path = (chromadb_path or get_env_str("CHROMA_PERSIST_DIR", "") or "").strip()
+    if not chroma_path:
+        raise C0EvidenceGapError(f"C0.2 product hybrid mandatory for {section_id!r}: CHROMA_PERSIST_DIR required")
+
+    apply_apps_rg_embedding_env_guards(chroma_persist_dir=chroma_path)
+    emb = resolve_apps_rg_embedding_settings(chroma_persist_dir=chroma_path)
+    if emb.route_result == "FAIL_CLOSED":
+        raise C0EvidenceGapError(emb.decisive_reason)
+
+    payload = normalize_section_app_payload(app_payload)
+    fv_col = _open_c02_fact_vectors_collection(chroma_path, section_id)
+    extra, _verdicts, status, sparse_refs, _scores, _traces = _perform_bounded_section_retrieval(
+        chroma_path,
+        payload,
+        evidence_digest,
+        timestamp_iso,
+        chroma_collection=fv_col,
+        section_id_filter=section_id,
+    )
+    if status == "PASS" and not extra:
+        raise C0EvidenceGapError(
+            f"C0.2 dense lane for {section_id!r} reported PASS with zero selected evidence — "
+            f"PASS-but-empty is invalid. " + _C0_REMEDIATION_HINT
+        )
+    dense_completed = status == "PASS" and bool(extra)
+    sparse_refs_list = list(sparse_refs)
+    lanes = _lane_status_from_refs(
+        dense_completed=dense_completed,
+        sparse_refs=sparse_refs_list,
+        metadata_completed=dense_completed,
+    )
+    _enforce_mandatory_lanes(section_id=section_id, lanes=lanes, sparse_refs=sparse_refs_list)
+
+    calibrated_extra, abstained, grounding_score, qrels_meta = _apply_qrels_calibration_to_c02_items(
+        extra, section_id=section_id, payload=payload, bundle_path=calibration_bundle_path
+    )
+    return _assemble_c02_hybrid_response(
+        section_id=section_id,
+        chroma_path=chroma_path,
+        dense_completed=dense_completed,
+        lanes=lanes,
+        sparse_refs_list=sparse_refs_list,
+        status=status,
+        calibrated_extra=calibrated_extra,
+        abstained=abstained,
+        grounding_score=grounding_score,
+        qrels_meta=qrels_meta,
+        query_vec_ref=C0_QUERY_VEC_REF_BGE,
+        metadata_filter_ref=C0_METADATA_FILTER_REF,
+    )
 
 
 def provisional_digest_from_atoms(atoms: list[dict[str, Any]]) -> str:

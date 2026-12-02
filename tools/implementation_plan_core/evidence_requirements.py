@@ -23,7 +23,7 @@ def _resolve_max_plan_words() -> int:
                         return val
         except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError):  # guardian: allow-silent-swallow -- safe fallback when yaml parser unavailable
             pass
-    return 0
+    return 4000
 
 
 MAX_PLAN_WORDS: int = _resolve_max_plan_words()

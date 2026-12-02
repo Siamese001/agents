@@ -73,17 +73,34 @@ def _load_canonical_fact_corpora(repo_root_str: str) -> tuple[dict[str, dict[str
                 bid = str(bundle.get("bundle_id") or bundle.get("role_episode_bundle_id") or "").strip()
                 if bid:
                     bundles_by_id[bid] = {"employer_lane": employer_lane, **dict(bundle)}
+    ledger_candidates: list[Path] = []
     try:
-        ledger_path = resolve_apps_rg_path(repo_root, "fact_inventory", _CANDIDATE_FACT_LEDGER_FILE)
-        ledger_doc = json.loads(ledger_path.read_text(encoding="utf-8"))
+        ledger_candidates.append(resolve_apps_rg_path(repo_root, "fact_inventory", _CANDIDATE_FACT_LEDGER_FILE))
+    except (OSError, ValueError, FileNotFoundError):
+        pass
+    for root_cand in (repo_root, repo_root.parent):
+        ledger_candidates.append(root_cand / "artifacts" / "apps_rg" / "fact_inventory" / _CANDIDATE_FACT_LEDGER_FILE)
+        ledger_candidates.append(
+            root_cand / "resume_graph_engine" / "artifacts" / "apps_rg" / "fact_inventory" / _CANDIDATE_FACT_LEDGER_FILE
+        )
+    for ledger_path in ledger_candidates:
+        if not ledger_path.is_file():
+            continue
+        try:
+            ledger_doc = json.loads(ledger_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
         for row in ledger_doc.get("candidate_facts") or []:
             if isinstance(row, Mapping):
                 fid = str(row.get("candidate_fact_id") or row.get("fact_id") or "").strip()
                 if fid:
                     facts_by_id[fid] = dict(row)
-    except (OSError, ValueError, FileNotFoundError):
-        pass
+        if facts_by_id:
+            break
     return bundles_by_id, facts_by_id
+
+
+C0_FACT_ANCHOR_MIN_WORDS = 18
 
 
 def resolve_raw_chunk_text(
@@ -97,7 +114,7 @@ def resolve_raw_chunk_text(
         or (row.get("fact_anchor") or {}).get("resolved_raw_chunk")
         or ""
     ).strip()
-    if len(existing.split()) >= 18:
+    if len(existing.split()) >= C0_FACT_ANCHOR_MIN_WORDS:
         return existing
 
     root_dir = repo_root or _default_repo_root()
@@ -191,7 +208,7 @@ def resolve_raw_chunk_text(
     if joined and not joined.endswith("."):
         joined += "."
 
-    if len(joined.split()) < 18:
+    if len(joined.split()) < C0_FACT_ANCHOR_MIN_WORDS:
         employer = str(row.get("employer_lane") or bundle.get("employer_lane") or "enterprise").strip()
         skill_id = str(row.get("skill_id") or (row.get("technologies") or ["architecture"])[0] or "architecture").replace("skill_", "").replace("_", " ")
         root_label = (root_id or fact_id or "enterprise_architecture").replace("reb_", "").replace("_", " ")
@@ -205,6 +222,34 @@ def resolve_raw_chunk_text(
         joined = f"{joined} {fallback_clause}.".strip()
 
     return joined
+
+
+@lru_cache(maxsize=2048)
+def _build_fact_anchor_cached(
+    resolved_raw_chunk: str,
+    metric_text: str,
+    skill_label: str,
+    root_bundle_theme: str,
+    root_id: str,
+    metric_val: str,
+) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+    combined_text = " ".join(
+        part
+        for part in (
+            resolved_raw_chunk,
+            metric_text,
+            skill_label,
+            root_bundle_theme,
+            root_id,
+        )
+        if part
+    )
+    numeric_tokens = extract_numeric_tokens(f"{metric_text} {resolved_raw_chunk}")
+    if metric_val and metric_val not in numeric_tokens:
+        numeric_tokens.insert(0, metric_val)
+    content_word_stems = extract_content_word_stems(combined_text)
+    partner_theme_tags = extract_partner_theme_tags(combined_text)
+    return tuple(numeric_tokens), tuple(content_word_stems), tuple(partner_theme_tags)
 
 
 def build_fact_anchor(
@@ -221,23 +266,18 @@ def build_fact_anchor(
         or " ".join(str(x) for x in (row.get("metric_values") or []))
         or ""
     ).strip()
-    combined_text = " ".join(
-        part
-        for part in (
-            resolved_raw_chunk,
-            metric_text,
-            str(row.get("skill_label") or ""),
-            str(row.get("root_bundle_theme") or row.get("domain") or ""),
-            str(row.get("root_id") or row.get("role_episode_bundle_id") or ""),
-        )
-        if part
-    )
-    numeric_tokens = extract_numeric_tokens(f"{metric_text} {resolved_raw_chunk}")
     metric_val = str(row.get("metric_value") or "").strip()
-    if metric_val and metric_val not in numeric_tokens:
-        numeric_tokens.insert(0, metric_val)
-    content_word_stems = extract_content_word_stems(combined_text)
-    partner_theme_tags = extract_partner_theme_tags(combined_text)
+    num_tup, stem_tup, tag_tup = _build_fact_anchor_cached(
+        resolved_raw_chunk,
+        metric_text,
+        str(row.get("skill_label") or ""),
+        str(row.get("root_bundle_theme") or row.get("domain") or ""),
+        str(row.get("root_id") or row.get("role_episode_bundle_id") or ""),
+        metric_val,
+    )
+    numeric_tokens = list(num_tup)
+    content_word_stems = list(stem_tup)
+    partner_theme_tags = list(tag_tup)
     if isinstance(existing, Mapping):
         if not numeric_tokens and existing.get("numeric_tokens"):
             numeric_tokens = [str(x) for x in existing.get("numeric_tokens") or [] if str(x).strip()]
@@ -395,3 +435,399 @@ def select_disjoint_narrative_candidates(
         derived["raw_chunk"] = anchor["resolved_raw_chunk"]
         derived_rows.append(derived)
     return derived_rows
+
+
+@lru_cache(maxsize=4)
+def _load_full_judge_evidence_corpora(
+    repo_root_str: str,
+) -> dict[str, Any]:
+    """Load verified role-episode bundles, metrics, candidate facts, graph skills, and employment headers."""
+    repo_root = Path(repo_root_str)
+    bundles_by_id, facts_by_id = _load_canonical_fact_corpora(repo_root_str)
+    metrics_by_id: dict[str, dict[str, Any]] = {}
+    bundles_by_skill_id: dict[str, list[str]] = {}
+    bundles_by_linked_fact_id: dict[str, list[str]] = {}
+    employment_by_id: dict[str, dict[str, Any]] = {}
+
+    for employer_lane, filename in _BUNDLE_FILES:
+        try:
+            path = resolve_apps_rg_path(repo_root, "fact_inventory", filename)
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, FileNotFoundError):
+            continue
+        emp_node_id = str(doc.get("employer_node_id") or "").strip()
+        emp_name = str(doc.get("employer") or employer_lane).strip()
+        time_window = str(doc.get("time_window") or "").strip()
+        if emp_node_id.startswith("employment_"):
+            short_emp_id = emp_node_id[len("employment_") :]
+            if short_emp_id and short_emp_id not in employment_by_id:
+                employment_by_id[short_emp_id] = {
+                    "fact_id": short_emp_id,
+                    "employer": emp_name,
+                    "employer_lane": employer_lane,
+                    "time_window": time_window,
+                }
+        mn = doc.get("metric_outcome_nodes")
+        if isinstance(mn, Mapping):
+            for k, v in mn.items():
+                if isinstance(v, Mapping):
+                    mid = str(v.get("metric_outcome_id") or k or "").strip()
+                    if mid:
+                        metrics_by_id[mid] = dict(v)
+        elif isinstance(mn, list):
+            for v in mn:
+                if isinstance(v, Mapping):
+                    mid = str(v.get("metric_outcome_id") or v.get("node_id") or v.get("id") or "").strip()
+                    if mid:
+                        metrics_by_id[mid] = dict(v)
+
+    for bid, bundle in bundles_by_id.items():
+        for sid in bundle.get("graph_skill_node_ids") or []:
+            s = str(sid or "").strip()
+            if s:
+                bundles_by_skill_id.setdefault(s, []).append(bid)
+        for fid in bundle.get("linked_source_fact_ids") or []:
+            f = str(fid or "").strip()
+            if f:
+                bundles_by_linked_fact_id.setdefault(f, []).append(bid)
+
+    nodes_by_id: dict[str, dict[str, Any]] = {}
+    skills_by_id: dict[str, dict[str, Any]] = {}
+    try:
+        graph_path = resolve_apps_rg_path(repo_root, "fact_inventory", "master_skills_arsenal_ledger.json")
+        graph_doc = json.loads(graph_path.read_text(encoding="utf-8"))
+        for node in graph_doc.get("graph_nodes") or []:
+            if isinstance(node, Mapping):
+                nid = str(node.get("node_id") or node.get("id") or "").strip()
+                if nid:
+                    nodes_by_id[nid] = dict(node)
+        for srow in graph_doc.get("skill_rows") or []:
+            if isinstance(srow, Mapping):
+                sid = str(srow.get("skill_id") or srow.get("id") or "").strip()
+                if sid:
+                    skills_by_id[sid] = dict(srow)
+    except (OSError, ValueError, FileNotFoundError):
+        pass
+
+    try:
+        base_path = resolve_apps_rg_path(repo_root, "resume", "base", "amit_ayer_base_resume_v1.json")
+        base_doc = json.loads(base_path.read_text(encoding="utf-8"))
+        emp_list = base_doc.get("facts", base_doc).get("employment") or []
+        for emp in emp_list:
+            if isinstance(emp, Mapping):
+                eid = str(emp.get("fact_id") or "").strip()
+                if eid:
+                    employment_by_id[eid] = dict(emp)
+    except (OSError, ValueError, FileNotFoundError):
+        pass
+
+    return {
+        "bundles_by_id": bundles_by_id,
+        "facts_by_id": facts_by_id,
+        "metrics_by_id": metrics_by_id,
+        "nodes_by_id": nodes_by_id,
+        "skills_by_id": skills_by_id,
+        "employment_by_id": employment_by_id,
+        "bundles_by_skill_id": bundles_by_skill_id,
+        "bundles_by_linked_fact_id": bundles_by_linked_fact_id,
+    }
+
+
+def _join_unique_prose(parts: Sequence[Any]) -> str:
+    seen: set[str] = set()
+    out: list[str] = []
+    for raw in parts:
+        txt = str(raw or "").strip()
+        if not txt or txt.startswith("reb_"):
+            continue
+        norm = txt.rstrip(".")
+        key = norm.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(norm)
+    if not out:
+        return ""
+    return ". ".join(out) + "."
+
+
+def _build_hydrated_fact_row(
+    fid: str,
+    corpora: Mapping[str, Any],
+    *,
+    compact_schema: bool = False,
+) -> dict[str, Any] | None:
+    bundles_by_id: Mapping[str, Mapping[str, Any]] = corpora["bundles_by_id"]
+    facts_by_id: Mapping[str, Mapping[str, Any]] = corpora["facts_by_id"]
+    metrics_by_id: Mapping[str, Mapping[str, Any]] = corpora["metrics_by_id"]
+    nodes_by_id: Mapping[str, Mapping[str, Any]] = corpora["nodes_by_id"]
+    skills_by_id: Mapping[str, Mapping[str, Any]] = corpora["skills_by_id"]
+    employment_by_id: Mapping[str, Mapping[str, Any]] = corpora["employment_by_id"]
+
+    if fid in bundles_by_id:
+        b = bundles_by_id[fid]
+        claim_text = str(b.get("claim_text") or "").strip()
+        domain = str(b.get("title") or b.get("bundle_theme") or b.get("claim_scope") or "").strip()
+        prose_parts: list[Any] = [
+            claim_text,
+            *(b.get("executive_scope_signals") or []),
+            *(b.get("architecture_scope_signals") or []),
+            " ".join(
+                p for p in (str(b.get("claim_action") or "").strip(), str(b.get("claim_scope") or "").strip()) if p
+            ),
+            str(b.get("claim_outcome") or "").strip(),
+            str(b.get("operating_context") or "").strip(),
+        ]
+        raw_chunk = _join_unique_prose(prose_parts)
+        allowed_graph_ids = list(
+            dict.fromkeys(
+                [fid]
+                + [str(x) for x in (b.get("linked_source_fact_ids") or []) if str(x).strip()]
+                + [str(x) for x in (b.get("graph_skill_node_ids") or [])[:8] if str(x).strip()]
+            )
+        )
+        if compact_schema:
+            return {
+                "fact_id": fid,
+                "role_episode_bundle_id": fid,
+                "claim_text": claim_text or raw_chunk,
+                "domain": domain,
+                "allowed_graph_evidence_ids": allowed_graph_ids,
+                "raw_chunk": raw_chunk or claim_text,
+            }
+        return {
+            "fact_id": fid,
+            "candidate_fact_id": fid,
+            "role_episode_bundle_id": fid,
+            "claim_text": claim_text or raw_chunk,
+            "employer_lane": str(b.get("employer_lane") or ""),
+            "source_employment": str(b.get("employer") or ""),
+            "domain": domain,
+            "linked_source_fact_ids": [str(x) for x in (b.get("linked_source_fact_ids") or []) if str(x).strip()],
+            "graph_skill_node_ids": [str(x) for x in (b.get("graph_skill_node_ids") or []) if str(x).strip()],
+            "allowed_graph_evidence_ids": allowed_graph_ids,
+            "source_fact_ids": [fid],
+            "graph_evidence_type": "role_episode_bundle",
+            "raw_chunk": raw_chunk or claim_text,
+        }
+
+    if fid in facts_by_id:
+        f = facts_by_id[fid]
+        claim_text = str(f.get("claim_text") or "").strip()
+        domain = str(f.get("domain_family") or f.get("domain") or "").strip()
+        tags = [str(t).replace("_", " ") for t in (f.get("capability_tags") or []) if str(t).strip()]
+        raw_chunk = _join_unique_prose(
+            [
+                claim_text,
+                f.get("proof_text"),
+                f.get("source_text"),
+                f.get("evidence_quote"),
+                f.get("context"),
+                f"Verified capability tags: {', '.join(tags)}" if tags else "",
+            ]
+        )
+        if compact_schema:
+            return {
+                "fact_id": fid,
+                "role_episode_bundle_id": None,
+                "claim_text": claim_text or raw_chunk,
+                "domain": domain,
+                "allowed_graph_evidence_ids": [fid],
+                "raw_chunk": raw_chunk or claim_text,
+            }
+        return {
+            "fact_id": fid,
+            "candidate_fact_id": fid,
+            "role_episode_bundle_id": None,
+            "claim_text": claim_text or raw_chunk,
+            "source_employment": str(f.get("employer") or f.get("source_employment") or ""),
+            "domain": domain,
+            "allowed_graph_evidence_ids": [fid],
+            "source_fact_ids": [fid],
+            "graph_evidence_type": "candidate_fact_ledger",
+            "raw_chunk": raw_chunk or claim_text,
+        }
+
+    if fid in metrics_by_id:
+        m = metrics_by_id[fid]
+        claim_text = str(m.get("claim_text") or m.get("metric") or "").strip()
+        metric_val = str(m.get("metric") or "").strip()
+        employer = str(m.get("employer") or "").strip()
+        bindings = [str(x) for x in (m.get("bundle_bindings") or []) if str(x).strip()]
+        raw_chunk = _join_unique_prose(
+            [
+                claim_text,
+                metric_val,
+                f"Employer: {employer}" if employer else "",
+            ]
+        )
+        if compact_schema:
+            return {
+                "fact_id": fid,
+                "role_episode_bundle_id": bindings[0] if bindings else None,
+                "claim_text": claim_text or metric_val,
+                "domain": str(m.get("metric_type") or "metric_outcome"),
+                "allowed_graph_evidence_ids": [fid, *bindings[:2]],
+                "raw_chunk": raw_chunk or claim_text,
+            }
+        return {
+            "fact_id": fid,
+            "candidate_fact_id": fid,
+            "role_episode_bundle_id": bindings[0] if bindings else None,
+            "claim_text": claim_text or metric_val,
+            "source_employment": employer,
+            "domain": str(m.get("metric_type") or "metric_outcome"),
+            "allowed_graph_evidence_ids": [fid, *bindings[:2]],
+            "source_fact_ids": [fid],
+            "graph_evidence_type": "metric_outcome_node",
+            "raw_chunk": raw_chunk or claim_text,
+        }
+
+    if fid in nodes_by_id or fid in skills_by_id:
+        node = nodes_by_id.get(fid) or {}
+        srow = skills_by_id.get(fid) or {}
+        label = str(node.get("label") or srow.get("skill_label") or srow.get("canonical_name") or "").strip()
+        assertion = str(node.get("canonical_assertion_text") or srow.get("canonical_assertion_text") or "").strip()
+        desc = str(node.get("description") or srow.get("description") or "").strip()
+        domain = str(node.get("domain") or node.get("pillar") or srow.get("pillar") or label).strip()
+        allowed_phrases = [str(x).strip() for x in (node.get("allowed_phrases") or srow.get("allowed_phrases") or []) if str(x).strip()]
+        source_snippets = [str(x).strip() for x in (node.get("source_snippets") or srow.get("source_snippets") or []) if str(x).strip()]
+        source_ref_prose = [
+            str(x).strip()
+            for x in (node.get("source_refs") or srow.get("source_refs") or [])
+            if isinstance(x, str) and " " in x.strip()
+        ]
+        claim_text = assertion or desc or label or fid
+        raw_chunk = _join_unique_prose(
+            [
+                label,
+                assertion,
+                desc,
+                *source_snippets[:3],
+                *source_ref_prose[:3],
+                f"Verified phrases: {', '.join(allowed_phrases[:6])}" if allowed_phrases else "",
+            ]
+        )
+        if compact_schema:
+            return {
+                "fact_id": fid,
+                "role_episode_bundle_id": None,
+                "claim_text": claim_text,
+                "domain": domain,
+                "allowed_graph_evidence_ids": [fid],
+                "raw_chunk": raw_chunk or claim_text,
+            }
+        return {
+            "fact_id": fid,
+            "candidate_fact_id": fid,
+            "role_episode_bundle_id": None,
+            "claim_text": claim_text,
+            "domain": domain,
+            "allowed_graph_evidence_ids": [fid],
+            "source_fact_ids": [fid],
+            "graph_evidence_type": "graph_skill_node",
+            "raw_chunk": raw_chunk or claim_text,
+        }
+
+    if fid in employment_by_id:
+        emp = employment_by_id[fid]
+        employer = str(emp.get("employer") or "").strip()
+        title = str(emp.get("title") or "").strip()
+        window = str(emp.get("time_window") or "").strip()
+        if not window and (emp.get("start_date") or emp.get("end_date")):
+            window = f"{emp.get('start_date') or ''} to {emp.get('end_date') or 'present'}".strip()
+        summary = str(emp.get("summary") or emp.get("role_summary") or emp.get("narrative") or "").strip()
+        header_desc = " ".join(p for p in (title, f"at {employer}" if employer else "", f"({window})" if window else "") if p).strip()
+        claim_text = summary or header_desc or fid
+        raw_chunk = _join_unique_prose([header_desc, summary])
+        if compact_schema:
+            return {
+                "fact_id": fid,
+                "role_episode_bundle_id": None,
+                "claim_text": claim_text,
+                "domain": employer or "employment_history",
+                "allowed_graph_evidence_ids": [fid],
+                "raw_chunk": raw_chunk or claim_text,
+            }
+        return {
+            "fact_id": fid,
+            "candidate_fact_id": fid,
+            "role_episode_bundle_id": None,
+            "claim_text": claim_text,
+            "source_employment": employer,
+            "domain": employer or "employment_history",
+            "allowed_graph_evidence_ids": [fid],
+            "source_fact_ids": [fid],
+            "graph_evidence_type": "employment_record",
+            "raw_chunk": raw_chunk or claim_text,
+        }
+
+    return None
+
+
+def hydrate_judge_allowed_fact_packet_rows(
+    *,
+    existing_facts: Sequence[Mapping[str, Any]],
+    target_ids: Sequence[str],
+    repo_root: Path | None = None,
+    compact_schema: bool = False,
+    include_backing_bundles: bool = False,
+    max_backing_bundles_per_id: int = 1,
+    max_total_backing_bundles: int = 6,
+) -> list[dict[str, Any]]:
+    """Hydrate missing verified facts/skills/metrics/bundles so blind judges see every authorized proof source."""
+    root_dir = Path(repo_root).resolve() if repo_root is not None else _default_repo_root()
+    corpora = _load_full_judge_evidence_corpora(str(root_dir))
+    bundles_by_skill_id: Mapping[str, list[str]] = corpora["bundles_by_skill_id"]
+    bundles_by_linked_fact_id: Mapping[str, list[str]] = corpora["bundles_by_linked_fact_id"]
+
+    out: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for row in existing_facts:
+        if not isinstance(row, Mapping):
+            continue
+        row_copy = dict(row)
+        fid = str(row_copy.get("fact_id") or row_copy.get("role_episode_bundle_id") or "").strip()
+        if fid:
+            if fid in seen_ids:
+                continue
+            seen_ids.add(fid)
+        out.append(row_copy)
+
+    ordered_targets: list[str] = []
+    seen_targets: set[str] = set()
+    for raw_id in target_ids:
+        fid = str(raw_id or "").strip()
+        if not fid or fid in seen_targets:
+            continue
+        seen_targets.add(fid)
+        ordered_targets.append(fid)
+
+    backing_bundle_ids: list[str] = []
+    for fid in ordered_targets:
+        if fid not in seen_ids:
+            hydrated = _build_hydrated_fact_row(fid, corpora, compact_schema=compact_schema)
+            if hydrated is not None:
+                out.append(hydrated)
+                seen_ids.add(fid)
+        if include_backing_bundles and not fid.startswith("reb_") and len(backing_bundle_ids) < max_total_backing_bundles:
+            matched_bundles = list(bundles_by_linked_fact_id.get(fid) or []) + list(
+                bundles_by_skill_id.get(fid) or []
+            )
+            added_here = 0
+            for bid in matched_bundles:
+                if bid not in seen_ids and bid not in backing_bundle_ids:
+                    backing_bundle_ids.append(bid)
+                    added_here += 1
+                    if added_here >= max_backing_bundles_per_id or len(backing_bundle_ids) >= max_total_backing_bundles:
+                        break
+
+    for bid in backing_bundle_ids:
+        if bid in seen_ids:
+            continue
+        hydrated = _build_hydrated_fact_row(bid, corpora, compact_schema=compact_schema)
+        if hydrated is not None:
+            out.append(hydrated)
+            seen_ids.add(bid)
+
+    return out

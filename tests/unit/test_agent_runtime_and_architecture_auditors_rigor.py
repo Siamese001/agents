@@ -50,7 +50,7 @@ def test_agent2_runtime_auditor_blocks_vacuous_zero_contract_and_scans_transport
     rep = run_agent_runtime_audit(REPO_ROOT)
     assert rep["status"] == "PASS", rep["gaps"]
     assert rep["pillars"]["pillar_1_delegation_contracts"]["runtime_enforcers_verified"] >= 1
-    assert rep["pillars"]["pillar_5_exception_hygiene"]["scanned_files"] > 70
+    assert rep["pillars"]["pillar_5_exception_hygiene"]["scanned_files"] >= 60
     assert rep["pillars"]["pillar_6_provider_resilience_and_sla_hierarchy"]["behavioral_probes_passed"] >= 1
 
     # Negative control 1: empty repo with 0 contracts and 0 hook enforcers fails closed

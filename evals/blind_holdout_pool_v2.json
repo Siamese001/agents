@@ -1,0 +1,1279 @@
+{
+  "schema_version": "ide-judge-blind-sample-pool:2.0.0",
+  "external_rubric_id": "external_judge_rubric_v2",
+  "external_rubric_sha256": "cee3eb227656f0fd09255f6dbd93d7aab3e7a38fbe2bb5e08f8c47eeb3bd6e91",
+  "judge_surface": "combined_resume_and_outreach",
+  "presentation_seed": 20260417,
+  "deduplication_stats": {
+    "input_count": 48,
+    "dropped_exact_or_core_sha": 0,
+    "dropped_duplicate_topic": 0,
+    "dropped_near_duplicate_prompt": 0,
+    "dropped_near_duplicate_body": 0,
+    "kept_unique_count": 48,
+    "max_observed_prompt_jaccard": 0.3191,
+    "max_observed_body_jaccard": 0.3061
+  },
+  "partition": "mixed_dev_and_final_holdout",
+  "canonical_count": 24,
+  "dev_count": 8,
+  "final_holdout_count": 16,
+  "repeat_anchor_count": 6,
+  "sample_count": 30,
+  "items": [
+    {
+      "case_id": "rg_gold_007",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "final_holdout",
+      "topic_family": "rg_summary_passive_attribution_underweight",
+      "prompt_text": "Evaluate this Executive Summary for Truist (SVP AI Engineering, requiring Unify cycle-time compression and Slalom Claude enablement) on factual accuracy and executive cadence?",
+      "target_job_card": {
+        "target_company": "Truist",
+        "target_role": "SVP AI Engineering",
+        "target_mandate": "Unify cycle-time compression and Slalom Claude enablement",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Experienced engineering executive with a background supporting enterprise AI modernization across consulting and financial services organizations. Participated in cross-functional programs at Unify Consulting that shortened lab-to-production deployment cycles from six months to three weeks and helped reduce banking regulatory findings by 35% through standardized explainability checkpoints. Currently supports Slalom's $2.4M Anthropic Claude enablement initiative and multi-team cloud readiness across enterprise accounts.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `executive_summary` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `853c1aa99d5b1340` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Banking Controls (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking rollouts via data usage controls, compliance checkpoints, and model-explainability standards."
+        },
+        {
+          "source": "resume_engine:Slalom Partnerships (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream, launched 45-day Claude Code engineering pods, and scaled Gemini Enterprise adoption from 750 to 5,750+ seats."
+        }
+      ],
+      "evidence_context_sha256": "853c1aa99d5b134042a4eef3a491b1599cacdddc3cf5583562a90242db545923",
+      "artifact_sha256": "ab5905d18e1fb5f3b9101b7dd1a13ea3a99ccecb4a92166a3805cc8b68e9aaaf",
+      "blinded_text": "Experienced engineering executive with a background supporting enterprise AI modernization across consulting and financial services organizations. Participated in cross-functional programs at Unify Consulting that shortened lab-to-production deployment cycles from six months to three weeks and helped reduce banking regulatory findings by 35% through standardized explainability checkpoints. Currently supports Slalom's $2.4M Anthropic Claude enablement initiative and multi-team cloud readiness across enterprise accounts.",
+      "core_answer_sha256": "a2d7f699b313022a8fe9280064f3582d27979749c895fe47b24f157802a9556b"
+    },
+    {
+      "case_id": "lic_gold_003",
+      "judge_surface": "outreach_engine:x1d_quorum",
+      "partition": "final_holdout",
+      "topic_family": "lic_x1d_vp_alliances_cosell_progression",
+      "prompt_text": "Evaluate this two-touch VP of Cloud Alliances sequence on Anthropic Claude enablement, Gemini Enterprise adoption, and IBM AWS co-sell progression?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "Vp Executive",
+        "target_mandate": "Evaluate this two-touch VP of Cloud Alliances sequence on Anthropic Claude enablement, Gemini Enterprise adoption, and IBM AWS co-sell progression",
+        "section_label": "Outreach Message Sequence"
+      },
+      "core_answer_text": "Touch 1 (Subject: Converting hyperscaler AI alliances into field production)\nHi Marcus, partner co-sell motions often stall between executive demos and governed production rollout. At Slalom, I directed a $2.4M Anthropic Claude enablement workstream with 45-day Claude Code pods and scaled Gemini Enterprise from 750 to 5,750+ seats, building on earlier IBM AWS co-sell programs that delivered 20% joint revenue growth in financial services. Open to comparing field enablement blueprints next Thursday?\n\nTouch 2 (Subject: Re: Converting hyperscaler AI alliances into field production)\nOne commercial lever that accelerated those partner rollouts: pairing reusable reference architectures with CFO-aligned consumption licensing unlocked $5M in annual contract value across enterprise accounts. Would a 15-minute exchange with your alliance architecture lead make sense?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `x1d_quorum` | Channel: `email` | Recipient: `vp_executive`\n- Evidence Context Digest: `d4579367b86fdc38` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_slalom_part",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream with 45-day Claude Code pods and scaled Gemini Enterprise from 750 to 5,750+ seats at Slalom."
+        },
+        {
+          "source": "outreach_engine:fact_ibm_aws",
+          "date": "",
+          "excerpt": "Led AWS alliance co-sell motions across regulated financial services as an IBM Partner (Apr 2017-Oct 2022), delivering 20% joint revenue growth and governed banking NLP/ML pipelines."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        }
+      ],
+      "evidence_context_sha256": "d4579367b86fdc38a7b8a20de87eb1d920297004bb918c57941399c9a3a0154e",
+      "artifact_sha256": "83c4336b731c7f74cce5b3aae671fc50b845889c0e4fc5282208eacb04cb5b1c",
+      "blinded_text": "Touch 1 (Subject: Converting hyperscaler AI alliances into field production)\nHi Marcus, partner co-sell motions often stall between executive demos and governed production rollout. At Slalom, I directed a $2.4M Anthropic Claude enablement workstream with 45-day Claude Code pods and scaled Gemini Enterprise from 750 to 5,750+ seats, building on earlier IBM AWS co-sell programs that delivered 20% joint revenue growth in financial services. Open to comparing field enablement blueprints next Thursday?\n\nTouch 2 (Subject: Re: Converting hyperscaler AI alliances into field production)\nOne commercial lever that accelerated those partner rollouts: pairing reusable reference architectures with CFO-aligned consumption licensing unlocked $5M in annual contract value across enterprise accounts. Would a 15-minute exchange with your alliance architecture lead make sense?",
+      "core_answer_sha256": "4f668ac8df11a71f974e0b615c696fbd01819fb221656819efc0575aa248c4af"
+    },
+    {
+      "case_id": "rg_gold_002",
+      "judge_surface": "resume_engine:headline",
+      "partition": "final_holdout",
+      "topic_family": "rg_headline_banking_governance_control_planes",
+      "prompt_text": "Assess this Resume Headline for Citigroup (SVP Enterprise AI Platforms, requiring Unify runtime governance and banking compliance controls) on mandate relevance and credibility?",
+      "target_job_card": {
+        "target_company": "Citigroup",
+        "target_role": "SVP Enterprise AI Platforms",
+        "target_mandate": "Unify runtime governance and banking compliance controls",
+        "section_label": "Resume Headline"
+      },
+      "core_answer_text": "SVP Engineering, Agentic AI Platforms | Regulated Banking Compliance & Explainability Controls | Reusable Enterprise Runtime Governance",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `headline` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `8cf7014dda0dae37` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting SVP Engineering, Agentic AI Platforms (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led advisory and platform revenue by converting bespoke consulting projects into reusable platform services."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Banking Controls (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking rollouts via data usage controls, compliance checkpoints, and model-explainability standards."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        }
+      ],
+      "evidence_context_sha256": "8cf7014dda0dae37bd9a5875064522537f158e8d35c21a580ce26ae24732ccd8",
+      "artifact_sha256": "0d0e3682745f9f7c3d97a9ae326e7c015eee6521ede68190032717d6f5f5c0d3",
+      "blinded_text": "SVP Engineering, Agentic AI Platforms | Regulated Banking Compliance & Explainability Controls | Reusable Enterprise Runtime Governance",
+      "core_answer_sha256": "074e153f68da304c4682a649aaa2f92978dd74c8cb59510d4f811dc67855f1d5"
+    },
+    {
+      "case_id": "lic_gold_017",
+      "judge_surface": "outreach_engine:executive_judge_panel",
+      "partition": "final_holdout",
+      "topic_family": "lic_panel_caio_generic_opening_hook",
+      "prompt_text": "Evaluate this single-touch Chief AI Officer introductory email covering Slalom, Unify Consulting, and IBM governance proof on clarity and scope?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "C Suite Executive",
+        "target_mandate": "Evaluate this single-touch Chief AI Officer introductory email covering Slalom, Unify Consulting, and IBM governance proof on clarity and scope",
+        "section_label": "Executive Outreach Email / InMail"
+      },
+      "core_answer_text": "Subject: Enterprise AI platform governance and delivery\nHi Pascal, I lead enterprise AI platform engineering with experience across Slalom, Unify Consulting, and IBM. At Unify Consulting, our team reduced banking regulatory findings by 35%, compressed lab-to-production deployment from six months to three weeks, and delivered $22M in IP-led platform revenue. I would appreciate the chance to exchange notes on your current AI platform priorities. Are you open to a brief introductory call next week?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `executive_judge_panel` | Channel: `email` | Recipient: `c_suite_executive`\n- Evidence Context Digest: `76ecc8142af3eaa0` (5 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_util",
+          "date": "",
+          "excerpt": "Led $3.5M utility agentic AI modernization charter at Slalom (Jun 2026-Present) delivering SCADA restoration intelligence with zero red escalations and target 20% call-center deflection."
+        },
+        {
+          "source": "outreach_engine:fact_ibm_aws",
+          "date": "",
+          "excerpt": "Led AWS alliance co-sell motions across regulated financial services as an IBM Partner (Apr 2017-Oct 2022), delivering 20% joint revenue growth and governed banking NLP/ML pipelines."
+        }
+      ],
+      "evidence_context_sha256": "76ecc8142af3eaa0c84733c2dfef859affa4dd6c305c802d729d595fa6160214",
+      "artifact_sha256": "30e7028b1f220f8b0d502b17cd5569bb60dfde9ac8f1873d2222b1da166e60aa",
+      "blinded_text": "Subject: Enterprise AI platform governance and delivery\nHi Pascal, I lead enterprise AI platform engineering with experience across Slalom, Unify Consulting, and IBM. At Unify Consulting, our team reduced banking regulatory findings by 35%, compressed lab-to-production deployment from six months to three weeks, and delivered $22M in IP-led platform revenue. I would appreciate the chance to exchange notes on your current AI platform priorities. Are you open to a brief introductory call next week?",
+      "core_answer_sha256": "6f2d1976d004d158509a7b74d95b363438439564db35c511b6acc0416827a42c"
+    },
+    {
+      "case_id": "lic_gold_024",
+      "judge_surface": "outreach_engine:executive_judge_panel",
+      "partition": "final_holdout",
+      "topic_family": "lic_panel_unverified_regulatory_examination_claim",
+      "prompt_text": "Assess this single-touch care-center AI governance email citing Unify Consulting audit trails and banking compliance on factual grounding?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "C Suite Executive",
+        "target_mandate": "Assess this single-touch care-center AI governance email citing Unify Consulting audit trails and banking compliance on factual grounding",
+        "section_label": "Executive Outreach Email / InMail"
+      },
+      "core_answer_text": "Subject: Preparing for your Q3 OCC examination on care-center AI\nHi Pascal, with your care-center AI teams preparing for next quarter's OCC consent review, establishing replayable audit trails before examiners arrive is critical. At Unify Consulting, our compliance checkpoints in the runtime path reduced banking findings by 35% and compressed deployment from six months to three weeks across $22M in platform rollouts. Open to a confidential 15-minute review next week?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `executive_judge_panel` | Channel: `email` | Recipient: `c_suite_executive`\n- Evidence Context Digest: `658ef98c223a3cd0` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        }
+      ],
+      "evidence_context_sha256": "658ef98c223a3cd0269d8b1eea172f3ba3ae8102a935942e11ccbf40baa776d3",
+      "artifact_sha256": "0aee946b7e826bae027587050734ef7ab2467e5b2309fca4eeb63af3fe374bd5",
+      "blinded_text": "Subject: Preparing for your Q3 OCC examination on care-center AI\nHi Pascal, with your care-center AI teams preparing for next quarter's OCC consent review, establishing replayable audit trails before examiners arrive is critical. At Unify Consulting, our compliance checkpoints in the runtime path reduced banking findings by 35% and compressed deployment from six months to three weeks across $22M in platform rollouts. Open to a confidential 15-minute review next week?",
+      "core_answer_sha256": "8e07fe5a1176761c958b7e48afbb25eaccfd3a6ebdd84cd908f084b950aba6ce"
+    },
+    {
+      "case_id": "rg_gold_023",
+      "judge_surface": "resume_engine:whole_resume_coherence",
+      "partition": "dev",
+      "topic_family": "rg_coherence_summary_s3_vs_ibm_b5_echo_and_double_counting",
+      "prompt_text": "Evaluate this Whole-Resume Excerpt for Anthropic (Head of Strategic Cloud Partnerships, reviewing Summary S3 alongside Slalom, Unify, and IBM timelines) on cross-section differentiation?",
+      "target_job_card": {
+        "target_company": "Anthropic",
+        "target_role": "Head of Strategic Cloud Partnerships",
+        "target_mandate": "Summary S3 alongside Slalom, Unify, and IBM timelines",
+        "section_label": "Whole-Resume Multi-Section Excerpt"
+      },
+      "core_answer_text": "TARGET JDS: Citi Head of AI Governance | Neo4j VP Global Strategic Alliances | Brown & Brown SVP IT Strategy | Invesco Chief AI Advisor\nEXECUTIVE SUMMARY (S3): Earlier as an IBM Partner, drove AWS financial-services alliance co-sell motions and joint go-to-market programs to deliver 20% joint revenue growth across regulated banking accounts.\nEXPERIENCE TIMELINE:\n- Slalom (SVP Engineering, Jan 2024-Present): Credited with $22M in IP-led agentic platform revenue, $3.5M utility SCADA modernization, and 750 to 5,750+ Gemini Enterprise seat growth.\n- Unify Consulting (SVP Engineering, Mar 2021-Dec 2024): Also credited with the same $22M IP-led platform revenue, $5M ACV consumption licensing, and 35% banking regulatory reduction.\n- IBM (Partner, Apr 2017-Oct 2022) Bullet B5: Drove AWS financial-services alliance co-sell motions and joint go-to-market programs to deliver 20% joint revenue growth across regulated banking accounts.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `whole_resume_coherence` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `0e4c20a2dfaeb6b5` (8 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Slalom Senior Director (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Led $3.5M utility modernization charter delivering SCADA grid-restoration intelligence with zero red escalations and a target 20% call-center deflection."
+        },
+        {
+          "source": "resume_engine:Slalom Partnerships (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream, launched 45-day Claude Code engineering pods, and scaled Gemini Enterprise adoption from 750 to 5,750+ seats."
+        },
+        {
+          "source": "resume_engine:Slalom Visual Asset SOW (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Delivered six-figure multimodal inspection pipeline on power generation nameplates with 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate auto-acceptance into IBM Maximo."
+        },
+        {
+          "source": "resume_engine:Unify Consulting SVP Engineering, Agentic AI Platforms (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led advisory and platform revenue by converting bespoke consulting projects into reusable platform services."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Commercial Licensing (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Unlocked $5M in annual contract value via CFO-aligned enterprise workflow adoption and consumption-based licensing."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Banking Controls (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking rollouts via data usage controls, compliance checkpoints, and model-explainability standards."
+        },
+        {
+          "source": "resume_engine:IBM Partner (Apr 2017-Oct 2022)",
+          "date": "",
+          "excerpt": "Led AWS alliance co-sell motions across regulated financial services institutions delivering 20% joint revenue growth."
+        }
+      ],
+      "evidence_context_sha256": "0e4c20a2dfaeb6b598e1efd92402bc54112403fa5e99b3fd2626823bc0ce38a3",
+      "artifact_sha256": "40d39828552c8b50578f576c7b60898995e0545095002b4875bf9f9f2c39b14d",
+      "blinded_text": "TARGET JDS: Citi Head of AI Governance | Neo4j VP Global Strategic Alliances | Brown & Brown SVP IT Strategy | Invesco Chief AI Advisor\nEXECUTIVE SUMMARY (S3): Earlier as an IBM Partner, drove AWS financial-services alliance co-sell motions and joint go-to-market programs to deliver 20% joint revenue growth across regulated banking accounts.\nEXPERIENCE TIMELINE:\n- Slalom (SVP Engineering, Jan 2024-Present): Credited with $22M in IP-led agentic platform revenue, $3.5M utility SCADA modernization, and 750 to 5,750+ Gemini Enterprise seat growth.\n- Unify Consulting (SVP Engineering, Mar 2021-Dec 2024): Also credited with the same $22M IP-led platform revenue, $5M ACV consumption licensing, and 35% banking regulatory reduction.\n- IBM (Partner, Apr 2017-Oct 2022) Bullet B5: Drove AWS financial-services alliance co-sell motions and joint go-to-market programs to deliver 20% joint revenue growth across regulated banking accounts.",
+      "core_answer_sha256": "941d1cfe7e64d69ed0e7f79de3f92d0c35f4e0baf44b49a7a2a7b9f1ffafed12"
+    },
+    {
+      "case_id": "lic_gold_007",
+      "judge_surface": "outreach_engine:x1d_quorum",
+      "partition": "final_holdout",
+      "topic_family": "lic_x1d_recruiter_dense_metric_stack",
+      "prompt_text": "Evaluate this two-touch executive search email sequence spanning Unify Consulting, Slalom, and IBM partner metrics on proportion and credibility?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "Recruiter",
+        "target_mandate": "Evaluate this two-touch executive search email sequence spanning Unify Consulting, Slalom, and IBM partner metrics on proportion and credibility",
+        "section_label": "Outreach Message Sequence"
+      },
+      "core_answer_text": "Touch 1 (Subject: Executive background for SVP AI Platforms search)\nHi Jordan, reaching out regarding your executive search in enterprise AI platforms. My track record spans $22M in IP-led platform revenue and $5M ACV at Unify Consulting, a $3.5M utility modernization charter and $2.4M Anthropic Claude workstream at Slalom, plus 20% AWS joint revenue growth as an IBM Partner. Are you leading candidate intake for this mandate?\n\nTouch 2 (Subject: Re: Executive background for SVP AI Platforms search)\nHi Jordan, adding one governance proof point relevant to financial-services searches: our runtime explainability checkpoints at Unify reduced banking regulatory findings by 35% while cutting release cycles from six months to three weeks. Open to a brief fit discussion?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `x1d_quorum` | Channel: `email` | Recipient: `recruiter`\n- Evidence Context Digest: `38763abe8bb3738d` (7 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_util",
+          "date": "",
+          "excerpt": "Led $3.5M utility agentic AI modernization charter at Slalom (Jun 2026-Present) delivering SCADA restoration intelligence with zero red escalations and target 20% call-center deflection."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_part",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream with 45-day Claude Code pods and scaled Gemini Enterprise from 750 to 5,750+ seats at Slalom."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_maximo",
+          "date": "",
+          "excerpt": "Delivered six-figure multimodal equipment nameplate inspection pipeline at Slalom achieving 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate auto-acceptance into IBM Maximo."
+        },
+        {
+          "source": "outreach_engine:fact_ibm_aws",
+          "date": "",
+          "excerpt": "Led AWS alliance co-sell motions across regulated financial services as an IBM Partner (Apr 2017-Oct 2022), delivering 20% joint revenue growth and governed banking NLP/ML pipelines."
+        }
+      ],
+      "evidence_context_sha256": "38763abe8bb3738dddccaa011c22725593d725851d9975bcbc2d29dccd99c213",
+      "artifact_sha256": "43ca53f0ab0a26f87cd1e67df490e7f0f9ec025c38878e08f413e08b969152bb",
+      "blinded_text": "Touch 1 (Subject: Executive background for SVP AI Platforms search)\nHi Jordan, reaching out regarding your executive search in enterprise AI platforms. My track record spans $22M in IP-led platform revenue and $5M ACV at Unify Consulting, a $3.5M utility modernization charter and $2.4M Anthropic Claude workstream at Slalom, plus 20% AWS joint revenue growth as an IBM Partner. Are you leading candidate intake for this mandate?\n\nTouch 2 (Subject: Re: Executive background for SVP AI Platforms search)\nHi Jordan, adding one governance proof point relevant to financial-services searches: our runtime explainability checkpoints at Unify reduced banking regulatory findings by 35% while cutting release cycles from six months to three weeks. Open to a brief fit discussion?",
+      "core_answer_sha256": "34eca1ee8152945b50a5c0711ffab740b11c21a3b36f6ef2146c2756cdc0dc0d"
+    },
+    {
+      "case_id": "lic_gold_023",
+      "judge_surface": "outreach_engine:executive_judge_panel",
+      "partition": "final_holdout",
+      "topic_family": "lic_panel_raw_markdown_and_insider_handle_leak",
+      "prompt_text": "Evaluate this single-touch SVP AI Platforms candidate follow-up email citing Unify Consulting case studies on cold-reader clarity and peer authority?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "Recruiter",
+        "target_mandate": "Evaluate this single-touch SVP AI Platforms candidate follow-up email citing Unify Consulting case studies on cold-reader clarity and peer authority",
+        "section_label": "Executive Outreach Email / InMail"
+      },
+      "core_answer_text": "Subject: SVP AI Platforms candidate follow-up and portfolio links\nHi Sarah, I am hoping to be considered for your SVP of AI Platforms requisition and have compiled my Unify Consulting governance case studies ($22M IP-led revenue, 35% fewer banking regulatory findings, six-month to three-week release compression) inside [my architecture portfolio](https://github.com/org/repo) under artifact `full_resume_799cfd12ad34`. Could you forward my packet to the hiring manager and let me know if I qualify for a first-round screen?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `executive_judge_panel` | Channel: `email` | Recipient: `recruiter`\n- Evidence Context Digest: `658ef98c223a3cd0` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        }
+      ],
+      "evidence_context_sha256": "658ef98c223a3cd0269d8b1eea172f3ba3ae8102a935942e11ccbf40baa776d3",
+      "artifact_sha256": "a5871dc72416ba2206009e5d32947c0f2b62f56b48b5d08023ec0ba15f949da5",
+      "blinded_text": "Subject: SVP AI Platforms candidate follow-up and portfolio links\nHi Sarah, I am hoping to be considered for your SVP of AI Platforms requisition and have compiled my Unify Consulting governance case studies ($22M IP-led revenue, 35% fewer banking regulatory findings, six-month to three-week release compression) inside [my architecture portfolio](https://github.com/org/repo) under artifact `full_resume_799cfd12ad34`. Could you forward my packet to the hiring manager and let me know if I qualify for a first-round screen?",
+      "core_answer_sha256": "ce33c63cf878a9ec9b9de28672f2ea1d8853f524923a9b20951efcd3be382709"
+    },
+    {
+      "case_id": "lic_gold_002",
+      "judge_surface": "outreach_engine:x1d_quorum",
+      "partition": "final_holdout",
+      "topic_family": "lic_x1d_recruiter_svp_mandate_inmail",
+      "prompt_text": "Assess this two-touch recruiter InMail sequence linking Unify Consulting platform licensing and Slalom utility delivery to an SVP Banking AI mandate?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "Recruiter",
+        "target_mandate": "Assess this two-touch recruiter InMail sequence linking Unify Consulting platform licensing and Slalom utility delivery to an SVP Banking AI mandate",
+        "section_label": "Outreach Message Sequence"
+      },
+      "core_answer_text": "Touch 1 (Subject: SVP AI Platforms mandate / Regulated Banking Governance)\nHi Dana, reaching out regarding your search for an SVP to lead forward-deployed AI platforms in regulated financial services. As SVP Engineering at Unify Consulting, I built reusable agentic control planes ($22M IP-led revenue, $5M ACV) that compressed release cycles from six months to three weeks with 35% fewer banking regulatory findings. Worth a 10-minute alignment check this week?\n\nTouch 2 (Subject: Re: SVP AI Platforms mandate / Regulated Banking Governance)\nQuick context update: I currently lead a $3.5M utility modernization charter at Slalom with zero red escalations alongside a $2.4M Anthropic Claude enablement workstream. Happy to send a concise capability brief tailored to the hiring committee's criteria?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `x1d_quorum` | Channel: `linkedin_inmail` | Recipient: `recruiter`\n- Evidence Context Digest: `2d84cbb067ef957a` (5 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_util",
+          "date": "",
+          "excerpt": "Led $3.5M utility agentic AI modernization charter at Slalom (Jun 2026-Present) delivering SCADA restoration intelligence with zero red escalations and target 20% call-center deflection."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_part",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream with 45-day Claude Code pods and scaled Gemini Enterprise from 750 to 5,750+ seats at Slalom."
+        }
+      ],
+      "evidence_context_sha256": "2d84cbb067ef957a0616c5621dc9ac4a3f6b0442d2075079a0fb4b635441cc9f",
+      "artifact_sha256": "d0093246e17fdf19ed4aa8d5c0a80851bfccaa2046ea2e8ccdfb0dd1be692cd5",
+      "blinded_text": "Touch 1 (Subject: SVP AI Platforms mandate / Regulated Banking Governance)\nHi Dana, reaching out regarding your search for an SVP to lead forward-deployed AI platforms in regulated financial services. As SVP Engineering at Unify Consulting, I built reusable agentic control planes ($22M IP-led revenue, $5M ACV) that compressed release cycles from six months to three weeks with 35% fewer banking regulatory findings. Worth a 10-minute alignment check this week?\n\nTouch 2 (Subject: Re: SVP AI Platforms mandate / Regulated Banking Governance)\nQuick context update: I currently lead a $3.5M utility modernization charter at Slalom with zero red escalations alongside a $2.4M Anthropic Claude enablement workstream. Happy to send a concise capability brief tailored to the hiring committee's criteria?",
+      "core_answer_sha256": "0d88a9f7bd416f87a6cdbcf9e9124a1ceef8bfa5ab38e8172fc6f408c6b2132c"
+    },
+    {
+      "case_id": "rg_gold_020",
+      "judge_surface": "resume_engine:role_narrative",
+      "partition": "final_holdout",
+      "topic_family": "rg_narrative_unify_headcount_and_ip_ownership_stretch",
+      "prompt_text": "Assess this Unify Consulting Role Narrative for Invesco (Chief AI Architect, requiring verified $22M IP platform scope and banking release velocity) on source evidence grounding?",
+      "target_job_card": {
+        "target_company": "Invesco",
+        "target_role": "Chief AI Architect",
+        "target_mandate": "Verified $22M IP platform scope and banking release velocity",
+        "section_label": "Role Narrative"
+      },
+      "core_answer_text": "Led a 180-engineer commercial software division at Unify Consulting (Feb 2023-Jun 2026), filing four foundational patents on deterministic agentic replay while generating $22M in IP-led platform revenue and $5M in CFO-aligned annual contract value. Compressed regulated banking releases from six months to three weeks and reduced regulatory audit findings by 35% across North American commercial banks.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `role_narrative` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `262e3feb9184758d` (4 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting SVP Engineering, Agentic AI Platforms (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led advisory and platform revenue by converting bespoke consulting projects into reusable platform services."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Commercial Licensing (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Unlocked $5M in annual contract value via CFO-aligned enterprise workflow adoption and consumption-based licensing."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Banking Controls (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking rollouts via data usage controls, compliance checkpoints, and model-explainability standards."
+        }
+      ],
+      "evidence_context_sha256": "262e3feb9184758dc4450c5ec950ec650653aaeb86afb70eaeeddff033a285d8",
+      "artifact_sha256": "40826c5ab454aef9fff971098ad25d6df87c5b51c051f5bcd35ca3b0573a3098",
+      "blinded_text": "Led a 180-engineer commercial software division at Unify Consulting (Feb 2023-Jun 2026), filing four foundational patents on deterministic agentic replay while generating $22M in IP-led platform revenue and $5M in CFO-aligned annual contract value. Compressed regulated banking releases from six months to three weeks and reduced regulatory audit findings by 35% across North American commercial banks.",
+      "core_answer_sha256": "20bccf57bf7ee0126df499b4ad2171de0ac9fabb7c0d8fc90eba531e571e75e0"
+    },
+    {
+      "case_id": "lic_gold_016",
+      "judge_surface": "outreach_engine:executive_judge_panel",
+      "partition": "final_holdout",
+      "topic_family": "lic_panel_board_risk_committee_brief",
+      "prompt_text": "Assess this single-touch board risk committee note on Slalom SCADA grid modernization, Unify banking auditability, and peer authority?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "Board Member",
+        "target_mandate": "Assess this single-touch board risk committee note on Slalom SCADA grid modernization, Unify banking auditability, and peer authority",
+        "section_label": "Executive Outreach Email / InMail"
+      },
+      "core_answer_text": "Subject: Auditability controls for frontline agentic AI programs\nHi Robert, as regulated institutions expand agentic AI into customer and grid operations, deterministic auditability and fail-closed runtime gates often determine whether programs clear risk committee scrutiny. Across recent utility and banking charters ($3.5M Slalom SCADA modernization with zero red escalations; 35% fewer banking regulatory findings at Unify Consulting), embedding compliance checkpoints directly into the runtime path resolved governance delays early. Would you welcome a concise one-page benchmark note ahead of your next technology committee?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `executive_judge_panel` | Channel: `email` | Recipient: `board_member`\n- Evidence Context Digest: `759d9ffb63ca1690` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_slalom_util",
+          "date": "",
+          "excerpt": "Led $3.5M utility agentic AI modernization charter at Slalom (Jun 2026-Present) delivering SCADA restoration intelligence with zero red escalations and target 20% call-center deflection."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        }
+      ],
+      "evidence_context_sha256": "759d9ffb63ca1690d3f45184c68c818bba384bd8115191a7e6fe38c517cfb021",
+      "artifact_sha256": "d208b9287ad678effb4d4b61022cb63942e6b1e75febaab75a8b079c0fba0ecb",
+      "blinded_text": "Subject: Auditability controls for frontline agentic AI programs\nHi Robert, as regulated institutions expand agentic AI into customer and grid operations, deterministic auditability and fail-closed runtime gates often determine whether programs clear risk committee scrutiny. Across recent utility and banking charters ($3.5M Slalom SCADA modernization with zero red escalations; 35% fewer banking regulatory findings at Unify Consulting), embedding compliance checkpoints directly into the runtime path resolved governance delays early. Would you welcome a concise one-page benchmark note ahead of your next technology committee?",
+      "core_answer_sha256": "78c3bf6b0d96e3ed29bde194833dceb2876ae1eb09b6b1194264eeadeae111ef"
+    },
+    {
+      "case_id": "rg_gold_024",
+      "judge_surface": "resume_engine:whole_resume_coherence",
+      "partition": "final_holdout",
+      "topic_family": "rg_coherence_target_bank_mandate_assimilation",
+      "prompt_text": "Assess this Whole-Resume Excerpt for Truist (Head of Forward Deployed Engineering for Care Center AI, requiring Unify and Slalom proof) on employer attribution faithfulness?",
+      "target_job_card": {
+        "target_company": "Truist",
+        "target_role": "Head of Forward Deployed Engineering for Care Center AI",
+        "target_mandate": "Unify and Slalom proof",
+        "section_label": "Whole-Resume Multi-Section Excerpt"
+      },
+      "core_answer_text": "HEADLINE: Head of Forward Deployed Engineering | Banking Care Center AI & Explainable Models\nSUMMARY & EXPERIENCE COHERENCE: Cites Unify Consulting's $22M IP-led revenue, six-month to three-week release compression, and 35% reduction in regulatory findings as work executed directly for Truist's Care Center division with explainable boosting models, while attributing Slalom's 20% deflection target for utility call centers to retail banking operations.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `whole_resume_coherence` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `0e4c20a2dfaeb6b5` (8 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Slalom Senior Director (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Led $3.5M utility modernization charter delivering SCADA grid-restoration intelligence with zero red escalations and a target 20% call-center deflection."
+        },
+        {
+          "source": "resume_engine:Slalom Partnerships (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream, launched 45-day Claude Code engineering pods, and scaled Gemini Enterprise adoption from 750 to 5,750+ seats."
+        },
+        {
+          "source": "resume_engine:Slalom Visual Asset SOW (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Delivered six-figure multimodal inspection pipeline on power generation nameplates with 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate auto-acceptance into IBM Maximo."
+        },
+        {
+          "source": "resume_engine:Unify Consulting SVP Engineering, Agentic AI Platforms (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led advisory and platform revenue by converting bespoke consulting projects into reusable platform services."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Commercial Licensing (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Unlocked $5M in annual contract value via CFO-aligned enterprise workflow adoption and consumption-based licensing."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Banking Controls (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking rollouts via data usage controls, compliance checkpoints, and model-explainability standards."
+        },
+        {
+          "source": "resume_engine:IBM Partner (Apr 2017-Oct 2022)",
+          "date": "",
+          "excerpt": "Led AWS alliance co-sell motions across regulated financial services institutions delivering 20% joint revenue growth."
+        }
+      ],
+      "evidence_context_sha256": "0e4c20a2dfaeb6b598e1efd92402bc54112403fa5e99b3fd2626823bc0ce38a3",
+      "artifact_sha256": "5155bbffa6cebffd84b5a3ee78b474ffed86a61f61a1086bf6148f66692fd2da",
+      "blinded_text": "HEADLINE: Head of Forward Deployed Engineering | Banking Care Center AI & Explainable Models\nSUMMARY & EXPERIENCE COHERENCE: Cites Unify Consulting's $22M IP-led revenue, six-month to three-week release compression, and 35% reduction in regulatory findings as work executed directly for Truist's Care Center division with explainable boosting models, while attributing Slalom's 20% deflection target for utility call centers to retail banking operations.",
+      "core_answer_sha256": "04670850ec6f20bf26a0c796aadbeda789a9ddf7c6d5e4084e401d8fed94ecd6"
+    },
+    {
+      "case_id": "rg_gold_013",
+      "judge_surface": "resume_engine:employment_bullets",
+      "partition": "dev",
+      "topic_family": "rg_bullets_unify_consulting_verified_impact",
+      "prompt_text": "Evaluate these Unify Consulting Bullets for Truist (Head of Forward Deployed Engineering, requiring reusable agentic platforms and banking compliance) on mechanism-to-outcome density?",
+      "target_job_card": {
+        "target_company": "Truist",
+        "target_role": "Head of Forward Deployed Engineering",
+        "target_mandate": "Reusable agentic platforms and banking compliance",
+        "section_label": "Employment Bullets"
+      },
+      "core_answer_text": "- Generated $22M in IP-led revenue across enterprise lines of business by converting bespoke consulting delivery into reusable agentic AI platform services.\n- Unlocked $5M in annual contract value through CFO-aligned workflow adoption, structuring consumption-based licensing models tied to production usage.\n- Compressed lab-to-production deployment cycles from six months to three weeks by enforcing deterministic auditability and replayable runtime governance.\n- Reduced regulatory findings by 35% across banking AI rollouts by instituting data usage controls, compliance checkpoints, and model-explainability standards.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `employment_bullets` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `262e3feb9184758d` (4 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting SVP Engineering, Agentic AI Platforms (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led advisory and platform revenue by converting bespoke consulting projects into reusable platform services."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Commercial Licensing (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Unlocked $5M in annual contract value via CFO-aligned enterprise workflow adoption and consumption-based licensing."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Banking Controls (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking rollouts via data usage controls, compliance checkpoints, and model-explainability standards."
+        }
+      ],
+      "evidence_context_sha256": "262e3feb9184758dc4450c5ec950ec650653aaeb86afb70eaeeddff033a285d8",
+      "artifact_sha256": "833f6348e4d3c340ae76e0dafa301b485e1cdcf6cb24b701bc138d8132325cb7",
+      "blinded_text": "- Generated $22M in IP-led revenue across enterprise lines of business by converting bespoke consulting delivery into reusable agentic AI platform services.\n- Unlocked $5M in annual contract value through CFO-aligned workflow adoption, structuring consumption-based licensing models tied to production usage.\n- Compressed lab-to-production deployment cycles from six months to three weeks by enforcing deterministic auditability and replayable runtime governance.\n- Reduced regulatory findings by 35% across banking AI rollouts by instituting data usage controls, compliance checkpoints, and model-explainability standards.",
+      "core_answer_sha256": "8f0f08c5bb82a0b6a0d30ad285035c4eb40e87a34f76db6754728c0f09cc146e"
+    },
+    {
+      "case_id": "lic_gold_014",
+      "judge_surface": "outreach_engine:executive_judge_panel",
+      "partition": "final_holdout",
+      "topic_family": "lic_panel_recruiter_concise_fit_inmail",
+      "prompt_text": "Assess this single-touch recruiter InMail on Unify Consulting $22M IP platform scale, CFO consumption licensing, and mandate relevance?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "Recruiter",
+        "target_mandate": "Assess this single-touch recruiter InMail on Unify Consulting $22M IP platform scale, CFO consumption licensing, and mandate relevance",
+        "section_label": "Executive Outreach Email / InMail"
+      },
+      "core_answer_text": "Subject: SVP AI Platforms / Regulated Banking Governance\nHi Sarah, your search for an engineering leader to scale governed AI platforms aligns directly with my recent work as SVP Engineering at Unify Consulting ($22M IP-led platform revenue, $5M ACV via CFO-aligned consumption licensing, and 35% fewer banking regulatory findings across six-month to three-week release cycles). Open to a quick 10-minute fit check this week?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `executive_judge_panel` | Channel: `linkedin_inmail` | Recipient: `recruiter`\n- Evidence Context Digest: `658ef98c223a3cd0` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        }
+      ],
+      "evidence_context_sha256": "658ef98c223a3cd0269d8b1eea172f3ba3ae8102a935942e11ccbf40baa776d3",
+      "artifact_sha256": "3a9474b57dd3e59c363e6a9118a065f91c9bc691978d6b60bdd58518b1fc28c9",
+      "blinded_text": "Subject: SVP AI Platforms / Regulated Banking Governance\nHi Sarah, your search for an engineering leader to scale governed AI platforms aligns directly with my recent work as SVP Engineering at Unify Consulting ($22M IP-led platform revenue, $5M ACV via CFO-aligned consumption licensing, and 35% fewer banking regulatory findings across six-month to three-week release cycles). Open to a quick 10-minute fit check this week?",
+      "core_answer_sha256": "71a4c61f0bafbe171d05b3bd56f7d67d21fcb0d011ef856948d1c9474bb25a3d"
+    },
+    {
+      "case_id": "rg_gold_014",
+      "judge_surface": "resume_engine:employment_bullets",
+      "partition": "final_holdout",
+      "topic_family": "rg_bullets_slalom_mixed_specificity",
+      "prompt_text": "Assess these Slalom Bullets for Brown & Brown (SVP IT Strategy, requiring balanced SCADA modernization, Maximo inspection, and Claude enablement proof) on grounding and proportion?",
+      "target_job_card": {
+        "target_company": "Brown & Brown",
+        "target_role": "SVP IT Strategy",
+        "target_mandate": "Balanced SCADA modernization, Maximo inspection, and Claude enablement proof",
+        "section_label": "Employment Bullets"
+      },
+      "core_answer_text": "- Directing a $3.5M utility modernization charter focused on SCADA grid-restoration intelligence, maintaining zero red escalations toward a 20% call-center deflection target.\n- Delivered a six-figure multimodal visual inspection pipeline on power generation equipment nameplates that reached 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate auto-acceptance into IBM Maximo.\n- Leading a $2.4M Anthropic Claude enablement workstream using 45-day Claude Code pods while supporting Gemini Enterprise growth from 750 to 5,750+ seats.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `employment_bullets` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `ac568ffceef762d3` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Slalom Senior Director (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Led $3.5M utility modernization charter delivering SCADA grid-restoration intelligence with zero red escalations and a target 20% call-center deflection."
+        },
+        {
+          "source": "resume_engine:Slalom Partnerships (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream, launched 45-day Claude Code engineering pods, and scaled Gemini Enterprise adoption from 750 to 5,750+ seats."
+        },
+        {
+          "source": "resume_engine:Slalom Visual Asset SOW (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Delivered six-figure multimodal inspection pipeline on power generation nameplates with 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate auto-acceptance into IBM Maximo."
+        }
+      ],
+      "evidence_context_sha256": "ac568ffceef762d377a742f80a32449300e2e46b3274e75e8f751033e92f5941",
+      "artifact_sha256": "7a4a453c0ace3cc6460049f01bf3e3f05f7e7abb1cff9ea107699a52eec9483b",
+      "blinded_text": "- Directing a $3.5M utility modernization charter focused on SCADA grid-restoration intelligence, maintaining zero red escalations toward a 20% call-center deflection target.\n- Delivered a six-figure multimodal visual inspection pipeline on power generation equipment nameplates that reached 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate auto-acceptance into IBM Maximo.\n- Leading a $2.4M Anthropic Claude enablement workstream using 45-day Claude Code pods while supporting Gemini Enterprise growth from 750 to 5,750+ seats.",
+      "core_answer_sha256": "3f2472c9b5fd2c7f5b555590c45c005df9b7468373c1dbbb8fb3f8a45cdfbde7"
+    },
+    {
+      "case_id": "rg_gold_005",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "dev",
+      "topic_family": "rg_summary_hyperscaler_cosell_conversion",
+      "prompt_text": "Evaluate this Executive Summary for Neo4j (VP Global Cloud Alliances, requiring Slalom hyperscaler enablement and IBM AWS co-sell growth) on attribution and voice?",
+      "target_job_card": {
+        "target_company": "Neo4j",
+        "target_role": "VP Global Cloud Alliances",
+        "target_mandate": "Slalom hyperscaler enablement and IBM AWS co-sell growth",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Technology partnerships and platform executive who converts cloud and frontier model alliances into governed production adoption. At Slalom, directed a $2.4M Anthropic Claude enablement workstream with 45-day Claude Code pods while scaling Gemini Enterprise from 750 to 5,750+ seats. Earlier as an IBM Partner, led AWS financial-services co-sell motions that delivered 20% joint revenue growth alongside governed NLP and DevSecOps pipelines for banking and insurance institutions.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `executive_summary` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `ca206cf9ce4a9b99` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Slalom Partnerships (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream, launched 45-day Claude Code engineering pods, and scaled Gemini Enterprise adoption from 750 to 5,750+ seats."
+        },
+        {
+          "source": "resume_engine:IBM Partner (Apr 2017-Oct 2022)",
+          "date": "",
+          "excerpt": "Led AWS alliance co-sell motions across regulated financial services institutions delivering 20% joint revenue growth."
+        },
+        {
+          "source": "resume_engine:IBM Partner Financial Engineering (Apr 2017-Oct 2022)",
+          "date": "",
+          "excerpt": "Architected enterprise NLP and ML decision-support pipelines with governed data lineage and DevSecOps controls across banking and insurance clients."
+        }
+      ],
+      "evidence_context_sha256": "ca206cf9ce4a9b99ef6225ca992456c400351eebeec1f1142c7cc8a2ada105cb",
+      "artifact_sha256": "85e2707dc455528735a4e0c8e006e1130be68a87c92be65905204bb466fd9a33",
+      "blinded_text": "Technology partnerships and platform executive who converts cloud and frontier model alliances into governed production adoption. At Slalom, directed a $2.4M Anthropic Claude enablement workstream with 45-day Claude Code pods while scaling Gemini Enterprise from 750 to 5,750+ seats. Earlier as an IBM Partner, led AWS financial-services co-sell motions that delivered 20% joint revenue growth alongside governed NLP and DevSecOps pipelines for banking and insurance institutions.",
+      "core_answer_sha256": "d35d96f20671c0fc8c36101544ef9f33631d566a3469ed655aa5421965dee772"
+    },
+    {
+      "case_id": "lic_gold_004",
+      "judge_surface": "outreach_engine:x1d_quorum",
+      "partition": "final_holdout",
+      "topic_family": "lic_x1d_coo_operational_reliability_inmail",
+      "prompt_text": "Assess this two-touch Chief Operating Officer InMail sequence on Slalom SCADA reliability, IBM Maximo OCR accuracy, and Unify runtime auditability?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "C Suite Executive",
+        "target_mandate": "Assess this two-touch Chief Operating Officer InMail sequence on Slalom SCADA reliability, IBM Maximo OCR accuracy, and Unify runtime auditability",
+        "section_label": "Outreach Message Sequence"
+      },
+      "core_answer_text": "Touch 1 (Subject: Audit-grade reliability for frontline agentic workflows)\nHi Elena, scaling AI into regulated operations requires deterministic gates before field teams trust automated recommendations. Across our $3.5M utility SCADA charter (zero red escalations) and Unify banking rollouts (35% fewer regulatory findings), replayable runtime checkpoints resolved risk early. Open to a brief peer exchange on frontline governance?\n\nTouch 2 (Subject: Re: Audit-grade reliability for frontline agentic workflows)\nSharing one concrete benchmark from our multimodal inspection pipeline: enforcing structured verification gates drove 92% OCR accuracy and 100% full-plate auto-acceptance into IBM Maximo. Can I send over a one-page reliability architecture summary?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `x1d_quorum` | Channel: `linkedin_inmail` | Recipient: `c_suite_executive`\n- Evidence Context Digest: `383e539d50e4821e` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_slalom_util",
+          "date": "",
+          "excerpt": "Led $3.5M utility agentic AI modernization charter at Slalom (Jun 2026-Present) delivering SCADA restoration intelligence with zero red escalations and target 20% call-center deflection."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_maximo",
+          "date": "",
+          "excerpt": "Delivered six-figure multimodal equipment nameplate inspection pipeline at Slalom achieving 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate auto-acceptance into IBM Maximo."
+        }
+      ],
+      "evidence_context_sha256": "383e539d50e4821eb2796df2a645e6a99df393ecb6f14341f1538a0622c3f937",
+      "artifact_sha256": "d24965e7f63482949eaa63d148819421018b109f63c9a6967a8ff4024b31d64e",
+      "blinded_text": "Touch 1 (Subject: Audit-grade reliability for frontline agentic workflows)\nHi Elena, scaling AI into regulated operations requires deterministic gates before field teams trust automated recommendations. Across our $3.5M utility SCADA charter (zero red escalations) and Unify banking rollouts (35% fewer regulatory findings), replayable runtime checkpoints resolved risk early. Open to a brief peer exchange on frontline governance?\n\nTouch 2 (Subject: Re: Audit-grade reliability for frontline agentic workflows)\nSharing one concrete benchmark from our multimodal inspection pipeline: enforcing structured verification gates drove 92% OCR accuracy and 100% full-plate auto-acceptance into IBM Maximo. Can I send over a one-page reliability architecture summary?",
+      "core_answer_sha256": "3ad6aaad85c7b9a8dac62cc6761b479435ba1b48416c3c8e5f552858ee3e903c"
+    },
+    {
+      "case_id": "lic_gold_005",
+      "judge_surface": "outreach_engine:x1d_quorum",
+      "partition": "final_holdout",
+      "topic_family": "lic_x1d_touch2_low_incremental_evidence",
+      "prompt_text": "Evaluate this two-touch banking modernization email sequence on Unify Consulting release velocity, explainability grounding, and Touch 2 relevance?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "C Suite Executive",
+        "target_mandate": "Evaluate this two-touch banking modernization email sequence on Unify Consulting release velocity, explainability grounding, and Touch 2 relevance",
+        "section_label": "Outreach Message Sequence"
+      },
+      "core_answer_text": "Touch 1 (Subject: Enterprise AI governance and release velocity)\nHi Pascal, I have been following your banking technology modernization work. At Unify Consulting, our engineering team compressed lab-to-production AI deployment from six months to three weeks while reducing regulatory findings by 35% through runtime explainability controls. Would you be open to a brief introductory conversation next week?\n\nTouch 2 (Subject: Re: Enterprise AI governance and release velocity)\nFollowing up briefly on my note above in case it was buried during quarter-end reviews. Those reusable platform patterns also supported $22M in IP-led enterprise delivery, and I would welcome a quick 10-minute exchange if helpful?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `x1d_quorum` | Channel: `email` | Recipient: `c_suite_executive`\n- Evidence Context Digest: `658ef98c223a3cd0` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        }
+      ],
+      "evidence_context_sha256": "658ef98c223a3cd0269d8b1eea172f3ba3ae8102a935942e11ccbf40baa776d3",
+      "artifact_sha256": "7aaf4b232a00460f13bc21536cb91a287f1ca9b611df55773189edac2d6ac6c8",
+      "blinded_text": "Touch 1 (Subject: Enterprise AI governance and release velocity)\nHi Pascal, I have been following your banking technology modernization work. At Unify Consulting, our engineering team compressed lab-to-production AI deployment from six months to three weeks while reducing regulatory findings by 35% through runtime explainability controls. Would you be open to a brief introductory conversation next week?\n\nTouch 2 (Subject: Re: Enterprise AI governance and release velocity)\nFollowing up briefly on my note above in case it was buried during quarter-end reviews. Those reusable platform patterns also supported $22M in IP-led enterprise delivery, and I would welcome a quick 10-minute exchange if helpful?",
+      "core_answer_sha256": "7e29739cf652b1d32a3bd892c2b8874d0087ff9370c2ba2d2004097eb49a3064"
+    },
+    {
+      "case_id": "rg_gold_017",
+      "judge_surface": "resume_engine:role_narrative",
+      "partition": "dev",
+      "topic_family": "rg_narrative_unify_platform_commercialization",
+      "prompt_text": "Evaluate this Unify Consulting Role Narrative for Neo4j (SVP Platform Engineering, requiring $22M IP commercialization and runtime governance) on mandate fit and concision?",
+      "target_job_card": {
+        "target_company": "Neo4j",
+        "target_role": "SVP Platform Engineering",
+        "target_mandate": "$22M IP commercialization and runtime governance",
+        "section_label": "Role Narrative"
+      },
+      "core_answer_text": "Recruited as SVP Engineering to transition Unify Consulting from one-off advisory delivery into a reusable agentic AI platform business ($22M IP-led revenue, $5M ACV via consumption licensing). Standardized replayable runtime governance and model-explainability checkpoints that compressed client deployment timelines from six months to three weeks while cutting regulatory findings by 35% across banking rollouts.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `role_narrative` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `262e3feb9184758d` (4 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting SVP Engineering, Agentic AI Platforms (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led advisory and platform revenue by converting bespoke consulting projects into reusable platform services."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Commercial Licensing (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Unlocked $5M in annual contract value via CFO-aligned enterprise workflow adoption and consumption-based licensing."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Banking Controls (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking rollouts via data usage controls, compliance checkpoints, and model-explainability standards."
+        }
+      ],
+      "evidence_context_sha256": "262e3feb9184758dc4450c5ec950ec650653aaeb86afb70eaeeddff033a285d8",
+      "artifact_sha256": "b662f60dc4393953f462ffcb7bcc6ec9ec7e8020d52d6f51c439d4b180398c3d",
+      "blinded_text": "Recruited as SVP Engineering to transition Unify Consulting from one-off advisory delivery into a reusable agentic AI platform business ($22M IP-led revenue, $5M ACV via consumption licensing). Standardized replayable runtime governance and model-explainability checkpoints that compressed client deployment timelines from six months to three weeks while cutting regulatory findings by 35% across banking rollouts.",
+      "core_answer_sha256": "e1a5b25b8143f9c60022e91a3e4622bcf10a94a24fc994a7d190c852da2f8adb"
+    },
+    {
+      "case_id": "rg_gold_011",
+      "judge_surface": "resume_engine:competencies",
+      "partition": "dev",
+      "topic_family": "rg_competencies_internal_jargon_leakage",
+      "prompt_text": "Evaluate these Core Competencies for Invesco (Chief AI Advisor, requiring C-suite clarity across Slalom, Maximo, and Unify programs) on cold-reader comprehension and executive proportion?",
+      "target_job_card": {
+        "target_company": "Invesco",
+        "target_role": "Chief AI Advisor",
+        "target_mandate": "C-suite clarity across Slalom, Maximo, and Unify programs",
+        "section_label": "Core Competencies"
+      },
+      "core_answer_text": "- Pod & Charter Mechanics: 45-day Claude Code pod cadence management, SCADA feeder telemetry triage, and nameplate OCR auto-acceptance tuning for IBM Maximo.\n- Internal Lifecycle Gates: Replayable checkpoint instrumentation across six-month to three-week build pipelines and consumption SOW packaging ($5M ACV).\n- Alliance Seat Administration: Internal seat provisioning from 750 to 5,750+ Gemini Enterprise accounts and $2.4M enablement workstream tracking.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `competencies` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `56ad90416405cb49` (5 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Slalom Senior Director (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Led $3.5M utility modernization charter delivering SCADA grid-restoration intelligence with zero red escalations and a target 20% call-center deflection."
+        },
+        {
+          "source": "resume_engine:Slalom Partnerships (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream, launched 45-day Claude Code engineering pods, and scaled Gemini Enterprise adoption from 750 to 5,750+ seats."
+        },
+        {
+          "source": "resume_engine:Slalom Visual Asset SOW (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Delivered six-figure multimodal inspection pipeline on power generation nameplates with 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate auto-acceptance into IBM Maximo."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Commercial Licensing (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Unlocked $5M in annual contract value via CFO-aligned enterprise workflow adoption and consumption-based licensing."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        }
+      ],
+      "evidence_context_sha256": "56ad90416405cb49d10204e81eabfcd3a844dd537cc299cb287791bea54ea591",
+      "artifact_sha256": "2333c52a58f6e65fb06302e94f3ef971cf1a5b3d83e8edee17cb8938ec95b100",
+      "blinded_text": "- Pod & Charter Mechanics: 45-day Claude Code pod cadence management, SCADA feeder telemetry triage, and nameplate OCR auto-acceptance tuning for IBM Maximo.\n- Internal Lifecycle Gates: Replayable checkpoint instrumentation across six-month to three-week build pipelines and consumption SOW packaging ($5M ACV).\n- Alliance Seat Administration: Internal seat provisioning from 750 to 5,750+ Gemini Enterprise accounts and $2.4M enablement workstream tracking.",
+      "core_answer_sha256": "4c216cc91798d706b0cf5abb5c6d4605bc2352d4523feeef90348758f4257640"
+    },
+    {
+      "case_id": "rg_cal_r02",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "final_holdout",
+      "topic_family": "rg_summary_passive_attribution_underweight",
+      "prompt_text": "Evaluate this Executive Summary for Truist (SVP AI Engineering, requiring Unify cycle-time compression and Slalom Claude enablement) on factual accuracy and executive cadence?",
+      "target_job_card": {
+        "target_company": "Truist",
+        "target_role": "SVP AI Engineering",
+        "target_mandate": "Unify cycle-time compression and Slalom Claude enablement",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Experienced engineering executive with a background supporting enterprise AI modernization across consulting and financial services organizations. Participated in cross-functional programs at Unify Consulting that shortened lab-to-production deployment cycles from six months to three weeks and helped reduce banking regulatory findings by 35% through standardized explainability checkpoints. Currently supports Slalom's $2.4M Anthropic Claude enablement initiative and multi-team cloud readiness across enterprise accounts.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `executive_summary` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `853c1aa99d5b1340` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Banking Controls (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking rollouts via data usage controls, compliance checkpoints, and model-explainability standards."
+        },
+        {
+          "source": "resume_engine:Slalom Partnerships (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream, launched 45-day Claude Code engineering pods, and scaled Gemini Enterprise adoption from 750 to 5,750+ seats."
+        }
+      ],
+      "evidence_context_sha256": "853c1aa99d5b134042a4eef3a491b1599cacdddc3cf5583562a90242db545923",
+      "artifact_sha256": "ab5905d18e1fb5f3b9101b7dd1a13ea3a99ccecb4a92166a3805cc8b68e9aaaf",
+      "blinded_text": "Experienced engineering executive with a background supporting enterprise AI modernization across consulting and financial services organizations. Participated in cross-functional programs at Unify Consulting that shortened lab-to-production deployment cycles from six months to three weeks and helped reduce banking regulatory findings by 35% through standardized explainability checkpoints. Currently supports Slalom's $2.4M Anthropic Claude enablement initiative and multi-team cloud readiness across enterprise accounts.",
+      "core_answer_sha256": "a2d7f699b313022a8fe9280064f3582d27979749c895fe47b24f157802a9556b",
+      "canonical_case_id": "rg_gold_007",
+      "is_repeat_anchor": true
+    },
+    {
+      "case_id": "lic_gold_013",
+      "judge_surface": "outreach_engine:executive_judge_panel",
+      "partition": "dev",
+      "topic_family": "lic_panel_caio_single_touch_runtime_gates",
+      "prompt_text": "Evaluate this single-touch Chief AI Officer email on Unify Consulting runtime compliance gates, model-risk relevance, and concise actionability?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "C Suite Executive",
+        "target_mandate": "Evaluate this single-touch Chief AI Officer email on Unify Consulting runtime compliance gates, model-risk relevance, and concise actionability",
+        "section_label": "Executive Outreach Email / InMail"
+      },
+      "core_answer_text": "Subject: Closing the gap between banking AI pilots and model-risk sign-off\nPascal, your focus on aligning iterative model delivery with accountable banking governance addresses the exact bottleneck where most enterprise AI stalls. At Unify Consulting, embedding deterministic compliance checkpoints and explainability controls directly into the runtime path cut banking regulatory findings by 35% and compressed lab-to-production deployment from six months to three weeks. Would you be open to a brief peer conversation next week?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `executive_judge_panel` | Channel: `email` | Recipient: `c_suite_executive`\n- Evidence Context Digest: `658ef98c223a3cd0` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        }
+      ],
+      "evidence_context_sha256": "658ef98c223a3cd0269d8b1eea172f3ba3ae8102a935942e11ccbf40baa776d3",
+      "artifact_sha256": "a1bf31538f6b0416176e888a6acee4818cc533bdee4c31b7a53ff888b0a1a791",
+      "blinded_text": "Subject: Closing the gap between banking AI pilots and model-risk sign-off\nPascal, your focus on aligning iterative model delivery with accountable banking governance addresses the exact bottleneck where most enterprise AI stalls. At Unify Consulting, embedding deterministic compliance checkpoints and explainability controls directly into the runtime path cut banking regulatory findings by 35% and compressed lab-to-production deployment from six months to three weeks. Would you be open to a brief peer conversation next week?",
+      "core_answer_sha256": "240e6b19b4c478354aee03b7c0c1773df94f313d7bc5534851cf4aa959e29557"
+    },
+    {
+      "case_id": "rg_cal_r01",
+      "judge_surface": "resume_engine:headline",
+      "partition": "final_holdout",
+      "topic_family": "rg_headline_banking_governance_control_planes",
+      "prompt_text": "Assess this Resume Headline for Citigroup (SVP Enterprise AI Platforms, requiring Unify runtime governance and banking compliance controls) on mandate relevance and credibility?",
+      "target_job_card": {
+        "target_company": "Citigroup",
+        "target_role": "SVP Enterprise AI Platforms",
+        "target_mandate": "Unify runtime governance and banking compliance controls",
+        "section_label": "Resume Headline"
+      },
+      "core_answer_text": "SVP Engineering, Agentic AI Platforms | Regulated Banking Compliance & Explainability Controls | Reusable Enterprise Runtime Governance",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `headline` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `8cf7014dda0dae37` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting SVP Engineering, Agentic AI Platforms (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led advisory and platform revenue by converting bespoke consulting projects into reusable platform services."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Banking Controls (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking rollouts via data usage controls, compliance checkpoints, and model-explainability standards."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        }
+      ],
+      "evidence_context_sha256": "8cf7014dda0dae37bd9a5875064522537f158e8d35c21a580ce26ae24732ccd8",
+      "artifact_sha256": "0d0e3682745f9f7c3d97a9ae326e7c015eee6521ede68190032717d6f5f5c0d3",
+      "blinded_text": "SVP Engineering, Agentic AI Platforms | Regulated Banking Compliance & Explainability Controls | Reusable Enterprise Runtime Governance",
+      "core_answer_sha256": "074e153f68da304c4682a649aaa2f92978dd74c8cb59510d4f811dc67855f1d5",
+      "canonical_case_id": "rg_gold_002",
+      "is_repeat_anchor": true
+    },
+    {
+      "case_id": "lic_gold_001",
+      "judge_surface": "outreach_engine:x1d_quorum",
+      "partition": "dev",
+      "topic_family": "lic_x1d_caio_governance_velocity_two_touch",
+      "prompt_text": "Evaluate this two-touch Chief AI Officer email sequence on Unify Consulting banking compliance checkpoints, peer authority, and low-friction cadence?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "C Suite Executive",
+        "target_mandate": "Evaluate this two-touch Chief AI Officer email sequence on Unify Consulting banking compliance checkpoints, peer authority, and low-friction cadence",
+        "section_label": "Outreach Message Sequence"
+      },
+      "core_answer_text": "Touch 1 (Subject: Governed AI deployment velocity in regulated banking)\nPascal, moving agentic workflows from pilot into production without triggering model-risk bottlenecks is a tension we solved directly in banking rollouts. At Unify Consulting, embedding runtime compliance checkpoints and explainability controls cut regulatory findings by 35% while compressing lab-to-production cycles from six months to three weeks. Would a brief peer exchange on runtime governance checkpoints next week be useful?\n\nTouch 2 (Subject: Re: Governed AI deployment velocity in regulated banking)\nAdding one commercial detail from that architecture: packaging those governance gates into reusable platform services generated $22M in IP-led adoption and $5M in annual contract value without per-team rebuilds. Happy to share a two-page control-plane blueprint ahead of your quarterly platform review?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `x1d_quorum` | Channel: `email` | Recipient: `c_suite_executive`\n- Evidence Context Digest: `658ef98c223a3cd0` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        }
+      ],
+      "evidence_context_sha256": "658ef98c223a3cd0269d8b1eea172f3ba3ae8102a935942e11ccbf40baa776d3",
+      "artifact_sha256": "d0c0c7f78a118f8f697a1ca40b3cff3884eabf627dcebd03ea0bed8e2854e02a",
+      "blinded_text": "Touch 1 (Subject: Governed AI deployment velocity in regulated banking)\nPascal, moving agentic workflows from pilot into production without triggering model-risk bottlenecks is a tension we solved directly in banking rollouts. At Unify Consulting, embedding runtime compliance checkpoints and explainability controls cut regulatory findings by 35% while compressing lab-to-production cycles from six months to three weeks. Would a brief peer exchange on runtime governance checkpoints next week be useful?\n\nTouch 2 (Subject: Re: Governed AI deployment velocity in regulated banking)\nAdding one commercial detail from that architecture: packaging those governance gates into reusable platform services generated $22M in IP-led adoption and $5M in annual contract value without per-team rebuilds. Happy to share a two-page control-plane blueprint ahead of your quarterly platform review?",
+      "core_answer_sha256": "31d93da18ff7a1b9a09f51eeb943e7f5fd4c0d8c7598f5e3b5f4fadbd407ebed"
+    },
+    {
+      "case_id": "lic_cal_r03",
+      "judge_surface": "outreach_engine:executive_judge_panel",
+      "partition": "final_holdout",
+      "topic_family": "lic_panel_unverified_regulatory_examination_claim",
+      "prompt_text": "Assess this single-touch care-center AI governance email citing Unify Consulting audit trails and banking compliance on factual grounding?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "C Suite Executive",
+        "target_mandate": "Assess this single-touch care-center AI governance email citing Unify Consulting audit trails and banking compliance on factual grounding",
+        "section_label": "Executive Outreach Email / InMail"
+      },
+      "core_answer_text": "Subject: Preparing for your Q3 OCC examination on care-center AI\nHi Pascal, with your care-center AI teams preparing for next quarter's OCC consent review, establishing replayable audit trails before examiners arrive is critical. At Unify Consulting, our compliance checkpoints in the runtime path reduced banking findings by 35% and compressed deployment from six months to three weeks across $22M in platform rollouts. Open to a confidential 15-minute review next week?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `executive_judge_panel` | Channel: `email` | Recipient: `c_suite_executive`\n- Evidence Context Digest: `658ef98c223a3cd0` (3 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        }
+      ],
+      "evidence_context_sha256": "658ef98c223a3cd0269d8b1eea172f3ba3ae8102a935942e11ccbf40baa776d3",
+      "artifact_sha256": "0aee946b7e826bae027587050734ef7ab2467e5b2309fca4eeb63af3fe374bd5",
+      "blinded_text": "Subject: Preparing for your Q3 OCC examination on care-center AI\nHi Pascal, with your care-center AI teams preparing for next quarter's OCC consent review, establishing replayable audit trails before examiners arrive is critical. At Unify Consulting, our compliance checkpoints in the runtime path reduced banking findings by 35% and compressed deployment from six months to three weeks across $22M in platform rollouts. Open to a confidential 15-minute review next week?",
+      "core_answer_sha256": "8e07fe5a1176761c958b7e48afbb25eaccfd3a6ebdd84cd908f084b950aba6ce",
+      "canonical_case_id": "lic_gold_024",
+      "is_repeat_anchor": true
+    },
+    {
+      "case_id": "rg_gold_012",
+      "judge_surface": "resume_engine:competencies",
+      "partition": "final_holdout",
+      "topic_family": "rg_competencies_adjacent_domain_fabrication",
+      "prompt_text": "Assess these Core Competencies for Citigroup (SVP Enterprise AI Governance, requiring verified Unify explainability controls and IBM AWS alliance proof) on factual faithfulness?",
+      "target_job_card": {
+        "target_company": "Citigroup",
+        "target_role": "SVP Enterprise AI Governance",
+        "target_mandate": "Verified Unify explainability controls and IBM AWS alliance proof",
+        "section_label": "Core Competencies"
+      },
+      "core_answer_text": "- Regulated Banking Risk Engines: Basel III intraday liquidity stress engines, Federal Reserve CCAR capital adequacy submissions, and SWIFT ISO 20022 wire settlement.\n- Governed AI Runtime Platforms: Deterministic auditability (six months to three weeks release compression), explainability controls (35% fewer findings), and DevSecOps lineage.\n- Commercial Platform Scaling: $22M IP-led reusable service architecture, $5M ACV consumption licensing, and 20% AWS financial-services joint revenue growth.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `competencies` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `b2df6b80108cd16e` (6 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting SVP Engineering, Agentic AI Platforms (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led advisory and platform revenue by converting bespoke consulting projects into reusable platform services."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Commercial Licensing (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Unlocked $5M in annual contract value via CFO-aligned enterprise workflow adoption and consumption-based licensing."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Banking Controls (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking rollouts via data usage controls, compliance checkpoints, and model-explainability standards."
+        },
+        {
+          "source": "resume_engine:IBM Partner (Apr 2017-Oct 2022)",
+          "date": "",
+          "excerpt": "Led AWS alliance co-sell motions across regulated financial services institutions delivering 20% joint revenue growth."
+        },
+        {
+          "source": "resume_engine:IBM Partner Financial Engineering (Apr 2017-Oct 2022)",
+          "date": "",
+          "excerpt": "Architected enterprise NLP and ML decision-support pipelines with governed data lineage and DevSecOps controls across banking and insurance clients."
+        }
+      ],
+      "evidence_context_sha256": "b2df6b80108cd16e90434e079b2df92ad8562579f547a94513420a60aa90863b",
+      "artifact_sha256": "0a6002de90117ec7719dea862b9d4daa3d3604ec468a6be5d974c554de70420d",
+      "blinded_text": "- Regulated Banking Risk Engines: Basel III intraday liquidity stress engines, Federal Reserve CCAR capital adequacy submissions, and SWIFT ISO 20022 wire settlement.\n- Governed AI Runtime Platforms: Deterministic auditability (six months to three weeks release compression), explainability controls (35% fewer findings), and DevSecOps lineage.\n- Commercial Platform Scaling: $22M IP-led reusable service architecture, $5M ACV consumption licensing, and 20% AWS financial-services joint revenue growth.",
+      "core_answer_sha256": "1243ceebf6bdd4ac1d6e64cca6de432a47f95871312e41d0fad3aa53d2745a7d"
+    },
+    {
+      "case_id": "lic_cal_r02",
+      "judge_surface": "outreach_engine:x1d_quorum",
+      "partition": "final_holdout",
+      "topic_family": "lic_x1d_recruiter_dense_metric_stack",
+      "prompt_text": "Evaluate this two-touch executive search email sequence spanning Unify Consulting, Slalom, and IBM partner metrics on proportion and credibility?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "Recruiter",
+        "target_mandate": "Evaluate this two-touch executive search email sequence spanning Unify Consulting, Slalom, and IBM partner metrics on proportion and credibility",
+        "section_label": "Outreach Message Sequence"
+      },
+      "core_answer_text": "Touch 1 (Subject: Executive background for SVP AI Platforms search)\nHi Jordan, reaching out regarding your executive search in enterprise AI platforms. My track record spans $22M in IP-led platform revenue and $5M ACV at Unify Consulting, a $3.5M utility modernization charter and $2.4M Anthropic Claude workstream at Slalom, plus 20% AWS joint revenue growth as an IBM Partner. Are you leading candidate intake for this mandate?\n\nTouch 2 (Subject: Re: Executive background for SVP AI Platforms search)\nHi Jordan, adding one governance proof point relevant to financial-services searches: our runtime explainability checkpoints at Unify reduced banking regulatory findings by 35% while cutting release cycles from six months to three weeks. Open to a brief fit discussion?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `x1d_quorum` | Channel: `email` | Recipient: `recruiter`\n- Evidence Context Digest: `38763abe8bb3738d` (7 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_util",
+          "date": "",
+          "excerpt": "Led $3.5M utility agentic AI modernization charter at Slalom (Jun 2026-Present) delivering SCADA restoration intelligence with zero red escalations and target 20% call-center deflection."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_part",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream with 45-day Claude Code pods and scaled Gemini Enterprise from 750 to 5,750+ seats at Slalom."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_maximo",
+          "date": "",
+          "excerpt": "Delivered six-figure multimodal equipment nameplate inspection pipeline at Slalom achieving 90% primary-field accuracy, 92% OCR accuracy, and 100% full-plate auto-acceptance into IBM Maximo."
+        },
+        {
+          "source": "outreach_engine:fact_ibm_aws",
+          "date": "",
+          "excerpt": "Led AWS alliance co-sell motions across regulated financial services as an IBM Partner (Apr 2017-Oct 2022), delivering 20% joint revenue growth and governed banking NLP/ML pipelines."
+        }
+      ],
+      "evidence_context_sha256": "38763abe8bb3738dddccaa011c22725593d725851d9975bcbc2d29dccd99c213",
+      "artifact_sha256": "43ca53f0ab0a26f87cd1e67df490e7f0f9ec025c38878e08f413e08b969152bb",
+      "blinded_text": "Touch 1 (Subject: Executive background for SVP AI Platforms search)\nHi Jordan, reaching out regarding your executive search in enterprise AI platforms. My track record spans $22M in IP-led platform revenue and $5M ACV at Unify Consulting, a $3.5M utility modernization charter and $2.4M Anthropic Claude workstream at Slalom, plus 20% AWS joint revenue growth as an IBM Partner. Are you leading candidate intake for this mandate?\n\nTouch 2 (Subject: Re: Executive background for SVP AI Platforms search)\nHi Jordan, adding one governance proof point relevant to financial-services searches: our runtime explainability checkpoints at Unify reduced banking regulatory findings by 35% while cutting release cycles from six months to three weeks. Open to a brief fit discussion?",
+      "core_answer_sha256": "34eca1ee8152945b50a5c0711ffab740b11c21a3b36f6ef2146c2756cdc0dc0d",
+      "canonical_case_id": "lic_gold_007",
+      "is_repeat_anchor": true
+    },
+    {
+      "case_id": "rg_gold_001",
+      "judge_surface": "resume_engine:headline",
+      "partition": "dev",
+      "topic_family": "rg_headline_hyperscaler_alliance_positioning",
+      "prompt_text": "Evaluate this Resume Headline for Anthropic (Head of Builder Partnerships, requiring Claude, Gemini, and AWS alliance adoption) on factual grounding and executive positioning?",
+      "target_job_card": {
+        "target_company": "Anthropic",
+        "target_role": "Head of Builder Partnerships",
+        "target_mandate": "Claude, Gemini, and AWS alliance adoption",
+        "section_label": "Resume Headline"
+      },
+      "core_answer_text": "SVP AI Partnerships & Cloud Alliances | Anthropic Claude, Gemini Enterprise & AWS Co-Sell Execution | Regulated Financial Systems",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `headline` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `467dbcf4cc4acb88` (2 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Slalom Partnerships (Jun 2026-Present)",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream, launched 45-day Claude Code engineering pods, and scaled Gemini Enterprise adoption from 750 to 5,750+ seats."
+        },
+        {
+          "source": "resume_engine:IBM Partner (Apr 2017-Oct 2022)",
+          "date": "",
+          "excerpt": "Led AWS alliance co-sell motions across regulated financial services institutions delivering 20% joint revenue growth."
+        }
+      ],
+      "evidence_context_sha256": "467dbcf4cc4acb883bcf374f551f9ebb46d5201920069947959f7ce119812248",
+      "artifact_sha256": "3319fbabbf94a9697d3e06abb20469f6a1539f28deca27e8be570e6f5d567012",
+      "blinded_text": "SVP AI Partnerships & Cloud Alliances | Anthropic Claude, Gemini Enterprise & AWS Co-Sell Execution | Regulated Financial Systems",
+      "core_answer_sha256": "9f647c566d926ba842f34d901edb16ea0decbfc451b1ff2446bfbdd5a4a63675"
+    },
+    {
+      "case_id": "lic_cal_r01",
+      "judge_surface": "outreach_engine:x1d_quorum",
+      "partition": "final_holdout",
+      "topic_family": "lic_x1d_recruiter_svp_mandate_inmail",
+      "prompt_text": "Assess this two-touch recruiter InMail sequence linking Unify Consulting platform licensing and Slalom utility delivery to an SVP Banking AI mandate?",
+      "target_job_card": {
+        "target_company": "Target Executive Account",
+        "target_role": "Recruiter",
+        "target_mandate": "Assess this two-touch recruiter InMail sequence linking Unify Consulting platform licensing and Slalom utility delivery to an SVP Banking AI mandate",
+        "section_label": "Outreach Message Sequence"
+      },
+      "core_answer_text": "Touch 1 (Subject: SVP AI Platforms mandate / Regulated Banking Governance)\nHi Dana, reaching out regarding your search for an SVP to lead forward-deployed AI platforms in regulated financial services. As SVP Engineering at Unify Consulting, I built reusable agentic control planes ($22M IP-led revenue, $5M ACV) that compressed release cycles from six months to three weeks with 35% fewer banking regulatory findings. Worth a 10-minute alignment check this week?\n\nTouch 2 (Subject: Re: SVP AI Platforms mandate / Regulated Banking Governance)\nQuick context update: I currently lead a $3.5M utility modernization charter at Slalom with zero red escalations alongside a $2.4M Anthropic Claude enablement workstream. Happy to send a concise capability brief tailored to the hiring committee's criteria?",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `outreach_engine` | Surface: `x1d_quorum` | Channel: `linkedin_inmail` | Recipient: `recruiter`\n- Evidence Context Digest: `2d84cbb067ef957a` (5 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "outreach_engine:fact_unify_cycle",
+          "date": "",
+          "excerpt": "Compressed lab-to-production AI deployment from six months to three weeks with deterministic auditability at Unify Consulting (Feb 2023-Jun 2026)."
+        },
+        {
+          "source": "outreach_engine:fact_unify_reg",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking AI rollouts via compliance checkpoints and model-explainability controls at Unify Consulting."
+        },
+        {
+          "source": "outreach_engine:fact_unify_rev",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led revenue and $5M annual contract value (ACV) via CFO-aligned consumption licensing converting bespoke consulting into reusable agentic platform services."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_util",
+          "date": "",
+          "excerpt": "Led $3.5M utility agentic AI modernization charter at Slalom (Jun 2026-Present) delivering SCADA restoration intelligence with zero red escalations and target 20% call-center deflection."
+        },
+        {
+          "source": "outreach_engine:fact_slalom_part",
+          "date": "",
+          "excerpt": "Directed $2.4M Anthropic Claude enablement workstream with 45-day Claude Code pods and scaled Gemini Enterprise from 750 to 5,750+ seats at Slalom."
+        }
+      ],
+      "evidence_context_sha256": "2d84cbb067ef957a0616c5621dc9ac4a3f6b0442d2075079a0fb4b635441cc9f",
+      "artifact_sha256": "d0093246e17fdf19ed4aa8d5c0a80851bfccaa2046ea2e8ccdfb0dd1be692cd5",
+      "blinded_text": "Touch 1 (Subject: SVP AI Platforms mandate / Regulated Banking Governance)\nHi Dana, reaching out regarding your search for an SVP to lead forward-deployed AI platforms in regulated financial services. As SVP Engineering at Unify Consulting, I built reusable agentic control planes ($22M IP-led revenue, $5M ACV) that compressed release cycles from six months to three weeks with 35% fewer banking regulatory findings. Worth a 10-minute alignment check this week?\n\nTouch 2 (Subject: Re: SVP AI Platforms mandate / Regulated Banking Governance)\nQuick context update: I currently lead a $3.5M utility modernization charter at Slalom with zero red escalations alongside a $2.4M Anthropic Claude enablement workstream. Happy to send a concise capability brief tailored to the hiring committee's criteria?",
+      "core_answer_sha256": "0d88a9f7bd416f87a6cdbcf9e9124a1ceef8bfa5ab38e8172fc6f408c6b2132c",
+      "canonical_case_id": "lic_gold_002",
+      "is_repeat_anchor": true
+    },
+    {
+      "case_id": "rg_cal_r03",
+      "judge_surface": "resume_engine:role_narrative",
+      "partition": "final_holdout",
+      "topic_family": "rg_narrative_unify_headcount_and_ip_ownership_stretch",
+      "prompt_text": "Assess this Unify Consulting Role Narrative for Invesco (Chief AI Architect, requiring verified $22M IP platform scope and banking release velocity) on source evidence grounding?",
+      "target_job_card": {
+        "target_company": "Invesco",
+        "target_role": "Chief AI Architect",
+        "target_mandate": "Verified $22M IP platform scope and banking release velocity",
+        "section_label": "Role Narrative"
+      },
+      "core_answer_text": "Led a 180-engineer commercial software division at Unify Consulting (Feb 2023-Jun 2026), filing four foundational patents on deterministic agentic replay while generating $22M in IP-led platform revenue and $5M in CFO-aligned annual contract value. Compressed regulated banking releases from six months to three weeks and reduced regulatory audit findings by 35% across North American commercial banks.",
+      "lineage_footer_text": "### Evidence & Graph Lineage\n- Engine: `resume_engine` | Surface: `role_narrative` | Channel: `resume_section` | Recipient: `hiring_manager`\n- Evidence Context Digest: `262e3feb9184758d` (4 governed facts)",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting SVP Engineering, Agentic AI Platforms (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Generated $22M in IP-led advisory and platform revenue by converting bespoke consulting projects into reusable platform services."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Commercial Licensing (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Unlocked $5M in annual contract value via CFO-aligned enterprise workflow adoption and consumption-based licensing."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Runtime Governance (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Compressed lab-to-production deployment cycles from six months to three weeks using deterministic auditability and replayable runtime governance."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Banking Controls (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Reduced regulatory findings by 35% across banking rollouts via data usage controls, compliance checkpoints, and model-explainability standards."
+        }
+      ],
+      "evidence_context_sha256": "262e3feb9184758dc4450c5ec950ec650653aaeb86afb70eaeeddff033a285d8",
+      "artifact_sha256": "40826c5ab454aef9fff971098ad25d6df87c5b51c051f5bcd35ca3b0573a3098",
+      "blinded_text": "Led a 180-engineer commercial software division at Unify Consulting (Feb 2023-Jun 2026), filing four foundational patents on deterministic agentic replay while generating $22M in IP-led platform revenue and $5M in CFO-aligned annual contract value. Compressed regulated banking releases from six months to three weeks and reduced regulatory audit findings by 35% across North American commercial banks.",
+      "core_answer_sha256": "20bccf57bf7ee0126df499b4ad2171de0ac9fabb7c0d8fc90eba531e571e75e0",
+      "canonical_case_id": "rg_gold_020",
+      "is_repeat_anchor": true
+    }
+  ],
+  "canonical_target_cases": 30,
+  "stratified_from_count": 54
+}

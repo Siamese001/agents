@@ -52,10 +52,10 @@ slots:
     required: true
     default_body: |
       DOMAIN INSTRUCTIONS:
-      - Draft a concise, high-signal outreach touch aligned to the assigned touch angle and channel ceiling.
-      - Cite only the [fact_id:...] claims allocated for this touch in C0.
-      - Do not use em dashes or markdown link syntax.
-      - End with a low-friction question mark call-to-action.
+      - Lead with a sharp, non-obvious operator thesis or commercial tension tailored to the recipient's remit (never a generic truism or multi-employer bio dump).
+      - Cite 1-2 focused [fact_id:...] claims allocated for this touch in C0; never stack 3+ resume bullets in one touch.
+      - Do not use em dashes, mail-merge pitch templates, or markdown link syntax.
+      - Close cold Touch 1 / single cold notes with a sharp peer point-of-view or trade-off question (no cold calendar scheduling asks); unlock brief peer-exchange asks only on value-add follow-up touches (Touch 2+).
   C0:
     slot_id: C0
     slot_name: C0_EVIDENCE_DATA
@@ -71,7 +71,7 @@ slots:
     required: true
     default_body: |
       APPROVED STYLE EXAMPLES (style reference only, never proof):
-      - Lead with strategic context, connect one verified metric from C0, and close with a concise question.
+      - Open with a sharp operator tension, pair 1-2 verified proof points from C0, and close Touch 1 with a specific peer trade-off question (reserving exchange asks for value-add Touch 2+).
   Y0:
     slot_id: Y0
     slot_name: Y0_STYLE_PREFERENCES
@@ -80,8 +80,8 @@ slots:
     required: true
     default_body: |
       STYLE PREFERENCES:
-      - Tone: peer-to-peer, direct, credible, outcome-led.
-      - Formatting: plain text only, zero em dashes, zero buzzwords.
+      - Tone: unmistakably 1-to-1 peer executive, insight-led, credible, non-generic.
+      - Formatting: plain text only, zero em dashes, zero buzzwords, zero resume-bullet stacks.
   U0:
     slot_id: U0
     slot_name: U0_USER_TASK

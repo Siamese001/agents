@@ -31,6 +31,9 @@ _APP_TO_SUBSYSTEM: dict[str, str] = {
 }
 
 _PRIORITY_RANK = {"P0": 0, "P1": 1, "P2": 2}
+FLYWHEEL_P0_CLUSTER_MIN_ROWS = 5
+FLYWHEEL_CONSOLIDATION_BATCH_LIMIT = 500
+FLYWHEEL_QUEUE_SCAN_LIMIT = 5000
 
 
 def _collect_online_eval_findings(
@@ -44,7 +47,7 @@ def _collect_online_eval_findings(
     records = load_online_eval_records(ledger)
     existing_wm = {
         (f.app_id, f.failed_gate_signature): str(f.metadata.get("resolved_watermark_utc") or "")
-        for f in queue.list_findings(limit=500)
+        for f in queue.list_findings(limit=FLYWHEEL_CONSOLIDATION_BATCH_LIMIT)
         if f.source_surface == "online_eval"
     }
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -67,7 +70,7 @@ def _collect_online_eval_findings(
         trace_ids = [str(r.get("trace_id") or "") for r in rows if r.get("trace_id")]
         run_ids = sorted({str(r.get("run_id") or "") for r in rows if r.get("run_id")})
         session_ids = sorted({str(r.get("session_id") or "") for r in rows if r.get("session_id")})
-        priority: PriorityLevel = "P0" if "terminal_success" in gate_sig or len(rows) >= 5 else "P1"
+        priority: PriorityLevel = "P0" if "terminal_success" in gate_sig or len(rows) >= FLYWHEEL_P0_CLUSTER_MIN_ROWS else "P1"
         track: TrackName = (
             "TRACK_1_CALIBRATION"
             if gate_sig == "latency_sla"

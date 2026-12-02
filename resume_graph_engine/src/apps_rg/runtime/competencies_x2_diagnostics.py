@@ -76,9 +76,11 @@ def _formats_failing_paths(competencies: list[Any]) -> list[str]:
         label = cat.get("category_label")
         terms_raw = cat.get("terms")
         sf_raw = cat.get("source_fact_ids")
+        from apps_rg.runtime.validators.competencies_x2 import COMPETENCY_CATEGORY_LABEL_MAX_CHARS
+
         lbl = str(label or "").strip()
         reason_bits: list[str] = []
-        if not lbl or len(lbl) > 72 or ":" in lbl or "\n" in lbl:
+        if not lbl or len(lbl) > COMPETENCY_CATEGORY_LABEL_MAX_CHARS or ":" in lbl or "\n" in lbl:
             reason_bits.append("category_label")
         if (
             not isinstance(terms_raw, list)

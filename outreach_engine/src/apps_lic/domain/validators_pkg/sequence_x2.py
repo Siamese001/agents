@@ -261,6 +261,7 @@ def validate_sequence_x2(
     max_pairwise_cosine: float = MAX_PAIRWISE_TOUCH_COSINE,
     max_exemplar_4gram_overlap: float = MAX_EXEMPLAR_4GRAM_OVERLAP,
     enforce_metric_grounding: bool = True,
+    enforce_high_signal_outreach: bool = False,
 ) -> SequenceX2Report:
     """Run sequence-wide X2 validation across all touches in an outreach sequence."""
     touches = _normalize_sequence_touches(touches_or_sequence)
@@ -359,6 +360,22 @@ def validate_sequence_x2(
                 if hit not in undef_acronyms:
                     undef_acronyms.append(hit)
             violations.append(TouchX2Violation(INV_RESUME_NO_UNDEFINED_ACRONYMS, (t["touch_number"],), mga_errs[0], undef_acronyms, "expanded_Managing_General_Agents_(MGAs)"))
+
+    if enforce_high_signal_outreach:
+        from apps_lic.domain.validators_pkg.lexical_and_style import (
+            COLD_OPENER_CALENDAR_ASK,
+            MULTI_EMPLOYER_BIO_DUMP,
+            validate_high_signal_outreach_touch,
+        )
+
+        for t in touches:
+            hs_ok, hs_errs = validate_high_signal_outreach_touch(
+                t["body"], touch_number=int(t["touch_number"]), is_cold_opener=(int(t["touch_number"]) == 1)
+            )
+            if not hs_ok:
+                for hs_err in hs_errs:
+                    v_code = COLD_OPENER_CALENDAR_ASK if hs_err.startswith(COLD_OPENER_CALENDAR_ASK) else MULTI_EMPLOYER_BIO_DUMP
+                    violations.append(TouchX2Violation(v_code, (t["touch_number"],), hs_err))
 
     all_certs: list[PCTCertificate] = []
     metric_grounding_ok = True

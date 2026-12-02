@@ -1,6 +1,6 @@
 """apps-test-model: APP CONTRACT.
 
-Deterministic headline X2 gates for fixed-prefix SVP Engineering | X | Y | Z contract.
+Deterministic headline X2 gates for fixed-prefix AI Architect | X | Y | Z contract.
 """
 from __future__ import annotations
 
@@ -105,14 +105,14 @@ def _failed_ids(gates: list[Any]) -> list[str]:
 
 
 def test_valid_canonical_derived_passes() -> None:
-    hl = "SVP Engineering | Runtime Governance Architecture | Enterprise AI Platforms | Partner Co-Sell Motions"
+    hl = "AI Architect | Runtime Governance Architecture | Enterprise AI Platforms | Partner Co-Sell Motions"
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
     assert _failed_ids(gates) == []
 
 
 def test_redundant_partner_ecosystem_segments_fail_segments_quality() -> None:
     hl = (
-        "SVP Engineering | Provider Egress Governance Infrastructure | "
+        "AI Architect | Provider Egress Governance Infrastructure | "
         "Hyperscaler Alliance Co-Sell | Partner Channel Alliance"
     )
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
@@ -126,7 +126,7 @@ def test_redundant_partner_ecosystem_segments_fail_segments_quality() -> None:
 
 def test_retry14_repeated_runtime_pillars_fail_segments_quality() -> None:
     hl = (
-        "SVP Engineering | Alliance GTM Leadership | Runtime Reliability Governance | "
+        "AI Architect | Alliance GTM Leadership | Runtime Reliability Governance | "
         "Telemetry Evaluation Runtime"
     )
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
@@ -139,7 +139,7 @@ def test_retry14_repeated_runtime_pillars_fail_segments_quality() -> None:
 
 
 def test_standalone_vendor_architecture_segment_fails() -> None:
-    hl = "SVP Engineering | Databricks Lakehouse | Enterprise AI Platforms | Partner Co-Sell Motions"
+    hl = "AI Architect | Databricks Lakehouse | Enterprise AI Platforms | Partner Co-Sell Motions"
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
     failed = _failed_ids(gates)
     assert "x2_headline_no_standalone_vendor_architecture" in failed
@@ -147,7 +147,7 @@ def test_standalone_vendor_architecture_segment_fails() -> None:
 
 
 def test_vendor_terms_allowed_in_proof_not_display() -> None:
-    hl = "SVP Engineering | Cloud Data Platforms | Enterprise AI Platforms | Partner Cloud Ecosystems"
+    hl = "AI Architect | Cloud Data Platforms | Enterprise AI Platforms | Partner Cloud Ecosystems"
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
     failed = _failed_ids(gates)
     assert "x2_headline_no_standalone_vendor_architecture" not in failed
@@ -156,7 +156,7 @@ def test_vendor_terms_allowed_in_proof_not_display() -> None:
 
 
 def test_three_segment_line_fails_pipe_gate() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure"
+    hl = "AI Architect | Agentic AI Platforms | Distributed AI Infrastructure"
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
     assert "x2_headline_pipe_four_segments" in _failed_ids(gates)
 
@@ -168,14 +168,14 @@ def test_missing_fixed_prefix_fails() -> None:
 
 
 def test_word_count_too_short_fails() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | More Here | Extra Bit"
+    hl = "AI Architect | Agentic AI Platforms | More Here | Extra Bit"
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
     assert "x2_headline_word_count_10_to_13" in _failed_ids(gates)
 
 
 def test_word_count_too_long_fails() -> None:
     hl = (
-        "SVP Engineering | Agentic AI Platform Products | Distributed AI Infrastructure Systems | "
+        "AI Architect | Agentic AI Platform Products | Distributed AI Infrastructure Systems | "
         "Governed Enterprise Architecture And Scale Delivery"
     )
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
@@ -184,7 +184,7 @@ def test_word_count_too_long_fails() -> None:
 
 def test_keyword_stuffing_heuristic_fails() -> None:
     hl = (
-        "SVP Engineering | AI ML Cloud Data Security | Digital Transformation | "
+        "AI Architect | AI ML Cloud Data Security | Digital Transformation | "
         "Innovation Leadership Scope"
     )
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
@@ -192,13 +192,13 @@ def test_keyword_stuffing_heuristic_fails() -> None:
 
 
 def test_metrics_fail() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | $22M Revenue Growth | Distributed Infrastructure"
+    hl = "AI Architect | Agentic AI Platforms | $22M Revenue Growth | Distributed Infrastructure"
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
     assert "x2_headline_no_metrics" in _failed_ids(gates)
 
 
 def test_target_company_in_headline_fails() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Contoso Holdings International | Enterprise Systems"
+    hl = "AI Architect | Agentic AI Platforms | Contoso Holdings International | Enterprise Systems"
     gates = run_headline_x2_gates(
         headline_line=hl,
         **_base_kwargs(hl, target_company="Contoso Holdings International"),
@@ -207,7 +207,7 @@ def test_target_company_in_headline_fails() -> None:
 
 
 def test_unsupported_claim_fact_ids_fail() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    hl = "AI Architect | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
     parsed = {
         "headline_line": hl,
         "selected_fact_plan": {"section_id": "headline", "required_fact_ids": ["bul_1"]},
@@ -267,7 +267,7 @@ def test_dispatch_normalize_merges_schema_keys_for_parser() -> None:
 
 
 def test_companion_nonempty_missing_companion_used_as_proof_fails() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    hl = "AI Architect | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
     kwargs = _base_kwargs(hl, companion_context="### executive_summary\nTone only.")
     jd = kwargs["parsed_output"]["jd_alignment"]
     jd.pop("companion_used_as_proof", None)
@@ -276,7 +276,7 @@ def test_companion_nonempty_missing_companion_used_as_proof_fails() -> None:
 
 
 def test_companion_nonempty_companion_used_as_proof_true_fails() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    hl = "AI Architect | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
     kwargs = _base_kwargs(hl, companion_context="### executive_summary\nTone only.")
     kwargs["parsed_output"]["jd_alignment"]["companion_used_as_proof"] = True
     gates = run_headline_x2_gates(headline_line=hl, **kwargs)
@@ -284,7 +284,7 @@ def test_companion_nonempty_companion_used_as_proof_true_fails() -> None:
 
 
 def test_companion_nonempty_companion_used_as_proof_false_passes() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    hl = "AI Architect | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
     kwargs = _base_kwargs(hl, companion_context="### executive_summary\nTone only.")
     kwargs["parsed_output"]["jd_alignment"]["companion_used_as_proof"] = False
     gates = run_headline_x2_gates(headline_line=hl, **kwargs)
@@ -292,7 +292,7 @@ def test_companion_nonempty_companion_used_as_proof_false_passes() -> None:
 
 
 def test_companion_empty_missing_companion_used_as_proof_passes_gate() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    hl = "AI Architect | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
     kwargs = _base_kwargs(hl)
     jd = kwargs["parsed_output"]["jd_alignment"]
     jd.pop("companion_used_as_proof", None)
@@ -301,7 +301,7 @@ def test_companion_empty_missing_companion_used_as_proof_passes_gate() -> None:
 
 
 def test_companion_empty_companion_used_as_proof_true_fails() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    hl = "AI Architect | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
     kwargs = _base_kwargs(hl)
     kwargs["parsed_output"]["jd_alignment"]["companion_used_as_proof"] = True
     gates = run_headline_x2_gates(headline_line=hl, **kwargs)
@@ -309,7 +309,7 @@ def test_companion_empty_companion_used_as_proof_true_fails() -> None:
 
 
 def test_x2_companion_gate_prefers_raw_jd_alignment() -> None:
-    hl = "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    hl = "AI Architect | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
     kwargs = _base_kwargs(hl, companion_context="### executive_summary\nTone only.")
     po = kwargs["parsed_output"]
     po["raw_jd_alignment"] = {
@@ -354,7 +354,7 @@ def test_snapshot_raw_jd_alignment_unaffected_by_normalize_structural_defaults()
 
 
 def test_mocked_runtime_with_passing_x2_still_not_x3_allow() -> None:
-    hl = "SVP Engineering | Runtime Governance Architecture | Enterprise AI Platforms | Partner Co-Sell Motions"
+    hl = "AI Architect | Runtime Governance Architecture | Enterprise AI Platforms | Partner Co-Sell Motions"
     kwargs = _base_kwargs(
         hl,
         runtime_generation_status="MOCKED",
@@ -385,7 +385,7 @@ _NEGATIVE_STYLE_GATE_IDS = (
 
 def test_passing_negative_style_gates_have_clean_evidence_fields() -> None:
     """PASS rows must not reuse failure-only copy in observed_value/failure_reason."""
-    hl = "SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
+    hl = "AI Architect | Agentic AI Platforms | Distributed AI Infrastructure | Governed Enterprise Systems"
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
     by_id = {g.gate_id: g for g in gates}
     for gid in _NEGATIVE_STYLE_GATE_IDS:
@@ -396,24 +396,24 @@ def test_passing_negative_style_gates_have_clean_evidence_fields() -> None:
 
 
 def test_machine_phrase_repair_rewrites_governed_runtime_architecture() -> None:
-    hl = "SVP Engineering | Governed Runtime Architecture | Partner Co-Sell Motions | Distributed Cloud Data"
+    hl = "AI Architect | Governed Runtime Architecture | Partner Co-Sell Motions | Distributed Cloud Data"
 
     repaired, changes = _rewrite_machine_headline_segments(hl)
 
-    assert repaired == "SVP Engineering | Runtime Governance Architecture | Partner Co-Sell Motions | Distributed Cloud Data"
+    assert repaired == "AI Architect | Runtime Governance Architecture | Partner Co-Sell Motions | Distributed Cloud Data"
     assert changes == [{"from": "Governed Runtime Architecture", "to": "Runtime Governance Architecture"}]
 
 
 def test_machine_phrase_repair_rewrites_hyperscaler_alliance_revenue() -> None:
     hl = (
-        "SVP Engineering | Distributed Cloud Data Infrastructure | "
+        "AI Architect | Distributed Cloud Data Infrastructure | "
         "Egress Governance Controls | Hyperscaler Alliance Revenue"
     )
 
     repaired, changes = _rewrite_machine_headline_segments(hl)
 
     assert repaired == (
-        "SVP Engineering | Distributed Cloud Data Infrastructure | "
+        "AI Architect | Distributed Cloud Data Infrastructure | "
         "Egress Governance Controls | Hyperscaler Partner Ecosystem"
     )
     assert changes == [{"from": "Hyperscaler Alliance Revenue", "to": "Hyperscaler Partner Ecosystem"}]
@@ -421,7 +421,7 @@ def test_machine_phrase_repair_rewrites_hyperscaler_alliance_revenue() -> None:
 
 def test_live_policy_administration_migration_repair_clears_executive_floor() -> None:
     hl = (
-        "SVP Engineering | Distributed Cloud Infrastructure | "
+        "AI Architect | Distributed Cloud Infrastructure | "
         "Hyperscaler Alliance Co-Sell | Policy Administration Migration"
     )
     fact_ids = [
@@ -480,7 +480,7 @@ def test_live_policy_administration_migration_repair_clears_executive_floor() ->
 
     assert out is not None
     assert out["headline_line"] == (
-        "SVP Engineering | Distributed Cloud Infrastructure | "
+        "AI Architect | Distributed Cloud Infrastructure | "
         "Hyperscaler Alliance Co-Sell | Policy Administration Platforms"
     )
     assert [row["claim_text"] for row in out["claim_ledger"]] == [
@@ -513,7 +513,7 @@ def test_live_policy_administration_migration_repair_clears_executive_floor() ->
 
 def test_live_aws_migration_execution_repair_clears_headline_floors() -> None:
     hl = (
-        "SVP Engineering | Distributed Cloud Infrastructure | "
+        "AI Architect | Distributed Cloud Infrastructure | "
         "Hyperscaler Alliance Co-Sell | AWS Migration Execution"
     )
     fact_ids = [
@@ -577,7 +577,7 @@ def test_live_aws_migration_execution_repair_clears_headline_floors() -> None:
 
     assert out is not None
     assert out["headline_line"] == (
-        "SVP Engineering | Distributed Cloud Infrastructure | "
+        "AI Architect | Distributed Cloud Infrastructure | "
         "Hyperscaler Alliance Co-Sell | Policy Administration Platforms"
     )
     assert out["claim_ledger"][2]["claim_text"] == "Policy Administration Platforms"
@@ -605,7 +605,7 @@ def test_live_aws_migration_execution_repair_clears_headline_floors() -> None:
 
 def test_live_regulated_aws_migration_repair_adds_execution_for_grounding() -> None:
     hl = (
-        "SVP Engineering | Distributed Cloud Infrastructure | "
+        "AI Architect | Distributed Cloud Infrastructure | "
         "Regulated AWS Migration | Hyperscaler Alliance Co-Sell"
     )
     fact_ids = [
@@ -667,7 +667,7 @@ def test_live_regulated_aws_migration_repair_adds_execution_for_grounding() -> N
 
     assert out is not None
     assert out["headline_line"] == (
-        "SVP Engineering | Distributed Cloud Infrastructure | "
+        "AI Architect | Distributed Cloud Infrastructure | "
         "Regulated AWS Migration Execution | Hyperscaler Alliance Co-Sell"
     )
     assert out["self_check"]["word_count"] == 12
@@ -695,7 +695,7 @@ def test_live_regulated_aws_migration_repair_adds_execution_for_grounding() -> N
 
 def test_live_aws_migration_modernization_execution_repair_clears_headline_floors() -> None:
     hl = (
-        "SVP Engineering | Distributed Cloud Infrastructure | "
+        "AI Architect | Distributed Cloud Infrastructure | "
         "Governed Partner Cosell Alliances | AWS Migration Modernization Execution"
     )
     fact_ids = [
@@ -760,7 +760,7 @@ def test_live_aws_migration_modernization_execution_repair_clears_headline_floor
 
     assert out is not None
     assert out["headline_line"] == (
-        "SVP Engineering | Distributed Cloud Infrastructure | "
+        "AI Architect | Distributed Cloud Infrastructure | "
         "Governed Partner Cosell Alliances | Policy Administration Platforms"
     )
     assert out["claim_ledger"][2]["claim_text"] == "Policy Administration Platforms"
@@ -790,7 +790,7 @@ def test_live_aws_migration_modernization_execution_repair_clears_headline_floor
 
 def test_live_partner_alliance_cosell_repair_binds_graph_skills() -> None:
     hl = (
-        "SVP Engineering | Distributed Cloud Infrastructure | "
+        "AI Architect | Distributed Cloud Infrastructure | "
         "Regulated AWS Modernization | Partner Alliance Cosell"
     )
     fact_ids = [
@@ -864,7 +864,7 @@ def test_live_partner_alliance_cosell_repair_binds_graph_skills() -> None:
 
     assert out is not None
     assert out["headline_line"] == (
-        "SVP Engineering | Distributed Cloud Infrastructure | "
+        "AI Architect | Distributed Cloud Infrastructure | "
         "Regulated AWS Modernization | Co-Sell Channel Alliance"
     )
     lineage = next(

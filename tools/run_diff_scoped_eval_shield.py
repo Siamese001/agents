@@ -10,15 +10,54 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Any, Sequence
 
+sys.dont_write_bytecode = True
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
+
+
+def _bootstrap_primary_venv() -> None:
+    if sys.prefix != sys.base_prefix or os.environ.get("AGENTS_SHIELD_VENV_BOOTSTRAPPED") == "1":
+        return
+    candidates = [_REPO_ROOT]
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(_REPO_ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            check=False,
+            shell=False,
+            timeout=5.0,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            common_dir = Path(proc.stdout.strip()).resolve()
+            primary_root = common_dir.parent if common_dir.name == ".git" else common_dir
+            if primary_root not in candidates:
+                candidates.append(primary_root)
+    except (OSError, subprocess.SubprocessError):  # guardian: allow-silent-swallow -- best-effort primary venv lookup
+        pass
+
+    for root in candidates:
+        venv_py = (
+            (root / ".venv" / "bin" / "python")
+            if os.name != "nt"
+            else (root / ".venv" / "Scripts" / "python.exe")
+        )
+        if venv_py.is_file() and os.access(venv_py, os.X_OK):
+            env = dict(os.environ, AGENTS_SHIELD_VENV_BOOTSTRAPPED="1", PYTHONDONTWRITEBYTECODE="1")
+            os.execve(str(venv_py), [str(venv_py), "-B", __file__, *sys.argv[1:]], env)
+
+
+_bootstrap_primary_venv()
 
 from apps_eval._core_governance_bridge import SHIELD_SLA_SECONDS
 from tools.change_lane_classifier import classify_paths, collect_git_changed_paths
@@ -120,6 +159,13 @@ def run_eval_shield(
         run_all=run_all,
         repo_root=root,
     )
+    if inject_fault is not None and inject_fault not in domains:
+        domains.append(inject_fault)
+
+    if "resume_graph_engine" in domains:
+        rg_src = str((root / "resume_graph_engine" / "src").resolve())
+        if rg_src not in sys.path:
+            sys.path.insert(0, rg_src)
 
     started = time.time()
     results: list[dict[str, Any]] = []

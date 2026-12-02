@@ -18,6 +18,12 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
     has_jd_phrase_copy,
 )
 
+COMPETENCY_TERM_MAX_WORDS = 9
+COMPETENCY_BULLET_RESTATEMENT_MIN_CHARS = 36
+COMPETENCY_CANDIDATE_PHRASE_MAX_CHARS = 56
+COMPETENCY_CATEGORY_LABEL_MAX_CHARS = 72
+COMPETENCY_SOURCE_FRAGMENT_MAX_CHARS = 96
+
 _STOPWORDS = frozenset(
     {
         "and",
@@ -386,7 +392,7 @@ def _flatten_terms(competencies: list[dict[str, Any]]) -> list[str]:
 
 def _bullet_restatement(term: str, bullet_lower: list[str]) -> bool:
     tn = term.lower().strip()
-    if len(tn) < 36:
+    if len(tn) < COMPETENCY_BULLET_RESTATEMENT_MIN_CHARS:
         return False
     for b in bullet_lower:
         if tn in b:

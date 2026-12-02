@@ -110,8 +110,8 @@ def test_judge_v3_and_human_v2_1to1_calibration_drift_alignment_e2e(tmp_path: Pa
             bundle=bundle,
             profile=profile,
             rubric_sha256=reg.rubric_sha256,
-            judge_model_id="gemini-4-argon-medium",
-            judge_model_family="google",
+            judge_model_id="gemini-4-carbon-medium",
+            judge_model_family="carbon",
             artifact_disk_path=cand_file,
         )
         assert sealed.normalized_unit_score == rec.normalized_human_score()
@@ -166,8 +166,8 @@ def test_pr_judge_receipt_gate_enforces_v3_unit_scale_and_rejects_stub_or_legacy
         bundle=bundle,
         profile=profile,
         rubric_sha256=reg.rubric_sha256,
-        judge_model_id="gemini-4-argon-medium",
-        judge_model_family="google",
+        judge_model_id="gemini-4-carbon-medium",
+        judge_model_family="carbon",
         artifact_disk_path=artifact_file,
     )
     receipt_file.write_text(json.dumps(sealed.to_dict(), indent=2), encoding="utf-8")

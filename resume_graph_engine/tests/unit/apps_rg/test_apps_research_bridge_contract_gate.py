@@ -15,9 +15,9 @@ import pytest
 from apps_rg.integrations.apps_research_bridge import (
     AppsResearchBridge,
     EvidenceItem,
-    MockAppsResearchBridge,
     ResearchResult,
 )
+from resume_graph_engine.tests.support.mock_apps_research_bridge import MockAppsResearchBridge
 from apps_rg.integrations.managed_research_delegation import (
     RequestForResumeBriefing,
     ResearchDispatchFailure,

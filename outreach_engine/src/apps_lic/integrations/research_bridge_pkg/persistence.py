@@ -68,18 +68,35 @@ def translate_and_persist_research_result(
         try:
             jd_text = str(job_description_text or "")
             eff_role = str(job_title or "Technology Leadership").strip()
-            try:
-                from apps_research.integrations.apps_rg_handoff import persist_apps_rg_targeting_brief_artifacts
-                artifact_bundle = persist_apps_rg_targeting_brief_artifacts(
-                    record=raw, target_company=company_name, target_role=eff_role, jd_text=jd_text,
-                    runs_root=artifact_runs_root, mode="brief", depth_profile="COMPANY_BRIEF_STANDARD",
-                )
-            except ModuleNotFoundError:
+            raw_handoff = getattr(raw, "apps_research_handoff_envelope", None)
+            sidecar_probe = (
+                (raw_handoff.get("static_asset_sidecar") or raw_handoff.get("apps_rg_targeting_brief_sidecar"))
+                if isinstance(raw_handoff, dict)
+                else None
+            )
+            is_static_asset_fixture = resolution_source == "CANONICAL_FIXTURE" or (
+                isinstance(sidecar_probe, dict)
+                and sidecar_probe.get("generation_model_observation_status") == "AUTHORED_STATIC_ASSET"
+            )
+            if is_static_asset_fixture:
                 from apps_lic.integrations.research_bridge_support import persist_standalone_outreach_research_bundle
                 artifact_bundle = persist_standalone_outreach_research_bundle(
                     record=raw, target_company=company_name, target_role=eff_role, jd_text=jd_text,
                     runs_root=artifact_runs_root,
                 )
+            else:
+                try:
+                    from apps_research.integrations.apps_rg_handoff import persist_apps_rg_targeting_brief_artifacts
+                    artifact_bundle = persist_apps_rg_targeting_brief_artifacts(
+                        record=raw, target_company=company_name, target_role=eff_role, jd_text=jd_text,
+                        runs_root=artifact_runs_root, mode="brief", depth_profile="COMPANY_BRIEF_STANDARD",
+                    )
+                except ModuleNotFoundError:
+                    from apps_lic.integrations.research_bridge_support import persist_standalone_outreach_research_bundle
+                    artifact_bundle = persist_standalone_outreach_research_bundle(
+                        record=raw, target_company=company_name, target_role=eff_role, jd_text=jd_text,
+                        runs_root=artifact_runs_root,
+                    )
 
             research_artifact_dir = str(artifact_bundle.run_dir.resolve())
             briefing_path_str = str(artifact_bundle.briefing_path.resolve())
@@ -156,6 +173,7 @@ def build_hermetic_fallback_result(
     r_id: str,
     bridge_trace_id: str,
     t_start: float,
+    block_reason: str = "",
 ) -> ResearchResult:
     """Build an explicitly unverified hermetic fallback ResearchResult."""
     priorities = _extract_priorities_from_text(job_description_text) if job_description_text else []
@@ -215,8 +233,8 @@ def build_hermetic_fallback_result(
         run_id=r_id,
         trace_id=bridge_trace_id,
         request_id=req_id,
-        is_blocked=False,
-        block_reason="",
+        is_blocked=True,
+        block_reason=block_reason or "HERMETIC_FALLBACK_BLOCKED_UNVERIFIED",
         is_stale=False,
         evidence_items=(),
         confidence_score=0.0,

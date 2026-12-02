@@ -77,7 +77,7 @@ def test_x2_default_google_judge_receives_the_resolved_api_key(monkeypatch) -> N
         def judge(self, _dimension, _context):
             return JudgeResponse(score=0.91, abstain=False, reasoning="supported")
 
-    monkeypatch.setenv("GOOGLE_API_KEY", "google-test-key")
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(
         "apps_research.integrations.apps_rg_handoff._AppsRgTargetingBriefGoogleJudge",
@@ -91,50 +91,41 @@ def test_x2_default_google_judge_receives_the_resolved_api_key(monkeypatch) -> N
     )
 
     assert receipt["status"] == "PASS"
-    assert captured["api_key"] == "google-test-key"
+    assert captured["api_key"] == "ide_cli"
 
 
 def test_google_x2_usage_is_appended_to_a_bound_run_ledger(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
+    from types import SimpleNamespace
+
     judge = _AppsRgTargetingBriefGoogleJudge(
         model=_JUDGE_PIN.model,
-        api_key="test-key",
+        api_key="ide_cli",
         usage_artifact_dir=tmp_path,
     )
-    raw = {
-        "responseId": "gemini-response-1",
-        "modelVersion": _JUDGE_PIN.model,
-        "usageMetadata": {
-            "promptTokenCount": 101,
-            "candidatesTokenCount": 21,
-            "thoughtsTokenCount": 13,
-            "totalTokenCount": 135,
-        },
-        "candidates": [
-            {
-                "content": {
-                    "parts": [
-                        {"text": '{"verdict": "PASS", "score": 0.91, "reasoning": "ok"}'}
-                    ]
-                }
-            }
-        ],
-    }
-    class _Response:
-        def read(self) -> bytes:
-            return json.dumps(raw).encode("utf-8")
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args) -> bool:
-            return False
-
     monkeypatch.setattr(
-        "apps_research.integrations.provider_gateway.urllib.request.urlopen",
-        lambda _request, timeout: _Response(),
+        "apps_research.integrations.ide_cli_research_gateway.ide_cli_ready",
+        lambda **_kwargs: (True, "mock-agy"),
+    )
+    monkeypatch.setattr(
+        "apps_research.integrations.ide_cli_research_gateway.run_agy",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            model_requested=_JUDGE_PIN.model,
+            model_reported=_JUDGE_PIN.model,
+            status="SUCCESS",
+            response='{"verdict": "PASS", "score": 0.91, "reasoning": "ok"}',
+            structured_output=None,
+            usage={
+                "promptTokenCount": 101,
+                "candidatesTokenCount": 21,
+                "thoughtsTokenCount": 13,
+                "totalTokenCount": 135,
+            },
+            conversation_id="gemini-response-1",
+            duration_seconds=0.4,
+        ),
     )
 
     response = judge.judge(
@@ -165,8 +156,6 @@ def test_google_x2_usage_is_appended_to_a_bound_run_ledger(
     assert event["thought_tokens"] == 13
     assert event["total_tokens"] == 135
     assert "Company Thesis" not in json.dumps(event)
-    lifecycle = [row for row in events if row.get("evidence_event")]
-    assert lifecycle[-1]["remote_outcome"] == "PROVIDER_RESPONDED"
-    assert lifecycle[-1]["response_headers_received"] is True
-    assert lifecycle[-1]["first_byte_received"] is True
-    assert all(row["request_bytes_sent"] is False for row in lifecycle)
+    assert judge.provider_evidence["lifecycle"]["ide_cli_invoked"] is True
+    assert judge.provider_evidence["lifecycle"]["remote_outcome"] == "PROVIDER_RESPONDED"
+    assert judge.provider_evidence["lifecycle"]["sdk_response_returned"] is False

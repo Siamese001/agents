@@ -84,7 +84,7 @@
           "tokens": 43214,
           "output_sha256": "8ebfc5a838882ecc1e20b38fd11e03aabe3b24fab7f51493f4ad4a07c54466bb",
           "matches_canned_stub": false,
-          "artifact_file": "/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/executive_summary_run1.json",
+          "artifact_file": "<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/artifacts/apps_rg/judge_parity/w4/generation_runs/executive_summary_run1.json",
           "x2": {
             "all_x2_pass": true,
             "gates": {

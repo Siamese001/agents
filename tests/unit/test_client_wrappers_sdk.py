@@ -7,11 +7,9 @@ from typing import Any
 
 import pytest
 
-from agents.context.provenance import ContextItem, ContextSnapshot, ContextSourceType
-from agents.gateway.contracts import CapabilityRequest, ModelTier
-from agents.gateway.model_gateway import ModelCapabilityGateway
 from infrastructure.device.device_manager import resolve_litert_backend
 from infrastructure.live_execution import api_key, require_live_pipeline
+from infrastructure.sdks_mcps import client_wrappers
 from infrastructure.sdks_mcps.client_wrappers import (
     LiteRTBackend,
     ServiceTier,
@@ -23,15 +21,21 @@ from infrastructure.sdks_mcps.client_wrappers import (
 )
 
 
-def test_gemini_api_key_precedence_and_no_deprecated_marker() -> None:
-    """Verify GEMINI_API_KEY takes precedence over GOOGLE_API_KEY and gemini_client docstring has no deprecated tag."""
+def test_gemini_api_key_precedence_and_no_commercial_factories() -> None:
+    """Verify GEMINI_API_KEY takes precedence over GOOGLE_API_KEY and paid SDK factories are retired."""
     env = {"GEMINI_API_KEY": "primary-gemini-key", "GOOGLE_API_KEY": "secondary-google-key"}
     assert api_key("gemini", environ=env) == "primary-gemini-key"
     assert api_key("google", environ=env) == "primary-gemini-key"
 
-    repo_root = Path(__file__).resolve().parents[2]
-    gem_doc = (repo_root / "infrastructure" / "sdks_mcps" / "gemini_client.py").read_text(encoding="utf-8")
-    assert "(deprecated)" not in gem_doc
+    for retired in (
+        "create_openai_client",
+        "create_openai_sync_client",
+        "create_anthropic_client",
+        "create_anthropic_sync_client",
+        "create_vertex_client",
+        "create_gemini_model",
+    ):
+        assert not hasattr(client_wrappers, retired)
 
 
 def test_vertex_standard_express_and_priority_service_tier_configs() -> None:
@@ -117,14 +121,11 @@ def test_profile_loader_and_async_antigravity_gateway_streaming() -> None:
         async def chat(self, prompt: str) -> _FakeResponse:
             return _FakeResponse()
 
-    gateway = ModelCapabilityGateway()
-    snapshot = ContextSnapshot(
-        snapshot_id="snap-w2",
-        items=(ContextItem(source_id="s1", source_type=ContextSourceType.REQUEST, content="Test SDK agent"),),
-        max_token_budget=1000,
-    )
-    req = CapabilityRequest(capability_name="sdk_stream", prompt_snapshot=snapshot, model_tier=ModelTier.REASONING)
-    resp = asyncio.run(gateway.async_execute_with_antigravity_agent(req, config=prof_cfg, agent_cls=_FakeAgent))
-    assert resp.status == "SUCCESS"
-    assert resp.provider == "google_antigravity"
-    assert resp.content == "Verified SDK output."
+    async def _run_fake_stream() -> str:
+        async with _FakeAgent(prof_cfg) as agent:
+            resp = await agent.chat("Test SDK agent")
+            chunks = [tok async for tok in resp]
+            return "".join(chunks)
+
+    streamed = asyncio.run(_run_fake_stream())
+    assert streamed == "Verified SDK output."

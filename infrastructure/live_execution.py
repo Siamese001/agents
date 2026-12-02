@@ -146,9 +146,6 @@ def api_key(provider: str, environ: Mapping[str, str] | None = None) -> str:
         if val:
             return val
 
-    if environ is None and p_norm in {"anthropic", "google", "gemini", "openai"} and not any(name in env for name in names):
-        return "keyless-local"
-
     raise LiveExecutionError(
         f"LIVE_CREDENTIAL_ERROR: Missing live API key for provider '{provider}'. Expected non-placeholder value in {names}."
     )
@@ -191,16 +188,39 @@ def require_live_pipeline(
     *,
     allow_keyless_local: bool = True,
 ) -> dict[str, str]:
-    """Ensure mock environment is clean and all requested providers have live API keys (or keyless local configs).
+    """Ensure mock environment is clean and all requested providers have live readiness (keyless IDE CLI or explicit keys).
 
     Returns:
-        Mapping of provider_name -> key_fingerprint
+        Mapping of provider_name -> key_or_cli_fingerprint
     """
     reject_mock_environment(environ=environ)
     fingerprints: dict[str, str] = {}
     keyless_providers = {"litert", "local_litert", "local_openai", "local", "litertagentconfig", "localopenaiagentconfig"}
+    ide_cli_providers = {"ide_cli", "agy", "antigravity_ide"}
+    env = os.environ if environ is None else environ
     for p in sorted(set(providers)):
         p_norm = p.lower().strip()
+        if p_norm in ide_cli_providers:
+            from infrastructure.sdks_mcps.agy_cli_transport import (
+                AGY_CLI_ENV_VAR,
+                ide_cli_ready,
+                resolve_agy_bin,
+            )
+
+            explicit_bin = str(env.get(AGY_CLI_ENV_VAR) or "").strip() or None
+            allow_bundle = environ is None
+            ready, reason = ide_cli_ready(
+                agy_bin=explicit_bin,
+                allow_default_app_bundle=allow_bundle,
+            )
+            if not ready:
+                raise LiveExecutionError(f"IDE_CLI_UNAVAILABLE: {reason}")
+            resolved = resolve_agy_bin(
+                explicit_bin,
+                allow_default_app_bundle=allow_bundle,
+            )
+            fingerprints[p] = key_fingerprint(resolved)
+            continue
         if allow_keyless_local and p_norm in keyless_providers:
             fingerprints[p] = "keyless-local"
             continue

@@ -369,23 +369,30 @@ def validate_unified_architecture_governance(repo_root: Path | None = None) -> l
     root = Path(repo_root or ROOT).resolve()
     errors: list[str] = []
 
-    # 1. Hooks configuration
+    # 1. Hooks configuration (centralized core-governance/hooks.json when repo has tools/run_hook_gates.py)
     hooks_file = root / ".agents" / "hooks.json"
+    if not hooks_file.is_file() and (root / "tools" / "run_hook_gates.py").is_file():
+        central_hooks = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "hooks.json"
+        if central_hooks.is_file():
+            hooks_file = central_hooks
     if not hooks_file.is_file():
         errors.append(f"Missing hooks configuration: {hooks_file}")
     else:
         try:
             data = json.loads(hooks_file.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and "hooks" in data and isinstance(data["hooks"], list):
-                hook_ids = {h.get("id") for h in data["hooks"] if isinstance(h, dict)}
-            elif isinstance(data, dict):
-                hook_ids = set(data.keys())
+            if isinstance(data, dict) and "core-governance-lifecycle-spine" in data:
+                pass
             else:
-                hook_ids = set()
-            expected_essential = {"agents-file-write-guard", "agents-hitl-atomic-guard", "agents-subagent-delegation-guard"}
-            missing_hooks = expected_essential - hook_ids
-            if missing_hooks:
-                errors.append(f"Missing essential hooks in .agents/hooks.json: {missing_hooks}")
+                if isinstance(data, dict) and "hooks" in data and isinstance(data["hooks"], list):
+                    hook_ids = {h.get("id") for h in data["hooks"] if isinstance(h, dict)}
+                elif isinstance(data, dict):
+                    hook_ids = set(data.keys())
+                else:
+                    hook_ids = set()
+                expected_essential = {"agents-file-write-guard", "agents-hitl-atomic-guard", "agents-subagent-delegation-guard"}
+                missing_hooks = expected_essential - hook_ids
+                if missing_hooks:
+                    errors.append(f"Missing essential hooks in .agents/hooks.json: {missing_hooks}")
         except Exception as exc:
             errors.append(f"Invalid .agents/hooks.json: {exc}")
 

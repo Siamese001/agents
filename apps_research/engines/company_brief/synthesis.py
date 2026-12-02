@@ -100,7 +100,7 @@ class _CompanyBriefSynthesisMixin:
         """
         enforce_budget = _cbe("_enforce_company_brief_prompt_budget")
         model_name = _cbe("APPS_RESEARCH_BRIEF_MODEL")
-        invoke_openai = _cbe("invoke_openai_company_brief")
+        invoke_brief = _cbe("invoke_ide_cli_company_brief")
         system_prompt = _cbe("COMPANY_BRIEF_STATIC_SYSTEM_PROMPT")
         max_tokens_fn = _cbe("_resolved_gemini_max_output_tokens")
         emit_marker = _cbe("_emit_company_brief_marker")
@@ -110,7 +110,7 @@ class _CompanyBriefSynthesisMixin:
         enforce_budget(prompt)
         started = time.time()
         try:
-            result = invoke_openai(
+            result = invoke_brief(
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": prompt},
@@ -123,15 +123,15 @@ class _CompanyBriefSynthesisMixin:
                 ),
             )
         except gateway_err as exc:
-            self.logger.info("[CompanyBriefEngine] openai model=%s failed: %s", model_name, exc)
+            self.logger.info("[CompanyBriefEngine] ide_cli model=%s failed: %s", model_name, exc)
             emit_marker(
                 accepted=False,
                 model_used=model_name,
-                fallback_reason=str(exc.receipt.get("validation_reason") or "openai_exception"),
+                fallback_reason=str(exc.receipt.get("validation_reason") or "ide_cli_exception"),
                 latency_ms=(time.time() - started) * 1000.0,
             )
             raise unavailable_err(
-                f"{topic}: OpenAI synthesis failed for model={model_name}: {type(exc).__name__}: {exc}"
+                f"{topic}: IDE CLI synthesis failed for model={model_name}: {type(exc).__name__}: {exc}"
             ) from exc
         observed_model = str(result.receipt["observed_model"])
         self._last_company_brief_generation_model_observed = observed_model
@@ -216,14 +216,14 @@ class _CompanyBriefSynthesisMixin:
 
         enforce_budget = _cbe("_enforce_company_brief_prompt_budget")
         model_name = _cbe("APPS_RESEARCH_BRIEF_MODEL")
-        invoke_openai = _cbe("invoke_openai_company_brief")
+        invoke_brief = _cbe("invoke_ide_cli_company_brief")
         max_tokens_fn = _cbe("_resolved_gemini_max_output_tokens")
         gateway_err = _cbe("AppsResearchProviderGatewayError")
         unavailable_err = _cbe("CompanyBriefUnavailableError", RuntimeError)
 
         enforce_budget(prompt)
         try:
-            result = invoke_openai(
+            result = invoke_brief(
                 messages=[
                     {"role": "system", "content": CONSUMER_BRIEF_STATIC_SYSTEM_PROMPT},
                     {"role": "user", "content": prompt},
@@ -233,12 +233,12 @@ class _CompanyBriefSynthesisMixin:
             )
         except gateway_err as exc:
             self.logger.info(
-                "[CompanyBriefEngine] targeting brief openai model=%s failed: %s",
+                "[CompanyBriefEngine] targeting brief ide_cli model=%s failed: %s",
                 model_name,
                 exc,
             )
             raise unavailable_err(
-                f"targeting brief OpenAI synthesis failed for model={model_name}: {type(exc).__name__}: {exc}"
+                f"targeting brief IDE CLI synthesis failed for model={model_name}: {type(exc).__name__}: {exc}"
             ) from exc
         observed_model = str(result.receipt["observed_model"])
         self._last_targeting_generation_model_observed = observed_model

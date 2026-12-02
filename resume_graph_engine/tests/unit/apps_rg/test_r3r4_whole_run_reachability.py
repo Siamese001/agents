@@ -103,10 +103,9 @@ def _build_provider_evidence(pin, *, trace_id: str, suffix: str) -> dict:
         "provider_response_id": f"response-{suffix}",
         "lifecycle": {
             "local_dispatch_started": True,
-            "request_bytes_sent": False,
-            "response_headers_received": pin.provider == "google_gemini",
-            "first_byte_received": pin.provider == "google_gemini",
-            "sdk_response_returned": pin.provider == "external_openai",
+            "request_bytes_sent": True,
+            "ide_cli_invoked": pin.provider == "ide_cli",
+            "sdk_response_returned": False,
             "remote_outcome": "PROVIDER_RESPONDED",
         },
         "transport_response_received": True,
@@ -414,10 +413,6 @@ def _stable_cli_run_identity(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(orch, "uuid", _UuidProxy())
     monkeypatch.setattr(
         "apps_rg.integrations.apps_research_bridge.AppsResearchBridge",
-        _ObservedFixtureBridge,
-    )
-    monkeypatch.setattr(
-        "apps_rg.integrations.apps_research_bridge.MockAppsResearchBridge",
         _ObservedFixtureBridge,
     )
 

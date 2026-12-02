@@ -39,23 +39,26 @@ def _extract_many_shot_headlines(txt: str) -> list[str]:
     start = txt.index("<many_shot_examples>")
     end = txt.index("</many_shot_examples>")
     block = txt[start:end]
-    return [ln.strip() for ln in block.splitlines() if ln.strip().startswith("SVP Engineering |")]
+    return [ln.strip() for ln in block.splitlines() if ln.strip().count(" | ") == 3]
 
 
-def test_template_version_is_1_5() -> None:
+def test_template_version_is_1_6() -> None:
     raw = yaml.safe_load(TEMPLATE_PATH.read_text(encoding="utf-8"))
-    assert raw.get("version") == "1.5"
+    assert raw.get("version") == "1.6"
 
 
 def test_many_shot_examples_word_counts_and_banned_patterns() -> None:
+    from apps_rg.runtime.validators.headline_x2 import has_valid_headline_prefix
+
     txt = TEMPLATE_PATH.read_text(encoding="utf-8")
     examples = _extract_many_shot_headlines(txt)
-    assert len(examples) >= 6
+    assert len(examples) >= 4
     for hl in examples:
         assert hl.count(" | ") == 3
-        assert hl.startswith("SVP Engineering | ")
+        assert has_valid_headline_prefix(hl), hl
+        assert not hl.startswith(("SVP ", "Senior Vice President", "VP ", "Chief ", "CTO")), hl
         wc = headline_word_count(hl)
-        assert 10 <= wc <= 13, (hl, wc)
+        assert 10 <= wc <= 14, (hl, wc)
         assert _METRIC_RE.search(hl) is None
         assert _KEYWORD_STUFF_RE.search(hl) is None
         assert _EXTRA_HYPE_MARKERS_RE.search(hl) is None
@@ -66,13 +69,15 @@ def test_many_shot_examples_word_counts_and_banned_patterns() -> None:
 
 
 def test_many_shot_examples_material_theme_variation() -> None:
+    from apps_rg.runtime.validators.headline_x2 import has_valid_headline_prefix
+
     txt = TEMPLATE_PATH.read_text(encoding="utf-8")
     examples = _extract_many_shot_headlines(txt)
     triples: list[tuple[str, str, str]] = []
     for hl in examples:
         parts = [p.strip() for p in hl.split(" | ")]
         assert len(parts) == 4
-        assert parts[0] == "SVP Engineering"
+        assert has_valid_headline_prefix(hl), hl
         triples.append((parts[1].lower(), parts[2].lower(), parts[3].lower()))
     assert len(set(triples)) >= 4
 

@@ -29,6 +29,7 @@ from .lane_config import (
     _facts_from_plan,
     _normalize_source_ids,
     _sentence,
+    resolve_role_episode_expected_bullet_count,
 )
 from .narrative_binding import (
     _narrative_source_ids_for_claim,
@@ -69,17 +70,32 @@ def _materialize_bullet_generation(
     allowed: list[str],
     graph_packet_digest: str,
     allow_prose_mutation: bool | None = None,
+    selected_fact_plan: dict[str, Any] | None = None,
+    expected_bullet_count: int | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     effective_allow_mutation = (
         provider_runtime_generation_status != "REAL_LLM"
         if allow_prose_mutation is None
         else bool(allow_prose_mutation)
     )
+    resolved_expected_count = (
+        int(expected_bullet_count)
+        if expected_bullet_count is not None
+        else resolve_role_episode_expected_bullet_count(
+            cfg,
+            facts=facts,
+            selected_fact_plan=selected_fact_plan,
+            allowed=allowed,
+        )
+    )
     model_bullets = _normalize_bullets(
         parsed or {},
         cfg=cfg,
         allowed=allowed,
         allow_prose_mutation=effective_allow_mutation,
+        expected_bullet_count=resolved_expected_count,
+        facts=facts,
+        selected_fact_plan=selected_fact_plan,
     )
     llm_status = _llm_generation_status(
         provider_runtime_generation_status=provider_runtime_generation_status,
@@ -93,6 +109,8 @@ def _materialize_bullet_generation(
             model_bullets=model_bullets,
             facts=facts,
             allowed=allowed,
+            expected_bullet_count=resolved_expected_count,
+            selected_fact_plan=selected_fact_plan,
         )
         final_ok = bool(final_contract.get("final_materialized_acceptance_ok"))
         model_surface_used = bool(final_contract.get("model_surface_bullet_ids"))
@@ -121,11 +139,10 @@ def _materialize_bullet_generation(
     else:
         bullets = []
         density_repairs = []
-        expected_bullet_count = FINAL_BULLET_COUNT.get(cfg.section_id, ROLE_EPISODE_FINAL_BULLET_COUNT)
-        is_zero_expected = (expected_bullet_count == 0)
+        is_zero_expected = (resolved_expected_count == 0)
         final_contract = {
             "schema_version": "role_episode_final_materialized_selection_contract.v1",
-            "expected_bullet_count": expected_bullet_count,
+            "expected_bullet_count": resolved_expected_count,
             "model_bullet_count": 0,
             "selected_source_fact_ids": [],
             "selected_unique_source_fact_count": 0,
@@ -190,6 +207,7 @@ def _reconcile_final_materialized_selection_gate(
     section_id: str,
     bullets: list[dict[str, Any]],
     generation_meta: dict[str, Any],
+    required_bullet_ids: tuple[str, ...] | None = None,
 ) -> dict[str, Any] | None:
     """Re-evaluate selector quality against the bullets that actually ship.
 
@@ -202,13 +220,15 @@ def _reconcile_final_materialized_selection_gate(
     passed.
     """
 
-    required = REQUIRED_BULLET_IDS.get(str(section_id or "").strip().lower())
+    required = tuple(required_bullet_ids) if required_bullet_ids else None
     if not required and bullets:
         required = tuple(
             str(b.get("bullet_id") or "").strip()
             for b in bullets
             if isinstance(b, Mapping) and str(b.get("bullet_id") or "").strip()
         )
+    if not required:
+        required = REQUIRED_BULLET_IDS.get(str(section_id or "").strip().lower())
     selection_path = artifact_dir / "bullet_pool_selection.json"
     if not required or not selection_path.is_file():
         return None
@@ -242,14 +262,20 @@ def _normalize_role_episode_bullet_pool_parsed(
     cfg: RoleEpisodeLaneConfig,
     allowed: list[str],
     allow_prose_mutation: bool = True,
+    expected_bullet_count: int | None = None,
+    facts: list[dict[str, Any]] | None = None,
+    selected_fact_plan: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Normalize one SC path into the employment-pool shape for InsurTech/EY bullets."""
+    """Normalize one SC path into the employment-pool shape for Slalom/InsurTech/EY bullets."""
     out = dict(parsed or {})
     bullets = _normalize_bullets(
         out,
         cfg=cfg,
         allowed=allowed,
         allow_prose_mutation=allow_prose_mutation,
+        expected_bullet_count=expected_bullet_count,
+        facts=facts,
+        selected_fact_plan=selected_fact_plan,
     )
     out["bullets"] = bullets
     out["claim_ledger"] = _claim_ledger_from_bullets(bullets)

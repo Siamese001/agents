@@ -314,7 +314,73 @@ def _env_or_ssot_seconds(env_key: str, ssot_path: str, fallback: float) -> float
 
 
 WHOLE_RUN_DEADLINE_ENV = "APPS_RG_WHOLE_RUN_DEADLINE_MONOTONIC"
-DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS = 480.0
+SECTION_RUN_BUDGET_ENV = "APPS_RG_SECTION_RUN_BUDGET_SECONDS"
+DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS = 1200.0  # ssot: exempt(HARDCODED_TIMEOUT)
+PATCH_RUN_DEADLINE_HEADROOM_SECONDS = 15.0  # ssot: exempt(HARDCODED_TIMEOUT)
+
+
+def resolve_section_run_budget_s(override: float | None = None) -> float:
+    """Resolve section-dispatch wall-clock duration (seconds) without clamping to an expired deadline."""
+    from apps_rg.runtime.env_bootstrap import get_env_str
+
+    if override is not None and float(override) > 0:
+        return float(override)
+    raw = get_env_str(SECTION_RUN_BUDGET_ENV, "").strip()
+    if raw:
+        try:
+            val = float(raw)
+            if val > 0:
+                return max(5.0, val)
+        except ValueError:
+            pass
+    return _env_or_ssot_seconds(
+        "APPS_RG_SECTION_RUN_TIMEOUT_SECONDS",
+        "section_dispatch.run_timeout_seconds",
+        DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS,  # ssot: exempt(HARDCODED_TIMEOUT)
+    )
+
+
+def start_post_research_section_deadline_env(budget_s: float | None = None) -> dict[str, str]:
+    """Start the section-generation monotonic deadline after apps_research completes.
+
+    Returns an env-override mapping for `temporary_env_override`. Preserves any
+    outer `WHOLE_RUN_DEADLINE_ENV` already pinned by the caller.
+    """
+    from apps_rg.runtime.env_bootstrap import get_env_str
+
+    if get_env_str(WHOLE_RUN_DEADLINE_ENV, "").strip():
+        return {}
+    effective_budget = resolve_section_run_budget_s(budget_s)
+    return {WHOLE_RUN_DEADLINE_ENV: f"{time.monotonic() + effective_budget:.6f}"}
+
+
+def resolve_reserved_patch_budget_s(override: float | None = None) -> float:
+    """Resolve dedicated post-Phase-1 repair wall-clock budget for automatic patch_run."""
+    from apps_rg.runtime.env_bootstrap import get_env_str
+
+    if override is not None and float(override) > 0:
+        return float(override)
+    raw = get_env_str("APPS_RG_PATCH_RUN_TIMEOUT_SECONDS", "").strip()
+    if raw:
+        try:
+            val = float(raw)
+            if val > 0:
+                return max(5.0, val)
+        except ValueError:
+            pass
+    return _env_or_ssot_seconds(
+        "APPS_RG_PATCH_RUN_TIMEOUT_SECONDS",
+        "section_dispatch.patch_run_timeout_seconds",
+        900.0,  # ssot: exempt(HARDCODED_TIMEOUT)
+    )
+
+
+def start_reserved_patch_deadline_env(budget_s: float | None = None) -> dict[str, str]:
+    """Build a fresh reserved repair deadline env override for automatic patch_run."""
+    reserved = resolve_reserved_patch_budget_s(budget_s)
+    return {
+        WHOLE_RUN_DEADLINE_ENV: f"{time.monotonic() + reserved + PATCH_RUN_DEADLINE_HEADROOM_SECONDS:.6f}"
+    }
 
 
 def remaining_whole_run_budget_s() -> float | None:
@@ -338,7 +404,7 @@ def resolve_section_lane_timeout_s(override: float | None = None) -> float:
     base = _env_or_ssot_seconds(
         "APPS_RG_SECTION_LANE_TIMEOUT_SECONDS",
         "section_dispatch.lane_timeout_seconds",
-        240.0,  # ssot: exempt(HARDCODED_TIMEOUT)
+        480.0,  # ssot: exempt(HARDCODED_TIMEOUT)
     )
     rem = remaining_whole_run_budget_s()
     if rem is not None and rem > 0:

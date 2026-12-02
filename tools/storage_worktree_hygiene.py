@@ -20,6 +20,8 @@ import time
 from pathlib import Path
 from typing import Any, Sequence
 
+sys.dont_write_bytecode = True
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -53,6 +55,10 @@ EXEMPT_LOCK_NAMES: frozenset[str] = frozenset(
     {"uv.lock", "poetry.lock", "Cargo.lock", "package-lock.json", ".sidecar_active_run.lock", ".provisioning.lock"}
 )
 ATOMIC_PROJECTION_SQLITE_NAMES: frozenset[str] = frozenset({"augmented_skills_graph.sqlite"})
+# ChromaDB owns its own journal mode and recreates cache/snapshot stores in DELETE mode on first use;
+# integrity is still checked, and journal-mode exemption applies ONLY inside cache/chroma_snapshots dirs.
+THIRD_PARTY_MANAGED_SQLITE_NAMES: frozenset[str] = frozenset({"chroma.sqlite3"})
+THIRD_PARTY_SQLITE_CACHE_DIR_PARTS: frozenset[str] = frozenset({"cache", "chromadb", "chroma_snapshots"})
 CANONICAL_SKILLS_GRAPH_REL_PATH: str = "resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite"
 EXEMPT_PATH_PARTS: frozenset[str] = frozenset(
     {".git", ".worktrees", ".venv", "venv", "node_modules", "__pycache__"}
@@ -344,6 +350,38 @@ def inspect_and_remediate_ephemeral_bloat(
                 pycache_dirs.append(p_dir)
                 pycache_mb += sz_mb
 
+    unretained_temp_triage_count = 0
+    pruned_temp_triage_count = 0
+    triage_root = primary / "data" / "eval" / "triage"
+    if triage_root.is_dir() and not triage_root.is_symlink():
+        for pkt_fp in sorted(triage_root.rglob("*.json")):
+            if not pkt_fp.is_file() or pkt_fp.is_symlink():
+                continue
+            try:
+                pkt_doc = json.loads(pkt_fp.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                continue
+            run_id_str = str(pkt_doc.get("run_id") or "").strip().lower()
+            if run_id_str.startswith(("tmp", "pytest")):
+                sz_mb = round(pkt_fp.stat().st_size / (1024 * 1024), 3)
+                if remediate:
+                    try:
+                        pkt_fp.unlink()
+                        reclaimed_mb += sz_mb
+                        pruned_temp_triage_count += 1
+                    except OSError:  # guardian: allow-silent-swallow -- best-effort temp triage cleanup
+                        pass
+                else:
+                    unretained_temp_triage_count += 1
+        if remediate:
+            for dirpath, _dirnames, _filenames in os.walk(triage_root, topdown=False, followlinks=False):
+                d_path = Path(dirpath)
+                try:
+                    if not any(d_path.iterdir()):
+                        d_path.rmdir()
+                except OSError:  # guardian: allow-silent-swallow -- keep non-empty triage directories
+                    pass
+
     return {
         "duplicate_models_mb": round(duplicate_models_mb, 3), "deduplicated_models": deduplicated_models,
         "unretained_runtime_proofs_mb": round(unretained_runtime_proofs_mb, 3),
@@ -353,6 +391,8 @@ def inspect_and_remediate_ephemeral_bloat(
         "unretained_runtime_tests_count": unretained_runtime_tests_count, "pruned_runtime_test_count": len(pruned_runtime_test_runs),
         "unretained_outreach_runs_mb": round(unretained_outreach_runs_mb, 3),
         "unretained_outreach_runs_count": unretained_outreach_runs_count, "pruned_outreach_run_count": len(pruned_outreach_runs),
+        "unretained_temp_triage_count": unretained_temp_triage_count,
+        "pruned_temp_triage_count": pruned_temp_triage_count,
         "pycache_dir_count": len(pycache_dirs), "pycache_mb": round(pycache_mb, 3),
         "pruned_pycache_count": pruned_pycache_count, "reclaimed_mb": round(reclaimed_mb, 3),
     }
@@ -398,6 +438,15 @@ def scan_stale_locks_and_temps(
                                 stale.add(str(fp.relative_to(base)))
                         except OSError:
                             continue
+        teamwork_dir = base / ".agents" / "teamwork"
+        if teamwork_dir.is_dir() and not teamwork_dir.is_symlink():
+            for fp in sorted(teamwork_dir.rglob("*")):
+                if fp.is_file() and not fp.is_symlink():
+                    try:
+                        if fp.stat().st_mtime < cutoff:
+                            stale.add(str(fp.relative_to(base)))
+                    except OSError:
+                        continue
     return sorted(stale)
 
 
@@ -548,6 +597,16 @@ def run_six_pillar_hygiene_audit(
                 target = base / rel_file
                 if target.is_file() and not target.is_symlink():
                     target.unlink()
+        for base in roots:
+            tw_root = base / ".agents" / "teamwork"
+            if tw_root.is_dir() and not tw_root.is_symlink():
+                for dirpath, _dirnames, _filenames in os.walk(tw_root, topdown=False, followlinks=False):
+                    d_path = Path(dirpath)
+                    try:
+                        if not any(d_path.iterdir()):
+                            d_path.rmdir()
+                    except OSError:  # guardian: allow-silent-swallow -- keep non-empty teamwork directories
+                        pass
         stale_files = scan_stale_locks_and_temps(root, include_primary_root=include_primary_root)
         scratch_violations = scan_scratch_violations(root, include_primary_root=include_primary_root)
 
@@ -558,6 +617,7 @@ def run_six_pillar_hygiene_audit(
         or ephemeral_bloat["unretained_full_resume_count"] > 0
         or ephemeral_bloat["unretained_runtime_tests_count"] > 0
         or ephemeral_bloat["unretained_outreach_runs_count"] > 0
+        or ephemeral_bloat["unretained_temp_triage_count"] > 0
         or ephemeral_bloat["pycache_dir_count"] > 0
         or pytest_cache_mb > 50.0
     )
@@ -568,7 +628,13 @@ def run_six_pillar_hygiene_audit(
             not shadow_skills_graph_dbs
             and all(
                 d["integrity"] == "ok"
-                and d["journal_mode"] == ("delete" if Path(d["db"]).name in ATOMIC_PROJECTION_SQLITE_NAMES else "wal")
+                and (
+                    (
+                        Path(d["db"]).name in THIRD_PARTY_MANAGED_SQLITE_NAMES
+                        and bool(set(Path(d["db"]).parts) & THIRD_PARTY_SQLITE_CACHE_DIR_PARTS)
+                    )
+                    or d["journal_mode"] == ("delete" if Path(d["db"]).name in ATOMIC_PROJECTION_SQLITE_NAMES else "wal")
+                )
                 for d in db_reports
             )
         ) else "FINDINGS",
@@ -624,6 +690,34 @@ def run_post_merge_quick_hygiene(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
                 target.unlink()
                 removed_stale.append(rel_file)
             except OSError:  # guardian: allow-silent-swallow -- best-effort stale lock unlink
+                pass
+    tw_root = root / ".agents" / "teamwork"
+    if tw_root.is_dir() and not tw_root.is_symlink():
+        for dirpath, _dirnames, _filenames in os.walk(tw_root, topdown=False, followlinks=False):
+            d_path = Path(dirpath)
+            try:
+                if not any(d_path.iterdir()):
+                    d_path.rmdir()
+            except OSError:  # guardian: allow-silent-swallow -- keep non-empty teamwork directories
+                pass
+
+    triage_root = root / "data" / "eval" / "triage"
+    if triage_root.is_dir() and not triage_root.is_symlink():
+        for pkt_fp in sorted(triage_root.rglob("*.json")):
+            if not pkt_fp.is_file() or pkt_fp.is_symlink():
+                continue
+            try:
+                pkt_doc = json.loads(pkt_fp.read_text(encoding="utf-8"))
+                if str(pkt_doc.get("run_id") or "").strip().lower().startswith(("tmp", "pytest")):
+                    pkt_fp.unlink()
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):  # guardian: allow-silent-swallow -- best-effort temp triage cleanup
+                pass
+        for dirpath, _dirnames, _filenames in os.walk(triage_root, topdown=False, followlinks=False):
+            d_path = Path(dirpath)
+            try:
+                if not any(d_path.iterdir()):
+                    d_path.rmdir()
+            except OSError:  # guardian: allow-silent-swallow -- keep non-empty triage directories
                 pass
 
     pruned_pycache_count = 0

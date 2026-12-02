@@ -13,6 +13,13 @@ from apps_lic.domain.models import (
     RelationshipDistance,
     TargetOpportunity,
 )
+from apps_lic.domain.validators import (
+    CONNECTION_ROLE_MAX_CHARS,
+    CONNECTION_TITLE_MAX_CHARS,
+    LINKEDIN_CONNECTION_MAX_CHARS,
+    LINKEDIN_CONNECTION_TRIM_TARGET_CHARS,
+    OUTREACH_HOOK_CLAUSE_MAX_CHARS,
+)
 from apps_lic.pipeline.compiler_pkg.signatures_and_context import PromptContextAssembler
 
 
@@ -62,7 +69,7 @@ class PromptCompiler(PromptContextAssembler):
             if first_word not in preserved_terms:
                 clean = clean[0].lower() + clean[1:]
 
-        if len(clean) > 90:
+        if len(clean) > OUTREACH_HOOK_CLAUSE_MAX_CHARS:
             words = clean.split()
             truncated = ""
             for w in words:
@@ -76,6 +83,7 @@ class PromptCompiler(PromptContextAssembler):
     def _format_fact_phrase(self, statement: str) -> str:
         """Format candidate verified fact statement into a natural lowercased clause."""
         clean = (statement or "").strip().rstrip(".!?:;")
+        clean = re.sub(r"^\[[^\]]+\]\s*", "", clean).strip()
         if not clean:
             return ""
         first_word = clean.split()[0]
@@ -96,8 +104,8 @@ class PromptCompiler(PromptContextAssembler):
         """Compose a LinkedIn connection note strictly bounded under 300 characters."""
         fact_phrase = self._format_fact_phrase(fact_statement)
         title_short = (candidate.target_title or "").strip()
-        if len(title_short) > 40:
-            title_short = title_short[:38].rsplit(" ", 1)[0].rstrip(",/-")
+        if len(title_short) > CONNECTION_TITLE_MAX_CHARS:
+            title_short = title_short[:CONNECTION_ROLE_MAX_CHARS].rsplit(" ", 1)[0].rstrip(",/-")
         as_title = f"As {title_short}, " if title_short else "In leadership, "
         work_as_title = f"In my work as {title_short}, " if title_short else "In my leadership work, "
         greeting = f"Hi {opportunity.recipient_name}," if (opportunity.recipient_name or "").strip() else "Hi,"
@@ -123,7 +131,7 @@ class PromptCompiler(PromptContextAssembler):
         hook_short = hook[:45].rsplit(" ", 1)[0] if len(hook) > 48 else hook
 
         if template_id == "compact_recruiter_arc":
-            role_s = opportunity.role_title[:35].rsplit(" ", 1)[0] if len(opportunity.role_title) > 38 else opportunity.role_title
+            role_s = opportunity.role_title[:35].rsplit(" ", 1)[0] if len(opportunity.role_title) > CONNECTION_ROLE_MAX_CHARS else opportunity.role_title
             search_clause = f"{opportunity.company_name}'s {role_s} search in {hook_short}" if hook_short else f"{opportunity.company_name}'s {role_s} search"
             if opportunity.relationship_distance == RelationshipDistance.FORMER_COLLEAGUE:
                 body = (
@@ -183,7 +191,7 @@ class PromptCompiler(PromptContextAssembler):
                 )
 
         body = body.replace("....", "...")
-        if len(body) > 295:
+        if len(body) > LINKEDIN_CONNECTION_TRIM_TARGET_CHARS:
             compact_fact = _slice_fact(fact_phrase, 72)
             prefix = f"Following {opportunity.company_name}'s focus on {hook_short}." if hook_short else f"Following {opportunity.company_name}'s work in {opportunity.industry}."
             body = (
@@ -352,8 +360,24 @@ class PromptCompiler(PromptContextAssembler):
 
     def _select_persona_tournament_lead_fact(self, candidate: CandidateProfile, opportunity: TargetOpportunity, audience_persona: Optional[AudiencePersona] = None) -> Optional[Any]:
         grounded = candidate.grounded_facts
-        if not grounded or len(grounded) == 1:
-            return grounded[0] if grounded else None
+        if not grounded:
+            return None
+        from apps_lic.runtime.c0.sequence_allocation import (
+            retrieve_calibrated_lead_fact_for_opportunity,
+        )
+
+        live_fact = retrieve_calibrated_lead_fact_for_opportunity(
+            candidate,
+            opportunity,
+            audience_persona=audience_persona,
+        )
+        if live_fact is not None:
+            existing_ids = {f.fact_id for f in candidate.verified_facts}
+            if live_fact.fact_id not in existing_ids and isinstance(candidate.verified_facts, list):
+                candidate.verified_facts.append(live_fact)
+            return live_fact
+        if len(grounded) == 1:
+            return grounded[0]
         priority_tokens = {tok.lower() for p in (opportunity.strategic_priorities or []) for tok in re.findall(r"\b[A-Za-z0-9]{3,}\b", str(p))}
         persona = audience_persona or AudiencePersona.EXECUTIVE_CONTACT
         best_fact, best_score = grounded[0], -1.0
@@ -387,9 +411,9 @@ class PromptCompiler(PromptContextAssembler):
 
         if channel == ChannelType.LINKEDIN_CONNECTION:
             body = self._compose_connection_note(candidate, opportunity, template_id, hook, fact_statement)
-            if len(body) > 300:
+            if len(body) > LINKEDIN_CONNECTION_MAX_CHARS:
                 from apps_lic.domain.repair import DeterministicDraftRepairer
-                body = DeterministicDraftRepairer._trim_connection_note(body, max_len=295)
+                body = DeterministicDraftRepairer._trim_connection_note(body, max_len=LINKEDIN_CONNECTION_TRIM_TARGET_CHARS)
             return "", body, fact_ids
         elif channel == ChannelType.FOLLOW_UP:
             subject, body = self._compose_follow_up(candidate, opportunity, hook, fact_statement)

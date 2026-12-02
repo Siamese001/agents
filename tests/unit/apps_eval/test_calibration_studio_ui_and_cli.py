@@ -45,9 +45,10 @@ def _write_studio_pool(tmp_path: Path, engine: str) -> Path:
 def test_pure_white_centralized_studio_bundle_invariants() -> None:
     studio_html = load_centralized_studio_html()
     assert 'meta name="color-scheme" content="light only"' in studio_html
-    assert "background: #ffffff !important" in studio_html
+    assert "--bg-pure: #ffffff" in studio_html
     assert "judge_v3_6check" in studio_html
-    assert "INV-LABELING-STUDIO-UI-FROZEN" in studio_html
+    assert "INV-JUDGE-CALIBRATION-STUDIO-UI-V2" in studio_html
+    assert 'data-studio-theme="judge-royal"' in studio_html
     assert not (REPO_ROOT / "apps_eval" / "graders" / "judge" / "calibration_studio_server.py").exists()
     assert not (REPO_ROOT / "apps_eval" / "graders" / "judge" / "calibration_studio_template.py").exists()
 
@@ -301,3 +302,85 @@ def test_studio_sync_to_human_provenance_and_real_multibullet_blocks(tmp_path: P
     )
     assert sync_res["ok"] is True
     assert sync_res["adjudicated_count"] == 1
+    assert sync_res["intra_rater_repeat_kappa"] == 0.0
+    assert sync_res["repeat_pairs_evaluated"] == 0
+
+
+def test_ungraded_null_checks_partial_save_guard_unhinted_prompts_and_repeat_kappa(tmp_path: Path) -> None:
+    from apps_eval.graders.judge.gold_corpus import GoldCandidateRecord, validate_unhinted_blind_prompts
+
+    rg_items = build_resume_gold_candidates()
+    lic_items = build_outreach_gold_candidates()
+    assert validate_unhinted_blind_prompts([*rg_items, *lic_items]) == []
+
+    bad_rec = GoldCandidateRecord(
+        item_id="bad_hint_001",
+        engine="outreach_engine",
+        judge_family="executive_judge_panel",
+        expected_tier="subtle_defect",
+        expected_pass=False,
+        target_context="Evaluate whether this email fabricates a prior conference meeting?",
+        candidate_text=lic_items[0].candidate_text,
+        allowed_facts=lic_items[0].allowed_facts,
+    )
+    assert len(validate_unhinted_blind_prompts([bad_rec])) == 1
+
+    pool_30 = REPO_ROOT / "evals" / "blind_holdout_pool_v2.json"
+    store_path = tmp_path / "studio_30_labels.json"
+    data_dir = tmp_path / "judge_plugin_data"
+    bound = bind_centralized_judge_v3_studio(pool_30, store_path=store_path, data_dir=data_dir)
+    assert bound["resource_uri"] == "ui://judge-calibration/app.html"
+    assert (data_dir / "active_judge_session.json").exists()
+    state = bound["state"]
+    assert state["global_passages_target"] == 30
+    assert state["total_batches"] == 3
+    first_case = state["cases"][0]
+    assert all(v is None for v in first_case["atomic_checks"].values())
+    assert first_case["normalized_human_score"] is None
+    for forbidden_ui_key in ("partition", "is_repeat_anchor", "canonical_case_id"):
+        assert forbidden_ui_key not in first_case
+
+    sc = get_studio_session_contract()
+    partial_checks = {chk["id"]: True for chk in state["atomic_check_specs"]}
+    partial_checks[state["atomic_check_specs"][-1]["id"]] = None
+    with pytest.raises(ValueError, match="INCOMPLETE_ATOMIC_CHECKS"):
+        sc.persist_judge_v3_6check_label(
+            pool_30,
+            store_path,
+            session_sha256=state["session_sha256"],
+            case_id=first_case["case_id"],
+            atomic_checks=partial_checks,
+            verdict="PASS",
+            annotator_id="amit.ayer",
+        )
+
+    pool_doc = json.loads(pool_30.read_text(encoding="utf-8"))
+    rep_anchor = next(it for it in pool_doc["items"] if it.get("is_repeat_anchor") and it["case_id"].startswith("rg_"))
+    canon_id = rep_anchor["canonical_case_id"]
+    all_yes = {chk["id"]: True for chk in state["atomic_check_specs"]}
+    for target_cid in (canon_id, rep_anchor["case_id"]):
+        idx = next(i for i, it in enumerate(pool_doc["items"]) if it["case_id"] == target_cid)
+        b_idx = (idx // 10) + 1
+        st = sc.build_judge_v3_6check_ui_state(pool_30, store_path, batch_index=b_idx, repo_label="agents")
+        sc.persist_judge_v3_6check_label(
+            pool_30,
+            store_path,
+            batch_index=b_idx,
+            session_sha256=st["session_sha256"],
+            case_id=target_cid,
+            atomic_checks=all_yes,
+            verdict="PASS",
+            note="Consistent repeat verification.",
+            annotator_id="amit.ayer",
+        )
+    sync_res = sync_studio_store_to_human_provenance(
+        store_path,
+        engine="resume_engine",
+        ledger_path=tmp_path / "rg_ledger.jsonl",
+        adjudicated_path=tmp_path / "rg_adj.json",
+        repo_root=REPO_ROOT,
+    )
+    assert sync_res["adjudicated_count"] == 1
+    assert sync_res["repeat_pairs_evaluated"] == 1
+    assert sync_res["intra_rater_repeat_kappa"] == 1.0
+

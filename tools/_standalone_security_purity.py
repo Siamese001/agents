@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, NamedTuple, Sequence
 
-CORE_GOVERNANCE_LINTERS_SHA256 = "ce67eb66cc81019cba979e3d1ddc4ea9309726d78736ab5d8c7f7f2a5bc62217"
+CORE_GOVERNANCE_LINTERS_SHA256 = "8db2ad4319fd739a69b9eec41b2f4babdb7e1b28f968e48f072d2958efa0daff"
 
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Private Key", re.compile(r"-----BEGIN (?:[A-Z ]+)?PRIVATE KEY-----")),
@@ -26,8 +26,8 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Generic High-Entropy Secret", re.compile(r"""(?i)(?:api_key|apikey|secret_key|auth_token|access_token)\s*=\s*['"]([a-zA-Z0-9_\-]{24,})['"]""")),
 )
 DEFAULT_SENSITIVE_ENV_VARS: frozenset[str] = frozenset({
-    "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
-    "GITHUB_TOKEN", "GH_TOKEN", "HF_TOKEN", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+    "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GITHUB_TOKEN",
+    "GH_TOKEN", "HF_TOKEN", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
 })
 DEFAULT_ALLOWED_SSOT_FILES: frozenset[str] = frozenset({
     "storage/credentials.py", "storage/connection.py", "config/credentials.py",
@@ -35,28 +35,25 @@ DEFAULT_ALLOWED_SSOT_FILES: frozenset[str] = frozenset({
 })
 DEFAULT_FORBIDDEN_ENV_FILES: tuple[str, ...] = (".env", ".env.local", "env_di", "env_agents")
 DUMMY_MARKERS: tuple[str, ...] = (
-    "example", "dummy", "placeholder", "mock", "fake", "xxx", "<your_", "your-api-key",
-    "redacted", "sk-test-", "sk_test_", "sk-ant-test", "-test-", "_test_",
-    "test_key", "test-key", "test_token", "test-token", "testsecret", "testapikey",
+    "example", "dummy", "placeholder", "mock", "fake", "xxx", "<your_", "your-api-key", "redacted",
+    "sk-test-", "sk_test_", "sk-ant-test", "-test-", "_test_", "test_key", "test-key", "test_token", "test-token", "testsecret", "testapikey",
 )
 FAST_TRIGGERS: tuple[str, ...] = (
-    "private key", "akia", "aiza", "sk-", "ghp_", "github_pat_", "ntn_",
-    "secret_", "xox", "bearer ", "api_key", "apikey", "secret_key", "auth_token", "access_token",
+    "private key", "akia", "aiza", "sk-", "ghp_", "github_pat_", "ntn_", "secret_", "xox",
+    "bearer ", "api_key", "apikey", "secret_key", "auth_token", "access_token",
 )
 FORBIDDEN_FIXTURE_PATHS: tuple[str, ...] = (
-    "fixtures/", "/fixtures/", "golden/", "/golden/", "expected_outputs/",
-    "/expected_outputs/", "benchmark_references/", "tests/fixtures", "data/eval/golden",
+    "fixtures/", "/fixtures/", "golden/", "/golden/", "expected_outputs/", "/expected_outputs/",
+    "benchmark_references/", "tests/fixtures", "data/eval/golden",
 )
 FORBIDDEN_FIXTURE_MODULES: frozenset[str] = frozenset({"fixtures", "tests", "golden", "expected_outputs"})
 PREDETERMINED_KEYS: frozenset[str] = frozenset({
-    "executive_summary", "final_summary", "synthesis", "extracted_insights",
-    "pinned_eval", "pinned_evals", "golden_answer", "expected_output",
-    "result_payload", "summary_payload", "f2_text", "f3_data",
+    "executive_summary", "final_summary", "synthesis", "extracted_insights", "pinned_eval", "pinned_evals",
+    "golden_answer", "expected_output", "result_payload", "summary_payload", "f2_text", "f3_data",
 })
 PURITY_GUARDIAN_RE = re.compile(r"#\s*guardian:\s*allow-(?:purity|fixture|golden|layer-violation)\s*--\s*(.+)", re.IGNORECASE)
 CONVENTIONAL_COMMIT_RE = re.compile(
-    r"^(?P<type>feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)"
-    r"(\((?P<scope>[a-zA-Z0-9_\-\./]+)\))?(?P<breaking>!)?: (?P<description>.+)$"
+    r"^(?P<type>feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\((?P<scope>[a-zA-Z0-9_\-\./]+)\))?(?P<breaking>!)?: (?P<description>.+)$"
 )
 MERGE_COMMIT_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^Merge branch '[^']+'(\s+into\s+[^\s]+)?(\s+\([^\)]+\))?.*$", re.IGNORECASE),
@@ -64,12 +61,8 @@ MERGE_COMMIT_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^Merge pull request #\d+.*$", re.IGNORECASE),
     re.compile(r"^merge:\s+.+$", re.IGNORECASE),
 )
-DIRTY_DUMP_RE = re.compile(
-    r"(?i)(?:^(?:dirty|wip|temp|tmp|stash)(?:\s+(?:dump|commit|save|files|wip))?$|\b(?:temp dump|save files|save changes|checkpoint dump|dirty files)\b)"
-)
-COMMIT_MODEL_RE = re.compile(
-    r"(?i)(?<!\.)\b(gpt-?[0-9a-z]*|astra|sol[-_](?:max|medium|high)|luna|terra|claude[-_0-9a-z]*|gemini[-_][0-9a-z]+|llama[-_0-9a-z]*)\b"
-)
+DIRTY_DUMP_RE = re.compile(r"(?i)(?:^(?:dirty|wip|temp|tmp|stash)(?:\s+(?:dump|commit|save|files|wip))?$|\b(?:temp dump|save files|save changes|checkpoint dump|dirty files)\b)")
+COMMIT_MODEL_RE = re.compile(r"(?i)(?<!\.)\b(gpt-?[0-9a-z]*|astra|sol[-_](?:max|medium|high)|luna|terra|claude[-_0-9a-z]*|gemini[-_][0-9a-z]+|llama[-_0-9a-z]*)\b")
 
 class LeakViolation(NamedTuple):
     file_path: str
@@ -79,13 +72,13 @@ class LeakViolation(NamedTuple):
 
 def load_repo_linter_profile(repo_root: Path) -> dict[str, Any]:
     cand = Path(repo_root) / "config" / "governance" / "linter_profile.json"
-    if cand.is_file():
-        try:
-            data = json.loads(cand.read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) else {}
-        except Exception:
-            return {}
-    return {}
+    if not cand.is_file():
+        return {}
+    try:
+        data = json.loads(cand.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
 
 def is_shannon_entropy_high(token: str, threshold: float = 3.5) -> bool:
     if not token or len(token) < 16:
@@ -93,8 +86,7 @@ def is_shannon_entropy_high(token: str, threshold: float = 3.5) -> bool:
     freq: dict[str, int] = {}
     for ch in token:
         freq[ch] = freq.get(ch, 0) + 1
-    ent = -sum((cnt / len(token)) * math.log2(cnt / len(token)) for cnt in freq.values())
-    return ent >= threshold
+    return -sum((cnt / len(token)) * math.log2(cnt / len(token)) for cnt in freq.values()) >= threshold
 
 def _is_dummy_secret(val: str) -> bool:
     low = val.lower()

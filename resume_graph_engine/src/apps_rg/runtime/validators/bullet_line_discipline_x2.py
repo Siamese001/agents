@@ -9,6 +9,7 @@ from apps_rg.runtime.validators.executive_summary_sentence_utils import split_se
 
 # One resume bullet thought — executive employment lanes.
 DEFAULT_BULLET_MAX_CHARS = 320
+IBM_BULLET_CAPSTONE_MAX_WORDS = 55
 
 _IBM_NARRATIVE_BLEED_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bthis role (?:positioned|established|demonstrated)\b", re.I),
@@ -55,7 +56,7 @@ def check_ibm_narrative_slot_reservation(bullet_text: str) -> tuple[bool, list[s
     for pat in _IBM_NARRATIVE_BLEED_PATTERNS:
         if pat.search(text):
             hits.append(pat.pattern)
-    if len(text.split()) > 55:
+    if len(text.split()) > IBM_BULLET_CAPSTONE_MAX_WORDS:
         hits.append("word_count>55")
     if hits:
         return False, hits, "bullet consumes narrative capstone slot"

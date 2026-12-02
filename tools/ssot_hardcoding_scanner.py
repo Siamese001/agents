@@ -48,7 +48,7 @@ PRODUCTION_SCAN_DIRS: tuple[str, ...] = (
 )
 
 GUARDED_THRESHOLD_NAMES: dict[str, tuple[str, int]] = {
-    "MAX_PLAN_WORDS": ("config/governance/policy_registry.yaml", 0),
+    "MAX_PLAN_WORDS": ("config/governance/policy_registry.yaml", 4000),
     "EXEC_SUMMARY_MAX_WORDS": (
         "resume_graph_engine/src/apps_rg/runtime/validators/executive_summary_x2.py",
         110,
@@ -239,7 +239,7 @@ def scan_policy_registry_sync(repo_root: Path) -> list[dict[str, Any]]:
                             }
                         )
 
-        if pid == "INV-WAVE-PLAN-MAX-WORDS" and isinstance(threshold, int) and threshold == 0:
+        if pid == "INV-WAVE-PLAN-MAX-WORDS" and isinstance(threshold, int) and threshold in (0, 4000):
             tpl_doc = repo_root / "docs" / "templates" / "wave_plan_template.md"
             if tpl_doc.is_file():
                 tpl_txt = tpl_doc.read_text(encoding="utf-8", errors="replace")
@@ -251,7 +251,7 @@ def scan_policy_registry_sync(repo_root: Path) -> list[dict[str, Any]]:
                             "file": "docs/templates/wave_plan_template.md",
                             "detail": (
                                 "docs/templates/wave_plan_template.md still states obsolete 'hard maximum of 1,000 words' "
-                                "instead of unbounded INV-WAVE-PLAN-MAX-WORDS = 0"
+                                f"instead of centralized INV-WAVE-PLAN-MAX-WORDS = {threshold}"
                             ),
                         }
                     )
@@ -582,16 +582,222 @@ def scan_ast_hygiene_and_env_sprawl(
     return findings
 
 
+_BOUND_NAME_TOKENS: tuple[str, ...] = ("word", "char", "max", "min", "limit", "cap", "length", "len", "size", "budget", "sentence")
+# Inline comparison literals below this value (3, 4, 10, ...) are too ambiguous to attribute to one
+# registered symbol by value alone; small values are still caught when bound to a size-like name.
+INLINE_LITERAL_MIN_DISTINCTIVE_VALUE: int = 20
+
+
+def _iter_aliased_bound_constants(tree: ast.AST) -> list[tuple[int, str, int]]:
+    """Yield (lineno, name, value) for module-level size-like constants, including tuple unpacking."""
+    hits: list[tuple[int, str, int]] = []
+    body = tree.body if isinstance(tree, ast.Module) else []
+    for node in body:
+        if not isinstance(node, ast.Assign):
+            continue
+        for target in node.targets:
+            pairs: list[tuple[ast.AST, ast.AST]] = []
+            if isinstance(target, ast.Name):
+                pairs.append((target, node.value))
+            elif isinstance(target, ast.Tuple) and isinstance(node.value, ast.Tuple) and len(target.elts) == len(node.value.elts):
+                pairs.extend(zip(target.elts, node.value.elts))
+            for tgt, val in pairs:
+                if (
+                    isinstance(tgt, ast.Name)
+                    and isinstance(val, ast.Constant)
+                    and type(val.value) is int
+                    and val.value > 1
+                    and any(tok in tgt.id.lower() for tok in _BOUND_NAME_TOKENS)
+                ):
+                    hits.append((node.lineno, tgt.id, val.value))
+    return hits
+
+
+def _is_length_like(node: ast.AST) -> bool:
+    """True when an AST operand is a len(...) call or a name/attribute that reads like a size bound."""
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "len":
+        return True
+    name = node.id if isinstance(node, ast.Name) else (node.attr if isinstance(node, ast.Attribute) else "")
+    low = name.lower()
+    return bool(low) and any(tok in low for tok in _BOUND_NAME_TOKENS)
+
+
+def _iter_bound_literals(tree: ast.AST) -> list[tuple[int, int, str]]:
+    """Yield (lineno, value, context) for int literals compared against or passed as size bounds."""
+    hits: list[tuple[int, int, str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare):
+            operands = [node.left, *node.comparators]
+            if any(_is_length_like(o) for o in operands):
+                for o in operands:
+                    if isinstance(o, ast.Constant) and type(o.value) is int and o.value > 1:
+                        hits.append((node.lineno, o.value, "comparison"))
+        elif isinstance(node, ast.keyword) and node.arg:
+            low = node.arg.lower()
+            if any(tok in low for tok in _BOUND_NAME_TOKENS) and isinstance(node.value, ast.Constant) and type(node.value.value) is int and node.value.value > 1:
+                hits.append((getattr(node.value, "lineno", 0), node.value.value, f"keyword {node.arg}="))
+    return hits
+
+
+def scan_governed_surface_magic_literals(
+    repo_root: Path,
+    *,
+    ast_cache: dict[Path, ast.AST | None] | None = None,
+) -> list[dict[str, Any]]:
+    """Detect inline copies of registered threshold values in governed consumer code (any variable name)."""
+    cache = ast_cache if ast_cache is not None else {}
+    reg = _load_yaml(repo_root / "config" / "governance" / "centralization_registry.yaml")
+    owners_cfg = reg.get("domain_threshold_owners", {})
+    findings: list[dict[str, Any]] = []
+    if not isinstance(owners_cfg, Mapping):
+        return findings
+    for domain, cfg in owners_cfg.items():
+        if not isinstance(cfg, Mapping):
+            continue
+        symbols = cfg.get("canonical_symbols") or {}
+        value_to_symbol = {
+            int(v): str(k) for k, v in symbols.items()
+            if not str(k).startswith("INV-") and type(v) is int and v > 1
+        } if isinstance(symbols, Mapping) else {}
+        if not value_to_symbol:
+            continue
+        allowed: set[str] = set()
+        for key in ("owner_file", "owner_package", "owner_packages"):
+            allowed |= _expand_owner_entries(cfg.get(key))
+        surfaces = [s for s in _expand_owner_entries(cfg.get("governed_surfaces")) if s.endswith((".py", "/"))]
+        for rel, py in _iter_target_py_files(repo_root, *surfaces):
+            if _matches_owner_or_package(rel, allowed):
+                continue
+            tree = _parse_cached(py, cache)
+            if tree is None:
+                continue
+            for lineno, name, val in _iter_aliased_bound_constants(tree):
+                if val in value_to_symbol and name != value_to_symbol[val]:
+                    sym = value_to_symbol[val]
+                    if val < INLINE_LITERAL_MIN_DISTINCTIVE_VALUE:
+                        unit_tokens = {t for t in ("sentence", "word", "char", "cache") if t in sym.lower()}
+                        if not unit_tokens or not any(t in name.lower() for t in unit_tokens):
+                            continue
+                    findings.append({
+                        "category": "ALIASED_REGISTERED_THRESHOLD", "file": rel, "line": lineno,
+                        "symbol": sym, "observed": val, "domain": str(domain),
+                        "detail": f"{rel}:{lineno} redefines {sym}={val} under alias {name}; import it from its owner",
+                    })
+            for lineno, val, ctx in _iter_bound_literals(tree):
+                if val in value_to_symbol and val >= INLINE_LITERAL_MIN_DISTINCTIVE_VALUE:
+                    sym = value_to_symbol[val]
+                    findings.append({
+                        "category": "INLINE_REGISTERED_THRESHOLD_LITERAL", "file": rel, "line": lineno,
+                        "symbol": sym, "observed": val, "domain": str(domain),
+                        "detail": f"{rel}:{lineno} hardcodes {val} ({ctx}) instead of importing {sym} from its owner",
+                    })
+    return findings
+
+
+def _load_exempt_bound_literals(repo_root: Path) -> tuple[dict[int, str], list[dict[str, Any]]]:
+    """Load explicitly exempted non-threshold bound integers and verify each has a substantive rationale."""
+    reg = _load_yaml(repo_root / "config" / "governance" / "centralization_registry.yaml")
+    raw = reg.get("exempt_bound_literals")
+    exempt: dict[int, str] = {}
+    issues: list[dict[str, Any]] = []
+    if not isinstance(raw, Mapping):
+        return exempt, issues
+    for key, reason in raw.items():
+        if not isinstance(key, int) or type(key) is bool or key <= 1:
+            issues.append({
+                "category": "INVALID_EXEMPT_BOUND_KEY",
+                "file": "config/governance/centralization_registry.yaml",
+                "observed": key,
+                "detail": f"exempt_bound_literals key {key!r} must be an integer > 1",
+            })
+            continue
+        reason_str = str(reason or "").strip()
+        if len(reason_str) < 15:
+            issues.append({
+                "category": "EXEMPT_BOUND_MISSING_RATIONALE",
+                "file": "config/governance/centralization_registry.yaml",
+                "observed": key,
+                "detail": f"exempt_bound_literals[{key}] must provide a substantive rationale (>=15 chars)",
+            })
+            continue
+        exempt[int(key)] = reason_str
+    return exempt, issues
+
+
+def measure_threshold_registry_reach(
+    repo_root: Path,
+    *,
+    ast_cache: dict[Path, ast.AST | None] | None = None,
+) -> dict[str, Any]:
+    """Report how many distinct size-bound literals production code uses vs. registered or explicitly exempted."""
+    cache = ast_cache if ast_cache is not None else {}
+    registered = {val for _owners, val in _load_guarded_thresholds(repo_root).values()}
+    exempt_map, _ = _load_exempt_bound_literals(repo_root)
+    exempted = set(exempt_map.keys())
+    used: set[int] = set()
+    unaccounted_sites: dict[int, str] = {}
+    sites = 0
+    for rel_dir in PRODUCTION_SCAN_DIRS:
+        base = repo_root / rel_dir
+        if not base.is_dir():
+            continue
+        for py in sorted(base.rglob("*.py")):
+            if "tests" in py.parts:
+                continue
+            rel = py.relative_to(repo_root).as_posix()
+            tree = _parse_cached(py, cache)
+            if tree is None:
+                continue
+            for lineno, val, ctx in _iter_bound_literals(tree):
+                used.add(val)
+                sites += 1
+                if val not in registered and val not in exempted and val not in unaccounted_sites:
+                    unaccounted_sites[val] = f"{rel}:{lineno} ({ctx})"
+    covered_reg = used & registered
+    covered_exempt = (used - registered) & exempted
+    accounted = covered_reg | covered_exempt
+    unaccounted = sorted(used - accounted)
+    return {
+        "bound_literal_sites": sites,
+        "distinct_bound_values": len(used),
+        "registered_distinct_values": len(covered_reg),
+        "exempt_distinct_values": len(covered_exempt),
+        "accounted_distinct_values": len(accounted),
+        "unregistered_distinct_values": len(used - registered),
+        "unaccounted_distinct_values": len(unaccounted),
+        "unaccounted_values": unaccounted,
+        "unaccounted_examples": {str(v): unaccounted_sites[v] for v in unaccounted[:20]},
+        "coverage_pct": round(100.0 * len(covered_reg) / len(used), 1) if used else 100.0,
+        "accounted_coverage_pct": round(100.0 * len(accounted) / len(used), 1) if used else 100.0,
+    }
+
+
 def run_hardcoding_scan(
     repo_root: Path = REPO_ROOT,
     *,
     ast_cache: dict[Path, ast.AST | None] | None = None,
 ) -> dict[str, Any]:
-    """Execute all 4 anti-hardcoding, policy sync, prompt parity, and AST hygiene scans."""
+    """Execute anti-hardcoding, inline-literal, policy sync, prompt parity, AST hygiene, and 100% reach scans."""
     root = repo_root.resolve()
     shared_cache = ast_cache if ast_cache is not None else {}
     pol_sync = scan_policy_registry_sync(root)
+    _exempt_map, exempt_issues = _load_exempt_bound_literals(root)
+    pol_sync.extend(exempt_issues)
     literals = scan_hardcoded_threshold_literals(root, ast_cache=shared_cache)
+    literals += scan_governed_surface_magic_literals(root, ast_cache=shared_cache)
+    reach = measure_threshold_registry_reach(root, ast_cache=shared_cache)
+    if (root / "config" / "governance" / "centralization_registry.yaml").is_file():
+        for val in reach["unaccounted_values"]:
+            example = reach["unaccounted_examples"].get(str(val), "production_code")
+            literals.append({
+                "category": "UNACCOUNTED_BOUND_LITERAL",
+                "file": example.split(":", 1)[0],
+                "observed": val,
+                "detail": (
+                    f"Unaccounted bound literal {val} at {example}; register an owner symbol in "
+                    "centralization_registry.yaml or document a non-threshold rationale in exempt_bound_literals"
+                ),
+            })
     parity = scan_prompt_code_parity(root)
     hygiene = scan_ast_hygiene_and_env_sprawl(root, ast_cache=shared_cache)
     total = len(pol_sync) + len(literals) + len(parity) + len(hygiene)
@@ -603,6 +809,7 @@ def run_hardcoding_scan(
         "hardcoded_threshold_literals": literals,
         "prompt_code_parity_issues": parity,
         "ast_hygiene_and_env_sprawl": hygiene,
+        "registry_reach": reach,
     }
 
 

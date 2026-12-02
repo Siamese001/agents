@@ -9,7 +9,7 @@ Inherits execution-evidence-gated wave progression, 4-section / 6-field gate sch
 
 ## `agents` Plan Profile & Sharded DAG Settings
 
-- **Unbounded Plan & Shard Profile (`INV-WAVE-PLAN-MAX-WORDS = 0`)**: Configured in `config/governance/linter_profile.json` (`allow_sharded: true`, `base_max_words: 0`) and validated via `tools/validate_implementation_plan.py` and `tools/implementation_plan_core/wave_dag.py` (`Wave 2A`/`2B`, `Depends On:`, and fenced `shard-manifest` blocks).
+- **Centralized Scaled Plan & Shard Profile (`INV-WAVE-PLAN-MAX-WORDS = 4000 words`)**: Configured in `config/governance/linter_profile.json` (`allow_sharded: true`, `base_max_words: 4000`, `max_scaled_words: 12000`, `sharded_multi_repo_max_words: 16000`) and validated via `tools/validate_implementation_plan.py` and `tools/implementation_plan_core/wave_dag.py` (`Wave 2A`/`2B`, `Depends On:`, and fenced `shard-manifest` blocks).
 - **Top Closeout Table & Brevity (`INV-WAVE-MERGE-WORKTREE-CLOSEOUT-TABLE`)**: `/plan`, `/learn`, wave completion, and branch-promotion turns render the 3-column green-checkmark table (`**Plan**`, `**Learning**`, `**Wave 1..N**`, plus dedicated `**Merge to Main**` and `**Worktree Deletion**` `✅ Complete` rows on branch promotion, enforced via `tools/hook_dispatch.py`), while adhering to [.agents/rules/output-brevity-governance.md](output-brevity-governance.md) (target ~150-250 words, max 450 words) and omitting verbose 6-column internal wave ledgers from chat.
 
 ## `pytest` Class A & Class B Run Protocol

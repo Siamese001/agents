@@ -80,7 +80,14 @@ def build_unify_reselection_callbacks(
             invalid_reason=new_invalid if new_parse_status != "OK" else None,
             claim_id_prefix="unify_bullets_claim",
         )
-        new_coverage = parent_attr("build_unify_bullets_text_claim_coverage", build_unify_bullets_text_claim_coverage)(new_bullets, new_ledger, allowed_fact_ids)
+        from apps_rg.runtime.sections.unify_role_episode_evidence import active_unify_bullet_slot_ids
+
+        _cov_fn = parent_attr("build_unify_bullets_text_claim_coverage", build_unify_bullets_text_claim_coverage)
+        _active_slots = active_unify_bullet_slot_ids(runtime_payload)
+        try:
+            new_coverage = _cov_fn(new_bullets, new_ledger, allowed_fact_ids, active_bullet_ids=_active_slots)
+        except TypeError:
+            new_coverage = _cov_fn(new_bullets, new_ledger, allowed_fact_ids)
         new_parsed_for_x2 = parent_attr("enrich_unify_parsed_for_x2", enrich_unify_parsed_for_x2)(
             new_parsed,
             coverage=new_coverage,

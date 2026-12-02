@@ -328,14 +328,16 @@ class E3ProviderSynthesisAdapter:
         Returns synthesized text on success and raises on any failure.
         """
         try:
-            from apps_research.integrations.llm_client import (  # noqa: PLC0415
-                call_governed_synthesis,
+            from apps_research.integrations.ide_cli_research_gateway import (  # noqa: PLC0415
+                invoke_ide_cli_company_brief,
             )
             prompt_text = "\n\n".join(str(v) for v in rendered_slots.values() if v)
-            return call_governed_synthesis(
+            result = invoke_ide_cli_company_brief(
                 prompt=prompt_text,
-                artifact_id=artifact_id,
+                run_id=artifact_id,
+                trace_id=artifact_id,
             )
+            return str(result.output)
         except ImportError as exc:
             raise RuntimeError(
                 f"E3 governed gateway import unavailable for artifact={artifact_id}"
@@ -421,13 +423,23 @@ class E4FECProducerAdapter:
             }
 
         synthesis_text = ""
-        synthesis_model = "stub"
+        synthesis_model = ""
         if isinstance(synthesis_output, dict):
-            synthesis_text = synthesis_output.get("text", "")
-            synthesis_model = synthesis_output.get("provider", "stub")
+            synthesis_text = str(synthesis_output.get("text") or "")
+            synthesis_model = str(
+                synthesis_output.get("model") or synthesis_output.get("provider") or ""
+            ).strip()
         elif hasattr(synthesis_output, "text"):
-            synthesis_text = synthesis_output.text
-            synthesis_model = getattr(synthesis_output, "model", "governed_gateway")
+            synthesis_text = str(synthesis_output.text or "")
+            synthesis_model = str(
+                getattr(synthesis_output, "model", "")
+                or getattr(synthesis_output, "provider", "")
+                or ""
+            ).strip()
+        if not synthesis_model or synthesis_model.lower() == "stub":
+            raise ValueError(
+                "E4FECProducerAdapter requires observed non-stub synthesis model provenance"
+            )
 
         output_hash = hashlib.sha256(synthesis_text.encode()).hexdigest()[:32]
 
@@ -497,10 +509,21 @@ class E5ExitAdapter:
         try:
             from apps_research.cert import maybe_invoke_exit_eval  # noqa: PLC0415
             synthesis_text = ""
-            synthesis_provider = "stub"
+            synthesis_provider = str(getattr(fec, "synthesis_model", "") or "").strip()
             if isinstance(output, dict):
-                synthesis_text = output.get("text", "")
-                synthesis_provider = output.get("provider", "stub")
+                synthesis_text = str(output.get("text") or "")
+                synthesis_provider = str(
+                    output.get("model") or output.get("provider") or synthesis_provider
+                ).strip()
+            elif hasattr(output, "text"):
+                synthesis_text = str(output.text or "")
+                synthesis_provider = str(
+                    getattr(output, "model", "") or synthesis_provider
+                ).strip()
+            if not synthesis_provider or synthesis_provider.lower() == "stub":
+                raise ValueError(
+                    "E5ExitAdapter requires non-stub synthesis_provider/model metadata"
+                )
 
             receipts_dict: dict[str, Any] = {
                 "output": {"text": synthesis_text, "provider": synthesis_provider},

@@ -106,11 +106,11 @@ def _normalize_candidate(
         row.get("normalized_metric_signature")
         or normalize_metric_signature(row["metric_text"])
     )
-    lexicon = RareTermLexicon.from_default_fact_inventory()
     raw_fps = row.get("metric_fingerprint_tokens")
     if isinstance(raw_fps, (list, tuple, set, frozenset)):
         row["metric_fingerprint_tokens"] = sorted(str(x) for x in raw_fps if str(x).strip())
     else:
+        lexicon = RareTermLexicon.from_default_fact_inventory()
         row["metric_fingerprint_tokens"] = sorted(lexicon.extract_metric_fingerprint(row["metric_text"]))
     row["employer_lane"] = str(row.get("employer_lane") or "").strip()
     row["source_family"] = str(

@@ -52,7 +52,7 @@ domain_threshold_owners:
       INV-HITL-MIN-CONFIDENCE-FLOOR: 0.65
       INV-HITL-OPTION-MAX-CHARS: 115
       INV-TEST-TIMEOUT-HARD: 180
-      INV-WAVE-PLAN-MAX-WORDS: 0
+      INV-WAVE-PLAN-MAX-WORDS: 4000
       INV-OUTPUT-MAX-WORDS: 450
       INV-OUTPUT-MAX-CHARS: 5000
     required_consumers:
@@ -80,6 +80,9 @@ domain_threshold_owners:
       EXEC_SUMMARY_MAX_WORDS_PER_SENTENCE: 32
       EXEC_SUMMARY_MIN_SENTENCES: 3
       EXEC_SUMMARY_MAX_SENTENCES: 4
+      EXEC_SUMMARY_MIN_CHARS: 420
+      EXEC_SUMMARY_MAX_CHARS: 680
+      EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE: 210
     governed_surfaces:
       - "resume_graph_engine/src/apps_rg/rg_output_schema.json"
       - "resume_graph_engine/src/apps_rg/rg_style_profile.yaml"
@@ -122,12 +125,23 @@ domain_threshold_owners:
       - "outreach_engine/src/apps_lic/domain/contracts/"
     canonical_symbols:
       LINKEDIN_CONNECTION_MAX_CHARS: 300
+      LINKEDIN_CONNECTION_TRIM_TARGET_CHARS: 295
       LINKEDIN_INMAIL_MAX_CHARS: 1900
       EMAIL_MAX_CHARS: 1500
       FOLLOW_UP_MAX_CHARS: 800
+      OUTREACH_BRIEF_SNIPPET_MAX_CHARS: 150
+      OUTREACH_HOOK_CLAUSE_MAX_CHARS: 90
+      CONNECTION_TITLE_MAX_CHARS: 40
+      CONNECTION_ROLE_MAX_CHARS: 38
+      CONNECTION_MIN_MIDDLE_BUDGET_CHARS: 30
+      OUTREACH_BRIEF_MIN_SENTENCE_CHARS: 25
     governed_surfaces:
       - "apps_eval/rubrics/apps_lic_outreach_v1.yaml"
       - "apps_eval/fixtures/dev/apps_lic/"
+      - "outreach_engine/src/apps_lic/domain/repair.py"
+      - "outreach_engine/src/apps_lic/pipeline/compiler_pkg/draft_composer.py"
+      - "outreach_engine/src/apps_lic/integrations/boundary_policy_pkg/briefs.py"
+      - "outreach_engine/src/apps_lic/runtime/outreach_swarm_challenger.py"
 
   research_mode_word_budgets:
     owner_file: "apps_research/config/agent_spec_config.py"
@@ -145,6 +159,23 @@ domain_threshold_owners:
       - "apps_research/prompt_assembly/templates/company_brief_synthesis_v1.yaml"
       - "apps_research/config/domain_contract/output_schema.company_brief.v1.json"
 
+  research_targeting_brief_profiles:
+    owner_file: "apps_research/types/apps_rg_targeting_brief_contract.py"
+    owner_package:
+      - "apps_research/types/"
+    canonical_symbols:
+      APPS_RG_BRIEF_MAX_TOTAL_CHARS: 8000
+      APPS_RG_BRIEF_TARGET_CHARS_LOW: 4000
+      APPS_RG_BRIEF_TARGET_CHARS_HIGH: 6500
+      APPS_RG_BRIEF_MAX_LINE_CHARS: 240
+      APPS_LIC_BRIEF_MAX_TOTAL_CHARS: 2500
+      APPS_LIC_BRIEF_TARGET_CHARS_LOW: 1000
+      APPS_LIC_BRIEF_MAX_LINE_CHARS: 220
+      APPS_LIC_BRIEF_MAX_BULLETS: 24
+      HANDOFF_MAX_ARCHIVE_PATH_CHARS: 260
+    governed_surfaces:
+      - "apps_research/integrations/apps_rg_handoff.py"
+
   outreach_pipeline_cache:
     owner_file: "outreach_engine/src/apps_lic/pipeline/briefing_resolver.py"
     owner_package:
@@ -155,6 +186,131 @@ domain_threshold_owners:
       OUTREACH_MAX_CACHE_SIZE: 128
     governed_surfaces:
       - "outreach_engine/src/apps_lic/pipeline/"
+
+  resume_competencies_and_bullet_shape:
+    owner_file: "resume_graph_engine/src/apps_rg/runtime/validators/competencies_x2.py"
+    owner_package:
+      - "resume_graph_engine/src/apps_rg/runtime/validators/"
+    canonical_symbols:
+      COMPETENCY_TERM_MAX_WORDS: 9
+      ACTION_OPENER_SENTENCE_MAX_WORDS: 22
+      COMPETENCY_BULLET_RESTATEMENT_MIN_CHARS: 36
+      IBM_BULLET_CAPSTONE_MAX_WORDS: 55
+      COMPETENCY_CANDIDATE_PHRASE_MAX_CHARS: 56
+      COMPETENCY_CATEGORY_LABEL_MAX_CHARS: 72
+      HEADLINE_COMPACT_MAX_NON_SEP_CHARS: 95
+      COMPETENCY_SOURCE_FRAGMENT_MAX_CHARS: 96
+    governed_surfaces:
+      - "resume_graph_engine/src/apps_rg/runtime/sections/competencies_lane_runtime.py"
+      - "resume_graph_engine/src/apps_rg/runtime/sections/competency_capability_registry.py"
+      - "resume_graph_engine/src/apps_rg/runtime/competencies_x2_diagnostics.py"
+
+  resume_ibm_bullet_composition:
+    owner_file: "resume_graph_engine/src/apps_rg/runtime/sections/ibm_bullets/frozen_allocation.py"
+    owner_package:
+      - "resume_graph_engine/src/apps_rg/runtime/sections/ibm_bullets/"
+    canonical_symbols:
+      IBM_SCOPE_CLAUSE_MAX_CHARS: 100
+      IBM_STEM_SKILL_APPEND_MAX_CHARS: 160
+      IBM_OUTCOME_APPEND_MAX_CHARS: 220
+      IBM_COMPOSED_BULLET_MAX_CHARS: 305
+      IBM_METRIC_BULLET_MAX_CHARS: 315
+    governed_surfaces:
+      - "resume_graph_engine/src/apps_rg/runtime/sections/ibm_bullets/"
+
+  resume_vector_embedding_contract:
+    owner_file: "resume_graph_engine/src/apps_rg/fact_inventory/semantic_units.py"
+    owner_package:
+      - "resume_graph_engine/src/apps_rg/fact_inventory/semantic_units.py"
+    canonical_symbols:
+      BGE_M3_EMBEDDING_DIM: 1024
+    governed_surfaces:
+      - "resume_graph_engine/src/apps_rg/fact_inventory/graph_evolution_candidate_projection.py"
+
+  resume_runtime_and_diagnostics_bounds:
+    owner_file: "resume_graph_engine/src/apps_rg/bare_pipeline.py"
+    owner_package:
+      - "resume_graph_engine/src/apps_rg/bare_pipeline.py"
+      - "resume_graph_engine/src/apps_rg/runtime/"
+      - "resume_graph_engine/src/apps_rg/l2_recipe/"
+    canonical_symbols:
+      ROLE_BULLET_DENSITY_MIN_WORDS: 14
+      JD_BRIEFING_MIN_LINE_CHARS: 15
+      C0_FACT_ANCHOR_MIN_WORDS: 18
+      BARE_OUTREACH_EMAIL_MIN_CHARS: 80
+      JD_BRIEFING_MAX_LINE_CHARS: 120
+      BARE_RESEARCH_BRIEF_MIN_CHARS: 240
+      PRIOR_VARIANT_LINE_MAX_CHARS: 280
+      X1D_DIAGNOSTIC_ERR_TAIL_MAX_CHARS: 560
+      BARE_RESUME_MIN_CHARS: 700
+      X1D_DIAGNOSTIC_JOINED_MAX_CHARS: 720
+      PROVIDER_DIAGNOSTICS_MAX_TEXT_CHARS: 24000
+      L2_HANDOFF_TOKEN_BUDGET_CEILING: 128000
+      SECTION_EVIDENCE_MAX_FILE_BYTES: 512000
+    governed_surfaces:
+      - "resume_graph_engine/src/apps_rg/bare_pipeline.py"
+      - "resume_graph_engine/src/apps_rg/runtime/sections/role_episode/prompt_compiler.py"
+
+  agents_flywheel_and_hitl_bounds:
+    owner_file: "agents/observability/findings_consolidator.py"
+    owner_package:
+      - "agents/observability/"
+      - "agents/learning/"
+    canonical_symbols:
+      FLYWHEEL_P0_CLUSTER_MIN_ROWS: 5
+      FLYWHEEL_CALIBRATION_SERIES_CAP: 200
+      FLYWHEEL_CONSOLIDATION_BATCH_LIMIT: 500
+      FLYWHEEL_QUEUE_SCAN_LIMIT: 5000
+    governed_surfaces:
+      - "agents/observability/"
+      - "agents/learning/"
+
+  eval_and_qrels_cohort_bounds:
+    owner_file: "resume_graph_engine/src/apps_rg/evals/owner_solo/c03_full_resume_qrel_w1c.py"
+    owner_package:
+      - "resume_graph_engine/src/apps_rg/evals/"
+      - "resume_graph_engine/src/apps_rg/runtime/zero_llm_qualification.py"
+      - "ops_scripts/qrels_batch_runner.py"
+      - "ops_scripts/generation_parity_probe.py"
+    canonical_symbols:
+      C03_CLUSTER_QUERY_COUNT: 6
+      C03_SOURCE_RANKED_COUNT: 7
+      W5_GENERATED_LANE_COUNT: 11
+      W5_RESEARCH_EVENT_COUNT: 17
+      W5_CANONICAL_STAGE_COUNT: 21
+      C03_SOURCE_ASSIGNMENT_COUNT: 47
+      C03_EXPANDED_CLUSTER_COUNT: 54
+      QRELS_MIN_HOLDOUT_PASSAGES: 60
+      C03_REVIEW_SECTION_ROW_COUNT: 66
+      C03_HELD_CANDIDATE_COUNT: 94
+      C03_FINAL_INTAKE_KEY_COUNT: 456
+      C03_TOTAL_CANDIDATE_POOL_COUNT: 600
+      PARITY_PROBE_TOKEN_BUDGET: 2800
+    governed_surfaces:
+      - "resume_graph_engine/src/apps_rg/runtime/w5_end_to_end_pipeline.py"
+      - "ops_scripts/qrels_batch_runner.py"
+      - "ops_scripts/generation_parity_probe.py"
+
+exempt_bound_literals:
+  2: "Binary/plurality cardinality floor (len(items) < 2); structural arity check rather than a tunable threshold."
+  8: "Minimum non-trivial identifier/chunk token length floor (len(chunk) >= 8) in lexical tokenizers."
+  12: "Truncated 12-hex deterministic ID prefix (stable_id length=12) and 12-slot review UI grid arity."
+  16: "Truncated 64-bit SHA-256 hex digest prefix length (hexdigest()[:16], length=16)."
+  20: "Generic low-water word/token floor and pagination split step (minimum_split_count=20)."
+  44: "Markdown wide diagnostic table cell minimum character pad width (min_width_ch=44)."
+  50: "Short contact-signature and section-stub line filter length (len(section) < 50)."
+  64: "Standard 256-bit SHA-256 lowercase hexadecimal digest width (64 hex characters)."
+  71: "Prefixed 'sha256:' + 64-hex cryptographic digest string length (7 + 64 = 71 chars)."
+  255: "Standard single-byte string identifier key length ceiling (len(key) > 255)."
+  256: "Power-of-two diagnostic smoke max_tokens=256 in local LLM connectivity check."
+  512: "Power-of-two Python @lru_cache(maxsize=512) memoization slot count and plan key cap."
+  2048: "Power-of-two Python @lru_cache(maxsize=2048) memoization slot count."
+  4096: "Power-of-two Python @lru_cache(maxsize=4096) cache slot count and 1024*float32 byte width."
+  8192: "Power-of-two Python @lru_cache(maxsize=8192) memoization slot count."
+  10000: "In-memory event-history deque(maxlen=10000) ring-buffer capacity and query sanity cap."
+  16384: "Power-of-two Python @lru_cache(maxsize=16384) memoization slot count."
+  65536: "Binary 64 KiB (2^16) HTTP request body cap on local graph explorer portal."
+  100000: "Audit log deque(maxlen=100000) retention ceiling and optimizer upper sanity bound."
 
 allowed_reexport_facades:
   - "outreach_engine/src/apps_lic/pipeline/compiler.py"

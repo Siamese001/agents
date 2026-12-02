@@ -822,6 +822,21 @@ Fix null-input handling in `{domain_target}`.
             ok_bf, bf_errs = validate_plan_content(bugfix_plan, "bugfix.md")
             self.assertTrue(ok_bf, f"Expected bugfix plan for {domain_target} to pass, got: {bf_errs}")
 
+    def test_centralized_scope_scaled_word_caps_reject_runaway_17k_plan(self) -> None:
+        """Verify Wave 1 centralized 4,000 -> 12,000 / 16,000 word caps reject 17,000-word runaway plans."""
+        runaway_body = (
+            "# Runaway Plan\n\n" + ("investigation " * 17000) + "\n\n"
+            "## Wave 1: Scope\n### Objective & Scope\nGoal.\n"
+            "### Milestones & Deliverables\n- [NEW] `tools/sample_wave1.py`\n"
+            "### Acceptance Criteria\n- Passes.\n"
+            "### Runtime Receipt & Completion Gate\n"
+            "- Run: pytest tests/test_implementation_plan_governance.py --timeout=60\n"
+            "- Input: fixture\n- Expected: 0\n- Verify independently: diff\n- Fail if: 1\n- Record: r.json\n"
+        )
+        ok_runaway, errs_runaway = validate_plan_content(runaway_body, "runaway.md")
+        self.assertFalse(ok_runaway)
+        self.assertTrue(any("exceeds scaled wave-plan ceiling" in e for e in errs_runaway), errs_runaway)
+
 
 if __name__ == "__main__":
     unittest.main()

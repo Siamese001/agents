@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from enum import Enum
+from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
 
@@ -137,30 +138,97 @@ def dedupe_hybrid_by_chunk_id(
     return out
 
 
+def _load_qrels_loader_for_local() -> Any:
+    try:
+        from infrastructure.candidate_evidence import qrels_runtime_loader
+
+        return qrels_runtime_loader
+    except ImportError:
+        return None
+
+
+def _resolve_local_rrf_params(
+    rank_constant: int,
+    query_text: str,
+    bundle_path: Path | str | None,
+) -> tuple[float, float, int, float, Mapping[str, float]]:
+    loader = _load_qrels_loader_for_local()
+    if loader is None:
+        return 1.0, 1.0, rank_constant, 0.0, {"dense": 0.25, "sparse": 0.20, "bm25": 0.45, "colbert": 0.10}
+    profile = loader.load_active_qrels_runtime_profile(
+        bundle_path=bundle_path,
+        surface="resume_graph_engine",
+    )
+    w = profile.weights_for_query(query_text, surface="resume_graph_engine")
+    if profile.source != "sealed_bundle_v2" and bundle_path is None:
+        return 1.0, 1.0, rank_constant, 0.0, w
+    d_part = float(w.get("dense", 0.25)) + 0.5 * float(w.get("colbert", 0.10))
+    s_part = float(w.get("bm25", 0.45)) + float(w.get("sparse", 0.20)) + 0.5 * float(w.get("colbert", 0.10))
+    denom = (d_part + s_part) or 1.0
+    eff_k = int(profile.rrf_k) if rank_constant == 60 else int(rank_constant)
+    return 2.0 * (d_part / denom), 2.0 * (s_part / denom), eff_k, float(profile.tau_abstain), w
+
+
+def _abstain_local_hybrid_rows(
+    merged: Sequence[HybridSearchResult],
+    dense_ranks: Mapping[str, int],
+    sparse_ranks: Mapping[str, int],
+    weights: Mapping[str, float],
+    rrf_k: int,
+    tau_abstain: float,
+) -> bool:
+    loader = _load_qrels_loader_for_local()
+    if loader is None or tau_abstain <= 0.0 or not merged:
+        return False
+    cands = [
+        {
+            "dense_score": float(r.vector_score),
+            "bm25_score": float(r.lexical_score),
+            "dense_rank": dense_ranks.get(r.chunk_id),
+            "bm25_rank": sparse_ranks.get(r.chunk_id),
+        }
+        for r in merged
+    ]
+    g_score = loader.compute_live_grounding_score(cands, weights, rrf_k=rrf_k)
+    return bool(loader.should_abstain_for_grounding(g_score, tau_abstain))
+
+
 def merge_dense_sparse_rrf(
     dense_rows: Sequence[HybridSearchResult],
     sparse_rows: Sequence[HybridSearchResult],
     *,
     rank_constant: int = 60,
+    query_text: str = "",
+    bundle_path: Path | str | None = None,
 ) -> list[HybridSearchResult]:
-    """Fuse bounded dense and sparse results with deterministic RRF scoring."""
-
+    """Fuse bounded dense and sparse results with calibrated RRF weights and `tau_abstain`."""
+    w_dense, w_sparse, eff_k, tau_abstain, raw_w = _resolve_local_rrf_params(
+        rank_constant, query_text, bundle_path
+    )
     by_chunk: dict[str, HybridSearchResult] = {}
     scores: dict[str, float] = {}
     order: list[str] = []
-    for rows in (dense_rows, sparse_rows):
+    dense_ranks: dict[str, int] = {}
+    sparse_ranks: dict[str, int] = {}
+
+    for lane_w, r_map, rows in ((w_dense, dense_ranks, dense_rows), (w_sparse, sparse_ranks, sparse_rows)):
         for rank, row in enumerate(rows, start=1):
             key = str(row.chunk_id or "")
             if not key:
                 continue
+            r_map.setdefault(key, rank)
             if key not in by_chunk:
                 by_chunk[key] = row
                 order.append(key)
-            scores[key] = scores.get(key, 0.0) + (1.0 / (rank_constant + rank))
-    return [
+            scores[key] = scores.get(key, 0.0) + (lane_w / (eff_k + rank))
+
+    merged = [
         replace(by_chunk[key], combined_score=scores[key])
         for key in sorted(order, key=lambda value: (-scores[value], order.index(value)))
     ]
+    if _abstain_local_hybrid_rows(merged, dense_ranks, sparse_ranks, raw_w, eff_k, tau_abstain):
+        return []
+    return merged
 
 
 def filter_candidates_exact_subphrase(

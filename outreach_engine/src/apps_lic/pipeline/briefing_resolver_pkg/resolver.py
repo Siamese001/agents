@@ -30,6 +30,7 @@ class GovernedBriefingResolver(BriefingCacheStoreBase):
         strategic_priorities: list[str] | tuple[str, ...] = (),
         job_description_text: str = "",
         auto_research: bool = True,
+        allow_static_brief_opt_in: bool = False,
         research_bridge: Any | None = None,
         artifact_runs_root: Path | None = None,
         trace_id: str = "",
@@ -251,6 +252,7 @@ class GovernedBriefingResolver(BriefingCacheStoreBase):
                 job_description_text=job_description_text,
                 artifact_runs_root=artifact_runs_root,
                 force_fresh=force_fresh,
+                allow_static_brief_opt_in=allow_static_brief_opt_in,
             )
 
             dispatch_res = dispatch_outreach_research_briefing(req, bridge=bridge)

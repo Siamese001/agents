@@ -1,5 +1,6 @@
 {
   "schema_version": "2.0.0",
+  "corpus_digest": "cdde98918e70d146e1295a4e2e8f4fe6754c88fb7e154d9e313a65b5c826f40f",
   "partition_strategy": "topic_grouped_zero_family_leakage",
   "topic_assignments": {
     "dev": [
@@ -14,6 +15,11 @@
       "topic_t2_07_unify_ctrl_plane",
       "topic_t2_08_slalom_acoustic_copilot",
       "topic_t2_09_insurtech_underwrite_ha",
+      "topic_t2_26_slalom_aipdlc_charters",
+      "topic_t2_27_slalom_sidecar_platform",
+      "topic_t2_28_unify_runtime_rollback",
+      "topic_t2_29_ibm_bank_cloud_arch",
+      "topic_t2_30_ibm_value_realization",
       "topic_t3_01_ibm_exec_ml_trap",
       "topic_t3_02_ibm_aws_presales_trap",
       "topic_t3_03_insurtech_pubcloud_trap",
@@ -24,7 +30,8 @@
       "topic_t3_08_unify_cosell_trap",
       "topic_t3_09_insurtech_uw_turnaround_trap",
       "topic_neg_01_fedramp_azure_dod",
-      "topic_neg_02_walmart_k8s_retail"
+      "topic_neg_02_walmart_k8s_retail",
+      "topic_neg_06_servicenow_hrsd_telco"
     ],
     "calibration": [
       "topic_t1_03_insurtech_econ",
@@ -37,12 +44,18 @@
       "topic_t2_15_ibm_sf_arr",
       "topic_t2_16_insurtech_naic_nydfs",
       "topic_t2_17_actuarial_capital",
+      "topic_t2_31_ibm_si_isv_cosell",
+      "topic_t2_32_ey_ccar_stress_validation",
+      "topic_t2_33_insurtech_lean_audit_delivery",
+      "topic_t2_34_early_hpc_stochastic_capital",
+      "topic_t2_35_early_statutory_reserving",
       "topic_t3_10_ibm_exec_bi_trap",
       "topic_t3_11_insurtech_reg_sec_trap",
       "topic_t3_12_ibm_aws_accel_trap",
       "topic_t3_13_insurtech_soc2_trap",
       "topic_t3_14_insurtech_gw_policy_trap",
-      "topic_neg_03_hipaa_epic_ehr"
+      "topic_neg_03_hipaa_epic_ehr",
+      "topic_neg_07_snowflake_gaming_ads"
     ],
     "final_holdout": [
       "topic_t1_05_slalom_vision",
@@ -56,7 +69,7 @@
       "topic_t2_25_unify_reg_cloud",
       "topic_t3_15_ey_bcbs239_trap",
       "topic_t3_16_ibm_bcbs_uptime_trap",
-      "topic_t3_17_ibm_finops_trap",
+      "topic_t3_17_ey_ma_risk_consolidation_trap",
       "topic_t3_18_unify_bank_ai_gov_trap",
       "topic_t3_19_insurtech_gw_decouple_trap",
       "topic_t3_20_unify_ready_gates_trap",
@@ -81,6 +94,11 @@
       "q_t2_07",
       "q_t2_08",
       "q_t2_09",
+      "q_t2_26",
+      "q_t2_27",
+      "q_t2_28",
+      "q_t2_29",
+      "q_t2_30",
       "q_t3_01",
       "q_t3_02",
       "q_t3_03",
@@ -91,7 +109,8 @@
       "q_t3_08",
       "q_t3_09",
       "q_neg_01",
-      "q_neg_02"
+      "q_neg_02",
+      "q_neg_06"
     ],
     "calibration": [
       "q_t1_03a",
@@ -108,12 +127,18 @@
       "q_t2_15",
       "q_t2_16",
       "q_t2_17",
+      "q_t2_31",
+      "q_t2_32",
+      "q_t2_33",
+      "q_t2_34",
+      "q_t2_35",
       "q_t3_10",
       "q_t3_11",
       "q_t3_12",
       "q_t3_13",
       "q_t3_14",
-      "q_neg_03"
+      "q_neg_03",
+      "q_neg_07"
     ],
     "final_holdout": [
       "q_t1_05a",
@@ -138,9 +163,9 @@
     ]
   },
   "summary": {
-    "total_queries": 65,
-    "dev_queries": 26,
-    "calibration_queries": 20,
+    "total_queries": 77,
+    "dev_queries": 32,
+    "calibration_queries": 26,
     "final_holdout_queries": 19
   }
 }

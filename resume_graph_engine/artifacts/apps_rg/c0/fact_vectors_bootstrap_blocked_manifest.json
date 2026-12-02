@@ -3,7 +3,7 @@
   "plan": "apps-rg-e2e-gap-remediation-7e2d9c",
   "generated_at_utc": "2026-09-15T02:53:08.938326+00:00",
   "source": "candidate_fact_ledger + base_resume_employment_bullets (tracked first-principles sources); generated output is never a live fact source",
-  "chroma_path": "/Users/amitayer/Git/agents/resume_graph_engine/data/cache/chromadb",
+  "chroma_path": "<REPO_ROOT>/resume_graph_engine/data/cache/chromadb",
   "dry_run": false,
   "ledger_version_hash": "8e29ef54c1c13a5d4e773ba5e2d575da",
   "locked_deterministic_lanes": [],
@@ -23,7 +23,7 @@
     "headline"
   ],
   "missing_required_lane_targets": [],
-  "ledger_path": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/fact_inventory/master_candidate_skills_fact_ledger_20260518T1100Z.json",
+  "ledger_path": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/fact_inventory/master_candidate_skills_fact_ledger_20260518T1100Z.json",
   "total_ledger_facts": 55,
   "eligible_atoms": 48,
   "skipped_count": 29,
@@ -160,7 +160,7 @@
     "executive_summary": 48,
     "headline": 48
   },
-  "base_resume_path": "/Users/amitayer/Git/agents/resume_graph_engine/src/apps_rg/resume/base/amit_ayer_base_resume_v1.json",
+  "base_resume_path": "<REPO_ROOT>/resume_graph_engine/src/apps_rg/resume/base/amit_ayer_base_resume_v1.json",
   "base_resume_digest": "8f042fae144d0fb4dfb92ee27f37f9a25c147f04c455c1a232a12fcfa247c149",
   "base_resume_employment_atoms": 22,
   "base_resume_skipped": [],
@@ -186,17 +186,17 @@
   "sparse_sidecar_built": false,
   "hydration_env": {
     "schema_version": "apps_rg.fact_vector_hydration_env.v1",
-    "chroma_path": "/Users/amitayer/Git/agents/resume_graph_engine/data/cache/chromadb",
+    "chroma_path": "<REPO_ROOT>/resume_graph_engine/data/cache/chromadb",
     "embedding_enabled": true,
     "embedding_model_id": "BAAI/bge-m3",
-    "embedding_model_path": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/models/BAAI/bge-m3",
+    "embedding_model_path": "<REPO_ROOT>/resume_graph_engine/artifacts/models/BAAI/bge-m3",
     "embedding_model_source": "pre_provisioned",
     "device": "cpu",
     "allow_cpu": false,
     "applied_env": {
       "EMBEDDING_ENABLED": "true",
       "APPS_RG_EMBEDDING_ENABLED": "true",
-      "APPS_RG_EMBEDDING_MODEL_PATH": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/models/BAAI/bge-m3"
+      "APPS_RG_EMBEDDING_MODEL_PATH": "<REPO_ROOT>/resume_graph_engine/artifacts/models/BAAI/bge-m3"
     }
   },
   "hydration_runtime": {
@@ -220,7 +220,7 @@
     "require_cuda": true,
     "torch_cuda_available": false,
     "cuda_device_name": "",
-    "embedding_model_path": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/models/BAAI/bge-m3",
+    "embedding_model_path": "<REPO_ROOT>/resume_graph_engine/artifacts/models/BAAI/bge-m3",
     "embedding_model_path_present": true,
     "offline_model_required": true,
     "hf_hub_offline": true,
@@ -253,7 +253,7 @@
         "sparse_sidecar_missing",
         "section_sufficiency_failed"
       ],
-      "repo_root": "/Users/amitayer/Git/agents/resume_graph_engine",
+      "repo_root": "<REPO_ROOT>/resume_graph_engine",
       "target_context": {
         "phase": "bootstrap_hydration_fallback",
         "block_stage": "hydration_runtime"
@@ -269,16 +269,16 @@
       "collection": {
         "available": false,
         "error": "fact_vectors_collection_missing",
-        "path": "/Users/amitayer/Git/agents/resume_graph_engine/data/cache/chromadb/chroma.sqlite3"
+        "path": "<REPO_ROOT>/resume_graph_engine/data/cache/chromadb/chroma.sqlite3"
       },
       "sparse_sidecar": {
-        "path": "/Users/amitayer/Git/agents/resume_graph_engine/data/cache/sparse/fact_vectors.db",
+        "path": "<REPO_ROOT>/resume_graph_engine/data/cache/sparse/fact_vectors.db",
         "available": false,
         "doc_count": 0,
         "error": "sparse_sidecar_missing"
       },
       "bootstrap_manifest": {
-        "path": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/c0/fact_vectors_bootstrap_manifest.json",
+        "path": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/c0/fact_vectors_bootstrap_manifest.json",
         "present": true,
         "schema_version": "apps_rg.fact_vectors_bootstrap_manifest.v1",
         "generated_at_utc": "2026-08-11T01:44:51.777785+00:00",

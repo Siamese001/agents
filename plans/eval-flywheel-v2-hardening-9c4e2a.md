@@ -11,13 +11,13 @@
 
 ## Goal & Forensic Root-Cause Findings
 
-Auditing the live `agents` evaluation flywheel across [eval_flywheel.py](file:///Users/amitayer/Git/agents/agents/observability/eval_flywheel.py), [run_eval_flywheel_cycle.py](file:///Users/amitayer/Git/agents/tools/run_eval_flywheel_cycle.py), [online_eval_ledger.jsonl](file:///Users/amitayer/Git/agents/artifacts/learning/online_eval_ledger.jsonl), [remediation_queue.sqlite](file:///Users/amitayer/Git/agents/artifacts/learning/remediation_queue.sqlite), and [learning_ledger.sqlite](file:///Users/amitayer/Git/agents/artifacts/learning/learning_ledger.sqlite) revealed **five directly observed structural gaps** in the core platform flywheel loop (keeping Resume planted-defect traps separate in [rg-confidence-traps-blind-judges-e7b31a.md](file:///Users/amitayer/Git/agents/plans/rg-confidence-traps-blind-judges-e7b31a.md)):
+Auditing the live `agents` evaluation flywheel across [eval_flywheel.py](file://<REPO_ROOT>/agents/observability/eval_flywheel.py), [run_eval_flywheel_cycle.py](file://<REPO_ROOT>/tools/run_eval_flywheel_cycle.py), [online_eval_ledger.jsonl](file://<REPO_ROOT>/artifacts/learning/online_eval_ledger.jsonl), [remediation_queue.sqlite](file://<REPO_ROOT>/artifacts/learning/remediation_queue.sqlite), and [learning_ledger.sqlite](file://<REPO_ROOT>/artifacts/learning/learning_ledger.sqlite) revealed **five directly observed structural gaps** in the core platform flywheel loop (keeping Resume planted-defect traps separate in [rg-confidence-traps-blind-judges-e7b31a.md](file://<REPO_ROOT>/plans/rg-confidence-traps-blind-judges-e7b31a.md)):
 
-1. **Two Disconnected Flywheel Loops & Dead Outputs**: `EvalFlywheelEngine` ([eval_flywheel.py](file:///Users/amitayer/Git/agents/agents/observability/eval_flywheel.py)) updates `judge_calibration_history.json` on product runs (`11/24/2026`), whereas `run_eval_flywheel_cycle` ([run_eval_flywheel_cycle.py](file:///Users/amitayer/Git/agents/tools/run_eval_flywheel_cycle.py)) only runs manually (`last run 11/22/2026 01:42Z`). Furthermore, [harness_orchestrator.py](file:///Users/amitayer/Git/agents/apps_eval/harness_orchestrator.py) never appends to `longitudinal_eval_ledger.json`, and the 11 promoted real-failure cases in [golden_eval_cases.json](file:///Users/amitayer/Git/agents/artifacts/learning/golden_eval_cases.json) sit unexecuted during CI promotion checks.
-2. **Premature Engine-Wide Failure Resolution**: In [eval_flywheel.py](file:///Users/amitayer/Git/agents/agents/observability/eval_flywheel.py#L469-L479), any single passing product run (`score >= 0.80`, including an offline smoke run or an unrelated job description) marks **every** open failure signature in `feedback_learning.sqlite` and **every** `PENDING_REVIEW` triage packet for that `app_id` as `RESOLVED`.
-3. **Hollow Post-Run Trace Provenance & Standalone CLI Blind Spots**: All 24 rows in [online_eval_ledger.jsonl](file:///Users/amitayer/Git/agents/artifacts/learning/online_eval_ledger.jsonl) carry `"git_sha": "0000000000000000000000000000000000000000"`, `"latency_ms": 0.0`, and empty `x2_gates`, while standalone `python -m outreach_engine` ([parser_and_run.py](file:///Users/amitayer/Git/agents/outreach_engine/src/apps_lic/cli_subcommands/parser_and_run.py)) omits `emit_post_run_trace_safe` completely.
-4. **Hardcoded Calibration Stub & Missing Priors File**: [proposal_generator.py](file:///Users/amitayer/Git/agents/agents/learning/proposal_generator.py#L81-L90) routes every `TRACK_1_CALIBRATION` cluster to one hardcoded key (`v12_routing.classifier_surface_threshold`), [flywheel_hitl_dispatcher.py](file:///Users/amitayer/Git/agents/agents/learning/flywheel_hitl_dispatcher.py#L654-L657) uses a synthetic `40.0ms` heuristic shadow runner, and `config/prompt_governance/priors.yaml` does not exist on disk (`applied_changes: 0` in `learning_ledger.sqlite`).
-5. **Root Working-Tree Dirtiness Risk on Git-Tracked Tier A/B Commits**: [commit_engine.py](file:///Users/amitayer/Git/agents/agents/learning/commit_engine.py#L125-L129) writes directly to `repo_root / target_path`, which dirties the primary `main` working tree when mutating git-tracked files (`config/routing_calibration.yaml`, `apps_eval/suites/pinned_fix_regressions.json`, `config/prompt_governance/priors.yaml`) and conflicts with [git-worktree-governance.md](file:///Users/amitayer/Git/agents/.agents/rules/git-worktree-governance.md).
+1. **Two Disconnected Flywheel Loops & Dead Outputs**: `EvalFlywheelEngine` ([eval_flywheel.py](file://<REPO_ROOT>/agents/observability/eval_flywheel.py)) updates `judge_calibration_history.json` on product runs (`11/24/2026`), whereas `run_eval_flywheel_cycle` ([run_eval_flywheel_cycle.py](file://<REPO_ROOT>/tools/run_eval_flywheel_cycle.py)) only runs manually (`last run 11/22/2026 01:42Z`). Furthermore, [harness_orchestrator.py](file://<REPO_ROOT>/apps_eval/harness_orchestrator.py) never appends to `longitudinal_eval_ledger.json`, and the 11 promoted real-failure cases in [golden_eval_cases.json](file://<REPO_ROOT>/artifacts/learning/golden_eval_cases.json) sit unexecuted during CI promotion checks.
+2. **Premature Engine-Wide Failure Resolution**: In [eval_flywheel.py](file://<REPO_ROOT>/agents/observability/eval_flywheel.py#L469-L479), any single passing product run (`score >= 0.80`, including an offline smoke run or an unrelated job description) marks **every** open failure signature in `feedback_learning.sqlite` and **every** `PENDING_REVIEW` triage packet for that `app_id` as `RESOLVED`.
+3. **Hollow Post-Run Trace Provenance & Standalone CLI Blind Spots**: All 24 rows in [online_eval_ledger.jsonl](file://<REPO_ROOT>/artifacts/learning/online_eval_ledger.jsonl) carry `"git_sha": "0000000000000000000000000000000000000000"`, `"latency_ms": 0.0`, and empty `x2_gates`, while standalone `python -m outreach_engine` ([parser_and_run.py](file://<REPO_ROOT>/outreach_engine/src/apps_lic/cli_subcommands/parser_and_run.py)) omits `emit_post_run_trace_safe` completely.
+4. **Hardcoded Calibration Stub & Missing Priors File**: [proposal_generator.py](file://<REPO_ROOT>/agents/learning/proposal_generator.py#L81-L90) routes every `TRACK_1_CALIBRATION` cluster to one hardcoded key (`v12_routing.classifier_surface_threshold`), [flywheel_hitl_dispatcher.py](file://<REPO_ROOT>/agents/learning/flywheel_hitl_dispatcher.py#L654-L657) uses a synthetic `40.0ms` heuristic shadow runner, and `config/prompt_governance/priors.yaml` does not exist on disk (`applied_changes: 0` in `learning_ledger.sqlite`).
+5. **Root Working-Tree Dirtiness Risk on Git-Tracked Tier A/B Commits**: [commit_engine.py](file://<REPO_ROOT>/agents/learning/commit_engine.py#L125-L129) writes directly to `repo_root / target_path`, which dirties the primary `main` working tree when mutating git-tracked files (`config/routing_calibration.yaml`, `apps_eval/suites/pinned_fix_regressions.json`, `config/prompt_governance/priors.yaml`) and conflicts with [git-worktree-governance.md](file://<REPO_ROOT>/.agents/rules/git-worktree-governance.md).
 
 ```mermaid
 flowchart LR
@@ -43,7 +43,7 @@ flowchart LR
 ## Operator Decisions Locked In (`/grill-me` Alignment)
 
 > [!IMPORTANT]
-> 1. **Modular Core Scope**: Focus strictly on the core platform flywheel loop (`agents/observability/`, `agents/learning/`, `apps_eval/`, CLI trace seams, and `tools/`), keeping Resume planted-defect traps separate in [rg-confidence-traps-blind-judges-e7b31a.md](file:///Users/amitayer/Git/agents/plans/rg-confidence-traps-blind-judges-e7b31a.md).
+> 1. **Modular Core Scope**: Focus strictly on the core platform flywheel loop (`agents/observability/`, `agents/learning/`, `apps_eval/`, CLI trace seams, and `tools/`), keeping Resume planted-defect traps separate in [rg-confidence-traps-blind-judges-e7b31a.md](file://<REPO_ROOT>/plans/rg-confidence-traps-blind-judges-e7b31a.md).
 > 2. **Shadow-to-Blocking Golden Cases**: Run promoted `golden_eval_cases.json` items in non-blocking shadow mode while their linked finding is open, and flip them automatically to merge-blocking in `promotion_gate.py` once the linked finding reaches `VERIFIED`.
 > 3. **Worktree-Governed Tracked File Commits**: Land git-tracked Tier A and approved Tier B updates (`config/routing_calibration.yaml`, `config/prompt_governance/priors.yaml`, `apps_eval/suites/pinned_fix_regressions.json`) via an ephemeral isolated git worktree and `tools/pr_governance.py`, keeping primary `main` clean.
 > 4. **Fast Post-Run Auto-Sync (`$0.00`)**: Trigger the zero-API-cost grading, consolidation, golden-case promotion, and longitudinal sync automatically after every completed product run and eval harness run (`< 1s`, staging proposals without inline git mutations during product CLI runs).
@@ -238,8 +238,8 @@ Pin all new flywheel v2 invariants into the permanent `< 10s` diff-scoped eval s
 
 ### Automated Tests
 ```bash
-/Users/amitayer/Git/agents/.venv/bin/python tools/validate_implementation_plan.py plans/eval-flywheel-v2-hardening-9c4e2a.md
-/Users/amitayer/Git/agents/.venv/bin/python -m pytest \
+<REPO_ROOT>/.venv/bin/python tools/validate_implementation_plan.py plans/eval-flywheel-v2-hardening-9c4e2a.md
+<REPO_ROOT>/.venv/bin/python -m pytest \
   tests/unit/test_trace_provenance_and_scoped_resolution.py \
   tests/unit/test_unified_flywheel_sync_and_longitudinal_wiring.py \
   tests/unit/test_golden_shadow_to_blocking_and_graduation.py \
@@ -248,12 +248,12 @@ Pin all new flywheel v2 invariants into the permanent `< 10s` diff-scoped eval s
   tests/end_to_end/test_unified_eval_flywheel_v2_e2e.py \
   tests/end_to_end/test_flywheel_hitl_remediation_e2e.py \
   -v --timeout=120
-/Users/amitayer/Git/agents/.venv/bin/python tools/run_diff_scoped_eval_shield.py --all
-/Users/amitayer/Git/agents/.venv/bin/python tools/audit_multi_ssot_judge_gate_drift.py
-/Users/amitayer/Git/agents/.venv/bin/python tools/verify_commit.py
-/Users/amitayer/Git/agents/.venv/bin/python tools/verify_main_readiness.py
+<REPO_ROOT>/.venv/bin/python tools/run_diff_scoped_eval_shield.py --all
+<REPO_ROOT>/.venv/bin/python tools/audit_multi_ssot_judge_gate_drift.py
+<REPO_ROOT>/.venv/bin/python tools/verify_commit.py
+<REPO_ROOT>/.venv/bin/python tools/verify_main_readiness.py
 ```
 
 ### Manual Verification
 1. Inspect `artifacts/learning/flywheel_cycle_receipt.json` and `artifacts/learning/longitudinal_eval_ledger.json` after a sandbox cycle (`tools/run_eval_flywheel_cycle.py --sandbox`) to verify populated longitudinal entries, real git SHAs, and cluster-routed proposals.
-2. Confirm `git status --porcelain` in `/Users/amitayer/Git/agents` remains empty before and after promotion.
+2. Confirm `git status --porcelain` in `<REPO_ROOT>` remains empty before and after promotion.

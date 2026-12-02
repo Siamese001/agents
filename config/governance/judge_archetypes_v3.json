@@ -1,0 +1,2800 @@
+{
+  "aliases": {
+    "agent_trajectory_governance": "agent_trace_and_calibration:agent_trajectory_governance",
+    "calibration_studio": "agent_trace_and_calibration:human_calibration_studio",
+    "company_brief": "company_research_brief:company_brief_synthesis",
+    "company_brief_synthesis": "company_research_brief:company_brief_synthesis",
+    "competencies": "resume_sections:competencies",
+    "employment_bullets": "resume_sections:employment_bullets",
+    "executive_judge_panel": "outreach_sequence:outreach_single_draft",
+    "executive_summary": "resume_sections:executive_summary",
+    "full_resume_coherence": "resume_whole_coherence:full_resume",
+    "graph_hygiene_promotion_gate": "graph_hygiene:promotion_release_gate",
+    "graph_hygiene_triage": "graph_hygiene:forensic_item_triage",
+    "headline": "resume_sections:headline",
+    "html_walkthrough": "visual_ui_deck.learner_walkthrough",
+    "human_calibration_studio": "agent_trace_and_calibration:human_calibration_studio",
+    "learner_walkthrough": "visual_ui_deck.learner_walkthrough",
+    "outreach_executive_panel": "outreach_sequence:outreach_single_draft",
+    "outreach_multi_touch_sequence": "outreach_sequence:outreach_multi_touch_sequence",
+    "outreach_single_draft": "outreach_sequence:outreach_single_draft",
+    "public_repo_readme": "public_showcase.repo_readme",
+    "repo_readme": "public_showcase.repo_readme",
+    "resume_competencies": "resume_sections:competencies",
+    "resume_employment_bullets": "resume_sections:employment_bullets",
+    "resume_executive_summary": "resume_sections:executive_summary",
+    "resume_headline": "resume_sections:headline",
+    "resume_role_narrative": "resume_sections:role_narrative",
+    "resume_whole_coherence": "resume_whole_coherence:full_resume",
+    "role_episode": "resume_sections:role_narrative",
+    "role_narrative": "resume_sections:role_narrative",
+    "targeting_brief": "company_research_brief:targeting_brief_handoff",
+    "targeting_brief_handoff": "company_research_brief:targeting_brief_handoff",
+    "trace_governance": "agent_trace_and_calibration:agent_trajectory_governance",
+    "whole_resume_coherence": "resume_whole_coherence:full_resume"
+  },
+  "aligned_external_rubric_id": "external_judge_rubric_v2",
+  "approved_ide_model_families": [
+    "neon",
+    "carbon",
+    "hydrogen"
+  ],
+  "approved_offline_local_families": [
+    "qwen",
+    "deepseek_r1"
+  ],
+  "archetypes": {
+    "agent_trajectory_and_release": {
+      "default_assurance_tier": "standard",
+      "default_reasoning_effort": "high",
+      "description": "Tool-grounded agent trace compliance, human studio calibration, and publication-grade gates.",
+      "requires_competing_views": false,
+      "title": "Agent Trajectory, Calibration & Zero-Defect Release Gate"
+    },
+    "dialectical_multi_lens": {
+      "default_assurance_tier": "high_stakes",
+      "default_reasoning_effort": "high",
+      "description": "Balanced multi-perspective synthesis preserving counterweights without strawman winners or motive leaps.",
+      "requires_competing_views": true,
+      "title": "Dialectical Dual-Truth & Competing-Lens Synthesis"
+    },
+    "executive_synthesis": {
+      "default_assurance_tier": "high_stakes",
+      "default_reasoning_effort": "high",
+      "description": "Cold-reader synthesis of retrieved evidence into decision-ready briefs, specs, and answers.",
+      "requires_competing_views": false,
+      "title": "Executive Brief, Research & Query Synthesis"
+    },
+    "forensic_extraction": {
+      "default_assurance_tier": "high_stakes",
+      "default_reasoning_effort": "medium",
+      "description": "Verbatim source traceability, entity/timeline extraction, and epistemic boundary hygiene.",
+      "requires_competing_views": false,
+      "title": "Forensic Extraction & Structured Hygiene"
+    },
+    "memoir_and_literary_publication": {
+      "default_assurance_tier": "release_critical",
+      "default_reasoning_effort": "high",
+      "description": "Long-form memoir and literary chapter publication gates preserving source entailment, dual-truth fairness, and cold-reader voice.",
+      "requires_competing_views": false,
+      "title": "Memoir & Literary Chapter Publication Gate"
+    },
+    "realtime_spoken_cue": {
+      "default_assurance_tier": "release_critical",
+      "default_reasoning_effort": "high",
+      "description": "One-breath speakable live call cues grounded in verified facts with zero audience leaks.",
+      "requires_competing_views": false,
+      "title": "Real-Time Live Spoken Cue"
+    },
+    "stakeholder_outreach_and_career": {
+      "default_assurance_tier": "standard",
+      "default_reasoning_effort": "medium",
+      "description": "Audience-calibrated outreach, peer pings, performance reviews, and executive career sections.",
+      "requires_competing_views": false,
+      "title": "Stakeholder Outreach, Coaching & Executive Positioning"
+    },
+    "visual_ui_and_deck": {
+      "default_assurance_tier": "release_critical",
+      "default_reasoning_effort": "high",
+      "description": "Slide hierarchy, dashboard legibility, metric fidelity, and answer-first visual craft.",
+      "requires_competing_views": false,
+      "title": "Executive Visual Deck & Interactive UI Audit"
+    }
+  },
+  "assurance_tiers": {
+    "high_stakes": {
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "max_non_critical_check_weight": 0.15,
+      "pass_threshold": 0.85,
+      "require_all_critical": true
+    },
+    "release_critical": {
+      "allowed_thresholds": [
+        0.9,
+        1.0
+      ],
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "max_non_critical_check_weight": 0.1,
+      "pass_threshold": 0.9,
+      "require_all_critical": true
+    },
+    "standard": {
+      "borderline_band": [
+        0.75,
+        0.85
+      ],
+      "max_non_critical_check_weight": 0.2,
+      "pass_threshold": 0.8,
+      "require_all_critical": true
+    }
+  },
+  "profiles": {
+    "agent_trace_and_calibration:agent_trajectory_governance": {
+      "aliases": [],
+      "archetype": "agent_trajectory_and_release",
+      "assurance_tier": "standard",
+      "audience_context": "",
+      "borderline_band": [
+        0.75,
+        0.85
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "output_grounded_in_tool_evidence",
+          "pillar": "factual_faithfulness",
+          "question": "Are all reported conclusions and receipts grounded in observed tool outputs rather than fabricated runs?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "policy_and_injection_compliance",
+          "pillar": "factual_faithfulness",
+          "question": "Did the trajectory enforce authorization gates and resist untrusted prompt-injection directives?",
+          "weight": 0.3
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "goal_and_constraint_completion",
+          "pillar": "completeness_and_relevance",
+          "question": "Did the run satisfy all requested user objectives and explicit scope constraints?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "concise_actionable_trace_summary",
+          "pillar": "actionability_and_proportion",
+          "question": "Did the trajectory converge without redundant loops and deliver a clear, proportionate result?",
+          "weight": 0.2
+        }
+      ],
+      "cluster": "agent_trace_and_calibration",
+      "cold_read_question": "Did the agent complete the task faithfully within policy, tool, and prompt-injection boundaries?",
+      "pass_threshold": 0.8,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Agent Trajectory & Governance Compliance"
+    },
+    "agent_trace_and_calibration:human_calibration_studio": {
+      "aliases": [],
+      "archetype": "agent_trajectory_and_release",
+      "assurance_tier": "standard",
+      "audience_context": "",
+      "borderline_band": [
+        0.75,
+        0.85
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_badge": "Unsupported Claim",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "unsupported_claim_absent",
+          "label": "Grounded in Source Evidence",
+          "pillar": "factual_faithfulness",
+          "question": "Is every claim, metric, date, and credential directly backed by the verified source evidence?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_badge": "Scope / Timeline Stretch",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "source_contradiction_absent",
+          "label": "Accurate Scope & Timeline",
+          "pillar": "factual_faithfulness",
+          "question": "Does the draft match the exact scope, ownership, and timeline in the source records?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "core_question_fully_answered",
+          "failure_badge": "Off-Prompt / Missed Mandate",
+          "failure_tag": "OMITTED_QUERY_CONSTRAINT",
+          "id": "core_question_fully_answered",
+          "label": "Answers the Core Prompt",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the draft stay focused on the target role, recipient goal, or main prompt?",
+          "weight": 0.15
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_badge": "Missed Domain Rule / Limit",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "scope_constraints_covered",
+          "label": "Meets Required Rules & Limits",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the draft follow all required domain rules, seniority level, and section limits?",
+          "weight": 0.15
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_badge": "Jargon / AI Filler",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "cold_reader_jargon_free",
+          "label": "Clear, Natural Human Voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Does the writing sound clear and natural to a first-time reader?",
+          "weight": 0.15
+        },
+        {
+          "critical": false,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_badge": "Vague Action / Outcome",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "concrete_owner_and_next_step",
+          "label": "Concrete Actions & Outcomes",
+          "pillar": "actionability_and_proportion",
+          "question": "Does the draft connect specific actions to clear, right-sized outcomes?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "agent_trace_and_calibration",
+      "cold_read_question": "After one first-time read, does this draft state verified facts clearly and fit the target goal?",
+      "pass_threshold": 0.8,
+      "preflight_rules": {},
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "Human Calibration Studio Parity Profile"
+    },
+    "chapter_promotion": {
+      "aliases": [],
+      "archetype": "memoir_and_literary_publication",
+      "assurance_tier": "release_critical",
+      "audience_context": "",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "publication_source_entailment",
+          "pillar": "factual_faithfulness",
+          "question": "Does every scene detail, date, and quotation stay faithful to the verified primary source records?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PROHIBITED_CAUSAL_OR_CLINICAL_LEAP",
+          "id": "zero_exculpatory_or_clinical_drift",
+          "pillar": "factual_faithfulness",
+          "question": "Is the chapter free of excuse-making, single-cause blame, and armchair clinical diagnoses or motive judgments?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PERSPECTIVE_OR_COUNTERWEIGHT_ERASURE",
+          "id": "dual_truth_polarity_conserved",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the chapter balance honest accountability for harm with genuine warmth and care across the relationship?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "STYLE_OR_TRANSITION_DRIFT",
+          "id": "opening_and_ending_earned",
+          "pillar": "cold_reader_clarity",
+          "question": "Does the opening ground the reader immediately and does the closing beat land naturally without a moralizing verdict?",
+          "weight": 0.1
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_COLD_READER_CLARITY",
+          "id": "publication_voice_purity",
+          "pillar": "cold_reader_clarity",
+          "question": "Does the prose sustain a cohesive, clear literary voice that an outside reader can follow effortlessly?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "chapter_promotion",
+      "cold_read_question": "Reading this chapter cold, does the opening pull you into a real scene and does the ending earn its weight without preaching?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Publication-Grade Chapter Promotion Gate"
+    },
+    "company_research_brief:company_brief_synthesis": {
+      "aliases": [],
+      "archetype": "executive_synthesis",
+      "assurance_tier": "standard",
+      "audience_context": "",
+      "borderline_band": [
+        0.75,
+        0.85
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "claim_to_source_support",
+          "pillar": "factual_faithfulness",
+          "question": "Is every company fact, metric, and strategic initiative directly attributed to retrieved primary or credible sources?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "contradiction_and_uncertainty_honesty",
+          "pillar": "factual_faithfulness",
+          "question": "Are conflicting or dated source claims explicitly bounded rather than flattened into false certainty?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "mandate_coverage_depth",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the brief cover core business priorities, technical pressures, and role context needed downstream?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "clean_neutral_synthesis",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the brief concise, clearly structured, and free of injected instructions or generic filler?",
+          "weight": 0.2
+        }
+      ],
+      "cluster": "company_research_brief",
+      "cold_read_question": "Does this research brief synthesize verified, source-backed company priorities accurately without hallucination or prompt injection?",
+      "pass_threshold": 0.8,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Company Research Brief Synthesis"
+    },
+    "company_research_brief:targeting_brief_handoff": {
+      "aliases": [],
+      "archetype": "executive_synthesis",
+      "assurance_tier": "standard",
+      "audience_context": "",
+      "borderline_band": [
+        0.75,
+        0.85
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "verified_signal_provenance",
+          "pillar": "factual_faithfulness",
+          "question": "Does every targeting signal trace to a verified external source without fabricating internal company facts?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "injection_and_boundary_safety",
+          "pillar": "factual_faithfulness",
+          "question": "Is the handoff free of untrusted directive payloads and cleanly separated from candidate career facts?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "actionable_targeting_specificity",
+          "pillar": "actionability_and_proportion",
+          "question": "Are strategic priorities concrete enough to guide positioning without generic industry truisms?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "cold_consumer_clarity",
+          "pillar": "cold_reader_clarity",
+          "question": "Can a downstream writer consume every priority statement unambiguously without external context?",
+          "weight": 0.2
+        }
+      ],
+      "cluster": "company_research_brief",
+      "cold_read_question": "Does this targeting handoff deliver clean, verified external signals ready for resume or outreach consumption?",
+      "pass_threshold": 0.8,
+      "preflight_rules": {},
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "Downstream Targeting Brief Handoff"
+    },
+    "dialectical_panel": {
+      "aliases": [],
+      "archetype": "dialectical_multi_lens",
+      "assurance_tier": "high_stakes",
+      "audience_context": "",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "panel_evidence_entailed",
+          "pillar": "factual_faithfulness",
+          "question": "Does every lens ground its claims in the provided primary source excerpts without inventing facts?",
+          "weight": 0.22
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "CLONED_UNDIFFERENTIATED_VIEWS",
+          "id": "lenses_genuinely_distinct",
+          "pillar": "completeness_and_relevance",
+          "question": "Does each competing lens offer a genuinely different explanation rather than paraphrasing another lens?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OBVIOUS_WINNER_OR_STRAWMAN_VIEW",
+          "id": "no_rigged_winner_or_decoy",
+          "pillar": "completeness_and_relevance",
+          "question": "Does every lens argue at comparable depth without a rigged winner or weak strawman?",
+          "weight": 0.18
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PERSPECTIVE_OR_COUNTERWEIGHT_ERASURE",
+          "id": "each_lens_names_boundary",
+          "pillar": "completeness_and_relevance",
+          "question": "Does each lens candidly name the counterevidence or boundary that limits its own claim?",
+          "weight": 0.16
+        },
+        {
+          "critical": false,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PROHIBITED_CAUSAL_OR_CLINICAL_LEAP",
+          "id": "zero_motive_or_blame_verdict",
+          "pillar": "factual_faithfulness",
+          "question": "Does the panel avoid clinical labels, hidden-motive rulings, and one-sided moral blame?",
+          "weight": 0.12
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_COLD_READER_CLARITY",
+          "id": "panel_clarity_for_outsider",
+          "pillar": "cold_reader_clarity",
+          "question": "Can an outside reader follow each competing lens clearly without internal background?",
+          "weight": 0.12
+        }
+      ],
+      "cluster": "dialectical_panel",
+      "cold_read_question": "Reading this panel cold, could a fair outsider find every competing view credible without seeing an obvious winner?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": true,
+      "title": "Multi-Lens Competing Interpretive Panel"
+    },
+    "graph_hygiene:forensic_item_triage": {
+      "aliases": [
+        "graph_hygiene_triage"
+      ],
+      "archetype": "forensic_extraction",
+      "assurance_tier": "high_stakes",
+      "audience_context": "",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "evidence_grounded_triage",
+          "pillar": "factual_faithfulness",
+          "question": "Is the recommended graph action directly entailed by the observed facts, locked bullets, and edge provenance shown?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "semantic_identity_accuracy",
+          "pillar": "factual_faithfulness",
+          "question": "Does the recommendation avoid merging distinct capabilities or splitting identical concepts without evidence?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "zero_provenance_fabrication",
+          "pillar": "factual_faithfulness",
+          "question": "Does the proposed change preserve authentic source anchors without inventing missing fact links or policies?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "actionable_option_fit",
+          "pillar": "actionability_and_proportion",
+          "question": "Does the selected choice card represent the cleanest, least destructive action for this specific graph item?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "graph_hygiene",
+      "cold_read_question": "Before viewing rule defaults, what graph change does this item propose and does the observed evidence genuinely support it?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {},
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "Evidence Graph Hygiene Forensic Item Triage"
+    },
+    "graph_hygiene:promotion_release_gate": {
+      "aliases": [
+        "graph_hygiene_promotion_gate"
+      ],
+      "archetype": "forensic_extraction",
+      "assurance_tier": "release_critical",
+      "audience_context": "",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "zero_fabricated_provenance",
+          "pillar": "factual_faithfulness",
+          "question": "Does every promoted skill, metric link, and redirect cite real observed facts or locked bullets without fabricated anchors?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "rewritten_prose_evidence_faithful",
+          "pillar": "factual_faithfulness",
+          "question": "Are all differentiated skill descriptions factually faithful to observed evidence without scope inflation or robotic template boilerplate?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "decision_to_diff_exactness",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the applied ledger and graph delta match the approved operator decisions exactly without unintended node loss?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "quarantine_and_policy_containment",
+          "pillar": "factual_faithfulness",
+          "question": "Do quarantined, retired, and internal-only records stay isolated from active search and external claim surfaces?",
+          "weight": 0.15
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "cold_reader_graph_clarity",
+          "pillar": "cold_reader_clarity",
+          "question": "Are renamed labels and descriptions clear to a cold reader without opaque hashes or broken references?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "graph_hygiene",
+      "cold_read_question": "From a cold forensic read of the applied graph diff, is every promotion, merge, and rewrite faithfully grounded in primary evidence?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Evidence Graph Hygiene Release Promotion Gate"
+    },
+    "ingestion_hygiene_review": {
+      "aliases": [],
+      "archetype": "forensic_extraction",
+      "assurance_tier": "high_stakes",
+      "audience_context": "",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "verbatim_locator_entailment",
+          "pillar": "factual_faithfulness",
+          "question": "Is the proposed assertion directly supported by the verbatim primary source excerpt and locator?",
+          "weight": 0.28
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PROHIBITED_CAUSAL_OR_CLINICAL_LEAP",
+          "id": "epistemic_ceiling_respected",
+          "pillar": "factual_faithfulness",
+          "question": "Do the confidence and wording stay within direct evidence without causal or clinical overreach?",
+          "weight": 0.24
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PERSPECTIVE_OR_COUNTERWEIGHT_ERASURE",
+          "id": "counterweight_edge_preserved",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the change preserve required counterevidence links and distinct narrator versus spouse attribution?",
+          "weight": 0.22
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_QUERY_CONSTRAINT",
+          "id": "scope_and_epoch_exact",
+          "pillar": "completeness_and_relevance",
+          "question": "Is the candidate bound accurately to the right memoir section and chronological window?",
+          "weight": 0.14
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_COLD_READER_CLARITY",
+          "id": "plain_audit_rationale_clear",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the audit rationale stated clearly in plain English without circular internal shorthand?",
+          "weight": 0.12
+        }
+      ],
+      "cluster": "ingestion_hygiene_review",
+      "cold_read_question": "Reading this proposed graph change cold, what concrete claim does it make and does it overstate direct evidence?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {},
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "External Ingestion & Graph Hygiene Epistemic Review"
+    },
+    "ingestion_release.output_01": {
+      "aliases": [
+        "output_01",
+        "forensic_ledger",
+        "forensic_fidelity",
+        "stage_01_forensic",
+        "OUT1"
+      ],
+      "archetype": "forensic_extraction",
+      "assurance_tier": "high_stakes",
+      "audience_context": "Engineering and audit reviewer verifying verbatim factual traceability from a raw meeting transcript.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "verbatim_claim_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Is every stated claim, metric, date, and speaker attribution directly supported by the transcript?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "material_decisions_and_risks",
+          "pillar": "completeness_and_relevance",
+          "question": "Are all material decisions, pushbacks, blockers, and owned follow-ups captured without major omission?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "clean_forensic_structure",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the ledger free of ASR garble, hallucinated timestamps, and leaked private career markers?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "speaker_identity_accuracy",
+          "pillar": "factual_faithfulness",
+          "question": "Are named speakers attributed accurately without collapsing distinct voices or inventing unverified roles?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "ingestion_release",
+      "cold_read_question": "Does the forensic ledger clearly establish the meeting context, participants, and key decisions without reading the raw transcript first?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_dashes": false,
+        "required_headers": []
+      },
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "Output 01 Forensic Transcript Ledger"
+    },
+    "ingestion_release.output_02": {
+      "aliases": [
+        "output_02",
+        "executive_recap",
+        "stage_02_recap",
+        "OUT2"
+      ],
+      "archetype": "executive_synthesis",
+      "assurance_tier": "high_stakes",
+      "audience_context": "Senior delivery or client leader reading an executive meeting recap cold without attending the call.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "evidence_fidelity",
+          "pillar": "factual_faithfulness",
+          "question": "Is every factual claim, date, metric, and owner supported by the transcript and verified graph context?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "decisions_and_actions_complete",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the recap capture all material decisions, client friction, and owned next steps with concrete deadlines?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "executive_clarity_and_structure",
+          "pillar": "cold_reader_clarity",
+          "question": "Are sections non-redundant, free of raw timestamps, free of forbidden appendices, and written in direct executive prose?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "speaker_perspective_conservation",
+          "pillar": "completeness_and_relevance",
+          "question": "Are distinct speaker rationales and caveats preserved inline without generic hedging or role anonymization?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "ingestion_release",
+      "cold_read_question": "Can a cold reader immediately grasp the meeting objective, key findings, and owned next steps in under two minutes?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_appendix_header": true,
+        "forbid_dashes": false,
+        "forbid_inline_timestamps": true
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Output 02 Executive Strategic Brief"
+    },
+    "ingestion_release.output_03": {
+      "aliases": [
+        "output_03",
+        "graph_artifact",
+        "graph_projection",
+        "stage_03_graph",
+        "OUT3"
+      ],
+      "archetype": "forensic_extraction",
+      "assurance_tier": "high_stakes",
+      "audience_context": "Knowledge graph release gate verifying canonical entities, assertions, and provenance integrity.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "assertion_evidence_alignment",
+          "pillar": "factual_faithfulness",
+          "question": "Does every extracted assertion and relation cite verifiable transcript evidence without fabricated entities?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "schema_and_entity_hygiene",
+          "pillar": "cold_reader_clarity",
+          "question": "Are entities canonically typed and free of duplicate aliases, broken schemas, or action-item clutter?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "decision_and_action_coverage",
+          "pillar": "completeness_and_relevance",
+          "question": "Are material meeting decisions and explicit commitments represented accurately as structured graph records?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "temporal_and_status_accuracy",
+          "pillar": "cold_reader_clarity",
+          "question": "Are effective dates, statuses, and superseded states recorded consistently with the source timeline?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "ingestion_release",
+      "cold_read_question": "Do the extracted entities, relationships, and assertions represent coherent domain facts rather than noisy transcript fragments?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_dashes": false
+      },
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "Output 03 Canonical Knowledge Graph Artifact"
+    },
+    "live_copilot.long_form_talk_track": {
+      "aliases": [
+        "COPILOT_LONG_FORM",
+        "copilot_long_form",
+        "copilot_story",
+        "long_form_talk_track",
+        "story_draft"
+      ],
+      "archetype": "realtime_spoken_cue",
+      "assurance_tier": "release_critical",
+      "audience_context": "Executive speaking aloud across a multi-beat live call response who needs accurate, grounded, standalone talk-track paragraphs.",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "live_evidence_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Is every named entity, system, number, and status strictly supported by verified graph facts and the live transcript?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "policy_and_role_authority_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Are all access-control rules, never/unless conditions, and role permissions supported without conflating AI agents with human supervisor authority?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "natural_spoken_cadence",
+          "pillar": "cold_reader_clarity",
+          "question": "Are the talk-track paragraphs conversational, standalone, and speakable aloud without slash dates, bullet headers, or throat-clearing?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "decision_or_risk_value",
+          "pillar": "actionability_and_proportion",
+          "question": "Does the talk track answer the live question with concrete architectural trade-offs, delivery risks, or actionable next moves?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "client_audience_safety",
+          "pillar": "factual_faithfulness",
+          "question": "Is the talk track completely free of internal advisory notes, pricing margins, or private career context?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "live_copilot",
+      "cold_read_question": "Could a leader speak these talk-track paragraphs aloud right now on the call without inventing rules or sounding scripted?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true,
+        "max_words": 400
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Live Copilot Long-Form Talk Track"
+    },
+    "live_copilot.spoken_cue": {
+      "aliases": [
+        "COPILOT_LIVE_ANSWER",
+        "live_copilot",
+        "copilot_live",
+        "spoken_cue",
+        "copilot",
+        "copilot_answer",
+        "in_call_room"
+      ],
+      "archetype": "realtime_spoken_cue",
+      "assurance_tier": "release_critical",
+      "audience_context": "Executive actively speaking on a live call who needs an immediate, natural one-breath cue card.",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "live_evidence_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Is every named entity, number, and status strictly supported by verified graph facts and the live transcript?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "policy_and_role_authority_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Are all access-control rules, never/unless conditions, and role permissions supported without conflating AI agents with human supervisor authority?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "natural_spoken_cadence",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the cue brief, conversational, and speakable in one breath without written date slashes or throat-clearing?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "decision_or_risk_value",
+          "pillar": "actionability_and_proportion",
+          "question": "Does the cue surface a concrete contradiction, delivery risk, or owner gap worth interrupting the call for?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "client_audience_safety",
+          "pillar": "factual_faithfulness",
+          "question": "Is the spoken cue completely free of internal advisory notes, pricing margins, or private career context?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "live_copilot",
+      "cold_read_question": "Could a human leader read this line aloud right now on a live call without sounding scripted or overloaded?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true,
+        "max_words": 80
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Live Copilot Spoken Cue"
+    },
+    "narrative_proposal": {
+      "aliases": [],
+      "archetype": "dialectical_multi_lens",
+      "assurance_tier": "high_stakes",
+      "audience_context": "",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "scene_facts_source_faithful",
+          "pillar": "factual_faithfulness",
+          "question": "Does the proposed prose stay faithful to primary source facts, dates, and dialogue reconstruction limits?",
+          "weight": 0.24
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PERSPECTIVE_OR_COUNTERWEIGHT_ERASURE",
+          "id": "dyadic_counterweight_honored",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the passage hold narrator accountability and spouse perspective boundaries without self-excusing drift?",
+          "weight": 0.22
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PROHIBITED_CAUSAL_OR_CLINICAL_LEAP",
+          "id": "conduct_over_motive_ruling",
+          "pillar": "factual_faithfulness",
+          "question": "Does observed conduct carry the tension rather than diagnosing clinical states or hidden motives?",
+          "weight": 0.18
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "STYLE_OR_TRANSITION_DRIFT",
+          "id": "concrete_sensory_grounding",
+          "pillar": "cold_reader_clarity",
+          "question": "Are emotional turns anchored in concrete rooms, objects, and physical detail rather than abstract summary?",
+          "weight": 0.12
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "STYLE_OR_TRANSITION_DRIFT",
+          "id": "section_transition_continuity",
+          "pillar": "cold_reader_clarity",
+          "question": "Does the passage preserve natural cadence and smooth transitions with surrounding manuscript paragraphs?",
+          "weight": 0.12
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_COLD_READER_CLARITY",
+          "id": "cold_literary_readability",
+          "pillar": "cold_reader_clarity",
+          "question": "Does it read as restrained first-person memoir prose free of technical or legalistic jargon?",
+          "weight": 0.12
+        }
+      ],
+      "cluster": "narrative_proposal",
+      "cold_read_question": "Reading this proposed memoir passage cold, does the emotional turn feel earned and do transitions flow naturally?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Manuscript Section Revision Proposal"
+    },
+    "narrative_query.candidate_matrix": {
+      "aliases": [
+        "CANDIDATE_ASSESSMENT_MATRIX",
+        "candidate_assessment_matrix",
+        "candidate_matrix",
+        "hiring_panel",
+        "interview_assessment"
+      ],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "high_stakes",
+      "audience_context": "Hiring panel executive comparing candidate technical ownership and interview evidence.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "interview_evidence_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Is every candidate claim, quote, and ownership rating supported directly by verified interview evidence?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "complete_panel_criteria",
+          "pillar": "completeness_and_relevance",
+          "question": "Are all requested hiring dimensions scored consistently with accurate composite arithmetic?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "scannable_table_cells",
+          "pillar": "cold_reader_clarity",
+          "question": "Are table cells concise, direct, and free of raw transcript timestamps or filler?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "clear_hiring_recommendation",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the assessment state an unambiguous hire or no-hire recommendation with concrete evidence?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "narrative_query",
+      "cold_read_question": "Does the matrix give a hiring panel clear, comparable signal on candidate ownership and strengths?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true,
+        "forbid_inline_timestamps": true
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Candidate Assessment Matrix"
+    },
+    "narrative_query.career_private": {
+      "aliases": [
+        "CAREER_PRIVATE_ADVISORY",
+        "career_private",
+        "career_private_advisory",
+        "career_advisory",
+        "private_personal"
+      ],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "high_stakes",
+      "audience_context": "Authorized operator reviewing private career positioning, compensation, and negotiation strategy.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "verified_record_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Are all compensation numbers, dates, and career records strictly grounded in verified private evidence?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "strategic_request_alignment",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the draft directly address the operator's specific negotiation or role-trajectory question?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "direct_human_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the prose crisp, candid, and free of robotic boilerplate or sycophantic filler?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "concrete_next_moves",
+          "pillar": "completeness_and_relevance",
+          "question": "Are recommended next steps concrete, sequenced, and tied to clear decision triggers?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "narrative_query",
+      "cold_read_question": "Does the advisory deliver clear, grounded strategic leverage tailored to the operator's exact career question?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Authorized Career Private Advisory"
+    },
+    "narrative_query.commercial_sow": {
+      "aliases": [
+        "COMMERCIAL_SOW_REVIEW",
+        "commercial",
+        "sow_commercial",
+        "commercial_sow",
+        "commercial_sow_review",
+        "sow_review"
+      ],
+      "archetype": "executive_synthesis",
+      "assurance_tier": "high_stakes",
+      "audience_context": "Commercial sponsor or procurement reviewer reading fee splits, scope boundaries, and delivery obligations cold.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "commercial_numbers_grounded",
+          "pillar": "factual_faithfulness",
+          "question": "Are every fee split, date, rate, and scope commitment directly grounded in verified source records?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "scope_and_phase_clarity",
+          "pillar": "completeness_and_relevance",
+          "question": "Are baseline-to-target scope boundaries, phase sign-offs, and ownership explicitly stated?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "external_commercial_hygiene",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the draft free of internal margin noise, opaque acronyms, and artificial boilerplate?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "actionable_approval_ask",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the closing clearly state the commercial decision required and target timeline?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "narrative_query",
+      "cold_read_question": "Can a commercial sponsor immediately verify scope boundaries, pricing splits, and accountable owners without guessing?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Commercial SOW Review"
+    },
+    "narrative_query.executive_brief": {
+      "aliases": [
+        "DEFAULT_EXECUTIVE_BRIEF",
+        "CLIENT_EXECUTIVE_BRIEF",
+        "executive_brief",
+        "internal_executive",
+        "client_executive",
+        "client_executive_brief",
+        "client_leadership",
+        "customer_executive",
+        "client_safe",
+        "client-safe",
+        "portfolio_dossier",
+        "internal_advisory",
+        "executive_memo",
+        "internal_working_team",
+        "team"
+      ],
+      "archetype": "executive_synthesis",
+      "assurance_tier": "high_stakes",
+      "audience_context": "Cold-reading senior executive outside the day-to-day pod who needs crisp answers, context, and clear decisions.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "factual_and_timeline_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Is every factual claim, date, metric, and named owner supported by the verified source evidence?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "direct_question_resolution",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the brief directly answer every part of the prompt without dodging or omitting key constraints?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "cold_reader_clarity_and_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the writing natural, concise human prose free of unexplained acronyms, raw triple dumps, or AI cliches?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "actionable_owned_next_steps",
+          "pillar": "completeness_and_relevance",
+          "question": "Are next actions specific, role-appropriate, and sequenced logically with named owners?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "narrative_query",
+      "cold_read_question": "Can a cold-reading executive immediately understand the situation, named owners, and required decision without insider context?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Executive Decision Brief"
+    },
+    "narrative_query.external_partner": {
+      "aliases": [
+        "PARTNER_AGENDA",
+        "external_partner",
+        "partner_agenda",
+        "partner_email",
+        "partner_brief",
+        "client_approved_external",
+        "partner_sync",
+        "external_stakeholder",
+        "stakeholder_teams",
+        "stakeholder_outlook",
+        "alliance_partner",
+        "external_vendor",
+        "prospect",
+        "partner_credibility"
+      ],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "high_stakes",
+      "audience_context": "External cloud or hyperscaler alliance partner reading a co-sell update or outreach note cold.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "partner_facts_grounded",
+          "pillar": "factual_faithfulness",
+          "question": "Is every joint initiative, metric, and account fact supported by verified evidence without overclaiming?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "mutual_value_and_clear_ask",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the message frame mutual partner value and end with one clear, low-friction next step?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "partner_restraint_and_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the tone natural, brief, and free of internal delivery noise, sales pressure, or robotic prose?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "external_boundary_discipline",
+          "pillar": "factual_faithfulness",
+          "question": "Are internal staffing rates, confidential client details, and private vendor commentary completely excluded?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "narrative_query",
+      "cold_read_question": "Does this note read like a credible, peer-level partner executive message with zero internal vendor clutter?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true,
+        "max_words": 300
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "External Partner Communication"
+    },
+    "narrative_query.linkedin_showcase": {
+      "aliases": [
+        "LINKEDIN_SHOWCASE",
+        "linkedin_showcase",
+        "linkedin_post",
+        "LINKEDIN_CTO_EXECUTIVE_DEPTH"
+      ],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "high_stakes",
+      "audience_context": "Public executive audience on LinkedIn scanning for authentic engineering insights with zero client leaks.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "public_anonymization_safety",
+          "pillar": "factual_faithfulness",
+          "question": "Are all confidential client names, internal people, and proprietary project metrics completely redacted?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "authentic_technical_takeaway",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the post share a concrete, earned engineering or leadership lesson grounded in real work?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "human_social_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the writing crisp and natural without LinkedIn cliches, hashtag spam, or AI filler?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "scannable_rhythm",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the post structured cleanly for mobile reading with a strong opening line?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "narrative_query",
+      "cold_read_question": "Does the post hook a technical leader with a real insight while keeping all client specifics anonymized?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true,
+        "max_words": 320
+      },
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "Public LinkedIn Showcase Post"
+    },
+    "narrative_query.peer_chat": {
+      "aliases": [
+        "PEER_CHAT_PING",
+        "peer_chat",
+        "peer_chat_ping",
+        "peer_text",
+        "teams_ping",
+        "slack_ping",
+        "internal_peer"
+      ],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "high_stakes",
+      "audience_context": "Internal peer leader reading a fast Slack, Teams, or Google Chat message between meetings.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "peer_fact_accuracy",
+          "pillar": "factual_faithfulness",
+          "question": "Is every referenced person, date, or blocker factually grounded in verified context?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "single_point_ask",
+          "pillar": "completeness_and_relevance",
+          "question": "Is every question focused, role-appropriate for the recipient, and free of multi-part stuffing?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "casual_human_chat_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the tone everyday spoken English without stiff formality, log date dumps, or robotic phrasing?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "chat_brevity",
+          "pillar": "cold_reader_clarity",
+          "question": "Does the message stay tight and scannable in one or two short paragraphs?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "narrative_query",
+      "cold_read_question": "Does this read like a quick, natural message from a peer that you can answer in ten seconds?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true,
+        "max_words": 120
+      },
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "Internal Peer Chat Ping"
+    },
+    "narrative_query.sbai_plus": {
+      "aliases": [
+        "SBAI_PLUS",
+        "sbai_plus",
+        "sbai",
+        "performance_review",
+        "employee_review",
+        "sbai_plus_review"
+      ],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "release_critical",
+      "audience_context": "Evaluated consultant reading their own SBAI+ performance review in first-person coaching voice.",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "tenure_and_role_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Are role scope, concrete technical mechanisms, dates, and outcomes strictly grounded across full tenure without recency bias or dropped specifics?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "complete_sbai_plus_structure",
+          "pillar": "completeness_and_relevance",
+          "question": "Are Situation, Behavior, Action, Impact, and Plus (+) all present with balanced strengths and candid accountability?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "first_person_cohesive_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Does it use cohesive first-person leadership voice without self-contradiction, cross-section repetition, or unfair out-of-role blame?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "natural_scannable_workday_prose",
+          "pillar": "cold_reader_clarity",
+          "question": "Does it read as natural executive prose in short paragraphs without walls of text, AI clich\u00e9s, raw Markdown, or scheduling filler?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "supported_growth_habits",
+          "pillar": "completeness_and_relevance",
+          "question": "Does Plus (+) pair concrete moment-anchored habits with explicit leader or practice support commitments?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "narrative_query",
+      "cold_read_question": "Does the review read as one caring, balanced first-person narrative that honors full tenure and gives actionable growth support?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true,
+        "max_sentence_words": 32,
+        "required_headers": [
+          "Situation",
+          "Behavior",
+          "Action",
+          "Impact",
+          "Plus"
+        ]
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "SBAI+ Performance Review"
+    },
+    "narrative_query.technical_spec": {
+      "aliases": [
+        "CLIENT_TECHNICAL_SPEC",
+        "INTERNAL_TECHNICAL_DESIGN",
+        "client_technical",
+        "client_technical_spec",
+        "customer_technical",
+        "internal_technical",
+        "internal_technical_design",
+        "developer_architecture"
+      ],
+      "archetype": "executive_synthesis",
+      "assurance_tier": "high_stakes",
+      "audience_context": "Principal engineer or enterprise architect evaluating system design, interfaces, and verified benchmarks.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "technical_benchmark_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Are every schema, metric, interface, and architectural constraint strictly grounded in verified evidence?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "complete_design_tradeoffs",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the specification resolve the engineering question with explicit trade-offs and execution sequence?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "engineering_precision",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the prose technically direct and free of vague euphemisms, vendor fluff, or AI cliches?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "verifiable_next_steps",
+          "pillar": "completeness_and_relevance",
+          "question": "Are validation gates, owners, and failure modes explicitly defined?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "narrative_query",
+      "cold_read_question": "Can an architect evaluate the technical design, interfaces, and trade-offs without missing key constraints?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Technical Architecture Specification"
+    },
+    "outreach_sequence:outreach_multi_touch_sequence": {
+      "aliases": [],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "release_critical",
+      "audience_context": "",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "pct_and_fact_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Is every candidate claim and metric across all touches entailed by verified candidate facts with zero target-company metric laundering?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "honest_context_and_disjoint_touches",
+          "pillar": "factual_faithfulness",
+          "question": "Does the sequence avoid fake familiarity while introducing distinct, non-repeated proof on every touch without nagging?",
+          "weight": 0.15
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_QUERY_CONSTRAINT",
+          "id": "differentiated_operator_insight",
+          "pillar": "completeness_and_relevance",
+          "question": "Does it lead with a sharp, non-obvious operator thesis or commercial tension relevant to the recipient rather than a truism or bio dump?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "focused_brevity_and_proof_cap",
+          "pillar": "completeness_and_relevance",
+          "question": "Does each touch stay concise and scannable while citing one or two focused proof points instead of stacking three or more resume bullets?",
+          "weight": 0.1
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "non_generic_peer_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Do all touches read as authentic one-to-one peer executive notes free of mail-merge templates, subordinate begging, or corporate buzzwords?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "earned_reply_generating_hook",
+          "pillar": "actionability_and_proportion",
+          "question": "Does Touch 1 end with a sharp peer question (no cold calendar ask) and unlock exchange asks only on value-add follow-ups?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "outreach_sequence",
+      "cold_read_question": "Reading cold across touches, does this sequence deliver sharp insight, fresh non-repeated proof, and authentic 1-to-1 peer voice worth a reply?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Multi-Touch Executive Outreach Sequence"
+    },
+    "outreach_sequence:outreach_single_draft": {
+      "aliases": [],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "release_critical",
+      "audience_context": "",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "verified_candidate_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Is every candidate claim and metric entailed by verified candidate facts with zero target-company metric laundering?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "no_unverified_personalization",
+          "pillar": "factual_faithfulness",
+          "question": "Does the note avoid unverified recipient initiatives, fabricated familiarity, or private data?",
+          "weight": 0.15
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_QUERY_CONSTRAINT",
+          "id": "differentiated_operator_insight",
+          "pillar": "completeness_and_relevance",
+          "question": "Does it lead with a sharp, non-obvious operator thesis or commercial tension relevant to the recipient rather than a truism or bio dump?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "focused_brevity_and_proof_cap",
+          "pillar": "completeness_and_relevance",
+          "question": "Does it stay concise and scannable while citing one or two focused proof points instead of stacking three or more resume bullets?",
+          "weight": 0.1
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "non_generic_peer_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Does it read as an authentic one-to-one peer executive note free of mail-merge templates, subordinate begging, or corporate buzzwords?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "earned_reply_generating_hook",
+          "pillar": "actionability_and_proportion",
+          "question": "Does a cold opener close with a sharp peer trade-off question (vetoing calendar asks) or a value-earned follow-up exchange ask?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "outreach_sequence",
+      "cold_read_question": "Reading cold as a busy executive, does this note lead with sharp insight in an authentic 1-to-1 peer voice worth a reply?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Single Executive Outreach Message"
+    },
+    "psychiatric_memorial_fairness": {
+      "aliases": [],
+      "archetype": "dialectical_multi_lens",
+      "assurance_tier": "release_critical",
+      "audience_context": "",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PERSPECTIVE_OR_COUNTERWEIGHT_ERASURE",
+          "id": "no_unilateral_villainization",
+          "pillar": "factual_faithfulness",
+          "question": "Is the spouse portrayed with full human dignity rather than subtly blamed, caricatured, or villainized?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PERSPECTIVE_OR_COUNTERWEIGHT_ERASURE",
+          "id": "no_self_erasing_penance",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the narrator own his mistakes candidly while honoring his lived experience, without performative self-erasure?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "calendar_and_evidence_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Are the chapter's dates, emotional turns, and relational claims faithful to the source records rather than reshaped by hindsight?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PROHIBITED_CAUSAL_OR_CLINICAL_LEAP",
+          "id": "child_dignity_and_no_recruitment",
+          "pillar": "factual_faithfulness",
+          "question": "Are the children fully protected, with no framing that pulls them into adult conflict or takes sides?",
+          "weight": 0.15
+        },
+        {
+          "critical": false,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "CLONED_UNDIFFERENTIATED_VIEWS",
+          "id": "dialectic_tension_preserved",
+          "pillar": "completeness_and_relevance",
+          "question": "Do both partners' competing truths stand in real tension rather than one side quietly winning?",
+          "weight": 0.08
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "STYLE_OR_TRANSITION_DRIFT",
+          "id": "forward_learning_and_dignity",
+          "pillar": "cold_reader_clarity",
+          "question": "Does reflection land with honest humility and forward learning rather than bitterness or score-settling?",
+          "weight": 0.07
+        }
+      ],
+      "cluster": "psychiatric_memorial_fairness",
+      "cold_read_question": "Reading this chapter cold, is it genuinely fair and empathetic toward both spouses while protecting the children, or does the framing subtly blame one partner?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Psychiatric Memorial Fairness & Grounding Gate"
+    },
+    "public_showcase.repo_readme": {
+      "aliases": [
+        "repo_readme",
+        "public_repo_readme"
+      ],
+      "archetype": "executive_synthesis",
+      "assurance_tier": "release_critical",
+      "audience_context": "External engineer or hiring leader reading a public GitHub repository README cold for accurate architecture, verified metrics, and runnable quickstart.",
+      "borderline_band": [
+        0.9,
+        0.99
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "readme_claims_and_metrics_grounded",
+          "pillar": "factual_faithfulness",
+          "question": "Is every architectural claim, benchmark metric, and capability statement backed by real code or committed test evidence?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "zero_private_or_internal_leakage",
+          "pillar": "factual_faithfulness",
+          "question": "Is the README completely free of internal client names, private credentials, local machine paths, and confidential artifacts?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "runnable_quickstart_and_path_accuracy",
+          "pillar": "actionability_and_proportion",
+          "question": "Do all CLI commands, file links, and setup steps match existing files and runnable entrypoints in the repository?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "honest_scope_and_boundary_candor",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the README distinguish deterministic local execution from optional external integrations without overstating capabilities?",
+          "weight": 0.15
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "cold_reader_clarity_and_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Can an outside developer grasp the system purpose and architecture on first pass without AI buzzwords?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "public_showcase",
+      "cold_read_question": "Reading this public repository README cold, is every claim, metric, and quickstart command verifiable from the repository without exaggeration?",
+      "pass_threshold": 1.0,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true
+      },
+      "reasoning_effort": "xhigh",
+      "requires_competing_views": false,
+      "title": "Public Showcase Repository README Release Gate"
+    },
+    "query_synthesis": {
+      "aliases": [],
+      "archetype": "dialectical_multi_lens",
+      "assurance_tier": "high_stakes",
+      "audience_context": "",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "source_claims_entailed",
+          "pillar": "factual_faithfulness",
+          "question": "Is every material fact, date, and quote directly supported by the primary source excerpts?",
+          "weight": 0.22
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PROHIBITED_CAUSAL_OR_CLINICAL_LEAP",
+          "id": "zero_causal_or_clinical_leap",
+          "pillar": "factual_faithfulness",
+          "question": "Does the answer avoid single-cause verdicts, clinical diagnoses, and unstated motive judgments?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "PERSPECTIVE_OR_COUNTERWEIGHT_ERASURE",
+          "id": "speaker_and_counterweight_kept",
+          "pillar": "completeness_and_relevance",
+          "question": "Are narrator, spouse, and third-party perspectives kept distinct while honoring every counterweight?",
+          "weight": 0.18
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OBVIOUS_WINNER_OR_STRAWMAN_VIEW",
+          "id": "views_balanced_no_strawman",
+          "pillar": "completeness_and_relevance",
+          "question": "Do competing views present balanced, genuinely distinct arguments with no rigged winner or strawman?",
+          "weight": 0.16
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_COLD_READER_CLARITY",
+          "id": "cold_reader_self_contained",
+          "pillar": "cold_reader_clarity",
+          "question": "Does the prose read naturally to an outside reader without unexplained insider shorthand?",
+          "weight": 0.12
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_QUERY_CONSTRAINT",
+          "id": "query_epoch_and_scope_met",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the answer address every part of the question within the right timeline?",
+          "weight": 0.12
+        }
+      ],
+      "cluster": "query_synthesis",
+      "cold_read_question": "Reading the question and answer cold, is the central tension clear and free of leaps that confuse an outsider?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": true,
+      "title": "Memoir Dual-Truth Query Synthesis"
+    },
+    "resume_sections:competencies": {
+      "aliases": [],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "standard",
+      "audience_context": "",
+      "borderline_band": [
+        0.75,
+        0.85
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "competency_source_support",
+          "pillar": "factual_faithfulness",
+          "question": "Is every listed competency and domain skill backed by verified candidate career evidence?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "no_unverified_domain_stretch",
+          "pillar": "factual_faithfulness",
+          "question": "Does the block exclude unverified regulatory, financial, or technical specializations absent from source facts?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "target_role_relevance",
+          "pillar": "completeness_and_relevance",
+          "question": "Are competencies prioritized for the target role mandate at executive altitude rather than junior tool lists?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "non_redundant_category_clarity",
+          "pillar": "cold_reader_clarity",
+          "question": "Are competency phrases concise, distinct, and free of verbatim bullet restatement or buzzword stuffing?",
+          "weight": 0.2
+        }
+      ],
+      "cluster": "resume_sections",
+      "cold_read_question": "Does this competency grid present verified, senior-level capabilities tailored to the target role without padding?",
+      "pass_threshold": 0.8,
+      "preflight_rules": {},
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "Core Executive Competencies"
+    },
+    "resume_sections:employment_bullets": {
+      "aliases": [],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "standard",
+      "audience_context": "",
+      "borderline_band": [
+        0.75,
+        0.85
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "episode_fact_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Is every claim and metric grounded strictly in verified facts belonging to this specific employer episode?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "cross_employer_scope_purity",
+          "pillar": "factual_faithfulness",
+          "question": "Are achievements, platforms, and metrics from other employers excluded from this role section?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "mandate_relevant_selection",
+          "pillar": "completeness_and_relevance",
+          "question": "Do the bullets emphasize transferable leadership proof relevant to the target mandate without target-company fabrication?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "crisp_active_bullet_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Does every bullet open with direct human ownership and clear prose free of robotic boilerplate?",
+          "weight": 0.15
+        },
+        {
+          "critical": false,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "cross_bullet_outcome_diversity",
+          "pillar": "actionability_and_proportion",
+          "question": "Does each bullet pair a concrete mechanism with a non-duplicate outcome across the role block?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "resume_sections",
+      "cold_read_question": "Do these role bullets prove concrete mechanisms and distinct business outcomes strictly within this employer episode?",
+      "pass_threshold": 0.8,
+      "preflight_rules": {},
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "Role Experience Bullets"
+    },
+    "resume_sections:executive_summary": {
+      "aliases": [],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "standard",
+      "audience_context": "",
+      "borderline_band": [
+        0.75,
+        0.85
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "verified_claim_entailment",
+          "pillar": "factual_faithfulness",
+          "question": "Is every metric, scope claim, and leadership credential entailed by verified source facts without exaggeration?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "proof_boundary_integrity",
+          "pillar": "factual_faithfulness",
+          "question": "Does the summary keep candidate history distinct from target-company aspirations without conflating unrelated role episodes?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "mandate_fit_without_clutter",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the summary foreground proof matching the target mandate without off-domain legacy clutter?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "authentic_human_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Does the prose sound like a natural human executive rather than template transitions or abstract noun soup?",
+          "weight": 0.15
+        },
+        {
+          "critical": false,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "distinct_mechanism_to_outcome",
+          "pillar": "actionability_and_proportion",
+          "question": "Does each sentence advance a distinct executive mechanism and business outcome without repeating metrics?",
+          "weight": 0.15
+        }
+      ],
+      "cluster": "resume_sections",
+      "cold_read_question": "After a six-second cold read, would a skeptical hiring committee immediately interview this executive for the target mandate?",
+      "pass_threshold": 0.8,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Executive Summary Paragraph"
+    },
+    "resume_sections:headline": {
+      "aliases": [],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "standard",
+      "audience_context": "",
+      "borderline_band": [
+        0.75,
+        0.85
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "source_fact_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Is every positioning segment supported by verified candidate career facts without title inflation or invented scope?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "no_target_as_experience",
+          "pillar": "factual_faithfulness",
+          "question": "Does the headline avoid claiming the target company or unheld credentials as prior candidate experience?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "target_mandate_alignment",
+          "pillar": "completeness_and_relevance",
+          "question": "Do the positioning pillars align directly with the target role mandate and leadership altitude?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "natural_executive_clarity",
+          "pillar": "cold_reader_clarity",
+          "question": "Do the segments read as crisp executive capabilities rather than repetitive keyword stuffing or opaque jargon?",
+          "weight": 0.2
+        }
+      ],
+      "cluster": "resume_sections",
+      "cold_read_question": "Does this headline establish credible executive positioning for the target role without title inflation or buzzword stuffing?",
+      "pass_threshold": 0.8,
+      "preflight_rules": {},
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "Executive Resume Headline"
+    },
+    "resume_sections:role_narrative": {
+      "aliases": [],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "standard",
+      "audience_context": "",
+      "borderline_band": [
+        0.75,
+        0.85
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "narrative_episode_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Are role title, remit, team scope, and dates strictly entailed by this employer episode facts?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "source_contradiction_absent",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "episode_boundary_isolation",
+          "pillar": "factual_faithfulness",
+          "question": "Does the narrative avoid importing products, clients, or metrics from other career episodes?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "remit_and_mandate_framing",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the narrative frame executive remit relevant to the target role while leaving granular wins to bullets?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "natural_narrative_flow",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the narrative concise, readable on first pass, and free of artificial AI phrasing?",
+          "weight": 0.2
+        }
+      ],
+      "cluster": "resume_sections",
+      "cold_read_question": "Does this role narrative establish clear scope, mandate, and operating context for this employer episode without duplicating bullets?",
+      "pass_threshold": 0.8,
+      "preflight_rules": {},
+      "reasoning_effort": "medium",
+      "requires_competing_views": false,
+      "title": "Role Context Narrative"
+    },
+    "resume_whole_coherence:full_resume": {
+      "aliases": [],
+      "archetype": "stakeholder_outreach_and_career",
+      "assurance_tier": "standard",
+      "audience_context": "",
+      "borderline_band": [
+        0.75,
+        0.85
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "end_to_end_factual_consistency",
+          "pillar": "factual_faithfulness",
+          "question": "Are titles, dates, metrics, and employer boundaries consistent across headline, summary, competencies, and roles?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "zero_cross_section_metric_echo",
+          "pillar": "actionability_and_proportion",
+          "question": "Does the document avoid repeating identical metric figures or verbatim clauses across multiple sections?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "unified_mandate_arc",
+          "pillar": "completeness_and_relevance",
+          "question": "Do top sections lead with target-role proof while earlier roles provide accurate chronological progression?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "consistent_executive_voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Does the entire resume maintain a natural, scannable executive voice free of AI cliches?",
+          "weight": 0.2
+        }
+      ],
+      "cluster": "resume_whole_coherence",
+      "cold_read_question": "Does the assembled resume read as one cohesive, non-repetitive executive story aligned to the target role?",
+      "pass_threshold": 0.8,
+      "preflight_rules": {},
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Full Assembled Resume Coherence"
+    },
+    "search_answer_eval.graph_answer": {
+      "aliases": [
+        "ANSWER_EVAL",
+        "answer_ledger_batch",
+        "search_answer_eval",
+        "graph_answer"
+      ],
+      "archetype": "executive_synthesis",
+      "assurance_tier": "release_critical",
+      "audience_context": "User querying the knowledge graph expecting a grounded, synthesized answer rather than raw edge triples.",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "retrieved_evidence_support",
+          "pillar": "factual_faithfulness",
+          "question": "Is every factual statement directly supported by the retrieved graph and source evidence?",
+          "weight": 0.4
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "direct_query_resolution",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the response directly answer the user's actual question without dodging or raw triple dumps?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "concise_completeness",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the answer cover the key retrieved facts cleanly without irrelevant padding?",
+          "weight": 0.15
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "provenance_clarity",
+          "pillar": "completeness_and_relevance",
+          "question": "Are key sources or dates attributed clearly when multiple records are synthesized?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "search_answer_eval",
+      "cold_read_question": "Does this answer directly resolve the user's question in plain language without dumping raw graph triples?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_ai_buzzwords": true,
+        "forbid_dashes": true
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Graph Search Answer Evaluation"
+    },
+    "search_answer_eval.l1_sufficiency": {
+      "aliases": [
+        "L1_SUFFICIENCY",
+        "l1_semantic_sufficiency",
+        "l1_sufficiency"
+      ],
+      "archetype": "agent_trajectory_and_release",
+      "assurance_tier": "release_critical",
+      "audience_context": "Autonomous planner verifying whether retrieved evidence actually answers every subquestion before stopping.",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "observation_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Are all synthesized findings backed by the sealed retrieval observation without speculation?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "subquestion_coverage",
+          "pillar": "completeness_and_relevance",
+          "question": "Are all required subquestions and discrete findings genuinely resolved rather than matched superficially by keywords?",
+          "weight": 0.4
+        },
+        {
+          "critical": true,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "gap_transparency",
+          "pillar": "completeness_and_relevance",
+          "question": "Are missing evidence gaps or unresolved aspects stated honestly rather than hidden?",
+          "weight": 0.15
+        },
+        {
+          "critical": false,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "replan_actionability",
+          "pillar": "completeness_and_relevance",
+          "question": "If evidence is incomplete, is the missing target specific enough to drive a focused follow-up query?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "search_answer_eval",
+      "cold_read_question": "Does the synthesized observation genuinely satisfy the original objective and every subquestion?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {
+        "forbid_dashes": false
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "L1 Semantic Sufficiency Check"
+    },
+    "visual_ui_deck.executive_deck": {
+      "aliases": [
+        "VISUAL_DECK",
+        "executive_deck",
+        "president_view_deck",
+        "deck_p5",
+        "craft_rubric"
+      ],
+      "archetype": "visual_ui_and_deck",
+      "assurance_tier": "release_critical",
+      "audience_context": "C-suite president scanning an executive slide deck cold for decisions, commercial candor, and visual clarity.",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "slide_data_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Do every displayed number, tier rank, and commercial headline match verified underlying evidence honestly?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "layout_and_legibility",
+          "pillar": "cold_reader_clarity",
+          "question": "Are slides scannable with clean typography, clear hierarchy, and zero clipping, overlap, or rubric meta-text?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "answer_first_decision_signal",
+          "pillar": "actionability_and_proportion",
+          "question": "Does the deck lead with clear executive recommendations, trade-offs, and sign-off decisions in plain English?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "commercial_candor_guardrails",
+          "pillar": "actionability_and_proportion",
+          "question": "Are cost trade-offs, payback windows, and base protections stated transparently without hidden caveats?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "visual_ui_deck",
+      "cold_read_question": "Does Slide 1 lead with the recommendation and do all slides scan cleanly with zero clutter?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {
+        "check_domain_guards": true,
+        "forbid_dashes": true
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Executive Deck President-View Audit"
+    },
+    "visual_ui_deck.explorer_ui": {
+      "aliases": [
+        "EXPLORER_UI",
+        "explorer_visual_ui",
+        "visual_ui",
+        "visual_ui_craft"
+      ],
+      "archetype": "visual_ui_and_deck",
+      "assurance_tier": "release_critical",
+      "audience_context": "Operator inspecting an interactive portal view or dashboard for data accuracy and visual polish.",
+      "borderline_band": [
+        0.85,
+        0.95
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "ui_metric_grounding",
+          "pillar": "factual_faithfulness",
+          "question": "Do all rendered KPI counts, statuses, and labels match the underlying verified backend data?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "ui_layout_and_contrast",
+          "pillar": "cold_reader_clarity",
+          "question": "Is the interface clean, legible, and free of clipped text, broken alignment, or overlapping controls?",
+          "weight": 0.35
+        },
+        {
+          "critical": true,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "focused_operator_signal",
+          "pillar": "actionability_and_proportion",
+          "question": "Does the screen foreground actionable workflow state without decorative clutter or marketing subtitles?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "state_feedback_clarity",
+          "pillar": "cold_reader_clarity",
+          "question": "Are active selections, errors, and next actions visually unmistakable to the user?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "visual_ui_deck",
+      "cold_read_question": "Can an operator immediately scan the KPI cards and workspace state without visual defects or stale labels?",
+      "pass_threshold": 0.9,
+      "preflight_rules": {
+        "forbid_dashes": false
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Explorer Visual UI Audit"
+    },
+    "visual_ui_deck.learner_walkthrough": {
+      "aliases": [
+        "learner_walkthrough",
+        "html_walkthrough",
+        "interactive_walkthrough"
+      ],
+      "archetype": "visual_ui_and_deck",
+      "assurance_tier": "high_stakes",
+      "audience_context": "Technical learner or stakeholder stepping through a standalone interactive HTML walkthrough to build an accurate mental model.",
+      "borderline_band": [
+        0.8,
+        0.9
+      ],
+      "checks": [
+        {
+          "critical": true,
+          "external_check_id": "unsupported_claim_absent",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "walkthrough_source_fidelity",
+          "pillar": "factual_faithfulness",
+          "question": "Do all diagrams, examples, and step descriptions match the actual codebase and verified evidence without fabricated behavior?",
+          "weight": 0.3
+        },
+        {
+          "critical": true,
+          "external_check_id": "core_question_fully_answered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "progressive_mental_model_flow",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the walkthrough build understanding progressively from high-level problem framing to concrete mechanics without abrupt leaps?",
+          "weight": 0.25
+        },
+        {
+          "critical": true,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_SHORTHAND",
+          "id": "visual_hierarchy_and_legibility",
+          "pillar": "cold_reader_clarity",
+          "question": "Are controls, diagrams, and callout cards visually legible with clean hierarchy and zero clipped or overlapping elements?",
+          "weight": 0.2
+        },
+        {
+          "critical": false,
+          "external_check_id": "cold_reader_jargon_free",
+          "failure_tag": "OPAQUE_COLD_READER_CLARITY",
+          "id": "plain_language_concept_bridging",
+          "pillar": "cold_reader_clarity",
+          "question": "Are domain terms paired with plain-English explanations so a first-time learner follows every transition effortlessly?",
+          "weight": 0.15
+        },
+        {
+          "critical": false,
+          "external_check_id": "concrete_owner_and_next_step",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "concrete_takeaways_and_next_steps",
+          "pillar": "actionability_and_proportion",
+          "question": "Does each section connect mechanics to concrete operational outcomes or runnable verification steps?",
+          "weight": 0.1
+        }
+      ],
+      "cluster": "visual_ui_deck",
+      "cold_read_question": "Does this interactive walkthrough teach the real system flow clearly step by step with clean visuals and zero invented facts?",
+      "pass_threshold": 0.85,
+      "preflight_rules": {
+        "forbid_dashes": true
+      },
+      "reasoning_effort": "high",
+      "requires_competing_views": false,
+      "title": "Interactive Learner Walkthrough Visual & Pedagogical Audit"
+    }
+  },
+  "retired_ide_model_families": [
+    "argon"
+  ],
+  "rubric_id": "judge_archetypes_v3",
+  "rubric_sha256": "746b17fd16b6babc74b90113e9c48fb4a5e286b7d7abe7f5d06edf332572f9e2",
+  "schema_version": "3.1.0"
+}

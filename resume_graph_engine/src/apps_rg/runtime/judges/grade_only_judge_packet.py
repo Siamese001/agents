@@ -235,8 +235,6 @@ def render_judge_prompt_from_packet(packet: dict[str, Any]) -> str:
             "CANDIDATE_OUTPUT:\n" + json.dumps(candidate, ensure_ascii=False, indent=2),
             "ALLOWED_FACT_PACKET:\n"
             + json.dumps(packet.get("allowed_fact_packet"), ensure_ascii=False, indent=2),
-            "CLAIM_LEDGER:\n"
-            + json.dumps(packet.get("claim_ledger") or [], separators=(",", ":")),
             "TARGETING_CONTEXT (not proof):\n"
             + json.dumps(packet.get("targeting_context") or {}, ensure_ascii=False, indent=2),
             "PROOF_BOUNDARY:\n"

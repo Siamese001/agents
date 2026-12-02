@@ -10,5 +10,5 @@ Anthropic’s focus on safe, reliable, interpretable, and steerable AI strongly 
 
 Best regards,  
 Amit Ayer  
-+1-917-239-3830 | amitayer1@gmail.com  
++1-917-239-3830 | Siamese001@users.noreply.github.com  
 linkedin.com/in/amitayer1

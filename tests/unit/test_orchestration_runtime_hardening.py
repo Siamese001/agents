@@ -32,20 +32,6 @@ from agents.orchestration import (
     WorkflowStatus,
     WorkflowStep,
 )
-from agents.orchestration.services import PipelineCoordinator
-from agents.orchestration.services.artifact_assembly import ArtifactAssembler, AssemblyRequest
-from agents.orchestration.services.evaluation import (
-    EvaluationRequest,
-    EvaluationResult,
-    EvaluationService,
-)
-from agents.orchestration.services.pipeline_coordinator import PipelineExecutionRequest
-from agents.orchestration.services.release_policy import ReleaseDecision, ReleasePolicy
-from agents.orchestration.services.section_generation import (
-    SectionGenerationRequest,
-    SectionGenerationResult,
-    SectionGenerationService,
-)
 
 
 @dataclass
@@ -407,52 +393,6 @@ def test_terminal_statuses_immutability():
         for target in (WorkflowStatus.CREATED, WorkflowStatus.PLANNED, WorkflowStatus.RUNNING, WorkflowStatus.REVIEWING):
             with pytest.raises(InvalidStateTransitionError):
                 sm.transition_to(target)
-
-
-# =========================================================================
-# 6. PIPELINE COORDINATOR HARDENING TESTS
-# =========================================================================
-
-def test_pipeline_coordinator_release_rejection_sets_failed_phase():
-    """PipelineCoordinator must set state.phase to FAILED and is_successful=False
-    when release policy rejects release, avoiding false-success COMPLETED.
-    """
-    class RejectingReleasePolicy(ReleasePolicy):
-        def evaluate_release(self, state, evaluation_results=(), assembly_result=None):
-            return ReleaseDecision(
-                run_id=state.run_id,
-                is_releasable=False,
-                reasons=("Quality gate 11 failed",),
-                blocking_failures=("Blocking gate failure",),
-            )
-
-    coord = PipelineCoordinator(release_policy=RejectingReleasePolicy())
-    req = PipelineExecutionRequest(
-        run_id="run_pc_reject_001",
-        workflow_id="wf_pc_reject_001",
-        section_specs={"header": {"title": "Executive Summary"}},
-    )
-
-    result = coord.run(req)
-    assert result.is_successful is False
-    assert result.state.phase == RunPhase.FAILED
-    assert result.state.phase.is_terminal is True
-    assert "Blocking gate failure" in result.errors
-
-
-def test_pipeline_coordinator_empty_specs_fails_closed():
-    """PipelineCoordinator must fail-closed if empty section specs are passed."""
-    coord = PipelineCoordinator()
-    req = PipelineExecutionRequest(
-        run_id="run_pc_empty_001",
-        workflow_id="wf_pc_empty_001",
-        section_specs={},
-    )
-
-    result = coord.run(req)
-    assert result.is_successful is False
-    assert result.state.phase == RunPhase.FAILED
-    assert any("No section specifications" in e for e in result.errors)
 
 
 # =========================================================================

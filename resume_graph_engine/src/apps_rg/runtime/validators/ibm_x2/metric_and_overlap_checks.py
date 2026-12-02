@@ -41,6 +41,8 @@ def _ibm_metric_anchors_on_assigned_bullets(
                     plan_by_bid[str(k)] = v
     failures: list[str] = []
     for needles, root in IBM_METRIC_ANCHOR_RULES:
+        if plan_by_bid and root not in plan_by_bid:
+            continue
         bullet = by_id.get(root)
         if bullet is None:
             failures.append(f"missing_bullet:{root}")

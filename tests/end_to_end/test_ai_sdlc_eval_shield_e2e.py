@@ -100,6 +100,7 @@ def test_this_e2e_file_passes_unmocked_pin_gate_and_rejects_monkeypatch(tmp_path
 def test_unmocked_diff_scoped_eval_shield_all_domains_pass() -> None:
     report = run_eval_shield(REPO_ROOT, run_all=True)
     assert report["status"] == "PASS", f"Eval shield failed: {report}"
+    assert not report.get("slow_domains"), f"Slow domains exceeded SLA: {report}"
     assert set(report["domains_run"]) == {
         "resume_graph_engine",
         "outreach_engine",
@@ -107,3 +108,96 @@ def test_unmocked_diff_scoped_eval_shield_all_domains_pass() -> None:
         "agents_eval_flywheel",
         "governance_guards",
     }
+
+
+def test_colbert_cache_vectorized_parity_and_canonical_plan_immutability() -> None:
+    import json
+    import math
+    import sqlite3
+    import sys
+
+    rg_src = str((REPO_ROOT / "resume_graph_engine" / "src").resolve())
+    if rg_src not in sys.path:
+        sys.path.insert(0, rg_src)
+
+    from apps_rg.runtime.bge_multi_head import project_text_multi_head, quantize_colbert_vectors_int8
+    from apps_rg.runtime.c0.c03_resume_graph_contracts import finalize_canonical_section_plan
+    from apps_rg.runtime.quad_graph_retriever import PrePaddedColbertCache
+    from apps_rg.runtime.sections.graph_role_episode_selector import build_selected_graph_evidence_plan_for_section
+
+    doc_vecs = project_text_multi_head("Enterprise cloud and AI architecture modernization.", use_live_bge=False).colbert_vectors
+    q_vecs = project_text_multi_head("Enterprise AI architecture", use_live_bge=False).colbert_vectors
+    blob, scales = quantize_colbert_vectors_int8(doc_vecs)
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute(
+        "CREATE TABLE assertion_colbert_vectors "
+        "(assertion_id TEXT PRIMARY KEY, token_count INTEGER, dim INTEGER, scales_json TEXT, vectors_int8 BLOB)"
+    )
+    conn.execute(
+        "INSERT INTO assertion_colbert_vectors VALUES (?, ?, ?, ?, ?)",
+        ("unit-1", len(scales), len(doc_vecs[0]), json.dumps(scales), blob),
+    )
+    cache_np = PrePaddedColbertCache()
+    cache_np.ensure_loaded(conn)
+    np_scores = cache_np.score_admitted(q_vecs, ["unit-1"])
+
+    cache_py = PrePaddedColbertCache()
+    cache_py.ensure_loaded(conn)
+    decoded = cache_py._get_decoded("unit-1")
+    assert decoded is not None and len(decoded) == len(scales)
+    py_total = sum(
+        max(0.0, max((math.fsum(a * b for a, b in zip(qv, dv)) for dv in decoded), default=0.0))
+        for qv in q_vecs
+    )
+    py_score = round(py_total / len(q_vecs), 6)
+    assert np_scores == [("unit-1", py_score)] and py_score > 0.0
+
+    real_plan, _, _ = build_selected_graph_evidence_plan_for_section(
+        repo_root=REPO_ROOT / "resume_graph_engine",
+        section_id="slalom_bullets",
+        target_role="Head of Forward Deployed Engineering",
+        jd_text="Enterprise banking AI architecture",
+        briefing_text="",
+    )
+    before_digest = real_plan["plan_digest"]
+    before_id = real_plan["plan_id"]
+    sealed = finalize_canonical_section_plan(real_plan)
+    assert real_plan["plan_digest"] == before_digest
+    assert real_plan["plan_id"] == before_id
+    assert sealed["plan_digest"] == before_digest
+    assert sealed["plan_id"] == before_id
+    assert sealed is not real_plan
+    assert sealed["graph_candidate_decision_ledger"] is not real_plan["graph_candidate_decision_ledger"]
+
+
+def test_fact_anchor_cache_isolation_and_stable_edge_id_determinism() -> None:
+    import sys
+
+    rg_src = str((REPO_ROOT / "resume_graph_engine" / "src").resolve())
+    if rg_src not in sys.path:
+        sys.path.insert(0, rg_src)
+
+    from apps_rg.runtime.c0.allocation.contracts_and_validation import stable_edge_id
+    from apps_rg.runtime.c0.c0_fact_anchor import build_fact_anchor
+
+    row = {
+        "raw_chunk": (
+            "Architected and governed regulated enterprise AI platforms delivering 35% faster model release "
+            "cadence across global banking engineering and platform teams."
+        ),
+        "metric_text": "35% faster model release cadence",
+        "skill_label": "Agentic AI Governance",
+        "domain": "regulated_banking",
+        "root_id": "reb_test_cache_001",
+    }
+    first = build_fact_anchor(row)
+    first["numeric_tokens"].append("MUTATED_SENTINEL")
+    second = build_fact_anchor(row)
+    assert "MUTATED_SENTINEL" not in second["numeric_tokens"]
+    assert second["content_word_stems"] == first["content_word_stems"]
+    assert stable_edge_id("reb_a", "contains", "skill_b") != stable_edge_id("reb_a", "contains", "skill_c")
+    cached_edge = stable_edge_id("reb_a", "contains", "skill_b")
+    stable_edge_id.cache_clear()
+    uncached_edge = stable_edge_id("reb_a", "contains", "skill_b")
+    assert cached_edge == uncached_edge and cached_edge.startswith("edge:")

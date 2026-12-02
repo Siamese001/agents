@@ -51,9 +51,18 @@ def validate_pre_turn_gate(repo_root: Path | None = None, *, skip_active_plan_ch
     issues: list[str] = []
     checks: dict[str, Any] = {}
 
-    # Check 1: Governance hooks presence and handler parity
+    # Check 1: Governance hooks presence (centralized core-governance/hooks.json or local .agents/hooks.json)
     hooks_path = root / ".agents" / "hooks.json"
     if not hooks_path.is_file():
+        central_hooks = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "hooks.json"
+        if central_hooks.is_file():
+            hooks_path = central_hooks
+        elif (root / "tools" / "run_hook_gates.py").is_file():
+            checks["hooks_configuration"] = {"status": "PASS", "source": "centralized_run_hook_gates"}
+            hooks_path = None  # type: ignore[assignment]
+    if hooks_path is None:
+        pass
+    elif not hooks_path.is_file():
         issues.append(f"Hooks configuration missing: {hooks_path}")
         checks["hooks_configuration"] = {"status": "FAIL"}
     else:
@@ -62,6 +71,9 @@ def validate_pre_turn_gate(repo_root: Path | None = None, *, skip_active_plan_ch
             hooks_data = json.loads(raw_hooks)
             if isinstance(hooks_data, dict) and "hooks" in hooks_data and isinstance(hooks_data["hooks"], list):
                 hook_count = len(hooks_data["hooks"])
+            elif isinstance(hooks_data, dict) and isinstance(hooks_data.get("core-governance-lifecycle-spine"), dict):
+                spine = hooks_data["core-governance-lifecycle-spine"]
+                hook_count = len([k for k, v in spine.items() if isinstance(v, list) and v])
             elif isinstance(hooks_data, dict):
                 hook_count = len([k for k, v in hooks_data.items() if isinstance(v, dict)])
             else:

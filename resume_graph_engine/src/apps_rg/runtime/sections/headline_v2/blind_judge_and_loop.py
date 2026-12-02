@@ -37,7 +37,7 @@ def _call_headline_generate_section(payload: dict[str, Any], *, artifact_dir: Pa
     return (fn or generate_section)(payload, artifact_dir=artifact_dir, run_id=run_id)
 
 def retry_provider_for_parse(messages: list[dict[str, str]], provider_payload: dict[str, Any], raw_output: str, parse_error: str, *, artifact_dir: Path | None = None, run_id: str = "") -> tuple[str, dict[str, Any] | None, str]:
-    repair_msgs = [*messages, {"role": "assistant", "content": raw_output}, {"role": "user", "content": f"JSON INVALID: {parse_error}. Return one compact JSON object with headline_line (exact prefix SVP Engineering | ; 3 separators ' | '; 4 segments; 10-13 words total), selected_fact_plan, claim_ledger, jd_alignment (jd_used_as_proof=false, briefing_used_as_proof=false), gap_notes, change_log, and self_check."}]
+    repair_msgs = [*messages, {"role": "assistant", "content": raw_output}, {"role": "user", "content": f"JSON INVALID: {parse_error}. Return one compact JSON object with headline_line (capability-first value-proposition Segment 1 such as 'Enterprise AI Transformation Leader' — zero job titles like SVP/VP/CTO; 3 separators ' | '; 4 segments; 10-14 words total), selected_fact_plan, claim_ledger, jd_alignment (jd_used_as_proof=false, briefing_used_as_proof=false), gap_notes, change_log, and self_check."}]
     res = _call_headline_generate_section(tag_reasoning_lane({**provider_payload, "messages": repair_msgs, "max_tokens": HEADLINE_MAX_OUTPUT_TOKENS, "anthropic_workload_kind": "REPAIR"}, LANE_KEY), artifact_dir=artifact_dir, run_id=run_id)
     if res.runtime_generation_status != "REAL_LLM":
         return raw_output, None, parse_error
@@ -45,7 +45,7 @@ def retry_provider_for_parse(messages: list[dict[str, str]], provider_payload: d
     return res.raw_model_output, new_p, new_err
 
 def retry_headline_word_and_pipe(messages: list[dict[str, str]], provider_payload: dict[str, Any], raw_output: str, parsed: dict[str, Any], runtime_payload: dict[str, Any], allowed_fact_ids: set[str], reason: str, *, companion_nonempty: bool, employer_names_lower: list[str], artifact_dir: Path | None = None, run_id: str = "") -> tuple[str, dict[str, Any], dict[str, Any] | None]:
-    prompt = f"DETERMINISTIC_REVISION: {reason}. headline_line must start with an approved executive prefix (such as 'SVP Agentic Transformation | ', 'SVP Engineering | ', or matching the target role), contain exactly three ' | ' separators (four segments), be 10 to 13 total words (each X/Y/Z segment 3-4 words), each segment must include or terminate in an approved executive abstraction noun (Platform, Architecture, Systems, Governance, Ecosystem, Commercialization, Infrastructure, Controls), preserve >=2 positioning families, and contain no employer names, target company names, metrics, or first person."
+    prompt = f"DETERMINISTIC_REVISION: {reason}. headline_line must open with a capability-first executive value proposition in Segment 1 (such as 'Enterprise AI Transformation Leader | ', 'Regulated Agentic AI Architect | ', or 'Production AI Platform Leader | ' — NEVER an employer/inflated job title like SVP Engineering, Senior Vice President, VP, Chief AI Officer, or CTO), contain exactly three ' | ' separators (four segments, 2-5 words per segment), be 10 to 14 total words, each X/Y/Z segment must include or terminate in an approved executive abstraction noun (Platform, Architecture, Systems, Governance, Ecosystem, Commercialization, Infrastructure, Controls), preserve >=2 positioning families, and contain no employer names, target company names, metrics, or first person."
     res = _call_headline_generate_section(tag_reasoning_lane({**provider_payload, "messages": [*messages, {"role": "assistant", "content": _compact_headline_repair_anchor(parsed, fallback_raw=raw_output)}, {"role": "user", "content": prompt}], "max_tokens": HEADLINE_MAX_OUTPUT_TOKENS, "anthropic_workload_kind": "REPAIR"}, LANE_KEY), artifact_dir=artifact_dir, run_id=run_id)
     if res.runtime_generation_status != "REAL_LLM":
         return raw_output, parsed, None
@@ -98,7 +98,7 @@ def _content_signal_emphasis(trigger_arm: str, families_matched_pre: list[str], 
     if "graph_claim_binding" in arms:
         all_txt = f" All mandatory 1-to-1 headline allocations: {json.dumps(list(all_graph_allocations), ensure_ascii=False, sort_keys=True)}." if all_graph_allocations else ""
         parts.append(f"CONTENT_SIGNAL_REVISION (x2_resume_graph_claim_binding): Unbound allocation authority: {json.dumps(list(graph_binding_context_pre or []), ensure_ascii=False, sort_keys=True)}.{all_txt}")
-    parts.append("Keep every other constraint (exact prefix 'SVP Engineering | ', exactly three ' | ' separators, 10 to 13 total words, no metrics, no employer or target company names, no first person). Rebind claim_ledger rows per segment, recompute self_check, and return one compact JSON object only.")
+    parts.append("Keep every other constraint (capability-first value-proposition Segment 1 with zero inflated job titles like SVP/VP/CTO, exactly three ' | ' separators, 10 to 14 total words, 2 to 5 words per segment, no metrics, no employer or target company names, no first person). Rebind claim_ledger rows per segment, recompute self_check, and return one compact JSON object only.")
     return " ".join(parts)
 
 def retry_headline_content_signal(

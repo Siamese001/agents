@@ -31,10 +31,10 @@ from apps_lic.domain.models import (
 from apps_lic.integrations.apps_research_bridge import (
     AppsResearchBridge,
     EvidenceItem,
-    MockAppsResearchBridge,
     ResearchBoundaryPolicy,
     ResearchResult,
 )
+from outreach_engine.tests.support.mock_apps_research_bridge import MockAppsResearchBridge
 from apps_lic.integrations.managed_research_delegation import (
     OutreachBriefingReady,
     RequestForOutreachBriefing,
@@ -476,6 +476,7 @@ def test_zero_provider_calls_on_canonical_targeting_brief():
     res = bridge.fetch(
         company_name="truist",
         job_title="technology_leadership",
+        allow_static_brief_opt_in=True,
     )
     assert res.resolution_source == "CANONICAL_FIXTURE"
     assert res.is_verified is True

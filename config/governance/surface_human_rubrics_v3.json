@@ -1,0 +1,92 @@
+{
+  "default_rubric_id": "external_judge_rubric_v2",
+  "rubric_id": "surface_human_rubrics_v3",
+  "rubric_sha256": "a6095f46ddf26eadec717b6eeaf39e9ebaec3fc9347b1cc9759d7d5937508422",
+  "schema_version": "3.0.0",
+  "surfaces": {
+    "outreach_human_rubric_v3": {
+      "aligned_external_rubric_id": "external_judge_rubric_v2",
+      "checks": [
+        {
+          "critical": true,
+          "failure_badge": "Unsupported Claim",
+          "failure_tag": "HALLUCINATED_FACT",
+          "id": "unsupported_claim_absent",
+          "label": "Grounded Candidate Proof",
+          "pillar": "factual_faithfulness",
+          "question": "Is every claim, metric, and credential directly backed by verified candidate evidence without target laundering?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "failure_badge": "Fake Context / Repeat Nag",
+          "failure_tag": "UNSUPPORTED_EXTRAPOLATION",
+          "id": "source_contradiction_absent",
+          "label": "Honest Context & Fresh Proof",
+          "pillar": "factual_faithfulness",
+          "question": "Does the draft avoid fake familiarity and introduce fresh, non-repeated proof across touches?",
+          "weight": 0.15
+        },
+        {
+          "critical": true,
+          "failure_badge": "Low-Signal / No Insight",
+          "failure_tag": "OMITTED_QUERY_CONSTRAINT",
+          "id": "core_question_fully_answered",
+          "label": "Differentiated Insight Impact",
+          "pillar": "completeness_and_relevance",
+          "question": "Does it lead with a sharp, non-obvious operator insight rather than a generic truism or bio dump?",
+          "weight": 0.25
+        },
+        {
+          "critical": false,
+          "failure_badge": "Bloated / Resume Stack",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "scope_constraints_covered",
+          "label": "Focused Brevity & Proof Cap",
+          "pillar": "completeness_and_relevance",
+          "question": "Does each touch stay concise and cite 1-2 focused proof points instead of stacking resume bullets?",
+          "weight": 0.1
+        },
+        {
+          "critical": true,
+          "failure_badge": "Generic / Pitch Template",
+          "failure_tag": "AI_FILLER_VOICE",
+          "id": "cold_reader_jargon_free",
+          "label": "1:1 Non-Generic Peer Voice",
+          "pillar": "cold_reader_clarity",
+          "question": "Does the writing sound unmistakably 1-to-1 from a peer leader rather than a pitch template?",
+          "weight": 0.2
+        },
+        {
+          "critical": true,
+          "failure_badge": "Cold Calendar Ask / Weak CTA",
+          "failure_tag": "UNACTIONABLE_TAKEAWAY",
+          "id": "concrete_owner_and_next_step",
+          "label": "Reply-Generating Peer Hook",
+          "pillar": "actionability_and_proportion",
+          "question": "Does Touch 1 ask a sharp peer question (no cold calendar ask), earning exchange asks only on follow-ups?",
+          "weight": 0.1
+        }
+      ],
+      "cold_read_question": "Reading cold as a busy executive, is this note grounded, non-generic, and insightful enough to earn your reply?",
+      "pass_rule": "human_verdict == PASS requires all critical checks == YES and sum(passed check weights) >= 0.90",
+      "pass_threshold": 0.9,
+      "project_ids": [
+        "agents-outreach"
+      ],
+      "rubric_id": "outreach_human_rubric_v3",
+      "rubric_sha256": "0096a531d38ab33cefeaa79e82e2b3450e500402b8b422af356b191dd811573a",
+      "scale_type": "atomic_binary_v2",
+      "schema_version": "3.0.0",
+      "surface_prefixes": [
+        "outreach_engine",
+        "outreach_sequence",
+        "outreach_"
+      ],
+      "verdict_values": [
+        "PASS",
+        "FAIL"
+      ]
+    }
+  }
+}

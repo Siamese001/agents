@@ -68,6 +68,7 @@ def test_edge_1a_canonical_targets_persist_with_artifact_runs_root(
         auto_research=True,
         artifact_runs_root=runs_root,
         force_fresh=True,
+        allow_static_brief_opt_in=True,
     )
     assert res.resolution_source == "CANONICAL_FIXTURE"
     assert res.is_verified is True
@@ -123,6 +124,7 @@ def test_edge_1b_1c_standalone_bundle_and_real_bridge_managed_research(tmp_path:
         job_title="SVP of Enterprise AI",
         artifact_runs_root=runs_root,
         force_fresh=True,
+        allow_static_brief_opt_in=True,
     )
     outcome = execute_managed_research(
         req,
@@ -188,6 +190,7 @@ def test_edge_6a_6b_12_raw_text_forwarding_evidence_count_and_disk_cache(tmp_pat
         target_role="CTO",
         auto_research=True,
         force_fresh=True,
+        allow_static_brief_opt_in=True,
     )
     assert res1.is_verified is True
     cache_file = list(cache_dir.glob("*.json"))[0]

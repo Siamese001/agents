@@ -29,6 +29,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+
 _SCRIPT_ROOT = Path(__file__).resolve().parent.parent
 if str(_SCRIPT_ROOT) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_ROOT))
@@ -61,8 +64,8 @@ def _bootstrap_primary_venv() -> None:
             else (root / ".venv" / "Scripts" / "python.exe")
         )
         if venv_py.is_file() and os.access(venv_py, os.X_OK):
-            env = dict(os.environ, AGENTS_PR_GOV_BOOTSTRAPPED="1")
-            os.execve(str(venv_py), [str(venv_py), __file__, *sys.argv[1:]], env)
+            env = dict(os.environ, AGENTS_PR_GOV_BOOTSTRAPPED="1", PYTHONDONTWRITEBYTECODE="1")
+            os.execve(str(venv_py), [str(venv_py), "-B", __file__, *sys.argv[1:]], env)
 
 
 _bootstrap_primary_venv()

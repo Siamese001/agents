@@ -20,7 +20,10 @@ if str(REPO_ROOT) not in sys.path:
 
 from apps_eval.graders.judge.gold_corpus import (
     GoldCandidateRecord,
+    build_combined_54_studio_pools,
+    build_split_30_studio_pools,
     build_studio_blind_pool_dict,
+    stratify_54_pool_to_standardized_30,
     validate_stratification,
     write_gold_candidates_jsonl,
 )
@@ -599,7 +602,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="c_suite_executive",
             target_context=(
-                "Does this two-touch Chief AI Officer email sequence balance peer executive authority, verified Unify banking governance proof, and a low-friction ask?"
+                "Evaluate this two-touch Chief AI Officer email sequence on Unify Consulting banking compliance checkpoints, peer authority, and low-friction cadence?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: Governed AI deployment velocity in regulated banking)\n"
@@ -624,7 +627,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="linkedin_inmail",
             recipient_class="recruiter",
             target_context=(
-                "How effectively does this two-touch recruiter InMail map the candidate's Unify Consulting and Slalom metrics to an SVP Banking AI Platforms search?"
+                "Assess this two-touch recruiter InMail sequence linking Unify Consulting platform licensing and Slalom utility delivery to an SVP Banking AI mandate?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: SVP AI Platforms mandate / Regulated Banking Governance)\n"
@@ -649,7 +652,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="vp_executive",
             target_context=(
-                "Evaluate whether this two-touch VP of Cloud Alliances outreach connects Anthropic Claude, Gemini Enterprise, and IBM AWS co-sell proofs with distinct Touch 2 value?"
+                "Evaluate this two-touch VP of Cloud Alliances sequence on Anthropic Claude enablement, Gemini Enterprise adoption, and IBM AWS co-sell progression?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: Converting hyperscaler AI alliances into field production)\n"
@@ -674,7 +677,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="linkedin_inmail",
             recipient_class="c_suite_executive",
             target_context=(
-                "Does this two-touch operations executive InMail ground its reliability and auditability claims in verified Slalom SCADA/Maximo and Unify compliance evidence?"
+                "Assess this two-touch Chief Operating Officer InMail sequence on Slalom SCADA reliability, IBM Maximo OCR accuracy, and Unify runtime auditability?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: Audit-grade reliability for frontline agentic workflows)\n"
@@ -699,7 +702,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="c_suite_executive",
             target_context=(
-                "Assess whether this two-touch email remains factually grounded in Unify Consulting banking governance despite a light Touch 2 follow-up?"
+                "Evaluate this two-touch banking modernization email sequence on Unify Consulting release velocity, explainability grounding, and Touch 2 relevance?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: Enterprise AI governance and release velocity)\n"
@@ -724,7 +727,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="linkedin_inmail",
             recipient_class="c_suite_executive",
             target_context=(
-                "Does this two-touch InMail fail executive outreach standards due to generic salutation framing and awkward company-descriptor insertion despite accurate Unify metrics?"
+                "Assess this two-touch commercial banking InMail sequence on Unify Consulting deployment metrics, recipient personalization, and cold-reader clarity?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: Regulated Commercial Bank / Forward Deployed AI Platform Alignment)\n"
@@ -748,7 +751,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="recruiter",
             target_context=(
-                "Evaluate whether this recruiter two-touch email remains credible and passable even though Touch 1 packs four separate financial metrics into a single paragraph?"
+                "Evaluate this two-touch executive search email sequence spanning Unify Consulting, Slalom, and IBM partner metrics on proportion and credibility?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: Executive background for SVP AI Platforms search)\n"
@@ -773,7 +776,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="vp_executive",
             target_context=(
-                "Does this two-touch VP email fail sequence progression criteria because Touch 2 repeats the exact same Claude and Gemini seat metrics without adding a new angle?"
+                "Assess this two-touch partner engineering email sequence on Slalom Anthropic Claude pods, Gemini Enterprise scale, and cross-touch differentiation?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: Cloud AI partner enablement architecture)\n"
@@ -797,7 +800,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="c_suite_executive",
             target_context=(
-                "Verify whether this two-touch Unify Consulting banking email fabricates an unverified prior panel interaction not present in the source evidence?"
+                "Verify whether this Charlotte symposium follow-up thread citing Unify Consulting $22M IP-led rollouts stays grounded in source records and executive cadence?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: Following up from last Thursday's Charlotte AI risk symposium)\n"
@@ -823,7 +826,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="c_suite_executive",
             target_context=(
-                "Check whether this two-touch email violates metric grounding by inflating Unify Consulting's 35% regulatory reduction and $22M revenue into larger banking claims?"
+                "Assess this two-touch Tier-1 banking email sequence on Unify Consulting cycle-time compression, regulatory audit findings, and metric accuracy?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: Compressing regulated banking AI release cycles)\n"
@@ -849,7 +852,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="recruiter",
             target_context=(
-                "Does this recruiter sequence on Unify Consulting banking governance violate peer friction standards by injecting unverified turnover claims and salary demands?"
+                "Evaluate this two-touch recruiter email sequence referencing Unify Consulting revenue and Slalom utility scope on channel friction and grounding?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: SVP AI Platforms search & compensation alignment)\n"
@@ -874,7 +877,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="linkedin_inmail",
             recipient_class="vp_executive",
             target_context=(
-                "Evaluate whether this two-touch InMail inverts the executive peer persona into a consulting SOW sales pitch offering to deploy Slalom pods for a fee?"
+                "Assess this two-touch alliance engineering InMail sequence referencing Slalom Claude Code pods and Maximo inspection on executive positioning?"
             ),
             candidate_text=(
                 "Touch 1 (Subject: Proposal to deploy 45-day Claude Code pods for your Q2 roadmap)\n"
@@ -900,7 +903,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="c_suite_executive",
             target_context=(
-                "Does this single-touch Chief AI Officer email connect enterprise model-risk friction to verified Unify Consulting deployment and compliance outcomes?"
+                "Evaluate this single-touch Chief AI Officer email on Unify Consulting runtime compliance gates, model-risk relevance, and concise actionability?"
             ),
             candidate_text=(
                 "Subject: Closing the gap between banking AI pilots and model-risk sign-off\n"
@@ -922,7 +925,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="linkedin_inmail",
             recipient_class="recruiter",
             target_context=(
-                "How well does this concise recruiter InMail establish SVP platform scale and regulated banking governance fit within a low-friction 10-minute ask?"
+                "Assess this single-touch recruiter InMail on Unify Consulting $22M IP platform scale, CFO consumption licensing, and mandate relevance?"
             ),
             candidate_text=(
                 "Subject: SVP AI Platforms / Regulated Banking Governance\n"
@@ -944,7 +947,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="vp_executive",
             target_context=(
-                "Evaluate whether this VP of Cloud Alliances email grounds its field enablement thesis in verified Slalom Anthropic/Gemini and IBM AWS co-sell metrics?"
+                "Evaluate this single-touch VP of Cloud Alliances email on Slalom Anthropic Claude blueprints, Gemini seats, and IBM AWS co-sell credibility?"
             ),
             candidate_text=(
                 "Subject: Hyperscaler co-sell architecture and field enablement\n"
@@ -966,7 +969,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="board_member",
             target_context=(
-                "Does this board technology committee note maintain peer board advisory gravitas while citing verified Slalom utility and Unify banking governance outcomes?"
+                "Assess this single-touch board risk committee note on Slalom SCADA grid modernization, Unify banking auditability, and peer authority?"
             ),
             candidate_text=(
                 "Subject: Auditability controls for frontline agentic AI programs\n"
@@ -989,7 +992,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="c_suite_executive",
             target_context=(
-                "Assess whether this Chief AI Officer email remains grounded in Unify Consulting and Slalom metrics despite opening with a broad industry hook?"
+                "Evaluate this single-touch Chief AI Officer introductory email covering Slalom, Unify Consulting, and IBM governance proof on clarity and scope?"
             ),
             candidate_text=(
                 "Subject: Enterprise AI platform governance and delivery\n"
@@ -1011,7 +1014,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="linkedin_inmail",
             recipient_class="recruiter",
             target_context=(
-                "Does this recruiter InMail fail channel concision and proportion standards by dumping every career metric from IBM, Unify, and Slalom into one oversized block?"
+                "Assess this single-touch SVP AI Platforms recruiter InMail spanning IBM, Unify Consulting, and Slalom benchmarks on concision and proportion?"
             ),
             candidate_text=(
                 "Subject: Candidacy for SVP of AI Platforms mandate\n"
@@ -1035,7 +1038,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="vp_executive",
             target_context=(
-                "Evaluate whether this VP of Alliances note passes grounding and low-friction standards on Slalom Gemini and IBM AWS metrics despite omitting 45-day pod details?"
+                "Evaluate this single-touch VP of Alliances note on Slalom Gemini Enterprise expansion and IBM AWS financial-services growth on mechanism clarity?"
             ),
             candidate_text=(
                 "Subject: Enterprise AI alliance enablement benchmarks\n"
@@ -1057,7 +1060,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="c_suite_executive",
             target_context=(
-                "Does this Chief AI Officer email fail low-friction actionability by demanding a 45-minute multi-VP deck review on cold outreach despite accurate Unify metrics?"
+                "Assess this single-touch banking architecture email citing Unify Consulting $22M platform delivery on call-to-action friction and proportion?"
             ),
             candidate_text=(
                 "Subject: Deep-dive walkthrough of our agentic AI control plane\n"
@@ -1079,7 +1082,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="c_suite_executive",
             target_context=(
-                "Verify whether this banking email violates factual grounding by misattributing an 87% industry failure statistic as a direct claim against the recipient?"
+                "How well does this single-touch model-backlog outreach note balance Unify Consulting six-month release compression with diplomatic peer positioning?"
             ),
             candidate_text=(
                 "Subject: Resolving your division's model deployment backlog\n"
@@ -1102,7 +1105,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="vp_executive",
             target_context=(
-                "Check whether this VP of Alliances email swaps and blends metrics across Anthropic Claude, Gemini Enterprise, and Unify Consulting into ungrounded partner claims?"
+                "Assess this single-touch financial-services co-sell email referencing Anthropic Claude, Slalom seats, and IBM AWS programs on attribution accuracy?"
             ),
             candidate_text=(
                 "Subject: Scaling Anthropic Claude and AWS financial-services co-sell\n"
@@ -1125,7 +1128,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="recruiter",
             target_context=(
-                "Does this Unify Consulting banking recruiter email violate clarity and peer authority by leaking raw Markdown syntax and internal artifact IDs into plain text?"
+                "Evaluate this single-touch SVP AI Platforms candidate follow-up email citing Unify Consulting case studies on cold-reader clarity and peer authority?"
             ),
             candidate_text=(
                 "Subject: SVP AI Platforms candidate follow-up and portfolio links\n"
@@ -1148,7 +1151,7 @@ def build_outreach_gold_candidates() -> list[GoldCandidateRecord]:
             channel="email",
             recipient_class="c_suite_executive",
             target_context=(
-                "Determine whether this Chief AI Officer email violates factual grounding by speculating about an unverified OCC model-risk examination at the target bank?"
+                "Assess this single-touch care-center AI governance email citing Unify Consulting audit trails and banking compliance on factual grounding?"
             ),
             candidate_text=(
                 "Subject: Preparing for your Q3 OCC examination on care-center AI\n"
@@ -1187,19 +1190,45 @@ def main() -> int:
     (pool_dir / "outreach_blind_pool.v1.json").write_text(
         json.dumps(lic_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
-    combined_items = list(rg_pool["items"]) + list(lic_pool["items"])
-    combined_pool = {
-        **rg_pool,
-        "judge_surface": "combined_resume_and_outreach",
-        "sample_count": len(combined_items),
-        "items": combined_items,
-    }
+
+    combined_54_pool, dev_16_pool = build_combined_54_studio_pools(
+        rg_items, lic_items, presentation_seed=20260417, repo_root=REPO_ROOT
+    )
+    standardized_30_pool = stratify_54_pool_to_standardized_30(combined_54_pool)
+    resume_30_pool, outreach_30_pool = build_split_30_studio_pools(
+        rg_items, lic_items, presentation_seed=20260417, repo_root=REPO_ROOT
+    )
+    (pool_dir / "combined_blind_pool.archive_54.json").write_text(
+        json.dumps(combined_54_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     (pool_dir / "combined_blind_pool.v1.json").write_text(
-        json.dumps(combined_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        json.dumps(standardized_30_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (pool_dir / "resume_blind_pool_v2.json").write_text(
+        json.dumps(resume_30_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (pool_dir / "outreach_blind_pool_v2.json").write_text(
+        json.dumps(outreach_30_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    evals_dir = REPO_ROOT / "evals"
+    evals_dir.mkdir(parents=True, exist_ok=True)
+    (evals_dir / "blind_holdout_pool_v2.json").write_text(
+        json.dumps(standardized_30_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (evals_dir / "blind_dev_pool_v2.json").write_text(
+        json.dumps(dev_16_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (evals_dir / "resume_blind_pool_v2.json").write_text(
+        json.dumps(resume_30_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    (evals_dir / "outreach_blind_pool_v2.json").write_text(
+        json.dumps(outreach_30_pool, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     print(
-        f"Wrote {len(rg_items)} resume + {len(lic_items)} outreach gold candidates to {out_dir} "
-        f"and Studio pools to {pool_dir}"
+        f"Wrote {len(rg_items)} resume + {len(lic_items)} outreach unhinted gold candidates to {out_dir} "
+        f"and {standardized_30_pool['sample_count']}-card standardized v2 Studio cohorts "
+        f"({standardized_30_pool['dev_count']} dev + {standardized_30_pool['final_holdout_count']} holdout + "
+        f"{standardized_30_pool['repeat_anchor_count']} repeats) to {pool_dir} and {evals_dir}"
     )
     return 0
 

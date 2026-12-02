@@ -42,6 +42,7 @@ class RequestForOutreachBriefing:
     artifact_runs_root: Path | None = None
     require_evidence: bool = False
     force_fresh: bool = False
+    allow_static_brief_opt_in: bool = False
     timeout_seconds: float = 30.0
     max_retries: int = 2
     cost_limit_usd: float | None = None

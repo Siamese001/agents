@@ -11,7 +11,7 @@
 
 ## Executive Summary & Forensic Verdict
 
-On September 8, 2026, commit [`0289fb1af7`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics) executed a massive decommissioning titled `chore(decommission): retire agentic_core, apps_shared, legacy apps, and orphaned tests`. In that single transaction, **3,711 files** in `agentic_core/`, **284 files** in `apps_shared/`, and **3,447 test files** were physically deleted from git.
+On September 8, 2026, commit [`0289fb1af7`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics) executed a massive decommissioning titled `chore(decommission): retire agentic_core, apps_shared, legacy apps, and orphaned tests`. In that single transaction, **3,711 files** in `agentic_core/`, **284 files** in `apps_shared/`, and **3,447 test files** were physically deleted from git.
 
 However, the Council's multi-layered audit reveals an acute architectural failure mode: **Incomplete Surgical Decommissioning (Phantom Core Syndrome)**.
 
@@ -53,7 +53,7 @@ The physical deletion of the Python modules was executed, but **zero cleanup was
 ### Agent 1: Git Forensic Archaeologist
 - **Focus**: The historical decommission transaction and blast radius.
 - **Empirical Evidence**:
-  - Commit [`0289fb1af7a4bab9b588b2f1d9f831859e691b15`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics) committed by Siamese001 on Tue Sep 8 04:36:32 2026.
+  - Commit [`0289fb1af7a4bab9b588b2f1d9f831859e691b15`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics) committed by Siamese001 on Tue Sep 8 04:36:32 2026.
   - Diff breakdown:
     - `agentic_core/`: 3,711 files deleted.
     - `apps_shared/`: 284 files deleted.
@@ -70,27 +70,27 @@ The physical deletion of the Python modules was executed, but **zero cleanup was
 - **Focus**: Active Python files currently attempting to import `agentic_core`.
 - **Empirical Evidence**:
   AST parsing and regex analysis discovered active import lines in active repository files:
-  1. [`infrastructure/__init__.py`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/infrastructure/__init__.py#L6):
+  1. [`infrastructure/__init__.py`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/infrastructure/__init__.py#L6):
      ```python
      try:
          from agentic_core.runtime.contracts import lifecycle_trace_contract as trace_contract
      except ImportError:
          trace_contract = None
      ```
-  2. [`infrastructure/reasoning/cross_layer_coherence.py`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/infrastructure/reasoning/cross_layer_coherence.py#L672):
+  2. [`infrastructure/reasoning/cross_layer_coherence.py`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/infrastructure/reasoning/cross_layer_coherence.py#L672):
      ```python
      from agentic_core.L6_system_learning.system_learning_memory_bridge import get_sl_memory_bridge
      ```
-  3. [`infrastructure/sdks_mcps/gemini_client.py`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/infrastructure/sdks_mcps/gemini_client.py#L39):
+  3. [`infrastructure/sdks_mcps/gemini_client.py`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/infrastructure/sdks_mcps/gemini_client.py#L39):
      ```python
      from agentic_core.L2_execution.reasoning.prompt_messages import PromptMessages
      ```
-  4. [`docs/reports/agent_inventory/_generate_runtime_assessment.py`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/docs/reports/agent_inventory/_generate_runtime_assessment.py#L15):
+  4. [`docs/reports/agent_inventory/_generate_runtime_assessment.py`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/docs/reports/agent_inventory/_generate_runtime_assessment.py#L15):
      ```python
      from agentic_core.L2_execution.types.agent_taxonomy_registry import AGENT_TAXONOMY_MAP
      from agentic_core.runtime.entrypoints.integrated_single_action_spine_run import run_integrated_single_action_spine
      ```
-  5. [`docs/svp/demo_script.py`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/docs/svp/demo_script.py#L12):
+  5. [`docs/svp/demo_script.py`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/docs/svp/demo_script.py#L12):
      ```python
      from agentic_core.L4_state.reasoning.retrieval_layers import RetrievalOrchestrator, L4AgenticActions
      ```
@@ -102,11 +102,11 @@ The physical deletion of the Python modules was executed, but **zero cleanup was
 ### Agent 3: Subsystem Boundary & Manifest Detective
 - **Focus**: The origin of the specific phrase that triggered this audit.
 - **Empirical Evidence**:
-  - In [`outreach_engine/AGENTS.md`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/outreach_engine/AGENTS.md#L8):
+  - In [`outreach_engine/AGENTS.md`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/outreach_engine/AGENTS.md#L8):
     ```markdown
     - `apps_lic_v2` is an independent, self-contained subsystem with ZERO imports of `agentic_core` or `apps_shared`.
     ```
-  - In root [`AGENTS.md`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/AGENTS.md#L110):
+  - In root [`AGENTS.md`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/AGENTS.md#L110):
     ```markdown
     Apps customize inputs; core enforces contracts. No app leakage in `agentic_core` without migration receipt. Multi-provider X1D proof panels: `agentic_core/runtime/judges/panel/` ... Detail: `agentic_core/AGENTS.md`
     ```
@@ -121,13 +121,13 @@ The physical deletion of the Python modules was executed, but **zero cleanup was
 - **Empirical Evidence**:
   - Inspecting the global user skill directory on macOS:
     ```
-    /Users/amitayer/.gemini/config/skills/security-hardening -> /Users/amitayer/Git/agents/.agents/skills/security-hardening
+    ${HOME}/.gemini/config/skills/security-hardening -> <REPO_ROOT>/.agents/skills/security-hardening
     ```
-  - Contents of [`.agents/skills/security-hardening/SKILL.md`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/.agents/skills/security-hardening/SKILL.md#L3):
+  - Contents of [`.agents/skills/security-hardening/SKILL.md`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/.agents/skills/security-hardening/SKILL.md#L3):
     ```markdown
     description: Procedure for passing security validation before commit — no hardcoded secrets, no sensitive data in logs, vetted dependencies, and authorization checks on sensitive operations. Invoke when changing production code (agentic_core/, apps_*/, system_learning/), adding or updating a dependency, modifying logging, touching auth/authorization logic, or before committing any security-sensitive change.
     ```
-  - Contents of [`.agents/skills/receipt-auditor/SKILL.md`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/.agents/skills/receipt-auditor/SKILL.md#L12):
+  - Contents of [`.agents/skills/receipt-auditor/SKILL.md`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/.agents/skills/receipt-auditor/SKILL.md#L12):
     ```markdown
     Ensures every `agentic_core` modification is documented with proper classification, tests, and migration path.
     ```
@@ -141,11 +141,11 @@ The physical deletion of the Python modules was executed, but **zero cleanup was
 - **Focus**: Dead references in `config/`.
 - **Empirical Evidence**:
   A repository grep reveals **26 declarative configuration files** with hundreds of `agentic_core` references:
-  1. [`config/expected_wiring.yaml`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/config/expected_wiring.yaml): Contains 15+ sections defining `entry_module: agentic_core/L0_routing/...`, `proof_test: tests/unit/agentic_core/...`.
-  2. [`config/routing_thresholds.yaml`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/config/routing_thresholds.yaml): Cites `agentic_core/runtime/config/routing_thresholds.py` as primary consumer.
-  3. [`config/judges/rubrics.yaml`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/config/judges/rubrics.yaml): Sets `schema: agentic_core.evaluation.judges.rubric_schema_v1`.
-  4. [`config/retrieval/calibration_manifest.yaml`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/config/retrieval/calibration_manifest.yaml): Sets roots to `agentic_core/knowledge/retrieval` and `agentic_core/L4_state/utils/memory`.
-  5. [`config/structure_blueprint/structure_policy.yaml`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/config/structure_blueprint/structure_policy.yaml): Declares `agentic_core` as a permanent committed root.
+  1. [`config/expected_wiring.yaml`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/config/expected_wiring.yaml): Contains 15+ sections defining `entry_module: agentic_core/L0_routing/...`, `proof_test: tests/unit/agentic_core/...`.
+  2. [`config/routing_thresholds.yaml`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/config/routing_thresholds.yaml): Cites `agentic_core/runtime/config/routing_thresholds.py` as primary consumer.
+  3. [`config/judges/rubrics.yaml`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/config/judges/rubrics.yaml): Sets `schema: agentic_core.evaluation.judges.rubric_schema_v1`.
+  4. [`config/retrieval/calibration_manifest.yaml`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/config/retrieval/calibration_manifest.yaml): Sets roots to `agentic_core/knowledge/retrieval` and `agentic_core/L4_state/utils/memory`.
+  5. [`config/structure_blueprint/structure_policy.yaml`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/config/structure_blueprint/structure_policy.yaml): Declares `agentic_core` as a permanent committed root.
 - **Forensic Finding**:
   - The configuration subsystem is frozen in a pre-decommission state. Any tool or validator parsing these files expecting to find backing Python code will either fail or require special bypasses.
 
@@ -154,15 +154,15 @@ The physical deletion of the Python modules was executed, but **zero cleanup was
 ### Agent 6: CI/CD & Pipeline Forensic Inspector
 - **Focus**: Workflows and GitHub CI configurations.
 - **Empirical Evidence**:
-  1. [`.github/ci-lanes.yaml`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/.github/ci-lanes.yaml#L127-L131): Declares active path filters for `agentic_core/runtime/**`, `agentic_core/L2_execution/**`, `agentic_core/L3_orchestration/**`, `agentic_core/L5_safety/**`, and `agentic_core/L7_auditability/**`.
-  2. [`.github/workflows/hitl-integrity-gate.yml`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/.github/workflows/hitl-integrity-gate.yml#L48-L52):
+  1. [`.github/ci-lanes.yaml`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/.github/ci-lanes.yaml#L127-L131): Declares active path filters for `agentic_core/runtime/**`, `agentic_core/L2_execution/**`, `agentic_core/L3_orchestration/**`, `agentic_core/L5_safety/**`, and `agentic_core/L7_auditability/**`.
+  2. [`.github/workflows/hitl-integrity-gate.yml`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/.github/workflows/hitl-integrity-gate.yml#L48-L52):
      ```python
      from agentic_core.L3_orchestration.exit_control.ledger_integrity import AuditChain
      from agentic_core.L3_orchestration.exit_control.runtime_hitl_ledger import RuntimeHitlLedger
      from agentic_core.L5_safety.exit_control.hitl_classes import HitlClass
      ```
-  3. [`.github/workflows/adg-hardening-contracts.yml`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/.github/workflows/adg-hardening-contracts.yml#L13-L21): Path triggers on `agentic_core/adg/**` and `agentic_core/L6_system_learning/**`.
-  4. [`.github/workflows/runtime-smokes.yml`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/.github/workflows/runtime-smokes.yml#L40-L42): Inspects `agentic_core/runtime/manual_dispatch.py`.
+  3. [`.github/workflows/adg-hardening-contracts.yml`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/.github/workflows/adg-hardening-contracts.yml#L13-L21): Path triggers on `agentic_core/adg/**` and `agentic_core/L6_system_learning/**`.
+  4. [`.github/workflows/runtime-smokes.yml`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/.github/workflows/runtime-smokes.yml#L40-L42): Inspects `agentic_core/runtime/manual_dispatch.py`.
 - **Forensic Finding**:
   - Several CI workflows are ticking time bombs: if triggered, they will crash on missing modules. Many workflows are completely dead because the paths they trigger on no longer exist.
 
@@ -171,17 +171,17 @@ The physical deletion of the Python modules was executed, but **zero cleanup was
 ### Agent 7: Tooling, Pre-commit & Build Systems Sleuth
 - **Focus**: Build descriptors, linters, and hooks.
 - **Empirical Evidence**:
-  1. [`pyproject.toml`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/pyproject.toml#L135):
+  1. [`pyproject.toml`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/pyproject.toml#L135):
      ```toml
      source = ["agentic_core"]
      ```
-  2. [`pytest.ini`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/pytest.ini#L6):
+  2. [`pytest.ini`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/pytest.ini#L6):
      ```ini
      # This makes tools.adg, apps_*, agentic_core importable in every worker
      pythonpath = src tools
      ```
      Along with ADG markers `adg_l0` through `adg_l6` defining `agentic_core/L0_*` through `L6_*`.
-  3. [`.pre-commit-config.yaml`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/.pre-commit-config.yaml#L669):
+  3. [`.pre-commit-config.yaml`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/.pre-commit-config.yaml#L669):
      ```yaml
      entry: py agentic_core/L0_routing/scripts/run_guardian_c0_sovereignty.py
      ```
@@ -211,10 +211,10 @@ The physical deletion of the Python modules was executed, but **zero cleanup was
 - **Focus**: Active rules in `.agents/rules/`.
 - **Empirical Evidence**:
   **19 rule files** still actively regulate `agentic_core`:
-  - [`.agents/rules/boundary-audit-required.md`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/.agents/rules/boundary-audit-required.md#L3): *"Run /core-boundary-audit when any agentic_core/ or *_binding.py changes"*.
-  - [`.agents/rules/git-branch-per-chat.md`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/.agents/rules/git-branch-per-chat.md#L3): *"Core / agentic_core / infrastructure / governance work touches no apps_<x> file"*.
-  - [`.agents/rules/conformance-map.md`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/.agents/rules/conformance-map.md#L80): Maps rules to `agentic_core/AGENTS.md`.
-  - [`.agents/rules/l6_apps_eval_microstep_alignment_invariant.md`](file:///Users/amitayer/Git/agents/.worktrees/agentic-core-forensics/.agents/rules/l6_apps_eval_microstep_alignment_invariant.md#L9): References `agentic_core/L6_observability/shadow_eval/microsteps.py`.
+  - [`.agents/rules/boundary-audit-required.md`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/.agents/rules/boundary-audit-required.md#L3): *"Run /core-boundary-audit when any agentic_core/ or *_binding.py changes"*.
+  - [`.agents/rules/git-branch-per-chat.md`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/.agents/rules/git-branch-per-chat.md#L3): *"Core / agentic_core / infrastructure / governance work touches no apps_<x> file"*.
+  - [`.agents/rules/conformance-map.md`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/.agents/rules/conformance-map.md#L80): Maps rules to `agentic_core/AGENTS.md`.
+  - [`.agents/rules/l6_apps_eval_microstep_alignment_invariant.md`](file://<REPO_ROOT>/.worktrees/agentic-core-forensics/.agents/rules/l6_apps_eval_microstep_alignment_invariant.md#L9): References `agentic_core/L6_observability/shadow_eval/microsteps.py`.
 - **Forensic Finding**:
   - The governance rule engine is hallucinating boundaries for a non-existent territory. Rules that enforce "no leakage into agentic_core" confuse agents into thinking `agentic_core` is a live subsystem they must protect.
 

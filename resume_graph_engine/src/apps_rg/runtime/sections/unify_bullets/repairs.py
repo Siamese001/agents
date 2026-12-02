@@ -32,6 +32,8 @@ from .normalization import (
     _normalize_unify_source_fact_id_list,
     _remap_unify_id,
     _unify_slot_bound_source_scope,
+    active_unify_bullet_slot_ids,
+    partition_non_fact_graph_ids,
 )
 
 def _claim_text_by_unify_slot(plan: Any) -> dict[str, str]:
@@ -109,6 +111,44 @@ def _repair_unify_archive_verbatim_overlap(
             self_check["no_verbatim_archive_copy"] = True
 
 
+def _merge_stripped_graph_ids_into_change_log(
+    change_log: list[Any],
+    *,
+    bullet_id: str,
+    metric_ids: list[str],
+    skill_ids: list[str],
+    bundle_ids: list[str],
+) -> None:
+    """Retain graph provenance IDs stripped from source_fact_ids inside change_log."""
+    if not (metric_ids or skill_ids or bundle_ids):
+        return
+    target = next(
+        (
+            row
+            for row in change_log
+            if isinstance(row, dict) and str(row.get("bullet_id") or "").strip() == bullet_id
+        ),
+        None,
+    )
+    if target is None:
+        return
+    if metric_ids:
+        existing_m = [str(x).strip() for x in (target.get("metric_outcome_ids") or []) if str(x).strip()]
+        for mid in metric_ids:
+            if mid not in existing_m:
+                existing_m.append(mid)
+        target["metric_outcome_ids"] = existing_m
+    if skill_ids:
+        key = "graph_skill_node_ids" if "graph_skill_node_ids" in target or "skill_ids_used" not in target else "skill_ids_used"
+        existing_s = [str(x).strip() for x in (target.get(key) or []) if str(x).strip()]
+        for sid in skill_ids:
+            if sid not in existing_s:
+                existing_s.append(sid)
+        target[key] = existing_s
+    if bundle_ids and not str(target.get("role_episode_bundle_id") or "").strip():
+        target["role_episode_bundle_id"] = bundle_ids[0]
+
+
 def normalize_unify_parsed_without_ledger_synthesis(
     parsed: dict[str, Any] | None,
     runtime_payload: dict[str, Any],
@@ -123,22 +163,44 @@ def normalize_unify_parsed_without_ledger_synthesis(
         return parsed
     allowed = {str(x) for x in (runtime_payload.get("allowed_fact_ids") or [])}
     legacy_remap = _legacy_unify_to_ledger_id_map(runtime_payload)
+    active_slot_ids = active_unify_bullet_slot_ids(runtime_payload)
+    active_slot_set = set(active_slot_ids)
     scope_by_slot = _unify_slot_bound_source_scope(
         runtime_payload,
         legacy_remap=legacy_remap,
     )
     protected_default = legacy_remap.get(PROTECTED_BULLET_DEFAULT, PROTECTED_BULLET_DEFAULT)
+    raw_bullets = [dict(b) for b in (parsed.get("bullets") or []) if isinstance(b, dict)]
+    # When a frozen allocation narrows Unify (e.g. 5 slots: 001, 002, 003, 005, 006),
+    # drop any extra unallocated bul_unify_* rows (such as bul_unify_004) rather than
+    # truncating the final allocated slot or substituting an unallocated slot ID.
+    dropped_unallocated_slot_ids: list[str] = []
+    if not legacy_remap and active_slot_ids != UNIFY_BULLET_IDS:
+        filtered_raw_bullets: list[dict[str, Any]] = []
+        for row in raw_bullets:
+            raw_bid = str(row.get("bullet_id", "")).strip()
+            repaired_bid = BULLET_ID_ALIASES.get(
+                repair_unify_bullet_surface_id(raw_bid, allowed if allowed else None),
+                repair_unify_bullet_surface_id(raw_bid, allowed if allowed else None),
+            )
+            if repaired_bid in UNIFY_BULLET_IDS and repaired_bid not in active_slot_set:
+                dropped_unallocated_slot_ids.append(repaired_bid)
+                continue
+            filtered_raw_bullets.append(row)
+        raw_bullets = filtered_raw_bullets
+
+    max_slots = len(active_slot_ids) if not legacy_remap else len(UNIFY_BULLET_IDS)
     normalized_bullets: list[dict[str, Any]] = []
     source_scope_repairs: list[dict[str, Any]] = []
-    for idx, bullet in enumerate((parsed.get("bullets") or [])[:6]):
-        row = dict(bullet)
+    stripped_provenance_by_slot: dict[str, tuple[list[str], list[str], list[str]]] = {}
+    for idx, row in enumerate(raw_bullets[:max_slots]):
         bid = str(row.get("bullet_id", "")).strip()
         bid = repair_unify_bullet_surface_id(bid, allowed if allowed else None)
         row["bullet_id"] = BULLET_ID_ALIASES.get(bid, bid)
         if legacy_remap:
             row["bullet_id"] = legacy_remap.get(row["bullet_id"], row["bullet_id"])
-        elif row["bullet_id"] not in UNIFY_BULLET_IDS and idx < len(UNIFY_BULLET_IDS):
-            row["bullet_id"] = UNIFY_BULLET_IDS[idx]
+        elif row["bullet_id"] not in active_slot_set and idx < len(active_slot_ids):
+            row["bullet_id"] = active_slot_ids[idx]
         if not row.get("source_fact_ids"):
             row["source_fact_ids"] = [row["bullet_id"]]
         normalized_source_ids = _normalize_unify_source_fact_id_list(
@@ -146,6 +208,15 @@ def normalize_unify_parsed_without_ledger_synthesis(
             remap=legacy_remap,
             allowed=allowed,
         )
+        _, stripped_metrics, stripped_skills, stripped_bundles = partition_non_fact_graph_ids(
+            normalized_source_ids
+        )
+        if stripped_metrics or stripped_skills or stripped_bundles:
+            stripped_provenance_by_slot[row["bullet_id"]] = (
+                stripped_metrics,
+                stripped_skills,
+                stripped_bundles,
+            )
         row["source_fact_ids"], dropped_source_ids = _clamp_unify_sources_to_slot(
             normalized_source_ids,
             bullet_id=row["bullet_id"],
@@ -184,8 +255,32 @@ def normalize_unify_parsed_without_ledger_synthesis(
         out["jd_alignment"] = {"targeting_only": True, "jd_used_as_proof": False}
     out.setdefault("gap_notes", [])
     out.setdefault("change_log", [])
-    if source_scope_repairs and isinstance(out.get("change_log"), list):
-        out["change_log"].extend(source_scope_repairs)
+    if isinstance(out.get("change_log"), list):
+        if dropped_unallocated_slot_ids:
+            out["change_log"] = [
+                entry
+                for entry in out["change_log"]
+                if not (
+                    isinstance(entry, dict)
+                    and str(entry.get("bullet_id") or "").strip() in set(dropped_unallocated_slot_ids)
+                )
+            ]
+            out["change_log"].append(
+                {
+                    "operation": "drop_unallocated_unify_bullet_slots",
+                    "dropped_bullet_ids": list(dict.fromkeys(dropped_unallocated_slot_ids)),
+                }
+            )
+        for slot_bid, (m_ids, s_ids, b_ids) in stripped_provenance_by_slot.items():
+            _merge_stripped_graph_ids_into_change_log(
+                out["change_log"],
+                bullet_id=slot_bid,
+                metric_ids=m_ids,
+                skill_ids=s_ids,
+                bundle_ids=b_ids,
+            )
+        if source_scope_repairs:
+            out["change_log"].extend(source_scope_repairs)
     out.setdefault("self_check", {"normalized_by_lane": True})
     _sync_unify_claim_ledger_to_bullets(out, remap=legacy_remap, allowed=allowed)
     if allow_prose_mutation:
@@ -232,6 +327,7 @@ def _sync_unify_claim_ledger_to_bullets(
             remap=remap,
             allowed=allowed,
         )
+        sids, _, _, _ = partition_non_fact_graph_ids(sids)
         if bid and not any(str(x).split("_metric_")[0] == bid for x in sids):
             sids = [bid, *sids]
         if not sids and bid:

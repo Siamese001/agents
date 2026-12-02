@@ -77,7 +77,12 @@ def verify_agents_explorer_artifacts(
 ) -> dict[str, Any]:
     """Validate standalone HTML, live portal shell HTML, and bootstrap dataset JSON."""
     data = build_agents_explorer_dataset(resolve_default_graph_db_path(ROOT))
-    default_html = resolve_primary_repo_root(ROOT) / "artifacts" / "explorer" / "interactive_knowledge_graph.html"
+    local_html = ROOT / "artifacts" / "explorer" / "interactive_knowledge_graph.html"
+    default_html = (
+        local_html
+        if local_html.is_file()
+        else (resolve_primary_repo_root(ROOT) / "artifacts" / "explorer" / "interactive_knowledge_graph.html")
+    )
     target_html = Path(html_path).resolve() if html_path is not None else default_html
     html_text = (
         target_html.read_text(encoding="utf-8")

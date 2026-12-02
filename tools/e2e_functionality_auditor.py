@@ -179,7 +179,7 @@ def _probe_research_to_outreach_handoff(repo_root: Path) -> dict[str, Any]:
             for company, role, jd in targets:
                 resolved_targets[company] = resolver_cls.resolve(
                     company_name=company, target_role=role, job_description_text=jd,
-                    auto_research=True, force_fresh=False,
+                    auto_research=True, allow_static_brief_opt_in=True, force_fresh=False,
                 )
             grounded = resolved_targets["Citi"]
             cached = resolver_cls.resolve(
@@ -400,7 +400,12 @@ def _probe_authoritative_e2e_smoke(repo_root: Path, *, read_only: bool) -> dict[
     export_0644_ok = True
     with tempfile.TemporaryDirectory(prefix="e2e_aud_lic_export_") as td_exp:
         exp_dir = Path(td_exp)
-        bundle = lic_out_mod.export_final_outreach_bundle(exp_dir, target_company="Citi", target_role="Head of AI Strategy")
+        bundle = lic_out_mod.export_final_outreach_bundle(
+            exp_dir,
+            sequence=lic_seq,
+            target_company="Citi",
+            target_role="Head of AI Strategy",
+        )
         if not bundle.passed or not bundle.permissions_verified or not bundle.posix_paths_verified:
             export_0644_ok = False
         for fname in lic_out_mod.CANONICAL_OUTREACH_EXPORT_FILENAMES:

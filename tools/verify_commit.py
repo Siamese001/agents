@@ -306,7 +306,7 @@ def check_standard_code_hygiene(files: Sequence[Path], repo_root: Path) -> tuple
 def _files_touch_repo_wide_governance(files: Sequence[Path] | None, repo_root: Path) -> bool:
     if files is None:
         return True
-    triggers = ("config/", "data/", "judges/", "tools/", ".agents/", "agents/orchestration/services/")
+    triggers = ("config/", "data/", "judges/", "tools/", ".agents/", "agents/orchestration/")
     exact = {"pyproject.toml", "pytest.ini", ".mcp.json"}
     for f in files:
         try:

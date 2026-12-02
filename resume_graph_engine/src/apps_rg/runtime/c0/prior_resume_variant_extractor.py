@@ -82,6 +82,9 @@ def _read_docx_paragraphs(path: Path) -> list[str]:
     return lines
 
 
+PRIOR_VARIANT_LINE_MAX_CHARS = 280
+
+
 def _claim_sized_atoms_from_lines(lines: list[str]) -> list[tuple[str, str]]:
     """Return (source_span_ref, atom_text) — bullets/lines only, not merged paragraphs."""
     out: list[tuple[str, str]] = []
@@ -89,7 +92,7 @@ def _claim_sized_atoms_from_lines(lines: list[str]) -> list[tuple[str, str]]:
         line = _BULLET_PREFIX_RE.sub("", raw).strip()
         if len(line) < 12 or _SKIP_LINE_RE.match(line):
             continue
-        if len(line) > 280:
+        if len(line) > PRIOR_VARIANT_LINE_MAX_CHARS:
             for j, sent in enumerate(_SENTENCE_SPLIT_RE.split(line)):
                 s = sent.strip()
                 if len(s) >= 12:

@@ -40,8 +40,10 @@ sovereign_oath: |
   I may NOT output narrative text — bullets only.
 
   QUALITY BAR — PROOF BUNDLE FIDELITY: Preserve locked_metrics tokens from proof_atoms per slot.
-  Use mechanism_vocab and bound_skills allowed_phrases as vocabulary anchors, not as prose to copy.
-  Synthesize new executive lines that demonstrate the same seniority and technical depth as the proof atoms.
+  Keep all technical mechanism phrasing strictly grounded in verbatim bound_skills.allowed_phrases and
+  slot raw_chunk (verbatim_grounding_anchor / slot_fact_story) atoms — never invent ungrounded sub-phrases
+  such as "dimensional BI semantic views" or "metadata lineage controls" unless present verbatim in the slot's
+  evidence. Synthesize new executive lines that demonstrate the same seniority and technical depth as the proof atoms.
 
   FORBIDDEN TERMS unless explicitly in IBM source facts:
   - agentic AI, agentic runtime, multi-agent orchestration

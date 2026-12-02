@@ -429,8 +429,8 @@ def audit_multi_ssot_judge_gate_drift(repo_root: Path) -> dict[str, Any]:
                 bundle=probe_bundle,
                 profile=probe_prof,
                 rubric_sha256=reg.rubric_sha256,
-                judge_model_id="gemini-4-argon-medium",
-                judge_model_family="google",
+                judge_model_id="gemini-4-carbon-medium",
+                judge_model_family="carbon",
             )
             v8_errs.append("v3_evaluator_accepted_missing_evidence_span_on_no")
         except JudgeV3SchemaError:

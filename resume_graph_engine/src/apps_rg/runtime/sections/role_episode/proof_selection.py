@@ -25,6 +25,7 @@ from .lane_config import (
     _facts_from_plan,
     _normalize_source_ids,
     _sentence,
+    resolve_role_episode_expected_bullet_count,
 )
 from .narrative_binding import _TARGETING_ONLY_EXPERIENCE_MARKERS, _narrative_from_parsed
 
@@ -194,8 +195,20 @@ def _proof_authorized_bullets_from_selection_with_contract(
     model_bullets: list[dict[str, Any]],
     facts: list[dict[str, Any]],
     allowed: list[str],
+    expected_bullet_count: int | None = None,
+    selected_fact_plan: dict[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    expected_bullet_count = FINAL_BULLET_COUNT.get(cfg.section_id, ROLE_EPISODE_FINAL_BULLET_COUNT) or len(model_bullets)
+    resolved_expected = (
+        int(expected_bullet_count)
+        if expected_bullet_count is not None
+        else resolve_role_episode_expected_bullet_count(
+            cfg,
+            facts=facts,
+            selected_fact_plan=selected_fact_plan,
+            allowed=allowed,
+        )
+    )
+    expected_bullet_count = resolved_expected or len(model_bullets)
     contract: dict[str, Any] = {
         "schema_version": "role_episode_final_materialized_selection_contract.v1",
         "expected_bullet_count": expected_bullet_count,

@@ -223,6 +223,16 @@ def build_competencies_targeting_context(
         for row in packet.get("competency_bundles") or []
         if isinstance(row, dict) and str(row.get("competency_bundle_id") or "").strip()
     }
+    comp_alloc_assignments = [
+        dict(row)
+        for row in (selected_plan.get("allocation_assignments") or selected_plan.get("assignments") or [])
+        if isinstance(row, dict) and str(row.get("section_id") or "").strip() in ("", "competencies")
+    ]
+    fallback_allowed_facts = [
+        fid
+        for fid in sorted(allowed)
+        if fid.startswith(("fact_", "exp_", "bul_", "reb_"))
+    ]
     governed_required_candidates: list[dict[str, Any]] = []
     for family, bundle_id in REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.items():
         record = records_by_id.get(bundle_id)
@@ -237,6 +247,12 @@ def build_competencies_targeting_context(
             selected_graph_evidence_plan=selected_plan,
             allowed_fact_ids=allowed,
         )
+        if not fact_ids and fallback_allowed_facts:
+            # Narrow frozen slices can bind all allocated roots outside a required
+            # family's default linked_source_fact_ids; anchor the baseline to the
+            # active slice's allowed proof IDs so the 8th required family is never
+            # silently dropped during governed bundle completion.
+            fact_ids = fallback_allowed_facts[:2]
         graph_skill_ids = [
             str(value).strip()
             for value in record.get("graph_skill_node_ids") or []
@@ -300,6 +316,7 @@ def build_competencies_targeting_context(
         "allowed_fact_ids_count": len(allowed),
         "allowed_fact_ids": sorted(allowed),
         "allowed_skill_ids": sorted(skill_ids),
+        "allocation_assignments": comp_alloc_assignments,
         "governed_required_bundle_candidates": governed_required_candidates,
     }
 
@@ -788,6 +805,205 @@ def merge_competencies_graph_pool_top_eight(
     return merged, source_map
 
 
+def preserve_allocated_competency_terms_in_merged(
+    paths: list[Any],
+    merged_parsed: dict[str, Any],
+    *,
+    allowed_fact_ids: set[str] | None = None,
+    allocation_assignments: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Preserve model-authored allocated claim-unit terms across governed bundle completion.
+
+    When ``_complete_governed_required_bundle_selections`` fills required bundles from
+    static governed baselines or drops optional categories (such as ``ccb_insurance_domain_erm``),
+    model-authored terms tagged with ``allocation_claim_unit_id`` (``competencies:skill:NN``)
+    would otherwise be overwritten and lost before ``reconcile_competencies_allocation_claim_units``.
+    This helper retains every verbatim model-authored allocated term in the best matching
+    merged category without fabricating prose or relaxing downstream reconciliation gates.
+    """
+    categories = [
+        copy.deepcopy(c)
+        for c in (merged_parsed.get("competencies") or merged_parsed.get("categories") or [])
+        if isinstance(c, dict)
+    ]
+    if not categories:
+        return merged_parsed
+
+    allowed = {str(x).strip() for x in (allowed_fact_ids or set()) if str(x).strip()}
+    assignment_by_unit: dict[str, dict[str, Any]] = {}
+    assignment_by_skill: dict[str, dict[str, Any]] = {}
+    for row in allocation_assignments or ():
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("section_id") or "").strip() not in ("", "competencies"):
+            continue
+        cuid = str(row.get("claim_unit_id") or "").strip()
+        skid = str(row.get("skill_id") or "").strip()
+        if cuid:
+            assignment_by_unit[cuid] = row
+        if skid and skid not in assignment_by_skill:
+            assignment_by_skill[skid] = row
+
+    present_units: set[str] = set()
+    for cat in categories:
+        for term in cat.get("terms") or ():
+            if isinstance(term, dict):
+                uid = str(term.get("allocation_claim_unit_id") or "").strip()
+                if uid:
+                    present_units.add(uid)
+
+    authored_by_unit: dict[str, tuple[str, dict[str, Any]]] = {}
+    for path in paths:
+        parsed = getattr(path, "parsed", None)
+        if not isinstance(parsed, dict):
+            continue
+        for cat in parsed.get("competencies") or parsed.get("categories") or ():
+            if not isinstance(cat, dict):
+                continue
+            if cat.get("candidate_origin") == "governed_required_bundle_baseline":
+                continue
+            src_bundle = str(cat.get("competency_bundle_id") or "").strip()
+            for raw_term in cat.get("terms") or ():
+                if not isinstance(raw_term, dict):
+                    continue
+                phrase = str(raw_term.get("text") or raw_term.get("term") or "").strip()
+                if not phrase:
+                    continue
+                uid = str(raw_term.get("allocation_claim_unit_id") or "").strip()
+                if not uid and assignment_by_skill:
+                    term_skills = [
+                        str(s).strip()
+                        for s in (raw_term.get("source_skill_ids") or raw_term.get("graph_skill_node_ids") or [])
+                        if str(s).strip()
+                    ]
+                    if len(term_skills) == 1 and term_skills[0] in assignment_by_skill:
+                        uid = str(assignment_by_skill[term_skills[0]].get("claim_unit_id") or "").strip()
+                if not uid or uid in present_units or uid in authored_by_unit:
+                    continue
+                if assignment_by_unit and uid not in assignment_by_unit:
+                    continue
+                cloned = copy.deepcopy(raw_term)
+                cloned["text"] = phrase
+                cloned["term"] = phrase
+                cloned["allocation_claim_unit_id"] = uid
+                assignment = assignment_by_unit.get(uid) or {}
+                assigned_fact = str(assignment.get("fact_id") or "").strip()
+                assigned_skill = str(assignment.get("skill_id") or "").strip()
+                existing_fids = [
+                    str(f).strip()
+                    for f in ([cloned.get("source_fact_id"), *(cloned.get("source_fact_ids") or [])])
+                    if str(f).strip() and (not allowed or str(f).strip() in allowed)
+                ]
+                if assigned_fact and (not allowed or assigned_fact in allowed):
+                    if assigned_fact not in existing_fids:
+                        existing_fids.insert(0, assigned_fact)
+                if existing_fids:
+                    dedup_fids = list(dict.fromkeys(existing_fids))
+                    cloned["source_fact_id"] = dedup_fids[0]
+                    cloned["source_fact_ids"] = dedup_fids
+                existing_sids = [
+                    str(s).strip()
+                    for s in (cloned.get("source_skill_ids") or cloned.get("graph_skill_node_ids") or [])
+                    if str(s).strip()
+                ]
+                if assigned_skill and assigned_skill not in existing_sids:
+                    existing_sids.insert(0, assigned_skill)
+                if existing_sids:
+                    cloned["source_skill_ids"] = list(dict.fromkeys(existing_sids))
+                    cloned["graph_skill_node_ids"] = list(dict.fromkeys(existing_sids))
+                authored_by_unit[uid] = (src_bundle, cloned)
+
+    if not authored_by_unit:
+        return merged_parsed
+
+    def _cat_alloc_count(cat: dict[str, Any]) -> int:
+        return sum(
+            1
+            for t in (cat.get("terms") or [])
+            if isinstance(t, dict) and str(t.get("allocation_claim_unit_id") or "").strip()
+        )
+
+    def _pick_target_category(src_bundle: str, term: dict[str, Any], uid: str) -> dict[str, Any]:
+        if src_bundle:
+            for cat in categories:
+                if str(cat.get("competency_bundle_id") or "").strip() == src_bundle:
+                    return cat
+        assignment = assignment_by_unit.get(uid) or {}
+        skill_id = str(assignment.get("skill_id") or "").strip().lower()
+        root_id = str(assignment.get("root_id") or "").strip().lower()
+        term_text_low = str(term.get("text") or "").lower()
+        blob = f"{skill_id} {root_id} {term_text_low}"
+        preferred_bundles: tuple[str, ...] = ()
+        if any(tok in blob for tok in ("partner", "alliance", "cosell", "co_sell", "regulator")):
+            preferred_bundles = ("ccb_partner_applied_ai_architecture", "ccb_runtime_governance")
+        elif any(tok in blob for tok in ("soc2", "control", "compliance", "risk", "credit", "solvency", "liability", "actuarial", "stochastic")):
+            preferred_bundles = ("ccb_runtime_governance", "ccb_engineering_leadership", "ccb_distributed_systems_engineering")
+        elif any(tok in blob for tok in ("retrieval", "graph", "context", "grounding")):
+            preferred_bundles = ("ccb_retrieval_context_engineering", "ccb_agentic_platforms")
+        elif any(tok in blob for tok in ("cloud", "tco", "aws", "migration", "insurtech", "modernization", "distributed")):
+            preferred_bundles = ("ccb_distributed_systems_engineering", "ccb_platform_productization")
+        elif any(tok in blob for tok in ("observability", "reliability", "eval", "llmops")):
+            preferred_bundles = ("ccb_llmops_reliability", "ccb_runtime_governance")
+        elif any(tok in blob for tok in ("commercial", "product", "gtm")):
+            preferred_bundles = ("ccb_platform_productization", "ccb_partner_applied_ai_architecture")
+        for pref in preferred_bundles:
+            for cat in categories:
+                if str(cat.get("competency_bundle_id") or "").strip() == pref:
+                    return cat
+        return min(categories, key=lambda c: (_cat_alloc_count(c), len(c.get("terms") or [])))
+
+    for uid in sorted(authored_by_unit):
+        src_bundle, term = authored_by_unit[uid]
+        target_cat = _pick_target_category(src_bundle, term, uid)
+        terms_list = list(target_cat.get("terms") or [])
+        norm_phrase = str(term.get("text") or "").strip().lower()
+        replaced_existing = False
+        for idx, existing in enumerate(terms_list):
+            if isinstance(existing, dict):
+                ex_txt = str(existing.get("text") or existing.get("term") or "").strip().lower()
+                if ex_txt == norm_phrase and not str(existing.get("allocation_claim_unit_id") or "").strip():
+                    terms_list[idx] = term
+                    replaced_existing = True
+                    break
+        if not replaced_existing:
+            if len(terms_list) >= 5:
+                replace_idx = next(
+                    (
+                        i
+                        for i in range(len(terms_list) - 1, -1, -1)
+                        if isinstance(terms_list[i], dict)
+                        and not str(terms_list[i].get("allocation_claim_unit_id") or "").strip()
+                    ),
+                    None,
+                )
+                if replace_idx is not None:
+                    terms_list[replace_idx] = term
+                else:
+                    terms_list.append(term)
+            else:
+                terms_list.append(term)
+        target_cat["terms"] = terms_list
+        cat_fids = [str(f).strip() for f in (target_cat.get("source_fact_ids") or []) if str(f).strip()]
+        for fid in term.get("source_fact_ids") or []:
+            if fid and fid not in cat_fids:
+                cat_fids.append(fid)
+        target_cat["source_fact_ids"] = cat_fids
+        cat_sids = [str(s).strip() for s in (target_cat.get("graph_skill_node_ids") or []) if str(s).strip()]
+        for sid in term.get("source_skill_ids") or []:
+            if sid and sid not in cat_sids:
+                cat_sids.append(sid)
+        target_cat["graph_skill_node_ids"] = cat_sids
+        cat_cuids = [str(u).strip() for u in (target_cat.get("allocation_claim_unit_ids") or []) if str(u).strip()]
+        if uid not in cat_cuids:
+            cat_cuids.append(uid)
+        target_cat["allocation_claim_unit_ids"] = cat_cuids
+
+    out = dict(merged_parsed)
+    out["categories"] = copy.deepcopy(categories)
+    out["competencies"] = copy.deepcopy(categories)
+    return out
+
+
 def evaluate_competencies_selection_quality(
     *,
     selections: list[dict[str, Any]],
@@ -945,5 +1161,6 @@ __all__ = [
     "max_competencies_regen_rounds",
     "merge_competencies_graph_pool_top_eight",
     "min_competencies_selection_score",
+    "preserve_allocated_competency_terms_in_merged",
     "write_competencies_regen_artifact",
 ]

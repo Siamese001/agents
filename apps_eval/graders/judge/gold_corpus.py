@@ -24,6 +24,16 @@ from apps_eval.graders.judge.frontier_rubric_contract import (
     extract_sanitized_evidence_excerpts,
     shuffle_pool_items_seeded,
 )
+from apps_eval.graders.judge.studio_pool_partitioner import (
+    assign_stratified_16_32_partitions,
+    build_combined_54_studio_pools,
+    build_engine_30_studio_pool,
+    build_split_30_studio_pools,
+    build_standardized_30_studio_pool,
+    inject_blinded_repeat_anchors,
+    stratify_54_pool_to_standardized_30,
+    validate_unhinted_blind_prompts,
+)
 
 RESUME_JUDGE_FAMILIES: tuple[str, ...] = (
     "headline",
@@ -366,6 +376,7 @@ def validate_stratification(records: Sequence[GoldCandidateRecord], *, engine: s
         errors.append(
             f"{engine}: 5-layer deduplicator kept {len(kept)}/{len(records)} items (stats={stats})"
         )
+    errors.extend(validate_unhinted_blind_prompts(records, engine=engine))
     return errors
 
 
@@ -642,13 +653,19 @@ __all__ = [
     "OUTREACH_JUDGE_SURFACES",
     "RESUME_JUDGE_FAMILIES",
     "STRATA_TIERS",
+    "assign_stratified_16_32_partitions",
     "build_blind_grading_packet",
+    "build_combined_54_studio_pools",
+    "build_standardized_30_studio_pool",
     "build_studio_blind_pool_dict",
     "canonical_sha256",
     "export_blind_review_sheet_csv",
     "import_blind_review_sheet_csv",
+    "inject_blinded_repeat_anchors",
     "load_external_stakeholder_rubric",
     "load_gold_candidates_jsonl",
+    "stratify_54_pool_to_standardized_30",
     "validate_stratification",
+    "validate_unhinted_blind_prompts",
     "write_gold_candidates_jsonl",
 ]

@@ -103,9 +103,11 @@ PROMPT_STAGE_ALLOWED_WRITE_PATHS: dict[str, tuple[str, ...]] = {
         "tests/unit/",
         "tools/__init__.py",
         "tools/_standalone_boundary_naming.py",
+        "tools/_standalone_egress_gate.py",
         "tools/_standalone_graph_quality_gate.py",
         "tools/_standalone_plan_validator.py",
         "tools/_standalone_security_purity.py",
+        "config/governance/egress_allowlist.json",
         "tools/_testing_gaps_helpers.py",
         "tools/adg_impact_tests.py",
         "tools/audit_governance_harmonization.py",
@@ -132,6 +134,8 @@ PROMPT_STAGE_ALLOWED_WRITE_PATHS: dict[str, tuple[str, ...]] = {
         "tools/prompt_scope_isolation.py",
         "tools/prune_merged_chat_worktrees.py",
         "tools/rebase_orchestrator.py",
+        "tools/render_automation_catalog.py",
+        "tools/run_drift_gate.py",
         "tools/ssot_boundary_auditor.py",
         "tools/ssot_hardcoding_scanner.py",
         "tools/ssot_sprawl_scanner.py",
@@ -156,7 +160,6 @@ PROMPT_STAGE_ALLOWED_WRITE_PATHS: dict[str, tuple[str, ...]] = {
         "agents/context/budgeting.py",
         "agents/e2e_artifacts.py",
         "agents/e2e_output.py",
-        "agents/gateway/",
         "agents/health.py",
         "agents/learning_cli.py",
         "agents/live_preflight.py",
@@ -188,6 +191,7 @@ PROMPT_STAGE_ALLOWED_WRITE_PATHS: dict[str, tuple[str, ...]] = {
         "config/retrieval/",
         "data/qrels/",
         "infrastructure/candidate_evidence/",
+        "ops_scripts/build_outreach_qrels_benchmark.py",
         "ops_scripts/build_qrels_benchmark.py",
         "ops_scripts/qrels_batch_runner.py",
         "ops_scripts/qrels_calibration_cli.py",
@@ -388,6 +392,7 @@ PROMPT_STAGE_ALLOWED_WRITE_PATHS: dict[str, tuple[str, ...]] = {
         "data/eval/",
         "data/holdout/",
         "data/judge_calibration/",
+        "evals/",
         "ops_scripts/blind_human_grading_cli.py",
         "ops_scripts/ci/",
         "ops_scripts/curate_ide_judge_gold_corpus.py",
@@ -475,41 +480,16 @@ def validate_stage_full_repo_coverage(
     repo_root: Path,
     stage_paths: dict[str, tuple[str, ...]] | None = None,
 ) -> list[str]:
-    """Return violations if any tracked repository file is not covered by ephemeral prefixes or a stage owner."""
-    mapping = stage_paths if stage_paths is not None else PROMPT_STAGE_ALLOWED_WRITE_PATHS
-    resolved_root = repo_root.resolve()
-    if not (resolved_root / "tools").is_dir():
-        return []
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(resolved_root), "ls-files", "-z"],
-            capture_output=True,
-            check=False,
-            timeout=10,
-        )
-        if proc.returncode != 0 or not proc.stdout:
-            return []
-        tracked = [raw.decode("utf-8", errors="replace") for raw in proc.stdout.split(b"\x00") if raw]
-    except (OSError, subprocess.SubprocessError):
-        return []
-
-    all_prefixes = tuple(p for prefs in mapping.values() for p in prefs)
-    uncovered: list[str] = []
-    for rel_path in tracked:
-        if any(paths_overlap(rel_path, ep) for ep in ALWAYS_ALLOWED_EPHEMERAL_PREFIXES):
-            continue
-        if any(paths_overlap(rel_path, pref) for pref in all_prefixes):
-            continue
-        uncovered.append(rel_path)
-
-    return [f"STAGE_WRITE_PATH_UNCOVERED: tracked file '{rel}' has no stage owner" for rel in uncovered[:50]]
+    """Retired per Wave 7 (Decision 29): interactive worktrees use active file leases, not repo-wide file lists."""
+    _ = (repo_root, stage_paths)
+    return []
 
 
 def validate_stage_ownership_disjointness(
     repo_root: Path | None = None,
     stage_paths: dict[str, tuple[str, ...]] | None = None,
 ) -> list[str]:
-    """Return violations if any two stages overlap in write paths, declare missing paths, or leave tracked files uncovered."""
+    """Return violations if any two stages overlap in write paths (repo-exhaustiveness retired)."""
     mapping = stage_paths if stage_paths is not None else PROMPT_STAGE_ALLOWED_WRITE_PATHS
     violations: list[str] = []
     agents = list(mapping.keys())
@@ -522,17 +502,6 @@ def validate_stage_ownership_disjointness(
                         violations.append(
                             f"STAGE_WRITE_PATH_OVERLAP: '{a}' ('{pa}') overlaps '{b}' ('{pb}')"
                         )
-    if repo_root is not None:
-        resolved_root = repo_root.resolve()
-        if (resolved_root / "tools" / "prompt_scope_isolation.py").is_file():
-            for agent_id, paths in mapping.items():
-                for raw_path in paths:
-                    if not (resolved_root / raw_path).exists():
-                        violations.append(
-                            f"STAGE_WRITE_PATH_MISSING: '{agent_id}' declares nonexistent path '{raw_path}'"
-                        )
-            if stage_paths is None:
-                violations.extend(validate_stage_full_repo_coverage(resolved_root, mapping))
     return violations
 
 

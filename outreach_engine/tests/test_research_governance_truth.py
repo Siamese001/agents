@@ -32,10 +32,10 @@ from apps_lic.domain.validators import UnsupportedPersonalizationValidator
 from apps_lic.integrations.apps_research_bridge import (
     AppsResearchBridge,
     EvidenceItem,
-    MockAppsResearchBridge,
     ResearchResult,
     _build_canonical_sidecar,
 )
+from outreach_engine.tests.support.mock_apps_research_bridge import MockAppsResearchBridge
 from apps_lic.integrations.managed_research_delegation import (
     OutreachBriefingReady,
     RequestForOutreachBriefing,

@@ -225,12 +225,24 @@ class HITLDecisionStore:
                             _spec.loader.exec_module(_cg_mod)
                 if _cg_mod is not None:
                     _is_auto = operator_action == "PROCEED_AUTONOMOUSLY"
+                    _cal_top = round(max(0.0, min(1.0, float(calibrated_confidence))), 4)
+                    _cal_sec = round(max(0.0, min(1.0, _cal_top - float(margin))), 4)
+                    _central_opts: list[Any] = []
+                    for _idx, _opt in enumerate(options):
+                        _fallback_sc = _cal_top if _idx == 0 else _cal_sec
+                        if isinstance(_opt, dict):
+                            _d = dict(_opt)
+                            _d.setdefault("confidence_score", _fallback_sc)
+                            _d.setdefault("calibrated_confidence", _fallback_sc)
+                            _central_opts.append(_d)
+                        else:
+                            _central_opts.append({"label": str(_opt), "confidence_score": _fallback_sc, "calibrated_confidence": _fallback_sc})
                     _central = _cg_mod.CentralHitlDecisionStore(repo_root=Path(__file__).resolve().parents[1])
                     _central.record_decision(
                         decision_id=decision_id,
                         category=category,
                         prompt=context_summary or decision_id,
-                        options=options,
+                        options=_central_opts or options,
                         selected_option=selected_option,
                         operator_id=("autonomous_gate" if _is_auto else "human_operator"),
                         operator_class=("autonomous_gate" if _is_auto else "human_operator"),

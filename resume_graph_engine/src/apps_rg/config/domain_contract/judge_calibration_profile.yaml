@@ -34,8 +34,8 @@ ide_cli_panel_baseline:
   calibrated_at: "2026-11-19"
   transport: "ide_cli"
   cli_env_var: "AGY_CLI_BIN"
-  slot_1_enhanced_model: "gemini-4-argon-high"
-  slot_1_standard_model: "gemini-4-argon-medium"
+  slot_1_enhanced_model: "gemini-4-carbon-high"
+  slot_1_standard_model: "gemini-4-carbon-medium"
   slot_2_by_writer_maker:
     anthropic: "gemini-3.8-flash-medium"
     openai: "gemini-4-neon-medium"

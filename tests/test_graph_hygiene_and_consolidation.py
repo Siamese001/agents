@@ -3,16 +3,16 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
 import shutil
 import sqlite3
+from pathlib import Path
 
 import pytest
-
-from infrastructure.sdks_mcps.agy_cli_transport import AgyResult
 from apps_rg.fact_inventory.skills_graph.materializer import (
     materialize_augmented_skills_graph_sqlite,
 )
+
+from infrastructure.sdks_mcps.agy_cli_transport import AgyResult
 from tools.apply_graph_hygiene_remediation import (
     DEFAULT_LEDGER_REL,
     apply_graph_hygiene_remediation,
@@ -72,7 +72,8 @@ def test_02a_and_02b_disjointness_and_07_repo_stub_path_enrichment(tmp_path: Pat
 
     # Counterfactual verification of CLUSTER-07 hex repo_evidence stub enrichment in an isolated sandbox DB
     sandbox_db = tmp_path / "augmented_skills_graph.sqlite"
-    shutil.copy2(REPO_ROOT / DEFAULT_GRAPH_REL, sandbox_db)
+    src_db = (REPO_ROOT / DEFAULT_GRAPH_REL) if (REPO_ROOT / DEFAULT_GRAPH_REL).is_file() else (REPO_ROOT.parent.parent / DEFAULT_GRAPH_REL)
+    shutil.copy2(src_db, sandbox_db)
     with sqlite3.connect(str(sandbox_db)) as conn:
         conn.execute(
             "INSERT OR REPLACE INTO graph_nodes (node_id, node_type, label, description, activation_status, created_at, updated_at) "
@@ -100,7 +101,8 @@ def test_02a_and_02b_disjointness_and_07_repo_stub_path_enrichment(tmp_path: Pat
 
 def test_counterfactual_fts_and_quarantine_leak_triggers_fail_closed_gate(tmp_path: Path) -> None:
     sandbox_db = tmp_path / "augmented_skills_graph.sqlite"
-    shutil.copy2(REPO_ROOT / DEFAULT_GRAPH_REL, sandbox_db)
+    src_db = (REPO_ROOT / DEFAULT_GRAPH_REL) if (REPO_ROOT / DEFAULT_GRAPH_REL).is_file() else (REPO_ROOT.parent.parent / DEFAULT_GRAPH_REL)
+    shutil.copy2(src_db, sandbox_db)
 
     # Inject a synthetic quarantined node directly into graph_nodes_fts to prove fail-closed detection
     with sqlite3.connect(str(sandbox_db)) as conn:
@@ -228,7 +230,8 @@ def test_sandbox_apply_skill_twin_merge_and_draft_promotion_preserves_redirects(
     sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
     backup_dir = tmp_path / "backups"
     src_ledger = REPO_ROOT / DEFAULT_LEDGER_REL
-    shutil.copy2(REPO_ROOT / DEFAULT_GRAPH_REL, sandbox_db)
+    src_db = (REPO_ROOT / DEFAULT_GRAPH_REL) if (REPO_ROOT / DEFAULT_GRAPH_REL).is_file() else (REPO_ROOT.parent.parent / DEFAULT_GRAPH_REL)
+    shutil.copy2(src_db, sandbox_db)
     shutil.copy2(src_ledger, sandbox_ledger)
 
     pre = run_graph_hygiene_audit(repo_root=REPO_ROOT, db_path=sandbox_db)
@@ -341,7 +344,8 @@ def test_item_granular_decisions_file_end_to_end_across_clusters_in_sandbox(tmp_
     sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
     decisions_path = tmp_path / "decisions.json"
     backup_dir = tmp_path / "backups"
-    shutil.copy2(REPO_ROOT / DEFAULT_GRAPH_REL, sandbox_db)
+    src_db = (REPO_ROOT / DEFAULT_GRAPH_REL) if (REPO_ROOT / DEFAULT_GRAPH_REL).is_file() else (REPO_ROOT.parent.parent / DEFAULT_GRAPH_REL)
+    shutil.copy2(src_db, sandbox_db)
     shutil.copy2(REPO_ROOT / DEFAULT_LEDGER_REL, sandbox_ledger)
 
     pre = run_graph_hygiene_audit(repo_root=REPO_ROOT, db_path=sandbox_db)
@@ -629,7 +633,8 @@ def test_item_granular_cluster_03_wire_metric_subset_never_touches_tracked_bundl
     sandbox_db = tmp_path / "augmented_skills_graph.sqlite"
     sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
     backup_dir = tmp_path / "backups"
-    shutil.copy2(REPO_ROOT / DEFAULT_GRAPH_REL, sandbox_db)
+    src_db = (REPO_ROOT / DEFAULT_GRAPH_REL) if (REPO_ROOT / DEFAULT_GRAPH_REL).is_file() else (REPO_ROOT.parent.parent / DEFAULT_GRAPH_REL)
+    shutil.copy2(src_db, sandbox_db)
     shutil.copy2(REPO_ROOT / DEFAULT_LEDGER_REL, sandbox_ledger)
 
     pre = run_graph_hygiene_audit(repo_root=REPO_ROOT, db_path=sandbox_db)
@@ -747,7 +752,8 @@ def test_legacy_approve_inference_cli_single_item_and_alias_edge_cases(tmp_path:
     sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
     decisions_path = tmp_path / "single_item_decisions.json"
     receipt_path = tmp_path / "receipt.json"
-    shutil.copy2(REPO_ROOT / DEFAULT_GRAPH_REL, sandbox_db)
+    src_db = (REPO_ROOT / DEFAULT_GRAPH_REL) if (REPO_ROOT / DEFAULT_GRAPH_REL).is_file() else (REPO_ROOT.parent.parent / DEFAULT_GRAPH_REL)
+    shutil.copy2(src_db, sandbox_db)
     shutil.copy2(REPO_ROOT / DEFAULT_LEDGER_REL, sandbox_ledger)
 
     # Single-item partial cluster apply via CLI --decisions-file + legacy "APPROVE" without action_kind
@@ -840,7 +846,8 @@ def test_promote_skill_external_rejects_unbacked_skill_and_uses_real_locked_bull
 ) -> None:
     sandbox_db = tmp_path / "augmented_skills_graph.sqlite"
     sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
-    shutil.copy2(REPO_ROOT / DEFAULT_GRAPH_REL, sandbox_db)
+    src_db = (REPO_ROOT / DEFAULT_GRAPH_REL) if (REPO_ROOT / DEFAULT_GRAPH_REL).is_file() else (REPO_ROOT.parent.parent / DEFAULT_GRAPH_REL)
+    shutil.copy2(src_db, sandbox_db)
     shutil.copy2(REPO_ROOT / DEFAULT_LEDGER_REL, sandbox_ledger)
 
     # 1. Skill with zero genuine fact links AND zero locked bullet edges (e.g. only exp_insurtech_001)
@@ -918,14 +925,16 @@ def test_promote_skill_external_rejects_unbacked_skill_and_uses_real_locked_bull
 def test_counterfactual_failing_promotion_judge_and_draft_veto_fail_closed(tmp_path: Path) -> None:
     sandbox_db = tmp_path / "augmented_skills_graph.sqlite"
     sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
-    shutil.copy2(REPO_ROOT / DEFAULT_GRAPH_REL, sandbox_db)
+    src_db = (REPO_ROOT / DEFAULT_GRAPH_REL) if (REPO_ROOT / DEFAULT_GRAPH_REL).is_file() else (REPO_ROOT.parent.parent / DEFAULT_GRAPH_REL)
+    shutil.copy2(src_db, sandbox_db)
     shutil.copy2(REPO_ROOT / DEFAULT_LEDGER_REL, sandbox_ledger)
 
     def _veto_judge_fn(prompt: str, model: str, schema: dict, effort: str) -> AgyResult:
         checks_spec = ((schema.get("properties") or {}).get("checks") or {}).get("properties") or {}
         first_cid = next(iter(checks_spec))
-        marker = "BLIND_EVALUATION_PACKET:\n"
-        snippet = prompt.split(marker, 1)[1].strip()[:40]
+        marker = "<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n"
+        env_body = prompt.split(marker, 1)[1].split("</sealed_blind_evaluation_envelope>", 1)[0].strip() if marker in prompt else prompt
+        snippet = "accept_grounded_drafts" if "accept_grounded_drafts" in env_body else env_body[40:80]
         checks = {
             cid: {"verdict": ("NO" if cid == first_cid else "YES"), "evidence_span": (snippet if cid == first_cid else "")}
             for cid in checks_spec
@@ -996,3 +1005,88 @@ def test_counterfactual_failing_promotion_judge_and_draft_veto_fail_closed(tmp_p
     assert receipt["status"] == "FAIL"
     assert receipt["judge_promotion_gate"]["status"] == "FAIL"
     assert receipt["judge_promotion_gate"]["critical_veto_triggered"] is True
+
+
+def test_plugin2_studio_hydrates_from_agent_audit_artifact_first(tmp_path: Path) -> None:
+    """Verify Plugin 2 (02-agent-graph-hygiene) hydrates from .local/graph_hygiene/latest_agent_audit.json first when SHAs match."""
+    import subprocess
+    import sys
+
+    plugin_server = Path.home() / ".gemini" / "config" / "plugins" / "02-agent-graph-hygiene" / "mcp" / "graph_hygiene_server.py"
+    if not plugin_server.is_file():
+        pytest.skip("02-agent-graph-hygiene plugin not installed locally")
+
+    sandbox_repo = tmp_path / "agents_sandbox"
+    db_dest = sandbox_repo / DEFAULT_GRAPH_REL
+    ledger_dest = sandbox_repo / DEFAULT_LEDGER_REL
+    db_dest.parent.mkdir(parents=True, exist_ok=True)
+    ledger_dest.parent.mkdir(parents=True, exist_ok=True)
+    (sandbox_repo / ".git").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(REPO_ROOT / DEFAULT_GRAPH_REL, db_dest)
+    shutil.copy2(REPO_ROOT / DEFAULT_LEDGER_REL, ledger_dest)
+
+    # Generate canonical CLI artifact cleanly via audit_graph_hygiene_and_consolidation.py --output
+    artifact_path = sandbox_repo / ".local" / "graph_hygiene" / "latest_agent_audit.json"
+    subprocess.run(
+        [
+            sys.executable,
+            str(REPO_ROOT / "tools" / "audit_graph_hygiene_and_consolidation.py"),
+            "--repo-root",
+            str(sandbox_repo),
+            "--db",
+            str(db_dest),
+            "--read-only",
+            "--output",
+            str(artifact_path),
+            "--json",
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert artifact_path.is_file(), "Expected atomic CLI agent audit artifact"
+    art_payload = json.loads(artifact_path.read_text(encoding="utf-8"))
+    assert len(str(art_payload.get("db_sha256") or "")) == 64
+
+    data_dir = tmp_path / "plugin2_data"
+    reqs = "\n".join(
+        json.dumps(r)
+        for r in [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {"name": "app_get_state", "arguments": {"repo_root": str(sandbox_repo), "force_rescan": False}},
+            },
+        ]
+    ) + "\n"
+    proc = subprocess.run(
+        [sys.executable, "-u", str(plugin_server), "--data-dir", str(data_dir)],
+        input=reqs,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    by_id = {r["id"]: r for r in (json.loads(ln) for ln in proc.stdout.splitlines() if ln.strip())}
+    state = by_id[2]["result"]["structuredContent"]
+    assert state["status"] == "READY"
+    assert state["telemetry_source"] == "agent_artifact"
+
+    # Tampered db_sha256 invalidates agent artifact and forces clean live_rescan fallback
+    (data_dir / "latest_audit_cache.json").unlink(missing_ok=True)
+    art_payload["db_sha256"] = "0" * 64
+    artifact_path.write_text(json.dumps(art_payload), encoding="utf-8")
+    proc2 = subprocess.run(
+        [sys.executable, "-u", str(plugin_server), "--data-dir", str(data_dir)],
+        input=reqs,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    by_id2 = {r["id"]: r for r in (json.loads(ln) for ln in proc2.stdout.splitlines() if ln.strip())}
+    state2 = by_id2[2]["result"]["structuredContent"]
+    assert state2["telemetry_source"] == "live_rescan"

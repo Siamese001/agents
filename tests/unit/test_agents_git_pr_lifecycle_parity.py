@@ -173,7 +173,7 @@ def test_derive_branch_merge_title_fallback(tmp_path: Path) -> None:
 
 
 def test_all_four_consolidated_agent_prompts_enforce_conventional_branch_and_governed_submit() -> None:
-    """Verify all 4 consolidated agent prompts + shared contract enforce chore/ branches, stateless -C submit, --timeout=60, and zero raw merge."""
+    """Verify all 7 consolidated agent prompts + shared contract enforce chore/ branches, stateless -C submit, --timeout=60, and zero raw merge."""
     import re
     import shlex
     from tools.validate_sidecar_separation import EXPECTED_AGENTS_SIDECARS, REPO_ROOT

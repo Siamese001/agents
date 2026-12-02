@@ -39,12 +39,12 @@ def test_redteam_subagent_contracts_are_valid_and_read_only() -> None:
         assert set(contract["allowed_tools"]) == {"read_file", "run_command"}
 
 
-def test_counterfactual_self_test_catches_all_12_planted_loopholes_with_zero_false_positives() -> None:
-    """Counterfactual mutation harness catches 12/12 planted loopholes and 0 clean false positives."""
+def test_counterfactual_self_test_catches_all_18_planted_loopholes_with_zero_false_positives() -> None:
+    """Counterfactual mutation harness catches 18/18 planted loopholes and 0 clean false positives."""
     report = run_counterfactual_self_test()
     assert report["status"] == "PASS", f"Counterfactual self-test failed: {report}"
-    assert report["planted_count"] == len(ALL_LOOPHOLE_IDS) == 12
-    assert report["caught_count"] == 12
+    assert report["planted_count"] == len(ALL_LOOPHOLE_IDS) == 18
+    assert report["caught_count"] == 18
     assert report["missed_loophole_ids"] == []
     assert report["clean_control_false_positives"] == 0
     assert report["contract_errors"] == []
@@ -127,7 +127,7 @@ def test_cli_counterfactual_passes_and_verify_strict_fails_on_planted_repo(tmp_p
     )
     assert proc_cf.returncode == 0, f"Counterfactual CLI failed: {proc_cf.stderr}\n{proc_cf.stdout}"
     data = json.loads(proc_cf.stdout)
-    assert data["counterfactual_self_test"]["caught_count"] == 12
+    assert data["counterfactual_self_test"]["caught_count"] == 18
     assert receipt.is_file()
 
     (tmp_path / "bad_repo" / "agents").mkdir(parents=True)

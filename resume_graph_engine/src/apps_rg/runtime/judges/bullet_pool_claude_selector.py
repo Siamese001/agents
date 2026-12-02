@@ -40,6 +40,7 @@ from apps_rg.runtime.reasoning.competencies_graph_pool import (
     high_signal_competencies_selection_score,
     merge_competencies_graph_pool_top_eight,
     min_competencies_selection_score,
+    preserve_allocated_competency_terms_in_merged,
 )
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     FINAL_BULLET_COUNT,
@@ -728,7 +729,7 @@ def _employment_bullet_selection_prompt(
     selector_name: str,
     regen_note: str = "",
 ) -> str:
-    n_final = FINAL_BULLET_COUNT.get(section_id, len(required_bullet_ids))
+    n_final = len(required_bullet_ids) if required_bullet_ids else FINAL_BULLET_COUNT.get(section_id, 0)
     n_paths = sc_path_count_for_lane(section_id)
     ids_line = ", ".join(required_bullet_ids)
     jd = (targeting_context or {}).get("jd_text") or ""
@@ -1102,6 +1103,7 @@ def _call_anthropic_pool_selector(
     if api_key == "ide-cli-session":
         from apps_rg.runtime.providers.agy_cli_transport import AgyTransportError, run_agy
         from apps_rg.runtime.providers.ide_cli_generation import (
+            _resolved_agy_bin,
             build_ide_cli_generation_prompt,
             resolve_ide_cli_generation_slug,
         )
@@ -1118,6 +1120,7 @@ def _call_anthropic_pool_selector(
                 model=cli_slug,
                 effort=effort,
                 timeout_s=max(15, int(timeout_s)),
+                agy_bin=_resolved_agy_bin(),
             )
         except AgyTransportError as exc:
             elapsed = round(time.monotonic() - t0, 4)
@@ -1663,6 +1666,12 @@ def _merge_competencies_graph_pool_with_audit(
         allowed_fact_ids=allowed_fact_ids,
         allowed_skill_ids=allowed_skill_ids,
         resume_support_blob_lower=resume_support_blob_lower,
+    )
+    merged = preserve_allocated_competency_terms_in_merged(
+        paths,
+        merged,
+        allowed_fact_ids=allowed_fact_ids,
+        allocation_assignments=list(tc.get("allocation_assignments") or []),
     )
     audit = build_competencies_rejected_neighbor_audit(
         paths,

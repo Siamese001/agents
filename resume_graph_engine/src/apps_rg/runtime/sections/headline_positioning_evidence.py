@@ -23,108 +23,48 @@ from apps_rg.runtime.sections.headline_positioning_registry import (
 
 HEADLINE_POSITIONING_EVIDENCE_PACK_MARKER = "HEADLINE_POSITIONING_EVIDENCE_PACK"
 
-# Seniority/specificity floors surfaced into C0 for organic generation.
-HEADLINE_SENIORITY_FLOOR = "SVP Engineering"
-HEADLINE_TECHNICAL_SPECIFICITY_FLOOR = 2  # >=2 positioning families in X/Y/Z
+# Capability-first executive value-proposition floor surfaced into C0 (zero inflated job titles).
+HEADLINE_SENIORITY_FLOOR = "Enterprise AI Platform Leader"
+HEADLINE_TECHNICAL_SPECIFICITY_FLOOR = 2  # >=2 positioning families across the 4 capability segments
 
 
 def derive_headline_title_anchor(target_title: str | None) -> str:
-    """Derive a compact 2-3 word SVP executive title anchor from target_title.
+    """Derive a capability-first executive value-proposition Segment 1 anchor from target_title.
 
-    Abbreviates 'Senior Vice President' to 'SVP' and retains a 2-word executive
-    domain specialization (e.g. 'SVP Enterprise Architecture', 'SVP AI Strategy',
-    or 'SVP IT Strategy') within the 3-word segment cap, never returning bare
-    'Senior Vice President'.
+    Expresses what the candidate brings to the table (verified capabilities and business value)
+    rather than an unverified/inflated corporate job title (never emits SVP, Senior Vice President,
+    VP, Chief AI Officer, or CTO).
     """
     raw = (target_title or "").strip()
     if not raw:
         return HEADLINE_SENIORITY_FLOOR
     t_low = raw.lower()
-    t_clean = raw.replace(",", " ").strip()
-    words_clean = [w for w in t_clean.split() if w]
 
-    # Map Senior Vice President + specialization into compact 3-word SVP <Domain>
-    if t_low.startswith("senior vice president") or t_low.startswith("svp"):
-        if "strategy & innovation" in t_low or "strategy and innovation" in t_low or "enterprise architecture" in t_low:
-            return "SVP Enterprise Architecture"
-        if "agentic transformation" in t_low:
-            return "SVP Agentic Transformation"
-        if "agentic ai" in t_low:
-            return "SVP Agentic AI"
-        if "enterprise ai" in t_low:
-            return "SVP Enterprise AI"
-        if "ai strategy" in t_low or ("ai" in t_low and "strategy" in t_low):
-            return "SVP AI Strategy"
-        if "it strategy" in t_low:
-            return "SVP IT Strategy"
-        if "technology strategy" in t_low:
-            return "SVP Technology Strategy"
-        if "transformation" in t_low:
-            return "SVP Transformation"
-        if "engineering" in t_low:
-            return "SVP Engineering"
-        if t_low.startswith("svp ") and 2 <= len(words_clean) <= 3:
-            return " ".join(words_clean[:3])
-        if t_low.startswith("senior vice president"):
-            suffix = raw[len("senior vice president") :].lstrip(" ,;-–—")
-            suffix_words = [
-                w for w in suffix.replace("&", " ").replace(",", " ").split()
-                if w.lower() not in {"of", "for", "and", "the", "in"}
-            ]
-            if len(suffix_words) >= 2:
-                return f"SVP {suffix_words[0]} {suffix_words[1]}"
-            if len(suffix_words) == 1:
-                return f"SVP {suffix_words[0]}"
-            return "SVP Enterprise Architecture"
-
-    for pref in (
-        "SVP Enterprise Architecture",
-        "SVP Agentic Transformation",
-        "SVP Transformation",
-        "SVP Technology Strategy",
-        "SVP Enterprise AI",
-        "SVP AI Strategy",
-        "SVP IT Strategy",
-        "SVP Engineering",
-        "Executive Director",
-        "Managing Director",
-        "Partner",
-    ):
-        if t_clean.lower().startswith(pref.lower()):
-            return pref
-
-    # Derive JD-aligned 2-3 word SVP specialization for non-SVP role titles
-    if "forward deployed" in t_low or "forward-deployed" in t_low or "deployed engineering" in t_low:
-        return "SVP Engineering"
-    if "field engineering" in t_low:
-        return "SVP Field Engineering"
-    if ("partner" in t_low or "alliance" in t_low) and "ai" in t_low:
-        return "SVP AI Partnerships"
-    if "applied ai" in t_low:
-        return "SVP Applied AI"
-    if "agentic ai" in t_low:
-        return "SVP Agentic AI"
-    if "ai engineering" in t_low:
-        return "SVP AI Engineering"
-    if "ai architecture" in t_low or "ai architect" in t_low:
-        return "SVP AI Architecture"
-    if "platform engineering" in t_low:
-        return "SVP Platform Engineering"
-    if "cloud architecture" in t_low:
-        return "SVP Cloud Architecture"
-    if "enterprise architecture" in t_low or "strategy & innovation" in t_low or "strategy and innovation" in t_low:
-        return "SVP Enterprise Architecture"
-    if "ai strategy" in t_low:
-        return "SVP AI Strategy"
-    if "it strategy" in t_low:
-        return "SVP IT Strategy"
-    if "technology strategy" in t_low:
-        return "SVP Technology Strategy"
+    if ("partner" in t_low or "alliance" in t_low) and ("ai" in t_low or "cloud" in t_low):
+        return "AI Partner Ecosystem Leader"
+    if "forward deployed" in t_low or "forward-deployed" in t_low or "field engineering" in t_low:
+        return "Applied AI Platform Leader"
+    if "agentic transformation" in t_low or "agentic ai" in t_low:
+        return "Regulated Agentic AI Architect"
+    if "insurance" in t_low or "risk" in t_low or "regulated" in t_low:
+        return "Enterprise AI & Risk Executive"
+    if "head of" in t_low and ("ai" in t_low or "artificial intelligence" in t_low):
+        return "Enterprise AI Transformation Leader"
+    if "ai transformation" in t_low or "transformation" in t_low:
+        return "Enterprise AI Transformation Leader"
+    if "enterprise architecture" in t_low or "cloud architecture" in t_low:
+        return "Enterprise AI Platform Architect"
+    if "applied ai" in t_low or "ai engineering" in t_low or "platform engineering" in t_low:
+        return "Production AI Platform Leader"
+    if "ai strategy" in t_low or "enterprise ai" in t_low or "artificial intelligence" in t_low:
+        return "Enterprise AI Transformation Leader"
+    if "agentic" in t_low:
+        return "Agentic AI Systems Leader"
     return HEADLINE_SENIORITY_FLOOR
 
 
 def infer_headline_prefix(target_title: str | None) -> str:
-    """Infer executive title prefix from target title, delegating to derive_headline_title_anchor."""
+    """Infer capability-first executive value-proposition Segment 1 anchor from target role."""
     return derive_headline_title_anchor(target_title)
 
 _AUTHORITY_HEADER_LINES: tuple[str, ...] = (
@@ -363,18 +303,21 @@ def format_headline_positioning_evidence_pack(
 
     header_lines = [
         f"{HEADLINE_POSITIONING_EVIDENCE_PACK_MARKER} "
-        f"(proof substrate — compose {eff_prefix} | X | Y | Z from positioning bundles):",
+        f"(proof substrate — compose <Value-Proposition Lead, e.g. {eff_prefix}> | X | Y | Z from positioning bundles):",
         *_AUTHORITY_HEADER_LINES,
-        f"- seniority_floor: {eff_prefix} (segment 0 must be exactly this).",
-        f"- technical_specificity_floor: >= {packet['technical_specificity_floor']} positioning families across X/Y/Z.",
-        "- governance_floor: at least one of X/Y/Z MUST carry a governance or regulated-AI signal "
+        f"- value_proposition_segment1: lead with what the candidate brings to the table (e.g. {eff_prefix}, "
+        "Regulated Agentic AI Architect, Production AI Platform Leader, or Enterprise AI & Risk Executive — "
+        "2-5 words, grounded in verified domains/capabilities; NEVER use inflated/unverified job titles such as "
+        "SVP Engineering, Senior Vice President, VP, Chief AI Officer, or CTO).",
+        f"- technical_specificity_floor: >= {packet['technical_specificity_floor']} positioning families across the 4 capability segments.",
+        "- governance_floor: at least one segment MUST carry a governance or regulated-AI signal "
         "(vocabulary: governance, governed, runtime, gates, policy, deterministic, regulated, "
         "regulatory, compliance) drawn from a bundle with governance_signal: true.",
         "- narrowing_guard: avoid generic IT-strategy, modernization, transformation, "
         "innovation-leadership, lifecycle-standardization, vendor/partner-ecosystem, and "
-        "contract-value style program labels in X/Y/Z — even when such phrases appear in the "
-        "evidence, they demote the posture. Position every segment as senior platform/engineering "
-        "leadership using the positioning-family vocabulary above.",
+        "contract-value style program labels — even when such phrases appear in the "
+        "evidence, they demote the posture. Position every segment as senior executive capability "
+        "and platform leadership using the positioning-family vocabulary above.",
         "- Each positioning theme MUST bind to a headline_positioning_bundle_id with graph_skill_node_ids.",
         "- skill_id alone is not proof; linked_source_fact_ids or graph_lineage_refs bind positioning.",
     ]

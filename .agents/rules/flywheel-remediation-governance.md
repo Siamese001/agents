@@ -1,6 +1,6 @@
 ---
 trigger: always_on
-description: Governed hybrid post-runtime flywheel remediation: automatic Tier A bounded tuning and atomic one-at-a-time ask_question dispatch for Tier B, Tier C, and close-margin updates.
+description: "Governed hybrid post-runtime flywheel remediation: automatic Tier A bounded tuning and atomic one-at-a-time ask_question dispatch for Tier B, Tier C, and close-margin updates."
 ---
 
 # Flywheel Hybrid Auto-Apply & Atomic HITL Remediation (`INV-FLYWHEEL-AUTO-REMEDIATE`, `INV-CENTRALIZED-EVAL-FLYWHEEL`)

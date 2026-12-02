@@ -19,13 +19,25 @@ from apps_lic.domain.validators_pkg.grounding_and_claims import (
     verify_candidate_metric_grounding,
 )
 from apps_lic.domain.validators_pkg.lexical_and_style import (
+    COLD_OPENER_CALENDAR_ASK,
+    CONNECTION_MIN_MIDDLE_BUDGET_CHARS,
+    CONNECTION_ROLE_MAX_CHARS,
+    CONNECTION_TITLE_MAX_CHARS,
     ChannelLengthValidator,
+    ColdOpenerCalendarAskValidator,
+    DEFAULT_KNOWN_CANDIDATE_EMPLOYERS,
     EMAIL_MAX_CHARS,
     EmDashValidator,
     FOLLOW_UP_MAX_CHARS,
     LINKEDIN_CONNECTION_MAX_CHARS,
+    LINKEDIN_CONNECTION_TRIM_TARGET_CHARS,
     LINKEDIN_INMAIL_MAX_CHARS,
+    MULTI_EMPLOYER_BIO_DUMP,
     MarkdownLinkValidator,
+    MultiEmployerBioDumpValidator,
+    OUTREACH_BRIEF_MIN_SENTENCE_CHARS,
+    OUTREACH_BRIEF_SNIPPET_MAX_CHARS,
+    OUTREACH_HOOK_CLAUSE_MAX_CHARS,
     QuestionEndingValidator,
     SpamTriggerValidator,
     SubordinateToneValidator,
@@ -34,6 +46,7 @@ from apps_lic.domain.validators_pkg.lexical_and_style import (
     _GENERIC_OPENER_TRIGGERS,
     _HIGH_SPAM_TRIGGERS,
     _load_canonical_spam_phrases,
+    validate_high_signal_outreach_touch,
 )
 from apps_lic.domain.validators_pkg.sequence_x2 import (
     EXEMPLAR_4GRAM_OVERLAP_EXCEEDED,

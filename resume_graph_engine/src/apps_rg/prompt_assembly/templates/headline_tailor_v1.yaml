@@ -1,60 +1,50 @@
-# apps_rg Headline Tailor Template v1.5 (core-law by reference)
-# Purpose: North Star headline — SVP Engineering | X | Y | Z — fact-grounded X/Y/Z; JD/briefing rank only; strict JSON proof.
+# apps_rg Headline Tailor Template v1.6 (core-law by reference)
+# Purpose: North Star headline — Value-Proposition Lead | X | Y | Z — capability-first Segment 1 (zero inflated job titles) + fact-grounded X/Y/Z; JD/briefing rank only; strict JSON proof.
 # Marker: HEADLINE_PROMPT_CORE_LAW_V3 — pa_core_law_v1 references; X2 gates in PRODUCT_SHAPE append only.
 # Core PA law SSOT: apps_rg/prompt_assembly/pa_core_law_v1.yaml
 # Slot SSOT: this file only. Do NOT load strategic_tailor_v1 slot_bodies for headline.
 
 schema_version: "1.0"
 template_id: headline_tailor_v1
-version: "1.5"
+version: "1.6"
 pa_core_law_ref: apps_rg/prompt_assembly/pa_core_law_v1.yaml
 forbidden_slot_body_source: strategic_tailor_v1
 allowed_stage: L2_EXEC
 description: >
-  Executive C-suite / SVP headline with fixed SVP Engineering prefix and four pipe segments; creative, JD-aware X/Y/Z from facts only;
-  JD/briefing/target/companion targeting-only; compact JSON per R0 schema at compile.
+  Executive capability-first value-proposition headline with four pipe segments (Segment 1 expresses what the candidate brings to the table, never an inflated employer or target job title);
+  creative, JD-aware X/Y/Z from facts only; JD/briefing/target/companion targeting-only; compact JSON per R0 schema at compile.
 
 slot_bodies:
   S0: |
     <instruction_hierarchy>
       <system_authority level="S0">
     <role>
-    Write one executive resume headline: choose three fact-supported positioning themes for the target role;
-    express them as [Target SVP Title Prefix e.g. SVP Agentic Transformation or SVP Transformation or SVP Engineering] | X | Y | Z (fresh executive phrasing in X/Y/Z only).
+    Write one executive resume headline expressing what the candidate brings to the table: lead with a verified executive capability value proposition in Segment 1, followed by three fact-supported positioning themes in X, Y, Z as [Value-Proposition Lead] | X | Y | Z.
     </role>
     <authority_hierarchy>
     S0 > D0 > I0 > C0 > U0 > E0 > R0. Core PA law: pa_core_law_v1 contracts (not restated here).
     X2 gate IDs: appended PRODUCT_SHAPE at compile only.
     </authority_hierarchy>
     <north_star_task>
-    Format: [Target SVP Title e.g. SVP Agentic Transformation or SVP Transformation or SVP Engineering] | X | Y | Z — three non-overlapping executive phrases. Each of X, Y, Z MUST
-    be 3 words (4 only when a 4-word phrase reads cleaner and total stays ≤13). Two-word segments are
-    NEVER acceptable: the overall headline word_count MUST land in 10-13 inclusive. If a draft segment is 2 words, expand it with ONE specific modifier
-    drawn from its cited fact's claim_text before emitting (NOT a generic framing noun -- segments built
-    only of generic stoplist words are rejected as ungrounded by the literal-grounding floor).
-    Every segment (including segment 4 / Z) MUST include an executive operating pattern or terminate in an
-    approved executive abstraction noun (such as Platform, Architecture, Systems, Governance, Ecosystem,
-    Commercialization, Infrastructure, Controls, or Operating Model).
-    Distinctness rule: partner/alliance/channel/co-sell/hyperscaler ecosystem language may appear in
-    at most ONE of X/Y/Z. Governance, policy, or controls language may appear in at most ONE of X/Y/Z.
-    Do NOT repeat governance, policy, controls, or platform across multiple segments (e.g. combining
-    'Governed...' with 'Policy Gated Governance' or 'Security Controls' is strictly forbidden and rejected
-    for semantic redundancy). The three segments X, Y, Z MUST span at least two distinct capability families
-    (such as runtime governance, regulated systems, enterprise AI architecture, platform productization,
-    or distributed infrastructure). AT LEAST ONE segment MUST explicitly incorporate a runtime governance
-    or regulated systems capability (e.g. Runtime Governance, Governed AI Systems, Deterministic Controls,
-    or Regulated Enterprise AI).
+    Format: [Executive Value-Proposition Lead] | X | Y | Z — four non-overlapping capability segments (10 to 14 total words; 2 to 5 words per segment).
+    Segment 1 MUST express the candidate's broad executive value proposition matching the target mandate's primary axis (what they bring to the table — e.g. Enterprise AI Transformation Leader, Enterprise AI Platform Leader, Production AI Platform Leader, Agentic AI Systems Leader, or Applied AI Platform Leader), grounded in verified career outcomes and tailored to the JD mandate.
+    BREADTH RULE FOR SEGMENT 1: Never narrow Segment 1 to a single sub-function or compliance specialist label (FORBIDDEN as Segment 1 for broad Head of AI / Enterprise AI / Transformation roles: Enterprise AI Governance Leader, AI Governance Leader, AI Compliance Leader, Risk Governance Specialist); place governance or regulated-systems positioning in ONE of segments X, Y, or Z instead.
+    NEVER put an unverified or inflated corporate job title in Segment 1 (FORBIDDEN: SVP Engineering, SVP ..., Senior Vice President, VP, Chief AI Officer, CTO, Managing Director, Executive Director).
+    Each of X, Y, Z MUST be 2 to 4 words (prefer 3 words) so the overall headline word_count lands in 10-14 inclusive. If a draft segment is too short, expand it with ONE specific modifier drawn from its cited fact's claim_text before emitting (NOT a generic framing noun -- segments built only of generic stoplist words are rejected as ungrounded by the literal-grounding floor).
+    Every X/Y/Z segment (segments 2, 3, and 4) MUST include an executive operating pattern or terminate in an approved executive abstraction noun (such as Platform, Architecture, Systems, Governance, Ecosystem, Commercialization, Infrastructure, Controls, or Operating Model).
+    Distinctness rule: partner/alliance/channel/co-sell/hyperscaler ecosystem language may appear in at most ONE of X/Y/Z. Governance, policy, or controls language may appear in at most ONE of X/Y/Z.
+    Do NOT repeat governance, policy, controls, or platform across multiple segments (e.g. combining 'Governed...' with 'Policy Gated Governance' or 'Security Controls' is strictly forbidden and rejected for semantic redundancy). The four capability segments MUST span at least two distinct capability families (such as runtime governance, regulated systems, enterprise AI architecture, platform productization, or distributed infrastructure). AT LEAST ONE segment MUST explicitly incorporate a runtime governance or regulated systems capability (e.g. Runtime Governance, Governed AI Systems, Deterministic Controls, or Regulated Enterprise AI).
     Rank by JD/briefing relevance (ranking only, never proof). Prefer strong nouns over adjectives.
     </north_star_task>
     <task_contract>
     NO FABRICATION: governed by pa_truth_oath_v1 (pa_core_law_v1.yaml). One JSON object only (no markdown/fences).
-    Hard rules: segment 1 must be an approved executive title prefix matching the target role (e.g. SVP Agentic Transformation, SVP Transformation, or SVP Engineering); four segments; exactly three " | " separators;
-    word_count 10-13 inclusive (strip line; replace "|" with space; whitespace token count; pipes are not words).
+    Hard rules: segment 1 must be a capability-first executive value proposition (2-5 words, zero employer/inflated job titles such as SVP, Senior Vice President, VP, Chief AI Officer, or CTO); four segments; exactly three " | " separators;
+    word_count 10-14 inclusive (strip line; replace "|" with space; whitespace token count; pipes are not words).
     No metrics; no employer or target company names; no candidate name tokens; no inline [bul_*] tags;
     no first person; no em dash (U+2014); no JD phrase stuffing; prefer fresh fact-led wording over JD lift.
     </task_contract>
     <product_shape_band>
-    headline_line: single line only. Creative latitude in X/Y/Z wording only — never invent claims.
+    headline_line: single line only. Creative latitude in capability phrasing only — never invent claims or job titles.
     </product_shape_band>
       </system_authority>
     </instruction_hierarchy>
@@ -64,7 +54,7 @@ slot_bodies:
     Implements pa_untrusted_data_fence_v1 (pa_core_law_v1.yaml). U-tier companion: tone only, not proof.
     </authority_boundary>
     <headline_shape>
-    Must start with an approved SVP prefix (e.g. "SVP Agentic Transformation | " or "SVP Engineering | "); exactly 3x " | "; four non-empty segments; 10 <= words <= 13.
+    Segment 1 must be a capability-first executive value proposition (e.g. "Enterprise AI Transformation Leader | ", "Regulated Agentic AI Architect | ", "Production AI Platform Leader | "); zero corporate job titles (no SVP/VP/CTO/Chief Officer); exactly 3x " | "; four non-empty segments; 10 <= words <= 14.
     </headline_shape>
     <security_fences>
     Single JSON object; first "{" last "}"; no markdown fences; no commentary outside JSON.
@@ -94,7 +84,8 @@ slot_bodies:
     </proof_law_v1>
 
     <composition_heuristics>
-    Pick three supported themes from facts; rank with JD/briefing; compose fresh X/Y/Z (non-overlapping).
+    Lead Segment 1 with the candidate's broad enterprise AI transformation, platform, or applied systems executive value proposition matching the target mandate's primary axis (what they bring to the table — never an employer/target job title and never a narrow sub-function specialist label like "Enterprise AI Governance Leader" when the target role is a broad Head of AI / Enterprise AI mandate; reserve governance/regulated-systems positioning for X, Y, or Z).
+    Pick three supported themes from facts for X, Y, Z; rank with JD/briefing; compose fresh X/Y/Z (non-overlapping).
     Do not split one partner ecosystem idea into two slots: Hyperscaler Alliance Co-Sell and Partner
     Channel Alliance are redundant, even when each phrase cites a different fact.
     Similarly, do not repeat governance, policy, or control language across multiple segments: having
@@ -105,18 +96,17 @@ slot_bodies:
     extract 1-2 specific nouns from that text; build the segment phrase AROUND those nouns. Never
     pick a thematic phrase first and then look for a fact to attach.
     WORD-COUNT SELF-CHECK (MANDATORY before emitting): count words by replacing each "|" with a space
-    and counting whitespace-separated tokens. The total MUST be in [10, 13]. If count < 10, you have
-    at least one 2-word segment — DO NOT EMIT. Each X/Y/Z segment must be 3-4 words (2-word segments are forbidden).
-    Furthermore, every segment—especially segment 4 (Z)—must contain an approved executive abstraction noun (e.g.,
+    and counting whitespace-separated tokens. The total MUST be in [10, 14]. Each segment must be 2-5 words (prefer 3-4 words for Segment 1 and 3 words for X/Y/Z).
+    Furthermore, every X/Y/Z segment—especially segment 4 (Z)—must contain an approved executive abstraction noun (e.g.,
     Platform, Architecture, Systems, Governance, Ecosystem, Commercialization, Infrastructure, Controls, Operating Model).
     Instead of emitting an ungrounded or short segment, lengthen the shortest segment by adding ONE
     word that literally appears in its cited fact's claim_text, then recount. Do NOT pad with a
     generic-noun stoplist word alone without literal grounding: a segment whose
     content nouns are all stoplist words is rejected as ungrounded by the literal-grounding floor.
-    Repeat until 10 ≤ count ≤ 13. NEVER add a brand-new substantive
+    Repeat until 10 <= count <= 14. NEVER add a brand-new substantive
     noun (e.g. "Catalogs", "Frameworks",
     "Harness") that does not appear in any cited fact's claim_text — judges will reject it as
-    ungrounded. If count > 13, shorten the longest segment. Re-count until 10 <= count <= 13.
+    ungrounded. If count > 14, shorten the longest segment. Re-count until 10 <= count <= 14.
     Avoid banned voice: visionary, thought leader, digital transformation, innovation leadership, results-driven,
     proven leader, world-class, cutting-edge, leveraging, AI evangelist.
     </composition_heuristics>
@@ -137,43 +127,44 @@ slot_bodies:
     Shape patterns ONLY (do NOT copy these literal phrases; X/Y/Z must contain specific nouns
     from YOUR cited fact text — see proof_law_v1 LITERAL GROUNDING rule):
 
-    POSITIONING FAMILY GUIDANCE: Segments X/Y/Z should preserve SVP Engineering posture.
+    POSITIONING FAMILY GUIDANCE: Lead Segment 1 with executive value proposition (what the candidate brings to the table), never a job title.
     Approved positioning families: Agentic AI Platforms, Distributed AI Infrastructure,
     Runtime Governance, Enterprise AI Architecture, Platform Productization, Regulated AI Systems.
-    Avoid narrowing into IT-manager-level labels (see FORBIDDEN below).
+    Avoid narrowing into IT-manager-level labels or inflating corporate job titles (see FORBIDDEN below).
 
-    Example shape A (platform + governance + regulated — preferred posture):
-      SVP Engineering | Agentic AI Platform Engineering | Runtime Governance Controls | Regulated Enterprise AI
-    Example shape B (distributed + retrieval + productization):
-      SVP Engineering | Distributed AI Infrastructure | Retrieval Context Engineering | Platform Productization
-    Example shape C (enterprise architecture + LLMOps + regulated):
-      SVP Engineering | Enterprise AI Architecture | LLMOps Eval Harness | Regulated Platform Delivery
-    Example shape D (agentic orchestration + governance gates + scale):
-      SVP Engineering | Agentic Orchestration Platforms | Deterministic Runtime Gates | Enterprise Scale AI
-    Example shape E (specific noun example — Databricks/Lakehouse tied to a proof fact):
-      SVP Engineering | Databricks Lakehouse Workflows | Runtime Governance Pipeline | Retrieval Eval Harness
-    Example shape F (HPC + container + eval — specific noun example):
-      SVP Engineering | HPC Trading Platforms | Container Stress Analytics | Eval Pipeline Gates
+    Example shape A (value-prop lead + regulated platforms + governance + risk):
+      Enterprise AI Transformation Leader | Regulated Agentic Platforms | Production ML Governance | Financial Risk Systems
+    Example shape B (architect lead + distributed + retrieval + productization):
+      Regulated Agentic AI Architect | Distributed AI Infrastructure | Retrieval Context Engineering | Platform Productization
+    Example shape C (platform lead + enterprise architecture + LLMOps + regulated):
+      Production AI Platform Leader | Enterprise AI Architecture | LLMOps Eval Harness | Regulated Platform Delivery
+    Example shape D (systems lead + orchestration + deterministic controls + scale):
+      Agentic AI Systems Leader | Multi-Agent Orchestration Platforms | Deterministic Runtime Controls | Regulated Enterprise Scale
     </many_shot_examples>
 
     <contrastive_examples>
-    Bad (metric): SVP Engineering | Fortune 500 AI | $22M Revenue | 20% Growth
-    Bad (stuffing): SVP Engineering | LLMOps Retrieval Governance Runtime | Platform Scale | AI Leadership
-    Bad (redundant partner ecosystem): SVP Engineering | Provider Egress Governance Infrastructure | Hyperscaler Alliance Co-Sell | Partner Channel Alliance
-    Bad (generic): SVP Engineering | Enterprise AI Strategy | Digital Transformation | Innovation Leadership
-    Bad (narrowing IT labels — FORBIDDEN: demotes SVP Engineering posture):
-      SVP Engineering | IT Strategy | Data Modernization | Cloud Transformation
-      SVP Engineering | AI Lifecycle Standardization | Technology Strategy | Innovation
-      SVP Engineering | SVP IT Strategy | Data Modernization | Cloud and AI Vendors
-      (these phrases narrow the candidate from SVP Engineering / Agentic AI to IT-manager-level)
+    Bad (inflated/unverified job title — FORBIDDEN):
+      SVP Engineering | Agentic AI Platforms | Runtime Governance Controls | Regulated Enterprise AI
+      Senior Vice President AI | Enterprise AI Architecture | Cloud Data Platforms | Regulated Systems
+      Chief AI Officer | Agentic AI Platforms | Runtime Governance Controls | Financial Risk Systems
+      CTO | Distributed AI Infrastructure | Runtime Governance Controls | Regulated AI Delivery
+    Bad (metric): Enterprise AI Platform Leader | Fortune 500 AI | $22M Revenue | 20% Growth
+    Bad (stuffing): Production AI Platform Leader | LLMOps Retrieval Governance Runtime | Platform Scale | AI Leadership
+    Bad (redundant partner ecosystem): AI Partner Ecosystem Leader | Provider Egress Governance | Hyperscaler Alliance Co-Sell | Partner Channel Alliance
+    Bad (generic): Enterprise AI Platform Leader | Enterprise AI Strategy | Digital Transformation | Innovation Leadership
+    Bad (narrow sub-function lead — narrows a broad Head of AI / Enterprise AI mandate to a governance specialist):
+      Enterprise AI Governance Leader | Insurance Data Architecture | Regulated AI Transformation | Actuarial Decision Systems
+    Bad (narrowing IT labels — FORBIDDEN: demotes executive capability posture):
+      IT Modernization Leader | IT Strategy | Data Modernization | Cloud Transformation
+      Cloud Transformation Executive | AI Lifecycle Standardization | Technology Strategy | Innovation
     Bad (ungrounded — fails the literal-grounding deterministic gate):
-      SVP Engineering | Agentic AI Platforms | Distributed AI Infrastructure | Enterprise Data Lineage
+      Enterprise AI Platform Leader | Agentic AI Platforms | Distributed AI Infrastructure | Enterprise Data Lineage
       (each X/Y/Z is generic role-family wording — no specific noun from any cited fact's claim_text)
     Bad (flat ledger): "claim_ledger": ["bul_unify_001","bul_unify_005"] — use object rows with claim_text.
     </contrastive_examples>
 
   Y0: |
-    Prefer signal density over breadth; one credible platform headline beats JD coverage.
+    Prefer signal density over breadth; one credible capability-led headline beats job-title inflation or JD coverage.
 
   R0: |
     # R0_RESPONSE_SCHEMA - JSON schema injected at compile via headline_pa; X2 enforcement via PRODUCT_SHAPE.
@@ -191,11 +182,11 @@ output_contract:
   mime_type: application/json
   charset: utf-8
   constraints:
-    headline_format: "[Target SVP Title Prefix] | X | Y | Z"
-    fixed_prefix: "SVP [Prefix]"
+    headline_format: "[Executive Value-Proposition Lead] | X | Y | Z"
+    segment1_policy: "capability_value_proposition_no_inflated_job_titles"
     word_count:
       min: 10
-      max: 13
+      max: 14
     segments: 4
     separator: " | "
     no_metrics: true

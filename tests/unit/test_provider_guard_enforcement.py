@@ -9,7 +9,8 @@ from unittest import mock
 import pytest
 
 from agents.live_preflight import assert_engine_live_preflight, perform_live_preflight
-from apps_lic.integrations.apps_research_bridge import MockAppsResearchBridge
+import apps_lic.integrations.apps_research_bridge as prod_lic_bridge
+from outreach_engine.tests.support.mock_apps_research_bridge import MockAppsResearchBridge
 from apps_research.engines.research_retrieval_engine import InMemoryResearchStore
 from apps_rg.l2_recipe.resume_generation_contract import MODE_STUB_RECEIPT
 from apps_rg.runtime.judges.executive_summary_x1d import run_llm_judges

@@ -9,9 +9,29 @@
     "tools/verify_main_readiness.py",
     "tools/pr_governance.py"
   ],
+  "checker_locked_paths": [
+    "config/governance/centralization_registry.yaml",
+    "config/governance/policy_registry.yaml",
+    "config/governance/risk_lanes_policy.json",
+    "tools/ssot_boundary_auditor.py",
+    "tools/ssot_hardcoding_scanner.py",
+    "tools/ssot_sprawl_scanner.py",
+    "tools/render_automation_catalog.py",
+    "tools/run_drift_gate.py",
+    "tools/validate_sidecar_separation.py",
+    "tools/validate_eval_rubrics.py",
+    "tools/audit_governance_harmonization.py",
+    "tools/storage_worktree_hygiene.py",
+    "tools/change_lane_classifier.py",
+    "tools/verify_commit.py",
+    "tools/verify_main_readiness.py",
+    "tools/pr_governance.py",
+    "tools/pr_governance_core/**",
+    "tests/unit/test_drift_gate_planted_defects.py"
+  ],
   "soft_caps": {
     "max_non_generated_loc_per_merge": 0,
-    "advisory_max_production_files": 8,
+    "advisory_max_production_files": 0,
     "advisory_max_code_churn_loc": 500,
     "advisory_max_domains": 2,
     "advisory_warn_on_lane2_governance_escalation": true,
@@ -25,7 +45,9 @@
         "1. Tier 1 Structural Governance",
         "4. Declarative Contracts & Schemas",
         "7. Eval Construct Validity & Unmocked E2E Pinning",
-        "9. Governance Harmonization & SSOT Drift Audit"
+        "8. Diff-Scoped Unmocked Domain Eval Shield",
+        "9. Governance Harmonization & SSOT Drift Audit",
+        "12. Drift Scanners & Planted-Defect Proof"
       ],
       "globs": [
         "docs/**",
@@ -53,7 +75,8 @@
         "7. Eval Construct Validity & Unmocked E2E Pinning",
         "8. Diff-Scoped Unmocked Domain Eval Shield",
         "9. Governance Harmonization & SSOT Drift Audit",
-        "10. Testing Gaps, Handoff Contracts & Mock Reachability"
+        "10. Testing Gaps, Handoff Contracts & Mock Reachability",
+        "12. Drift Scanners & Planted-Defect Proof"
       ],
       "globs": [
         "agents/**",
@@ -85,7 +108,9 @@
         "7. Eval Construct Validity & Unmocked E2E Pinning",
         "8. Diff-Scoped Unmocked Domain Eval Shield",
         "9. Governance Harmonization & SSOT Drift Audit",
-        "10. Testing Gaps, Handoff Contracts & Mock Reachability"
+        "10. Testing Gaps, Handoff Contracts & Mock Reachability",
+        "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate",
+        "12. Drift Scanners & Planted-Defect Proof"
       ],
       "globs": [
         "AGENTS.md",

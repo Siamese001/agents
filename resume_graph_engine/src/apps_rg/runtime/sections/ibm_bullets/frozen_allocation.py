@@ -17,6 +17,12 @@ from .lane_constants import (
     write_json,
 )
 
+IBM_SCOPE_CLAUSE_MAX_CHARS = 100
+IBM_STEM_SKILL_APPEND_MAX_CHARS = 160
+IBM_OUTCOME_APPEND_MAX_CHARS = 220
+IBM_COMPOSED_BULLET_MAX_CHARS = 305
+IBM_METRIC_BULLET_MAX_CHARS = 315
+
 def _canonicalize_bul_ibm_source_fact_id(fid: str) -> str:
     """Normalize model typos such as ``bul_ibm__002`` → ``bul_ibm_002`` (single underscores)."""
     s = str(fid).strip()
@@ -173,21 +179,21 @@ def _compose_live_graph_ibm_bullet(row: Mapping[str, Any], fallback_text: str) -
             skill_label = re.sub(r"^(skill_(?:sr_w\d+_|sr_|p\d+_(?:tech|gtm)_|partner_|ibm_|revops_)?)", "", skill_id).replace("_", " ").strip()
     stem = claim_text or action or fallback_text.strip().rstrip(".")
     parts = [stem]
-    if skill_label and skill_label.lower() not in stem.lower() and len(stem) < 160:
+    if skill_label and skill_label.lower() not in stem.lower() and len(stem) < IBM_STEM_SKILL_APPEND_MAX_CHARS:
         parts.append(f"applying {skill_label}")
-    if outcome and outcome.lower() not in stem.lower() and len(" ".join(parts)) < 220:
+    if outcome and outcome.lower() not in stem.lower() and len(" ".join(parts)) < IBM_OUTCOME_APPEND_MAX_CHARS:
         outcome_clause = outcome[0].lower() + outcome[1:] if len(outcome) > 1 and outcome[0].isupper() and not outcome[:2].isupper() else outcome
         parts.append(f"delivering {outcome_clause}")
-    elif scope and len(" ".join(parts)) < 160 and scope.lower() not in stem.lower():
+    elif scope and len(" ".join(parts)) < IBM_STEM_SKILL_APPEND_MAX_CHARS and scope.lower() not in stem.lower():
         scope_clause = scope.split("(")[0].strip().rstrip(".")
-        if scope_clause and len(scope_clause) <= 100:
+        if scope_clause and len(scope_clause) <= IBM_SCOPE_CLAUSE_MAX_CHARS:
             parts.append(f"across {scope_clause[0].lower() + scope_clause[1:] if scope_clause[0].isupper() and not scope_clause[:2].isupper() else scope_clause}")
     composed = ", ".join(p for p in parts if p).strip().rstrip(".") + "."
     density = check_experience_bullet_evidence_density(str(row.get("claim_unit_id") or "bul_ibm"), composed)
     if not density.passed:
         composed = composed.rstrip(".") + ", accelerating client adoption and governed delivery outcomes across regulated accounts."
-    if len(composed) > 305:
-        composed = composed[:305].rsplit(" ", 1)[0].rstrip(" ,;:") + "."
+    if len(composed) > IBM_COMPOSED_BULLET_MAX_CHARS:
+        composed = composed[:IBM_COMPOSED_BULLET_MAX_CHARS].rsplit(" ", 1)[0].rstrip(" ,;:") + "."
     return composed
 
 
@@ -268,14 +274,14 @@ def _materialize_ibm_bullets_from_frozen_allocation(
                     flags=re.IGNORECASE,
                 )
                 cand_display = f"{display.rstrip('.')} , delivering {compact_metric}.".replace(" ,", ",")
-                if len(cand_display) > 315:
+                if len(cand_display) > IBM_METRIC_BULLET_MAX_CHARS:
                     base_clause = display.rsplit(",", 1)[0].strip() if "," in display else display.rstrip(".")
                     cand_display = f"{base_clause}, delivering {compact_metric}."
-                if len(cand_display) > 315:
+                if len(cand_display) > IBM_METRIC_BULLET_MAX_CHARS:
                     action_stem = str(row.get("root_claim_action") or text).strip().rstrip(".")
                     cand_display = f"{action_stem}, delivering {compact_metric}."
-                if len(cand_display) > 315:
-                    max_stem = max(40, 315 - len(f", delivering {compact_metric}."))
+                if len(cand_display) > IBM_METRIC_BULLET_MAX_CHARS:
+                    max_stem = max(40, IBM_METRIC_BULLET_MAX_CHARS - len(f", delivering {compact_metric}."))
                     trimmed = action_stem[:max_stem].rsplit(" ", 1)[0].rstrip(" ,;:")
                     cand_display = f"{trimmed}, delivering {compact_metric}."
                 display = cand_display

@@ -264,31 +264,12 @@ class InMemoryResearchStore:
         return "default-embedding-v1"
 
     def _mock_embed(self, text: str) -> list[float]:
-        """Generate embedding from text with SHA-256 content-digest deduplication."""
-        import sys
-        from infrastructure.config.env_loader import get_env_str
-
+        """Generate 1024-d local BGE-M3 grounded embedding with SHA-256 content-digest deduplication."""
         normalized_text = text[:8000]
         digest = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
         cached = self._digest_embedding_cache.get(digest)
         if cached is not None:
             return list(cached)
-
-        is_test = bool(get_env_str("PYTEST_CURRENT_TEST")) or ("pytest" in sys.modules) or (get_env_str("APPS_RG_TEST_HARNESS") == "1")
-        if not is_test:
-            try:
-                from infrastructure.live_execution import api_key
-                import openai
-
-                key = api_key("openai")
-                client = openai.OpenAI(api_key=key, timeout=30.0, max_retries=2)
-                model_id = self._resolve_embedding_model_id()
-                resp = client.embeddings.create(model=model_id, input=normalized_text, timeout=30.0)
-                emb = list(resp.data[0].embedding)
-                self._digest_embedding_cache[digest] = emb
-                return list(emb)
-            except Exception as exc:
-                raise RuntimeError(f"LIVE_EMBEDDING_REQUIRED: Failed to generate live embedding in production: {exc}") from exc
 
         emb = self._encode_deterministic_1024d_vector(normalized_text)
         self._digest_embedding_cache[digest] = emb

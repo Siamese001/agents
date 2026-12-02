@@ -6,7 +6,7 @@
   "timestamp_utc": "2026-10-05T17:10:00Z",
   "git": {
     "branch": "feat/graph-skills-deep-traversal-review",
-    "worktree": "/Users/amitayer/Git/agents/.worktrees/graph-skills-deep-traversal-review",
+    "worktree": "<REPO_ROOT>/.worktrees/graph-skills-deep-traversal-review",
     "builder_commit": "3298b804b32d4eb24988a9bb0160332ba05e8c1a"
   },
   "counts": {
@@ -163,8 +163,8 @@
     }
   },
   "verification_commands": [
-    "PYTHONPATH=resume_graph_engine/src /Users/amitayer/Git/agents/.venv/bin/pytest resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_edge_confidence_evidence_w2.py --timeout=180",
-    "PYTHONPATH=resume_graph_engine/src /Users/amitayer/Git/agents/.venv/bin/pytest resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_graph_sqlite_freshness_w0.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_edge_assertion_lineage_w1.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_augmented_skills_graph_sqlite.py --timeout=180",
-    "PYTHONPATH=resume_graph_engine/src /Users/amitayer/Git/agents/.venv/bin/pytest resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_detect_graph_skill_gaps.py resume_graph_engine/tests/unit/apps_rg/test_graph_skills_utilization_w8.py --timeout=180"
+    "PYTHONPATH=resume_graph_engine/src <REPO_ROOT>/.venv/bin/pytest resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_edge_confidence_evidence_w2.py --timeout=180",
+    "PYTHONPATH=resume_graph_engine/src <REPO_ROOT>/.venv/bin/pytest resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_graph_sqlite_freshness_w0.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_edge_assertion_lineage_w1.py resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_augmented_skills_graph_sqlite.py --timeout=180",
+    "PYTHONPATH=resume_graph_engine/src <REPO_ROOT>/.venv/bin/pytest resume_graph_engine/tests/unit/apps_rg/fact_inventory/test_detect_graph_skill_gaps.py resume_graph_engine/tests/unit/apps_rg/test_graph_skills_utilization_w8.py --timeout=180"
   ]
 }

@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import math
 import random
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -118,6 +119,137 @@ def _candidate_artifact_sha256(query_id: str, record_id: str, core_statement: st
     return hashlib.sha256(payload).hexdigest()
 
 
+def _pool_content_tokens(text: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z0-9]{3,}", str(text or "").casefold())}
+
+
+def _is_diverse_from_cores(core_stmt: str, accepted_cores: list[set[str]], ceiling: float = 0.25) -> bool:
+    toks = _pool_content_tokens(core_stmt)
+    if not toks:
+        return False
+    return all((len(toks & prev) / len(toks | prev)) <= ceiling for prev in accepted_cores if prev)
+
+
+def _is_eligible_catalog_record(rec: Mapping[str, Any] | None) -> bool:
+    return rec is not None and rec.get("classification") != "restricted" and rec.get("external_eligible") is not False
+
+
+def _scan_channel_rank_map(
+    rows: Sequence[Mapping[str, Any]],
+    top_k_per_channel: int,
+    add_fn: Any,
+) -> dict[str, tuple[int, float]]:
+    rank_map: dict[str, tuple[int, float]] = {}
+    for rank_idx, row in enumerate(rows, start=1):
+        rid = str(row.get("record_id") or "")
+        if not rid:
+            continue
+        rank_map[rid] = (rank_idx, float(row.get("score") or 0.0))
+        if rank_idx <= top_k_per_channel:
+            add_fn(rid)
+    return rank_map
+
+
+def _try_admit_diverse_at_rank(
+    channel_rankings: Mapping[str, Sequence[Mapping[str, Any]]],
+    scan_rk: int,
+    catalog: Mapping[str, Mapping[str, Any]],
+    union_diverse: list[set[str]],
+    add_fn: Any,
+) -> None:
+    for channel in POOLING_CHANNELS:
+        rows = channel_rankings.get(channel) or ()
+        if scan_rk > len(rows):
+            continue
+        rid = str(rows[scan_rk - 1].get("record_id") or "")
+        rec_cand = catalog.get(rid)
+        if not _is_eligible_catalog_record(rec_cand):
+            continue
+        c_stmt, _ = split_core_and_boilerplate(str(rec_cand.get("retrieval_text") or ""))  # type: ignore[union-attr]
+        if _is_diverse_from_cores(c_stmt, union_diverse) and add_fn(rid):
+            union_diverse.append(_pool_content_tokens(c_stmt))
+
+
+def _extend_pool_for_diversity(
+    pooled_ids: list[str],
+    channel_rankings: Mapping[str, Sequence[Mapping[str, Any]]],
+    catalog: Mapping[str, Mapping[str, Any]],
+    top_k_per_channel: int,
+    max_diverse_scan_rank: int,
+    add_fn: Any,
+) -> None:
+    union_diverse: list[set[str]] = []
+    for rid in pooled_ids:
+        c_stmt, _ = split_core_and_boilerplate(str(catalog[rid].get("retrieval_text") or ""))
+        if _is_diverse_from_cores(c_stmt, union_diverse):
+            union_diverse.append(_pool_content_tokens(c_stmt))
+    for scan_rk in range(top_k_per_channel + 1, max_diverse_scan_rank + 1):
+        if len(union_diverse) >= 18:
+            break
+        _try_admit_diverse_at_rank(channel_rankings, scan_rk, catalog, union_diverse, add_fn)
+
+
+def _round_opt(val: float | None) -> float | None:
+    return round(val, 6) if val is not None else None
+
+
+def _build_pooled_candidate_record(
+    rid: str,
+    rec: Mapping[str, Any],
+    query: Mapping[str, Any],
+    query_id: str,
+    target_record_id: str | None,
+    top_k_per_channel: int,
+    per_channel_ranks: Mapping[str, Mapping[str, tuple[int, float]]],
+    fused_map: Mapping[str, tuple[int, float]],
+) -> dict[str, Any]:
+    raw_text = str(rec.get("retrieval_text") or rec.get("description") or "")
+    core_stmt, footer = split_core_and_boilerplate(raw_text)
+    fused_rank, fused_score = fused_map.get(rid, (None, None))
+    d_rank, d_score = per_channel_ranks["dense"].get(rid, (None, None))
+    s_rank, s_score = per_channel_ranks["sparse"].get(rid, (None, None))
+    c_rank, c_score = per_channel_ranks["colbert"].get(rid, (None, None))
+    b_rank, b_score = per_channel_ranks["bm25"].get(rid, (None, None))
+    pooled_from = [
+        ch
+        for ch in POOLING_CHANNELS
+        if rid in per_channel_ranks.get(ch, {}) and per_channel_ranks[ch][rid][0] <= top_k_per_channel
+    ]
+    if target_record_id and rid == target_record_id and "verified_target" not in pooled_from:
+        pooled_from.append("verified_target")
+    return {
+        "pair_id": f"{query_id}::{rid}",
+        "record_id": rid,
+        "surface": str(rec.get("surface") or query.get("surface") or "candidate_graph"),
+        "record_type": str(rec.get("record_type") or "fact"),
+        "employer": str(rec.get("employer") or ""),
+        "title": normalize_display_dates(str(rec.get("title") or rid)),
+        "retrieval_text": normalize_display_dates(raw_text),
+        "core_statement": core_stmt,
+        "boilerplate_footer": footer,
+        "source_evidence_excerpts": list(rec.get("source_evidence_excerpts") or []),
+        "artifact_sha256": _candidate_artifact_sha256(query_id, rid, core_stmt),
+        "pooled_from": pooled_from,
+        "is_verified_target": bool(target_record_id and rid == target_record_id),
+        "fused_rank": fused_rank,
+        "fused_score": _round_opt(fused_score),
+        "dense_rank": d_rank,
+        "dense_score": _round_opt(d_score),
+        "sparse_rank": s_rank,
+        "sparse_score": _round_opt(s_score),
+        "colbert_rank": c_rank,
+        "colbert_score": _round_opt(c_score),
+        "bm25_rank": b_rank,
+        "bm25_score": _round_opt(b_score),
+    }
+
+
+def _compute_top_margin(candidates: Sequence[Mapping[str, Any]]) -> float:
+    s1 = float(candidates[0]["fused_score"]) if candidates and candidates[0].get("fused_score") is not None else 0.0
+    s2 = float(candidates[1]["fused_score"]) if len(candidates) > 1 and candidates[1].get("fused_score") is not None else 0.0
+    return round(s1 - s2, 6)
+
+
 def build_trec_depth_k_query_pool(
     query: Mapping[str, Any],
     channel_rankings: Mapping[str, Sequence[Mapping[str, Any]]],
@@ -125,112 +257,43 @@ def build_trec_depth_k_query_pool(
     catalog: Mapping[str, Mapping[str, Any]],
     fused_ranking: Sequence[Mapping[str, Any]] = (),
     top_k_per_channel: int = 10,
+    max_diverse_scan_rank: int = 0,
 ) -> dict[str, Any]:
     """Form unweighted 4-channel TREC Depth-K union pool plus verified target for one query."""
     query_id = str(query["query_id"])
     answerable = bool(query.get("answerable", True))
     target_record_id = str(query.get("target_record_id") or "").strip() or None
 
-    per_channel_ranks: dict[str, dict[str, tuple[int, float]]] = {}
     pooled_ids: list[str] = []
     seen_ids: set[str] = set()
 
-    def _add_id(rid: str) -> None:
-        if not rid or rid in seen_ids:
-            return
-        rec = catalog.get(rid)
-        if rec is None:
-            return
-        if rec.get("classification") == "restricted" or rec.get("external_eligible") is False:
-            return
+    def _add_id(rid: str) -> bool:
+        if not rid or rid in seen_ids or not _is_eligible_catalog_record(catalog.get(rid)):
+            return False
         seen_ids.add(rid)
         pooled_ids.append(rid)
+        return True
 
-    for channel in POOLING_CHANNELS:
-        rank_map: dict[str, tuple[int, float]] = {}
-        rows = channel_rankings.get(channel) or ()
-        for rank_idx, row in enumerate(rows, start=1):
-            rid = str(row.get("record_id") or "")
-            if not rid:
-                continue
-            score = float(row.get("score") or 0.0)
-            rank_map[rid] = (rank_idx, score)
-            if rank_idx <= top_k_per_channel:
-                _add_id(rid)
-        per_channel_ranks[channel] = rank_map
+    per_channel_ranks = {
+        ch: _scan_channel_rank_map(channel_rankings.get(ch) or (), top_k_per_channel, _add_id)
+        for ch in POOLING_CHANNELS
+    }
+    if max_diverse_scan_rank > top_k_per_channel:
+        _extend_pool_for_diversity(
+            pooled_ids, channel_rankings, catalog, top_k_per_channel, max_diverse_scan_rank, _add_id
+        )
 
-    fused_map: dict[str, tuple[int, float]] = {}
-    for f_idx, row in enumerate(fused_ranking, start=1):
-        rid = str(row.get("record_id") or "")
-        if not rid:
-            continue
-        fused_map[rid] = (f_idx, float(row.get("score") or 0.0))
-        if f_idx <= top_k_per_channel:
-            _add_id(rid)
-
+    fused_map = _scan_channel_rank_map(fused_ranking, top_k_per_channel, _add_id)
     if answerable and target_record_id:
         _add_id(target_record_id)
 
-    candidates: list[dict[str, Any]] = []
-    for rid in pooled_ids:
-        rec = catalog[rid]
-        raw_text = str(rec.get("retrieval_text") or rec.get("description") or "")
-        core_stmt, footer = split_core_and_boilerplate(raw_text)
-        fused_rank, fused_score = fused_map.get(rid, (None, None))
-        d_rank, d_score = per_channel_ranks["dense"].get(rid, (None, None))
-        s_rank, s_score = per_channel_ranks["sparse"].get(rid, (None, None))
-        c_rank, c_score = per_channel_ranks["colbert"].get(rid, (None, None))
-        b_rank, b_score = per_channel_ranks["bm25"].get(rid, (None, None))
-        pooled_from = [
-            ch
-            for ch in POOLING_CHANNELS
-            if ch in per_channel_ranks
-            and rid in per_channel_ranks[ch]
-            and per_channel_ranks[ch][rid][0] <= top_k_per_channel
-        ]
-        if target_record_id and rid == target_record_id and "verified_target" not in pooled_from:
-            pooled_from.append("verified_target")
-
-        candidates.append(
-            {
-                "pair_id": f"{query_id}::{rid}",
-                "record_id": rid,
-                "surface": str(rec.get("surface") or query.get("surface") or "candidate_graph"),
-                "record_type": str(rec.get("record_type") or "fact"),
-                "employer": str(rec.get("employer") or ""),
-                "title": normalize_display_dates(str(rec.get("title") or rid)),
-                "retrieval_text": normalize_display_dates(raw_text),
-                "core_statement": core_stmt,
-                "boilerplate_footer": footer,
-                "source_evidence_excerpts": list(rec.get("source_evidence_excerpts") or []),
-                "artifact_sha256": _candidate_artifact_sha256(query_id, rid, core_stmt),
-                "pooled_from": pooled_from,
-                "is_verified_target": bool(target_record_id and rid == target_record_id),
-                "fused_rank": fused_rank,
-                "fused_score": round(fused_score, 6) if fused_score is not None else None,
-                "dense_rank": d_rank,
-                "dense_score": round(d_score, 6) if d_score is not None else None,
-                "sparse_rank": s_rank,
-                "sparse_score": round(s_score, 6) if s_score is not None else None,
-                "colbert_rank": c_rank,
-                "colbert_score": round(c_score, 6) if c_score is not None else None,
-                "bm25_rank": b_rank,
-                "bm25_score": round(b_score, 6) if b_score is not None else None,
-            }
+    candidates = [
+        _build_pooled_candidate_record(
+            rid, catalog[rid], query, query_id, target_record_id, top_k_per_channel, per_channel_ranks, fused_map
         )
-
-    candidates.sort(
-        key=lambda c: (
-            c["fused_rank"] if c["fused_rank"] is not None else 10_000,
-            c["record_id"],
-        )
-    )
-
-    top1_score = candidates[0]["fused_score"] if candidates and candidates[0]["fused_score"] is not None else 0.0
-    top2_score = (
-        candidates[1]["fused_score"] if len(candidates) > 1 and candidates[1]["fused_score"] is not None else 0.0
-    )
-    margin = round(top1_score - top2_score, 6)
+        for rid in pooled_ids
+    ]
+    candidates.sort(key=lambda c: (c["fused_rank"] if c["fused_rank"] is not None else 10_000, c["record_id"]))
 
     return {
         "query_id": query_id,
@@ -244,7 +307,7 @@ def build_trec_depth_k_query_pool(
         "phrasing_type": str(query.get("phrasing_type") or "executive"),
         "answerable": answerable,
         "target_record_id": target_record_id,
-        "top1_vs_top2_margin": margin,
+        "top1_vs_top2_margin": _compute_top_margin(candidates),
         "candidate_count": len(candidates),
         "candidates": candidates,
     }

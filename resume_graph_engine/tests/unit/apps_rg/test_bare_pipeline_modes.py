@@ -23,8 +23,10 @@ def _run_deterministic(tmp_path: Path, name: str) -> dict[str, object]:
 def _prepare_live_x3_failure(monkeypatch, tmp_path: Path) -> tuple[dict[str, object], dict[str, int]]:
     """Produce a sealed X3-only failure without issuing a real provider call."""
 
-    monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
-    monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    monkeypatch.setattr(
+        "infrastructure.sdks_mcps.agy_cli_transport.ide_cli_ready",
+        lambda **_kwargs: (True, "mock-agy"),
+    )
     monkeypatch.setattr(
         bare_pipeline,
         "_retrieve_sources",
@@ -161,8 +163,10 @@ def test_run_inline_outputs_are_mandatory_when_a_run_fails_before_artifacts(monk
 
 def test_live_provider_timeout_is_recorded_as_a_failed_attempt(monkeypatch, tmp_path: Path) -> None:
     """A dispatched provider call must remain observable when it raises."""
-    monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
-    monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    monkeypatch.setattr(
+        "infrastructure.sdks_mcps.agy_cli_transport.ide_cli_ready",
+        lambda **_kwargs: (True, "mock-agy"),
+    )
     monkeypatch.setattr(
         bare_pipeline,
         "_retrieve_sources",
@@ -206,8 +210,10 @@ def test_live_provider_timeout_is_recorded_as_a_failed_attempt(monkeypatch, tmp_
 
 def test_live_x3_provider_receipt_preserves_terminal_identity(monkeypatch, tmp_path: Path) -> None:
     """X3 must store the raw gateway receipt exactly once before summarizing it."""
-    monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
-    monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    monkeypatch.setattr(
+        "infrastructure.sdks_mcps.agy_cli_transport.ide_cli_ready",
+        lambda **_kwargs: (True, "mock-agy"),
+    )
     monkeypatch.setattr(
         bare_pipeline,
         "_retrieve_sources",
@@ -292,7 +298,10 @@ def test_live_x3_provider_receipt_preserves_terminal_identity(monkeypatch, tmp_p
 
 
 def test_x3_uses_the_bounded_transport_retry_policy(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    monkeypatch.setattr(
+        "infrastructure.sdks_mcps.agy_cli_transport.ide_cli_ready",
+        lambda **_kwargs: (True, "mock-agy"),
+    )
     captured: dict[str, object] = {}
 
     def fake_gateway(**kwargs):
@@ -303,9 +312,9 @@ def test_x3_uses_the_bounded_transport_retry_policy(monkeypatch, tmp_path: Path)
             {
                 "output": '{"verdict":"PASS","score":1.0,"reasoning":"grounded"}',
                 "receipt": {
-                    "provider": "google_gemini",
-                    "requested_model": "gemini-3.6-flash",
-                    "observed_model": "gemini-3.6-flash",
+                    "provider": "ide_cli",
+                    "requested_model": "gemini-4-argon-medium",
+                    "observed_model": "gemini-4-argon-medium",
                     "provider_response_id": "gemini-policy",
                     "terminal_status": "SUCCESS",
                     "usage": {},
@@ -315,7 +324,7 @@ def test_x3_uses_the_bounded_transport_retry_policy(monkeypatch, tmp_path: Path)
             },
         )()
 
-    monkeypatch.setattr(bare_pipeline, "invoke_gemini_handoff_judge", fake_gateway)
+    monkeypatch.setattr(bare_pipeline, "invoke_ide_cli_judge", fake_gateway)
     decision, receipt = bare_pipeline._run_gemini_evaluation(
         run_dir=tmp_path,
         jd_text="JD",

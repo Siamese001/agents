@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Any, Final, Mapping, Sequence
 
 from infrastructure.types.metric_lexical_primitives import (
@@ -320,6 +321,7 @@ def unify_metric_raw_values(raw: Any) -> list[str]:
     ]
 
 
+@lru_cache(maxsize=8192)
 def stem_token(word: str) -> str:
     """Apply lightweight suffix stripping and 6-char truncation for FactAnchor stems."""
     token = word.lower().strip()
@@ -333,10 +335,10 @@ def stem_token(word: str) -> str:
     return token[:6] if len(token) > 6 else token
 
 
-def extract_content_word_stems(text: str, *, max_stems: int = 32) -> list[str]:
-    """Extract bounded unique content word stems from ``text`` using C0 stopwords."""
+@lru_cache(maxsize=2048)
+def _cached_content_word_stems(text: str, max_stems: int) -> tuple[str, ...]:
     stems: list[str] = []
-    for match in WORD_TOKEN_RE.finditer(str(text or "").lower()):
+    for match in WORD_TOKEN_RE.finditer(text.lower()):
         word = match.group(0)
         if word in STOPWORDS or word.isdigit():
             continue
@@ -345,7 +347,12 @@ def extract_content_word_stems(text: str, *, max_stems: int = 32) -> list[str]:
             stems.append(stem)
             if len(stems) >= max_stems:
                 break
-    return stems
+    return tuple(stems)
+
+
+def extract_content_word_stems(text: str, *, max_stems: int = 32) -> list[str]:
+    """Extract bounded unique content word stems from ``text`` using C0 stopwords."""
+    return list(_cached_content_word_stems(str(text or ""), int(max_stems)))
 
 
 def build_fact_anchor_lexical_tokens(text: str, *, max_stems: int = 32) -> dict[str, list[str]]:

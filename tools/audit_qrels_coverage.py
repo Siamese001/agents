@@ -15,9 +15,80 @@ if str(REPO_ROOT) not in sys.path:
 
 from apps_eval.qrels.qrels_calibration_stats import (  # noqa: E402
     calculate_one_sided_upper_error_bound,
+    compute_cohens_kappa,
+    compute_kappa_receipt_hashes,
+    compute_quadratic_weighted_kappa,
     verify_kappa_calibration_receipt,
 )
 from apps_eval.qrels.trec_pooling import validate_zero_leakage_partitions  # noqa: E402
+
+
+def _is_interim_collection_receipt(receipt: Any, min_total_human_labels: int) -> bool:
+    if not isinstance(receipt, Mapping) or min_total_human_labels != 0:
+        return False
+    return (
+        receipt.get("collection_status") == "IN_PROGRESS_HUMAN_LABELING"
+        and int(receipt.get("remaining_passage_labels_to_collect", 0)) > 0
+    )
+
+
+def _audit_interim_kappa_receipt(gt_data: Mapping[str, Any], receipt: Mapping[str, Any]) -> dict[str, Any]:
+    human = [int(x) for x in (receipt.get("human_gold_grades") or ())]
+    grader = [int(x) for x in (receipt.get("blind_grader_grades") or ())]
+    total_labels = int(receipt.get("total_human_passage_labels", len(human)))
+    if len(human) != len(grader) or float(receipt.get("external_api_cost_usd", 0.0)) > 0.0:
+        return {
+            "is_valid": False,
+            "reason": "interim_receipt_invalid_lengths_or_cost",
+            "collection_status": "IN_PROGRESS_HUMAN_LABELING",
+            "anchor_passages_evaluated": len(human),
+            "total_human_passage_labels": total_labels,
+            "cohens_kappa": 0.0,
+            "quadratic_weighted_kappa": 0.0,
+            "kappa_ci95_low": 0.0,
+            "kappa_ci95_high": 0.0,
+        }
+    ck = compute_cohens_kappa(human, grader) if human else 0.0
+    qwk = compute_quadratic_weighted_kappa(human, grader) if human else 0.0
+    eq_sha, exp_art_sha = compute_kappa_receipt_hashes(
+        gt_data.get("evaluated_queries") or [], human, grader, ck, qwk
+    )
+    hashes_ok = receipt.get("evaluated_queries_sha256") == eq_sha and receipt.get("artifact_sha256") == exp_art_sha
+    return {
+        "is_valid": hashes_ok,
+        "reason": "verified_in_progress_human_collection" if hashes_ok else "hash_tamper_detected",
+        "collection_status": "IN_PROGRESS_HUMAN_LABELING",
+        "anchor_passages_evaluated": len(human),
+        "total_human_passage_labels": total_labels,
+        "cohens_kappa": ck,
+        "quadratic_weighted_kappa": qwk,
+        "kappa_ci95_low": 0.0,
+        "kappa_ci95_high": 0.0,
+        "evaluated_queries_sha256": eq_sha,
+        "artifact_sha256": exp_art_sha,
+    }
+
+
+def _verify_interim_or_final_kappa_receipt(
+    gt_data: Mapping[str, Any],
+    *,
+    min_holdout_passages: int,
+    min_total_human_labels: int,
+    kappa_floor: float,
+    ci95_lower_floor: float,
+    expected_grader_sha256: str | None,
+) -> dict[str, Any]:
+    receipt = gt_data.get("kappa_calibration_receipt")
+    if _is_interim_collection_receipt(receipt, min_total_human_labels):
+        return _audit_interim_kappa_receipt(gt_data, receipt)  # type: ignore[arg-type]
+    return verify_kappa_calibration_receipt(
+        gt_data,
+        min_anchor_passages=min_holdout_passages,
+        min_total_human_labels=min_total_human_labels,
+        kappa_floor=kappa_floor,
+        ci95_lower_floor=ci95_lower_floor,
+        expected_grader_sha256=expected_grader_sha256,
+    )
 
 _SYNTHETIC_PREFIXES = ("expert_pos_", "outside_pool_sample_", "synthetic_stub_")
 
@@ -81,9 +152,9 @@ def audit_qrels_coverage(
     scan = _scan_judged_candidates(evaluated_queries)
     grade_counts = scan["grade_counts"]
     denom = max(scan["total_candidates"], 1)
-    kappa_audit = verify_kappa_calibration_receipt(
+    kappa_audit = _verify_interim_or_final_kappa_receipt(
         gt_data,
-        min_anchor_passages=min_holdout_passages,
+        min_holdout_passages=min_holdout_passages,
         min_total_human_labels=min_total_human_labels,
         kappa_floor=kappa_floor,
         ci95_lower_floor=ci95_lower_floor,

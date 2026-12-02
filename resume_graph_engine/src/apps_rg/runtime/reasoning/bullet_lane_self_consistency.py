@@ -47,8 +47,15 @@ def bullet_lane_sc_enabled(section_lane: str) -> bool:
     return flag not in ("1", "true", "yes")
 
 
-def self_consistency_path_count(section_lane: str) -> int:
-    return sc_path_count_for_lane(section_lane)
+def self_consistency_path_count(
+    section_lane: str,
+    *,
+    frozen_allocation_materialized: bool | None = None,
+) -> int:
+    return sc_path_count_for_lane(
+        section_lane,
+        frozen_allocation_materialized=frozen_allocation_materialized,
+    )
 
 
 def _clamp_temperature(value: float, bounds: tuple[float, float]) -> float:

@@ -47,6 +47,33 @@ datasets:
   candidate_pool: data/qrels/qrels_authentic_candidate_pool.v1.json
   ground_truth: data/qrels/qrels_independent_ground_truth.v1.json
   weight_calibration: data/qrels/qrels_weight_calibration_results.v1.json
+  calibration_bundle_v2: data/qrels/calibration_bundle.v2.json
+
+runtime_defaults:
+  bundle_schema: "urn:core-governance:qrels-calibration-bundle:2.0.0"
+  rrf_k: 60
+  tau_abstain: 0.0
+  global_weights:
+    dense: 0.25
+    sparse: 0.20
+    bm25: 0.45
+    colbert: 0.10
+  route_weights:
+    factual_metric:
+      dense: 0.25
+      sparse: 0.20
+      bm25: 0.45
+      colbert: 0.10
+    multi_constraint:
+      dense: 0.25
+      sparse: 0.20
+      bm25: 0.45
+      colbert: 0.10
+    entity_timeline:
+      dense: 0.25
+      sparse: 0.20
+      bm25: 0.45
+      colbert: 0.10
 
 eval_axes:
   retrieval_quality:

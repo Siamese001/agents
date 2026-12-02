@@ -9,7 +9,7 @@ Inherits `/plan` interactive **Proceed** (`RequestFeedback: true`), `/learn` Pat
 
 ## Direct Root-Cause Execution vs. `/plan` Mode
 
-- **Direct Execution (`INV-REFACTOR-EXTENT-UNBOUNDED`)**: `implement`, `fix`, `/boost`, `/swarm`, `/learn`, `refactor`, `commit`, and `promote` authorize immediate end-to-end root-cause fixes across all connected producers, contracts, consumers, validators, and tests with zero file-count or blast-radius caps (`INV-WAVE-PLAN-MAX-WORDS = 0`).
+- **Direct Execution (`INV-REFACTOR-EXTENT-UNBOUNDED`)**: `implement`, `fix`, `/boost`, `/swarm`, `/learn`, `refactor`, `commit`, and `promote` authorize immediate end-to-end root-cause fixes across all connected producers, contracts, consumers, validators, and tests with zero file-count or blast-radius caps (`INV-WAVE-PLAN-MAX-WORDS = 4000` words base, scaling up to `12000` / `16000` sharded).
 - **Repository Plans**: Tracked plans live in `plans/<name>-<6hex>.md` per [.agents/rules/wave-progression.md](wave-progression.md) and [docs/templates/wave_plan_template.md](../../docs/templates/wave_plan_template.md), validated by `tools/validate_implementation_plan.py` (`config/governance/linter_profile.json`).
 
 ## Holistic Pipeline Spine Alignment (`INV-HOLISTIC-PIPELINE-PLANNING`)

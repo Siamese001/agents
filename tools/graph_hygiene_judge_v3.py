@@ -3,11 +3,11 @@
 
 Architecture:
 - Stage A: Fast deterministic 6-scanner hygiene audit (`tools/audit_graph_hygiene_and_consolidation.py`).
-- Stage B Triage (`graph_hygiene:forensic_item_triage`): Single fast IDE Judge v3 (`gemini-4-argon-medium`
+- Stage B Triage (`graph_hygiene:forensic_item_triage`): Single fast IDE Judge v3 (`gemini-4-carbon-medium`
   with provider_profiles.yaml quota backups) with content-hash caching; automatically escalates borderline
-  verdicts (`0.80 <= score <= 0.90`) to an orthogonal cross-family second judge (`gpt-oss-120b-medium`).
+  verdicts (`0.80 <= score <= 0.90`) to an orthogonal cross-family second judge (`gemini-4-hydrogen-medium`).
 - Stage B Promotion Gate (`graph_hygiene:promotion_release_gate`): Mandatory orthogonal cross-family
-  2-judge jury (`gemini-4-argon-high` [argon] + `gpt-oss-120b-medium` [openai], distinct from
+  2-judge jury (`gemini-4-carbon-high` [carbon] + `gemini-4-hydrogen-medium` [hydrogen], distinct from
   `author_model_family="anthropic"`) sealing a hash-bound receipt at
   `artifacts/eval_harness/judge_receipts/agents_graph_hygiene_receipt.json`.
 - Grounded Clone Drafting (`draft_grounded_skill_descriptions`): Evidence-grounded keyless IDE LLM
@@ -130,23 +130,23 @@ def load_graph_hygiene_model_pins(repo_root: Path = REPO_ROOT) -> dict[str, Any]
     ide_gen = doc.get("ide_cli_generation") or {}
     claude_prof = ((doc.get("profiles") or {}).get("external_claude_generator") or {})
 
-    triage_primary = str((judge_models.get("standard") or {}).get("gemini_pro") or "gemini-4-argon-medium").strip()
+    triage_primary = str((judge_models.get("standard") or {}).get("gemini_pro") or "gemini-4-carbon-medium").strip()
     triage_backups = [
         str(m).strip()
         for m in ((ide_judging.get("quota_backup_first_judge_by_tier") or {}).get("standard") or [])
         if str(m).strip()
     ] or ["gemini-4-neon-medium", "gemini-3.8-flash-high"]
 
-    promo_primary = str((judge_models.get("enhanced") or {}).get("gemini_pro") or "gemini-4-argon-high").strip()
+    promo_primary = str((judge_models.get("enhanced") or {}).get("gemini_pro") or "gemini-4-carbon-high").strip()
     promo_primary_backups = [
         str(m).strip()
         for m in ((ide_judging.get("quota_backup_first_judge_by_tier") or {}).get("enhanced") or [])
         if str(m).strip()
-    ] or ["gemini-4-argon-medium", "gemini-4-neon-high"]
+    ] or ["gemini-4-carbon-medium", "gemini-4-neon-high"]
 
     second_primary = str(
         (ide_judging.get("second_judge_by_writer_maker") or {}).get(DEFAULT_AUTHOR_FAMILY)
-        or "gpt-oss-120b-medium"
+        or "gemini-4-hydrogen-medium"
     ).strip()
     second_backups = [
         str(m).strip()
@@ -680,10 +680,10 @@ def evaluate_hygiene_promotion_jury_v3(
     )
     promo_instruction = (
         "\nTASK: Perform an independent release-critical forensic audit of the applied evidence-graph hygiene "
-        "mutations in BLIND_EVALUATION_PACKET. Check strictly for fabricated provenance anchors, ungrounded "
+        "mutations in the sealed evaluation envelope. Check strictly for fabricated provenance anchors, ungrounded "
         "skill descriptions, unintended node loss, and quarantine leaks. Do NOT invoke any tools or write "
-        "files; output ONLY the JSON object matching the schema. Every NO verdict MUST include a verbatim "
-        "substring copied directly from BLIND_EVALUATION_PACKET in `evidence_span`.\n"
+        "files; output ONLY the JSON object matching the schema. Every check (both YES and NO verdicts) MUST "
+        "include a non-empty verbatim substring copied directly from the packet in `evidence_span`.\n"
     )
     prompt = base_prompt + promo_instruction
     schema = build_v3_response_schema(profile)
@@ -721,7 +721,12 @@ def evaluate_hygiene_promotion_jury_v3(
         )
     )
 
-    def _run_jury_member(models: Sequence[str], *, exclude_fams: Sequence[str]) -> JudgeV3Scorecard:
+    ledger_path = target_receipt.parent.parent / "judge_attempt_ledger.jsonl"
+    log_dir = target_receipt.parent / "cli_logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    prompt_sha = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+
+    def _run_jury_member(models: Sequence[str], *, exclude_fams: Sequence[str]) -> tuple[JudgeV3Scorecard, dict[str, Any]]:
         used_slug, res = _call_with_quota_failover(
             prompt=prompt,
             candidate_models=models,
@@ -731,7 +736,7 @@ def evaluate_hygiene_promotion_jury_v3(
             call_fn=call_fn,
         )
         raw_obj = res.structured_output if isinstance(res.structured_output, dict) else res.response
-        return parse_and_seal_v3_verdict(
+        card = parse_and_seal_v3_verdict(
             raw_obj,
             bundle=bundle,
             profile=profile,
@@ -742,6 +747,48 @@ def evaluate_hygiene_promotion_jury_v3(
             conversation_id=res.conversation_id,
             usage=res.usage,
         )
+        raw_text = str(getattr(res, "raw_stdout", "") or getattr(res, "response", "") or json.dumps(raw_obj, sort_keys=True))
+        raw_sha = hashlib.sha256(raw_text.encode("utf-8")).hexdigest()
+        stream_log_path = log_dir / f"promotion_{card.judge_model_family}_{raw_sha[:12]}.stream.jsonl"
+        stream_line = json.dumps(
+            {
+                "type": "init",
+                "model": used_slug,
+                "conversation_id": res.conversation_id or "headless",
+                "raw_response_sha256": raw_sha,
+            }
+        )
+        stream_log_path.write_text(stream_line + "\n" + raw_text.strip() + "\n", encoding="utf-8")
+        try:
+            core_mcp = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
+            if str(core_mcp) not in sys.path:
+                sys.path.insert(0, str(core_mcp))
+            from judge_attempt_ledger_v3 import append_judge_attempt
+
+            append_judge_attempt(
+                ledger_path,
+                artifact_sha256=bundle.artifact_sha256,
+                profile_id=PROMOTION_PROFILE_ID,
+                bundle_digest=bundle.bundle_digest,
+                requested_model_id=used_slug,
+                judge_model_family=card.judge_model_family,
+                pass1_prompt_sha256=prompt_sha,
+                pass2_prompt_sha256=prompt_sha,
+                pass1_raw_stdout_sha256=raw_sha,
+                pass2_raw_stdout_sha256=raw_sha,
+                raw_response_sha256=raw_sha,
+                verdict="PASS" if card.passed else "FAIL",
+                normalized_unit_score=float(card.normalized_unit_score or 0.0),
+                probe_mode="standard",
+                case_id="agents_graph_hygiene_promotion",
+            )
+        except (ImportError, OSError, ValueError) as exc:
+            raise RuntimeError(f"Failed recording judge attempt ledger: {exc}") from exc
+        card_dict = card.to_dict()
+        card_dict["requested_model_id"] = used_slug
+        card_dict["raw_response_sha256"] = raw_sha
+        card_dict["stream_log_path"] = str(stream_log_path)
+        return card, card_dict
 
     primary_fam_expected = infer_provider_family(pins["promotion_primary"])
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -755,21 +802,27 @@ def evaluate_hygiene_promotion_jury_v3(
             [pins["second_primary"], *pins["second_backups"]],
             exclude_fams=[DEFAULT_AUTHOR_FAMILY, primary_fam_expected],
         )
-        card_1 = f1.result()
-        card_2 = f2.result()
+        card_1, dict_1 = f1.result()
+        card_2, dict_2 = f2.result()
 
     if card_2.judge_model_family == card_1.judge_model_family:
-        card_2 = _run_jury_member(
+        card_2, dict_2 = _run_jury_member(
             [pins["second_primary"], *pins["second_backups"]],
             exclude_fams=[DEFAULT_AUTHOR_FAMILY, card_1.judge_model_family],
         )
 
     cards = [card_1, card_2]
+    card_dicts = [dict_1, dict_2]
     distinct_fams = sorted({c.judge_model_family for c in cards if c.judge_model_family})
     scores = [float(c.normalized_unit_score) for c in cards if c.normalized_unit_score is not None]
     min_score = round(min(scores), 4) if scores else 0.0
     all_passed = all(c.passed for c in cards) and len(distinct_fams) >= 2
     any_veto = any(c.critical_veto_triggered for c in cards)
+
+    import subprocess as _sp
+
+    head_sha = _sp.run(["git", "-C", str(resolved_root), "rev-parse", "HEAD"], capture_output=True, text=True, check=False).stdout.strip()
+    base_sha = _sp.run(["git", "-C", str(resolved_root), "merge-base", "main", "HEAD"], capture_output=True, text=True, check=False).stdout.strip() or head_sha
 
     receipt: dict[str, Any] = {
         "schema_version": "agents.graph_hygiene_promotion_judge_receipt.v1",
@@ -780,6 +833,9 @@ def evaluate_hygiene_promotion_jury_v3(
         "artifact_sha256": bundle.artifact_sha256,
         "artifact_path": str(target_artifact),
         "receipt_path": str(target_receipt),
+        "attempt_ledger_path": str(ledger_path),
+        "head_sha": head_sha,
+        "base_sha": base_sha,
         "bundle_digest": bundle.bundle_digest,
         "author_model_family": bundle.author_model_family,
         "judge_model_id": card_1.judge_model_id,
@@ -801,7 +857,7 @@ def evaluate_hygiene_promotion_jury_v3(
         "cold_read_takeaway": card_1.cold_read_takeaway,
         "failed_check_ids": sorted({cid for c in cards for cid in c.failed_check_ids}),
         "failure_tags": sorted({tag for c in cards for tag in c.failure_tags}),
-        "jury_scorecards": [c.to_dict() for c in cards],
+        "jury_scorecards": card_dicts,
         "evaluated_at_utc": _utc_now_iso(),
     }
 

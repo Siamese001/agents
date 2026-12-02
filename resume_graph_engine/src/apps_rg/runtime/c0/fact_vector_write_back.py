@@ -848,6 +848,18 @@ def _open_fact_writeback_store(
     return _ChromaFactWritebackStore(staging=staging, live=live)
 
 
+def _resolve_sparse_dir_for_chroma(chroma_path: str, sparse_dir: str | Path | None) -> str | Path | None:
+    if sparse_dir is not None:
+        return sparse_dir
+    raw = _norm(chroma_path)
+    if not raw:
+        return None
+    cand = Path(raw).expanduser()
+    if cand.is_absolute():
+        return cand.resolve().parent / "sparse"
+    return None
+
+
 def _sync_sparse_fact_vectors(
     *,
     chroma_path: str,
@@ -855,6 +867,8 @@ def _sync_sparse_fact_vectors(
     sparse_dir: str | Path | None,
     live_collection_ref: Any | None = None,
 ):
+    sparse_dir = _resolve_sparse_dir_for_chroma(chroma_path, sparse_dir)
+
     def _clear_sparse_sidecar(build_sparse_index: Any) -> None:
         target_dir = Path(sparse_dir) if sparse_dir is not None else Path(build_sparse_index.SPARSE_PATH)
         db_path = target_dir / f"{live_collection}.db"

@@ -12,7 +12,13 @@ from apps_lic.domain.models import (
     ChannelType,
     OutreachMessageDraft,
 )
-from apps_lic.domain.validators import PCTCertificate, _CHANNEL_MAX_CHARS
+from apps_lic.domain.validators import (
+    CONNECTION_MIN_MIDDLE_BUDGET_CHARS,
+    LINKEDIN_CONNECTION_MAX_CHARS,
+    LINKEDIN_CONNECTION_TRIM_TARGET_CHARS,
+    PCTCertificate,
+    _CHANNEL_MAX_CHARS,
+)
 from infrastructure.types.metric_lexical_primitives import (
     METRIC_DOLLAR_PAT,
     METRIC_PERCENT_PAT,
@@ -277,15 +283,15 @@ class DeterministicDraftRepairer:
         inquiry_reserve = 80 if not repaired_body.strip().endswith("?") else 0
         target_len = max(50, ceiling - 10 - inquiry_reserve)
 
-        if eff_channel == ChannelType.LINKEDIN_CONNECTION and len(repaired_body) > 300:
-            repaired_body = cls._trim_connection_note(repaired_body, max_len=295)
+        if eff_channel == ChannelType.LINKEDIN_CONNECTION and len(repaired_body) > LINKEDIN_CONNECTION_MAX_CHARS:
+            repaired_body = cls._trim_connection_note(repaired_body, max_len=LINKEDIN_CONNECTION_TRIM_TARGET_CHARS)
         elif len(repaired_body) > target_len:
             repaired_body = cls._trim_generic_body(repaired_body, max_len=target_len)
 
         repaired_body = cls._ensure_question_ending(repaired_body, eff_channel, persona)
 
-        if eff_channel == ChannelType.LINKEDIN_CONNECTION and len(repaired_body) > 300:
-            repaired_body = cls._trim_connection_note(repaired_body, max_len=295)
+        if eff_channel == ChannelType.LINKEDIN_CONNECTION and len(repaired_body) > LINKEDIN_CONNECTION_MAX_CHARS:
+            repaired_body = cls._trim_connection_note(repaired_body, max_len=LINKEDIN_CONNECTION_TRIM_TARGET_CHARS)
         elif len(repaired_body) > ceiling:
             repaired_body = cls._trim_generic_body(repaired_body, max_len=ceiling - 10)
             if not repaired_body.strip().endswith("?"):
@@ -344,7 +350,7 @@ class DeterministicDraftRepairer:
         return f"{main_text}\n\n" + "\n".join(sig_lines).strip() if sig_lines else main_text
 
     @classmethod
-    def _trim_connection_note(cls, text: str, max_len: int = 295) -> str:
+    def _trim_connection_note(cls, text: str, max_len: int = LINKEDIN_CONNECTION_TRIM_TARGET_CHARS) -> str:
         """Trims a LinkedIn Connection note gracefully while preserving greeting, grounded metric, and question."""
         text = re.sub(r"\.{4,}", "...", text)
         if len(text) <= max_len:
@@ -362,7 +368,7 @@ class DeterministicDraftRepairer:
         middle_text = " ".join(middle_paras)
 
         budget = max_len - len(greeting) - len(closing) - 4
-        if budget < 30:
+        if budget < CONNECTION_MIN_MIDDLE_BUDGET_CHARS:
             return f"{greeting}Open to connecting?"
 
         if len(middle_text) > budget:

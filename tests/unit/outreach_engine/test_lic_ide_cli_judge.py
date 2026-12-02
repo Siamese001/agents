@@ -95,7 +95,7 @@ def test_x1d_ide_cli_routes_429_quota_to_backup_model(monkeypatch: pytest.Monkey
 
     def fake_run_agy(prompt: str, *, model: str, json_schema=None, timeout_s=240, agy_bin=None) -> AgyResult:
         attempted.append(model)
-        if model == "gemini-4-argon-medium":
+        if model == "gemini-4-carbon-medium":
             raise AgyQuotaExhaustedError("429 RESOURCE_EXHAUSTED resets in 2m")
         payload = {
             "cold_read_takeaway": "Passed via failover pin.",
@@ -129,7 +129,7 @@ def test_x1d_ide_cli_routes_429_quota_to_backup_model(monkeypatch: pytest.Monkey
     assert res.provider_blocked is False
     assert res.passed is True
     assert res.model_reported == "gemini-4-neon-medium"
-    assert res.quota_failover_attempts == ("gemini-4-argon-medium", "gemini-4-neon-medium")
+    assert res.quota_failover_attempts == ("gemini-4-carbon-medium", "gemini-4-neon-medium")
     clear_agy_quota_cooldowns()
 
 

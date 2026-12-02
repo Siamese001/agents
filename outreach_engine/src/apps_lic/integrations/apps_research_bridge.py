@@ -1,6 +1,7 @@
 """apps_research bridge for outreach_engine briefing delegation.
 
-Pure re-export facade delegating to `apps_lic.integrations.research_bridge_pkg`.
+Pure re-export facade delegating to `apps_lic.integrations.research_bridge_pkg`
+with zero test-double exports in production code.
 """
 
 from __future__ import annotations
@@ -22,18 +23,12 @@ from apps_lic.integrations.research_bridge_pkg.persistence import (
     build_hermetic_fallback_result,
     translate_and_persist_research_result,
 )
-from apps_lic.integrations.research_bridge_support import (
-    MockAppsResearchBridge,
-    _CANONICAL_MOCK_BRIEF,
-)
 
 __all__ = [
     "AppsResearchBridge",
     "EvidenceItem",
-    "MockAppsResearchBridge",
     "ResearchBoundaryPolicy",
     "ResearchResult",
-    "_CANONICAL_MOCK_BRIEF",
     "_build_canonical_sidecar",
     "_extract_priorities_from_text",
     "_find_valid_persisted_artifact_bundle",

@@ -123,7 +123,7 @@ def normalize_parsed_output(
     return out
 
 def build_mock_output(runtime_payload: dict[str, Any]) -> dict[str, Any]:
-    hl = "SVP Engineering | Governed Agentic Platforms | Runtime Infrastructure | Regulated Delivery"
+    hl = "Enterprise AI Platform Leader | Governed Agentic Platforms | Runtime Infrastructure | Regulated Delivery"
     wc = headline_word_count(hl)
     facts = list((runtime_payload.get("selected_fact_plan") or {}).get("facts") or [])
     stub_ids = [str(f.get("fact_id") or "").strip() for f in facts if f.get("fact_id")] or list((runtime_payload.get("allowed_fact_ids") or [])[:6]) or ["bul_unify_001", "bul_ibm_001", "bul_unify_004"]

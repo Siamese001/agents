@@ -16,8 +16,11 @@ from .lane_config import (
     _facts_from_plan,
     _normalize_source_ids,
     _sentence,
+    resolve_role_episode_expected_bullet_count,
 )
 from .narrative_binding import _strip_targeting_only_experience_claims
+
+ROLE_BULLET_DENSITY_MIN_WORDS = 14
 
 def _normalize_bullets(
     parsed: dict[str, Any],
@@ -25,10 +28,22 @@ def _normalize_bullets(
     cfg: RoleEpisodeLaneConfig,
     allowed: list[str],
     allow_prose_mutation: bool = True,
+    expected_bullet_count: int | None = None,
+    facts: list[dict[str, Any]] | None = None,
+    selected_fact_plan: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     rows = parsed.get("bullets") if isinstance(parsed, dict) else None
-    expected_bullet_count = FINAL_BULLET_COUNT.get(cfg.section_id, ROLE_EPISODE_FINAL_BULLET_COUNT)
-    count = expected_bullet_count if expected_bullet_count > 0 else (len(rows) if isinstance(rows, list) else 0)
+    resolved_count = (
+        int(expected_bullet_count)
+        if expected_bullet_count is not None
+        else resolve_role_episode_expected_bullet_count(
+            cfg,
+            facts=facts,
+            selected_fact_plan=selected_fact_plan,
+            allowed=allowed,
+        )
+    )
+    count = resolved_count if resolved_count > 0 else (len(rows) if isinstance(rows, list) else 0)
     out: list[dict[str, Any]] = []
     if isinstance(rows, list):
         for idx, row in enumerate(rows[:count]):
@@ -119,7 +134,7 @@ def _repair_role_episode_bullet_evidence_density(
         elif root_id == "reb_slalom_governed_runtime_scaling" and requires_100pct:
             pct_matches = list(re.finditer(r"\b100(?:\s*%|\s+percent\b)", text, re.IGNORECASE))
             if not pct_matches:
-                if density.passed and len(text.split()) >= 14:
+                if density.passed and len(text.split()) >= ROLE_BULLET_DENSITY_MIN_WORDS:
                     base_txt = text.rstrip(".!?").strip()
                     out["bullet_text"] = f"{base_txt}, enforcing 100% conformance to enterprise governance controls."
                 else:
@@ -163,11 +178,17 @@ def _deterministic_graph_bullet_render(
     cfg: RoleEpisodeLaneConfig,
     facts: list[dict[str, Any]],
     allowed: list[str],
+    expected_bullet_count: int | None = None,
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     allowed_set = {str(x).strip() for x in allowed if str(x).strip()}
     if not cfg.allow_deterministic_graph_render or not allowed_set:
         return out
+    target_count = (
+        int(expected_bullet_count)
+        if expected_bullet_count is not None
+        else resolve_role_episode_expected_bullet_count(cfg, facts=facts, allowed=allowed)
+    )
     for fact in facts:
         fid = str(fact.get("fact_id") or fact.get("candidate_fact_id") or "")
         if fid not in allowed_set:
@@ -183,7 +204,7 @@ def _deterministic_graph_bullet_render(
                 "source_fact_ids": [fid],
             }
         )
-        if len(out) >= 3:
+        if len(out) >= target_count:
             break
     return out
 

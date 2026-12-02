@@ -35,6 +35,7 @@ class AppsResearchModelPin:
     reasoning_effort: str
     owner: str
     review_after: str
+    quota_failover_model: str = ""
 
 
 def _load_profile(path: Path) -> dict[str, Any]:
@@ -69,6 +70,7 @@ def _pin_from_mapping(*, role: str, row: Any, path: Path) -> AppsResearchModelPi
     return AppsResearchModelPin(
         role=role,
         reasoning_effort=str(row.get("reasoning_effort") or "").strip().lower(),
+        quota_failover_model=str(row.get("quota_failover_model") or "").strip(),
         **values,
     )
 
@@ -94,9 +96,9 @@ def company_brief_generation_pin() -> AppsResearchModelPin:
         row=primary,
         path=COMPANY_BRIEF_PROVIDER_PROFILE_PATH,
     )
-    if (pin.provider_key, pin.provider) != ("openai_chatgpt", "external_openai"):
+    if (pin.provider_key, pin.provider) != ("agy_ide_cli", "ide_cli"):
         raise AppsResearchModelPinError(
-            "apps_research company-brief generation is restricted to external_openai"
+            "apps_research company-brief generation is restricted to ide_cli / agy_ide_cli"
         )
     if pin.reasoning_effort not in {"none", "low", "medium", "high", "xhigh", "max"}:
         raise AppsResearchModelPinError(
@@ -113,9 +115,9 @@ def apps_rg_handoff_judge_pin() -> AppsResearchModelPin:
         row=data.get("apps_rg_handoff_judge"),
         path=COMPANY_BRIEF_JUDGE_PROFILE_PATH,
     )
-    if (pin.provider_key, pin.provider) != ("gemini_pro", "google_gemini"):
+    if (pin.provider_key, pin.provider) != ("ide_gemini_carbon", "ide_cli"):
         raise AppsResearchModelPinError(
-            "apps_research handoff judge is restricted to google_gemini"
+            "apps_research handoff judge is restricted to ide_cli / ide_gemini_carbon"
         )
     if pin.reasoning_effort != "high":
         raise AppsResearchModelPinError(

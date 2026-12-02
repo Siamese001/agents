@@ -11,6 +11,9 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+sys.dont_write_bytecode = True
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if sys.prefix == sys.base_prefix:
     candidates = [REPO_ROOT / ".venv" / "bin" / "python"]
@@ -18,14 +21,14 @@ if sys.prefix == sys.base_prefix:
         candidates.append(REPO_ROOT.parent.parent / ".venv" / "bin" / "python")
     for venv_py in candidates:
         if venv_py.exists():
-            os.execv(str(venv_py), [str(venv_py)] + sys.argv)
+            os.execv(str(venv_py), [str(venv_py), "-B", *sys.argv])
 
 RG_SRC = REPO_ROOT / "resume_graph_engine" / "src"
 for p in (str(RG_SRC), str(REPO_ROOT)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from apps_research.integrations.c0_graph_adapter import build_research_graph_traverse_input  # noqa: E402
+from apps_rg.integrations.c0_graph_adapter import build_rg_graph_traverse_input  # noqa: E402
 from apps_rg.fact_inventory.augmented_skills_graph_sqlite import (  # noqa: E402
     materialize_augmented_skills_graph_sqlite,
 )
@@ -78,7 +81,7 @@ def run_resume_graph_traversal_probe(max_paths: int = 200) -> dict[str, Any]:
         finally:
             conn.close()
 
-    research_contract = build_research_graph_traverse_input(
+    research_contract = build_rg_graph_traverse_input(
         {"graph_traverse": {"max_hops": 2}},
         hydrated_candidates=[{"node_id": seeds[0]}] if seeds else [],
     )

@@ -12,6 +12,8 @@ from typing import Any
 
 from agents.orchestration.primitives import WorkflowStatus
 from agents.orchestration.state_contracts import (
+    IllegalPhaseTransitionError,
+    RecoveryCounters,
     ResumeRunState,
     RunCheckpoint,
     RunPhase,
@@ -55,6 +57,7 @@ _VALID_TRANSITIONS: dict[WorkflowStatus, frozenset[WorkflowStatus]] = {
     }),
     WorkflowStatus.REPAIRING: frozenset({
         WorkflowStatus.RUNNING,
+        WorkflowStatus.REVIEWING,
         WorkflowStatus.FAILED,
     }),
     WorkflowStatus.PAUSED: frozenset({
@@ -120,6 +123,21 @@ class WorkflowStateMachine:
     def history(self) -> tuple[StateTransitionRecord, ...]:
         return tuple(self._history)
 
+    def sync_recovery_counters(self, counters: RecoveryCounters) -> None:
+        """Synchronize tracked recovery counters onto the immutable state snapshot."""
+        self._run_state = ResumeRunState(
+            run_id=self._run_state.run_id,
+            workflow_id=self._run_state.workflow_id,
+            phase=self._run_state.phase,
+            step_index=self._run_state.step_index,
+            payload=self._run_state.payload,
+            counters=counters,
+            budget=self._run_state.budget,
+            context_digest=self._run_state.context_digest,
+            last_failure=self._run_state.last_failure,
+            created_at=self._run_state.created_at,
+        )
+
     def transition_to(
         self,
         target_status: WorkflowStatus,
@@ -145,6 +163,18 @@ class WorkflowStateMachine:
                 f"Allowed target statuses: {[s.value for s in allowed]}"
             )
 
+        target_phase = workflow_status_to_run_phase(target_status)
+        if target_phase != self._run_state.phase:
+            try:
+                next_state = validate_and_transition(
+                    self._run_state,
+                    target_phase,
+                    payload_updates={"last_reason": reason} if reason else None,
+                )
+            except IllegalPhaseTransitionError as exc:
+                raise InvalidStateTransitionError(str(exc)) from exc
+            self._run_state = next_state
+
         now = datetime.now(timezone.utc).isoformat()
         record = StateTransitionRecord(
             from_status=self._current_status,
@@ -155,29 +185,6 @@ class WorkflowStateMachine:
         )
         self._history.append(record)
         self._current_status = target_status
-
-        # Synchronize typed RunPhase if it changes
-        target_phase = workflow_status_to_run_phase(target_status)
-        if target_phase != self._run_state.phase:
-            try:
-                self._run_state = validate_and_transition(
-                    self._run_state,
-                    target_phase,
-                    payload_updates={"last_reason": reason} if reason else None,
-                )
-            except Exception:
-                # Direct jump allowed at state machine level (e.g. from WAITING)
-                self._run_state = ResumeRunState(
-                    run_id=self._run_state.run_id,
-                    workflow_id=self._run_state.workflow_id,
-                    phase=target_phase,
-                    step_index=self._run_state.step_index + 1,
-                    payload=self._run_state.payload,
-                    counters=self._run_state.counters,
-                    budget=self._run_state.budget,
-                    context_digest=self._run_state.context_digest,
-                    last_failure=self._run_state.last_failure,
-                )
 
         return record
 

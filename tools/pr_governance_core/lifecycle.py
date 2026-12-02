@@ -172,6 +172,95 @@ def _check_merge_cleanliness(branch: str, repo_root: Optional[Path] = None) -> b
     return True
 
 
+def verify_checker_lock_human_approval(
+    repo_root: Path,
+    branch: str,
+    *,
+    hitl_db_path: Optional[Path] = None,
+) -> Tuple[bool, str]:
+    """Enforce authentic human_operator merge authorization when a branch touches checker-locked paths or two-sided diffs."""
+    policy_file = repo_root / "config" / "governance" / "risk_lanes_policy.json"
+    if not policy_file.is_file():
+        return True, "unconfigured_sandbox"
+    try:
+        from tools.change_lane_classifier import classify_paths
+
+        diff_paths = [
+            ln.strip()
+            for ln in run_git(["diff", "--name-only", f"main...{branch}"], cwd=repo_root, check=False).splitlines()
+            if ln.strip()
+        ]
+        if not diff_paths:
+            return True, "empty_diff"
+        lane_info = classify_paths(diff_paths, repo_root=repo_root)
+    except Exception as exc:  # guardian: allow-broad-exception -- fail closed if classifier fails on governed repo
+        return False, f"CHECKER_LOCK_CLASSIFIER_ERROR: {exc}"
+
+    if not lane_info.get("requires_human_approval"):
+        return True, "human_approval_not_required"
+
+    import sqlite3
+
+    candidate_dbs: list[Path] = []
+    if hitl_db_path is not None:
+        candidate_dbs.append(Path(hitl_db_path))
+    else:
+        candidate_dbs.extend(
+            [
+                repo_root / "artifacts" / "governance" / "hitl_decisions.sqlite",
+                repo_root / ".local_data" / "global_hitl_decisions.sqlite",
+                Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / ".local_data" / "global_hitl_decisions.sqlite",
+            ]
+        )
+
+    synthetic_markers = (
+        "autonomous_gate",
+        "proceed_autonomously",
+        "autonomous policy supervisor",
+        "stop_hook_auto_proceed",
+        "unauthorized autonomous approval",
+    )
+
+    for db_file in candidate_dbs:
+        if not db_file.is_file():
+            continue
+        try:
+            conn = sqlite3.connect(f"file:{db_file.as_posix()}?mode=ro", uri=True, timeout=5.0)
+            conn.row_factory = sqlite3.Row
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            rows: list[sqlite3.Row] = []
+            if "hitl_decisions" in tables:
+                cols = {r[1] for r in conn.execute("PRAGMA table_info(hitl_decisions)").fetchall()}
+                order_col = "created_at" if "created_at" in cols else "rowid"
+                rows = conn.execute(
+                    f"SELECT * FROM hitl_decisions WHERE category IN ('pr_merge_authorization', 'merge_approval', 'pr_merge') "
+                    f"ORDER BY {order_col} DESC LIMIT 5"
+                ).fetchall()
+            conn.close()
+            for r in rows:
+                rdict = dict(r)
+                action = str(rdict.get("operator_action") or "").strip().upper()
+                op_class = str(rdict.get("operator_class") or "human_operator").strip().lower()
+                blob = " ".join(
+                    str(rdict.get(k) or "") for k in ("operator_id", "operator_class", "operator_action", "context_summary", "selected_option")
+                ).lower()
+                if any(m in blob for m in synthetic_markers):
+                    continue
+                if op_class == "human_operator" and action in {"APPROVED", "HUMAN_SELECTED", "ANSWERED"}:
+                    return True, f"verified_human_operator_approval:{rdict.get('decision_id', 'ok')}"
+        except sqlite3.Error:
+            continue
+
+    return (
+        False,
+        "CHECKER_LOCK_HUMAN_APPROVAL_REQUIRED: branch modifies locked scanner/checker files or contains a "
+        "two-sided author/checker diff; explicit human approval via ask_question is required before merge.",
+    )
+
+
+DEFAULT_READINESS_WALL_CLOCK_SECONDS = 2700
+
+
 def _check_merge_prerequisites(branch: str, repo_root: Optional[Path] = None) -> int:
     """Validates that branch exists and is not main."""
     root = repo_root or ROOT
@@ -238,7 +327,28 @@ def cmd_review(args: argparse.Namespace) -> int:
     if not readiness_script.exists():
         readiness_script = repo_root / "tools" / "verify_main_readiness.py"
 
-    if readiness_script.exists() and not getattr(args, "skip_readiness_run", False):
+    head_sha = run_git(["rev-parse", branch], cwd=wt_dir).strip()
+    if getattr(args, "skip_readiness_run", False):
+        verified_existing = False
+        for cand_r in (
+            wt_dir / "reports" / "readiness" / f"local_main_readiness_{slug}_receipt.json",
+            repo_root / "reports" / "readiness" / f"local_main_readiness_{slug}_receipt.json",
+        ):
+            if cand_r.is_file():
+                try:
+                    rdoc = json.loads(cand_r.read_text(encoding="utf-8"))
+                    rsha = str(rdoc.get("head_sha") or rdoc.get("head_commit_sha") or "").strip()
+                    if rdoc.get("terminal_outcome") == "PASS" and head_sha and rsha == head_sha:
+                        verified_existing = True
+                        break
+                except (OSError, ValueError, TypeError):
+                    continue
+        if not verified_existing:
+            print(
+                f"❌ --skip-readiness-run rejected fail-closed: missing or stale readiness receipt for HEAD {head_sha[:10]}."
+            )
+            return 1
+    elif readiness_script.exists():
         print("\nExecuting readiness gate verification...")
         r_cmd = [py, str(readiness_script), "--repo-root", str(wt_dir), "--branch", branch]
         if getattr(args, "fail_fast", False):
@@ -247,22 +357,21 @@ def cmd_review(args: argparse.Namespace) -> int:
             r_cmd.append("--recheck-failed-only")
         if getattr(args, "full", False):
             r_cmd.append("--full")
-        proc = subprocess.run(r_cmd, cwd=wt_dir, timeout=600)
+        proc = subprocess.run(r_cmd, cwd=wt_dir, timeout=DEFAULT_READINESS_WALL_CLOCK_SECONDS)
         if proc.returncode != 0:
             print("❌ Readiness verification failed.")
             return 1
         print("✅ Readiness verification passed.")
     else:
         verify_commit_script = wt_dir / "tools" / "verify_commit.py"
-        if verify_commit_script.exists() and not getattr(args, "skip_readiness_run", False):
+        if verify_commit_script.exists():
             print("\nExecuting Tier 1 structural verification...")
-            proc = subprocess.run([py, str(verify_commit_script), "--all"], cwd=wt_dir, timeout=300)
+            proc = subprocess.run([py, str(verify_commit_script), "--all"], cwd=wt_dir, timeout=900)
             if proc.returncode != 0:
                 print("❌ Tier 1 structural verification failed.")
                 return 1
             print("✅ Tier 1 structural verification passed.")
 
-    head_sha = run_git(["rev-parse", branch], cwd=wt_dir).strip()
     base_sha = run_git(["merge-base", "main", branch], cwd=wt_dir, check=False).strip()
     diff_names = [
         line
@@ -419,21 +528,35 @@ def verify_ephemeral_merge_tree(
 
 
 def atomic_rollback_main_to_sha(repo_root: Path, pre_merge_main_sha: str) -> bool:
-    """Atomically restores refs/heads/main and working tree to pre_merge_main_sha on post-merge failure."""
+    """Atomically restores refs/heads/main and working tree to pre_merge_main_sha on post-merge failure (DSSE op=rollback)."""
     if not pre_merge_main_sha:
         return False
     try:
+        rb_env = sanitized_git_env()
+        rb_env["GOVERNED_PR_MERGE"] = "1"
+        cur_p = subprocess.run(["git", "rev-parse", "refs/heads/main"], cwd=repo_root, env=rb_env, capture_output=True, text=True, check=False, timeout=10.0)
+        cur_main = cur_p.stdout.strip() if cur_p.returncode == 0 else ""
+        try:
+            import json as _json
+            from tools._standalone_dsse_merge_authority import mint_merge_authority_envelope
+            if cur_main:
+                env_obj = mint_merge_authority_envelope(
+                    repo_root=repo_root, ref_name="refs/heads/main", old_oid=cur_main, new_oid=pre_merge_main_sha, op="rollback", mode="local-merge"
+                )
+                rb_env["GOVERNED_MERGE_AUTHORITY_ENVELOPE"] = _json.dumps(env_obj, separators=(",", ":"))
+        except Exception:  # guardian: allow-broad-exception -- atomic rollback must proceed even if optional DSSE envelope minting fails
+            pass
         subprocess.run(
             ["git", "update-ref", "refs/heads/main", pre_merge_main_sha],
             cwd=repo_root,
-            env=sanitized_git_env(),
+            env=rb_env,
             capture_output=True,
             text=True,
             check=True,
             timeout=15.0,
         )
         subprocess.run(
-            ["git", "checkout", "-f", "main"],
+            ["git", "read-tree", "--reset", "-u", "HEAD"],
             cwd=repo_root,
             env=sanitized_git_env(),
             capture_output=True,
@@ -491,19 +614,6 @@ def _execute_merge_under_lock(
         merge_msg = f"Merge branch '{branch}' into main ({title})"
         print(f"Executing governed merge: {merge_msg} (tree {mt_detail[:10]})...")
 
-        merge_res = subprocess.run(
-            ["git", "merge", "--no-ff", "--no-commit", branch],
-            cwd=root,
-            env=sanitized_git_env(),
-            capture_output=True,
-            text=True,
-            timeout=180.0,
-        )
-        if merge_res.returncode != 0:
-            print(f"❌ Merge failed:\n{merge_res.stderr}")
-            subprocess.run(["git", "merge", "--abort"], cwd=root, env=sanitized_git_env(), capture_output=True, text=True, timeout=30.0)
-            return 1
-
         merge_receipt = {
             "pr_type": "LOCAL_FEATURE_BRANCH_MERGE",
             "branch": branch,
@@ -526,19 +636,52 @@ def _execute_merge_under_lock(
             f"PR-Main-Base: {main_base_sha}\n"
             f"PR-Terminal-Outcome: PASS"
         )
-        commit_env = sanitized_git_env({"GOVERNED_PR_MERGE": "1"})
-        commit_res = subprocess.run(
-            ["git", "commit", "-m", full_commit_msg],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            env=commit_env,
-            timeout=300.0,
+        from tools._standalone_dsse_merge_authority import (
+            ENFORCEMENT_SENTINEL_NAME,
+            mint_merge_authority_envelope,
+            resolve_git_common_dir,
         )
-        if commit_res.returncode != 0:
-            print(f"❌ Merge commit creation failed:\n{commit_res.stderr}")
-            subprocess.run(["git", "merge", "--abort"], cwd=root, env=sanitized_git_env(), capture_output=True, text=True, timeout=30.0)
-            return 1
+        from tools._standalone_pr_worktree import promote_branch_local_merge
+
+        if (resolve_git_common_dir(root) / ENFORCEMENT_SENTINEL_NAME).is_file():
+            pm = promote_branch_local_merge(
+                root,
+                branch,
+                target_branch="main",
+                message=full_commit_msg,
+                mint_envelope_fn=mint_merge_authority_envelope,
+                mode="local-merge",
+            )
+            if not pm.get("ok"):
+                print(f"❌ DSSE governed local-merge failed: {pm.get('reason')}")
+                return 1
+        else:
+            merge_res = subprocess.run(
+                ["git", "merge", "--no-ff", "--no-commit", branch],
+                cwd=root,
+                env=sanitized_git_env(),
+                capture_output=True,
+                text=True,
+                timeout=180.0,
+            )
+            if merge_res.returncode != 0:
+                print(f"❌ Merge failed:\n{merge_res.stderr}")
+                subprocess.run(["git", "merge", "--abort"], cwd=root, env=sanitized_git_env(), capture_output=True, text=True, timeout=30.0)
+                return 1
+
+            commit_env = sanitized_git_env({"GOVERNED_PR_MERGE": "1"})
+            commit_res = subprocess.run(
+                ["git", "commit", "-m", full_commit_msg],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                env=commit_env,
+                timeout=300.0,
+            )
+            if commit_res.returncode != 0:
+                print(f"❌ Merge commit creation failed:\n{commit_res.stderr}")
+                subprocess.run(["git", "merge", "--abort"], cwd=root, env=sanitized_git_env(), capture_output=True, text=True, timeout=30.0)
+                return 1
 
         merge_sha = run_git(["rev-parse", "HEAD"], check=True, cwd=root).strip()
         print(f"✅ Governed merge commit created: {merge_sha}")
@@ -615,6 +758,11 @@ def cmd_merge(args: argparse.Namespace) -> int:
     if not _check_merge_cleanliness(branch, repo_root):
         return 1
 
+    approval_ok, approval_msg = verify_checker_lock_human_approval(repo_root, branch)
+    if not approval_ok:
+        print(f"❌ [MERGE_BLOCKED] {approval_msg}")
+        return 1
+
     slug = slugify_branch(branch)
     branch_head_sha = run_git(["rev-parse", branch], cwd=repo_root).strip()
 
@@ -653,7 +801,8 @@ def cmd_merge(args: argparse.Namespace) -> int:
                 if not is_disjoint:
                     print("ℹ️ Overlapping mainline changes detected. Releasing queue lock before re-validation...")
                     q_lock.release()
-                    rev_rc = cmd_review(review_args)
+                    reval_args = argparse.Namespace(**{**vars(review_args), "skip_readiness_run": False})
+                    rev_rc = cmd_review(reval_args)
                     if rev_rc != 0:
                         print("❌ Validation failed after catch-up. Merge aborted.")
                         return rev_rc

@@ -93,7 +93,8 @@ NO_TOOLS_SETTINGS: dict[str, Any] = {
         "ask": [],
         "deny": [
             "command(*)", "unsandboxed(*)", "read_file(*)", "write_file(*)",
-            "read_url(*)", "execute_url(*)", "mcp(*)",
+            "edit_file(*)", "read_url(*)", "execute_url(*)", "search_web(*)",
+            "invoke_subagent(*)", "run_workflow(*)", "ask_question(*)", "mcp(*)",
         ],
     },
 }

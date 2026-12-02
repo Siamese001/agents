@@ -12,7 +12,7 @@ Run an independent, read-only 4-agent adversarial audit across the `agents` repo
 1. **`redteam-r1-mock-hunter` (Mock, Stub & Canned-Fallback Hunter)**: Scans all 11 production roots for simulated default adapters (`simulated_default`, `simulated-v1`), `hasattr(..., "mock_calls")` production escape hatches, unguarded `mode == "mocked"` branches, and canned `SUCCESS` fallbacks.
 2. **`redteam-r2-fake-test-hunter` (Fake-Test, Tautology & Fake-Coverage Hunter)**: Scans all 6 test roots and `tools/testing_gaps_auditor.py` for `assert True`, self-comparisons (`assert x == x`), pass-or-fail exit assertions (`returncode in (0, 1)`), mocked `*_e2e*` / `*live_llm*` masquerades, and flat AST name-collision coverage inflation.
 3. **`redteam-r3-fake-scan-hunter` (Fake-Scan, Dead-Flag & Guard-Theater Hunter)**: Audits `tools/` linters and `apps_eval/construct_validity.py` for unwired AST flags, dead reverse-importer expansion, `except SyntaxError: return []` swallows, comment-bypassable fixture checks, and unregistered `# guardian:` tags against `config/governance/guardian_exemption_registry.yaml`.
-4. **`redteam-r4-agent-bypass-hunter` (Agent-Prompt, Sandbox & Gate-Bypass Hunter)**: Audits `automations/prompts/agents_*_agent.md`, `tools/run_eval_flywheel_cycle.py`, `tools/verify_main_readiness.py`, and `agents/orchestration/services/` for `--sandbox` cooldown/drift skips, `chore/` branch test-pinning bypasses, deleted-stage `"Optional suite not present" -> PASS` fallbacks, fail-open ambiguity fallbacks, and post-LLM regex prose mutators.
+4. **`redteam-r4-agent-bypass-hunter` (Agent-Prompt, Sandbox & Gate-Bypass Hunter)**: Audits `automations/prompts/agents_*_agent.md`, `tools/run_eval_flywheel_cycle.py`, `tools/verify_main_readiness.py`, `agents/orchestration/engine.py`, `agents/_cli_helpers.py`, `infrastructure/live_execution.py`, and bridge persistence (`LH-13`..`LH-18`) for sandbox skips, unimplemented DAG primitives, fake key-length/argon preflight bypasses, forged static sidecars, unblocked fallbacks, and default disabled research.
 
 ## 2. Canonical 10-Field Read-Only Delegation Contracts
 
@@ -110,7 +110,7 @@ Each red-team worker executes under strict read-only tools (`read_file`, `run_co
     "format": "JSON",
     "target_path": "artifacts/governance/redteam_r3_fake_scan_findings.json"
   },
-  "definition_of_done": "Counterfactual self-test proves 12/12 planted defects fail closed and clean controls yield 0 false positives.",
+  "definition_of_done": "Counterfactual self-test proves 18/18 planted defects (LH-01..LH-18) fail closed and clean controls yield 0 false positives.",
   "budget": {
     "max_turns": 8,
     "max_tool_calls": 20,

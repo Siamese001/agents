@@ -1,0 +1,27 @@
+name: Agents Main Audit
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  main-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up Python 3.12
+        uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38
+        with:
+          python-version: "3.12"
+      - name: Run Nine-Layer governance audit
+        env:
+          HOME: /tmp/ci_empty
+          CORE_GOVERNANCE_FORCE_STANDALONE: "1"
+        run: |
+          mkdir -p /tmp/ci_empty
+          python tools/audit_nine_layer_governance.py --check

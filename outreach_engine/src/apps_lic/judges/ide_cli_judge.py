@@ -225,23 +225,43 @@ def _score_v3_payload(
 def _run_with_failover(
     *,
     prompt: str,
+    candidate_text: str,
     profile: JudgeProfileV3,
     primary_model: str,
     backup_models: Sequence[str],
     forbidden_bases: set[str],
     slot: str,
     pass_threshold: float,
+    drafter_family: str = "",
     agy_bin: str | os.PathLike[str] | None = None,
     environ: Mapping[str, str] | None = None,
 ) -> LicIdeCliJudgeResult:
     from infrastructure.config.env_loader import snapshot_process_env
+
+    if "argon" in primary_model.lower():
+        raise LicIdeCliJudgeConfigError(f"Retired 'argon' judge model is prohibited: {primary_model!r}")
+    norm_drafter = OutreachModelRegistry.normalize_provider_family(drafter_family) if drafter_family else ""
+    if norm_drafter and OutreachModelRegistry.normalize_provider_family(primary_model) == norm_drafter:
+        raise LicIdeCliJudgeConfigError(
+            f"Non-orthogonal Outreach IDE judge {primary_model!r} matches drafter family {norm_drafter!r}."
+        )
 
     env = snapshot_process_env() if environ is None else environ
     bin_path = str(agy_bin or env.get(AGY_CLI_ENV_VAR) or "")
     ok, why = ide_cli_ready(bin_path or None)
     if not ok:
         return LicIdeCliJudgeResult(slot, primary_model, "", OutreachModelRegistry.normalize_provider_family(primary_model), evaluator_mode="BLOCKED_PROVIDER_UNAVAILABLE", llm_judge_executed=False, provider_blocked=True, normalized_unit_score=None, rationale=f"IDE CLI judge unavailable: {why}", violations=(f"IDE_CLI_UNAVAILABLE:{why}",), exact_provider_error=why)
-    candidates = [primary_model, *[bm for bm in backup_models if bm and _slug_base(bm) not in forbidden_bases]]
+    candidates = [
+        primary_model,
+        *[
+            bm
+            for bm in backup_models
+            if bm
+            and "argon" not in bm.lower()
+            and _slug_base(bm) not in forbidden_bases
+            and (not norm_drafter or OutreachModelRegistry.normalize_provider_family(bm) != norm_drafter)
+        ],
+    ]
     ordered = [m for m in candidates if not is_agy_model_quota_cooled_down(m)] or list(candidates)
     attempted: list[str] = []
     last_err = ""
@@ -273,7 +293,7 @@ def _run_with_failover(
             return LicIdeCliJudgeResult(slot, primary_model, model_slug, OutreachModelRegistry.normalize_provider_family(model_slug), evaluator_mode="BLOCKED_PROVIDER_UNAVAILABLE", llm_judge_executed=False, provider_blocked=True, normalized_unit_score=None, rationale=f"IDE CLI judge call failed: {last_err}", violations=(f"IDE_CLI_CALL_FAILED:{last_err[:160]}",), exact_provider_error=last_err, quota_failover_attempts=tuple(attempted))
         try:
             raw_obj = agy_res.structured_output if isinstance(agy_res.structured_output, dict) else json.loads(str(agy_res.response or "").strip().strip("`").lstrip("json").strip())
-            unit, passed_flag, dims, checks, takeaway, viols = _score_v3_payload(raw_obj, profile, pass_threshold, candidate_text=prompt)
+            unit, passed_flag, dims, checks, takeaway, viols = _score_v3_payload(raw_obj, profile, pass_threshold, candidate_text=candidate_text)
         except (ValueError, TypeError, json.JSONDecodeError, JudgeV3SchemaError) as exc:
             return LicIdeCliJudgeResult(slot, primary_model, agy_res.model_reported, OutreachModelRegistry.normalize_provider_family(agy_res.model_reported), evaluator_mode="BLOCKED_SCHEMA_INVALID", llm_judge_executed=True, provider_blocked=True, normalized_unit_score=None, rationale=f"Malformed Judge v3 output: {exc}", violations=(f"IDE_CLI_SCHEMA_INVALID:{exc}",), conversation_id=agy_res.conversation_id, usage=dict(agy_res.usage), exact_provider_error=str(exc), quota_failover_attempts=tuple(attempted))
         return LicIdeCliJudgeResult(slot, primary_model, agy_res.model_reported, OutreachModelRegistry.normalize_provider_family(agy_res.model_reported), evaluator_mode="MODEL_BACKED", llm_judge_executed=True, provider_blocked=False, score=unit, normalized_unit_score=unit, passed=passed_flag, dimension_scores=dims, checks=checks, rationale=takeaway, violations=viols, conversation_id=agy_res.conversation_id, usage=dict(agy_res.usage), quota_failover_attempts=tuple(attempted))
@@ -291,11 +311,20 @@ def call_outreach_x1d_ide_cli_judge(*, packet_dict: Mapping[str, Any], rubric: M
     else:
         raise LicIdeCliJudgeConfigError(f"Unknown Outreach X1D judge slot {slot!r}.")
     prof = _sequence_v3_profile()
-    prompt = f"{render_v3_rubric_prompt(prof)}\n\nGRADE_ONLY_PACKET:\n{json.dumps(dict(packet_dict), ensure_ascii=False, sort_keys=True)}\n"
-    return _run_with_failover(prompt=prompt, profile=prof, primary_model=target, backup_models=backups, forbidden_bases={_slug_base(target), peer_base}, slot=slot, pass_threshold=pass_threshold, agy_bin=agy_bin, environ=environ)
+    pkt = dict(packet_dict)
+    draft_keys = ("candidate_output", "touches", "sequence", "drafts", "subject", "body")
+    draft_part = {k: pkt[k] for k in draft_keys if k in pkt}
+    source_part = {k: v for k, v in pkt.items() if k not in draft_part}
+    draft_json = json.dumps(draft_part if draft_part else pkt, ensure_ascii=False)
+    envelope_json = json.dumps(
+        {"candidate_draft_first": draft_part if draft_part else pkt, "source_evidence_after_draft": source_part if draft_part else {}},
+        ensure_ascii=False,
+    )
+    prompt = f"{render_v3_rubric_prompt(prof)}\n\n<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n{envelope_json}\n</sealed_blind_evaluation_envelope>\n"
+    return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, primary_model=target, backup_models=backups, forbidden_bases={_slug_base(target), peer_base}, slot=slot, pass_threshold=pass_threshold, drafter_family=drafter_family, agy_bin=agy_bin, environ=environ)
 
 
-def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, recipient_class: str, verified_facts: Sequence[str], company_name: str, rubric: Mapping[str, Any] | None = None, pass_threshold: float = 0.80, agy_bin: str | os.PathLike[str] | None = None, environ: Mapping[str, str] | None = None, config_path: Path | str | None = None) -> LicIdeCliJudgeResult:
+def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, recipient_class: str, verified_facts: Sequence[str], company_name: str, rubric: Mapping[str, Any] | None = None, pass_threshold: float = 0.80, drafter_family: str = "anthropic", agy_bin: str | os.PathLike[str] | None = None, environ: Mapping[str, str] | None = None, config_path: Path | str | None = None) -> LicIdeCliJudgeResult:
     _ = rubric
     cfg = _judging_cfg(config_path)
     target = str(cfg.get("rubric_panel_judge_model") or "").strip()
@@ -303,6 +332,8 @@ def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, 
         raise LicIdeCliJudgeConfigError("ide_cli_judging.rubric_panel_judge_model missing.")
     backups = [str(m).strip() for m in (cfg.get("rubric_panel_quota_backups") or []) if str(m).strip()]
     prof = _single_draft_v3_profile()
-    payload = {"channel": channel, "recipient_class": recipient_class, "company_name": company_name, "subject": subject, "body": body, "verified_facts": list(verified_facts)}
-    prompt = f"{render_v3_rubric_prompt(prof)}\n\nCANDIDATE_DRAFT:\n{json.dumps(payload, ensure_ascii=False, sort_keys=True)}\n"
-    return _run_with_failover(prompt=prompt, profile=prof, primary_model=target, backup_models=backups, forbidden_bases={_slug_base(target)}, slot="rubric_panel", pass_threshold=pass_threshold, agy_bin=agy_bin, environ=environ)
+    draft_obj = {"channel": channel, "recipient_class": recipient_class, "company_name": company_name, "subject": subject, "body": body}
+    draft_json = json.dumps(draft_obj, ensure_ascii=False)
+    envelope_json = json.dumps({"candidate_draft_first": draft_obj, "source_evidence_after_draft": {"verified_facts": list(verified_facts)}}, ensure_ascii=False)
+    prompt = f"{render_v3_rubric_prompt(prof)}\n\n<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n{envelope_json}\n</sealed_blind_evaluation_envelope>\n"
+    return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, primary_model=target, backup_models=backups, forbidden_bases={_slug_base(target)}, slot="rubric_panel", pass_threshold=pass_threshold, drafter_family=drafter_family, agy_bin=agy_bin, environ=environ)

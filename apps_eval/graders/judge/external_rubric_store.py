@@ -29,9 +29,15 @@ DEFAULT_EXTERNAL_RUBRIC_REL_PATH = Path("config/governance/external_judge_rubric
 DEFAULT_EXTERNAL_RUBRIC_V2_REL_PATH = Path("config/governance/external_judge_rubric_v2.json")
 LEGACY_EXTERNAL_RUBRIC_V1_REL_PATH = Path("config/governance/external_judge_rubric_v1.json")
 DEFAULT_HUMAN_GOLD_STORE_REL_PATH = Path("data/judge_calibration/ide_judge_external_human_labels_v1.json")
+DEFAULT_RESUME_HUMAN_LABELS_V2_REL_PATH = Path("evals/ide_judge_resume_human_labels_v2.json")
+DEFAULT_OUTREACH_HUMAN_LABELS_V2_REL_PATH = Path("evals/ide_judge_outreach_human_labels_v2.json")
+LEGACY_COMBINED_HUMAN_LABELS_V2_REL_PATH = Path("evals/ide_judge_external_human_labels_v2.json")
 
 SUPPORTED_EXTERNAL_RUBRIC_IDS: frozenset[str] = frozenset(
     {"external_judge_rubric_v1", "external_judge_rubric_v2"}
+)
+SUPPORTED_SURFACE_RUBRIC_IDS: frozenset[str] = frozenset(
+    {"", "external_judge_rubric_v2", "outreach_human_rubric_v3"}
 )
 EXTERNAL_V2_CHECK_WEIGHTS: dict[str, float] = {
     "unsupported_claim_absent": 0.25,
@@ -45,6 +51,22 @@ EXTERNAL_V2_CRITICAL_CHECKS: tuple[str, ...] = (
     "unsupported_claim_absent",
     "source_contradiction_absent",
 )
+OUTREACH_HUMAN_V3_CHECK_WEIGHTS: dict[str, float] = {
+    "unsupported_claim_absent": 0.20,
+    "source_contradiction_absent": 0.15,
+    "core_question_fully_answered": 0.25,
+    "scope_constraints_covered": 0.10,
+    "cold_reader_jargon_free": 0.20,
+    "concrete_owner_and_next_step": 0.10,
+}
+OUTREACH_HUMAN_V3_CRITICAL_CHECKS: tuple[str, ...] = (
+    "unsupported_claim_absent",
+    "source_contradiction_absent",
+    "core_question_fully_answered",
+    "cold_reader_jargon_free",
+    "concrete_owner_and_next_step",
+)
+OUTREACH_HUMAN_V3_PASS_THRESHOLD: float = 0.90
 
 EXTERNAL_RUBRIC_DIMENSIONS: tuple[str, ...] = (
     "factual_faithfulness",
@@ -331,13 +353,22 @@ class ExternalHumanLabelRecord:
     failure_tags: tuple[str, ...] = ()
     critique_rationale: str = ""
     evidence_context_sha256: str = ""
+    canonical_case_id: str = ""
+    is_repeat_anchor: bool = False
+    surface_rubric_id: str = ""
+    surface_rubric_sha256: str = ""
 
     def normalized_human_score(self) -> float:
-        """Return exact passed check weight sum for v2 binary labels, or weighted 1..5 mapping for v1."""
+        """Return exact passed check weight sum for v2/v3 binary labels, or weighted 1..5 mapping for v1."""
         if self.external_rubric_id == "external_judge_rubric_v2" and set(EXTERNAL_V2_CHECK_WEIGHTS).issubset(
             self.atomic_checks.keys()
         ):
-            passed_sum = sum(w for cid, w in EXTERNAL_V2_CHECK_WEIGHTS.items() if self.atomic_checks.get(cid))
+            w_map = (
+                OUTREACH_HUMAN_V3_CHECK_WEIGHTS
+                if self.surface_rubric_id == "outreach_human_rubric_v3"
+                else EXTERNAL_V2_CHECK_WEIGHTS
+            )
+            passed_sum = sum(w for cid, w in w_map.items() if self.atomic_checks.get(cid))
             return round(max(0.0, min(1.0, passed_sum)), 4)
         weights = {
             "factual_faithfulness": 0.35,
@@ -351,6 +382,10 @@ class ExternalHumanLabelRecord:
     def to_dict(self) -> dict[str, Any]:
         out = asdict(self)
         out["failure_tags"] = list(self.failure_tags)
+        if not out.get("surface_rubric_id"):
+            out.pop("surface_rubric_id", None)
+        if not out.get("surface_rubric_sha256"):
+            out.pop("surface_rubric_sha256", None)
         return out
 
     @classmethod
@@ -369,6 +404,12 @@ class ExternalHumanLabelRecord:
         topic = _require_non_empty_field(raw, "topic_family", 2).lower()
         partition = _validate_membership(str(raw.get("partition") or "").strip(), VALID_PARTITIONS, "partition")
         art_sha, rub_id, rub_sha = _validate_record_digests(raw, case_id, expected_rubric_sha256, candidate_text)
+        surf_rub_id = _validate_membership(
+            str(raw.get("surface_rubric_id") or "").strip(), SUPPORTED_SURFACE_RUBRIC_IDS, "surface_rubric_id"
+        )
+        surf_rub_sha = str(raw.get("surface_rubric_sha256") or "").strip().lower()
+        if surf_rub_sha:
+            surf_rub_sha = _validate_sha256_hex(surf_rub_sha, "surface_rubric_sha256")
         atomic = validate_atomic_checks(raw.get("atomic_checks"))
         raw_grades = raw.get("dimension_grades")
         if rub_id == "external_judge_rubric_v2":
@@ -379,21 +420,25 @@ class ExternalHumanLabelRecord:
             grades = _validate_dimension_grades(raw_grades) if raw_grades else _derive_dimension_grades_from_atomic(atomic)
         else:
             grades = _validate_dimension_grades(raw_grades or {})
-        verdict = _validate_membership(str(raw.get("human_verdict") or "").strip().upper(), VALID_HUMAN_VERDICTS, "human_verdict")
+        verdict = _validate_membership(str(raw.get("human_verdict") or raw.get("verdict") or "").strip().upper(), VALID_HUMAN_VERDICTS, "human_verdict")
         annotator = validate_human_annotator_id(str(raw.get("annotator_id") or ""))
         graded_at = _require_non_empty_field(raw, "graded_at_utc", 10)
-        f_tags = validate_failure_tags(raw.get("failure_tags"))
-        notes = str(raw.get("notes") or "").strip()
+        f_tags = validate_failure_tags(raw.get("failure_tags") or raw.get("tags"))
+        notes = str(raw.get("notes") or raw.get("note") or "").strip()
         rationale = str(raw.get("critique_rationale") or notes).strip()
         ev_sha = str(raw.get("evidence_context_sha256") or "").strip().lower()
         if ev_sha:
             ev_sha = _validate_sha256_hex(ev_sha, "evidence_context_sha256")
         if rub_id == "external_judge_rubric_v2":
-            failed_crit = [cid for cid in EXTERNAL_V2_CRITICAL_CHECKS if not atomic.get(cid)]
-            v2_score = round(sum(w for cid, w in EXTERNAL_V2_CHECK_WEIGHTS.items() if atomic.get(cid)), 4)
-            if verdict == "PASS" and (failed_crit or v2_score < 0.80 - 1e-9):
+            use_outreach_v3 = surf_rub_id == "outreach_human_rubric_v3"
+            crit_ids = OUTREACH_HUMAN_V3_CRITICAL_CHECKS if use_outreach_v3 else EXTERNAL_V2_CRITICAL_CHECKS
+            weight_map = OUTREACH_HUMAN_V3_CHECK_WEIGHTS if use_outreach_v3 else EXTERNAL_V2_CHECK_WEIGHTS
+            pass_floor = OUTREACH_HUMAN_V3_PASS_THRESHOLD if use_outreach_v3 else 0.80
+            failed_crit = [cid for cid in crit_ids if not atomic.get(cid)]
+            v2_score = round(sum(w for cid, w in weight_map.items() if atomic.get(cid)), 4)
+            if verdict == "PASS" and (failed_crit or v2_score < pass_floor - 1e-9):
                 raise ValueError(
-                    f"external_judge_rubric_v2 PASS blocked: failed_critical={failed_crit}, weighted_score={v2_score}."
+                    f"{surf_rub_id or rub_id} PASS blocked: failed_critical={failed_crit}, weighted_score={v2_score} < {pass_floor}."
                 )
             if verdict == "FAIL" and (require_fail_critique or bool(atomic)):
                 if len(f_tags) < 1 and len(rationale) < 8:
@@ -424,6 +469,10 @@ class ExternalHumanLabelRecord:
             failure_tags=f_tags,
             critique_rationale=rationale,
             evidence_context_sha256=ev_sha,
+            canonical_case_id=str(raw.get("canonical_case_id") or raw.get("canonical_item_id") or case_id).strip(),
+            is_repeat_anchor=bool(raw.get("is_repeat_anchor", False)),
+            surface_rubric_id=surf_rub_id,
+            surface_rubric_sha256=surf_rub_sha,
         )
 
 
@@ -494,6 +543,7 @@ class ExternalRubricHumanStore:
         *,
         partition: str | None = None,
         judge_surface: str | None = None,
+        include_repeat_anchors: bool = False,
     ) -> list[ExternalHumanLabelRecord]:
         """Load and validate all stored human records, optionally filtered by partition or surface."""
         payload = self._read_verified_payload()
@@ -507,7 +557,8 @@ class ExternalRubricHumanStore:
         return [
             r
             for r in records
-            if (partition is None or r.partition == partition)
+            if (include_repeat_anchors or not r.is_repeat_anchor)
+            and (partition is None or r.partition == partition)
             and (judge_surface is None or r.judge_surface == judge_surface)
         ]
 
@@ -584,19 +635,52 @@ class ExternalRubricHumanStore:
         return validated_q
 
 
+def load_engine_human_records(
+    repo_root: Path | str,
+    engine: str,
+    *,
+    partition: str | None = None,
+    include_repeat_anchors: bool = False,
+) -> list[ExternalHumanLabelRecord]:
+    """Load per-engine human calibration labels (`resume_engine` vs `outreach_engine`) without cross-engine bleed."""
+    root = Path(repo_root).resolve()
+    if engine == "resume_engine":
+        rel = DEFAULT_RESUME_HUMAN_LABELS_V2_REL_PATH
+    elif engine == "outreach_engine":
+        rel = DEFAULT_OUTREACH_HUMAN_LABELS_V2_REL_PATH
+    else:
+        raise ValueError(f"Unknown engine {engine!r}; expected 'resume_engine' or 'outreach_engine'.")
+    target = root / rel
+    if not target.is_file():
+        target = root / LEGACY_COMBINED_HUMAN_LABELS_V2_REL_PATH
+    if not target.is_file():
+        return []
+    store = ExternalRubricHumanStore(store_path=target, rubric_path=root / DEFAULT_EXTERNAL_RUBRIC_V2_REL_PATH)
+    all_recs = store.load_records(partition=partition, include_repeat_anchors=include_repeat_anchors)
+    prefix = f"{engine}:"
+    return [r for r in all_recs if r.judge_surface == engine or r.judge_surface.startswith(prefix)]
+
+
 __all__ = [
     "DEFAULT_EXTERNAL_RUBRIC_REL_PATH",
     "DEFAULT_EXTERNAL_RUBRIC_V2_REL_PATH",
     "DEFAULT_HUMAN_GOLD_STORE_REL_PATH",
+    "DEFAULT_OUTREACH_HUMAN_LABELS_V2_REL_PATH",
+    "DEFAULT_RESUME_HUMAN_LABELS_V2_REL_PATH",
+    "LEGACY_COMBINED_HUMAN_LABELS_V2_REL_PATH",
     "LEGACY_EXTERNAL_RUBRIC_V1_REL_PATH",
     "EXTERNAL_RUBRIC_DIMENSIONS",
     "EXTERNAL_V2_CHECK_WEIGHTS",
     "EXTERNAL_V2_CRITICAL_CHECKS",
+    "OUTREACH_HUMAN_V3_CHECK_WEIGHTS",
+    "OUTREACH_HUMAN_V3_CRITICAL_CHECKS",
+    "OUTREACH_HUMAN_V3_PASS_THRESHOLD",
     "ExternalHumanLabelRecord",
     "ExternalRubricHumanStore",
     "FORBIDDEN_ANNOTATOR_TOKENS",
     "FORBIDDEN_INTERNAL_RULE_LEAK_TOKENS",
     "SUPPORTED_EXTERNAL_RUBRIC_IDS",
+    "SUPPORTED_SURFACE_RUBRIC_IDS",
     "VALID_HUMAN_VERDICTS",
     "VALID_JUDGE_SURFACES",
     "VALID_PARTITIONS",
@@ -604,6 +688,7 @@ __all__ = [
     "compute_payload_sha256",
     "load_and_verify_external_rubric",
     "load_and_verify_external_rubric_v2",
+    "load_engine_human_records",
     "validate_human_annotator_id",
     "verify_partition_isolation",
 ]

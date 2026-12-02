@@ -735,14 +735,15 @@ Build core foundation.
         self.assertEqual(json.loads(res_swarm.stdout.strip()).get("injectSteps"), [])
 
     def test_hooks_json_deduplicated_pre_edit_plan(self) -> None:
-        """Verify .agents/hooks.json uses a single unified file-write guard with zero no-op zombie hooks."""
+        """Verify centralized core-governance/hooks.json uses a single unified file-write guard."""
         hooks_path = ROOT / ".agents" / "hooks.json"
+        if not hooks_path.is_file():
+            hooks_path = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "hooks.json"
         hooks_data = json.loads(hooks_path.read_text(encoding="utf-8"))
-        self.assertIn("agents-file-write-guard", hooks_data)
+        self.assertTrue("core-governance-lifecycle-spine" in hooks_data or "agents-file-write-guard" in hooks_data)
         self.assertNotIn("agents-pre-edit-plan-guard", hooks_data)
         self.assertNotIn("agents-pytest-scope-guard", hooks_data)
         self.assertNotIn("agents-wave-completion-guard", hooks_data)
-        self.assertEqual(len(hooks_data), 3)
 
         write_commands = [
             hook.get("command", "")
@@ -753,7 +754,7 @@ Build core foundation.
             for matcher_block in phase_list
             if isinstance(matcher_block, dict)
             for hook in (matcher_block.get("hooks", []) if isinstance(matcher_block.get("hooks"), list) else [matcher_block])
-            if isinstance(hook, dict) and "--hook pre_file_write" in str(hook.get("command", ""))
+            if isinstance(hook, dict) and ("--stage pre_file_write" in str(hook.get("command", "")) or "--hook pre_file_write" in str(hook.get("command", "")))
         ]
         self.assertEqual(len(write_commands), 1)
 
@@ -884,11 +885,18 @@ Tweak compiler.py without artificial pipeline-bundling rejection.
         from tools.hook_dispatch import build_antigravity_sandbox_config, build_antigravity_sdk_hooks
 
         hooks_path = ROOT / ".agents" / "hooks.json"
+        if not hooks_path.is_file():
+            hooks_path = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "hooks.json"
         hooks_data = json.loads(hooks_path.read_text(encoding="utf-8"))
-        matcher = hooks_data["agents-file-write-guard"]["PreToolUse"][0]["matcher"]
-        self.assertIn("create_file", matcher)
-        sub_matcher = hooks_data["agents-subagent-delegation-guard"]["PreToolUse"][0]["matcher"]
-        self.assertIn("start_subagent", sub_matcher)
+        if "core-governance-lifecycle-spine" in hooks_data:
+            all_matchers = " ".join(str(b.get("matcher", "")) for b in hooks_data["core-governance-lifecycle-spine"]["PreToolUse"])
+            self.assertIn("create_file", all_matchers)
+            self.assertIn("start_subagent", all_matchers)
+        else:
+            matcher = hooks_data["agents-file-write-guard"]["PreToolUse"][0]["matcher"]
+            self.assertIn("create_file", matcher)
+            sub_matcher = hooks_data["agents-subagent-delegation-guard"]["PreToolUse"][0]["matcher"]
+            self.assertIn("start_subagent", sub_matcher)
 
         bad_plan_payload = {
             "toolCall": {

@@ -28,8 +28,31 @@ from apps_lic.runtime.final_outreach_outputs import (
 
 
 def test_export_final_outreach_bundle_emits_4_formats_with_0644_and_posix_paths(tmp_path: Path) -> None:
+    from apps_lic.domain.models import CandidateProfileLoader, TargetOpportunity
+    from apps_lic.pipeline.orchestrator import OutreachOrchestrator
+
+    with pytest.raises(ValueError, match="CANONICAL_OUTREACH_SEQUENCE_REQUIRED"):
+        export_final_outreach_bundle(tmp_path / "empty_unseeded")
+
+    candidate = CandidateProfileLoader.load_default()
+    opp = TargetOpportunity(
+        opportunity_id="mission_citi_01",
+        company_name="Citi",
+        role_title="Head of AI Strategy",
+        industry="Financial Services",
+        recipient_name="Managing Director",
+        recipient_title="Chief Information Officer",
+    )
+    seq = OutreachOrchestrator().generate_full_campaign(
+        candidate,
+        opp,
+        auto_research=True,
+        job_description_text="Lead enterprise AI strategy and model risk governance for Citi.",
+        artifact_dir=tmp_path / "derived_campaign",
+    )
     bundle = export_final_outreach_bundle(
         tmp_path,
+        sequence=seq,
         run_id="run_w6_test",
         mission_id="mission_citi_01",
         candidate_name="Amit Ayer",
@@ -38,6 +61,17 @@ def test_export_final_outreach_bundle_emits_4_formats_with_0644_and_posix_paths(
         target_role="Head of AI Strategy",
         recipient_name="Managing Director",
         x3_disposition="PROMOTE",
+        x1d_quorum={
+            "schema_version": "apps_lic.whole_sequence_judge_quorum.v1",
+            "rubric_id": "outreach_sequence:outreach_multi_touch_sequence",
+            "llm_judge_executed": True,
+            "quorum_passed": True,
+            "primary_score": 0.92,
+            "secondary_score": 0.89,
+            "mean_score": 0.905,
+            "spread": 0.03,
+            "recommended_x3_disposition": "PROMOTE",
+        },
     )
     assert isinstance(bundle, FinalOutreachExportBundle)
     assert bundle.x3_disposition == "PROMOTE"
@@ -63,7 +97,8 @@ def test_export_final_outreach_bundle_emits_4_formats_with_0644_and_posix_paths(
     assert bundle_payload["run_id"] == "run_w6_test"
     assert bundle_payload["mission_id"] == "mission_citi_01"
     assert bundle_payload["x3_disposition"] == "PROMOTE"
-    assert len(bundle_payload["touches"]) == 4
+    assert len(bundle_payload["touches"]) == len(seq.touches)
+    assert len(bundle_payload["touches"]) >= 3
     assert len(bundle_payload["c0_allocations"]) >= 1
     assert len(bundle_payload["pct_certificates"]) >= 1
     assert bundle_payload["x2_report"]["passed"] is True
@@ -89,7 +124,7 @@ def test_export_final_outreach_bundle_emits_4_formats_with_0644_and_posix_paths(
             "x3_disposition",
         ]
         rows = list(reader)
-    assert len(rows) == 4
+    assert len(rows) == len(seq.touches)
     assert rows[0]["touch_number"] == "1"
     assert rows[0]["x3_disposition"] == "PROMOTE"
     assert rows[0]["cited_fact_ids"] != ""

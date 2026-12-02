@@ -255,6 +255,18 @@ class QuadRetrievalConfig:
     include_graph_1hop: bool = True
     require_external_eligible: bool = True
     allow_fallback_hydration: bool = True
+    use_calibrated_qrels_bundle: bool = True
+    surface: str = "outreach_engine"
+    calibration_bundle_path: str | None = None
+
+    def has_default_4channel_weights(self) -> bool:
+        """Return True when the caller kept default 4-channel weights eligible for QRELS override."""
+        return (
+            float(self.dense_weight) == 0.20
+            and float(self.bm25_weight) == 0.40
+            and float(self.sparse_weight) == 0.15
+            and float(self.colbert_weight) == 0.25
+        )
 
     def channel_weights(self) -> dict[str, float]:
         """Return the base RRF channel weight map."""
@@ -280,6 +292,11 @@ class HybridCandidatePool:
     active_weights: Mapping[str, float] = field(default_factory=dict)
     channels_executed: Mapping[str, bool] = field(default_factory=dict)
     pool_digest: str = ""
+    abstained: bool = False
+    grounding_score: float = 0.0
+    tau_abstain: float = 0.0
+    qrels_profile_source: str = "static_config"
+    qrels_surface: str = "outreach_engine"
 
     def __post_init__(self) -> None:
         if not self.pool_digest:
@@ -315,6 +332,11 @@ class HybridCandidatePool:
             "admitted_union_ids": list(self.admitted_union_ids),
             "active_weights": dict(self.active_weights),
             "channels_executed": dict(self.channels_executed),
+            "abstained": bool(self.abstained),
+            "grounding_score": round(float(self.grounding_score), 6),
+            "tau_abstain": round(float(self.tau_abstain), 6),
+            "qrels_profile_source": str(self.qrels_profile_source),
+            "qrels_surface": str(self.qrels_surface),
         }
 
 

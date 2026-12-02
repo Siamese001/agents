@@ -455,10 +455,18 @@ def build_agents_explorer_dataset(graph_path: Path | str | None = None) -> dict[
                     }
                 )
 
+        _rf_table_aliases: dict[str, str] = {"CTO_FIELD_CTO": "FIELD_CTO"}
         for rf_id, nd in sorted(raw_nodes_by_id.items()):
             if str(nd["node_type"]) != "role_family" or rf_id == IDENTITY_ROOT_ID:
                 continue
-            proj_row = rf_proj_by_id.get(rf_id)
+            lookup_rf_id = rf_id
+            if lookup_rf_id not in rf_proj_by_id and lookup_rf_id not in rf_top_skills_by_id:
+                cand_alias = _rf_table_aliases.get(rf_id) or (
+                    rf_id[4:] if rf_id.startswith("CTO_") else ""
+                )
+                if cand_alias and (cand_alias in rf_proj_by_id or cand_alias in rf_top_skills_by_id):
+                    lookup_rf_id = cand_alias
+            proj_row = rf_proj_by_id.get(lookup_rf_id)
             if proj_row is not None:
                 kw_pillars = _safe_json_loads(proj_row.get("targeting_keywords"), [])
                 for entry in kw_pillars if isinstance(kw_pillars, list) else []:
@@ -488,7 +496,7 @@ def build_agents_explorer_dataset(graph_path: Path | str | None = None) -> dict[
                             "confidence": c_val,
                         }
                     )
-            for sid, w_val in rf_top_skills_by_id.get(rf_id, [])[:8]:
+            for sid, w_val in rf_top_skills_by_id.get(lookup_rf_id, [])[:8]:
                 if sid not in raw_nodes_by_id or sid == rf_id:
                     continue
                 pair_key = (rf_id, sid) if rf_id < sid else (sid, rf_id)

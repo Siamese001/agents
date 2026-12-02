@@ -44,10 +44,12 @@ def is_synthetic_model_id(model_id: str) -> bool:
 
 
 def infer_provider_family(model_id: str) -> str:
-    """Infer canonical Antigravity IDE family (`neon`, `carbon`, `argon`) or provider family."""
+    """Infer canonical Antigravity IDE family (`neon`, `carbon`, `hydrogen`) or keyed provider family."""
     norm = str(model_id or "").strip().lower()
     if not norm:
         return "unknown"
+    if "argon" in norm:
+        raise ValueError(f"Retired judge model family 'argon' is prohibited in Judge v3: {model_id!r}")
     try:
         return str(_ide_rtr.normalize_judge_model_family(norm))
     except Exception:  # guardian: allow-broad-exception -- fall back cleanly for catalog provider pins outside IDE family names
@@ -56,10 +58,12 @@ def infer_provider_family(model_id: str) -> str:
         return "anthropic"
     if any(tok in norm for tok in ("gpt", "openai", "o1", "o3", "o4")):
         return "openai"
-    if any(tok in norm for tok in ("gemini", "google")):
-        return "google"
     if any(tok in norm for tok in ("local", "open_weights")):
         return "local_open_weights"
+    if any(tok in norm for tok in ("gemini", "google")):
+        raise ValueError(
+            f"Unqualified 'google' catch-all judge family is prohibited for {model_id!r}; use explicit IDE family ('neon', 'carbon', or 'hydrogen')."
+        )
     return norm or "unknown"
 
 
@@ -96,18 +100,18 @@ def resolve_orthogonal_judge_family(
     repo_root: Path | None = None,
     available_families: Sequence[str] | None = None,
 ) -> str:
-    """Return an approved orthogonal IDE (`neon`/`carbon`/`argon`) or provider family distinct from author."""
+    """Return an approved orthogonal IDE (`neon`/`carbon`/`hydrogen`) or provider family distinct from author."""
     author_fam = infer_provider_family(author_model_family)
-    if author_fam in {"neon", "carbon", "argon"} and available_families is None:
+    if author_fam in {"neon", "carbon", "hydrogen"} and available_families is None:
         rtr = get_judge_ide_router_v3()
         return str(rtr.resolve_orthogonal_ide_judge_family(author_fam))
     if available_families is not None:
         candidates = [infer_provider_family(f) for f in available_families]
     elif repo_root is not None:
         loaded = sorted(load_approved_judge_families(repo_root).keys())
-        candidates = loaded or ["neon", "carbon", "argon"]
+        candidates = loaded or ["neon", "carbon", "hydrogen"]
     else:
-        candidates = ["neon", "carbon", "argon"]
+        candidates = ["neon", "carbon", "hydrogen"]
 
     for fam in candidates:
         if fam and fam != author_fam and fam != "unknown":

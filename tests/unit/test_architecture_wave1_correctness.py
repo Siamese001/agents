@@ -36,35 +36,77 @@ def test_cli_parser_exposes_research_governance_flags():
     option_dests = [a.dest for a in e2e_parser._actions]
     assert "research_status" in option_dests
     assert "with_research" in option_dests
+    assert "no_research" in option_dests
 
 
-def test_run_e2e_research_default_disabled(tmp_path: Path):
-    """Verify that default e2e run explicitly records company_research as SKIPPED/DISABLED."""
+def test_run_e2e_research_default_enabled_and_opt_out_skip(tmp_path: Path):
+    """Verify default e2e runs company_research enabled and skips only on explicit opt-out flags."""
+    import hashlib
+    from apps_rg.integrations.managed_research_delegation import ResumeBriefingReady
+
     parser = agents_cli._build_parser()
-    args = parser.parse_args(["e2e", "--skip-resume", "--demo", "--artifact-dir", str(tmp_path)])
-    
-    # Mock outreach_main to succeed without external network
-    with patch("apps_lic.__main__.main", return_value=0):
+    live_dir = tmp_path / "default_live"
+    brief_path = live_dir / "research" / "briefing.md"
+    brief_path.parent.mkdir(parents=True, exist_ok=True)
+    brief_text = "# Executive Briefing: Anthropic\n\n## Strategic Priorities\n- Safe scalable deployment\n"
+    brief_path.write_text(brief_text, encoding="utf-8")
+    mock_ready = ResumeBriefingReady(
+        request_id="req-w1-default",
+        run_id="run-w1-default",
+        trace_id="tr-w1-default",
+        briefing_text=brief_text,
+        research_run_id="rrun-w1-default",
+        research_evidence_count=2,
+        confidence_score=0.92,
+        research_artifact_dir=str(brief_path.parent),
+        result_hash="hash-w1-default",
+        evidence_lineage=(),
+        apps_research_handoff_envelope={},
+        dispatch_duration_ms=12.0,
+        research_briefing_path=str(brief_path),
+        brief_sha256="sha256:" + hashlib.sha256(brief_text.encode("utf-8")).hexdigest(),
+    )
+
+    def fake_outreach(argv, prog=None):
+        _ = prog
+        if "--artifact-dir" in argv:
+            odir = Path(argv[argv.index("--artifact-dir") + 1])
+            odir.mkdir(parents=True, exist_ok=True)
+            (odir / "campaign_sequence.json").write_text(
+                json.dumps({"touches": [{"channel": "inmail", "body": "Ok"}]}),
+                encoding="utf-8",
+            )
+        return 0
+
+    args = parser.parse_args(["e2e", "--skip-resume", "--demo", "--artifact-dir", str(live_dir)])
+    with (
+        patch("apps_rg.integrations.managed_research_delegation.dispatch_resume_research_briefing", return_value=mock_ready),
+        patch("apps_lic.__main__.main", side_effect=fake_outreach),
+    ):
         code = agents_cli.run_e2e(args)
         assert code == 0
 
-    summary_file = tmp_path / "e2e_lifecycle_summary.json"
-    assert summary_file.is_file()
-    summary = json.loads(summary_file.read_text(encoding="utf-8"))
-
-    assert "stages" in summary
+    summary = json.loads((live_dir / "e2e_lifecycle_summary.json").read_text(encoding="utf-8"))
     stages = summary["stages"]
-    assert "company_research" in stages
-    assert stages["company_research"]["configured_status"] == "DISABLED"
-    assert stages["company_research"]["status"] == "SKIPPED"
-    assert "reason" in stages["company_research"]
-    assert "decoupled" in stages["company_research"]["reason"]
-
-    assert "resume_tailoring" in stages
+    assert stages["company_research"]["configured_status"] == "ENABLED"
+    assert stages["company_research"]["status"] == "PASSED"
     assert stages["resume_tailoring"]["status"] == "SKIPPED"
-
-    assert "executive_outreach" in stages
     assert stages["executive_outreach"]["status"] == "PASSED"
+
+    skip_dir = tmp_path / "explicit_no_research"
+    skip_args = parser.parse_args(["e2e", "--no-research", "--skip-resume", "--demo", "--artifact-dir", str(skip_dir)])
+    with patch("apps_lic.__main__.main", side_effect=fake_outreach):
+        skip_code = agents_cli.run_e2e(skip_args)
+        assert skip_code == 0
+
+    skip_summary = json.loads((skip_dir / "e2e_lifecycle_summary.json").read_text(encoding="utf-8"))
+    assert skip_summary["stages"]["company_research"]["configured_status"] == "DISABLED"
+    assert skip_summary["stages"]["company_research"]["status"] == "SKIPPED"
+    assert "--no-research" in skip_summary["stages"]["company_research"]["reason"]
+
+    conflict_args = parser.parse_args(["e2e", "--no-research", "--with-research", "--skip-resume", "--artifact-dir", str(tmp_path / "conflict")])
+    with pytest.raises(ValueError):
+        agents_cli.run_e2e(conflict_args)
 
 
 def test_run_e2e_with_research_fails_closed(tmp_path: Path):

@@ -57,6 +57,51 @@ def companion_blocks_narrative_llm(companion_context: Mapping[str, Any]) -> bool
     return str(companion_context.get("status") or "") != ACCEPTED_FINALIZED_COMPANION_STATUS
 
 
+def _effective_expected_bullet_ids(
+    *,
+    upstream_section_id: str,
+    l2_data: Mapping[str, Any],
+    expected_bullet_ids: tuple[str, ...],
+) -> tuple[str, ...]:
+    """Expand static baseline bullet IDs with dynamic mandate slot budgets from selected_fact_plan."""
+    if not expected_bullet_ids:
+        return ()
+    first = str(expected_bullet_ids[0])
+    prefix = ""
+    if "_" in first:
+        head, tail = first.rsplit("_", 1)
+        if tail.isdigit():
+            prefix = f"{head}_"
+    if not prefix:
+        return expected_bullet_ids
+
+    candidates: set[str] = {str(b) for b in expected_bullet_ids}
+    sfp = l2_data.get("selected_fact_plan")
+    if isinstance(sfp, Mapping):
+        budget_map = sfp.get("slot_budget_profile")
+        if isinstance(budget_map, Mapping):
+            raw_budget = budget_map.get(upstream_section_id)
+            try:
+                budget_n = int(raw_budget) if raw_budget is not None else 0
+            except (TypeError, ValueError):
+                budget_n = 0
+            for idx in range(1, max(0, budget_n) + 1):
+                candidates.add(f"{prefix}{idx:03d}")
+        for fact in sfp.get("facts") or []:
+            if not isinstance(fact, Mapping):
+                continue
+            fid = str(fact.get("fact_id") or "").split("_metric_")[0].strip()
+            if fid.startswith(prefix) and fid[len(prefix) :].isdigit():
+                candidates.add(fid)
+
+    def _sort_key(bid: str) -> tuple[int, str]:
+        if bid.startswith(prefix) and bid[len(prefix) :].isdigit():
+            return (int(bid[len(prefix) :]), bid)
+        return (999999, bid)
+
+    return tuple(sorted(candidates, key=_sort_key))
+
+
 def evaluate_companion_bullet_lane_finalized(
     *,
     upstream_section_id: str,
@@ -71,7 +116,12 @@ def evaluate_companion_bullet_lane_finalized(
     if str(l2_data.get("section_id") or "") != upstream_section_id:
         reasons.append(f"section_id_not_{upstream_section_id}")
     bullet_ids = [str(b.get("bullet_id")) for b in (l2_data.get("bullets") or []) if isinstance(b, dict)]
-    expected_matching = [b for b in expected_bullet_ids if b in bullet_ids]
+    effective_expected = _effective_expected_bullet_ids(
+        upstream_section_id=upstream_section_id,
+        l2_data=l2_data,
+        expected_bullet_ids=expected_bullet_ids,
+    )
+    expected_matching = [b for b in effective_expected if b in bullet_ids]
     if not bullet_ids or bullet_ids != expected_matching:
         reasons.append("bullet_ids_mismatch")
     if str(l2_data.get("product_quality_status") or "") != "PASS":
@@ -276,19 +326,35 @@ def companion_accepted_in_modular_sections_root(
         candidate_roots.append(sections_root.parent / "modular_r4" / "sections")
 
     for root in candidate_roots:
+        direct_l2 = Path(root) / upstream_section_id / "l2_output.json"
+        if direct_l2.is_file() and companion_run_dir_accepted(
+            direct_l2.parent,
+            upstream_section_id=upstream_section_id,
+            expected_bullet_ids=expected_bullet_ids,
+        ):
+            return True
         ptr = Path(root) / upstream_section_id / LATEST_SUCCESSFUL_REAL_FILENAME
         for attempt in range(3):
             data = _read_json_dict(ptr)
             if data:
                 rel = data.get("run_dir")
                 if isinstance(rel, str) and rel.strip():
-                    rd = (repo / rel).resolve()
-                    if companion_run_dir_accepted(
-                        rd,
-                        upstream_section_id=upstream_section_id,
-                        expected_bullet_ids=expected_bullet_ids,
-                    ):
-                        return True
+                    rel_path = Path(rel)
+                    cand_dirs = (
+                        [rel_path.resolve()]
+                        if rel_path.is_absolute()
+                        else [
+                            (repo / rel).resolve(),
+                            (repo / "resume_graph_engine" / rel).resolve(),
+                        ]
+                    )
+                    for rd in cand_dirs:
+                        if rd.is_dir() and companion_run_dir_accepted(
+                            rd,
+                            upstream_section_id=upstream_section_id,
+                            expected_bullet_ids=expected_bullet_ids,
+                        ):
+                            return True
             if attempt < 2:
                 time.sleep(0.05 * (attempt + 1))
     return False

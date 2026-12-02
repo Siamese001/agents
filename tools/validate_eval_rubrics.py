@@ -297,7 +297,7 @@ def _validate_markdown_and_text_rubrics(repo_root: Path) -> tuple[int, list[str]
     return len(seen_files), violations
 
 
-_RUNTIME_CACHE_DIR_PARTS: frozenset[str] = frozenset({"cache", "__pycache__", ".pytest_cache", ".ruff_cache"})
+_RUNTIME_CACHE_DIR_PARTS: frozenset[str] = frozenset({"cache", "triage", "__pycache__", ".pytest_cache", ".ruff_cache"})
 _RUNTIME_BINARY_SIDE_SUFFIXES: tuple[str, ...] = ("-wal", "-shm", "-journal", ".sqlite", ".sqlite3", ".db", ".bin", ".lock")
 
 

@@ -225,18 +225,29 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
     channel = ChannelType(args.channel)
     persona = AudiencePersona.EXECUTIVE_CONTACT if getattr(args, "audience", "executive") == "executive" else AudiencePersona.EXECUTIVE_RECRUITER
     orchestrator = OutreachOrchestrator(offline_smoke=with_offline)
+    static_brief_opt_in = bool(
+        with_offline or getattr(args, "demo", False) or getattr(args, "brief", None)
+    )
 
     t_total_start = time.perf_counter()
     try:
         t_res_start = time.perf_counter()
         opportunity = orchestrator.resolve_opportunity_briefing(
-            opportunity, auto_research=args.research,
+            opportunity,
+            auto_research=args.research,
             artifact_runs_root=(artifact_dir / "apps_research" / "runs") if artifact_dir else None,
+            allow_static_brief_opt_in=static_brief_opt_in,
         )
         lat_res_ms = round((time.perf_counter() - t_res_start) * 1000, 2)
         t_draft_start = time.perf_counter()
         draft, val = orchestrator.generate_single_draft(
-            candidate, opportunity, channel, audience_persona=persona, auto_research=args.research, artifact_dir=artifact_dir,
+            candidate,
+            opportunity,
+            channel,
+            audience_persona=persona,
+            auto_research=args.research,
+            artifact_dir=artifact_dir,
+            allow_static_brief_opt_in=static_brief_opt_in,
         )
         lat_draft_ms = round((time.perf_counter() - t_draft_start) * 1000, 2)
         t_val_start = time.perf_counter()
@@ -246,7 +257,13 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
         lat_eval_ms = round((time.perf_counter() - t_eval_start) * 1000, 2)
         t_camp_start = time.perf_counter()
         sequence = orchestrator.generate_full_campaign(
-            candidate, opportunity, channel, audience_persona=persona, auto_research=args.research, artifact_dir=artifact_dir,
+            candidate,
+            opportunity,
+            channel,
+            audience_persona=persona,
+            auto_research=args.research,
+            artifact_dir=artifact_dir,
+            allow_static_brief_opt_in=static_brief_opt_in,
         )
         lat_camp_ms = round((time.perf_counter() - t_camp_start) * 1000, 2)
         lat_total_ms = round((time.perf_counter() - t_total_start) * 1000, 2)

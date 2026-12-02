@@ -3,15 +3,13 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from apps_research.engines.judges.base import BaseResearchJudge
-
 IS_STUB: bool = False
 IS_CALIBRATED: bool = False
 GRADER_ID: str = "research::coverage_depth_judge::v3"
 GRADER_UNKNOWN_SENTINEL: int = -1
 
 
-def grade(dim: str, run_context: object) -> tuple[float | int, list[str]]:
+def score_coverage_depth(dim: str, run_context: object) -> tuple[float | int, list[str]]:
     """Deterministic Stage A structural coverage ratio (never masquerades as calibrated LLM)."""
     _ = dim
     if not isinstance(run_context, Mapping):
@@ -29,7 +27,10 @@ def grade(dim: str, run_context: object) -> tuple[float | int, list[str]]:
     return round(0.6 * p_cov + 0.4 * s_cov, 4), refs
 
 
-class CoverageDepthJudge(BaseResearchJudge):
+grade = score_coverage_depth
+
+
+class CoverageDepthJudge:
     judge_id: str = GRADER_ID
     dimension: str = "coverage_depth"
     IS_STUB: bool = False
@@ -38,7 +39,7 @@ class CoverageDepthJudge(BaseResearchJudge):
     grader_id: str = GRADER_ID
 
     def __call__(self, dim: str, run_context: object) -> Any:
-        return grade(dim, run_context)
+        return score_coverage_depth(dim, run_context)
 
 
-__all__ = ["CoverageDepthJudge", "GRADER_ID", "IS_CALIBRATED", "IS_STUB", "grade"]
+__all__ = ["CoverageDepthJudge", "GRADER_ID", "IS_CALIBRATED", "IS_STUB", "grade", "score_coverage_depth"]

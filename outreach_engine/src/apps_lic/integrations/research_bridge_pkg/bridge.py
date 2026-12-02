@@ -72,6 +72,7 @@ class AppsResearchBridge:
         job_description_ref: str = "",
         job_description_text: str = "",
         force_fresh: bool | None = None,
+        allow_static_brief_opt_in: bool = False,
         timeout_seconds: float | None = None,
         max_retries: int | None = None,
         cost_limit_usd: float | None = None,
@@ -98,58 +99,59 @@ class AppsResearchBridge:
                 if persisted_bundle is not None:
                     return persisted_bundle
 
-            canonical_brief, canonical_path = _resolve_canonical_targeting_brief(
-                company_name=company_name,
-                job_title=job_title,
-            )
-            if canonical_brief:
-                sidecar = _build_canonical_sidecar(
-                    company_name=company_name,
-                    brief_text=canonical_brief,
-                    run_id=r_id,
-                    trace_id=tr_id,
-                    role_archetype=job_title or "technology_leadership",
-                    handoff_persistence=self._artifact_runs_root is not None,
-                )
-                raw = SimpleNamespace(
-                    run_id=r_id,
-                    parent_run_id=r_id,
-                    request_id=req_id,
-                    trace_root=tr_id,
-                    trace_id=tr_id,
-                    tenant_id="default",
-                    company_brief_text=canonical_brief,
-                    support_coverage=0.90,
-                    confidence_score=0.90,
-                    is_blocked=False,
-                    block_reason="",
-                    evidence_items=[
-                        EvidenceItem(
-                            source_id="ev-canonical-1",
-                            label="canonical_targeting_brief",
-                            uri=canonical_path or "config/targeting",
-                            source_type="company_brief",
-                            field_ref="company_brief",
-                            confidence=0.90,
-                        )
-                    ],
-                    fec_run_context={
-                        "company_brief": {
-                            "apps_rg_targeting_brief_sidecar": sidecar,
-                        }
-                    },
-                )
-                return self._translate_and_persist(
-                    raw=raw,
-                    run_id=r_id,
-                    trace_id=tr_id,
-                    request_id=req_id,
-                    t_start=t_start,
+            if allow_static_brief_opt_in:
+                canonical_brief, canonical_path = _resolve_canonical_targeting_brief(
                     company_name=company_name,
                     job_title=job_title,
-                    job_description_text=job_description_text,
-                    resolution_source="CANONICAL_FIXTURE",
                 )
+                if canonical_brief:
+                    sidecar = _build_canonical_sidecar(
+                        company_name=company_name,
+                        brief_text=canonical_brief,
+                        run_id=r_id,
+                        trace_id=tr_id,
+                        role_archetype=job_title or "technology_leadership",
+                        handoff_persistence=False,
+                    )
+                    raw = SimpleNamespace(
+                        run_id=r_id,
+                        parent_run_id=r_id,
+                        request_id=req_id,
+                        trace_root=tr_id,
+                        trace_id=tr_id,
+                        tenant_id="default",
+                        company_brief_text=canonical_brief,
+                        support_coverage=0.90,
+                        confidence_score=0.90,
+                        is_blocked=False,
+                        block_reason="",
+                        evidence_items=[
+                            EvidenceItem(
+                                source_id="ev-canonical-1",
+                                label="canonical_targeting_brief",
+                                uri=canonical_path or "config/targeting",
+                                source_type="company_brief",
+                                field_ref="company_brief",
+                                confidence=0.90,
+                            )
+                        ],
+                        fec_run_context={
+                            "company_brief": {
+                                "apps_rg_targeting_brief_sidecar": sidecar,
+                            }
+                        },
+                    )
+                    return self._translate_and_persist(
+                        raw=raw,
+                        run_id=r_id,
+                        trace_id=tr_id,
+                        request_id=req_id,
+                        t_start=t_start,
+                        company_name=company_name,
+                        job_title=job_title,
+                        job_description_text=job_description_text,
+                        resolution_source="CANONICAL_FIXTURE",
+                    )
 
         if (self.cumulative_cost_usd + cost_per_call) > effective_cost_limit:
             _log.warning(
@@ -166,6 +168,7 @@ class AppsResearchBridge:
 
         resolution_source = "WEB_RESEARCH"
         raw: Any = None
+        live_error = ""
         try:
             def _on_attempt(attempt_idx: int) -> None:
                 self.cumulative_cost_usd += cost_per_call
@@ -197,62 +200,86 @@ class AppsResearchBridge:
             )
         except Exception as exc:  # noqa: BLE001
             self.failed_invocation_count += 1
-            _log.info("Live apps_research invocation bypassed or failed: %s", exc)
+            live_error = f"{type(exc).__name__}: {exc}"
+            _log.info("Live apps_research invocation failed: %s", exc)
 
         brief_text = ""
         if raw is not None:
             brief_text = str(getattr(raw, "company_brief_text", "") or "").strip()
 
         if not brief_text or getattr(raw, "is_blocked", False):
-            canonical_brief, canonical_path = _resolve_canonical_targeting_brief(
-                company_name=company_name,
-                job_title=job_title,
-            )
-            if canonical_brief:
-                resolution_source = "CANONICAL_FIXTURE"
-                brief_text = canonical_brief
-                sidecar = _build_canonical_sidecar(
-                    company_name=company_name,
-                    brief_text=canonical_brief,
-                    run_id=r_id,
-                    trace_id=tr_id,
-                    role_archetype=job_title or "technology_leadership",
-                    handoff_persistence=self._artifact_runs_root is not None,
-                )
-                raw = SimpleNamespace(
-                    run_id=r_id,
-                    parent_run_id=r_id,
-                    request_id=req_id,
-                    trace_root=tr_id,
-                    trace_id=tr_id,
-                    tenant_id="default",
-                    company_brief_text=canonical_brief,
-                    support_coverage=0.90,
-                    confidence_score=0.90,
-                    is_blocked=False,
-                    block_reason="",
-                    evidence_items=[
-                        EvidenceItem(
-                            "ev-canonical-1",
-                            "canonical_targeting_brief",
-                            canonical_path or "config/targeting",
-                            "company_brief",
-                            "company_brief",
-                            0.90,
-                        )
-                    ],
-                    fec_run_context={"company_brief": {"apps_rg_targeting_brief_sidecar": sidecar}},
-                )
-            else:
-                resolution_source = "HERMETIC_FALLBACK"
-                return self._hermetic_fallback(
+            if allow_static_brief_opt_in:
+                canonical_brief, canonical_path = _resolve_canonical_targeting_brief(
                     company_name=company_name,
                     job_title=job_title,
-                    job_description_text=job_description_text,
-                    req_id=req_id,
-                    r_id=r_id,
-                    bridge_trace_id=bridge_trace_id,
-                    t_start=t_start,
+                )
+                if canonical_brief:
+                    resolution_source = "CANONICAL_FIXTURE"
+                    brief_text = canonical_brief
+                    sidecar = _build_canonical_sidecar(
+                        company_name=company_name,
+                        brief_text=canonical_brief,
+                        run_id=r_id,
+                        trace_id=tr_id,
+                        role_archetype=job_title or "technology_leadership",
+                        handoff_persistence=False,
+                    )
+                    raw = SimpleNamespace(
+                        run_id=r_id,
+                        parent_run_id=r_id,
+                        request_id=req_id,
+                        trace_root=tr_id,
+                        trace_id=tr_id,
+                        tenant_id="default",
+                        company_brief_text=canonical_brief,
+                        support_coverage=0.90,
+                        confidence_score=0.90,
+                        is_blocked=False,
+                        block_reason="",
+                        evidence_items=[
+                            EvidenceItem(
+                                "ev-canonical-1",
+                                "canonical_targeting_brief",
+                                canonical_path or "config/targeting",
+                                "company_brief",
+                                "company_brief",
+                                0.90,
+                            )
+                        ],
+                        fec_run_context={"company_brief": {"apps_rg_targeting_brief_sidecar": sidecar}},
+                    )
+                else:
+                    return self._hermetic_fallback(
+                        company_name=company_name,
+                        job_title=job_title,
+                        job_description_text=job_description_text,
+                        req_id=req_id,
+                        r_id=r_id,
+                        bridge_trace_id=bridge_trace_id,
+                        t_start=t_start,
+                    )
+            else:
+                reason = (
+                    live_error
+                    or str(getattr(raw, "block_reason", "") or "").strip()
+                    or "APPS_RESEARCH_BLOCKED_FAIL_CLOSED"
+                )
+                return ResearchResult(
+                    run_id=r_id,
+                    trace_id=bridge_trace_id,
+                    request_id=req_id,
+                    is_blocked=True,
+                    block_reason=reason,
+                    is_stale=bool(getattr(raw, "is_stale", False)) if raw is not None else False,
+                    evidence_items=(),
+                    confidence_score=0.0,
+                    brief_sha256="",
+                    company_brief_text="",
+                    strategic_priorities=(),
+                    fetch_duration_ms=time.time() * 1000.0 - t_start,
+                    audit_ref=bridge_trace_id,
+                    resolution_source="BLOCKED_RESEARCH_FAILED",
+                    is_verified=False,
                 )
 
         return self._translate_and_persist(

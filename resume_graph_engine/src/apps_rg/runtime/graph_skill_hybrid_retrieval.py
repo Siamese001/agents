@@ -6,6 +6,7 @@ import math
 import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+(?:[&+/.-][a-z0-9+]+)*")
@@ -18,6 +19,37 @@ CALIBRATED_HYBRID_RRF_WEIGHTS: dict[str, float] = {
     "colbert": 0.10,
 }
 DEFAULT_GRAPH_SIGNAL_WEIGHT = 0.15
+
+
+def _load_qrels_runtime_module() -> Any:
+    try:
+        from infrastructure.candidate_evidence import qrels_runtime_loader
+
+        return qrels_runtime_loader
+    except ImportError:
+        return None
+
+
+def resolve_calibrated_hybrid_weights(
+    query_text: str = "",
+    *,
+    bundle_path: Path | str | None = None,
+    surface: str = "resume_graph_engine",
+) -> tuple[dict[str, float], int, float, str]:
+    """Resolve `(weights, rrf_k, tau_abstain, source)` dynamically from `qrels_runtime_loader`."""
+    loader = _load_qrels_runtime_module()
+    if loader is None:
+        return dict(CALIBRATED_HYBRID_RRF_WEIGHTS), 60, 0.0, "static_fallback"
+    profile = loader.load_active_qrels_runtime_profile(
+        bundle_path=bundle_path,
+        surface=surface,
+    )
+    return (
+        profile.weights_for_query(query_text, surface=surface),
+        int(profile.rrf_k),
+        float(profile.tau_abstain),
+        str(profile.source),
+    )
 
 
 def renormalize_active_rrf_weights(
@@ -485,6 +517,69 @@ def colbert_maxsim_rank(
     ]
 
 
+def _weighted_quad_rrf(
+    rankings: Sequence[Sequence[str]],
+    assertion_ids: set[str],
+    rank_constant: int,
+    channel_weights: Mapping[str, float],
+    authority_boosts: Mapping[str, float] | None,
+) -> list[dict[str, float | int | str | None]]:
+    channel_order = ("dense", "sparse", "bm25", "colbert")
+    active = renormalize_active_rrf_weights(channel_weights, set(channel_order))
+    scores = dict.fromkeys(assertion_ids, 0.0)
+    ranks: dict[str, list[int | None]] = {aid: [None] * len(rankings) for aid in assertion_ids}
+    for idx, ranking in enumerate(rankings):
+        seen: set[str] = set()
+        scale = 4.0 * float(active.get(channel_order[idx], 0.25))
+        for rank, aid in enumerate(ranking, start=1):
+            if aid in assertion_ids and aid not in seen:
+                scores[aid] += scale / (rank_constant + rank)
+                ranks[aid][idx] = rank
+                seen.add(aid)
+    if authority_boosts:
+        for aid, boost in authority_boosts.items():
+            if aid in scores and float(boost) > 0.0:
+                scores[aid] += float(boost)
+    ordered = sorted(assertion_ids, key=lambda aid: (-scores[aid], aid))
+    return [{"assertion_id": aid, "rrf_score": scores[aid], "ranks": ranks[aid]} for aid in ordered]
+
+
+def _extract_quad_lane_scores(
+    candidates: Sequence[Mapping[str, Any]],
+    score_key: str,
+    label: str,
+    assertion_ids: set[str],
+) -> dict[str, float]:
+    lane_scores: dict[str, float] = {}
+    for candidate in candidates:
+        if set(candidate) != {"assertion_id", score_key}:
+            raise GraphSkillHybridRetrievalError(f"{label} candidate shape is invalid")
+        aid = str(candidate["assertion_id"])
+        val = float(candidate[score_key])
+        if aid not in assertion_ids:
+            raise GraphSkillHybridRetrievalError(f"{label} candidate is outside the authority set")
+        if aid in lane_scores or not math.isfinite(val):
+            raise GraphSkillHybridRetrievalError(f"{label} candidates must be unique and finite")
+        lane_scores[aid] = val
+    return lane_scores
+
+
+def _validate_quad_metric_boost(
+    metric_bearing_assertion_ids: set[str] | None,
+    assertion_ids: set[str],
+    metric_boost: float,
+) -> None:
+    if metric_bearing_assertion_ids is None:
+        return
+    if not math.isfinite(float(metric_boost)) or float(metric_boost) < 0.0 or float(metric_boost) > 0.20:
+        raise GraphSkillHybridRetrievalError("metric_boost must be non-negative, finite, and <= 0.20")
+    invalid = set(metric_bearing_assertion_ids) - assertion_ids
+    if invalid:
+        raise GraphSkillHybridRetrievalError(
+            f"metric_bearing_assertion_ids contains unauthorized IDs: {sorted(invalid)}"
+        )
+
+
 def fuse_quad_hybrid(
     dense_candidates: Sequence[Mapping[str, Any]],
     learned_sparse_candidates: Sequence[Mapping[str, Any]],
@@ -497,66 +592,37 @@ def fuse_quad_hybrid(
     authority_boosts: Mapping[str, float] | None = None,
     metric_bearing_assertion_ids: set[str] | None = None,
     metric_boost: float = 0.05,
+    weights: Mapping[str, float] | None = None,
+    query_text: str = "",
+    bundle_path: Path | str | None = None,
 ) -> list[dict[str, float | int | str | None]]:
     """Fuse all 4 retrieval signals (Dense + Learned Sparse + BM25 + Stage-2 ColBERT MaxSim)."""
-    if not math.isfinite(float(colbert_stage2_weight)) or float(colbert_stage2_weight) < 0.0 or float(colbert_stage2_weight) > 0.50:
+    if not math.isfinite(float(colbert_stage2_weight)) or not (0.0 <= float(colbert_stage2_weight) <= 0.50):
         raise GraphSkillHybridRetrievalError("colbert_stage2_weight must be within [0.0, 0.50]")
+    _validate_quad_metric_boost(metric_bearing_assertion_ids, assertion_ids, metric_boost)
 
-    def _extract_lane(
-        candidates: Sequence[Mapping[str, Any]], score_key: str, label: str
-    ) -> dict[str, float]:
-        lane_scores: dict[str, float] = {}
-        for candidate in candidates:
-            if set(candidate) != {"assertion_id", score_key}:
-                raise GraphSkillHybridRetrievalError(f"{label} candidate shape is invalid")
-            aid = str(candidate["assertion_id"])
-            val = float(candidate[score_key])
-            if aid not in assertion_ids:
-                raise GraphSkillHybridRetrievalError(f"{label} candidate is outside the authority set")
-            if aid in lane_scores or not math.isfinite(val):
-                raise GraphSkillHybridRetrievalError(f"{label} candidates must be unique and finite")
-            lane_scores[aid] = val
-        return lane_scores
+    dense_scores = _extract_quad_lane_scores(dense_candidates, "similarity", "dense", assertion_ids)
+    learned_sparse_scores = _extract_quad_lane_scores(learned_sparse_candidates, "learned_sparse_score", "learned_sparse", assertion_ids)
+    bm25_scores = _extract_quad_lane_scores(bm25_candidates, "bm25_score", "BM25", assertion_ids)
+    colbert_scores = _extract_quad_lane_scores(colbert_candidates, "colbert_score", "ColBERT", assertion_ids)
 
-    dense_scores = _extract_lane(dense_candidates, "similarity", "dense")
-    learned_sparse_scores = _extract_lane(learned_sparse_candidates, "learned_sparse_score", "learned_sparse")
-    bm25_scores = _extract_lane(bm25_candidates, "bm25_score", "BM25")
-    colbert_scores = _extract_lane(colbert_candidates, "colbert_score", "ColBERT")
+    rankings = [
+        [aid for aid, _ in sorted(sc.items(), key=lambda x: (-x[1], x[0]))]
+        for sc in (dense_scores, learned_sparse_scores, bm25_scores, colbert_scores)
+    ]
+    prof_w, prof_k, _tau, prof_src = resolve_calibrated_hybrid_weights(query_text, bundle_path=bundle_path)
+    eff_k = prof_k if (rank_constant == 60 and (bundle_path is not None or prof_src == "sealed_bundle_v2")) else rank_constant
+    if weights is not None or bundle_path is not None or prof_src == "sealed_bundle_v2":
+        fused = _weighted_quad_rrf(rankings, assertion_ids, eff_k, weights or prof_w, authority_boosts)
+    else:
+        fused = reciprocal_rank_fusion(rankings, assertion_ids=assertion_ids, rank_constant=eff_k, authority_boosts=authority_boosts)
 
-    dense_ordered = [aid for aid, _ in sorted(dense_scores.items(), key=lambda x: (-x[1], x[0]))]
-    sparse_ordered = [aid for aid, _ in sorted(learned_sparse_scores.items(), key=lambda x: (-x[1], x[0]))]
-    bm25_ordered = [aid for aid, _ in sorted(bm25_scores.items(), key=lambda x: (-x[1], x[0]))]
-    colbert_ordered = [aid for aid, _ in sorted(colbert_scores.items(), key=lambda x: (-x[1], x[0]))]
-
-    fused = reciprocal_rank_fusion(
-        [dense_ordered, sparse_ordered, bm25_ordered, colbert_ordered],
-        assertion_ids=assertion_ids,
-        rank_constant=rank_constant,
-        authority_boosts=authority_boosts,
-    )
-
-    if metric_bearing_assertion_ids is not None:
-        if not math.isfinite(float(metric_boost)) or float(metric_boost) < 0.0 or float(metric_boost) > 0.20:
-            raise GraphSkillHybridRetrievalError(
-                "metric_boost must be non-negative, finite, and <= 0.20"
-            )
-        invalid_metric_aids = set(metric_bearing_assertion_ids) - assertion_ids
-        if invalid_metric_aids:
-            raise GraphSkillHybridRetrievalError(
-                f"metric_bearing_assertion_ids contains unauthorized IDs: {sorted(invalid_metric_aids)}"
-            )
-
+    metric_set = metric_bearing_assertion_ids or set()
     out: list[dict[str, float | int | str | None]] = []
     for row in fused:
         aid = str(row["assertion_id"])
-        colbert_val = float(colbert_scores.get(aid, 0.0))
-        stage2_colbert_boost = round(colbert_val * float(colbert_stage2_weight), 6)
-        m_boost = (
-            float(metric_boost)
-            if (metric_bearing_assertion_ids is not None and aid in metric_bearing_assertion_ids)
-            else 0.0
-        )
-        final_val = round(float(row["rrf_score"]) + stage2_colbert_boost + m_boost, 6)
+        stage2_colbert_boost = round(float(colbert_scores.get(aid, 0.0)) * float(colbert_stage2_weight), 6)
+        m_boost = float(metric_boost) if aid in metric_set else 0.0
         out.append(
             row
             | {
@@ -570,7 +636,7 @@ def fuse_quad_hybrid(
                 "colbert_rank": row["ranks"][3],
                 "colbert_stage2_boost": stage2_colbert_boost,
                 "metric_authority_boost": m_boost,
-                "final_score": final_val,
+                "final_score": round(float(row["rrf_score"]) + stage2_colbert_boost + m_boost, 6),
             }
         )
     out.sort(key=lambda r: (-float(r["final_score"]), str(r["assertion_id"])))
@@ -591,5 +657,6 @@ __all__ = [
     "learned_sparse_rank",
     "reciprocal_rank_fusion",
     "renormalize_active_rrf_weights",
+    "resolve_calibrated_hybrid_weights",
     "sqlite_fts5_bm25_rank",
 ]

@@ -11,21 +11,21 @@ from apps_rg.runtime.sections.headline_positioning_evidence import (
 from apps_rg.runtime.sections.headline_v2 import candidate_3word_subsequences
 
 
-def test_derive_headline_title_anchor_abbreviates_svp_with_specialization() -> None:
-    anchor = derive_headline_title_anchor("Senior Vice President, IT Strategy & Innovation")
-    assert anchor == "SVP Enterprise Architecture"
-    assert anchor != "Senior Vice President"
-    assert len(anchor.split()) == 3
-    assert infer_headline_prefix("Senior Vice President, IT Strategy & Innovation") == anchor
+def test_derive_headline_title_anchor_returns_capability_value_prop() -> None:
+    anchor = derive_headline_title_anchor("Senior Vice President, Enterprise Architecture")
+    assert anchor == "Enterprise AI Platform Architect"
+    assert not anchor.startswith(("SVP", "Senior Vice President", "VP", "CTO", "Chief"))
+    assert 2 <= len(anchor.split()) <= 5
+    assert infer_headline_prefix("Senior Vice President, Enterprise Architecture") == anchor
 
 
 def test_derive_headline_title_anchor_variants() -> None:
-    assert derive_headline_title_anchor("Senior Vice President, AI Strategy") == "SVP AI Strategy"
-    assert derive_headline_title_anchor("Senior Vice President, IT Strategy") == "SVP IT Strategy"
-    assert derive_headline_title_anchor("SVP Enterprise Architecture") == "SVP Enterprise Architecture"
-    assert derive_headline_title_anchor("Senior Vice President") == "SVP Enterprise Architecture"
-    assert derive_headline_title_anchor("Head of Forward Deployed Engineering") == "SVP Engineering"
-    assert derive_headline_title_anchor("VP of AI Engineering") == "SVP AI Engineering"
+    assert derive_headline_title_anchor("Senior Vice President, AI Strategy") == "Enterprise AI Transformation Leader"
+    assert derive_headline_title_anchor("VP, Head of Artificial Intelligence") == "Enterprise AI Transformation Leader"
+    assert derive_headline_title_anchor("SVP Enterprise Architecture") == "Enterprise AI Platform Architect"
+    assert derive_headline_title_anchor("Senior Vice President") == "Enterprise AI Platform Leader"
+    assert derive_headline_title_anchor("Head of Forward Deployed Engineering") == "Applied AI Platform Leader"
+    assert derive_headline_title_anchor("VP of AI Engineering") == "Production AI Platform Leader"
 
 
 def test_allocation_authority_block_and_repairs_forbid_backoffice_labels() -> None:
@@ -48,7 +48,7 @@ def test_allocation_authority_block_and_repairs_forbid_backoffice_labels() -> No
             },
         ]
     }
-    block = _format_allocation_authority_block(plan, prefix="SVP Enterprise Architecture")
+    block = _format_allocation_authority_block(plan, prefix="Enterprise AI Platform Leader")
     assert "Agentic AI Platforms" in block
     assert "Cloud Data Modernization" in block
     assert "Regulated Insurance Governance" in block
@@ -56,10 +56,10 @@ def test_allocation_authority_block_and_repairs_forbid_backoffice_labels() -> No
     assert "Client Adoption Systems" in block
 
     rewritten, changes = _rewrite_machine_headline_segments(
-        "SVP Enterprise Architecture | Three Lines Governance | Hyperscaler Alliance Ecosystem | Client Adoption Systems"
+        "Enterprise AI Platform Leader | Three Lines Governance | Hyperscaler Alliance Ecosystem | Client Adoption Systems"
     )
     assert rewritten == (
-        "SVP Enterprise Architecture | Regulated Insurance Governance "
+        "Enterprise AI Platform Leader | Regulated Insurance Governance "
         "| Hyperscaler Partner Ecosystem | Cloud Data Modernization"
     )
     assert len(changes) == 3

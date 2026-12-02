@@ -193,19 +193,19 @@ DIAGNOSTIC FEEDBACK:
 - Suggestions: {json.dumps(suggestions)}
 
 RULES:
-1. Exact format: "<Approved Seniority Prefix> | <Core Pillar 1> | <Core Pillar 2> | <Differentiating Impact>" (approved prefixes: {approved_prefixes_str}).
-2. Must contain exactly 4 pipe-delimited segments.
-3. Word count must be strictly between 10 and 13 words total.
+1. Exact format: "<Executive Value-Proposition Lead> | <Core Pillar 1> | <Core Pillar 2> | <Differentiating Impact>" (capability-first Segment 1 examples: {approved_prefixes_str}; NEVER use inflated/unverified corporate job titles such as SVP Engineering, Senior Vice President, VP, Chief AI Officer, or CTO).
+2. Must contain exactly 4 pipe-delimited segments (2 to 5 words per segment).
+3. Word count must be strictly between 10 and 14 words total.
 4. Avoid noun stacks, buzzword salads, narrow hardware/plumbing labels ({forbidden_plumbing_str}), and clichés.
 5. Every X/Y/Z segment (segments 2, 3, and 4) MUST include an executive operating abstraction noun ({abstraction_nouns_str}), with zero digits, $, %, or employer/company names.
-6. HARD SIGNAL FLOOR IN SEGMENTS 2..4: At least ONE of segments 2..4 MUST contain {platform_floor_str} (e.g., 'Agentic AI Platforms', 'AI Platform Architecture', or 'Runtime Governance'), AND at least ONE of segments 2..4 MUST contain {governance_floor_str} (e.g., 'Runtime Governance' or 'Governed AI Deployment').
+6. HARD SIGNAL FLOOR: At least ONE segment MUST contain {platform_floor_str} (e.g., 'Agentic AI Platforms', 'AI Platform Architecture', or 'Runtime Governance'), AND at least ONE segment MUST contain {governance_floor_str} (e.g., 'Runtime Governance' or 'Governed AI Deployment').
 7. Do NOT repeat the token 'AI' in more than 2 of the 4 segments, never invert English modifier ordering (e.g., write 'AI Partner Ecosystems' or 'Platform Commercialization', never 'Licensing AI Platform' or 'Partner AI Ecosystem'), and align segments to the Target Role (e.g., for Applied AI Architecture & Partnerships, pair AI Platform Architecture + Partner Ecosystems + Runtime Governance rather than off-target financial vertical modernization).
 8. Ground all terms in the ALLOWED GROUNDED FACTS above and executive engineering leadership.
 
 OUTPUT FORMAT:
 Return a JSON object:
 {{
-  "repaired_headline": "SVP Engineering | ... | ... | ...",
+  "repaired_headline": "Enterprise AI Transformation Leader | ... | ... | ...",
   "rationale": "Explanation of fixes"
 }}
 """
@@ -309,7 +309,7 @@ def _mock_repair(
         return updated, True, "deterministic_fast_path"
 
     elif sec == "headline":
-        repaired = "SVP Engineering | Enterprise Platform Architecture | Cloud Systems | Global Delivery"
+        repaired = "Enterprise AI Platform Leader | Enterprise Platform Architecture | Cloud Systems | Regulated Delivery"
         updated["headline_line"] = repaired
         return updated, True, "deterministic_fast_path"
 
@@ -422,6 +422,7 @@ def _call_llm_repair(
         if uses_ide_cli_judges(get_runtime_environ()) and not ide_cli_unavailable_reason(get_runtime_environ()):
             try:
                 from apps_rg.runtime.providers.agy_cli_transport import run_agy
+                from apps_rg.runtime.providers.ide_cli_generation import _resolved_agy_bin
 
                 drafter_ide_slug = resolve_ide_cli_generation_slug(DEFAULT_REPAIR_MODEL)
                 auditor_ide_slug, _ = second_judge_model(section_id)
@@ -431,6 +432,7 @@ def _call_llm_repair(
                     f"{prompt}\n\nReturn ONLY valid JSON with no markdown fences and no tool calls.",
                     model=auditor_ide_slug,
                     timeout_s=120,
+                    agy_bin=_resolved_agy_bin(),
                 )
                 return _parse_ide_cli_json_response(cli_res)
             except Exception:  # guardian: allow-broad-exception -- optional voice repair auditor returns None on CLI or parse failure
@@ -447,7 +449,10 @@ def _call_llm_repair(
                 mark_agy_model_quota_exhausted,
                 run_agy,
             )
-            from apps_rg.runtime.providers.ide_cli_generation import ide_cli_generation_quota_backups
+            from apps_rg.runtime.providers.ide_cli_generation import (
+                _resolved_agy_bin,
+                ide_cli_generation_quota_backups,
+            )
 
             def _prep_rep_slug(pin_s: str) -> tuple[str, str | None]:
                 c = try_model_capabilities(pin_s)
@@ -463,6 +468,7 @@ def _call_llm_repair(
             ordered_rep = [x for x in rep_cands if not is_agy_model_quota_cooled_down(x[0])] + [
                 x for x in rep_cands if is_agy_model_quota_cooled_down(x[0])
             ]
+            resolved_rep_bin = _resolved_agy_bin()
             for idx_r, (cand_s, cand_e) in enumerate(ordered_rep):
                 try:
                     cli_res = run_agy(
@@ -470,6 +476,7 @@ def _call_llm_repair(
                         model=cand_s,
                         effort=cand_e,
                         timeout_s=120,
+                        agy_bin=resolved_rep_bin,
                     )
                     return _parse_ide_cli_json_response(cli_res)
                 except AgyTransportError as exc_r:

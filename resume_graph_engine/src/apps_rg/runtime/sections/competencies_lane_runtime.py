@@ -319,10 +319,12 @@ def _novel_term_vs_seen(candidate: str, seen_lower: set[str]) -> bool:
 
 
 def _sentence_like_term(candidate: str) -> bool:
+    from apps_rg.runtime.validators.competencies_x2 import COMPETENCY_TERM_MAX_WORDS
+
     tl = candidate.strip()
     if re.search(r"[.!?]\s", tl) or (tl.endswith(".") and len(tl) > 1):
         return True
-    if len(tl.split()) > 9:
+    if len(tl.split()) > COMPETENCY_TERM_MAX_WORDS:
         return True
     if re.match(r"^(?:the|a|an)\s+\w+", tl, re.I):
         return True
@@ -331,6 +333,11 @@ def _sentence_like_term(candidate: str) -> bool:
 
 def _candidate_phrases_for_category(cat: dict[str, Any], rows_by_id: dict[str, dict[str, Any]]) -> list[str]:
     """Phrases grounded in sourced bullets only (technologies + short claim fragments)."""
+    from apps_rg.runtime.validators.competencies_x2 import (
+        COMPETENCY_CANDIDATE_PHRASE_MAX_CHARS,
+        COMPETENCY_SOURCE_FRAGMENT_MAX_CHARS,
+    )
+
     ordered: list[str] = []
     seen_l: set[str] = set()
     fid_list = [
@@ -339,7 +346,7 @@ def _candidate_phrases_for_category(cat: dict[str, Any], rows_by_id: dict[str, d
 
     def push(phrase: str) -> None:
         p = str(phrase).strip().rstrip(".,;:")
-        if len(p) < 4 or len(p) > 56:
+        if len(p) < 4 or len(p) > COMPETENCY_CANDIDATE_PHRASE_MAX_CHARS:
             return
         low = p.lower()
         if low in seen_l:
@@ -363,9 +370,9 @@ def _candidate_phrases_for_category(cat: dict[str, Any], rows_by_id: dict[str, d
             if isinstance(fragment, str) and fragment.strip()
         ]
         for frag in fragments:
-            if "\n" in frag or len(frag) > 96:
+            if "\n" in frag or len(frag) > COMPETENCY_SOURCE_FRAGMENT_MAX_CHARS:
                 continue
-            trimmed = frag if len(frag) <= 56 else frag[:56].rsplit(maxsplit=1)[0].strip()
+            trimmed = frag if len(frag) <= COMPETENCY_CANDIDATE_PHRASE_MAX_CHARS else frag[:COMPETENCY_CANDIDATE_PHRASE_MAX_CHARS].rsplit(maxsplit=1)[0].strip()
             push(trimmed)
     return ordered
 
@@ -481,9 +488,10 @@ def _structured_terms_near_duplicate(a: str, b: str) -> bool:
 
 def _long_bullet_text_restatement(term: str, bullet_texts_lower: list[str]) -> bool:
     """Mirror ``competencies_x2._bullet_restatement`` — long phrase embedded in a canon bullet."""
+    from apps_rg.runtime.validators.competencies_x2 import COMPETENCY_BULLET_RESTATEMENT_MIN_CHARS
 
     tn = term.lower().strip()
-    if len(tn) < 36:
+    if len(tn) < COMPETENCY_BULLET_RESTATEMENT_MIN_CHARS:
         return False
     return any(tn in b for b in bullet_texts_lower)
 

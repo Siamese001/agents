@@ -1,6 +1,7 @@
 """Structural text-claim coverage and source fact extraction for Unify bullets."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from apps_rg.runtime.validators.unify_x2.constants import (
@@ -37,12 +38,34 @@ def _all_source_fact_ids(
     return ids
 
 
+def _resolve_expected_unify_bullet_ids(
+    bullets: list[dict[str, Any]],
+    allowed_fact_ids: set[str],
+    active_bullet_ids: Sequence[str] | None = None,
+) -> tuple[str, ...]:
+    """Derive active Unify bullet slots from allocated plan/allowlist without hardcoding unallocated slots."""
+    if active_bullet_ids:
+        cleaned = tuple(str(b).strip() for b in active_bullet_ids if str(b).strip())
+        if cleaned:
+            return cleaned
+    allowed_unify = tuple(
+        bid
+        for bid in UNIFY_BULLET_IDS
+        if bid in allowed_fact_ids or any(str(a).startswith(f"{bid}_metric_") for a in allowed_fact_ids)
+    )
+    if allowed_unify:
+        return allowed_unify
+    extracted = tuple(str(b.get("bullet_id")).strip() for b in bullets if isinstance(b, dict) and b.get("bullet_id"))
+    return extracted if extracted else UNIFY_BULLET_IDS
+
+
 def build_unify_bullets_text_claim_coverage(
     bullets: list[dict[str, Any]],
     claim_ledger: list[dict[str, Any]],
     allowed_fact_ids: set[str],
+    active_bullet_ids: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    """Structural bullet↔ledger coverage (one sentence row per canonical bullet_id).
+    """Structural bullet↔ledger coverage (one sentence row per active/allocated bullet_id).
 
     Unlike resume prose coverage (token overlap), unify bullets map deterministically:
     ``bul_unify_NNN`` ↔ exactly one ledger row sharing that root ``source_fact_ids`` prefix.
@@ -75,7 +98,13 @@ def build_unify_bullets_text_claim_coverage(
         overall_pass = False
         integrity_notes.append(f"ledger_rows_missing_unify_root:{unresolved_roots}")
 
-    for ordinal, bid in enumerate(UNIFY_BULLET_IDS, start=1):
+    target_bullet_ids = _resolve_expected_unify_bullet_ids(
+        bullets,
+        allowed_fact_ids,
+        active_bullet_ids=active_bullet_ids,
+    )
+
+    for ordinal, bid in enumerate(target_bullet_ids, start=1):
         bullet = by_bullet_id.get(bid)
         ledger_row = ledger_by_root.get(bid)
         btxt = str((bullet or {}).get("bullet_text") or "").strip()
@@ -166,9 +195,15 @@ def check_unify_bullets_text_claim_coverage_integrity(
     claim_ledger: list[dict[str, Any]],
     text_claim_coverage: dict[str, Any] | None,
     allowed_fact_ids: set[str],
+    active_bullet_ids: Sequence[str] | None = None,
 ) -> tuple[bool, str | None]:
     """Deterministic gate: stored coverage must match a structural rebuild (no stale loops)."""
-    expected = build_unify_bullets_text_claim_coverage(bullets, claim_ledger, allowed_fact_ids)
+    expected = build_unify_bullets_text_claim_coverage(
+        bullets,
+        claim_ledger,
+        allowed_fact_ids,
+        active_bullet_ids=active_bullet_ids,
+    )
     actual = text_claim_coverage if isinstance(text_claim_coverage, dict) else {}
     if actual.get("sentences") != expected.get("sentences"):
         return False, "text_claim_coverage.sentences mismatch vs structural rebuild"

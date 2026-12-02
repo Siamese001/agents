@@ -8,15 +8,9 @@ import os
 from pathlib import Path
 from typing import Any
 
-from infrastructure.live_execution import LiveExecutionError, api_key as get_live_api_key
+from infrastructure.live_execution import LiveExecutionError
 
 __all__ = [
-    "create_openai_client",
-    "create_openai_sync_client",
-    "create_anthropic_client",
-    "create_anthropic_sync_client",
-    "create_vertex_client",
-    "create_gemini_model",
     "create_local_openai_client",
     "create_local_openai_sync_client",
     "create_antigravity_agent_config",
@@ -30,12 +24,6 @@ __all__ = [
     "LocalAgentConfig",
     "LiteRTAgentConfig",
     "LocalOpenAIAgentConfig",
-    "OpenAIClient",
-    "AnthropicClient",
-    "VertexClient",
-    "OpenAIConfig",
-    "AnthropicConfig",
-    "VertexConfig",
 ]
 
 
@@ -62,7 +50,7 @@ class GeminiAPIEndpoint:
 
 @dataclass
 class LocalAgentConfig:
-    model: str = "gemini-4-argon-medium"  # guardian: allow-model-id -- SDK default aligned with provider_profiles.yaml
+    model: str = "gemini-4-carbon-medium"  # guardian: allow-model-id -- SDK default aligned with provider_profiles.yaml
     api_key: str | None = None
     vertex: bool = False
     project: str | None = None
@@ -109,7 +97,7 @@ class LocalOpenAIAgentConfig:
 
 
 def create_antigravity_agent_config(
-    model: str = "gemini-4-argon-medium",  # guardian: allow-model-id -- SDK default aligned with provider_profiles.yaml
+    model: str = "gemini-4-carbon-medium",  # guardian: allow-model-id -- SDK default aligned with provider_profiles.yaml
     *,
     vertex: bool = False,
     project: str | None = None,
@@ -211,7 +199,7 @@ def load_agent_config_from_profile(
     """Translate config/provider_profiles.yaml entry into a LocalAgentConfig."""
     root = (repo_root or Path(__file__).resolve().parents[2]).resolve()
     prof_path = root / "config" / "provider_profiles.yaml"
-    model = "gemini-4-argon-medium"  # guardian: allow-model-id -- fallback pin from provider_profiles.yaml
+    model = "gemini-4-carbon-medium"  # guardian: allow-model-id -- fallback pin from provider_profiles.yaml
     if prof_path.is_file():
         try:
             import yaml  # type: ignore
@@ -230,22 +218,6 @@ def load_agent_config_from_profile(
         skills_paths=[str(root / ".agents" / "skills")],
     )
     return cfg.eval() if eval_mode else cfg
-
-
-def create_openai_client() -> Any:
-    """Create an async OpenAI client from authenticated live credentials."""
-    import openai
-
-    key = get_live_api_key("openai")
-    return openai.AsyncOpenAI(api_key=key if key != "keyless-local" else "sk-placeholder-for-keyless")
-
-
-def create_openai_sync_client() -> Any:
-    """Create a synchronous OpenAI client for sync call sites."""
-    import openai
-
-    key = get_live_api_key("openai")
-    return openai.OpenAI(api_key=key if key != "keyless-local" else "sk-placeholder-for-keyless")
 
 
 def create_local_openai_client(*, require_api_key: bool = False) -> Any:
@@ -274,61 +246,3 @@ def create_local_openai_sync_client(*, require_api_key: bool = False) -> Any:
             "Implicit fallback to localhost is prohibited in live runtime."
         )
     return openai.OpenAI(api_key=key or "keyless-local", base_url=base_url)
-
-
-def create_anthropic_client() -> Any:
-    """Create an async Anthropic client from authenticated live credentials."""
-    import anthropic
-
-    key = get_live_api_key("anthropic")
-    return anthropic.AsyncAnthropic(api_key=key if key != "keyless-local" else "sk-placeholder-for-keyless")
-
-
-def create_anthropic_sync_client() -> Any:
-    """Create a synchronous Anthropic client from authenticated live credentials."""
-    import anthropic
-
-    key = get_live_api_key("anthropic")
-    return anthropic.Anthropic(api_key=key if key != "keyless-local" else "sk-placeholder-for-keyless")
-
-
-def create_vertex_client() -> Any:
-    """Create a configured Vertex / Gemini module handle."""
-    import google.generativeai as genai
-
-    key = get_live_api_key("google")
-    genai.configure(api_key=key if key != "keyless-local" else "sk-placeholder-for-keyless")
-    return genai
-
-
-def create_gemini_model(model_name: str) -> Any:
-    """Create a configured Gemini ``GenerativeModel`` instance."""
-    import google.generativeai as genai
-
-    key = get_live_api_key("gemini")
-    genai.configure(api_key=key if key != "keyless-local" else "sk-placeholder-for-keyless")
-    return genai.GenerativeModel(model_name)
-
-
-class OpenAIClient:
-    pass
-
-
-class AnthropicClient:
-    pass
-
-
-class VertexClient:
-    pass
-
-
-class OpenAIConfig:
-    pass
-
-
-class AnthropicConfig:
-    pass
-
-
-class VertexConfig:
-    pass

@@ -1,39 +1,38 @@
-"""Production SDK wrappers package.
-
-Package root is a thin re-export surface. Canonical implementation lives in
-``infrastructure.sdks_mcps.client_wrappers`` so both package-root and explicit
-module imports stay consistent.
-"""
+"""Keyless Antigravity SDK and local inference wrappers package."""
 
 from __future__ import annotations
 
 from .client_wrappers import (
-    AnthropicClient,
-    AnthropicConfig,
-    OpenAIClient,
-    OpenAIConfig,
-    VertexClient,
-    VertexConfig,
-    create_anthropic_client,
-    create_gemini_model,
-    create_openai_client,
-    create_openai_sync_client,
-    create_vertex_client,
+    GeminiAPIEndpoint,
+    GeminiModelOptions,
+    LiteRTAgentConfig,
+    LiteRTBackend,
+    LocalAgentConfig,
+    LocalOpenAIAgentConfig,
+    ServiceTier,
+    create_antigravity_agent_config,
+    create_litert_agent_config,
+    create_local_openai_agent_config,
+    create_local_openai_client,
+    create_local_openai_sync_client,
+    load_agent_config_from_profile,
 )
 
 __all__ = [
-    "create_openai_client",
-    "create_openai_sync_client",
-    "create_anthropic_client",
-    "create_vertex_client",
-    "create_gemini_model",
-    "OpenAIClient",
-    "AnthropicClient",
-    "VertexClient",
-    "OpenAIConfig",
-    "AnthropicConfig",
-    "VertexConfig",
+    "GeminiAPIEndpoint",
+    "GeminiModelOptions",
+    "LiteRTAgentConfig",
+    "LiteRTBackend",
+    "LocalAgentConfig",
+    "LocalOpenAIAgentConfig",
+    "ServiceTier",
+    "create_antigravity_agent_config",
+    "create_litert_agent_config",
+    "create_local_openai_agent_config",
+    "create_local_openai_client",
+    "create_local_openai_sync_client",
+    "load_agent_config_from_profile",
 ]
 
-__version__ = "1.0.0"
-__description__ = "Production SDK wrappers for OpenAI, Anthropic, and Google Vertex AI"
+__version__ = "2.0.0"
+__description__ = "Keyless Antigravity IDE and local OpenAI/LiteRT wrappers"

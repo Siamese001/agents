@@ -20,6 +20,8 @@ from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
     load_w7_shell_slot_bodies,
 )
 from apps_rg.runtime.sections.unify_bullets_graph_evidence import GRAPH_BULLET_EVIDENCE_PACK_MARKER
+from apps_rg.runtime.sections.unify_role_episode_evidence import active_unify_bullet_slot_ids
+from apps_rg.runtime.validators.unify_bullets_x2 import UNIFY_BULLET_IDS
 
 
 def _unify_id_hygiene_block() -> str:
@@ -31,6 +33,10 @@ def _unify_id_hygiene_block() -> str:
         '- INVALID typo observed on real runs: bul_un_ify_NNN_metric_* '
         "(underscore between 'un' and 'ify') — fails fact-scope gate.\n"
         '- VALID metric satellites match allowed lines exactly, e.g. bul_unify_006_metric_<hash>.\n'
+        "- bullets[].source_fact_ids and claim_ledger[].source_fact_ids must contain ONLY allocated "
+        "bul_unify_* and linked fact_* IDs — NEVER put metric_*, reb_*, or skill_* graph IDs inside "
+        "source_fact_ids (record those in change_log.metric_outcome_ids, change_log.role_episode_bundle_id, "
+        "and change_log.graph_skill_node_ids).\n"
         "- bullets[].source_fact_ids must mirror claim_ledger[].source_fact_ids for the same bullet "
         "(same strings; no stray typo in bullets while ledger is correct).\n"
     )
@@ -75,15 +81,25 @@ def _jd_targeting_block(runtime_payload: dict[str, Any]) -> str:
     return f"{base}\n\n{thesis_block}" if thesis_block else base
 
 
-def _legacy_i0(runtime_payload: dict[str, Any]) -> str:
+def _legacy_i0(
+    runtime_payload: dict[str, Any],
+    active_bullet_ids: tuple[str, ...] | None = None,
+) -> str:
     header = runtime_payload["unify_header"]
+    resolved_ids = active_bullet_ids or active_unify_bullet_slot_ids(runtime_payload)
+    bullet_count = len(resolved_ids)
+    bullet_ids_str = ", ".join(resolved_ids)
+    count_word = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}.get(
+        bullet_count, str(bullet_count)
+    )
     return (
         "<!-- UNIFY_IBM_PROMPT_CORE_LAW_V3 — section I0; X2 gate IDs in PRODUCT_SHAPE only -->\n\n"
         "# Role\n"
-        "Compose six Unify Consulting employment bullets for SVP Engineering / Agentic AI platform targets "
+        f"Compose {count_word} Unify Consulting employment bullets ({bullet_ids_str}) for SVP Engineering / Agentic AI platform targets "
         f"from {GRAPH_BULLET_EVIDENCE_PACK_MARKER} (graph-bound skills + fact atoms). "
         "Proof and targeting: pa_proof_binding_v1 + pa_targeting_only_v1 (pa_core_law_v1.yaml). "
-        "C0 bul_unify_001..006 only; no IBM, InsurTech, EY, education, certification, or early-career facts. "
+        f"C0 {bullet_ids_str} only; emit ONLY these allocated slot IDs (do NOT emit unallocated slot IDs); "
+        "no IBM, InsurTech, EY, education, certification, or early-career facts. "
         "Base resume JSON is not in C0 — do not seek parity with prior bullet wording.\n\n"
         "# Output\n"
         "RAW JSON only ({ ... }); required keys: bullets, selected_fact_plan, claim_ledger, jd_alignment, "
@@ -92,7 +108,7 @@ def _legacy_i0(runtime_payload: dict[str, Any]) -> str:
         f"company={header['employer']}; title={header['title']}; location={header['location']}; "
         f"dates={header['start_date']} to {header['end_date']}. Never rewrite header fields.\n\n"
         "# Bullets\n"
-        "Exactly 6 bullets; bullet_id bul_unify_001..bul_unify_006 (never B1/B2). "
+        f"Exactly {bullet_count} bullets; bullet_id values must be exactly {bullet_ids_str} (never B1/B2 and never unallocated slot IDs). "
         "Each bullet: bullet_id, bullet_text, has_metric, metric_raw, source_fact_ids. "
         "LENGTH: bullet_text is ONE sentence of AT MOST 300 characters including spaces "
         "(hard cap — any bullet over 320 characters is rejected as a paragraph block; keep it tight). "
@@ -101,8 +117,8 @@ def _legacy_i0(runtime_payload: dict[str, Any]) -> str:
         "Authenticity: material claims bind to allowed_source_fact_ids; use bound_skills allowed_phrases "
         "only when supported by linked ledger facts. "
         "claim_ledger: one row per bullet; claim_text non-empty after trim; source_fact_ids must match "
-        "ALLOWED_SOURCE_FACT_IDS exactly (see C0 hygiene — bul_un_ify_* typos fail fact-scope).\n"
-        "POOL: each PROVIDER_MODEL path emits a full 6-bullet set with semantically distinct framing; "
+        "ALLOWED_SOURCE_FACT_IDS exactly (bul_unify_* and linked fact_* only; never metric_*, reb_*, or skill_* IDs).\n"
+        f"POOL: each PROVIDER_MODEL path emits a full {bullet_count}-bullet set with semantically distinct framing; "
         "Claude selector picks best variant per slot. "
         "Each slot must use the slot-specific metric_outcome_usage_contract from C0: use exactly its one "
         "selected_metric_outcome_id, surface its metric/surface_tokens in bullet_text, set metric_raw to that "
@@ -114,7 +130,7 @@ def _legacy_i0(runtime_payload: dict[str, Any]) -> str:
         "delivery result. A capability-only statement such as a framework, service, or platform with no "
         "result is invalid and will be rejected.\n"
         "No first person; no em dash; no inline source tags; no narrative paragraph; max 4 consecutive JD words. "
-        "Cite ONLY bul_unify_* source ids — never reference other employers' ids (bul_ibm_*, bul_insurtech_*, "
+        "Cite ONLY bul_unify_* and linked fact_* source ids — never reference other employers' ids (bul_ibm_*, bul_insurtech_*, "
         "bul_ey_*) anywhere in the output (bullets, claim_ledger, selected_fact_plan, or change_log).\n\n"
         "# Targeting (U0 / JD block)\n"
         "Use JD_TEXT and BRIEFING to choose emphasis, ordering, and which bound_skills to foreground — "
@@ -127,7 +143,7 @@ def _legacy_i0(runtime_payload: dict[str, Any]) -> str:
         "# Quality\n"
         "Distinct executive outcomes per bullet. Open each bullet with the business or operating result, "
         "then use at most one short mechanism clause when it makes the result credible. Vary sentence cadence "
-        "across the 6 bullets (mix 'by <gerund>', 'to <verb>', and 'that/which <verb>' clauses rather than ending "
+        f"across the {bullet_count} bullets (mix 'by <gerund>', 'to <verb>', and 'that/which <verb>' clauses rather than ending "
         "every bullet with a ', <gerund>ing ...' participial tail). Dense mechanism "
         "inventory is allowed in at most one bullet (no comma-stack of routing/orchestration/GraphRAG/gating/"
         "traces across bullets). Do not use target-job title language (for example, 'SVP-level') in a bullet, "
@@ -145,6 +161,9 @@ def compile_unify_bullets_prompt(
 ) -> SectionCompiledPrompt:
     slots = load_w7_shell_slot_bodies()
     candidate_body = _candidate_facts_block(runtime_payload)
+    active_bullet_ids = active_unify_bullet_slot_ids(runtime_payload)
+    bullet_count = len(active_bullet_ids)
+    bullet_ids_str = ", ".join(active_bullet_ids)
     assembly = PromptAssemblyInput(
         template_id="strategic_tailor_v1",
         request_id=run_id,
@@ -154,7 +173,7 @@ def compile_unify_bullets_prompt(
         d0_fences=slots["D0"],
         e0_examples=resolve_e0_for_section("unify_bullets", slots.get("E0")),
         y0_style_preferences=slots["Y0"],
-        i0_instructions=_legacy_i0(runtime_payload),
+        i0_instructions=_legacy_i0(runtime_payload, active_bullet_ids=active_bullet_ids),
         c0_candidate_facts=EvidenceSource(
             source_type="candidate_facts",
             content=candidate_body,
@@ -168,12 +187,12 @@ def compile_unify_bullets_prompt(
             source_tag="jd_requirements",
         ),
         u0_user_task=(
-            "Synthesize exactly six Unify bullets (bul_unify_001..006) by composing proof from "
+            f"Synthesize exactly {bullet_count} Unify bullets ({bullet_ids_str}) by composing proof from "
             f"{GRAPH_BULLET_EVIDENCE_PACK_MARKER} and bound_skills. "
             "Use TARGET_TITLE, JD_TEXT, and BRIEFING only for emphasis and ordering — not as proof. "
             "Every bullet must carry one approved slot metric_outcome_id, visibly surface that outcome "
             "in bullet_text, and record it in change_log.metric_outcome_ids. "
-            "Return one JSON object with bullets[6], complete claim_ledger, jd_alignment (themes + "
+            f"Return one JSON object with bullets[{bullet_count}], complete claim_ledger, jd_alignment (themes + "
             "targeting_only flags), change_log with role_episode_bundle_id/skill_ids_used/"
             "fact_ids_used/metric_outcome_ids per slot, and self_check."
         ),

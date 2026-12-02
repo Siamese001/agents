@@ -1,21 +1,21 @@
 {
   "schema_version": "2.0.0",
-  "corpus_digest": "445ac5111621143cb7b8bc1a0e6700a0a4d986b2201d7a39081c236b5f0707af",
-  "total_queries": 65,
-  "answerable_count": 60,
-  "unanswerable_count": 5,
+  "corpus_digest": "cdde98918e70d146e1295a4e2e8f4fe6754c88fb7e154d9e313a65b5c826f40f",
+  "total_queries": 77,
+  "answerable_count": 70,
+  "unanswerable_count": 7,
   "stratification_audit": {
     "tier_counts": {
       "tier1_paraphrase_cluster": 15,
-      "tier2_cross_domain_orthogonal": 25,
+      "tier2_cross_domain_orthogonal": 35,
       "tier3_adversarial_hard_negative": 20,
-      "tier4_near_domain_unanswerable": 5
+      "tier4_near_domain_unanswerable": 7
     },
     "paraphrase_pairs_checked": 15,
-    "mean_paraphrase_cosine": 0.5911,
-    "orthogonal_pairs_checked": 1485,
-    "mean_cross_topic_cosine": 0.4554,
-    "max_cross_topic_cosine": 0.7786
+    "mean_paraphrase_cosine": 0.591,
+    "orthogonal_pairs_checked": 2211,
+    "mean_cross_topic_cosine": 0.4574,
+    "max_cross_topic_cosine": 0.7883
   },
   "queries": [
     {
@@ -28,7 +28,7 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:0e182e2ee7e656a4",
+      "target_record_id": "engagement_episode:3e9f1221f677d62a",
       "ground_truth_summary": "[Claim] Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations | [Outcomes] 105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations | [Evidence] [Slalom] Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility enterprise, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core outcome-led workstreams with zero red escalations.",
       "query_text": "How large an engineering and data organization did the candidate lead across client AI programs at Slalom?"
     },
@@ -42,7 +42,7 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:0e182e2ee7e656a4",
+      "target_record_id": "engagement_episode:3e9f1221f677d62a",
       "ground_truth_summary": "[Claim] Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations | [Outcomes] 105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations | [Evidence] [Slalom] Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility enterprise, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core outcome-led workstreams with zero red escalations.",
       "query_text": "What multi-pod delivery structure and charter portfolio did Slalom use to run enterprise utility AI workstreams?"
     },
@@ -56,7 +56,7 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "shorthand",
       "answerable": true,
-      "target_record_id": "engagement_episode:0e182e2ee7e656a4",
+      "target_record_id": "engagement_episode:3e9f1221f677d62a",
       "ground_truth_summary": "[Claim] Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations | [Outcomes] 105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations | [Evidence] [Slalom] Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility enterprise, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core outcome-led workstreams with zero red escalations.",
       "query_text": "Slalom multi-charter engineering team leadership Fortune 200 utility AI"
     },
@@ -70,7 +70,7 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:108e080260a8f674",
+      "target_record_id": "engagement_episode:b76ea5b09297acc4",
       "ground_truth_summary": "[Claim] Standardized the end-to-end AI systems delivery lifecycle and production-readiness gate framework from lab prototype to live deployment | [Outcomes] AI systems lifecycle compressed from six months to three weeks; production-readiness gates across the AI solution lifecycle | [Evidence] [Unify Consulting] Standardized AI lifecycle practices across intake, validation, execution, monitoring, and remediation, reducing lab-to-production cycle time from six months to three weeks while preserving auditability and runtime stability.",
       "query_text": "How did Unify shorten the path from experimental AI concepts to audited enterprise deployments?"
     },
@@ -84,7 +84,7 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:108e080260a8f674",
+      "target_record_id": "engagement_episode:b76ea5b09297acc4",
       "ground_truth_summary": "[Claim] Standardized the end-to-end AI systems delivery lifecycle and production-readiness gate framework from lab prototype to live deployment | [Outcomes] AI systems lifecycle compressed from six months to three weeks; production-readiness gates across the AI solution lifecycle | [Evidence] [Unify Consulting] Standardized AI lifecycle practices across intake, validation, execution, monitoring, and remediation, reducing lab-to-production cycle time from six months to three weeks while preserving auditability and runtime stability.",
       "query_text": "What standardized intake, validation, monitoring, and release-readiness gates governed Unify's AI delivery lifecycle?"
     },
@@ -98,7 +98,7 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "shorthand",
       "answerable": true,
-      "target_record_id": "engagement_episode:108e080260a8f674",
+      "target_record_id": "engagement_episode:b76ea5b09297acc4",
       "ground_truth_summary": "[Claim] Standardized the end-to-end AI systems delivery lifecycle and production-readiness gate framework from lab prototype to live deployment | [Outcomes] AI systems lifecycle compressed from six months to three weeks; production-readiness gates across the AI solution lifecycle | [Evidence] [Unify Consulting] Standardized AI lifecycle practices across intake, validation, execution, monitoring, and remediation, reducing lab-to-production cycle time from six months to three weeks while preserving auditability and runtime stability.",
       "query_text": "Unify lab-to-production AI delivery lifecycle readiness gates"
     },
@@ -112,8 +112,8 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:5ba71c7d57622ae7",
-      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement. | [Outcomes] 8 five-year CapEx-to-OpEx public-versus-private cloud economics models projecting 42% five-year infrastructure cost reduction; 72% AWS Reserved Instance capacity coverage across steady-state carrier workloads (34% compute spend savings); 98% automated AWS cost-allocation tag coverage across customer tenant, environment, and carrier line of business | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "engagement_episode:c877788fa88ec6ce",
+      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "How did the founder build financial business cases to justify insurance carrier cloud migrations on AWS?"
     },
     {
@@ -126,8 +126,8 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:5ba71c7d57622ae7",
-      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement. | [Outcomes] 8 five-year CapEx-to-OpEx public-versus-private cloud economics models projecting 42% five-year infrastructure cost reduction; 72% AWS Reserved Instance capacity coverage across steady-state carrier workloads (34% compute spend savings); 98% automated AWS cost-allocation tag coverage across customer tenant, environment, and carrier line of business | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "engagement_episode:c877788fa88ec6ce",
+      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "How were legacy technical-debt retirement and workload economics modeled for carrier cloud transitions?"
     },
     {
@@ -140,8 +140,8 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "shorthand",
       "answerable": true,
-      "target_record_id": "engagement_episode:5ba71c7d57622ae7",
-      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement. | [Outcomes] 8 five-year CapEx-to-OpEx public-versus-private cloud economics models projecting 42% five-year infrastructure cost reduction; 72% AWS Reserved Instance capacity coverage across steady-state carrier workloads (34% compute spend savings); 98% automated AWS cost-allocation tag coverage across customer tenant, environment, and carrier line of business | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "engagement_episode:c877788fa88ec6ce",
+      "ground_truth_summary": "[Claim] Built insurer AWS modernization business cases around workload economics, cost controls, and technical-debt retirement. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "InsurTech AWS migration business case workload economics cost control"
     },
     {
@@ -154,7 +154,7 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:5b13862bbae6d80c",
+      "target_record_id": "engagement_episode:176d51dc77e00fda",
       "ground_truth_summary": "[Claim] Led quantitative derivatives, variable-annuity hedging, and insurance-capital work using exotic pricing, liability Greeks, higher-order stress testing, and hedge design. | [Outcomes] derivative pricing model families reviewed across exotics, structured derivatives, and liability guarantees; Greek, higher-order Greek, and cross-Greek stress scenarios run for hedge design; variable-annuity and liability hedge design programs led using liability Greeks and capital stress testing | [Evidence] [Ernst & Young] Contributed to the sale and rollout of specialized actuarial/insurance software, expanding adoption of advanced risk solutions for leading insurers.; [Ernst & Young] Led insurance regulatory IT modernization aligned to Solvency II capital-adequacy and AG43 actuarial-reporting requirements across property & casualty and life insurers.",
       "query_text": "What quantitative capital and market-risk hedging work did the candidate lead for insurers at Ernst & Young?"
     },
@@ -168,7 +168,7 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:5b13862bbae6d80c",
+      "target_record_id": "engagement_episode:176d51dc77e00fda",
       "ground_truth_summary": "[Claim] Led quantitative derivatives, variable-annuity hedging, and insurance-capital work using exotic pricing, liability Greeks, higher-order stress testing, and hedge design. | [Outcomes] derivative pricing model families reviewed across exotics, structured derivatives, and liability guarantees; Greek, higher-order Greek, and cross-Greek stress scenarios run for hedge design; variable-annuity and liability hedge design programs led using liability Greeks and capital stress testing | [Evidence] [Ernst & Young] Contributed to the sale and rollout of specialized actuarial/insurance software, expanding adoption of advanced risk solutions for leading insurers.; [Ernst & Young] Led insurance regulatory IT modernization aligned to Solvency II capital-adequacy and AG43 actuarial-reporting requirements across property & casualty and life insurers.",
       "query_text": "How were exotic derivative pricing models and liability risk sensitivities applied to variable-annuity portfolios at EY?"
     },
@@ -182,7 +182,7 @@
       "tier": "tier1_paraphrase_cluster",
       "phrasing_type": "shorthand",
       "answerable": true,
-      "target_record_id": "engagement_episode:5b13862bbae6d80c",
+      "target_record_id": "engagement_episode:176d51dc77e00fda",
       "ground_truth_summary": "[Claim] Led quantitative derivatives, variable-annuity hedging, and insurance-capital work using exotic pricing, liability Greeks, higher-order stress testing, and hedge design. | [Outcomes] derivative pricing model families reviewed across exotics, structured derivatives, and liability guarantees; Greek, higher-order Greek, and cross-Greek stress scenarios run for hedge design; variable-annuity and liability hedge design programs led using liability Greeks and capital stress testing | [Evidence] [Ernst & Young] Contributed to the sale and rollout of specialized actuarial/insurance software, expanding adoption of advanced risk solutions for leading insurers.; [Ernst & Young] Led insurance regulatory IT modernization aligned to Solvency II capital-adequacy and AG43 actuarial-reporting requirements across property & casualty and life insurers.",
       "query_text": "EY variable annuity hedging exotic derivatives liability Greeks"
     },
@@ -238,7 +238,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "multi_hop",
       "answerable": true,
-      "target_record_id": "engagement_episode:1a02761f468267bc",
+      "target_record_id": "engagement_episode:1ac5fd2908284d26",
       "ground_truth_summary": "[Claim] Engineered a multi-stage strategic decision intelligence engine orchestrating 18 specialized reasoning roles across 6 analytical modalities with independent cross-provider LLM judge panels and confidence-calibrated Bayesian human-in-the-loop (HITL) escalation, cutting executive review bottlenecks while achieving 99% policy-gate auditability and 100% abstention precision | [Outcomes] multi-role strategic decision intelligence engine producing audit-backed executive recommendations across complex enterprise portfolios; 99% policy-gate auditability and full abstention precision via confidence-calibrated Bayesian human-in-the-loop (HITL) escalation; independent cross-provider LLM judge panels with closed-loop rubric calibration eliminating ungrounded claims before executive release | [Evidence] [Slalom] Built a 7-wave, 18-role strategic decision intelligence engine across 6 cognitive modalities with independent cross-provider LLM judge panels and confidence-calibrated Bayesian human-in-the-loop (HITL) escalation (20% ambiguity margin, 65% floor), cutting executive review bottlenecks while maintaining 99% policy-gate auditability and 100% abstention precision.",
       "query_text": "Which Slalom multi-agent reasoning architecture coordinated specialized personas and cross-provider judge panels for executive strategy?"
     },
@@ -252,7 +252,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:237d01c028d33983",
+      "target_record_id": "engagement_episode:1dc6cf482b7719df",
       "ground_truth_summary": "[Claim] Engineered outcome-based agentic evaluation harnesses, fail-closed validation meshes, and audit-grade OpenTelemetry lineage enforcing 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage across regulated enterprise AI workloads | [Outcomes] full citation accuracy, provenance coverage, and abstention precision across governed enterprise agent traces and knowledge-graph outputs; 100% deterministic gate mesh conformance across safety-critical agentic workflows and fail-closed release-readiness gates; audit-grade execution lineage assurance with zero silent signal loss and zero orphan-node drift across regulated enterprise AI deployments | [Evidence] [Slalom] Designed and implemented outcome-based agentic evaluation harnesses, deterministic fail-closed validation meshes, and OpenTelemetry execution lineage achieving 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage across regulated enterprise workflows.",
       "query_text": "How did Slalom combine OpenTelemetry traceability with fail-closed automated evaluation harnesses across regulated workflows?"
     },
@@ -266,8 +266,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:2de0c4cc15e637ad",
-      "ground_truth_summary": "[Claim] Owned founder-led GTM motions for insurer AWS modernization opportunities. | [Outcomes] 24 C-suite and VP-level insurer discovery sessions across 3 regional P&C carrier design partners; $3.2M qualified modernization pipeline across 8 carrier pursuits segmented by stage and buyer persona; 62% pilot-to-paid conversion rate (5 of 8 regional P&C carrier architecture assessments converted) | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "engagement_episode:5d0108ccb815430d",
+      "ground_truth_summary": "[Claim] Owned founder-led GTM motions for insurer AWS modernization opportunities. | [Outcomes] 62% pilot-to-paid conversion rate (5 of 8 regional P&C carrier architecture assessments converted); 5 signed multi-phase modernization SOWs ($2.4M contracted backlog) across 3 regional P&C carriers | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "Who drove founder-led go-to-market discovery and commercial pipeline development for carrier cloud transitions on AWS?"
     },
     {
@@ -280,7 +280,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:312326739ee3d5d5",
+      "target_record_id": "engagement_episode:7b58263912cc82b5",
       "ground_truth_summary": "[Claim] Directed CFO-aligned enterprise AI adoption motions and consumption-renewal telemetry across strategic commercial accounts | [Outcomes] CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization; consumption and renewal signal instrumentation for enterprise AI platform adoption; $5M ACV from CFO-aligned enterprise AI workflow adoption | [Evidence] [Unify Consulting] Developed AI-enhanced usage-based forecasting models to optimize subscription pricing and renewals, adding $5M in recurring revenue.; [Unify Consulting] Drove $5M in annual contract value by aligning generative AI workflows with CFO priorities and facilitating enterprise-wide adoption of data-driven decision-making.; [Unify Consulting] Scaled ML engineering organization from 8 to 28 specialists, including senior engineers and platform leads.",
       "query_text": "How did Unify link enterprise AI consumption telemetry and subscription renewals to CFO financial objectives?"
     },
@@ -294,7 +294,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:3aaa2a83ae251d8b",
+      "target_record_id": "engagement_episode:faa821ef598b3b31",
       "ground_truth_summary": "[Claim] Architected a production bi-temporal enterprise knowledge graph (3,500+ governed entities, 576 workstreams) with hybrid semantic-lexical GraphRAG retrieval, cryptographic subgraph caching, and a fail-closed write-custody gateway enforcing 5-check physical integrity proofs, achieving 100% provenance coverage, 100% currentness accuracy, and zero silent data corruption | [Outcomes] hybrid semantic-lexical GraphRAG retrieval across governed enterprise workstreams validated by production release qualification gates with verified citation accuracy; cryptographic subgraph caching and prompt-prefix alignment delivering sub-second multi-hop GraphRAG retrieval and lower inference cost across enterprise workloads; fail-closed write-custody gateway enforcing automated physical integrity verification and atomic dataset promotion with zero silent data corruption | [Evidence] [Slalom] Architected a zero-raw-SQL fail-closed write-custody gateway enforcing 5-check physical disk integrity verification before atomic generational promotion with automated rollback, achieving zero silent data corruption and 0% orphan-node drift across regulated enterprise knowledge stores.; [Slalom] Designed a production bi-temporal enterprise knowledge graph (3,500+ governed entities, 576 workstreams) coupling hybrid dense-vector and lexical GraphRAG retrieval across 11 release qualification gates with cryptographic subgraph caching and prompt-prefix alignment, achieving 100% provenance coverage, 100% citation accuracy, and 100% currentness accuracy.",
       "query_text": "How did Slalom architect a bi-temporal enterprise knowledge graph with hybrid semantic and lexical search?"
     },
@@ -308,7 +308,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:58af85cba66d0203",
+      "target_record_id": "engagement_episode:caa3cce2e8293b56",
       "ground_truth_summary": "[Claim] Directed Google Cloud (GCP), Anthropic Claude, and OpenAI partnership co-innovation, licensing expansion, and reusable enterprise AI accelerators | [Outcomes] client adoption compressed from months to weeks via Google Cloud Gemini Enterprise, Claude Code, and OpenAI Codex accelerators; joint AI partner co-sell and licensing expansion across Google Cloud (scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+), Anthropic Claude ($2.4M enablement workstream and 45-day Claude Code pods), and OpenAI Codex (15 percentage point handoff reduction in 10 days); reusable multi-model agentic IP asset library spanning Google Cloud Vertex AI, Claude Managed Agents, and OpenAI Frontier driving high-margin delivery motions | [Evidence] [Slalom] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators that compressed client adoption timeframes from months to weeks.",
       "query_text": "How did Slalom structure strategic co-innovation and licensing expansion across Google Cloud, Anthropic, and OpenAI?"
     },
@@ -322,7 +322,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:591eac6ea2adafae",
+      "target_record_id": "engagement_episode:66b22d32aa0665d1",
       "ground_truth_summary": "[Claim] Architected and owned a multi-layer agentic AI platform control plane with deterministic route policy, GraphRAG grounding, and sandboxed tool execution | [Outcomes] policy-gated agent execution surface for governed enterprise AI workflows; replayable runtime traceability for governed agent execution; L0 route-policy dispatch surface for deterministic agent workflow selection | [Evidence] [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution.",
       "query_text": "How did Unify design deterministic routing policy and GraphRAG grounding inside a multi-layer agentic control plane?"
     },
@@ -336,7 +336,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:9da65b8aebcf5736",
+      "target_record_id": "engagement_episode:83dd943baa0b9ee5",
       "ground_truth_summary": "[Claim] Built and deployed a production privacy-isolated local acoustic capture and sub-250ms live executive advisory copilot paired with a 3-stage self-healing multimodal synthesis pipeline and pre-egress PII sanitization, eliminating post-meeting decision evaporation across a 50-user enterprise account team with 0% silent signal loss | [Outcomes] local privacy-isolated acoustic capture eliminating cloud audio egress for regulated executive advisory; sub-second live executive advisory copilot and enterprise intelligence portal eliminating post-meeting decision evaporation across active consulting accounts; multi-stage multimodal synthesis pipeline with automated self-healing and pre-egress PII sanitization preserving end-to-end signal fidelity | [Evidence] [Slalom] Architected and deployed a 100% local privacy-isolated acoustic airgap (<200ms zero-drop audio capture and local Metal speech recognition with knowledge-graph lexical priming and speaker attribution) paired with a sub-250ms live executive advisory copilot eliminating post-meeting decision evaporation across a 50-user enterprise account team.; [Slalom] Engineered a production 3-stage multimodal synthesis pipeline (forensic speaker-attributed transcript, executive brief, canonical signal projection) with pre-egress PII/credential sanitization and a 3-tier deterministic self-healing mesh achieving 0% silent signal loss across executive decision briefings.",
       "query_text": "How did Slalom engineer a privacy-isolated local voice capture and live executive advisory assistant?"
     },
@@ -350,9 +350,79 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:531a15046eb4e6d5",
-      "ground_truth_summary": "[Claim] Re-architected insurer underwriting and operational systems for high availability and real-time operations. | [Outcomes] 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS microservices; 100% DR drill pass rate across 9 priority workloads (<45-minute RTO and <15-minute RPO across Multi-AZ AWS architectures); 16 automated CloudWatch alerting, failover, and recovery runbooks cutting mean-time-to-recovery (MTTR) by 54% | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "engagement_episode:54b88de8308b09c0",
+      "ground_truth_summary": "[Claim] Re-architected insurer underwriting and operational systems for high availability and real-time operations. | [Outcomes] 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS microservices | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "How were core carrier underwriting and operational platforms re-architected for high-availability real-time processing?"
+    },
+    {
+      "query_id": "q_t2_26",
+      "topic_id": "topic_t2_26_slalom_aipdlc_charters",
+      "topic_family": "topic_t2_26_slalom_aipdlc_charters",
+      "partition": "dev",
+      "surface": "outreach_engine",
+      "target_section": "outreach_engine",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "executive",
+      "answerable": true,
+      "target_record_id": "engagement_episode:4e0a4f5776f5d501",
+      "ground_truth_summary": "[Claim] Commercialized an enterprise AI Product Delivery Lifecycle (AI-PDLC) operating model and value-modeled 7-workflow agentic charter framework, expanding a $6.77M quarterly AI engineering delivery SOW and shipping production regulatory compliance and automated document classification workflows | [Outcomes] multi-million-dollar quarterly AI engineering delivery SOW expansion commercialized from reusable AI-PDLC charter blueprints; reusable multi-workflow agentic charter patterns backed by Volume-x-Price labor efficiency and NAV break-even business cases; enterprise client AI adoption scaled across power generation, grid operations, regulatory compliance, and customer service lines of business | [Evidence] [Slalom] Commercialized an enterprise AI Product Delivery Lifecycle (AI-PDLC) operating model and value-modeled charter framework (Volume-x-Price labor efficiency and NAV break-even modeling) across 33 AI and analytics charters, expanding a $25M+ multi-SOW portfolio ($6.77M quarterly AI engineering SOW) and shipping production GCP regulatory compliance and Documentum classification workflows.",
+      "query_text": "How did Slalom commercialize a value-modeled AI Product Delivery Lifecycle charter framework across utility lines of business?"
+    },
+    {
+      "query_id": "q_t2_27",
+      "topic_id": "topic_t2_27_slalom_sidecar_platform",
+      "topic_family": "topic_t2_27_slalom_sidecar_platform",
+      "partition": "dev",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "engagement_episode:9b8c4ee38d165044",
+      "ground_truth_summary": "[Claim] Built a production 7-layer modular agentic software delivery platform with 26 autonomous governance sidecar agents, 38 fail-closed release-readiness gates, warm in-process Model Context Protocol (MCP) tool servers, closed-loop learning across 8 telemetry surfaces, and a 50-user executive intelligence portal, compressing engineering turnaround and enforcing zero-drift governance | [Outcomes] modular multi-layer agentic platform architecture and enterprise intelligence portal enforcing strict service boundary contracts with zero architecture drift; autonomous governance sidecar agents, fail-closed release gates, and warm in-process MCP tool servers compressing engineering turnaround across live delivery; closed-loop system learning across production telemetry surfaces continuously improving retrieval precision, HITL calibration, and cost-latency routing | [Evidence] [Slalom] Engineered a 7-layer modular agentic software delivery platform governed by 38 fail-closed release-readiness gates, 26 autonomous governance sidecar agents, warm in-process Model Context Protocol (MCP) tool servers, closed-loop system learning across 8 production telemetry surfaces, and a 50-user executive intelligence portal compressing delivery turnaround with zero governance drift.",
+      "query_text": "How did Slalom build a modular multi-layer agentic software delivery platform with autonomous governance sidecars and release gates?"
+    },
+    {
+      "query_id": "q_t2_28",
+      "topic_id": "topic_t2_28_unify_runtime_rollback",
+      "topic_family": "topic_t2_28_unify_runtime_rollback",
+      "partition": "dev",
+      "surface": "apps_research",
+      "target_section": "apps_research",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "engagement_episode:6136445d1f6cc4bb",
+      "ground_truth_summary": "[Claim] Engineered runtime reliability governance, automated evaluation harnesses, OpenTelemetry observability, and deterministic rollback controls | [Outcomes] automated evaluation gates, telemetry, and rollback controls for runtime reliability; audit-grade runtime observability coverage for regulated AI workflows | [Evidence] [Unify Consulting] Strengthened retrieval quality, context assembly, evaluation gates, telemetry instrumentation, rollback controls, and AI CI/CD standards to make AI behavior more traceable, supportable, and repeatable.",
+      "query_text": "How did Unify engineer runtime reliability governance and deterministic rollback controls for enterprise AI services?"
+    },
+    {
+      "query_id": "q_t2_29",
+      "topic_id": "topic_t2_29_ibm_bank_cloud_arch",
+      "topic_family": "topic_t2_29_ibm_bank_cloud_arch",
+      "partition": "dev",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "engagement_episode:33741e16d3943a51",
+      "ground_truth_summary": "[Claim] Led AWS modernization architecture for regulated banking and insurance workloads moving from on-prem constraints to cloud-native delivery patterns | [Outcomes] BCBS 239-aligned cloud reference architectures sustaining 99.9% production uptime across regulated financial environments | [Evidence] [IBM] Closed multi-year modernization deals exceeding $15M by demonstrating ROI on HPC simulations for stress testing and cutting scenario runtimes by 40%.; [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Unified disparate infrastructures under Confluent-based pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
+      "query_text": "How did IBM lead cloud-native AWS modernization architecture for regulated banking and insurance workloads?"
+    },
+    {
+      "query_id": "q_t2_30",
+      "topic_id": "topic_t2_30_ibm_value_realization",
+      "topic_family": "topic_t2_30_ibm_value_realization",
+      "partition": "dev",
+      "surface": "outreach_engine",
+      "target_section": "outreach_engine",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "executive",
+      "answerable": true,
+      "target_record_id": "engagement_episode:6b13f7fbeec64a4b",
+      "ground_truth_summary": "[Claim] Ran client value-realization motions that connected adoption progress, stakeholder alignment, and expansion readiness | [Outcomes] executive AWS partner architecture workshops and adoption-readiness governance across a 20-member distributed global team spanning EMEA, APAC, and North America | [Evidence] [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.; [IBM] Unified data latency governance processes across three business units, enabling standardized risk metrics and more consistent CCAR compliance.",
+      "query_text": "How did IBM run client value-realization motions linking cloud adoption progress with account expansion readiness?"
     },
     {
       "query_id": "q_t2_10",
@@ -364,8 +434,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:5bd3703ab8483140",
-      "ground_truth_summary": "[Claim] Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations. | [Outcomes] 48 canonical P&C data entities mapped across policy, billing, claims, underwriting, and actuarial loss triangles into Amazon Redshift; 65% actuarial and underwriting reporting latency reduction (compressing overnight 12-hour batch runs to <45 minutes); 9 real-time Kinesis and S3 ingestion feeds streaming policy, claim, MVR, and catastrophe-risk signals | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "engagement_episode:afdda99ca8293647",
+      "ground_truth_summary": "[Claim] Enabled real-time ingestion, BI, underwriting analytics, and pricing decision support for insurer operations. | [Outcomes] 65% actuarial and underwriting reporting latency reduction (compressing overnight 12-hour batch runs to <45 minutes); 9 real-time Kinesis and S3 ingestion feeds streaming policy, claim, MVR, and catastrophe-risk signals; 52% commercial underwriting turnaround compression across Multi-AZ AWS architectures | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "What real-time data ingestion and business intelligence analytics supported carrier underwriting and pricing decisions?"
     },
     {
@@ -378,7 +448,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:5f908c66af9a3fdf",
+      "target_record_id": "engagement_episode:83fb8872b56b61c1",
       "ground_truth_summary": "[Claim] Built a dependency-graph intelligence accelerator mapping 120+ service dependencies and pre-merge semantic boundary checks | [Outcomes] dependency-graph blast-radius visibility for modernization planning; semantic-edge governance controls for refactor safety | [Evidence] [Unify Consulting] Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk.",
       "query_text": "How did Unify build a software dependency-graph accelerator with pre-merge semantic boundary checks?"
     },
@@ -392,7 +462,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:758bd7066860f540",
+      "target_record_id": "engagement_episode:2770c81f871f1a09",
       "ground_truth_summary": "[Claim] Productized core agentic AI platform capabilities into repeatable commercial IP and scaled the engineering organization from 8 to 28 | [Outcomes] $22M IP-led revenue; 20% gross margin expansion; engineering team scaled from 8 to 28 | [Evidence] [Unify Consulting] Productized agentic AI primitives into reusable platform services, generating $22M in IP-led revenue, expanding gross margins by 20%, and scaling the ML engineering organization from 8 to 28 specialists.",
       "query_text": "How did Unify package internal agentic capabilities into commercial repeatable software IP?"
     },
@@ -406,8 +476,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:86439ac4516af76f",
-      "ground_truth_summary": "[Claim] Owned quota-aligned solution leadership across enterprise pursuits and client portfolio expansion motions | [Outcomes] $10M in new annual recurring revenue (ARR) generated via Salesforce deal-prioritization analytics and multi-account P&L governance; 100% pre-commitment architecture and commercial ROI validation across 18 multi-million-dollar enterprise pursuits | [Evidence] [IBM] Closed multi-year modernization deals exceeding $15M by demonstrating ROI on HPC simulations for stress testing and cutting scenario runtimes by 40%.; [IBM] Designed analytics in Salesforce to prioritize high-potential deals, generating $10M in new annual recurring revenue and refining GTM strategies.; [IBM] Expanded client portfolios by 50% through targeted relationship-building and maintained a Salesforce forecast pipeline that drove $10M in net-new revenue.",
+      "target_record_id": "engagement_episode:233a2e14d79d96ac",
+      "ground_truth_summary": "[Claim] Owned quota-aligned solution leadership across enterprise pursuits and client portfolio expansion motions | [Outcomes] $10M in new annual recurring revenue (ARR) generated via Salesforce deal-prioritization analytics and multi-account P&L governance | [Evidence] [IBM] Closed multi-year modernization deals exceeding $15M by demonstrating ROI on HPC simulations for stress testing and cutting scenario runtimes by 40%.; [IBM] Designed analytics in Salesforce to prioritize high-potential deals, generating $10M in new annual recurring revenue and refining GTM strategies.; [IBM] Expanded client portfolios by 50% through targeted relationship-building and maintained a Salesforce forecast pipeline that drove $10M in net-new revenue.",
       "query_text": "How did quota-bearing technical sales leadership expand enterprise financial-services accounts at IBM?"
     },
     {
@@ -420,7 +490,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:8706e4fffc3f6ea7",
+      "target_record_id": "engagement_episode:5d76ff6625d2c495",
       "ground_truth_summary": "[Claim] Architected distributed cloud and data execution infrastructure integrating high-availability services and governed enterprise data pipelines | [Outcomes] cloud data/runtime integration patterns across Databricks, vector services, and API gateways; high-availability distributed service patterns for enterprise AI platforms | [Evidence] [Unify Consulting] Architected cloud-native microservices across AWS and Databricks Lakehouse, integrating enterprise data pipelines, vector services, API gateways, identity controls, and highly available execution layers.",
       "query_text": "How did Unify architect resilient distributed cloud infrastructure over governed enterprise datasets?"
     },
@@ -448,8 +518,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "exact_identifier",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:111f620b224a0f79",
-      "ground_truth_summary": "[Claim] InsurTech graph evidence supports 12 NAIC and NYDFS 23 NYCRR 500 insurer cloud standards and regulator-readiness artifacts. | [Outcomes] 12 NAIC and NYDFS 23 NYCRR 500 cloud security standards and regulator-readiness evidence packages | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "skill_evidence_cluster:6af3afdbf5b13863",
+      "ground_truth_summary": "[Claim] InsurTech CTO 2014-2017 role episode skill: Naic Data Security Model Law Readiness. | [Evidence] Locked resume achievement bullet evidence: Insurtech 002.",
       "query_text": "What NAIC and NYDFS insurer cloud compliance and regulator-readiness artifacts did InsurTech deliver?"
     },
     {
@@ -462,9 +532,79 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "shorthand",
       "answerable": true,
-      "target_record_id": "skill_evidence_cluster:067ad5e33196cfdf",
-      "ground_truth_summary": "[Claim] capital modeling at Towers Perrin, ING, and Aetna | [Evidence] [Early Career - Actuarial] Built stochastic models and applied rigorous actuarial methods to refine capital models and drive more precise enterprise risk assessment.; [Early Career - Actuarial] Supported HPC-based valuation frameworks for scenario testing and capital adequacy, bridging high-performance computing with actuarial risk fundamentals.; [Early Career] Built an FSA-grade quantitative foundation - derivatives pricing, capital modeling, and portfolio stress analytics - across early-career actuarial roles.",
+      "target_record_id": "skill_evidence_cluster:25b68159b4383568",
+      "ground_truth_summary": "[Claim] capital modeling at Towers Perrin, ING, and Aetna | [Outcomes] Stochastic capital modeling and HPC valuation frameworks for scenario testing and capital adequacy | [Evidence] [Early Career - Actuarial] Built stochastic models and applied rigorous actuarial methods to refine capital models and drive more precise enterprise risk assessment.; [Early Career - Actuarial] Supported HPC-based valuation frameworks for scenario testing and capital adequacy, bridging high-performance computing with actuarial risk fundamentals.; [Early Career] Built an FSA-grade quantitative foundation - derivatives pricing, capital modeling, and portfolio stress analytics - across early-career actuarial roles.",
       "query_text": "Towers Perrin ING Aetna early actuarial capital modeling experience"
+    },
+    {
+      "query_id": "q_t2_31",
+      "topic_id": "topic_t2_31_ibm_si_isv_cosell",
+      "topic_family": "topic_t2_31_ibm_si_isv_cosell",
+      "partition": "calibration",
+      "surface": "outreach_engine",
+      "target_section": "outreach_engine",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "executive",
+      "answerable": true,
+      "target_record_id": "engagement_episode:c84a973aab400c60",
+      "ground_truth_summary": "[Claim] Led IBM-AWS alliance co-sell motions, partner solution architecture, and SI/ISV joint GTM programs for regulated financial-services modernization pursuits | [Outcomes] 20% joint revenue growth across the IBM-AWS regulated financial-services alliance portfolio; AI-driven Salesforce account-scoring and cloud GTM frameworks driving 20% joint alliance revenue growth and $10M in new ARR | [Evidence] [IBM] Closed multi-year modernization deals exceeding $15M by demonstrating ROI on HPC simulations for stress testing and cutting scenario runtimes by 40%.; [IBM] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20%.",
+      "query_text": "How did IBM lead AWS alliance co-sell motions and joint SI/ISV go-to-market programs for financial institutions?"
+    },
+    {
+      "query_id": "q_t2_32",
+      "topic_id": "topic_t2_32_ey_ccar_stress_validation",
+      "topic_family": "topic_t2_32_ey_ccar_stress_validation",
+      "partition": "calibration",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "engagement_episode:fba649b94e1ccc6b",
+      "ground_truth_summary": "[Claim] Led CCAR-era capital, liquidity, stress testing, and model-validation work by structuring traceable scenarios, challenger variants, model-risk remediation, and governance evidence for regulated financial institutions. | [Outcomes] capital and liquidity assumption sets reconciled across finance, risk, and model validation; CCAR-era capital, liquidity, and balance-sheet stress scenario libraries structured with traceable assumptions; model-risk and audit findings remediated through validation evidence and control redesign | [Evidence] [Ernst & Young] Architected three-lines-of-defense risk-governance operating models aligning first-line operations, second-line risk and compliance, and third-line audit across global financial institutions.; [Ernst & Young] Led an AI-driven credit-adjudication and default-risk program for a banking client, reducing default exposure by 15% through dynamic risk profiling and improved underwriting accuracy.",
+      "query_text": "How did Ernst & Young structure CCAR capital stress scenarios, challenger variants, and model-risk remediation?"
+    },
+    {
+      "query_id": "q_t2_33",
+      "topic_id": "topic_t2_33_insurtech_lean_audit_delivery",
+      "topic_family": "topic_t2_33_insurtech_lean_audit_delivery",
+      "partition": "calibration",
+      "surface": "outreach_engine",
+      "target_section": "outreach_engine",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "executive",
+      "answerable": true,
+      "target_record_id": "engagement_episode:3c7d61c89cbe81d2",
+      "ground_truth_summary": "[Claim] Ran lean, resource-conscious delivery for insurer modernization without losing audit/control discipline. | [Outcomes] 7 zero-rollback production AWS migration waves completed across policy, claims, and analytics platforms | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "query_text": "How did InsurTech execute lean resource-conscious insurer cloud delivery without sacrificing audit control discipline?"
+    },
+    {
+      "query_id": "q_t2_34",
+      "topic_id": "topic_t2_34_early_hpc_stochastic_capital",
+      "topic_family": "topic_t2_34_early_hpc_stochastic_capital",
+      "partition": "calibration",
+      "surface": "apps_research",
+      "target_section": "apps_research",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "engagement_episode:5c1556ded5f926ed",
+      "ground_truth_summary": "[Claim] Built stochastic capital models and high-performance compute (HPC) valuation frameworks for scenario testing, economic capital adequacy, and model-risk governance discipline applied across enterprise AI platforms. | [Outcomes] Stochastic capital modeling and HPC valuation frameworks for scenario testing and capital adequacy | [Evidence] [Early Career - Actuarial] Built stochastic models and applied rigorous actuarial methods to refine capital models and drive more precise enterprise risk assessment.; [Early Career - Actuarial] Supported HPC-based valuation frameworks for scenario testing and capital adequacy, bridging high-performance computing with actuarial risk fundamentals.; [Early Career] Built an FSA-grade quantitative foundation - derivatives pricing, capital modeling, and portfolio stress analytics - across early-career actuarial roles.",
+      "query_text": "How were stochastic capital models and high-performance compute valuation frameworks built during early actuarial roles?"
+    },
+    {
+      "query_id": "q_t2_35",
+      "topic_id": "topic_t2_35_early_statutory_reserving",
+      "topic_family": "topic_t2_35_early_statutory_reserving",
+      "partition": "calibration",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "engagement_episode:a35202b80ad6e1be",
+      "ground_truth_summary": "[Claim] Executed actuarial pricing, statutory and economic reserving, and embedded-option insurance liability modeling across Towers Perrin, ING, and Aetna under life, annuity, and health insurance solvency regimes. | [Outcomes] Fellow of the Society of Actuaries (FSA) charter across life, annuity, and health pricing and reserving; Embedded-option insurance liability valuation and statutory/economic reserving across 3 institutional carriers and consultancies | [Evidence] [Credentials] Holds AWS Certified Machine Learning Engineer - Associate, AWS Certified Solutions Architect - Professional, Databricks Lakehouse Fundamentals, and Fellow of the Society of Actuaries credentials.; [Early Career - Actuarial] Applied actuarial and derivative-pricing methods to insurance liability modeling and embedded-option valuation at major insurers.; [Early Career - Actuarial] As a credentialed actuary (Fellow of the Society of Actuaries), priced exotic derivatives and structured multi-Greek hedging strategies - building the quantitative foundation later applied to AI-driven risk and trading systems.",
+      "query_text": "What statutory reserving and embedded-option insurance liability modeling did the candidate execute across life and annuity blocks?"
     },
     {
       "query_id": "q_t2_18",
@@ -518,8 +658,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:0353cda03aa3a791",
-      "ground_truth_summary": "[Claim] InsurTech graph evidence supports <2.5-hour cutover downtime and a 0-rollback incident record across 7 insurer workload migrations. | [Outcomes] <2.5-hour maintenance-window cutover downtime with 0 rollbacks across 7 production workload migrations | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "metric_outcome_story:1cb65bc905370816",
+      "ground_truth_summary": "[Claim] InsurTech graph evidence supports 7 zero-rollback completed insurer workload migration waves across policy, data, and operations platforms. | [Outcomes] 7 zero-rollback production AWS migration waves completed across policy, claims, and analytics platforms | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "What migration cutover downtime discipline and zero-rollback record did InsurTech sustain across carrier workloads?"
     },
     {
@@ -532,7 +672,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "multi_hop",
       "answerable": true,
-      "target_record_id": "engagement_episode:be1c5cbefe59851f",
+      "target_record_id": "engagement_episode:800e4450459e6aff",
       "ground_truth_summary": "[Claim] Led insurance core modernization by decomposing legacy policy and claims operations into configurable policy administration, product/rate rule templates, claims workflow requirements, billing/rating/underwriting handoffs, conversion mappings, and BI-ready data outputs; Guidewire was an implementation example, not the claim boundary. | [Outcomes] integration, data-conversion, and analytics handoff maps defined across insurance core systems and downstream platforms; policy, claims, billing, rating, and underwriting workflow maps for insurance core modernization; rules-based policy administration configuration templates and interface handoffs defined for product, rate, or regulatory change | [Evidence] [Ernst & Young] Contributed to the sale and rollout of specialized actuarial/insurance software, expanding adoption of advanced risk solutions for leading insurers.; [Ernst & Young] Delivered Guidewire core-system implementations for insurance carriers, automating claims processing and modernizing policy administration to retire legacy platforms and accelerate product delivery.",
       "query_text": "How did Ernst & Young decompose legacy policy and claims systems into configurable insurance rule templates?"
     },
@@ -546,7 +686,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:d2f282bf6def9a9a",
+      "target_record_id": "engagement_episode:58d5bf4ccd46d96e",
       "ground_truth_summary": "[Claim] Led regulatory analytics modernization for global banks by linking predictive risk analytics, audit controls, and lineage-backed regulatory workflows. | [Outcomes] audit-control workflows automated with lineage-backed reconciliation controls; predictive risk analytics use cases implemented across audit and regulatory workflows; regulatory analytics data domains mapped through lineage, control ownership, and audit traceability | [Evidence] [EY] Defined documentation standards and centralized data catalogs that expedited audits by 20%.; [Ernst & Young] Architected three-lines-of-defense risk-governance operating models aligning first-line operations, second-line risk and compliance, and third-line audit across global financial institutions.; [Ernst & Young] Implemented BCBS 239-aligned risk-data aggregation with centralized lineage, cataloging, and metadata standards enabling consistent, auditable risk metrics across business units.",
       "query_text": "How did Ernst & Young link predictive risk analytics with audit controls and data lineage for global banks?"
     },
@@ -560,8 +700,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:e4e592d5174b449d",
-      "ground_truth_summary": "[Claim] Engineered DevSecOps release resilience frameworks, establishing automated security scanning and deployment blueprints across regulated hybrid-cloud workloads | [Outcomes] 100% automated CI/CD security release-gate scanning across regulated banking pipelines (sustaining 99.9% production uptime); 14 repeatable Terraform and OpenShift DevSecOps deployment blueprints across regulated workloads (accelerating release cycles by 60%) | [Evidence] [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Unified disparate infrastructures under Confluent-based pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
+      "target_record_id": "engagement_episode:0b89bbaf0cbb42fe",
+      "ground_truth_summary": "[Claim] Engineered DevSecOps release resilience frameworks, establishing automated security scanning and deployment blueprints across regulated hybrid-cloud workloads | [Outcomes] 100% automated CI/CD security release-gate scanning across regulated banking pipelines (sustaining 99.9% production uptime) | [Evidence] [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Unified disparate infrastructures under Confluent-based pipelines, enabling real-time risk scoring and reducing downtime by 25%.",
       "query_text": "How did IBM engineer DevSecOps release resilience with automated security scanning and deployment blueprints?"
     },
     {
@@ -574,8 +714,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "skill_evidence_cluster:0000d65439dfae59",
-      "ground_truth_summary": "[Claim] Cloud-native architectures and platform engineering for regulated financial services clients. | [Evidence] [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution.",
+      "target_record_id": "skill_evidence_cluster:e322f8c2a20b7107",
+      "ground_truth_summary": "[Claim] Cloud-native architectures and platform engineering for regulated financial services clients. | [Outcomes] cloud data/runtime integration patterns across Databricks, vector services, and API gateways; high-availability distributed service patterns for enterprise AI platforms | [Evidence] [Unify Consulting] Architected cloud-native microservices across AWS and Databricks Lakehouse, integrating enterprise data pipelines, vector services, API gateways, identity controls, and highly available execution layers.; [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution.",
       "query_text": "What cloud-native platform engineering capabilities served regulated financial services clients at Unify?"
     },
     {
@@ -588,7 +728,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:87be72b11cb02ad5",
+      "target_record_id": "engagement_episode:345aef7d33756e6a",
       "ground_truth_summary": "[Claim] Translated analytics and ML-enabled decision support into executive decision workflows for regulated banking and insurance clients | [Outcomes] CCAR and derivative stress-test cycles compressed from weeks to hours across containerized HPC risk workflows; 100% audit-traceable CCAR and Basel III risk-scenario lineage unified across 3 banking business units | [Evidence] [IBM] Re-architected monolithic risk analytics with containerized microservices and HPC, trimming calculation or stress-testing cycles by 40% and enabling real-time stress testing.; [IBM] Unified data latency governance processes across three business units, enabling standardized risk metrics and more consistent CCAR compliance.",
       "query_text": "How were analytics and ML decision workflows turned into executive banking processes specifically at IBM rather than Slalom or Unify?"
     },
@@ -602,7 +742,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:1d0e46de892444fd",
+      "target_record_id": "engagement_episode:b6819d2c1db77459",
       "ground_truth_summary": "[Claim] Led AWS Partner pre-sales solution engineering, executive architecture workshops, and commercial pilot validation across global financial-services pursuits | [Outcomes] technical discovery-to-architecture handoffs directed across a 20-member distributed global team spanning EMEA, APAC, and North America; C-suite architecture and ROI alignments driving $10M in net-new revenue | [Evidence] [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.; [IBM] Designed analytics in Salesforce to prioritize high-potential deals, generating $10M in new annual recurring revenue and refining GTM strategies.",
       "query_text": "What commercial pilot validation and executive architecture workshops did IBM run with AWS partners?"
     },
@@ -616,8 +756,8 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "multi_hop",
       "answerable": true,
-      "target_record_id": "engagement_episode:2e7bf9e5e75251f2",
-      "ground_truth_summary": "[Claim] Framed AWS public-cloud adoption against private/on-prem alternatives for regulated insurance workloads. | [Outcomes] 8 five-year CapEx-to-OpEx public-versus-private cloud economics models projecting 42% five-year infrastructure cost reduction; 26 legacy policy, billing, claims, and rating workloads classified by cloud fit, sensitivity, and migration priority; 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "engagement_episode:60cac9d9f340db53",
+      "ground_truth_summary": "[Claim] Framed AWS public-cloud adoption against private/on-prem alternatives for regulated insurance workloads. | [Outcomes] 9 core insurance workloads and 11 legacy Oracle/SQL Server databases (14TB) replatformed onto AWS architecture | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "How was public AWS infrastructure positioned against private on-premise hosting for regulated insurance carriers?"
     },
     {
@@ -630,8 +770,8 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:30ecf9e00bcfdf93",
-      "ground_truth_summary": "[Claim] Architected NLP and ML decision-support pipelines translating unstructured regulatory and risk signals into actionable compliance workflows for banking and insurance institutions | [Outcomes] 250K+ daily unstructured regulatory and trade-surveillance signals triaged into human-reviewable compliance action queues (~22% decision capacity lift); explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%) | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Re-architected monolithic risk analytics with containerized microservices and HPC, trimming calculation or stress-testing cycles by 40% and enabling real-time stress testing.; [IBM] Unified data latency governance processes across three business units, enabling standardized risk metrics and more consistent CCAR compliance.",
+      "target_record_id": "engagement_episode:7cbdbd4f3ada5636",
+      "ground_truth_summary": "[Claim] Architected NLP and ML decision-support pipelines translating unstructured regulatory and risk signals into actionable compliance workflows for banking and insurance institutions | [Outcomes] explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%) | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Re-architected monolithic risk analytics with containerized microservices and HPC, trimming calculation or stress-testing cycles by 40% and enabling real-time stress testing.; [IBM] Unified data latency governance processes across three business units, enabling standardized risk metrics and more consistent CCAR compliance.",
       "query_text": "What natural language pipelines converted unstructured regulatory documents into compliance action queues at IBM?"
     },
     {
@@ -644,8 +784,8 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:3517d77d6023c899",
-      "ground_truth_summary": "[Claim] Built safety operating-model framing around AWS shared responsibility and insurer-owned controls. | [Outcomes] 3 multi-tenant AWS Shared Responsibility RACI matrices covering 95+ cloud security controls; 16 cloud safety operating-model runbooks and guardrails for IAM identity, KMS encryption, logging, backup, and incident response; 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and NYDFS cybersecurity requirements | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "engagement_episode:fdd84f11beea742a",
+      "ground_truth_summary": "[Claim] Built safety operating-model framing around AWS shared responsibility and insurer-owned controls. | [Outcomes] 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and NYDFS cybersecurity requirements | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "How were AWS shared-responsibility safety boundaries structured with insurer-owned controls?"
     },
     {
@@ -658,7 +798,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "multi_hop",
       "answerable": true,
-      "target_record_id": "engagement_episode:dd8ce4c392081737",
+      "target_record_id": "engagement_episode:7583e11adfcf7654",
       "ground_truth_summary": "[Claim] Co-architected joint hyperscaler reference solutions and cloud-native AI deployment blueprints with strategic platform partners | [Outcomes] joint cloud and AI vendor solution roadmaps and GSI partner enablement motions; executive pre-sales architecture advisory translating AI/data/cloud roadmaps into measurable ROI | [Evidence] [Multiple] Forged relationships with cloud and AI vendors, combining market influence with solution roadmaps and joint go-to-market strategies to accelerate enterprise adoption of advanced analytics and platform services.; [Multiple] Translated complex AI, data, and cloud architecture into executive value propositions and measurable ROI for senior stakeholders.; [Unify Consulting] Built a global AI channel program from inception, co-developing analytics frameworks with strategic partners, bundling consulting packages with LLM-driven compliance analysis, and using co-marketing campaigns to generate $3M in partner-derived revenue.",
       "query_text": "What joint cloud-native AI reference blueprints were co-architected with hyperscaler alliances at Unify?"
     },
@@ -672,7 +812,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:4b1a128fae827393",
+      "target_record_id": "engagement_episode:8fbdf1dd08628564",
       "ground_truth_summary": "[Claim] Architected and led production agentic AI client delivery and A2A multi-agent orchestration across enterprise transformations, advancing a $3.5M modernization program, SCADA grid-restoration intelligence, and customer outage self-service targeting 20% call-center deflection | [Outcomes] production agentic AI client engagements and multi-million-dollar utility modernization charters delivered with zero red escalations; typed agent-to-agent (A2A) orchestration contracts powering SCADA grid-restoration intelligence and customer outage self-service call-center deflection; client delivery cycle time compressed through repeatable agentic patterns and feature-velocity benchmarks with zero red escalations | [Evidence] [Slalom] Architected and delivered enterprise multi-agent runtime and typed Agent-to-Agent (A2A) orchestration protocols (LangGraph, AWS Bedrock/AgentCore) across utility AI charters, advancing a $3.5M multi-agent modernization program, SCADA/Maximo grid-restoration intelligence, and customer outage self-service targeting 20% call-center deflection.",
       "query_text": "How did Slalom deliver production agent-to-agent multi-agent orchestration across client modernization engagements?"
     },
@@ -686,7 +826,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "shorthand",
       "answerable": true,
-      "target_record_id": "engagement_episode:521209f2517c7547",
+      "target_record_id": "engagement_episode:3b6a2cee65127563",
       "ground_truth_summary": "[Claim] Built and scaled AI partner co-sell channel motions, joint solution blueprints, and field enablement assets across cloud alliances | [Outcomes] joint partner co-sell motions packaged around reusable AI platform services; reusable partner enablement playbooks and solution accelerators for enterprise commercialization; $3M in partner-derived revenue from global AI channel program and strategic partner analytics frameworks | [Evidence] [IBM / Unify Consulting] Established strategic alliances with leading data providers, combining co-sell arrangements and subscription-based offerings to drive new financial-services revenue streams.; [Multiple] Forged relationships with cloud and AI vendors, combining market influence with solution roadmaps and joint go-to-market strategies to accelerate enterprise adoption of advanced analytics and platform services.; [Unify Consulting] Built a global AI channel program from inception, co-developing analytics frameworks with strategic partners, bundling consulting packages with LLM-driven compliance analysis, and using co-marketing campaigns to generate $3M in partner-derived revenue.",
       "query_text": "Unify AI partner co-sell channel motions joint blueprints field enablement"
     },
@@ -700,7 +840,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:08fb5523e8c3814e",
+      "target_record_id": "metric_outcome_story:cbb709d1ef50df54",
       "ground_truth_summary": "[Claim] Compressed commercial underwriting turnaround by 52% through decoupled Guidewire workflows and real-time ingestion feeds on Multi-AZ AWS. | [Outcomes] 52% commercial underwriting turnaround compression across Multi-AZ AWS architectures | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "How did decoupled Guidewire workflows and real-time Multi-AZ AWS ingestion accelerate commercial underwriting turnaround at InsurTech?"
     },
@@ -714,8 +854,8 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "engagement_episode:6fc0c1c4c43a2d13",
-      "ground_truth_summary": "[Claim] Built decision-support data models and BI views that connected modernization programs to executive operating decisions | [Outcomes] executive FinOps and portfolio BI views tracking 8 multi-year banking cloud transformation programs (driving 28% infrastructure cost optimization); traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
+      "target_record_id": "engagement_episode:91d3923348221396",
+      "ground_truth_summary": "[Claim] Built decision-support data models and BI views that connected modernization programs to executive operating decisions | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
       "query_text": "How did IBM link cloud modernization delivery data models to executive BI operating decisions?"
     },
     {
@@ -728,8 +868,8 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "multi_hop",
       "answerable": true,
-      "target_record_id": "engagement_episode:7c4e8a74456cede6",
-      "ground_truth_summary": "[Claim] Worked through insurer/regulatory adoption concerns around cloud controls, data security, and standards readiness. | [Outcomes] 3 state Department of Insurance (NY, NJ, PA) and external audit cloud-readiness briefings completed; 12 NAIC and NYDFS 23 NYCRR 500 cloud security standards and regulator-readiness evidence packages; 28 carrier CISO, internal audit, and regulator cloud-adoption objections resolved with control evidence | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "engagement_episode:60bc2d4248d450e0",
+      "ground_truth_summary": "[Claim] Worked through insurer/regulatory adoption concerns around cloud controls, data security, and standards readiness. | [Outcomes] 3 state Department of Insurance (NY, NJ, PA) and external audit cloud-readiness briefings completed; 28 carrier CISO, internal audit, and regulator cloud-adoption objections resolved with control evidence | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "How were insurance regulator concerns around cloud controls and data security resolved during carrier adoption?"
     },
     {
@@ -742,8 +882,8 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "shorthand",
       "answerable": true,
-      "target_record_id": "engagement_episode:7dd0b69b0508bcf5",
-      "ground_truth_summary": "[Claim] Directed AWS Partner offering and accelerator management, packaging reusable cloud migration blueprints and streaming analytics ecosystems across regulated banking and insurance institutions | [Outcomes] 7 reusable cloud, Confluent Kafka, and AI solution accelerators deployed across 10+ global financial institutions (driving 24% renewal lift); 12 standardized client-facing modernization playbooks compressing enterprise mobilization from 10 weeks to 3 weeks; BCBS 239-aligned AWS partner solution blueprints and reusable migration accelerators sustaining 99.9% production uptime across regulated banking and insurance accounts | [Evidence] [IBM] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20%.; [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
+      "target_record_id": "engagement_episode:fa66e296be4d22bc",
+      "ground_truth_summary": "[Claim] Directed AWS Partner offering and accelerator management, packaging reusable cloud migration blueprints and streaming analytics ecosystems across regulated banking and insurance institutions | [Outcomes] BCBS 239-aligned AWS partner solution blueprints and reusable migration accelerators sustaining 99.9% production uptime across regulated banking and insurance accounts; near-real-time AWS streaming analytics and partner data-provider co-sell ecosystems across 3 regulated banking business units | [Evidence] [IBM] Held executive responsibility for expanding AI and cloud-focused revenue streams within the IBM-AWS alliance for financial services and designed AI-driven sales frameworks that boosted joint revenue by 20%.; [IBM] Launched AWS streaming microservices / streaming analytics ecosystems to validate market data in near real time and increase decision capacity by about 25%.; [IBM] Oversaw strategic sales engagements for top-tier financial institutions across EMEA, APAC, and North America, guiding a 20-member distributed sales team and securing multimillion-dollar transactions.",
       "query_text": "IBM AWS partner offering reusable cloud migration blueprints streaming analytics"
     },
     {
@@ -756,7 +896,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "exact_identifier",
       "answerable": true,
-      "target_record_id": "engagement_episode:7ef069ad5782fce7",
+      "target_record_id": "engagement_episode:325cad61d34173a4",
       "ground_truth_summary": "[Claim] Implemented SOC 2-aligned AWS controls for regulated insurers adopting analytics and ML. | [Outcomes] 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and NYDFS cybersecurity requirements; 100% immutable CloudTrail, AWS Config, and VPC Flow Log audit coverage across regulated carrier workloads; field-level KMS encryption and PII tokenization controls protecting 2.8M+ policyholder records | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "SOC 2 aligned AWS security controls for regulated insurers adopting analytics and ML"
     },
@@ -770,8 +910,8 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "multi_hop",
       "answerable": true,
-      "target_record_id": "engagement_episode:8dc1632def5dddcc",
-      "ground_truth_summary": "[Claim] Connected AWS modernization to policy administration, Guidewire-adjacent workflows, and core insurance data models. | [Outcomes] 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS microservices; 48 canonical P&C data entities mapped across policy, billing, claims, underwriting, and actuarial loss triangles into Amazon Redshift | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "target_record_id": "engagement_episode:e81a4da720986825",
+      "ground_truth_summary": "[Claim] Connected AWS modernization to policy administration, Guidewire-adjacent workflows, and core insurance data models. | [Outcomes] 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS microservices | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "How did AWS modernization connect with Guidewire policy administration and core insurance data models?"
     },
     {
@@ -784,7 +924,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:e6e5daaca97485ef",
+      "target_record_id": "engagement_episode:ba63c12a08a64d64",
       "ground_truth_summary": "[Claim] Architected ERM operating models and BCBS 239-aligned risk-data aggregation by defining three-lines-of-defense accountability, metadata standards, and auditable risk metrics. | [Outcomes] BCBS 239 risk-data domains with lineage, metadata, and aggregation controls; risk metric definitions standardized across business units, control owners, and reporting stakeholders; control-owner handoffs defined across first, second, and third lines of defense | [Evidence] [EY / IBM] Directed large-scale regulatory IT transformations and legacy-modernization programs for major financial institutions across risk, compliance, data, cloud, and architecture domains.; [EY] Facilitated post-M&A risk-model consolidation for a $1B asset portfolio, ensuring cohesive compliance controls and unified governance.",
       "query_text": "How did Ernst & Young structure three-lines-of-defense ERM accountability and BCBS 239 risk-data aggregation?"
     },
@@ -804,17 +944,17 @@
     },
     {
       "query_id": "q_t3_17",
-      "topic_id": "topic_t3_17_ibm_finops_trap",
-      "topic_family": "topic_t3_17_ibm_finops_trap",
+      "topic_id": "topic_t3_17_ey_ma_risk_consolidation_trap",
+      "topic_family": "topic_t3_17_ey_ma_risk_consolidation_trap",
       "partition": "final_holdout",
       "surface": "resume_graph_engine",
       "target_section": "executive_summary",
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:08b8038623ae3aea",
-      "ground_truth_summary": "[Claim] Executive FinOps and BI views connected budget, cost assumptions, and delivery status across 8 banking transformation programs, driving 28% cloud spend optimization. | [Outcomes] executive FinOps and portfolio BI views tracking 8 multi-year banking cloud transformation programs (driving 28% infrastructure cost optimization) | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
-      "query_text": "How did IBM FinOps executive views connect cloud budget assumptions with banking transformation delivery status?"
+      "target_record_id": "metric_outcome_story:78c43a65839529c6",
+      "ground_truth_summary": "[Claim] Governed M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio. | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
+      "query_text": "How did post-merger technology integration and risk-model consolidation unify compliance governance across a regulated financial portfolio?"
     },
     {
       "query_id": "q_t3_18",
@@ -826,8 +966,8 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "multi_hop",
       "answerable": true,
-      "target_record_id": "engagement_episode:9e961f5af21f742f",
-      "ground_truth_summary": "[Claim] Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows | [Outcomes] 35% reduction in regulatory findings across banking AI rollouts; 40% faster regulatory compliance submissions via LLM document intelligence | [Evidence] [Unify Consulting] Deployed LLM-based document intelligence to automate compliance reviews and accelerate regulatory submissions by 40%.; [Unify Consulting] Established executive AI governance councils and model-explainability/data-security standards to reinforce stakeholder trust and compliance in automated financial decisions.; [Unify Consulting] Steered enterprise AI rollout for a major banking client, establishing data usage controls and compliance checkpoints that lowered regulatory findings by 35% in the first year.",
+      "target_record_id": "engagement_episode:a957a7264b101a8d",
+      "ground_truth_summary": "[Claim] Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows | [Outcomes] 35% reduction in regulatory findings across banking AI rollouts; 40% faster regulatory compliance submissions via LLM document intelligence | [Evidence] [Unify Consulting] Architected GraphRAG / retrieval-augmented agentic systems and applies them to insurance use cases - underwriting copilots, claims triage, and policy/coverage Q&A - grounding LLM outputs in governed, auditable enterprise knowledge.; [Unify Consulting] Deployed LLM-based document intelligence to automate compliance reviews and accelerate regulatory submissions by 40%.; [Unify Consulting] Established executive AI governance councils and model-explainability/data-security standards to reinforce stakeholder trust and compliance in automated financial decisions.",
       "query_text": "How did Unify establish regulated financial-services AI governance, model-risk controls, and automated compliance checks?"
     },
     {
@@ -840,7 +980,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "multi_hop",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:04dee00e94068d8e",
+      "target_record_id": "metric_outcome_story:3b2c5aaff019539b",
       "ground_truth_summary": "[Claim] InsurTech graph evidence supports 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS modernization architecture. | [Outcomes] 18 Guidewire PolicyCenter, ClaimCenter, and BillingCenter workflows mapped and decoupled into AWS microservices | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
       "query_text": "How were PolicyCenter, ClaimCenter, and BillingCenter workflows decoupled during InsurTech carrier modernization?"
     },
@@ -854,7 +994,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "shorthand",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:0780947d8bb8347d",
+      "target_record_id": "metric_outcome_story:84e68004516c980f",
       "ground_truth_summary": "[Claim] Graph evidence supports production-readiness gates across the AI solution lifecycle. | [Outcomes] production-readiness gates across the AI solution lifecycle | [Evidence] [Unify Consulting] Standardized AI lifecycle practices across intake, validation, execution, monitoring, and remediation, reducing lab-to-production cycle time from six months to three weeks while preserving auditability and runtime stability.",
       "query_text": "Unify production-readiness quality gates across the AI solution lifecycle"
     },
@@ -887,6 +1027,20 @@
       "query_text": "How did the candidate manage a large-scale retail e-commerce Kubernetes platform at Walmart?"
     },
     {
+      "query_id": "q_neg_06",
+      "topic_id": "topic_neg_06_servicenow_hrsd_telco",
+      "topic_family": "topic_neg_06_servicenow_hrsd_telco",
+      "partition": "dev",
+      "surface": "apps_research",
+      "target_section": "abstention_probe",
+      "tier": "tier4_near_domain_unanswerable",
+      "phrasing_type": "negative_probe",
+      "answerable": false,
+      "target_record_id": null,
+      "ground_truth_summary": "",
+      "query_text": "How did the candidate roll out global ServiceNow HRSD employee workflows for a European telecom operator?"
+    },
+    {
       "query_id": "q_neg_03",
       "topic_id": "topic_neg_03_hipaa_epic_ehr",
       "topic_family": "topic_neg_03_hipaa_epic_ehr",
@@ -899,6 +1053,20 @@
       "target_record_id": null,
       "ground_truth_summary": "",
       "query_text": "What HIPAA clinical Epic EHR data migration did the candidate direct for a hospital network?"
+    },
+    {
+      "query_id": "q_neg_07",
+      "topic_id": "topic_neg_07_snowflake_gaming_ads",
+      "topic_family": "topic_neg_07_snowflake_gaming_ads",
+      "partition": "calibration",
+      "surface": "outreach_engine",
+      "target_section": "abstention_probe",
+      "tier": "tier4_near_domain_unanswerable",
+      "phrasing_type": "negative_probe",
+      "answerable": false,
+      "target_record_id": null,
+      "ground_truth_summary": "",
+      "query_text": "Which real-time ad-bidding Snowflake lakehouse did the candidate build for a mobile gaming publisher?"
     },
     {
       "query_id": "q_neg_04",

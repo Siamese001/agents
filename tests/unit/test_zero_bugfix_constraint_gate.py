@@ -59,7 +59,7 @@ class TestZeroBugfixConstraintGate(unittest.TestCase):
             self.assertEqual(res["status"], "FAIL")
             joined = "\n".join(res["issues"])
             self.assertIn("INV-BUDGET-FILE-LINES must remain 0", joined)
-            self.assertIn("INV-WAVE-PLAN-MAX-WORDS must remain 0", joined)
+            self.assertIn("INV-WAVE-PLAN-MAX-WORDS must match core-governance global threshold (4000)", joined)
             self.assertIn("INV-ZERO-BUGFIX-BLAST-RADIUS-CAP must remain 0", joined)
             self.assertIn("Zero Blast-Radius Ceiling", joined)
             self.assertIn("BUG_DEFERRED", joined)

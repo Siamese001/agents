@@ -1,4 +1,4 @@
-"""Deterministic X2 gates for headline runtime slice (SVP Engineering | X | Y | Z)."""
+"""Deterministic X2 gates for headline runtime slice (Value-Prop Lead | X | Y | Z)."""
 from __future__ import annotations
 
 import json
@@ -21,6 +21,8 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     APPROVED_HEADLINE_SENIORITY_PREFIXES,
     HEADLINE_EXECUTIVE_ABSTRACTION_RE,
+    INFLATED_HEADLINE_JOB_TITLE_RE,
+    validate_headline_value_prop_segment1,
 )
 from apps_rg.runtime.sections.section_product_shape_ssot import (
     HEADLINE_WORD_MAX,
@@ -843,23 +845,13 @@ def validate_raw_headline_claim_ledger(parsed: dict[str, Any] | None) -> tuple[b
 
 
 def has_valid_headline_prefix(headline_line: str) -> bool:
-    """Check if headline starts with an approved executive seniority prefix."""
+    """Check if Segment 1 is a valid capability-first executive value proposition (zero inflated job titles)."""
     h = (headline_line or "").strip()
-    if h.startswith("Senior Vice President | "):
+    if " | " not in h:
         return False
-    return any(
-        h.startswith(f"{p} | ")
-        for p in APPROVED_HEADLINE_SENIORITY_PREFIXES
-    ) or (
-        (
-            h.startswith("SVP ")
-            or any(
-                h.startswith(f"{p} ")
-                for p in ("Executive Director", "Managing Director", "Partner")
-            )
-        )
-        and " | " in h
-    )
+    seg0 = h.split(" | ", 1)[0].strip()
+    ok, _ = validate_headline_value_prop_segment1(seg0)
+    return ok
 
 
 def headline_runtime_self_check_truth(
@@ -1019,45 +1011,33 @@ def run_headline_x2_gates(
 
     _sep = " | "
     pipe_ok = False
+    four_segments_present = False
     pipe_reason = None
-    _ALLOWED_HEADLINE_PREFIXES = (
-        "SVP Engineering",
-        "SVP Agentic Transformation",
-        "SVP Transformation",
-        "SVP Technology Strategy",
-        "SVP Enterprise AI",
-        "SVP Agentic AI Platforms",
-        "Senior Vice President",
-        "Partner",
-        "Executive Director",
-        "Managing Director",
-    )
     if h.count(_sep) != 3:
         pipe_reason = f'must have exactly three {_sep!r} separators (four segments)'
     else:
         parts = [p.strip() for p in h.split(_sep)]
         if len(parts) != 4 or not all(parts):
             pipe_reason = "four non-empty segments required when splitting on ' | '"
-        elif not (
-            parts[0] in _ALLOWED_HEADLINE_PREFIXES
-            or (parts[0].startswith("SVP ") and len(parts[0].split()) in (2, 3, 4))
-            or (parts[0].startswith(("Senior Vice President", "Executive Director", "Managing Director", "Partner")) and len(parts[0].split()) <= 4)
-        ):
-            pipe_reason = f'first segment must be an approved executive title prefix (got {parts[0]!r})'
         else:
-            pipe_ok = True
+            four_segments_present = True
+            seg0_ok, seg0_reason = validate_headline_value_prop_segment1(parts[0])
+            if not seg0_ok:
+                pipe_reason = seg0_reason or f'first segment must express executive value proposition (got {parts[0]!r})'
+            else:
+                pipe_ok = True
     add(
         "x2_headline_pipe_four_segments",
         pipe_ok,
         pipe_reason or "ok",
-        "SVP Engineering | X | Y | Z (or approved SVP title prefix)",
+        "Value-Proposition Segment 1 | X | Y | Z (4 capability segments, zero inflated job titles)",
         None if pipe_ok else pipe_reason,
     )
 
     seg_issues: list[str] = []
-    if pipe_ok:
+    if four_segments_present:
         parts = [p.strip() for p in h.split(_sep)]
-        for si in (1, 2, 3):
+        for si in (0, 1, 2, 3):
             seg = parts[si]
             wc_seg = len(seg.split())
             if wc_seg < 2 or wc_seg > 5:
@@ -1066,19 +1046,19 @@ def run_headline_x2_gates(
                 seg_issues.append(f"seg{si + 1}_comma_heavy")
             if _SEGMENT_BANNED_FILLERS_RE.search(seg):
                 seg_issues.append(f"seg{si + 1}_banned_filler")
-        uniq_low = [parts[i].lower() for i in (1, 2, 3)]
-        if len(set(uniq_low)) < 3:
+        uniq_low = [parts[i].lower() for i in (0, 1, 2, 3)]
+        if len(set(uniq_low)) < 4:
             seg_issues.append("duplicate_segment_theme")
         seg_issues.extend(headline_segment_theme_overlap_issues(parts[1:4]))
     add(
         "x2_headline_segments_quality",
         not seg_issues,
         seg_issues or "ok",
-        "segments 2–4: 2–5 words, low comma load, no duplicate/overlapping themes, no banned fillers",
+        "segments 1–4: 2–5 words, low comma load, no duplicate/overlapping themes, no banned fillers",
         None if not seg_issues else "Segment quality gate failed.",
     )
 
-    if pipe_ok:
+    if four_segments_present:
         display_policy = headline_executive_abstraction_report(h)
         standalone_vendor_segments = display_policy["standalone_vendor_architecture_segments"]
         missing_abstraction_segments = display_policy["segments_missing_executive_abstraction"]
@@ -1162,7 +1142,7 @@ def run_headline_x2_gates(
         "x2_headline_word_count_10_to_13",
         wc_ok,
         wc,
-        "10..13",
+        f"{HEADLINE_WORD_MIN}..{HEADLINE_WORD_MAX}",
         None if wc_ok else "Word count out of range (count words with pipes as spaces).",
     )
 
@@ -1214,7 +1194,11 @@ def run_headline_x2_gates(
                     tok = re.sub(r"^[^\w]+|[^\w]+$", "", part)
                     if len(tok) >= 3:
                         name_tokens.add(tok.lower())
-    leaked = sorted(t for t in name_tokens if t and t in hl)
+    leaked = sorted(
+        t
+        for t in name_tokens
+        if t and re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", hl)
+    )
     add(
         "x2_headline_no_candidate_name_tokens",
         len(leaked) == 0,
@@ -1285,7 +1269,7 @@ def run_headline_x2_gates(
 
     seg_decomp_ok = True
     seg_decomp_obs: Any = "n/a"
-    if pipe_ok:
+    if four_segments_present:
         parts_xyz = [p.strip() for p in h.split(_sep)][1:4]
         expected_seg = {p.lower() for p in parts_xyz}
         if len(ledger_rows) < 3:
@@ -1551,11 +1535,18 @@ def run_headline_x2_gates(
     )
 
     infl_ok, infl_reason = check_target_title_inflation(h, target_company, target_title or None)
+    seg0_for_infl = h.split(" | ", 1)[0].strip() if " | " in h else h
+    if infl_ok and INFLATED_HEADLINE_JOB_TITLE_RE.search(seg0_for_infl):
+        infl_ok = False
+        infl_reason = (
+            f"Unverified/inflated corporate job title prefix in Segment 1 ({seg0_for_infl!r}); "
+            "lead with executive capability/value proposition instead."
+        )
     add(
         "x2_headline_no_title_inflation",
         infl_ok,
         infl_reason or "ok",
-        "no SVP at target framing",
+        "no unverified job-title inflation in headline",
         infl_reason,
     )
 

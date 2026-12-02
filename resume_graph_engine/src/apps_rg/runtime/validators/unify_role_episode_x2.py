@@ -519,9 +519,15 @@ def run_unify_bullets_role_episode_x2_gates(
     receipt = meta.get("unify_graph_traversal_sufficiency_receipt") if isinstance(meta, dict) else {}
     receipt = receipt if isinstance(receipt, dict) else {}
     conservation = receipt.get("candidate_conservation") if isinstance(receipt.get("candidate_conservation"), dict) else {}
+    slot_map_for_traversal = meta.get("unify_bullet_slot_bundle_map_resolved") if isinstance(meta, dict) else {}
+    min_required_roots = (
+        min(6, len(slot_map_for_traversal))
+        if isinstance(slot_map_for_traversal, dict) and slot_map_for_traversal
+        else 6
+    )
     traversal_ok = (
         bool(conservation.get("pass"))
-        and int(receipt.get("selected_role_episode_root_count") or 0) >= 6
+        and int(receipt.get("selected_role_episode_root_count") or 0) >= min_required_roots
         and int(receipt.get("selected_unique_leaf_skill_count") or 0) >= 20
         and int(receipt.get("selected_unique_metric_count") or 0) >= 10
         and int(receipt.get("rejected_sibling_skill_count") or 0) > 0

@@ -2,7 +2,7 @@
 
 - **STATUS**: PASS
 - **PLAN_ID**: graph-skills-sqlite-c03-w1
-- **SQLITE_DB_PATH**: [augmented_skills_graph.sqlite](/Users/amitayer/Git/agents/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite)
+- **SQLITE_DB_PATH**: [augmented_skills_graph.sqlite](<REPO_ROOT>/.worktrees/feat_ibm_insurance_graph_skills/resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite)
 - **GRAPH_VERSION**: master_skills_arsenal_graph_v1
 - **MATERIALIZER_CODE_VERSION**: `c03_sqlite_materializer.v20260718.lossless_types_signatures_full_digest`
 - **GRAPH_HASH**: `35d82c87805ceb29…`

@@ -28,27 +28,17 @@ from apps_research.airlocks import _otel_spans
 from apps_research.cert import fec_producer as cert_fec_producer, maybe_invoke_exit_eval, register_producer, resolve_fec
 from apps_research.config import agent_spec_config, model_pins as research_pins, reasoning_toggles_config
 from apps_research.contracts.cross_app import base as cross_app_base
-from apps_research.engines import hop_research_assembly_engine, research_retrieval_engine
+from apps_research.engines import research_retrieval_engine
+from apps_research.engines.company_brief import contradiction_check
 from apps_research.engines.integration import chroma_research_store
-from apps_research.engines.judges import (
-    base as judge_base,
-    briefing_injection_judge,
-    cache_compatibility_judge,
-    citation_quality_judge,
-    claim_support_judge,
-    contradiction_resolution_judge,
-    coverage_depth_judge,
-    downstream_relevance_judge,
-    source_authority_judge,
-)
+from apps_research.engines.judges import coverage_depth_judge, v3_brief_judge
 from apps_research.integrations import (
     apps_rg_handoff,
-    c0_graph_adapter,
     evidence_lineage,
     execution_adapter,
     governed_app_runner,
     governed_research_run,
-    llm_client,
+    ide_cli_research_gateway,
     research_c0_adapter,
     research_capability_registry,
     research_exit_fec_producer,
@@ -57,7 +47,7 @@ from apps_research.integrations import (
     spine_handoff,
 )
 from apps_research.orchestration import hop_pipeline
-from apps_research.outputs import enterprise_research_renderer, envelope_emitter
+from apps_research.outputs import envelope_emitter
 from apps_research.prompt_assembly import consumer_briefs, research_pa_compiler
 from apps_research.services import repo_signal_service
 from apps_research.spine import base_spine_adapter, research_spine_adapter
@@ -79,7 +69,7 @@ from infrastructure.reasoning import (
     precision_adaptive_optimizer,
     unified_query_router,
 )
-from infrastructure.sdks_mcps import client_wrappers, gemini_client, wire_cassette
+from infrastructure.sdks_mcps import client_wrappers, wire_cassette
 from infrastructure.types import precision_contracts, research_handoff_contracts
 from infrastructure.utils import (
     adg_drift,
@@ -558,15 +548,12 @@ def test_infrastructure_contracts_optimizers_coherence_and_security() -> None:
     assert precision_sec_types.PrecisionDataClassification is not None
     assert precision_sec_types.PrecisionAuditLog is not None
 
-    assert client_wrappers.OpenAIConfig is not None and client_wrappers.AnthropicConfig is not None
-    assert client_wrappers.VertexConfig is not None and client_wrappers.OpenAIClient is not None
-    assert client_wrappers.AnthropicClient is not None and client_wrappers.VertexClient is not None
-    assert callable(client_wrappers.create_anthropic_client)
-    assert callable(client_wrappers.create_anthropic_sync_client)
-    assert callable(client_wrappers.create_vertex_client)
-    assert callable(client_wrappers.create_gemini_model)
-    assert gemini_client.GeminiStreamChunk is not None and gemini_client.GeminiResponse is not None
-    assert gemini_client.GeminiClient is not None
+    assert callable(client_wrappers.create_antigravity_agent_config)
+    assert callable(client_wrappers.create_litert_agent_config)
+    assert callable(client_wrappers.create_local_openai_agent_config)
+    assert callable(client_wrappers.create_local_openai_client)
+    assert callable(client_wrappers.create_local_openai_sync_client)
+    assert callable(client_wrappers.load_agent_config_from_profile)
     assert wire_cassette.CassetteError is not None and wire_cassette.WireExchange is not None
     assert callable(wire_cassette.compute_request_signature)
     assert research_handoff_contracts.normalize_company_role_tokens("Acme Corp")[0] == "acme_corp"
@@ -592,23 +579,16 @@ def test_apps_research_and_tools_coverage_elevation() -> None:
     assert research_pins.AppsResearchModelPin is not None
     assert reasoning_toggles_config.ResearchReasoningToggles is not None
     assert cross_app_base.CrossAppEnvelope is not None
-    assert hop_research_assembly_engine.HopResearchAssemblyEngine is not None
+    assert callable(contradiction_check.run_dialectical_evidence_triad)
     assert chroma_research_store.ChromaCollectionProtocol is not None
     assert chroma_research_store.ChromaClientProtocol is not None
     assert chroma_research_store.ChromaResearchStore is not None
     assert research_retrieval_engine.SourceTrend is not None
     assert callable(research_retrieval_engine.create_retrieval_engine)
 
-    assert judge_base.JudgeEvidence is not None and judge_base.BaseResearchJudge is not None
-    assert callable(judge_base.map_judge_evidence_to_gate)
-    assert briefing_injection_judge.BriefingInjectionJudge is not None
-    assert cache_compatibility_judge.CacheCompatibilityJudge is not None
-    assert citation_quality_judge.CitationQualityJudge is not None
-    assert claim_support_judge.ClaimSupportJudge is not None
-    assert contradiction_resolution_judge.ContradictionResolutionJudge is not None
     assert coverage_depth_judge.CoverageDepthJudge is not None
-    assert downstream_relevance_judge.DownstreamRelevanceJudge is not None
-    assert source_authority_judge.SourceAuthorityJudge is not None
+    assert callable(v3_brief_judge.evaluate_research_brief_v3)
+    assert callable(v3_brief_judge.run_research_brief_preflight)
 
     assert apps_rg_handoff.AppsRgHandoffExitAuthorization is not None
     assert apps_rg_handoff.AppsRgTargetingArtifactBundle is not None
@@ -617,8 +597,6 @@ def test_apps_research_and_tools_coverage_elevation() -> None:
     assert callable(apps_rg_handoff.find_apps_rg_targeting_sidecar)
     assert callable(apps_rg_handoff.build_apps_rg_handoff_gate_mesh)
     assert callable(apps_rg_handoff.run_apps_rg_handoff_exit_authorization)
-    assert callable(c0_graph_adapter.build_research_graph_traverse_input)
-    assert c0_graph_adapter.ResearchGraphAdapter is not None
     assert evidence_lineage.ResearchEvidenceLineageItem is not None
     assert execution_adapter.GovernedRunRecord is not None
     assert execution_adapter.GovernedExecutionSeam is not None
@@ -630,7 +608,8 @@ def test_apps_research_and_tools_coverage_elevation() -> None:
     assert governed_research_run.ResearchPlanOutput is not None
     assert governed_research_run.L0RouteDecision is not None
     assert governed_research_run.GovernedResearchRun is not None
-    assert llm_client.OpenAIClient is not None and llm_client.OpenAIConfig is not None
+    assert callable(ide_cli_research_gateway.invoke_ide_cli_company_brief)
+    assert callable(ide_cli_research_gateway.invoke_ide_cli_judge)
     assert research_c0_adapter.ResearchDepthProfile is not None
     assert research_c0_adapter.C0EvidenceBundle is not None
     assert research_c0_adapter.C0GateFailed is not None
@@ -657,8 +636,6 @@ def test_apps_research_and_tools_coverage_elevation() -> None:
     assert callable(spine_handoff.run_research_via_spine)
     assert hop_pipeline.Checkpoint is not None and hop_pipeline.HopStageSpec is not None
     assert hop_pipeline.HopRegistry is not None and hop_pipeline.HopPipelineExecutor is not None
-    assert callable(enterprise_research_renderer.write_research_markdown)
-    assert callable(enterprise_research_renderer.write_manifest)
     assert callable(envelope_emitter.build_payload)
     assert callable(consumer_briefs.normalize_consumer_template_id)
     assert callable(consumer_briefs.consumer_brief_template_id)

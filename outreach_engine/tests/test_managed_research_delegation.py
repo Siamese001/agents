@@ -9,9 +9,9 @@ import pytest
 from apps_lic.integrations.apps_research_bridge import (
     AppsResearchBridge,
     EvidenceItem,
-    MockAppsResearchBridge,
     _resolve_canonical_targeting_brief,
 )
+from outreach_engine.tests.support.mock_apps_research_bridge import MockAppsResearchBridge
 from apps_lic.integrations.managed_research_delegation import (
     OutreachBriefingReady,
     RequestForOutreachBriefing,

@@ -45,6 +45,7 @@ def test_resolver_canonical_fixture_with_artifact_runs_root(tmp_path: Path, comp
         artifact_runs_root=runs_root,
         trace_id=f"trace-{company.lower()}-01",
         force_fresh=True,
+        allow_static_brief_opt_in=True,
     )
 
     assert res.resolution_source == "CANONICAL_FIXTURE"
@@ -82,6 +83,7 @@ def test_execute_managed_research_persists_valid_bundle(tmp_path: Path) -> None:
         job_title="Head of Enterprise AI",
         artifact_runs_root=runs_root,
         force_fresh=True,
+        allow_static_brief_opt_in=True,
     )
 
     outcome = execute_managed_research(req, bridge=bridge, consumer_artifact_dir=tmp_path / "consumer")
@@ -156,6 +158,7 @@ def test_shared_disk_cache_rejects_unverified_and_tampered_payloads(tmp_path: Pa
         target_role="CTO",
         auto_research=True,
         force_fresh=True,
+        allow_static_brief_opt_in=True,
     )
     assert res1.is_verified is True
 

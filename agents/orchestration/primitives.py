@@ -138,6 +138,9 @@ class WorkflowStep:
     is_product_stage: bool = False
     timeout: float | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    predicate: Callable[[Mapping[str, Any]], bool] | None = None
+    repair_handler: Callable[[Mapping[str, Any], SemanticRepair], Any] | None = None
+    replan_handler: Callable[[Mapping[str, Any], Replan], list[WorkflowStep]] | None = None
 
 
 from tools.unified_agent_architecture import AntigravityCancelledError, ToolContext

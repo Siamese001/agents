@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "created_at": "2026-10-05T08:52:00Z",
   "target_branch": "feat/resume-slalom-agentic-outcomes",
-  "worktree_path": "/Users/amitayer/Git/agents/.worktrees/slalom-agentic-outcomes",
+  "worktree_path": "<REPO_ROOT>/.worktrees/slalom-agentic-outcomes",
   "artifacts_count": 13,
   "artifacts": [
     {

@@ -214,11 +214,6 @@ def _research_bridge(*, artifact_runs_root: Path) -> Any:
             raise RuntimeError(
                 "MOCK_RESEARCH_VIOLATION: APPS_RG_MOCK_RESEARCH is strictly forbidden in production runtime."
             )
-        MockAppsResearchBridge = importlib.import_module("apps_rg.integrations.apps_research_bridge").MockAppsResearchBridge
-        return MockAppsResearchBridge(
-            confidence_score=0.88,
-            artifact_runs_root=output_root,
-        )
 
     AppsResearchBridge = importlib.import_module("apps_rg.integrations.apps_research_bridge").AppsResearchBridge
     return AppsResearchBridge(
@@ -2000,19 +1995,25 @@ def run_whole_run_with_route_governance(
 
     raw_request.setdefault("l1_plan", l1_plan)
     raw_request.setdefault("max_l1_l2_cycles", 2)
-    result = run_integrated_single_action_spine(
-        raw_request=raw_request,
-        app_name="apps_rg",
-        artifact_dir=art,
-        route_family=DRAFT_LEG_ROUTE_FAMILY,
-        cache_preflight_evidence=evidence,
-        front_continuation={
-            "validated_request": validated_request,
-            "plan_contract": l1_plan,
-            "route_contract": route,
-            "execution_route_id": DRAFT_LEG_ROUTE_FAMILY,
-        },
+    from apps_rg.runtime.env_bootstrap import temporary_env_override
+    from apps_rg.runtime.providers.wallclock_http_guard import (
+        start_post_research_section_deadline_env,
     )
+
+    with temporary_env_override(start_post_research_section_deadline_env()):
+        result = run_integrated_single_action_spine(
+            raw_request=raw_request,
+            app_name="apps_rg",
+            artifact_dir=art,
+            route_family=DRAFT_LEG_ROUTE_FAMILY,
+            cache_preflight_evidence=evidence,
+            front_continuation={
+                "validated_request": validated_request,
+                "plan_contract": l1_plan,
+                "route_contract": route,
+                "execution_route_id": DRAFT_LEG_ROUTE_FAMILY,
+            },
+        )
     # This app-local receipt observes the actual section artifacts after the
     # runner returns.  A missing C0-to-PA chain remains BLOCKED evidence; it is
     # never inferred from the L1 plan or used to alter the runner's outcome.

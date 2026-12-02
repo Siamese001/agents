@@ -51,8 +51,26 @@ def test_core_governance_bridges_preload_atomic_concurrency_in_clean_process() -
     assert proc.returncode == 0, proc.stderr or proc.stdout
 
 
+def test_judge_bridge_preloads_qrels_taxonomy_registry_independently() -> None:
+    code = (
+        "import sys; "
+        "from apps_eval.graders.judge._core_governance_bridge import get_studio_session_contract; "
+        "sc = get_studio_session_contract(); "
+        "assert 'qrels_taxonomy_registry' in sys.modules and hasattr(sc, 'build_judge_v3_6check_ui_state')"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=_REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        shell=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+
+
 def test_eval_flywheel_bridge_loads_from_eval_flywheel_plugin_not_core_governance() -> None:
-    """Verify apps_eval._core_governance_bridge resolves eval_flywheel_* from eval-flywheel/mcp."""
+    """Verify apps_eval._core_governance_bridge resolves eval_flywheel_* from loop-eval-flywheel/mcp (or legacy eval-flywheel/mcp)."""
     code = (
         "import sys; "
         "from pathlib import Path; "
@@ -60,8 +78,8 @@ def test_eval_flywheel_bridge_loads_from_eval_flywheel_plugin_not_core_governanc
         "pol = b.load_universal_flywheel_policy(); "
         "assert pol.get('shield_sla_seconds') == b.SHIELD_SLA_SECONDS; "
         "mods = ['eval_flywheel_lifecycle', 'eval_flywheel_longitudinal', 'eval_flywheel_store', "
-        "'eval_flywheel_harvester', 'eval_flywheel_shield_core']; "
-        "assert all(Path(sys.modules[m].__file__).parent.parent.name == 'eval-flywheel' for m in mods)"
+        "'eval_flywheel_harvester', 'eval_flywheel_shield_core', 'eval_flywheel_scorecard']; "
+        "assert all(Path(sys.modules[m].__file__).parent.parent.name in {'loop-eval-flywheel', 'eval-flywheel'} for m in mods)"
     )
     proc = subprocess.run(
         [sys.executable, "-c", code],

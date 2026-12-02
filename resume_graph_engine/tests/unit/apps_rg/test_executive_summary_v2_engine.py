@@ -168,9 +168,10 @@ def test_blind_judge_prompt_is_blind_to_x2_and_enforces_inanimate_datasheet_ban(
     )
     prompt = render_judge_prompt_from_packet(packet)
     assert "DETERMINISTIC_GATE_SUMMARY" not in prompt
-    assert "INANIMATE_SUBJECT_DATASHEET_BAN" in prompt
-    assert "Platform ownership covered" in prompt
-    assert "inanimate_subject_opener" in prompt
+    assert "deterministic_gate_summary" not in prompt
+    assert "PROFILE: resume_sections:executive_summary" in prompt
+    assert "COLD_READ_QUESTION:" in prompt
+    assert "BLIND_EVALUATION_PACKET:" in prompt
 
 
 def test_bounded_loop_skips_judge_on_x2_fail_and_forwards_decisive_judge_feedback(tmp_path: Path) -> None:
@@ -295,21 +296,7 @@ def test_bounded_loop_skips_judge_on_x2_fail_and_forwards_decisive_judge_feedbac
 def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import subprocess as _sp
-
-    local_chroma = REPO_ROOT / "resume_graph_engine" / "artifacts" / "apps_rg" / "cache" / "chromadb"
-    if not (local_chroma / "chroma.sqlite3").is_file():
-        proc = _sp.run(
-            ["git", "-C", str(REPO_ROOT), "rev-parse", "--git-common-dir"],
-            capture_output=True, text=True, check=False, shell=False, timeout=10,
-        )
-        if proc.returncode == 0 and proc.stdout.strip():
-            common_git = Path(proc.stdout.strip())
-            if not common_git.is_absolute():
-                common_git = (REPO_ROOT / common_git).resolve()
-            primary_chroma = common_git.parent / "resume_graph_engine" / "artifacts" / "apps_rg" / "cache" / "chromadb"
-            if (primary_chroma / "chroma.sqlite3").is_file():
-                local_chroma = primary_chroma
+    local_chroma = tmp_path / "chromadb"
     monkeypatch.setenv("CHROMA_PERSIST_DIR", str(local_chroma))
 
     contract = json.loads(LANE_CONTRACT_PATH.read_text(encoding="utf-8"))
@@ -513,11 +500,12 @@ def test_real_provider_result_and_run_llm_judges_keyword_contract(tmp_path: Path
         judge_mode="mocked",
     )
     assert len(rows) >= 2
-    assert "rubric" in pkt
+    assert pkt["rubric_ref"] == "config/governance/judge_rubrics_v3.json#resume_sections:executive_summary"
+    assert "section_rubric" in pkt
 
 
 def test_anti_chronology_employer_roll_call_and_unify_dependency_graph_mechanism() -> None:
-    from apps_rg.runtime.sections.unify_narrative_lane import _ensure_unify_narrative_mechanism
+    from apps_rg.runtime.sections.unify_narrative_lane import normalize_unify_narrative_parsed
     from apps_rg.runtime.validators.narrative_quality_x2 import check_narrative_technical_specificity
 
     roll_call_draft = (
@@ -558,15 +546,28 @@ def test_anti_chronology_employer_roll_call_and_unify_dependency_graph_mechanism
     partner_vendor_gate = next(g for g in partner_gates if g["gate_id"] == "x2_v2_zero_unverified_vendors_or_employers")
     assert partner_vendor_gate["pass"] is True
 
-    grounded_unify = _ensure_unify_narrative_mechanism(
+    vague_unify = (
         "Owned Unify Consulting's platform mandate, applying dependency-graph intelligence to enterprise modernization."
     )
-    assert check_narrative_technical_specificity(grounded_unify).passed is True
+    normalized_vague = normalize_unify_narrative_parsed({"role_narrative": vague_unify}, {})
+    assert normalized_vague["role_narrative"] == vague_unify
+    assert check_narrative_technical_specificity(normalized_vague["role_narrative"]).passed is False
+
+    grounded_unify = (
+        "Owned Unify Consulting's agentic platform mandate, applying GraphRAG dependency-graph telemetry to enterprise modernization."
+    )
+    normalized_grounded = normalize_unify_narrative_parsed({"role_narrative": grounded_unify}, {})
+    assert normalized_grounded["role_narrative"] == grounded_unify
+    assert check_narrative_technical_specificity(normalized_grounded["role_narrative"]).passed is True
 
 
 def test_judge_row_passes_4_7_human_bar_accepts_exact_0_94_on_0_to_1_scale() -> None:
+    from apps_rg.runtime.sections.executive_summary_v2.blind_judge_and_loop import EXEC_SUMMARY_PASS_FLOOR_0_TO_1
+
     base = {"evaluator_mode": "MODEL_BACKED", "pass": True}
-    assert judge_row_passes_4_7_human_bar({**base, "score": 0.94, "score_scale": "0_to_1"}) is True
-    assert judge_row_passes_4_7_human_bar({**base, "score": 0.9399, "score_scale": "0_to_1"}) is False
+    assert judge_row_passes_4_7_human_bar({**base, "score": EXEC_SUMMARY_PASS_FLOOR_0_TO_1, "score_scale": "0_to_1"}) is True
+    assert judge_row_passes_4_7_human_bar({**base, "score": EXEC_SUMMARY_PASS_FLOOR_0_TO_1 - 0.0001, "score_scale": "0_to_1"}) is False
+    assert judge_row_passes_4_7_human_bar({**base, "score": 0.94, "threshold": 0.94, "score_scale": "0_to_1"}) is True
+    assert judge_row_passes_4_7_human_bar({**base, "score": 0.9399, "threshold": 0.94, "score_scale": "0_to_1"}) is False
     assert judge_row_passes_4_7_human_bar({**base, "score": 4.7, "score_scale": "0_to_5"}) is True
     assert judge_row_passes_4_7_human_bar({**base, "score": 4.6999, "score_scale": "0_to_5"}) is False

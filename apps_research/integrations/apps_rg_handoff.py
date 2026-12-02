@@ -47,7 +47,7 @@ from apps_research.integrations.provider_gateway import (
     GATEWAY_ID,
     PROVIDER_RECEIPT_SCHEMA,
     AppsResearchProviderGatewayError,
-    invoke_gemini_handoff_judge,
+    invoke_ide_cli_judge,
 )
 from apps_model_telemetry.token_budget_governor import TokenBudgetPolicy, estimate_input_tokens
 from infrastructure.config.env_loader import get_env_str
@@ -93,14 +93,6 @@ def _apps_rg_handoff_x2_max_attempts() -> int:
         return max(1, min(APPS_RG_HANDOFF_X2_MAX_ATTEMPTS, int(raw)))
     except ValueError:
         return APPS_RG_HANDOFF_X2_MAX_ATTEMPTS
-
-
-def _resolve_google_api_key() -> str:
-    """Resolve the Gemini credential used by the Apps RG handoff judge."""
-    return (
-        get_env_str("GOOGLE_API_KEY", "").strip()
-        or get_env_str("GEMINI_API_KEY", "").strip()
-    )
 
 
 _APPS_RG_TARGETING_X2_PROMPT_VERSION = "apps_research.apps_rg_targeting_x2.v2"
@@ -242,8 +234,10 @@ def _sha256_bytes(payload: bytes) -> str:
 
 def _bundle_directory_name(*, root: Path, run_id: str) -> str:
     """Compact a physical key only when the complete bundle would exceed MAX_PATH."""
+    from apps_research.types.apps_rg_targeting_brief_contract import HANDOFF_MAX_ARCHIVE_PATH_CHARS
+
     longest_member = "apps_research_handoff_validation_receipt.json"
-    if len(str(root / run_id / longest_member)) < 260:
+    if len(str(root / run_id / longest_member)) < HANDOFF_MAX_ARCHIVE_PATH_CHARS:
         return run_id
     digest = hashlib.sha256(run_id.encode("utf-8")).hexdigest()[:24]
     return f"r-{digest}"
@@ -443,16 +437,13 @@ class _AppsRgTargetingBriefGoogleJudge(GoogleJudge):
         self.model_usage_attempts: list[dict[str, Any]] = []
 
     def _call_http(self, request: Any) -> str:  # type: ignore[override]
-        """Invoke Gemini through the declared Apps Research provider gateway."""
+        """Invoke the pinned X2 judge through keyless Antigravity IDE CLI transport."""
 
         try:
-            result = invoke_gemini_handoff_judge(
-                url=request.url,
+            result = invoke_ide_cli_judge(
                 body=request.body,
-                method=request.method,
-                headers=request.headers,
                 timeout=self._timeout,
-                application_validator=self._extract_text,
+                thinking_level=APPS_RG_HANDOFF_JUDGE_THINKING_LEVEL,
                 artifact_dir=str(self._usage_artifact_dir or "") or None,
             )
         except AppsResearchProviderGatewayError as exc:
@@ -474,6 +465,7 @@ class _AppsRgTargetingBriefGoogleJudge(GoogleJudge):
                 raise TimeoutError(str(exc)) from exc
             raise GraderError(str(exc)) from exc
         self.provider_evidence = dict(result.receipt)
+        self.observed_model = str(result.receipt.get("observed_model") or result.model or "")
         usage = dict(result.receipt.get("usage") or {})
         self.model_usage_attempts.append(
             {
@@ -605,8 +597,8 @@ def run_apps_rg_handoff_x2_judge(
     }
     resolved_judge = judge or _AppsRgTargetingBriefGoogleJudge(
         model=APPS_RG_HANDOFF_JUDGE_MODEL,
-        api_key=_resolve_google_api_key(),
-        timeout=30.0,
+        api_key="ide_cli",
+        timeout=120.0,
         max_tokens=APPS_RG_HANDOFF_JUDGE_MAX_TOKENS,
         usage_artifact_dir=usage_artifact_dir,
     )
@@ -826,7 +818,7 @@ def validate_apps_rg_handoff_sidecar(
     if sidecar_sha and sidecar_sha != expected_brief_sha:
         return False, "apps_rg_handoff_sidecar_digest_mismatch"
     if sidecar.get("generation_provider") != APPS_RG_HANDOFF_GENERATION_PROVIDER:
-        return False, "generation_provider_not_external_openai"
+        return False, "generation_provider_not_ide_cli"
     if sidecar.get("generation_model_requested") != _GENERATION_PIN.model:
         return False, "generation_requested_model_pin_mismatch"
     if sidecar.get("generation_reasoning_effort") != _GENERATION_PIN.reasoning_effort:
@@ -1338,9 +1330,15 @@ def persist_apps_rg_targeting_brief_artifacts(
     )
     if not authorization.allows_finish:
         receipt = authorization.exit_disposition_receipt
+        failed_gates = [
+            f"{v.gate_id}={v.result}({','.join(v.reason_codes)})"
+            for v in authorization.gate_mesh_result.verdicts
+            if not v.is_pass
+        ]
+        gate_detail = f" failed_gates=[{'; '.join(failed_gates)}]" if failed_gates else ""
         raise RuntimeError(
             "apps_research targeting handoff blocked by canonical Exit: "
-            f"x3={receipt.x3_code} reason={receipt.decisive_reason}"
+            f"x3={receipt.x3_code} reason={receipt.decisive_reason}{gate_detail}"
         )
 
     safe_run_id = "".join(

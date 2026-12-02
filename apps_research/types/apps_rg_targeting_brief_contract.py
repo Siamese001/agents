@@ -42,23 +42,33 @@ class BriefingProfile:
     min_section_count: int
 
 
+APPS_RG_BRIEF_MAX_TOTAL_CHARS = 8000
+APPS_RG_BRIEF_TARGET_CHARS_LOW = 4000
+APPS_RG_BRIEF_TARGET_CHARS_HIGH = 6500
+APPS_RG_BRIEF_MAX_LINE_CHARS = 240
+APPS_LIC_BRIEF_MAX_TOTAL_CHARS = 2500
+APPS_LIC_BRIEF_TARGET_CHARS_LOW = 1000
+APPS_LIC_BRIEF_MAX_LINE_CHARS = 220
+APPS_LIC_BRIEF_MAX_BULLETS = 24
+HANDOFF_MAX_ARCHIVE_PATH_CHARS = 260
+
 BRIEFING_PROFILES: dict[str, BriefingProfile] = {
     "apps_rg": BriefingProfile(
         profile_id="apps_rg",
-        max_total_chars=8000,
-        target_chars_low=4000,
-        target_chars_high=6500,
+        max_total_chars=APPS_RG_BRIEF_MAX_TOTAL_CHARS,
+        target_chars_low=APPS_RG_BRIEF_TARGET_CHARS_LOW,
+        target_chars_high=APPS_RG_BRIEF_TARGET_CHARS_HIGH,
         max_bullets=48,
-        max_line_chars=240,
+        max_line_chars=APPS_RG_BRIEF_MAX_LINE_CHARS,
         min_section_count=4,
     ),
     "apps_lic": BriefingProfile(
         profile_id="apps_lic",
-        max_total_chars=2500,
-        target_chars_low=1000,
+        max_total_chars=APPS_LIC_BRIEF_MAX_TOTAL_CHARS,
+        target_chars_low=APPS_LIC_BRIEF_TARGET_CHARS_LOW,
         target_chars_high=2000,
-        max_bullets=24,
-        max_line_chars=220,
+        max_bullets=APPS_LIC_BRIEF_MAX_BULLETS,
+        max_line_chars=APPS_LIC_BRIEF_MAX_LINE_CHARS,
         min_section_count=3,
     ),
 }

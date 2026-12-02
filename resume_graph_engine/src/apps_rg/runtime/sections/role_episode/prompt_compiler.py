@@ -16,7 +16,13 @@ from apps_rg.runtime.sections.section_product_shape_ssot import (
     NARRATIVE_MAX_CHARS,
     NARRATIVE_MAX_WORDS,
 )
-from .lane_config import RoleEpisodeLaneConfig, _compact_text, _facts_from_plan, _role_header
+from .lane_config import (
+    RoleEpisodeLaneConfig,
+    _compact_text,
+    _facts_from_plan,
+    _role_header,
+    resolve_role_episode_expected_bullet_count,
+)
 
 def _role_episode_evidence_block(runtime_payload: dict[str, Any]) -> str:
     """Proof-substrate block from role-episode bundles plus allocated metric_outcome_id/metric_text."""
@@ -69,9 +75,11 @@ def _role_episode_evidence_block(runtime_payload: dict[str, Any]) -> str:
 
 
 def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]) -> str:
+    from apps_rg.runtime.c0.prior_resume_variant_extractor import PRIOR_VARIANT_LINE_MAX_CHARS
+
     facts = _facts_from_plan(runtime_payload.get("selected_fact_plan") or {})
     fact_lines = [
-        f"- {f.get('fact_id')}: {_compact_text(str((f.get('fact_anchor') or {}).get('resolved_raw_chunk') or f.get('raw_chunk') or f.get('claim_text') or f.get('text') or ''), max_chars=280)}"
+        f"- {f.get('fact_id')}: {_compact_text(str((f.get('fact_anchor') or {}).get('resolved_raw_chunk') or f.get('raw_chunk') or f.get('claim_text') or f.get('text') or ''), max_chars=PRIOR_VARIANT_LINE_MAX_CHARS)}"
         for f in facts
     ]
     role_methodology = (
@@ -89,9 +97,15 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "claim_ledger remain the only proof authority.\n"
         "- Prefer one clean executive through-line over a comma-packed list of bullet topics."
     )
+    selected_plan_obj = runtime_payload.get("selected_fact_plan")
     expected_bullet_count = (
-        len(facts)
-        if cfg.is_bullet_lane and facts and cfg.section_id in {"ey_bullets", "early_career_bullets", "insurtech_bullets", "slalom_bullets"}
+        resolve_role_episode_expected_bullet_count(
+            cfg,
+            facts=facts,
+            selected_fact_plan=selected_plan_obj if isinstance(selected_plan_obj, dict) else None,
+            allowed=list(runtime_payload.get("allowed_fact_ids") or []),
+        )
+        if cfg.is_bullet_lane
         else FINAL_BULLET_COUNT.get(cfg.section_id, 3)
     )
     shape = (
@@ -135,8 +149,10 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         instruction = (
             "Use JD_TEXT and BRIEFING only to choose emphasis, ordering, and allowed source_fact_ids "
             "for the target role — NOT to create display claim wording, employers, tools, or metrics. "
-            "Compose each bullet as a complete, single-sentence executive achievement starting with a strong past-tense action verb, "
-            "pairing the bundle's concrete delivered capability directly with its graph_business_outcome and any allocated metric_text from GRAPH_SKILL_EVIDENCE. "
+            "Compose each bullet as a complete, single-sentence executive achievement starting with a strong past-tense executive action verb "
+            "(e.g., Architected, Directed, Implemented, Aligned, Modernized, Integrated, Delivered), "
+            "pairing the bundle's concrete delivered capability directly with its graph_business_outcome and any allocated metric_text from GRAPH_SKILL_EVIDENCE "
+            "(when a bundle has no numeric metric, explicitly state its graph_business_outcome such as streamlining carrier operations, accelerating security sign-off, or minimizing cutover downtime). "
             "OUTCOME TIE-BACK: Every bullet must prove what was concretely built or delivered AND what measurable business, commercial, accuracy, adoption, or risk-reduction outcome it produced; practice-leadership-only or capability-only bullets are invalid. "
             "SENTENCE CADENCE VARIETY: Vary clause structures across the bullet set (mix 'by <gerund>', 'to <verb>', and 'that/which <verb>' clauses; "
             "do not end every bullet with an identical ', <gerund>ing ...' participial tail). "
@@ -146,7 +162,9 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             "Every claim MUST cite only allowed source_fact_ids. targeting_only=true; jd_used_as_proof=false."
             if cfg.is_bullet_lane
             else "Use JD_TEXT, BRIEFING, GRAPH_SKILL_EVIDENCE, and ACCEPTED_COMPANION_BULLETS to synthesize "
-            "one value-outcome-oriented executive sentence grounded in the candidate's allowed graph bundles: state concretely what was built, commercialized, or delivered and what business or operational outcome it drove (never generic practice-leadership-only phrasing). Do NOT copy verbatim "
+            "one value-outcome-oriented executive sentence grounded in the candidate's allowed graph bundles: "
+            "anchor the role's concrete executive remit and operating context (e.g., enterprise client delivery, multidisciplinary team/portfolio scope, or regulated platform leadership supported by the allowed facts) "
+            "and state concretely what was built, commercialized, or delivered and what business or operational outcome it drove in natural, crisp executive English (no abstract governance buzzword blurbs, no AI filler voice, and never generic practice-leadership-only phrasing). Do NOT copy verbatim "
             "fact claim_text lists or companion bullet metrics; retain graph anchor vocabulary across cited "
             "source_fact_ids while keeping pairwise cosine similarity against each companion bullet <= 0.35. "
             "targeting_only=true; jd_used_as_proof=false."

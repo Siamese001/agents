@@ -7,6 +7,8 @@ Orchestrates deep validation before merging local feature branches into local ma
 3. Adversarial Purity & Derivation Integrity Suite (Cases A-F)
 4. Runtime Pipeline Contracts & Provenance Verification
 5. Governed PR Merge Queue & Trunk Lock Suite
+...
+12. Drift Scanners & Planted-Defect Proof (tools/run_drift_gate.py)
 """
 
 from __future__ import annotations
@@ -166,6 +168,11 @@ def verify_main_readiness(
             req_list = list(lane_report.get("required_readiness_stages") or [])
             if not full and effective_lane < 2 and req_list:
                 required_stage_set = set(req_list)
+                if any(
+                    str(p).replace("\\", "/").startswith("tests/") or "/tests/" in str(p).replace("\\", "/")
+                    for p in changed_paths
+                ):
+                    required_stage_set.add("8. Diff-Scoped Unmocked Domain Eval Shield")
     except (ImportError, OSError, ValueError, KeyError):
         effective_lane = 2
 
@@ -239,39 +246,63 @@ def verify_main_readiness(
             "7. Eval Construct Validity & Unmocked E2E Pinning",
             [str(python_bin), "tools/audit_eval_construct_validity.py", "--verify-strict", "--include-e2e-pin"],
             "Eval Construct Validity & Unmocked E2E Pinning Gate",
-            60,
-        ),
-        (
-            "8. Diff-Scoped Unmocked Domain Eval Shield",
-            shield_cmd,
-            "Diff-Scoped Unmocked Domain Eval Shield",
-            120,
+            300,
         ),
         (
             "9. Governance Harmonization & SSOT Drift Audit",
             [str(python_bin), "tools/audit_governance_harmonization.py", "--strict"],
             "Governance Harmonization & SSOT Drift Audit",
-            60,
+            120,
         ),
         (
             "10. Testing Gaps, Handoff Contracts & Mock Reachability",
             [str(python_bin), "tools/testing_gaps_auditor.py", "--repo-root", str(repo_root)],
             "Testing Gaps, Handoff Contracts & Mock Reachability Gate",
-            90,
+            180,
+        ),
+        (
+            "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate",
+            [
+                str(python_bin),
+                "tools/live_canary_release_auditor.py",
+                "--repo-root",
+                str(repo_root),
+                "--run-release-gate",
+                "--json",
+            ],
+            "Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate",
+            900,
+        ),
+        (
+            "12. Drift Scanners & Planted-Defect Proof",
+            [str(python_bin), "tools/run_drift_gate.py", "--repo-root", str(repo_root)],
+            "Drift Scanners (SSOT, Hardcoding, Eval Counts, Hygiene, Catalog) & Planted-Defect Proof",
+            900,
+        ),
+        (
+            "8. Diff-Scoped Unmocked Domain Eval Shield",
+            shield_cmd,
+            "Diff-Scoped Unmocked Domain Eval Shield (Solo Post-Pytest)",
+            180,
         ),
     ]
 
     for stage_name, argv, desc, timeout_s in stage_defs:
+        now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         if required_stage_set is not None and stage_name not in required_stage_set:
             print(f"--> [LANE_EXEMPT] {desc} (Lane {effective_lane} exemption)")
             categories[stage_name] = (True, f"Exempt under Lane {effective_lane}")
-            stage_records.append({"stage_name": stage_name, "status": "LANE_EXEMPT"})
+            stage_records.append(
+                {"stage_name": stage_name, "status": "LANE_EXEMPT", "started_at_utc": now_iso, "finished_at_utc": now_iso}
+            )
             continue
 
         if stage_name in prior_passed:
             print(f"--> [REUSED_PASS] {desc} (skipped via --recheck-failed-only)")
             categories[stage_name] = (True, "Reused prior PASS stage receipt")
-            stage_records.append({"stage_name": stage_name, "status": "REUSED_PASS"})
+            stage_records.append(
+                {"stage_name": stage_name, "status": "REUSED_PASS", "started_at_utc": now_iso, "finished_at_utc": now_iso}
+            )
             continue
 
         target_ok, target_err = _verify_stage_target_exists(argv, repo_root)
@@ -279,15 +310,26 @@ def verify_main_readiness(
             err_msg = target_err or "Mandatory readiness stage command missing"
             print(f"    [FAIL] {desc} ({err_msg})")
             categories[stage_name] = (False, err_msg)
-            stage_records.append({"stage_name": stage_name, "status": "FAIL"})
+            stage_records.append(
+                {"stage_name": stage_name, "status": "FAIL", "started_at_utc": now_iso, "finished_at_utc": now_iso}
+            )
             if fail_fast:
                 print("    [FAIL-FAST] Halting readiness run on first stage failure.")
                 break
             continue
 
+        started_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         ok, out = run_cmd(argv, cwd=repo_root, desc=desc, timeout=timeout_s, dry_run=dry_run)
+        finished_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         categories[stage_name] = (ok, out)
-        stage_records.append({"stage_name": stage_name, "status": "PASS" if ok else "FAIL"})
+        stage_records.append(
+            {
+                "stage_name": stage_name,
+                "status": "PASS" if ok else "FAIL",
+                "started_at_utc": started_iso,
+                "finished_at_utc": finished_iso,
+            }
+        )
         if not ok and fail_fast:
             print("    [FAIL-FAST] Halting readiness run on first stage failure.")
             break

@@ -72,7 +72,7 @@ def _headline_proof_meta():
 
 def _good_headline_output():
     return {
-        "headline_line": "SVP Engineering | Agentic AI Platforms | Regulated Enterprise AI | Runtime Governance",
+        "headline_line": "Enterprise AI Platform Leader | Agentic AI Platforms | Regulated Enterprise AI | Runtime Governance",
         "change_log": [
             {
                 "segment": "X",

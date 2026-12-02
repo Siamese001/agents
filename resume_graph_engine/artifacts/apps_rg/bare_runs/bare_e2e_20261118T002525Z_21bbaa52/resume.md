@@ -1,5 +1,5 @@
 # Amit Ayer
-Boca Raton, FL | +1-917-239-3830 | amitayer1@gmail.com | linkedin.com/in/amitayer1 | https://github.com/Siamese001/
+Boca Raton, FL | +1-917-239-3830 | Siamese001@users.noreply.github.com | linkedin.com/in/amitayer1 | https://github.com/Siamese001/
 
 ## EXECUTIVE SUMMARY
 Partner-facing engineering and AI platform leader targeting the Manager of Applied AI Architecture, Partnerships role at Anthropic. Brings 20+ years of cloud, data, regulated-enterprise, and AI platform experience, including Senior Director leadership at Slalom.

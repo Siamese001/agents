@@ -172,8 +172,8 @@ class GoogleJudge:
         if max_tokens is None:
             try:
                 from apps_rg.runtime.section_model_limits import runtime_limit_int
-                max_tokens = runtime_limit_int("judge.x1d_max_output_tokens", 4096)
-            except Exception:
+                max_tokens = runtime_limit_int("judge.x1d_max_output_tokens")
+            except Exception:  # guardian: allow-broad-exception -- optional SSOT lookup falls back safely in isolated compat harnesses
                 max_tokens = 4096
         self._max_tokens = max_tokens
         self._timeout = timeout

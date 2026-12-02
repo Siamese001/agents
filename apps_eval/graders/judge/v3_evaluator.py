@@ -116,8 +116,18 @@ def build_v3_evaluation_bundle(
         available_families=available_families,
     )
     rubric_block = render_v3_rubric_prompt(profile)
-    payload_json = json.dumps(bundle.payload, ensure_ascii=False, sort_keys=True)
-    prompt = f"{rubric_block}\n\nBLIND_EVALUATION_PACKET:\n{payload_json}\n"
+    draft_keys = ("candidate_draft", "candidate_output", "draft", "response", "answer", "summary", "body")
+    draft_part = {k: bundle.payload[k] for k in draft_keys if k in bundle.payload}
+    source_part = {k: v for k, v in bundle.payload.items() if k not in draft_part}
+    sealed_envelope = {
+        "candidate_draft_first": draft_part if draft_part else dict(bundle.payload),
+        "source_evidence_after_draft": source_part if draft_part else {},
+    }
+    payload_json = json.dumps(sealed_envelope, ensure_ascii=False)
+    prompt = (
+        f"{rubric_block}\n\n"
+        f"<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n{payload_json}\n</sealed_blind_evaluation_envelope>\n"
+    )
     return bundle, profile, prompt
 
 

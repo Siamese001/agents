@@ -62,7 +62,7 @@ resume_graph_engine/src/apps_rg/fact_inventory/apply_graphdb_capability_sqlite_h
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
 
 source = <sqlite3.Connection object at 0x109386890>
-repo_root = PosixPath('/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine')
+repo_root = PosixPath('<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine')
 source_path = PosixPath('/private/var/folders/zm/qvkyv08x6yq7fn9yzmb46c7h0000gn/T/pytest-of-amitayer/pytest-9/test_fresh_and_atomic_hardenin0/hardened.sqlite')
 
     def _validate_source_projection_authority(
@@ -781,7 +781,7 @@ resume_graph_engine/src/apps_rg/runtime/orchestration/r3r4_whole_run_orchestrati
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
 
-repo_root = PosixPath('/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine')
+repo_root = PosixPath('<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine')
 environ = None, policy_path = None
 
     def configure_apps_rg_runtime_boundary(
@@ -826,7 +826,7 @@ environ = None, policy_path = None
 >               raise RuntimeBoundaryViolation(
                     f"PATH_AUTHORITY_VIOLATION:{name}:inherited={_canonical(inherited)};expected={expected}"
                 )
-E               apps_rg.runtime.runtime_boundary.RuntimeBoundaryViolation: PATH_AUTHORITY_VIOLATION:CHROMA_PERSIST_DIR:inherited=/Users/amitayer/Git/agents/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/data/cache/chromadb;expected=/Users/amitayer/Git/agents/resume_graph_engine/data/cache/chromadb
+E               apps_rg.runtime.runtime_boundary.RuntimeBoundaryViolation: PATH_AUTHORITY_VIOLATION:CHROMA_PERSIST_DIR:inherited=<REPO_ROOT>/.worktrees/claude-apps-rg-ide-subagent-exec-summary/resume_graph_engine/data/cache/chromadb;expected=<REPO_ROOT>/resume_graph_engine/data/cache/chromadb
 
 resume_graph_engine/src/apps_rg/runtime/runtime_boundary.py:169: RuntimeBoundaryViolation
 __________ test_w3_gemini_thinking_uses_source_controlled_tier_levels __________

@@ -251,6 +251,7 @@ def test_e2e_artifact_resolution_run_scoped_isolation(tmp_path):
     parser = _build_parser()
     args = parser.parse_args([
         "e2e",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])
@@ -306,6 +307,7 @@ def test_e2e_artifact_resolution_concurrent_runs(tmp_path):
         parser = _build_parser()
         args = parser.parse_args([
             "e2e",
+            "--no-research",
             "--company", target_company,
             "--role", "VP AI Engineering",
             "--artifact-dir", str(run_base),
@@ -372,6 +374,7 @@ def test_e2e_fails_closed_when_resume_output_missing_despite_zero_exit_code(tmp_
     parser = _build_parser()
     args = parser.parse_args([
         "e2e",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])
@@ -399,6 +402,7 @@ def test_e2e_fails_closed_when_resume_receipt_unauthorized(tmp_path):
     parser = _build_parser()
     args = parser.parse_args([
         "e2e",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])
@@ -434,6 +438,7 @@ def test_e2e_fails_closed_when_outreach_campaign_missing(tmp_path):
     parser = _build_parser()
     args = parser.parse_args([
         "e2e",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])
@@ -464,6 +469,7 @@ def test_e2e_fails_closed_when_outreach_receipt_unsealed(tmp_path):
     parser = _build_parser()
     args = parser.parse_args([
         "e2e",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])
@@ -538,6 +544,7 @@ def test_e2e_fails_closed_when_resume_output_empty(tmp_path):
     parser = _build_parser()
     args = parser.parse_args([
         "e2e",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])
@@ -567,6 +574,7 @@ def test_e2e_fails_closed_when_resume_contains_fallback_marker(tmp_path):
     parser = _build_parser()
     args = parser.parse_args([
         "e2e",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])
@@ -596,6 +604,7 @@ def test_e2e_fails_closed_when_outreach_output_empty(tmp_path):
     parser = _build_parser()
     args = parser.parse_args([
         "e2e",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])
@@ -633,6 +642,7 @@ def test_e2e_json_authoritative_schema_integrity(tmp_path, capsys):
     args = parser.parse_args([
         "e2e",
         "--demo",
+        "--no-research",
         "--artifact-dir", str(tmp_path),
         "--json",
     ])

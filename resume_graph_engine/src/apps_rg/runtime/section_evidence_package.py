@@ -32,6 +32,7 @@ SCHEMA_EVIDENCE_PACKAGE_V2 = "evidence_package_index_v2"
 SCHEMA_SUBPHASE_COVERAGE_V1 = "spine_subphase_coverage_v1"
 _CANONICAL_PRODUCER = "apps_rg_section_evidence_package"
 _MAX_PATCHED_RUN_BUNDLE_INDEX_BYTES = 128 * 1024
+SECTION_EVIDENCE_MAX_FILE_BYTES = 512000
 
 # Design-law owner taxonomy (W2)
 OWNER_CORE_RUNTIME_CONTRACT = "CORE_RUNTIME_CONTRACT"
@@ -340,7 +341,7 @@ def _discover_integrated_run_by_lane_path(
             continue
         corpus_parts: list[str] = []
         for p in child.glob("*.json"):
-            if p.is_file() and p.stat().st_size < 512_000:
+            if p.is_file() and p.stat().st_size < SECTION_EVIDENCE_MAX_FILE_BYTES:
                 corpus_parts.append(_safe_read(p))
         if section_root_posix in "\n".join(corpus_parts):
             candidates.append((child.stat().st_mtime, child, _CORRELATION_METHOD_CORPUS))

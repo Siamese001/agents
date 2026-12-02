@@ -659,4 +659,40 @@ def test_centralized_graph_quality_and_firewall_gate_plugin_and_standalone(tmp_p
         assert any("INV-GRAPH-FIREWALL-ZERO-CROSS-REPO-SPILL" in v and forbidden in v for v in leaked_res["violations"])
 
 
+def test_auditor_portal_probe_verifies_ephemeral_and_rejects_foreign_port() -> None:
+    """Verify _probe_graph_explorer_and_portal boots live ephemeral portal and catches foreign active-port servers."""
+    import http.server
+    from tools.live_canary_release_auditor import _probe_graph_explorer_and_portal
+
+    repo_root = Path(__file__).resolve().parents[2]
+
+    class _ForeignHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            body = json.dumps({"status": "ok", "repo": "decision-intelligence-engine"}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    foreign_srv = http.server.HTTPServer(("127.0.0.1", 0), _ForeignHandler)
+    foreign_port = int(foreign_srv.server_address[1])
+    t = threading.Thread(target=foreign_srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        bad_probe = _probe_graph_explorer_and_portal(repo_root, active_port=foreign_port)
+        assert bad_probe["ephemeral_portal_verified"] is True
+        assert bad_probe[f"port_{foreign_port}_active"] is True
+        assert bad_probe[f"port_{foreign_port}_verified"] is False
+        assert bad_probe["passed"] is False
+    finally:
+        foreign_srv.shutdown()
+        foreign_srv.server_close()
+        t.join(timeout=5)
+
+
+
 

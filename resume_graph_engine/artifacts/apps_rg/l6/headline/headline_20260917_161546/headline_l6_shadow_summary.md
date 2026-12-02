@@ -7,7 +7,7 @@
 - Prompt-control / reasoning receipt findings: none
 - Raw claim_ledger schema findings: none
 - Self-check vs runtime findings: none
-- L2 output ref: `/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_e7baee422eba/lanes/headline/l2_output.json`
+- L2 output ref: `<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_e7baee422eba/lanes/headline/l2_output.json`
 - Reasoning receipt summary (bundle): `{"aggregate_blocked": false, "blocks_proof_eligible_lane": false, "present": false, "proof_blocking_reasons": [], "quality_certification_denied": false}`
 - Prompt/rubric drift (shadow): see `phrasing_quality_findings` / `future_run_recommendations` in JSON.
 - Recommended future-run tuning: none

@@ -73,8 +73,19 @@ def run_e2e(args: argparse.Namespace) -> int:
         company = "Anthropic"
         role = "Manager of Applied AI Architecture, Partnerships"
 
-    research_enabled = getattr(args, "with_research", False) or getattr(args, "research_status", "disabled") == "enabled"
-    research_optional = getattr(args, "research_status", "disabled") == "optional"
+    explicit_research_skip = (
+        bool(getattr(args, "no_research", False))
+        or getattr(args, "research_status", "enabled") == "disabled"
+        or bool(getattr(args, "offline_smoke", False))
+        or bool(getattr(args, "brief", None))
+    )
+    if getattr(args, "no_research", False) and getattr(args, "with_research", False):
+        raise ValueError("Conflicting flags: --with-research cannot be combined with --no-research")
+    research_enabled = (not explicit_research_skip) and (
+        bool(getattr(args, "with_research", False))
+        or getattr(args, "research_status", "enabled") in {"enabled", "optional"}
+    )
+    research_optional = (not explicit_research_skip) and getattr(args, "research_status", "enabled") == "optional"
     research_label = "ENABLED" if research_enabled else ("OPTIONAL" if research_optional else "DISABLED")
 
     try:
@@ -82,7 +93,7 @@ def run_e2e(args: argparse.Namespace) -> int:
 
         assert_engine_live_preflight(
             "agents e2e",
-            providers=("openai", "anthropic", "google"),
+            providers=("ide_cli",),
             is_demo=bool(getattr(args, "demo", False)),
             allow_offline=bool(getattr(args, "offline_smoke", False)),
         )
@@ -259,11 +270,29 @@ def run_e2e(args: argparse.Namespace) -> int:
 
     if ("pytest" not in sys.modules and not os.environ.get("PYTEST_CURRENT_TEST")) or get_env_str("AGENTS_TRACE_IN_PYTEST") == "1":
         try:
+            import tempfile
             from agents.observability.eval_flywheel import EvalFlywheelEngine
             from agents.observability.flywheel_sync_hook import sync_flywheel_after_run
             from agents.observability.trace_collector import compute_scenario_fingerprint, emit_post_run_trace_safe
 
-            fw = EvalFlywheelEngine()
+            resolved_base = base_dir.resolve()
+            temp_roots = {Path(tempfile.gettempdir()).resolve(), Path("/tmp").resolve()}
+            is_temp_scratch = (
+                any(resolved_base == tr or resolved_base.is_relative_to(tr) for tr in temp_roots)
+                and get_env_str("AGENTS_TRACE_IN_PYTEST") != "1"
+            )
+            scratch_learning_dir = base_dir / "learning" if is_temp_scratch else None
+            scratch_traces_path = (scratch_learning_dir / "run_traces.jsonl") if scratch_learning_dir is not None else None
+            if scratch_learning_dir is not None:
+                fw = EvalFlywheelEngine(
+                    learning_db_path=scratch_learning_dir / "feedback_learning.sqlite",
+                    trajectory_store_path=scratch_learning_dir / "trajectory_exemplars.json",
+                    calibration_history_path=scratch_learning_dir / "judge_calibration_history.json",
+                    graduation_state_path=scratch_learning_dir / "capability_graduation_state.json",
+                    triage_root=base_dir / "triage",
+                )
+            else:
+                fw = EvalFlywheelEngine()
             stages = summary_payload.get("stages") or {}
             is_smoke = bool(getattr(args, "offline_smoke", False) or getattr(args, "demo", False))
             total_elapsed_ms = round((time.perf_counter() - overall_start_tick) * 1000.0, 2)
@@ -327,8 +356,12 @@ def run_e2e(args: argparse.Namespace) -> int:
                         },
                         scenario_fingerprint=scen_fp,
                         is_smoke_or_demo=is_smoke,
+                        traces_path=scratch_traces_path,
                     )
-            sync_flywheel_after_run()
+            if scratch_learning_dir is not None:
+                sync_flywheel_after_run(repo_root=base_dir, runtime_root=scratch_learning_dir)
+            else:
+                sync_flywheel_after_run()
         except (ImportError, OSError, ValueError, RuntimeError):  # guardian: allow-silent-swallow -- observer-only flywheel hook must never mutate or fail e2e product runs
             pass
     return rc
@@ -389,7 +422,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if _needs_live:
             assert_engine_live_preflight(
                 "agents resume",
-                providers=("openai",),
+                providers=("ide_cli",),
                 is_demo=("--demo" in sub_args),
                 allow_offline=("--offline-smoke" in sub_args),
             )
@@ -403,7 +436,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if _needs_live:
             assert_engine_live_preflight(
                 "agents outreach",
-                providers=("openai",),
+                providers=("ide_cli",),
                 is_demo=("--demo" in sub_args),
                 allow_offline=("--offline-smoke" in sub_args),
             )

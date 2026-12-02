@@ -14,7 +14,7 @@ Canonical reference template for wave-based engineering implementation plans in 
 - **Wave Decomposition**: Deconstruct engineering work into sequential numbered waves (`## Wave 1: <Title>`, `## Wave 2: <Title>`) starting at Wave 0 or 1 with no gaps.
 - **Mandatory Subsections**: Each wave must contain exactly four subsections: `### Objective & Scope`, `### Milestones & Deliverables`, `### Acceptance Criteria`, and `### Runtime Receipt & Completion Gate`.
 - **Completion Gate Fields**: Every wave completion gate must explicitly specify all six runtime evidence fields without wrapping the field labels in backticks (`- **Run:**` or `- Run:`, `- **Input:**`, `- **Expected:**`, `- **Verify independently:**`, `- **Fail if:**`, and `- **Record:**`).
-- **Word Budget (`INV-WAVE-PLAN-MAX-WORDS`)**: Wave plans are unbounded (`INV-WAVE-PLAN-MAX-WORDS = 0`, no artificial word-count ceiling) so multi-wave architectural specifications and full-ripple refactors remain comprehensive while staying concise and free of conversational padding.
+- **Word Budget (`INV-WAVE-PLAN-MAX-WORDS`)**: Enforces centralized scope-scaled prose limits (`INV-WAVE-PLAN-MAX-WORDS = 4000` words base floor, scaling via `800 + 800*N_waves + 50*M_items` up to `12,000` words single-repo or `16,000` words sharded/multi-repo), exempting fenced code blocks, Markdown pipe tables, and inline backticked paths/commands.
 - **Chat Reporting Separation**: Do not dump all-wave status tables into ordinary chat turns. Chat completion responses target ~150–250 words (hard max 450 words).
 
 ---

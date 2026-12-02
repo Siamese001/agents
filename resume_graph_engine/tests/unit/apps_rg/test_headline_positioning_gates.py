@@ -106,15 +106,20 @@ class TestSeniorityDemotionFails:
         result = check_headline_seniority_floor(hl)
         assert not result.passed
 
-    def test_svp_engineering_prefix_passes(self):
-        hl = "SVP Engineering | Agentic AI Platform Engineering | Runtime Governance Controls | Regulated Enterprise AI"
+    def test_value_prop_platform_leader_prefix_passes(self):
+        hl = "Enterprise AI Platform Leader | Agentic AI Platform Engineering | Runtime Governance Controls | Regulated Enterprise AI"
         result = check_headline_seniority_floor(hl)
         assert result.passed
 
-    def test_svp_agentic_transformation_prefix_passes(self):
-        hl = "SVP Agentic Transformation | Enterprise Operating Model Redesign | Private Equity Value Creation | Governed AI Architecture"
+    def test_value_prop_transformation_leader_prefix_passes(self):
+        hl = "Enterprise AI Transformation Leader | Enterprise Operating Model Redesign | Private Equity Value Creation | Governed AI Architecture"
         result = check_headline_seniority_floor(hl)
-        assert result.passed, f"SVP Agentic Transformation should pass seniority floor: {result.failure_reason}"
+        assert result.passed, f"Value-prop lead should pass floor: {result.failure_reason}"
+
+    def test_svp_inflated_title_prefix_fails(self):
+        hl = "SVP Engineering | Agentic AI Platform Engineering | Runtime Governance Controls | Regulated Enterprise AI"
+        result = check_headline_seniority_floor(hl)
+        assert not result.passed
 
     def test_cto_prefix_fails(self):
         hl = "CTO | Agentic AI Platforms | Runtime Governance | Regulated Systems"

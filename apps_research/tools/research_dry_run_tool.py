@@ -1,57 +1,36 @@
-"""
-apps_research dry-run diagnostic tool.
-
-Usage:
-    python -m apps_research.tools.research_dry_run_tool
-
-Runs a dry-run research artifact for each ArtifactMode and prints
-status + quality score. No files are written. No LLM calls.
-"""
+"""Preflight validation CLI for live apps_research hop pipeline configuration."""
 
 from __future__ import annotations
 
-import asyncio
-import inspect
-import logging
+import argparse
+import json
 import sys
-from typing import get_args
-from tqdm import tqdm
+from typing import Sequence
 
-logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
-_log = logging.getLogger("apps_research.tools.research_dry_run_tool")
-
-_TOPIC = "Agentic AI platform governance and deterministic execution contracts"
+from apps_research.config.hop_pipeline import REGISTRY
+from apps_research.integrations.searxng_readiness import runtime_base_url
 
 
-def main() -> int:
-    from apps_research.reasoning.ResearchOrchestrator import ResearchOrchestrator
-    from apps_research.types.research_types import ArtifactMode, ResearchRequest
+def main(argv: Sequence[str] | None = None) -> int:
+    """Validate live hop pipeline stage registration and SearXNG runtime URL."""
+    parser = argparse.ArgumentParser(description="Validate apps_research hop pipeline registration.")
+    parser.add_argument("--json", action="store_true", help="Emit JSON readiness summary.")
+    args = parser.parse_args(list(argv) if argv is not None else [])
 
-    modes = [str(m) for m in get_args(ArtifactMode)]
-    failures = 0
+    stages = REGISTRY.stages()
+    stage_names = [s.stage_name for s in stages]
+    if "research_retrieval" not in stage_names or "company_brief" not in stage_names:
+        return 1
 
-    for mode in tqdm(modes, desc="Processing", unit="item"):
-        try:
-            req = ResearchRequest(
-                topic=_TOPIC,
-                mode=mode,  # type: ignore[arg-type]
-                dry_run=True,
-            )
-            orch = ResearchOrchestrator(dry_run=True)
-            result = orch.run(req)
-            if inspect.isawaitable(result):
-                result = asyncio.run(result)
-            status = str(result.status)
-            score = result.quality_score
-            sections = len(result.sections)
-            sources = len(result.source_register)
-            print(f"  [{status:8s}] mode={mode:20s} score={score:.2f} sections={sections} sources={sources}")
-            if status not in ("dry_run", "complete"):
-                failures += 1
-        except (RuntimeError, ValueError, TypeError, AttributeError, KeyError, OSError) as exc:
-            _log.error(f"Dry-run failed: {exc}")
-            print(f"  [ERROR   ] mode={mode}: {exc}")
-            failures += 1
+    payload = {
+        "app_name": REGISTRY.app_name,
+        "stages": stage_names,
+        "searxng_base_url": runtime_base_url(),
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    return 0
 
-    return 0 if failures == 0 else 1
 
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

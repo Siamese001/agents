@@ -4,9 +4,9 @@
 Verifies and reconciles:
 1. Disabled Manual Launcher Catalog (`INV-NO-DAILY-AGENTS-SCHEDULES` & `CATALOG_DISABLED_BY_DEFAULT`):
    - Zero active (`enabled: true`) background schedules for `agents-*` in `/Users/amitayer/.gemini/config/config.json` (`agents_scheduled_count == 0`).
-   - All 5 approved `EXPECTED_AGENTS_SIDECARS` may be materialized in `/Users/amitayer/.gemini/config/sidecars/<id>/sidecar.json` as thin SSOT pointer dereferencers bound to `file:///Users/amitayer/Git/agents` (dynamically resolved live `projectId` from `~/.gemini/config/projects/*.json`, `"enabled": false` by default in `config.json`) for manual one-click launch in the Antigravity Automations UI, while retired `RETIRED_AGENTS_SIDECARS` are cleanly pruned during `--reconcile`.
+   - All 7 approved `EXPECTED_AGENTS_SIDECARS` may be materialized in `/Users/amitayer/.gemini/config/sidecars/<id>/sidecar.json` as thin SSOT pointer dereferencers bound to `file:///Users/amitayer/Git/agents` (dynamically resolved live `projectId` from `~/.gemini/config/projects/*.json`, `"enabled": false` by default in `config.json`) for manual one-click launch in the Antigravity Automations UI, while retired `RETIRED_AGENTS_SIDECARS` are cleanly pruned during `--reconcile`.
    - Any unapproved/rogue `agents-*` directory (not in `EXPECTED_AGENTS_SIDECARS`) or any `agents-*` directory missing its valid `file:///Users/amitayer/Git/agents/automations/prompts/agents_*_agent.md` pointer is rejected fail-closed.
-2. Dedicated Behavioral Auditor Integrity: All 4 `automations/prompts/agents_*_agent.md` prompt specifications invoke their dedicated fail-closed behavioral auditor CLIs (never generic `verify_commit.py` masquerades or print-only inline heredoc scripts).
+2. Dedicated Behavioral Auditor Integrity: All 7 `automations/prompts/agents_*_agent.md` prompt specifications invoke their dedicated fail-closed behavioral auditor CLIs (never generic `verify_commit.py` masquerades or print-only inline heredoc scripts).
 3. Cross-Repo Firewall (`INV-REPO-SEPARATION-AGENTS-ONLY`): Every Agents prompt specification enforces `INV-REPO-SEPARATION-AGENTS-ONLY` and prohibits touching `/Users/amitayer/Git/decision-intelligence-engine`.
 4. Decision Intelligence Engine Preservation: All Decision Intelligence Engine sidecars remain untouched and bound exclusively to `/Users/amitayer/Git/decision-intelligence-engine` with zero grants targeting `/Users/amitayer/Git/agents`.
 """
@@ -72,21 +72,32 @@ EXPECTED_AGENTS_SIDECARS: dict[str, dict[str, Any]] = {
     "agents-architecture-cost-governance": {
         "display_name": "Agents Repo: Architecture, Storage, SSOT & Tokenomics",
         "prompt_file": "agents_architecture_cost_agent.md",
+        "stage_label": "Stage I (Architecture, Storage & Cost)",
+        "skill_label": "agents-governance-hygiene` / `scope-containment",
+        "on_demand_triggers": ('run agents architecture audit', 'run ssot remediation', 'run tokenomics'),
         "cron": "CRON_TZ=America/New_York 0 5 * * *",
         "disposition": "CONSOLIDATED_ARCHITECTURE_COST_AGENT",
         "target_skill": "agents-governance-hygiene",
         "deterministic_entrypoint": "tools/ssot_boundary_auditor.py",
         "secondary_entrypoints": (
+            "tools/ssot_hardcoding_scanner.py",
+            "tools/ssot_sprawl_scanner.py",
             "tools/cost_token_budget_auditor.py",
             "tools/audit_governance_harmonization.py",
             "tools/zero_bugfix_constraint_gate.py",
             "tools/storage_worktree_hygiene.py",
+            "tools/lint_contract_schemas.py",
+            "tools/lint_secrets.py",
+            "tools/benchmark_macbook_runtime.py",
         ),
         "requires_remediation_quota": True,
     },
     "agents-core-runtime-orchestration": {
         "display_name": "Agents Repo: Core Runtime & Orchestration",
         "prompt_file": "agents_core_runtime_orchestration_agent.md",
+        "stage_label": "Stage II (Core Runtime & Transport)",
+        "skill_label": "agent-runtime-engineering` / `agent-subagent-orchestration",
+        "on_demand_triggers": ('run agents core runtime', 'run runtime orchestration'),
         "cron": "CRON_TZ=America/New_York 15 5 * * *",
         "disposition": "CONSOLIDATE_WITH_RUNTIME_SKILL",
         "target_skill": "agent-runtime-engineering",
@@ -97,6 +108,9 @@ EXPECTED_AGENTS_SIDECARS: dict[str, dict[str, Any]] = {
     "agents-graph-retrieval-qrels-assurance": {
         "display_name": "Agents Repo: Candidate Graph Retrieval, Provenance & QRELS",
         "prompt_file": "agents_graph_retrieval_qrels_agent.md",
+        "stage_label": "Stage III (Candidate Graph & QRELS)",
+        "skill_label": "agents-domain-assurance",
+        "on_demand_triggers": ('run retrieval surface', 'run graph hygiene', 'run qrels calibration', 'run fact provenance'),
         "cron": "CRON_TZ=America/New_York 30 5 * * *",
         "disposition": "CONSOLIDATED_GRAPH_RETRIEVAL_QRELS_AGENT",
         "target_skill": "agents-domain-assurance",
@@ -112,6 +126,9 @@ EXPECTED_AGENTS_SIDECARS: dict[str, dict[str, Any]] = {
     "agents-domain-synthesis-pipelines": {
         "display_name": "Agents Repo: Domain Synthesis Pipelines (Resume V2 & Outreach)",
         "prompt_file": "agents_domain_synthesis_pipelines_agent.md",
+        "stage_label": "Stage IV (Domain Synthesis Pipelines)",
+        "skill_label": "agents-domain-assurance",
+        "on_demand_triggers": ('run agents domain pipeline', 'run resume v2 synthesis', 'run vocab symmetry'),
         "cron": "CRON_TZ=America/New_York 45 5 * * *",
         "disposition": "CONSOLIDATED_DOMAIN_SYNTHESIS_AGENT",
         "target_skill": "agents-domain-assurance",
@@ -126,11 +143,17 @@ EXPECTED_AGENTS_SIDECARS: dict[str, dict[str, Any]] = {
     "agents-evals-flywheel-assurance": {
         "display_name": "Agents Repo: Evals, Judges & Learning Flywheel",
         "prompt_file": "agents_evals_flywheel_assurance_agent.md",
+        "stage_label": "Stage V (Evals, Judges & Flywheel)",
+        "skill_label": "receipt-auditor` / `agents-domain-assurance",
+        "on_demand_triggers": ('run agents evals flywheel', 'run evals judge assurance'),
         "cron": "CRON_TZ=America/New_York 0 6 * * *",
         "disposition": "CONSOLIDATED_EVALS_FLYWHEEL_AGENT",
         "target_skill": "receipt-auditor",
         "deterministic_entrypoint": "tools/validate_eval_rubrics.py",
         "secondary_entrypoints": (
+            "tools/audit_multi_ssot_judge_gate_drift.py",
+            "tools/lint_production_purity.py",
+            "tools/run_diff_scoped_eval_shield.py",
             "tools/run_eval_flywheel_cycle.py",
             "tools/audit_eval_construct_validity.py",
             "tools/verify_fix_eval_pinning.py",
@@ -142,6 +165,9 @@ EXPECTED_AGENTS_SIDECARS: dict[str, dict[str, Any]] = {
     "agents-research-intelligence-handoff": {
         "display_name": "Agents Repo: Enterprise Research Intelligence & Airlocks",
         "prompt_file": "agents_research_intelligence_handoff_agent.md",
+        "stage_label": "Stage VI (Research Intelligence & Airlocks)",
+        "skill_label": "agents-domain-assurance",
+        "on_demand_triggers": ('run research intelligence audit', 'run research airlock'),
         "cron": "CRON_TZ=America/New_York 15 6 * * *",
         "disposition": "DEDICATED_RESEARCH_INTELLIGENCE_AGENT",
         "target_skill": "agents-domain-assurance",
@@ -152,6 +178,9 @@ EXPECTED_AGENTS_SIDECARS: dict[str, dict[str, Any]] = {
     "agents-live-canary-release-certification": {
         "display_name": "Agents Repo: Live Keyless Canary, MCP Portal & Release Gate",
         "prompt_file": "agents_live_canary_release_certification_agent.md",
+        "stage_label": "Stage VII (Live Canary, MCP & Release Gate)",
+        "skill_label": "receipt-auditor` / `agents-domain-assurance",
+        "on_demand_triggers": ('run live canary certification', 'run release gate audit'),
         "cron": "CRON_TZ=America/New_York 30 6 * * *",
         "disposition": "DEDICATED_LIVE_CANARY_RELEASE_AGENT",
         "target_skill": "receipt-auditor",
@@ -291,7 +320,7 @@ def reconcile_agents_sidecars(
     sidecars_root: Path = DEFAULT_SIDECARS_ROOT,
     project_id: str | None = None,
 ) -> dict[str, Any]:
-    """Materialize the 5 EXPECTED_AGENTS_SIDECARS as disabled manual launchers and prune retired agents-* entries."""
+    """Materialize the 7 EXPECTED_AGENTS_SIDECARS as disabled manual launchers and prune retired agents-* entries."""
     resolved_project_id = project_id or resolve_agents_project_id(sidecars_root.parent)
     sidecars_root.mkdir(parents=True, exist_ok=True)
     pruned_retired: list[str] = []
@@ -375,7 +404,7 @@ def validate_sidecar_separation(
                     f"automations/prompts/{md_path.name}: unindexed or retired prompt specification must be consolidated or removed"
                 )
 
-    # 2. Validate all 4 consolidated Agents prompt specs and dedicated behavioral auditor entrypoints
+    # 2. Validate all 7 consolidated Agents prompt specs and dedicated behavioral auditor entrypoints
     validated_prompts_count = 0
     for workflow_id, spec in EXPECTED_AGENTS_SIDECARS.items():
         if not workflow_id.startswith("agents-"):
@@ -383,7 +412,7 @@ def validate_sidecar_separation(
 
         if not spec.get("requires_remediation_quota", False):
             violations.append(
-                f"{workflow_id}: requires_remediation_quota must be True across all 4 assurance workflows (C04)"
+                f"{workflow_id}: requires_remediation_quota must be True across all 7 assurance workflows (C04)"
             )
 
         det_ep = str(spec.get("deterministic_entrypoint") or "")
@@ -462,6 +491,11 @@ def validate_sidecar_separation(
     if routing_doc.is_file():
         routing_text = routing_doc.read_text(encoding="utf-8")
         for workflow_id, spec in EXPECTED_AGENTS_SIDECARS.items():
+            disp_name = str(spec.get("display_name") or "").strip()
+            if disp_name and disp_name not in routing_text:
+                violations.append(
+                    f".agents/rules/sidecar-automation-routing.md: missing UI automation display_name '{disp_name}' for {workflow_id}"
+                )
             for req_ep in (str(spec.get("deterministic_entrypoint") or ""), *(spec.get("secondary_entrypoints") or ())):
                 if req_ep and req_ep not in routing_text:
                     violations.append(
@@ -476,7 +510,7 @@ def validate_sidecar_separation(
                 ".agents/skills/agents-governance-hygiene/SKILL.md: missing PREFLIGHT_ZERO_DEFECT_FAST_EXIT read-only gate"
             )
 
-    # 2b. Verify 100% pairwise MECE disjointness & path existence across all 4 stage ownership scopes
+    # 2b. Verify 100% pairwise MECE disjointness & path existence across all 7 stage ownership scopes
     if (repo_root / "tools" / "prompt_scope_isolation.py").is_file():
         try:
             from tools.prompt_scope_isolation import validate_stage_ownership_disjointness
@@ -499,7 +533,7 @@ def validate_sidecar_separation(
                     agents_scheduled_count += 1
                     violations.append(
                         f"Unapproved background schedule directory '{child.name}' present in {sidecars_root}; "
-                        f"Agents checks must run via pre-save gates and the 4 consolidated on-demand launchers only"
+                        f"Agents checks must run via pre-save gates and the 7 consolidated on-demand launchers only"
                     )
                     continue
                 if not sc_file.is_file():
@@ -535,6 +569,14 @@ def validate_sidecar_separation(
                     agents_scheduled_count += 1
                     violations.append(
                         f"Agents sidecar '{child.name}' missing required access_grants: {missing_grants}"
+                    )
+                    continue
+                expected_disp = str(EXPECTED_AGENTS_SIDECARS[child.name].get("display_name") or "").strip()
+                actual_disp = str(ag_payload.get("display_name") or "").strip()
+                if expected_disp and actual_disp != expected_disp:
+                    agents_scheduled_count += 1
+                    violations.append(
+                        f"Agents sidecar '{child.name}' display_name '{actual_disp}' mismatches expected UI automation name '{expected_disp}'"
                     )
                     continue
                 if NEE_CANONICAL_ROOT in json.dumps(ag_payload):
@@ -623,7 +665,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate Agents on-demand separation and mirrored disabled sidecars.")
     parser.add_argument("--repo-root", type=Path, default=REPO_ROOT, help="Agents repository root")
     parser.add_argument("--sidecars-root", type=Path, default=DEFAULT_SIDECARS_ROOT, help="Global sidecars root")
-    parser.add_argument("--reconcile", action="store_true", help="Materialize 4 disabled manual launchers and prune retired ones")
+    parser.add_argument("--reconcile", action="store_true", help="Materialize 7 disabled manual launchers and prune retired ones")
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
     args = parser.parse_args(argv)
 

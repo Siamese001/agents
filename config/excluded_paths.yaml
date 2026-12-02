@@ -77,6 +77,7 @@ vendor_dirs:
 data_dirs:
   - "data/cache"
   - "data/corpus"
+  - "data/eval/triage"
   - "data/external"
   - "data/manifests"
   - "data/memory"
@@ -90,6 +91,7 @@ data_dirs:
   - "artifacts/_legacy_adg_archives"
   - "artifacts/adg_clean"
   - "artifacts/reports/test_enforcement"
+  - "resume_graph_engine/artifacts/apps_rg/cache"
   # - "data/golden_state"  # Needed for testing and evaluation
   # - "docs"  # Now an enforced territory per territories.yaml
   - "docs/reference/_archive"
@@ -148,6 +150,7 @@ precommit_excludes:
 # Windsurf runtime state (local-only, never committed)
 windsurf_state_dirs:
   - ".codex/state"
+  - ".agents/teamwork"
 
 # ============================================================================
 # RUNTIME SCANNER EXCLUSIONS (mirror of Python frozensets in

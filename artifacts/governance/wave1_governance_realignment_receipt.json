@@ -3,17 +3,17 @@
   "title": "Governance, HITL, Class A Pytest & Rules Realignment for Holistic Factoring",
   "status": "COMPLETE",
   "timestamp": "2026-11-14T22:28:25Z",
-  "worktree": "/Users/amitayer/Git/agents/.worktrees/feat-de-risk-holistic-factoring",
+  "worktree": "<REPO_ROOT>/.worktrees/feat-de-risk-holistic-factoring",
   "commands": [
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python -m pytest tests/test_hitl_governance_enforcement.py tests/test_turn_gates.py -v --timeout=60",
+      "command": "<REPO_ROOT>/.venv/bin/python -m pytest tests/test_hitl_governance_enforcement.py tests/test_turn_gates.py -v --timeout=60",
       "exit_code": 0,
       "passed": 46,
       "failed": 0,
       "duration_seconds": 1.55
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/validate_turn_gates.py --mode all --repository-root /Users/amitayer/Git/agents/.worktrees/feat-de-risk-holistic-factoring",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/validate_turn_gates.py --mode all --repository-root <REPO_ROOT>/.worktrees/feat-de-risk-holistic-factoring",
       "exit_code": 0,
       "pre_turn_status": "PASS",
       "post_turn_status": "PASS",
@@ -22,12 +22,12 @@
       "skills_budget_max_tokens": 4000
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python tools/lint_file_budgets.py",
+      "command": "<REPO_ROOT>/.venv/bin/python tools/lint_file_budgets.py",
       "exit_code": 0,
       "status": "PASS"
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python -m pytest tests/unit/test_sidecar_separation_governance.py -v --timeout=60",
+      "command": "<REPO_ROOT>/.venv/bin/python -m pytest tests/unit/test_sidecar_separation_governance.py -v --timeout=60",
       "exit_code": 0,
       "passed": 16,
       "failed": 0,

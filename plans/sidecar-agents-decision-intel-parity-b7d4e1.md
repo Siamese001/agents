@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-Upgrade all 7 `agents-*` sidecar automation specifications (`automations/prompts/agents_*_agent.md`) and `automations/prompts/_shared_governance_contract.md` in `/Users/amitayer/Git/agents` so they match the exact structural rigor, control-matrix headers (`C01–C12`), unconditional wave-plan generation mandate (`UNCONDITIONAL_WAVE_PLAN_MANDATE`), Phase 0 worktree provisioning (`Step 0.1`), Phase 1/1.5 executable forensic scanners, Phase 2 Dimension Findings Table + `tools/validate_implementation_plan.py` gate + 20% SSOT margin `HITLDecisionStore` calibration, and Phase 3 5-Point Counterfactual Runtime Proof (`INV-RUNTIME-PROOF-5POINT`) used by the Decision Intelligence Engine sidecar agents, while preserving strict cross-repository isolation (`INV-REPO-SEPARATION-AGENTS-ONLY`).
+Upgrade all 7 `agents-*` sidecar automation specifications (`automations/prompts/agents_*_agent.md`) and `automations/prompts/_shared_governance_contract.md` in `<REPO_ROOT>` so they match the exact structural rigor, control-matrix headers (`C01–C12`), unconditional wave-plan generation mandate (`UNCONDITIONAL_WAVE_PLAN_MANDATE`), Phase 0 worktree provisioning (`Step 0.1`), Phase 1/1.5 executable forensic scanners, Phase 2 Dimension Findings Table + `tools/validate_implementation_plan.py` gate + 20% SSOT margin `HITLDecisionStore` calibration, and Phase 3 5-Point Counterfactual Runtime Proof (`INV-RUNTIME-PROOF-5POINT`) used by the Decision Intelligence Engine sidecar agents, while preserving strict cross-repository isolation (`INV-REPO-SEPARATION-AGENTS-ONLY`).
 
 ---
 
@@ -18,7 +18,7 @@ Upgrade the shared governance contract and the first two causal stages (`05:30 E
 
 ### Acceptance Criteria
 - `_shared_governance_contract.md`, `agents_storage_worktree_hygiene_agent.md`, and `agents_ssot_boundary_agent.md` contain `C01–C12` headers, `UNCONDITIONAL_WAVE_PLAN_MANDATE`, `Phase 0` (`Step 0.1`), `Phase 1`, `Phase 2`, and `Phase 3` (`INV-RUNTIME-PROOF-5POINT`).
-- Zero references to `/Users/amitayer/Git/decision-intelligence-engine` exist in any prompt.
+- Zero references to `${HOME}/Git/decision-intelligence-engine` exist in any prompt.
 
 ### Runtime Receipt & Completion Gate
 - **Run:** `python3 tools/validate_sidecar_separation.py --json`
@@ -69,10 +69,10 @@ Strengthen `tools/validate_sidecar_separation.py` and `tests/unit/test_sidecar_s
 - `python3 tools/validate_sidecar_separation.py --json`, `python3 tools/validate_turn_gates.py --mode all`, and `python3 tools/verify_commit.py` pass with zero errors.
 
 ### Runtime Receipt & Completion Gate
-- **Run:** `/Users/amitayer/Git/agents/.venv/bin/pytest tests/unit/test_sidecar_separation_governance.py -v --timeout=60`
+- **Run:** `<REPO_ROOT>/.venv/bin/pytest tests/unit/test_sidecar_separation_governance.py -v --timeout=60`
 - **Input:** `tools/validate_sidecar_separation.py` and `tests/unit/test_sidecar_separation_governance.py`.
-- **Expected:** All unit tests pass (`exit code 0`), `validate_sidecar_separation.py` returns `"status": "PASS"`, and changes merge cleanly into `/Users/amitayer/Git/agents` (`main`).
-- **Verify independently:** Run `git -C /Users/amitayer/Git/agents status -sb` and `python3 tools/validate_sidecar_separation.py --json`.
+- **Expected:** All unit tests pass (`exit code 0`), `validate_sidecar_separation.py` returns `"status": "PASS"`, and changes merge cleanly into `<REPO_ROOT>` (`main`).
+- **Verify independently:** Run `git -C <REPO_ROOT> status -sb` and `python3 tools/validate_sidecar_separation.py --json`.
 - **Fail if:** Any test or commit gate fails or cross-repo leakage occurs.
 - **Record:** `artifacts/sidecar_runs/wave3_parity_verification_receipt.json`
 

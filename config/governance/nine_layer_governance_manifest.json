@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "repo_id": "agents",
+  "lockfile_strategy": "uv_requires_dist",
+  "standalone_exported_repo": false,
+  "cli_backed_mcp_facades": [],
+  "banned_access_grants": [
+    "mcp(graphdb-inspector)",
+    "mcp(nee-knowledge-graph)"
+  ],
+  "expected_parameters": {},
+  "rubric_sha256_locks": {
+    "config/governance/judge_archetypes_v3.json": "0288f068f08925839209086eb8fe4b80185eee5e8213494bbceba7fa53dcfd16",
+    "config/governance/surface_human_rubrics_v3.json": "42c0ad9c9a2e6cb411432f9691f9069df6bbc79e95465df26ffd52ea63ed42b6"
+  }
+}

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Audit production codebase to guarantee zero reachable mocks in production execution paths."""
+"""Audit production codebase to guarantee zero reachable mocks, test-double classes, canned domain fallbacks, or echo MCP stubs in production execution paths."""
 
 from __future__ import annotations
 
 import argparse
 import ast
+import json
+import re
 import sys
 from pathlib import Path
 from typing import Sequence
@@ -42,6 +44,13 @@ _FORBIDDEN_MOCK_LITERALS: dict[str, tuple[str, str]] = {
 
 _FORBIDDEN_MOCK_INSPECTION_ATTRS: frozenset[str] = frozenset(
     {"mock_calls", "assert_called", "assert_called_once"}
+)
+_FORBIDDEN_TEST_DOUBLE_CLASS_RE = re.compile(r"^(?:Mock|Fake|Stub|Dummy)[A-Z][A-Za-z0-9_]*$")
+_FORBIDDEN_CANNED_FALLBACK_FNS: frozenset[str] = frozenset(
+    {"_default_grounded_touches", "_default_canned_touches", "_mock_sidecar"}
+)
+_FORBIDDEN_MOCK_CONSTANTS: frozenset[str] = frozenset(
+    {"_CANONICAL_MOCK_BRIEF", "DEFAULT_MOCK_BRIEF"}
 )
 
 _PRODUCTION_ROOTS = [
@@ -103,27 +112,58 @@ def _has_runtime_guard_ast(stmts: Sequence[ast.stmt]) -> bool:
 
 
 class _MockReachabilityVisitor(ast.NodeVisitor):
-    """AST visitor to detect unguarded mock branches and forbidden credential/endpoint fallbacks."""
+    """AST visitor to detect unguarded mock branches, test-double classes, canned fallbacks, and echo MCP stubs."""
 
-    def __init__(self, rel_path: str) -> None:
-        self.rel_path = rel_path
+    def __init__(self, rel_path: str, tree: ast.AST | None = None) -> None:
+        self.rel_path = rel_path.replace("\\", "/")
+        self._tree = tree
         self.violations: list[str] = []
         self._if_stack: list[ast.If] = []
+
+    def visit_Module(self, node: ast.Module) -> None:
+        if self.rel_path in ("tools/audit_mock_reachability.py", "tools/loophole_redteam_auditor.py"):
+            return
+        self._tree = node
+        self.generic_visit(node)
 
     def _record_literal(self, lineno: int, hit: tuple[str, str, str]) -> None:
         code, desc, val = hit
         self.violations.append(f"{self.rel_path}:{lineno}: {code}: {desc} ('{val}')")
 
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        if _FORBIDDEN_TEST_DOUBLE_CLASS_RE.match(node.name):
+            self.violations.append(
+                f"{self.rel_path}:{node.lineno}: MR012: Forbidden test-double class '{node.name}' defined inside production module"
+            )
+        self.generic_visit(node)
+
     def visit_Assign(self, node: ast.Assign) -> None:
         hit = _check_forbidden_literal(node.value)
         if hit is not None:
             self._record_literal(node.lineno, hit)
+        for target in node.targets:
+            if isinstance(target, ast.Name):
+                if target.id in _FORBIDDEN_MOCK_CONSTANTS:
+                    self.violations.append(
+                        f"{self.rel_path}:{node.lineno}: MR012: Forbidden mock fixture constant '{target.id}' in production module"
+                    )
+                elif target.id == "__all__" and isinstance(node.value, (ast.List, ast.Tuple, ast.Set)):
+                    for elt in node.value.elts:
+                        if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                            if _FORBIDDEN_TEST_DOUBLE_CLASS_RE.match(elt.value) or elt.value in _FORBIDDEN_MOCK_CONSTANTS:
+                                self.violations.append(
+                                    f"{self.rel_path}:{node.lineno}: MR012: Production __all__ exports test-double symbol '{elt.value}'"
+                                )
         self.generic_visit(node)
 
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
         hit = _check_forbidden_literal(node.value)
         if hit is not None:
             self._record_literal(node.lineno, hit)
+        if isinstance(node.target, ast.Name) and node.target.id in _FORBIDDEN_MOCK_CONSTANTS:
+            self.violations.append(
+                f"{self.rel_path}:{node.lineno}: MR012: Forbidden mock fixture constant '{node.target.id}' in production module"
+            )
         self.generic_visit(node)
 
     def visit_Return(self, node: ast.Return) -> None:
@@ -141,12 +181,58 @@ class _MockReachabilityVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        if node.name in _FORBIDDEN_CANNED_FALLBACK_FNS:
+            self.violations.append(
+                f"{self.rel_path}:{node.lineno}: MR012: Forbidden canned domain fallback function '{node.name}' in production module"
+            )
+        if self.rel_path.startswith("tools/mcp/") and node.name == "handle_mcp_request":
+            self._audit_mcp_handler(node)
         self._check_fn_defaults(node)
         self.generic_visit(node)
 
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        if node.name in _FORBIDDEN_CANNED_FALLBACK_FNS:
+            self.violations.append(
+                f"{self.rel_path}:{node.lineno}: MR012: Forbidden canned domain fallback function '{node.name}' in production module"
+            )
         self._check_fn_defaults(node)
         self.generic_visit(node)
+
+    def _audit_mcp_handler(self, node: ast.FunctionDef) -> None:
+        module_has_is_error = self._tree is not None and any(
+            isinstance(c, ast.Constant) and c.value == "isError"
+            for c in ast.walk(self._tree)
+        )
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.If):
+                is_tools_call = any(
+                    isinstance(c, ast.Constant) and c.value == "tools/call"
+                    for c in ast.walk(sub.test)
+                )
+                if is_tools_call:
+                    nested_branches = sum(
+                        1
+                        for s in ast.walk(ast.Module(body=sub.body, type_ignores=[]))
+                        if isinstance(s, (ast.If, ast.Match))
+                    )
+                    fn_has_error_rejection = any(
+                        (isinstance(c, ast.Constant) and c.value == "isError")
+                        or (
+                            isinstance(c, ast.keyword)
+                            and c.arg == "is_error"
+                            and isinstance(c.value, ast.Constant)
+                            and c.value.value is True
+                        )
+                        for c in ast.walk(node)
+                    )
+                    has_is_error = fn_has_error_rejection and (
+                        module_has_is_error
+                        or any(isinstance(c, ast.Constant) and c.value == "isError" for c in ast.walk(node))
+                    )
+                    if nested_branches < 1 or not has_is_error:
+                        self.violations.append(
+                            f"{self.rel_path}:{sub.lineno}: MR013: MCP tools/call handler is an unbranched echo stub or lacks isError rejection"
+                        )
 
     def _check_fn_defaults(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
         defaults = list(node.args.defaults) + [d for d in node.args.kw_defaults if d is not None]
@@ -176,7 +262,6 @@ class _MockReachabilityVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_If(self, node: ast.If) -> None:
-        # Check direct `if mode == "mocked":` branches (excluding nested checks already inside a guarded parent If)
         is_direct_mock_if = False
         if isinstance(node.test, ast.Compare):
             is_direct_mock_if = _is_mocked_mode_comparison(node.test)
@@ -200,9 +285,13 @@ class _MockReachabilityVisitor(ast.NodeVisitor):
 def audit_production_file(file_path: Path, repo_root: Path) -> list[str]:
     """Audit an individual production file for mock reachability violations via AST."""
     rel_path = file_path.relative_to(repo_root) if file_path.is_relative_to(repo_root) else file_path
-    rel_str = str(rel_path)
+    rel_str = rel_path.as_posix()
 
+    if rel_str in ("tools/audit_mock_reachability.py", "tools/loophole_redteam_auditor.py"):
+        return []
     if any(p in file_path.parts for p in ("tests", "docs", "artifacts", ".venv", "__pycache__")):
+        return []
+    if file_path.name.startswith("test_") or file_path.name.endswith("_test.py"):
         return []
 
     try:
@@ -215,17 +304,18 @@ def audit_production_file(file_path: Path, repo_root: Path) -> list[str]:
     except SyntaxError as exc:
         return [f"{rel_str}:{exc.lineno or 1}: MR000: SyntaxError in production module: {exc.msg}"]
 
-    visitor = _MockReachabilityVisitor(rel_str)
+    visitor = _MockReachabilityVisitor(rel_str, tree=tree)
     visitor.visit(tree)
     return visitor.violations
 
 
-def run_audit(repo_root: Path) -> tuple[int, list[str]]:
+def run_audit(repo_root: Path, *, quiet: bool = False) -> tuple[int, list[str]]:
     """Run full production mock reachability audit."""
     all_violations: list[str] = []
-    print("=" * 70)
-    print("  PRODUCTION MOCK REACHABILITY & LIVE ENFORCEMENT AUDIT")
-    print("=" * 70)
+    if not quiet:
+        print("=" * 70)
+        print("  PRODUCTION MOCK REACHABILITY & LIVE ENFORCEMENT AUDIT")
+        print("=" * 70)
 
     for root_name in _PRODUCTION_ROOTS:
         target_dir = repo_root / root_name
@@ -236,24 +326,40 @@ def run_audit(repo_root: Path) -> tuple[int, list[str]]:
             all_violations.extend(v)
 
     if all_violations:
-        print(f"\n[FAIL] Found {len(all_violations)} mock reachability violation(s):")
-        for v in all_violations:
-            print(f"  * {v}")
-        print("\n" + "=" * 70)
+        if not quiet:
+            print(f"\n[FAIL] Found {len(all_violations)} mock reachability violation(s):")
+            for v in all_violations:
+                print(f"  * {v}")
+            print("\n" + "=" * 70)
         return 1, all_violations
 
-    print("\n[PASS] Zero reachable mocks detected across all production execution paths.")
-    print("=" * 70 + "\n")
+    if not quiet:
+        print("\n[PASS] Zero reachable mocks detected across all production execution paths.")
+        print("=" * 70 + "\n")
     return 0, []
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Audit production paths for mock reachability.")
     parser.add_argument("--repo-root", default=".", help="Repository root path")
+    parser.add_argument("--json", action="store_true", help="Emit structured JSON report")
     args = parser.parse_args(argv)
 
     repo_root = Path(args.repo_root).resolve()
-    code, _ = run_audit(repo_root)
+    code, violations = run_audit(repo_root, quiet=args.json)
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "schema_version": "agents.mock_reachability_audit.v2",
+                    "repo_root": str(repo_root),
+                    "status": "PASS" if code == 0 else "FAIL",
+                    "violation_count": len(violations),
+                    "violations": violations,
+                },
+                indent=2,
+            )
+        )
     return code
 
 

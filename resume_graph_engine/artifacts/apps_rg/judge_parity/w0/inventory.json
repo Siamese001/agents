@@ -1,5 +1,5 @@
 {
-  "artifacts_root": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs",
+  "artifacts_root": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs",
   "judge_output_files_scanned": 148,
   "unreadable_files": [],
   "stub_rows": 13,
@@ -16,7 +16,7 @@
   ],
   "rows": [
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/competencies/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/competencies/x1d_llm_judge_outputs.json",
       "file_sha256": "fe42e28d49e41996b18874770b140294015eb1d12bfb691ec3b3be1f524ad517",
       "run": "truist_judge_verify_20261118",
       "lane": "competencies",
@@ -29,7 +29,7 @@
       "packets_in_dir": []
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/executive_summary/real/p_50cbfd/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/executive_summary/real/p_50cbfd/x1d_llm_judge_outputs.json",
       "file_sha256": "2fcf76ea803b24d1498fa68577953d2d4cf39d70958db3b36c3e4d6a56001394",
       "run": "truist_judge_verify_20261118",
       "lane": "executive_summary",
@@ -44,7 +44,7 @@
       ]
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/headline/real/p_4f49ff/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/headline/real/p_4f49ff/x1d_llm_judge_outputs.json",
       "file_sha256": "3d76559ccabdc03393076dbbd8ab6501d6766d5f26ac9d4b3a66ba683474d980",
       "run": "truist_judge_verify_20261118",
       "lane": "headline",
@@ -59,7 +59,7 @@
       ]
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/ibm_bullets/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/ibm_bullets/x1d_llm_judge_outputs.json",
       "file_sha256": "b5743a1c066bc4c23294d8d8d5f957ab1b3f7722a13c710817c5363549f23962",
       "run": "truist_judge_verify_20261118",
       "lane": "ibm_bullets",
@@ -74,7 +74,7 @@
       ]
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/ibm_narrative/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/ibm_narrative/x1d_llm_judge_outputs.json",
       "file_sha256": "367511e8e5b53e672a04df5e7afbcb678d9fb55f6fb56f5ff263f06cc5f4c4d6",
       "run": "truist_judge_verify_20261118",
       "lane": "ibm_narrative",
@@ -89,7 +89,7 @@
       ]
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/insurtech_bullets/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/insurtech_bullets/x1d_llm_judge_outputs.json",
       "file_sha256": "7dbaa523573522fc1271ea58aa9633a43adad8cad6152832ffdfed80e9a143a3",
       "run": "truist_judge_verify_20261118",
       "lane": "insurtech_bullets",
@@ -104,7 +104,7 @@
       ]
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/insurtech_narrative/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/insurtech_narrative/x1d_llm_judge_outputs.json",
       "file_sha256": "d950a4c5a108e1f46f38febe1ad3806c30472eb0874f9b23a8850894cc511cf8",
       "run": "truist_judge_verify_20261118",
       "lane": "insurtech_narrative",
@@ -119,7 +119,7 @@
       ]
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/slalom_bullets/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/slalom_bullets/x1d_llm_judge_outputs.json",
       "file_sha256": "531306092ba87cf8a6baca94619b2b81b797d2cb538003fa97283e94437f546b",
       "run": "truist_judge_verify_20261118",
       "lane": "slalom_bullets",
@@ -134,7 +134,7 @@
       ]
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/slalom_narrative/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/slalom_narrative/x1d_llm_judge_outputs.json",
       "file_sha256": "1cc4ec76b0f170909587245559e5351416be397889ea4cd82e09739f01073b1d",
       "run": "truist_judge_verify_20261118",
       "lane": "slalom_narrative",
@@ -149,7 +149,7 @@
       ]
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/unify_bullets/real/p_75891d/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/unify_bullets/real/p_75891d/x1d_llm_judge_outputs.json",
       "file_sha256": "fdda1485fcb4ba4d4345692232b4bb45f503044f9a7bf7d8cdb159dc0899645e",
       "run": "truist_judge_verify_20261118",
       "lane": "unify_bullets",
@@ -164,7 +164,7 @@
       ]
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/unify_bullets/real/p_75891d/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/unify_bullets/real/p_75891d/x1d_llm_judge_outputs.json",
       "file_sha256": "fdda1485fcb4ba4d4345692232b4bb45f503044f9a7bf7d8cdb159dc0899645e",
       "run": "truist_judge_verify_20261118",
       "lane": "unify_bullets",
@@ -179,7 +179,7 @@
       ]
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/unify_bullets/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/unify_bullets/x1d_llm_judge_outputs.json",
       "file_sha256": "25a1993844a240969df815f67d108ec426d0000d2f007465d9457b9fdadb8579",
       "run": "truist_judge_verify_20261118",
       "lane": "unify_bullets",
@@ -194,7 +194,7 @@
       ]
     },
     {
-      "file": "/Users/amitayer/Git/agents/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/unify_bullets/x1d_llm_judge_outputs.json",
+      "file": "<REPO_ROOT>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/truist_judge_verify_20261118/modular_r4/sections/unify_bullets/x1d_llm_judge_outputs.json",
       "file_sha256": "25a1993844a240969df815f67d108ec426d0000d2f007465d9457b9fdadb8579",
       "run": "truist_judge_verify_20261118",
       "lane": "unify_bullets",

@@ -572,6 +572,41 @@ def _graph_ranked_ibm_bullets_plan(
         if cid:
             ledger_by_id[cid] = raw
 
+    if len(phase2_fact_ids) < IBM_BULLETS_MIN_PHASE2_FACTS:
+        # Supplement strictly from Phase-2 (track_data_tech_cloud_ml) graph skill->fact links
+        # when niche role families yield duplicate expansion hits across <5 distinct fact IDs.
+        from apps_rg.fact_inventory.skills_graph.promotions import build_skill_rows_by_id
+
+        _p2_track_tokens = {
+            "track_data_tech_cloud_ml",
+            "TRACK_DATA_TECH_CLOUD_ML",
+            "TRACK_ENTERPRISE_GTM_SALES",
+            "TRACK_REVENUE_OPERATIONS",
+            "TRACK_ENGINEERING_PLATFORM",
+            "TRACK_STRATEGIC_FINANCE",
+            "TRACK_PARTNERSHIPS_GTM",
+            "TRACK_BANKING_PLATFORM_AI",
+            "TRACK_CUSTOMER_SUCCESS",
+        }
+        for sid, srow in sorted(build_skill_rows_by_id(graph).items()):
+            if not isinstance(srow, dict):
+                continue
+            track_raw = str(srow.get("career_track_id") or "").strip()
+            if track_raw not in _p2_track_tokens:
+                continue
+            for raw_fid in srow.get("fact_id_links") or []:
+                fid = str(raw_fid or "").strip()
+                if not fid or fid in phase2_fact_ids or fid.startswith("skill_"):
+                    continue
+                phase2_fact_ids.add(fid)
+                hop_by_id[fid] = {
+                    "fact_id": fid,
+                    "career_track": IBM_PHASE2_CAREER_TRACK,
+                    "skill_id": sid,
+                    "graph_hop_path": [IBM_PHASE2_CAREER_TRACK, sid, fid],
+                    "source": "phase2_graph_skill_supplement",
+                }
+
     scores = _fact_scores_from_graph_expansion(expansion, unify_ledger_ids=phase2_fact_ids)
 
     def _rank_key(fid: str) -> tuple[int, float, str]:
@@ -580,14 +615,17 @@ def _graph_ranked_ibm_bullets_plan(
             str(row.get(key) or "")
             for key in ("company_lane", "company", "claim_text", "domain_family")
         ).lower()
-        ibm_boost = 1 if "ibm" in blob else 0
+        ibm_boost = 1 if ("ibm" in blob or "ibm" in fid.lower()) else 0
         return (-ibm_boost, -scores.get(fid, 0.0), fid)
 
     pick_n = max(IBM_BULLETS_MIN_PHASE2_FACTS, min(limit, len(phase2_fact_ids)))
-    picked_ids = sorted(phase2_fact_ids, key=_rank_key)[:pick_n]
+    ranked_ids = sorted(phase2_fact_ids, key=_rank_key)
 
     facts: list[dict[str, Any]] = []
-    for fid in picked_ids:
+    picked_ids: list[str] = []
+    for fid in ranked_ids:
+        if len(facts) >= pick_n:
+            break
         hop = hop_by_id.get(fid) or {}
         fact = build_ibm_phase2_graph_plan_fact(
             fact_id=fid,
@@ -598,6 +636,7 @@ def _graph_ranked_ibm_bullets_plan(
         )
         if fact:
             facts.append(fact)
+            picked_ids.append(fid)
 
     if len(facts) < IBM_BULLETS_MIN_PHASE2_FACTS:
         return None

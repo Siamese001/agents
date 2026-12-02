@@ -117,7 +117,7 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
     research_generator = by_role[
         ("apps_research", "generator", "company_brief_generation")
     ]
-    assert research_generator["model"] == "gpt-5.6-terra"
+    assert research_generator["model"] == "gemini-4-neon-medium"
     assert research_generator["effort"] == "medium"
     assert (
         "apps_research",
@@ -133,8 +133,8 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
         "apps_rg_handoff_judge",
     }
     by_gem_role = {row["role_id"]: row["model"] for row in gemini_rows}
-    assert by_gem_role["enhanced.gemini_pro"] == "gemini-4-argon-high"
-    assert by_gem_role["standard.gemini_pro"] == "gemini-4-argon-medium"
+    assert by_gem_role["enhanced.gemini_pro"] == "gemini-4-carbon-high"
+    assert by_gem_role["standard.gemini_pro"] == "gemini-4-carbon-medium"
     assert by_gem_role["apps_rg_handoff_judge"] == "gemini-4-argon-high"
     assert all(row["effort"] == "high" for row in gemini_rows)
 

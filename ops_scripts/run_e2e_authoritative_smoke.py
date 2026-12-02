@@ -173,20 +173,57 @@ def _verify_outreach_rigor_parity(repo_root: Path, sandbox_root: Path) -> dict[s
             or quorum_fail_probe.quorum_passed
         ):
             raise RuntimeError(f"X1D rubric/quorum check failed: pass={quorum.to_dict()} fail_probe={quorum_fail_probe.to_dict()}")
+        from apps_lic.domain.models import CandidateProfileLoader, TargetOpportunity
+        from apps_lic.pipeline.orchestrator import OutreachOrchestrator
+
+        candidate = CandidateProfileLoader.load_default()
+        orchestrator = OutreachOrchestrator()
         verified_exports: dict[str, dict[str, Any]] = {}
         for slug, company, role, brief_fname in targets:
             brief_path = repo_root / "outreach_engine" / "config" / "targeting" / brief_fname
             if not brief_path.is_file():
                 raise RuntimeError(f"Missing outreach targeting brief: {brief_path}")
+            out_dir = sandbox_root / f"outreach_export_{slug}"
             res = GovernedBriefingResolver.resolve(
-                company_name=company, target_role=role,
+                company_name=company,
+                target_role=role,
                 job_description_text=f"Lead enterprise AI strategy for {company} ({role}).",
-                auto_research=True, force_fresh=False,
+                auto_research=True,
+                artifact_runs_root=out_dir / "apps_research" / "runs",
+                force_fresh=False,
+                allow_static_brief_opt_in=True,
             )
             if not res.is_verified or not res.briefing_text.strip():
                 raise RuntimeError(f"GovernedBriefingResolver failed for {company} ({role})")
-            out_dir = sandbox_root / f"outreach_export_{slug}"
-            bundle = export_final_outreach_bundle(out_dir, target_company=company, target_role=role)
+            opp = TargetOpportunity(
+                opportunity_id=f"opp_smoke_{slug}",
+                company_name=company,
+                role_title=role,
+                industry="Financial Services & Insurance",
+                recipient_name="Executive Hiring Leader",
+                recipient_title="Chief Information Officer",
+                strategic_priorities=list(res.strategic_priorities),
+                briefing_text=res.briefing_text,
+                research_digest=res.digest,
+            )
+            seq = orchestrator.generate_full_campaign(
+                candidate,
+                opp,
+                auto_research=True,
+                job_description_text=f"Lead enterprise AI strategy for {company} ({role}).",
+                artifact_dir=out_dir,
+                allow_static_brief_opt_in=True,
+            )
+            bundle = export_final_outreach_bundle(
+                out_dir,
+                sequence=seq,
+                run_id=seq.sequence_id,
+                mission_id=opp.opportunity_id,
+                candidate_name=candidate.full_name,
+                candidate_title=candidate.target_title,
+                target_company=company,
+                target_role=role,
+            )
             if not bundle.passed or not bundle.permissions_verified or not bundle.posix_paths_verified:
                 raise RuntimeError(f"export_final_outreach_bundle failed for {company}")
             for fname in CANONICAL_OUTREACH_EXPORT_FILENAMES:
@@ -236,7 +273,7 @@ def run_smoke(
         ]
         if skip_resume:
             cmd.append("--skip-resume")
-        elif not live_resume:
+        if not live_resume:
             cmd.append("--offline-smoke")
         if temp_root is not None:
             e2e_out = temp_root / "e2e_lifecycle"
@@ -360,6 +397,15 @@ def run_smoke(
 
         resume_verification: dict[str, Any] = {"status": "SKIPPED"}
         stages_map = payload.get("stages") or {}
+        expected_research_status = "PASSED" if live_resume else "SKIPPED"
+        actual_research_status = (stages_map.get("company_research") or {}).get("status")
+        if actual_research_status != expected_research_status:
+            if not quiet:
+                print(
+                    f"[FAIL] Stage 1 company_research status={actual_research_status!r}, "
+                    f"expected {expected_research_status!r}: {stages_map.get('company_research')}"
+                )
+            return 1
         if not skip_resume:
             if (stages_map.get("resume_tailoring") or {}).get("status") != "PASSED":
                 if not quiet:

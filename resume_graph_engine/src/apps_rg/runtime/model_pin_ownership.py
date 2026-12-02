@@ -19,11 +19,13 @@ PROVIDER_PROFILES_PATH = get_provider_profiles_path()
 MODEL_CATALOG_PATH = get_model_catalog_path()
 
 _PROVIDER_BY_KEY = {
+    "agy_ide_cli": "google_gemini",
     "anthropic_claude": "anthropic",
     "external_claude": "anthropic",
     "external_openai": "openai",
     "gemini_pro": "google_gemini",
     "google_gemini": "google_gemini",
+    "ide_gemini_carbon": "google_gemini",
     "openai_chatgpt": "openai",
 }
 
@@ -208,7 +210,7 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                 "endpoint": (
                     "gemini_generate_content_v1beta"
                     if pin.provider == "google_gemini"
-                    else "chat_completions"
+                    else ("ide_cli" if pin.provider == "ide_cli" else "chat_completions")
                 ),
                 "structured_output_required": True,
                 "owner": pin.owner,

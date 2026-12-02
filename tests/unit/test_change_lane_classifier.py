@@ -41,7 +41,10 @@ def test_lane2_critical_fact_inventory_and_judges() -> None:
     )
     assert report["effective_lane"] == 2
     assert report["lanes_touched"] == [2]
-    assert len(report["required_readiness_stages"]) == 10
+    import json
+
+    lane2_stages = json.loads((REPO_ROOT / "config/governance/risk_lanes_policy.json").read_text(encoding="utf-8"))["lanes"]["2"]["readiness_stages"]
+    assert report["required_readiness_stages"] == lane2_stages
 
 
 def test_unrecognized_path_escalates_fail_closed_to_lane2() -> None:
@@ -89,10 +92,53 @@ def test_self_referential_policy_and_classifier_cannot_downgrade() -> None:
 
 
 def test_soft_batch_advisories_are_non_blocking() -> None:
-    many_files = [f"outreach_engine/src/mod_{i}.py" for i in range(10)]
+    many_files = [f"outreach_engine/src/mod_{i}.py" for i in range(25)]
     report = classify_paths(many_files, repo_root=REPO_ROOT, churn_loc=750)
     assert report["effective_lane"] == 1
+    assert report["two_sided_author_checker_diff"] is False
+    assert report["requires_human_approval"] is False
     codes = {a["code"] for a in report["advisories"]}
-    assert "SOFT_BATCH_PROD_FILES" in codes
+    assert "SOFT_BATCH_PROD_FILES" not in codes
     assert "SOFT_BATCH_CHURN_LOC" in codes
     assert all(a["severity"] == "advisory" for a in report["advisories"])
+
+    explicit_pol = dict(load_risk_lanes_policy(REPO_ROOT))
+    explicit_pol["soft_caps"] = {**dict(explicit_pol.get("soft_caps") or {}), "advisory_max_production_files": 8}
+    report_explicit = classify_paths(many_files[:10], repo_root=REPO_ROOT, policy=explicit_pol)
+    assert "SOFT_BATCH_PROD_FILES" in {a["code"] for a in report_explicit["advisories"]}
+
+
+def test_checker_lock_and_two_sided_author_checker_diff_detection() -> None:
+    # One-sided consumer diff is NOT flagged
+    one_sided = classify_paths(
+        ["resume_graph_engine/src/apps_rg/runtime/sections/executive_summary_v2/x2_invariants.py"],
+        repo_root=REPO_ROOT,
+    )
+    assert one_sided["checker_lock"] is False
+    assert one_sided["two_sided_author_checker_diff"] is False
+    assert one_sided["requires_human_approval"] is False
+
+    # Planted-defect test file alone is checker-locked to Lane 2 and requires human approval
+    planted_only = classify_paths(
+        ["tests/unit/test_drift_gate_planted_defects.py"],
+        repo_root=REPO_ROOT,
+    )
+    assert planted_only["effective_lane"] == 2
+    assert planted_only["checker_lock"] is True
+    assert planted_only["requires_human_approval"] is True
+    assert planted_only["two_sided_author_checker_diff"] is False
+
+    # Two-sided diff touching both scanner/checker and consumer code is flagged
+    two_sided = classify_paths(
+        [
+            "tools/ssot_hardcoding_scanner.py",
+            "resume_graph_engine/src/apps_rg/runtime/sections/executive_summary_v2/x2_invariants.py",
+        ],
+        repo_root=REPO_ROOT,
+    )
+    assert two_sided["effective_lane"] == 2
+    assert two_sided["checker_lock"] is True
+    assert two_sided["two_sided_author_checker_diff"] is True
+    assert two_sided["requires_human_approval"] is True
+    codes = {a["code"] for a in two_sided["advisories"]}
+    assert "TWO_SIDED_AUTHOR_CHECKER_DIFF" in codes

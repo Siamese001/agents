@@ -10,9 +10,16 @@ from typing import Final, List, Optional
 from apps_lic.domain.models import ChannelType
 
 LINKEDIN_CONNECTION_MAX_CHARS: Final[int] = 300
+LINKEDIN_CONNECTION_TRIM_TARGET_CHARS: Final[int] = 295
 LINKEDIN_INMAIL_MAX_CHARS: Final[int] = 1900
 EMAIL_MAX_CHARS: Final[int] = 1500
 FOLLOW_UP_MAX_CHARS: Final[int] = 800
+OUTREACH_BRIEF_SNIPPET_MAX_CHARS: Final[int] = 150
+OUTREACH_HOOK_CLAUSE_MAX_CHARS: Final[int] = 90
+CONNECTION_TITLE_MAX_CHARS: Final[int] = 40
+CONNECTION_ROLE_MAX_CHARS: Final[int] = 38
+CONNECTION_MIN_MIDDLE_BUDGET_CHARS: Final[int] = 30
+OUTREACH_BRIEF_MIN_SENTENCE_CHARS: Final[int] = 25
 
 # Curated spam triggers fallback based on apps_lic/config/spam_trigger_phrases.py
 _CRITICAL_SPAM_TRIGGERS: Final[List[re.Pattern[str]]] = [
@@ -166,7 +173,7 @@ class QuestionEndingValidator:
                     has_sig_token = any(tok in t_lower for tok in signature_tokens)
                     is_short_name = (
                         len(t.split()) <= 4
-                        and len(t) <= 40
+                        and len(t) <= CONNECTION_TITLE_MAX_CHARS
                         and not t.endswith((".", "!", ";", "?"))
                     )
                     if not (has_sig_token or is_short_name or t.startswith(("--", "—", "-"))):
@@ -222,14 +229,126 @@ class SubordinateToneValidator:
         return len(violations) == 0, violations
 
 
+COLD_OPENER_CALENDAR_ASK: Final[str] = "COLD_OPENER_CALENDAR_ASK"
+MULTI_EMPLOYER_BIO_DUMP: Final[str] = "MULTI_EMPLOYER_BIO_DUMP"
+DEFAULT_KNOWN_CANDIDATE_EMPLOYERS: Final[tuple[str, ...]] = (
+    "Slalom",
+    "Unify Consulting",
+    "IBM",
+    "EY",
+    "InsurTech",
+)
+
+
+class ColdOpenerCalendarAskValidator:
+    """Rejects premature calendar/scheduling asks on cold Touch 1 while allowing peer-exchange asks on Touch 2+."""
+
+    _CALENDAR_ASK_PATTERNS: Final[List[re.Pattern[str]]] = [
+        re.compile(p, re.IGNORECASE)
+        for p in (
+            r"\b(?:10|15|20|30)[\s\-]*minute\s+(?:call|chat|exchange|review|sync|conversation|intro)\b",
+            r"\b(?:brief|quick|short)\s+(?:introductory\s+)?(?:call|chat|sync|meeting)\b",
+            r"\b(?:put|find|grab)\s+(?:\d+\s+minutes|some\s+time|time)\s+on\s+your\s+calendar\b",
+            r"\bschedule\s+a\s+(?:call|chat|meeting|sync)\b",
+            r"\bopen\s+to\s+(?:a\s+(?:brief|quick|short|confidential)\s+(?:\d+[\s\-]*minute\s+)?(?:call|chat|review|exchange)|comparing\b[^?.!\n]{0,80}\bnext\s+(?:week|monday|tuesday|wednesday|thursday|friday))\b",
+            r"\b(?:call|chat|exchange|sync)\s+next\s+(?:week|monday|tuesday|wednesday|thursday|friday)\b",
+        )
+    ]
+
+    def validate(
+        self,
+        body: Optional[str],
+        *,
+        touch_number: int = 1,
+        is_cold_opener: bool = True,
+    ) -> tuple[bool, List[str]]:
+        if int(touch_number or 1) >= 2 or not is_cold_opener:
+            return True, []
+        body_str = str(body or "")
+        norm_body = re.sub(r"\s+", " ", body_str)
+        for pat in self._CALENDAR_ASK_PATTERNS:
+            m = pat.search(norm_body)
+            if m:
+                return False, [
+                    f"{COLD_OPENER_CALENDAR_ASK}: Cold Touch 1 asks for calendar time prematurely ('{m.group(0)}'); "
+                    "replace with a sharp, easy-to-answer peer point-of-view or trade-off question."
+                ]
+        return True, []
+
+
+class MultiEmployerBioDumpValidator:
+    """Rejects multi-employer resume-summary bio dumps inside a single outreach touch."""
+
+    _RESUME_BIO_OPENER_PATTERNS: Final[List[re.Pattern[str]]] = [
+        re.compile(p, re.IGNORECASE)
+        for p in (
+            r"\bwith\s+experience\s+across\s+[A-Z][^.\n]{3,80},\s+[A-Z][^.\n]{2,60},?\s+and\s+[A-Z]",
+            r"\bexperienced\s+[a-z\s]{2,40}executive\s+with\s+a\s+background\b",
+            r"\bseasoned\s+[a-z\s]{2,40}(?:leader|executive)\s+with\s+\d+\+?\s+years\b",
+        )
+    ]
+
+    def validate(
+        self,
+        body: Optional[str],
+        *,
+        known_employers: tuple[str, ...] = DEFAULT_KNOWN_CANDIDATE_EMPLOYERS,
+        max_employers_per_touch: int = 2,
+    ) -> tuple[bool, List[str]]:
+        body_str = str(body or "")
+        norm_body = re.sub(r"\s+", " ", body_str)
+        violations: List[str] = []
+        for pat in self._RESUME_BIO_OPENER_PATTERNS:
+            m = pat.search(norm_body)
+            if m:
+                violations.append(
+                    f"{MULTI_EMPLOYER_BIO_DUMP}: Resume-summary biography opener detected ('{m.group(0)}'); "
+                    "lead with a sharp operator insight instead of career summary boilerplate."
+                )
+        matched_employers = [
+            emp
+            for emp in known_employers
+            if re.search(rf"\b{re.escape(emp)}\b", norm_body, re.IGNORECASE)
+        ]
+        if len(matched_employers) > max_employers_per_touch:
+            violations.append(
+                f"{MULTI_EMPLOYER_BIO_DUMP}: Touch stacks {len(matched_employers)} distinct employers "
+                f"({', '.join(matched_employers)}); focus on 1-{max_employers_per_touch} surgical proof points."
+            )
+        return len(violations) == 0, violations
+
+
+def validate_high_signal_outreach_touch(
+    body: Optional[str],
+    *,
+    touch_number: int = 1,
+    is_cold_opener: bool = True,
+    known_employers: tuple[str, ...] = DEFAULT_KNOWN_CANDIDATE_EMPLOYERS,
+) -> tuple[bool, List[str]]:
+    """Run deterministic Stage A checks for cold-opener calendar vetoes and multi-employer bio dumps."""
+    cal_ok, cal_errs = ColdOpenerCalendarAskValidator().validate(
+        body, touch_number=touch_number, is_cold_opener=is_cold_opener
+    )
+    bio_ok, bio_errs = MultiEmployerBioDumpValidator().validate(
+        body, known_employers=known_employers
+    )
+    all_errs = [*cal_errs, *bio_errs]
+    return (cal_ok and bio_ok), all_errs
+
+
 __all__ = [
+    "COLD_OPENER_CALENDAR_ASK",
     "ChannelLengthValidator",
+    "ColdOpenerCalendarAskValidator",
+    "DEFAULT_KNOWN_CANDIDATE_EMPLOYERS",
     "EMAIL_MAX_CHARS",
     "EmDashValidator",
     "FOLLOW_UP_MAX_CHARS",
     "LINKEDIN_CONNECTION_MAX_CHARS",
     "LINKEDIN_INMAIL_MAX_CHARS",
+    "MULTI_EMPLOYER_BIO_DUMP",
     "MarkdownLinkValidator",
+    "MultiEmployerBioDumpValidator",
     "QuestionEndingValidator",
     "SpamTriggerValidator",
     "SubordinateToneValidator",
@@ -238,4 +357,5 @@ __all__ = [
     "_GENERIC_OPENER_TRIGGERS",
     "_HIGH_SPAM_TRIGGERS",
     "_load_canonical_spam_phrases",
+    "validate_high_signal_outreach_touch",
 ]

@@ -3,7 +3,7 @@
   "receipt_id": "rcpt_adversarial_model_analysis_w4_20261012",
   "timestamp": "2026-10-12T05:17:40Z",
   "branch": "feat/adversarial-model-analysis",
-  "worktree_root": "/Users/amitayer/Git/agents/.worktrees/feat-adversarial-model-analysis",
+  "worktree_root": "<REPO_ROOT>/.worktrees/feat-adversarial-model-analysis",
   "status": "QUALIFIED_AND_VERIFIED",
   "council_verdict": {
     "panel_size": 8,

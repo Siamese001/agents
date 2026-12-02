@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from types import SimpleNamespace
 
 from apps_research.prompt_assembly.apps_rg_targeting_brief import (
     apps_rg_targeting_brief_enabled,
@@ -68,20 +69,21 @@ def test_extract_jd_text_enforces_max_chars_compaction() -> None:
 
 def test_gemini_synthesize_plain_places_static_system_prompt_prefix_first(monkeypatch) -> None:
     from apps_research.engines.company_brief_engine import CompanyBriefEngine
-    from apps_research.integrations.provider_gateway import ApprovedProviderResult
     from apps_research.prompt_assembly.consumer_briefs import CONSUMER_BRIEF_STATIC_SYSTEM_PROMPT
 
     captured_messages = []
 
-    def fake_invoke(*, messages, max_completion_tokens, application_validator, client_factory=None):
+    def fake_invoke(*, messages, max_completion_tokens=None, application_validator=None, **_kwargs):
         captured_messages.extend(messages)
-        return ApprovedProviderResult(
-            output="# Company - Role briefing packet",
-            receipt={"observed_model": "gpt-5.6-terra"},
+        text = "# Company - Role briefing packet"
+        out = application_validator(text) if application_validator else text
+        return SimpleNamespace(
+            output=out,
+            receipt={"observed_model": "gemini-4-neon-medium"},
         )
 
     monkeypatch.setattr(
-        "apps_research.engines.company_brief_engine.invoke_openai_company_brief",
+        "apps_research.engines.company_brief_engine.invoke_ide_cli_company_brief",
         fake_invoke,
     )
     engine = CompanyBriefEngine()

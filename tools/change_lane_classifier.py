@@ -31,6 +31,51 @@ SELF_REFERENTIAL_LOCKED_PATHS: frozenset[str] = frozenset(
     }
 )
 
+DEFAULT_CHECKER_LOCKED_PATTERNS: tuple[str, ...] = (
+    "config/governance/centralization_registry.yaml",
+    "config/governance/policy_registry.yaml",
+    "config/governance/risk_lanes_policy.json",
+    "tools/ssot_boundary_auditor.py",
+    "tools/ssot_hardcoding_scanner.py",
+    "tools/ssot_sprawl_scanner.py",
+    "tools/render_automation_catalog.py",
+    "tools/run_drift_gate.py",
+    "tools/validate_sidecar_separation.py",
+    "tools/validate_eval_rubrics.py",
+    "tools/audit_governance_harmonization.py",
+    "tools/storage_worktree_hygiene.py",
+    "tools/change_lane_classifier.py",
+    "tools/verify_commit.py",
+    "tools/verify_main_readiness.py",
+    "tools/pr_governance.py",
+    "tools/pr_governance_core/**",
+    "tests/unit/test_drift_gate_planted_defects.py",
+)
+
+CHECKER_SURFACE_GLOBS: tuple[str, ...] = (
+    *DEFAULT_CHECKER_LOCKED_PATTERNS,
+    "tools/ssot_*.py",
+    "tools/validate_*.py",
+    "tools/audit_*.py",
+    "tools/verify_*.py",
+    "tools/lint_*.py",
+)
+
+
+def _matches_checker_lock(relpath: str, policy: Mapping[str, Any]) -> bool:
+    norm = _normalize_relpath(relpath)
+    patterns = list(DEFAULT_CHECKER_LOCKED_PATTERNS) + [
+        str(p) for p in (policy.get("checker_locked_paths") or ())
+    ]
+    return any(_glob_matches(norm, pat) for pat in patterns)
+
+
+def _is_checker_surface(relpath: str, policy: Mapping[str, Any]) -> bool:
+    norm = _normalize_relpath(relpath)
+    if _matches_checker_lock(norm, policy):
+        return True
+    return any(_glob_matches(norm, pat) for pat in CHECKER_SURFACE_GLOBS)
+
 
 def _normalize_relpath(raw: str, repo_root: Path | None = None) -> str:
     text = str(raw or "").strip().replace("\\", "/")
@@ -98,6 +143,8 @@ def classify_single_path(
     }
     if norm in locked:
         return 2, "self_referential_immutable_lock", True
+    if _matches_checker_lock(norm, policy):
+        return 2, "checker_locked_path_lane_2", False
 
     lanes = policy.get("lanes") or {}
     # Precedence: Lane 2 > Lane 1 > Lane 0 (fail-closed escalation when patterns overlap).
@@ -129,16 +176,27 @@ def classify_paths(
     lanes_seen: set[int] = set()
     unrecognized_paths: list[str] = []
     self_ref_paths: list[str] = []
+    checker_locked_touched: list[str] = []
+    checker_surface_touched: list[str] = []
+    checked_subject_touched: list[str] = []
     prod_files: list[str] = []
     domains: set[str] = set()
 
     for rel in normalized:
         lane_id, reason, is_locked = classify_single_path(rel, pol)
+        is_checker_locked = _matches_checker_lock(rel, pol)
+        is_checker = _is_checker_surface(rel, pol)
         lanes_seen.add(lane_id)
         if reason == "unrecognized_path_escalated_to_lane_2":
             unrecognized_paths.append(rel)
         if is_locked:
             self_ref_paths.append(rel)
+        if is_checker_locked:
+            checker_locked_touched.append(rel)
+        if is_checker:
+            checker_surface_touched.append(rel)
+        elif not rel.startswith(("docs/", "reports/", "plans/")) and rel not in {"README.md", "CHANGELOG.md"}:
+            checked_subject_touched.append(rel)
         domain = _domain_bucket(rel)
         domains.add(domain)
         if lane_id >= 1 and not rel.startswith(("tests/", "docs/", "reports/", "plans/")) and "/tests/" not in rel:
@@ -150,8 +208,12 @@ def classify_paths(
                 "reason": reason,
                 "domain": domain,
                 "self_referential_lock": is_locked,
+                "checker_lock": is_checker_locked,
             }
         )
+
+    two_sided_diff = bool(checker_surface_touched and checked_subject_touched)
+    requires_human_approval = bool(checker_locked_touched or self_ref_paths or two_sided_diff)
 
     effective_lane = max(lanes_seen) if lanes_seen else 0
     lane_spec = (pol.get("lanes") or {}).get(str(effective_lane)) or {}
@@ -180,7 +242,7 @@ def classify_paths(
                 "message": f"Governance changes mixed with application domains {sorted(domains)}; all files verified under Lane 2.",
             }
         )
-    max_prod = int(soft_caps.get("advisory_max_production_files", 8))
+    max_prod = int(soft_caps.get("advisory_max_production_files", 0))
     if max_prod > 0 and len(prod_files) > max_prod:
         advisories.append(
             {
@@ -206,6 +268,17 @@ def classify_paths(
                 "message": f"{len(unrecognized_paths)} unmapped path(s) escalated fail-closed to Lane 2.",
             }
         )
+    if two_sided_diff:
+        advisories.append(
+            {
+                "code": "TWO_SIDED_AUTHOR_CHECKER_DIFF",
+                "severity": "advisory",
+                "message": (
+                    f"Diff modifies both checker/scanner surface ({len(checker_surface_touched)} file(s)) "
+                    f"and checked code ({len(checked_subject_touched)} file(s)); explicit human approval required."
+                ),
+            }
+        )
 
     return {
         "schema_version": "agents.change_lane_classification.v1",
@@ -219,6 +292,10 @@ def classify_paths(
         "unrecognized_paths": unrecognized_paths,
         "self_referential_lock": bool(self_ref_paths),
         "self_referential_paths": self_ref_paths,
+        "checker_lock": bool(checker_locked_touched),
+        "checker_locked_paths": checker_locked_touched,
+        "two_sided_author_checker_diff": two_sided_diff,
+        "requires_human_approval": requires_human_approval,
         "required_readiness_stages": required_stages,
         "advisories": advisories,
         "classifications": per_path,

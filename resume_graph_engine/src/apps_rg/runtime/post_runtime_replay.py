@@ -79,6 +79,7 @@ DEFAULT_FORBIDDEN_IMPORT_PREFIXES: tuple[str, ...] = (
     "google.genai",
     "apps_research.integrations.llm_client",
     "apps_research.integrations.provider_gateway",
+    "apps_research.integrations.ide_cli_research_gateway",
     "apps_research.engines",
     "apps_rg.enforcement.HardenedanthropicexecutorStrategy",
     "apps_rg.cache.r1b_bge_embedding",

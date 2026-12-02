@@ -151,6 +151,7 @@ def test_jd_retrieval_contract_records_general_intents() -> None:
 
 
 def test_retrieval_config_snapshot_records_material_routing_inputs(monkeypatch) -> None:
+    monkeypatch.setenv("APPS_RESEARCH_SEARCH_PROVIDER", "searxng")
     monkeypatch.setenv("SEARXNG_BASE_URL", "http://localhost:8080/internal/path")
     monkeypatch.setenv("SEARXNG_TIMEOUT_SECONDS", "7")
     monkeypatch.setenv("SEARXNG_CATEGORIES", "general,news")
@@ -169,3 +170,18 @@ def test_retrieval_config_snapshot_records_material_routing_inputs(monkeypatch) 
     assert snapshot["retrieval_v2_enabled"] is True
     assert snapshot["experimental_retrieval_v2"] is True
     assert snapshot["query_families"] == ["company_basics", "partner_ecosystem"]
+
+
+def test_retrieval_config_snapshot_defaults_to_direct_public_web(monkeypatch) -> None:
+    monkeypatch.delenv("APPS_RESEARCH_SEARCH_PROVIDER", raising=False)
+    monkeypatch.delenv("SEARXNG_BASE_URL", raising=False)
+    monkeypatch.setenv("APPS_RESEARCH_RETRIEVAL_V2", "1")
+
+    snapshot = retrieval_config_snapshot(query_families=["company_basics"])
+
+    assert snapshot["provider"] == "direct_public_web"
+    assert snapshot["provider_profile"] == "direct_public_web_feeds"
+    assert snapshot["base_url_configured"] is True
+    assert "google_news_rss" in snapshot["enabled_feeds"]
+    assert snapshot["retrieval_v2_enabled"] is True
+    assert snapshot["query_families"] == ["company_basics"]

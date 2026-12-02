@@ -21,6 +21,7 @@ from apps_rg.config_root import get_provider_profiles_path
 from apps_rg.runtime.providers.agy_cli_transport import (
     AGY_CLI_ENV_VAR,
     AgyTransportError,
+    DEFAULT_MACOS_AGY_HELPER_PATHS,
     ide_cli_ready,
     is_agy_model_quota_cooled_down,
     is_agy_quota_error,
@@ -120,7 +121,12 @@ def _resolved_agy_bin(environ: Mapping[str, str] | None = None, agy_bin: str | N
         if val:
             return val
     val = str(get_env_str(var) or "").strip()
-    return val or None
+    if val:
+        return val
+    for cand in DEFAULT_MACOS_AGY_HELPER_PATHS:
+        if Path(cand).is_file() and os.access(cand, os.X_OK):
+            return cand
+    return None
 
 
 def ide_cli_generation_unavailable_reason(

@@ -58,6 +58,7 @@ def test_managed_bridge_binds_approved_searxng_endpoint_and_receipt_path(
     captured: dict[str, object] = {}
     sentinel = object()
 
+    monkeypatch.setenv("APPS_RESEARCH_SEARCH_PROVIDER", "searxng")
     monkeypatch.delenv("SEARXNG_BASE_URL", raising=False)
     monkeypatch.delenv("APPS_RESEARCH_RETRIEVAL_V2", raising=False)
     monkeypatch.setattr(
@@ -174,6 +175,7 @@ def test_retrieval_receipt_records_grounded_family_evidence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _patch_single_plan(monkeypatch)
+    monkeypatch.setenv("APPS_RESEARCH_SEARCH_PROVIDER", "searxng")
     monkeypatch.setenv("SEARXNG_BASE_URL", "http://localhost:8080")
     monkeypatch.setattr(
         "apps_research.integrations.search_retrieval.retrieve",
@@ -378,6 +380,7 @@ def test_zero_documents_is_recorded_without_retry_or_fallback(
 def test_transport_timeout_is_typed_as_retryable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("APPS_RESEARCH_SEARCH_PROVIDER", "searxng")
     monkeypatch.setenv("SEARXNG_BASE_URL", "http://localhost:8080")
 
     def timeout(*_args, **_kwargs):
@@ -587,6 +590,27 @@ def test_all_families_reject_false_company_identity_matches(
         "About Brown - Brown University",
         "Brown & Company Jewelers",
     ]
+
+
+def test_company_identity_matches_apostrophe_company_names() -> None:
+    from apps_research.engines.company_brief_engine import _company_identity_matches
+
+    assert _company_identity_matches(
+        company_name="Cincinnati Children's",
+        document={
+            "title": "Cincinnati Children’s Promotes Chief Data Officer",
+            "url": "https://news.example.com/cchmc",
+            "snippet": "Cincinnati Children's expanded its enterprise AI platform.",
+        },
+    )
+    assert not _company_identity_matches(
+        company_name="Cincinnati Children's",
+        document={
+            "title": "Generic Pediatric News",
+            "url": "https://news.example.com/other",
+            "snippet": "Regional hospital updates clinical guidelines.",
+        },
+    )
 
 
 def test_competitive_family_recovers_only_explicit_same_run_competitor_evidence(

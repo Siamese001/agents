@@ -27,10 +27,10 @@ from apps_research.engines.company_brief_engine import (
 _PASS_X2_RECEIPT = {
     "schema_version": "apps_research.apps_rg_handoff_x2_judge_receipt.v1",
     "gate_id": "X2_RESEARCH_SEMANTIC_GATE",
-    "judge_name": "gemini_pro",
-    "judge_provider": "google_gemini",
-    "judge_model_requested": pins.GEMINI_PROOF_JUDGE_MODEL,
-    "judge_model": pins.GEMINI_PROOF_JUDGE_MODEL,
+    "judge_name": "ide_gemini_argon",
+    "judge_provider": "ide_cli",
+    "judge_model_requested": pins.RESEARCH_JUDGE_MODEL,
+    "judge_model": pins.RESEARCH_JUDGE_MODEL,
     "thinking_level": pins.RESEARCH_JUDGE_REASONING_EFFORT,
     "model_observation_status": "OBSERVED_PROVIDER_RESPONSE",
     "threshold": 0.75,
@@ -66,6 +66,7 @@ def test_v2_path_offline_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     for k in ("SEARXNG_BASE_URL", "TAVILY_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
         monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("APPS_RESEARCH_SEARCH_PROVIDER", "disabled")
     monkeypatch.setenv("APPS_RESEARCH_RETRIEVAL_V2", "1")
     engine = CompanyBriefEngine()
     with pytest.raises(CompanyBriefUnavailableError, match="v2 research returned no grounded findings"):
@@ -84,6 +85,7 @@ def offline_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "APPS_RESEARCH_RETRIEVAL_V2",
     ):
         monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("APPS_RESEARCH_SEARCH_PROVIDER", "disabled")
 
 
 def test_engine_fails_closed_without_live_research(offline_env: None) -> None:
@@ -149,53 +151,50 @@ def test_openai_synthesis_uses_pinned_model_and_output_tokens(monkeypatch: pytes
     responses = iter(
         [
             types.SimpleNamespace(
-                model=pins.RESEARCH_GENERATOR_MODEL,
-                choices=[
-                    types.SimpleNamespace(
-                        message=types.SimpleNamespace(
-                            content=json.dumps(
-                                {
-                                    "company_archetype": "consulting",
-                                    "company_dna": {},
-                                    "tagline": "TestCo",
-                                }
-                            )
-                        )
-                    )
-                ]
+                model_requested=pins.RESEARCH_GENERATOR_MODEL,
+                model_reported=pins.RESEARCH_GENERATOR_MODEL,
+                status="SUCCESS",
+                response=json.dumps(
+                    {
+                        "company_archetype": "consulting",
+                        "company_dna": {},
+                        "tagline": "TestCo",
+                    }
+                ),
+                structured_output=None,
+                usage={"prompt_tokens": 50, "completion_tokens": 20, "total_tokens": 70},
+                conversation_id="conv-test-1",
             ),
             types.SimpleNamespace(
-                model=pins.RESEARCH_GENERATOR_MODEL,
-                choices=[
-                    types.SimpleNamespace(
-                        message=types.SimpleNamespace(content="TestCo targeting brief")
-                    )
-                ]
+                model_requested=pins.RESEARCH_GENERATOR_MODEL,
+                model_reported=pins.RESEARCH_GENERATOR_MODEL,
+                status="SUCCESS",
+                response="TestCo targeting brief",
+                structured_output=None,
+                usage={"prompt_tokens": 40, "completion_tokens": 10, "total_tokens": 50},
+                conversation_id="conv-test-2",
             ),
         ]
     )
 
-    class _FakeChatCompletions:
-        def create(self, *, model, messages, reasoning_effort, max_completion_tokens):
-            captured.append(
-                {
-                    "model": model,
-                    "reasoning_effort": reasoning_effort,
-                    "max_completion_tokens": max_completion_tokens,
-                    "messages": tuple(messages),
-                }
-            )
-            return next(responses)
-
-    class _FakeClient:
-        def __init__(self):
-            self.chat = types.SimpleNamespace(
-                completions=_FakeChatCompletions()
-            )
+    def _fake_run_agy(prompt, *, model, json_schema=None, effort=None, timeout_s=None, **_kwargs):
+        captured.append(
+            {
+                "prompt": prompt,
+                "model": model,
+                "effort": effort,
+                "timeout_s": timeout_s,
+            }
+        )
+        return next(responses)
 
     monkeypatch.setattr(
-        "apps_research.integrations.provider_gateway.create_openai_sync_client",
-        lambda: _FakeClient(),
+        "apps_research.integrations.ide_cli_research_gateway.ide_cli_ready",
+        lambda **_kwargs: (True, "mock-agy"),
+    )
+    monkeypatch.setattr(
+        "apps_research.integrations.ide_cli_research_gateway.run_agy",
+        _fake_run_agy,
     )
 
     engine = CompanyBriefEngine()
@@ -211,9 +210,8 @@ def test_openai_synthesis_uses_pinned_model_and_output_tokens(monkeypatch: pytes
         APPS_RESEARCH_BRIEF_MODEL,
         APPS_RESEARCH_BRIEF_MODEL,
     ]
-    assert all(row["max_completion_tokens"] == 777 for row in captured)
     assert all(
-        row["reasoning_effort"] == APPS_RESEARCH_BRIEF_REASONING_EFFORT == "medium"
+        row["effort"] == APPS_RESEARCH_BRIEF_REASONING_EFFORT == "medium"
         for row in captured
     )
     assert APPS_RESEARCH_BRIEF_MODEL == pins.RESEARCH_GENERATOR_MODEL

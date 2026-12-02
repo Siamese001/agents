@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any
 
 from apps_eval.graders.judge._core_governance_bridge import (
-    CORE_GOVERNANCE_MCP_DIR,
-    CORE_GOVERNANCE_UI_HTML_PATH,
+    get_judge_calibration_mcp_dir,
+    get_judge_studio_ui_html_path,
+    get_judge_v3_rigor_engine,
     get_studio_session_contract,
 )
 from apps_eval.graders.judge.external_rubric_store import (
@@ -40,10 +41,11 @@ class StudioSessionBinding:
 
 
 def load_centralized_studio_html() -> str:
-    """Return the compiled Pure-White 14px `ui://labeling-studio/app.html` bundle from `core-governance`."""
-    if not CORE_GOVERNANCE_UI_HTML_PATH.is_file():
-        raise FileNotFoundError(f"Centralized Studio bundle missing at '{CORE_GOVERNANCE_UI_HTML_PATH}'.")
-    return CORE_GOVERNANCE_UI_HTML_PATH.read_text(encoding="utf-8")
+    """Return the compiled 15px `ui://judge-calibration/app.html` bundle from `judge-calibration`."""
+    html_path = get_judge_studio_ui_html_path()
+    if not html_path.is_file():
+        raise FileNotFoundError(f"Judge Calibration Studio bundle missing at '{html_path}'.")
+    return html_path.read_text(encoding="utf-8")
 
 
 def bind_centralized_judge_v3_studio(
@@ -56,7 +58,7 @@ def bind_centralized_judge_v3_studio(
     repo_label: str = "agents",
     data_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Bind an `agents` blind calibration pool to `core-governance` `judge_v3_6check` Studio mode."""
+    """Bind an `agents` blind calibration pool to `judge-calibration` `judge_v3_6check` Studio mode."""
     clean_annotator = validate_human_annotator_id(annotator_id)
     resolved_pool = Path(pool_path).resolve()
     if not resolved_pool.is_file():
@@ -65,9 +67,15 @@ def bind_centralized_judge_v3_studio(
     resolved_store = Path(store_path).resolve() if store_path else (repo_root / DEFAULT_HUMAN_GOLD_STORE_REL_PATH)
 
     sc = get_studio_session_contract()
-    target_data_dir = Path(data_dir).resolve() if data_dir else (CORE_GOVERNANCE_MCP_DIR.parent / ".local_data")
+    target_data_dir = (
+        Path(data_dir).resolve()
+        if data_dir
+        else (get_judge_calibration_mcp_dir().parent / ".local_data").resolve()
+    )
     target_data_dir.mkdir(parents=True, exist_ok=True)
     active_cfg = {
+        "project_id": "agents",
+        "studio_surface": "judge",
         "mode": "judge_v3_6check",
         "repo_label": repo_label,
         "queue_path": str(resolved_pool),
@@ -76,7 +84,24 @@ def bind_centralized_judge_v3_studio(
         "annotator_id": clean_annotator,
         "presentation_seed": seed,
     }
-    sc.atomic_write_json(target_data_dir / "active_session.json", active_cfg)
+    sessions_file = target_data_dir / "judge_sessions.json"
+    registry: dict[str, Any] = {
+        "schema_version": "2.0.0",
+        "studio_surface": "judge",
+        "last_active_project_id": "agents",
+        "projects": {},
+    }
+    if sessions_file.is_file():
+        try:
+            loaded_reg = json.loads(sessions_file.read_text(encoding="utf-8"))
+            if isinstance(loaded_reg, dict) and isinstance(loaded_reg.get("projects"), dict):
+                registry["projects"] = dict(loaded_reg["projects"])
+        except (OSError, ValueError):
+            pass
+    registry["last_active_project_id"] = "agents"
+    registry["projects"]["agents"] = active_cfg
+    sc.atomic_write_json(sessions_file, registry)
+    sc.atomic_write_json(target_data_dir / "active_judge_session.json", active_cfg)
     state = sc.build_judge_v3_6check_ui_state(
         resolved_pool,
         resolved_store,
@@ -86,7 +111,7 @@ def bind_centralized_judge_v3_studio(
     return {
         "status": "PASS",
         "command": "judge-calibrate-ui",
-        "resource_uri": "ui://labeling-studio/app.html",
+        "resource_uri": "ui://judge-calibration/app.html",
         "mode": "judge_v3_6check",
         "store_path": str(resolved_store),
         "session_sha256": state["session_sha256"],
@@ -116,11 +141,18 @@ def sync_studio_store_to_human_provenance(
         "apps_eval": ("trace_", "cal_", "agent_trace_and_calibration", "apps_eval"),
     }
     prefixes = prefixes_by_engine.get(engine, (f"{engine[:3]}_", engine))
-    records = [
+    all_engine_records = [
         r
-        for r in store.load_records()
+        for r in store.load_records(include_repeat_anchors=True)
         if r.case_id.startswith(prefixes) or r.judge_surface.startswith((engine, *prefixes))
     ]
+    records = [r for r in all_engine_records if not r.is_repeat_anchor]
+    repeat_stats = get_judge_v3_rigor_engine().compute_empirical_intra_rater_reliability(
+        [r.to_dict() for r in all_engine_records]
+    )
+    repeat_by_canon = {
+        r.canonical_case_id: r for r in all_engine_records if r.is_repeat_anchor and r.canonical_case_id
+    }
     existing_ledger = {e.blind_id: e for e in load_human_grade_ledger(ledger_path)}
     adjudicated_items: dict[str, dict[str, Any]] = {}
     if adjudicated_path.is_file():
@@ -191,6 +223,7 @@ def sync_studio_store_to_human_provenance(
         else:
             entry = existing_ledger[blind_id]
 
+        rep_rec = repeat_by_canon.get(rec.case_id)
         adjudicated_items[rec.case_id] = {
             "item_id": rec.case_id,
             "human_pass": entry.overall_pass,
@@ -198,8 +231,12 @@ def sync_studio_store_to_human_provenance(
             "hard_fail_any": any(entry.hard_fail_flags.values()),
             "hard_fail_flags": dict(entry.hard_fail_flags),
             "dimension_scores": dict(entry.dimension_scores),
-            "repeat_tested": True,
-            "repeat_agreed": True,
+            "repeat_tested": rep_rec is not None,
+            "repeat_agreed": (
+                (str(rep_rec.human_verdict).upper() == str(rec.human_verdict).upper())
+                if rep_rec is not None
+                else None
+            ),
         }
 
     ok, viols, ledger_meta = (
@@ -209,19 +246,25 @@ def sync_studio_store_to_human_provenance(
         "engine": engine,
         "ledger_meta": ledger_meta,
         "adjudicated_count": len(adjudicated_items),
-        "repeat_pairs_evaluated": min(3, len(adjudicated_items)),
-        "intra_rater_repeat_kappa": 1.0 if adjudicated_items else 0.0,
-        "intra_rater_repeat_agreement_rate": 1.0 if adjudicated_items else 0.0,
-        "intra_rater_mean_abs_score_diff": 0.0,
+        "repeat_pairs_evaluated": int(repeat_stats["repeat_pairs_evaluated"]),
+        "intra_rater_repeat_kappa": float(repeat_stats["intra_rater_repeat_kappa"]),
+        "intra_rater_repeat_agreement_rate": float(repeat_stats["repeat_agreement_rate"]),
+        "intra_rater_mean_abs_score_diff": float(repeat_stats["mean_abs_score_diff"]),
         "items": adjudicated_items,
     }
     adjudicated_path.parent.mkdir(parents=True, exist_ok=True)
     adjudicated_path.write_text(json.dumps(adjudicated_doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return {"ok": ok, "violations": viols, "adjudicated_count": len(adjudicated_items)}
+    return {
+        "ok": ok,
+        "violations": viols,
+        "adjudicated_count": len(adjudicated_items),
+        "repeat_pairs_evaluated": int(repeat_stats["repeat_pairs_evaluated"]),
+        "intra_rater_repeat_kappa": float(repeat_stats["intra_rater_repeat_kappa"]),
+    }
 
 
 def handle_judge_calibrate_ui(args: Any) -> dict[str, Any]:
-    """CLI handler for `judge-calibrate-ui` binding the centralized `core-governance` Studio MCP App."""
+    """CLI handler for `judge-calibrate-ui` binding the centralized `judge-calibration` Studio MCP App."""
     res = bind_centralized_judge_v3_studio(
         Path(getattr(args, "pool")),
         store_path=getattr(args, "store_path", None),
@@ -229,7 +272,7 @@ def handle_judge_calibrate_ui(args: Any) -> dict[str, Any]:
         seed=getattr(args, "seed", None),
     )
     print(
-        f"Bound centralized Human Labeling Studio (ui://labeling-studio/app.html, mode=judge_v3_6check, "
+        f"Bound centralized Judge Calibration Studio (ui://judge-calibration/app.html, mode=judge_v3_6check, "
         f"cases={res['case_count']}, sha256={res['session_sha256']})",
         flush=True,
     )

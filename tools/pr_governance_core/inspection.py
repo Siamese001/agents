@@ -93,9 +93,9 @@ def _check_readiness_receipt_pass(
         if c.is_file():
             try:
                 data = json.loads(c.read_text(encoding="utf-8"))
-                if data.get("terminal_outcome") == "PASS":
-                    rec_sha = data.get("head_sha") or data.get("head_commit_sha")
-                    if not head_sha or rec_sha == head_sha:
+                if isinstance(data, dict) and data.get("terminal_outcome") == "PASS":
+                    rec_sha = str(data.get("head_sha") or data.get("head_commit_sha") or "").strip()
+                    if head_sha and rec_sha and rec_sha == head_sha:
                         return True
             except (OSError, ValueError, TypeError):
                 pass

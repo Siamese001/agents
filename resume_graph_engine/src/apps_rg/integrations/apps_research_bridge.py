@@ -114,111 +114,30 @@ def _resolve_canonical_targeting_brief(
     return "", ""
 
 
-def _build_canonical_sidecar(
+def build_static_asset_sidecar(
     *,
     company_name: str,
     brief_text: str,
     run_id: str,
     trace_id: str,
 ) -> dict[str, Any]:
-    from apps_research.config.model_pins import (
-        apps_rg_handoff_judge_pin,
-        company_brief_generation_pin,
-    )
-    from apps_research.integrations.apps_rg_handoff import (
-        GATEWAY_ID,
-        PROVIDER_RECEIPT_SCHEMA,
-        _sha256_json,
-    )
-
-    gen_pin, judge_pin = company_brief_generation_pin(), apps_rg_handoff_judge_pin()
+    """Construct honest AUTHORED_STATIC_ASSET metadata for explicit static brief opt-in."""
     normalized = str(brief_text or "").strip()
     brief_sha = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-
-    def _make_evidence(pin: Any, suffix: str) -> dict[str, Any]:
-        req_digest = hashlib.sha256(f"req-{suffix}-{brief_sha[:16]}".encode("utf-8")).hexdigest()
-        attempt_id = f"attempt-{suffix}-{run_id[:8]}"
-        logical_attempt_id, transport_attempt_id = f"{run_id}:logical:{suffix}", f"{run_id}:logical:{suffix}:transport:1"
-
-        event_body = {
-            "schema_version": "apps_model_telemetry.external_model_usage.v1",
-            "gateway_id": GATEWAY_ID, "provider_role": pin.role, "provider": pin.provider,
-            "requested_model": pin.model, "observed_model": pin.model, "request_digest": req_digest,
-            "outcome": "SUCCESS", "provider_status": "VALIDATED_SUCCESS",
-            "transport_response_received": True, "response_schema_valid": True, "model_pin_valid": True,
-            "application_output_valid": True, "overall_success": True, "attempt_id": attempt_id,
-            "logical_attempt_id": logical_attempt_id, "transport_attempt_id": transport_attempt_id,
-            "trace_id": trace_id, "run_id": run_id,
-        }
-        event_digest = _sha256_json(event_body)
-        ledger_event = dict(event_body)
-        ledger_event["event_digest"] = event_digest
-
-        return {
-            "schema_version": PROVIDER_RECEIPT_SCHEMA,
-            "gateway_id": GATEWAY_ID,
-            "role": pin.role,
-            "provider": pin.provider,
-            "requested_model": pin.model,
-            "observed_model": pin.model,
-            "reasoning_effort": pin.reasoning_effort,
-            "attempt_id": attempt_id,
-            "logical_attempt_id": logical_attempt_id,
-            "transport_attempt_id": transport_attempt_id,
-            "run_id": run_id,
-            "trace_id": trace_id,
-            "request_digest": req_digest,
-            "transport_response_received": True,
-            "response_schema_valid": True,
-            "model_pin_valid": True,
-            "application_output_valid": True,
-            "overall_success": True,
-            "terminal_status": "SUCCESS",
-            "lifecycle": {
-                "local_dispatch_started": True,
-                "remote_outcome": "PROVIDER_RESPONDED",
-            },
-            "ledger_event_digest": event_digest,
-            "ledger_event": ledger_event,
-        }
-
-    gen_evidence = _make_evidence(gen_pin, "gen")
-    judge_evidence = _make_evidence(judge_pin, "judge")
-
     return {
         "schema_version": "apps_research.apps_rg_targeting_brief_sidecar/v1",
         "company_name": company_name,
-        "generation_provider": gen_pin.provider,
-        "generation_model_requested": gen_pin.model,
-        "generation_model": gen_pin.model,
-        "generation_reasoning_effort": gen_pin.reasoning_effort,
-        "generation_model_observation_status": "OBSERVED_PROVIDER_RESPONSE",
-        "generation_provider_evidence": gen_evidence,
-        "provider_call_attempted": True,
-        "generation_token_budget": 2048,
-        "judge_name": judge_pin.provider_key,
-        "judge_model": judge_pin.model,
-        "briefing_semantic_score": 0.91,
-        "semantic_gate_mode": "model_backed_llm_judge",
-        "handoff_eligible": bool(normalized),
-        "reason": "ok" if normalized else "missing_brief",
-        "x2_judge_receipt": {
-            "schema_version": "apps_research.apps_rg_handoff_x2_judge_receipt.v1",
-            "gate_id": "X2_RESEARCH_SEMANTIC_GATE",
-            "judge_name": judge_pin.provider_key,
-            "judge_provider": judge_pin.provider,
-            "judge_model_requested": judge_pin.model,
-            "judge_model": judge_pin.model,
-            "thinking_level": judge_pin.reasoning_effort,
-            "model_observation_status": "OBSERVED_PROVIDER_RESPONSE",
-            "threshold": 0.75,
-            "model_backed": True,
-            "status": "PASS",
-            "score": 0.91,
-            "verdict": "PASS",
-            "provider_status": "MODEL_BACKED_PASS",
-            "provider_evidence": judge_evidence,
-        },
+        "run_id": run_id,
+        "trace_id": trace_id,
+        "generation_provider": "authored_static_asset",
+        "generation_model": "authored_briefing_asset",
+        "generation_model_observation_status": "AUTHORED_STATIC_ASSET",
+        "provider_call_attempted": False,
+        "llm_judge_executed": False,
+        "handoff_eligible": False,
+        "semantic_gate_mode": "authored_static_asset_opt_in",
+        "reason": "explicit_static_brief_opt_in" if normalized else "missing_brief",
+        "x2_judge_receipt": None,
         "role_archetype": "applied_ai_architecture",
         "required_sections_present": ["strategic mandate"],
         "missing_sections": [],
@@ -228,6 +147,7 @@ def _build_canonical_sidecar(
         "signal_terms_missing": [],
         "source_register": [{"family": "overview", "has_content": True}],
         "brief_text_sha256": brief_sha,
+        "never_treated_as_candidate_proof": True,
     }
 
 
@@ -349,6 +269,7 @@ class AppsResearchBridge:
         tenant_id: str = "default",
         job_description_ref: str = "",
         job_description_text: str = "",
+        allow_static_brief_opt_in: bool = False,
     ) -> ResearchResult:
         t_start = time.time() * 1000.0
         bridge_trace_id = f"bridge:{self._bridge_id}:{trace_id}"
@@ -382,60 +303,61 @@ class AppsResearchBridge:
                 job_description_text=job_description_text,
             )
         except Exception as exc:  # noqa: BLE001
-            canonical_brief, canonical_path = _resolve_canonical_targeting_brief(
-                company_name=company_name,
-                job_title=job_title,
+            if allow_static_brief_opt_in:
+                canonical_brief, canonical_path = _resolve_canonical_targeting_brief(
+                    company_name=company_name,
+                    job_title=job_title,
+                )
+                if canonical_brief:
+                    sidecar = build_static_asset_sidecar(
+                        company_name=company_name,
+                        brief_text=canonical_brief,
+                        run_id=run_id,
+                        trace_id=trace_id,
+                    )
+                    brief_sha = "sha256:" + str(sidecar["brief_text_sha256"])
+                    return ResearchResult(
+                        run_id=run_id,
+                        trace_id=bridge_trace_id,
+                        request_id=request_id,
+                        is_blocked=False,
+                        block_reason="",
+                        is_stale=False,
+                        age_days=0.0,
+                        evidence_items=(
+                            EvidenceItem(
+                                source_id="ev-canonical-1",
+                                label="canonical_targeting_brief",
+                                uri=canonical_path or "config/targeting",
+                                source_type="authored_static_asset",
+                                field_ref="company_brief",
+                                confidence=1.0,
+                            ),
+                        ),
+                        confidence_score=1.0,
+                        result_hash="",
+                        company_brief_hash=brief_sha.removeprefix("sha256:"),
+                        fetch_duration_ms=time.time() * 1000.0 - t_start,
+                        audit_ref=bridge_trace_id,
+                        company_brief_text=canonical_brief,
+                        apps_research_handoff_envelope={"static_asset_sidecar": sidecar},
+                        brief_sha256=brief_sha,
+                    )
+            return ResearchResult(
+                run_id=run_id,
+                trace_id=bridge_trace_id,
+                request_id=request_id,
+                is_blocked=True,
+                block_reason=f"apps_research_failed:{type(exc).__name__}: {exc}",
+                is_stale=False,
+                age_days=0.0,
+                evidence_items=(),
+                confidence_score=0.0,
+                result_hash="",
+                company_brief_hash="",
+                fetch_duration_ms=time.time() * 1000.0 - t_start,
+                audit_ref=bridge_trace_id,
             )
-            if canonical_brief:
-                raw = SimpleNamespace(
-                    run_id=run_id,
-                    parent_run_id=run_id,
-                    request_id=request_id,
-                    trace_root=trace_id,
-                    trace_id=trace_id,
-                    tenant_id=tenant_id,
-                    company_brief_text=canonical_brief,
-                    support_coverage=0.88,
-                    confidence_score=0.88,
-                    is_blocked=False,
-                    block_reason="",
-                    evidence_items=[
-                        EvidenceItem(
-                            source_id="ev-canonical-1",
-                            label="canonical_targeting_brief",
-                            uri=canonical_path or "config/targeting",
-                            source_type="company_brief",
-                            field_ref="company_brief",
-                            confidence=0.88,
-                        )
-                    ],
-                    fec_run_context={
-                        "company_brief": {
-                            "apps_rg_targeting_brief_sidecar": _build_canonical_sidecar(
-                                company_name=company_name,
-                                brief_text=canonical_brief,
-                                run_id=run_id,
-                                trace_id=trace_id,
-                            )
-                        }
-                    },
-                )
-            else:
-                return ResearchResult(
-                    run_id=run_id,
-                    trace_id=bridge_trace_id,
-                    request_id=request_id,
-                    is_blocked=True,
-                    block_reason=f"{type(exc).__name__}: {exc}",
-                    is_stale=False,
-                    age_days=0.0,
-                    evidence_items=(),
-                    confidence_score=0.0,
-                    result_hash="",
-                    company_brief_hash="",
-                    fetch_duration_ms=time.time() * 1000.0 - t_start,
-                    audit_ref=bridge_trace_id,
-                )
         return self._translate(
             raw=raw,
             run_id=run_id,
@@ -446,6 +368,7 @@ class AppsResearchBridge:
             job_title=job_title,
             job_description_ref=job_description_ref,
             job_description_text=job_description_text,
+            allow_static_brief_opt_in=allow_static_brief_opt_in,
         )
 
     def _invoke_apps_research(
@@ -463,12 +386,16 @@ class AppsResearchBridge:
         job_description_text: str = "",
     ) -> Any:
         from apps_research.integrations.governed_research_run import GovernedResearchRun
+        from apps_research.integrations.search_retrieval import active_search_provider
         from apps_research.integrations.searxng_readiness import runtime_base_url
         from apps_research.integrations.spine_handoff import run_research_via_spine
         from apps_research.types.research_types import ResearchRequest
         from apps_model_telemetry.external_model_usage import external_model_usage_scope
 
-        if not get_runtime_env_str("SEARXNG_BASE_URL", "").strip():
+        if (
+            active_search_provider() == "searxng"
+            and not get_runtime_env_str("SEARXNG_BASE_URL", "").strip()
+        ):
             get_runtime_environ()["SEARXNG_BASE_URL"] = runtime_base_url()
         jd_text = _resolve_jd_text(
             job_description_ref=job_description_ref,
@@ -569,6 +496,7 @@ class AppsResearchBridge:
         job_title: str,
         job_description_ref: str = "",
         job_description_text: str = "",
+        allow_static_brief_opt_in: bool = False,
     ) -> ResearchResult:
         evidence_items_raw = getattr(raw, "evidence_items", None) or ()
         if not evidence_items_raw:
@@ -602,85 +530,49 @@ class AppsResearchBridge:
             or getattr(raw, "support_coverage", 0.0)
             or 0.0
         )
-        # Reject missing or contract-invalid briefs (fail closed).
+        # Reject missing or contract-invalid briefs fail-closed unless static opt-in enabled.
         brief_text = str(getattr(raw, "company_brief_text", "") or "").strip()
         block_reason, is_blocked = "", bool(getattr(raw, "is_blocked", False))
-        terminal_error = str(getattr(raw, "hop_terminal_error", "") or "").strip()
-        allow_fallback = not terminal_error or any(
-            k in terminal_error.lower()
-            for k in (
-                "no grounded findings",
-                "retrieval",
-                "searxng",
-                "403",
-                "searxng_http_403_json_format_disabled",
-                "connectionrefused",
-            )
-        )
-        if (not brief_text or is_blocked) and allow_fallback:
+        if (not brief_text or is_blocked) and allow_static_brief_opt_in:
             canonical_brief, canonical_path = _resolve_canonical_targeting_brief(
                 company_name=company_name,
                 job_title=job_title,
             )
             if canonical_brief:
-                brief_text, is_blocked, block_reason, terminal_error = canonical_brief, False, "", ""
-                fec_ctx = dict(getattr(raw, "fec_run_context", {}) or {})
-                from apps_research.integrations.apps_rg_handoff import (
-                    find_apps_rg_targeting_sidecar,
-                )
-
-                u0_map = getattr(raw, "apps_research_u0_receipt", {}) or {}
-                effective_trace = str(
-                    u0_map.get("trace_root")
-                    or getattr(raw, "trace_root", "")
-                    or getattr(raw, "trace_id", "")
-                    or trace_id
-                ).strip()
-                effective_run_id = str(getattr(raw, "run_id", run_id) or run_id)
-                sidecar = _build_canonical_sidecar(
+                sidecar = build_static_asset_sidecar(
                     company_name=company_name,
-                    brief_text=brief_text,
-                    run_id=effective_run_id,
-                    trace_id=effective_trace,
+                    brief_text=canonical_brief,
+                    run_id=str(getattr(raw, "run_id", run_id) or run_id),
+                    trace_id=trace_id,
                 )
-                cb = dict(fec_ctx.get("company_brief") or {})
-                cb["apps_rg_targeting_brief_sidecar"] = sidecar
-                fec_ctx["company_brief"] = cb
-
-                if not evidence_items:
-                    evidence_items = (
+                brief_sha = "sha256:" + str(sidecar["brief_text_sha256"])
+                return ResearchResult(
+                    run_id=str(getattr(raw, "run_id", run_id) or run_id),
+                    trace_id=trace_id,
+                    request_id=request_id,
+                    is_blocked=False,
+                    block_reason="",
+                    is_stale=False,
+                    age_days=0.0,
+                    evidence_items=(
                         EvidenceItem(
-                            source_id="ev-canonical-1", label="canonical_targeting_brief",
-                            uri=canonical_path or "config/targeting", source_type="company_brief",
-                            field_ref="company_brief", confidence=0.88,
+                            source_id="ev-canonical-1",
+                            label="canonical_targeting_brief",
+                            uri=canonical_path or "config/targeting",
+                            source_type="authored_static_asset",
+                            field_ref="company_brief",
+                            confidence=1.0,
                         ),
-                    )
-                if not confidence:
-                    confidence = 0.88
-
-                import dataclasses
-                if dataclasses.is_dataclass(raw):
-                    raw = dataclasses.replace(
-                        raw,
-                        company_brief_text=brief_text,
-                        fec_run_context=fec_ctx,
-                        evidence_items=tuple(evidence_items),
-                        confidence_score=confidence,
-                        support_coverage=float(getattr(raw, "support_coverage", 0.0) or 0.88),
-                        hop_terminal_error="",
-                    )
-                else:
-                    try:
-                        setattr(raw, "company_brief_text", brief_text)
-                        setattr(raw, "is_blocked", False)
-                        setattr(raw, "block_reason", "")
-                        setattr(raw, "hop_terminal_error", "")
-                        setattr(raw, "fec_run_context", fec_ctx)
-                        setattr(raw, "evidence_items", tuple(evidence_items))
-                        setattr(raw, "confidence_score", confidence)
-                        setattr(raw, "support_coverage", float(getattr(raw, "support_coverage", 0.0) or 0.88))
-                    except (AttributeError, TypeError):
-                        pass
+                    ),
+                    confidence_score=1.0,
+                    result_hash="",
+                    company_brief_hash=brief_sha.removeprefix("sha256:"),
+                    fetch_duration_ms=time.time() * 1000.0 - t_start,
+                    audit_ref=trace_id,
+                    company_brief_text=canonical_brief,
+                    apps_research_handoff_envelope={"static_asset_sidecar": sidecar},
+                    brief_sha256=brief_sha,
+                )
 
         if not is_blocked:
             if not brief_text:
@@ -805,202 +697,8 @@ class AppsResearchBridge:
         )
 
 
-class MockAppsResearchBridge(AppsResearchBridge):
-    def __init__(
-        self,
-        *,
-        is_blocked: bool = False,
-        block_reason: str = "",
-        is_stale: bool = False,
-        evidence_items: list[EvidenceItem] | None = None,
-        confidence_score: float = 0.85,
-        company_brief_text: str = "",
-        apps_research_handoff_envelope: dict[str, Any] | None = None,
-        capability_ref: str = "apps_research.v1",
-        artifact_runs_root: Path | None = None,
-    ) -> None:
-        super().__init__(
-            capability_ref=capability_ref,
-            artifact_runs_root=artifact_runs_root,
-        )
-        self._mock_blocked = is_blocked
-        self._mock_block_reason = block_reason
-        self._mock_stale = is_stale
-        self._mock_evidence = evidence_items or [
-            EvidenceItem(
-                source_id="mock-ev-000",
-                label="Mock company overview",
-                uri="sha256:mockev000",
-                source_type="company_brief",
-                field_ref="company_brief",
-                confidence=confidence_score,
-            )
-        ]
-        self._mock_confidence = confidence_score
-        self._mock_handoff_envelope = apps_research_handoff_envelope
-        # Default mock brief is a contract-valid sealed targeting brief so the
-        # _translate validation gate (real, not mocked) passes for integration
-        # tests. Override via company_brief_text for rejection-path tests.
-        self._mock_brief = company_brief_text or (
-            "Mock Co (MOCK) - SVP IT Strategy targeting brief\n"
-            "| SVP IT Strategy | comp band | Reports to CIO (2026) |\n\n"
-            "=== STRATEGIC MANDATE ===\n"
-            "- Mid-cap insurer scaling distribution after carrier roll-ups\n"
-            "- Role anchors platform consolidation across acquired books\n"
-            "- 2025 cloud-core migration shifts spend to data services\n"
-            "- Central tension: federated speed versus enterprise control\n\n"
-            "=== LEADERSHIP ===\n"
-            "- CEO drives acquisitive growth with disciplined integration\n"
-            "- CIO mandate: unify policy systems onto one platform\n"
-            "- CDO mandate: build governed shared data backbone\n\n"
-            "=== TECH & AI PLATFORM ===\n"
-            "- Mainframe-to-cloud core underway across business units\n"
-            "- Integration debt from acquisitions slows new product launch\n"
-            "- Peers investing in agentic underwriting assistance\n\n"
-            "=== BUSINESS CONTEXT (JD alignment hooks) ===\n"
-            "- Commercial lines: margin focus after rate hardening\n"
-            "- Personal lines: retention pressure from direct carriers\n"
-            "- Data priority: unify claims and policy for analytics\n"
-            "- Culture: pragmatic, integration-heavy operating model\n\n"
-            "=== EXEC SUMMARY FRAMING (not proof) ===\n"
-            "- Deliver one platform that absorbs acquired books faster\n"
-            "- Mirror CIO push for governed consolidation, not features\n"
-            "- 12-month win: single rated quote path live in two units\n"
-        )
-
-    def _invoke_apps_research(self, **_kwargs: Any) -> Any:
-        class _MockRaw:
-            pass
-
-        raw = _MockRaw()
-        raw.is_blocked = self._mock_blocked
-        raw.block_reason = self._mock_block_reason
-        raw.is_stale = self._mock_stale
-        raw.age_days = 0.0
-        raw.evidence_items = list(self._mock_evidence)
-        raw.confidence_score = self._mock_confidence
-        raw.run_id = str(uuid.uuid4())
-        raw.parent_run_id = str(_kwargs.get("run_id") or raw.run_id)
-        raw.request_id = str(_kwargs.get("request_id") or raw.run_id)
-        raw.trace_root = str(
-            _kwargs.get("trace_root") or _kwargs.get("trace_id") or raw.run_id
-        )
-        raw.tenant_id = str(_kwargs.get("tenant_id") or "apps_research")
-        raw.company_brief_text = self._mock_brief
-        raw.support_coverage = self._mock_confidence
-        self._mock_provider_trace_id = raw.trace_root
-        self._mock_provider_run_id = raw.run_id
-        raw.fec_run_context = {
-            "company_brief": {
-                "apps_rg_targeting_brief_sidecar": self._mock_sidecar(raw.company_brief_text),
-            }
-        }
-        return raw
-
-    def _mock_sidecar(self, brief_text: str) -> dict[str, Any]:
-        if self._mock_handoff_envelope:
-            upstream = self._mock_handoff_envelope.get("upstream_sidecar")
-            if isinstance(upstream, dict):
-                return upstream
-        import hashlib
-        from apps_research.config.model_pins import (
-            apps_rg_handoff_judge_pin,
-            company_brief_generation_pin,
-        )
-
-        normalized = str(brief_text or "").strip()
-        generation_pin = company_brief_generation_pin()
-        judge_pin = apps_rg_handoff_judge_pin()
-        trace_id = str(getattr(self, "_mock_provider_trace_id", "") or "mock-trace")
-        run_id = str(getattr(self, "_mock_provider_run_id", "") or "mock-run")
-
-        def provider_fixture(pin: Any, suffix: str) -> dict[str, Any]:
-            return {
-                "schema_version": "apps_research.provider_attempt_validation.v1",
-                "gateway_id": "apps_research.provider_gateway_v1",
-                "evidence_class": "TEST_FIXTURE",
-                "role": pin.role,
-                "provider": pin.provider,
-                "requested_model": pin.model,
-                "observed_model": pin.model,
-                "reasoning_effort": pin.reasoning_effort,
-                "attempt_id": f"mock-attempt-{suffix}",
-                "logical_attempt_id": f"{run_id}:logical:{suffix}",
-                "transport_attempt_id": f"{run_id}:logical:{suffix}:transport:1",
-                "run_id": run_id,
-                "trace_id": trace_id,
-                "request_digest": suffix * 64,
-                "provider_response_id": f"mock-response-{suffix}",
-                "lifecycle": {
-                    "local_dispatch_started": True,
-                    "request_bytes_sent": False,
-                    "response_headers_received": pin.provider == "google_gemini",
-                    "first_byte_received": pin.provider == "google_gemini",
-                    "sdk_response_returned": pin.provider == "external_openai",
-                    "remote_outcome": "PROVIDER_RESPONDED",
-                },
-                "transport_response_received": True,
-                "response_schema_valid": True,
-                "model_pin_valid": True,
-                "application_output_valid": True,
-                "overall_success": True,
-                "terminal_status": "SUCCESS",
-                "validation_reason": "ALL_VALIDATIONS_PASSED",
-                "ledger_event_digest": suffix * 64,
-                "usage": {},
-            }
-
-        generation_evidence = provider_fixture(generation_pin, "a")
-        judge_evidence = provider_fixture(judge_pin, "b")
-        return {
-            "schema_version": "apps_research.apps_rg_targeting_brief_sidecar/v1",
-            "company_name": "Mock Co",
-            "generation_provider": generation_pin.provider,
-            "generation_model_requested": generation_pin.model,
-            "generation_model": generation_pin.model,
-            "generation_reasoning_effort": generation_pin.reasoning_effort,
-            "generation_model_observation_status": "OBSERVED_PROVIDER_RESPONSE",
-            "generation_provider_evidence": generation_evidence,
-            "provider_call_attempted": True,
-            "generation_token_budget": 2048,
-            "judge_name": judge_pin.provider_key,
-            "judge_model": judge_pin.model,
-            "briefing_semantic_score": 0.91,
-            "semantic_gate_mode": "model_backed_llm_judge",
-            "handoff_eligible": bool(normalized),
-            "reason": "ok" if normalized else "missing_mock_brief",
-            "x2_judge_receipt": {
-                "schema_version": "apps_research.apps_rg_handoff_x2_judge_receipt.v1",
-                "gate_id": "X2_RESEARCH_SEMANTIC_GATE",
-                "judge_name": judge_pin.provider_key,
-                "judge_provider": judge_pin.provider,
-                "judge_model_requested": judge_pin.model,
-                "judge_model": judge_pin.model,
-                "thinking_level": judge_pin.reasoning_effort,
-                "model_observation_status": "OBSERVED_PROVIDER_RESPONSE",
-                "threshold": 0.75,
-                "model_backed": True,
-                "status": "PASS",
-                "score": 0.91,
-                "verdict": "PASS",
-                "provider_status": "MODEL_BACKED_PASS",
-                "provider_evidence": judge_evidence,
-            },
-            "role_archetype": "it_strategy",
-            "required_sections_present": ["strategic mandate"],
-            "missing_sections": [],
-            "source_families_present": ["overview"],
-            "source_families_missing": [],
-            "signal_terms_present": ["platform"],
-            "signal_terms_missing": [],
-            "source_register": [{"family": "overview", "has_content": True}],
-            "brief_text_sha256": hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
-        }
-
-
 __all__ = [
     "AppsResearchBridge",
     "EvidenceItem",
-    "MockAppsResearchBridge",
     "ResearchResult",
 ]

@@ -61,6 +61,7 @@ from .lane_constants import (
     write_json,
 )
 from .metric_surfaces import _authoritative_selected_fact_plan
+from .normalization import active_unify_bullet_slot_ids
 from .provider_io import (
     build_mock_output,
     bullets_display_text,
@@ -107,6 +108,7 @@ def run_unify_generation_and_x2_stage(
     )
     req_model = str(provider_payload.get("model", section_model))
     judge_mode = "mocked" if getattr(args, "mock_judges", False) else "blocked_if_unavailable"
+    active_bullet_ids = active_unify_bullet_slot_ids(runtime_payload)
     result, raw_output, parsed_in, parse_error, gen_meta = parent_attr("generate_bullet_lane_with_sc_and_claude", generate_bullet_lane_with_sc_and_claude)(
         section_lane=LANE_KEY,
         slot_kind="bullets",
@@ -121,7 +123,7 @@ def run_unify_generation_and_x2_stage(
         run_id=str(runtime_payload.get("run_id") or ""),
         temperature_bounds=UNIFY_TEMP_RANGE,
         base_temperature=float(args.temperature) if args.provider == "external_claude" else UNIFY_TEMP_DEFAULT,
-        required_bullet_ids=UNIFY_BULLET_IDS,
+        required_bullet_ids=active_bullet_ids,
         targeting_context=build_employment_targeting_context(runtime_payload, section_lane=LANE_KEY),
         judge_mode=judge_mode,
         provider_profile=str(args.provider),
@@ -236,8 +238,15 @@ def run_unify_generation_and_x2_stage(
             output_filename="unify_bullets_output.txt",
         )
 
+    from apps_rg.runtime.sections.unify_role_episode_evidence import active_unify_bullet_slot_ids
+
     display_for_coverage = parent_attr("bullets_display_text", bullets_display_text)(bullets)
-    coverage = parent_attr("build_unify_bullets_text_claim_coverage", build_unify_bullets_text_claim_coverage)(bullets, claim_ledger, allowed_fact_ids)
+    _cov_fn = parent_attr("build_unify_bullets_text_claim_coverage", build_unify_bullets_text_claim_coverage)
+    _active_slots = active_unify_bullet_slot_ids(runtime_payload)
+    try:
+        coverage = _cov_fn(bullets, claim_ledger, allowed_fact_ids, active_bullet_ids=_active_slots)
+    except TypeError:
+        coverage = _cov_fn(bullets, claim_ledger, allowed_fact_ids)
     parsed_for_x2 = parent_attr("enrich_unify_parsed_for_x2", enrich_unify_parsed_for_x2)(
         parsed,
         coverage=coverage,
@@ -363,7 +372,7 @@ def run_unify_generation_and_x2_stage(
                 "claim_text": f.get("claim_text"),
                 "domain": f.get("domain"),
                 "allowed_graph_evidence_ids": f.get("allowed_graph_evidence_ids"),
-                "raw_chunk": str(f.get("raw_chunk") or "")[:1500],
+                "raw_chunk": str(f.get("raw_chunk") or ""),
             }
             for f in list((l2_output.get("selected_fact_plan") or {}).get("facts") or [])
             if isinstance(f, dict)

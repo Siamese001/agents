@@ -14,6 +14,7 @@ from apps_rg.runtime.local_prompt import (
 )
 
 L2_HANDOFF_RECEIPT_ARTIFACT = "l2_handoff_receipt.json"
+L2_HANDOFF_TOKEN_BUDGET_CEILING = 128000
 
 
 def build_section_l2_handoff_receipt(
@@ -43,7 +44,7 @@ def build_section_l2_handoff_receipt(
         artifact_tools=(),
         schema_used={},
         artifact_schema={},
-        budget_ceiling=128_000,
+        budget_ceiling=L2_HANDOFF_TOKEN_BUDGET_CEILING,
         tokens_emitted=0,
         spans_emitted_with_trace_root=bool(
             runtime_payload.get("trace_root") or summary.get("trace_id")

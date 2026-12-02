@@ -37,6 +37,7 @@ class OutreachOrchestrator(OutreachDraftAndValidationBase):
         artifact_dir: Path | str | None = None,
         trace_id: str = "",
         force_fresh: bool = False,
+        allow_static_brief_opt_in: bool = False,
     ) -> TouchSequence:
         """Generates a complete validated multi-touch sequence with governed briefing."""
         effective_channel = channel if channel is not None else primary_channel
@@ -51,6 +52,7 @@ class OutreachOrchestrator(OutreachDraftAndValidationBase):
             artifact_runs_root=artifact_runs_root,
             trace_id=trace_id,
             force_fresh=force_fresh,
+            allow_static_brief_opt_in=allow_static_brief_opt_in,
         )
         sequence = self.sequence_planner.plan_sequence(
             candidate,

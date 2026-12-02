@@ -250,9 +250,14 @@ def build_competencies_assembly_input(
     alloc_rows = list((selected_graph_plan or {}).get("allocation_assignments") or []) if isinstance(selected_graph_plan, dict) else []
     alloc_block = ""
     if alloc_rows:
+        from apps_rg.runtime.reasoning.competencies_graph_pool import (
+            REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY,
+        )
+
+        required_bundles_csv = ", ".join(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.values())
         forbidden_cred_list = ", ".join(f"'{tok.capitalize()}'" for tok in COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[:-1]) + f", or '{COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[-1].capitalize()}'"
         alloc_lines = [
-            f"\nMANDATORY_ALLOCATED_GRAPH_SKILLS (HARD X2 GATE x2_resume_graph_claim_binding — emit ALL 8 required competency_bundle_id categories, and for EVERY row below, include one 5-{COMPETENCIES_TERM_MAX_WORDS} word capability noun phrase carrying the EXACT \"allocation_claim_unit_id\", \"source_skill_ids\", and \"source_fact_id\" shown below; NEVER use certification/credential words like {forbidden_cred_list} in term text, NEVER emit generic table-stakes filler like 'stakeholder alignment across delivery teams' (express executive architecture specificity instead, e.g., 'C-suite AI reference architecture & GTM alignment'), keep partner/deal-support/alliance GTM terms inside ccb_partner_applied_ai_architecture, and ensure NO non-stopword repeats >3 times across the entire section):"
+            f"\nMANDATORY_ALLOCATED_GRAPH_SKILLS (HARD X2 GATE x2_resume_graph_claim_binding — emit ALL 8 required competency_bundle_id categories [{required_bundles_csv}] and NEVER substitute optional bundles such as ccb_insurance_domain_erm or ccb_decision_intelligence_strategic_reasoning; place EVERY allocated skill row below inside one of those 8 required categories as a 5-{COMPETENCIES_TERM_MAX_WORDS} word capability noun phrase carrying the EXACT \"allocation_claim_unit_id\", \"source_skill_ids\", and \"source_fact_id\" shown below; EVERY term in EVERY category MUST cite ONLY source_fact_id/source_fact_ids from ALLOWED_SOURCE_FACT_IDS above; NEVER use certification/credential words like {forbidden_cred_list} in term text, NEVER emit generic table-stakes filler like 'stakeholder alignment across delivery teams' (express executive architecture specificity instead, e.g., 'C-suite AI reference architecture & GTM alignment'), keep partner/deal-support/alliance GTM terms inside ccb_partner_applied_ai_architecture, and ensure NO non-stopword repeats >3 times across the entire section):"
         ]
         for arow in alloc_rows:
             if not isinstance(arow, dict):
@@ -260,10 +265,12 @@ def build_competencies_assembly_input(
             cuid = str(arow.get("claim_unit_id") or "").strip()
             skid = str(arow.get("skill_id") or "").strip()
             fid = str(arow.get("fact_id") or "").strip()
+            rid = str(arow.get("root_id") or arow.get("role_episode_bundle_id") or "").strip()
             kw_hint = sanitize_allocated_skill_concept_hint(skid)
             if cuid or skid:
+                root_suffix = f', root_id="{rid}"' if rid else ""
                 alloc_lines.append(
-                    f'- allocation_claim_unit_id="{cuid}", source_skill_ids=["{skid}"], source_fact_id="{fid}" (capability concept: {kw_hint})'
+                    f'- allocation_claim_unit_id="{cuid}", source_skill_ids=["{skid}"], source_fact_id="{fid}"{root_suffix} (capability concept: {kw_hint})'
                 )
         if len(alloc_lines) > 1:
             alloc_block = "\n".join(alloc_lines) + "\n"
