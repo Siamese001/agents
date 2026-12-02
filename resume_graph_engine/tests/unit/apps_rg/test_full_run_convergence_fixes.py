@@ -1880,6 +1880,77 @@ def test_wave8b_insurtech_header_fallback_ibm_cloud_mod_synonym_and_competencies
     assert any(t.get("allocation_claim_unit_id") == "competencies:skill:01" for t in dist["terms"])
 
 
+def test_wave9_ibm_narrative_prompt_forbids_partner_remit_and_ai_filler() -> None:
+    """Wave 9: IBM narrative spec and PA prompt explicitly forbid 'Owned IBM's Partner remit' / 'Partner remit' and vague 'durable operating outcomes' filler while directing client/practice leadership grounded in IBM facts."""
+    from apps_rg.runtime.sections import ibm_narrative_pa
+
+    spec_text = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "prompt_assembly"
+        / "templates"
+        / "ibm_position_narrative_v1.yaml"
+    ).read_text(encoding="utf-8")
+    pa_src = Path(ibm_narrative_pa.__file__).read_text(encoding="utf-8")
+
+    for text in (spec_text, pa_src):
+        assert "Owned IBM's Partner remit" in text
+        assert "Partner remit" in text
+        assert "durable operating outcomes" in text
+        assert "NLP/ML decision support" in text
+
+    assert "open directly with the Partner executive remit" not in pa_src
+    assert "open directly with Partner remit" not in spec_text
+
+
+def test_wave9_insurtech_narrative_forbids_governed_decisioning_and_anchors_venture_charter() -> None:
+    """Wave 9: InsurTech narrative spec and role_episode compiler forbid ungrounded 'governed decisioning' buzzword and anchor the Co-Founder & VP of Engineering charter without echoing companion bullets."""
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt
+
+    spec_text = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "prompt_assembly"
+        / "templates"
+        / "insurtech_narrative_v1.yaml"
+    ).read_text(encoding="utf-8")
+    assert "governed decisioning" in spec_text
+    assert "Co-Founder & VP of" in spec_text
+    assert "cloud\n  workload economics" in spec_text or "cloud workload economics" in spec_text
+
+    prompt = _compiled_prompt(
+        _ROLE_LANES["insurtech_narrative"],
+        {
+            "insurtech_header": {
+                "title": "Co-Founder & VP of Engineering",
+                "employer": "InsurTech Cloud Solutions",
+                "start_date": "2014-04",
+                "end_date": "2017-03",
+            },
+            "selected_fact_plan": {
+                "facts": [
+                    {
+                        "fact_id": "reb_insurtech_aws_cloud_economics",
+                        "claim_text": "Built insurer AWS modernization business cases around workload economics.",
+                    }
+                ]
+            },
+            "allowed_fact_ids": ["reb_insurtech_aws_cloud_economics"],
+            "companion_bullet_texts": "- bul_insurtech_001: Directed AWS modernization of policy-administration workloads.",
+        },
+    )
+    assert "governed decisioning" in prompt
+    assert "Co-Founder & VP of Engineering" in prompt
+    assert "cloud workload economics" in prompt
+    assert "NYDFS/NAIC" in prompt
+
+
+
 
 
 

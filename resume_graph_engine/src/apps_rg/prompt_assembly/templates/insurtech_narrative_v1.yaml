@@ -8,10 +8,13 @@ purpose: >
   Built, Modernized, Drove) and NEVER start with a title fragment, 'Led', or
   robotic AI filler like 'Operationalized'. Use only source_fact_ids from the
   active proof pool; targeting context is targeting_only and jd_used_as_proof
-  must remain false. Frame the Co-Founder and VP of Engineering venture mandate
-  serving regulated carriers across cloud workload economics, shared-responsibility
-  control ownership, and NYDFS/NAIC regulatory readiness, leaving granular bullet
-  mechanics to the companion bullets.
+  must remain false. Anchor the narrative in the verified Co-Founder & VP of
+  Engineering venture and platform charter from the InsurTech facts (cloud
+  workload economics, AWS shared-responsibility control ownership, and
+  NYDFS/NAIC regulatory readiness) without echoing the 3 companion bullets
+  (policy-administration migration waves, SOC 2/KMS/Guidewire execution details,
+  or bullet phrasing). NEVER inject ungrounded JD buzzwords such as
+  'governed decisioning'.
 methodology_contract:
   role: ROLE_THESIS_NARRATIVE
   finalized_bullets_are_primary_synthesis_context: true
@@ -27,6 +30,8 @@ methodology_contract:
     - "new first-principles graph traversal in narrative"
     - "bare or undefined acronyms (e.g. MGA/MGAs must be expanded as managing general agents (MGAs))"
     - "JD or briefing used as claim evidence"
+    - "ungrounded JD buzzwords such as 'governed decisioning' not grounded in InsurTech facts"
+    - "echoing the 3 companion bullets on policy-administration alignment or SOC 2/KMS details instead of framing the Co-Founder & VP of Engineering venture charter"
 output_contract:
   format: json_object
   required_keys:

@@ -43,7 +43,7 @@ north_star_semantic_contract: |
 
   North-star checks (self-enforce plus deterministic gates):
   - Exactly ONE crisp sentence ending with one period (preferred 22–36 words); IBM appears exactly once as employer anchor (case-insensitive "IBM").
-  - Polished executive SVP-engineering résumé tone; open directly with Partner remit and operating scope across regulated banking and insurance accounts — not stacked KPI recap, not robotic "Operationalized ..., establishing ... that converted ..." AI filler.
+  - Polished executive SVP-engineering résumé tone; open directly with client and practice leadership grounded in IBM facts (for example, directing regulated banking and insurance cloud modernization and executive BI advisory at IBM, pairing AWS delivery with NLP/ML decision support when grounded in allowed IBM facts) — NEVER write "Owned IBM's Partner remit", "Partner remit", or vague AI filler such as "durable operating outcomes"; not stacked KPI recap, not robotic "Operationalized ..., establishing ... that converted ..." AI filler.
   - Third person OR implied subject; no em dash; no inline [n] citations; no bullet characters.
 
 source_authority_hierarchy:
@@ -213,6 +213,8 @@ narrative_complement_guidance:
     - "Weak abstract stacks: concentrated enterprise…, tightening reliability posture, migration cadence (as jargon),
       client-facing instrumentation (as filler), so delivery stayed predictable"
     - "Echoing bullet sentence structure (Subject-Verb-Object stacked achievements)"
+    - "Claiming 'Owned IBM's Partner remit', 'Partner remit', or 'Owned IBM's Partner role' (misread as owning IBM's corporate partner program rather than leading client accounts as Lead Client Partner)"
+    - "Vague AI filler endings such as 'toward durable operating outcomes' or 'durable operating outcomes'"
     - >-
       Test/plumbing/mock language in normalized JSON payloads (never write phrases like mocked_runtime_slice,
       'provider not requested', mock_fallback, mocked_judge (as text), plumbing only, plumbing_only,
@@ -232,6 +234,8 @@ narrative_complement_guidance:
       reason: "Consulting-fluff stack; weak executive résumé voice; likely under-maps claim_ledger to facts"
     - bad: "establishing the reliability and governance discipline that supported later production AI platform leadership"
       reason: "Career-bridge phrasing forbidden in display text; X2 fails clause decomposition"
+    - bad: "Owned IBM's Partner remit across regulated banking and insurance accounts, guiding executive solution advisory toward durable operating outcomes."
+      reason: "Inflates client-account leadership into owning IBM's corporate Partner remit and ends on vague AI filler ('durable operating outcomes')"
     - good: "Drove governed AWS reference-architecture work for regulated financial-services clients at IBM, establishing cloud and data delivery discipline that made modernization programs more repeatable across enterprise operating environments."
       reason: "Capstone synthesis stays IBM-scoped; one executive thesis; no bullet-topic inventory or metric replay"
 
@@ -281,6 +285,12 @@ forbidden_terms_in_narrative:
     action: "REJECT — layer reference (unless job departure)"
   - term: "UWG"
     action: "REJECT — layer reference"
+  - term: "Owned IBM's Partner remit"
+    action: "REJECT — misread as owning IBM's corporate partner program rather than leading client accounts"
+  - term: "Partner remit"
+    action: "REJECT — frame opening around client/practice leadership grounded in IBM facts"
+  - term: "durable operating outcomes"
+    action: "REJECT — vague AI filler voice"
 
 forbidden_patterns:
   - pattern: "bullet_list_output"
