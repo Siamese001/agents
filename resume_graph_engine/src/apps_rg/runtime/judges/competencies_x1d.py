@@ -55,8 +55,13 @@ def _sanitize_categories_for_judge_packet(
     categories: list[dict[str, Any]],
     *,
     allowed_fact_packet: dict[str, Any] | list[dict[str, Any]] | None,
+    target_role_profile: str = "",
 ) -> list[dict[str, Any]]:
     """Strip held internal C03 / unallowed skill IDs and align visible category_label for GRADE_ONLY judges."""
+    from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL,
+        _PARTNER_TARGET_PROFILES,
+    )
     from apps_rg.runtime.sections.competency_capability_evidence import (
         is_held_internal_competency_skill_id,
     )
@@ -82,11 +87,16 @@ def _sanitize_categories_for_judge_packet(
             return False
         return True
 
+    eff_profile = str(target_role_profile or "").strip()
+    is_non_partner_profile = bool(eff_profile) and eff_profile not in _PARTNER_TARGET_PROFILES
     sanitized: list[dict[str, Any]] = []
     for raw_cat in categories or []:
         if not isinstance(raw_cat, dict):
             continue
         cat = copy.deepcopy(raw_cat)
+        bid = str(cat.get("competency_bundle_id") or "").strip()
+        if bid == "ccb_partner_applied_ai_architecture" and is_non_partner_profile:
+            cat["resume_display_label"] = _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
         display_lbl = str(cat.get("resume_display_label") or "").strip()
         cat_lbl = str(cat.get("category_label") or "").strip()
         if display_lbl and display_lbl != cat_lbl:
@@ -130,11 +140,30 @@ def run_competencies_judges(
         or cand_in.get("competencies")
         or []
     )
+    tc_profile = str(
+        (targeting_context or {}).get("target_role_profile")
+        or _extra.get("target_role_profile")
+        or ""
+    ).strip()
     cats = _sanitize_categories_for_judge_packet(
         raw_cats,
         allowed_fact_packet=allowed_fact_packet,
+        target_role_profile=tc_profile,
     )
-    display = resume_display_text or str(cand_in.get("resume_display_text") or "") or _competencies_display_text(cats)
+    raw_labels = [
+        str(c.get("resume_display_label") or c.get("category_label") or "").strip()
+        for c in raw_cats
+        if isinstance(c, dict)
+    ]
+    san_labels = [
+        str(c.get("resume_display_label") or c.get("category_label") or "").strip()
+        for c in cats
+        if isinstance(c, dict)
+    ]
+    if raw_labels != san_labels:
+        display = _competencies_display_text(cats)
+    else:
+        display = resume_display_text or str(cand_in.get("resume_display_text") or "") or _competencies_display_text(cats)
     cand = dict(cand_in)
     cand["competency_categories"] = cats
     cand["resume_display_text"] = display

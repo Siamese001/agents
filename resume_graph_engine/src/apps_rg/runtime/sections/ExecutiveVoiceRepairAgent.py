@@ -249,11 +249,12 @@ DIAGNOSTIC FEEDBACK:
 - Suggestions: {json.dumps(suggestions)}
 
 RULES:
-1. Maintain 6 to 8 competency categories in target-relevance order (keep Cloud & Partner Ecosystems / Partner Applied AI Architecture FIRST for partnerships/alliances roles).
+1. Maintain 6 to 8 competency categories in target-relevance order (keep Cloud & Partner Ecosystems / Partner Applied AI Architecture FIRST for partnerships/alliances roles; for non-partner enterprise AI leadership roles, use resume_display_label "Applied AI Reference Architecture & Enablement" on ccb_partner_applied_ai_architecture and emphasize enterprise applied AI architecture/enablement rather than external partner ecosystems).
 2. Each category must have a crisp category label and 3 to 5 specific grounded competency noun phrases, and EVERY competency term MUST be {COMPETENCIES_TERM_MIN_WORDS} to {COMPETENCIES_TERM_MAX_WORDS} words (STRICT HARD MAX: {COMPETENCIES_TERM_MAX_WORDS} words per term — any {COMPETENCIES_TERM_MAX_WORDS + 1}+ word phrase fails x2_competency_term_compact_word_count!).
 3. No em-dashes (—) in labels; use clean colons or commas, NEVER use certification words ({forbidden_cred_str}), and ensure NO non-stopword repeats >3 times across the entire table.
-4. Replace generic table-stakes phrases (like 'stakeholder alignment across delivery teams') with concrete SVP-level AI/cloud architecture mechanisms grounded in ALLOWED GROUNDED FACTS.
-5. Preserve any existing allocation_claim_unit_id, source_skill_ids, competency_bundle_id, and frozen graph bindings when present.
+4. Keep categories mutually distinct with ZERO overlap and ZERO internal pipeline jargon: keep model-risk, operating governance, BCBS 239, and regulatory risk strictly in Governance, Risk & Compliance (NEVER in Engineering & Delivery Leadership, which stays strictly on executive AI organization scaling, operating-model delivery, platform engineering leadership, and regulated IT/cloud transformation); NEVER emit internal shorthand such as 'exit enforcement', 'exit control', 'x1/x2/x3', or 'runtime spine' in LLMOps & Reliability (use plain executive terms like 'production quality controls', 'automated evaluation and reliability standards', and 'confidence-calibrated human oversight').
+5. Replace generic table-stakes phrases (like 'stakeholder alignment across delivery teams') with concrete SVP-level AI/cloud architecture mechanisms grounded in ALLOWED GROUNDED FACTS.
+6. Preserve any existing allocation_claim_unit_id, source_skill_ids, competency_bundle_id, resume_display_label, and frozen graph bindings when present.
 
 OUTPUT FORMAT:
 Return a JSON object:
@@ -970,7 +971,14 @@ def repair_section_with_executive_voice_agent(
                         updated_cat["taxonomy_category_id"] = tax_id
                     updated_cat["category"] = approved_lbl
                     updated_cat["category_label"] = approved_lbl
-                    if "resume_display_label" in updated_cat or cat_label != approved_lbl:
+                    explicit_disp_lbl = str(
+                        rep_cat.get("resume_display_label")
+                        or (orig_cat.get("resume_display_label") if matched_identity else "")
+                        or ""
+                    ).replace("—", ":").strip()
+                    if explicit_disp_lbl:
+                        updated_cat["resume_display_label"] = explicit_disp_lbl
+                    elif "resume_display_label" in updated_cat or cat_label != approved_lbl:
                         updated_cat["resume_display_label"] = cat_label
                     updated_cat["terms"] = rebuilt_terms
                     updated_cat["skills"] = [t["term"] for t in rebuilt_terms]

@@ -784,7 +784,12 @@ def run_competencies_lane_execution(
                 align_competency_category_display_labels,
             )
 
-            align_competency_category_display_labels(parsed)
+            _lane_target_prof = str(
+                (selected_graph_plan.get("target_role_profile") if isinstance(selected_graph_plan, dict) else "")
+                or (selected_fact_plan.get("target_role_profile") if isinstance(selected_fact_plan, dict) else "")
+                or ""
+            ).strip()
+            align_competency_category_display_labels(parsed, target_role_profile=_lane_target_prof)
             if _allow_comp_prose_mutation:
                 _ensure_allocation_plan_coverage(parsed, selected_plan=selected_graph_plan)
             # Keep the claim ledger's allocation identity after the final
@@ -1036,9 +1041,16 @@ def run_competencies_lane_execution(
         ),
         "facts": comp_hydrated_facts,
     }
+    _comp_profile_meta = pp_meta.get("selected_graph_evidence_plan") if isinstance(pp_meta, dict) else {}
+    _comp_target_role_profile = str(
+        ((_comp_profile_meta or {}).get("target_role_profile") if isinstance(_comp_profile_meta, dict) else "")
+        or (selected_fact_plan.get("target_role_profile") if isinstance(selected_fact_plan, dict) else "")
+        or ""
+    ).strip()
     comp_targeting_context = {
         "target_title": str(args.target_title or ""),
         "target_company": str(args.target_company or ""),
+        "target_role_profile": _comp_target_role_profile,
         "jd_text": str(args.jd_text or ""),
         "briefing": str(getattr(args, "briefing", "") or ""),
         "targeting_only": True,
@@ -1229,7 +1241,7 @@ def run_competencies_lane_execution(
                 align_competency_category_display_labels,
             )
 
-            align_competency_category_display_labels(cand_parsed)
+            align_competency_category_display_labels(cand_parsed, target_role_profile=_target_prof)
             rebuild_claim_ledger_from_competencies(cand_parsed, allowed_fact_ids)
             _cand_disc_ledger = build_competencies_graph_authority_discrepancy_ledger(
                 selected_plan=_cand_graph_plan,
