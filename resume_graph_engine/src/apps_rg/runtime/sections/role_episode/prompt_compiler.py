@@ -129,8 +129,8 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
     header_obj = runtime_payload.get(cfg.header_key) if isinstance(runtime_payload.get(cfg.header_key), dict) else {}
     header_block = (
         f"ROLE_HEADER (read-only employer scope context — do NOT open the sentence with a title fragment): "
-        f"title={header_obj.get('title') or cfg.default_title}; "
-        f"employer={header_obj.get('employer') or cfg.default_employer}; "
+        f"title={header_obj.get('title') or ''}; "
+        f"employer={header_obj.get('employer') or cfg.employer_label}; "
         f"dates={header_obj.get('start_date') or ''} to {header_obj.get('end_date') or ''}"
         if not cfg.is_bullet_lane
         else ""

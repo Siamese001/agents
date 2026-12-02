@@ -395,6 +395,11 @@ def build_competencies_assembly_input(
         "deterministic guardrails, model risk, and sandboxed execution backed by modern AI/enterprise platform "
         "facts (Unify/IBM/Slalom AI). Do NOT combine or pollute Runtime Governance with legacy insurance capital, "
         "statutory reserves, or insurance balance sheet facts from InsurTech.\n"
+        "- DOMAIN FIDELITY & CATEGORY COHERENCE LAW: NEVER extrapolate unverified verticals such as 'healthcare payer transformation' "
+        "(use exact grounded domains such as life, annuity, and insurance actuarial/solvency leadership). NEVER place "
+        "derivatives/Greek hedging or actuarial/solvency terms inside ccb_llmops_reliability (route quantitative capital, "
+        "derivatives stress testing, and actuarial pricing/reserving to ccb_distributed_systems_engineering, "
+        "ccb_platform_productization, or ccb_engineering_leadership).\n"
     )
 
     from apps_rg.runtime.reasoning.CareerThesisAlignmentAgent import format_career_thesis_u0_block

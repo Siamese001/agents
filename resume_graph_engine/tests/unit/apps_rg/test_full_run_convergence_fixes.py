@@ -1768,6 +1768,119 @@ def test_wave8_narrative_remit_framing_natural_voice_and_ibm_clause_chunking() -
     assert bad_detail["reason"] == "loose_source_fact_id_union"
 
 
+def test_wave8b_insurtech_header_fallback_ibm_cloud_mod_synonym_and_competencies_insurance_grounding() -> None:
+    """Wave 8b: empty role header compiles safely, IBM 'cloud modernization' matches AWS modernization bullet, and insurance_agentic_ai competencies strip held C03 nodes and avoid early-career AI misbinding."""
+    from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        build_competencies_targeting_context,
+        preserve_allocated_competency_terms_in_merged,
+    )
+    from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        HELD_INTERNAL_COMPETENCY_SKILL_IDS,
+    )
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt
+    from apps_rg.runtime.validators.ibm_narrative_x2 import (
+        ibm_narrative_material_fact_ids_for_sentence,
+    )
+
+    # 1. Empty header dict on insurtech_narrative must not raise AttributeError
+    prompt = _compiled_prompt(
+        _ROLE_LANES["insurtech_narrative"],
+        {
+            "selected_fact_plan": {"facts": [{"fact_id": "exp_insurtech_001", "claim_text": "AWS controls."}]},
+            "allowed_fact_ids": ["exp_insurtech_001"],
+        },
+    )
+    assert "employer=InsurTech" in prompt
+
+    # 2. IBM 'AWS cloud modernization' matches bul_ibm_003 ('AWS modernization architecture and cloud-native microservices')
+    comp_ibm = (
+        "- bul_ibm_001: Architected enterprise BI dashboards across a $1B regulated financial portfolio.\n"
+        "- bul_ibm_002: Directed AWS Partner pre-sales solution engineering across financial-services pursuits.\n"
+        "- bul_ibm_003: Led enterprise AWS modernization architecture and cloud-native microservices for banking and insurance."
+    )
+    detected = ibm_narrative_material_fact_ids_for_sentence(
+        "Owned IBM's Partner charter across regulated banking and insurance, aligning AWS cloud modernization and BI advisory.",
+        comp_ibm,
+    )
+    assert not any(tok.startswith("unsupported_companion_theme:") for tok in detected), detected
+    assert "bul_ibm_003" in detected
+
+    # 3. Competencies baseline on insurance_agentic_ai strips held C03 skills, uses non-partner label, and binds modern AI bundles to Unify (not early_career)
+    rp = {
+        "target_title": "VP, Head of Artificial Intelligence",
+        "target_company": "New York Life Insurance Company",
+        "jd_text": "Lead enterprise AI.",
+        "briefing": "Regulated carrier.",
+        "selected_fact_plan": {
+            "target_role_profile": "insurance_agentic_ai",
+            "facts": [
+                {"fact_id": "exp_early_career_001", "employer_lane": "early_career", "claim_text": "Actuarial capital pricing."},
+                {"fact_id": "reb_unify_regulated_enterprise_ai_governance", "employer_lane": "unify", "claim_text": "Regulated enterprise AI governance and runtime control."},
+            ],
+        },
+        "proof_pool_metadata": {
+            "competency_capability_section_packet": {
+                "competency_bundles": [
+                    {
+                        "competency_bundle_id": "ccb_partner_applied_ai_architecture",
+                        "capability_family": "partner_applied_ai_architecture",
+                        "display_label_candidate": "Partner Applied AI Architecture",
+                        "graph_skill_node_ids": ["skill_partner_solution_architecture"],
+                        "vocabulary_anchors": ["partner-ready applied AI reference architectures"],
+                    },
+                    {
+                        "competency_bundle_id": "ccb_retrieval_context_engineering",
+                        "capability_family": "retrieval_context_engineering",
+                        "display_label_candidate": "Retrieval & Context Engineering",
+                        "graph_skill_node_ids": ["skill_context_engineering", "skill_c03_metric_heterogeneity_selection", "skill_c03_reverse_traversal_receipts"],
+                        "vocabulary_anchors": ["relationship-grounded context retrieval for enterprise workflows"],
+                    },
+                ]
+            }
+        },
+    }
+    tctx = build_competencies_targeting_context(
+        rp,
+        allowed_fact_ids={"exp_early_career_001", "reb_unify_regulated_enterprise_ai_governance", "fact_governance_005"},
+    )
+    by_bid = {c["competency_bundle_id"]: c for c in tctx["governed_required_bundle_candidates"]}
+    assert by_bid["ccb_partner_applied_ai_architecture"]["category_label"] == "Applied AI Reference Architecture & Enablement"
+    assert all("partner" not in t["text"].lower() for t in by_bid["ccb_partner_applied_ai_architecture"]["terms"])
+    assert "exp_early_career_001" not in by_bid["ccb_retrieval_context_engineering"]["source_fact_ids"]
+    assert not (set(by_bid["ccb_retrieval_context_engineering"]["graph_skill_node_ids"]) & HELD_INTERNAL_COMPETENCY_SKILL_IDS)
+
+    # 4. Actuarial/Greek derivatives allocated skill is routed out of ccb_llmops_reliability
+    alloc = [{"section_id": "competencies", "claim_unit_id": "competencies:skill:01", "skill_id": "skill_risk_greek_stress_testing", "fact_id": "fact_quant_hpc_001", "root_id": "reb_early_career_derivatives_greeks_hedging"}]
+    path_parsed = {
+        "categories": [
+            {
+                "category_label": "LLMOps",
+                "competency_bundle_id": "ccb_llmops_reliability",
+                "terms": [{"text": "Multi-Greek derivatives stress testing and hedging", "source_fact_id": "fact_quant_hpc_001", "source_fact_ids": ["fact_quant_hpc_001"], "source_skill_ids": ["skill_risk_greek_stress_testing"], "allocation_claim_unit_id": "competencies:skill:01"}],
+            }
+        ]
+    }
+    merged_in = {
+        "categories": [
+            {"category_label": "LLMOps", "competency_bundle_id": "ccb_llmops_reliability", "source_fact_ids": ["fact_governance_005"], "terms": [{"text": "Model evaluation pipelines", "source_fact_id": "fact_governance_005", "source_fact_ids": ["fact_governance_005"]}]},
+            {"category_label": "Distributed Systems", "competency_bundle_id": "ccb_distributed_systems_engineering", "source_fact_ids": ["fact_quant_hpc_001"], "terms": [{"text": "Cloud data pipelines", "source_fact_id": "fact_quant_hpc_001", "source_fact_ids": ["fact_quant_hpc_001"]}]},
+        ]
+    }
+    out = preserve_allocated_competency_terms_in_merged(
+        [SelfConsistencyPath(path_index=0, temperature=0.3, provider_result=None, raw_output="", parsed=path_parsed, parse_error="", runtime_generation_status="REAL_LLM")],
+        merged_in,
+        allowed_fact_ids={"fact_quant_hpc_001", "fact_governance_005"},
+        allocation_assignments=alloc,
+    )
+    llmops = next(c for c in out["categories"] if c["competency_bundle_id"] == "ccb_llmops_reliability")
+    dist = next(c for c in out["categories"] if c["competency_bundle_id"] == "ccb_distributed_systems_engineering")
+    assert all(t.get("allocation_claim_unit_id") != "competencies:skill:01" for t in llmops["terms"])
+    assert any(t.get("allocation_claim_unit_id") == "competencies:skill:01" for t in dist["terms"])
+
+
+
 
 
 

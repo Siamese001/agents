@@ -308,6 +308,8 @@ def build_competencies_targeting_context(
     )
     selected_plan = runtime_payload.get("selected_fact_plan") or {}
     from apps_rg.runtime.sections.competency_capability_evidence import (
+        HELD_INTERNAL_COMPETENCY_SKILL_IDS,
+        _NON_PARTNER_APPLIED_AI_TERMS,
         _plan_fact_ids_for_bundle,
         visible_graph_surface_taxonomy_for_bundle,
     )
@@ -328,6 +330,18 @@ def build_competencies_targeting_context(
         if fid.startswith(("fact_", "exp_", "bul_", "reb_"))
     ]
     forbidden_partner_fids = _forbidden_partner_fact_ids_from_plan(selected_plan, allowed)
+    target_profile = str(
+        selected_plan.get("target_role_profile")
+        or pp.get("target_role_profile")
+        or ""
+    ).strip()
+    modern_ai_bundles = {
+        "ccb_agentic_platforms",
+        "ccb_retrieval_context_engineering",
+        "ccb_llmops_reliability",
+        "ccb_runtime_governance",
+        "ccb_partner_applied_ai_architecture",
+    }
     governed_required_candidates: list[dict[str, Any]] = []
     for family, bundle_id in REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.items():
         record = records_by_id.get(bundle_id)
@@ -352,6 +366,16 @@ def build_competencies_targeting_context(
                 fact_ids = _partner_safe_fallback_fact_ids(
                     fallback_allowed_facts, forbidden_partner_fids
                 )
+        elif bundle_id in modern_ai_bundles:
+            fact_ids = [
+                fid
+                for fid in fact_ids
+                if not fid.startswith(("reb_early_career_", "exp_early_career_", "fact_quant_"))
+            ]
+            if not fact_ids and fallback_allowed_facts:
+                fact_ids = _partner_safe_fallback_fact_ids(
+                    fallback_allowed_facts, forbidden_partner_fids
+                )
         elif not fact_ids and fallback_allowed_facts:
             # Narrow frozen slices can bind all allocated roots outside a required
             # family's default linked_source_fact_ids; anchor the baseline to the
@@ -361,10 +385,19 @@ def build_competencies_targeting_context(
         graph_skill_ids = [
             str(value).strip()
             for value in record.get("graph_skill_node_ids") or []
-            if str(value).strip()
+            if str(value).strip() and str(value).strip() not in HELD_INTERNAL_COMPETENCY_SKILL_IDS
         ]
+        non_partner_arch = (
+            bundle_id == "ccb_partner_applied_ai_architecture"
+            and target_profile not in {"ai_partnerships_gtm", ""}
+        )
+        anchor_phrases = (
+            list(_NON_PARTNER_APPLIED_AI_TERMS)
+            if non_partner_arch
+            else list(record.get("vocabulary_anchors") or [])
+        )
         terms = []
-        for phrase in record.get("vocabulary_anchors") or []:
+        for phrase in anchor_phrases:
             text = str(phrase or "").strip()
             if not text:
                 continue
@@ -380,15 +413,16 @@ def build_competencies_targeting_context(
             if fact_ids:
                 term["source_fact_id"] = fact_ids[0]
             terms.append(term)
+        display_label = (
+            "Applied AI Reference Architecture & Enablement"
+            if non_partner_arch
+            else str(record.get("display_label_candidate") or taxonomy_label).strip()
+        )
         governed_required_candidates.append(
             {
                 "category_id": taxonomy_id,
-                "category_label": str(
-                    record.get("display_label_candidate") or taxonomy_label
-                ).strip(),
-                "resume_display_label": str(
-                    record.get("display_label_candidate") or taxonomy_label
-                ).strip(),
+                "category_label": display_label,
+                "resume_display_label": display_label,
                 "competency_bundle_id": bundle_id,
                 "capability_family": str(record.get("capability_family") or family),
                 "graph_skill_node_ids": graph_skill_ids,
@@ -1085,8 +1119,24 @@ def preserve_allocated_competency_terms_in_merged(
             if isinstance(t, dict) and str(t.get("allocation_claim_unit_id") or "").strip()
         )
 
+    def _term_is_actuarial_quant_domain(term: dict[str, Any], uid: str) -> bool:
+        assignment = assignment_by_unit.get(uid) or {}
+        blob = " ".join(
+            [
+                str(term.get("text") or ""),
+                str(assignment.get("skill_id") or ""),
+                str(assignment.get("root_id") or ""),
+                str(assignment.get("fact_id") or ""),
+            ]
+        ).lower()
+        return any(
+            tok in blob
+            for tok in ("greek", "derivative", "hedging", "actuarial", "solvency", "liability", "reserving", "stochastic")
+        )
+
     def _pick_target_category(src_bundle: str, term: dict[str, Any], uid: str) -> dict[str, Any]:
         forbids_partner = _term_forbids_partner_bundle(term, uid)
+        is_actuarial_quant = _term_is_actuarial_quant_domain(term, uid)
         eligible_categories = [
             cat
             for cat in categories
@@ -1095,9 +1145,22 @@ def preserve_allocated_competency_terms_in_merged(
                 and str(cat.get("competency_bundle_id") or "").strip()
                 == "ccb_partner_applied_ai_architecture"
             )
+            and not (
+                is_actuarial_quant
+                and str(cat.get("competency_bundle_id") or "").strip()
+                in {"ccb_llmops_reliability", "ccb_agentic_platforms", "ccb_retrieval_context_engineering", "ccb_partner_applied_ai_architecture"}
+            )
         ] or categories
 
-        if src_bundle and not (forbids_partner and src_bundle == "ccb_partner_applied_ai_architecture"):
+        if (
+            src_bundle
+            and not (forbids_partner and src_bundle == "ccb_partner_applied_ai_architecture")
+            and not (
+                is_actuarial_quant
+                and src_bundle
+                in {"ccb_llmops_reliability", "ccb_agentic_platforms", "ccb_retrieval_context_engineering", "ccb_partner_applied_ai_architecture"}
+            )
+        ):
             for cat in eligible_categories:
                 if str(cat.get("competency_bundle_id") or "").strip() == src_bundle:
                     return cat
@@ -1107,9 +1170,11 @@ def preserve_allocated_competency_terms_in_merged(
         term_text_low = str(term.get("text") or "").lower()
         blob = f"{skill_id} {root_id} {term_text_low}"
         preferred_bundles: tuple[str, ...] = ()
-        if not forbids_partner and any(tok in blob for tok in ("partner", "alliance", "cosell", "co_sell")):
+        if not forbids_partner and not is_actuarial_quant and any(tok in blob for tok in ("partner", "alliance", "cosell", "co_sell")):
             preferred_bundles = ("ccb_partner_applied_ai_architecture", "ccb_runtime_governance")
-        elif any(tok in blob for tok in ("regulator", "nydfs", "naic", "soc2", "control", "compliance", "risk", "credit", "solvency", "liability", "actuarial", "stochastic")):
+        elif any(tok in blob for tok in ("greek", "derivative", "hedging", "stochastic", "capital", "hpc")):
+            preferred_bundles = ("ccb_distributed_systems_engineering", "ccb_runtime_governance", "ccb_platform_productization")
+        elif any(tok in blob for tok in ("regulator", "nydfs", "naic", "soc2", "control", "compliance", "risk", "credit", "solvency", "liability", "actuarial")):
             preferred_bundles = ("ccb_runtime_governance", "ccb_distributed_systems_engineering", "ccb_engineering_leadership")
         elif any(tok in blob for tok in ("retrieval", "graph", "context", "grounding")):
             preferred_bundles = ("ccb_retrieval_context_engineering", "ccb_agentic_platforms")
