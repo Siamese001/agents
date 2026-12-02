@@ -275,11 +275,26 @@ _NON_PARTNER_APPLIED_AI_TERMS: tuple[str, ...] = (
 )
 HELD_INTERNAL_COMPETENCY_SKILL_IDS: frozenset[str] = frozenset(
     {
+        "skill:c03:retrieval_quality_guardrails",
         "skill_c03_metric_heterogeneity_selection",
         "skill_c03_reverse_traversal_receipts",
         "skill_c03_sibling_skill_rejection_reasoning",
+        "skill_p2_gtm_joint_vendor_roadmaps",
     }
 )
+
+
+def is_held_internal_competency_skill_id(skill_id: Any) -> bool:
+    """Return True if a skill ID is an internal C03/unindexed skill that must not surface in output or judge packets."""
+    sid = str(skill_id or "").strip()
+    if not sid:
+        return False
+    low = sid.lower()
+    return (
+        sid in HELD_INTERNAL_COMPETENCY_SKILL_IDS
+        or ":c03:" in low
+        or low.startswith("skill_c03_")
+    )
 
 VISIBLE_GRAPH_TERMS_MIN = 3
 VISIBLE_GRAPH_TERMS_MAX = 3
@@ -317,9 +332,9 @@ VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES: dict[str, tuple[str, ...]] = {
         "sandboxed decision workflows with audit trails",
     ),
     "ccb_retrieval_context_engineering": (
-        "relationship-grounded context retrieval for enterprise workflows",
-        "dense-sparse retrieval with relationship-aware ranking",
-        "authority-ordered prompt context assembly pipelines",
+        "Graph-grounded enterprise knowledge retrieval systems",
+        "Hybrid semantic and lexical search architecture",
+        "Evidence-grounded context assembly for AI workflows",
     ),
     "ccb_platform_productization": (
         "demoable AI platform prototypes for executive buyers",
@@ -503,7 +518,12 @@ def build_competency_capability_section_packet(
             )
         families_present.add(str(bundle.get("capability_family") or ""))
         skill_nodes: list[dict[str, Any]] = []
-        for sid in bundle.get("graph_skill_node_ids") or []:
+        clean_bundle_skill_ids = [
+            str(sid).strip()
+            for sid in (bundle.get("graph_skill_node_ids") or [])
+            if str(sid).strip() and not is_held_internal_competency_skill_id(sid)
+        ]
+        for sid in clean_bundle_skill_ids:
             row = skill_index.get(str(sid))
             if row:
                 skill_nodes.append(
@@ -518,7 +538,7 @@ def build_competency_capability_section_packet(
                 skill_nodes.append({"skill_id": sid, "allowed_phrases": []})
         for cat_id in bundle.get("target_taxonomy_category_ids") or []:
             graph_skill_node_ids_by_category.setdefault(str(cat_id), [])
-            for sid in bundle.get("graph_skill_node_ids") or []:
+            for sid in clean_bundle_skill_ids:
                 if sid not in graph_skill_node_ids_by_category[str(cat_id)]:
                     graph_skill_node_ids_by_category[str(cat_id)].append(str(sid))
             source_fact_ids_by_category.setdefault(str(cat_id), [])
@@ -531,7 +551,7 @@ def build_competency_capability_section_packet(
                 "capability_family": bundle["capability_family"],
                 "display_label_candidate": bundle["display_label_candidate"],
                 "target_taxonomy_category_ids": list(bundle.get("target_taxonomy_category_ids") or []),
-                "graph_skill_node_ids": list(bundle.get("graph_skill_node_ids") or []),
+                "graph_skill_node_ids": list(clean_bundle_skill_ids),
                 "linked_source_fact_ids": list(bundle.get("linked_source_fact_ids") or []),
                 "employer_bindings": list(bundle.get("employer_bindings") or []),
                 "role_episode_bindings": list(bundle.get("role_episode_bindings") or []),
@@ -865,11 +885,26 @@ def stamp_competency_bundle_bindings(
             continue
         cat["competency_bundle_id"] = rec["competency_bundle_id"]
         cat["capability_family"] = rec["capability_family"]
-        existing_nodes = list(cat.get("graph_skill_node_ids") or [])
+        existing_nodes = [
+            str(s).strip()
+            for s in (cat.get("graph_skill_node_ids") or [])
+            if str(s).strip() and not is_held_internal_competency_skill_id(s)
+        ]
         for sid in rec.get("graph_skill_node_ids") or []:
-            if sid not in existing_nodes:
-                existing_nodes.append(sid)
+            sid_s = str(sid).strip()
+            if sid_s and not is_held_internal_competency_skill_id(sid_s) and sid_s not in existing_nodes:
+                existing_nodes.append(sid_s)
         cat["graph_skill_node_ids"] = existing_nodes
+        for raw_term in cat.get("terms") or []:
+            if not isinstance(raw_term, dict):
+                continue
+            for sk_key in ("source_skill_ids", "graph_skill_node_ids"):
+                if isinstance(raw_term.get(sk_key), list):
+                    raw_term[sk_key] = [
+                        str(s).strip()
+                        for s in raw_term[sk_key]
+                        if str(s).strip() and not is_held_internal_competency_skill_id(s)
+                    ]
     return competencies
 
 
@@ -1010,15 +1045,15 @@ def hydrate_competency_bundle_graph_evidence(
         cat["source_fact_ids"] = existing_linked or list(linked_facts)
 
         skills = [
-            str(s)
+            str(s).strip()
             for s in (rec.get("graph_skill_node_ids") or [])
-            if str(s).strip() and str(s).strip() not in HELD_INTERNAL_COMPETENCY_SKILL_IDS
+            if str(s).strip() and not is_held_internal_competency_skill_id(s)
         ]
         if skills:
             current_skills = [
-                str(s)
+                str(s).strip()
                 for s in (cat.get("graph_skill_node_ids") or [])
-                if str(s).strip() and str(s).strip() not in HELD_INTERNAL_COMPETENCY_SKILL_IDS
+                if str(s).strip() and not is_held_internal_competency_skill_id(s)
             ]
             for sid in skills:
                 if sid not in current_skills:
@@ -1038,7 +1073,11 @@ def hydrate_competency_bundle_graph_evidence(
                 term_linked = [linked_facts[term_idx % len(linked_facts)]]
             raw_term["source_fact_ids"] = term_linked
             raw_term["source_fact_id"] = term_linked[0]
-            term_skills = [str(s) for s in (raw_term.get("source_skill_ids") or []) if str(s).strip()]
+            term_skills = [
+                str(s).strip()
+                for s in (raw_term.get("source_skill_ids") or [])
+                if str(s).strip() and not is_held_internal_competency_skill_id(s)
+            ]
             for sid in skills:
                 if sid not in term_skills:
                     term_skills.append(sid)
@@ -1161,14 +1200,14 @@ def _category_skill_ids(cat: dict[str, Any], rec: dict[str, Any]) -> list[str]:
     out: list[str] = []
     for raw in list(cat.get("graph_skill_node_ids") or []) + list(rec.get("graph_skill_node_ids") or []):
         sid = str(raw).strip()
-        if sid and sid not in HELD_INTERNAL_COMPETENCY_SKILL_IDS and sid not in out:
+        if sid and not is_held_internal_competency_skill_id(sid) and sid not in out:
             out.append(sid)
     for term in cat.get("terms") or []:
         if not isinstance(term, dict):
             continue
         for raw in list(term.get("source_skill_ids") or []) + list(term.get("graph_skill_node_ids") or []):
             sid = str(raw).strip()
-            if sid and sid not in HELD_INTERNAL_COMPETENCY_SKILL_IDS and sid not in out:
+            if sid and not is_held_internal_competency_skill_id(sid) and sid not in out:
                 out.append(sid)
     return out
 
