@@ -317,11 +317,11 @@
       "seniority_signal": "platform_product_commercialization",
       "technical_density_signal": "medium_high",
       "commercial_or_operating_scope_signal": "ip_led_platform_commercialization",
-      "target_relevance_rationale": "Reusable platform IP and demoable accelerators convert engineering capability into commercialized platform products.",
+      "target_relevance_rationale": "Reusable enterprise AI platform architectures and solution accelerators convert engineering capability into scalable production adoption.",
       "vocabulary_anchors": [
-        "demoable AI accelerators for executive buyers",
-        "reusable AI platform commercialization for adoption",
-        "production-to-adoption platform value realization operating model"
+        "Reusable enterprise AI solution accelerators",
+        "Production AI reference architectures across business lines",
+        "Scalable AI platform enablement and adoption"
       ]
     },
     {
@@ -492,9 +492,9 @@
       "commercial_or_operating_scope_signal": "board_level_operating_model",
       "target_relevance_rationale": "Engineering organization scale-out and board-level operating alignment establish the senior engineering leadership posture.",
       "vocabulary_anchors": [
-        "executive-aligned technical discovery operating cadences",
-        "cross-functional enterprise solution architecture delivery governance",
-        "enterprise pursuit operating model scale-out"
+        "Enterprise AI platform engineering and delivery leadership",
+        "Cross-functional technology transformation across regulated lines",
+        "Executive operating models and engineering scale-out"
       ]
     },
     {

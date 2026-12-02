@@ -38,6 +38,7 @@ from apps_rg.runtime.reasoning.competencies_graph_pool import (
     build_competencies_rejected_neighbor_audit,
     category_has_forbidden_partner_root,
     competencies_candidate_support_score,
+    sanitize_competency_category_graph_skill_ids,
     high_signal_competencies_selection_score,
     merge_competencies_graph_pool_top_eight,
     min_competencies_selection_score,
@@ -2337,6 +2338,11 @@ def run_claude_bullet_pool_selection(
                     continue
                 if not str(cat.get("category_label") or "").strip():
                     cat["category_label"] = label
+                sanitize_competency_category_graph_skill_ids(
+                    cat,
+                    allowed_skill_ids=allowed_skill_ids,
+                    allowed_fact_ids=allowed_fact_ids,
+                )
                 sup_score = competencies_candidate_support_score(
                     cat,
                     allowed_fact_ids=allowed_fact_ids,

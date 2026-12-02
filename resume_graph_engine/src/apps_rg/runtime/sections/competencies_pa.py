@@ -266,7 +266,7 @@ def build_competencies_assembly_input(
         required_bundles_csv = ", ".join(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.values())
         forbidden_cred_list = ", ".join(f"'{tok.capitalize()}'" for tok in COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[:-1]) + f", or '{COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[-1].capitalize()}'"
         non_partner_alloc_clause = (
-            ' For ccb_partner_applied_ai_architecture on enterprise AI leadership profiles, set "resume_display_label": "Applied AI Reference Architecture & Enablement" and frame terms around enterprise applied AI reference architectures, reusable AI platform accelerators, and production AI deployment/commercialization enablement (strictly from allowed facts, zero external partner/channel co-sell framing);'
+            ' For ccb_partner_applied_ai_architecture on enterprise AI leadership profiles, set "resume_display_label": "Applied AI Reference Architecture & Enablement" and frame terms strictly for internal enterprise leadership (e.g., Reusable enterprise AI solution accelerators, Production AI reference architectures across business lines, Scalable AI platform enablement and adoption) with ZERO external partner/channel co-sell or vendor/consulting-buyer phrasing (NEVER emit "executive buyers", "demoable platform accelerators", or "enterprise pursuits");'
             if is_non_partner_profile
             else ""
         )
@@ -396,11 +396,11 @@ def build_competencies_assembly_input(
         "    5. Distributed Infrastructure — distributed cloud, microservices, Databricks Lakehouse, streaming\n"
         "    6. Productization — platform commercialization, productization, roadmap, go-to-market\n"
         + (
-            "    7. Applied AI Reference Architecture & Enablement — enterprise applied AI reference architectures, reusable AI platform accelerators, production AI deployment and commercialization enablement (set \"resume_display_label\": \"Applied AI Reference Architecture & Enablement\")\n"
+            "    7. Applied AI Reference Architecture & Enablement — Reusable enterprise AI solution accelerators, Production AI reference architectures across business lines, Scalable AI platform enablement and adoption (set \"resume_display_label\": \"Applied AI Reference Architecture & Enablement\"; NEVER emit vendor-buyer phrasing like 'executive buyers' or 'demoable platform accelerators')\n"
             if is_non_partner_profile
             else "    7. Partner Applied AI Architecture — partner-ready reference architectures, joint solution patterns, partner deployment enablement\n"
         )
-        + "    8. Engineering Leadership — executive AI organization scaling, operating-model delivery, platform engineering leadership, regulated IT/cloud transformation\n"
+        + "    8. Engineering Leadership — Enterprise AI platform engineering and delivery leadership, Cross-functional technology transformation across regulated lines, Executive operating models and engineering scale-out (NEVER emit consulting-pursuit buzzwords like 'technical discovery operating cadences' or 'enterprise pursuit operating model')\n"
         "  Each such term must still trace to allowed source_fact_ids (no JD-only / invented coverage). "
         "Families 4 (LLMOps) and 5 (Distributed Infra) are frequently under-covered; include them when "
         "the JD/briefing and graph bundle make them high signal, and otherwise preserve their strongest "
@@ -408,8 +408,8 @@ def build_competencies_assembly_input(
         + (
             "- APPLIED AI REFERENCE ARCHITECTURE LAW (NON-PARTNER PROFILE): when ccb_partner_applied_ai_architecture is present, include "
             "one category bound to that bundle with \"resume_display_label\": \"Applied AI Reference Architecture & Enablement\". "
-            "Focus terms on enterprise applied AI reference architectures, reusable AI solution accelerators, and production AI platform commercialization/enablement "
-            "strictly from allowed facts (avoid external partner/channel co-sell phrasing). "
+            "Focus terms on internal enterprise AI platform leadership (Reusable enterprise AI solution accelerators, Production AI reference architectures across business lines, Scalable AI platform enablement and adoption) "
+            "strictly from allowed facts (NEVER emit vendor/consulting-buyer phrasing such as 'demoable platform accelerators', 'executive buyers', 'enterprise pursuits', or external partner/channel co-sell). "
             if is_non_partner_profile
             else "- PARTNER-APPLIED AI ARCHITECTURE LAW: when ccb_partner_applied_ai_architecture is present, include "
             "one category bound to that bundle. Use mechanism plus partner-facing outcome, such as "

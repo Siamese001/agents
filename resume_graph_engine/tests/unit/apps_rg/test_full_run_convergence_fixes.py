@@ -2472,6 +2472,261 @@ def test_wave11_competencies_non_partner_display_label_overlap_jargon_and_select
     assert "exit enforcement" in repair_src
 
 
+def test_wave12_competencies_engineering_leadership_selector_non_partner_and_repair_sanitization() -> None:
+    """Wave 12 regression guard:
+    1. ccb_engineering_leadership with 3/3 valid allowed_fact_ids + out-of-slice graph_skill_node_ids
+       stays on Path 0 (>= 0.72, zero path: 10000 fallback) and bundles/overrides never emit
+       consulting-pursuit anchors.
+    2. Non-partner ccb_partner_applied_ai_architecture and ccb_platform_productization never emit
+       'executive buyers' or 'demoable platform/AI accelerators' phrasing.
+    3. Post-judge repair competencies sanitize out-of-slice graph_skill_node_ids / skill_* source_fact_ids
+       and forbidden InsurTech/EY roots cleanly so X2 proof & partner-root gates pass.
+    """
+    from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        _BUNDLE_REPLENISH_TERMS,
+        competencies_candidate_support_score,
+        is_forbidden_partner_root_id,
+        sanitize_competency_category_graph_skill_ids,
+        sanitize_repaired_competencies_categories,
+    )
+    from apps_rg.runtime.sections import competencies_pa
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES,
+        _NON_PARTNER_APPLIED_AI_TERMS,
+    )
+    from apps_rg.runtime.validators.competencies_x2 import term_supports_resume_or_graph
+
+    allowed_facts = {
+        "fact_governance_005",
+        "fact_consulting_001",
+        "reb_unify_regulated_enterprise_ai_governance",
+        "reb_insurtech_regulated_aws_control_implementation",
+    }
+    allowed_skills = {
+        "skill_hitl_escalation_architecture",
+        "skill_risk_three_lines_of_defense",
+        "skill_partner_solution_architecture",
+    }
+
+    # 1a. Path 0 ccb_engineering_leadership with 3/3 valid allowed_fact_ids + out-of-slice skills stays >= 0.72
+    raw_eng_lead = {
+        "category_label": "Engineering Leadership & Operating Model",
+        "competency_bundle_id": "ccb_engineering_leadership",
+        "graph_skill_node_ids": [
+            "skill_svp_it_strategy_innovation",
+            "skill_commercial_board_level_stakeholder_alignment",
+        ],
+        "source_fact_ids": [
+            "reb_unify_regulated_enterprise_ai_governance",
+            "fact_consulting_001",
+            "reb_insurtech_regulated_aws_control_implementation",
+        ],
+        "terms": [
+            {
+                "text": "Executive organization scaling for AI delivery",
+                "source_fact_id": "reb_unify_regulated_enterprise_ai_governance",
+                "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"],
+            },
+            {
+                "text": "Cross-functional solution delivery operating cadences",
+                "source_fact_id": "fact_consulting_001",
+                "source_fact_ids": ["fact_consulting_001"],
+            },
+            {
+                "text": "Regulated cloud transformation and platform engineering",
+                "source_fact_id": "reb_insurtech_regulated_aws_control_implementation",
+                "source_fact_ids": ["reb_insurtech_regulated_aws_control_implementation"],
+            },
+        ],
+    }
+    sanitize_competency_category_graph_skill_ids(
+        raw_eng_lead,
+        allowed_skill_ids=allowed_skills,
+        allowed_fact_ids=allowed_facts,
+    )
+    score_eng = competencies_candidate_support_score(
+        raw_eng_lead,
+        allowed_fact_ids=allowed_facts,
+        allowed_skill_ids=allowed_skills,
+        resume_support_blob_lower="",
+    )
+    assert score_eng >= 0.72, f"Expected >= 0.72 for 3/3 valid allowed_fact_ids, got {score_eng}"
+    assert raw_eng_lead["graph_skill_node_ids"], "Bundle skill lineage preserved for X2 non-empty gate"
+
+    # Hallucinated/invalid source_fact_ids still fail (< 0.72)
+    bad_eng_lead = {
+        "category_label": "Engineering Leadership & Operating Model",
+        "competency_bundle_id": "ccb_engineering_leadership",
+        "graph_skill_node_ids": ["skill_svp_it_strategy_innovation"],
+        "source_fact_ids": ["fact_not_in_slice_999"],
+        "terms": [
+            {"text": "Fake claim one", "source_fact_ids": ["fact_not_in_slice_999"]},
+            {"text": "Fake claim two", "source_fact_ids": ["fact_not_in_slice_999"]},
+            {"text": "Fake claim three", "source_fact_ids": ["fact_not_in_slice_999"]},
+        ],
+    }
+    assert competencies_candidate_support_score(
+        bad_eng_lead,
+        allowed_fact_ids=allowed_facts,
+        allowed_skill_ids=allowed_skills,
+        resume_support_blob_lower="",
+    ) < 0.72
+
+    # 1b & 2. Bundles, overrides, replenish lists, and PA prompt have zero consulting-pursuit / vendor-buyer phrasing
+    bundles_path = (
+        Path(competencies_pa.__file__).resolve().parents[2]
+        / "fact_inventory"
+        / "competency_capability_bundles.json"
+    )
+    bundles_doc = json.loads(bundles_path.read_text(encoding="utf-8"))
+    bundles_by_id = {
+        row["competency_bundle_id"]: row
+        for row in (bundles_doc.get("bundles") or bundles_doc.get("competency_bundles") or [])
+        if isinstance(row, dict)
+    }
+    eng_anchors = " | ".join(bundles_by_id["ccb_engineering_leadership"]["vocabulary_anchors"]).lower()
+    assert "technical discovery operating cadences" not in eng_anchors
+    assert "enterprise pursuit operating model" not in eng_anchors
+    assert "enterprise ai platform engineering" in eng_anchors
+
+    prod_anchors = " | ".join(bundles_by_id["ccb_platform_productization"]["vocabulary_anchors"]).lower()
+    assert "executive buyers" not in prod_anchors
+    assert "demoable" not in prod_anchors
+
+    non_partner_blob = " | ".join(_NON_PARTNER_APPLIED_AI_TERMS).lower()
+    assert "executive buyers" not in non_partner_blob
+    assert "demoable" not in non_partner_blob
+    assert "reusable enterprise ai solution accelerators" in non_partner_blob
+
+    for bid in ("ccb_platform_productization", "ccb_engineering_leadership"):
+        ov_blob = " | ".join(VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES[bid]).lower()
+        assert "executive buyers" not in ov_blob
+        assert "demoable" not in ov_blob
+        assert "enterprise pursuit" not in ov_blob
+
+    replenish_blob = " | ".join(
+        list(_BUNDLE_REPLENISH_TERMS["ccb_engineering_leadership"])
+        + list(_BUNDLE_REPLENISH_TERMS["ccb_partner_applied_ai_architecture"])
+    ).lower()
+    assert "executive buyers" not in replenish_blob
+    assert "demoable" not in replenish_blob
+    assert "enterprise pursuit" not in replenish_blob
+
+    pa_src = Path(competencies_pa.__file__).read_text(encoding="utf-8")
+    assert "Reusable enterprise AI solution accelerators" in pa_src
+    assert "executive buyers" in pa_src and "NEVER emit" in pa_src
+
+    # 3. Post-judge ExecutiveVoiceRepairAgent sanitization removes out-of-slice skill_* source_fact_ids & forbidden InsurTech roots
+    prior_cats = [
+        {
+            "category_label": "Engineering & Delivery Leadership",
+            "competency_bundle_id": "ccb_engineering_leadership",
+            "graph_skill_node_ids": ["skill_svp_it_strategy_innovation"],
+            "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"],
+            "terms": [
+                {
+                    "text": "Enterprise AI platform engineering and delivery leadership",
+                    "source_fact_id": "reb_unify_regulated_enterprise_ai_governance",
+                    "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"],
+                }
+            ],
+        },
+        {
+            "category_label": "Cloud & Partner Ecosystems",
+            "competency_bundle_id": "ccb_partner_applied_ai_architecture",
+            "resume_display_label": "Applied AI Reference Architecture & Enablement",
+            "graph_skill_node_ids": ["skill_partner_solution_architecture"],
+            "source_fact_ids": ["fact_governance_005", "reb_unify_regulated_enterprise_ai_governance"],
+            "terms": [
+                {
+                    "text": "Reusable enterprise AI solution accelerators",
+                    "source_fact_id": "fact_governance_005",
+                    "source_fact_ids": ["fact_governance_005"],
+                }
+            ],
+        },
+    ]
+    repaired_dirty = [
+        {
+            "category_label": "Engineering & Delivery Leadership",
+            "competency_bundle_id": "ccb_engineering_leadership",
+            "graph_skill_node_ids": [
+                "skill_sr_cloud_data_platform_engineering",
+                "skill_approval_gated_workflow_design",
+            ],
+            "source_fact_ids": [
+                "skill_sr_cloud_data_platform_engineering",
+                "skill_reusable_agentic_platform_architecture",
+            ],
+            "terms": [
+                {
+                    "text": "Cloud-native platform engineering delivery leadership",
+                    "source_fact_id": "skill_sr_cloud_data_platform_engineering",
+                    "source_fact_ids": [
+                        "skill_sr_cloud_data_platform_engineering",
+                        "skill_approval_gated_workflow_design",
+                    ],
+                    "source_skill_ids": ["skill_sr_cloud_data_platform_engineering"],
+                }
+            ],
+        },
+        {
+            "category_label": "Cloud & Partner Ecosystems",
+            "competency_bundle_id": "ccb_partner_applied_ai_architecture",
+            "resume_display_label": "Applied AI Reference Architecture & Enablement",
+            "graph_skill_node_ids": [
+                "skill_partner_solution_architecture",
+                "skill_reusable_agentic_platform_architecture",
+            ],
+            "source_fact_ids": [
+                "reb_insurtech_regulated_aws_control_implementation",
+                "skill_reusable_agentic_platform_architecture",
+            ],
+            "terms": [
+                {
+                    "text": "Reusable enterprise AI solution accelerators",
+                    "source_fact_id": "reb_insurtech_regulated_aws_control_implementation",
+                    "source_fact_ids": ["reb_insurtech_regulated_aws_control_implementation"],
+                    "source_skill_ids": [
+                        "skill_partner_solution_architecture",
+                        "skill_reusable_agentic_platform_architecture",
+                    ],
+                }
+            ],
+        },
+    ]
+    sanitized_repaired = sanitize_repaired_competencies_categories(
+        repaired_dirty,
+        prior_categories=prior_cats,
+        allowed_fact_ids=allowed_facts,
+        allowed_skill_ids=allowed_skills,
+        forbidden_partner_fact_ids={"reb_insurtech_regulated_aws_control_implementation"},
+    )
+    eng_clean, partner_clean = sanitized_repaired[0], sanitized_repaired[1]
+    for cat_clean in sanitized_repaired:
+        assert all(fid in allowed_facts for fid in cat_clean["source_fact_ids"])
+        for t in cat_clean["terms"]:
+            assert t["source_fact_id"] in allowed_facts
+            assert all(fid in allowed_facts for fid in t["source_fact_ids"])
+            assert term_supports_resume_or_graph(
+                t,
+                allowed_fact_ids=allowed_facts,
+                allowed_skill_ids=allowed_skills,
+                resume_support_blob_lower="",
+            )
+    assert all(not is_forbidden_partner_root_id(fid) for fid in partner_clean["source_fact_ids"])
+    assert all(
+        not is_forbidden_partner_root_id(fid)
+        for t in partner_clean["terms"]
+        for fid in t["source_fact_ids"]
+    )
+    assert partner_clean["graph_skill_node_ids"] == ["skill_partner_solution_architecture"]
+    assert partner_clean["terms"][0]["source_skill_ids"] == ["skill_partner_solution_architecture"]
+    assert eng_clean["terms"][0].get("source_skill_ids") is None
+    assert eng_clean["terms"][0]["support_class"] == "FACT_ONLY"
+
+
+
 
 
 

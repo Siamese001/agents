@@ -875,23 +875,51 @@ def repair_section_with_executive_voice_agent(
                             parsed_skills.append((cleaned_txt, s if isinstance(s, dict) else None))
                     orig_terms = [t for t in (orig_cat.get("terms") or []) if isinstance(t, dict)]
 
+                    from apps_rg.runtime.reasoning.competencies_graph_pool import (
+                        is_forbidden_partner_root_id,
+                    )
+
+                    _eff_bid_pre = str(
+                        rep_cat.get("competency_bundle_id")
+                        or (orig_cat.get("competency_bundle_id") if matched_identity else "")
+                        or ""
+                    ).strip()
+                    _is_partner_cat = (
+                        _eff_bid_pre == "ccb_partner_applied_ai_architecture"
+                        or "partner" in cat_label.lower()
+                    )
                     rep_cat_fact_ids = [
                         str(fid).strip()
                         for fid in (rep_cat.get("source_fact_ids") or [])
-                        if str(fid).strip() and (not allowed_ids_set or str(fid).strip() in allowed_ids_set)
+                        if str(fid).strip()
+                        and (not allowed_ids_set or str(fid).strip() in allowed_ids_set)
+                        and not (_is_partner_cat and is_forbidden_partner_root_id(str(fid).strip()))
                     ]
                     orig_cat_fact_ids: list[str] = []
                     for ot in orig_terms:
                         for fid in ot.get("source_fact_ids") or ([ot.get("source_fact_id")] if ot.get("source_fact_id") else []):
                             sf = str(fid or "").strip()
-                            if sf and sf not in orig_cat_fact_ids:
+                            if (
+                                sf
+                                and sf not in orig_cat_fact_ids
+                                and not (_is_partner_cat and is_forbidden_partner_root_id(sf))
+                            ):
                                 orig_cat_fact_ids.append(sf)
                     for fid in orig_cat.get("source_fact_ids") or []:
                         sf = str(fid).strip()
-                        if sf and sf not in orig_cat_fact_ids:
+                        if (
+                            sf
+                            and sf not in orig_cat_fact_ids
+                            and not (_is_partner_cat and is_forbidden_partner_root_id(sf))
+                        ):
                             orig_cat_fact_ids.append(sf)
 
-                    cat_fact_ids = rep_cat_fact_ids or orig_cat_fact_ids or list(fallback_fact_pool[:2])
+                    _safe_fallback_pool = (
+                        [f for f in fallback_fact_pool if not is_forbidden_partner_root_id(f)]
+                        if _is_partner_cat
+                        else list(fallback_fact_pool)
+                    ) or list(fallback_fact_pool)
+                    cat_fact_ids = rep_cat_fact_ids or orig_cat_fact_ids or list(_safe_fallback_pool[:2])
                     if not cat_label or not parsed_skills or not cat_fact_ids:
                         merged_comps = []
                         break
@@ -913,7 +941,12 @@ def repair_section_with_executive_voice_agent(
                                 raw_t_sids = [rep_term_dict.get("source_fact_id"), *raw_t_sids]
                             for fid in raw_t_sids:
                                 sf = str(fid or "").strip()
-                                if sf and (not allowed_ids_set or sf in allowed_ids_set) and sf not in rep_t_sids:
+                                if (
+                                    sf
+                                    and (not allowed_ids_set or sf in allowed_ids_set)
+                                    and not (_is_partner_cat and is_forbidden_partner_root_id(sf))
+                                    and sf not in rep_t_sids
+                                ):
                                     rep_t_sids.append(sf)
                         if rep_t_sids:
                             t_sids = rep_t_sids
@@ -922,6 +955,7 @@ def repair_section_with_executive_voice_agent(
                                 str(fid).strip()
                                 for fid in (template_t.get("source_fact_ids") or [])
                                 if str(fid).strip()
+                                and not (_is_partner_cat and is_forbidden_partner_root_id(str(fid).strip()))
                             ]
                             if not t_sids:
                                 t_sids = list(cat_fact_ids[:2])
