@@ -269,9 +269,9 @@ AGENTIC_ENGINEERING_COMPETENCIES_BUNDLE_ORDER: tuple[str, ...] = (
     "ccb_devsecops_delivery_governance", "ccb_partnerships_ecosystem_execution", "ccb_insurance_domain_erm",
 )
 _NON_PARTNER_APPLIED_AI_TERMS: tuple[str, ...] = (
-    "enterprise applied AI reference architectures",
-    "reusable AI solution accelerators for business lines",
-    "production AI deployment enablement and assurance patterns",
+    "Reusable enterprise AI solution accelerators",
+    "Production AI reference architectures across business lines",
+    "Scalable AI platform enablement and adoption",
 )
 HELD_INTERNAL_COMPETENCY_SKILL_IDS: frozenset[str] = frozenset(
     {
@@ -337,9 +337,9 @@ VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES: dict[str, tuple[str, ...]] = {
         "Evidence-grounded context assembly for AI workflows",
     ),
     "ccb_platform_productization": (
-        "demoable AI platform prototypes for executive buyers",
-        "reusable AI product commercialization for enterprise adoption",
-        "production-to-adoption platform value realization operating model",
+        "Reusable enterprise AI solution accelerators",
+        "Production AI reference architectures across business lines",
+        "Scalable AI platform enablement and adoption",
     ),
     "ccb_llmops_reliability": (
         "audit-ready agent reliability evidence for enterprise systems",
@@ -351,7 +351,11 @@ VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES: dict[str, tuple[str, ...]] = {
         "event-driven microservices architecture for distributed ecosystems",
         "enterprise lakehouse platform modernization for decision intelligence",
     ),
-    "ccb_engineering_leadership": ("enterprise operating model for governed agentic delivery", "executive investment decision governance for portfolio scale", "engineering organization scale-out for enterprise delivery"),
+    "ccb_engineering_leadership": (
+        "Enterprise AI platform engineering and delivery leadership",
+        "Cross-functional technology transformation across regulated lines",
+        "Executive operating models and engineering scale-out",
+    ),
     "ccb_insurance_domain_erm": ("FSA actuarial capital modeling and Solvency II/AG43 reserving", "insurance carrier and brokerage platform modernization", "enterprise risk management and regulated insurer controls"),
 }
 

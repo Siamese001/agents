@@ -1172,6 +1172,29 @@ def run_competencies_lane_execution(
         hydrated_new_comps.sort(
             key=lambda c_item: _order_idx.get(str(c_item.get("competency_bundle_id") or "").strip(), 999)
         )
+        from apps_rg.runtime.reasoning.competencies_graph_pool import (
+            _forbidden_partner_fact_ids_from_plan,
+            sanitize_repaired_competencies_categories,
+        )
+
+        _cand_allowed_skill_ids: set[str] = set()
+        for _sid in (pp_meta.get("c03_selected_skill_ids") or [] if isinstance(pp_meta, dict) else []):
+            if str(_sid).strip():
+                _cand_allowed_skill_ids.add(str(_sid).strip())
+        for _srow in (pp_meta.get("selected_skill_rows") or [] if isinstance(pp_meta, dict) else []):
+            if isinstance(_srow, dict) and str(_srow.get("skill_id") or "").strip():
+                _cand_allowed_skill_ids.add(str(_srow["skill_id"]).strip())
+        _cand_forbidden_partner_fids = _forbidden_partner_fact_ids_from_plan(
+            _cand_plan_meta if isinstance(_cand_plan_meta, dict) else selected_fact_plan,
+            allowed_fact_ids,
+        )
+        hydrated_new_comps = sanitize_repaired_competencies_categories(
+            hydrated_new_comps,
+            prior_categories=prior_list,
+            allowed_fact_ids=allowed_fact_ids,
+            allowed_skill_ids=_cand_allowed_skill_ids,
+            forbidden_partner_fact_ids=_cand_forbidden_partner_fids,
+        )
         if len(hydrated_new_comps) > 1:
             _uniq_scores = {
                 round(
