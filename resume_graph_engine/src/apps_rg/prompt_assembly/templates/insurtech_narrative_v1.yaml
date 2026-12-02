@@ -1,14 +1,17 @@
 template_id: insurtech_narrative_v1
 section_id: insurtech_narrative
 purpose: >
-  Generate exactly one complete, value-outcome-oriented executive sentence for
-  the InsurTech role episode after finalized bul_insurtech bullets exist. Keep
-  the sentence between 15 and 58 words and within 360 characters. MUST start
-  with a strong executive action verb (e.g. Built, Steered, Delivered,
-  Modernized, Operationalized, Drove) and NEVER start with a title fragment or
-  'Led'. Use only source_fact_ids from the active proof pool; targeting context
-  is targeting_only and jd_used_as_proof must remain false. State concretely
-  what was built or modernized and what business or carrier outcome it drove.
+  Generate exactly one crisp, natural executive remit sentence for the InsurTech
+  role episode after finalized bul_insurtech bullets exist. Prefer 20 to 34 words
+  (hard bounds 15 to 58 words and within 360 characters). MUST start with a
+  natural executive ownership verb (e.g. Co-founded, Owned, Directed, Steered,
+  Built, Modernized, Drove) and NEVER start with a title fragment, 'Led', or
+  robotic AI filler like 'Operationalized'. Use only source_fact_ids from the
+  active proof pool; targeting context is targeting_only and jd_used_as_proof
+  must remain false. Frame the Co-Founder and VP of Engineering venture mandate
+  serving regulated carriers across cloud workload economics, shared-responsibility
+  control ownership, and NYDFS/NAIC regulatory readiness, leaving granular bullet
+  mechanics to the companion bullets.
 methodology_contract:
   role: ROLE_THESIS_NARRATIVE
   finalized_bullets_are_primary_synthesis_context: true

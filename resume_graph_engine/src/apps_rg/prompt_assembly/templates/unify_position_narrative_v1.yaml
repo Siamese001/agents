@@ -36,9 +36,12 @@ north_star_semantic_contract: |
   exists in the base anchor or bullet facts in C0.
   FORBIDDEN MECHANICAL OPENERS (X2 fail-closed) — narrative MUST NOT begin with any of:
   led, successfully, also, built, delivered, designed, implemented, architected (case-insensitive).
-  Replace with substantive openers that name the scope or outcome first, e.g. "Owned", "Drove",
-  "Established", "Championed", "Productized", "Operationalized", "Anchored", "Scaled", "Originated",
-  "Stewarded", or a noun-phrase opener like "Platform roadmap and commercialization of ..."
+  Replace with substantive executive remit openers that state ownership and charter first, e.g. "Owned", "Drove",
+  "Directed", "Anchored", "Stewarded", "Championed", "Established", "Originated".
+  AVOID AI-filler openers and buzzword chains ("Operationalized", "industrialized", "commercial engine",
+  stacked ", using ... that strengthened ..." clauses, or repeating "enterprise" twice).
+  Frame SVP Engineering mandate, engineering organization growth, regulated financial-services scope, and
+  commercial platform roadmap distinctly from the granular bullet mechanisms below.
 
 role_header_fields:
   company:

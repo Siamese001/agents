@@ -1495,5 +1495,279 @@ def test_wave7b_unify_stage_generation_no_local_shadow_and_agy_transient_catalog
     assert result.model_reported == "gemini-4-neon-low"
 
 
+def test_wave8_competencies_partner_root_isolation_and_relocation() -> None:
+    """Wave 8: InsurTech/EY roots never enter ccb_partner_applied_ai_architecture while preserving all allocated claim units."""
+    from apps_rg.runtime.c0.competencies_graph_authority import (
+        reconcile_competencies_allocation_claim_units,
+    )
+    from apps_rg.runtime.judges.bullet_pool_claude_selector import (
+        _complete_governed_required_bundle_selections,
+        _merge_competencies_graph_pool_with_audit,
+    )
+    from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
+    from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY,
+        build_competencies_targeting_context,
+        is_forbidden_partner_root_id,
+        preserve_allocated_competency_terms_in_merged,
+    )
+    from apps_rg.runtime.validators.competencies_quality_x2 import (
+        check_partner_terms_source_roots,
+    )
+
+    assert is_forbidden_partner_root_id("exp_insurtech_001") is True
+    assert is_forbidden_partner_root_id("reb_insurtech_insurance_regulatory_cloud_adoption_standards") is True
+    assert is_forbidden_partner_root_id("reb_ey_erm_risk_governance") is True
+    assert is_forbidden_partner_root_id("fact_consulting_001") is True
+    assert is_forbidden_partner_root_id("reb_unify_regulated_enterprise_ai_governance") is False
+    assert is_forbidden_partner_root_id("fact_governance_005") is False
+
+    # 1. Targeting context baseline for ccb_partner_applied_ai_architecture skips InsurTech/EY even when alphabetically earlier
+    runtime_payload = {
+        "target_title": "VP, Head of Artificial Intelligence",
+        "target_company": "New York Life Insurance Company",
+        "jd_text": "Lead AI transformation.",
+        "briefing": "Regulated carrier context.",
+        "selected_fact_plan": {
+            "facts": [
+                {"fact_id": "exp_insurtech_001", "employer_lane": "insurtech"},
+                {"fact_id": "fact_consulting_001", "employer_lane": "ey"},
+                {"fact_id": "reb_unify_regulated_enterprise_ai_governance", "employer_lane": "unify"},
+            ],
+            "allocation_assignments": [
+                {
+                    "section_id": "competencies",
+                    "claim_unit_id": "competencies:skill:02",
+                    "skill_id": "skill_insurance_regulator_cloud_adoption_engagement",
+                    "fact_id": "exp_insurtech_001",
+                    "root_id": "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
+                }
+            ],
+        },
+        "proof_pool_metadata": {
+            "competency_capability_section_packet": {
+                "competency_bundles": [
+                    {
+                        "competency_bundle_id": "ccb_partner_applied_ai_architecture",
+                        "capability_family": "partner_applied_ai_architecture",
+                        "display_label_candidate": "Partner Applied AI Architecture",
+                        "graph_skill_node_ids": ["skill_partner_solution_architecture"],
+                        "vocabulary_anchors": ["partner-ready AI reference architecture blueprints"],
+                    }
+                ]
+            }
+        },
+    }
+    allowed_set = {
+        "exp_insurtech_001",
+        "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
+        "fact_consulting_001",
+        "reb_ey_erm_risk_governance",
+        "reb_unify_regulated_enterprise_ai_governance",
+        "fact_governance_005",
+    }
+    tctx = build_competencies_targeting_context(
+        runtime_payload,
+        allowed_fact_ids=allowed_set,
+        allowed_skill_ids={"skill_insurance_regulator_cloud_adoption_engagement", "skill_partner_solution_architecture"},
+    )
+    partner_baseline = next(
+        c for c in tctx["governed_required_bundle_candidates"]
+        if c["competency_bundle_id"] == "ccb_partner_applied_ai_architecture"
+    )
+    assert partner_baseline["source_fact_ids"]
+    assert all(not is_forbidden_partner_root_id(fid) for fid in partner_baseline["source_fact_ids"])
+    assert "exp_insurtech_001" in tctx["forbidden_partner_fact_ids"]
+
+    # 2. Selector rejects model-authored partner category bound to InsurTech and relocates allocated InsurTech skill
+    alloc_assignments = [
+        {
+            "section_id": "competencies",
+            "claim_unit_id": "competencies:skill:02",
+            "skill_id": "skill_insurance_regulator_cloud_adoption_engagement",
+            "fact_id": "exp_insurtech_001",
+            "root_id": "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
+        }
+    ]
+    polluted_model_parsed = {
+        "categories": [
+            {
+                "category_label": "Cloud & Partner Ecosystems",
+                "competency_bundle_id": "ccb_partner_applied_ai_architecture",
+                "source_fact_ids": ["exp_insurtech_001", "reb_insurtech_insurance_regulatory_cloud_adoption_standards"],
+                "graph_skill_node_ids": ["skill_partner_solution_architecture"],
+                "terms": [
+                    {
+                        "text": "Insurance regulator cloud adoption standards engagement",
+                        "term": "Insurance regulator cloud adoption standards engagement",
+                        "source_fact_id": "exp_insurtech_001",
+                        "source_fact_ids": ["exp_insurtech_001"],
+                        "source_skill_ids": ["skill_insurance_regulator_cloud_adoption_engagement"],
+                        "allocation_claim_unit_id": "competencies:skill:02",
+                    },
+                    {
+                        "text": "Regulated insurer security readiness for alliances",
+                        "term": "Regulated insurer security readiness for alliances",
+                        "source_fact_id": "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
+                        "source_fact_ids": ["reb_insurtech_insurance_regulatory_cloud_adoption_standards"],
+                    },
+                    {
+                        "text": "Joint cloud reference patterns for ecosystems",
+                        "term": "Joint cloud reference patterns for ecosystems",
+                        "source_fact_id": "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
+                        "source_fact_ids": ["reb_insurtech_insurance_regulatory_cloud_adoption_standards"],
+                    },
+                ],
+            },
+        ]
+    }
+    baseline_categories = [
+        {
+            "category_label": "Cloud & Partner Ecosystems" if bid == "ccb_partner_applied_ai_architecture" else f"Label {fam}",
+            "competency_bundle_id": bid,
+            "candidate_origin": "governed_required_bundle_baseline",
+            "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"],
+            "graph_skill_node_ids": ["skill_partner_solution_architecture"],
+            "terms": [
+                {
+                    "text": f"Governed enterprise architecture capability {idx} for {fam}",
+                    "term": f"Governed enterprise architecture capability {idx} for {fam}",
+                    "source_fact_id": "reb_unify_regulated_enterprise_ai_governance",
+                    "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"],
+                    "source_skill_ids": ["skill_partner_solution_architecture"],
+                }
+                for idx in (1, 2, 3)
+            ],
+        }
+        for fam, bid in REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.items()
+    ]
+    paths = [
+        SelfConsistencyPath(path_index=0, temperature=0.3, provider_result=None, raw_output="", parsed=polluted_model_parsed, parse_error="", runtime_generation_status="REAL_LLM"),
+        SelfConsistencyPath(path_index=10000, temperature=0.0, provider_result=None, raw_output="", parsed={"categories": baseline_categories}, parse_error="", runtime_generation_status="REAL_LLM"),
+    ]
+    tctx_merge = {
+        "allowed_fact_ids": sorted(allowed_set),
+        "allowed_skill_ids": ["skill_insurance_regulator_cloud_adoption_engagement", "skill_partner_solution_architecture"],
+        "forbidden_partner_fact_ids": ["exp_insurtech_001", "reb_insurtech_insurance_regulatory_cloud_adoption_standards"],
+        "allocation_assignments": alloc_assignments,
+    }
+    raw_sel = [{"category_label": "Cloud & Partner Ecosystems", "competency_bundle_id": "ccb_partner_applied_ai_architecture", "path_index": 0, "score": 0.90, "passes": True}]
+    kept, _additions, dropped = _complete_governed_required_bundle_selections(
+        paths,
+        raw_sel,
+        min_score_threshold=0.72,
+        targeting_context=tctx_merge,
+    )
+    assert any(d.get("drop_reason") == "partner_category_bound_to_forbidden_insurtech_ey_root" for d in dropped)
+    merged, _smap, _audit = _merge_competencies_graph_pool_with_audit(
+        paths,
+        kept,
+        base_parsed=polluted_model_parsed,
+        targeting_context=tctx_merge,
+        min_score_threshold=0.72,
+    )
+    partner_gate = check_partner_terms_source_roots(merged["competencies"], {})
+    assert partner_gate.passed is True, partner_gate.failure_reason
+    rec = reconcile_competencies_allocation_claim_units(
+        merged,
+        selected_plan={"allocation_assignments": alloc_assignments, "facts": []},
+        allowed_fact_ids=allowed_set,
+    )
+    assert rec["pass"] is True
+    assert rec["matched_claim_unit_count"] == 1
+    assert rec["matches"][0]["category_id"] != "cloud_partner_ecosystems"
+
+    # 3. Direct relocation safety when merged already contains an InsurTech allocated term inside partner category
+    relocated = preserve_allocated_competency_terms_in_merged(
+        paths,
+        {"categories": [polluted_model_parsed["categories"][0], baseline_categories[1]]},
+        allowed_fact_ids=allowed_set,
+        allocation_assignments=alloc_assignments,
+        forbidden_partner_fact_ids={"exp_insurtech_001"},
+    )
+    partner_after = next(c for c in relocated["categories"] if c["competency_bundle_id"] == "ccb_partner_applied_ai_architecture")
+    assert all(t.get("allocation_claim_unit_id") != "competencies:skill:02" for t in partner_after["terms"])
+
+    # 4. Negative witness: unfixed polluted partner category still fails x2_partner_terms_source_roots_forbid_insurtech_ey closed
+    neg_gate = check_partner_terms_source_roots(polluted_model_parsed["categories"], {})
+    assert neg_gate.passed is False
+    assert neg_gate.gate_id == "x2_partner_terms_source_roots_forbid_insurtech_ey"
+
+
+def test_wave8_narrative_remit_framing_natural_voice_and_ibm_clause_chunking() -> None:
+    """Wave 8: narrative prompts enforce remit-first natural voice without AI filler and IBM ledger decomposes cleanly without forced ', establishing'."""
+    from apps_rg.runtime.sections import ibm_narrative_pa, unify_narrative_pa
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt
+    from apps_rg.runtime.sections.role_narrative_v2.evidence_firewall import (
+        decompose_ibm_narrative_claim_ledger_by_clause,
+    )
+    from apps_rg.runtime.validators.ibm_narrative_x2 import (
+        check_ibm_narrative_claim_ledger_clause_decomposition,
+    )
+
+    # 1. Unify and IBM PA prompts drop 'Operationalized' from suggested openers and target crisp executive remit
+    unify_src = Path(unify_narrative_pa.__file__).read_text(encoding="utf-8")
+    ibm_src = Path(ibm_narrative_pa.__file__).read_text(encoding="utf-8")
+    assert "REMIT & NATURAL VOICE LAW" in unify_src
+    assert "preferred 24–38 words" in unify_src
+    assert "THESIS SHAPE & NATURAL EXECUTIVE VOICE" in ibm_src
+    assert "preferred 22–36 words" in ibm_src
+
+    # 2. InsurTech role_episode prompt includes ROLE_HEADER and bans 'Operationalized' / 'reducing barriers' AI filler
+    ins_prompt = _compiled_prompt(
+        _ROLE_LANES["insurtech_narrative"],
+        {
+            "insurtech_header": {
+                "title": "Co-Founder & VP of Engineering",
+                "employer": "InsurTech Cloud Solutions",
+                "start_date": "2014-04",
+                "end_date": "2017-03",
+            },
+            "selected_fact_plan": {"facts": [{"fact_id": "exp_insurtech_001", "claim_text": "Cloud economics for regulated carriers."}]},
+            "allowed_fact_ids": ["exp_insurtech_001"],
+            "companion_bullet_texts": "- bul_insurtech_001: Implemented SOC 2 controls.",
+        },
+    )
+    assert "ROLE_HEADER" in ins_prompt
+    assert "Co-Founder & VP of Engineering" in ins_prompt
+    assert "REMIT & MANDATE FRAMING" in ins_prompt
+    assert "NEVER open with 'Operationalized'" in ins_prompt
+
+    # 3. IBM claim_ledger clause decomposer chunks 3 grounded bul_ibm_* themes cleanly without requiring ', establishing'
+    companion = (
+        "- bul_ibm_001: Architected executive BI dashboards across regulated financial services portfolios.\n"
+        "- bul_ibm_002: Directed AWS Partner pre-sales solution architecture and alliance roadmaps.\n"
+        "- bul_ibm_003: Led enterprise AWS cloud modernization and microservices architecture."
+    )
+    natural_sentence = (
+        "Owned IBM's regulated financial services cloud modernization and AWS partner advisory charter "
+        "across banking and insurance accounts."
+    )
+    parsed_ibm: dict[str, Any] = {"narrative_sentence": natural_sentence, "claim_ledger": []}
+    decompose_ibm_narrative_claim_ledger_by_clause(
+        parsed_ibm,
+        narrative_sentence=natural_sentence,
+        allowed_fact_ids={"bul_ibm_001", "bul_ibm_002", "bul_ibm_003"},
+        companion_bullet_texts=companion,
+    )
+    cited_roots = {fid for row in parsed_ibm["claim_ledger"] for fid in row["source_fact_ids"]}
+    assert cited_roots == {"bul_ibm_001", "bul_ibm_002", "bul_ibm_003"}
+    assert all(len(row["source_fact_ids"]) <= 2 for row in parsed_ibm["claim_ledger"])
+    ok_decomp, decomp_detail = check_ibm_narrative_claim_ledger_clause_decomposition(
+        natural_sentence, parsed_ibm["claim_ledger"]
+    )
+    assert ok_decomp is True, decomp_detail
+
+    # 4. Negative witness: a single ledger row packing 3 bul_ibm_* roots still fails closed
+    bad_ok, bad_detail = check_ibm_narrative_claim_ledger_clause_decomposition(
+        natural_sentence,
+        [{"claim_text": natural_sentence, "source_fact_ids": ["bul_ibm_001", "bul_ibm_002", "bul_ibm_003"]}],
+    )
+    assert bad_ok is False
+    assert bad_detail["reason"] == "loose_source_fact_id_union"
+
+
+
 
 

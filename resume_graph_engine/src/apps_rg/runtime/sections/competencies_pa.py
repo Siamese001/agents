@@ -252,12 +252,13 @@ def build_competencies_assembly_input(
     if alloc_rows:
         from apps_rg.runtime.reasoning.competencies_graph_pool import (
             REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY,
+            is_forbidden_partner_root_id,
         )
 
         required_bundles_csv = ", ".join(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.values())
         forbidden_cred_list = ", ".join(f"'{tok.capitalize()}'" for tok in COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[:-1]) + f", or '{COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[-1].capitalize()}'"
         alloc_lines = [
-            f"\nMANDATORY_ALLOCATED_GRAPH_SKILLS (HARD X2 GATE x2_resume_graph_claim_binding — emit ALL 8 required competency_bundle_id categories [{required_bundles_csv}] and NEVER substitute optional bundles such as ccb_insurance_domain_erm or ccb_decision_intelligence_strategic_reasoning; place EVERY allocated skill row below inside one of those 8 required categories as a 5-{COMPETENCIES_TERM_MAX_WORDS} word capability noun phrase carrying the EXACT \"allocation_claim_unit_id\", \"source_skill_ids\", and \"source_fact_id\" shown below; EVERY term in EVERY category MUST cite ONLY source_fact_id/source_fact_ids from ALLOWED_SOURCE_FACT_IDS above; NEVER use certification/credential words like {forbidden_cred_list} in term text, NEVER emit generic table-stakes filler like 'stakeholder alignment across delivery teams' (express executive architecture specificity instead, e.g., 'C-suite AI reference architecture & GTM alignment'), keep partner/deal-support/alliance GTM terms inside ccb_partner_applied_ai_architecture, and ensure NO non-stopword repeats >3 times across the entire section):"
+            f"\nMANDATORY_ALLOCATED_GRAPH_SKILLS (HARD X2 GATE x2_resume_graph_claim_binding — emit ALL 8 required competency_bundle_id categories [{required_bundles_csv}] and NEVER substitute optional bundles such as ccb_insurance_domain_erm or ccb_decision_intelligence_strategic_reasoning; place EVERY allocated skill row below inside one of those 8 required categories as a 5-{COMPETENCIES_TERM_MAX_WORDS} word capability noun phrase carrying the EXACT \"allocation_claim_unit_id\", \"source_skill_ids\", and \"source_fact_id\" shown below; EVERY term in EVERY category MUST cite ONLY source_fact_id/source_fact_ids from ALLOWED_SOURCE_FACT_IDS above; NEVER use certification/credential words like {forbidden_cred_list} in term text, NEVER emit generic table-stakes filler like 'stakeholder alignment across delivery teams' (express executive architecture specificity instead, e.g., 'C-suite AI reference architecture & GTM alignment'), NEVER place InsurTech (*insurtech*) or EY (*ey*, fact_consulting_001) allocated skills or source_fact_ids inside ccb_partner_applied_ai_architecture (route InsurTech/EY regulatory, cloud, or ERM skills to ccb_runtime_governance or ccb_distributed_systems_engineering instead), keep partner/deal-support/alliance GTM terms inside ccb_partner_applied_ai_architecture backed ONLY by non-InsurTech/non-EY source_fact_ids, and ensure NO non-stopword repeats >3 times across the entire section):"
         ]
         for arow in alloc_rows:
             if not isinstance(arow, dict):
@@ -269,8 +270,13 @@ def build_competencies_assembly_input(
             kw_hint = sanitize_allocated_skill_concept_hint(skid)
             if cuid or skid:
                 root_suffix = f', root_id="{rid}"' if rid else ""
+                partner_guard = (
+                    " [FORBIDDEN in ccb_partner_applied_ai_architecture — place in ccb_runtime_governance or ccb_distributed_systems_engineering]"
+                    if any(is_forbidden_partner_root_id(tok) for tok in (fid, rid, skid))
+                    else ""
+                )
                 alloc_lines.append(
-                    f'- allocation_claim_unit_id="{cuid}", source_skill_ids=["{skid}"], source_fact_id="{fid}"{root_suffix} (capability concept: {kw_hint})'
+                    f'- allocation_claim_unit_id="{cuid}", source_skill_ids=["{skid}"], source_fact_id="{fid}"{root_suffix} (capability concept: {kw_hint}){partner_guard}'
                 )
         if len(alloc_lines) > 1:
             alloc_block = "\n".join(alloc_lines) + "\n"
@@ -381,8 +387,10 @@ def build_competencies_assembly_input(
         "one category bound to that bundle. Use mechanism plus partner-facing outcome, such as "
         "reference architecture, joint AI solution pattern, partner deployment enablement, or safe reuse. "
         "Partner, alliance, co-sell, solution accelerator, and reference architecture terms MUST bind ONLY "
-        "to valid Unify (bul_unify_*) or IBM (bul_ibm_*) roots in the evidence pack. "
-        "NEVER bind partner architecture terms to Slalom (bul_slalom_*), InsurTech, or EY roots.\n"
+        "to non-InsurTech, non-EY IDs in ALLOWED_SOURCE_FACT_IDS (preferring valid Unify/IBM roots such as "
+        "bul_unify_*, bul_ibm_*, reb_unify_*, reb_ibm_*, or fact_governance_* when present). "
+        "NEVER bind any term or category source_fact_id in ccb_partner_applied_ai_architecture to Slalom "
+        "(bul_slalom_*), InsurTech (*insurtech*), or EY (*ey*, fact_consulting_001) roots.\n"
         "- RUNTIME GOVERNANCE LAW: Runtime Governance must focus strictly on runtime policy gates, "
         "deterministic guardrails, model risk, and sandboxed execution backed by modern AI/enterprise platform "
         "facts (Unify/IBM/Slalom AI). Do NOT combine or pollute Runtime Governance with legacy insurance capital, "

@@ -116,16 +116,25 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "or narrative sentence in bullet form."
         if cfg.is_bullet_lane
         else "Return JSON with narrative_sentence, claim_ledger:[{claim_text, source_fact_ids}], "
-        "jd_alignment:{targeting_only:true,jd_used_as_proof:false}. The narrative is exactly one complete, inspiring executive sentence "
-        f"of between 15 and {NARRATIVE_MAX_WORDS} words (at most {NARRATIVE_MAX_CHARS} characters), "
-        "in first-person-implied resume voice: MUST start with an executive action verb (e.g. Built, Commercialized, Delivered, Operationalized, Drove, Transformed, Architected) and NEVER start with 'Led' or a title fragment ('Senior Director ...') or third-person subject. "
-        "VALUE-OUTCOME MANDATE: State concretely what was built, commercialized, or delivered and what business, commercial, or operational outcome it drove (drawing on graph_business_outcome); NEVER write practice-leadership-only filler ('led this practice', 'oversaw consulting delivery') without concrete delivered capabilities and business impact. "
-        "Do NOT repeat numeric metrics from the companion bullets (e.g. 105, 100%) and do NOT list bullet phrases in a comma-packed inventory. "
+        "jd_alignment:{targeting_only:true,jd_used_as_proof:false}. The narrative is exactly one crisp, natural executive sentence "
+        f"of 20 to 34 words preferred (min 15, max {NARRATIVE_MAX_WORDS} words; at most {NARRATIVE_MAX_CHARS} characters), "
+        "in first-person-implied resume voice: MUST start with a natural executive ownership verb (e.g. Co-founded, Owned, Directed, Steered, Built, Commercialized, Drove, Anchored, Transformed) and NEVER start with 'Led', robotic AI filler ('Operationalized'), or a title fragment ('Senior Director ...', 'Co-Founder ...') or third-person subject. "
+        "REMIT & MANDATE FRAMING: Open directly with the distinct role charter, leadership scope, and operating context grounded in ROLE_HEADER and the allowed facts (for example, founding/VP Engineering mandate serving regulated carriers across cloud workload economics, shared-responsibility control ownership, and NYDFS/NAIC readiness; or Senior Director multi-charter AI delivery portfolio mandate) while leaving granular technical controls, migration waves, and bullet metrics to the companion bullets. "
+        "NATURAL VOICE (ZERO AI FILLER): Write crisp, first-pass-readable executive English. NEVER open with 'Operationalized', never use vague filler like 'reducing barriers to enterprise cloud execution' or 'establishing governance discipline', never stack participial tails (', connecting ... while ...'), and never write practice-leadership-only filler without concrete scope and outcome. "
+        "Do NOT repeat numeric metrics from the companion bullets (e.g. 105, 100%, 2.8M+, 7 waves) and do NOT list bullet phrases in a comma-packed inventory. "
         "Do NOT use targeting buzzwords like 'frontier AI' as an experience claim (use 'enterprise AI' or 'next-generation AI'). "
-        "Synthesize the delivered value and business outcome by connecting the candidate's bound graph capabilities to the target JD's strategic priorities, "
-        "keeping pairwise cosine similarity against every companion bullet low (<= 0.35)."
+        "Keep pairwise cosine similarity against every companion bullet low (<= 0.35)."
     )
 
+    header_obj = runtime_payload.get(cfg.header_key) if isinstance(runtime_payload.get(cfg.header_key), dict) else {}
+    header_block = (
+        f"ROLE_HEADER (read-only employer scope context — do NOT open the sentence with a title fragment): "
+        f"title={header_obj.get('title') or cfg.default_title}; "
+        f"employer={header_obj.get('employer') or cfg.default_employer}; "
+        f"dates={header_obj.get('start_date') or ''} to {header_obj.get('end_date') or ''}"
+        if not cfg.is_bullet_lane
+        else ""
+    )
     companion_text = str(runtime_payload.get("companion_bullet_texts") or "").strip()
     companion_block = (
         f"ACCEPTED_COMPANION_BULLETS (READ_ONLY_SYNTHESIS_CONTEXT — DO NOT COPY PHRASES, OPENERS, OR METRICS):\n{companion_text}"
@@ -161,17 +170,19 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             "6 MCP servers, Dirichlet-Laplace, Universal Write Gateway). "
             "Every claim MUST cite only allowed source_fact_ids. targeting_only=true; jd_used_as_proof=false."
             if cfg.is_bullet_lane
-            else "Use JD_TEXT, BRIEFING, GRAPH_SKILL_EVIDENCE, and ACCEPTED_COMPANION_BULLETS to synthesize "
-            "one value-outcome-oriented executive sentence grounded in the candidate's allowed graph bundles: "
-            "anchor the role's concrete executive remit and operating context (e.g., enterprise client delivery, multidisciplinary team/portfolio scope, or regulated platform leadership supported by the allowed facts) "
-            "and state concretely what was built, commercialized, or delivered and what business or operational outcome it drove in natural, crisp executive English (no abstract governance buzzword blurbs, no AI filler voice, and never generic practice-leadership-only phrasing). Do NOT copy verbatim "
+            else "Use JD_TEXT, BRIEFING, GRAPH_SKILL_EVIDENCE, ROLE_HEADER, and ACCEPTED_COMPANION_BULLETS to write "
+            "one crisp, natural executive sentence (20-34 words preferred) grounded in the candidate's allowed graph bundles: "
+            "anchor the role's concrete executive remit and operating context (organizational/charter ownership and regulated "
+            "domain scope, leaving specific policy-workflow, SOC 2, KMS, migration-wave, or metric details to the companion bullets), "
+            "and state the concrete business or regulatory readiness mandate in plain executive English (zero 'Operationalized' openers, "
+            "zero vague AI filler like 'reducing barriers to enterprise cloud execution', zero stacked participial tails). Do NOT copy verbatim "
             "fact claim_text lists or companion bullet metrics; retain graph anchor vocabulary across cited "
             "source_fact_ids while keeping pairwise cosine similarity against each companion bullet <= 0.35. "
             "targeting_only=true; jd_used_as_proof=false."
         )
-        return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", role_methodology, instruction, jd_block, evidence_block, companion_block, shape, "Allowed facts (claim proof — source_fact_ids must cite only these):", *fact_lines] if b])
+        return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", header_block, role_methodology, instruction, jd_block, evidence_block, companion_block, shape, "Allowed facts (claim proof — source_fact_ids must cite only these):", *fact_lines] if b])
 
-    return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", role_methodology, "Use only source_fact_ids from the allowed facts below. Do not use JD or briefing as claim proof.", companion_block, shape, "Allowed facts:", *fact_lines] if b])
+    return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", header_block, role_methodology, "Use only source_fact_ids from the allowed facts below. Do not use JD or briefing as claim proof.", companion_block, shape, "Allowed facts:", *fact_lines] if b])
 
 
 def _prompt_object(prompt_text: str, *, run_id: str, prompt_hash: str) -> SimpleNamespace:

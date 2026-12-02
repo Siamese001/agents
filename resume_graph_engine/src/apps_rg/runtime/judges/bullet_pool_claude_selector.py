@@ -36,6 +36,7 @@ from apps_rg.runtime.reasoning.competencies_graph_pool import (
     COMPETENCIES_MIN_CATEGORY_COUNT,
     REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY,
     build_competencies_rejected_neighbor_audit,
+    category_has_forbidden_partner_root,
     competencies_candidate_support_score,
     high_signal_competencies_selection_score,
     merge_competencies_graph_pool_top_eight,
@@ -1672,6 +1673,7 @@ def _merge_competencies_graph_pool_with_audit(
         merged,
         allowed_fact_ids=allowed_fact_ids,
         allocation_assignments=list(tc.get("allocation_assignments") or []),
+        forbidden_partner_fact_ids=set(tc.get("forbidden_partner_fact_ids") or []),
     )
     audit = build_competencies_rejected_neighbor_audit(
         paths,
@@ -1991,6 +1993,11 @@ def _complete_governed_required_bundle_selections(
             if bundle_id in required_set:
                 baseline_by_bundle[bundle_id] = (path, category)
 
+    forbidden_partner_fact_ids = {
+        str(value).strip()
+        for value in targeting_context.get("forbidden_partner_fact_ids") or []
+        if str(value).strip()
+    }
     kept: list[dict[str, Any]] = []
     dropped: list[dict[str, Any]] = []
     covered: set[str] = set()
@@ -2021,12 +2028,21 @@ def _complete_governed_required_bundle_selections(
             if isinstance(passes_value, bool)
             else str(passes_value).strip().lower() in {"true", "1", "yes"}
         )
+        partner_root_forbidden = (
+            bundle_id == "ccb_partner_applied_ai_architecture"
+            and category is not None
+            and category.get("candidate_origin") != "governed_required_bundle_baseline"
+            and category_has_forbidden_partner_root(
+                category, forbidden_partner_fact_ids
+            )
+        )
         valid_required = (
             bundle_id in required_set
             and bundle_id not in covered
             and passes
             and score >= min_score_threshold
             and category is not None
+            and not partner_root_forbidden
         )
         if not valid_required:
             dropped.append(
@@ -2034,9 +2050,13 @@ def _complete_governed_required_bundle_selections(
                     **row,
                     "resolved_competency_bundle_id": bundle_id,
                     "drop_reason": (
-                        "optional_or_unknown_bundle"
-                        if bundle_id not in required_set
-                        else "duplicate_or_below_threshold_required_bundle"
+                        "partner_category_bound_to_forbidden_insurtech_ey_root"
+                        if partner_root_forbidden
+                        else (
+                            "optional_or_unknown_bundle"
+                            if bundle_id not in required_set
+                            else "duplicate_or_below_threshold_required_bundle"
+                        )
                     ),
                 }
             )
