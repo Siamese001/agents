@@ -248,6 +248,13 @@ def build_competencies_assembly_input(
         + "\n"
     )
     alloc_rows = list((selected_graph_plan or {}).get("allocation_assignments") or []) if isinstance(selected_graph_plan, dict) else []
+    target_role_profile = str(
+        (selected_graph_plan.get("target_role_profile") if isinstance(selected_graph_plan, dict) else "")
+        or (plan.get("target_role_profile") if isinstance(plan, dict) else "")
+        or (pp_meta.get("target_role_profile") if isinstance(pp_meta, dict) else "")
+        or ""
+    ).strip()
+    is_non_partner_profile = bool(target_role_profile) and target_role_profile != "ai_partnerships_gtm"
     alloc_block = ""
     if alloc_rows:
         from apps_rg.runtime.reasoning.competencies_graph_pool import (
@@ -258,8 +265,13 @@ def build_competencies_assembly_input(
 
         required_bundles_csv = ", ".join(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.values())
         forbidden_cred_list = ", ".join(f"'{tok.capitalize()}'" for tok in COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[:-1]) + f", or '{COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[-1].capitalize()}'"
+        non_partner_alloc_clause = (
+            ' For ccb_partner_applied_ai_architecture on enterprise AI leadership profiles, set "resume_display_label": "Applied AI Reference Architecture & Enablement" and frame terms around enterprise applied AI reference architectures, reusable AI platform accelerators, and production AI deployment/commercialization enablement (strictly from allowed facts, zero external partner/channel co-sell framing);'
+            if is_non_partner_profile
+            else ""
+        )
         alloc_lines = [
-            f"\nMANDATORY_ALLOCATED_GRAPH_SKILLS (HARD X2 GATE x2_resume_graph_claim_binding — emit ALL 8 required competency_bundle_id categories [{required_bundles_csv}] and NEVER substitute optional bundles such as ccb_insurance_domain_erm or ccb_decision_intelligence_strategic_reasoning; place EVERY allocated skill row below inside one of those 8 required categories as a 5-{COMPETENCIES_TERM_MAX_WORDS} word plain-English executive capability noun phrase carrying the EXACT \"allocation_claim_unit_id\", \"source_skill_ids\", and \"source_fact_id\" shown below; EVERY term in EVERY category MUST cite ONLY a directly supporting source_fact_id/source_fact_ids from ALLOWED_SOURCE_FACT_IDS above; NEVER use opaque internal pipeline jargon such as 'execution spines', 'authority-ordered prompt context assembly pipelines', 'dense-sparse retrieval with relationship-aware ranking', 'evaluation packet design', 'exit control', or 'C03'; NEVER use certification/credential words like {forbidden_cred_list} in term text; NEVER emit generic table-stakes filler like 'stakeholder alignment across delivery teams'; NEVER place InsurTech (*insurtech*) or EY (*ey*, fact_consulting_001) allocated skills or source_fact_ids inside ccb_partner_applied_ai_architecture (route InsurTech/EY regulatory, cloud, or ERM skills to ccb_runtime_governance or ccb_distributed_systems_engineering instead); NEVER place actuarial, derivatives/Greek hedging, solvency, or credit-risk terms inside ccb_llmops_reliability, ccb_agentic_platforms, ccb_retrieval_context_engineering, or ccb_partner_applied_ai_architecture — group all actuarial, derivatives/Greek hedging, solvency, and credit-risk skills together inside ccb_platform_productization with \"resume_display_label\": \"Actuarial, Quantitative & Risk Analytics\" (keeping HPC stochastic compute in ccb_distributed_systems_engineering); route BCBS 239 and enterprise risk controls to ccb_runtime_governance (NEVER ccb_engineering_leadership); keep ccb_engineering_leadership strictly on executive AI strategy, operating models, and regulated delivery leadership backed by executive/governance facts (NEVER reb_early_career_credentials_quantitative_pedigree); and ensure NO non-stopword repeats >3 times across the entire section):"
+            f"\nMANDATORY_ALLOCATED_GRAPH_SKILLS (HARD X2 GATE x2_resume_graph_claim_binding — emit ALL 8 required competency_bundle_id categories [{required_bundles_csv}] and NEVER substitute optional bundles such as ccb_insurance_domain_erm or ccb_decision_intelligence_strategic_reasoning; place EVERY allocated skill row below inside one of those 8 required categories as a 5-{COMPETENCIES_TERM_MAX_WORDS} word plain-English executive capability noun phrase carrying the EXACT \"allocation_claim_unit_id\", \"source_skill_ids\", and \"source_fact_id\" shown below; EVERY term in EVERY category MUST cite ONLY a directly supporting source_fact_id/source_fact_ids from ALLOWED_SOURCE_FACT_IDS above; NEVER use opaque internal pipeline jargon such as 'execution spines', 'authority-ordered prompt context assembly pipelines', 'dense-sparse retrieval with relationship-aware ranking', 'evaluation packet design', 'exit control', 'exit enforcement', 'x1/x2/x3', or 'C03'; NEVER use certification/credential words like {forbidden_cred_list} in term text; NEVER emit generic table-stakes filler like 'stakeholder alignment across delivery teams'; NEVER place InsurTech (*insurtech*) or EY (*ey*, fact_consulting_001) allocated skills or source_fact_ids inside ccb_partner_applied_ai_architecture (route InsurTech/EY regulatory, cloud, or ERM skills to ccb_runtime_governance or ccb_distributed_systems_engineering instead);{non_partner_alloc_clause} NEVER place actuarial, derivatives/Greek hedging, solvency, or credit-risk terms inside ccb_llmops_reliability, ccb_agentic_platforms, ccb_retrieval_context_engineering, or ccb_partner_applied_ai_architecture — group all actuarial, derivatives/Greek hedging, solvency, and credit-risk skills together inside ccb_platform_productization with \"resume_display_label\": \"Actuarial, Quantitative & Risk Analytics\" (keeping HPC stochastic compute in ccb_distributed_systems_engineering); route BCBS 239, model-risk, operating governance, and enterprise risk controls strictly to ccb_runtime_governance (NEVER ccb_engineering_leadership); keep ccb_engineering_leadership strictly on executive AI organization scaling, operating-model delivery, platform engineering leadership, and regulated IT/cloud transformation with ZERO 'model-risk' or 'governance' overlap with ccb_runtime_governance (NEVER cite reb_early_career_credentials_quantitative_pedigree); and ensure NO non-stopword repeats >3 times across the entire section):"
         ]
         for arow in alloc_rows:
             if not isinstance(arow, dict):
@@ -379,20 +391,31 @@ def build_competencies_assembly_input(
         "Use graph/fact-backed terms that name each selected family's mechanisms:\n"
         "    1. Agentic Platform — agentic / multi-agent orchestration, GraphRAG, agent routing\n"
         "    2. Runtime Governance — runtime policy gates, deterministic guardrails, sandboxed execution\n"
-        "    3. Retrieval & Context — retrieval quality, vector / embedding search, context assembly\n"
-        "    4. LLMOps & Reliability — evaluation gates, telemetry, observability, monitoring, reliability\n"
+        "    3. Retrieval & Context — enterprise knowledge architecture, evidence-grounded AI retrieval, decision-support context assembly\n"
+        "    4. LLMOps & Reliability — production quality controls, automated evaluation and reliability standards, confidence-calibrated human oversight\n"
         "    5. Distributed Infrastructure — distributed cloud, microservices, Databricks Lakehouse, streaming\n"
         "    6. Productization — platform commercialization, productization, roadmap, go-to-market\n"
-        "    7. Partner Applied AI Architecture — partner-ready reference architectures, joint solution patterns, partner deployment enablement\n"
-        "    8. Engineering Leadership — engineering organization, operating model, team scaling\n"
+        + (
+            "    7. Applied AI Reference Architecture & Enablement — enterprise applied AI reference architectures, reusable AI platform accelerators, production AI deployment and commercialization enablement (set \"resume_display_label\": \"Applied AI Reference Architecture & Enablement\")\n"
+            if is_non_partner_profile
+            else "    7. Partner Applied AI Architecture — partner-ready reference architectures, joint solution patterns, partner deployment enablement\n"
+        )
+        + "    8. Engineering Leadership — executive AI organization scaling, operating-model delivery, platform engineering leadership, regulated IT/cloud transformation\n"
         "  Each such term must still trace to allowed source_fact_ids (no JD-only / invented coverage). "
         "Families 4 (LLMOps) and 5 (Distributed Infra) are frequently under-covered; include them when "
         "the JD/briefing and graph bundle make them high signal, and otherwise preserve their strongest "
         "fact-supported mechanisms inside a related selected category when that is more concise.\n"
-        "- PARTNER-APPLIED AI ARCHITECTURE LAW: when ccb_partner_applied_ai_architecture is present, include "
-        "one category bound to that bundle. Use mechanism plus partner-facing outcome, such as "
-        "reference architecture, joint AI solution pattern, partner deployment enablement, or safe reuse. "
-        "Partner, alliance, co-sell, solution accelerator, and reference architecture terms MUST bind ONLY "
+        + (
+            "- APPLIED AI REFERENCE ARCHITECTURE LAW (NON-PARTNER PROFILE): when ccb_partner_applied_ai_architecture is present, include "
+            "one category bound to that bundle with \"resume_display_label\": \"Applied AI Reference Architecture & Enablement\". "
+            "Focus terms on enterprise applied AI reference architectures, reusable AI solution accelerators, and production AI platform commercialization/enablement "
+            "strictly from allowed facts (avoid external partner/channel co-sell phrasing). "
+            if is_non_partner_profile
+            else "- PARTNER-APPLIED AI ARCHITECTURE LAW: when ccb_partner_applied_ai_architecture is present, include "
+            "one category bound to that bundle. Use mechanism plus partner-facing outcome, such as "
+            "reference architecture, joint AI solution pattern, partner deployment enablement, or safe reuse. "
+        )
+        + "Partner, alliance, co-sell, solution accelerator, and reference architecture terms MUST bind ONLY "
         "to non-InsurTech, non-EY IDs in ALLOWED_SOURCE_FACT_IDS (preferring valid Unify/IBM roots such as "
         "bul_unify_*, bul_ibm_*, reb_unify_*, reb_ibm_*, or fact_governance_* when present). "
         "NEVER bind any term or category source_fact_id in ccb_partner_applied_ai_architecture to Slalom "
@@ -405,11 +428,12 @@ def build_competencies_assembly_input(
         "(use exact grounded domains such as life, annuity, and insurance actuarial/solvency leadership). "
         "NEVER place derivatives/Greek hedging, actuarial liability/pricing/solvency, or credit-risk terms inside ccb_llmops_reliability, ccb_agentic_platforms, ccb_retrieval_context_engineering, or ccb_partner_applied_ai_architecture: "
         "group actuarial, derivatives/Greek hedging, solvency, and credit-risk skills cohesively in ccb_platform_productization with \"resume_display_label\": \"Actuarial, Quantitative & Risk Analytics\" (keeping HPC stochastic compute in ccb_distributed_systems_engineering). "
-        "Keep ccb_llmops_reliability strictly on AI/LLM evaluation, reliability monitoring, and confidence-calibrated escalation. "
-        "Keep BCBS 239 metadata/lineage, three-lines-of-defense, and enterprise risk controls inside ccb_runtime_governance (NEVER ccb_engineering_leadership). "
-        "Keep ccb_engineering_leadership strictly on executive AI strategy, operating models, and regulated delivery leadership cited to executive/governance facts (NEVER reb_early_career_credentials_quantitative_pedigree). "
+        "Keep ccb_llmops_reliability strictly on production quality controls, automated evaluation and reliability standards, and confidence-calibrated human oversight. "
+        "Keep BCBS 239 metadata/lineage, three-lines-of-defense, model-risk, operating governance, and enterprise risk controls strictly inside ccb_runtime_governance (NEVER ccb_engineering_leadership). "
+        "Keep ccb_engineering_leadership strictly on executive AI organization scaling, operating-model delivery, platform engineering leadership, and regulated IT/cloud transformation cited to executive/platform facts with ZERO 'model-risk' or 'governance' overlap with ccb_runtime_governance (NEVER reb_early_career_credentials_quantitative_pedigree). "
+        "Frame ccb_retrieval_context_engineering at the executive enterprise knowledge architecture and evidence-grounded decision-support level rather than low-level plumbing mechanics. "
         "Every term's source_fact_id MUST directly support that term's claim text (for retrieval/grounding terms, cite skill_graph_aware_relationship_grounding or retrieval facts when present rather than fact_governance_005). "
-        "ZERO opaque internal pipeline jargon: NEVER emit 'Bounded execution spines', 'authority-ordered prompt context assembly pipelines', 'dense-sparse retrieval with relationship-aware ranking', 'Automated LLM judge evaluation packet design', 'runtime spine', 'exit control', or C03 internal skill names.\n"
+        "ZERO opaque internal pipeline jargon: NEVER emit 'Bounded execution spines', 'authority-ordered prompt context assembly pipelines', 'dense-sparse retrieval with relationship-aware ranking', 'Automated LLM judge evaluation packet design', 'runtime spine', 'exit control', 'exit enforcement', 'x1/x2/x3', or C03 internal skill names.\n"
     )
 
     from apps_rg.runtime.reasoning.CareerThesisAlignmentAgent import format_career_thesis_u0_block

@@ -289,8 +289,11 @@ def term_supports_resume_or_graph(
         SUPPORT_CLASS_SKILL_GRAPH_ONLY,
     )
 
-    skill_ids = [str(x) for x in (term.get("source_skill_ids") or []) if str(x).strip()]
-    sids = [str(x).split("_metric_")[0] for x in (term.get("source_fact_ids") or []) if str(x).strip()]
+    skill_ids = [str(x).strip() for x in (term.get("source_skill_ids") or []) if str(x).strip()]
+    raw_fids = list(term.get("source_fact_ids") or [])
+    if not raw_fids and str(term.get("source_fact_id") or "").strip():
+        raw_fids = [term.get("source_fact_id")]
+    sids = [str(x).split("_metric_")[0].strip() for x in raw_fids if str(x).strip()]
     support_class = str(term.get("support_class") or "").strip()
     phrase = _term_phrase(term)
     if support_class in (SUPPORT_CLASS_SKILL_GRAPH_ONLY, SUPPORT_CLASS_FACT_AND_SKILL_GRAPH):
@@ -298,14 +301,15 @@ def term_supports_resume_or_graph(
             return True
     if skill_ids and all(s in allowed_skill_ids for s in skill_ids):
         return True
-    if sids and all(fid in allowed_fact_ids for fid in sids):
-        if skill_ids:
+    if sids and all(fid in allowed_fact_ids or fid in allowed_skill_ids for fid in sids):
+        if skill_ids or any(fid in allowed_skill_ids for fid in sids):
             return True
-        primary = sids[0]
-        if phrase and _term_primary_support_ok(phrase, primary, resume_support_blob_lower):
-            return True
-        if support_class == SUPPORT_CLASS_FACT_ONLY and primary in allowed_fact_ids:
-            return True
+        if all(fid in allowed_fact_ids for fid in sids):
+            primary = sids[0]
+            if phrase and _term_primary_support_ok(phrase, primary, resume_support_blob_lower):
+                return True
+            if support_class == SUPPORT_CLASS_FACT_ONLY and primary in allowed_fact_ids:
+                return True
     return False
 
 

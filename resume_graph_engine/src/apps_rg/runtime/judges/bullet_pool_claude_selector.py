@@ -1674,6 +1674,7 @@ def _merge_competencies_graph_pool_with_audit(
         allowed_fact_ids=allowed_fact_ids,
         allocation_assignments=list(tc.get("allocation_assignments") or []),
         forbidden_partner_fact_ids=set(tc.get("forbidden_partner_fact_ids") or []),
+        target_role_profile=str(tc.get("target_role_profile") or ""),
     )
     audit = build_competencies_rejected_neighbor_audit(
         paths,

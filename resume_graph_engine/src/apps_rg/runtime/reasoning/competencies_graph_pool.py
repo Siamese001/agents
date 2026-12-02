@@ -6,6 +6,7 @@ from apps_rg.config.runtime_env import get_runtime_env_str
 import copy
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
@@ -463,6 +464,7 @@ def build_competencies_targeting_context(
     return {
         "target_title": runtime_payload.get("target_title"),
         "target_company": runtime_payload.get("target_company"),
+        "target_role_profile": target_profile,
         "jd_text": (runtime_payload.get("jd_text") or "")[:4000],
         "briefing": (runtime_payload.get("briefing") or "")[:2500],
         "jd_used_as_proof": False,
@@ -535,6 +537,11 @@ def _heuristic_category_score(
     terms = cat.get("terms") or []
     if not isinstance(terms, list) or not terms:
         return 0.0
+    cat_valid_skills = [
+        str(s).strip()
+        for s in (cat.get("graph_skill_node_ids") or [])
+        if str(s).strip() and str(s).strip() in allowed_skill_ids
+    ]
     supported = 0
     for raw_t in terms:
         term = raw_t if isinstance(raw_t, dict) else {"text": str(raw_t)}
@@ -545,6 +552,20 @@ def _heuristic_category_score(
             resume_support_blob_lower=resume_support_blob_lower,
         ):
             supported += 1
+        elif cat_valid_skills:
+            # Raw Path 0 categories carry validated category-level graph_skill_node_ids
+            # before finalize_competencies_v3_output hydrates support_class/source_skill_ids
+            # onto each term. Do not falsely drop valid allowed-fact-backed Path 0 terms
+            # into synthetic baseline replacement (which inflates fact concentration and
+            # triggers a 140s+ prejudge rewrite).
+            raw_fids = list(term.get("source_fact_ids") or [])
+            if not raw_fids and str(term.get("source_fact_id") or "").strip():
+                raw_fids = [term.get("source_fact_id")]
+            term_fids = [str(x).split("_metric_")[0].strip() for x in raw_fids if str(x).strip()]
+            if term_fids and all(
+                fid in allowed_fact_ids or fid in allowed_skill_ids for fid in term_fids
+            ):
+                supported += 1
     base = supported / max(1, len(terms))
     cat_ids = [str(x).split("_metric_")[0] for x in (cat.get("source_fact_ids") or []) if x]
     if cat_ids and all(fid in allowed_fact_ids for fid in cat_ids):
@@ -980,10 +1001,14 @@ _ACTUARIAL_QUANT_DOMAIN_TOKENS: tuple[str, ...] = (
     "actuarial",
     "solvency",
     "liability",
+    "liabilities",
     "reserving",
     "embedded option",
     "credit adjudication",
     "default risk",
+)
+_ACTUARIAL_QUANT_DOMAIN_RE = re.compile(
+    r"(?<![a-z])(?:" + "|".join(re.escape(tok) for tok in _ACTUARIAL_QUANT_DOMAIN_TOKENS) + r")"
 )
 _ACTUARIAL_QUANT_FORBIDDEN_BUNDLES: frozenset[str] = frozenset(
     {
@@ -999,21 +1024,29 @@ _ENTERPRISE_RISK_BCBS_TOKENS: tuple[str, ...] = (
     "three-lines-of-defense",
     "three lines of defense",
     "enterprise risk controls",
+    "model-risk",
+    "model risk",
+    "operating governance",
+    "governance council",
+    "ai governance",
     "skill_risk_data_aggregation_bcbs239",
     "skill_risk_enterprise_risk_controls",
     "skill_risk_three_lines_of_defense",
+    "skill_risk_model_risk",
 )
 _ACTUARIAL_QUANT_DISPLAY_LABEL: Final[str] = "Actuarial, Quantitative & Risk Analytics"
+_NON_PARTNER_APPLIED_AI_DISPLAY_LABEL: Final[str] = "Applied AI Reference Architecture & Enablement"
+_PARTNER_TARGET_PROFILES: frozenset[str] = frozenset({"ai_partnerships_gtm"})
 _BUNDLE_REPLENISH_TERMS: dict[str, tuple[str, ...]] = {
     "ccb_llmops_reliability": (
-        "Audit-ready AI monitoring and reliability governance",
-        "Automated AI evaluation and quality assurance",
-        "Confidence-calibrated escalation for regulated AI workflows",
+        "Production AI quality controls and reliability telemetry",
+        "Automated evaluation and production reliability standards",
+        "Confidence-calibrated human oversight for regulated workflows",
     ),
     "ccb_engineering_leadership": (
-        "Executive AI governance councils and enterprise strategy",
-        "Cross-functional AI operating model and delivery leadership",
-        "Regulated financial-services AI rollout and modernization",
+        "Executive AI organization scaling and operating-model delivery",
+        "Enterprise platform engineering team scaling and execution",
+        "Regulated IT transformation and cloud modernization programs",
     ),
 }
 
@@ -1035,7 +1068,7 @@ def is_actuarial_quant_risk_term(
             str(assign.get("fact_id") or ""),
         ]
     ).lower()
-    return any(tok in blob for tok in _ACTUARIAL_QUANT_DOMAIN_TOKENS)
+    return bool(_ACTUARIAL_QUANT_DOMAIN_RE.search(blob))
 
 
 def is_enterprise_risk_bcbs_term(
@@ -1057,16 +1090,32 @@ def is_enterprise_risk_bcbs_term(
     return any(tok in blob for tok in _ENTERPRISE_RISK_BCBS_TOKENS)
 
 
-def align_competency_category_display_labels(parsed: dict[str, Any]) -> dict[str, Any]:
-    """Align reader-facing resume_display_label when a category holds predominantly actuarial/quant/risk terms."""
+def align_competency_category_display_labels(
+    parsed: dict[str, Any],
+    *,
+    target_role_profile: str | None = None,
+) -> dict[str, Any]:
+    """Align reader-facing resume_display_label for actuarial/quant categories and non-partner applied AI."""
     if not isinstance(parsed, dict):
         return parsed
+    sfp = parsed.get("selected_fact_plan") if isinstance(parsed.get("selected_fact_plan"), dict) else {}
+    eff_profile = str(
+        target_role_profile
+        or parsed.get("target_role_profile")
+        or (sfp.get("target_role_profile") if isinstance(sfp, dict) else "")
+        or ""
+    ).strip()
+    is_non_partner_profile = bool(eff_profile) and eff_profile not in _PARTNER_TARGET_PROFILES
     for surf_key in ("categories", "competencies"):
         cats = parsed.get(surf_key)
         if not isinstance(cats, list):
             continue
         for cat in cats:
             if not isinstance(cat, dict):
+                continue
+            bid = str(cat.get("competency_bundle_id") or "").strip()
+            if bid == "ccb_partner_applied_ai_architecture" and is_non_partner_profile:
+                cat["resume_display_label"] = _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
                 continue
             terms = [t for t in (cat.get("terms") or []) if isinstance(t, dict)]
             if not terms:
@@ -1084,6 +1133,7 @@ def preserve_allocated_competency_terms_in_merged(
     allowed_fact_ids: set[str] | None = None,
     allocation_assignments: list[dict[str, Any]] | None = None,
     forbidden_partner_fact_ids: set[str] | None = None,
+    target_role_profile: str | None = None,
 ) -> dict[str, Any]:
     """Preserve model-authored allocated claim-unit terms and enforce category-to-term coherence.
 
@@ -1463,7 +1513,7 @@ def preserve_allocated_competency_terms_in_merged(
         preferred_bundles: tuple[str, ...] = ()
         if not forbids_partner and not is_actuarial_quant and any(tok in blob for tok in ("partner", "alliance", "cosell", "co_sell")):
             preferred_bundles = ("ccb_partner_applied_ai_architecture", "ccb_runtime_governance")
-        elif any(tok in blob for tok in ("greek", "derivative", "hedging", "actuarial", "solvency", "liability", "reserving", "credit adjudication", "default risk")):
+        elif _ACTUARIAL_QUANT_DOMAIN_RE.search(blob):
             preferred_bundles = ("ccb_platform_productization", "ccb_distributed_systems_engineering", "ccb_runtime_governance")
         elif any(tok in blob for tok in ("stochastic", "capital", "hpc")):
             preferred_bundles = ("ccb_distributed_systems_engineering", "ccb_platform_productization", "ccb_runtime_governance")
@@ -1567,7 +1617,7 @@ def preserve_allocated_competency_terms_in_merged(
     out = dict(merged_parsed)
     out["categories"] = copy.deepcopy(categories)
     out["competencies"] = copy.deepcopy(categories)
-    align_competency_category_display_labels(out)
+    align_competency_category_display_labels(out, target_role_profile=target_role_profile)
     return out
 
 
