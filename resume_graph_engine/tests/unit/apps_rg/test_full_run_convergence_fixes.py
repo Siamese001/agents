@@ -1436,4 +1436,64 @@ def test_wave7_insurtech_3slot_companion_finalization_and_patch_run_sync(
     assert res["insurtech_narrative"].get("fault") != "upstream_not_finalized"
 
 
+def test_wave7b_unify_stage_generation_no_local_shadow_and_agy_transient_catalog_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Wave 7b: no UnboundLocalError shadowing in stage_generation and bounded retry on transient agy catalog races."""
+    import ast
+    import subprocess
+    from infrastructure.sdks_mcps import agy_cli_transport as agy_mod
+
+    # 1. AST proof: stage_generation.py and reselection_helpers.py never re-import active_unify_bullet_slot_ids inside a def
+    for rel in (
+        "resume_graph_engine/src/apps_rg/runtime/sections/unify_bullets/stage_generation.py",
+        "resume_graph_engine/src/apps_rg/runtime/sections/unify_bullets/reselection_helpers.py",
+    ):
+        tree = ast.parse((REPO_ROOT / rel).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for sub in ast.walk(node):
+                    if isinstance(sub, ast.ImportFrom):
+                        imported = {alias.name for alias in sub.names}
+                        assert "active_unify_bullet_slot_ids" not in imported, f"Local shadow in {rel}:{node.name}"
+
+    # 2. run_agy retries transient invalid model selection race and succeeds on retry
+    calls = {"n": 0}
+    ok_stdout = (
+        json.dumps({"event": "init", "init": {"model": "gemini-4-neon-low"}})
+        + "\n"
+        + json.dumps(
+            {
+                "event": "result",
+                "result": {
+                    "status": "SUCCESS",
+                    "response": "OK",
+                    "conversation_id": "conv-wave7b",
+                    "usage": {"total_tokens": 12},
+                    "duration_seconds": 0.1,
+                },
+            }
+        )
+        + "\n"
+    )
+
+    def _fake_run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return subprocess.CompletedProcess(
+                argv,
+                1,
+                stdout="",
+                stderr='ERROR: error: invalid model selection (--model "gemini-4-neon-low" --effort ""): model gemini-4-neon-low is not recognized as a known model or custom model in settings',
+            )
+        return subprocess.CompletedProcess(argv, 0, stdout=ok_stdout, stderr="")
+
+    monkeypatch.setattr(agy_mod.subprocess, "run", _fake_run)
+    result = agy_mod.run_agy("Say OK", model="gemini-4-neon-low", agy_bin="/fake/agy", _resolver=lambda _b: "/fake/agy")
+    assert calls["n"] == 2
+    assert result.response == "OK"
+    assert result.model_reported == "gemini-4-neon-low"
+
+
+
 

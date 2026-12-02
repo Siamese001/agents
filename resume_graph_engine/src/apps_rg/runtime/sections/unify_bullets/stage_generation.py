@@ -238,8 +238,6 @@ def run_unify_generation_and_x2_stage(
             output_filename="unify_bullets_output.txt",
         )
 
-    from apps_rg.runtime.sections.unify_role_episode_evidence import active_unify_bullet_slot_ids
-
     display_for_coverage = parent_attr("bullets_display_text", bullets_display_text)(bullets)
     _cov_fn = parent_attr("build_unify_bullets_text_claim_coverage", build_unify_bullets_text_claim_coverage)
     _active_slots = active_unify_bullet_slot_ids(runtime_payload)
