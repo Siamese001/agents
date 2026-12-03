@@ -189,25 +189,54 @@ def collect_existing_gate_verdicts(run_dir: Path) -> dict[str, Any]:
 
 def scan_baseline_flaws_for_units(units: list[dict[str, Any]]) -> dict[str, Any]:
     """Detect repeated numbers, repeated acronyms/codes, and high token overlap across prose units."""
+    from apps_rg.runtime.quality.overlap_engine import ResumeUnit, _percentage_units_collide
+    from apps_rg.runtime.quality.text_units import extract_number_unit_contexts
+
     prose_units = [
         u for u in units
         if u["unit_kind"] in ("summary_sentence", "narrative", "bullet")
     ]
-    number_locations: dict[str, list[str]] = {}
+    number_occurrences: dict[str, list[tuple[ResumeUnit, tuple[str, ...]]]] = {}
     acronym_code_re = re.compile(r"\b(?:[A-Z]{2,6}\s+\d{1,4}(?:-\d+)?|SOC\s*2|BCBS\s*239|SR\s*11-7|AG\s*43|Solvency\s*II|Basel\s*III|CCAR|MEDDPICC|SCADA|Guidewire|Maximo|Salesforce)\b")
     code_locations: dict[str, list[str]] = {}
 
     for u in prose_units:
         uid = u["unit_id"]
         txt = u["text"]
-        for num in extract_number_tokens(txt):
-            number_locations.setdefault(num, []).append(uid)
+        ru = ResumeUnit(
+            unit_id=uid,
+            section_id=str(u.get("section_id") or ""),
+            text=txt,
+            employer=u.get("employer"),
+            unit_kind=str(u.get("unit_kind") or "bullet"),
+        )
+        for num, ctx in extract_number_unit_contexts(txt):
+            occs = number_occurrences.setdefault(num, [])
+            if all(existing.unit_id != uid for existing, _ in occs):
+                occs.append((ru, ctx))
         for m in acronym_code_re.finditer(txt):
             key = re.sub(r"\s+", " ", m.group(0).strip().lower())
             if uid not in code_locations.setdefault(key, []):
                 code_locations[key].append(uid)
 
-    repeated_numbers = {k: v for k, v in sorted(number_locations.items()) if len(v) > 1}
+    repeated_numbers: dict[str, list[str]] = {}
+    for num, occs in sorted(number_occurrences.items()):
+        if len(occs) <= 1:
+            continue
+        if num.endswith("%"):
+            colliding: set[str] = set()
+            for i in range(len(occs)):
+                u_a, c_a = occs[i]
+                for j in range(i + 1, len(occs)):
+                    u_b, c_b = occs[j]
+                    if _percentage_units_collide(u_a, c_a, u_b, c_b):
+                        colliding.add(u_a.unit_id)
+                        colliding.add(u_b.unit_id)
+            locs = [u_item.unit_id for u_item, _ in occs if u_item.unit_id in colliding]
+            if len(locs) > 1:
+                repeated_numbers[num] = locs
+        else:
+            repeated_numbers[num] = [u_item.unit_id for u_item, _ in occs]
     repeated_codes = {k: v for k, v in sorted(code_locations.items()) if len(v) > 1}
 
     return {
@@ -313,11 +342,21 @@ def run_parity(baseline_path: Path, out_path: Path) -> dict[str, Any]:
         ]
         report = evaluate_resume_overlap(r_units, lexicon=lexicon, policy=policy)
 
-        legacy_had_flaw = bool(
-            rec["baseline_flaws"]["has_flaws"]
-            or rec["existing_cross_section"]["warn_gates"]
-            or rec["existing_cross_section"]["fail_gates"]
-        )
+        overlap_gate_ids = {
+            "x2_cross_section_exact_duplicate",
+            "x2_cross_section_near_duplicate",
+            "x2_cross_section_same_claim_different_wording",
+            "x2_cross_section_repeated_metric",
+        }
+        legacy_overlap_gates = [
+            g
+            for g in (
+                list(rec["existing_cross_section"]["warn_gates"])
+                + list(rec["existing_cross_section"]["fail_gates"])
+            )
+            if g in overlap_gate_ids
+        ]
+        legacy_had_flaw = bool(rec["baseline_flaws"]["has_flaws"] or legacy_overlap_gates)
         engine_caught = report.verdict != "PASS"
         if legacy_had_flaw and not engine_caught:
             unmatched_legacy_flaws.append({

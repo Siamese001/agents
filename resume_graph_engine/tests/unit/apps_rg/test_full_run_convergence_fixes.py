@@ -3869,6 +3869,258 @@ def test_wave17_competencies_credit_ml_no_partner_leak_and_security_header() -> 
     assert any("policy-governed" in t["text"].lower() for t in p_by_bid["ccb_agentic_platforms"]["terms"])
 
 
+# ---------------------------------------------------------------------------
+# Wave 18: Final Assembly & DOCX Authorization (Coherence Timeout, Overlap
+# Context Discrimination, & Slalom Gerund-Rhythm X2 Parity)
+# ---------------------------------------------------------------------------
+
+
+def test_wave18_ide_cli_coherence_timeout_480s_without_env_overrides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps_rg.runtime.assembly.coherence_prompt_compact import resolve_coherence_panel_budget_s
+    from apps_rg.runtime.judges.x1d_ide_cli import (
+        DEFAULT_COHERENCE_JUDGE_TIMEOUT_S,
+        DEFAULT_JUDGE_TIMEOUT_S,
+        JUDGE_TIMEOUT_ENV,
+        JUDGE_TRANSPORT_ENV,
+        _timeout_s,
+    )
+
+    root_cfg_path = REPO_ROOT / "config" / "provider_profiles.yaml"
+    app_cfg_path = REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "config" / "provider_profiles.yaml"
+    assert root_cfg_path.read_text(encoding="utf-8") == app_cfg_path.read_text(encoding="utf-8")
+    cfg = yaml.safe_load(app_cfg_path.read_text(encoding="utf-8"))
+    assert cfg["ide_cli_judging"]["timeout_seconds"] == 300
+    assert cfg["ide_cli_judging"]["coherence_timeout_seconds"] == 480
+
+    for env_key in (
+        JUDGE_TIMEOUT_ENV,
+        JUDGE_TRANSPORT_ENV,
+        "APPS_RG_JUDGE_TOTAL_BUDGET_SECONDS",
+    ):
+        monkeypatch.delenv(env_key, raising=False)
+
+    assert DEFAULT_JUDGE_TIMEOUT_S == 300
+    assert DEFAULT_COHERENCE_JUDGE_TIMEOUT_S == 480
+    assert _timeout_s() == 300
+    assert _timeout_s(section_id="slalom_bullets", reasoning_effort="medium") == 300
+    assert _timeout_s(section_id="full_resume_coherence", reasoning_effort="high") == 480
+    assert _timeout_s(section_id="full_resume_coherence", reasoning_effort="medium") == 480
+    assert _timeout_s(section_id="executive_summary", reasoning_effort="high") == 480
+
+    # Zero-env default under ide_cli gives coherence panel >= 480s headroom
+    assert resolve_coherence_panel_budget_s() >= 480.0
+
+    # Explicit env overrides still take precedence
+    monkeypatch.setenv("APPS_RG_JUDGE_TOTAL_BUDGET_SECONDS", "25")
+    assert resolve_coherence_panel_budget_s() == 30.0
+    monkeypatch.delenv("APPS_RG_JUDGE_TOTAL_BUDGET_SECONDS", raising=False)
+
+    monkeypatch.setenv(JUDGE_TRANSPORT_ENV, "external_api")
+    assert resolve_coherence_panel_budget_s() == 155.0
+
+
+def test_wave18_overlap_engine_discriminates_disjoint_percent_contexts_while_blocking_real_duplicates() -> None:
+    from apps_rg.runtime.quality.overlap_engine import ResumeUnit, evaluate_resume_overlap
+
+    def _orthogonal_embedder(texts: list[str]) -> list[list[float]]:
+        vecs: list[list[float]] = []
+        for idx, _ in enumerate(texts):
+            vec = [0.0] * max(len(texts), 4)
+            vec[idx] = 1.0
+            vecs.append(vec)
+        return vecs
+
+    # 1. Distinct business metrics across different employers/sections must PASS
+    disjoint_units = [
+        ResumeUnit(
+            unit_id="executive_summary:S3",
+            section_id="executive_summary",
+            text="Engineered fail-closed validation meshes and OpenTelemetry lineage enforcing 100% deterministic gate conformance across safety-critical agentic workflows.",
+            employer=None,
+            unit_kind="summary_sentence",
+        ),
+        ResumeUnit(
+            unit_id="slalom_bullets:B1",
+            section_id="slalom_bullets",
+            text="Architected production agentic AI client engagements across a $3.5M utility modernization charter that enabled 20% target call-center deflection.",
+            employer="slalom",
+            unit_kind="bullet",
+        ),
+        ResumeUnit(
+            unit_id="slalom_bullets:B4",
+            section_id="slalom_bullets",
+            text="Engineered a multi-stage strategic decision intelligence platform achieving 99% policy-gate auditability, 100% abstention precision, and zero ungrounded claim releases.",
+            employer="slalom",
+            unit_kind="bullet",
+        ),
+        ResumeUnit(
+            unit_id="unify_bullets:B4",
+            section_id="unify_bullets",
+            text="Drove 20% gross margin expansion across enterprise lines of business by converting bespoke consulting delivery into reusable agentic platform services.",
+            employer="unify",
+            unit_kind="bullet",
+        ),
+    ]
+    clean_rep = evaluate_resume_overlap(disjoint_units, dense_embedder=_orthogonal_embedder)
+    assert clean_rep.verdict == "PASS", clean_rep.diagnostic_summary()
+    assert clean_rep.repeated_numbers == {}
+    assert clean_rep.max_cross_section_idf_cosine <= 0.35
+
+    # 2. Genuine duplicate percentage metric across sections MUST FAIL
+    dup_pct_units = [
+        ResumeUnit(
+            unit_id="executive_summary:S2",
+            section_id="executive_summary",
+            text="Commercialized enterprise AI services delivering 20% gross margin expansion across regulated accounts.",
+            employer=None,
+            unit_kind="summary_sentence",
+        ),
+        ResumeUnit(
+            unit_id="unify_bullets:B4",
+            section_id="unify_bullets",
+            text="Drove 20% gross margin expansion across enterprise lines of business through reusable platform services.",
+            employer="unify",
+            unit_kind="bullet",
+        ),
+    ]
+    dup_pct_rep = evaluate_resume_overlap(dup_pct_units, dense_embedder=_orthogonal_embedder)
+    assert dup_pct_rep.verdict == "FAIL"
+    assert "20%" in dup_pct_rep.repeated_numbers
+
+    # 3. Genuine duplicate percentage in post-nominal form ('upsell rates by 30%' vs '30% upsell') MUST FAIL
+    dup_post_units = [
+        ResumeUnit(
+            unit_id="executive_summary:S2",
+            section_id="executive_summary",
+            text="Expanded global cloud co-sell channels generating 30% upsell across strategic accounts.",
+            employer=None,
+            unit_kind="summary_sentence",
+        ),
+        ResumeUnit(
+            unit_id="unify_bullets:B5",
+            section_id="unify_bullets",
+            text="Lifted enterprise upsell rates by 30% through a global partner bundling program.",
+            employer="unify",
+            unit_kind="bullet",
+        ),
+    ]
+    dup_post_rep = evaluate_resume_overlap(dup_post_units, dense_embedder=_orthogonal_embedder)
+    assert dup_post_rep.verdict == "FAIL"
+    assert "30%" in dup_post_rep.repeated_numbers
+
+    # 4. Same-employer percentage collision and dollar figure collision MUST FAIL
+    dup_dollar_units = [
+        ResumeUnit(
+            unit_id="executive_summary:S2",
+            section_id="executive_summary",
+            text="Stewarded $25M+ in cumulative utility modernization programs across multi-year charters.",
+            employer=None,
+            unit_kind="summary_sentence",
+        ),
+        ResumeUnit(
+            unit_id="slalom_bullets:B2",
+            section_id="slalom_bullets",
+            text="Directed 105 engineers across enterprise analytics charters to steward $25M+ in SOW portfolio value.",
+            employer="slalom",
+            unit_kind="bullet",
+        ),
+    ]
+    dup_dollar_rep = evaluate_resume_overlap(dup_dollar_units, dense_embedder=_orthogonal_embedder)
+    assert dup_dollar_rep.verdict == "FAIL"
+    assert "$25m" in dup_dollar_rep.repeated_numbers
+
+
+def test_wave18_slalom_bullets_gerund_rhythm_x2_and_prompt_parity() -> None:
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt
+    from apps_rg.runtime.sections.role_episode.x2_gates import run_slalom_bullets_x2_gates
+
+    cfg = _ROLE_LANES["slalom_bullets"]
+    facts = [
+        {
+            "fact_id": "bul_slalom_001",
+            "claim_text": "Architected production multi-agent orchestration across utility AI engagements targeting 20% call-center deflection.",
+        },
+        {
+            "fact_id": "bul_slalom_002",
+            "claim_text": "Directed 105 engineers across 33 enterprise AI charters to steward $25M+ in cumulative SOW portfolio value.",
+        },
+        {
+            "fact_id": "bul_slalom_003",
+            "claim_text": "Spearheaded Google Cloud, Anthropic Claude, and OpenAI co-sell scaling Gemini Enterprise from 750 to 5,750+ seats.",
+        },
+        {
+            "fact_id": "bul_slalom_004",
+            "claim_text": "Engineered a multi-stage strategic decision intelligence platform with cross-provider LLM judge panels that delivered 99% policy-gate auditability and 100% abstention precision.",
+        },
+    ]
+    allowed = [f["fact_id"] for f in facts]
+    selected_plan = {
+        "facts": facts,
+        "allocation_assignments": [
+            {"section_id": "slalom_bullets", "claim_unit_id": f"slalom_bullets:{fid}"}
+            for fid in allowed
+        ],
+    }
+
+    prompt_text = _compiled_prompt(
+        cfg,
+        {
+            "selected_fact_plan": selected_plan,
+            "allowed_fact_ids": allowed,
+            "proof_pool_metadata": {"role_episode_bundle_consumption": True, "role_episode_bundles": []},
+        },
+    )
+    assert "HARD GERUND CAP" in prompt_text
+
+    # Negative witness: 3+ stacked participial gerunds fails lane X2 (matching cross-section assembly gate)
+    bad_bullets = [
+        {"bullet_id": f["fact_id"], "bullet_text": f["claim_text"], "source_fact_ids": [f["fact_id"]]}
+        for f in facts[:3]
+    ] + [
+        {
+            "bullet_id": "bul_slalom_004",
+            "bullet_text": (
+                "Engineered a multi-stage strategic decision intelligence engine orchestrating 18 specialized "
+                "reasoning roles across 6 analytical modalities, accelerating executive reviews by achieving 99% "
+                "policy-gate auditability and 100% abstention precision."
+            ),
+            "source_fact_ids": ["bul_slalom_004"],
+        }
+    ]
+    l2_bad = {
+        "bullets": bad_bullets,
+        "claim_ledger": [{"claim_text": b["bullet_text"], "source_fact_ids": b["source_fact_ids"]} for b in bad_bullets],
+        "selected_fact_plan": selected_plan,
+        "role_episode_bundle_consumed": True,
+        "display_text_authority": "model_selected_graph_bound_surface",
+    }
+    bad_gates = {
+        g["gate_id"]: g
+        for g in run_slalom_bullets_x2_gates(l2=l2_bad, allowed=allowed, runtime_generation_status="REAL_LLM")
+    }
+    assert bad_gates["x2_slalom_bullets_bullet_gerund_rhythm_ceiling"]["pass"] is False
+
+    # Positive witness: <=2 participial gerunds passes lane X2
+    good_bullets = [
+        {"bullet_id": f["fact_id"], "bullet_text": f["claim_text"], "source_fact_ids": [f["fact_id"]]}
+        for f in facts
+    ]
+    l2_good = {
+        **l2_bad,
+        "bullets": good_bullets,
+        "claim_ledger": [{"claim_text": b["bullet_text"], "source_fact_ids": b["source_fact_ids"]} for b in good_bullets],
+    }
+    good_gates = {
+        g["gate_id"]: g
+        for g in run_slalom_bullets_x2_gates(l2=l2_good, allowed=allowed, runtime_generation_status="REAL_LLM")
+    }
+    assert good_gates["x2_slalom_bullets_bullet_gerund_rhythm_ceiling"]["pass"] is True
+
+
+
 
 
 

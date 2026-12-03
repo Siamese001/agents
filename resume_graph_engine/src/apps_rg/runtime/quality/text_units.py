@@ -76,16 +76,60 @@ def normalize_number_unit(raw: str) -> str:
     return s
 
 
-def extract_normalized_number_units(text: str) -> list[str]:
-    """Extract unique normalized KPI number+unit strings in appearance order."""
+_CLAUSE_BOUNDARY_RE: Final[re.Pattern[str]] = re.compile(r"[,;:.!?()—]")
+
+
+def _local_metric_context_stems(text: str, start: int, end: int) -> tuple[str, ...]:
+    """Extract clause-bounded local metric noun-phrase stems around a numeric figure span."""
+    raw_after = text[end:]
+    after_clause = _CLAUSE_BOUNDARY_RE.split(raw_after, maxsplit=1)[0]
+    after_tokens = tokenize_text(after_clause)
+    if after_tokens and after_tokens[0] not in ENGLISH_GRAMMAR_STOPWORDS and len(after_tokens[0]) >= 2:
+        right_stems = extract_content_stems(after_clause)[:3]
+        if right_stems:
+            return tuple(right_stems)
+
+    raw_before = text[:start]
+    before_parts = _CLAUSE_BOUNDARY_RE.split(raw_before)
+    before_clause = before_parts[-1] if before_parts else ""
+    before_tokens = tokenize_text(before_clause)
+    if len(before_parts) == 1 and len(before_tokens) > 1:
+        before_tokens = before_tokens[1:]
+    left_stems = [
+        content_stem(tok)
+        for tok in before_tokens
+        if tok not in ENGLISH_GRAMMAR_STOPWORDS and len(tok) >= 2
+    ][-3:]
+    if left_stems:
+        return tuple(left_stems)
+
+    return tuple(extract_content_stems(after_clause)[:3])
+
+
+def extract_number_unit_contexts(text: str) -> list[tuple[str, tuple[str, ...]]]:
+    """Extract unique normalized KPI number+unit strings paired with local metric context stems."""
     if not text:
         return []
-    seen: list[str] = []
+    seen: dict[str, list[str]] = {}
+    order: list[str] = []
     for m in _NUMBER_UNIT_RE.finditer(text):
         norm = normalize_number_unit(m.group(0))
-        if norm and norm not in seen:
-            seen.append(norm)
-    return seen
+        if not norm:
+            continue
+        ctx = _local_metric_context_stems(text, m.start(), m.end())
+        if norm not in seen:
+            seen[norm] = list(ctx)
+            order.append(norm)
+        else:
+            for stem in ctx:
+                if stem not in seen[norm]:
+                    seen[norm].append(stem)
+    return [(norm, tuple(seen[norm])) for norm in order]
+
+
+def extract_normalized_number_units(text: str) -> list[str]:
+    """Extract unique normalized KPI number+unit strings in appearance order."""
+    return [norm for norm, _ in extract_number_unit_contexts(text)]
 
 
 def extract_word_ngrams(text: str, n: int = 3, *, content_only: bool = False) -> set[tuple[str, ...]]:

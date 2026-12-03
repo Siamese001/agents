@@ -19,7 +19,11 @@ from apps_rg.runtime.sections.section_product_shape_ssot import (
     product_shape_gate_ids_for_lane,
 )
 from apps_rg.runtime.validators.bullet_line_discipline_x2 import check_bullet_single_thought
-from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_experience_bullet_evidence_density
+from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+    BULLET_MAX_GERUNDS,
+    check_experience_bullet_evidence_density,
+    count_participial_gerunds,
+)
 from apps_rg.runtime.validators.narrative_mechanical_x2 import check_narrative_exactly_one_sentence
 from apps_rg.runtime.quality.overlap_engine import (
     evaluate_bullets_section_overlap,
@@ -304,6 +308,23 @@ def _x2_gates(
         b_ov = evaluate_bullets_section_overlap(bullets, section_id=cfg.section_id)
         gates.append(_x2_gate("x2_overlap_engine", b_ov.passed, b_ov.diagnostic_summary(section_id=cfg.section_id) if not b_ov.passed else "", b_ov.to_dict()))
         gates.append(_x2_gate(f"x2_{cfg.section_id}_within_section_bullet_cosine_similarity", b_ov.passed, b_ov.diagnostic_summary(section_id=cfg.section_id) if not b_ov.passed else "", {"max_pairwise_content_cosine": b_ov.max_within_section_idf_cosine}))
+        gerund_violations = [
+            {
+                "bullet_id": str(b.get("bullet_id") or f"B{idx}"),
+                "gerunds": g_hits,
+            }
+            for idx, b in enumerate(bullets, start=1)
+            if isinstance(b, dict)
+            and len(g_hits := count_participial_gerunds(str(b.get("bullet_text") or ""))) > BULLET_MAX_GERUNDS
+        ]
+        gates.append(
+            _x2_gate(
+                f"x2_{cfg.section_id}_bullet_gerund_rhythm_ceiling",
+                not gerund_violations,
+                f"bullet exceeds max {BULLET_MAX_GERUNDS} participial -ing gerunds: {gerund_violations}",
+                gerund_violations,
+            )
+        )
     else:
         sent = str(l2.get("narrative_sentence") or "").strip()
         sent_ok, sent_count, _sent_reason = check_narrative_exactly_one_sentence(sent)
