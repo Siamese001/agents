@@ -99,6 +99,19 @@ _TOOL_HALLUCINATION_TOKENS = (
     "snowflake",
     "tableau",
     "power bi",
+    "lakehouse",
+    "data mesh",
+    "data fabric",
+    "data warehouse",
+)
+
+# High-signal target-company operating vocabulary that must not leak from briefing/JD without C0 proof.
+_TARGET_OPERATING_LEAK_PHRASES = (
+    "field adoption",
+    "agent distribution",
+    "advisor copilot",
+    "field force",
+    "agency channel",
 )
 
 
@@ -901,12 +914,22 @@ def run_competencies_x2_gates(
     briefing_only = False
     br_hit = None
     br = str(briefing_text or "").strip()
-    if br:
+    br_and_jd_low = f"{br} {jd_text}".lower()
+    if br or jd_text:
         for t in _flatten_terms(competencies):
-            copied, phrase = has_jd_phrase_copy(t, br, max_words=3)
-            if copied and phrase and phrase not in proof_blob:
-                briefing_only = True
-                br_hit = phrase
+            if br:
+                copied, phrase = has_jd_phrase_copy(t, br, max_words=3)
+                if copied and phrase and phrase not in proof_blob:
+                    briefing_only = True
+                    br_hit = phrase
+                    break
+            t_low = t.lower()
+            for leak_phrase in _TARGET_OPERATING_LEAK_PHRASES:
+                if leak_phrase in t_low and leak_phrase in br_and_jd_low and leak_phrase not in proof_blob:
+                    briefing_only = True
+                    br_hit = leak_phrase
+                    break
+            if briefing_only:
                 break
     add(
         "x2_no_briefing_only_skills",

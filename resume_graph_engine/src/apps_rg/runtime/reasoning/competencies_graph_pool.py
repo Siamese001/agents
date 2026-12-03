@@ -1597,12 +1597,12 @@ def preserve_allocated_competency_terms_in_merged(
             preferred_bundles = ("ccb_platform_productization", "ccb_distributed_systems_engineering", "ccb_runtime_governance")
         elif any(tok in blob for tok in ("stochastic", "capital", "hpc")):
             preferred_bundles = ("ccb_distributed_systems_engineering", "ccb_platform_productization", "ccb_runtime_governance")
+        elif any(tok in blob for tok in ("cloud adoption", "regulator cloud", "cloud_adoption", "cloud", "tco", "aws", "migration", "insurtech", "modernization", "distributed")) and not any(tok in blob for tok in ("bcbs", "three-lines-of-defense", "three lines of defense", "model risk", "model-risk", "hitl", "escalation")):
+            preferred_bundles = ("ccb_distributed_systems_engineering", "ccb_runtime_governance")
         elif any(tok in blob for tok in ("bcbs", "three-lines-of-defense", "three lines of defense", "regulator", "nydfs", "naic", "soc2", "control", "compliance", "risk")):
             preferred_bundles = ("ccb_runtime_governance", "ccb_distributed_systems_engineering")
         elif any(tok in blob for tok in ("retrieval", "graph", "context", "grounding")):
             preferred_bundles = ("ccb_retrieval_context_engineering", "ccb_agentic_platforms")
-        elif any(tok in blob for tok in ("cloud", "tco", "aws", "migration", "insurtech", "modernization", "distributed")):
-            preferred_bundles = ("ccb_distributed_systems_engineering", "ccb_platform_productization")
         elif any(tok in blob for tok in ("observability", "reliability", "eval", "llmops")):
             preferred_bundles = ("ccb_llmops_reliability", "ccb_runtime_governance")
         elif any(tok in blob for tok in ("commercial", "product", "gtm")):

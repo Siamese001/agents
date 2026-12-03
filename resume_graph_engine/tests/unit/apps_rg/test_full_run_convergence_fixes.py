@@ -2726,6 +2726,183 @@ def test_wave12_competencies_engineering_leadership_selector_non_partner_and_rep
     assert eng_clean["terms"][0]["support_class"] == "FACT_ONLY"
 
 
+def test_wave13_competencies_x2_vs_judge_v3_catch22_closer() -> None:
+    """Wave 13 regression guard:
+    1. Path 0 anchors/prompts remove unverified 'lakehouse' and low-level RAG indexing jargon,
+       strip narrative episode 'engagement' suffix, and X2 blocks ungrounded 'lakehouse' +
+       briefing-leaked 'field adoption' when absent from C0 proof.
+    2. x2_required_capability_families_covered recognizes executive knowledge/grounding terms
+       and bundle identity for retrieval_context with role-neutral failure messaging.
+    3. Post-judge repair prompt enforces <=3x repetition + 8/8 bundle/allocation preservation,
+       and transient provider-blocked judges are partitioned separately so ExecutiveVoiceRepairAgent
+       is never wasted on a timeout-only judge failure.
+    """
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        sanitize_allocated_skill_concept_hint,
+    )
+    import copy
+    from apps_rg.runtime.sections import ExecutiveVoiceRepairAgent, competencies_pa
+    from apps_rg.runtime.sections.competencies_lane_execution import (
+        _is_transient_provider_blocked_judge,
+        _partition_competencies_judge_failures,
+    )
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES,
+    )
+    from apps_rg.runtime.validators.competencies_quality_x2 import (
+        check_required_capability_families_covered,
+    )
+    from apps_rg.runtime.validators.competencies_x2 import run_competencies_x2_gates
+
+    # 1a. Concept hint strips narrative episode suffix 'engagement'
+    hint = sanitize_allocated_skill_concept_hint("skill_insurance_regulator_cloud_adoption_engagement")
+    assert "engagement" not in hint.split()
+    assert "cloud" in hint and "adoption" in hint
+
+    # 1b. Bundles, overrides, and prompt templates eliminate lakehouse & low-level indexing anchors
+    bundles_path = (
+        Path(competencies_pa.__file__).resolve().parents[2]
+        / "fact_inventory"
+        / "competency_capability_bundles.json"
+    )
+    bundles_doc = json.loads(bundles_path.read_text(encoding="utf-8"))
+    bundles_by_id = {
+        row["competency_bundle_id"]: row
+        for row in (bundles_doc.get("bundles") or [])
+        if isinstance(row, dict)
+    }
+    ret_anchors = " | ".join(bundles_by_id["ccb_retrieval_context_engineering"]["vocabulary_anchors"]).lower()
+    assert "enterprise knowledge graph and ai grounding" in ret_anchors
+    assert "hybrid semantic and lexical" not in ret_anchors
+    dist_anchors = " | ".join(bundles_by_id["ccb_distributed_systems_engineering"]["vocabulary_anchors"]).lower()
+    assert "lakehouse" not in dist_anchors
+
+    assert "lakehouse" not in " | ".join(VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES["ccb_distributed_systems_engineering"]).lower()
+    assert "hybrid semantic and lexical" not in " | ".join(VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES["ccb_retrieval_context_engineering"]).lower()
+
+    tmpl_dir = Path(competencies_pa.__file__).resolve().parents[2] / "prompt_assembly" / "templates"
+    for fname in ("competency_selector_v2.yaml", "competency_selector_v2.pa_slots.yaml"):
+        txt = (tmpl_dir / fname).read_text(encoding="utf-8").lower()
+        assert "lakehouse" in txt and "field adoption" in txt and "engagement" in txt
+
+    pa_src = Path(competencies_pa.__file__).read_text(encoding="utf-8")
+    assert "Enterprise knowledge graph and AI grounding" in pa_src
+    assert "field adoption" in pa_src
+
+    # 1c. Deterministic X2 catches ungrounded 'lakehouse' and briefing-leaked 'field adoption'
+    sample_cats = [
+        {
+            "category_label": "Data & Analytics Modernization",
+            "source_fact_ids": ["exp_early_career_001"],
+            "terms": [
+                {
+                    "text": "Cloud-native lakehouse and microservices integration patterns",
+                    "source_fact_id": "exp_early_career_001",
+                    "source_fact_ids": ["exp_early_career_001"],
+                },
+                {
+                    "text": "Scalable platform enablement and field adoption",
+                    "source_fact_id": "exp_early_career_001",
+                    "source_fact_ids": ["exp_early_career_001"],
+                },
+                {
+                    "text": "High-performance stochastic capital compute modeling",
+                    "source_fact_id": "exp_early_career_001",
+                    "source_fact_ids": ["exp_early_career_001"],
+                },
+            ],
+        }
+    ]
+    gates_ungrounded = {
+        g.gate_id: g
+        for g in run_competencies_x2_gates(
+            competencies=sample_cats,
+            parsed_output={"categories": sample_cats, "selected_fact_plan": {}, "claim_ledger": [], "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False, "companion_context_used_as_proof": False}},
+            claim_ledger=[],
+            jd_text="VP Head of AI",
+            briefing_text="Accelerate field adoption across insurance agents.",
+            bullet_texts_lower=[],
+            resume_support_blob="Stochastic capital modeling and AWS microservices.",
+            c0_proof_blob="Stochastic capital modeling and AWS microservices.",
+            allowed_fact_ids={"exp_early_career_001"},
+            runtime_generation_status="REAL_LLM",
+        )
+    }
+    assert gates_ungrounded["x2_no_unsupported_tools_frameworks_models"].pass_ is False
+    assert "lakehouse" in str(gates_ungrounded["x2_no_unsupported_tools_frameworks_models"].observed_value)
+    assert gates_ungrounded["x2_no_briefing_only_skills"].pass_ is False
+    assert "field adoption" in str(gates_ungrounded["x2_no_briefing_only_skills"].observed_value)
+
+    # Positive witness: when 'lakehouse' IS in C0 proof and 'field adoption' is absent from terms, both pass
+    grounded_cats = copy.deepcopy(sample_cats)
+    grounded_cats[0]["terms"][1]["text"] = "Scalable AI platform enablement and adoption"
+    gates_grounded = {
+        g.gate_id: g
+        for g in run_competencies_x2_gates(
+            competencies=grounded_cats,
+            parsed_output={"categories": grounded_cats, "selected_fact_plan": {}, "claim_ledger": [], "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False, "companion_context_used_as_proof": False}},
+            claim_ledger=[],
+            jd_text="VP Head of AI",
+            briefing_text="Accelerate field adoption across insurance agents.",
+            bullet_texts_lower=[],
+            resume_support_blob="Built cloud-native lakehouse and AWS microservices.",
+            c0_proof_blob="Built cloud-native lakehouse and AWS microservices.",
+            allowed_fact_ids={"exp_early_career_001"},
+            runtime_generation_status="REAL_LLM",
+        )
+    }
+    assert gates_grounded["x2_no_unsupported_tools_frameworks_models"].pass_ is True
+    assert gates_grounded["x2_no_briefing_only_skills"].pass_ is True
+
+    # 2. x2_required_capability_families_covered recognizes executive knowledge/grounding language + role-neutral error
+    exec_cats = [
+        {"category_label": "AI Platform Leadership", "terms": [{"text": "Multi-agent orchestration control planes"}]},
+        {"category_label": "Governance, Risk & Compliance", "terms": [{"text": "Model risk governance and policy gates"}]},
+        {"category_label": "Technology Strategy & Innovation", "terms": [{"text": "Enterprise knowledge graph and AI grounding"}]},
+        {"category_label": "LLMOps & Reliability", "terms": [{"text": "Automated evaluation and production observability"}]},
+        {"category_label": "Data & Analytics Modernization", "terms": [{"text": "Distributed cloud microservices architecture"}]},
+        {"category_label": "Commercial & Operating Impact", "terms": [{"text": "Enterprise AI commercialization and roadmap"}]},
+        {"category_label": "Cloud & Partner Ecosystems", "terms": [{"text": "Reusable enterprise AI solution accelerators"}]},
+        {"category_label": "Engineering & Delivery Leadership", "terms": [{"text": "Executive engineering organization leadership"}]},
+    ]
+    fam_res = check_required_capability_families_covered(exec_cats, min_families=8)
+    assert fam_res.passed is True, fam_res.failure_reason
+    assert "retrieval_context" in fam_res.observed_value
+
+    thin_res = check_required_capability_families_covered(exec_cats[:2], min_families=8)
+    assert thin_res.passed is False
+    assert "SVP Engineering" not in (thin_res.failure_reason or "")
+
+    # 3. Transient provider-timeout guard & repair prompt rules
+    timeout_panel = [
+        {"provider_key": "openai_chatgpt", "pass": True, "score": 1.0, "decisive_failure": False, "provider_blocked": False, "evaluator_mode": "MODEL_BACKED"},
+        {"provider_key": "gemini_pro", "pass": False, "score": None, "decisive_failure": False, "provider_blocked": True, "evaluator_mode": "BLOCKED_PROVIDER_UNAVAILABLE"},
+    ]
+    assert _is_transient_provider_blocked_judge(timeout_panel[1]) is True
+    assert _is_transient_provider_blocked_judge(timeout_panel[0]) is False
+    blocked_k, content_k = _partition_competencies_judge_failures(timeout_panel)
+    assert blocked_k == ["gemini_pro"]
+    assert content_k == []
+
+    content_fail_panel = [
+        {"provider_key": "openai_chatgpt", "pass": False, "score": 0.4, "decisive_failure": True, "provider_blocked": False, "evaluator_mode": "MODEL_BACKED"},
+        {"provider_key": "gemini_pro", "pass": False, "score": 0.0, "decisive_failure": True, "provider_blocked": False, "evaluator_mode": "MODEL_BACKED"},
+    ]
+    blocked_k2, content_k2 = _partition_competencies_judge_failures(content_fail_panel)
+    assert blocked_k2 == []
+    assert content_k2 == ["openai_chatgpt", "gemini_pro"]
+
+    repair_prompt = ExecutiveVoiceRepairAgent._build_competencies_repair_prompt(
+        exec_cats,
+        {"findings": ["test"], "remediation_suggestions": []},
+        [],
+        {"target_title": "VP, Head of Artificial Intelligence", "target_company": "Enterprise"},
+    )
+    assert "<= 3 occurrences" in repair_prompt
+    assert "competencies:skill:01..08" in repair_prompt
+    assert "lakehouse" in repair_prompt and "field adoption" in repair_prompt
+
+
 
 
 

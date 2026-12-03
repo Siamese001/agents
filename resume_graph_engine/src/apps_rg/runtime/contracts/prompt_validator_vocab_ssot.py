@@ -264,9 +264,13 @@ _FORBIDDEN_CREDENTIAL_TOKEN_SET: frozenset[str] = frozenset(
     tok.lower() for tok in COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS
 )
 
+_NARRATIVE_EPISODE_SUFFIX_TOKENS: frozenset[str] = frozenset(
+    {"engagement", "engagements"}
+)
+
 
 def sanitize_allocated_skill_concept_hint(skill_id: str) -> str:
-    """Derive a clean capability concept hint from a graph skill_id with zero credential leakage."""
+    """Derive a clean capability concept hint from a graph skill_id with zero credential or episode-suffix leakage."""
     raw = str(skill_id or "").strip()
     if raw.lower().startswith("skill:"):
         raw = raw[6:]
@@ -278,7 +282,11 @@ def sanitize_allocated_skill_concept_hint(skill_id: str) -> str:
         if lowered.startswith(prefix):
             lowered = lowered[len(prefix) :].strip()
     kept_tokens = [
-        tok for tok in lowered.split() if tok and tok not in _FORBIDDEN_CREDENTIAL_TOKEN_SET
+        tok
+        for tok in lowered.split()
+        if tok
+        and tok not in _FORBIDDEN_CREDENTIAL_TOKEN_SET
+        and tok not in _NARRATIVE_EPISODE_SUFFIX_TOKENS
     ]
     return " ".join(kept_tokens) if kept_tokens else "enterprise architecture"
 

@@ -249,12 +249,17 @@ DIAGNOSTIC FEEDBACK:
 - Suggestions: {json.dumps(suggestions)}
 
 RULES:
-1. Maintain 6 to 8 competency categories in target-relevance order (keep Cloud & Partner Ecosystems / Partner Applied AI Architecture FIRST for partnerships/alliances roles; for non-partner enterprise AI leadership roles, use resume_display_label "Applied AI Reference Architecture & Enablement" on ccb_partner_applied_ai_architecture and emphasize enterprise applied AI architecture/enablement rather than external partner ecosystems).
+1. PRESERVE ALL 8 CAPABILITY FAMILIES & BUNDLE IDS: Keep ALL 8 required competency_bundle_id categories (NEVER drop from 8 categories down to 7!) in target-relevance order (keep Cloud & Partner Ecosystems / Partner Applied AI Architecture FIRST for partnerships/alliances roles; for non-partner enterprise AI leadership roles, use resume_display_label "Applied AI Reference Architecture & Enablement" on ccb_partner_applied_ai_architecture and emphasize enterprise applied AI architecture/enablement rather than external partner ecosystems).
 2. Each category must have a crisp category label and 3 to 5 specific grounded competency noun phrases, and EVERY competency term MUST be {COMPETENCIES_TERM_MIN_WORDS} to {COMPETENCIES_TERM_MAX_WORDS} words (STRICT HARD MAX: {COMPETENCIES_TERM_MAX_WORDS} words per term — any {COMPETENCIES_TERM_MAX_WORDS + 1}+ word phrase fails x2_competency_term_compact_word_count!).
-3. No em-dashes (—) in labels; use clean colons or commas, NEVER use certification words ({forbidden_cred_str}), and ensure NO non-stopword repeats >3 times across the entire table.
-4. Keep categories mutually distinct with ZERO overlap and ZERO internal pipeline jargon: keep model-risk, operating governance, BCBS 239, and regulatory risk strictly in Governance, Risk & Compliance (NEVER in Engineering & Delivery Leadership, which stays strictly on executive AI organization scaling, operating-model delivery, platform engineering leadership, and regulated IT/cloud transformation); NEVER emit internal shorthand such as 'exit enforcement', 'exit control', 'x1/x2/x3', or 'runtime spine' in LLMOps & Reliability (use plain executive terms like 'production quality controls', 'automated evaluation and reliability standards', and 'confidence-calibrated human oversight').
-5. Replace generic table-stakes phrases (like 'stakeholder alignment across delivery teams') with concrete SVP-level AI/cloud architecture mechanisms grounded in ALLOWED GROUNDED FACTS.
-6. Preserve any existing allocation_claim_unit_id, source_skill_ids, competency_bundle_id, resume_display_label, and frozen graph bindings when present.
+3. STRICT <= 3x WORD REPETITION CAP: No em-dashes (—) in labels; use clean colons or commas, NEVER use certification words ({forbidden_cred_str}), and STRICTLY enforce <= 3 occurrences of ANY non-stopword content word across ALL ~24 competency terms in the entire table (e.g., do not repeat 'insurance', 'insurer', 'regulatory', 'cloud', 'risk', 'agentic', 'workflow', or 'model' 4+ times across terms!).
+4. ZERO UNVERIFIED ARCHITECTURE BUZZWORDS, ZERO TARGET-BRIEFING LEAKAGE, ZERO EPISODE DESCRIPTIONS:
+   - NEVER invent unverified infrastructure/data-architecture terms absent from ALLOWED GROUNDED FACTS (such as 'lakehouse', 'data mesh', 'data fabric', or 'data warehouse').
+   - NEVER copy target-company operating vocabulary from the JD or briefing (such as 'field adoption', 'agent distribution', 'advisor copilot', or 'field force') into candidate competency claims unless explicitly grounded in ALLOWED GROUNDED FACTS.
+   - Express EVERY term as a crisp executive capability noun phrase (3-7 words), NEVER a narrative episode description (NEVER end a term with 'engagement', 'initiative', or 'project' — e.g., express insurer cloud adoption cleanly as 'Regulated cloud adoption and compliance readiness' or 'Insurer cloud security and regulatory controls' under ccb_distributed_systems_engineering).
+   - Elevate ccb_retrieval_context_engineering to executive-altitude grounded phrasing (e.g., 'Enterprise knowledge graph and AI grounding', 'Context-aware enterprise search architecture', 'Evidence-grounded AI decision workflows') rather than narrow low-level 'Hybrid semantic and lexical search indexing'.
+5. Keep categories mutually distinct with ZERO overlap and ZERO internal pipeline jargon: keep model-risk, operating governance, BCBS 239, and regulatory risk strictly in Governance, Risk & Compliance (NEVER in Engineering & Delivery Leadership, which stays strictly on executive AI organization scaling, operating-model delivery, platform engineering leadership, and regulated IT/cloud transformation); NEVER emit internal shorthand such as 'exit enforcement', 'exit control', 'x1/x2/x3', or 'runtime spine' in LLMOps & Reliability (use plain executive terms like 'production quality controls', 'automated evaluation and reliability standards', and 'confidence-calibrated human oversight').
+6. Replace generic table-stakes phrases (like 'stakeholder alignment across delivery teams') with concrete executive AI/cloud/risk mechanisms grounded in ALLOWED GROUNDED FACTS.
+7. PRESERVE ALL 8/8 ALLOCATED UNITS: Keep EVERY existing allocation_claim_unit_id (competencies:skill:01..08), source_skill_ids, competency_bundle_id, resume_display_label, and frozen graph binding intact in your output.
 
 OUTPUT FORMAT:
 Return a JSON object:
@@ -979,7 +984,7 @@ def repair_section_with_executive_voice_agent(
                     eff_bundle_id = str(
                         updated_cat.get("competency_bundle_id")
                         or rep_cat.get("competency_bundle_id")
-                        or (orig_cat.get("competency_bundle_id") if matched_identity else "")
+                        or orig_cat.get("competency_bundle_id")
                         or ""
                     ).strip()
                     tax_id, tax_lbl = (
@@ -990,11 +995,7 @@ def repair_section_with_executive_voice_agent(
                     approved_lbl = (
                         resolve_approved_category_label(cat_label)
                         or tax_lbl
-                        or (
-                            resolve_approved_category_label(str(orig_cat.get("category_label") or ""))
-                            if matched_identity
-                            else None
-                        )
+                        or resolve_approved_category_label(str(orig_cat.get("category_label") or ""))
                         or cat_label
                     )
                     if eff_bundle_id:

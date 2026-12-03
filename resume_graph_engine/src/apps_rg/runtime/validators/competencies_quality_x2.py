@@ -39,6 +39,7 @@ REQUIRED_CAPABILITY_FAMILIES: dict[str, frozenset[str]] = {
     "retrieval_context": frozenset({
         "retrieval", "context", "vector", "embedding", "search",
         "rag", "indexing", "chunking",
+        "knowledge", "grounding", "grounded", "graph", "graphrag",
     }),
     "llmops": frozenset({
         "evaluation", "eval", "reliability", "llmops", "telemetry",
@@ -240,6 +241,8 @@ def check_competencies_capability_family_coverage(
         for term in _category_terms(cat):
             all_tokens |= _term_tokens(term)
         all_tokens.update(_tokenize(_category_label(cat)))
+        if isinstance(cat, dict) and cat.get("resume_display_label"):
+            all_tokens.update(_tokenize(str(cat.get("resume_display_label") or "")))
 
     matched_family_set: set[str] = set()
     for family_name, signals in REQUIRED_CAPABILITY_FAMILIES.items():
@@ -278,8 +281,8 @@ def check_competencies_capability_family_coverage(
             else (
                 f"Only {len(matched_families)}/{len(REQUIRED_CAPABILITY_FAMILIES)} capability families "
                 f"detected (need {min_families}): {matched_families}. "
-                "SVP Engineering competencies must cover Agentic Platform, Runtime Governance, "
-                "Retrieval Context, LLMOps, Distributed Infra, Productization, Partner Architecture, "
+                "Competencies must cover all required capability families: Agentic Platform, Runtime Governance, "
+                "Retrieval & Context, LLMOps, Distributed Infra, Productization, Partner/Applied AI Architecture, "
                 "and Engineering Leadership."
             )
         ),
@@ -463,13 +466,16 @@ def check_competencies_base_ngram_overlap(
 # Technical-density signal tokens (substantive engineering vocabulary).
 _TECHNICAL_DENSITY_TOKENS: frozenset[str] = frozenset({
     "agentic", "orchestration", "runtime", "governance", "gate", "gates",
-    "retrieval", "context", "vector", "graphrag", "grounding", "evaluation",
-    "observability", "telemetry", "reliability", "llmops", "microservices",
-    "distributed", "cloud", "lakehouse", "streaming", "kubernetes", "pipeline",
-    "platform", "architecture", "commercialization", "productization",
-    "alliance", "co-sell", "lineage", "rbac", "devsecops", "policy",
-    "deterministic", "calibration", "judge", "accelerator", "reference",
-    "solution", "enablement", "partner-ready",
+    "retrieval", "context", "vector", "graphrag", "grounding", "grounded",
+    "knowledge", "graph", "search", "evaluation", "observability", "telemetry",
+    "reliability", "llmops", "mlops", "microservices", "distributed", "cloud",
+    "lakehouse", "streaming", "kubernetes", "pipeline", "platform",
+    "architecture", "commercialization", "productization", "alliance",
+    "co-sell", "lineage", "rbac", "devsecops", "policy", "deterministic",
+    "calibration", "judge", "accelerator", "reference", "solution",
+    "enablement", "partner-ready", "stochastic", "actuarial", "derivatives",
+    "hedging", "modeling", "analytics", "security", "compliance", "controls",
+    "aws", "compute", "hpc", "solvency", "reserving", "credit", "risk",
 })
 
 

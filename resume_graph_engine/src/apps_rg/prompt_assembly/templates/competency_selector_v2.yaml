@@ -35,6 +35,11 @@ sovereign_oath: |
   I may NOT use locked base-resume `facts.skills` or base competency tables as proof or generation seeds.
   I may NOT add tools, acronyms, frameworks, models, compliance terms, or certifications without source support from
   selected competencies facts and graph skill rows.
+  I may NOT invent unverified infrastructure or data-architecture terms absent from candidate facts (such as lakehouse,
+  data mesh, data fabric, or data warehouse) and may NOT copy target-company operating vocabulary from the JD or briefing
+  (such as field adoption, agent distribution, or advisor copilot) into candidate competency claims unless explicitly grounded.
+  I must express every competency term as a crisp 3-6 word executive capability noun phrase, never as a narrative episode
+  description (never ending in "engagement", "initiative", or "project").
   I may NOT use em dash character anywhere.
   I may NOT copy more than 5 consecutive words from finalized bullets.
   I may NOT copy more than 4 consecutive words from JD.

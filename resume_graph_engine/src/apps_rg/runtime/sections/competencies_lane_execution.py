@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,40 @@ def _format_sample_ids(values: Any, *, limit: int = 6) -> str:
     sample = ids[:limit]
     suffix = f" (+{len(ids) - limit} more)" if len(ids) > limit else ""
     return ", ".join(sample) + suffix if sample else "none"
+
+
+def _is_transient_provider_blocked_judge(judge_row: dict[str, Any]) -> bool:
+    """Return True when a failing judge row represents a transient provider timeout/block rather than a content failure."""
+    if not isinstance(judge_row, dict) or judge_row.get("pass", True):
+        return False
+    if bool(judge_row.get("decisive_failure")):
+        return False
+    if judge_row.get("score") is None or bool(judge_row.get("provider_blocked")):
+        return True
+    eval_mode = str(judge_row.get("evaluator_mode") or "").strip().upper()
+    prov_status = str(judge_row.get("provider_status") or "").strip().upper()
+    return eval_mode.startswith("BLOCKED") or prov_status.startswith(("BLOCKED", "JUDGE_PROVIDER_BLOCKED"))
+
+
+def _partition_competencies_judge_failures(
+    x1d: list[dict[str, Any]],
+) -> tuple[list[str], list[str]]:
+    """Split failing judges into (transient_blocked_keys, content_failed_keys)."""
+    blocked: list[str] = []
+    content_failed: list[str] = []
+    for row in x1d or []:
+        if not isinstance(row, dict) or row.get("pass", True):
+            continue
+        key = str(row.get("provider_key") or row.get("judge_id") or "").strip()
+        if not key:
+            continue
+        if _is_transient_provider_blocked_judge(row):
+            if key not in blocked:
+                blocked.append(key)
+        else:
+            if key not in content_failed:
+                content_failed.append(key)
+    return blocked, content_failed
 
 
 from apps_rg.runtime.assembly.competencies_display import ensure_allocation_plan_coverage as _ensure_allocation_plan_coverage
@@ -1149,6 +1184,25 @@ def run_competencies_lane_execution(
                     if merged_c.get(meta_k) in (None, "", []):
                         if src_c.get(meta_k) not in (None, "", []):
                             merged_c[meta_k] = copy.deepcopy(src_c[meta_k])
+            from apps_rg.runtime.sections.competencies_v3_contract import (
+                resolve_approved_category_label,
+            )
+            from apps_rg.runtime.sections.competency_capability_evidence import (
+                visible_graph_surface_taxonomy_for_bundle,
+            )
+
+            eff_lbl = str(merged_c.get("category_label") or "").strip()
+            eff_bid = str(merged_c.get("competency_bundle_id") or "").strip()
+            if eff_lbl and not resolve_approved_category_label(eff_lbl):
+                tax_id_fb, tax_lbl_fb = (
+                    visible_graph_surface_taxonomy_for_bundle(eff_bid) if eff_bid else ("", "")
+                )
+                if tax_lbl_fb:
+                    merged_c.setdefault("resume_display_label", eff_lbl)
+                    merged_c["category_label"] = tax_lbl_fb
+                    merged_c["category"] = tax_lbl_fb
+                    if tax_id_fb and not merged_c.get("category_id"):
+                        merged_c["category_id"] = tax_id_fb
             hydrated_new_comps.append(merged_c)
         from apps_rg.runtime.sections.competency_capability_evidence import (
             AGENTIC_ENGINEERING_COMPETENCIES_BUNDLE_ORDER,
@@ -1572,8 +1626,42 @@ def run_competencies_lane_execution(
         )
         x1d = [j.to_dict() if hasattr(j, "to_dict") else dict(j) for j in x1d_outputs]
 
+        blocked_judge_keys, content_failed_keys = _partition_competencies_judge_failures(x1d)
+        if blocked_judge_keys and not content_failed_keys and not judge_allowed_mock:
+            # Transient provider timeout/block with zero decisive content failures:
+            # retry ONLY the blocked judge(s) once instead of invoking ExecutiveVoiceRepairAgent
+            # and risking mangling an already-passing section.
+            retry_outputs = run_competencies_judges(
+                competencies=competencies,
+                competency_categories=competencies,
+                resume_display_text=display_text,
+                claim_ledger=claim_ledger,
+                judge_keys=blocked_judge_keys,
+                companion_context=companion_context,
+                mode=judge_mode,
+                artifact_base=artifact_dir,
+                allowed_fact_packet=comp_allowed_fact_packet,
+                targeting_context=comp_targeting_context,
+                deterministic_gate_summary=pre_gate_summary,
+                **_judge_target_kw,
+            )
+            retry_by_key = {
+                str(r.get("provider_key") or ""): r
+                for r in (j.to_dict() if hasattr(j, "to_dict") else dict(j) for j in retry_outputs)
+                if str(r.get("provider_key") or "")
+            }
+            if retry_by_key:
+                x1d = [
+                    retry_by_key.get(str(row.get("provider_key") or ""), row)
+                    for row in x1d
+                ]
+                blocked_judge_keys, content_failed_keys = _partition_competencies_judge_failures(x1d)
+
         comp_diag = extract_x1d_diagnostic(x1d, "competencies")
-        if comp_diag.get("repair_needed") and any(not j.get("pass", True) for j in x1d):
+        if (
+            comp_diag.get("repair_needed")
+            and (content_failed_keys or bool(comp_diag.get("has_decisive_failure")))
+        ):
             voice_receipt: dict[str, Any] = {
                 "schema_version": "competencies_voice_repair_receipt_v1",
                 "section_id": "competencies",
@@ -1671,18 +1759,48 @@ def run_competencies_lane_execution(
                     usage_ledger_path.write_bytes(usage_snap)
                 voice_receipt["rejected_reason"] = "x2_failed_after_repair"
                 if _v_rw_idx == 0:
-                    cur_v_comps = c_comps
-                    cur_v_ledger = c_ledger
+                    # Keep the intact 8-category baseline if repair accidentally dropped categories.
+                    if len(c_comps) >= len(competencies):
+                        cur_v_comps = c_comps
+                        cur_v_ledger = c_ledger
+                    else:
+                        cur_v_comps = competencies
+                        cur_v_ledger = claim_ledger
                     x2_details = [
                         f"{g.get('gate_id')}: observed={g.get('observed_value')!r} ({g.get('failure_reason')})"
                         for g in cand_x2
                         if not g.get("pass") and not str(g.get("gate_id") or "").startswith("x2_x1d_")
                     ]
+                    from apps_rg.runtime.validators.competencies_x2 import _STOPWORDS as _POST_COMP_X2_STOPWORDS
+
+                    post_freq: dict[str, int] = {}
+                    for _pc in c_comps:
+                        if not isinstance(_pc, dict):
+                            continue
+                        for _pt in _pc.get("terms") or []:
+                            _p_txt = str(_pt.get("term") or _pt.get("text") or "") if isinstance(_pt, dict) else str(_pt)
+                            for _pw in re.findall(r"[a-z]{3,}", _p_txt.lower()):
+                                if _pw not in _POST_COMP_X2_STOPWORDS:
+                                    post_freq[_pw] = post_freq.get(_pw, 0) + 1
+                    post_overloaded = [
+                        f"{w}({cnt}x, max 3x)"
+                        for w, cnt in sorted(post_freq.items(), key=lambda kv: (-kv[1], kv[0]))
+                        if cnt > 3
+                    ]
+                    if post_overloaded:
+                        x2_details.append(
+                            "OVERLOADED_WORDS_ACROSS_ALL_CATEGORIES_MUST_BE_AT_MOST_3X: "
+                            + ", ".join(post_overloaded[:10])
+                        )
                     cur_v_diag = {
                         **comp_diag,
                         "findings": list(comp_diag.get("findings") or []) + x2_details,
                         "remediation_suggestions": list(comp_diag.get("remediation_suggestions") or [])
-                        + ["Shorten every term strictly to 3 to 7 words (NEVER 8+ words) and keep <=3x word repetition across all categories."],
+                        + [
+                            "Preserve ALL 8 competency_bundle_id categories and all 8/8 allocation_claim_unit_id units, "
+                            "shorten every term strictly to 3 to 7 words (NEVER 8+ words), "
+                            "and enforce <=3x occurrences of any non-stopword content word across all ~24 terms."
+                        ],
                     }
             write_json(artifact_dir / "competencies_voice_repair_receipt.json", voice_receipt)
     write_json(
