@@ -33,6 +33,9 @@ slot_bodies:
     VERIFIED_SKILL_INVENTORY_PROJECTION (augmented_skills_graph): grouping and label ideas only, not proof;
     each emitted term still needs competencies SRFS allowlist bul_* ids and graph-backed skill rows when skill_ids are used.
     No em dash (U+2014); no inline [source:] / [fact:] tags; no unsupported JD-only terms.
+    Never invent unverified infrastructure/data-architecture terms absent from C0 facts (e.g. lakehouse, data mesh, data fabric, warehouse)
+    and never leak target-company briefing operating vocabulary (e.g. field adoption, agent distribution, advisor copilot) into candidate claims.
+    Every term must be a crisp 3-6 word executive capability noun phrase, never a narrative episode description ("... engagement").
     </task_contract>
       </system_authority>
     </instruction_hierarchy>

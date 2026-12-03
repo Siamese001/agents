@@ -332,9 +332,9 @@ VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES: dict[str, tuple[str, ...]] = {
         "sandboxed decision workflows with audit trails",
     ),
     "ccb_retrieval_context_engineering": (
-        "Graph-grounded enterprise knowledge retrieval systems",
-        "Hybrid semantic and lexical search architecture",
-        "Evidence-grounded context assembly for AI workflows",
+        "Enterprise knowledge graph and AI grounding",
+        "Context-aware enterprise search platform architecture",
+        "Evidence-grounded AI decision support workflows",
     ),
     "ccb_platform_productization": (
         "Reusable enterprise AI solution accelerators",
@@ -349,7 +349,7 @@ VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES: dict[str, tuple[str, ...]] = {
     "ccb_distributed_systems_engineering": (
         "regulated cloud-native data architecture reference patterns",
         "event-driven microservices architecture for distributed ecosystems",
-        "enterprise lakehouse platform modernization for decision intelligence",
+        "cloud-native data platform modernization for decision intelligence",
     ),
     "ccb_engineering_leadership": (
         "Enterprise AI platform engineering and delivery leadership",

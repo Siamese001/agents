@@ -178,9 +178,9 @@
       "commercial_or_operating_scope_signal": "grounded_generation_quality",
       "target_relevance_rationale": "Dense/sparse/exact retrieval design and graph-aware grounding are core to context engineering for agentic platforms.",
       "vocabulary_anchors": [
-        "Graph-grounded enterprise knowledge retrieval systems",
-        "Hybrid semantic and lexical search architecture",
-        "Evidence-grounded context assembly for AI workflows"
+        "Enterprise knowledge graph and AI grounding",
+        "Context-aware enterprise search platform architecture",
+        "Evidence-grounded AI decision support workflows"
       ]
     },
     {
@@ -278,7 +278,7 @@
       "vocabulary_anchors": [
         "cloud-native AI data reference architectures",
         "microservices integration for regulated ecosystems",
-        "lakehouse modernization for decision intelligence"
+        "cloud-native data architecture and distributed modernization"
       ]
     },
     {
