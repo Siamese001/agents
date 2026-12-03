@@ -450,12 +450,16 @@ def build_rg_output_from_modular_sections(
         receipt["failure"] = f"insurtech_bullets_invalid:{inerr}"
         return RgOutputBuildResult(None, False, receipt["failure"], False, receipt["failure"], receipt)
 
-    ey_lane_bullets, eyerr = _lane_bullets_to_rg(
-        list(ey_b.get("bullets") or []),
-        max_bullets=5,
-        min_bullets=FINAL_BULLET_COUNT.get("ey_bullets", 0),
-        export_warnings=export_warnings,
-    )
+    ey_raw_bullets = ey_b.get("bullets")
+    if ey_raw_bullets is None or (isinstance(ey_raw_bullets, list) and len(ey_raw_bullets) == 0):
+        ey_lane_bullets, eyerr = [], ""
+    else:
+        ey_lane_bullets, eyerr = _lane_bullets_to_rg(
+            ey_raw_bullets,
+            max_bullets=5,
+            min_bullets=FINAL_BULLET_COUNT.get("ey_bullets", 0),
+            export_warnings=export_warnings,
+        )
     if ey_lane_bullets is None:
         receipt["failure"] = f"ey_bullets_invalid:{eyerr}"
         return RgOutputBuildResult(None, False, receipt["failure"], False, receipt["failure"], receipt)

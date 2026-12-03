@@ -4120,6 +4120,252 @@ def test_wave18_slalom_bullets_gerund_rhythm_x2_and_prompt_parity() -> None:
     assert good_gates["x2_slalom_bullets_bullet_gerund_rhythm_ceiling"]["pass"] is True
 
 
+# ---------------------------------------------------------------------------
+# Wave 19: Optional EY Bullets DOCX Materialization Builder Validation
+# ---------------------------------------------------------------------------
+
+
+def test_wave19_optional_ey_bullets_builder_validation_and_nonempty_enforcement(
+    tmp_path: Path,
+) -> None:
+    """Wave 19 regression: optional/empty ey_bullets succeeds while non-empty still validates bounds."""
+    from types import SimpleNamespace
+
+    from apps_rg.l2_recipe.modular_rg_output_builder import build_rg_output_from_modular_sections
+    from apps_rg.runtime.locked_copy.locked_copy_manifest import find_repo_root
+
+    repo = find_repo_root()
+    base_path = repo / "src" / "apps_rg" / "resume" / "base" / "amit_ayer_base_resume_v1.json"
+    base = json.loads(base_path.read_text(encoding="utf-8"))
+
+    bullet = (
+        "Delivered measurable platform outcomes including reliability, cost reductions, "
+        "and revenue-facing modernization aligned to enterprise controls."
+    )
+    eleven_lanes: dict[str, dict[str, Any]] = {
+        "headline": {
+            "runtime_generation_status": "REAL_LLM",
+            "headline_line": "VP, Head of Artificial Intelligence | Governed Agentic AI & Regulated Cloud Scale",
+        },
+        "executive_summary": {
+            "runtime_generation_status": "REAL_LLM",
+            "resume_display_text": (
+                "Executive leader delivering agentic AI platforms, retrieval systems, and "
+                "governed runtime controls for regulated enterprises with measurable outcomes."
+            ),
+        },
+        "slalom_narrative": {
+            "runtime_generation_status": "REAL_LLM",
+            "narrative_sentence": (
+                "At Slalom, scaled next-generation agentic AI practices and multi-agent orchestration "
+                "platforms across enterprise client delivery with governed runtime controls."
+            ),
+        },
+        "unify_narrative": {
+            "runtime_generation_status": "REAL_LLM",
+            "narrative_sentence": (
+                "At Unify, scaled governed agentic platforms with deterministic routing and "
+                "enterprise retrieval upgrades across regulated workflows."
+            ),
+        },
+        "ibm_narrative": {
+            "runtime_generation_status": "REAL_LLM",
+            "narrative_sentence": (
+                "At IBM, delivered cloud-native AI and analytics platforms with strong uptime "
+                "and modernization outcomes across financial services clients."
+            ),
+        },
+        "insurtech_narrative": {
+            "runtime_generation_status": "REAL_LLM",
+            "narrative_sentence": (
+                "At InsurTech Cloud Solutions, modernized regulated insurance platforms with "
+                "cloud controls, analytics enablement, and high-availability operations."
+            ),
+        },
+        "slalom_bullets": {
+            "runtime_generation_status": "REAL_LLM",
+            "bullets": [
+                {"text": bullet, "source_fact_id": f"bul_slalom_00{i}", "has_metric": True}
+                for i in range(1, 5)
+            ],
+        },
+        "unify_bullets": {
+            "runtime_generation_status": "REAL_LLM",
+            "bullets": [
+                {"text": bullet, "source_fact_id": f"bul_u{i}", "has_metric": True}
+                for i in range(1, 4)
+            ],
+        },
+        "ibm_bullets": {
+            "runtime_generation_status": "REAL_LLM",
+            "bullets": [
+                {"text": bullet, "source_fact_id": f"bul_i{i}", "has_metric": True}
+                for i in range(1, 4)
+            ],
+        },
+        "insurtech_bullets": {
+            "runtime_generation_status": "REAL_LLM",
+            "bullets": [
+                {"text": bullet, "source_fact_id": f"bul_it{i}", "has_metric": True}
+                for i in range(1, 3)
+            ],
+        },
+        "competencies": {
+            "runtime_generation_status": "REAL_LLM",
+            "competencies": [
+                {
+                    "category_label": "Platforms",
+                    "terms": [
+                        {"text": "Agentic orchestration"},
+                        {"text": "Retrieval and GraphRAG"},
+                        {"text": "Policy gating"},
+                    ],
+                }
+            ],
+        },
+    }
+    pkg = SimpleNamespace(
+        target_company="New York Life Insurance Company",
+        target_role="VP, Head of Artificial Intelligence",
+    )
+
+    # 1) 11-lane resume with ey_bullets and ey_narrative omitted succeeds cleanly
+    art1 = tmp_path / "run_omitted"
+    mod1 = art1 / "modular_r4"
+    mod1.mkdir(parents=True)
+    res_omitted = build_rg_output_from_modular_sections(
+        lane_l2_by_id=eleven_lanes,
+        base_resume=base,
+        input_package=pkg,
+        modular_root=mod1,
+        artifact_dir=art1,
+        run_id="wave19_omitted",
+        reject_mocked_lanes=True,
+    )
+    assert res_omitted.ok is True, res_omitted.failure_reason
+    assert res_omitted.schema_valid is True, res_omitted.schema_error
+    assert res_omitted.rg_output is not None
+    assert not any(
+        e.get("company") == "Ernst & Young"
+        for e in res_omitted.rg_output["sections"]["experience"]
+    )
+
+    # 2) Present-but-empty ey_bullets succeeds cleanly
+    art2 = tmp_path / "run_empty"
+    mod2 = art2 / "modular_r4"
+    mod2.mkdir(parents=True)
+    lanes_empty = {
+        **eleven_lanes,
+        "ey_bullets": {"runtime_generation_status": "REAL_LLM", "bullets": []},
+        "ey_narrative": {"runtime_generation_status": "REAL_LLM", "narrative_sentence": ""},
+    }
+    res_empty = build_rg_output_from_modular_sections(
+        lane_l2_by_id=lanes_empty,
+        base_resume=base,
+        input_package=pkg,
+        modular_root=mod2,
+        artifact_dir=art2,
+        run_id="wave19_empty",
+        reject_mocked_lanes=True,
+    )
+    assert res_empty.ok is True, res_empty.failure_reason
+    assert res_empty.schema_valid is True
+
+    # 3) Non-empty ey_bullets with < min_bullets (1 < 2) STILL fails closed
+    art3 = tmp_path / "run_under"
+    mod3 = art3 / "modular_r4"
+    mod3.mkdir(parents=True)
+    lanes_under = {
+        **eleven_lanes,
+        "ey_bullets": {
+            "runtime_generation_status": "REAL_LLM",
+            "bullets": [{"text": bullet, "source_fact_id": "bul_ey1", "has_metric": True}],
+        },
+    }
+    res_under = build_rg_output_from_modular_sections(
+        lane_l2_by_id=lanes_under,
+        base_resume=base,
+        input_package=pkg,
+        modular_root=mod3,
+        artifact_dir=art3,
+        run_id="wave19_under",
+        reject_mocked_lanes=True,
+    )
+    assert res_under.ok is False
+    assert res_under.failure_reason == "ey_bullets_invalid:insufficient_lane_bullets"
+
+    # 4) Non-list ey_bullets payload STILL fails closed
+    art4 = tmp_path / "run_nonlist"
+    mod4 = art4 / "modular_r4"
+    mod4.mkdir(parents=True)
+    lanes_nonlist = {
+        **eleven_lanes,
+        "ey_bullets": {"runtime_generation_status": "REAL_LLM", "bullets": "invalid"},
+    }
+    res_nonlist = build_rg_output_from_modular_sections(
+        lane_l2_by_id=lanes_nonlist,
+        base_resume=base,
+        input_package=pkg,
+        modular_root=mod4,
+        artifact_dir=art4,
+        run_id="wave19_nonlist",
+        reject_mocked_lanes=True,
+    )
+    assert res_nonlist.ok is False
+    assert res_nonlist.failure_reason == "ey_bullets_invalid:lane_bullets_not_list"
+
+    # 5) Valid non-empty ey_bullets (>= 2 bullets) succeeds and populates exp_ey_001 when present
+    art5 = tmp_path / "run_valid_ey"
+    mod5 = art5 / "modular_r4"
+    mod5.mkdir(parents=True)
+    base_with_ey = json.loads(json.dumps(base))
+    base_with_ey["facts"]["employment"].append(
+        {
+            "fact_id": "exp_ey_001",
+            "employer": "Ernst & Young",
+            "title": "Principal",
+            "location": "New York, NY",
+            "start_date": "2009-01",
+            "end_date": "2014-06",
+            "is_current": False,
+        }
+    )
+    lanes_valid_ey = {
+        **eleven_lanes,
+        "ey_bullets": {
+            "runtime_generation_status": "REAL_LLM",
+            "bullets": [
+                {"text": bullet, "source_fact_id": "bul_ey1", "has_metric": True},
+                {"text": bullet, "source_fact_id": "bul_ey2", "has_metric": True},
+            ],
+        },
+        "ey_narrative": {
+            "runtime_generation_status": "REAL_LLM",
+            "narrative_sentence": (
+                "At Ernst & Young, advised senior stakeholders on data, analytics, and "
+                "technology modernization programs for regulated enterprise clients."
+            ),
+        },
+    }
+    res_valid = build_rg_output_from_modular_sections(
+        lane_l2_by_id=lanes_valid_ey,
+        base_resume=base_with_ey,
+        input_package=pkg,
+        modular_root=mod5,
+        artifact_dir=art5,
+        run_id="wave19_valid_ey",
+        reject_mocked_lanes=True,
+    )
+    assert res_valid.ok is True, res_valid.failure_reason
+    assert res_valid.schema_valid is True
+    assert res_valid.rg_output is not None
+    assert any(
+        e.get("company") == "Ernst & Young" and len(e.get("bullets") or []) == 2
+        for e in res_valid.rg_output["sections"]["experience"]
+    )
+
+
+
 
 
 
