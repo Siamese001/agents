@@ -59,9 +59,11 @@ def _sanitize_categories_for_judge_packet(
 ) -> list[dict[str, Any]]:
     """Strip held internal C03 / unallowed skill IDs and align visible category_label for GRADE_ONLY judges."""
     from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        _ACTUARIAL_QUANT_DISPLAY_LABEL,
         _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL,
         _PARTNER_TARGET_PROFILES,
         _SEMANTIC_BUNDLE_DISPLAY_LABELS,
+        is_actuarial_quant_risk_term,
     )
     from apps_rg.runtime.sections.competency_capability_evidence import (
         is_held_internal_competency_skill_id,
@@ -96,9 +98,13 @@ def _sanitize_categories_for_judge_packet(
             continue
         cat = copy.deepcopy(raw_cat)
         bid = str(cat.get("competency_bundle_id") or "").strip()
+        terms = [t for t in (cat.get("terms") or []) if isinstance(t, dict)]
+        quant_count = sum(1 for t in terms if is_actuarial_quant_risk_term(t))
         if bid == "ccb_partner_applied_ai_architecture" and is_non_partner_profile:
             cat["resume_display_label"] = _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
-        elif bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS:
+        elif terms and (quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms))):
+            cat["resume_display_label"] = _ACTUARIAL_QUANT_DISPLAY_LABEL
+        elif bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS and eff_profile not in _PARTNER_TARGET_PROFILES:
             cat["resume_display_label"] = _SEMANTIC_BUNDLE_DISPLAY_LABELS[bid]
         display_lbl = str(cat.get("resume_display_label") or "").strip()
         cat_lbl = str(cat.get("category_label") or "").strip()

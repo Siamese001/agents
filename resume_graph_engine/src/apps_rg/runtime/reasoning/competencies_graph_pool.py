@@ -265,8 +265,9 @@ def _partner_safe_fallback_fact_ids(
         if fid not in forbidden_partner_fids and not is_forbidden_partner_root_id(fid)
     ]
     prefix_priority = (
-        "fact_partnerships_gtm_",
+        "fact_engineering_platform_006",
         "fact_solutions_",
+        "fact_partnerships_gtm_",
         "reb_unify_",
         "bul_unify_",
         "exp_unify_",
@@ -450,7 +451,11 @@ def build_competencies_targeting_context(
         display_label = (
             _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
             if non_partner_arch
-            else _SEMANTIC_BUNDLE_DISPLAY_LABELS.get(bundle_id, cat_label)
+            else (
+                _SEMANTIC_BUNDLE_DISPLAY_LABELS.get(bundle_id, cat_label)
+                if target_profile not in _PARTNER_TARGET_PROFILES
+                else cat_label
+            )
         )
         governed_required_candidates.append(
             {
@@ -1084,8 +1089,6 @@ _ACTUARIAL_QUANT_DOMAIN_TOKENS: tuple[str, ...] = (
     "liabilities",
     "reserving",
     "embedded option",
-    "credit adjudication",
-    "default risk",
 )
 _ACTUARIAL_QUANT_DOMAIN_RE = re.compile(
     r"(?<![a-z])(?:" + "|".join(re.escape(tok) for tok in _ACTUARIAL_QUANT_DOMAIN_TOKENS) + r")"
@@ -1115,36 +1118,65 @@ _ENTERPRISE_RISK_BCBS_TOKENS: tuple[str, ...] = (
     "skill_risk_model_risk",
 )
 _ACTUARIAL_QUANT_DISPLAY_LABEL: Final[str] = "Actuarial, Quantitative & Risk Analytics"
-_NON_PARTNER_APPLIED_AI_DISPLAY_LABEL: Final[str] = "Applied AI Reference Architecture & Enablement"
-_RETRIEVAL_GROUNDING_DISPLAY_LABEL: Final[str] = "Enterprise Knowledge & AI Grounding"
-_DISTRIBUTED_CLOUD_DISPLAY_LABEL: Final[str] = "Cloud Architecture & Regulated Infrastructure"
+_AGENTIC_PLATFORMS_DISPLAY_LABEL: Final[str] = "Governed Agentic AI Platform Architecture"
+_RUNTIME_GOVERNANCE_DISPLAY_LABEL: Final[str] = "AI Governance, Model Risk & Compliance"
+_LLMOPS_RELIABILITY_DISPLAY_LABEL: Final[str] = "MLOps, Evaluation & Production Reliability"
+_RETRIEVAL_GROUNDING_DISPLAY_LABEL: Final[str] = "Enterprise ML, Data Science & Knowledge Systems"
+_NON_PARTNER_APPLIED_AI_DISPLAY_LABEL: Final[str] = "Commercial AI Delivery & P&L Impact"
+_DISTRIBUTED_CLOUD_DISPLAY_LABEL: Final[str] = "Distributed Cloud & High-Performance Compute"
+_ENGINEERING_LEADERSHIP_DISPLAY_LABEL: Final[str] = "Executive AI & Engineering Leadership"
 _SEMANTIC_BUNDLE_DISPLAY_LABELS: Final[dict[str, str]] = {
+    "ccb_agentic_platforms": _AGENTIC_PLATFORMS_DISPLAY_LABEL,
+    "ccb_runtime_governance": _RUNTIME_GOVERNANCE_DISPLAY_LABEL,
+    "ccb_llmops_reliability": _LLMOPS_RELIABILITY_DISPLAY_LABEL,
     "ccb_retrieval_context_engineering": _RETRIEVAL_GROUNDING_DISPLAY_LABEL,
     "ccb_distributed_systems_engineering": _DISTRIBUTED_CLOUD_DISPLAY_LABEL,
+    "ccb_engineering_leadership": _ENGINEERING_LEADERSHIP_DISPLAY_LABEL,
+}
+_NON_PARTNER_EXECUTIVE_DISPLAY_LABELS: Final[dict[str, str]] = {
+    **_SEMANTIC_BUNDLE_DISPLAY_LABELS,
+    "ccb_partner_applied_ai_architecture": _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL,
 }
 _PARTNER_TARGET_PROFILES: frozenset[str] = frozenset({"ai_partnerships_gtm"})
+_FORBIDDEN_COMPETENCY_INTERNAL_JARGON_PHRASES: Final[tuple[str, ...]] = (
+    "llm judge rubric",
+    "relationship grounding for knowledge synthesis",
+    "blueprint accelerators",
+    "reference blueprints",
+    "search indexing",
+    "runtime control gates",
+    "exit enforcement",
+)
 _BUNDLE_REPLENISH_TERMS: dict[str, tuple[str, ...]] = {
     "ccb_retrieval_context_engineering": (
+        "Predictive ML and credit risk adjudication",
         "Enterprise knowledge graph and AI grounding",
-        "Context-aware enterprise knowledge architecture",
-        "Evidence-grounded AI decision workflows",
+        "Evidence-grounded AI decision support workflows",
     ),
     "ccb_llmops_reliability": (
-        "Production AI quality controls and reliability telemetry",
-        "Automated evaluation and production reliability standards",
-        "Confidence-calibrated human oversight for regulated workflows",
+        "Automated AI evaluation and quality assurance",
+        "Production MLOps observability and reliability controls",
+        "Confidence-calibrated human oversight for AI workflows",
     ),
     "ccb_engineering_leadership": (
-        "Enterprise AI platform engineering and delivery leadership",
-        "Cross-functional technology transformation across regulated lines",
-        "Executive operating models and engineering scale-out",
+        "Scaling ML and AI engineering organizations",
+        "C-suite AI strategy and stakeholder alignment",
+        "Cross-functional enterprise technology modernization leadership",
     ),
     "ccb_partner_applied_ai_architecture": (
-        "Reusable enterprise AI solution accelerators",
-        "Production AI reference architectures across business lines",
-        "Scalable AI platform enablement and adoption",
+        "Enterprise AI commercialization and margin expansion",
+        "Value-modeled AI product lifecycle and ROI",
+        "Enterprise AI portfolio adoption and delivery scale",
     ),
 }
+
+
+def has_forbidden_competency_jargon(text: str) -> bool:
+    """Return True if a competency term contains opaque internal pipeline or blueprint jargon."""
+    low = " ".join(str(text or "").strip().lower().split())
+    if not low:
+        return False
+    return any(phrase in low for phrase in _FORBIDDEN_COMPETENCY_INTERNAL_JARGON_PHRASES)
 
 
 def is_actuarial_quant_risk_term(
@@ -1219,7 +1251,7 @@ def align_competency_category_display_labels(
                 if quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms)):
                     cat["resume_display_label"] = _ACTUARIAL_QUANT_DISPLAY_LABEL
                     continue
-            if bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS:
+            if bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS and eff_profile not in _PARTNER_TARGET_PROFILES:
                 cat["resume_display_label"] = _SEMANTIC_BUNDLE_DISPLAY_LABELS[bid]
     return parsed
 
@@ -1294,18 +1326,38 @@ def preserve_allocated_competency_terms_in_merged(
     def _pick_replenish_fact_ids(bundle_id: str, cat: dict[str, Any]) -> list[str]:
         if bundle_id == "ccb_llmops_reliability":
             preferred = [
-                "skill_llm_judge_packet_design",
+                "fact_engineering_platform_003",
+                "fact_engineering_platform_004",
+                "reb_slalom_governed_runtime_scaling",
+                "fact_slalom_010",
                 "skill_confidence_based_escalation",
+                "reb_unify_regulated_enterprise_ai_governance",
+                "fact_governance_005",
+            ]
+        elif bundle_id == "ccb_retrieval_context_engineering":
+            preferred = [
+                "skill_credit_adjudication_default_risk",
+                "fact_slalom_009",
+                "fact_solutions_002",
+                "skill_graph_aware_relationship_grounding",
+                "reb_unify_regulated_enterprise_ai_governance",
+            ]
+        elif bundle_id == "ccb_partner_applied_ai_architecture":
+            preferred = [
+                "fact_engineering_platform_006",
+                "fact_solutions_001",
+                "fact_solutions_002",
                 "reb_unify_regulated_enterprise_ai_governance",
                 "fact_governance_005",
             ]
         elif bundle_id == "ccb_engineering_leadership":
             preferred = [
                 "fact_exec_001",
+                "fact_engineering_platform_006",
+                "fact_consulting_001",
                 "reb_unify_regulated_enterprise_ai_governance",
                 "fact_governance_005",
                 "reb_ey_erm_risk_governance",
-                "fact_consulting_001",
             ]
         else:
             preferred = [
@@ -1337,6 +1389,33 @@ def preserve_allocated_competency_terms_in_merged(
             if isinstance(t, dict)
         }
         fact_ids = _pick_replenish_fact_ids(bid, cat)
+
+        def _pick_phrase_fact(phrase_text: str) -> list[str]:
+            plow = phrase_text.lower()
+            if "credit" in plow:
+                cand_prefs = ("skill_credit_adjudication_default_risk", "fact_solutions_002")
+            elif any(tok in plow for tok in ("knowledge", "grounding", "grounded")):
+                cand_prefs = ("fact_slalom_009", "skill_graph_aware_relationship_grounding", "fact_solutions_002")
+            elif any(tok in plow for tok in ("commercialization", "margin", "p&l")):
+                cand_prefs = ("fact_engineering_platform_006", "fact_solutions_001")
+            elif any(tok in plow for tok in ("roi", "value-modeled")):
+                cand_prefs = ("fact_solutions_001", "fact_engineering_platform_006", "fact_solutions_002")
+            elif any(tok in plow for tok in ("evaluation", "mlops", "observability", "reliability")):
+                cand_prefs = ("fact_engineering_platform_003", "fact_engineering_platform_004", "reb_slalom_governed_runtime_scaling")
+            elif any(tok in plow for tok in ("confidence", "oversight")):
+                cand_prefs = ("fact_slalom_010", "skill_confidence_based_escalation", "reb_unify_regulated_enterprise_ai_governance")
+            elif any(tok in plow for tok in ("scaling ml", "engineering organizations")):
+                cand_prefs = ("fact_engineering_platform_006", "fact_exec_001")
+            elif "c-suite" in plow:
+                cand_prefs = ("fact_exec_001", "fact_consulting_001")
+            else:
+                cand_prefs = ()
+            for fid in cand_prefs:
+                if not allowed or fid in allowed:
+                    return [fid]
+            return list(fact_ids[:1])
+
+        used_fids: list[str] = []
         for phrase in candidates:
             if len(terms) >= min_terms:
                 break
@@ -1347,15 +1426,19 @@ def preserve_allocated_competency_terms_in_merged(
                 "term": phrase,
                 "support_class": "FACT_ONLY",
             }
-            if fact_ids:
-                new_term["source_fact_id"] = fact_ids[0]
-                new_term["source_fact_ids"] = list(fact_ids[:1])
+            phrase_fids = _pick_phrase_fact(phrase)
+            if phrase_fids:
+                new_term["source_fact_id"] = phrase_fids[0]
+                new_term["source_fact_ids"] = list(phrase_fids)
+                for fid in phrase_fids:
+                    if fid not in used_fids:
+                        used_fids.append(fid)
             terms.append(new_term)
             existing_low.add(phrase.lower())
         cat["terms"] = terms
-        if fact_ids:
+        if used_fids or fact_ids:
             cat_fids = [str(f).strip() for f in (cat.get("source_fact_ids") or []) if str(f).strip()]
-            for fid in fact_ids:
+            for fid in (used_fids or fact_ids):
                 if fid not in cat_fids:
                     cat_fids.append(fid)
             cat["source_fact_ids"] = cat_fids
@@ -1453,6 +1536,11 @@ def preserve_allocated_competency_terms_in_merged(
                     relocated_allocated[uid] = (preferred_dst, copy.deepcopy(term))
                 else:
                     relocated_unallocated.append((preferred_dst, copy.deepcopy(term)))
+                continue
+            if not uid and bid in _BUNDLE_REPLENISH_TERMS and has_forbidden_competency_jargon(
+                str(term.get("text") or term.get("term") or "")
+            ):
+                moved_terms.append(copy.deepcopy(term))
                 continue
             kept_terms.append(term)
         if moved_terms:
@@ -2051,6 +2139,7 @@ __all__ = [
     "competencies_regen_extra_path_count",
     "e2e_closeout_mode_active",
     "evaluate_competencies_selection_quality",
+    "has_forbidden_competency_jargon",
     "high_signal_competencies_selection_score",
     "is_actuarial_quant_risk_term",
     "is_competencies_pool_generation",

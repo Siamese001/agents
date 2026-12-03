@@ -269,9 +269,9 @@ AGENTIC_ENGINEERING_COMPETENCIES_BUNDLE_ORDER: tuple[str, ...] = (
     "ccb_devsecops_delivery_governance", "ccb_partnerships_ecosystem_execution", "ccb_insurance_domain_erm",
 )
 _NON_PARTNER_APPLIED_AI_TERMS: tuple[str, ...] = (
-    "Reusable enterprise AI solution accelerators",
-    "Production AI reference architectures across business lines",
-    "Scalable AI platform enablement and adoption",
+    "Enterprise AI commercialization and margin expansion",
+    "Value-modeled AI product lifecycle and ROI",
+    "Enterprise AI portfolio adoption and delivery scale",
 )
 HELD_INTERNAL_COMPETENCY_SKILL_IDS: frozenset[str] = frozenset(
     {
@@ -332,19 +332,19 @@ VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES: dict[str, tuple[str, ...]] = {
         "sandboxed decision workflows with audit trails",
     ),
     "ccb_retrieval_context_engineering": (
+        "Predictive ML and credit risk adjudication",
         "Enterprise knowledge graph and AI grounding",
-        "Context-aware enterprise knowledge platform architecture",
         "Evidence-grounded AI decision support workflows",
     ),
     "ccb_platform_productization": (
-        "Reusable enterprise AI solution accelerators",
-        "Production AI reference architectures across business lines",
-        "Scalable AI platform enablement and adoption",
+        "Enterprise AI commercialization and margin expansion",
+        "Value-modeled AI product lifecycle and ROI",
+        "Enterprise AI portfolio adoption and delivery scale",
     ),
     "ccb_llmops_reliability": (
-        "audit-ready agent reliability evidence for enterprise systems",
-        "model behavior evaluation and schema validation pipelines",
-        "fail-closed provider recovery for resilient agent workflows",
+        "Automated AI evaluation and quality assurance",
+        "Production MLOps observability and reliability controls",
+        "Confidence-calibrated human oversight for AI workflows",
     ),
     "ccb_distributed_systems_engineering": (
         "regulated cloud-native data architecture reference patterns",
@@ -1518,7 +1518,7 @@ def enrich_competencies_visible_graph_surface(
             display_label = str(rec.get("display_label_candidate") or before_label).strip()
             non_partner_arch = bid == "ccb_partner_applied_ai_architecture" and target_profile not in {"ai_partnerships_gtm", ""}
             if non_partner_arch:
-                display_label = "Applied AI Reference Architecture & Enablement"
+                display_label = "Commercial AI Delivery & P&L Impact"
             taxonomy_id, taxonomy_label = visible_graph_surface_taxonomy_for_bundle(bid, record=rec)
             if not taxonomy_id or not taxonomy_label:
                 taxonomy_id = str(cat.get("category_id") or bid)
