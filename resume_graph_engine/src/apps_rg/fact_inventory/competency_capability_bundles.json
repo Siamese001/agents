@@ -179,7 +179,7 @@
       "target_relevance_rationale": "Dense/sparse/exact retrieval design and graph-aware grounding are core to context engineering for agentic platforms.",
       "vocabulary_anchors": [
         "Enterprise knowledge graph and AI grounding",
-        "Context-aware enterprise search platform architecture",
+        "Context-aware enterprise knowledge platform architecture",
         "Evidence-grounded AI decision support workflows"
       ]
     },

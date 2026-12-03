@@ -61,6 +61,7 @@ def _sanitize_categories_for_judge_packet(
     from apps_rg.runtime.reasoning.competencies_graph_pool import (
         _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL,
         _PARTNER_TARGET_PROFILES,
+        _SEMANTIC_BUNDLE_DISPLAY_LABELS,
     )
     from apps_rg.runtime.sections.competency_capability_evidence import (
         is_held_internal_competency_skill_id,
@@ -97,12 +98,16 @@ def _sanitize_categories_for_judge_packet(
         bid = str(cat.get("competency_bundle_id") or "").strip()
         if bid == "ccb_partner_applied_ai_architecture" and is_non_partner_profile:
             cat["resume_display_label"] = _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
+        elif bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS:
+            cat["resume_display_label"] = _SEMANTIC_BUNDLE_DISPLAY_LABELS[bid]
         display_lbl = str(cat.get("resume_display_label") or "").strip()
         cat_lbl = str(cat.get("category_label") or "").strip()
         if display_lbl and display_lbl != cat_lbl:
             if cat_lbl:
                 cat.setdefault("taxonomy_category_label", cat_lbl)
             cat["category_label"] = display_lbl
+        if display_lbl and "category" in cat:
+            cat["category"] = display_lbl
         if isinstance(cat.get("graph_skill_node_ids"), list):
             cat["graph_skill_node_ids"] = [
                 str(s).strip() for s in cat["graph_skill_node_ids"] if _keep_skill_id(s)
@@ -160,10 +165,19 @@ def run_competencies_judges(
         for c in cats
         if isinstance(c, dict)
     ]
-    if raw_labels != san_labels:
+    prior_display = resume_display_text or str(cand_in.get("resume_display_text") or "")
+    if raw_labels != san_labels or (
+        cats
+        and any(
+            str(c.get("resume_display_label") or "").strip()
+            and f"{str(c.get('resume_display_label')).strip()}:" not in prior_display
+            for c in cats
+            if isinstance(c, dict)
+        )
+    ):
         display = _competencies_display_text(cats)
     else:
-        display = resume_display_text or str(cand_in.get("resume_display_text") or "") or _competencies_display_text(cats)
+        display = prior_display or _competencies_display_text(cats)
     cand = dict(cand_in)
     cand["competency_categories"] = cats
     cand["resume_display_text"] = display

@@ -36,6 +36,7 @@ slot_bodies:
     Never invent unverified infrastructure/data-architecture terms absent from C0 facts (e.g. lakehouse, data mesh, data fabric, warehouse)
     and never leak target-company briefing operating vocabulary (e.g. field adoption, agent distribution, advisor copilot) into candidate claims.
     Every term must be a crisp 3-6 word executive capability noun phrase, never a narrative episode description ("... engagement").
+    Never emit low-level "indexing", "search indexing", or "chunking" plumbing phrasing in retrieval/context competencies; frame them at executive enterprise knowledge grounding altitude.
     </task_contract>
       </system_authority>
     </instruction_hierarchy>

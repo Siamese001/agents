@@ -333,7 +333,7 @@ VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES: dict[str, tuple[str, ...]] = {
     ),
     "ccb_retrieval_context_engineering": (
         "Enterprise knowledge graph and AI grounding",
-        "Context-aware enterprise search platform architecture",
+        "Context-aware enterprise knowledge platform architecture",
         "Evidence-grounded AI decision support workflows",
     ),
     "ccb_platform_productization": (
