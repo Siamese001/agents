@@ -132,6 +132,12 @@ def _align_judge_term_citations(
                 )
         elif (
             bundle_id == "ccb_retrieval_context_engineering"
+            and any(tok in low for tok in ("credit", "default", "underwriting"))
+            and "skill_credit_adjudication_default_risk" in allowed_ids
+        ):
+            aligned = _pick("skill_credit_adjudication_default_risk")
+        elif (
+            bundle_id == "ccb_retrieval_context_engineering"
             and not any(tok in low for tok in ("credit", "default", "underwriting"))
             and bool(raw_fids)
             and all(f in (*_GENERIC_GOVERNANCE_FALLBACK_FIDS, "skill_credit_adjudication_default_risk") for f in raw_fids)
@@ -149,9 +155,16 @@ def _align_judge_term_citations(
         ):
             if any(tok in low for tok in ("human-in-the-loop", "hitl", "escalation")):
                 aligned = _pick("skill_hitl_escalation_architecture", "fact_slalom_010")
+            elif any(tok in low for tok in ("policy-governed", "policy-bound", "runtime", "execution", "bounded")):
+                aligned = _pick(
+                    "reb_unify_agentic_platform_architecture",
+                    "skill_policy_bound_runtime_design",
+                    "skill_bounded_agent_execution",
+                    "skill_governed_agentic_systems_architecture",
+                )
             elif any(
                 tok in low
-                for tok in ("orchestration", "routing", "control plane", "multi-agent", "autonomous", "sandboxed", "checkpoint", "platform")
+                for tok in ("orchestration", "routing", "control plane", "multi-agent", "autonomous", "sandboxed", "checkpoint", "platform", "agent")
             ):
                 aligned = _pick(
                     "reb_unify_agentic_platform_architecture",
@@ -260,6 +273,7 @@ def _sanitize_categories_for_judge_packet(
         _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL,
         _PARTNER_TARGET_PROFILES,
         _SEMANTIC_BUNDLE_DISPLAY_LABELS,
+        clean_competency_term_tautologies,
         is_actuarial_quant_risk_term,
     )
     from apps_rg.runtime.sections.competency_capability_evidence import (
@@ -318,9 +332,21 @@ def _sanitize_categories_for_judge_packet(
         for term in cat.get("terms") or []:
             if not isinstance(term, dict):
                 continue
+            raw_t = str(term.get("text") or term.get("term") or "").strip()
+            cleaned_t = clean_competency_term_tautologies(raw_t)
+            if cleaned_t and cleaned_t != raw_t:
+                term["text"] = cleaned_t
+                term["term"] = cleaned_t
             for sk_key in ("source_skill_ids", "graph_skill_node_ids"):
                 if isinstance(term.get(sk_key), list):
                     term[sk_key] = [str(s).strip() for s in term[sk_key] if _keep_skill_id(s)]
+        if "skills" in cat and isinstance(cat.get("terms"), list):
+            cat["skills"] = [
+                str(t.get("text") or t.get("term") or "").strip()
+                if isinstance(t, dict)
+                else clean_competency_term_tautologies(str(t or ""))
+                for t in cat["terms"]
+            ]
         _align_judge_term_citations(cat, bundle_id=bid, allowed_ids=allowed_ids)
         sanitized.append(cat)
     return sanitized

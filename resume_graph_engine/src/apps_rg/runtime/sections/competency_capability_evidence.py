@@ -1072,6 +1072,15 @@ def hydrate_competency_bundle_graph_evidence(
                 for fid in (raw_term.get("source_fact_ids") or [])
                 if (root := _source_fact_root_id(fid))
             ]
+            if "skill_credit_adjudication_default_risk" in term_ids and "skill_credit_adjudication_default_risk" in allowed:
+                raw_term["source_fact_ids"] = ["skill_credit_adjudication_default_risk"]
+                raw_term["source_fact_id"] = "skill_credit_adjudication_default_risk"
+                raw_term.pop("source_skill_ids", None)
+                raw_term.pop("graph_skill_node_ids", None)
+                raw_term["support_class"] = "FACT_ONLY"
+                if "skill_credit_adjudication_default_risk" not in (cat.get("source_fact_ids") or []):
+                    cat["source_fact_ids"] = [*list(cat.get("source_fact_ids") or []), "skill_credit_adjudication_default_risk"]
+                continue
             term_linked = [fid for fid in term_ids if fid in linked_facts]
             if not term_linked:
                 term_linked = [linked_facts[term_idx % len(linked_facts)]]

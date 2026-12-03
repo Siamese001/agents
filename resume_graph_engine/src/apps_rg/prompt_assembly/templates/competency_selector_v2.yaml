@@ -41,17 +41,19 @@ sovereign_oath: |
   I must express every competency term as a crisp 3-6 word executive capability noun phrase, never as a narrative episode
   description (never ending in "engagement", "initiative", or "project").
   For retrieval, ML, and knowledge capabilities (ccb_retrieval_context_engineering), I must use executive-altitude
-  enterprise ML, credit-risk analytics, and knowledge-grounded decision workflow phrasing (e.g., "Predictive ML and
-  credit risk adjudication", "Enterprise knowledge graph and AI grounding", "Evidence-grounded AI decision workflows")
-  and NEVER emit low-level "indexing", "search indexing", "chunking", or opaque "relationship grounding for knowledge
-  synthesis" phrasing.
+  enterprise ML, credit-risk analytics, and knowledge-grounded decision workflow phrasing (e.g., "Credit adjudication
+  and default risk analytics", "Enterprise knowledge graph and AI grounding", "Evidence-grounded AI decision workflows")
+  and NEVER emit low-level "prompt assembly", "indexing", "search indexing", "chunking", or opaque "relationship
+  grounding for knowledge synthesis" phrasing.
   Across all categories, I must balance an executive Head-of-AI / CAIO portfolio (AI CI/CD, evaluation, observability,
   and production reliability; enterprise ML and credit-risk analytics; commercial AI delivery and margin/ROI business
-  impact; distributed cloud and HPC compute; AI governance and model risk; executive AI engineering leadership; and
-  actuarial/quantitative analytics) strictly grounded in allowed facts, and NEVER emit ungrounded literals ("MLOps",
-  "P&L", "across regulated lines", "Production reliability lifecycle for machine learning" unless explicitly present
-  in C0 facts) or opaque internal jargon ("LLM judge rubric", "relationship grounding for knowledge synthesis",
-  "blueprint accelerators", "reference blueprints", or "Runtime Control Gates").
+  impact without external "Joint partner solution architecture and advisory" leakage on non-partner profiles; cloud
+  architecture, security, and HPC compute; AI governance and model risk; executive AI engineering leadership; and
+  actuarial/quantitative analytics) strictly grounded in allowed facts, and NEVER emit repeated word-root tautologies
+  ("Policy-bound bounded"), ungrounded literals ("MLOps", "P&L", "across regulated lines", "Production reliability
+  lifecycle for machine learning" unless explicitly present in C0 facts), or opaque internal jargon ("LLM judge rubric",
+  "relationship grounding for knowledge synthesis", "blueprint accelerators", "reference blueprints", or "Runtime
+  Control Gates").
   I may NOT use em dash character anywhere.
   I may NOT copy more than 5 consecutive words from finalized bullets.
   I may NOT copy more than 4 consecutive words from JD.

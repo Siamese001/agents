@@ -56,6 +56,7 @@ _INSURANCE_IT_STRATEGY_DISPLAY_LABEL_PRIORITY: dict[str, int] = {
     "Engineering Leadership & Operating Model": 5,
     "AWS Migration Execution & Leadership": 5,
     "Engineering & Delivery Leadership": 5,
+    "Cloud Architecture, Security & High-Performance Compute": 6,
     "Distributed Cloud & High-Performance Compute": 6,
     "Distributed Systems & Cloud Data Engineering": 6,
     "Data & Analytics Modernization": 6,
