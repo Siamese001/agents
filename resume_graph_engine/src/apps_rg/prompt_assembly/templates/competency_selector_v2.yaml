@@ -40,10 +40,16 @@ sovereign_oath: |
   (such as field adoption, agent distribution, or advisor copilot) into candidate competency claims unless explicitly grounded.
   I must express every competency term as a crisp 3-6 word executive capability noun phrase, never as a narrative episode
   description (never ending in "engagement", "initiative", or "project").
-  For retrieval and context capabilities (ccb_retrieval_context_engineering), I must use executive-altitude enterprise
-  knowledge grounding phrasing (e.g., "Enterprise knowledge graph and AI grounding", "Context-aware enterprise knowledge
-  architecture", "Evidence-grounded AI decision workflows") and NEVER emit low-level "indexing", "search indexing", or
-  "chunking" plumbing phrasing.
+  For retrieval, ML, and knowledge capabilities (ccb_retrieval_context_engineering), I must use executive-altitude
+  enterprise ML, credit-risk analytics, and knowledge-grounded decision workflow phrasing (e.g., "Predictive ML and
+  credit risk adjudication", "Enterprise knowledge graph and AI grounding", "Evidence-grounded AI decision workflows")
+  and NEVER emit low-level "indexing", "search indexing", "chunking", or opaque "relationship grounding for knowledge
+  synthesis" phrasing.
+  Across all categories, I must balance an executive Head-of-AI / CAIO portfolio (MLOps/evaluation, enterprise ML and
+  credit-risk analytics, commercial AI delivery and P&L value, distributed cloud and HPC compute, AI governance and
+  model risk, executive AI engineering leadership, and actuarial/quantitative analytics) strictly grounded in allowed
+  facts, and NEVER emit opaque internal jargon ("LLM judge rubric", "relationship grounding for knowledge synthesis",
+  "blueprint accelerators", "reference blueprints", or "Runtime Control Gates").
   I may NOT use em dash character anywhere.
   I may NOT copy more than 5 consecutive words from finalized bullets.
   I may NOT copy more than 4 consecutive words from JD.
@@ -217,6 +223,7 @@ term_operations:
     - "Add JD-only keyword without source_fact_id"
     - "Add unsupported acronym, tool, method, framework, model, compliance term, or certification"
     - "Use low-level 'indexing', 'search indexing', or 'chunking' plumbing phrasing in retrieval/context competencies"
+    - "Use opaque internal jargon ('LLM judge rubric', 'relationship grounding for knowledge synthesis', 'blueprint accelerators', 'reference blueprints', or 'Runtime Control Gates')"
     - "Repeat bullet metrics or outcomes"
     - "Copy more than 5 consecutive words from finalized bullets"
     - "Copy more than 4 consecutive words from JD"

@@ -42,7 +42,7 @@ REQUIRED_CAPABILITY_FAMILIES: dict[str, frozenset[str]] = {
         "knowledge", "grounding", "grounded", "graph", "graphrag",
     }),
     "llmops": frozenset({
-        "evaluation", "eval", "reliability", "llmops", "telemetry",
+        "evaluation", "eval", "reliability", "llmops", "mlops", "telemetry",
         "monitoring", "observability", "tracing",
     }),
     "distributed_infra": frozenset({
@@ -57,7 +57,7 @@ REQUIRED_CAPABILITY_FAMILIES: dict[str, frozenset[str]] = {
     "partner_architecture": frozenset({
         "partner", "partnership", "co-sell", "cosell", "alliance",
         "reference", "accelerator", "accelerators", "enablement", "partner-ready",
-        "pursuit", "commercial", "hyperscaler",
+        "pursuit", "commercial", "commercialization", "hyperscaler",
     }),
     "engineering_leadership": frozenset({
         "engineering", "leadership", "organization", "operating", "model",
