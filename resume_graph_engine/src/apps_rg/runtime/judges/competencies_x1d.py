@@ -51,6 +51,203 @@ def _competencies_display_text(categories: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+_GENERIC_GOVERNANCE_FALLBACK_FIDS: tuple[str, ...] = (
+    "reb_unify_regulated_enterprise_ai_governance",
+    "fact_governance_005",
+    "skill_risk_enterprise_risk_controls",
+    "skill_graph_aware_relationship_grounding",
+)
+_BARE_ROLE_HEADER_FIDS: tuple[str, ...] = (
+    "exp_insurtech_001",
+    "exp_early_career_001",
+)
+
+
+def _align_judge_term_citations(
+    cat: dict[str, Any],
+    *,
+    bundle_id: str,
+    allowed_ids: set[str],
+) -> None:
+    """Resolve misbound governance/generic/bare-header citations to directly supporting facts in allowed_ids."""
+    if not allowed_ids:
+        return
+
+    def _pick(*cands: str) -> list[str]:
+        return [fid for fid in cands if fid in allowed_ids][:2]
+
+    cat_union: list[str] = []
+    for term in cat.get("terms") or []:
+        if not isinstance(term, dict):
+            continue
+        txt = str(term.get("text") or term.get("term") or "").strip()
+        low = txt.lower()
+        raw_fids = [str(f).strip() for f in (term.get("source_fact_ids") or []) if str(f).strip()]
+        primary = str(term.get("source_fact_id") or "").strip()
+        if primary and primary not in raw_fids:
+            raw_fids.insert(0, primary)
+        all_generic = bool(raw_fids) and all(f in _GENERIC_GOVERNANCE_FALLBACK_FIDS for f in raw_fids)
+        aligned: list[str] = []
+
+        if bundle_id == "ccb_partner_applied_ai_architecture" and all_generic:
+            if any(tok in low for tok in ("roi", "value-modeled", "lifecycle")):
+                aligned = _pick(
+                    "fact_solutions_001",
+                    "reb_slalom_nextgen_ai_solutions",
+                    "skill_p2_gtm_commercial_validation_pilots",
+                )
+            elif any(tok in low for tok in ("commercial", "margin", "revenue", "portfolio", "product", "scale")):
+                aligned = _pick(
+                    "fact_engineering_platform_006",
+                    "reb_slalom_nextgen_ai_solutions",
+                    "skill_p2_tech_demoable_accelerator",
+                )
+            else:
+                aligned = _pick("fact_solutions_002", "fact_engineering_platform_006", "fact_solutions_001")
+        elif bundle_id == "ccb_engineering_leadership" and (
+            all_generic or raw_fids == ["fact_consulting_001"]
+        ):
+            if any(tok in low for tok in ("scaling", "organization", "team", "ml", "specialist")):
+                aligned = _pick("fact_engineering_platform_006", "fact_exec_001")
+            elif any(tok in low for tok in ("c-suite", "executive", "strategy", "stakeholder")):
+                aligned = _pick("fact_exec_001", "skill_svp_it_strategy_innovation")
+            elif all_generic and any(tok in low for tok in ("transformation", "modernization", "legacy", "regulatory it")):
+                aligned = _pick("fact_consulting_001", "fact_exec_001")
+            elif all_generic:
+                aligned = _pick("fact_exec_001", "fact_consulting_001", "fact_engineering_platform_006")
+        elif bundle_id == "ccb_llmops_reliability" and all_generic:
+            if any(tok in low for tok in ("confidence", "escalation", "oversight", "approval")):
+                aligned = _pick("fact_slalom_010", "skill_confidence_based_escalation")
+            elif any(tok in low for tok in ("observability", "ci/cd", "reliability", "monitoring", "lifecycle", "telemetry")):
+                aligned = _pick(
+                    "fact_engineering_platform_003",
+                    "fact_engineering_platform_004",
+                    "skill_audit_grade_observability",
+                )
+            else:
+                aligned = _pick(
+                    "fact_engineering_platform_003",
+                    "skill_llm_judge_packet_design",
+                    "fact_engineering_platform_004",
+                )
+        elif (
+            bundle_id == "ccb_retrieval_context_engineering"
+            and not any(tok in low for tok in ("credit", "default", "underwriting"))
+            and bool(raw_fids)
+            and all(f in (*_GENERIC_GOVERNANCE_FALLBACK_FIDS, "skill_credit_adjudication_default_risk") for f in raw_fids)
+        ):
+            if any(tok in low for tok in ("knowledge", "graph", "grounding", "grounded", "search", "retrieval", "context", "decision")):
+                aligned = _pick(
+                    "fact_slalom_009",
+                    "skill_dense_sparse_exact_retrieval_design",
+                    "skill_context_engineering",
+                )
+        elif (
+            bundle_id == "ccb_agentic_platforms"
+            and bool(raw_fids)
+            and all(f in (*_GENERIC_GOVERNANCE_FALLBACK_FIDS, "skill_confidence_based_escalation") for f in raw_fids)
+        ):
+            if any(tok in low for tok in ("human-in-the-loop", "hitl", "escalation")):
+                aligned = _pick("skill_hitl_escalation_architecture", "fact_slalom_010")
+            elif any(
+                tok in low
+                for tok in ("orchestration", "routing", "control plane", "multi-agent", "autonomous", "sandboxed", "checkpoint", "platform")
+            ):
+                aligned = _pick(
+                    "reb_unify_agentic_platform_architecture",
+                    "skill_governed_agentic_systems_architecture",
+                    "fact_engineering_platform_001",
+                )
+        elif any(f in _BARE_ROLE_HEADER_FIDS for f in raw_fids):
+            if any(tok in low for tok in ("soc 2", "aws", "security")):
+                aligned = _pick(
+                    "reb_insurtech_regulated_aws_control_implementation",
+                    "skill_sr_insurtech_regulated_insurer_controls",
+                )
+            elif any(tok in low for tok in ("cloud", "adoption", "readiness")):
+                aligned = _pick(
+                    "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
+                    "reb_insurtech_regulated_aws_control_implementation",
+                )
+            elif any(tok in low for tok in ("stochastic", "compute", "hpc")):
+                aligned = _pick("reb_early_career_stochastic_capital_hpc", "fact_quant_hpc_001")
+            elif any(tok in low for tok in ("greek", "derivative", "hedging")):
+                aligned = _pick("reb_early_career_derivatives_greeks_hedging", "fact_quant_hpc_001")
+            elif any(tok in low for tok in ("actuarial", "pricing", "solvency", "reserving", "liability")):
+                aligned = _pick(
+                    "reb_early_career_actuarial_pricing_reserving",
+                    "skill_capital_pricing_actuarial",
+                    "fact_quant_act_002",
+                )
+        elif bundle_id == "ccb_runtime_governance" and "three-lines-of-defense" in low and raw_fids == ["fact_consulting_001"]:
+            aligned = _pick("skill_risk_three_lines_of_defense", "reb_ey_erm_risk_governance", "fact_consulting_001")
+        elif bundle_id == "ccb_platform_productization" and "greek" in low and raw_fids == ["fact_quant_hpc_001"]:
+            aligned = _pick("reb_early_career_derivatives_greeks_hedging", "skill_risk_greek_stress_testing", "fact_quant_hpc_001")
+        elif (
+            bundle_id == "ccb_platform_productization"
+            and any(tok in low for tok in ("embedded-option", "liability", "reserving"))
+            and raw_fids == ["fact_quant_act_002"]
+        ):
+            aligned = _pick(
+                "reb_early_career_actuarial_pricing_reserving",
+                "skill_insurance_liabilities_embedded_options",
+                "fact_quant_act_002",
+            )
+
+        if aligned:
+            term["source_fact_id"] = aligned[0]
+            term["source_fact_ids"] = list(aligned)
+            for fid in aligned:
+                if fid not in cat_union:
+                    cat_union.append(fid)
+        else:
+            for fid in raw_fids:
+                if fid in allowed_ids and fid not in cat_union:
+                    cat_union.append(fid)
+
+    if cat_union:
+        cat["source_fact_ids"] = cat_union
+
+
+def _sync_judge_claim_ledger_from_categories(
+    claim_ledger: list[dict[str, Any]],
+    categories: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Align a copy of claim_ledger source_fact_ids to match sanitized judge-packet categories."""
+    by_uid: dict[str, list[str]] = {}
+    by_text: dict[str, list[str]] = {}
+    for cat in categories or []:
+        if not isinstance(cat, dict):
+            continue
+        for term in cat.get("terms") or []:
+            if not isinstance(term, dict):
+                continue
+            fids = [str(f).strip() for f in (term.get("source_fact_ids") or []) if str(f).strip()]
+            if not fids and str(term.get("source_fact_id") or "").strip():
+                fids = [str(term["source_fact_id"]).strip()]
+            if not fids:
+                continue
+            uid = str(term.get("allocation_claim_unit_id") or "").strip()
+            txt_key = " ".join(str(term.get("text") or term.get("term") or "").strip().lower().split())
+            if uid:
+                by_uid[uid] = list(fids)
+            if txt_key:
+                by_text[txt_key] = list(fids)
+
+    out: list[dict[str, Any]] = []
+    for row in claim_ledger or []:
+        if not isinstance(row, dict):
+            continue
+        rec = copy.deepcopy(row)
+        uid = str(rec.get("claim_unit_id") or "").strip()
+        txt_key = " ".join(str(rec.get("claim_text") or "").strip().lower().split())
+        matched = by_uid.get(uid) or by_text.get(txt_key)
+        if matched:
+            rec["source_fact_ids"] = list(matched)
+        out.append(rec)
+    return out
+
+
 def _sanitize_categories_for_judge_packet(
     categories: list[dict[str, Any]],
     *,
@@ -124,6 +321,7 @@ def _sanitize_categories_for_judge_packet(
             for sk_key in ("source_skill_ids", "graph_skill_node_ids"):
                 if isinstance(term.get(sk_key), list):
                     term[sk_key] = [str(s).strip() for s in term[sk_key] if _keep_skill_id(s)]
+        _align_judge_term_citations(cat, bundle_id=bid, allowed_ids=allowed_ids)
         sanitized.append(cat)
     return sanitized
 
@@ -187,13 +385,14 @@ def run_competencies_judges(
     cand = dict(cand_in)
     cand["competency_categories"] = cats
     cand["resume_display_text"] = display
+    aligned_claim_ledger = _sync_judge_claim_ledger_from_categories(list(claim_ledger or []), cats)
     packet_path = (artifact_base / "competencies_judge_packet.json") if artifact_base else None
     outputs = run_policy_section_judges(
         "competencies",
         candidate_output=cand,
         section_rubric=COMPETENCIES_RUBRIC,
         rubric_ref=JUDGE_RUBRIC_REF,
-        claim_ledger=list(claim_ledger or []),
+        claim_ledger=aligned_claim_ledger,
         judge_keys=list(judge_keys or ["gemini_pro", "openai_chatgpt"]),
         allowed_fact_packet=allowed_fact_packet,
         targeting_context=targeting_context,

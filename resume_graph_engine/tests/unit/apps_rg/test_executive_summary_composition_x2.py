@@ -224,7 +224,7 @@ def test_competencies_visible_graph_surface_svp_agentic_engineering_avoids_partn
     comps = parsed["competencies"]
     assert comps[0]["competency_bundle_id"] == "ccb_agentic_platforms"
     assert comps[1]["competency_bundle_id"] == "ccb_partner_applied_ai_architecture"
-    assert comps[1]["resume_display_label"] == "Commercial AI Delivery & P&L Impact"
+    assert comps[1]["resume_display_label"] == "Commercial AI Delivery & Business Impact"
     terms_blob = " ".join(str(t.get("term") or "") for t in comps[1]["terms"]).lower()
     assert "partner" not in terms_blob
     assert "commercialization" in terms_blob

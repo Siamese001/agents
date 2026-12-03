@@ -1846,7 +1846,7 @@ def test_wave8b_insurtech_header_fallback_ibm_cloud_mod_synonym_and_competencies
         allowed_fact_ids={"exp_early_career_001", "reb_unify_regulated_enterprise_ai_governance", "fact_governance_005"},
     )
     by_bid = {c["competency_bundle_id"]: c for c in tctx["governed_required_bundle_candidates"]}
-    assert by_bid["ccb_partner_applied_ai_architecture"]["category_label"] == "Commercial AI Delivery & P&L Impact"
+    assert by_bid["ccb_partner_applied_ai_architecture"]["category_label"] == "Commercial AI Delivery & Business Impact"
     assert all("partner" not in t["text"].lower() for t in by_bid["ccb_partner_applied_ai_architecture"]["terms"])
     assert "exp_early_career_001" not in by_bid["ccb_retrieval_context_engineering"]["source_fact_ids"]
     assert not (set(by_bid["ccb_retrieval_context_engineering"]["graph_skill_node_ids"]) & HELD_INTERNAL_COMPETENCY_SKILL_IDS)
@@ -2426,7 +2426,7 @@ def test_wave11_competencies_non_partner_display_label_overlap_jargon_and_select
 
     # ccb_partner_applied_ai_architecture preserves X2 approved category_label while stamping non-partner display label
     assert by_bid["ccb_partner_applied_ai_architecture"]["category_label"] == "Cloud & Partner Ecosystems"
-    assert by_bid["ccb_partner_applied_ai_architecture"]["resume_display_label"] == "Commercial AI Delivery & P&L Impact"
+    assert by_bid["ccb_partner_applied_ai_architecture"]["resume_display_label"] == "Commercial AI Delivery & Business Impact"
 
     # Engineering & Delivery Leadership has ZERO model-risk / governance overlap
     eng_texts = [t["text"].lower() for t in by_bid["ccb_engineering_leadership"]["terms"]]
@@ -2443,14 +2443,14 @@ def test_wave11_competencies_non_partner_display_label_overlap_jargon_and_select
     align_competency_category_display_labels(partner_profile_doc, target_role_profile="ai_partnerships_gtm")
     assert partner_profile_doc["competencies"][0].get("resume_display_label") is None
 
-    # Judge packet sanitization renders Commercial AI Delivery & P&L Impact on non-partner profiles
+    # Judge packet sanitization renders Commercial AI Delivery & Business Impact on non-partner profiles
     sanitized = _sanitize_categories_for_judge_packet(
         [dict(raw_partner_cat)],
         allowed_fact_packet={"allowed_fact_ids": sorted(allowed_facts)},
         target_role_profile="insurance_agentic_ai",
     )
-    assert sanitized[0]["category_label"] == "Commercial AI Delivery & P&L Impact"
-    assert "Commercial AI Delivery & P&L Impact:" in _competencies_display_text(sanitized)
+    assert sanitized[0]["category_label"] == "Commercial AI Delivery & Business Impact"
+    assert "Commercial AI Delivery & Business Impact:" in _competencies_display_text(sanitized)
 
     # X2 approved labels and 8/8 allocation parity preserved
     ok_lbl, err_lbl = check_competencies_approved_category_labels(merged["competencies"])
@@ -2465,10 +2465,10 @@ def test_wave11_competencies_non_partner_display_label_overlap_jargon_and_select
 
     # PA & Repair prompts enforce non-partner label, zero EngLead governance overlap, and zero exit-enforcement jargon
     pa_src = Path(competencies_pa.__file__).read_text(encoding="utf-8")
-    assert "Commercial AI Delivery & P&L Impact" in pa_src
+    assert "Commercial AI Delivery & Business Impact" in pa_src
     assert "exit enforcement" in pa_src
     repair_src = Path(ExecutiveVoiceRepairAgent.__file__).read_text(encoding="utf-8")
-    assert "Commercial AI Delivery & P&L Impact" in repair_src
+    assert "Commercial AI Delivery & Business Impact" in repair_src
     assert "exit enforcement" in repair_src
 
 
@@ -3088,9 +3088,9 @@ def test_wave15_executive_competency_taxonomy_rebalance() -> None:
     expected_labels = {
         "ccb_agentic_platforms": "Governed Agentic AI Platform Architecture",
         "ccb_runtime_governance": "AI Governance, Model Risk & Compliance",
-        "ccb_llmops_reliability": "MLOps, Evaluation & Production Reliability",
+        "ccb_llmops_reliability": "AI Evaluation, Observability & Production Reliability",
         "ccb_retrieval_context_engineering": "Enterprise ML, Data Science & Knowledge Systems",
-        "ccb_partner_applied_ai_architecture": "Commercial AI Delivery & P&L Impact",
+        "ccb_partner_applied_ai_architecture": "Commercial AI Delivery & Business Impact",
         "ccb_distributed_systems_engineering": "Distributed Cloud & High-Performance Compute",
         "ccb_engineering_leadership": "Executive AI & Engineering Leadership",
         "ccb_platform_productization": "Actuarial, Quantitative & Risk Analytics",
@@ -3321,6 +3321,248 @@ def test_wave15_executive_competency_taxonomy_rebalance() -> None:
     )
     for exp_label in expected_labels.values():
         assert exp_label in repair_prompt, exp_label
+
+
+def test_wave16_competencies_zero_ungrounded_mlops_pl_tokens() -> None:
+    """Wave 16 regression guard:
+    1. Zero literal 'MLOps', 'P&L', 'across regulated lines', or 'Production reliability lifecycle for machine learning'
+       in non-partner executive display labels, replenish terms, bundle anchors, and surface overrides.
+    2. Merge preservation filters ungrounded 'Scaling engineering organizations across regulated lines' and
+       'Production reliability lifecycle for machine learning', replacing them with verified C0-grounded terms.
+    3. Judge-packet sanitization aligns misbound governance/generic/bare-header citations in both
+       candidate_output categories and claim_ledger to directly supporting facts in allowed_fact_packet.
+    """
+    from apps_rg.runtime.judges.competencies_x1d import (
+        _competencies_display_text,
+        _sanitize_categories_for_judge_packet,
+        _sync_judge_claim_ledger_from_categories,
+    )
+    from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        _BUNDLE_REPLENISH_TERMS,
+        _NON_PARTNER_EXECUTIVE_DISPLAY_LABELS,
+        has_forbidden_competency_jargon,
+        preserve_allocated_competency_terms_in_merged,
+    )
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES,
+    )
+    from apps_rg.runtime.validators.competencies_quality_x2 import (
+        check_required_capability_families_covered,
+    )
+
+    # 1. Display labels, replenish pools, and overrides contain zero ungrounded MLOps / P&L / regulated-lines strings
+    for bid, lbl in _NON_PARTNER_EXECUTIVE_DISPLAY_LABELS.items():
+        low = lbl.lower()
+        assert "mlops" not in low, (bid, lbl)
+        assert "p&l" not in low, (bid, lbl)
+    for bid, phrases in _BUNDLE_REPLENISH_TERMS.items():
+        for phrase in phrases:
+            low = phrase.lower()
+            assert "mlops" not in low, (bid, phrase)
+            assert "p&l" not in low, (bid, phrase)
+            assert "across regulated lines" not in low, (bid, phrase)
+    for bid, phrases in VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES.items():
+        for phrase in phrases:
+            low = phrase.lower()
+            assert "mlops" not in low, (bid, phrase)
+            assert "p&l" not in low, (bid, phrase)
+            assert "across regulated lines" not in low, (bid, phrase)
+    assert has_forbidden_competency_jargon("Scaling engineering organizations across regulated lines") is True
+    assert has_forbidden_competency_jargon("Production reliability lifecycle for machine learning") is True
+
+    # 2. Merge preservation filters out both Wave 15 Round 1 ungrounded phrases and keeps 8/8 capability families covered
+    allowed_packet_ids = {
+        "exp_early_career_001",
+        "exp_insurtech_001",
+        "fact_consulting_001",
+        "fact_engineering_platform_001",
+        "fact_engineering_platform_003",
+        "fact_engineering_platform_004",
+        "fact_engineering_platform_006",
+        "fact_exec_001",
+        "fact_governance_005",
+        "fact_quant_act_002",
+        "fact_quant_hpc_001",
+        "fact_slalom_009",
+        "fact_slalom_010",
+        "fact_solutions_001",
+        "fact_solutions_002",
+        "reb_early_career_actuarial_pricing_reserving",
+        "reb_early_career_derivatives_greeks_hedging",
+        "reb_early_career_stochastic_capital_hpc",
+        "reb_ey_erm_risk_governance",
+        "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
+        "reb_insurtech_regulated_aws_control_implementation",
+        "reb_slalom_nextgen_ai_solutions",
+        "reb_unify_agentic_platform_architecture",
+        "reb_unify_regulated_enterprise_ai_governance",
+        "skill_audit_grade_observability",
+        "skill_confidence_based_escalation",
+        "skill_credit_adjudication_default_risk",
+        "skill_dense_sparse_exact_retrieval_design",
+        "skill_governed_agentic_systems_architecture",
+        "skill_hitl_escalation_architecture",
+        "skill_llm_judge_packet_design",
+        "skill_risk_three_lines_of_defense",
+    }
+    raw_doc = {
+        "competencies": [
+            {
+                "category_id": "ai_platform_leadership",
+                "category_label": "AI Platform Leadership",
+                "competency_bundle_id": "ccb_agentic_platforms",
+                "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance", "fact_governance_005"],
+                "terms": [
+                    {"text": "Human-in-the-loop agentic escalation workflows", "source_fact_id": "fact_governance_005", "source_fact_ids": ["fact_governance_005"], "allocation_claim_unit_id": "competencies:skill:03"},
+                    {"text": "Multi-agent orchestration control planes", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                    {"text": "Policy-bound autonomous platform routing", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                ],
+            },
+            {
+                "category_id": "governance_risk_compliance",
+                "category_label": "Governance, Risk & Compliance",
+                "competency_bundle_id": "ccb_runtime_governance",
+                "source_fact_ids": ["fact_consulting_001"],
+                "terms": [
+                    {"text": "Three-lines-of-defense risk operating models", "source_fact_id": "fact_consulting_001", "source_fact_ids": ["fact_consulting_001"], "allocation_claim_unit_id": "competencies:skill:08"},
+                    {"text": "BCBS 239 data aggregation and lineage", "source_fact_id": "reb_ey_erm_risk_governance", "source_fact_ids": ["reb_ey_erm_risk_governance"]},
+                    {"text": "Model explainability and compliance controls", "source_fact_id": "fact_governance_005", "source_fact_ids": ["fact_governance_005"]},
+                ],
+            },
+            {
+                "category_id": "llmops_reliability",
+                "category_label": "LLMOps & Reliability",
+                "competency_bundle_id": "ccb_llmops_reliability",
+                "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"],
+                "terms": [
+                    {"text": "Automated AI evaluation and quality assurance", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                    {"text": "Production reliability lifecycle for machine learning", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                    {"text": "Confidence-calibrated human oversight for AI workflows", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                ],
+            },
+            {
+                "category_id": "technology_strategy_innovation",
+                "category_label": "Technology Strategy & Innovation",
+                "competency_bundle_id": "ccb_retrieval_context_engineering",
+                "source_fact_ids": ["skill_credit_adjudication_default_risk"],
+                "terms": [
+                    {"text": "Predictive ML and credit risk adjudication", "source_fact_id": "skill_credit_adjudication_default_risk", "source_fact_ids": ["skill_credit_adjudication_default_risk"]},
+                    {"text": "Knowledge graph grounding for decision support", "source_fact_id": "skill_credit_adjudication_default_risk", "source_fact_ids": ["skill_credit_adjudication_default_risk"]},
+                    {"text": "Evidence-backed enterprise search and context delivery", "source_fact_id": "skill_credit_adjudication_default_risk", "source_fact_ids": ["skill_credit_adjudication_default_risk"]},
+                ],
+            },
+            {
+                "category_id": "cloud_partner_ecosystems",
+                "category_label": "Cloud & Partner Ecosystems",
+                "competency_bundle_id": "ccb_partner_applied_ai_architecture",
+                "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance", "fact_governance_005"],
+                "terms": [
+                    {"text": "Enterprise AI commercialization and margin expansion", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                    {"text": "Value-modeled AI product lifecycle and ROI", "source_fact_id": "fact_governance_005", "source_fact_ids": ["fact_governance_005"]},
+                    {"text": "Scalable commercial portfolio deployment and adoption", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                ],
+            },
+            {
+                "category_id": "data_analytics_modernization",
+                "category_label": "Data & Analytics Modernization",
+                "competency_bundle_id": "ccb_distributed_systems_engineering",
+                "source_fact_ids": ["exp_insurtech_001", "exp_early_career_001"],
+                "terms": [
+                    {"text": "Regulated insurer cloud adoption readiness", "source_fact_id": "exp_insurtech_001", "source_fact_ids": ["exp_insurtech_001"], "allocation_claim_unit_id": "competencies:skill:02"},
+                    {"text": "SOC 2 AWS security controls implementation", "source_fact_id": "exp_insurtech_001", "source_fact_ids": ["exp_insurtech_001"], "allocation_claim_unit_id": "competencies:skill:06"},
+                    {"text": "High-performance stochastic capital compute frameworks", "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001"], "allocation_claim_unit_id": "competencies:skill:05"},
+                ],
+            },
+            {
+                "category_id": "engineering_delivery_leadership",
+                "category_label": "Engineering & Delivery Leadership",
+                "competency_bundle_id": "ccb_engineering_leadership",
+                "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance", "fact_consulting_001"],
+                "terms": [
+                    {"text": "Scaling engineering organizations across regulated lines", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                    {"text": "C-suite AI strategy and stakeholder alignment", "source_fact_id": "reb_unify_regulated_enterprise_ai_governance", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                    {"text": "Large-scale regulatory IT transformation leadership", "source_fact_id": "fact_consulting_001", "source_fact_ids": ["fact_consulting_001"]},
+                ],
+            },
+            {
+                "category_id": "commercial_operating_impact",
+                "category_label": "Commercial & Operating Impact",
+                "competency_bundle_id": "ccb_platform_productization",
+                "source_fact_ids": ["fact_quant_hpc_001", "fact_quant_act_002", "exp_early_career_001"],
+                "terms": [
+                    {"text": "Multi-Greek derivatives hedging and stress testing", "source_fact_id": "fact_quant_hpc_001", "source_fact_ids": ["fact_quant_hpc_001"], "allocation_claim_unit_id": "competencies:skill:01"},
+                    {"text": "Embedded-option insurance liability and reserving valuation", "source_fact_id": "fact_quant_act_002", "source_fact_ids": ["fact_quant_act_002"], "allocation_claim_unit_id": "competencies:skill:04"},
+                    {"text": "Actuarial capital pricing and solvency analytics", "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001"], "allocation_claim_unit_id": "competencies:skill:07"},
+                ],
+            },
+        ]
+    }
+    merged = preserve_allocated_competency_terms_in_merged(
+        [],
+        raw_doc,
+        allowed_fact_ids={"reb_unify_regulated_enterprise_ai_governance", "fact_governance_005", "fact_consulting_001", "exp_insurtech_001", "exp_early_career_001", "fact_quant_hpc_001", "fact_quant_act_002", "skill_credit_adjudication_default_risk"},
+        allocation_assignments=[],
+        target_role_profile="insurance_agentic_ai",
+    )
+    fam_res = check_required_capability_families_covered(merged["competencies"], min_families=8)
+    assert fam_res.passed is True, fam_res.failure_reason
+
+    # 3. Judge packet sanitization eliminates ungrounded tokens & resolves every misbound governance/bare-header citation
+    sanitized = _sanitize_categories_for_judge_packet(
+        merged["competencies"],
+        allowed_fact_packet={"allowed_fact_ids": sorted(allowed_packet_ids)},
+        target_role_profile="insurance_agentic_ai",
+    )
+    disp = _competencies_display_text(sanitized)
+    assert "mlops" not in disp.lower(), disp
+    assert "p&l" not in disp.lower(), disp
+    assert "across regulated lines" not in disp.lower(), disp
+    assert "production reliability lifecycle for machine learning" not in disp.lower(), disp
+    assert "AI Evaluation, Observability & Production Reliability:" in disp
+    assert "Commercial AI Delivery & Business Impact:" in disp
+
+    san_by_bid = {c["competency_bundle_id"]: c for c in sanitized}
+    partner_fids = {t["source_fact_id"] for t in san_by_bid["ccb_partner_applied_ai_architecture"]["terms"]}
+    assert "reb_unify_regulated_enterprise_ai_governance" not in partner_fids
+    assert "fact_governance_005" not in partner_fids
+    assert "fact_engineering_platform_006" in partner_fids
+    assert "fact_solutions_001" in partner_fids
+
+    eng_fids = {t["source_fact_id"] for t in san_by_bid["ccb_engineering_leadership"]["terms"]}
+    assert "reb_unify_regulated_enterprise_ai_governance" not in eng_fids
+    assert "fact_engineering_platform_006" in eng_fids
+    assert "fact_exec_001" in eng_fids
+
+    llmops_fids = {t["source_fact_id"] for t in san_by_bid["ccb_llmops_reliability"]["terms"]}
+    assert "reb_unify_regulated_enterprise_ai_governance" not in llmops_fids
+    assert "fact_engineering_platform_003" in llmops_fids
+
+    ret_by_txt = {t["text"].lower(): t["source_fact_id"] for t in san_by_bid["ccb_retrieval_context_engineering"]["terms"]}
+    for txt, fid in ret_by_txt.items():
+        if "credit" in txt:
+            assert fid == "skill_credit_adjudication_default_risk"
+        else:
+            assert fid == "fact_slalom_009", (txt, fid)
+
+    agentic_fids = {t["source_fact_id"] for t in san_by_bid["ccb_agentic_platforms"]["terms"]}
+    assert "fact_governance_005" not in agentic_fids
+    assert "reb_unify_regulated_enterprise_ai_governance" not in agentic_fids
+    assert "skill_hitl_escalation_architecture" in agentic_fids
+    assert "reb_unify_agentic_platform_architecture" in agentic_fids
+
+    dist_fids = {t["source_fact_id"] for t in san_by_bid["ccb_distributed_systems_engineering"]["terms"]}
+    assert "exp_insurtech_001" not in dist_fids
+    assert "exp_early_career_001" not in dist_fids
+
+    # Claim ledger sync aligns ledger rows with sanitized categories
+    raw_ledger = [
+        {"claim_text": "Value-modeled AI product lifecycle and ROI", "source_fact_ids": ["fact_governance_005"]},
+        {"claim_text": "Knowledge graph grounding for decision support", "source_fact_ids": ["skill_credit_adjudication_default_risk"]},
+    ]
+    synced_ledger = _sync_judge_claim_ledger_from_categories(raw_ledger, sanitized)
+    assert synced_ledger[0]["source_fact_ids"][0] == "fact_solutions_001"
+    assert synced_ledger[1]["source_fact_ids"][0] == "fact_slalom_009"
+
 
 
 
