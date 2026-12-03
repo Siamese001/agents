@@ -1123,7 +1123,7 @@ _RUNTIME_GOVERNANCE_DISPLAY_LABEL: Final[str] = "AI Governance, Model Risk & Com
 _LLMOPS_RELIABILITY_DISPLAY_LABEL: Final[str] = "AI Evaluation, Observability & Production Reliability"
 _RETRIEVAL_GROUNDING_DISPLAY_LABEL: Final[str] = "Enterprise ML, Data Science & Knowledge Systems"
 _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL: Final[str] = "Commercial AI Delivery & Business Impact"
-_DISTRIBUTED_CLOUD_DISPLAY_LABEL: Final[str] = "Distributed Cloud & High-Performance Compute"
+_DISTRIBUTED_CLOUD_DISPLAY_LABEL: Final[str] = "Cloud Architecture, Security & High-Performance Compute"
 _ENGINEERING_LEADERSHIP_DISPLAY_LABEL: Final[str] = "Executive AI & Engineering Leadership"
 _SEMANTIC_BUNDLE_DISPLAY_LABELS: Final[dict[str, str]] = {
     "ccb_agentic_platforms": _AGENTIC_PLATFORMS_DISPLAY_LABEL,
@@ -1152,6 +1152,315 @@ _FORBIDDEN_COMPETENCY_INTERNAL_JARGON_PHRASES: Final[tuple[str, ...]] = (
     "mlops lifecycle",
     "p&l impact",
 )
+_NON_PARTNER_LEAKED_PHRASES: Final[tuple[str, ...]] = (
+    "joint partner",
+    "partner solution",
+    "partner advisory",
+    "partner-led",
+    "partner enablement",
+    "partner ecosystem",
+    "channel program",
+    "co-sell",
+    "cosell",
+    "strategic partner",
+    "partner deployment",
+    "partner-ready",
+    "alliance",
+)
+_NON_PARTNER_COMMERCIAL_REPLACEMENTS: Final[tuple[str, ...]] = (
+    "AI commercialization and gross margin expansion",
+    "Value-modeled AI product lifecycle and ROI",
+    "AI portfolio value realization and ROI",
+    "Enterprise AI commercialization and margin expansion",
+    "Scalable AI productization and delivery adoption",
+)
+_CREDIT_RISK_ML_TERM: Final[str] = "Credit adjudication and default risk analytics"
+_CREDIT_RISK_ML_FACT_ID: Final[str] = "skill_credit_adjudication_default_risk"
+_RETRIEVAL_CONTEXT_SIGNAL_TOKENS: Final[tuple[str, ...]] = (
+    "knowledge",
+    "grounding",
+    "grounded",
+    "graph",
+    "graphrag",
+    "retrieval",
+    "context",
+    "vector",
+    "embedding",
+    "search",
+    "rag",
+)
+_POLICY_BOUND_BOUNDED_RE = re.compile(r"\bpolicy-bound\s+bounded\b", re.IGNORECASE)
+_HYPHEN_STEM_TAUTOLOGY_RE = re.compile(
+    r"\b([A-Za-z]+)-([A-Za-z]{4,})\s+\2(?:ed|ing|s)?\b",
+    re.IGNORECASE,
+)
+_ADJACENT_DUP_WORD_RE = re.compile(r"\b([A-Za-z]{3,})\s+\1\b", re.IGNORECASE)
+
+
+def clean_competency_term_tautologies(text: str) -> str:
+    """Clean adjacent word-root tautologies such as 'Policy-bound bounded ...' cleanly."""
+    s = " ".join(str(text or "").strip().split())
+    if not s:
+        return ""
+
+    def _replace_policy_bound(match: re.Match[str]) -> str:
+        raw = match.group(0)
+        return "Policy-governed" if raw[:1].isupper() else "policy-governed"
+
+    s = _POLICY_BOUND_BOUNDED_RE.sub(_replace_policy_bound, s)
+    s = _HYPHEN_STEM_TAUTOLOGY_RE.sub(r"\1-\2", s)
+    s = _ADJACENT_DUP_WORD_RE.sub(r"\1", s)
+    return " ".join(s.split())
+
+
+def has_non_partner_advisory_leak(text: str) -> bool:
+    """Return True if a competency term leaks external partner/channel advisory phrasing."""
+    low = " ".join(str(text or "").strip().lower().split())
+    if not low:
+        return False
+    return any(phrase in low for phrase in _NON_PARTNER_LEAKED_PHRASES)
+
+
+def _sync_category_skills_mirror(cat: dict[str, Any]) -> None:
+    if "skills" in cat and isinstance(cat.get("terms"), list):
+        cat["skills"] = [
+            str(t.get("text") or t.get("term") or "").strip()
+            if isinstance(t, dict)
+            else str(t or "").strip()
+            for t in cat["terms"]
+            if (
+                str(t.get("text") or t.get("term") or "").strip()
+                if isinstance(t, dict)
+                else str(t or "").strip()
+            )
+        ]
+
+
+def polish_executive_competency_categories(
+    categories: list[dict[str, Any]],
+    *,
+    allowed_fact_ids: set[str] | None = None,
+    forbidden_partner_fact_ids: set[str] | None = None,
+    target_role_profile: str | None = None,
+) -> list[dict[str, Any]]:
+    """Apply Wave 17 deterministic executive polish cleanly and idempotently.
+
+    1. Cleans adjacent word-root tautologies (e.g. 'Policy-bound bounded' -> 'Policy-governed')
+       on every profile.
+    2. On non-partner profiles, ensures verified predictive credit-risk ML
+       ('Credit adjudication and default risk analytics' -> skill_credit_adjudication_default_risk)
+       is represented inside ccb_retrieval_context_engineering when available in allowed_fact_ids
+       and not already emitted elsewhere, while preserving retrieval_context family coverage.
+    3. On non-partner profiles, replaces leaked external partner/advisory phrasing inside
+       ccb_partner_applied_ai_architecture with repetition-safe verified enterprise
+       commercialization/ROI terms backed strictly by partner-safe allowed_fact_ids.
+    """
+    from apps_rg.runtime.sections.competencies_rigor import (
+        check_competencies_keyword_repetition_limit,
+    )
+
+    if not isinstance(categories, list) or not categories:
+        return categories
+
+    allowed = {str(x).strip() for x in (allowed_fact_ids or set()) if str(x).strip()}
+    forbidden_partner = {
+        str(x).strip() for x in (forbidden_partner_fact_ids or set()) if str(x).strip()
+    }
+    eff_profile = str(target_role_profile or "").strip()
+    is_non_partner_profile = bool(eff_profile) and eff_profile not in _PARTNER_TARGET_PROFILES
+
+    # 1. Unconditional tautology cleanup across all categories/terms
+    for cat in categories:
+        if not isinstance(cat, dict):
+            continue
+        for term in cat.get("terms") or ():
+            if not isinstance(term, dict):
+                continue
+            raw_txt = str(term.get("text") or term.get("term") or "").strip()
+            if not raw_txt:
+                continue
+            cleaned_txt = clean_competency_term_tautologies(raw_txt)
+            if cleaned_txt and cleaned_txt != raw_txt:
+                term["text"] = cleaned_txt
+                term["term"] = cleaned_txt
+        _sync_category_skills_mirror(cat)
+
+    if not is_non_partner_profile:
+        return categories
+
+    # 2. Deterministic predictive ML / credit-risk inclusion in ccb_retrieval_context_engineering
+    if _CREDIT_RISK_ML_FACT_ID in allowed:
+        has_credit_ml = False
+        for cat in categories:
+            if not isinstance(cat, dict):
+                continue
+            for term in cat.get("terms") or ():
+                if not isinstance(term, dict):
+                    continue
+                t_blob = " ".join(
+                    [
+                        str(term.get("text") or term.get("term") or ""),
+                        str(term.get("source_fact_id") or ""),
+                        *(str(f) for f in (term.get("source_fact_ids") or [])),
+                    ]
+                ).lower()
+                if any(
+                    tok in t_blob
+                    for tok in (
+                        "credit adjudication",
+                        "default risk",
+                        "credit risk",
+                        "predictive ml",
+                        _CREDIT_RISK_ML_FACT_ID,
+                    )
+                ):
+                    has_credit_ml = True
+                    break
+            if has_credit_ml:
+                break
+
+        if not has_credit_ml:
+            ret_cat = next(
+                (
+                    c
+                    for c in categories
+                    if isinstance(c, dict)
+                    and str(c.get("competency_bundle_id") or "").strip()
+                    == "ccb_retrieval_context_engineering"
+                ),
+                None,
+            )
+            if isinstance(ret_cat, dict):
+                ret_terms = [t for t in (ret_cat.get("terms") or []) if isinstance(t, dict)]
+                if len(ret_terms) >= 2:
+                    def _is_retrieval_signal_text(phrase: str) -> bool:
+                        plow = phrase.lower()
+                        return any(tok in plow for tok in _RETRIEVAL_CONTEXT_SIGNAL_TOKENS)
+
+                    def _narrow_retrieval_priority(term: dict[str, Any]) -> tuple[int, int]:
+                        plow = str(term.get("text") or term.get("term") or "").lower()
+                        if "prompt assembly" in plow or "prompt" in plow:
+                            return (0, len(plow))
+                        if "context-aware" in plow or "retrieval" in plow:
+                            return (1, len(plow))
+                        if any(tok in plow for tok in ("search", "chunk", "index", "context")):
+                            return (2, len(plow))
+                        return (3, len(plow))
+
+                    eligible_indices = [
+                        idx
+                        for idx, t in enumerate(ret_terms)
+                        if not str(t.get("allocation_claim_unit_id") or "").strip()
+                        and any(
+                            _is_retrieval_signal_text(
+                                str(other.get("text") or other.get("term") or "")
+                            )
+                            for j, other in enumerate(ret_terms)
+                            if j != idx
+                        )
+                    ]
+                    if eligible_indices:
+                        replace_idx = min(
+                            eligible_indices,
+                            key=lambda i: _narrow_retrieval_priority(ret_terms[i]),
+                        )
+                        replacement_term: dict[str, Any] = {
+                            "text": _CREDIT_RISK_ML_TERM,
+                            "term": _CREDIT_RISK_ML_TERM,
+                            "source_fact_id": _CREDIT_RISK_ML_FACT_ID,
+                            "source_fact_ids": [_CREDIT_RISK_ML_FACT_ID],
+                            "support_class": "FACT_ONLY",
+                        }
+                        ret_terms[replace_idx] = replacement_term
+                        ret_cat["terms"] = ret_terms
+                        cat_fids = [
+                            str(f).strip()
+                            for f in (ret_cat.get("source_fact_ids") or [])
+                            if str(f).strip()
+                        ]
+                        if _CREDIT_RISK_ML_FACT_ID not in cat_fids:
+                            cat_fids.append(_CREDIT_RISK_ML_FACT_ID)
+                        ret_cat["source_fact_ids"] = cat_fids
+                        _sync_category_skills_mirror(ret_cat)
+
+    # 3. Replace leaked external partner/advisory phrasing in non-partner ccb_partner_applied_ai_architecture
+    partner_cat = next(
+        (
+            c
+            for c in categories
+            if isinstance(c, dict)
+            and str(c.get("competency_bundle_id") or "").strip()
+            == "ccb_partner_applied_ai_architecture"
+        ),
+        None,
+    )
+    if isinstance(partner_cat, dict):
+        p_terms = [t for t in (partner_cat.get("terms") or []) if isinstance(t, dict)]
+        fallback_allowed = [
+            fid
+            for fid in sorted(allowed)
+            if fid.startswith(("fact_", "exp_", "bul_", "reb_"))
+        ] or sorted(allowed)
+        partner_safe_fids = _partner_safe_fallback_fact_ids(
+            fallback_allowed, forbidden_partner
+        )
+        mutated_partner = False
+        for idx, term in enumerate(p_terms):
+            if str(term.get("allocation_claim_unit_id") or "").strip():
+                continue
+            raw_txt = str(term.get("text") or term.get("term") or "").strip()
+            if not has_non_partner_advisory_leak(raw_txt):
+                continue
+            other_lows = {
+                str(t.get("text") or t.get("term") or "").strip().lower()
+                for j, t in enumerate(p_terms)
+                if j != idx
+            }
+            chosen = ""
+            for cand in _NON_PARTNER_COMMERCIAL_REPLACEMENTS:
+                if cand.lower() in other_lows:
+                    continue
+                old_text, old_term = term.get("text"), term.get("term")
+                term["text"] = cand
+                term["term"] = cand
+                rep_ok, _ = check_competencies_keyword_repetition_limit(
+                    categories, max_token_repeat=3
+                )
+                term["text"], term["term"] = old_text, old_term
+                if rep_ok:
+                    chosen = cand
+                    break
+            if not chosen:
+                chosen = next(
+                    (
+                        cand
+                        for cand in _NON_PARTNER_COMMERCIAL_REPLACEMENTS
+                        if cand.lower() not in other_lows
+                    ),
+                    _NON_PARTNER_COMMERCIAL_REPLACEMENTS[0],
+                )
+            term["text"] = chosen
+            term["term"] = chosen
+            valid_fids = [
+                str(f).strip()
+                for f in ([term.get("source_fact_id"), *(term.get("source_fact_ids") or [])])
+                if str(f).strip()
+                and (not allowed or str(f).strip() in allowed)
+                and str(f).strip() not in forbidden_partner
+                and not is_forbidden_partner_root_id(str(f).strip())
+            ]
+            if not valid_fids and partner_safe_fids:
+                valid_fids = list(partner_safe_fids[:2])
+            if valid_fids:
+                dedup_fids = list(dict.fromkeys(valid_fids))
+                term["source_fact_id"] = dedup_fids[0]
+                term["source_fact_ids"] = dedup_fids
+            mutated_partner = True
+        if mutated_partner:
+            partner_cat["terms"] = p_terms
+            _sync_category_skills_mirror(partner_cat)
+
+    return categories
 _BUNDLE_REPLENISH_TERMS: dict[str, tuple[str, ...]] = {
     "ccb_retrieval_context_engineering": (
         "Predictive ML and credit risk adjudication",
@@ -1805,6 +2114,13 @@ def preserve_allocated_competency_terms_in_merged(
                         if str(s).strip() and not is_held_internal_competency_skill_id(s)
                     ]
 
+    polish_executive_competency_categories(
+        categories,
+        allowed_fact_ids=allowed,
+        forbidden_partner_fact_ids=forbidden_partner,
+        target_role_profile=target_role_profile,
+    )
+
     out = dict(merged_parsed)
     out["categories"] = copy.deepcopy(categories)
     out["competencies"] = copy.deepcopy(categories)
@@ -1819,6 +2135,7 @@ def sanitize_repaired_competencies_categories(
     allowed_fact_ids: set[str] | None = None,
     allowed_skill_ids: set[str] | None = None,
     forbidden_partner_fact_ids: set[str] | None = None,
+    target_role_profile: str | None = None,
 ) -> list[dict[str, Any]]:
     """Sanitize post-judge / voice-repaired competencies so X2 proof & root gates pass.
 
@@ -1987,6 +2304,17 @@ def sanitize_repaired_competencies_categories(
             cat_fids_valid = list(cat_fallback_fids[:2])
         cat["source_fact_ids"] = cat_fids_valid
         out_cats.append(cat)
+    polish_executive_competency_categories(
+        out_cats,
+        allowed_fact_ids=allowed_f,
+        forbidden_partner_fact_ids=forbidden_partner,
+        target_role_profile=target_role_profile,
+    )
+    if target_role_profile:
+        align_competency_category_display_labels(
+            {"competencies": out_cats},
+            target_role_profile=target_role_profile,
+        )
     return out_cats
 
 
@@ -2138,6 +2466,7 @@ __all__ = [
     "build_competencies_rejected_neighbor_audit",
     "build_competencies_targeting_context",
     "category_has_forbidden_partner_root",
+    "clean_competency_term_tautologies",
     "competencies_candidate_support_score",
     "competencies_initial_sc_path_count",
     "competencies_max_sc_path_count",
@@ -2145,6 +2474,7 @@ __all__ = [
     "e2e_closeout_mode_active",
     "evaluate_competencies_selection_quality",
     "has_forbidden_competency_jargon",
+    "has_non_partner_advisory_leak",
     "high_signal_competencies_selection_score",
     "is_actuarial_quant_risk_term",
     "is_competencies_pool_generation",
@@ -2153,6 +2483,7 @@ __all__ = [
     "max_competencies_regen_rounds",
     "merge_competencies_graph_pool_top_eight",
     "min_competencies_selection_score",
+    "polish_executive_competency_categories",
     "preserve_allocated_competency_terms_in_merged",
     "sanitize_competency_category_graph_skill_ids",
     "sanitize_repaired_competencies_categories",

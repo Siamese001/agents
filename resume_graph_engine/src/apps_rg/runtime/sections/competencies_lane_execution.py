@@ -816,7 +816,9 @@ def run_competencies_lane_execution(
                 parsed
             )
             from apps_rg.runtime.reasoning.competencies_graph_pool import (
+                _forbidden_partner_fact_ids_from_plan,
                 align_competency_category_display_labels,
+                polish_executive_competency_categories,
             )
 
             _lane_target_prof = str(
@@ -824,6 +826,18 @@ def run_competencies_lane_execution(
                 or (selected_fact_plan.get("target_role_profile") if isinstance(selected_fact_plan, dict) else "")
                 or ""
             ).strip()
+            _lane_forbidden_partner_fids = _forbidden_partner_fact_ids_from_plan(
+                selected_graph_plan if isinstance(selected_graph_plan, dict) else selected_fact_plan,
+                allowed_fact_ids,
+            )
+            for _surf_k in ("competencies", "categories"):
+                if isinstance(parsed.get(_surf_k), list):
+                    polish_executive_competency_categories(
+                        parsed[_surf_k],
+                        allowed_fact_ids=allowed_fact_ids,
+                        forbidden_partner_fact_ids=_lane_forbidden_partner_fids,
+                        target_role_profile=_lane_target_prof,
+                    )
             align_competency_category_display_labels(parsed, target_role_profile=_lane_target_prof)
             if _allow_comp_prose_mutation:
                 _ensure_allocation_plan_coverage(parsed, selected_plan=selected_graph_plan)
@@ -1248,6 +1262,7 @@ def run_competencies_lane_execution(
             allowed_fact_ids=allowed_fact_ids,
             allowed_skill_ids=_cand_allowed_skill_ids,
             forbidden_partner_fact_ids=_cand_forbidden_partner_fids,
+            target_role_profile=_target_prof,
         )
         if len(hydrated_new_comps) > 1:
             _uniq_scores = {
