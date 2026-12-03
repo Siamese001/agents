@@ -343,7 +343,7 @@ VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES: dict[str, tuple[str, ...]] = {
     ),
     "ccb_llmops_reliability": (
         "Automated AI evaluation and quality assurance",
-        "Production MLOps observability and reliability controls",
+        "AI CI/CD, observability, and production reliability",
         "Confidence-calibrated human oversight for AI workflows",
     ),
     "ccb_distributed_systems_engineering": (
@@ -353,8 +353,8 @@ VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES: dict[str, tuple[str, ...]] = {
     ),
     "ccb_engineering_leadership": (
         "Enterprise AI platform engineering and delivery leadership",
-        "Cross-functional technology transformation across regulated lines",
-        "Executive operating models and engineering scale-out",
+        "Scaling ML and AI engineering organizations",
+        "Regulatory IT modernization and architecture leadership",
     ),
     "ccb_insurance_domain_erm": ("FSA actuarial capital modeling and Solvency II/AG43 reserving", "insurance carrier and brokerage platform modernization", "enterprise risk management and regulated insurer controls"),
 }
@@ -1518,7 +1518,7 @@ def enrich_competencies_visible_graph_surface(
             display_label = str(rec.get("display_label_candidate") or before_label).strip()
             non_partner_arch = bid == "ccb_partner_applied_ai_architecture" and target_profile not in {"ai_partnerships_gtm", ""}
             if non_partner_arch:
-                display_label = "Commercial AI Delivery & P&L Impact"
+                display_label = "Commercial AI Delivery & Business Impact"
             taxonomy_id, taxonomy_label = visible_graph_surface_taxonomy_for_bundle(bid, record=rec)
             if not taxonomy_id or not taxonomy_label:
                 taxonomy_id = str(cat.get("category_id") or bid)

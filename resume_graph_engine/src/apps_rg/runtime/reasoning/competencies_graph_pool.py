@@ -1120,9 +1120,9 @@ _ENTERPRISE_RISK_BCBS_TOKENS: tuple[str, ...] = (
 _ACTUARIAL_QUANT_DISPLAY_LABEL: Final[str] = "Actuarial, Quantitative & Risk Analytics"
 _AGENTIC_PLATFORMS_DISPLAY_LABEL: Final[str] = "Governed Agentic AI Platform Architecture"
 _RUNTIME_GOVERNANCE_DISPLAY_LABEL: Final[str] = "AI Governance, Model Risk & Compliance"
-_LLMOPS_RELIABILITY_DISPLAY_LABEL: Final[str] = "MLOps, Evaluation & Production Reliability"
+_LLMOPS_RELIABILITY_DISPLAY_LABEL: Final[str] = "AI Evaluation, Observability & Production Reliability"
 _RETRIEVAL_GROUNDING_DISPLAY_LABEL: Final[str] = "Enterprise ML, Data Science & Knowledge Systems"
-_NON_PARTNER_APPLIED_AI_DISPLAY_LABEL: Final[str] = "Commercial AI Delivery & P&L Impact"
+_NON_PARTNER_APPLIED_AI_DISPLAY_LABEL: Final[str] = "Commercial AI Delivery & Business Impact"
 _DISTRIBUTED_CLOUD_DISPLAY_LABEL: Final[str] = "Distributed Cloud & High-Performance Compute"
 _ENGINEERING_LEADERSHIP_DISPLAY_LABEL: Final[str] = "Executive AI & Engineering Leadership"
 _SEMANTIC_BUNDLE_DISPLAY_LABELS: Final[dict[str, str]] = {
@@ -1146,6 +1146,11 @@ _FORBIDDEN_COMPETENCY_INTERNAL_JARGON_PHRASES: Final[tuple[str, ...]] = (
     "search indexing",
     "runtime control gates",
     "exit enforcement",
+    "across regulated lines",
+    "production reliability lifecycle for machine learning",
+    "production mlops",
+    "mlops lifecycle",
+    "p&l impact",
 )
 _BUNDLE_REPLENISH_TERMS: dict[str, tuple[str, ...]] = {
     "ccb_retrieval_context_engineering": (
@@ -1155,13 +1160,13 @@ _BUNDLE_REPLENISH_TERMS: dict[str, tuple[str, ...]] = {
     ),
     "ccb_llmops_reliability": (
         "Automated AI evaluation and quality assurance",
-        "Production MLOps observability and reliability controls",
+        "AI CI/CD, observability, and production reliability",
         "Confidence-calibrated human oversight for AI workflows",
     ),
     "ccb_engineering_leadership": (
         "Scaling ML and AI engineering organizations",
         "C-suite AI strategy and stakeholder alignment",
-        "Cross-functional enterprise technology modernization leadership",
+        "Regulatory IT modernization and architecture leadership",
     ),
     "ccb_partner_applied_ai_architecture": (
         "Enterprise AI commercialization and margin expansion",
@@ -1396,11 +1401,11 @@ def preserve_allocated_competency_terms_in_merged(
                 cand_prefs = ("skill_credit_adjudication_default_risk", "fact_solutions_002")
             elif any(tok in plow for tok in ("knowledge", "grounding", "grounded")):
                 cand_prefs = ("fact_slalom_009", "skill_graph_aware_relationship_grounding", "fact_solutions_002")
-            elif any(tok in plow for tok in ("commercialization", "margin", "p&l")):
+            elif any(tok in plow for tok in ("commercialization", "margin", "business impact")):
                 cand_prefs = ("fact_engineering_platform_006", "fact_solutions_001")
             elif any(tok in plow for tok in ("roi", "value-modeled")):
                 cand_prefs = ("fact_solutions_001", "fact_engineering_platform_006", "fact_solutions_002")
-            elif any(tok in plow for tok in ("evaluation", "mlops", "observability", "reliability")):
+            elif any(tok in plow for tok in ("evaluation", "ci/cd", "observability", "reliability")):
                 cand_prefs = ("fact_engineering_platform_003", "fact_engineering_platform_004", "reb_slalom_governed_runtime_scaling")
             elif any(tok in plow for tok in ("confidence", "oversight")):
                 cand_prefs = ("fact_slalom_010", "skill_confidence_based_escalation", "reb_unify_regulated_enterprise_ai_governance")
