@@ -342,8 +342,8 @@ runtime_limits:
   section_dispatch:
     lane_timeout_seconds: 480
     run_timeout_seconds: 1200
-    patch_run_timeout_seconds: 900
-    patch_lane_timeout_seconds: 480
+    patch_run_timeout_seconds: 1200
+    patch_lane_timeout_seconds: 720
   # W1 external-model spend guard.  This is a conservative reservation of
 
   # estimated input plus requested maximum output, not a truncation policy.

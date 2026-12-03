@@ -442,15 +442,20 @@ def build_competencies_targeting_context(
             if fact_ids:
                 term["source_fact_id"] = fact_ids[0]
             terms.append(term)
-        display_label = (
-            "Applied AI Reference Architecture & Enablement"
+        cat_label = (
+            _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
             if non_partner_arch
             else str(record.get("display_label_candidate") or taxonomy_label).strip()
+        )
+        display_label = (
+            _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
+            if non_partner_arch
+            else _SEMANTIC_BUNDLE_DISPLAY_LABELS.get(bundle_id, cat_label)
         )
         governed_required_candidates.append(
             {
                 "category_id": taxonomy_id,
-                "category_label": display_label,
+                "category_label": cat_label,
                 "resume_display_label": display_label,
                 "competency_bundle_id": bundle_id,
                 "capability_family": str(record.get("capability_family") or family),
@@ -1111,8 +1116,19 @@ _ENTERPRISE_RISK_BCBS_TOKENS: tuple[str, ...] = (
 )
 _ACTUARIAL_QUANT_DISPLAY_LABEL: Final[str] = "Actuarial, Quantitative & Risk Analytics"
 _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL: Final[str] = "Applied AI Reference Architecture & Enablement"
+_RETRIEVAL_GROUNDING_DISPLAY_LABEL: Final[str] = "Enterprise Knowledge & AI Grounding"
+_DISTRIBUTED_CLOUD_DISPLAY_LABEL: Final[str] = "Cloud Architecture & Regulated Infrastructure"
+_SEMANTIC_BUNDLE_DISPLAY_LABELS: Final[dict[str, str]] = {
+    "ccb_retrieval_context_engineering": _RETRIEVAL_GROUNDING_DISPLAY_LABEL,
+    "ccb_distributed_systems_engineering": _DISTRIBUTED_CLOUD_DISPLAY_LABEL,
+}
 _PARTNER_TARGET_PROFILES: frozenset[str] = frozenset({"ai_partnerships_gtm"})
 _BUNDLE_REPLENISH_TERMS: dict[str, tuple[str, ...]] = {
+    "ccb_retrieval_context_engineering": (
+        "Enterprise knowledge graph and AI grounding",
+        "Context-aware enterprise knowledge architecture",
+        "Evidence-grounded AI decision workflows",
+    ),
     "ccb_llmops_reliability": (
         "Production AI quality controls and reliability telemetry",
         "Automated evaluation and production reliability standards",
@@ -1198,11 +1214,13 @@ def align_competency_category_display_labels(
                 cat["resume_display_label"] = _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
                 continue
             terms = [t for t in (cat.get("terms") or []) if isinstance(t, dict)]
-            if not terms:
-                continue
-            quant_count = sum(1 for t in terms if is_actuarial_quant_risk_term(t))
-            if quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms)):
-                cat["resume_display_label"] = _ACTUARIAL_QUANT_DISPLAY_LABEL
+            if terms:
+                quant_count = sum(1 for t in terms if is_actuarial_quant_risk_term(t))
+                if quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms)):
+                    cat["resume_display_label"] = _ACTUARIAL_QUANT_DISPLAY_LABEL
+                    continue
+            if bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS:
+                cat["resume_display_label"] = _SEMANTIC_BUNDLE_DISPLAY_LABELS[bid]
     return parsed
 
 

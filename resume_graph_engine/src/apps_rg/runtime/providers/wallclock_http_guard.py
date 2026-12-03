@@ -371,7 +371,7 @@ def resolve_reserved_patch_budget_s(override: float | None = None) -> float:
     return _env_or_ssot_seconds(
         "APPS_RG_PATCH_RUN_TIMEOUT_SECONDS",
         "section_dispatch.patch_run_timeout_seconds",
-        900.0,  # ssot: exempt(HARDCODED_TIMEOUT)
+        1200.0,  # ssot: exempt(HARDCODED_TIMEOUT)
     )
 
 

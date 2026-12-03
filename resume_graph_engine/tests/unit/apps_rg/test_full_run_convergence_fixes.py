@@ -136,8 +136,8 @@ def test_wave1_mirrored_provider_profiles_and_scaled_timeout_resolvers(
     sd = cfg["runtime_limits"]["section_dispatch"]
     assert sd["lane_timeout_seconds"] == 480
     assert sd["run_timeout_seconds"] == 1200
-    assert sd["patch_run_timeout_seconds"] == 900
-    assert sd["patch_lane_timeout_seconds"] == 480
+    assert sd["patch_run_timeout_seconds"] == 1200
+    assert sd["patch_lane_timeout_seconds"] == 720
 
     for env_key in (
         "APPS_RG_SECTION_LANE_TIMEOUT_SECONDS",
@@ -150,13 +150,13 @@ def test_wave1_mirrored_provider_profiles_and_scaled_timeout_resolvers(
         monkeypatch.delenv(env_key, raising=False)
 
     assert DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS == 1200.0
-    assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 480.0
-    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 900.0
+    assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 720.0
+    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1200.0
     assert resolve_section_lane_timeout_s() == 480.0
     assert resolve_section_run_timeout_s() == 1200.0
-    assert resolve_reserved_patch_budget_s() == 900.0
-    assert resolve_patch_run_timeout_s() == 900.0
-    assert resolve_patch_lane_timeout_s() == 480.0
+    assert resolve_reserved_patch_budget_s() == 1200.0
+    assert resolve_patch_run_timeout_s() == 1200.0
+    assert resolve_patch_lane_timeout_s() == 720.0
 
 
 def test_wave1_phase1_dispatcher_caps_ide_cli_parallelism_to_3_unless_pinned(
@@ -2901,6 +2901,155 @@ def test_wave13_competencies_x2_vs_judge_v3_catch22_closer() -> None:
     assert "<= 3 occurrences" in repair_prompt
     assert "competencies:skill:01..08" in repair_prompt
     assert "lakehouse" in repair_prompt and "field adoption" in repair_prompt
+
+
+def test_wave14_semantic_display_labels_indexing_ban_and_720s_patch_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Wave 14 regression guard:
+    1. align_competency_category_display_labels() and _sanitize_categories_for_judge_packet()
+       stamp coherent semantic resume_display_labels on ccb_retrieval_context_engineering
+       ('Enterprise Knowledge & AI Grounding') and ccb_distributed_systems_engineering
+       ('Cloud Architecture & Regulated Infrastructure') while preserving taxonomy-approved
+       category_label for X2 gates and syncing category/resume_display_text for judges.
+    2. Prompts, templates, bundles, overrides, and replenish pools ban low-level 'indexing' /
+       'search indexing' phrasing inside ccb_retrieval_context_engineering.
+    3. patch_run default lane timeout is 720s (and patch_run_timeout_seconds is 1200s) with
+       both provider_profiles.yaml copies byte-identical.
+    """
+    from apps_rg.runtime.judges.competencies_x1d import (
+        _competencies_display_text,
+        _sanitize_categories_for_judge_packet,
+    )
+    from apps_rg.runtime.orchestration.patch_run import (
+        DEFAULT_PATCH_LANE_TIMEOUT_SECONDS,
+        DEFAULT_PATCH_RUN_TIMEOUT_SECONDS,
+        resolve_patch_lane_timeout_s,
+        resolve_patch_run_timeout_s,
+    )
+    from apps_rg.runtime.providers.wallclock_http_guard import WHOLE_RUN_DEADLINE_ENV
+    from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        _BUNDLE_REPLENISH_TERMS,
+        align_competency_category_display_labels,
+    )
+    from apps_rg.runtime.sections import ExecutiveVoiceRepairAgent, competencies_pa
+    from apps_rg.runtime.sections.competencies_rigor import (
+        check_competencies_approved_category_labels,
+    )
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES,
+    )
+
+    sample_cats = [
+        {
+            "category_id": "tech_strategy_innovation",
+            "category_label": "Technology Strategy & Innovation",
+            "category": "Technology Strategy & Innovation",
+            "competency_bundle_id": "ccb_retrieval_context_engineering",
+            "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"],
+            "terms": [
+                {"text": "Enterprise knowledge graph and AI grounding", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                {"text": "Context-aware enterprise knowledge architecture", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+                {"text": "Evidence-grounded AI decision workflows", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+            ],
+        },
+        {
+            "category_id": "data_analytics_modernization",
+            "category_label": "Data & Analytics Modernization",
+            "category": "Data & Analytics Modernization",
+            "competency_bundle_id": "ccb_distributed_systems_engineering",
+            "source_fact_ids": ["exp_insurtech_001", "exp_early_career_001"],
+            "terms": [
+                {"text": "Regulated cloud adoption and compliance readiness", "source_fact_ids": ["exp_insurtech_001"]},
+                {"text": "SOC 2 AWS security controls", "source_fact_ids": ["exp_insurtech_001"]},
+                {"text": "Stochastic capital modeling and compute frameworks", "source_fact_ids": ["exp_early_career_001"]},
+            ],
+        },
+    ]
+    parsed = {"categories": [dict(c) for c in sample_cats], "competencies": [dict(c) for c in sample_cats]}
+    align_competency_category_display_labels(parsed, target_role_profile="insurance_agentic_ai")
+
+    by_bid = {c["competency_bundle_id"]: c for c in parsed["competencies"]}
+    assert by_bid["ccb_retrieval_context_engineering"]["category_label"] == "Technology Strategy & Innovation"
+    assert by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise Knowledge & AI Grounding"
+    assert by_bid["ccb_distributed_systems_engineering"]["category_label"] == "Data & Analytics Modernization"
+    assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture & Regulated Infrastructure"
+
+    # Taxonomy-approved category_label still passes X2 gate untouched
+    ok_lbl, err_lbl = check_competencies_approved_category_labels(parsed["competencies"])
+    assert ok_lbl is True, err_lbl
+
+    # Judge packet renders semantic display labels across category_label, resume_display_label, category, and display text
+    sanitized = _sanitize_categories_for_judge_packet(
+        sample_cats,
+        allowed_fact_packet={"allowed_fact_ids": ["reb_unify_regulated_enterprise_ai_governance", "exp_insurtech_001", "exp_early_career_001"]},
+        target_role_profile="insurance_agentic_ai",
+    )
+    san_by_bid = {c["competency_bundle_id"]: c for c in sanitized}
+    assert san_by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise Knowledge & AI Grounding"
+    assert san_by_bid["ccb_retrieval_context_engineering"]["category_label"] == "Enterprise Knowledge & AI Grounding"
+    assert san_by_bid["ccb_retrieval_context_engineering"]["category"] == "Enterprise Knowledge & AI Grounding"
+    assert san_by_bid["ccb_retrieval_context_engineering"]["taxonomy_category_label"] == "Technology Strategy & Innovation"
+
+    assert san_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture & Regulated Infrastructure"
+    assert san_by_bid["ccb_distributed_systems_engineering"]["category_label"] == "Cloud Architecture & Regulated Infrastructure"
+    assert san_by_bid["ccb_distributed_systems_engineering"]["category"] == "Cloud Architecture & Regulated Infrastructure"
+    assert san_by_bid["ccb_distributed_systems_engineering"]["taxonomy_category_label"] == "Data & Analytics Modernization"
+
+    disp = _competencies_display_text(sanitized)
+    assert "Enterprise Knowledge & AI Grounding:" in disp
+    assert "Cloud Architecture & Regulated Infrastructure:" in disp
+    assert "Technology Strategy & Innovation:" not in disp
+    assert "Data & Analytics Modernization:" not in disp
+
+    # Zero 'indexing' jargon in ccb_retrieval_context_engineering replenish pool, overrides, or bundles
+    ret_replenish = " | ".join(_BUNDLE_REPLENISH_TERMS["ccb_retrieval_context_engineering"]).lower()
+    assert "indexing" not in ret_replenish
+    assert "enterprise knowledge graph and ai grounding" in ret_replenish
+    assert "context-aware enterprise knowledge architecture" in ret_replenish
+    assert "evidence-grounded ai decision workflows" in ret_replenish
+
+    ret_overrides = " | ".join(VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES["ccb_retrieval_context_engineering"]).lower()
+    assert "indexing" not in ret_overrides
+
+    tmpl_dir = Path(competencies_pa.__file__).resolve().parents[2] / "prompt_assembly" / "templates"
+    for fname in ("competency_selector_v2.yaml", "competency_selector_v2.pa_slots.yaml"):
+        txt = (tmpl_dir / fname).read_text(encoding="utf-8").lower()
+        assert "search indexing" in txt
+
+    pa_src = Path(competencies_pa.__file__).read_text(encoding="utf-8")
+    assert "Enterprise Knowledge & AI Grounding" in pa_src
+    assert "Cloud Architecture & Regulated Infrastructure" in pa_src
+    assert "Context-aware enterprise knowledge architecture" in pa_src
+
+    repair_prompt = ExecutiveVoiceRepairAgent._build_competencies_repair_prompt(
+        parsed["competencies"],
+        {"findings": ["test"], "remediation_suggestions": []},
+        [],
+        {"target_title": "VP, Head of Artificial Intelligence", "target_company": "Enterprise"},
+    )
+    assert "Enterprise Knowledge & AI Grounding" in repair_prompt
+    assert "Cloud Architecture & Regulated Infrastructure" in repair_prompt
+    assert "search indexing" in repair_prompt
+
+    # Mirrored provider_profiles.yaml byte-identical & 720s patch_run solo lane timeout
+    root_cfg_path = REPO_ROOT / "config" / "provider_profiles.yaml"
+    app_cfg_path = REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "config" / "provider_profiles.yaml"
+    assert root_cfg_path.read_bytes() == app_cfg_path.read_bytes()
+
+    for env_key in (
+        "APPS_RG_PATCH_LANE_TIMEOUT_SECONDS",
+        "APPS_RG_PATCH_RUN_TIMEOUT_SECONDS",
+        "APPS_RG_SECTION_LANE_TIMEOUT_SECONDS",
+        "APPS_RG_SECTION_RUN_TIMEOUT_SECONDS",
+        WHOLE_RUN_DEADLINE_ENV,
+    ):
+        monkeypatch.delenv(env_key, raising=False)
+
+    assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 720.0
+    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1200.0
+    assert resolve_patch_lane_timeout_s() == 720.0
+    assert resolve_patch_run_timeout_s() == 1200.0
 
 
 

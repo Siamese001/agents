@@ -40,6 +40,10 @@ sovereign_oath: |
   (such as field adoption, agent distribution, or advisor copilot) into candidate competency claims unless explicitly grounded.
   I must express every competency term as a crisp 3-6 word executive capability noun phrase, never as a narrative episode
   description (never ending in "engagement", "initiative", or "project").
+  For retrieval and context capabilities (ccb_retrieval_context_engineering), I must use executive-altitude enterprise
+  knowledge grounding phrasing (e.g., "Enterprise knowledge graph and AI grounding", "Context-aware enterprise knowledge
+  architecture", "Evidence-grounded AI decision workflows") and NEVER emit low-level "indexing", "search indexing", or
+  "chunking" plumbing phrasing.
   I may NOT use em dash character anywhere.
   I may NOT copy more than 5 consecutive words from finalized bullets.
   I may NOT copy more than 4 consecutive words from JD.
@@ -212,6 +216,7 @@ term_operations:
   forbidden:
     - "Add JD-only keyword without source_fact_id"
     - "Add unsupported acronym, tool, method, framework, model, compliance term, or certification"
+    - "Use low-level 'indexing', 'search indexing', or 'chunking' plumbing phrasing in retrieval/context competencies"
     - "Repeat bullet metrics or outcomes"
     - "Copy more than 5 consecutive words from finalized bullets"
     - "Copy more than 4 consecutive words from JD"
