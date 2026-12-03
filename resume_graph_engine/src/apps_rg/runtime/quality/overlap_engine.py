@@ -14,6 +14,7 @@ from apps_rg.runtime.quality.text_units import (
     compute_reference_ngram_recall,
     extract_content_stems,
     extract_normalized_number_units,
+    extract_number_unit_contexts,
 )
 
 
@@ -172,10 +173,33 @@ def load_default_overlap_policy(policy_path: Path | None = None) -> OverlapPolic
     return OverlapPolicy(**kv)
 
 
+def _percentage_contexts_collide(ctx1: tuple[str, ...], ctx2: tuple[str, ...]) -> bool:
+    """Return True if two bare-percentage metric contexts overlap or either lacks context (fail-closed)."""
+    if not ctx1 or not ctx2:
+        return True
+    return bool(set(ctx1) & set(ctx2))
+
+
+def _percentage_units_collide(
+    u1: ResumeUnit,
+    ctx1: tuple[str, ...],
+    u2: ResumeUnit,
+    ctx2: tuple[str, ...],
+) -> bool:
+    """Bare percentages collide when sharing a section/employer or local metric context stems."""
+    if u1.section_id == u2.section_id:
+        return True
+    if u1.employer and u2.employer and u1.employer == u2.employer:
+        return True
+    return _percentage_contexts_collide(ctx1, ctx2)
+
+
 def compute_idf_cosine_similarity(
     left_text: str,
     right_text: str,
     lexicon: RareTermLexicon,
+    *,
+    same_context: bool = False,
 ) -> tuple[float, tuple[str, ...]]:
     """Compute IDF-weighted cosine similarity and return highest-IDF shared terms."""
     left_stems = extract_content_stems(left_text)
@@ -186,15 +210,36 @@ def compute_idf_cosine_similarity(
     left_counts: Counter[str] = Counter(left_stems)
     right_counts: Counter[str] = Counter(right_stems)
 
-    # Boost rare signature terms and normalized numbers so shared rare features weigh heavily in cosine
+    # Boost rare signature terms and normalized numbers so shared rare features weigh heavily in cosine.
+    # For bare percentages measuring disjoint metrics across different sections/employers, namespace by
+    # primary local metric stem so coincidental percentages (e.g. 20% deflection vs 20% gross margin)
+    # do not artificially inflate cross-section cosine similarity.
     for sig in lexicon.extract_signature_terms(left_text):
         left_counts[f"sig:{sig}"] += 2
     for sig in lexicon.extract_signature_terms(right_text):
         right_counts[f"sig:{sig}"] += 2
-    for num in extract_normalized_number_units(left_text):
-        left_counts[f"num:{num}"] += 2
-    for num in extract_normalized_number_units(right_text):
-        right_counts[f"num:{num}"] += 2
+    left_num_ctx = dict(extract_number_unit_contexts(left_text))
+    right_num_ctx = dict(extract_number_unit_contexts(right_text))
+    for num, ctx in left_num_ctx.items():
+        if (
+            num.endswith("%")
+            and not same_context
+            and num in right_num_ctx
+            and not _percentage_contexts_collide(ctx, right_num_ctx[num])
+        ):
+            left_counts[f"num:{num}:{ctx[0]}"] += 2
+        else:
+            left_counts[f"num:{num}"] += 2
+    for num, ctx in right_num_ctx.items():
+        if (
+            num.endswith("%")
+            and not same_context
+            and num in left_num_ctx
+            and not _percentage_contexts_collide(left_num_ctx[num], ctx)
+        ):
+            right_counts[f"num:{num}:{ctx[0]}"] += 2
+        else:
+            right_counts[f"num:{num}"] += 2
 
     def _weight(feature: str, count: int) -> float:
         if feature.startswith(("sig:", "num:")):
@@ -298,7 +343,7 @@ def evaluate_resume_overlap(
     prose_sig_locations: dict[str, list[str]] = {}
     comp_sig_locations: dict[str, list[str]] = {}
     head_sig_locations: dict[str, list[str]] = {}
-    num_locations: dict[str, list[str]] = {}
+    num_occurrences: dict[str, list[tuple[ResumeUnit, tuple[str, ...]]]] = {}
 
     for u in clean_units:
         target_sig_map = (
@@ -312,10 +357,10 @@ def evaluate_resume_overlap(
             locs = target_sig_map.setdefault(sig, [])
             if u.unit_id not in locs:
                 locs.append(u.unit_id)
-        for num in extract_normalized_number_units(u.text):
-            locs = num_locations.setdefault(num, [])
-            if u.unit_id not in locs:
-                locs.append(u.unit_id)
+        for num, ctx in extract_number_unit_contexts(u.text):
+            occs = num_occurrences.setdefault(num, [])
+            if all(existing_u.unit_id != u.unit_id for existing_u, _ in occs):
+                occs.append((u, ctx))
 
     repeated_sigs: dict[str, tuple[str, ...]] = {}
     for sig_pool in (prose_sig_locations, comp_sig_locations, head_sig_locations):
@@ -340,25 +385,40 @@ def evaluate_resume_overlap(
                 )
 
     repeated_nums: dict[str, tuple[str, ...]] = {}
-    for num, locs in sorted(num_locations.items()):
-        if len(locs) > active_policy.max_number_unit_occurrences_per_resume:
-            repeated_nums[num] = tuple(locs)
-            findings.append(
-                OverlapFinding(
-                    finding_type="REPEATED_NUMBER_UNIT",
-                    verdict="FAIL",
-                    left_unit_id=locs[0],
-                    right_unit_id=locs[1],
-                    observed_value=float(len(locs)),
-                    threshold=float(active_policy.max_number_unit_occurrences_per_resume),
-                    shared_terms=(num,),
-                    message=(
-                        f"Numeric figure '{num}' repeated {len(locs)} times across {locs} "
-                        f"(cap={active_policy.max_number_unit_occurrences_per_resume}); "
-                        f"allocate distinct outcome figures."
-                    ),
-                )
+    for num, occs in sorted(num_occurrences.items()):
+        if len(occs) <= active_policy.max_number_unit_occurrences_per_resume:
+            continue
+        if num.endswith("%"):
+            colliding_ids: set[str] = set()
+            for idx_a in range(len(occs)):
+                u_a, ctx_a = occs[idx_a]
+                for idx_b in range(idx_a + 1, len(occs)):
+                    u_b, ctx_b = occs[idx_b]
+                    if _percentage_units_collide(u_a, ctx_a, u_b, ctx_b):
+                        colliding_ids.add(u_a.unit_id)
+                        colliding_ids.add(u_b.unit_id)
+            locs = [u.unit_id for u, _ in occs if u.unit_id in colliding_ids]
+            if len(locs) <= active_policy.max_number_unit_occurrences_per_resume:
+                continue
+        else:
+            locs = [u.unit_id for u, _ in occs]
+        repeated_nums[num] = tuple(locs)
+        findings.append(
+            OverlapFinding(
+                finding_type="REPEATED_NUMBER_UNIT",
+                verdict="FAIL",
+                left_unit_id=locs[0],
+                right_unit_id=locs[1],
+                observed_value=float(len(locs)),
+                threshold=float(active_policy.max_number_unit_occurrences_per_resume),
+                shared_terms=(num,),
+                message=(
+                    f"Numeric figure '{num}' repeated {len(locs)} times across {locs} "
+                    f"(cap={active_policy.max_number_unit_occurrences_per_resume}); "
+                    f"allocate distinct outcome figures."
+                ),
             )
+        )
 
     # 2. Dense embeddings (fail-closed to UNKNOWN if embedder fails)
     prose_units = [
@@ -406,7 +466,12 @@ def evaluate_resume_overlap(
             same_section = u1.section_id == u2.section_id
             companion_nb = _is_companion_narrative_and_bullet(u1, u2)
 
-            idf_cos, shared = compute_idf_cosine_similarity(u1.text, u2.text, active_lexicon)
+            idf_cos, shared = compute_idf_cosine_similarity(
+                u1.text,
+                u2.text,
+                active_lexicon,
+                same_context=(same_section or companion_nb),
+            )
             trigram_j = round(compute_ngram_jaccard(u1.text, u2.text, n=3, content_only=True), 4)
             dense_cos = _vector_cosine(dense_vecs[i], dense_vecs[j]) if dense_vecs else 0.0
 

@@ -25,6 +25,7 @@ JUDGE_TRANSPORT_ENV = "APPS_RG_JUDGE_TRANSPORT"
 GENERATION_TRANSPORT_ENV = "APPS_RG_GENERATION_TRANSPORT"
 JUDGE_TIMEOUT_ENV = "APPS_RG_IDE_CLI_JUDGE_TIMEOUT_S"
 DEFAULT_JUDGE_TIMEOUT_S = 300
+DEFAULT_COHERENCE_JUDGE_TIMEOUT_S = 480
 _TRANSPORTS = frozenset({"external_api", "ide_cli"})
 DEFAULT_WRITER_MAKER = "anthropic"
 
@@ -152,10 +153,22 @@ def second_judge_model(section_id: str) -> tuple[str, str]:
     return str(model), maker
 
 
-def _timeout_s() -> int:
+def _timeout_s(section_id: str | None = None, reasoning_effort: str | None = None) -> int:
     from apps_rg.runtime.env_bootstrap import get_env_str
     raw = str(get_env_str(JUDGE_TIMEOUT_ENV) or "").strip()
-    return int(raw) if raw.isdigit() and int(raw) > 0 else DEFAULT_JUDGE_TIMEOUT_S
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    cfg = _judging_cfg()
+    eff = str(reasoning_effort or "").strip().lower()
+    if section_id == "full_resume_coherence" or eff in {"high", "xhigh", "max"}:
+        raw_coh = cfg.get("coherence_timeout_seconds")
+        if isinstance(raw_coh, int) and raw_coh > 0:
+            return raw_coh
+        return DEFAULT_COHERENCE_JUDGE_TIMEOUT_S
+    raw_std = cfg.get("timeout_seconds")
+    if isinstance(raw_std, int) and raw_std > 0:
+        return raw_std
+    return DEFAULT_JUDGE_TIMEOUT_S
 
 
 def _slug_base(slug: str) -> str:
@@ -247,7 +260,14 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
     res, last_exc = None, None
     for idx_c, (cand_slug, cand_eff, _) in enumerate(ordered):
         try:
-            res = run_agy(full_prompt, model=cand_slug, json_schema=schema, effort=cand_eff, timeout_s=_timeout_s(), agy_bin=effective_bin)
+            res = run_agy(
+                full_prompt,
+                model=cand_slug,
+                json_schema=schema,
+                effort=cand_eff,
+                timeout_s=_timeout_s(section_id=sid, reasoning_effort=cand_eff or norm_effort),
+                agy_bin=effective_bin,
+            )
             break
         except AgyTransportError as exc:
             last_exc = exc

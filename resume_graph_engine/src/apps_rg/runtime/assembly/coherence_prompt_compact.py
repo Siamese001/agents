@@ -95,9 +95,29 @@ def compact_evidence_packet_for_prompt(evidence_packet: dict[str, Any]) -> dict[
     }
 
 
+def resolve_coherence_panel_budget_s() -> float:
+    """Resolve full-resume coherence panel wall-clock budget (honoring ide_cli high-tier timeout)."""
+    from apps_rg.config.runtime_env import get_runtime_env_str
+    from apps_rg.runtime.judges.x1d_ide_cli import (
+        _timeout_s as ide_cli_judge_timeout_s,
+        uses_ide_cli_judges,
+    )
+
+    explicit_env = (get_runtime_env_str("APPS_RG_JUDGE_TOTAL_BUDGET_SECONDS", "") or "").strip()
+    base_budget_s = resolve_judge_total_budget_s()
+    if explicit_env:
+        return max(10.0, base_budget_s + 5.0)
+    if uses_ide_cli_judges():
+        ide_timeout_s = float(
+            ide_cli_judge_timeout_s(section_id="full_resume_coherence", reasoning_effort="high")
+        )
+        return max(10.0, max(base_budget_s, ide_timeout_s) + 15.0)
+    return max(10.0, base_budget_s + 5.0)
+
+
 def dispatch_coherence_judges(roster: list[str], *, mode: str, evaluate_fn: Any) -> list[Any]:
     if mode != "mocked" and len(roster) > 1:
-        panel_budget_s = max(10.0, resolve_judge_total_budget_s() + 5.0)
+        panel_budget_s = resolve_coherence_panel_budget_s()
         deadline = time.monotonic() + panel_budget_s
         with DaemonWorkerPool(
             max_workers=len(roster),
