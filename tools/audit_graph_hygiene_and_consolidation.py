@@ -1022,12 +1022,19 @@ def run_graph_hygiene_audit(
     is_clean = len(p0_clusters) == 0 and len(p1_clusters) == 0 and regression_gates["status"] == "PASS"
 
     db_sha256 = hashlib.sha256(target_db.read_bytes()).hexdigest() if target_db.is_file() else ""
+    from tools.graph_hygiene_action_contract import compute_contract_runtime_stamp  # noqa: E402
+
+    action_contract_stamp = compute_contract_runtime_stamp(
+        resolved_root,
+        graph_db_override=target_db if target_db.is_file() else None,
+    )
     report: dict[str, Any] = {
         "schema_version": "agents.graph_hygiene_consolidation_audit.v1",
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "repo_root": str(resolved_root),
         "db_path": str(target_db),
         "db_sha256": db_sha256,
+        "action_contract": action_contract_stamp,
         "read_only": True,
         "status": "PASS" if is_clean else "FINDINGS_OPEN",
         "is_clean": is_clean,

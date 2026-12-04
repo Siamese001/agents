@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PLUGIN_ROOT = Path("/Users/amitayer/.gemini/config/plugins/agents-graph-hygiene")
+PLUGIN_ROOT = Path.home() / ".gemini" / "config" / "plugins" / "02-agent-graph-hygiene"
 SERVER_SCRIPT = PLUGIN_ROOT / "mcp" / "graph_hygiene_server.py"
 BUILT_HTML = PLUGIN_ROOT / "mcp" / "ui" / "studio_app.html"
 
@@ -204,3 +204,65 @@ def test_studio_v4_hot_reload_dispatcher_reloads_updated_server_module(tmp_path:
     r2 = disp.dispatch({"id": 2, "method": "ping"}, data_dir=tmp_path)
     assert r2 is not None and r2["result"]["rev"] == 2 and r2["result"]["fresh"] is True
     assert disp._reload_count == 2
+
+
+def test_three_way_workbench_action_parity_and_counterfactual_drift_block(tmp_path: Path) -> None:
+    import importlib.util
+
+    parity_file = next(
+        (
+            p
+            for p in (
+                Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp" / "graph_hygiene_contract_parity.py",
+                Path.home()
+                / ".gemini"
+                / "config"
+                / "plugins"
+                / "core-governance"
+                / ".worktrees"
+                / "feat_graph_hygiene_4action_parity"
+                / "mcp"
+                / "graph_hygiene_contract_parity.py",
+            )
+            if p.is_file()
+        ),
+        None,
+    )
+    assert parity_file is not None, "graph_hygiene_contract_parity.py missing"
+    spec = importlib.util.spec_from_file_location("_gh_parity_test", str(parity_file))
+    assert spec is not None and spec.loader is not None
+    pmod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pmod)
+
+    # Nominal 3-way parity across Workbenches 1, 2, 3 and agents contract + prompt must PASS
+    res = pmod.audit_workbench_action_parity(REPO_ROOT)
+    assert res["status"] == "PASS", f"Parity violations: {res['violations']}"
+    assert res["violations"] == []
+
+    # Counterfactual tamper: inject an unknown required flag into a temp contract copy -> must FAIL (exit 1)
+    orig_contract = json.loads((REPO_ROOT / "config" / "governance" / "graph_hygiene_action_contract.json").read_text(encoding="utf-8"))
+    tampered = json.loads(json.dumps(orig_contract))
+    tampered["actions"]["rescan"]["required_flags"].append("--nonexistent-drift-flag")
+    bad_contract_path = tmp_path / "tampered_contract.json"
+    bad_contract_path.write_text(json.dumps(tampered, indent=2), encoding="utf-8")
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(parity_file),
+            "--repo-root",
+            str(REPO_ROOT),
+            "--contract-path",
+            str(bad_contract_path),
+            "--json",
+        ],
+        capture_output=True,
+        text=True,
+        shell=False,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 1
+    out = json.loads(proc.stdout)
+    assert out["status"] == "FAIL"
+    assert any("--nonexistent-drift-flag" in v for v in out["violations"])
