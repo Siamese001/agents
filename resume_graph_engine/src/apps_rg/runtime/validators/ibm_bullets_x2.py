@@ -351,7 +351,9 @@ def run_ibm_bullets_x2_gates(
 
     from apps_rg.runtime.sections.ibm_bullets_graph_evidence import IBM_BULLET_MECHANISM_VOCAB
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+        BULLET_MAX_GERUNDS,
         check_experience_bullet_evidence_density,
+        count_participial_gerunds,
         run_bullet_quality_floor_gates,
     )
 
@@ -381,6 +383,26 @@ def run_ibm_bullets_x2_gates(
         cons_failures or "all_pass",
         "zero consulting-speak substitution phrases per bullet",
         "; ".join(cons_failures) if cons_failures else None,
+    )
+    gerund_violations_i = [
+        {
+            "bullet_id": str(b.get("bullet_id") or f"B{idx}"),
+            "gerunds": g_hits,
+        }
+        for idx, b in enumerate(bullets, start=1)
+        if isinstance(b, dict)
+        and len(g_hits := count_participial_gerunds(str(b.get("bullet_text") or ""))) > BULLET_MAX_GERUNDS
+    ]
+    add(
+        "x2_ibm_bullets_bullet_gerund_rhythm_ceiling",
+        not gerund_violations_i,
+        gerund_violations_i or "all_within_ceiling",
+        f"<= {BULLET_MAX_GERUNDS} participial -ing gerunds per bullet",
+        (
+            f"bullet exceeds max {BULLET_MAX_GERUNDS} participial -ing gerunds: {gerund_violations_i}"
+            if gerund_violations_i
+            else None
+        ),
     )
     evidence_density_results = [
         check_experience_bullet_evidence_density(

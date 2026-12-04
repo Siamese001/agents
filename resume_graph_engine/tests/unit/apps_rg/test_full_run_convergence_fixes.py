@@ -5333,6 +5333,282 @@ def test_wave22_competencies_no_licensing_gtm_board_or_datascience_stretch() -> 
         assert tok in repair_prompt, tok
 
 
+def test_wave23_all_bullet_lanes_gerund_rhythm_parity(tmp_path: Path) -> None:
+    """Wave 23: unify_bullets, ibm_bullets, insurtech_bullets, and slalom_bullets all enforce
+    HARD GERUND CAP in compiled prompts, x2_<lane>_bullet_gerund_rhythm_ceiling in lane X2,
+    pool-selector line-discipline preference, and exact threshold parity with
+    x2_cross_section_section_intent_conflict."""
+    from apps_rg.runtime.aggregation.cross_section.gate_runner import (
+        run_cross_section_x2_gates,
+    )
+    from apps_rg.runtime.judges.bullet_pool_claude_selector import (
+        _bullet_passes_line_discipline,
+    )
+    from apps_rg.runtime.sections.ibm_bullets_pa import _legacy_i0 as _ibm_i0
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt
+    from apps_rg.runtime.sections.role_episode.x2_gates import (
+        run_insurtech_bullets_x2_gates,
+        run_slalom_bullets_x2_gates,
+    )
+    from apps_rg.runtime.sections.unify_bullets_pa import _legacy_i0 as _unify_i0
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+        BULLET_MAX_GERUNDS,
+        count_participial_gerunds,
+    )
+    from apps_rg.runtime.validators.ibm_bullets_x2 import (
+        IBM_BULLET_IDS,
+        run_ibm_bullets_x2_gates,
+    )
+    from apps_rg.runtime.validators.unify_bullets_x2 import (
+        UNIFY_BULLET_IDS,
+        run_unify_bullets_x2_gates,
+    )
+
+    assert BULLET_MAX_GERUNDS == 2
+
+    # 1. Prompt parity: HARD GERUND CAP present across all four bullet lanes
+    unify_prompt = _unify_i0(
+        {
+            "unify_header": {
+                "employer": "Unify Consulting",
+                "title": "Managing Director",
+                "location": "Seattle, WA",
+                "start_date": "2022",
+                "end_date": "2024",
+            }
+        },
+        active_bullet_ids=("bul_unify_001", "bul_unify_002", "bul_unify_003", "bul_unify_005", "bul_unify_006"),
+    )
+    assert "HARD GERUND CAP" in unify_prompt
+
+    ibm_prompt = _ibm_i0(
+        {
+            "ibm_header": {
+                "employer": "IBM",
+                "title": "Associate Partner",
+                "location": "New York, NY",
+                "start_date": "2017",
+                "end_date": "2022",
+            }
+        },
+        active_bullet_ids=("bul_ibm_001", "bul_ibm_002", "bul_ibm_003"),
+    )
+    assert "HARD GERUND CAP" in ibm_prompt
+
+    for lane_id, prefix in (("slalom_bullets", "bul_slalom"), ("insurtech_bullets", "bul_insurtech")):
+        cfg = _ROLE_LANES[lane_id]
+        prompt_text = _compiled_prompt(
+            cfg,
+            {
+                "selected_fact_plan": {
+                    "facts": [{"fact_id": f"{prefix}_001", "claim_text": "Delivered production AWS cloud platform with 99.9% uptime."}],
+                    "allocation_assignments": [{"section_id": lane_id, "claim_unit_id": f"{lane_id}:{prefix}_001"}],
+                },
+                "allowed_fact_ids": [f"{prefix}_001"],
+                "proof_pool_metadata": {"role_episode_bundle_consumption": True, "role_episode_bundles": []},
+            },
+        )
+        assert "HARD GERUND CAP" in prompt_text
+
+    # 2. Exact cold-start failure witnesses from full_resume_3035b45d35a6
+    bad_unify_text = (
+        "Lifted enterprise upsell rates by 30% through cloud and streaming vendor co-sell bundling "
+        "to pair partner-ready AI solutions with reusable cloud and streaming analytics frameworks."
+    )
+    good_unify_text = (
+        "Lifted enterprise upsell rates by 30% through cloud and real-time data vendor co-sell bundles "
+        "that paired partner-ready AI solutions with reusable analytics frameworks."
+    )
+    assert len(count_participial_gerunds(bad_unify_text)) > BULLET_MAX_GERUNDS
+    assert len(count_participial_gerunds(good_unify_text)) <= BULLET_MAX_GERUNDS
+
+    bad_ibm_text = (
+        "Architected a cross-functional AWS Partner offering and accelerator portfolio packaging "
+        "BCBS 239-aligned reference architectures, streaming microservices, and reusable migration "
+        "accelerators to sustain 99.9% production uptime across regulated accounts."
+    )
+    good_ibm_text = (
+        "Architected a cross-functional AWS Partner accelerator portfolio with BCBS 239-aligned "
+        "reference architectures, event-driven microservices, and reusable cloud migration kits "
+        "that sustained 99.9% production uptime across regulated accounts."
+    )
+    assert len(count_participial_gerunds(bad_ibm_text)) > BULLET_MAX_GERUNDS
+    assert len(count_participial_gerunds(good_ibm_text)) <= BULLET_MAX_GERUNDS
+
+    # Pool selector prefers gerund-compliant candidates
+    assert _bullet_passes_line_discipline({"bullet_id": "bul_unify_006", "bullet_text": bad_unify_text}) is False
+    assert _bullet_passes_line_discipline({"bullet_id": "bul_unify_006", "bullet_text": good_unify_text}) is True
+    assert _bullet_passes_line_discipline({"bullet_id": "bul_ibm_003", "bullet_text": bad_ibm_text}) is False
+    assert _bullet_passes_line_discipline({"bullet_id": "bul_ibm_003", "bullet_text": good_ibm_text}) is True
+
+    # 3. unify_bullets lane X2 + cross-section parity
+    unify_bad_bullets = [
+        {"bullet_id": bid, "bullet_text": bad_unify_text if bid == "bul_unify_006" else f"Delivered governed platform outcome for {bid}.", "source_fact_ids": [bid]}
+        for bid in UNIFY_BULLET_IDS
+    ]
+    unify_bad_ledger = [{"claim_text": b["bullet_text"], "source_fact_ids": b["source_fact_ids"]} for b in unify_bad_bullets]
+    unify_bad_gates = {
+        g.gate_id: g
+        for g in run_unify_bullets_x2_gates(
+            bullets=unify_bad_bullets,
+            parsed_output={"bullets": unify_bad_bullets, "claim_ledger": unify_bad_ledger},
+            claim_ledger=unify_bad_ledger,
+            allowed_fact_ids=set(UNIFY_BULLET_IDS),
+            jd_text="",
+            runtime_generation_status="REAL_LLM",
+            x1d_judges=[],
+        )
+    }
+    assert unify_bad_gates["x2_unify_bullets_bullet_gerund_rhythm_ceiling"].pass_ is False
+
+    unify_good_bullets = [
+        {"bullet_id": bid, "bullet_text": good_unify_text if bid == "bul_unify_006" else f"Delivered governed platform outcome for {bid}.", "source_fact_ids": [bid]}
+        for bid in UNIFY_BULLET_IDS
+    ]
+    unify_good_ledger = [{"claim_text": b["bullet_text"], "source_fact_ids": b["source_fact_ids"]} for b in unify_good_bullets]
+    unify_good_gates = {
+        g.gate_id: g
+        for g in run_unify_bullets_x2_gates(
+            bullets=unify_good_bullets,
+            parsed_output={"bullets": unify_good_bullets, "claim_ledger": unify_good_ledger},
+            claim_ledger=unify_good_ledger,
+            allowed_fact_ids=set(UNIFY_BULLET_IDS),
+            jd_text="",
+            runtime_generation_status="REAL_LLM",
+            x1d_judges=[],
+        )
+    }
+    assert unify_good_gates["x2_unify_bullets_bullet_gerund_rhythm_ceiling"].pass_ is True
+
+    # 4. ibm_bullets lane X2 + cross-section parity
+    ibm_bad_bullets = [
+        {"bullet_id": bid, "bullet_text": bad_ibm_text if bid == "bul_ibm_003" else f"Delivered regulated cloud outcome for {bid}.", "source_fact_ids": [bid]}
+        for bid in IBM_BULLET_IDS
+    ]
+    ibm_bad_ledger = [{"claim_text": b["bullet_text"], "source_fact_ids": b["source_fact_ids"]} for b in ibm_bad_bullets]
+    ibm_bad_gates = {
+        g.gate_id: g
+        for g in run_ibm_bullets_x2_gates(
+            bullets=ibm_bad_bullets,
+            parsed_output={"bullets": ibm_bad_bullets, "claim_ledger": ibm_bad_ledger},
+            claim_ledger=ibm_bad_ledger,
+            allowed_fact_ids=set(IBM_BULLET_IDS),
+            jd_text="",
+            runtime_generation_status="REAL_LLM",
+            x1d_judges=[],
+        )
+    }
+    assert ibm_bad_gates["x2_ibm_bullets_bullet_gerund_rhythm_ceiling"].pass_ is False
+
+    ibm_good_bullets = [
+        {"bullet_id": bid, "bullet_text": good_ibm_text if bid == "bul_ibm_003" else f"Delivered regulated cloud outcome for {bid}.", "source_fact_ids": [bid]}
+        for bid in IBM_BULLET_IDS
+    ]
+    ibm_good_ledger = [{"claim_text": b["bullet_text"], "source_fact_ids": b["source_fact_ids"]} for b in ibm_good_bullets]
+    ibm_good_gates = {
+        g.gate_id: g
+        for g in run_ibm_bullets_x2_gates(
+            bullets=ibm_good_bullets,
+            parsed_output={"bullets": ibm_good_bullets, "claim_ledger": ibm_good_ledger},
+            claim_ledger=ibm_good_ledger,
+            allowed_fact_ids=set(IBM_BULLET_IDS),
+            jd_text="",
+            runtime_generation_status="REAL_LLM",
+            x1d_judges=[],
+        )
+    }
+    assert ibm_good_gates["x2_ibm_bullets_bullet_gerund_rhythm_ceiling"].pass_ is True
+
+    # 5. insurtech_bullets & slalom_bullets role_episode X2 parity
+    bad_role_bullet = (
+        "Architected cloud controls orchestrating workload checks, automating carrier audits, "
+        "and accelerating production cutovers across regional insurers."
+    )
+    good_role_bullet = (
+        "Architected cloud controls that automated carrier audits and accelerated production "
+        "cutovers across regional insurers."
+    )
+    for lane_id, prefix, runner in (
+        ("insurtech_bullets", "bul_insurtech", run_insurtech_bullets_x2_gates),
+        ("slalom_bullets", "bul_slalom", run_slalom_bullets_x2_gates),
+    ):
+        fid = f"{prefix}_001"
+        plan = {
+            "facts": [{"fact_id": fid, "claim_text": good_role_bullet}],
+            "allocation_assignments": [{"section_id": lane_id, "claim_unit_id": f"{lane_id}:{fid}"}],
+        }
+        bad_g = {
+            g["gate_id"]: g
+            for g in runner(
+                l2={
+                    "bullets": [{"bullet_id": fid, "bullet_text": bad_role_bullet, "source_fact_ids": [fid]}],
+                    "claim_ledger": [{"claim_text": bad_role_bullet, "source_fact_ids": [fid]}],
+                    "selected_fact_plan": plan,
+                    "role_episode_bundle_consumed": True,
+                    "display_text_authority": "model_selected_graph_bound_surface",
+                },
+                allowed=[fid],
+                runtime_generation_status="REAL_LLM",
+            )
+        }
+        assert bad_g[f"x2_{lane_id}_bullet_gerund_rhythm_ceiling"]["pass"] is False
+
+        good_g = {
+            g["gate_id"]: g
+            for g in runner(
+                l2={
+                    "bullets": [{"bullet_id": fid, "bullet_text": good_role_bullet, "source_fact_ids": [fid]}],
+                    "claim_ledger": [{"claim_text": good_role_bullet, "source_fact_ids": [fid]}],
+                    "selected_fact_plan": plan,
+                    "role_episode_bundle_consumed": True,
+                    "display_text_authority": "model_selected_graph_bound_surface",
+                },
+                allowed=[fid],
+                runtime_generation_status="REAL_LLM",
+            )
+        }
+        assert good_g[f"x2_{lane_id}_bullet_gerund_rhythm_ceiling"]["pass"] is True
+
+    # 6. Cross-section gate_runner exact parity across all four bullet lanes
+    bad_sections = [
+        {"section_id": "slalom_bullets", "section_kind": "generated_lane", "copied_text_exact": f"- bul_slalom_001: {bad_role_bullet}"},
+        {"section_id": "unify_bullets", "section_kind": "generated_lane", "copied_text_exact": f"- bul_unify_006: {bad_unify_text}"},
+        {"section_id": "ibm_bullets", "section_kind": "generated_lane", "copied_text_exact": f"- bul_ibm_003: {bad_ibm_text}"},
+        {"section_id": "insurtech_bullets", "section_kind": "generated_lane", "copied_text_exact": f"- bul_insurtech_001: {bad_role_bullet}"},
+    ]
+    bad_cross_gates, *_ = run_cross_section_x2_gates(
+        repo=tmp_path,
+        final_resume_blob={"sections": bad_sections},
+        fingerprint={"sections": []},
+        sealed_index={"sections": []},
+    )
+    bad_cross = {g.gate_id: g for g in bad_cross_gates}
+    intent_bad = bad_cross["x2_cross_section_section_intent_conflict"]
+    assert intent_bad.verdict == "FAIL"
+    for lane_id in ("slalom_bullets", "unify_bullets", "ibm_bullets", "insurtech_bullets"):
+        assert f"{lane_id}_gerund_rhythm_excess" in list(intent_bad.observed or [])
+
+    good_sections = [
+        {"section_id": "slalom_bullets", "section_kind": "generated_lane", "copied_text_exact": f"- bul_slalom_001: {good_role_bullet}"},
+        {"section_id": "unify_bullets", "section_kind": "generated_lane", "copied_text_exact": f"- bul_unify_006: {good_unify_text}"},
+        {"section_id": "ibm_bullets", "section_kind": "generated_lane", "copied_text_exact": f"- bul_ibm_003: {good_ibm_text}"},
+        {"section_id": "insurtech_bullets", "section_kind": "generated_lane", "copied_text_exact": f"- bul_insurtech_001: {good_role_bullet}"},
+    ]
+    good_cross_gates, *_ = run_cross_section_x2_gates(
+        repo=tmp_path,
+        final_resume_blob={"sections": good_sections},
+        fingerprint={"sections": []},
+        sealed_index={"sections": []},
+    )
+    good_cross = {g.gate_id: g for g in good_cross_gates}
+    intent_good = good_cross["x2_cross_section_section_intent_conflict"]
+    assert not any(
+        str(c).endswith("_gerund_rhythm_excess") for c in list(intent_good.observed or [])
+    )
+
+
+
 
 
 

@@ -1789,8 +1789,10 @@ def _bullet_passes_line_discipline(bullet: dict[str, Any] | None) -> bool:
         check_bullet_single_thought,
     )
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+        BULLET_MAX_GERUNDS,
         check_bullet_seniority_floor,
         check_bullet_technical_specificity_floor,
+        count_participial_gerunds,
     )
 
     text = str(bullet.get("bullet_text") or "")
@@ -1803,6 +1805,7 @@ def _bullet_passes_line_discipline(bullet: dict[str, Any] | None) -> bool:
         # already carry a strong executive verb/scale signal and a named mechanism.
         and check_bullet_seniority_floor(bid, text).passed
         and check_bullet_technical_specificity_floor(bid, text).passed
+        and len(count_participial_gerunds(text)) <= BULLET_MAX_GERUNDS
     )
 
 
