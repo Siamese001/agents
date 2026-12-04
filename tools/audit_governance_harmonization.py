@@ -352,6 +352,29 @@ def audit_governance_harmonization(repo_root: Path) -> dict[str, Any]:
         for f in check_centralized_studio_and_judge_parity(root):
             findings.append(f)
 
+    for cand_parity in (
+        core_mcp / "graph_hygiene_contract_parity.py",
+        core_mcp.parent / ".worktrees" / "feat_graph_hygiene_4action_parity" / "mcp" / "graph_hygiene_contract_parity.py",
+    ):
+        if cand_parity.is_file() and (root / "config" / "governance" / "graph_hygiene_action_contract.json").is_file():
+            import importlib.util
+
+            spec = importlib.util.spec_from_file_location("_core_gh_parity_audit", cand_parity)
+            if spec and spec.loader:
+                pmod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(pmod)
+                wb_res = pmod.audit_workbench_action_parity(root)
+                if wb_res.get("applicable") and wb_res.get("status") != "PASS":
+                    for v in wb_res.get("violations") or []:
+                        findings.append(
+                            {
+                                "severity": "CRITICAL",
+                                "category": "workbench_action_contract_parity",
+                                "message": str(v),
+                            }
+                        )
+            break
+
     critical = [f for f in findings if f.get("severity") == "CRITICAL"]
     return {
         "schema_version": "agents.governance_harmonization.v1",

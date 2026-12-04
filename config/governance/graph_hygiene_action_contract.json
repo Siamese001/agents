@@ -1,0 +1,77 @@
+{
+  "schema": "urn:core-governance:graph-hygiene-action-contract:1.0.0",
+  "contract_version": "1.0.0",
+  "workspace_id": "agents",
+  "plugin_id": "02-agent-graph-hygiene",
+  "agent_prompt_relpath": "automations/prompts/agents_graph_retrieval_qrels_agent.md",
+  "graph_db_relpath": "resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
+  "ledger_relpath": "resume_graph_engine/src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json",
+  "audit_artifact_relpath": ".local/graph_hygiene/latest_agent_audit.json",
+  "judge_cache_relpath": "artifacts/governance/graph_hygiene_judge_cache.json",
+  "promotion_receipt_relpath": "artifacts/eval_harness/judge_receipts/agents_graph_hygiene_receipt.json",
+  "promotion_artifact_relpath": "artifacts/eval_harness/judge_receipts/agents_graph_hygiene_artifact.json",
+  "actions": {
+    "rescan": {
+      "script": "tools/audit_graph_hygiene_and_consolidation.py",
+      "tool_name": "app_rescan",
+      "required_flags": [
+        "--read-only",
+        "--strict-hygiene",
+        "--json"
+      ]
+    },
+    "dry_run": {
+      "script": "tools/apply_graph_hygiene_remediation.py",
+      "tool_name": "app_dry_run",
+      "required_flags": [
+        "--dry-run",
+        "--decisions-file",
+        "--json"
+      ]
+    },
+    "apply": {
+      "script": "tools/apply_graph_hygiene_remediation.py",
+      "tool_name": "app_apply_approved",
+      "required_flags": [
+        "--apply",
+        "--decisions-file",
+        "--backup-dir"
+      ],
+      "requires_worktree": true
+    },
+    "promote": {
+      "script": "tools/pr_governance.py",
+      "tool_name": "app_promote_to_main",
+      "required_flags": [
+        "submit"
+      ],
+      "requires_worktree": true,
+      "requires_confirm": true
+    }
+  },
+  "judge_action": {
+    "script": "tools/graph_hygiene_judge_v3.py",
+    "required_flags": [
+      "--mode",
+      "--json"
+    ]
+  },
+  "tracked_staging_paths": [
+    "resume_graph_engine/src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json"
+  ],
+  "tracked_staging_globs": [
+    "resume_graph_engine/src/apps_rg/fact_inventory/*_role_episode_bundles.json"
+  ],
+  "skill_matrix_keys": [
+    "skill_rows",
+    "agentic_runtime_matrix",
+    "actuarial_career_matrix",
+    "partner_gtm_matrix",
+    "revenue_operations_matrix",
+    "commercial_expansion_matrix",
+    "phase2_gtm_presales_matrix",
+    "phase2_technical_presales_matrix",
+    "senior_role_w8_w11_matrix",
+    "senior_role_w12_partner_matrix"
+  ]
+}
