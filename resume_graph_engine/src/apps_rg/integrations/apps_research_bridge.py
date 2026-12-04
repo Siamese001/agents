@@ -222,6 +222,7 @@ class AppsResearchBridge:
                 "targeting_brief_disposition",
                 "targeting_brief_block_reason",
                 "targeting_brief_violations",
+                "judge_v3_forensics",
                 "_gate_verdict",
                 "_depth_profile",
                 "_sub_stages",

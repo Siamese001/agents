@@ -458,19 +458,36 @@ def run_role_episode_generation_stage(
                 narr_cur = str(l2.get("narrative_sentence") or cur_draft_raw)
                 comp_words = set(re.findall(r"[a-z]{4,}", comp_blob.lower()))
                 narr_words = set(re.findall(r"[a-z]{4,}", narr_cur.lower()))
-                stop_ok = {"with", "from", "into", "across", "that", "this", "over", "under", "through", "while", "using"}
+                stop_ok = {
+                    "with", "from", "into", "across", "that", "this", "over", "under", "through", "while", "using",
+                    "agentic", "analytics", "data", "delivery", "enterprise", "engineering", "governed", "governance",
+                    "model", "models", "platform", "platforms", "portfolio", "production", "regulated", "risk",
+                    "systems", "transformation", "client", "clients", "cloud",
+                }
                 overlap_words = sorted((comp_words & narr_words) - stop_ok)[:18]
                 overlap_hint = (
-                    f" CRITICAL COSINE ECHO FIX: replace/avoid these exact companion-bullet words {overlap_words} and frame the higher-level organizational charter/mandate using fresh executive vocabulary."
+                    f" CRITICAL COSINE ECHO FIX: replace/avoid these companion-bullet detail words {overlap_words} while keeping concrete AI, data/analytics, and governed production delivery scope intact."
                     if overlap_words
+                    else ""
+                )
+                slalom_extra = (
+                    " For slalom_narrative, EXPLICITLY name Senior Director enterprise AI, data/analytics, and governed production "
+                    "delivery scope (e.g., multi-disciplinary AI/data engineering delivery, reusable governed AI platforms, commercial "
+                    "SOW portfolio stewardship, and regulated-enterprise model governance / HITL controls — without repeating companion "
+                    "bullet numbers or claiming firm-wide Slalom ownership), and STRICTLY BAN vague boilerplate ('an AI transformation "
+                    "charter', 'demanding operating environments', 'complex technology programs', 'complex technical requirements', "
+                    "'measurable business value', 'novel systems', 'durable client value', 'strategic workflow initiatives')."
+                    if sid == "slalom_narrative"
                     else ""
                 )
                 shape_note = (
                     "Rewrite narrative_sentence as ONE crisp, natural executive sentence (20 to 34 words, zero 'Operationalized' openers, "
-                    "zero AI filler like 'reducing barriers' or stacked participial tails, zero 'frontier AI' / 'partner-led deployments' / "
-                    "target-company employment claims, zero companion bullet metric replay, pairwise cosine <= 0.30 against companion bullets) "
+                    "zero vague consulting boilerplate like 'an AI transformation charter', 'demanding operating environments', "
+                    "'complex technology programs', 'novel systems', 'durable client value', or 'reducing barriers', zero stacked "
+                    "participial tails, zero 'frontier AI' / 'partner-led deployments' / target-company employment claims, zero "
+                    "companion bullet metric replay, pairwise cosine <= 0.30 against companion bullets) "
                     "that directly frames the role's distinct executive remit and operating scope from ROLE_HEADER and ALLOWED_SOURCE_FACT_IDS "
-                    f"while leaving granular delivery mechanics to the companion bullets.{overlap_hint}"
+                    f"while leaving granular delivery mechanics to the companion bullets.{slalom_extra}{overlap_hint}"
                 )
             rewrite_msgs = [
                 *messages,

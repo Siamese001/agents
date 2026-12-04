@@ -254,16 +254,37 @@ def category_has_forbidden_partner_root(
     return False
 
 
+_EARLY_CAREER_OR_HEADER_EXACT = frozenset(
+    {
+        "skill_capital_pricing_actuarial",
+        "exp_insurtech_001",
+        "exp_ey_001",
+    }
+)
+
+
+def _is_early_career_or_bare_header_fid(fact_id: str) -> bool:
+    """Return True if a fact/root id is an early-career/actuarial or bare employer-header fact."""
+    low = str(fact_id or "").strip().lower()
+    if not low:
+        return False
+    return (
+        low.startswith(("reb_early_career_", "exp_early_career_", "fact_quant_"))
+        or low in _EARLY_CAREER_OR_HEADER_EXACT
+    )
+
+
 def _partner_safe_fallback_fact_ids(
     fallback_allowed_facts: list[str],
     forbidden_partner_fids: set[str],
 ) -> list[str]:
-    """Choose partner-safe allowed fact IDs, preferring Unify/IBM/partner roots over governance/InsurTech/EY."""
+    """Choose partner-safe allowed fact IDs, preferring Unify/Slalom/IBM AI roots over early-career/InsurTech/EY."""
     safe = [
         fid
         for fid in fallback_allowed_facts
         if fid not in forbidden_partner_fids and not is_forbidden_partner_root_id(fid)
     ]
+    non_early_safe = [fid for fid in safe if not _is_early_career_or_bare_header_fid(fid)]
     prefix_priority = (
         "fact_engineering_platform_006",
         "fact_solutions_",
@@ -271,6 +292,10 @@ def _partner_safe_fallback_fact_ids(
         "reb_unify_",
         "bul_unify_",
         "exp_unify_",
+        "fact_engineering_platform_",
+        "reb_slalom_",
+        "fact_slalom_",
+        "fact_exec_",
         "reb_ibm_",
         "bul_ibm_",
         "exp_ibm_",
@@ -278,10 +303,104 @@ def _partner_safe_fallback_fact_ids(
     )
     preferred: list[str] = []
     for pref in prefix_priority:
-        for fid in safe:
+        for fid in non_early_safe:
             if fid.startswith(pref) and fid not in preferred:
                 preferred.append(fid)
-    return (preferred or safe)[:2]
+    return (preferred or non_early_safe or safe)[:2]
+
+
+def _bundle_direct_allowed_fallback_ids(
+    bundle_id: str,
+    record: dict[str, Any],
+    *,
+    allowed: set[str],
+    fallback_allowed_facts: list[str],
+    forbidden_partner_fids: set[str],
+) -> list[str]:
+    """Select bundle-faithful allowed fact/skill IDs for governed baseline categories without misbinding early-career facts."""
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        is_held_internal_competency_skill_id,
+    )
+
+    preferred_by_bundle: dict[str, tuple[str, ...]] = {
+        "ccb_agentic_platforms": (
+            "reb_unify_agentic_platform_architecture",
+            "fact_engineering_platform_001",
+            "fact_slalom_007",
+            "reb_slalom_agentic_client_delivery",
+            "skill_governed_agentic_systems_architecture",
+            "skill_reusable_agentic_platform_architecture",
+            "skill_policy_bound_runtime_design",
+            "skill_bounded_agent_execution",
+        ),
+        "ccb_retrieval_context_engineering": (
+            "fact_slalom_009",
+            "reb_slalom_bitemporal_graphrag_uwg",
+            "fact_solutions_002",
+            "skill_dense_sparse_exact_retrieval_design",
+            "skill_graph_aware_relationship_grounding",
+            "skill_context_engineering",
+            "reb_unify_agentic_platform_architecture",
+        ),
+        "ccb_llmops_reliability": (
+            "fact_engineering_platform_003",
+            "fact_engineering_platform_004",
+            "fact_slalom_010",
+            "skill_audit_grade_observability",
+            "skill_confidence_based_escalation",
+            "skill_output_quality_and_schema_gates",
+            "skill_runtime_resilience_controls",
+            "skill_llm_judge_packet_design",
+        ),
+        "ccb_partner_applied_ai_architecture": (
+            "fact_engineering_platform_006",
+            "fact_solutions_001",
+            "fact_solutions_002",
+            "reb_slalom_nextgen_ai_solutions",
+            "fact_partnerships_gtm_001",
+            "skill_p2_gtm_commercial_validation_pilots",
+            "skill_p2_tech_demoable_accelerator",
+        ),
+        "ccb_engineering_leadership": (
+            "fact_engineering_platform_006",
+            "fact_exec_001",
+            "fact_slalom_001",
+            "skill_svp_it_strategy_innovation",
+            "skill_commercial_board_level_stakeholder_alignment",
+            "reb_slalom_engineering_practice_leadership",
+        ),
+    }
+    picked: list[str] = []
+    for cand in preferred_by_bundle.get(bundle_id, ()):
+        if cand in allowed and cand not in picked:
+            if bundle_id == "ccb_partner_applied_ai_architecture" and (
+                cand in forbidden_partner_fids or is_forbidden_partner_root_id(cand)
+            ):
+                continue
+            picked.append(cand)
+        if len(picked) >= 2:
+            return picked
+    for raw_sid in record.get("graph_skill_node_ids") or []:
+        sid = str(raw_sid or "").strip()
+        if (
+            sid
+            and sid in allowed
+            and not is_held_internal_competency_skill_id(sid)
+            and not _is_early_career_or_bare_header_fid(sid)
+            and sid not in picked
+        ):
+            if bundle_id == "ccb_partner_applied_ai_architecture" and (
+                sid in forbidden_partner_fids or is_forbidden_partner_root_id(sid)
+            ):
+                continue
+            picked.append(sid)
+        if len(picked) >= 2:
+            return picked
+    if picked:
+        return picked
+    partner_safe = _partner_safe_fallback_fact_ids(fallback_allowed_facts, forbidden_partner_fids)
+    non_early = [fid for fid in partner_safe if not _is_early_career_or_bare_header_fid(fid)]
+    return non_early or partner_safe
 
 
 def build_competencies_targeting_context(
@@ -362,49 +481,45 @@ def build_competencies_targeting_context(
             fact_ids = [
                 fid
                 for fid in fact_ids
-                if fid not in forbidden_partner_fids and not is_forbidden_partner_root_id(fid)
+                if fid not in forbidden_partner_fids
+                and not is_forbidden_partner_root_id(fid)
+                and not _is_early_career_or_bare_header_fid(fid)
             ]
-            if not fact_ids and fallback_allowed_facts:
-                fact_ids = _partner_safe_fallback_fact_ids(
-                    fallback_allowed_facts, forbidden_partner_fids
+            if not fact_ids:
+                fact_ids = _bundle_direct_allowed_fallback_ids(
+                    bundle_id,
+                    record,
+                    allowed=allowed,
+                    fallback_allowed_facts=fallback_allowed_facts,
+                    forbidden_partner_fids=forbidden_partner_fids,
                 )
         elif bundle_id == "ccb_retrieval_context_engineering":
             fact_ids = [
                 fid
                 for fid in fact_ids
-                if not fid.startswith(("reb_early_career_", "exp_early_career_", "fact_quant_"))
+                if not _is_early_career_or_bare_header_fid(fid)
             ]
             if not fact_ids:
-                # Prefer direct retrieval/grounding skill IDs in the active slice plus Unify AI governance
-                # rather than misbinding retrieval terms primarily to fact_governance_005 (AI councils).
-                retrieval_allowed_skills = [
-                    str(value).strip()
-                    for value in record.get("graph_skill_node_ids") or []
-                    if str(value).strip()
-                    and str(value).strip() in allowed
-                    and not is_held_internal_competency_skill_id(value)
-                ]
-                unify_ai_roots = [
-                    fid
-                    for fid in _partner_safe_fallback_fact_ids(
-                        fallback_allowed_facts, forbidden_partner_fids
-                    )
-                    if fid != "fact_governance_005"
-                ]
-                fact_ids = list(dict.fromkeys([*retrieval_allowed_skills, *unify_ai_roots]))[:2]
-                if not fact_ids and fallback_allowed_facts:
-                    fact_ids = _partner_safe_fallback_fact_ids(
-                        fallback_allowed_facts, forbidden_partner_fids
-                    )
-        elif bundle_id in modern_ai_bundles:
+                fact_ids = _bundle_direct_allowed_fallback_ids(
+                    bundle_id,
+                    record,
+                    allowed=allowed,
+                    fallback_allowed_facts=fallback_allowed_facts,
+                    forbidden_partner_fids=forbidden_partner_fids,
+                )
+        elif bundle_id in modern_ai_bundles or bundle_id == "ccb_engineering_leadership":
             fact_ids = [
                 fid
                 for fid in fact_ids
-                if not fid.startswith(("reb_early_career_", "exp_early_career_", "fact_quant_"))
+                if not _is_early_career_or_bare_header_fid(fid)
             ]
-            if not fact_ids and fallback_allowed_facts:
-                fact_ids = _partner_safe_fallback_fact_ids(
-                    fallback_allowed_facts, forbidden_partner_fids
+            if not fact_ids:
+                fact_ids = _bundle_direct_allowed_fallback_ids(
+                    bundle_id,
+                    record,
+                    allowed=allowed,
+                    fallback_allowed_facts=fallback_allowed_facts,
+                    forbidden_partner_fids=forbidden_partner_fids,
                 )
         elif not fact_ids and fallback_allowed_facts:
             # Narrow frozen slices can bind all allocated roots outside a required

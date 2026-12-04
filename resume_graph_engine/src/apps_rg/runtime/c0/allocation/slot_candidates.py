@@ -296,6 +296,7 @@ def _candidate_sets_from_section_plans(
             "reb_unify_hyperscaler_joint_solution_architecture",
             "reb_slalom_ecosystem_accelerators",
             "reb_ibm_aws_alliance_partner_cosell_gtm",
+            "reb_ibm_offering_accelerator_management",
         }
         non_cosell_root_count = sum(
             1
@@ -325,9 +326,15 @@ def _candidate_sets_from_section_plans(
             ):
                 continue
             if (
-                sec_profile in {"svp_agentic_engineering", "insurance_it_strategy"}
+                sec_profile in {
+                    "svp_agentic_engineering",
+                    "insurance_it_strategy",
+                    "insurance_agentic_ai",
+                    "banking_model_risk_ai",
+                    "healthcare_payer_data_ai",
+                    "quant_risk_hpc",
+                }
                 and not has_explicit_cosell
-                and not requires_commercial
                 and not slot.required_root_id
                 and root_id in cosell_roots
                 and non_cosell_root_count >= sec_slot_count

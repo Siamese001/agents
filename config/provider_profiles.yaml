@@ -342,9 +342,9 @@ runtime_limits:
     timeout_seconds: 90
     total_budget_seconds: 150
   section_dispatch:
-    lane_timeout_seconds: 480
-    run_timeout_seconds: 1200
-    patch_run_timeout_seconds: 1200
+    lane_timeout_seconds: 600
+    run_timeout_seconds: 1500
+    patch_run_timeout_seconds: 1500
     patch_lane_timeout_seconds: 720
   # W1 external-model spend guard.  This is a conservative reservation of
 

@@ -551,6 +551,36 @@ _EXECUTIVE_COMMERCIAL_SIGNALS: tuple[str, ...] = (
 )
 
 
+_NEGATED_NON_CENTRAL_CLAUSE_RE = re.compile(
+    r"(?i)\b(?:"
+    r"(?:is|are|was|were)\s+not\s+(?:central|core|primary|applicable|relevant|part\s+of|a\s+b2b)"
+    r"|non[\s\-]?central"
+    r"|not\s+a\s+b2b\s+software\s+vendor"
+    r"|rather\s+than\s+(?:a\s+)?(?:b2b|external|partner|co[\s\-]?sell|channel)"
+    r"|outside\s+(?:the\s+)?(?:core|primary)\s+(?:business\s+)?model"
+    r")\b"
+)
+
+
+_MARKDOWN_HEADING_LINE_RE = re.compile(r"^\s*#{1,6}\s+")
+
+
+def strip_negated_non_central_clauses(text: str) -> str:
+    """Remove fixed briefing template headings and sentences asserting a motion is NOT central."""
+    raw = str(text or "")
+    if not raw.strip():
+        return ""
+    kept: list[str] = []
+    for line in raw.splitlines():
+        if _MARKDOWN_HEADING_LINE_RE.match(line):
+            continue
+        sentences = re.split(r"(?<=[.!?])\s+", line)
+        line_kept = [s for s in sentences if s and not _NEGATED_NON_CENTRAL_CLAUSE_RE.search(s)]
+        if line_kept:
+            kept.append(" ".join(line_kept))
+    return "\n".join(kept)
+
+
 def _read_if_file_path(value: str) -> str:
     text = str(value or "")
     if text and ("\n" not in text) and len(text) < 500:
@@ -572,7 +602,7 @@ def resolve_mandate_route(
 ) -> MandateRouteDecision:
     """Deterministically resolve unified mandate routing across all layers."""
     jd_clean = _read_if_file_path(jd_text)
-    brief_clean = _read_if_file_path(briefing_text)
+    brief_clean = strip_negated_non_central_clauses(_read_if_file_path(briefing_text))
     role_clean = str(target_role or "").strip()
     blob = f"{role_clean}\n{jd_clean}\n{brief_clean}"
 

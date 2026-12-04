@@ -315,7 +315,7 @@ def _env_or_ssot_seconds(env_key: str, ssot_path: str, fallback: float) -> float
 
 WHOLE_RUN_DEADLINE_ENV = "APPS_RG_WHOLE_RUN_DEADLINE_MONOTONIC"
 SECTION_RUN_BUDGET_ENV = "APPS_RG_SECTION_RUN_BUDGET_SECONDS"
-DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS = 1200.0  # ssot: exempt(HARDCODED_TIMEOUT)
+DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS = 1500.0  # ssot: exempt(HARDCODED_TIMEOUT)
 PATCH_RUN_DEADLINE_HEADROOM_SECONDS = 15.0  # ssot: exempt(HARDCODED_TIMEOUT)
 
 
@@ -371,7 +371,7 @@ def resolve_reserved_patch_budget_s(override: float | None = None) -> float:
     return _env_or_ssot_seconds(
         "APPS_RG_PATCH_RUN_TIMEOUT_SECONDS",
         "section_dispatch.patch_run_timeout_seconds",
-        1200.0,  # ssot: exempt(HARDCODED_TIMEOUT)
+        1500.0,  # ssot: exempt(HARDCODED_TIMEOUT)
     )
 
 
@@ -404,7 +404,7 @@ def resolve_section_lane_timeout_s(override: float | None = None) -> float:
     base = _env_or_ssot_seconds(
         "APPS_RG_SECTION_LANE_TIMEOUT_SECONDS",
         "section_dispatch.lane_timeout_seconds",
-        480.0,  # ssot: exempt(HARDCODED_TIMEOUT)
+        600.0,  # ssot: exempt(HARDCODED_TIMEOUT)
     )
     rem = remaining_whole_run_budget_s()
     if rem is not None and rem > 0:

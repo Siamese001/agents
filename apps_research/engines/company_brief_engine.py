@@ -461,83 +461,262 @@ class CompanyBriefEngine(
             if "neon" in APPS_RESEARCH_BRIEF_MODEL.lower()
             else ("anthropic" if "claude" in APPS_RESEARCH_BRIEF_MODEL.lower() else "openai")
         )
-        is_targeting_only = (
-            synthesized.get("synthesis_template") == "apps_rg_targeting_brief_synthesis_v1"
-            and brief.get("targeting_brief_disposition") == "SEALED"
-            and bool(brief.get("apps_rg_targeting_brief_text"))
-        )
-        t_card = None
-        if brief.get("targeting_brief_disposition") == "SEALED" and brief.get("apps_rg_targeting_brief_text"):
-            verified_external_sources: list[dict[str, str]] = []
-            for fam, blob in research_findings.items():
-                if not (blob or "").strip():
-                    continue
-                for line in blob.splitlines():
-                    stripped = line.strip()
-                    if stripped.startswith("- "):
-                        verified_external_sources.append(
-                            {"family": str(fam), "evidence": stripped[2:][:320]}
-                        )
-                        if len(verified_external_sources) >= 30:
-                            break
-                if len(verified_external_sources) >= 30:
-                    break
-            t_payload = {
-                "company_name": topic,
-                "targeting_brief_text": brief.get("apps_rg_targeting_brief_text"),
-                "sidecar": brief.get("apps_rg_targeting_brief_sidecar") or {},
-                "verified_source_urls": list(
-                    (c0_bundle.get("source_portfolio_summary") or {}).get("source_urls") or []
-                )[:30],
-                "verified_external_sources": verified_external_sources,
-            }
-            if judge_transport in {"", "ide_cli"}:
-                _, t_card = run_research_brief_ide_cli_judge(
-                    artifact_id=f"targeting_brief:{topic}",
-                    brief_payload=t_payload,
-                    profile_token="company_research_brief:targeting_brief_handoff",
-                    author_model_family=author_family,
-                )
-            else:
-                _, t_card = evaluate_research_brief_v3(
-                    artifact_id=f"targeting_brief:{topic}",
-                    brief_payload=t_payload,
-                    profile_token="company_research_brief:targeting_brief_handoff",
-                    author_model_family=author_family,
-                    llm_raw_response=None,
-                )
-            brief["_targeting_judge_v3_scorecard"] = t_card.to_dict()
 
-        if is_targeting_only and t_card is not None:
-            brief_scorecard = t_card
-        else:
-            public_brief_view = {
-                k: v
-                for k, v in brief.items()
-                if not str(k).startswith("_")
-                and not (k == "apps_rg_targeting_brief_text" and brief.get("company_brief_text"))
-            }
-            if judge_transport in {"", "ide_cli"}:
-                _, brief_scorecard = run_research_brief_ide_cli_judge(
-                    artifact_id=f"company_brief:{topic}",
-                    brief_payload=public_brief_view,
-                    profile_token="company_research_brief:company_brief_synthesis",
-                    author_model_family=author_family,
+        def _assemble_candidate_brief(
+            cand_synthesized: Dict[str, Any],
+            cand_c0_bundle: Dict[str, Any],
+            cand_gate_verdict: str,
+            cand_gate_caveat: str,
+        ) -> Dict[str, Any]:
+            assembled = self._assemble_brief(topic=topic, synthesis=cand_synthesized)
+            assembled["_c0_bundle"] = cand_c0_bundle
+            assembled["_depth_profile"] = depth_profile
+            assembled["_gate_verdict"] = cand_gate_verdict
+            assembled["_sub_stages"] = _sub_stages
+            if jd_context:
+                assembled["_jd_context"] = dict(jd_context)
+            t_disp = str(cand_synthesized.get("targeting_brief_disposition") or "").strip()
+            if t_disp:
+                t_md = str(cand_synthesized.get("apps_rg_targeting_brief_markdown") or "").strip()
+                t_sidecar = cand_synthesized.get("apps_rg_targeting_brief_sidecar") or {}
+                g_blocks = not self._targeting_c0_gate_allows_handoff(
+                    c0_bundle=cand_c0_bundle,
+                    gate_verdict=cand_gate_verdict,
                 )
+                if t_md and not g_blocks and t_disp == "SEALED":
+                    assembled["apps_rg_targeting_brief_text"] = t_md
+                    assembled["company_brief_text"] = t_md
+                    assembled["targeting_brief_disposition"] = "SEALED"
+                    if str(cand_gate_verdict).upper() == "WEAK_WITH_CAVEATS":
+                        assembled["targeting_brief_c0_disposition"] = "CAVEATED_JD_COMPLETE"
+                        assembled["targeting_brief_c0_caveat"] = cand_gate_caveat
+                else:
+                    assembled["targeting_brief_disposition"] = "BLOCKED" if g_blocks else t_disp
+                    assembled["targeting_brief_block_reason"] = (
+                        f"c0_support_gate={cand_gate_verdict}"
+                        if g_blocks
+                        else str(cand_synthesized.get("targeting_brief_block_reason") or "")
+                    )
+                    if cand_synthesized.get("targeting_brief_violations"):
+                        assembled["targeting_brief_violations"] = list(
+                            cand_synthesized["targeting_brief_violations"]
+                        )
+                if t_sidecar:
+                    assembled["apps_rg_targeting_brief_sidecar"] = dict(t_sidecar)
+            return assembled
+
+        def _evaluate_judge_v3(
+            cand_brief: Dict[str, Any],
+            cand_synthesized: Dict[str, Any],
+            cand_c0_bundle: Dict[str, Any],
+        ) -> tuple[Any, Any]:
+            targeting_only = (
+                cand_synthesized.get("synthesis_template") == "apps_rg_targeting_brief_synthesis_v1"
+                and cand_brief.get("targeting_brief_disposition") == "SEALED"
+                and bool(cand_brief.get("apps_rg_targeting_brief_text"))
+            )
+            cand_t_card = None
+            if (
+                cand_brief.get("targeting_brief_disposition") == "SEALED"
+                and cand_brief.get("apps_rg_targeting_brief_text")
+            ):
+                verified_external_sources: list[dict[str, str]] = []
+                for fam, blob in research_findings.items():
+                    if not (blob or "").strip():
+                        continue
+                    for line in blob.splitlines():
+                        stripped = line.strip()
+                        if stripped.startswith("- "):
+                            verified_external_sources.append(
+                                {"family": str(fam), "evidence": stripped[2:][:320]}
+                            )
+                            if len(verified_external_sources) >= 30:
+                                break
+                    if len(verified_external_sources) >= 30:
+                        break
+                t_payload = {
+                    "company_name": topic,
+                    "targeting_brief_text": cand_brief.get("apps_rg_targeting_brief_text"),
+                    "sidecar": cand_brief.get("apps_rg_targeting_brief_sidecar") or {},
+                    "verified_source_urls": list(
+                        (cand_c0_bundle.get("source_portfolio_summary") or {}).get("source_urls") or []
+                    )[:30],
+                    "verified_external_sources": verified_external_sources,
+                }
+                if judge_transport in {"", "ide_cli"}:
+                    _, cand_t_card = run_research_brief_ide_cli_judge(
+                        artifact_id=f"targeting_brief:{topic}",
+                        brief_payload=t_payload,
+                        profile_token="company_research_brief:targeting_brief_handoff",
+                        author_model_family=author_family,
+                    )
+                else:
+                    _, cand_t_card = evaluate_research_brief_v3(
+                        artifact_id=f"targeting_brief:{topic}",
+                        brief_payload=t_payload,
+                        profile_token="company_research_brief:targeting_brief_handoff",
+                        author_model_family=author_family,
+                        llm_raw_response=None,
+                    )
+                cand_brief["_targeting_judge_v3_scorecard"] = cand_t_card.to_dict()
+
+            if targeting_only and cand_t_card is not None:
+                cand_brief_card = cand_t_card
             else:
-                _, brief_scorecard = evaluate_research_brief_v3(
-                    artifact_id=f"company_brief:{topic}",
-                    brief_payload=public_brief_view,
-                    profile_token="company_research_brief:company_brief_synthesis",
-                    author_model_family=author_family,
-                    llm_raw_response=None,
-                )
-        brief["_judge_v3_scorecard"] = brief_scorecard.to_dict()
+                public_brief_view = {
+                    k: v
+                    for k, v in cand_brief.items()
+                    if not str(k).startswith("_")
+                    and not (k == "apps_rg_targeting_brief_text" and cand_brief.get("company_brief_text"))
+                }
+                if judge_transport in {"", "ide_cli"}:
+                    _, cand_brief_card = run_research_brief_ide_cli_judge(
+                        artifact_id=f"company_brief:{topic}",
+                        brief_payload=public_brief_view,
+                        profile_token="company_research_brief:company_brief_synthesis",
+                        author_model_family=author_family,
+                    )
+                else:
+                    _, cand_brief_card = evaluate_research_brief_v3(
+                        artifact_id=f"company_brief:{topic}",
+                        brief_payload=public_brief_view,
+                        profile_token="company_research_brief:company_brief_synthesis",
+                        author_model_family=author_family,
+                        llm_raw_response=None,
+                    )
+            cand_brief["_judge_v3_scorecard"] = cand_brief_card.to_dict()
+            return cand_brief_card, cand_t_card
+
+        brief_scorecard, t_card = _evaluate_judge_v3(brief, synthesized, c0_bundle)
+        judge_attempt_count = 1
+        repair_attempted = False
+        repair_succeeded = False
+        prior_failed_checks: list[str] = []
+        prior_unit_score: float | None = None
 
         if judge_transport in {"", "ide_cli"} and (
             not brief_scorecard.passed or (t_card is not None and not t_card.passed)
         ):
-            failed_card = t_card if (t_card is not None and not t_card.passed) else brief_scorecard
+            initial_failed_card = (
+                t_card if (t_card is not None and not t_card.passed) else brief_scorecard
+            )
+            initial_status = str(getattr(initial_failed_card, "status", "") or "").upper()
+            can_retry_repair = (
+                initial_status
+                not in {
+                    "BLOCKED_IDE_CLI_UNAVAILABLE",
+                    "BLOCKED_IDE_CLI_CALL_FAILED",
+                    "SKIPPED_NO_LLM",
+                }
+                and (
+                    bool(getattr(initial_failed_card, "llm_judge_executed", False))
+                    or bool(getattr(initial_failed_card, "failed_check_ids", ()))
+                    or bool(getattr(initial_failed_card, "preflight_failed_gates", ()))
+                )
+            )
+            if can_retry_repair:
+                repair_attempted = True
+                prior_failed_checks = list(getattr(initial_failed_card, "failed_check_ids", ()) or ())
+                prior_unit_score = getattr(initial_failed_card, "normalized_unit_score", None)
+                repair_guidance = self._build_judge_v3_repair_guidance(initial_failed_card)
+                prior_md = str(brief.get("apps_rg_targeting_brief_text") or "")
+                _t_repair = time.perf_counter()
+                repair_error = ""
+                try:
+                    repaired_synth = self._synthesize(
+                        topic=topic,
+                        findings=research_findings,
+                        jd_facets=jd_facets,
+                        depth=depth_profile,
+                        jd_context=jd_context,
+                        jd_anchor=jd_anchor,
+                        judge_v3_repair_guidance=repair_guidance,
+                        prior_draft_markdown=prior_md,
+                    )
+                    repaired_c0 = self._build_c0_bundle(
+                        topic=topic,
+                        depth_profile=depth_profile,
+                        profile_cfg=profile_cfg,
+                        findings=research_findings,
+                        synthesis=repaired_synth,
+                        jd_context=jd_context,
+                        retrieval_contract=retrieval_contract,
+                    )
+                    rep_gate_verdict, rep_gate_caveat, rep_degraded_reason = self._evaluate_c0_pa_gate(
+                        c0_bundle=repaired_c0, depth_profile=depth_profile
+                    )
+                    repaired_c0["synthesis_guidance"]["gate_verdict"] = rep_gate_verdict
+                    repaired_c0["synthesis_guidance"]["gate_caveat"] = rep_gate_caveat
+                    repaired_c0["synthesis_guidance"]["degraded_packet_reason"] = rep_degraded_reason
+                    repaired_brief = _assemble_candidate_brief(
+                        repaired_synth,
+                        repaired_c0,
+                        rep_gate_verdict,
+                        rep_gate_caveat,
+                    )
+                    rep_brief_card, rep_t_card = _evaluate_judge_v3(
+                        repaired_brief,
+                        repaired_synth,
+                        repaired_c0,
+                    )
+                    judge_attempt_count = 2
+                    if rep_brief_card.passed and (rep_t_card is None or rep_t_card.passed):
+                        repair_succeeded = True
+                        synthesized = repaired_synth
+                        c0_bundle = repaired_c0
+                        gate_verdict = rep_gate_verdict
+                        gate_caveat = rep_gate_caveat
+                        brief = repaired_brief
+                        brief_scorecard = rep_brief_card
+                        t_card = rep_t_card
+                    else:
+                        brief_scorecard = rep_brief_card
+                        t_card = rep_t_card
+                        brief["_judge_v3_scorecard"] = rep_brief_card.to_dict()
+                        if rep_t_card is not None:
+                            brief["_targeting_judge_v3_scorecard"] = rep_t_card.to_dict()
+                except (CompanyBriefUnavailableError, ValueError, RuntimeError) as exc:
+                    repair_error = f"{type(exc).__name__}: {str(exc)[:240]}"
+                    self.logger.warning(
+                        "[CompanyBriefEngine] Judge v3 repair retry failed for %s: %s",
+                        topic,
+                        repair_error,
+                    )
+                _sub_stages.append({
+                    "sub_stage_id": "research.judge_v3_repair",
+                    "sub_stage_name": "Judge v3 Bounded Repair Retry",
+                    "status": "PASS" if repair_succeeded else "FAIL",
+                    "duration_ms": round((time.perf_counter() - _t_repair) * 1000, 3),
+                    "meta": {
+                        "attempt_count": judge_attempt_count,
+                        "prior_failed_check_ids": prior_failed_checks,
+                        "prior_score": prior_unit_score,
+                        "repaired_passed": repair_succeeded,
+                        "repaired_score": getattr(brief_scorecard, "normalized_unit_score", None),
+                        "repaired_failed_check_ids": list(
+                            getattr(brief_scorecard, "failed_check_ids", ()) or ()
+                        ),
+                        **({"repair_error": repair_error} if repair_error else {}),
+                    },
+                })
+
+        active_card = (
+            t_card if (t_card is not None and not t_card.passed) else brief_scorecard
+        )
+        forensics_summary = self._build_judge_v3_forensics_summary(
+            active_card,
+            attempt_count=judge_attempt_count,
+            repair_attempted=repair_attempted,
+            repair_succeeded=repair_succeeded,
+            prior_failed_check_ids=prior_failed_checks,
+            prior_score=prior_unit_score,
+        )
+        brief["judge_v3_forensics"] = forensics_summary
+
+        if judge_transport in {"", "ide_cli"} and (
+            not brief_scorecard.passed or (t_card is not None and not t_card.passed)
+        ):
+            failed_card = active_card
             brief["targeting_brief_disposition"] = "BLOCKED"
             brief["handoff_eligible"] = False
             brief["apps_rg_targeting_brief_text"] = ""
@@ -574,6 +753,12 @@ class CompanyBriefEngine(
                 "profile_id": brief_scorecard.profile_id,
                 "llm_judge_executed": brief_scorecard.llm_judge_executed,
                 "normalized_unit_score": brief_scorecard.normalized_unit_score,
+                "attempt_count": judge_attempt_count,
+                "repair_attempted": repair_attempted,
+                "repair_succeeded": repair_succeeded,
+                "failed_check_ids": forensics_summary["failed_check_ids"],
+                "preflight_failed_gates": forensics_summary["preflight_failed_gates"],
+                "rationale_snippet": forensics_summary["rationale_snippet"],
             },
         })
 
@@ -588,6 +773,89 @@ class CompanyBriefEngine(
             },
         )
         return brief
+
+    @staticmethod
+    def _build_judge_v3_repair_guidance(failed_card: Any) -> str:
+        """Build targeted provenance and clarity remediation guidance from a failed Judge v3 scorecard."""
+        failed_checks = list(getattr(failed_card, "failed_check_ids", ()) or ())
+        preflight_gates = list(getattr(failed_card, "preflight_failed_gates", ()) or ())
+        failure_tags = list(getattr(failed_card, "failure_tags", ()) or ())
+        rationale = str(getattr(failed_card, "cold_read_takeaway", "") or "").strip()
+        checks_map = getattr(failed_card, "checks", None)
+        evidence_lines: list[str] = []
+        if isinstance(checks_map, dict):
+            for cid in failed_checks:
+                detail = checks_map.get(cid)
+                if isinstance(detail, dict):
+                    span = str(detail.get("evidence_span") or "").strip()
+                    if span:
+                        evidence_lines.append(f"- {cid}: flagged span={span[:240]!r}")
+                    else:
+                        evidence_lines.append(f"- {cid}: verdict=NO")
+        lines = [
+            "JUDGE_V3_REPAIR_GUIDANCE (Bounded Attempt 2 — remediate every failed check without lowering rigor):",
+            f"- Failed checks: {', '.join(failed_checks) if failed_checks else 'none'}",
+        ]
+        if preflight_gates:
+            lines.append(f"- Preflight failed gates: {', '.join(preflight_gates)}")
+        if failure_tags:
+            lines.append(f"- Failure tags: {', '.join(failure_tags)}")
+        if rationale:
+            lines.append(f"- Judge rationale: {rationale[:480]}")
+        if evidence_lines:
+            lines.append("- Flagged evidence spans to fix or remove:")
+            lines.extend(evidence_lines[:6])
+        lines.append(
+            "- Provenance rule: keep ONLY company products, initiatives, dates, leadership transitions, "
+            "acquisitions, and operating facts explicitly corroborated by the retrieved Research notes; "
+            "delete or rewrite any claim lacking direct evidence in the retrieved notes."
+        )
+        lines.append(
+            "- Clarity rule: write in crisp, self-contained executive English clear to a cold consumer; "
+            "eliminate vague generic consulting filler, opaque shorthand, and JD restatement."
+        )
+        return "\n".join(lines)
+
+    @staticmethod
+    def _build_judge_v3_forensics_summary(
+        card: Any,
+        *,
+        attempt_count: int,
+        repair_attempted: bool,
+        repair_succeeded: bool,
+        prior_failed_check_ids: list[str],
+        prior_score: float | None,
+    ) -> dict[str, Any]:
+        """Build compact, actionable Judge v3 forensics preserved in diagnostics and blocked receipts."""
+        failed_checks = list(getattr(card, "failed_check_ids", ()) or ())
+        preflight_gates = list(getattr(card, "preflight_failed_gates", ()) or ())
+        failure_tags = list(getattr(card, "failure_tags", ()) or ())
+        rationale = str(getattr(card, "cold_read_takeaway", "") or "").strip()
+        checks_map = getattr(card, "checks", None)
+        failed_spans: dict[str, str] = {}
+        if isinstance(checks_map, dict):
+            for cid in failed_checks:
+                detail = checks_map.get(cid)
+                if isinstance(detail, dict):
+                    span = str(detail.get("evidence_span") or "").strip()
+                    if span:
+                        failed_spans[str(cid)] = span[:240]
+        return {
+            "profile_id": str(getattr(card, "profile_id", "") or ""),
+            "status": str(getattr(card, "status", "") or ""),
+            "passed": bool(getattr(card, "passed", False)),
+            "normalized_unit_score": getattr(card, "normalized_unit_score", None),
+            "attempt_count": int(attempt_count),
+            "repair_attempted": bool(repair_attempted),
+            "repair_succeeded": bool(repair_succeeded),
+            "prior_failed_check_ids": list(prior_failed_check_ids),
+            "prior_score": prior_score,
+            "failed_check_ids": failed_checks,
+            "preflight_failed_gates": preflight_gates,
+            "failure_tags": failure_tags,
+            "failed_evidence_spans": failed_spans,
+            "rationale_snippet": rationale[:480],
+        }
 
     @staticmethod
     def _extract(payload: Any, key: str, *, default: Any = None) -> Any:
