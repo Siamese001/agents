@@ -830,6 +830,12 @@ def run_competencies_lane_execution(
                 selected_graph_plan if isinstance(selected_graph_plan, dict) else selected_fact_plan,
                 allowed_fact_ids,
             )
+            _lane_proof_plan = selected_graph_plan if isinstance(selected_graph_plan, dict) else selected_fact_plan
+            _lane_c0_proof_blob = " ".join(
+                str(row.get("claim_text") or "").strip()
+                for row in (_lane_proof_plan.get("facts") or [])
+                if isinstance(row, dict) and str(row.get("claim_text") or "").strip()
+            )
             for _surf_k in ("competencies", "categories"):
                 if isinstance(parsed.get(_surf_k), list):
                     polish_executive_competency_categories(
@@ -837,6 +843,7 @@ def run_competencies_lane_execution(
                         allowed_fact_ids=allowed_fact_ids,
                         forbidden_partner_fact_ids=_lane_forbidden_partner_fids,
                         target_role_profile=_lane_target_prof,
+                        c0_proof_blob=_lane_c0_proof_blob,
                     )
             align_competency_category_display_labels(parsed, target_role_profile=_lane_target_prof)
             if _allow_comp_prose_mutation:
