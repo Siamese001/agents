@@ -7,6 +7,8 @@
   "graph_db_relpath": "resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
   "ledger_relpath": "resume_graph_engine/src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json",
   "audit_artifact_relpath": ".local/graph_hygiene/latest_agent_audit.json",
+  "full_audit_receipt_relpath": ".local/graph_hygiene/full_audit/latest.json",
+  "agent_run_receipt_relpath": ".local/graph_hygiene/agent_runs/latest.json",
   "judge_cache_relpath": "artifacts/governance/graph_hygiene_judge_cache.json",
   "promotion_receipt_relpath": "artifacts/eval_harness/judge_receipts/agents_graph_hygiene_receipt.json",
   "promotion_artifact_relpath": "artifacts/eval_harness/judge_receipts/agents_graph_hygiene_artifact.json",
@@ -55,6 +57,120 @@
       "--mode",
       "--json"
     ]
+  },
+  "optional_actions": {
+    "full_audit": {
+      "runner": "tools/run_graph_hygiene_full_audit.py",
+      "tool_names": [
+        "app_full_audit_start",
+        "app_full_audit_status"
+      ],
+      "read_only": true,
+      "overall_timeout_s": 600,
+      "checks": [
+        {
+          "id": "graph_hygiene",
+          "label": "Graph Hygiene & Consolidation Scan",
+          "group": "graph_hygiene",
+          "script": "tools/audit_graph_hygiene_and_consolidation.py",
+          "argv": [
+            "--repo-root",
+            "{repo_root}",
+            "--read-only",
+            "--strict-hygiene",
+            "--output",
+            "{hygiene_output}",
+            "--json"
+          ],
+          "timeout_s": 60
+        },
+        {
+          "id": "retrieval_surface",
+          "label": "4-Channel Retrieval Surface Audit",
+          "group": "retrieval_qrels",
+          "script": "tools/retrieval_surface_auditor.py",
+          "argv": [
+            "--repo-root",
+            "{repo_root}",
+            "--read-only",
+            "--json"
+          ],
+          "timeout_s": 180
+        },
+        {
+          "id": "qrels_coverage",
+          "label": "Strict-200 QRELS Coverage & Kappa",
+          "group": "retrieval_qrels",
+          "script": "tools/audit_qrels_coverage.py",
+          "argv": [
+            "--strict-200"
+          ],
+          "timeout_s": 60,
+          "classifier": "qrels_label_gap"
+        },
+        {
+          "id": "fact_provenance",
+          "label": "Candidate Fact Provenance Entailment",
+          "group": "graph_hygiene",
+          "script": "tools/audit_resume_fact_provenance.py",
+          "argv": [
+            "--repo-root",
+            "{repo_root}",
+            "--strict",
+            "--json"
+          ],
+          "timeout_s": 60
+        },
+        {
+          "id": "graph_integrity",
+          "label": "Graph Integrity & 1024-d Embeddings",
+          "group": "graph_hygiene",
+          "script": "tools/verify_graph_integrity_and_embeddings.py",
+          "argv": [
+            "--read-only"
+          ],
+          "timeout_s": 120
+        },
+        {
+          "id": "traversal_probe",
+          "label": "Direct Graph Traversal Probe (200 Paths)",
+          "group": "graph_hygiene",
+          "script": "tools/run_resume_graph_traversal_probe.py",
+          "argv": [
+            "--max-paths",
+            "200"
+          ],
+          "timeout_s": 120
+        },
+        {
+          "id": "latency_caching",
+          "label": "Pipeline Latency & Caching Gate",
+          "group": "retrieval_qrels",
+          "script": "tools/verify_pipeline_latency_caching.py",
+          "argv": [
+            "--repo-root",
+            "{repo_root}"
+          ],
+          "timeout_s": 60
+        },
+        {
+          "id": "hygiene_tests",
+          "label": "Graph Hygiene & Traversal Pytest Suite",
+          "group": "retrieval_qrels",
+          "module": "pytest",
+          "optional": true,
+          "argv": [
+            "tests/test_graph_hygiene_and_consolidation.py",
+            "tests/test_sidecar_resume_graph_traversal.py",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "--timeout=60"
+          ],
+          "timeout_s": 240
+        }
+      ]
+    }
   },
   "tracked_staging_paths": [
     "resume_graph_engine/src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json"

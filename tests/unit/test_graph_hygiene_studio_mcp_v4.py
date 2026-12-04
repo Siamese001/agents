@@ -33,6 +33,8 @@ def test_studio_v4_tools_bundle_state_and_fail_closed_promotion_guards(tmp_path:
     assert "app_judge_item" in html_text
     assert "app_create_worktree" in html_text
     assert "app_promote_to_main" in html_text
+    assert "app_full_audit_start" in html_text
+    assert "app_full_audit_status" in html_text
 
     # Isolated synthetic worktree directory with zero judge receipts so this test stays
     # deterministic even after the real feature worktree seals its own PR promotion receipt.
@@ -102,6 +104,8 @@ def test_studio_v4_tools_bundle_state_and_fail_closed_promotion_guards(tmp_path:
         "app_judge_cluster",
         "app_create_worktree",
         "app_promote_to_main",
+        "app_full_audit_start",
+        "app_full_audit_status",
     }.issubset(tool_names)
 
     # 3. Resource serves built v4 HTML cleanly
@@ -112,6 +116,9 @@ def test_studio_v4_tools_bundle_state_and_fail_closed_promotion_guards(tmp_path:
     state = by_id[4]["result"]["structuredContent"]
     assert state["status"] == "READY"
     assert "promotion_status" in state
+    assert "run_provenance" in state
+    prov = state["run_provenance"]
+    assert {"last_quick_scan_utc", "last_full_audit", "last_agent_run", "automation_enabled"}.issubset(prov.keys())
     assert state["audit"]["studio_enrich_version"] == "v4.0"
     for c in state["audit"]["hitl_clusters"]:
         assert "council_debate" not in c
@@ -213,6 +220,15 @@ def test_three_way_workbench_action_parity_and_counterfactual_drift_block(tmp_pa
         (
             p
             for p in (
+                Path.home()
+                / ".gemini"
+                / "config"
+                / "plugins"
+                / "core-governance"
+                / ".worktrees"
+                / "graph-hygiene-optional-full-audit"
+                / "mcp"
+                / "graph_hygiene_contract_parity.py",
                 Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp" / "graph_hygiene_contract_parity.py",
                 Path.home()
                 / ".gemini"
@@ -266,3 +282,145 @@ def test_three_way_workbench_action_parity_and_counterfactual_drift_block(tmp_pa
     out = json.loads(proc.stdout)
     assert out["status"] == "FAIL"
     assert any("--nonexistent-drift-flag" in v for v in out["violations"])
+
+
+def test_rescan_never_overwrites_agent_audit_and_full_audit_tools_poll_cleanly(tmp_path: Path) -> None:
+    import os
+    import time
+
+    fake_repo = tmp_path / "isolated_agents_repo"
+    (fake_repo / "tools").mkdir(parents=True)
+    (fake_repo / "config" / "governance").mkdir(parents=True)
+    (fake_repo / "resume_graph_engine" / "artifacts" / "apps_rg" / "fact_inventory").mkdir(parents=True)
+    (fake_repo / "resume_graph_engine" / "src" / "apps_rg" / "fact_inventory").mkdir(parents=True)
+
+    # Minimal valid SQLite + ledger + stub audit + stub full-audit runner
+    import sqlite3
+
+    db_path = (
+        fake_repo / "resume_graph_engine" / "artifacts" / "apps_rg" / "fact_inventory" / "augmented_skills_graph.sqlite"
+    )
+    conn = sqlite3.connect(str(db_path))
+    conn.execute(
+        "CREATE TABLE graph_nodes (node_id TEXT PRIMARY KEY, node_type TEXT, label TEXT, description TEXT, employer TEXT)"
+    )
+    conn.execute(
+        "CREATE TABLE graph_edges (edge_id TEXT PRIMARY KEY, source_node_id TEXT, target_node_id TEXT, rationale TEXT)"
+    )
+    conn.commit()
+    conn.close()
+    (fake_repo / "resume_graph_engine" / "src" / "apps_rg" / "fact_inventory" / "master_skills_arsenal_ledger.json").write_text(
+        json.dumps({"skill_rows": []}),
+        encoding="utf-8",
+    )
+    (fake_repo / "config" / "governance" / "graph_hygiene_action_contract.json").write_text(
+        (REPO_ROOT / "config" / "governance" / "graph_hygiene_action_contract.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    (fake_repo / "tools" / "audit_graph_hygiene_and_consolidation.py").write_text(
+        "import json\n"
+        "print(json.dumps({'timestamp_utc': '2026-12-04T17:30:00Z', 'status': 'PASS', 'is_clean': True, "
+        "'pre_promotion_regression_gates': {'status': 'PASS'}, 'hitl_clusters': []}))\n",
+        encoding="utf-8",
+    )
+    (fake_repo / "tools" / "run_graph_hygiene_full_audit.py").write_text(
+        "import argparse, json, pathlib\n"
+        "p = argparse.ArgumentParser()\n"
+        "p.add_argument('--repo-root'); p.add_argument('--producer'); p.add_argument('--job-id')\n"
+        "p.add_argument('--include-tests', action='store_true'); p.add_argument('--json', action='store_true')\n"
+        "a, _ = p.parse_known_args()\n"
+        "out = pathlib.Path(a.repo_root) / '.local' / 'graph_hygiene' / 'full_audit'\n"
+        "out.mkdir(parents=True, exist_ok=True)\n"
+        "rec = {'run_id': a.job_id or 'j1', 'job_id': a.job_id or 'j1', 'producer': 'button', 'status': 'COMPLETE', "
+        "'overall_status': 'PASS', 'started_at_utc': '2026-12-04T17:31:00Z', 'finished_at_utc': '2026-12-04T17:31:01Z', "
+        "'checks': [], 'groups': {'graph_hygiene': {'status': 'PASS'}, 'retrieval_qrels': {'status': 'PASS'}}}\n"
+        "(out / 'progress.json').write_text(json.dumps(rec), encoding='utf-8')\n"
+        "(out / 'latest.json').write_text(json.dumps(rec), encoding='utf-8')\n"
+        "print(json.dumps(rec))\n",
+        encoding="utf-8",
+    )
+
+    fake_cfg = tmp_path / "antigravity_config.json"
+    fake_cfg.write_text(
+        json.dumps({"sidecars": {"agents-graph-retrieval-qrels-assurance": {"enabled": False}}}),
+        encoding="utf-8",
+    )
+    cfg_before = fake_cfg.read_text(encoding="utf-8")
+
+    # Pre-seed an older agent artifact and ensure app_rescan NEVER overwrites it
+    agent_art = fake_repo / ".local" / "graph_hygiene" / "latest_agent_audit.json"
+    agent_art.parent.mkdir(parents=True, exist_ok=True)
+    sentinel_text = json.dumps({"sentinel_agent_only": True, "timestamp_utc": "2026-11-29T15:01:23Z"})
+    agent_art.write_text(sentinel_text, encoding="utf-8")
+
+    env = dict(os.environ, AGENTS_GRAPH_HYGIENE_CONFIG_JSON=str(fake_cfg))
+    data_dir = tmp_path / "plugin_data"
+
+    def _call(reqs: list[dict]) -> list[dict]:
+        p = subprocess.run(
+            [sys.executable, "-u", str(SERVER_SCRIPT), "--data-dir", str(data_dir)],
+            input="\n".join(json.dumps(r) for r in reqs) + "\n",
+            capture_output=True,
+            text=True,
+            shell=False,
+            timeout=30,
+            env=env,
+            check=True,
+        )
+        return [json.loads(ln) for ln in p.stdout.splitlines() if ln.strip()]
+
+    # 1. app_rescan must NOT overwrite .local/graph_hygiene/latest_agent_audit.json
+    res_scan = _call(
+        [
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {"name": "app_rescan", "arguments": {"repo_root": str(fake_repo)}},
+            }
+        ]
+    )[0]["result"]["structuredContent"]
+    assert agent_art.read_text(encoding="utf-8") == sentinel_text
+    assert res_scan["run_provenance"]["automation_enabled"] is False
+    assert res_scan["run_provenance"]["last_agent_run"] is None
+    assert fake_cfg.read_text(encoding="utf-8") == cfg_before
+
+    # 2. app_full_audit_start returns in < 2s with job_id, then app_full_audit_status reflects completion
+    t0 = time.monotonic()
+    started = _call(
+        [
+            {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "app_full_audit_start",
+                    "arguments": {"repo_root": str(fake_repo), "include_tests": False},
+                },
+            }
+        ]
+    )[0]["result"]["structuredContent"]
+    assert (time.monotonic() - t0) < 2.0
+    assert started["status"] == "FULL_AUDIT_STATUS"
+    assert started["job_id"].startswith("button-")
+
+    final_status = None
+    for _ in range(30):
+        st = _call(
+            [
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {"name": "app_full_audit_status", "arguments": {"repo_root": str(fake_repo)}},
+                }
+            ]
+        )[0]["result"]["structuredContent"]
+        if not st["is_running"] and st.get("receipt") and st["receipt"].get("status") == "COMPLETE":
+            final_status = st
+            break
+        time.sleep(0.1)
+
+    assert final_status is not None
+    assert final_status["receipt"]["overall_status"] == "PASS"
+    assert agent_art.read_text(encoding="utf-8") == sentinel_text
