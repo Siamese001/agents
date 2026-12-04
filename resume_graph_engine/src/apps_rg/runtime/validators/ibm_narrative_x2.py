@@ -312,13 +312,22 @@ def ibm_narrative_material_fact_ids_for_sentence(
             # unsupported_companion_theme marker after the IBM allocation
             # moved alliance execution from the legacy static slot.
             normalized_family_phrases = {normalized_phrase}
-            if fid == "bul_ibm_001" and normalized_phrase == "enterprise scale":
+            if fid == "bul_ibm_001" and normalized_phrase in {
+                "enterprise scale",
+                "regulated financial",
+                "financial services",
+                "financial sector",
+                "regulated sector",
+            }:
                 normalized_family_phrases = {
                     "enterprise scale",
                     "regulated financial",
                     "financial services",
                     "financial institutions",
                     "regulated banking",
+                    "banking and insurance",
+                    "insurance portfolios",
+                    "decision support",
                 }
             elif fid == "bul_ibm_002" and normalized_phrase in {
                 "cloud modernization",
@@ -337,6 +346,11 @@ def ibm_narrative_material_fact_ids_for_sentence(
                     "modernizing",
                     "migrating",
                     "cloud native",
+                    "hybrid cloud",
+                    "cloud platform",
+                    "cloud platforms",
+                    "devsecops",
+                    "release resilience",
                 }
             elif fid == "bul_ibm_005" and normalized_phrase in {
                 "partnership",

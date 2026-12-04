@@ -3891,7 +3891,7 @@ def test_wave18_ide_cli_coherence_timeout_480s_without_env_overrides(
     app_cfg_path = REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "config" / "provider_profiles.yaml"
     assert root_cfg_path.read_text(encoding="utf-8") == app_cfg_path.read_text(encoding="utf-8")
     cfg = yaml.safe_load(app_cfg_path.read_text(encoding="utf-8"))
-    assert cfg["ide_cli_judging"]["timeout_seconds"] == 300
+    assert cfg["ide_cli_judging"]["timeout_seconds"] == 420
     assert cfg["ide_cli_judging"]["coherence_timeout_seconds"] == 480
 
     for env_key in (
@@ -3901,10 +3901,11 @@ def test_wave18_ide_cli_coherence_timeout_480s_without_env_overrides(
     ):
         monkeypatch.delenv(env_key, raising=False)
 
-    assert DEFAULT_JUDGE_TIMEOUT_S == 300
+    assert DEFAULT_JUDGE_TIMEOUT_S == 420
     assert DEFAULT_COHERENCE_JUDGE_TIMEOUT_S == 480
-    assert _timeout_s() == 300
-    assert _timeout_s(section_id="slalom_bullets", reasoning_effort="medium") == 300
+    assert _timeout_s() == 420
+    assert _timeout_s(section_id="slalom_bullets", reasoning_effort="medium") == 420
+    assert _timeout_s(section_id="competencies", reasoning_effort="medium") == 420
     assert _timeout_s(section_id="full_resume_coherence", reasoning_effort="high") == 480
     assert _timeout_s(section_id="full_resume_coherence", reasoning_effort="medium") == 480
     assert _timeout_s(section_id="executive_summary", reasoning_effort="high") == 480
@@ -4623,6 +4624,397 @@ def test_wave20_competencies_baseline_citations_rebound_and_supervisory_ban() ->
     ).read_text(encoding="utf-8")
     assert "supervisory governance" in comp_pa_src
     assert "supervisory governance" in repair_src
+
+
+# ---------------------------------------------------------------------------
+# Wave 21: Cold-Start Regression & Polish Closer
+# ---------------------------------------------------------------------------
+
+
+def test_wave21_unify_bullets_audit_proof_outcome_preserves_5_of_5_slots(
+    tmp_path: Path,
+) -> None:
+    """Wave 21 Fix 1: bul_unify_001 with replayable audit proof bundles passes evidence density,
+    keeps all 5 allocated Unify slots through strict pool selection, and passes X2 bullet count +
+    claim ledger coverage on a non-partner NYL-style target."""
+    from apps_rg.runtime.judges.bullet_pool_claude_selector import (
+        run_claude_bullet_pool_selection,
+    )
+    from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+        check_experience_bullet_evidence_density,
+    )
+
+    unify_001_text = (
+        "Delivered a policy-gated agent execution surface for governed enterprise AI workflows "
+        "across regulated financial deployments by architecting multi-agent orchestration contracts, "
+        "GraphRAG context-pack grounding, and human override escalation paths that produce "
+        "replayable audit proof bundles."
+    )
+    density = check_experience_bullet_evidence_density("bul_unify_001", unify_001_text)
+    assert density.passed is True, density.failure_reason
+    assert "outcome_signal" in density.signals
+
+    # Capability-only bullet without any business/audit outcome must still fail.
+    weak_density = check_experience_bullet_evidence_density(
+        "bul_unify_001",
+        "Built a multi-agent orchestration framework for enterprise AI workflows.",
+    )
+    assert weak_density.passed is False
+    assert "business_or_delivery_outcome" in (weak_density.failure_reason or "")
+
+    required_ids = (
+        "bul_unify_001",
+        "bul_unify_002",
+        "bul_unify_003",
+        "bul_unify_005",
+        "bul_unify_006",
+    )
+    five_bullets = [
+        {
+            "bullet_id": "bul_unify_001",
+            "bullet_text": unify_001_text,
+            "source_fact_ids": ["bul_unify_001", "fact_engineering_platform_001"],
+        },
+        {
+            "bullet_id": "bul_unify_002",
+            "bullet_text": (
+                "Compressed lab-to-production AI deployment cycles from six months to three weeks "
+                "by standardizing managed workflow orchestration across intake, validation, and "
+                "monitoring governance with deterministic auditability."
+            ),
+            "source_fact_ids": ["bul_unify_002", "fact_engineering_platform_004"],
+        },
+        {
+            "bullet_id": "bul_unify_003",
+            "bullet_text": (
+                "Eliminated silent runtime regressions and established audit-grade runtime "
+                "observability coverage for regulated AI workflows through evaluation gates and "
+                "rollback controls that protect production release stability."
+            ),
+            "source_fact_ids": ["bul_unify_003", "fact_engineering_platform_003"],
+        },
+        {
+            "bullet_id": "bul_unify_005",
+            "bullet_text": (
+                "Delivered 20% gross margin expansion across enterprise lines of business by "
+                "establishing an operating model for agentic AI that converted bespoke client "
+                "engagements into reusable platform services."
+            ),
+            "source_fact_ids": ["bul_unify_005", "fact_engineering_platform_006"],
+        },
+        {
+            "bullet_id": "bul_unify_006",
+            "bullet_text": (
+                "Achieved a 30% upsell increase via cloud and streaming vendor co-sell bundling "
+                "after building a global AI channel program with joint analytics frameworks."
+            ),
+            "source_fact_ids": ["bul_unify_006", "fact_partnerships_gtm_001"],
+        },
+    ]
+    claim_ledger = [
+        {"claim_text": b["bullet_text"], "source_fact_ids": list(b["source_fact_ids"])}
+        for b in five_bullets
+    ]
+    allowed_ids = [fid for b in five_bullets for fid in b["source_fact_ids"]]
+    paths = [
+        SelfConsistencyPath(
+            0,
+            0.25,
+            "REAL_LLM",
+            "",
+            {"bullets": five_bullets, "claim_ledger": claim_ledger},
+            "",
+            None,
+        ),
+        SelfConsistencyPath(
+            1,
+            0.35,
+            "REAL_LLM",
+            "",
+            {"bullets": five_bullets, "claim_ledger": claim_ledger},
+            "",
+            None,
+        ),
+    ]
+    pool = run_claude_bullet_pool_selection(
+        section_id="unify_bullets",
+        slot_kind="bullets",
+        paths=paths,
+        required_bullet_ids=required_ids,
+        targeting_context={
+            "allowed_fact_ids": allowed_ids,
+            "selector_requires_valid_candidates": True,
+        },
+        artifact_dir=tmp_path,
+        mode="mocked",
+    )
+    selected_ids = tuple(b["bullet_id"] for b in pool.merged_parsed["bullets"])
+    assert selected_ids == required_ids
+    assert len(selected_ids) == 5
+    validity = json.loads(
+        (tmp_path / "bullet_pool_candidate_validity.json").read_text(encoding="utf-8")
+    )
+    assert all(p["eligible_bullet_count"] == 5 for p in validity["paths"])
+
+    # Verify non-partner NYL JD + briefing graph selection preserves 5/5 Unify slots.
+    from apps_rg.runtime.sections.graph_role_episode_selector import (
+        build_selected_graph_evidence_plan_for_section,
+    )
+    from apps_rg.runtime.validators.unify_bullets_x2 import run_unify_bullets_x2_gates
+
+    plan, _ordered_ids, _allowed_set = build_selected_graph_evidence_plan_for_section(
+        repo_root=REPO_ROOT / "resume_graph_engine" / "src",
+        section_id="unify_bullets",
+        target_role="VP, Head of Artificial Intelligence",
+        jd_text=(
+            "Lead enterprise AI strategy, agentic AI platform architecture, regulated insurance "
+            "model governance, and production MLOps across life insurance lines of business."
+        ),
+        briefing_text=(
+            "Internal enterprise AI leadership mandate at a mutual life insurer. "
+            "Partner co-sell and external software channel motions are not central."
+        ),
+    )
+    slot_bundle_map = plan.get("unify_bullet_slot_bundle_map_resolved") or {}
+    assert len(slot_bundle_map) >= 5
+    assert "bul_unify_001" in slot_bundle_map
+    unify_roots = (plan.get("selected_employer_roots") or {}).get("unify") or []
+    assert len(unify_roots) >= 5
+
+    selected_plan = {
+        "facts": [{"fact_id": bid} for bid in required_ids],
+        "allocation_assignments": [
+            {"section_id": "unify_bullets", "claim_unit_id": f"unify_bullets:{bid}"}
+            for bid in required_ids
+        ],
+    }
+    x2_gates = run_unify_bullets_x2_gates(
+        bullets=pool.merged_parsed["bullets"],
+        claim_ledger=claim_ledger,
+        jd_text="Lead enterprise AI strategy and production MLOps.",
+        runtime_generation_status="REAL_LLM",
+        x1d_judges=[],
+        parsed_output={
+            "bullets": pool.merged_parsed["bullets"],
+            "claim_ledger": claim_ledger,
+            "selected_fact_plan": selected_plan,
+        },
+        allowed_fact_ids=set(allowed_ids),
+        runtime_payload={"selected_fact_plan": selected_plan},
+    )
+    gates_by_id = {g.gate_id: g for g in x2_gates}
+    assert gates_by_id["x2_unify_bullet_count_6"].pass_ is True
+    assert gates_by_id["x2_claim_ledger_coverage_100"].pass_ is True
+    assert gates_by_id["x2_experience_bullet_evidence_density_required"].pass_ is True
+
+
+def test_wave21_ibm_narrative_non_cosell_themes_mechanisms_and_opener_exclusion() -> None:
+    """Wave 21 Fix 2: ibm_narrative PA excludes companion opening verbs and hardcoded BI/NLP
+    examples when companion bullets cover ML decision support, AWS/hybrid-cloud, and DevSecOps;
+    X2 theme coverage maps Wave 20 non-co-sell roots cleanly while still catching absent BI/NLP."""
+    from apps_rg.runtime.sections.ibm_narrative_pa import (
+        _companion_opening_verbs,
+        _theme_budget_block,
+        _u0,
+    )
+    from apps_rg.runtime.validators.ibm_narrative_x2 import (
+        ibm_narrative_material_fact_ids_for_sentence,
+        ibm_narrative_mechanism_support_observation,
+    )
+
+    companion_text = (
+        "- bul_ibm_001: Directed enterprise ML-enabled decision support across regulated banking "
+        "and insurance portfolios, compressing CCAR stress-test cycles on containerized HPC workflows.\n"
+        "- bul_ibm_002: Drove AWS cloud modernization architecture across regulated enterprise "
+        "accounts with predictive ML decision frameworks for executive sponsors.\n"
+        "- bul_ibm_003: Architected DevSecOps release resilience frameworks and automated CI/CD "
+        "security release-gate scanning across multi-tenant hybrid-cloud platforms sustaining 99.9% uptime."
+    )
+    assert _companion_opening_verbs(companion_text) == ["architected", "directed", "drove"]
+
+    budget_block = _theme_budget_block(companion_text)
+    assert "FORBIDDEN COMPANION OPENERS" in budget_block
+    assert "Directed" in budget_block and "Drove" in budget_block and "Architected" in budget_block
+    assert "Directed regulated banking and insurance cloud modernization" not in budget_block
+    assert "NEVER inject ungrounded mechanisms" in budget_block
+
+    u0_text = _u0(companion_text)
+    assert "NEVER start with any companion bullet opening verb" in u0_text
+    assert "pairing AWS cloud modernization and executive BI advisory" not in u0_text
+
+    # Wave 20 non-co-sell companion bullets WITHOUT literal 'modernization' (hybrid-cloud + DevSecOps)
+    companion_no_modernization_word = (
+        "- bul_ibm_001: Directed enterprise ML-enabled decision support across regulated banking and insurance portfolios.\n"
+        "- bul_ibm_002: Drove AWS Partner solution architecture across portfolio accounts using ML frameworks.\n"
+        "- bul_ibm_003: Architected DevSecOps release resilience across multi-tenant hybrid-cloud platforms."
+    )
+    good_narrative = (
+        "Stewarded client and practice leadership across regulated banking and insurance accounts "
+        "at IBM, uniting AWS hybrid-cloud modernization, ML decision support, and DevSecOps release "
+        "resilience for enterprise transformation."
+    )
+    themes = ibm_narrative_material_fact_ids_for_sentence(
+        good_narrative, companion_no_modernization_word
+    )
+    assert not any(t.startswith("unsupported_companion_theme:") for t in themes), themes
+
+    ledger = [
+        {"claim_text": good_narrative, "source_fact_ids": ["bul_ibm_001", "bul_ibm_002"]},
+        {"claim_text": "and DevSecOps release resilience", "source_fact_ids": ["bul_ibm_003"]},
+    ]
+    mech_ok = ibm_narrative_mechanism_support_observation(
+        good_narrative, ledger, companion_no_modernization_word
+    )
+    assert mech_ok["unsupported_mechanisms"] == []
+
+    # Absent mechanisms (bi, nlp) must still be caught deterministically.
+    bad_narrative = (
+        "Stewarded regulated banking accounts at IBM, pairing executive BI advisory with NLP decision support."
+    )
+    mech_bad = ibm_narrative_mechanism_support_observation(
+        bad_narrative, ledger, companion_no_modernization_word
+    )
+    assert set(mech_bad["unsupported_mechanisms"]) >= {"bi", "nlp"}
+
+
+def test_wave21_insurtech_bullet3_founded_verb_and_evidence_density_repair() -> None:
+    """Wave 21 Fix 3: 'Founded'/'Co-founded' are strong action verbs in SSOT, founder bullets
+    with AWS modernization + carrier conversion outcomes pass evidence density, and thin
+    fallback bullets repair cleanly via _ROLE_EPISODE_EVIDENCE_DENSITY_REPAIRS."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        EXPERIENCE_STRONG_ACTION_VERBS,
+        NARRATIVE_STRONG_VERBS,
+    )
+    from apps_rg.runtime.sections.role_episode.bullet_normalization import (
+        _repair_role_episode_bullet_evidence_density,
+    )
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+        check_experience_bullet_evidence_density,
+    )
+
+    for verb in ("founded", "co-founded", "cofounded"):
+        assert verb in EXPERIENCE_STRONG_ACTION_VERBS
+        assert verb in NARRATIVE_STRONG_VERBS
+
+    rich_founder_bullet = (
+        "Founded a cloud-native engineering firm around early insurer AWS modernization demand "
+        "that turned greenfield cloud-analytics concepts into contracted modernization programs "
+        "at a 62% pilot-to-paid conversion rate (5 of 8 regional P&C carrier architecture assessments converted)."
+    )
+    res_rich = check_experience_bullet_evidence_density("bul_insurtech_003", rich_founder_bullet)
+    assert res_rich.passed is True, res_rich.failure_reason
+    assert "strong_verb:founded" in res_rich.signals
+
+    # Thin 12-word bullet without outcome must still fail density gate, then repair cleanly.
+    thin_founder_bullet = (
+        "Founded and shaped a cloud-native engineering firm around early insurer AWS modernization demand."
+    )
+    res_thin = check_experience_bullet_evidence_density("bul_insurtech_003", thin_founder_bullet)
+    assert res_thin.passed is False
+    assert "business_or_delivery_outcome" in (res_thin.failure_reason or "")
+
+    repaired, repairs = _repair_role_episode_bullet_evidence_density(
+        [
+            {
+                "bullet_id": "bul_insurtech_003",
+                "bullet_text": thin_founder_bullet,
+                "source_fact_ids": ["bul_insurtech_003"],
+            }
+        ],
+        facts=[
+            {
+                "fact_id": "bul_insurtech_003",
+                "role_episode_bundle_id": "reb_insurtech_founder_led_market_creation",
+            }
+        ],
+    )
+    assert len(repairs) == 1
+    res_repaired = check_experience_bullet_evidence_density(
+        "bul_insurtech_003", repaired[0]["bullet_text"]
+    )
+    assert res_repaired.passed is True, res_repaired.failure_reason
+    assert "62%" in repaired[0]["bullet_text"]
+
+
+def test_wave21_slalom_narrative_anti_keyword_dump_header_grounding_and_420s_timeout() -> None:
+    """Wave 21 Fix 4: slalom_narrative forbids comma-stacked keyword dumps and unexpanded
+    SOW/HITL acronyms, wires canonical role_header into prompt and judge allowed_fact_packet,
+    and raises ide_cli judge timeout to 420s across x1d_ide_cli and both provider_profiles.yaml."""
+    from apps_rg.runtime.judges.x1d_ide_cli import DEFAULT_JUDGE_TIMEOUT_S, _timeout_s
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt
+
+    slalom_tpl = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "prompt_assembly"
+        / "templates"
+        / "slalom_narrative_v1.yaml"
+    ).read_text(encoding="utf-8")
+    assert "Anchored the Senior Director remit for" in slalom_tpl
+    assert "unexpanded acronyms" in slalom_tpl
+    assert "statement-of-work" in slalom_tpl
+    assert "regulated model governance and HITL controls" not in slalom_tpl
+
+    compiled = _compiled_prompt(
+        _ROLE_LANES["slalom_narrative"],
+        {
+            "slalom_header": {
+                "employer": "Slalom",
+                "title": "Senior Director",
+                "start_date": "2026-06",
+                "end_date": "present",
+            },
+            "selected_fact_plan": {
+                "facts": [{"fact_id": "reb_slalom_nextgen_ai_solutions", "claim_text": "test"}]
+            },
+            "allowed_fact_ids": ["reb_slalom_nextgen_ai_solutions"],
+            "proof_pool_metadata": {"role_episode_bundle_consumption": True, "role_episode_bundles": []},
+        },
+    )
+    assert "title=Senior Director; employer=Slalom; dates=2026-06 to present" in compiled
+    assert "comma-stacked keyword list" in compiled
+    assert "unexpanded acronyms" in compiled
+    assert "regulated-enterprise model governance and HITL controls" not in compiled
+
+    ingress_src = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "runtime"
+        / "sections"
+        / "role_episode"
+        / "lane_ingress.py"
+    ).read_text(encoding="utf-8")
+    assert "runtime_payload[cfg.header_key] = parent_attr(\"_role_header\", _role_header)" in ingress_src
+
+    x2_src = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "runtime"
+        / "sections"
+        / "role_episode"
+        / "x2_gates.py"
+    ).read_text(encoding="utf-8")
+    assert '"role_header": dict(l2[cfg.header_key])' in x2_src
+
+    root_cfg = (REPO_ROOT / "config" / "provider_profiles.yaml").read_text(encoding="utf-8")
+    app_cfg = (
+        REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "config" / "provider_profiles.yaml"
+    ).read_text(encoding="utf-8")
+    assert root_cfg == app_cfg
+    parsed_cfg = yaml.safe_load(app_cfg)
+    assert DEFAULT_JUDGE_TIMEOUT_S == 420
+    assert parsed_cfg["ide_cli_judging"]["timeout_seconds"] == 420
+    assert parsed_cfg["ide_cli_judging"]["coherence_timeout_seconds"] == 480
+    assert _timeout_s(section_id="competencies", reasoning_effort="medium") == 420
+
 
 
 

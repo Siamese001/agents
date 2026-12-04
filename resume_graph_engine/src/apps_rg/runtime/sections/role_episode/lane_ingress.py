@@ -302,6 +302,7 @@ def run_role_episode_ingress_stage(
 
     if focus := str(getattr(args, "diagnostic_focus", "") or "").strip():
         runtime_payload["recovery_diagnostic_focus"] = focus
+    runtime_payload[cfg.header_key] = parent_attr("_role_header", _role_header)(base, cfg, args)
     prompt_text = parent_attr("_compiled_prompt", _compiled_prompt)(cfg, runtime_payload)
     prompt_hash = hashlib.sha256(prompt_text.encode("utf-8")).hexdigest()
     compiled_obj = parent_attr("_prompt_object", _prompt_object)(prompt_text, run_id=run_id, prompt_hash=prompt_hash)

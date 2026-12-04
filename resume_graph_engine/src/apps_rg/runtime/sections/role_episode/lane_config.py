@@ -43,6 +43,7 @@ _ROLE_EPISODE_EVIDENCE_DENSITY_REPAIRS: dict[str, str] = {
     "reb_slalom_governed_runtime_scaling": "Engineered outcome-based agentic evaluation harnesses, deterministic proof lineage, and a safety validation mesh enforcing 100% gate conformance, 100% citation accuracy, and 100% abstention precision across safety-critical enterprise decisions.",
     "reb_slalom_ecosystem_accelerators": "Directed Google Cloud (GCP), Anthropic Claude, and OpenAI partner co-sell and licensing expansion, scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+ across Vertex AI and Model Armor, launching a $2.4M Claude enablement workstream with 45-day Claude Code pods, and cutting human handoffs 15 percentage points in 10 days via OpenAI Codex.",
     "reb_slalom_visual_asset_intelligence": "Architected and remediated a six-figure multi-modal visual asset intelligence SOW for power generation equipment nameplates, pairing vision-LLM extraction with deterministic Python adjudication to achieve 90% primary-field accuracy, 92% OCR accuracy, and 100% high-confidence auto-acceptance into IBM Maximo.",
+    "reb_insurtech_founder_led_market_creation": "Founded a cloud-native engineering firm around early insurer AWS modernization demand, turning greenfield cloud-economics and architecture assessments into contracted modernization programs at a 62% pilot-to-paid conversion rate (5 of 8 regional P&C carrier assessments converted).",
 }
 
 

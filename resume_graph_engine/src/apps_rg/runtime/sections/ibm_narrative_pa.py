@@ -84,6 +84,28 @@ def _companion_mechanism_terms(companion_text: str) -> list[str]:
     return sorted(tokens.intersection(MECHANISM_VOCAB))
 
 
+def _companion_opening_verbs(companion_text: str) -> list[str]:
+    """Return sorted opening action verbs already used by finalized bul_ibm_* companion bullets."""
+    verbs: set[str] = set()
+    for line in str(companion_text or "").splitlines():
+        match = re.search(r"\bbul_ibm_\d{3}\b\s*:\s*([A-Za-z]+(?:-[A-Za-z]+)?)", line, re.I)
+        if match:
+            verbs.add(match.group(1).strip().lower())
+    return sorted(verbs)
+
+
+_IBM_PREFERRED_OPENERS: tuple[str, ...] = (
+    "Owned",
+    "Stewarded",
+    "Championed",
+    "Anchored",
+    "Guided",
+    "Steered",
+    "Directed",
+    "Drove",
+)
+
+
 def _theme_budget_block(companion_text: str = "") -> str:
     """Structural theme budget the deterministic X2 ledger math enforces.
 
@@ -97,6 +119,53 @@ def _theme_budget_block(companion_text: str = "") -> str:
     x2_narrative_technical_specificity_floor; runtime I0 names the laws without
     enumerating X2 gate IDs.
     """
+    mechanism_terms = _companion_mechanism_terms(companion_text)
+    used_openers = set(_companion_opening_verbs(companion_text))
+    allowed_openers = [v for v in _IBM_PREFERRED_OPENERS if v.lower() not in used_openers] or [
+        "Stewarded",
+        "Championed",
+        "Anchored",
+        "Guided",
+    ]
+    used_openers_clause = (
+        f" FORBIDDEN COMPANION OPENERS (already used by ACCEPTED_IBM_BULLETS — NEVER open with these): "
+        f"{', '.join(v.capitalize() for v in sorted(used_openers))}."
+        if used_openers
+        else ""
+    )
+    thesis_guidance = (
+        "- THESIS SHAPE & NATURAL EXECUTIVE VOICE (follow this intent, not a fixed string): open "
+        "directly with client and practice leadership grounded strictly in the finalized "
+        "ACCEPTED_IBM_BULLETS below across regulated banking and insurance accounts, synthesizing "
+        "ONLY the themes and concrete mechanisms present in those finalized bullets (for example, "
+        "ML-enabled decision support, AWS/hybrid-cloud platforms, or DevSecOps release resilience "
+        "when present below). NEVER inject ungrounded mechanisms or themes such as 'executive BI "
+        "advisory', 'NLP/ML decision support', 'cloud modernization', or 'co-sell' unless those "
+        "exact mechanisms/themes appear in the finalized companion bullets below. Leave granular "
+        "bullet implementations and metrics to the companion bullets. Keep it crisp and readable "
+        "on first pass (22-36 words preferred). FORBIDDEN PHRASES: NEVER write \"Owned IBM's "
+        "Partner remit\", \"Partner remit\", or \"Owned IBM's Partner role\" (misread as owning "
+        "IBM's corporate partner program rather than leading client accounts as Lead Client "
+        "Partner), and NEVER end with vague AI filler such as \"durable operating outcomes\" or "
+        "\"toward durable operating outcomes\". Do NOT force robotic ', establishing ... that "
+        "converted ...' clause pileups and do NOT stack abstract consulting buzzwords "
+        "('traceable operating choices', 'executive buyer alignment'). Do not enumerate four "
+        "program families in the opening clause.\n"
+        if str(companion_text or "").strip()
+        else "- THESIS SHAPE & NATURAL EXECUTIVE VOICE (follow this intent, not a fixed string): open "
+        "directly with client and practice leadership grounded in the allowed IBM facts across "
+        "regulated banking and insurance accounts (such as AWS modernization, ML or NLP/ML decision "
+        "support, or DevSecOps release resilience when grounded in the allowed IBM facts), leaving "
+        "granular bullet implementations to the companion bullets. Keep it crisp and readable on "
+        "first pass (22-36 words preferred). FORBIDDEN PHRASES: NEVER write \"Owned IBM's Partner "
+        "remit\", \"Partner remit\", or \"Owned IBM's Partner role\" (misread as owning IBM's "
+        "corporate partner program rather than leading client accounts as Lead Client Partner), "
+        "and NEVER end with vague AI filler such as \"durable operating outcomes\" or \"toward "
+        "durable operating outcomes\". Do NOT force robotic ', establishing ... that converted ...' "
+        "clause pileups and do NOT stack abstract consulting buzzwords ('traceable operating "
+        "choices', 'executive buyer alignment'). Do not enumerate four program families in the "
+        "opening clause.\n"
+    )
     lines = [
         "THEME BUDGET (STRUCTURAL — deterministic X2 ledger math, not style advice):",
         "- narrative_sentence may materially express AT MOST 4 of the 5 IBM bullet theme "
@@ -105,42 +174,26 @@ def _theme_budget_block(companion_text: str = "") -> str:
         "- The ', establishing' clause split yields at most 2 claim_ledger rows and each row "
         "may cite at most 2 bul_ibm_* roots, so a sentence tripping all 5 families can never "
         "pass both theme-coverage and clause-decomposition gates.",
-        "- Choose the STRONGEST 4 families for the target role; leave at least one family "
-        "unexpressed (do not even allude to its trigger vocabulary).",
+        "- Choose the STRONGEST themes present in the finalized companion bullets; leave absent "
+        "families completely unexpressed (do not even allude to their trigger vocabulary).",
         "- PER-CLAUSE LIMIT IS THE HARD PART (live failure 4x): packing a third family's "
         "vocabulary into the opening clause makes that family impossible to ledger-cover. "
         "Each clause names AT MOST TWO families - move the third family's vocabulary into "
         "the ', establishing' clause or drop it entirely.",
-        "- THESIS SHAPE & NATURAL EXECUTIVE VOICE (follow this intent, not a fixed string): open "
-        "directly with client and practice leadership grounded in the allowed IBM facts across "
-        "regulated banking and insurance accounts (enterprise AWS cloud modernization, executive BI "
-        "advisory, and NLP/ML decision support when grounded in the allowed IBM facts), leaving granular "
-        "bullet implementations to the companion bullets. Keep it crisp and readable on first pass "
-        "(22–36 words preferred). FORBIDDEN PHRASES: NEVER write \"Owned IBM's Partner remit\", "
-        "\"Partner remit\", or \"Owned IBM's Partner role\" (misread as owning IBM's corporate partner "
-        "program rather than leading client accounts as Lead Client Partner), and NEVER end with vague "
-        "AI filler such as \"durable operating outcomes\" or \"toward durable operating outcomes\". "
-        "Do NOT force robotic ', establishing ... that converted ...' clause pileups and do NOT stack "
-        "abstract consulting buzzwords ('traceable operating choices', 'executive buyer alignment'). "
-        "Do not enumerate four program families in the opening clause. Natural single-sentence "
-        "client/practice leadership framing (for example, 'Directed regulated banking and insurance "
-        "cloud modernization and executive BI advisory at IBM, pairing AWS delivery with NLP/ML "
-        "decision support for regulated financial clients.') is strongly preferred over synthetic "
-        "', establishing' boilerplate.\n"
-        "- GRAPH-ROOT CAUSALITY LAW: a claim_ledger row that cites two bul_ibm_* roots must use "
+        thesis_guidance
+        + "- GRAPH-ROOT CAUSALITY LAW: a claim_ledger row that cites two bul_ibm_* roots must use "
         "descriptive leadership wording such as 'Led' or 'Owned', never causal/result verbs such as "
         "drove, driving, yielded, resulted, increased, reduced, generated, or delivered. If a causal "
         "verb is essential, that row may cite exactly one bullet root.\n"
         "- OPENER LAW (deterministic opener gate; PRODUCT_SHAPE carries the gate ID): the sentence "
-        "MUST begin with a past-tense action verb. NEVER open with a preposition or "
-        "scene-setting lead-in (At/In/As/With/During/While/Throughout/Across/Within/From/"
-        "Upon/Amid) - 'At IBM, ...' is auto-rejected. Avoid mechanical openers led/"
-        "successfully/also/built/delivered/designed/implemented/architected/scaled/productized "
-        "and avoid robotic AI filler openers like 'Operationalized'; "
-        "prefer Owned, Drove, Directed, Anchored, Stewarded, Championed. "
+        "MUST begin with a past-tense action verb that is NOT used to open any companion bullet. "
+        "NEVER open with a preposition or scene-setting lead-in (At/In/As/With/During/While/"
+        "Throughout/Across/Within/From/Upon/Amid) - 'At IBM, ...' is auto-rejected. Avoid mechanical "
+        "openers led/successfully/also/built/delivered/designed/implemented/architected/scaled/"
+        "productized and avoid robotic AI filler openers like 'Operationalized'; "
+        f"prefer {', '.join(allowed_openers)}.{used_openers_clause} "
         "Keep the employer anchor 'IBM' mid-sentence, never as the opener.",
     ]
-    mechanism_terms = _companion_mechanism_terms(companion_text)
     if mechanism_terms:
         lines.append(
             "- MECHANISM LAW: name at least one concrete mechanism/technology token that is "
@@ -340,12 +393,25 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
 
 def _u0(companion_text: str) -> str:
     companion_nonempty = bool(str(companion_text or "").strip())
+    mech_terms = _companion_mechanism_terms(companion_text)
+    used_openers = _companion_opening_verbs(companion_text)
+    mech_clause = (
+        f" (using ONLY supported companion mechanisms from [{', '.join(mech_terms)}] — NEVER invent "
+        "absent tokens such as 'BI', 'NLP', or 'cloud modernization' if not in the finalized bullets)"
+        if companion_nonempty and mech_terms
+        else " (grounded strictly in allowed IBM facts and supported companion mechanisms)"
+    )
+    opener_clause = (
+        f" NEVER start with any companion bullet opening verb ({', '.join(v.capitalize() for v in used_openers)})."
+        if used_openers
+        else ""
+    )
     closing = (
         "Write exactly one crisp narrative_sentence: open directly with client and practice leadership at "
-        "IBM across regulated banking and insurance accounts (pairing AWS cloud modernization and executive BI "
-        "advisory with NLP/ML decision support when grounded in allowed IBM facts and supported companion "
-        "mechanisms), polished SVP-level executive prose readable on first pass, third person or implied subject, "
-        f"IBM as employer anchor once, one period, preferred 22–36 words and hard max {NARRATIVE_MAX_WORDS} words. "
+        f"IBM across regulated banking and insurance accounts{mech_clause}, polished SVP-level executive "
+        "prose readable on first pass, third person or implied subject, "
+        f"IBM as employer anchor once, one period, preferred 22-36 words and hard max {NARRATIVE_MAX_WORDS} words."
+        f"{opener_clause} "
         "NEVER write \"Owned IBM's Partner remit\", \"Partner remit\", or vague AI filler such as \"durable "
         "operating outcomes\". Use one clean executive through-line without compressing companion bullet fragments "
         "or using AI filler ('Operationalized', robotic ', establishing ... that converted ...' clause chains); "

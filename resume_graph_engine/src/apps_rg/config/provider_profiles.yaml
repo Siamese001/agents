@@ -224,7 +224,7 @@ judge_models:
 ide_cli_judging:
   transport: ide_cli
   cli_env_var: AGY_CLI_BIN
-  timeout_seconds: 300
+  timeout_seconds: 420
   coherence_timeout_seconds: 480
   # Slot one keeps the judge_models Carbon pin for provider key gemini_pro. Slot two (provider key openai_chatgpt)
   # resolves to a distinct IDE model pin that never equals the lane's writer or Slot one's Carbon pin.
