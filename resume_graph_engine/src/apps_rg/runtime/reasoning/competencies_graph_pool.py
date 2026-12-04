@@ -1236,9 +1236,9 @@ _ACTUARIAL_QUANT_DISPLAY_LABEL: Final[str] = "Actuarial, Quantitative & Risk Ana
 _AGENTIC_PLATFORMS_DISPLAY_LABEL: Final[str] = "Governed Agentic AI Platform Architecture"
 _RUNTIME_GOVERNANCE_DISPLAY_LABEL: Final[str] = "AI Governance, Model Risk & Compliance"
 _LLMOPS_RELIABILITY_DISPLAY_LABEL: Final[str] = "AI Evaluation, Observability & Production Reliability"
-_RETRIEVAL_GROUNDING_DISPLAY_LABEL: Final[str] = "Enterprise ML, Data Science & Knowledge Systems"
+_RETRIEVAL_GROUNDING_DISPLAY_LABEL: Final[str] = "Enterprise AI, Analytics & Knowledge Systems"
 _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL: Final[str] = "Commercial AI Delivery & Business Impact"
-_DISTRIBUTED_CLOUD_DISPLAY_LABEL: Final[str] = "Cloud Architecture, Security & High-Performance Compute"
+_DISTRIBUTED_CLOUD_DISPLAY_LABEL: Final[str] = "Cloud Architecture, Streaming & High-Performance Compute"
 _ENGINEERING_LEADERSHIP_DISPLAY_LABEL: Final[str] = "Executive AI & Engineering Leadership"
 _SEMANTIC_BUNDLE_DISPLAY_LABELS: Final[dict[str, str]] = {
     "ccb_agentic_platforms": _AGENTIC_PLATFORMS_DISPLAY_LABEL,
@@ -1281,13 +1281,91 @@ _NON_PARTNER_LEAKED_PHRASES: Final[tuple[str, ...]] = (
     "partner deployment",
     "partner-ready",
     "alliance",
+    "hyperscaler alliance",
+    "licensing expansion",
+    "enterprise licensing",
+    "vendor licensing",
+    "monetization",
+    "go-to-market",
+    "gtm",
 )
 _NON_PARTNER_COMMERCIAL_REPLACEMENTS: Final[tuple[str, ...]] = (
     "AI commercialization and gross margin expansion",
+    "Commercial AI productization and enterprise delivery",
+    "Enterprise AI operating model and margin expansion",
     "Value-modeled AI product lifecycle and ROI",
+    "Reusable business-line AI platform adoption",
     "AI portfolio value realization and ROI",
     "Enterprise AI commercialization and margin expansion",
     "Scalable AI productization and delivery adoption",
+)
+_NON_PARTNER_ALLOCATED_COMMERCIAL_REPLACEMENTS: Final[tuple[str, ...]] = (
+    "Enterprise AI solution roadmaps and adoption",
+    "Cloud and AI vendor roadmap execution",
+    "Commercial AI productization and enterprise delivery",
+    "Reusable business-line AI platform adoption",
+)
+_NON_PARTNER_COMMERCIAL_FACT_MAP: Final[dict[str, tuple[str, ...]]] = {
+    "AI commercialization and gross margin expansion": (
+        "fact_engineering_platform_006",
+        "fact_solutions_001",
+    ),
+    "Commercial AI productization and enterprise delivery": (
+        "fact_engineering_platform_006",
+        "reb_slalom_nextgen_ai_solutions",
+        "fact_engineering_platform_004",
+    ),
+    "Enterprise AI operating model and margin expansion": (
+        "fact_engineering_platform_006",
+        "reb_slalom_nextgen_ai_solutions",
+    ),
+    "Value-modeled AI product lifecycle and ROI": (
+        "reb_slalom_nextgen_ai_solutions",
+        "fact_solutions_001",
+        "fact_engineering_platform_004",
+    ),
+    "Reusable business-line AI platform adoption": (
+        "fact_engineering_platform_006",
+        "fact_solutions_002",
+        "fact_engineering_platform_004",
+    ),
+    "AI portfolio value realization and ROI": (
+        "fact_solutions_001",
+        "reb_slalom_nextgen_ai_solutions",
+        "fact_engineering_platform_006",
+    ),
+    "Enterprise AI commercialization and margin expansion": (
+        "fact_engineering_platform_006",
+        "reb_slalom_nextgen_ai_solutions",
+    ),
+    "Scalable AI productization and delivery adoption": (
+        "fact_engineering_platform_006",
+        "fact_engineering_platform_004",
+    ),
+}
+_NON_PARTNER_MISBOUND_PARTNER_FIDS: frozenset[str] = frozenset(
+    {
+        "reb_unify_hyperscaler_joint_solution_architecture",
+        "fact_partnerships_gtm_004",
+        "reb_slalom_ecosystem_accelerators",
+        "fact_slalom_004",
+        "metric_slalom_cloud_partner_cosell_initiatives",
+        "metric_unify_hyperscaler_joint_solution_roadmaps",
+    }
+)
+_BOARD_LEVEL_CLAIM_RE = re.compile(
+    r"\bboard[- ]level\b|\bboard\s+technology\s+vision\b",
+    re.IGNORECASE,
+)
+_BOARD_LEVEL_EXECUTIVE_REPLACEMENTS: Final[tuple[str, ...]] = (
+    "Executive AI strategy and platform delivery",
+    "C-suite AI strategy and stakeholder alignment",
+    "Executive AI roadmap and delivery leadership",
+)
+_BOARD_LEVEL_PREFERRED_FACT_IDS: Final[tuple[str, ...]] = (
+    "fact_exec_001",
+    "skill_svp_it_strategy_innovation",
+    "fact_engineering_platform_006",
 )
 _CREDIT_RISK_ML_TERM: Final[str] = "Credit adjudication and default risk analytics"
 _CREDIT_RISK_ML_FACT_ID: Final[str] = "skill_credit_adjudication_default_risk"
@@ -1329,11 +1407,22 @@ def clean_competency_term_tautologies(text: str) -> str:
 
 
 def has_non_partner_advisory_leak(text: str) -> bool:
-    """Return True if a competency term leaks external partner/channel advisory phrasing."""
+    """Return True if a competency term leaks external partner/channel/licensing GTM phrasing."""
     low = " ".join(str(text or "").strip().lower().split())
     if not low:
         return False
     return any(phrase in low for phrase in _NON_PARTNER_LEAKED_PHRASES)
+
+
+def has_ungrounded_board_level_claim(text: str, *, c0_proof_blob: str = "") -> bool:
+    """Return True if a term claims 'board-level' / 'board technology vision' absent from c0_proof_blob."""
+    raw = " ".join(str(text or "").strip().split())
+    if not raw or not _BOARD_LEVEL_CLAIM_RE.search(raw):
+        return False
+    proof_low = " ".join(str(c0_proof_blob or "").strip().lower().split())
+    if proof_low and ("board-level" in proof_low or "board technology vision" in proof_low):
+        return False
+    return True
 
 
 def _sync_category_skills_mirror(cat: dict[str, Any]) -> None:
@@ -1357,18 +1446,21 @@ def polish_executive_competency_categories(
     allowed_fact_ids: set[str] | None = None,
     forbidden_partner_fact_ids: set[str] | None = None,
     target_role_profile: str | None = None,
+    c0_proof_blob: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Apply Wave 17 deterministic executive polish cleanly and idempotently.
+    """Apply Wave 17 + Wave 22 deterministic executive polish cleanly and idempotently.
 
     1. Cleans adjacent word-root tautologies (e.g. 'Policy-bound bounded' -> 'Policy-governed')
-       on every profile.
+       and replaces ungrounded 'board-level' / 'board technology vision' claims (when absent from
+       c0_proof_blob) with verified C-suite/executive AI strategy & platform delivery phrasing.
     2. On non-partner profiles, ensures verified predictive credit-risk ML
        ('Credit adjudication and default risk analytics' -> skill_credit_adjudication_default_risk)
        is represented inside ccb_retrieval_context_engineering when available in allowed_fact_ids
        and not already emitted elsewhere, while preserving retrieval_context family coverage.
-    3. On non-partner profiles, replaces leaked external partner/advisory phrasing inside
-       ccb_partner_applied_ai_architecture with repetition-safe verified enterprise
-       commercialization/ROI terms backed strictly by partner-safe allowed_fact_ids.
+    3. On non-partner profiles, replaces leaked external partner/advisory/licensing/GTM phrasing
+       inside ccb_partner_applied_ai_architecture (including allocated terms while preserving
+       allocation_claim_unit_id and bound source_fact_id) with repetition-safe verified enterprise
+       AI delivery / commercialization / value-realization terms backed strictly by allowed_fact_ids.
     """
     from apps_rg.runtime.sections.competencies_rigor import (
         check_competencies_keyword_repetition_limit,
@@ -1383,14 +1475,14 @@ def polish_executive_competency_categories(
     }
     eff_profile = str(target_role_profile or "").strip()
     is_non_partner_profile = bool(eff_profile) and eff_profile not in _PARTNER_TARGET_PROFILES
+    proof_blob_str = str(c0_proof_blob or "")
 
-    # 1. Unconditional tautology cleanup across all categories/terms
+    # 1. Unconditional tautology cleanup & ungrounded board-level claim replacement across all categories/terms
     for cat in categories:
         if not isinstance(cat, dict):
             continue
-        for term in cat.get("terms") or ():
-            if not isinstance(term, dict):
-                continue
+        cat_terms = [t for t in (cat.get("terms") or ()) if isinstance(t, dict)]
+        for idx_t, term in enumerate(cat_terms):
             raw_txt = str(term.get("text") or term.get("term") or "").strip()
             if not raw_txt:
                 continue
@@ -1398,6 +1490,52 @@ def polish_executive_competency_categories(
             if cleaned_txt and cleaned_txt != raw_txt:
                 term["text"] = cleaned_txt
                 term["term"] = cleaned_txt
+                raw_txt = cleaned_txt
+            if has_ungrounded_board_level_claim(raw_txt, c0_proof_blob=proof_blob_str):
+                other_lows = {
+                    str(t.get("text") or t.get("term") or "").strip().lower()
+                    for j, t in enumerate(cat_terms)
+                    if j != idx_t
+                }
+                chosen_exec = ""
+                for cand in _BOARD_LEVEL_EXECUTIVE_REPLACEMENTS:
+                    if cand.lower() in other_lows:
+                        continue
+                    old_text, old_term = term.get("text"), term.get("term")
+                    term["text"] = cand
+                    term["term"] = cand
+                    rep_ok, _ = check_competencies_keyword_repetition_limit(
+                        categories, max_token_repeat=3
+                    )
+                    term["text"], term["term"] = old_text, old_term
+                    if rep_ok:
+                        chosen_exec = cand
+                        break
+                if not chosen_exec:
+                    chosen_exec = next(
+                        (
+                            cand
+                            for cand in _BOARD_LEVEL_EXECUTIVE_REPLACEMENTS
+                            if cand.lower() not in other_lows
+                        ),
+                        _BOARD_LEVEL_EXECUTIVE_REPLACEMENTS[0],
+                    )
+                term["text"] = chosen_exec
+                term["term"] = chosen_exec
+                if not str(term.get("allocation_claim_unit_id") or "").strip():
+                    exec_fids = [fid for fid in _BOARD_LEVEL_PREFERRED_FACT_IDS if fid in allowed][:2]
+                    if exec_fids:
+                        term["source_fact_id"] = exec_fids[0]
+                        term["source_fact_ids"] = list(exec_fids)
+                        cat_fids = [
+                            str(f).strip()
+                            for f in (cat.get("source_fact_ids") or [])
+                            if str(f).strip()
+                        ]
+                        for ef in exec_fids:
+                            if ef not in cat_fids:
+                                cat_fids.append(ef)
+                        cat["source_fact_ids"] = cat_fids
         _sync_category_skills_mirror(cat)
 
     if not is_non_partner_profile:
@@ -1521,8 +1659,7 @@ def polish_executive_competency_categories(
         )
         mutated_partner = False
         for idx, term in enumerate(p_terms):
-            if str(term.get("allocation_claim_unit_id") or "").strip():
-                continue
+            has_alloc_uid = bool(str(term.get("allocation_claim_unit_id") or "").strip())
             raw_txt = str(term.get("text") or term.get("term") or "").strip()
             if not has_non_partner_advisory_leak(raw_txt):
                 continue
@@ -1531,8 +1668,13 @@ def polish_executive_competency_categories(
                 for j, t in enumerate(p_terms)
                 if j != idx
             }
+            candidate_pool = (
+                _NON_PARTNER_ALLOCATED_COMMERCIAL_REPLACEMENTS
+                if has_alloc_uid
+                else _NON_PARTNER_COMMERCIAL_REPLACEMENTS
+            )
             chosen = ""
-            for cand in _NON_PARTNER_COMMERCIAL_REPLACEMENTS:
+            for cand in candidate_pool:
                 if cand.lower() in other_lows:
                     continue
                 old_text, old_term = term.get("text"), term.get("term")
@@ -1549,27 +1691,44 @@ def polish_executive_competency_categories(
                 chosen = next(
                     (
                         cand
-                        for cand in _NON_PARTNER_COMMERCIAL_REPLACEMENTS
+                        for cand in candidate_pool
                         if cand.lower() not in other_lows
                     ),
-                    _NON_PARTNER_COMMERCIAL_REPLACEMENTS[0],
+                    candidate_pool[0],
                 )
             term["text"] = chosen
             term["term"] = chosen
-            valid_fids = [
-                str(f).strip()
-                for f in ([term.get("source_fact_id"), *(term.get("source_fact_ids") or [])])
-                if str(f).strip()
-                and (not allowed or str(f).strip() in allowed)
-                and str(f).strip() not in forbidden_partner
-                and not is_forbidden_partner_root_id(str(f).strip())
-            ]
-            if not valid_fids and partner_safe_fids:
-                valid_fids = list(partner_safe_fids[:2])
-            if valid_fids:
-                dedup_fids = list(dict.fromkeys(valid_fids))
-                term["source_fact_id"] = dedup_fids[0]
-                term["source_fact_ids"] = dedup_fids
+            if not has_alloc_uid:
+                mapped_fids = [
+                    fid
+                    for fid in _NON_PARTNER_COMMERCIAL_FACT_MAP.get(chosen, ())
+                    if (not allowed or fid in allowed)
+                    and fid not in forbidden_partner
+                    and not is_forbidden_partner_root_id(fid)
+                ]
+                existing_non_partner_fids = [
+                    str(f).strip()
+                    for f in ([term.get("source_fact_id"), *(term.get("source_fact_ids") or [])])
+                    if str(f).strip()
+                    and (not allowed or str(f).strip() in allowed)
+                    and str(f).strip() not in forbidden_partner
+                    and not is_forbidden_partner_root_id(str(f).strip())
+                    and str(f).strip() not in _NON_PARTNER_MISBOUND_PARTNER_FIDS
+                ]
+                valid_fids = mapped_fids[:2] or existing_non_partner_fids or list(partner_safe_fids[:2])
+                if valid_fids:
+                    dedup_fids = list(dict.fromkeys(valid_fids))
+                    term["source_fact_id"] = dedup_fids[0]
+                    term["source_fact_ids"] = dedup_fids
+                    cat_fids = [
+                        str(f).strip()
+                        for f in (partner_cat.get("source_fact_ids") or [])
+                        if str(f).strip()
+                    ]
+                    for df in dedup_fids:
+                        if df not in cat_fids:
+                            cat_fids.append(df)
+                    partner_cat["source_fact_ids"] = cat_fids
             mutated_partner = True
         if mutated_partner:
             partner_cat["terms"] = p_terms
@@ -1693,6 +1852,7 @@ def preserve_allocated_competency_terms_in_merged(
     allocation_assignments: list[dict[str, Any]] | None = None,
     forbidden_partner_fact_ids: set[str] | None = None,
     target_role_profile: str | None = None,
+    c0_proof_blob: str | None = None,
 ) -> dict[str, Any]:
     """Preserve model-authored allocated claim-unit terms and enforce category-to-term coherence.
 
@@ -2234,6 +2394,7 @@ def preserve_allocated_competency_terms_in_merged(
         allowed_fact_ids=allowed,
         forbidden_partner_fact_ids=forbidden_partner,
         target_role_profile=target_role_profile,
+        c0_proof_blob=c0_proof_blob,
     )
 
     out = dict(merged_parsed)
@@ -2251,6 +2412,7 @@ def sanitize_repaired_competencies_categories(
     allowed_skill_ids: set[str] | None = None,
     forbidden_partner_fact_ids: set[str] | None = None,
     target_role_profile: str | None = None,
+    c0_proof_blob: str | None = None,
 ) -> list[dict[str, Any]]:
     """Sanitize post-judge / voice-repaired competencies so X2 proof & root gates pass.
 
@@ -2424,6 +2586,7 @@ def sanitize_repaired_competencies_categories(
         allowed_fact_ids=allowed_f,
         forbidden_partner_fact_ids=forbidden_partner,
         target_role_profile=target_role_profile,
+        c0_proof_blob=c0_proof_blob,
     )
     if target_role_profile:
         align_competency_category_display_labels(
@@ -2590,6 +2753,7 @@ __all__ = [
     "evaluate_competencies_selection_quality",
     "has_forbidden_competency_jargon",
     "has_non_partner_advisory_leak",
+    "has_ungrounded_board_level_claim",
     "high_signal_competencies_selection_score",
     "is_actuarial_quant_risk_term",
     "is_competencies_pool_generation",

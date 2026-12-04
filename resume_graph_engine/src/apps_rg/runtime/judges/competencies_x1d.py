@@ -57,6 +57,13 @@ _GENERIC_GOVERNANCE_FALLBACK_FIDS: tuple[str, ...] = (
     "skill_risk_enterprise_risk_controls",
     "skill_graph_aware_relationship_grounding",
 )
+_MISBOUND_ECOSYSTEM_FALLBACK_FIDS: tuple[str, ...] = (
+    "reb_slalom_ecosystem_accelerators",
+    "fact_slalom_004",
+    "reb_unify_hyperscaler_joint_solution_architecture",
+    "fact_partnerships_gtm_004",
+    "fact_insurtech_aws_001",
+)
 _BARE_ROLE_HEADER_FIDS: tuple[str, ...] = (
     "exp_insurtech_001",
     "exp_early_career_001",
@@ -106,6 +113,12 @@ def _align_judge_term_citations(
         has_forbidden_partner = bundle_id == "ccb_partner_applied_ai_architecture" and any(
             is_forbidden_partner_root_id(f) for f in raw_fids
         )
+        has_alloc_uid = bool(str(term.get("allocation_claim_unit_id") or "").strip())
+        all_ecosystem_or_partner_fallback = (
+            not has_alloc_uid
+            and bool(raw_fids)
+            and all(f in (*_GENERIC_GOVERNANCE_FALLBACK_FIDS, *_MISBOUND_ECOSYSTEM_FALLBACK_FIDS) for f in raw_fids)
+        )
         aligned: list[str] = []
 
         if bundle_id == "ccb_partner_applied_ai_architecture" and (
@@ -113,6 +126,23 @@ def _align_judge_term_citations(
             or has_misbound_early
             or has_forbidden_partner
             or any(f == "skill_credit_adjudication_default_risk" for f in raw_fids)
+            or (
+                all_ecosystem_or_partner_fallback
+                and any(
+                    tok in low
+                    for tok in (
+                        "commercial",
+                        "margin",
+                        "roi",
+                        "value-modeled",
+                        "operating model",
+                        "productization",
+                        "reusable",
+                        "portfolio",
+                        "lifecycle",
+                    )
+                )
+            )
         ):
             if any(tok in low for tok in ("roi", "value-modeled", "lifecycle")):
                 aligned = _pick(
@@ -139,6 +169,7 @@ def _align_judge_term_citations(
             all_generic
             or has_misbound_early
             or raw_fids == ["fact_consulting_001"]
+            or all_ecosystem_or_partner_fallback
         ):
             if any(tok in low for tok in ("scaling", "organization", "team", "ml", "specialist")):
                 aligned = _pick("fact_engineering_platform_006", "fact_exec_001")
@@ -150,7 +181,9 @@ def _align_judge_term_citations(
                 aligned = _pick("fact_exec_001", "fact_consulting_001", "fact_engineering_platform_006")
             else:
                 aligned = _pick("fact_exec_001", "fact_engineering_platform_006", "fact_consulting_001")
-        elif bundle_id == "ccb_llmops_reliability" and (all_generic or has_misbound_early):
+        elif bundle_id == "ccb_llmops_reliability" and (
+            all_generic or has_misbound_early or all_ecosystem_or_partner_fallback
+        ):
             if any(tok in low for tok in ("confidence", "escalation", "oversight", "approval", "human")):
                 aligned = _pick("fact_slalom_010", "skill_confidence_based_escalation", "skill_approval_gated_workflow_design")
             elif any(tok in low for tok in ("observability", "ci/cd", "reliability", "monitoring", "lifecycle", "telemetry", "autonomous")):
@@ -181,9 +214,10 @@ def _align_judge_term_citations(
             aligned = _pick("skill_credit_adjudication_default_risk")
         elif (
             bundle_id == "ccb_retrieval_context_engineering"
-            and not any(tok in low for tok in ("credit", "default", "underwriting"))
+            and not any(tok in low for tok in ("credit", "default", "underwriting", "ingestion", "business intelligence", "bi"))
             and (
                 has_misbound_early
+                or all_ecosystem_or_partner_fallback
                 or (
                     bool(raw_fids)
                     and all(
@@ -265,11 +299,12 @@ def _align_judge_term_citations(
             aligned = _pick("reb_early_career_derivatives_greeks_hedging", "skill_risk_greek_stress_testing", "fact_quant_hpc_001")
         elif (
             bundle_id == "ccb_platform_productization"
-            and any(tok in low for tok in ("embedded-option", "liability", "reserving"))
-            and raw_fids == ["fact_quant_act_002"]
+            and any(tok in low for tok in ("embedded-option", "liability", "reserving", "actuarial", "solvency"))
+            and (raw_fids == ["fact_quant_act_002"] or all_ecosystem_or_partner_fallback)
         ):
             aligned = _pick(
                 "reb_early_career_actuarial_pricing_reserving",
+                "fact_insurance_liabilities_001",
                 "skill_insurance_liabilities_embedded_options",
                 "fact_quant_act_002",
             )

@@ -2971,9 +2971,9 @@ def test_wave14_semantic_display_labels_indexing_ban_and_720s_patch_timeout(
 
     by_bid = {c["competency_bundle_id"]: c for c in parsed["competencies"]}
     assert by_bid["ccb_retrieval_context_engineering"]["category_label"] == "Technology Strategy & Innovation"
-    assert by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise ML, Data Science & Knowledge Systems"
+    assert by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise AI, Analytics & Knowledge Systems"
     assert by_bid["ccb_distributed_systems_engineering"]["category_label"] == "Data & Analytics Modernization"
-    assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture, Security & High-Performance Compute"
+    assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture, Streaming & High-Performance Compute"
 
     # Taxonomy-approved category_label still passes X2 gate untouched
     ok_lbl, err_lbl = check_competencies_approved_category_labels(parsed["competencies"])
@@ -2986,19 +2986,19 @@ def test_wave14_semantic_display_labels_indexing_ban_and_720s_patch_timeout(
         target_role_profile="insurance_agentic_ai",
     )
     san_by_bid = {c["competency_bundle_id"]: c for c in sanitized}
-    assert san_by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise ML, Data Science & Knowledge Systems"
-    assert san_by_bid["ccb_retrieval_context_engineering"]["category_label"] == "Enterprise ML, Data Science & Knowledge Systems"
-    assert san_by_bid["ccb_retrieval_context_engineering"]["category"] == "Enterprise ML, Data Science & Knowledge Systems"
+    assert san_by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise AI, Analytics & Knowledge Systems"
+    assert san_by_bid["ccb_retrieval_context_engineering"]["category_label"] == "Enterprise AI, Analytics & Knowledge Systems"
+    assert san_by_bid["ccb_retrieval_context_engineering"]["category"] == "Enterprise AI, Analytics & Knowledge Systems"
     assert san_by_bid["ccb_retrieval_context_engineering"]["taxonomy_category_label"] == "Technology Strategy & Innovation"
 
-    assert san_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture, Security & High-Performance Compute"
-    assert san_by_bid["ccb_distributed_systems_engineering"]["category_label"] == "Cloud Architecture, Security & High-Performance Compute"
-    assert san_by_bid["ccb_distributed_systems_engineering"]["category"] == "Cloud Architecture, Security & High-Performance Compute"
+    assert san_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture, Streaming & High-Performance Compute"
+    assert san_by_bid["ccb_distributed_systems_engineering"]["category_label"] == "Cloud Architecture, Streaming & High-Performance Compute"
+    assert san_by_bid["ccb_distributed_systems_engineering"]["category"] == "Cloud Architecture, Streaming & High-Performance Compute"
     assert san_by_bid["ccb_distributed_systems_engineering"]["taxonomy_category_label"] == "Data & Analytics Modernization"
 
     disp = _competencies_display_text(sanitized)
-    assert "Enterprise ML, Data Science & Knowledge Systems:" in disp
-    assert "Cloud Architecture, Security & High-Performance Compute:" in disp
+    assert "Enterprise AI, Analytics & Knowledge Systems:" in disp
+    assert "Cloud Architecture, Streaming & High-Performance Compute:" in disp
     assert "Technology Strategy & Innovation:" not in disp
     assert "Data & Analytics Modernization:" not in disp
 
@@ -3018,8 +3018,8 @@ def test_wave14_semantic_display_labels_indexing_ban_and_720s_patch_timeout(
         assert "search indexing" in txt
 
     pa_src = Path(competencies_pa.__file__).read_text(encoding="utf-8")
-    assert "Enterprise ML, Data Science & Knowledge Systems" in pa_src
-    assert "Cloud Architecture, Security & High-Performance Compute" in pa_src
+    assert "Enterprise AI, Analytics & Knowledge Systems" in pa_src
+    assert "Cloud Architecture, Streaming & High-Performance Compute" in pa_src
     assert "Credit adjudication and default risk analytics" in pa_src
 
     repair_prompt = ExecutiveVoiceRepairAgent._build_competencies_repair_prompt(
@@ -3028,8 +3028,8 @@ def test_wave14_semantic_display_labels_indexing_ban_and_720s_patch_timeout(
         [],
         {"target_title": "VP, Head of Artificial Intelligence", "target_company": "Enterprise"},
     )
-    assert "Enterprise ML, Data Science & Knowledge Systems" in repair_prompt
-    assert "Cloud Architecture, Security & High-Performance Compute" in repair_prompt
+    assert "Enterprise AI, Analytics & Knowledge Systems" in repair_prompt
+    assert "Cloud Architecture, Streaming & High-Performance Compute" in repair_prompt
     assert "search indexing" in repair_prompt
 
     # Mirrored provider_profiles.yaml byte-identical & 720s patch_run solo lane timeout
@@ -3089,9 +3089,9 @@ def test_wave15_executive_competency_taxonomy_rebalance() -> None:
         "ccb_agentic_platforms": "Governed Agentic AI Platform Architecture",
         "ccb_runtime_governance": "AI Governance, Model Risk & Compliance",
         "ccb_llmops_reliability": "AI Evaluation, Observability & Production Reliability",
-        "ccb_retrieval_context_engineering": "Enterprise ML, Data Science & Knowledge Systems",
+        "ccb_retrieval_context_engineering": "Enterprise AI, Analytics & Knowledge Systems",
         "ccb_partner_applied_ai_architecture": "Commercial AI Delivery & Business Impact",
-        "ccb_distributed_systems_engineering": "Cloud Architecture, Security & High-Performance Compute",
+        "ccb_distributed_systems_engineering": "Cloud Architecture, Streaming & High-Performance Compute",
         "ccb_engineering_leadership": "Executive AI & Engineering Leadership",
         "ccb_platform_productization": "Actuarial, Quantitative & Risk Analytics",
     }
@@ -3785,9 +3785,9 @@ def test_wave17_competencies_credit_ml_no_partner_leak_and_security_header() -> 
     assert not any(has_non_partner_advisory_leak(txt) for txt in partner_texts), partner_texts
     assert "AI commercialization and gross margin expansion" in partner_texts, partner_texts
 
-    # 3. Cloud Architecture, Security & High-Performance Compute header + Policy-governed tautology cleanup
+    # 3. Cloud Architecture, Streaming & High-Performance Compute header + Policy-governed tautology cleanup
     assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == (
-        "Cloud Architecture, Security & High-Performance Compute"
+        "Cloud Architecture, Streaming & High-Performance Compute"
     )
     agentic_texts = [t["text"] for t in by_bid["ccb_agentic_platforms"]["terms"]]
     assert "Policy-governed agent runtime execution" in agentic_texts, agentic_texts
@@ -3816,7 +3816,7 @@ def test_wave17_competencies_credit_ml_no_partner_leak_and_security_header() -> 
         target_role_profile="insurance_agentic_ai",
     )
     disp = _competencies_display_text(sanitized)
-    assert "Cloud Architecture, Security & High-Performance Compute:" in disp
+    assert "Cloud Architecture, Streaming & High-Performance Compute:" in disp
     assert "Credit adjudication and default risk analytics" in disp
     assert "AI commercialization and gross margin expansion" in disp
     assert "Policy-governed agent runtime execution" in disp
@@ -3853,7 +3853,7 @@ def test_wave17_competencies_credit_ml_no_partner_leak_and_security_header() -> 
     assert any("credit adjudication" in t["text"].lower() for t in rep_by_bid["ccb_retrieval_context_engineering"]["terms"])
     assert not any(has_non_partner_advisory_leak(t["text"]) for t in rep_by_bid["ccb_partner_applied_ai_architecture"]["terms"])
     assert rep_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == (
-        "Cloud Architecture, Security & High-Performance Compute"
+        "Cloud Architecture, Streaming & High-Performance Compute"
     )
     assert not any("policy-bound bounded" in t["text"].lower() for t in rep_by_bid["ccb_agentic_platforms"]["terms"])
 
@@ -5014,6 +5014,324 @@ def test_wave21_slalom_narrative_anti_keyword_dump_header_grounding_and_420s_tim
     assert parsed_cfg["ide_cli_judging"]["timeout_seconds"] == 420
     assert parsed_cfg["ide_cli_judging"]["coherence_timeout_seconds"] == 480
     assert _timeout_s(section_id="competencies", reasoning_effort="medium") == 420
+
+
+def test_wave22_competencies_no_licensing_gtm_board_or_datascience_stretch() -> None:
+    """Wave 22 regression guard against all 3 cold-start competencies gemini_pro vetoes:
+    1. Bans vendor GTM / licensing / alliance / monetization leakage ('licensing expansion',
+       'hyperscaler alliance', 'monetization', 'co-sell', 'vendor licensing') in non-partner
+       ccb_partner_applied_ai_architecture (including allocated terms while preserving
+       allocation_claim_unit_id and bound source_fact_id) and replaces with verified internal
+       enterprise AI delivery / value-realization terms backed by allowed facts.
+    2. Renames non-partner headers cleanly to 'Enterprise AI, Analytics & Knowledge Systems'
+       (zero 'Data Science' stretch) and 'Cloud Architecture, Streaming & High-Performance Compute'
+       (zero unverified cloud Security header).
+    3. Bans unverified 'board-level' / 'board technology vision' claims unless explicitly present
+       in c0_proof_blob, replacing deterministically with 'Executive AI strategy and platform delivery'
+       backed by verified leadership facts, and aligns misbound ecosystem/partner citations in the
+       judge packet.
+    """
+    import copy
+
+    from apps_rg.runtime.c0.competencies_graph_authority import (
+        reconcile_competencies_allocation_claim_units,
+    )
+    from apps_rg.runtime.judges.competencies_x1d import (
+        _competencies_display_text,
+        _sanitize_categories_for_judge_packet,
+    )
+    from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        has_non_partner_advisory_leak,
+        has_ungrounded_board_level_claim,
+        preserve_allocated_competency_terms_in_merged,
+        sanitize_repaired_competencies_categories,
+    )
+    from apps_rg.runtime.sections import ExecutiveVoiceRepairAgent, competencies_pa
+    from apps_rg.runtime.sections.competencies_rigor import (
+        check_competencies_approved_category_labels,
+        check_competencies_keyword_repetition_limit,
+    )
+    from apps_rg.runtime.validators.competencies_quality_x2 import (
+        check_required_capability_families_covered,
+    )
+
+    # 1. Detector unit checks
+    for leaked in (
+        "Enterprise licensing expansion and commercialization",
+        "Scalable AI productization and licensing expansion",
+        "Hyperscaler alliance execution and commercial scaling",
+        "AI platform commercialization and licensing expansion",
+        "Productized enterprise AI adoption and monetization",
+        "Partner co-sell and vendor licensing expansion",
+    ):
+        assert has_non_partner_advisory_leak(leaked) is True, leaked
+    for clean in (
+        "Commercial AI productization and enterprise delivery",
+        "Enterprise AI operating model and margin expansion",
+        "Reusable business-line AI platform adoption",
+        "Enterprise AI solution roadmaps and adoption",
+    ):
+        assert has_non_partner_advisory_leak(clean) is False, clean
+
+    assert has_ungrounded_board_level_claim("Board-level technology vision and delivery execution") is True
+    assert has_ungrounded_board_level_claim("Board technology vision and delivery execution") is True
+    assert (
+        has_ungrounded_board_level_claim(
+            "Board-level technology vision and delivery execution",
+            c0_proof_blob="Delivered board-level technology vision for Fortune 100 carrier.",
+        )
+        is False
+    )
+    assert has_ungrounded_board_level_claim("Executive AI strategy and platform delivery") is False
+
+    # 2. Exact cold-start full_resume_3035b45d35a6 Call 3 shape with all 3 defects + misbound citations
+    allowed_ids = {
+        "exp_early_career_001",
+        "exp_ey_001",
+        "exp_insurtech_001",
+        "fact_engineering_platform_001",
+        "fact_engineering_platform_003",
+        "fact_engineering_platform_004",
+        "fact_engineering_platform_006",
+        "fact_exec_001",
+        "fact_insurance_liabilities_001",
+        "fact_insurtech_aws_001",
+        "fact_partnerships_gtm_004",
+        "fact_slalom_004",
+        "fact_slalom_009",
+        "fact_slalom_010",
+        "fact_solutions_001",
+        "fact_solutions_002",
+        "reb_early_career_actuarial_pricing_reserving",
+        "reb_early_career_credentials_quantitative_pedigree",
+        "reb_early_career_stochastic_capital_hpc",
+        "reb_ey_erm_risk_governance",
+        "reb_insurtech_founder_led_market_creation",
+        "reb_insurtech_insurance_data_bi_decisioning",
+        "reb_slalom_ecosystem_accelerators",
+        "reb_slalom_governed_runtime_scaling",
+        "reb_slalom_nextgen_ai_solutions",
+        "reb_unify_agentic_platform_architecture",
+        "reb_unify_hyperscaler_joint_solution_architecture",
+        "skill_audit_grade_observability",
+        "skill_capital_pricing_actuarial",
+        "skill_credit_adjudication_default_risk",
+        "skill_graph_aware_relationship_grounding",
+        "skill_insurance_liabilities_insurance_liabilities",
+        "skill_partner_alliance_gtm_execution",
+        "skill_reusable_agentic_platform_architecture",
+        "skill_risk_model_risk",
+        "skill_sr_insurtech_cto_it_enablement",
+        "skill_svp_it_strategy_innovation",
+        "skill_underwriting_analytics_enablement",
+    }
+    alloc_8 = [
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:01", "skill_id": "skill_underwriting_analytics_enablement", "fact_id": "fact_insurtech_aws_001", "root_id": "reb_insurtech_insurance_data_bi_decisioning"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:02", "skill_id": "skill_credit_adjudication_default_risk", "fact_id": "exp_ey_001", "root_id": "reb_ey_erm_risk_governance"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:03", "skill_id": "skill_partner_alliance_gtm_execution", "fact_id": "fact_partnerships_gtm_004", "root_id": "reb_unify_hyperscaler_joint_solution_architecture"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:04", "skill_id": "skill_reusable_agentic_platform_architecture", "fact_id": "fact_slalom_004", "root_id": "reb_slalom_ecosystem_accelerators"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:05", "skill_id": "skill_insurance_liabilities_insurance_liabilities", "fact_id": "fact_insurance_liabilities_001", "root_id": "reb_early_career_actuarial_pricing_reserving"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:06", "skill_id": "skill_capital_pricing_actuarial", "fact_id": "exp_early_career_001", "root_id": "reb_early_career_credentials_quantitative_pedigree"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:07", "skill_id": "skill_risk_model_risk", "fact_id": "exp_early_career_001", "root_id": "reb_early_career_stochastic_capital_hpc"},
+        {"section_id": "competencies", "claim_unit_id": "competencies:skill:08", "skill_id": "skill_sr_insurtech_cto_it_enablement", "fact_id": "exp_insurtech_001", "root_id": "reb_insurtech_founder_led_market_creation"},
+    ]
+    call3_cats = [
+        {
+            "category_id": "ai_platform_leadership",
+            "category_label": "AI Platform Leadership",
+            "competency_bundle_id": "ccb_agentic_platforms",
+            "source_fact_ids": ["fact_slalom_004"],
+            "terms": [
+                {"text": "Reusable agentic platform architecture and accelerators", "allocation_claim_unit_id": "competencies:skill:04", "source_skill_ids": ["skill_reusable_agentic_platform_architecture"], "source_fact_id": "fact_slalom_004", "source_fact_ids": ["fact_slalom_004"]},
+                {"text": "Governed multi-agent orchestration control plane design", "source_fact_id": "reb_slalom_ecosystem_accelerators", "source_fact_ids": ["reb_slalom_ecosystem_accelerators"]},
+                {"text": "Policy-bound autonomous workflow routing across systems", "source_fact_id": "reb_slalom_ecosystem_accelerators", "source_fact_ids": ["reb_slalom_ecosystem_accelerators"]},
+            ],
+        },
+        {
+            "category_id": "governance_risk_compliance",
+            "category_label": "Governance, Risk & Compliance",
+            "competency_bundle_id": "ccb_runtime_governance",
+            "source_fact_ids": ["exp_ey_001", "exp_early_career_001", "reb_ey_erm_risk_governance"],
+            "terms": [
+                {"text": "Credit adjudication controls and default oversight", "allocation_claim_unit_id": "competencies:skill:02", "source_skill_ids": ["skill_credit_adjudication_default_risk"], "source_fact_id": "exp_ey_001", "source_fact_ids": ["exp_ey_001"]},
+                {"text": "Model risk governance and scenario discipline", "allocation_claim_unit_id": "competencies:skill:07", "source_skill_ids": ["skill_risk_model_risk"], "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001"]},
+                {"text": "BCBS 239 three-lines-of-defense auditable accountability standards", "source_fact_id": "reb_ey_erm_risk_governance", "source_fact_ids": ["reb_ey_erm_risk_governance"]},
+            ],
+        },
+        {
+            "category_id": "data_analytics_modernization",
+            "category_label": "Data & Analytics Modernization",
+            "competency_bundle_id": "ccb_distributed_systems_engineering",
+            "source_fact_ids": ["fact_insurtech_aws_001", "exp_insurtech_001", "reb_early_career_stochastic_capital_hpc"],
+            "terms": [
+                {"text": "Underwriting analytics enablement and pricing support", "allocation_claim_unit_id": "competencies:skill:01", "source_skill_ids": ["skill_underwriting_analytics_enablement"], "source_fact_id": "fact_insurtech_aws_001", "source_fact_ids": ["fact_insurtech_aws_001"]},
+                {"text": "Cloud-native engineering modernization for regulated insurers", "allocation_claim_unit_id": "competencies:skill:08", "source_skill_ids": ["skill_sr_insurtech_cto_it_enablement"], "source_fact_id": "exp_insurtech_001", "source_fact_ids": ["exp_insurtech_001"]},
+                {"text": "High-performance compute stochastic valuation framework scaling", "source_fact_id": "reb_early_career_stochastic_capital_hpc", "source_fact_ids": ["reb_early_career_stochastic_capital_hpc"]},
+            ],
+        },
+        {
+            "category_id": "tech_strategy_innovation",
+            "category_label": "Technology Strategy & Innovation",
+            "competency_bundle_id": "ccb_retrieval_context_engineering",
+            "source_fact_ids": ["fact_insurtech_aws_001", "reb_slalom_ecosystem_accelerators"],
+            "terms": [
+                {"text": "Context-aware enterprise knowledge graph architecture design", "source_fact_id": "fact_insurtech_aws_001", "source_fact_ids": ["fact_insurtech_aws_001", "fact_slalom_004", "reb_slalom_ecosystem_accelerators"]},
+                {"text": "Evidence-grounded decision support and workflow synthesis", "source_fact_id": "reb_slalom_ecosystem_accelerators", "source_fact_ids": ["reb_slalom_ecosystem_accelerators"]},
+                {"text": "Real-time ingestion and business intelligence decisioning", "source_fact_id": "reb_insurtech_insurance_data_bi_decisioning", "source_fact_ids": ["reb_insurtech_insurance_data_bi_decisioning"]},
+            ],
+        },
+        {
+            "category_id": "engineering_delivery_leadership",
+            "category_label": "Engineering & Delivery Leadership",
+            "competency_bundle_id": "ccb_engineering_leadership",
+            "source_fact_ids": ["reb_slalom_ecosystem_accelerators"],
+            "terms": [
+                {"text": "Executive AI strategy and operating transformation", "source_fact_id": "reb_slalom_ecosystem_accelerators", "source_fact_ids": ["reb_slalom_ecosystem_accelerators"]},
+                {"text": "Scaling applied machine learning engineering organizations", "source_fact_id": "reb_slalom_ecosystem_accelerators", "source_fact_ids": ["reb_slalom_ecosystem_accelerators"]},
+                {"text": "Board-level technology vision and delivery execution", "source_fact_id": "reb_slalom_ecosystem_accelerators", "source_fact_ids": ["reb_slalom_ecosystem_accelerators"]},
+            ],
+        },
+        {
+            "category_id": "llmops_reliability",
+            "category_label": "LLMOps & Reliability",
+            "competency_bundle_id": "ccb_llmops_reliability",
+            "source_fact_ids": ["reb_slalom_ecosystem_accelerators"],
+            "terms": [
+                {"text": "Audit-ready observability and telemetry for workflows", "source_fact_id": "reb_slalom_ecosystem_accelerators", "source_fact_ids": ["reb_slalom_ecosystem_accelerators"]},
+                {"text": "Automated quality assurance and schema validation", "source_fact_id": "reb_slalom_ecosystem_accelerators", "source_fact_ids": ["reb_slalom_ecosystem_accelerators"]},
+                {"text": "Fail-closed resilience controls for production lifecycles", "source_fact_id": "reb_slalom_ecosystem_accelerators", "source_fact_ids": ["reb_slalom_ecosystem_accelerators"]},
+            ],
+        },
+        {
+            "category_id": "commercial_operating_impact",
+            "category_label": "Commercial & Operating Impact",
+            "competency_bundle_id": "ccb_platform_productization",
+            "source_fact_ids": ["fact_insurance_liabilities_001", "exp_early_career_001"],
+            "terms": [
+                {"text": "Actuarial pricing, statutory reserving, and liabilities", "allocation_claim_unit_id": "competencies:skill:05", "source_skill_ids": ["skill_insurance_liabilities_insurance_liabilities"], "source_fact_id": "fact_insurance_liabilities_001", "source_fact_ids": ["fact_insurance_liabilities_001"]},
+                {"text": "Quantitative capital adequacy and solvency modeling", "allocation_claim_unit_id": "competencies:skill:06", "source_skill_ids": ["skill_capital_pricing_actuarial"], "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001"]},
+                {"text": "Embedded-option valuation across life and annuity", "source_fact_id": "reb_slalom_ecosystem_accelerators", "source_fact_ids": ["reb_slalom_ecosystem_accelerators"]},
+            ],
+        },
+        {
+            "category_id": "cloud_partner_ecosystems",
+            "category_label": "Cloud & Partner Ecosystems",
+            "competency_bundle_id": "ccb_partner_applied_ai_architecture",
+            "source_fact_ids": ["fact_partnerships_gtm_004", "reb_unify_hyperscaler_joint_solution_architecture"],
+            "terms": [
+                {"text": "Hyperscaler alliance execution and commercial scaling", "allocation_claim_unit_id": "competencies:skill:03", "source_skill_ids": ["skill_partner_alliance_gtm_execution"], "source_fact_id": "fact_partnerships_gtm_004", "source_fact_ids": ["fact_partnerships_gtm_004"]},
+                {"text": "AI platform commercialization and licensing expansion", "source_fact_id": "reb_unify_hyperscaler_joint_solution_architecture", "source_fact_ids": ["reb_unify_hyperscaler_joint_solution_architecture"]},
+                {"text": "Productized enterprise AI adoption and monetization", "source_fact_id": "reb_unify_hyperscaler_joint_solution_architecture", "source_fact_ids": ["reb_unify_hyperscaler_joint_solution_architecture"]},
+            ],
+        },
+    ]
+
+    merged = preserve_allocated_competency_terms_in_merged(
+        [],
+        {"categories": copy.deepcopy(call3_cats), "competencies": copy.deepcopy(call3_cats)},
+        allowed_fact_ids=allowed_ids,
+        allocation_assignments=alloc_8,
+        target_role_profile="insurance_agentic_ai",
+        c0_proof_blob="Partnered with C-suite executives to align AI, analytics, cloud, risk, and financial strategies.",
+    )
+    by_bid = {c["competency_bundle_id"]: c for c in merged["competencies"]}
+
+    # Header renames verified
+    assert by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise AI, Analytics & Knowledge Systems"
+    assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture, Streaming & High-Performance Compute"
+
+    # Zero vendor GTM / licensing / alliance / monetization leaks in ccb_partner_applied_ai_architecture
+    partner_terms = by_bid["ccb_partner_applied_ai_architecture"]["terms"]
+    for t in partner_terms:
+        assert not has_non_partner_advisory_leak(t["text"]), t["text"]
+    alloc_t = next(t for t in partner_terms if t.get("allocation_claim_unit_id") == "competencies:skill:03")
+    assert alloc_t["source_fact_id"] == "fact_partnerships_gtm_004"
+    non_alloc_partner_fids = {
+        t["source_fact_id"] for t in partner_terms if not t.get("allocation_claim_unit_id")
+    }
+    assert non_alloc_partner_fids.issubset({"fact_engineering_platform_006", "reb_slalom_nextgen_ai_solutions", "fact_solutions_001", "fact_solutions_002", "fact_engineering_platform_004"}), non_alloc_partner_fids
+
+    # Zero board-level claim in ccb_engineering_leadership; replaced with verified executive leadership fact
+    lead_terms = by_bid["ccb_engineering_leadership"]["terms"]
+    for t in lead_terms:
+        assert not has_ungrounded_board_level_claim(t["text"]), t["text"]
+    assert any("Executive AI strategy and platform delivery" == t["text"] for t in lead_terms), lead_terms
+    replaced_exec = next(t for t in lead_terms if t["text"] == "Executive AI strategy and platform delivery")
+    assert replaced_exec["source_fact_id"] in {"fact_exec_001", "skill_svp_it_strategy_innovation", "fact_engineering_platform_006"}
+
+    # All X2 invariants + 8/8 allocation parity hold
+    ok_lbl, err_lbl = check_competencies_approved_category_labels(merged["competencies"])
+    assert ok_lbl is True, err_lbl
+    fam_res = check_required_capability_families_covered(merged["competencies"], min_families=8)
+    assert fam_res.passed is True, fam_res.failure_reason
+    rep_ok, rep_err = check_competencies_keyword_repetition_limit(merged["competencies"], max_token_repeat=3)
+    assert rep_ok is True, rep_err
+    rec = reconcile_competencies_allocation_claim_units(
+        merged,
+        selected_plan={"allocation_assignments": alloc_8, "facts": []},
+        allowed_fact_ids=allowed_ids,
+    )
+    assert rec["pass"] is True
+    assert rec["matched_claim_unit_count"] == 8
+
+    # Judge packet sanitization verifies headers, zero leaked tokens, and repaired citations
+    sanitized = _sanitize_categories_for_judge_packet(
+        merged["competencies"],
+        allowed_fact_packet={"allowed_fact_ids": sorted(allowed_ids)},
+        target_role_profile="insurance_agentic_ai",
+    )
+    disp = _competencies_display_text(sanitized)
+    assert "Enterprise AI, Analytics & Knowledge Systems:" in disp
+    assert "Cloud Architecture, Streaming & High-Performance Compute:" in disp
+    for forbidden in ("data science", "cloud architecture, security", "licensing expansion", "hyperscaler alliance", "monetization", "board-level"):
+        assert forbidden not in disp.lower(), (forbidden, disp)
+
+    san_by_bid = {c["competency_bundle_id"]: c for c in sanitized}
+    assert san_by_bid["ccb_platform_productization"]["terms"][2]["source_fact_id"] in {
+        "reb_early_career_actuarial_pricing_reserving",
+        "fact_insurance_liabilities_001",
+    }
+    assert all(
+        t["source_fact_id"] != "reb_slalom_ecosystem_accelerators"
+        for t in san_by_bid["ccb_engineering_leadership"]["terms"]
+    )
+    assert all(
+        t["source_fact_id"] != "reb_slalom_ecosystem_accelerators"
+        for t in san_by_bid["ccb_llmops_reliability"]["terms"]
+    )
+
+    # Round 2 repair path applies identical Wave 22 polish
+    repaired = sanitize_repaired_competencies_categories(
+        copy.deepcopy(call3_cats),
+        prior_categories=copy.deepcopy(call3_cats),
+        allowed_fact_ids=allowed_ids,
+        allowed_skill_ids=set(),
+        target_role_profile="insurance_agentic_ai",
+    )
+    rep_by_bid = {c["competency_bundle_id"]: c for c in repaired}
+    assert rep_by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise AI, Analytics & Knowledge Systems"
+    assert rep_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture, Streaming & High-Performance Compute"
+    assert not any(has_non_partner_advisory_leak(t["text"]) for t in rep_by_bid["ccb_partner_applied_ai_architecture"]["terms"])
+    assert not any(has_ungrounded_board_level_claim(t["text"]) for t in rep_by_bid["ccb_engineering_leadership"]["terms"])
+
+    # Prompt & repair template bans verified
+    pa_src = Path(competencies_pa.__file__).read_text(encoding="utf-8")
+    for tok in ("Enterprise AI, Analytics & Knowledge Systems", "Cloud Architecture, Streaming & High-Performance Compute", "licensing expansion", "hyperscaler alliance", "monetization", "board-level"):
+        assert tok in pa_src, tok
+    tmpl_dir = Path(competencies_pa.__file__).resolve().parents[2] / "prompt_assembly" / "templates"
+    for fname in ("competency_selector_v2.yaml", "competency_selector_v2.pa_slots.yaml"):
+        txt = (tmpl_dir / fname).read_text(encoding="utf-8").lower()
+        for tok in ("licensing expansion", "hyperscaler alliance", "monetization", "board-level", "data science"):
+            assert tok in txt, (fname, tok)
+    repair_prompt = ExecutiveVoiceRepairAgent._build_competencies_repair_prompt(
+        merged["competencies"],
+        {"findings": ["test"], "remediation_suggestions": []},
+        [],
+        {"target_title": "VP, Head of Artificial Intelligence", "target_company": "Enterprise"},
+    )
+    for tok in ("Enterprise AI, Analytics & Knowledge Systems", "Cloud Architecture, Streaming & High-Performance Compute", "licensing expansion", "hyperscaler alliance", "monetization", "board-level"):
+        assert tok in repair_prompt, tok
+
 
 
 
