@@ -298,7 +298,8 @@ def sanitize_allocated_skill_concept_hint(skill_id: str) -> str:
 EXPERIENCE_STRONG_ACTION_VERBS: frozenset[str] = frozenset({
     "architected", "architect", "engineered", "engineer", "operationalized", "operationalize",
     "directed", "direct", "structured", "converted", "convert", "deployed", "designed",
-    "established", "establish", "led", "lead", "built", "build", "launched", "launch",
+    "established", "establish", "founded", "found", "co-founded", "cofounded", "co-found",
+    "led", "lead", "built", "build", "launched", "launch",
     "modernized", "modernize", "forged", "forge", "drove", "drive", "productized",
     "productize", "standardized", "standardize", "unified", "unify", "accelerated",
     "accelerate", "cut", "scaled", "scale", "transformed", "transform", "generated",
@@ -351,7 +352,7 @@ NARRATIVE_CONSULTING_PHRASES: frozenset[str] = frozenset({
 
 NARRATIVE_STRONG_VERBS: frozenset[str] = frozenset({
     "owned", "drove", "scaled", "championed", "productized", "operationalized",
-    "established", "anchored", "stewarded", "originated", "architected",
+    "established", "founded", "co-founded", "cofounded", "anchored", "stewarded", "originated", "architected",
     "engineered", "directed", "structured", "converted", "deployed", "designed",
     "launched", "modernized", "forged", "built", "standardized", "unified",
     "accelerated", "transformed", "generated", "delivered", "implemented",

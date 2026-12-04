@@ -506,6 +506,11 @@ def _judge_rows(
             allowed_fact_packet={
                 "allowed_fact_ids": allowed_fact_ids,
                 "facts": plan_facts,
+                **(
+                    {"role_header": dict(l2[cfg.header_key])}
+                    if isinstance(l2.get(cfg.header_key), dict)
+                    else {}
+                ),
             },
         )
     ]

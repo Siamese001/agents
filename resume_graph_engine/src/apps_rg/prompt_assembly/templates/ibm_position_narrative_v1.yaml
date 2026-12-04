@@ -43,7 +43,7 @@ north_star_semantic_contract: |
 
   North-star checks (self-enforce plus deterministic gates):
   - Exactly ONE crisp sentence ending with one period (preferred 22–36 words); IBM appears exactly once as employer anchor (case-insensitive "IBM").
-  - Polished executive SVP-engineering résumé tone; open directly with client and practice leadership grounded in IBM facts (for example, directing regulated banking and insurance cloud modernization and executive BI advisory at IBM, pairing AWS delivery with NLP/ML decision support when grounded in allowed IBM facts) — NEVER write "Owned IBM's Partner remit", "Partner remit", or vague AI filler such as "durable operating outcomes"; not stacked KPI recap, not robotic "Operationalized ..., establishing ... that converted ..." AI filler.
+  - Polished executive SVP-engineering résumé tone; open directly with client and practice leadership grounded strictly in the finalized companion IBM bullets (synthesizing only themes and mechanisms present in those bullets, such as AWS/hybrid-cloud platforms, DevSecOps release resilience, or ML / NLP/ML decision support ONLY when present in finalized companion bullets — never injecting absent BI, NLP, or modernization tokens, and never sharing a companion bullet's opening verb) — NEVER write "Owned IBM's Partner remit", "Partner remit", or vague AI filler such as "durable operating outcomes"; not stacked KPI recap, not robotic "Operationalized ..., establishing ... that converted ..." AI filler.
   - Third person OR implied subject; no em dash; no inline [n] citations; no bullet characters.
 
 source_authority_hierarchy:
