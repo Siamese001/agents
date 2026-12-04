@@ -379,7 +379,9 @@ def run_unify_bullets_x2_gates(
     )
 
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+        BULLET_MAX_GERUNDS,
         check_experience_bullet_evidence_density,
+        count_participial_gerunds,
         run_bullet_quality_floor_gates,
     )
 
@@ -392,6 +394,27 @@ def run_unify_bullets_x2_gates(
     add("x2_bullet_technical_specificity_floor", tech_pass_u, tech_failures_u or "all_pass", "at least one named mechanism/technology per bullet", "; ".join(tech_failures_u) if tech_failures_u else None)
     cons_failures_u = [r.failure_reason for r in cons_results_u if r.failure_reason]
     add("x2_no_generic_consulting_substitution", cons_pass_u, cons_failures_u or "all_pass", "zero consulting-speak substitution phrases per bullet", "; ".join(cons_failures_u) if cons_failures_u else None)
+
+    gerund_violations_u = [
+        {
+            "bullet_id": str(b.get("bullet_id") or f"B{idx}"),
+            "gerunds": g_hits,
+        }
+        for idx, b in enumerate(bullets, start=1)
+        if isinstance(b, dict)
+        and len(g_hits := count_participial_gerunds(str(b.get("bullet_text") or ""))) > BULLET_MAX_GERUNDS
+    ]
+    add(
+        "x2_unify_bullets_bullet_gerund_rhythm_ceiling",
+        not gerund_violations_u,
+        gerund_violations_u or "all_within_ceiling",
+        f"<= {BULLET_MAX_GERUNDS} participial -ing gerunds per bullet",
+        (
+            f"bullet exceeds max {BULLET_MAX_GERUNDS} participial -ing gerunds: {gerund_violations_u}"
+            if gerund_violations_u
+            else None
+        ),
+    )
 
     evidence_density_results_u = [
         check_experience_bullet_evidence_density(str(bullet.get("bullet_id") or ""), str(bullet.get("bullet_text") or ""))

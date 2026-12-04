@@ -172,7 +172,10 @@ def run_cross_section_x2_gates(
         _clean_bullet_strings,
         evaluate_resume_overlap,
     )
-    from apps_rg.runtime.validators.bullet_quality_floor_x2 import count_participial_gerunds
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+        BULLET_MAX_GERUNDS,
+        count_participial_gerunds,
+    )
 
     conflicts: list[str] = []
     by_id = {str(s.get("section_id")): s for s in sections}
@@ -205,7 +208,7 @@ def run_cross_section_x2_gates(
             for idx, b_line in enumerate(_clean_bullet_strings(raw_btext), start=1):
                 cross_units.append(ResumeUnit(unit_id=f"{bullet_sid}:B{idx}", section_id=bullet_sid, text=b_line, employer=emp, unit_kind="bullet"))
             for b_line in [ln.strip() for ln in raw_btext.splitlines() if ln.strip()]:
-                if len(count_participial_gerunds(b_line)) > 2:
+                if len(count_participial_gerunds(b_line)) > BULLET_MAX_GERUNDS:
                     conflicts.append(f"{bullet_sid}_gerund_rhythm_excess")
                     break
             if raw_exec_text:
