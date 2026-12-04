@@ -416,7 +416,7 @@
       ],
       "architecture_scope_signals": [
         "Partner co-sell motions and alliance go-to-market",
-        "Cloud/streaming vendor bundling (joint AI + data-ingestion offerings)",
+        "Cloud and streaming vendor bundling (joint AI and analytics offerings)",
         "Channel program design and partner enablement",
         "Reusable partner-delivered AI solution patterns",
         "Partner-ready analytics framework packaging"
@@ -1431,7 +1431,7 @@
       "bundle_bindings": [
         "reb_unify_partner_channel_cosell"
       ],
-      "claim_text": "Launched co-sell motions with cloud and streaming vendors, bundling AI solutions with data-ingestion platforms to lift upsell rates by 30%.",
+      "claim_text": "Launched co-sell motions with cloud and streaming vendors, bundling partner-ready AI solutions with cloud and streaming analytics frameworks to lift upsell rates by 30%.",
       "surface_tokens": [
         "30%",
         "co-sell bundling",

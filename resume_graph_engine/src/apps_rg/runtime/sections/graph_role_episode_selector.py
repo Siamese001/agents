@@ -121,6 +121,7 @@ _PARTNER_ONLY_REQUIREMENT_IDS = frozenset({"partner_cosell", "hyperscaler_allian
 _COSELL_HEAVY_ROOT_IDS = frozenset({
     "reb_unify_partner_channel_cosell", "reb_unify_hyperscaler_joint_solution_architecture",
     "reb_slalom_ecosystem_accelerators", "reb_ibm_aws_alliance_partner_cosell_gtm",
+    "reb_ibm_offering_accelerator_management",
 })
 _FDE_CORE_ROOT_IDS = frozenset({
     "reb_slalom_engineering_practice_leadership", "reb_slalom_agentic_client_delivery", "reb_slalom_governed_runtime_scaling",
@@ -966,7 +967,10 @@ def build_selected_graph_evidence_plan_for_section(
             for root_id in ibm_slot_bundle_map.values()
             if str(root_id).strip()
         }
-    target_blob = f"{target_role}\n{jd_text}\n{briefing_text}"
+    from apps_rg.runtime.c0.mandate_routing_engine import strip_negated_non_central_clauses
+
+    positive_briefing = strip_negated_non_central_clauses(briefing_text)
+    target_blob = f"{target_role}\n{jd_text}\n{positive_briefing}"
     has_explicit_cosell = any(
         k in target_blob.lower()
         for k in ("co-sell", "cosell", "hyperscaler alliance", "partner gtm", "channel partner", "joint gtm", "joint go-to-market")
@@ -1024,10 +1028,20 @@ def build_selected_graph_evidence_plan_for_section(
         if (
             target_role_profile != "ai_partnerships_gtm"
             and not has_explicit_cosell
-            and not mandate_route.requires_commercial_pairing
             and bundle_id_str in _COSELL_HEAVY_ROOT_IDS
+            and (
+                not mandate_route.requires_commercial_pairing
+                or target_role_profile in {
+                    "insurance_agentic_ai",
+                    "insurance_it_strategy",
+                    "banking_model_risk_ai",
+                    "healthcare_payer_data_ai",
+                    "quant_risk_hpc",
+                    "svp_agentic_engineering",
+                }
+            )
         ):
-            root_alignment = max(0.1, round(root_alignment - 0.5, 6))
+            root_alignment = max(0.1, round(root_alignment - 0.65, 6))
         elif fde_context and bundle_id_str in _FDE_CORE_ROOT_IDS:
             root_alignment = round(root_alignment + 1.25, 6)
         root["target_alignment_score"] = root_alignment

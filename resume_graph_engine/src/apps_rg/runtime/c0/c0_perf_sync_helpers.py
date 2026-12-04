@@ -433,8 +433,8 @@ _ARCHETYPE_ROOT_BOOSTS: dict[str, tuple[tuple[str, ...], dict[str, float]]] = {
             "reb_insurtech_aws_guidewire_core_modernization": 2.2, "reb_insurtech_regulated_aws_control_implementation": 2.1, "reb_insurtech_insurance_data_bi_decisioning": 2.0,
             "reb_ey_insurance_core_modernization": 2.1, "reb_ey_capital_optimization_solvency": 2.0, "reb_ey_erm_risk_governance": 1.8,
             "reb_slalom_agentic_client_delivery": 2.1, "reb_slalom_governed_runtime_scaling": 2.0, "reb_slalom_engineering_practice_leadership": 1.9,
-            "reb_unify_regulated_enterprise_ai_governance": 2.2, "reb_unify_agentic_platform_architecture": 2.0, "reb_unify_platform_commercialization_leadership": 1.8,
-            "reb_ibm_aws_modernization_architecture": 1.8, "reb_ibm_nlp_ml_decision_support": 1.7,
+            "reb_unify_regulated_enterprise_ai_governance": 2.2, "reb_unify_agentic_platform_architecture": 2.0, "reb_unify_production_adoption_lifecycle": 1.9, "reb_unify_runtime_reliability_governance": 1.85, "reb_unify_platform_commercialization_leadership": 1.9,
+            "reb_ibm_cognitive_business_decision_support": 2.0, "reb_ibm_aws_modernization_architecture": 1.95, "reb_ibm_nlp_ml_decision_support": 1.85, "reb_ibm_devsecops_release_resilience": 1.8,
         },
     ),
     "banking_model_risk_ai": (

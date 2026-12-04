@@ -21,6 +21,8 @@ class _CompanyBriefSynthesisMixin:
         depth: str,
         jd_context: Dict[str, Any] | None = None,
         jd_anchor: Optional[Path] = None,
+        judge_v3_repair_guidance: str = "",
+        prior_draft_markdown: str = "",
     ) -> Dict[str, Any]:
         """LLM-synthesize raw research into structured facets.
 
@@ -38,13 +40,20 @@ class _CompanyBriefSynthesisMixin:
 
         consumer_template_id = consumer_brief_template_id(jd_context=jd_context)
         if apps_rg_targeting_brief_enabled(jd_context=jd_context):
-            return self._synthesize_apps_rg_targeting_brief(
-                topic=topic,
-                findings=findings,
-                jd_context=jd_context or {},
-                jd_anchor=jd_anchor,
-            )
+            kwargs: Dict[str, Any] = {
+                "topic": topic,
+                "findings": findings,
+                "jd_context": jd_context or {},
+                "jd_anchor": jd_anchor,
+            }
+            if judge_v3_repair_guidance.strip():
+                kwargs["judge_v3_repair_guidance"] = judge_v3_repair_guidance
+            if prior_draft_markdown.strip():
+                kwargs["prior_draft_markdown"] = prior_draft_markdown
+            return self._synthesize_apps_rg_targeting_brief(**kwargs)
         base_prompt = self._build_synthesis_prompt(topic=topic, findings=findings, jd_facets=jd_facets)
+        if judge_v3_repair_guidance.strip():
+            base_prompt = f"{base_prompt}\n\n{judge_v3_repair_guidance.strip()}\n"
         base_synthesis = self._gemini_synthesize(prompt=base_prompt, topic=topic, jd_facets=jd_facets)
         if consumer_template_id in {
             "downstream_research_substrate_v1",

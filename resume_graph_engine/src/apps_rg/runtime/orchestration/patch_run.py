@@ -48,7 +48,29 @@ _WHOLE_RUN_ENVELOPE_ENV = "APPS_RG_WHOLE_RUN_ENVELOPE"
 _CORRELATED_CLI_RUN_ENV = "APPS_RG_CORRELATED_CLI_RUN"
 
 DEFAULT_PATCH_LANE_TIMEOUT_SECONDS = 720.0  # ssot: exempt(HARDCODED_TIMEOUT)
-DEFAULT_PATCH_RUN_TIMEOUT_SECONDS = 1200.0  # ssot: exempt(HARDCODED_TIMEOUT)
+DEFAULT_PATCH_RUN_TIMEOUT_SECONDS = 1500.0  # ssot: exempt(HARDCODED_TIMEOUT)
+IDE_CLI_DEFAULT_PATCH_MAX_PARALLEL = 2
+
+
+def resolve_effective_patch_max_parallel(
+    requested_max_parallel: int,
+    *,
+    selected_count: int = 1,
+    lane_provider: str = "",
+) -> int:
+    """Resolve effective patch_run parallel worker cap, throttling live ide_cli runs to 2 unless pinned."""
+    explicit_env = str(get_runtime_env_str("APPS_RG_PATCH_MAX_PARALLEL", "") or "").strip()
+    if explicit_env.isdigit() and int(explicit_env) > 0:
+        return max(1, min(int(explicit_env), max(1, int(selected_count))))
+    cap = max(1, min(int(requested_max_parallel), max(1, int(selected_count))))
+    if isinstance(lane_provider, str) and "mock" in lane_provider.strip().lower():
+        return cap
+    from apps_rg.runtime.judges.x1d_ide_cli import uses_ide_cli_judges
+    from apps_rg.runtime.providers.ide_cli_generation import uses_ide_cli_generation
+
+    if uses_ide_cli_judges() or uses_ide_cli_generation():
+        return min(cap, IDE_CLI_DEFAULT_PATCH_MAX_PARALLEL)
+    return cap
 
 
 def _patch_log_stream() -> Any:

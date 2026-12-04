@@ -134,9 +134,9 @@ def test_wave1_mirrored_provider_profiles_and_scaled_timeout_resolvers(
 
     cfg = yaml.safe_load(app_cfg_path.read_text(encoding="utf-8"))
     sd = cfg["runtime_limits"]["section_dispatch"]
-    assert sd["lane_timeout_seconds"] == 480
-    assert sd["run_timeout_seconds"] == 1200
-    assert sd["patch_run_timeout_seconds"] == 1200
+    assert sd["lane_timeout_seconds"] == 600
+    assert sd["run_timeout_seconds"] == 1500
+    assert sd["patch_run_timeout_seconds"] == 1500
     assert sd["patch_lane_timeout_seconds"] == 720
 
     for env_key in (
@@ -149,13 +149,13 @@ def test_wave1_mirrored_provider_profiles_and_scaled_timeout_resolvers(
     ):
         monkeypatch.delenv(env_key, raising=False)
 
-    assert DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS == 1200.0
+    assert DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS == 1500.0
     assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 720.0
-    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1200.0
-    assert resolve_section_lane_timeout_s() == 480.0
-    assert resolve_section_run_timeout_s() == 1200.0
-    assert resolve_reserved_patch_budget_s() == 1200.0
-    assert resolve_patch_run_timeout_s() == 1200.0
+    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1500.0
+    assert resolve_section_lane_timeout_s() == 600.0
+    assert resolve_section_run_timeout_s() == 1500.0
+    assert resolve_reserved_patch_budget_s() == 1500.0
+    assert resolve_patch_run_timeout_s() == 1500.0
     assert resolve_patch_lane_timeout_s() == 720.0
 
 
@@ -3047,9 +3047,9 @@ def test_wave14_semantic_display_labels_indexing_ban_and_720s_patch_timeout(
         monkeypatch.delenv(env_key, raising=False)
 
     assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 720.0
-    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1200.0
+    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1500.0
     assert resolve_patch_lane_timeout_s() == 720.0
-    assert resolve_patch_run_timeout_s() == 1200.0
+    assert resolve_patch_run_timeout_s() == 1500.0
 
 
 def test_wave15_executive_competency_taxonomy_rebalance() -> None:
@@ -4363,6 +4363,267 @@ def test_wave19_optional_ey_bullets_builder_validation_and_nonempty_enforcement(
         e.get("company") == "Ernst & Young" and len(e.get("bullets") or []) == 2
         for e in res_valid.rg_output["sections"]["experience"]
     )
+
+
+def test_wave20_patch_run_ide_cli_concurrency_cap_and_timeout_margin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Wave 20 Gap 2: patch_run caps ide_cli concurrency to 2 (overridable via APPS_RG_PATCH_MAX_PARALLEL)
+    and mirrored provider_profiles.yaml raises Phase-1 lane_timeout_seconds to 600s / run_timeout to 1500s."""
+    import yaml
+    from apps_rg.runtime.orchestration.patch_run import (
+        IDE_CLI_DEFAULT_PATCH_MAX_PARALLEL,
+        resolve_effective_patch_max_parallel,
+    )
+
+    assert IDE_CLI_DEFAULT_PATCH_MAX_PARALLEL == 2
+    monkeypatch.delenv("APPS_RG_PATCH_MAX_PARALLEL", raising=False)
+    monkeypatch.setattr("apps_rg.runtime.judges.x1d_ide_cli.uses_ide_cli_judges", lambda: True)
+    monkeypatch.setattr("apps_rg.runtime.providers.ide_cli_generation.uses_ide_cli_generation", lambda: True)
+    assert resolve_effective_patch_max_parallel(6, selected_count=5) == 2
+    assert resolve_effective_patch_max_parallel(6, selected_count=1) == 1
+    assert resolve_effective_patch_max_parallel(6, selected_count=5, lane_provider="mock_provider") == 5
+
+    monkeypatch.setenv("APPS_RG_PATCH_MAX_PARALLEL", "3")
+    assert resolve_effective_patch_max_parallel(6, selected_count=5) == 3
+
+    root_cfg = (REPO_ROOT / "config" / "provider_profiles.yaml").read_text(encoding="utf-8")
+    app_cfg = (
+        REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "config" / "provider_profiles.yaml"
+    ).read_text(encoding="utf-8")
+    assert root_cfg == app_cfg
+    sd = yaml.safe_load(app_cfg)["runtime_limits"]["section_dispatch"]
+    assert sd["lane_timeout_seconds"] == 600
+    assert sd["run_timeout_seconds"] == 1500
+    assert sd["patch_run_timeout_seconds"] == 1500
+    assert sd["patch_lane_timeout_seconds"] == 720
+
+
+def test_wave20_slalom_narrative_anti_boilerplate_and_domain_stop_ok() -> None:
+    """Wave 20 Gap 3: slalom_narrative template, prompt compiler, and rewrite loop require concrete
+    AI/data/governed production delivery scope and ban vague consulting boilerplate."""
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt
+
+    tpl_text = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "prompt_assembly"
+        / "templates"
+        / "slalom_narrative_v1.yaml"
+    ).read_text(encoding="utf-8")
+    for required_tok in (
+        "an AI transformation charter",
+        "demanding operating environments",
+        "complex technology programs",
+        "novel systems",
+        "durable client value",
+        "governed production",
+    ):
+        assert required_tok in tpl_text
+
+    compiled = _compiled_prompt(
+        _ROLE_LANES["slalom_narrative"],
+        {
+            "slalom_header": {"employer": "Slalom", "title": "Senior Director"},
+            "selected_fact_plan": {"facts": [{"fact_id": "reb_slalom_agentic_client_delivery", "claim_text": "test"}]},
+            "allowed_fact_ids": ["reb_slalom_agentic_client_delivery"],
+            "proof_pool_metadata": {"role_episode_bundle_consumption": True, "role_episode_bundles": []},
+        },
+    )
+    assert "an AI transformation charter" in compiled
+    assert "demanding operating environments" in compiled
+    assert "complex technology programs" in compiled
+    assert "Senior Director" in compiled
+
+    lane_gen_src = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "runtime"
+        / "sections"
+        / "role_episode"
+        / "lane_generation.py"
+    ).read_text(encoding="utf-8")
+    for domain_tok in ('"agentic"', '"analytics"', '"governed"', '"production"', '"regulated"'):
+        assert domain_tok in lane_gen_src
+    assert "demanding operating environments" in lane_gen_src
+
+
+def test_wave20_unify_data_ingestion_fix_and_negated_briefing_cosell_guard() -> None:
+    """Wave 20 Gap 4: bul_unify_006 never emits ungrounded 'data-ingestion platforms', and negated
+    briefing clauses ('co-sell ... are not central') never trigger partner_cosell / partner_gtm
+    or push co-sell roots onto non-partner enterprise AI leadership profiles."""
+    from apps_rg.runtime.c0.mandate_routing_engine import (
+        resolve_mandate_route,
+        strip_negated_non_central_clauses,
+    )
+    from apps_rg.runtime.sections.graph_role_episode_selector import _canonical_requirement_ids
+
+    unify_json = (
+        REPO_ROOT
+        / "resume_graph_engine"
+        / "src"
+        / "apps_rg"
+        / "fact_inventory"
+        / "unify_role_episode_bundles.json"
+    ).read_text(encoding="utf-8")
+    assert "data-ingestion platforms" not in unify_json.lower()
+    assert "data-ingestion" not in unify_json.lower()
+
+    negated_briefing = (
+        "## Partnership / Ecosystem Motion\n"
+        "External software co-sell, GSI channel programs, and cloud marketplace motions are not central "
+        "to this insurer's verified business model. The company operates as a regulated insurer rather "
+        "than a B2B software vendor.\n"
+        "- Production AI platforms serve advisors and underwriting governance.\n"
+    )
+    cleaned = strip_negated_non_central_clauses(negated_briefing)
+    assert "co-sell" not in cleaned.lower()
+    assert "marketplace" not in cleaned.lower()
+    assert "underwriting governance" in cleaned.lower()
+
+    reqs = _canonical_requirement_ids(
+        f"VP, Head of Artificial Intelligence\nLead 50+ GenAI, ML, and data science teams for regulated insurance.\n{cleaned}"
+    )
+    assert "partner_cosell" not in reqs
+    assert "partner_gtm" not in reqs
+
+    route = resolve_mandate_route(
+        target_role="VP, Head of Artificial Intelligence",
+        jd_text="Lead 50+ GenAI, ML, MLOps, and data science teams for regulated life insurance modernization.",
+        briefing_text=negated_briefing,
+    )
+    assert route.selector_profile == "insurance_agentic_ai"
+    assert not any(sig.startswith("partnerships_gtm:") for sig in route.detected_domain_signals)
+
+    unify_pa_src = (
+        REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "runtime" / "sections" / "unify_bullets_pa.py"
+    ).read_text(encoding="utf-8")
+    ibm_pa_src = (
+        REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "runtime" / "sections" / "ibm_bullets_pa.py"
+    ).read_text(encoding="utf-8")
+    assert "data-ingestion platforms" in unify_pa_src
+    assert "99.9% production reliability" in ibm_pa_src
+
+
+def test_wave20_competencies_baseline_citations_rebound_and_supervisory_ban() -> None:
+    """Wave 20 Gap 5: baseline modern-AI competency categories never remain bound to exp_early_career_001
+    or fact_quant_act_002 when valid AI/platform facts exist in allowed_fact_packet, and prompts ban
+    unsupported 'supervisory governance' phrasing."""
+    from apps_rg.runtime.judges.competencies_x1d import _sanitize_categories_for_judge_packet
+    from apps_rg.runtime.reasoning.competencies_graph_pool import _bundle_direct_allowed_fallback_ids
+
+    allowed_ids = {
+        "exp_early_career_001",
+        "fact_quant_act_002",
+        "reb_early_career_actuarial_pricing_reserving",
+        "fact_quant_hpc_003",
+        "fact_engineering_platform_001",
+        "fact_engineering_platform_003",
+        "fact_engineering_platform_004",
+        "fact_engineering_platform_006",
+        "fact_exec_001",
+        "fact_slalom_009",
+        "fact_slalom_010",
+        "fact_solutions_001",
+        "fact_solutions_002",
+        "reb_unify_agentic_platform_architecture",
+        "reb_slalom_nextgen_ai_solutions",
+        "reb_insurtech_regulated_aws_control_implementation",
+        "skill_credit_adjudication_default_risk",
+        "skill_governed_agentic_systems_architecture",
+        "skill_audit_grade_observability",
+        "skill_confidence_based_escalation",
+        "skill_fail_closed_gate_semantics",
+    }
+
+    for bid in (
+        "ccb_agentic_platforms",
+        "ccb_retrieval_context_engineering",
+        "ccb_llmops_reliability",
+        "ccb_partner_applied_ai_architecture",
+        "ccb_engineering_leadership",
+    ):
+        picked = _bundle_direct_allowed_fallback_ids(
+            bid,
+            {"graph_skill_node_ids": []},
+            allowed=allowed_ids,
+            fallback_allowed_facts=sorted(allowed_ids),
+            forbidden_partner_fids={"reb_insurtech_regulated_aws_control_implementation"},
+        )
+        assert picked, f"expected non-empty fallback IDs for {bid}"
+        assert "exp_early_career_001" not in picked
+        assert "fact_quant_act_002" not in picked
+
+    broken_cats = [
+        {
+            "competency_bundle_id": "ccb_agentic_platforms",
+            "category_label": "Governed Agentic AI Platform Architecture",
+            "source_fact_ids": ["exp_early_career_001", "fact_quant_act_002"],
+            "terms": [
+                {"text": "Governed multi-agent orchestration control planes", "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001", "fact_quant_act_002"]},
+                {"text": "Policy-bound runtime execution for autonomous agents", "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001"]},
+            ],
+        },
+        {
+            "competency_bundle_id": "ccb_retrieval_context_engineering",
+            "category_label": "Enterprise ML, Data Science & Knowledge Systems",
+            "source_fact_ids": ["exp_early_career_001", "fact_quant_act_002"],
+            "terms": [
+                {"text": "Dynamic risk profiling and underwriting ML", "source_fact_id": "skill_credit_adjudication_default_risk", "source_fact_ids": ["skill_credit_adjudication_default_risk"]},
+                {"text": "Evidence-grounded AI decision support workflows", "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001", "fact_quant_act_002"]},
+            ],
+        },
+        {
+            "competency_bundle_id": "ccb_llmops_reliability",
+            "category_label": "AI Evaluation, Observability & Production Reliability",
+            "source_fact_ids": ["exp_early_career_001", "reb_early_career_actuarial_pricing_reserving"],
+            "terms": [
+                {"text": "Fail-closed quality gates and schema enforcement", "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001"]},
+                {"text": "Confidence-calibrated human oversight and escalation", "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001"]},
+                {"text": "Production reliability for autonomous workflows", "source_fact_id": "reb_early_career_actuarial_pricing_reserving", "source_fact_ids": ["reb_early_career_actuarial_pricing_reserving"]},
+            ],
+        },
+        {
+            "competency_bundle_id": "ccb_partner_applied_ai_architecture",
+            "category_label": "Commercial AI Delivery & Business Impact",
+            "source_fact_ids": ["exp_early_career_001", "reb_insurtech_regulated_aws_control_implementation"],
+            "terms": [
+                {"text": "Financial-services AI and analytics solution delivery", "source_fact_id": "exp_early_career_001", "source_fact_ids": ["exp_early_career_001"]},
+                {"text": "Value-modeled AI product lifecycle and ROI", "source_fact_id": "reb_insurtech_regulated_aws_control_implementation", "source_fact_ids": ["reb_insurtech_regulated_aws_control_implementation"]},
+            ],
+        },
+    ]
+    sanitized = _sanitize_categories_for_judge_packet(
+        broken_cats,
+        allowed_fact_packet={"allowed_fact_ids": sorted(allowed_ids), "facts": []},
+        target_role_profile="insurance_agentic_ai",
+    )
+    for cat in sanitized:
+        assert "exp_early_career_001" not in cat["source_fact_ids"]
+        assert "fact_quant_act_002" not in cat["source_fact_ids"]
+        assert "reb_early_career_actuarial_pricing_reserving" not in cat["source_fact_ids"]
+        for term in cat["terms"]:
+            assert term["source_fact_id"] not in {
+                "exp_early_career_001",
+                "fact_quant_act_002",
+                "reb_early_career_actuarial_pricing_reserving",
+                "reb_insurtech_regulated_aws_control_implementation",
+            }
+
+    comp_pa_src = (
+        REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "runtime" / "sections" / "competencies_pa.py"
+    ).read_text(encoding="utf-8")
+    repair_src = (
+        REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "runtime" / "sections" / "ExecutiveVoiceRepairAgent.py"
+    ).read_text(encoding="utf-8")
+    assert "supervisory governance" in comp_pa_src
+    assert "supervisory governance" in repair_src
+
 
 
 

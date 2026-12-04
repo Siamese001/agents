@@ -37,6 +37,8 @@ class _CompanyBriefTargetingBriefMixin:
         jd_anchor: Optional[Path],
         gate_verdict: str = "",
         gate_reason: str = "",
+        judge_v3_repair_guidance: str = "",
+        prior_draft_markdown: str = "",
     ) -> Dict[str, Any]:
         """Synthesize the apps_rg briefing packet as a sealed markdown artifact.
 
@@ -72,12 +74,26 @@ class _CompanyBriefTargetingBriefMixin:
                 f"{gate_reason or ('c0_support_gate_failed' if gate_failed else 'no_grounded_research_for_company')}"
             )
 
-        prompt = build_targeting_brief_prompt(
-            jd_text=jd_text,
-            research_notes=research_notes,
-            target_entity=company_name,
-        )
-        markdown = self._call_llm_plain_markdown(prompt).strip()
+        if judge_v3_repair_guidance.strip() and prior_draft_markdown.strip():
+            markdown = self._repair_apps_rg_targeting_brief_markdown(
+                company_name=company_name,
+                draft_markdown=prior_draft_markdown,
+                jd_text=jd_text,
+                research_notes=research_notes,
+                gate_verdict=gate_verdict,
+                gate_reason=gate_reason or "judge_v3_repair",
+                violations=("judge_v3_failed",),
+                extra_guidance=judge_v3_repair_guidance,
+            ).strip()
+        else:
+            prompt = build_targeting_brief_prompt(
+                jd_text=jd_text,
+                research_notes=research_notes,
+                target_entity=company_name,
+            )
+            if judge_v3_repair_guidance.strip():
+                prompt = f"{prompt}\n\n{judge_v3_repair_guidance.strip()}\n"
+            markdown = self._call_llm_plain_markdown(prompt).strip()
 
         if not markdown or markdown.upper().startswith("BLOCKED:"):
             raise unavailable_err(
@@ -260,17 +276,27 @@ class _CompanyBriefTargetingBriefMixin:
         gate_verdict: str,
         gate_reason: str,
         violations: tuple[str, ...],
+        extra_guidance: str = "",
     ) -> str:
-        """Bounded second-pass repair for contract-invalid targeting drafts."""
+        """Bounded second-pass repair for contract-invalid or Judge-v3-failed targeting drafts."""
         violation_text = ", ".join(violations[:8]) if violations else "contract_validation_failed"
+        guidance_block = (
+            f"\nJudge v3 Remediation Guidance (MUST fix every cited check):\n{extra_guidance.strip()}\n"
+            if extra_guidance.strip()
+            else ""
+        )
         prompt = (
-            "Repair this apps_rg targeting brief so it seals cleanly.\n"
+            "Repair this apps_rg targeting brief so it seals cleanly and passes strict Judge v3 verification.\n"
             f"Company: {company_name}\n"
             f"Gate verdict: {gate_verdict or 'unknown'}\n"
             f"Gate reason: {gate_reason or 'none'}\n"
-            f"Violations: {violation_text}\n\n"
+            f"Violations: {violation_text}\n"
+            f"{guidance_block}\n"
             "Rules: preserve the same company and section structure; keep the metadata line; "
             "target 4,000 to 6,500 total characters and never exceed the hard 8,000-character ceiling; "
+            "ground EVERY named initiative, product, date, acquisition, metric, and operating signal "
+            "strictly in the retrieved Research notes below (remove or replace any ungrounded claim); "
+            "write in crisp, self-contained executive English clear to a cold reader; "
             "do not restate JD responsibilities or copy any 4-word JD phrase; keep bullets one "
             "level deep; wrap every line to 240 characters or less; remove citations, links, "
             "placeholders, and code fences; do not name specific executives unless the exact "

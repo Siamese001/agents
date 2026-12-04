@@ -3541,10 +3541,10 @@ def test_whole_resume_480s_timeout_hierarchy_and_recovery_budget_guard(
     monkeypatch.delenv("APPS_RG_PATCH_RUN_TIMEOUT_SECONDS", raising=False)
     monkeypatch.delenv(WHOLE_RUN_DEADLINE_ENV, raising=False)
 
-    assert resolve_section_lane_timeout_s() == 480.0
-    assert resolve_section_run_timeout_s() == 1200.0
+    assert resolve_section_lane_timeout_s() == 600.0
+    assert resolve_section_run_timeout_s() == 1500.0
     assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 720.0
-    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1200.0
+    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1500.0
 
     # Shared whole-run deadline clamps patch_run timeout instead of resetting to 1200s
     monkeypatch.setenv(WHOLE_RUN_DEADLINE_ENV, f"{_time.monotonic() + 90.0:.6f}")

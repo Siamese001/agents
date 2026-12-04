@@ -151,8 +151,8 @@ def dispatch_patch_lanes_wave_parallel(
     from apps_rg.runtime.integrated_lane_evidence_packaging import (
         emit_integrated_lane_pre_run_failure,
     )
-    from apps_rg.runtime.orchestration.managed_section_lane_dispatcher import (
-        resolve_effective_phase1_max_parallel,
+    from apps_rg.runtime.orchestration.patch_run import (
+        resolve_effective_patch_max_parallel,
     )
     from apps_rg.runtime.orchestration.section_lane_concurrency import resolve_max_parallel
     from apps_rg.runtime.product_output_policy import (
@@ -180,9 +180,10 @@ def dispatch_patch_lanes_wave_parallel(
     total_lanes = len(plan.target_lanes)
     lane_idx_map = {lane: i for i, lane in enumerate(plan.target_lanes, start=1)}
     raw_max_workers = resolve_max_parallel(default=6)
-    max_workers_cap = resolve_effective_phase1_max_parallel(
+    max_workers_cap = resolve_effective_patch_max_parallel(
         raw_max_workers,
         selected_count=max(1, total_lanes),
+        lane_provider=lane_provider,
     )
 
     def _upstream_already_authorized_in_prior_states(upstream_lane: str) -> bool:
@@ -328,108 +329,164 @@ def dispatch_patch_lanes_wave_parallel(
 
         workers = min(len(ready_lanes), max_workers_cap)
         executor = DaemonWorkerPool(max_workers=workers, thread_name_prefix="apps-rg-patch-lane")
-        futures: dict[str, tuple[float, concurrent.futures.Future[dict[str, Any]], threading.Event]] = {}
         any_timed_out = False
+        pending_lanes = list(ready_lanes)
+        running: dict[concurrent.futures.Future[dict[str, Any]], tuple[str, float, threading.Event]] = {}
         try:
-            for lane in ready_lanes:
-                idx = lane_idx_map.get(lane, 0)
-                print(
-                    f"[patch_run] [{idx}/{total_lanes}] Dispatching lane '{lane}' "
-                    f"(lane_timeout={lane_timeout:.0f}s)...",
-                    file=log_stream,
-                    flush=True,
-                )
-                l_start = time.monotonic()
-                cancel_ev = threading.Event()
-                fut = executor.submit(
-                    dispatch,
-                    plan=plan,
-                    lane=lane,
-                    lane_provider=lane_provider,
-                    cancel_event=cancel_ev,
-                )
-                futures[lane] = (l_start, fut, cancel_ev)
+            while pending_lanes or running:
+                while pending_lanes and len(running) < workers:
+                    if (time.monotonic() - clock_start) >= run_timeout:
+                        run_timed_out = True
+                        run_timeout_reason = f"run_timeout_exceeded:{run_timeout:.1f}s"
+                        for skipped_lane in pending_lanes:
+                            idx = lane_idx_map.get(skipped_lane, 0)
+                            results[skipped_lane] = {
+                                "prior_abort": run_timeout_reason,
+                                "exit_status": "error",
+                                "fault": "patch_run_timeout",
+                            }
+                            print(
+                                f"[patch_run] [{idx}/{total_lanes}] Aborting lane '{skipped_lane}': "
+                                f"total patch-run timeout exceeded ({run_timeout:.1f}s)",
+                                file=log_stream,
+                                flush=True,
+                            )
+                            emit_integrated_lane_pre_run_failure(
+                                sections_root=sections_root,
+                                integrated_dir=plan.run_dir,
+                                repo_root=repo,
+                                lane_id=skipped_lane,
+                                blocker="PATCH_RUN_TIMEOUT",
+                                dispatch_result=results[skipped_lane],
+                                lane_exec_status="pre_run_blocked:PATCH_RUN_TIMEOUT",
+                            )
+                        pending_lanes.clear()
+                        break
+                    lane = pending_lanes.pop(0)
+                    idx = lane_idx_map.get(lane, 0)
+                    print(
+                        f"[patch_run] [{idx}/{total_lanes}] Dispatching lane '{lane}' "
+                        f"(lane_timeout={lane_timeout:.0f}s, workers={workers})...",
+                        file=log_stream,
+                        flush=True,
+                    )
+                    l_start = time.monotonic()
+                    cancel_ev = threading.Event()
+                    fut = executor.submit(
+                        dispatch,
+                        plan=plan,
+                        lane=lane,
+                        lane_provider=lane_provider,
+                        cancel_event=cancel_ev,
+                    )
+                    running[fut] = (lane, l_start, cancel_ev)
 
-            for lane in ready_lanes:
-                idx = lane_idx_map.get(lane, 0)
-                lane_start, future, cancel_ev = futures[lane]
+                if not running:
+                    break
+
                 now_mono = time.monotonic()
-                remaining_wait = max(
-                    0.05,
-                    min(
-                        lane_timeout - (now_mono - lane_start),
-                        run_timeout - (now_mono - clock_start),
-                    ),
+                nearest_wait = min(
+                    max(
+                        0.05,
+                        min(
+                            lane_timeout - (now_mono - l_start),
+                            run_timeout - (now_mono - clock_start),
+                        ),
+                    )
+                    for _lane, l_start, _ev in running.values()
                 )
-                timed_out = False
-                try:
-                    results[lane] = future.result(timeout=remaining_wait)
-                except concurrent.futures.TimeoutError:
-                    timed_out = True
-                    any_timed_out = True
-                    cancel_ev.set()
-                    results[lane] = {
-                        "fault": "timeout",
-                        "error": f"Lane '{lane}' timed out after {lane_timeout:.1f}s",
-                        "exit_status": "error",
-                    }
-                    print(
-                        f"[patch_run] [{idx}/{total_lanes}] ERROR: Lane '{lane}' TIMED OUT after {lane_timeout:.1f}s",
-                        file=log_stream,
-                        flush=True,
-                    )
-                    emit_integrated_lane_pre_run_failure(
-                        sections_root=sections_root,
-                        integrated_dir=plan.run_dir,
-                        repo_root=repo,
-                        lane_id=lane,
-                        blocker="LANE_TIMEOUT",
-                        dispatch_result=results[lane],
-                        lane_exec_status="pre_run_blocked:LANE_TIMEOUT",
-                    )
-                    mark_artifact_dir_cancelled(sections_root / lane)
-                    if getattr(plan, "run_dir", None) is not None:
-                        mark_artifact_dir_cancelled(Path(plan.run_dir) / "lanes" / lane)
-                        mark_artifact_dir_cancelled(Path(plan.run_dir) / "modular_r4" / "sections" / lane)
-                except (
-                    ImportError,
-                    AttributeError,
-                    KeyError,
-                    OSError,
-                    RuntimeError,
-                    TypeError,
-                    ValueError,
-                ) as exc:
-                    results[lane] = {
-                        "fault": "exception",
-                        "error": str(exc),
-                        "exit_status": "error",
-                    }
-                    print(
-                        f"[patch_run] [{idx}/{total_lanes}] ERROR: Lane '{lane}' exception: {exc}",
-                        file=log_stream,
-                        flush=True,
-                    )
-
-                lane_elapsed = time.monotonic() - lane_start
-                exit_status = str(results[lane].get("exit_status") or "unknown")
-                x3_code = str(
-                    results[lane].get("x3_disposition") or results[lane].get("fault") or ""
+                done, _ = concurrent.futures.wait(
+                    tuple(running.keys()),
+                    timeout=nearest_wait,
+                    return_when=concurrent.futures.FIRST_COMPLETED,
                 )
-                if not timed_out and "fault" not in results[lane]:
-                    print(
-                        f"[patch_run] [{idx}/{total_lanes}] Lane '{lane}' finished in {lane_elapsed:.1f}s "
-                        f"(exit_status={exit_status}, x3={x3_code})",
-                        file=log_stream,
-                        flush=True,
+                now_after = time.monotonic()
+                expired = [
+                    fut
+                    for fut, (_lane, l_start, _ev) in running.items()
+                    if fut not in done
+                    and (
+                        (now_after - l_start) >= lane_timeout
+                        or (now_after - clock_start) >= run_timeout
                     )
+                ]
+                for fut in list(done) + expired:
+                    if fut not in running:
+                        continue
+                    lane, lane_start, cancel_ev = running.pop(fut)
+                    idx = lane_idx_map.get(lane, 0)
+                    timed_out = fut not in done
+                    if timed_out:
+                        any_timed_out = True
+                        cancel_ev.set()
+                        results[lane] = {
+                            "fault": "timeout",
+                            "error": f"Lane '{lane}' timed out after {lane_timeout:.1f}s",
+                            "exit_status": "error",
+                        }
+                        print(
+                            f"[patch_run] [{idx}/{total_lanes}] ERROR: Lane '{lane}' TIMED OUT after {lane_timeout:.1f}s",
+                            file=log_stream,
+                            flush=True,
+                        )
+                        emit_integrated_lane_pre_run_failure(
+                            sections_root=sections_root,
+                            integrated_dir=plan.run_dir,
+                            repo_root=repo,
+                            lane_id=lane,
+                            blocker="LANE_TIMEOUT",
+                            dispatch_result=results[lane],
+                            lane_exec_status="pre_run_blocked:LANE_TIMEOUT",
+                        )
+                        mark_artifact_dir_cancelled(sections_root / lane)
+                        if getattr(plan, "run_dir", None) is not None:
+                            mark_artifact_dir_cancelled(Path(plan.run_dir) / "lanes" / lane)
+                            mark_artifact_dir_cancelled(Path(plan.run_dir) / "modular_r4" / "sections" / lane)
+                        if (now_after - clock_start) >= run_timeout:
+                            run_timed_out = True
+                            run_timeout_reason = f"run_timeout_exceeded:{run_timeout:.1f}s"
+                    else:
+                        try:
+                            results[lane] = fut.result()
+                        except (
+                            ImportError,
+                            AttributeError,
+                            KeyError,
+                            OSError,
+                            RuntimeError,
+                            TypeError,
+                            ValueError,
+                        ) as exc:
+                            results[lane] = {
+                                "fault": "exception",
+                                "error": str(exc),
+                                "exit_status": "error",
+                            }
+                            print(
+                                f"[patch_run] [{idx}/{total_lanes}] ERROR: Lane '{lane}' exception: {exc}",
+                                file=log_stream,
+                                flush=True,
+                            )
 
-                if (
-                    timed_out
-                    or phase1_dispatch_hard_failed(results[lane])
-                    or str(results[lane].get("exit_status") or "").strip().lower() in {"error", "failed", "failure"}
-                ):
-                    failed_lanes[lane] = f"dispatch_failed:{lane}"
+                    lane_elapsed = time.monotonic() - lane_start
+                    exit_status = str(results[lane].get("exit_status") or "unknown")
+                    x3_code = str(
+                        results[lane].get("x3_disposition") or results[lane].get("fault") or ""
+                    )
+                    if not timed_out and "fault" not in results[lane]:
+                        print(
+                            f"[patch_run] [{idx}/{total_lanes}] Lane '{lane}' finished in {lane_elapsed:.1f}s "
+                            f"(exit_status={exit_status}, x3={x3_code})",
+                            file=log_stream,
+                            flush=True,
+                        )
+
+                    if (
+                        timed_out
+                        or phase1_dispatch_hard_failed(results[lane])
+                        or str(results[lane].get("exit_status") or "").strip().lower() in {"error", "failed", "failure"}
+                    ):
+                        failed_lanes[lane] = f"dispatch_failed:{lane}"
         finally:
             executor.shutdown(wait=False, cancel_futures=any_timed_out)
         sync_split_pointer_roots(plan.run_dir)
