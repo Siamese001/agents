@@ -555,7 +555,16 @@ def atomic_rollback_main_to_sha(repo_root: Path, pre_merge_main_sha: str) -> boo
             check=True,
             timeout=15.0,
         )
+        # Two-way sync (current main -> pre-merge main) keeps uncommitted local edits in untouched files.
         subprocess.run(
+            ["git", "read-tree", "-m", "-u", cur_main, pre_merge_main_sha],
+            cwd=repo_root,
+            env=sanitized_git_env(),
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=15.0,
+        ) if cur_main else subprocess.run(
             ["git", "read-tree", "--reset", "-u", "HEAD"],
             cwd=repo_root,
             env=sanitized_git_env(),
