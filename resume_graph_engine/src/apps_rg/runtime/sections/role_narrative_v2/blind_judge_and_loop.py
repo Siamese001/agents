@@ -199,11 +199,13 @@ def apply_ibm_narrative_judge_feedback_rewrite(
             f"Suggestions: {cur_suggestions[:5]}\n"
             f"Companion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, companion_bullets_as_list(companion_text))}\n"
             "Rewrite narrative_sentence and claim_ledger from scratch as ONE crisp, natural executive sentence (22-36 words, <=355 chars) "
-            "establishing the Partner executive remit and charter at IBM across regulated banking and insurance accounts (enterprise AWS cloud, "
-            "analytics/BI governance, and partner solution advisory grounded in allowed IBM facts and supported companion mechanisms). "
-            "Do NOT force robotic ', establishing ... that converted ...' clause pileups, do NOT open with 'Operationalized' or compress companion "
-            "bullet fragments, cite ONLY literal bul_ibm_001..bul_ibm_005 IDs (max 2 per ledger row), and keep pairwise content cosine <= 0.35 "
-            "with each companion bullet. Return one JSON object only."
+            "framing the Lead Client Partner operating remit at IBM across regulated banking and insurance accounts (executive workshops, "
+            "commercial pilot validation, reusable AWS/AI accelerators, and enterprise value realization / client adoption grounded in C0 IBM "
+            "evidence and supported companion mechanisms like AWS/cloud). NEVER write 'client leadership', 'guide compliant enterprise decisions', "
+            "'AWS and cloud architecture', 'Partner remit', or literal 'partner'/'BI'/'streaming' tokens absent from ACCEPTED_IBM_BULLETS. "
+            "Do NOT force robotic ', establishing ... that converted ...' clause pileups, do NOT open with 'Operationalized' or duplicate companion "
+            "bullet ML decision-support/architecture wins, cite ONLY literal bul_ibm_001..bul_ibm_005 IDs (max 2 per ledger row), and keep pairwise "
+            "content cosine <= 0.35 with each companion bullet. Return one JSON object only."
         )
         rw_payload = {**provider_payload, "messages": [*messages, {"role": "assistant", "content": best_raw}, {"role": "user", "content": prompt}], "max_tokens": max(int(provider_payload.get("max_tokens") or 4000), 4000)}
         res = generate_section(tag_reasoning_lane(rw_payload, "ibm_narrative"), artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
