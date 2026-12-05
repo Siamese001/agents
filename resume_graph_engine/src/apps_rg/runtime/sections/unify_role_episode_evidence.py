@@ -654,7 +654,15 @@ def format_unify_role_episode_evidence_pack(
             "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
             "bullet; surface its quantified metric in bullet_text; record that one ID in "
             "change_log.metric_outcome_ids; set metric_raw to that one ID; do not emit any "
-            "other metric/outcome from this bundle."
+            "other metric/outcome from this bundle"
+            + (
+                " (exception for this commercialization bundle: you may also weave verified "
+                "same-bundle team-scaling and IP-led revenue outcomes from executive_scope_signals "
+                "alongside the allocated metric while keeping metric_raw and "
+                "change_log.metric_outcome_ids bound to selected_metric_outcome_id)."
+                if bundle_id == "reb_unify_platform_commercialization_leadership"
+                else "."
+            )
             if _selected_is_quantified
             else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
             "bullet; surface its surface_tokens AND explicitly state a concrete business, operational, "

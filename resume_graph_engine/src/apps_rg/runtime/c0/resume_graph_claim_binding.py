@@ -599,6 +599,28 @@ def validate_claim_rows_against_resume_graph_allocation(
     return sorted(set(failures))
 
 
+def required_allocation_fact_bindings(
+    selected_fact_plan: Mapping[str, Any] | None,
+    *,
+    section_id: str,
+) -> list[dict[str, str]]:
+    """Return ordered required allocation claim_unit_id -> fact_id bindings for a section."""
+    plan = dict(selected_fact_plan or {})
+    rows: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for row in plan.get("allocation_assignments") or plan.get("assignments") or []:
+        if not isinstance(row, Mapping) or str(row.get("section_id") or "") != str(section_id):
+            continue
+        if row.get("counts_toward_global_uniqueness") is False:
+            continue
+        cuid = str(row.get("claim_unit_id") or "").strip()
+        fid = str(row.get("root_id") or row.get("fact_id") or "").strip()
+        if cuid and fid and cuid not in seen:
+            seen.add(cuid)
+            rows.append({"claim_unit_id": cuid, "fact_id": fid})
+    return sorted(rows, key=lambda item: item["claim_unit_id"])
+
+
 def build_pre_x2_resume_graph_claim_binding_gate(
     *,
     section_id: str,
@@ -622,6 +644,21 @@ def build_pre_x2_resume_graph_claim_binding_gate(
         claim_rows=claim_rows,
         selected_fact_plan=plan,
     )
+    failure_detail = ""
+    if failures:
+        root_by_unit = {
+            str(r.get("claim_unit_id") or "").strip(): str(r.get("root_id") or r.get("fact_id") or "").strip()
+            for r in assignments
+        }
+        annotated: list[str] = []
+        for reason in failures:
+            if reason.startswith("orphan_allocation_claim_units:"):
+                units = [u.strip() for u in reason.split(":", 1)[1].split(",") if u.strip()]
+                hints = [f"{u}->{root_by_unit.get(u, '?')}" for u in units]
+                annotated.append(f"{reason} (bind required fact_ids in claim_ledger: {', '.join(hints)})")
+            else:
+                annotated.append(reason)
+        failure_detail = "resume_graph_claim_binding_failed: " + "; ".join(annotated)
     return {
         "gate_id": GRAPH_CLAIM_BINDING_GATE_ID,
         "gate_type": "deterministic_graph_authority_pre_x2",
@@ -638,7 +675,7 @@ def build_pre_x2_resume_graph_claim_binding_gate(
             "binding_failures": 0,
             "orphan_allocations": 0,
         },
-        "failure_reason": "" if not failures else "resume_graph_claim_binding_failed",
+        "failure_reason": failure_detail,
         "evidence_ref": "selected_fact_plan.json#allocation_assignments",
     }
 
@@ -1002,5 +1039,6 @@ __all__ = [
     "bind_final_claims_to_resume_graph_allocation",
     "build_pre_x2_resume_graph_claim_binding_gate",
     "merge_resume_graph_claim_binding_fields",
+    "required_allocation_fact_bindings",
     "validate_claim_rows_against_resume_graph_allocation",
 ]

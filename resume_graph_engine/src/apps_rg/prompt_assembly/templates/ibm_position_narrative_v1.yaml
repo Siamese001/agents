@@ -43,7 +43,7 @@ north_star_semantic_contract: |
 
   North-star checks (self-enforce plus deterministic gates):
   - Exactly ONE crisp sentence ending with one period (preferred 22–36 words); IBM appears exactly once as employer anchor (case-insensitive "IBM").
-  - Polished executive SVP-engineering résumé tone; write one crisp, fluid executive sentence framing regulated banking and insurance practice leadership at IBM grounded strictly in the finalized companion IBM bullets (synthesizing only themes and mechanisms present in those bullets, such as AWS/hybrid-cloud platforms, DevSecOps release resilience, or ML / NLP/ML decision support ONLY when present in finalized companion bullets — never injecting absent BI, NLP, or modernization tokens, and never sharing a companion bullet's opening verb) — NEVER write "Stewarded IBM client leadership", "Owned IBM's Partner remit", "Partner remit", comma-stacked participial bullet mashups (", uniting ..., establishing ..."), or vague AI filler such as "durable operating outcomes"; not stacked KPI recap, not robotic "Operationalized ..., establishing ... that converted ..." AI filler.
+  - Polished executive SVP-engineering résumé tone; write one crisp, fluid executive sentence framing regulated banking and insurance practice leadership and modernization / AI-ML decision-support remit at IBM grounded strictly in the finalized companion IBM bullets (synthesizing only themes and mechanisms present in those bullets, such as AWS/hybrid-cloud platforms, DevSecOps release resilience, or ML / NLP/ML decision support ONLY when present in finalized companion bullets — never injecting absent BI, NLP, or modernization tokens, never restating a three-item list of companion bullet mechanisms, and never sharing a companion bullet's opening verb) — NEVER write "Stewarded IBM client leadership", "Owned IBM's Partner remit", "Partner remit", comma-stacked participial bullet mashups (", uniting ..., establishing ..."), or vague AI filler such as "durable operating outcomes" or "across complex transformation mandates"; not stacked KPI recap, not robotic "Operationalized ..., establishing ... that converted ..." AI filler.
   - Third person OR implied subject; no em dash; no inline [n] citations; no bullet characters.
 
 source_authority_hierarchy:
@@ -215,7 +215,7 @@ narrative_complement_guidance:
     - "Echoing bullet sentence structure (Subject-Verb-Object stacked achievements)"
     - "Claiming 'Owned IBM's Partner remit', 'Partner remit', or 'Owned IBM's Partner role' (misread as owning IBM's corporate partner program rather than leading client accounts as Lead Client Partner)"
     - "Awkward 'Stewarded IBM client leadership' openings or comma-stacked participial bullet mashups (', uniting ..., establishing ...') — write one crisp, fluid executive sentence framing regulated banking and insurance practice leadership at IBM without repeating bullet lists"
-    - "Vague AI filler endings such as 'toward durable operating outcomes' or 'durable operating outcomes'"
+    - "Vague AI filler endings such as 'toward durable operating outcomes', 'durable operating outcomes', 'across complex transformation mandates', or 'complex transformation mandates'"
     - >-
       Test/plumbing/mock language in normalized JSON payloads (never write phrases like mocked_runtime_slice,
       'provider not requested', mock_fallback, mocked_judge (as text), plumbing only, plumbing_only,
@@ -239,6 +239,8 @@ narrative_complement_guidance:
       reason: "Inflates client-account leadership into owning IBM's corporate Partner remit and ends on vague AI filler ('durable operating outcomes')"
     - bad: "Stewarded IBM client leadership across regulated banking and insurance, uniting ML analytics with AWS cloud architecture, establishing governed decision support for enterprise delivery."
       reason: "Awkward 'Stewarded IBM client leadership' opening paired with comma-stacked participial bullet mashups instead of one crisp, fluid executive sentence"
+    - bad: "Steered regulated banking and insurance client portfolios at IBM, aligning ML decision support with AWS cloud architecture and data-lineage governance across complex transformation mandates."
+      reason: "Restates a three-item companion bullet mechanism inventory and trails off into vague AI filler ('across complex transformation mandates') instead of framing executive modernization and AI/ML decision-support remit"
     - good: "Drove governed AWS reference-architecture work for regulated financial-services clients at IBM, establishing cloud and data delivery discipline that made modernization programs more repeatable across enterprise operating environments."
       reason: "Capstone synthesis stays IBM-scoped; one executive thesis; no bullet-topic inventory or metric replay"
 
@@ -295,6 +297,10 @@ forbidden_terms_in_narrative:
   - term: "Partner remit"
     action: "REJECT — frame opening around client/practice leadership grounded in IBM facts"
   - term: "durable operating outcomes"
+    action: "REJECT — vague AI filler voice"
+  - term: "across complex transformation mandates"
+    action: "REJECT — vague AI filler voice; anchor on regulated banking and insurance modernization and AI/ML decision-support remit"
+  - term: "complex transformation mandates"
     action: "REJECT — vague AI filler voice"
 
 forbidden_patterns:

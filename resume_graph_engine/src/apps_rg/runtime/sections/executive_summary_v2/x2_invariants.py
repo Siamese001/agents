@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any, Mapping, Sequence
 
+from apps_rg.runtime.c0.resume_graph_claim_binding import build_pre_x2_resume_graph_claim_binding_gate
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import evaluate_executive_summary_altitude_x2_gates
 from apps_rg.runtime.validators import executive_summary_x2 as _shape
 MIN_SENTENCES, MAX_SENTENCES, MAX_WORDS = _shape.EXEC_SUMMARY_MIN_SENTENCES, _shape.EXEC_SUMMARY_MAX_SENTENCES, _shape.EXEC_SUMMARY_MAX_WORDS
@@ -108,6 +109,7 @@ def evaluate_executive_summary_v2_x2(
     allowed_fact_ids: set[str], verified_numbers: frozenset[str], verified_corpus_lower: str,
     target_company: str, jd_text: str, target_role: str = "", briefing_text: str = "",
     credential_elevation_ids: Sequence[str] | None = None, x1d_judges: Sequence[Mapping[str, Any]] | None = None,
+    selected_fact_plan: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     text = str(resume_display_text or "").strip()
     sentences = split_sentences(text)
@@ -192,6 +194,8 @@ def evaluate_executive_summary_v2_x2(
     mga_ok = not mga_m or bool(def_m and def_m.start() < mga_m.start())
     gates.append(_gate("x2_v2_no_undefined_mga_acronym", mga_ok, "ok" if mga_ok else "undefined_MGA", "Managing General Agents defined before MGA", "undefined_MGA_acronym" if not mga_ok else None))
     gates.extend(evaluate_executive_summary_altitude_x2_gates(resume_display_text=text, first_sentence=sentences[0] if sentences else "", claim_ledger=claim_ledger, credential_elevation_ids=credential_elevation_ids))
+    if (bind_gate := build_pre_x2_resume_graph_claim_binding_gate(section_id="executive_summary", claim_rows=claim_ledger, selected_fact_plan=selected_fact_plan)) is not None:
+        gates.append(bind_gate)
     parse_ok = isinstance(parsed_output, Mapping) and bool(text)
     gates.append(_gate("x2_json_parse_valid", parse_ok, "valid" if parse_ok else "invalid", "valid JSON object"))
     if x1d_judges is not None:

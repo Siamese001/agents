@@ -334,11 +334,20 @@ def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
                 provider_request_data={"provider": "external_claude", "model": "claude-opus-4-7"},
                 provider_result_data={"provider_available": True, "usage": {"input_tokens": 900, "output_tokens": 220, "total_tokens": 1120}},
             )
+        from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
+        from apps_rg.runtime.sections.executive_summary_v2.x2_invariants import split_sentences as _split
+
+        alloc_fids = [
+            row["fact_id"]
+            for row in required_allocation_fact_bindings(kwargs.get("selected_fact_plan"), section_id="executive_summary")
+        ] or fids
+        s_lines = _split(POSITIVE_HUMAN_EXEC_SUMMARY)
         led = [
-            {"claim_text": "Enterprise AI and Cloud Architecture Leader with 20+ years scaling regulated transformations across Fortune 500 banking and financial platforms.", "source_fact_ids": [fids[0]]},
-            {"claim_text": "Built and led Slalom's 100+ person Cloud and AI practice generating $45M+ in portfolio value across regulated data and agentic systems.", "source_fact_ids": [fids[1]]},
-            {"claim_text": "Architected multi-agent RAG governance and AWS modernization blueprints for Tier-1 financial institutions, cutting cycle times by 40%.", "source_fact_ids": [fids[2]]},
+            {"claim_text": "Enterprise AI and platform engineering executive directing governed multi-agent architectures across regulated financial operations.", "source_fact_ids": [alloc_fids[0], *alloc_fids[3:]] if len(alloc_fids) > 3 else [alloc_fids[0]]},
+            {"claim_text": "Productized governed multi-agent orchestration, deterministic policy gates, and GraphRAG retrieval into reusable enterprise platforms.", "source_fact_ids": [alloc_fids[min(1, len(alloc_fids) - 1)]]},
+            {"claim_text": "Scaled specialized AI platform engineering teams with Fellow of the Society of Actuaries (FSA) rigor to accelerate trusted delivery.", "source_fact_ids": [alloc_fids[min(2, len(alloc_fids) - 1)]]},
         ]
+        assert len(led) == len(s_lines)
         raw = json.dumps({"resume_display_text": POSITIVE_HUMAN_EXEC_SUMMARY, "claim_ledger": led})
         return GenerationTurnOutput(
             attempt=att,
