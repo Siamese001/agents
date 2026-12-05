@@ -105,6 +105,12 @@ _TOOL_HALLUCINATION_TOKENS = (
     "data warehouse",
 )
 
+# Quarantined synthetic vendor tokens never supported in experience bullets (aligned with executive_summary_v2).
+_FORBIDDEN_SYNTHETIC_VENDOR_TOKENS = (
+    "confluent",
+    "kafka",
+)
+
 # High-signal target-company operating vocabulary that must not leak from briefing/JD without C0 proof.
 _TARGET_OPERATING_LEAK_PHRASES = (
     "field adoption",
@@ -419,6 +425,9 @@ def _bullet_restatement(term: str, bullet_lower: list[str]) -> bool:
 
 def _tool_unsupported(term: str, resume_blob: str) -> str | None:
     low = term.lower()
+    for tok in _FORBIDDEN_SYNTHETIC_VENDOR_TOKENS:
+        if re.search(rf"\b{re.escape(tok)}\b", low):
+            return tok
     blob = resume_blob.lower()
     for tok in _TOOL_HALLUCINATION_TOKENS:
         if tok in low and tok not in blob:
