@@ -167,6 +167,36 @@ def audit_cross_panel_repeats(
     }
 
 
+def audit_family_repeats(queue: Sequence[Mapping[str, Any]], *, max_per_family: int = 1) -> dict[str, Any]:
+    """Count outcome-and-evidence families that appear more than `max_per_family` times, ignoring graded-only pairs.
+
+    A family may exceed the cap only when every passage beyond the cap is already human-graded.
+    """
+    if str(CORE_GOV_MCP) not in sys.path:
+        sys.path.insert(0, str(CORE_GOV_MCP))
+    from qrels_rigor_engine import passage_family_key  # noqa: E402
+
+    families: dict[str, list[tuple[str, bool]]] = {}
+    for item in queue:
+        qid = str(item.get("qrel_id") or item.get("query_id") or "")
+        for c in item.get("candidates") or ():
+            fam = passage_family_key(str(c.get("core_statement") or ""))
+            if fam:
+                graded = c.get("relevance_label") not in (None, "")
+                families.setdefault(fam, []).append((qid, graded))
+    over = []
+    for fam, members in families.items():
+        ungraded = [m for m in members if not m[1]]
+        if len(members) > max_per_family and ungraded:
+            over.append({"family": fam[:80], "count": len(members), "ungraded": len(ungraded)})
+    return {
+        "max_per_family": max_per_family,
+        "families": len(families),
+        "families_over_cap": len(over),
+        "sample": over[:5],
+    }
+
+
 def audit_qrels_coverage(
     partitions_path: Path,
     ground_truth_path: Path,
@@ -214,6 +244,10 @@ def audit_qrels_coverage(
     cross_panel = None
     if queue_path is not None and queue_path.is_file():
         cross_panel = audit_cross_panel_repeats(json.loads(queue_path.read_text(encoding="utf-8")))
+        family = audit_family_repeats(json.loads(queue_path.read_text(encoding="utf-8")))
+        cross_panel["family_repeat_audit"] = family
+        if family["families_over_cap"] > 0:
+            failures.append(f"outcome_family_repeats:{family['families_over_cap']}")
         if cross_panel["cross_panel_near_duplicate_pairs"] > 0:
             failures.append(f"cross_panel_near_duplicate_passages:{cross_panel['cross_panel_near_duplicate_pairs']}")
     if leakage["has_leakage"]:

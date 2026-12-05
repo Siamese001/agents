@@ -173,6 +173,9 @@ _STOPWORDS = frozenset(
 )
 
 
+QRELS_MAX_PER_FAMILY = 1  # each outcome-and-evidence family appears at most once queue-wide
+
+
 def _resolve_sqlite_path(repo_root: Path) -> Path:
     candidates = [
         repo_root / "resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
@@ -762,6 +765,7 @@ def ensure_50_query_cohort_preserving_ledger(
             seed=42,
             max_intra_panel_jaccard=0.28,
             exclude_final_holdout=True,
+            max_per_family=QRELS_MAX_PER_FAMILY,
         )
     )
     migrated_q, _ledger_doc, _stats = migrate_verified_human_labels(
@@ -932,6 +936,7 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         max_intra_panel_jaccard=0.28,
         exclude_final_holdout=True,
         pinned_queue=pinned_queue,
+        max_per_family=QRELS_MAX_PER_FAMILY,
     )
     if not pinned_queue:
         _retain_prior_graded_pool_candidates(fresh_queue, pool_payload, prior_ledger, prior_queue)
