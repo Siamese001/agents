@@ -95,14 +95,14 @@ def _companion_opening_verbs(companion_text: str) -> list[str]:
 
 
 _IBM_PREFERRED_OPENERS: tuple[str, ...] = (
+    "Anchored",
     "Owned",
+    "Steered",
+    "Guided",
+    "Drove",
     "Stewarded",
     "Championed",
-    "Anchored",
-    "Guided",
-    "Steered",
     "Directed",
-    "Drove",
 )
 
 
@@ -134,48 +134,52 @@ def _theme_budget_block(companion_text: str = "") -> str:
         else ""
     )
     thesis_guidance = (
-        "- THESIS SHAPE & NATURAL EXECUTIVE VOICE (follow this intent, not a fixed string): open "
-        "directly with client and practice leadership grounded strictly in the finalized "
-        "ACCEPTED_IBM_BULLETS below across regulated banking and insurance accounts, synthesizing "
-        "ONLY the themes and concrete mechanisms present in those finalized bullets (for example, "
-        "ML-enabled decision support, AWS/hybrid-cloud platforms, or DevSecOps release resilience "
-        "when present below). NEVER inject ungrounded mechanisms or themes such as 'executive BI "
-        "advisory', 'NLP/ML decision support', 'cloud modernization', or 'co-sell' unless those "
-        "exact mechanisms/themes appear in the finalized companion bullets below. Leave granular "
-        "bullet implementations and metrics to the companion bullets. Keep it crisp and readable "
-        "on first pass (22-36 words preferred). FORBIDDEN PHRASES: NEVER write \"Stewarded IBM "
-        "client leadership\", \"Owned IBM's "
-        "Partner remit\", \"Partner remit\", or \"Owned IBM's Partner role\" (misread as owning "
-        "IBM's corporate partner program rather than leading client accounts as Lead Client "
-        "Partner), and NEVER end with vague AI filler such as \"durable operating outcomes\", "
+        "- THESIS SHAPE & NATURAL EXECUTIVE VOICE (follow this intent, not a fixed string): frame "
+        "the IBM Lead Client Partner operating remit concretely in ONE crisp executive sentence "
+        "grounded in the IBM Lead Client Partner role-episode evidence bundles in C0 (executive "
+        "workshops, commercial pilot validation, reusable AWS/AI accelerators, and enterprise value "
+        "realization / client adoption across regulated banking and insurance accounts), anchoring "
+        "on at least one concrete mechanism present in the cited finalized ACCEPTED_IBM_BULLETS "
+        "below (for example, AWS or cloud when present below, or DevSecOps release resilience / "
+        "ML or NLP/ML decision support ONLY when framing higher-level remit without echoing bullet "
+        "implementations). NEVER inject ungrounded mechanisms or themes such as 'executive BI "
+        "advisory', 'NLP/ML decision support', 'cloud modernization', 'streaming', 'co-sell', or "
+        "the literal word 'partner' / 'alliance' / 'ecosystem' unless those exact mechanisms/themes "
+        "appear in the finalized companion bullets below. Leave granular ML decision-support, "
+        "compliance pipeline, and architecture implementations and metrics to the companion bullets. "
+        "Keep it crisp and readable on first pass (22-36 words preferred). FORBIDDEN PHRASES: NEVER "
+        "write \"client leadership\", \"Stewarded IBM client leadership\", \"guide compliant "
+        "enterprise decisions\", redundant \"AWS and cloud architecture\", \"Owned IBM's Partner "
+        "remit\", \"Partner remit\", or \"Owned IBM's Partner role\" (misread as owning IBM's "
+        "corporate partner program rather than leading client accounts as Lead Client Partner), "
+        "and NEVER end with vague AI filler such as \"durable operating outcomes\", "
         "\"toward durable operating outcomes\", \"across complex transformation mandates\", or "
-        "\"complex transformation mandates\". Anchor on regulated banking and insurance modernization "
-        "and AI/ML decision-support executive client remit (client adoption, pilot validation, and "
-        "enterprise value realization where grounded) without restating a three-item list of companion "
-        "bullet mechanisms. Write one crisp, fluid executive sentence framing "
-        "regulated banking and insurance practice leadership at IBM without repeating bullet lists "
+        "\"complex transformation mandates\". Do not duplicate companion ML decision-support or "
+        "three-item companion bullet mechanism lists. Write one crisp, fluid executive sentence "
+        "framing the Lead Client Partner remit at IBM without repeating bullet lists "
         "or stacking comma-separated participial clauses (', uniting ..., establishing ...'). Do "
         "NOT force robotic ', establishing ... that "
         "converted ...' clause pileups and do NOT stack abstract consulting buzzwords "
         "('traceable operating choices', 'executive buyer alignment'). Do not enumerate four "
         "program families in the opening clause.\n"
         if str(companion_text or "").strip()
-        else "- THESIS SHAPE & NATURAL EXECUTIVE VOICE (follow this intent, not a fixed string): open "
-        "directly with client and practice leadership grounded in the allowed IBM facts across "
-        "regulated banking and insurance accounts (such as AWS modernization, ML or NLP/ML decision "
-        "support, or DevSecOps release resilience when grounded in the allowed IBM facts), leaving "
-        "granular bullet implementations to the companion bullets. Keep it crisp and readable on "
-        "first pass (22-36 words preferred). FORBIDDEN PHRASES: NEVER write \"Stewarded IBM "
-        "client leadership\", \"Owned IBM's Partner "
-        "remit\", \"Partner remit\", or \"Owned IBM's Partner role\" (misread as owning IBM's "
-        "corporate partner program rather than leading client accounts as Lead Client Partner), "
-        "and NEVER end with vague AI filler such as \"durable operating outcomes\", \"toward "
-        "durable operating outcomes\", \"across complex transformation mandates\", or \"complex "
-        "transformation mandates\". Anchor on regulated banking and insurance modernization and "
-        "AI/ML decision-support executive remit. Write one crisp, fluid executive sentence framing regulated "
-        "banking and insurance practice leadership at IBM without repeating bullet lists or "
-        "stacking comma-separated participial clauses (', uniting ..., establishing ...'). Do NOT "
-        "force robotic ', establishing ... that converted ...' "
+        else "- THESIS SHAPE & NATURAL EXECUTIVE VOICE (follow this intent, not a fixed string): frame "
+        "the IBM Lead Client Partner operating remit concretely in ONE crisp executive sentence "
+        "grounded in the allowed IBM Lead Client Partner evidence bundles (executive workshops, "
+        "commercial pilot validation, reusable AWS/AI accelerators, and enterprise value "
+        "realization / client adoption across regulated banking and insurance accounts, anchoring "
+        "on AWS/cloud or NLP/ML decision support only where grounded), leaving granular bullet "
+        "implementations to the companion bullets. Keep it crisp and readable on first pass "
+        "(22-36 words preferred). FORBIDDEN PHRASES: NEVER write \"client leadership\", "
+        "\"Stewarded IBM client leadership\", \"guide compliant enterprise decisions\", redundant "
+        "\"AWS and cloud architecture\", \"Owned IBM's Partner remit\", \"Partner remit\", or "
+        "\"Owned IBM's Partner role\" (misread as owning IBM's corporate partner program rather "
+        "than leading client accounts as Lead Client Partner), and NEVER end with vague AI filler "
+        "such as \"durable operating outcomes\", \"toward durable operating outcomes\", \"across "
+        "complex transformation mandates\", or \"complex transformation mandates\". Write one "
+        "crisp, fluid executive sentence framing the Lead Client Partner remit at IBM without "
+        "repeating bullet lists or stacking comma-separated participial clauses (', uniting ..., "
+        "establishing ...'). Do NOT force robotic ', establishing ... that converted ...' "
         "clause pileups and do NOT stack abstract consulting buzzwords ('traceable operating "
         "choices', 'executive buyer alignment'). Do not enumerate four program families in the "
         "opening clause.\n"
@@ -421,18 +425,23 @@ def _u0(companion_text: str) -> str:
         else ""
     )
     closing = (
-        "Write exactly one crisp narrative_sentence: open directly with client and practice leadership at "
-        f"IBM across regulated banking and insurance accounts{mech_clause}, polished SVP-level executive "
+        "Write exactly one crisp narrative_sentence: frame the Lead Client Partner operating remit "
+        "at IBM across regulated banking and insurance accounts (executive workshops, commercial "
+        "pilot validation, reusable AWS/AI accelerators, and enterprise value realization / client "
+        f"adoption grounded in C0 IBM evidence){mech_clause}, polished SVP-level executive "
         "prose readable on first pass, third person or implied subject, "
         f"IBM as employer anchor once, one period, preferred 22-36 words and hard max {NARRATIVE_MAX_WORDS} words."
         f"{opener_clause} "
-        "NEVER write \"Stewarded IBM client leadership\", \"Owned IBM's Partner remit\", \"Partner remit\", "
-        "comma-stacked participial bullet mashups (', uniting ..., establishing ...'), or vague AI filler such as \"durable "
-        "operating outcomes\". Write one crisp, fluid executive sentence framing regulated banking and insurance "
-        "practice leadership at IBM without repeating bullet lists, compressing companion bullet fragments, "
-        "or using AI filler ('Operationalized', robotic ', establishing ... that converted ...' clause chains); "
-        "do not write a five-bullet summary. Do not restate companion metrics in narrative_sentence; use conceptual "
-        "language while preserving exact source attribution in claim_ledger."
+        "NEVER write \"client leadership\", \"Stewarded IBM client leadership\", \"guide compliant "
+        "enterprise decisions\", redundant \"AWS and cloud architecture\", \"Owned IBM's Partner "
+        "remit\", \"Partner remit\", comma-stacked participial bullet mashups (', uniting ..., "
+        "establishing ...'), or vague AI filler such as \"durable operating outcomes\". Do not "
+        "repeat companion bullet ML decision-support or architecture lists, compress companion "
+        "bullet fragments, or use AI filler ('Operationalized', robotic ', establishing ... that "
+        "converted ...' clause chains); do not write a five-bullet summary or inject literal "
+        "'partner' / 'BI' / 'streaming' tokens absent from ACCEPTED_IBM_BULLETS. Do not restate "
+        "companion metrics in narrative_sentence; use conceptual language while preserving exact "
+        "source attribution in claim_ledger."
     )
     if companion_nonempty:
         return closing

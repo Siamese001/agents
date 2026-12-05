@@ -441,6 +441,8 @@ IBM_RESUME_JARGON_BANNED_PHRASES: tuple[str, ...] = (
     "migration cadence",
     "client-facing instrumentation",
     "stayed predictable",
+    "client leadership",
+    "guide compliant enterprise decisions",
 )
 
 

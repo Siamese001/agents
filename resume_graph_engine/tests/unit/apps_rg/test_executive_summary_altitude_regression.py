@@ -677,3 +677,86 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
     assert "IP-led revenue" in unify_pa_text
     assert "8 to 28 specialists" in unify_tpl_text
     assert "to accelerate commercial value realization" in unify_tpl_text
+
+
+def test_wave26_ibm_narrative_remit_framing_and_synthetic_phrase_guards() -> None:
+    """Wave 26: IBM Lead Client Partner narrative prompt, rewrite loop, and X2 guard forbid
+    synthetic 'client leadership' / 'guide compliant enterprise decisions' / redundant
+    'AWS and cloud architecture' recaps and frame the concrete operating remit cleanly."""
+    from apps_rg.runtime.sections.ibm_narrative_pa import _theme_budget_block, _u0
+    from apps_rg.runtime.validators.ibm_narrative_x2 import (
+        IBM_RESUME_JARGON_BANNED_PHRASES,
+        ibm_narrative_material_fact_ids_for_sentence,
+        ibm_narrative_mechanism_support_observation,
+    )
+    from apps_rg.runtime.validators.narrative_quality_x2 import (
+        check_narrative_bullet_cosine_similarity,
+        check_narrative_seniority_floor,
+        check_narrative_technical_specificity,
+    )
+
+    ibm_tpl_text = (
+        RGE_ROOT / "src/apps_rg/prompt_assembly/templates/ibm_position_narrative_v1.yaml"
+    ).read_text(encoding="utf-8")
+    ibm_pa_text = (
+        RGE_ROOT / "src/apps_rg/runtime/sections/ibm_narrative_pa.py"
+    ).read_text(encoding="utf-8")
+    rewrite_text = (
+        RGE_ROOT / "src/apps_rg/runtime/sections/role_narrative_v2/blind_judge_and_loop.py"
+    ).read_text(encoding="utf-8")
+
+    companion_text = (
+        "- bul_ibm_001: Architected enterprise NLP and ML decision-support pipelines with IBM Watson Studio "
+        "and data lineage governance to convert unstructured regulatory and risk signals into actionable "
+        "compliance workflows and auditable model explainability across banking and insurance institutions.\n"
+        "- bul_ibm_002: Directed portfolio analytics and ML-enabled decision support workflows that connected "
+        "scenario analysis, business rules, and containerized HPC stress testing across regulated insurers "
+        "and financial institutions, compressing CCAR and derivative stress-test cycles from weeks to hours.\n"
+        "- bul_ibm_003: Led enterprise AWS modernization architecture for regulated insurers and financial "
+        "institutions by decomposing legacy on-prem workloads into cloud-native microservices and BCBS "
+        "239-aligned cloud reference architectures, sustaining 99.9% production uptime."
+    )
+
+    budget_block = _theme_budget_block(companion_text)
+    u0_text = _u0(companion_text)
+
+    for surface in (ibm_tpl_text, ibm_pa_text, budget_block, u0_text, rewrite_text):
+        assert "client leadership" in surface
+        assert "guide compliant enterprise decisions" in surface
+        assert "AWS and cloud architecture" in surface
+        assert "executive workshops" in surface
+        assert "commercial pilot validation" in surface
+        assert "reusable AWS/AI accelerators" in surface
+        assert "enterprise value realization" in surface
+
+    # Stale rewrite instructions that tripped X2 theme/mechanism gates are removed.
+    assert "analytics/BI governance" not in rewrite_text
+    assert "partner solution advisory" not in rewrite_text
+
+    # Deterministic X2 jargon guard rejects the exact p_388180 synthetic sentence.
+    bad_sentence = (
+        "Championed regulated banking and insurance client leadership at IBM, connecting ML decision "
+        "support with AWS and cloud architecture to guide compliant enterprise decisions."
+    )
+    bad_hits = [p for p in IBM_RESUME_JARGON_BANNED_PHRASES if p in bad_sentence.lower()]
+    assert "client leadership" in bad_hits
+    assert "guide compliant enterprise decisions" in bad_hits
+
+    # Concrete Lead Client Partner operating remit sentence passes all core deterministic checks.
+    good_sentence = (
+        "Anchored executive workshops, commercial pilot validation, and reusable AWS and AI "
+        "accelerators at IBM to drive enterprise adoption and value realization across regulated "
+        "banking and insurance accounts."
+    )
+    assert not [p for p in IBM_RESUME_JARGON_BANNED_PHRASES if p in good_sentence.lower()]
+    assert check_narrative_seniority_floor(good_sentence).passed
+    assert check_narrative_technical_specificity(good_sentence).passed
+    themes = ibm_narrative_material_fact_ids_for_sentence(good_sentence, companion_text)
+    assert not any(t.startswith("unsupported_companion_theme:") for t in themes), themes
+    ledger = [{"claim_text": good_sentence, "source_fact_ids": ["bul_ibm_003"]}]
+    mech = ibm_narrative_mechanism_support_observation(good_sentence, ledger, companion_text)
+    assert mech["unsupported_mechanisms"] == []
+    assert "aws" in mech["mechanisms"]
+    cosine_res = check_narrative_bullet_cosine_similarity(good_sentence, companion_text)
+    assert cosine_res.passed, cosine_res.failure_reason
+
