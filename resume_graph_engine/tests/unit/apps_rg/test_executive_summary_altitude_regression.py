@@ -431,3 +431,249 @@ def test_wave24_exec_summary_attempt1_commercial_scale_and_900s_headroom(monkeyp
     assert "comma-stacked participial bullet mashups" in ibm_tpl_text
     assert "Stewarded IBM client leadership" in ibm_pa_text
     assert "comma-stacked participial bullet mashups" in ibm_pa_text
+
+
+def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
+    from apps_rg.runtime.sections.executive_summary_v2.prompt_and_generate import (
+        build_v2_prompt_messages,
+    )
+
+    frozen_plan: dict[str, Any] = {
+        "allocation_plan_digest": "fc2547589b9e90af27b936c335c28a911ffbda170fc1c676f30ae3b3c3719b04",
+        "credential_elevation_ids": ["cert_fsa_001", "edu_columbia_ms_001", "cert_aws_sa_pro_001"],
+        "facts": [
+            {
+                "fact_id": "reb_slalom_governed_runtime_scaling",
+                "role_episode_bundle_id": "reb_slalom_governed_runtime_scaling",
+                "allowed_graph_evidence_ids": [
+                    "reb_slalom_governed_runtime_scaling",
+                    "fact_slalom_003",
+                    "metric_slalom_validation_gate_mesh_conformance_pct",
+                ],
+            },
+            {
+                "fact_id": "reb_slalom_engineering_practice_leadership",
+                "role_episode_bundle_id": "reb_slalom_engineering_practice_leadership",
+                "allowed_graph_evidence_ids": [
+                    "reb_slalom_engineering_practice_leadership",
+                    "fact_slalom_006",
+                    "metric_slalom_consulting_engineering_footprint_scale",
+                ],
+            },
+            {
+                "fact_id": "reb_unify_regulated_enterprise_ai_governance",
+                "role_episode_bundle_id": "reb_unify_regulated_enterprise_ai_governance",
+                "allowed_graph_evidence_ids": [
+                    "reb_unify_regulated_enterprise_ai_governance",
+                    "fact_governance_002",
+                    "metric_unify_banking_regulatory_findings_reduction_35pct",
+                ],
+            },
+            {
+                "fact_id": "reb_early_career_credentials_quantitative_pedigree",
+                "role_episode_bundle_id": "reb_early_career_credentials_quantitative_pedigree",
+                "allowed_graph_evidence_ids": [
+                    "reb_early_career_credentials_quantitative_pedigree",
+                    "exp_early_career_001",
+                    "metric_early_career_fsa_biostat_credential_elevation",
+                ],
+            },
+        ],
+        "allocation_assignments": [
+            {
+                "section_id": "executive_summary",
+                "claim_unit_id": "executive_summary:claim:01",
+                "root_id": "reb_slalom_governed_runtime_scaling",
+                "fact_id": "fact_slalom_003",
+                "skill_id": "skill_policy_bound_runtime_design",
+                "metric_outcome_id": "metric_slalom_validation_gate_mesh_conformance_pct",
+                "counts_toward_global_uniqueness": True,
+                "graph_path_ids": ["root:reb_slalom_governed_runtime_scaling"],
+                "edge_ids": ["edge:1"],
+                "citation_refs": ["fact_slalom_003"],
+            },
+            {
+                "section_id": "executive_summary",
+                "claim_unit_id": "executive_summary:claim:02",
+                "root_id": "reb_slalom_engineering_practice_leadership",
+                "fact_id": "fact_slalom_006",
+                "skill_id": "skill_operating_model_for_agentic_ai",
+                "root_claim_text": "Directed 105 software engineers and data leaders across 33 enterprise AI charters, stewarding $25M+ in cumulative portfolio value.",
+                "counts_toward_global_uniqueness": True,
+                "graph_path_ids": ["root:reb_slalom_engineering_practice_leadership"],
+                "edge_ids": ["edge:2"],
+                "citation_refs": ["fact_slalom_006"],
+            },
+            {
+                "section_id": "executive_summary",
+                "claim_unit_id": "executive_summary:claim:03",
+                "root_id": "reb_unify_regulated_enterprise_ai_governance",
+                "fact_id": "fact_governance_002",
+                "skill_id": "skill_llm_judge_packet_design",
+                "root_claim_text": "Cut banking regulatory audit findings by 35%.",
+                "counts_toward_global_uniqueness": True,
+                "graph_path_ids": ["root:reb_unify_regulated_enterprise_ai_governance"],
+                "edge_ids": ["edge:3"],
+                "citation_refs": ["fact_governance_002"],
+            },
+            {
+                "section_id": "executive_summary",
+                "claim_unit_id": "executive_summary:claim:04",
+                "root_id": "reb_early_career_credentials_quantitative_pedigree",
+                "fact_id": "exp_early_career_001",
+                "skill_id": "skill_insurance_solvency_regimes",
+                "counts_toward_global_uniqueness": True,
+                "graph_path_ids": ["root:reb_early_career_credentials_quantitative_pedigree"],
+                "edge_ids": ["edge:4"],
+                "citation_refs": ["exp_early_career_001"],
+            },
+        ],
+    }
+
+    # 1. Prompt explicitly lists REQUIRED_ALLOCATION_FACT_IDS (claim:01..04)
+    msgs = build_v2_prompt_messages(
+        target_company="New York Life Insurance Company",
+        target_title=NYL_TARGET_ROLE,
+        jd_text=NYL_JD_TEXT,
+        briefing_text=NYL_BRIEFING_TEXT,
+        allowed_fact_ids_ordered=sorted(ALLOWED_IDS),
+        compact_verified_facts=[],
+        credential_elevation_ids=("cert_fsa_001",),
+        selected_fact_plan=frozen_plan,
+    )
+    user_msg = msgs[1]["content"]
+    assert "REQUIRED_ALLOCATION_FACT_IDS" in user_msg
+    assert "executive_summary:claim:01" in user_msg
+    assert "reb_slalom_governed_runtime_scaling" in user_msg
+    assert "executive_summary:claim:04" in user_msg
+
+    # 2. Pre-judge X2 catches orphan claim:01 (reproducing p_7e62c2) and passes once S1 binds claim:01
+    orphan_ledger = [
+        {"claim_text": "Enterprise AI and insurance transformation executive guiding governed multi-agent platforms from strategy into regulated production.", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance", "reb_early_career_credentials_quantitative_pedigree"]},
+        {"claim_text": "Directed 105 software engineers and data leaders across 33 enterprise AI charters, stewarding $25M+ in cumulative portfolio value with zero red escalations.", "source_fact_ids": ["reb_slalom_engineering_practice_leadership"]},
+        {"claim_text": "Established enterprise AI governance and model-risk controls that cut banking regulatory audit findings by 35% across core operating units.", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+        {"claim_text": "Combines Fellow of the Society of Actuaries (FSA) depth with cloud platform leadership to scale trusted advisor-facing AI.", "source_fact_ids": ["reb_early_career_credentials_quantitative_pedigree"]},
+    ]
+    bound_ledger = [
+        {**orphan_ledger[0], "source_fact_ids": ["reb_slalom_governed_runtime_scaling", "reb_unify_regulated_enterprise_ai_governance"]},
+        *orphan_ledger[1:],
+    ]
+    fail_gates = _gate_map(
+        evaluate_executive_summary_v2_x2(
+            resume_display_text=VERIFIED_EXECUTIVE_ALTITUDE_SUMMARY,
+            claim_ledger=orphan_ledger,
+            parsed_output={"resume_display_text": VERIFIED_EXECUTIVE_ALTITUDE_SUMMARY, "jd_alignment": {"jd_used_as_proof": False}},
+            allowed_fact_ids=ALLOWED_IDS,
+            verified_numbers=VERIFIED_NUMBERS,
+            verified_corpus_lower=VERIFIED_CORPUS,
+            target_company="New York Life Insurance Company",
+            jd_text=NYL_JD_TEXT,
+            target_role=NYL_TARGET_ROLE,
+            briefing_text=NYL_BRIEFING_TEXT,
+            credential_elevation_ids=("cert_fsa_001",),
+            selected_fact_plan=frozen_plan,
+        )
+    )
+    assert fail_gates["x2_resume_graph_claim_binding"]["pass"] is False
+    assert "executive_summary:claim:01" in str(fail_gates["x2_resume_graph_claim_binding"]["failure_reason"])
+    assert "reb_slalom_governed_runtime_scaling" in str(fail_gates["x2_resume_graph_claim_binding"]["failure_reason"])
+
+    pass_gates = _gate_map(
+        evaluate_executive_summary_v2_x2(
+            resume_display_text=VERIFIED_EXECUTIVE_ALTITUDE_SUMMARY,
+            claim_ledger=bound_ledger,
+            parsed_output={"resume_display_text": VERIFIED_EXECUTIVE_ALTITUDE_SUMMARY, "jd_alignment": {"jd_used_as_proof": False}},
+            allowed_fact_ids=ALLOWED_IDS,
+            verified_numbers=VERIFIED_NUMBERS,
+            verified_corpus_lower=VERIFIED_CORPUS,
+            target_company="New York Life Insurance Company",
+            jd_text=NYL_JD_TEXT,
+            target_role=NYL_TARGET_ROLE,
+            briefing_text=NYL_BRIEFING_TEXT,
+            credential_elevation_ids=("cert_fsa_001",),
+            selected_fact_plan=frozen_plan,
+        )
+    )
+    assert pass_gates["x2_resume_graph_claim_binding"]["pass"] is True
+
+    # 3. Bounded loop skips judge on Attempt 1 orphan claim:01 and forwards exact feedback to Attempt 2
+    judge_attempts: list[int] = []
+    seen_feedback: list[str] = []
+
+    def _gen_turn(**kwargs: Any) -> GenerationTurnOutput:
+        att = int(kwargs["attempt"])
+        seen_feedback.append(str(kwargs.get("rejection_feedback") or ""))
+        led = orphan_ledger if att == 1 else bound_ledger
+        return GenerationTurnOutput(
+            attempt=att,
+            messages=[{"role": "user", "content": "p"}],
+            compiled_prompt="p",
+            prompt_hash=f"h{att}",
+            model_name="test-model",
+            temperature=0.45,
+            runtime_generation_status="REAL_LLM",
+            raw_output=json.dumps({"resume_display_text": VERIFIED_EXECUTIVE_ALTITUDE_SUMMARY, "claim_ledger": led}),
+            parsed_output={"resume_display_text": VERIFIED_EXECUTIVE_ALTITUDE_SUMMARY, "claim_ledger": led},
+            resume_display_text=VERIFIED_EXECUTIVE_ALTITUDE_SUMMARY,
+            claim_ledger=led,
+            parse_error="",
+            provider_request_data={},
+            provider_result_data={"provider_available": True},
+        )
+
+    def _pass_judges(**kwargs: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        judge_attempts.append(int(kwargs["attempt"]))
+        return [
+            {
+                "provider_key": k,
+                "provider_name": k,
+                "evaluator_mode": "MODEL_BACKED",
+                "provider_status": "MODEL_BACKED_PASS",
+                "score_scale": "0_to_1",
+                "score": 1.0,
+                "threshold": 0.85,
+                "pass": True,
+                "decisive_failure": False,
+            }
+            for k in ("gemini_pro", "openai_chatgpt")
+        ], {}
+
+    outcome = run_bounded_v2_generation_and_judge_loop(
+        provider_name="external_claude",
+        judge_mode="live",
+        temperature=0.45,
+        input_payload_hash="in",
+        run_id="r_wave25",
+        artifact_dir=tmp_path,
+        target_company="New York Life Insurance Company",
+        target_title=NYL_TARGET_ROLE,
+        jd_text=NYL_JD_TEXT,
+        briefing_text=NYL_BRIEFING_TEXT,
+        selected_fact_plan=frozen_plan,
+        allowed_fact_ids=ALLOWED_IDS,
+        allowed_fact_ids_ordered=sorted(ALLOWED_IDS),
+        compact_verified_facts=[],
+        verified_numbers=VERIFIED_NUMBERS,
+        verified_corpus_lower=VERIFIED_CORPUS,
+        proof_pool_metadata={},
+        generate_turn_fn=_gen_turn,
+        evaluate_judges_fn=_pass_judges,
+    )
+    assert judge_attempts == [2]
+    assert "x2_resume_graph_claim_binding" in seen_feedback[1]
+    assert "reb_slalom_governed_runtime_scaling" in seen_feedback[1]
+    assert outcome.winning_attempt == 2
+
+    # 4. Light polish assertions for ibm_narrative and unify_bullets
+    ibm_tpl_text = (RGE_ROOT / "src/apps_rg/prompt_assembly/templates/ibm_position_narrative_v1.yaml").read_text(encoding="utf-8")
+    ibm_pa_text = (RGE_ROOT / "src/apps_rg/runtime/sections/ibm_narrative_pa.py").read_text(encoding="utf-8")
+    assert "across complex transformation mandates" in ibm_tpl_text
+    assert "across complex transformation mandates" in ibm_pa_text
+
+    unify_pa_text = (RGE_ROOT / "src/apps_rg/runtime/sections/unify_bullets_pa.py").read_text(encoding="utf-8")
+    unify_tpl_text = (RGE_ROOT / "src/apps_rg/prompt_assembly/templates/unify_bullet_tailor_v1.yaml").read_text(encoding="utf-8")
+    assert "to accelerate commercial value realization" in unify_pa_text
+    assert "team-scaling" in unify_pa_text
+    assert "IP-led revenue" in unify_pa_text
+    assert "8 to 28 specialists" in unify_tpl_text
+    assert "to accelerate commercial value realization" in unify_tpl_text

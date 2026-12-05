@@ -8,11 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.runtime.c0.resume_graph_claim_binding import merge_resume_graph_claim_binding_fields
-from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import (
-    build_canonical_claim_ledger_v2_payload,
-    classify_ledger_parse_state,
-    normalize_exec_summary_claim_ledger,
-)
+from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import build_canonical_claim_ledger_v2_payload, classify_ledger_parse_state, normalize_exec_summary_claim_ledger
 from apps_rg.runtime.core_io import write_gateway as _wg
 from apps_rg.runtime.exit.executive_summary_x3 import aggregate_x3 as _aggregate_executive_summary_x3
 from apps_rg.runtime.judges.executive_summary_x1d import classify_judge_family_orthogonality
@@ -54,11 +50,8 @@ def _write_json(path: Path, data: Any) -> None:
 
 
 def run_executive_summary_v2(
-    args: argparse.Namespace,
-    *,
-    artifact_dir_override: Path | None = None,
-    generate_turn_fn: Any | None = None,
-    evaluate_judges_fn: Any | None = None,
+    args: argparse.Namespace, *, artifact_dir_override: Path | None = None,
+    generate_turn_fn: Any | None = None, evaluate_judges_fn: Any | None = None,
 ) -> dict[str, Any]:
     """End-to-end greenfield executive_summary_v2 runner emitting all 15 canonical lane artifacts."""
     vctx = load_verified_executive_summary_context(args, artifact_dir_override=artifact_dir_override)
@@ -105,7 +98,7 @@ def run_executive_summary_v2(
         target_company=str(runtime_payload.get("target_company") or ""), target_title=str(runtime_payload.get("target_title") or ""),
         jd_text=str(runtime_payload.get("jd_text") or ""), briefing_text=str(runtime_payload.get("briefing") or ""),
         allowed_fact_ids_ordered=vctx.allowed_fact_ids_ordered, compact_verified_facts=vctx.compact_verified_facts,
-        diagnostic_focus=diagnostic_focus, credential_elevation_ids=cred_ids,
+        diagnostic_focus=diagnostic_focus, credential_elevation_ids=cred_ids, selected_fact_plan=vctx.selected_fact_plan,
     )
     initial_prompt_hash = sha16(json.dumps(initial_messages, ensure_ascii=False, separators=(",", ":")))
     gen_material = generation_material_context_from_bundle(require_material_targeting_bundle(runtime_payload))
@@ -134,11 +127,7 @@ def run_executive_summary_v2(
 
     _emit_compiled_prompt_and_prepare(initial_messages, initial_prompt_hash)
 
-    loop_kwargs: dict[str, Any] = {}
-    if generate_turn_fn is not None:
-        loop_kwargs["generate_turn_fn"] = generate_turn_fn
-    if evaluate_judges_fn is not None:
-        loop_kwargs["evaluate_judges_fn"] = evaluate_judges_fn
+    loop_kwargs = {k: v for k, v in (("generate_turn_fn", generate_turn_fn), ("evaluate_judges_fn", evaluate_judges_fn)) if v is not None}
     outcome = run_bounded_v2_generation_and_judge_loop(
         provider_name=provider_name, judge_mode=judge_mode, temperature=temperature, input_payload_hash=input_payload_hash,
         run_id=run_id, artifact_dir=artifact_dir, target_company=str(runtime_payload.get("target_company") or ""),
@@ -200,6 +189,7 @@ def run_executive_summary_v2(
         verified_corpus_lower=vctx.verified_corpus_lower, target_company=str(runtime_payload.get("target_company") or ""),
         jd_text=str(runtime_payload.get("jd_text") or ""), target_role=str(runtime_payload.get("target_title") or ""),
         briefing_text=str(runtime_payload.get("briefing") or ""), credential_elevation_ids=cred_ids, x1d_judges=x1d,
+        selected_fact_plan=vctx.selected_fact_plan,
     )]
     write_section_x2_gate_outputs(artifact_dir, LANE_KEY, x2, runtime_payload=runtime_payload)
     x2_final = list(json.loads((artifact_dir / "x2_gate_outputs.json").read_text(encoding="utf-8")).get("gates") or x2)

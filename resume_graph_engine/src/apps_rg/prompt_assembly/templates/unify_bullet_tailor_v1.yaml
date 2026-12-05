@@ -124,12 +124,13 @@ rewrite_rules:
       key_terms: ["lab-to-production", "cycle time reduction", "6 months to 3 weeks"]
       metric_anchor: "six months to three weeks must stay on this bullet"
     bul_unify_005:
-      content: "Distributed ecosystem engineering"
-      key_terms: ["AWS", "Databricks", "microservices", "API gateways"]
+      content: "Distributed ecosystem engineering OR platform commercialization when allocated"
+      key_terms: ["AWS", "Databricks", "microservices", "API gateways", "20% gross margin", "8 to 28 specialists", "$22M IP-led revenue"]
+      commercialization_note: "When reb_unify_platform_commercialization_leadership is allocated here, weave verified team-scaling (8 to 28 specialists) and/or $22M IP-led revenue from allowed_fact_packet cleanly alongside 20% gross margin expansion while keeping <= 2 participial -ing gerunds."
     bul_unify_006:
-      content: "Platform commercialization and engineering leadership"
-      key_terms: ["$22M IP-led revenue", "20% gross margin", "8 to 28 specialists"]
-      protected_reason: "Contains compound business metrics; must not be split or diluted"
+      content: "Platform commercialization, engineering leadership, or CFO-aligned enterprise AI adoption"
+      key_terms: ["$22M IP-led revenue", "20% gross margin", "8 to 28 specialists", "$5M ACV", "CFO-aligned enterprise AI adoption", "consumption-based licensing"]
+      protected_reason: "Contains compound business metrics; must not be split, diluted, or padded with generic AI filler ('to accelerate commercial value realization', 'disciplined executive stakeholder alignment')"
 
 metric_preservation_rules:
   - metric: "6 months to 3 weeks"

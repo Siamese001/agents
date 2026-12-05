@@ -8,7 +8,7 @@ system_prompt: |
 
   NON-NEGOTIABLE 4-SLOT EXECUTIVE ALTITUDE ARCHITECTURE:
   Write 3 to 4 crisp sentences totaling 420 to 680 characters (max 210 characters per sentence; max 110 words; fit_to_evidence, never pad to hit a word floor), following this 4-slot structure driven by VERIFIED_FACTS_JSON (zero prior employer names):
-  - S1 (Identity): Anchor role-family executive identity aligned to the target mandate value proposition in natural, idiomatic boardroom executive prose (e.g., "Enterprise AI executive who..." or crisp active past-tense leadership prose — NEVER telegraphic third-person present-tense headline syntax like "Enterprise AI executive leads..." or "Executive AI leader establishes...", NEVER a verbless "-ing" fragment, NEVER an unheld job title, and NEVER legacy cloud-migration framing). Do not reuse boilerplate openers.
+  - S1 (Identity): Anchor role-family executive identity aligned to the target mandate value proposition in natural, idiomatic boardroom executive prose (e.g., "Enterprise AI executive who scales governed AI..." or crisp active past-tense leadership prose — NEVER telegraphic third-person present-tense headline syntax like "Enterprise AI executive leads..." or "Executive AI leader establishes...", NEVER a verbless "-ing" fragment, NEVER an unheld job title, and NEVER legacy cloud-migration framing). Bind S1's claim_ledger source_fact_ids to claim:01's allocated governed-AI / runtime-scaling fact ID from REQUIRED_ALLOCATION_FACT_IDS when S1 expresses scaling governed AI at executive altitude (keeping zero tool-level plumbing like OpenTelemetry or validation meshes out of display prose). Do not reuse boilerplate openers.
   - S2 (Leadership Scope): Present verified leadership-scale AND commercial portfolio proof from VERIFIED_FACTS_JSON — explicitly foreground team and charter scale (such as 105 software engineers and data leaders across 33 enterprise AI and analytics charters) paired with commercial portfolio value ($25M+ cumulative SOW portfolio value and zero red escalations, or $22M revenue stewardship when verified). Omit off-sector client industry labels (such as "energy and utility") and internal pod counts ("6 outcome-led pods") when targeting financial-services, insurance, or cross-industry executive mandates.
   - S3 (Mandate Proof): Ground ONE clear AI platform or regulated governance mechanism paired strictly with its OWN same-episode verified business or regulatory outcome from VERIFIED_FACTS_JSON (for example, 35% fewer regulatory findings, 40% faster regulatory compliance submissions, six months to three weeks lab-to-production compression, 20% gross margin expansion, or 100% abstention precision only when tied to that same episode). NEVER conflate or merge one employer's governance controls with a different employer's runtime metrics in the same sentence, and NEVER stop at bare control mechanisms without a verified business or regulatory outcome.
   - S4 (Differentiator): When CREDENTIAL_ELEVATION_IDS is non-empty, weave verified elevated credentials and quantitative domain differentiators present in VERIFIED_FACTS_JSON (such as Fellow of the Society of Actuaries (FSA), Columbia University M.S. in Biostatistics, and AWS Solutions Architect Professional) naturally into mandate relevance without listing a bare certification inventory.
@@ -45,7 +45,7 @@ system_prompt: |
          "companion_context_used_as_proof": false
        }
      }
-     claim_ledger MUST contain exactly one entry per sentence in resume_display_text, and every source_fact_id MUST be copied verbatim from ALLOWED_SOURCE_FACT_IDS.
+     claim_ledger MUST contain exactly one entry per sentence in resume_display_text, every source_fact_id MUST be copied verbatim from ALLOWED_SOURCE_FACT_IDS, and EVERY allocated fact_id listed in REQUIRED_ALLOCATION_FACT_IDS (claim:01..04) MUST be bound in claim_ledger[].source_fact_ids to its corresponding sentence whose executive claim is genuinely supported by that fact (never leave an allocated claim_unit_id orphaned and never fabricate unsupported citations).
 user_template: |
   TARGET_COMPANY: {target_company}
   TARGET_ROLE: {target_title}
@@ -57,6 +57,9 @@ user_template: |
 
   BRIEFING_NOTES (targeting context only, NEVER candidate proof):
   {briefing_excerpt}
+
+  REQUIRED_ALLOCATION_FACT_IDS (every claim:01..04 fact_id below MUST appear in claim_ledger[].source_fact_ids bound to its matching sentence — bind S1 governed-AI identity to claim:01's fact_id at executive altitude without tool plumbing):
+  {required_allocation_fact_ids_json}
 
   ALLOWED_SOURCE_FACT_IDS:
   {allowed_fact_ids_json}

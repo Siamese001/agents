@@ -9,6 +9,7 @@ from typing import Any, Mapping, Sequence
 
 import yaml
 
+from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.section_model_limits import external_openai_generation_model, resolve_section_generation_model
 from apps_rg.runtime.sections.executive_summary_context_limits import resolve_scratch_max_output_tokens
@@ -50,7 +51,7 @@ def build_v2_prompt_messages(
     *, target_company: str, target_title: str, jd_text: str, briefing_text: str,
     allowed_fact_ids_ordered: Sequence[str], compact_verified_facts: Sequence[Mapping[str, Any]],
     prior_draft: str = "", rejection_feedback: str = "", diagnostic_focus: str = "",
-    credential_elevation_ids: Sequence[str] = (),
+    credential_elevation_ids: Sequence[str] = (), selected_fact_plan: Mapping[str, Any] | None = None,
 ) -> list[dict[str, str]]:
     tpl = load_v2_prompt_template()
     citable_ids: list[str] = []
@@ -60,11 +61,16 @@ def build_v2_prompt_messages(
                 citable_ids.append(s)
     if not citable_ids:
         citable_ids = [str(x) for x in allowed_fact_ids_ordered[:12] if str(x).strip()]
+    req_alloc = required_allocation_fact_bindings(selected_fact_plan, section_id=LANE_KEY) or [
+        {"claim_unit_id": f"{LANE_KEY}:claim:{i:02d}", "fact_id": str(r.get("fact_id") or "")}
+        for i, r in enumerate(compact_verified_facts, 1) if str(r.get("fact_id") or "").strip()
+    ]
     user_body = str(tpl.get("user_template") or "").strip().format(
         target_company=target_company, target_title=target_title,
         credential_elevation_ids_json=json.dumps([str(c) for c in (credential_elevation_ids or ()) if str(c).strip()], ensure_ascii=False),
         jd_excerpt=" ".join(str(jd_text or "").split())[:900],
         briefing_excerpt=" ".join(str(briefing_text or "").split())[:500] or "None provided.",
+        required_allocation_fact_ids_json=json.dumps(req_alloc, ensure_ascii=False),
         allowed_fact_ids_json=json.dumps(citable_ids, ensure_ascii=False),
         verified_facts_json=json.dumps(list(compact_verified_facts), ensure_ascii=False, separators=(",", ":")),
     )
@@ -115,13 +121,13 @@ def generate_executive_summary_v2_turn(
     allowed_fact_ids_ordered: Sequence[str], compact_verified_facts: Sequence[Mapping[str, Any]],
     prior_draft: str = "", rejection_feedback: str = "",
     diagnostic_focus: str = "", force_new_seed: bool = False, reasoning_effort: str = "",
-    credential_elevation_ids: Sequence[str] = (),
+    credential_elevation_ids: Sequence[str] = (), selected_fact_plan: Mapping[str, Any] | None = None,
 ) -> GenerationTurnOutput:
     messages = build_v2_prompt_messages(
         target_company=target_company, target_title=target_title, jd_text=jd_text, briefing_text=briefing_text,
         allowed_fact_ids_ordered=allowed_fact_ids_ordered, compact_verified_facts=compact_verified_facts,
         prior_draft=prior_draft, rejection_feedback=rejection_feedback, diagnostic_focus=diagnostic_focus,
-        credential_elevation_ids=credential_elevation_ids,
+        credential_elevation_ids=credential_elevation_ids, selected_fact_plan=selected_fact_plan,
     )
     compiled_prompt = json.dumps(messages, ensure_ascii=False, separators=(",", ":"))
     prompt_hash = sha16(compiled_prompt)
