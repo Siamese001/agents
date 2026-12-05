@@ -443,6 +443,7 @@ IBM_RESUME_JARGON_BANNED_PHRASES: tuple[str, ...] = (
     "stayed predictable",
     "client leadership",
     "guide compliant enterprise decisions",
+    "partner remit",
 )
 
 
