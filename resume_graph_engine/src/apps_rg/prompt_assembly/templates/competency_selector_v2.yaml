@@ -216,7 +216,7 @@ base_categories:
     - "Use full sentences or paragraphs"
     - "Use bullet format"
     - "Emit Certifications, Credentials, Licenses, or Accreditations as a competency category (reserved for CERTIFICATIONS & CREDENTIALS section)"
-    - "Relist credential names (AWS Certified*, Databricks Lakehouse Fundamentals, FSA/Fellow of the Society of Actuaries) as competency terms"
+    - "Relist credential names (AWS Certified*, FSA/Fellow of the Society of Actuaries) as competency terms"
 
 term_operations:
   allowed:

@@ -2778,7 +2778,7 @@ def test_competencies_normalize_parsed_output_preserves_certification_terms_when
                 "category_label": "Certifications",
                 "terms": [
                     {"term": "AWS Certified Solutions Architect", "text": "AWS Certified Solutions Architect", "source_fact_ids": ["bul_001"]},
-                    {"term": "Databricks Lakehouse Fundamentals", "text": "Databricks Lakehouse Fundamentals", "source_fact_ids": ["bul_001"]},
+                    {"term": "AWS Certified Machine Learning Engineer", "text": "AWS Certified Machine Learning Engineer", "source_fact_ids": ["bul_001"]},
                     {"term": "Fellow of the Society of Actuaries", "text": "Fellow of the Society of Actuaries", "source_fact_ids": ["bul_001"]},
                 ],
             }
@@ -2797,7 +2797,7 @@ def test_competencies_normalize_parsed_output_preserves_certification_terms_when
     assert preserved["competencies"][0]["category_label"] == "Certifications"
     assert [t["term"] for t in preserved["competencies"][0]["terms"]] == [
         "AWS Certified Solutions Architect",
-        "Databricks Lakehouse Fundamentals",
+        "AWS Certified Machine Learning Engineer",
         "Fellow of the Society of Actuaries",
     ]
     ops = {e.get("operation") for e in (preserved.get("change_log") or []) if isinstance(e, dict)}
@@ -2845,7 +2845,7 @@ def test_competencies_normalize_parsed_output_preserves_certification_terms_when
     assert parsed_ret["competencies"][0]["category_label"] == "Certifications"
     assert [t["term"] for t in parsed_ret["competencies"][0]["terms"]] == [
         "AWS Certified Solutions Architect",
-        "Databricks Lakehouse Fundamentals",
+        "AWS Certified Machine Learning Engineer",
         "Fellow of the Society of Actuaries",
     ]
 
@@ -2950,7 +2950,7 @@ def test_competencies_real_llm_with_bundle_consumption_and_allocation_preserves_
             "source_fact_ids": ["bul_unify_003"],
             "terms": [
                 {"term": "AWS Certified Solutions Architect", "text": "AWS Certified Solutions Architect", "source_fact_id": "bul_unify_003", "source_fact_ids": ["bul_unify_003"]},
-                {"term": "Databricks Lakehouse Fundamentals", "text": "Databricks Lakehouse Fundamentals", "source_fact_id": "bul_unify_004", "source_fact_ids": ["bul_unify_004"]},
+                {"term": "AWS Certified Machine Learning Engineer", "text": "AWS Certified Machine Learning Engineer", "source_fact_id": "bul_unify_004", "source_fact_ids": ["bul_unify_004"]},
                 {"term": "Multi-cloud runtime resilience", "text": "Multi-cloud runtime resilience", "source_fact_id": "bul_unify_005", "source_fact_ids": ["bul_unify_005"]},
             ],
         },
@@ -3010,7 +3010,7 @@ def test_competencies_real_llm_with_bundle_consumption_and_allocation_preserves_
     assert c1["resume_display_label"] == "Custom Strategy Credentials"
     assert [t["term"] for t in c1["terms"]] == [
         "AWS Certified Solutions Architect",
-        "Databricks Lakehouse Fundamentals",
+        "AWS Certified Machine Learning Engineer",
         "Multi-cloud runtime resilience",
     ]
     for cat in (c0, c1):

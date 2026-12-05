@@ -146,9 +146,10 @@ def run_bounded_v2_generation_and_judge_loop(
     last_packet: dict[str, Any] | None = None
     winning_attempt = 1
     best_rank: tuple[int, float, float] | None = None
+    cred_ids = tuple(str(c) for c in (selected_fact_plan.get("credential_elevation_ids") or (selected_fact_plan.get("mandate_route") or {}).get("credential_elevation_ids") or ()) if str(c).strip())
     fn_params = inspect.signature(generate_turn_fn).parameters
     accepts_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in fn_params.values())
-    extra_turn_kw = {k: v for k, v in (("diagnostic_focus", diagnostic_focus), ("force_new_seed", force_new_seed), ("reasoning_effort", reasoning_effort)) if accepts_kw or k in fn_params}
+    extra_turn_kw = {k: v for k, v in (("diagnostic_focus", diagnostic_focus), ("force_new_seed", force_new_seed), ("reasoning_effort", reasoning_effort), ("credential_elevation_ids", cred_ids)) if accepts_kw or k in fn_params}
     for attempt in range(1, MAX_V2_ATTEMPTS + 1):
         turn = generate_turn_fn(
             attempt=attempt, provider_name=provider_name, temperature=temperature, input_payload_hash=input_payload_hash,
@@ -160,10 +161,10 @@ def run_bounded_v2_generation_and_judge_loop(
         if last_turn is None:
             last_turn = turn
         if turn.runtime_generation_status not in {"REAL_LLM", "OFFLINE_CONTRACT_STUB"}:
-            x2 = evaluate_executive_summary_v2_x2(resume_display_text="", claim_ledger=[], parsed_output=None, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, x1d_judges=[])
+            x2 = evaluate_executive_summary_v2_x2(resume_display_text="", claim_ledger=[], parsed_output=None, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, credential_elevation_ids=cred_ids, x1d_judges=[])
             attempt_history.append({"attempt": attempt, "stage": "provider_blocked", "error": turn.parse_error})
             return LoopExecutionOutcome(final_turn=turn, final_x2_gates=x2, final_x1d_rows=[], final_judge_packet=None, attempts_used=attempt, attempt_history=attempt_history, winning_attempt=attempt)
-        pre_x2 = evaluate_executive_summary_v2_x2(resume_display_text=turn.resume_display_text, claim_ledger=turn.claim_ledger, parsed_output=turn.parsed_output, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, x1d_judges=None)
+        pre_x2 = evaluate_executive_summary_v2_x2(resume_display_text=turn.resume_display_text, claim_ledger=turn.claim_ledger, parsed_output=turn.parsed_output, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, credential_elevation_ids=cred_ids, x1d_judges=None)
         if failed_x2 := [g for g in pre_x2 if not g["pass"]]:
             attempt_history.append({"attempt": attempt, "stage": "x2_failed_fast", "failed_gates": [g["gate_id"] for g in failed_x2]})
             if attempt < MAX_V2_ATTEMPTS and str(provider_name).strip().lower() != "mock":
@@ -172,14 +173,14 @@ def run_bounded_v2_generation_and_judge_loop(
             if best_rank is None:
                 last_turn = turn
                 winning_attempt = attempt
-                last_x2 = evaluate_executive_summary_v2_x2(resume_display_text=turn.resume_display_text, claim_ledger=turn.claim_ledger, parsed_output=turn.parsed_output, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, x1d_judges=last_x1d)
+                last_x2 = evaluate_executive_summary_v2_x2(resume_display_text=turn.resume_display_text, claim_ledger=turn.claim_ledger, parsed_output=turn.parsed_output, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, credential_elevation_ids=cred_ids, x1d_judges=last_x1d)
             break
         x1d_rows, packet = evaluate_judges_fn(
             artifact_dir=artifact_dir, attempt=attempt, turn=turn, selected_fact_plan=selected_fact_plan,
             allowed_fact_ids=allowed_fact_ids, proof_pool_metadata=proof_pool_metadata, target_title=target_title,
             target_company=target_company, jd_text=jd_text, briefing_text=briefing_text, judge_mode=judge_mode,
         )
-        cur_x2 = evaluate_executive_summary_v2_x2(resume_display_text=turn.resume_display_text, claim_ledger=turn.claim_ledger, parsed_output=turn.parsed_output, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, x1d_judges=x1d_rows)
+        cur_x2 = evaluate_executive_summary_v2_x2(resume_display_text=turn.resume_display_text, claim_ledger=turn.claim_ledger, parsed_output=turn.parsed_output, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, credential_elevation_ids=cred_ids, x1d_judges=x1d_rows)
         both_pass = len(x1d_rows) >= 2 and all(judge_row_passes_4_7_human_bar(r) for r in x1d_rows)
         scores = [float(r.get("score") or 0.0) for r in x1d_rows]
         cur_rank = (1 if both_pass else 0, min(scores, default=0.0), sum(scores))

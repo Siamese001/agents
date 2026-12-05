@@ -84,13 +84,6 @@ W12_ACTIVATION_CRITERIA: list[dict[str, Any]] = [
         "notes": "USER_CONFIRMED_PENDING_SOURCE; trading-desk feedback loops in archive are not partner-product scope.",
     },
     {
-        "item_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-        "topic": "Databricks Lakehouse",
-        "evidence_class": "DIRECT_EVIDENCE",
-        "activation_decision": "DRAFT",
-        "notes": "cert_databricks_lakehouse_001 + fact_engineering_platform_005; accreditation not marketplace.",
-    },
-    {
         "item_id": "skill_sr_w12_hyperscaler_alliance_co_sell",
         "topic": "Hyperscaler alliance co-sell",
         "evidence_class": "DIRECT_EVIDENCE",
@@ -146,7 +139,6 @@ NEW_PILLARS: list[dict[str, Any]] = [
             "aws_partner_accreditation",
             "hyperscaler_alliance_co_sell",
             "partner_co_sell_frameworks",
-            "databricks_accreditation",
         ],
         "evidence_sources": [
             "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
@@ -157,11 +149,9 @@ NEW_PILLARS: list[dict[str, Any]] = [
             "AWS Partner: Advanced Migration and Modernization Sales Training",
             "Structured multi-year hyperscaler alliances generating $15M in incremental revenue through co-sell motions",
             "Forged co-selling frameworks with SIs and ISVs",
-            "Databricks Lakehouse Fundamentals Accreditation",
         ],
         "linked_fact_ids": [
             "bul_ibm_005",
-            "cert_databricks_lakehouse_001",
             "fact_partnerships_gtm_001",
             "fact_partnerships_gtm_003",
         ],
@@ -178,7 +168,6 @@ NEW_PILLARS: list[dict[str, Any]] = [
             "co-selling",
             "IBM–AWS alliance",
             "partner-derived revenue",
-            "Databricks Lakehouse Fundamentals",
         ],
         "forbidden_phrases_without_stronger_support": [
             "cloud marketplace",
@@ -258,21 +247,6 @@ NEW_PILLARS: list[dict[str, Any]] = [
 ]
 
 SENIOR_ROLE_W12_MATRIX: list[dict[str, Any]] = [
-    {
-        "skill": "databricks_lakehouse_fundamentals",
-        "skill_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-        "target_pillar": P_HYPERSCALER,
-        "career_epoch": "epoch_partner_gtm_revenue_leadership",
-        "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-        "source_evidence": "Databricks Lakehouse Fundamentals Accreditation (2023); AWS/Databricks lakehouse architecture in platform engineering.",
-        "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
-        "allowed_phrases": ["Databricks Lakehouse Fundamentals", "Databricks Lakehouse", "AWS and Databricks"],
-        "role_relevance": ["HYPERSCALER_MARKETPLACE_GTM", "ENGINEERING_PLATFORM", "PARTNERSHIPS_GTM"],
-        "where_to_use": ["competencies"],
-        "risk_notes": "Accreditation + engineering fact; not Snowflake; not marketplace listing.",
-        "linked_fact_id": "cert_databricks_lakehouse_001",
-        "evidence_confidence": "HIGH",
-    },
     {
         "skill": "hyperscaler_alliance_co_sell",
         "skill_id": "skill_sr_w12_hyperscaler_alliance_co_sell",

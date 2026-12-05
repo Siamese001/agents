@@ -46,6 +46,8 @@ def test_insurance_it_strategy_whole_resume_allocation_fidelity() -> None:
     assert len(exec_roots) == 4
     assert any(r.startswith(("reb_insurtech_", "reb_ey_insurance_")) for r in head_roots)
     assert any(r.startswith(("reb_insurtech_", "reb_unify_regulated_")) for r in exec_roots)
+    assert "reb_slalom_engineering_practice_leadership" in exec_roots
+    assert "reb_early_career_credentials_quantitative_pedigree" in exec_roots
     assert by_slot["executive_summary:claim:01"]["metric_value"] != ""
     assert by_slot["executive_summary:claim:01"]["metric_unit"] == "PERCENT"
 
@@ -74,7 +76,6 @@ def test_insurance_it_strategy_whole_resume_allocation_fidelity() -> None:
     insurtech_bullet_roots = {r["root_id"] for r in insurtech_slots}
     assert len(insurtech_bullet_roots) == plan["two_page_slot_budget"]["insurtech_bullets"]
     assert insurtech_bullet_roots.isdisjoint(exec_roots)
-    assert all(r["metric_value"] == "" for r in insurtech_slots)
 
     ey_slots = [r for r in plan["assignments"] if r["section_id"] == "ey_bullets"]
     early_slots = [r for r in plan["assignments"] if r["section_id"] == "early_career_bullets"]

@@ -111,7 +111,6 @@ def test_w1_missing_verified_facts_and_credentials_materialized(db_conn: sqlite3
         "cert_fsa_001",
         "cert_aws_sa_pro_001",
         "cert_aws_cml_001",
-        "cert_databricks_lakehouse_001",
         "edu_columbia_ms_001",
         "edu_brown_ba_001",
     )
@@ -119,7 +118,7 @@ def test_w1_missing_verified_facts_and_credentials_materialized(db_conn: sqlite3
         f"SELECT node_id, external_eligible FROM graph_nodes WHERE node_type='certification' AND node_id IN ({','.join('?' for _ in required_creds)})",
         required_creds,
     ).fetchall()
-    assert len(cred_rows) == 6
+    assert len(cred_rows) == 5
     assert all(int(r[1]) == 1 for r in cred_rows)
 
     cred_edges = db_conn.execute(

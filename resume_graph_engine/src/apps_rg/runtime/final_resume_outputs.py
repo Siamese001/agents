@@ -579,7 +579,6 @@ def _synthesize_live_graph_section_snapshots(
         "cert_aws_sa_pro_001": "AWS Solutions Architect Professional",
         "cert_aws_sap_001": "AWS Solutions Architect Professional",
         "cert_aws_cml_001": "AWS Machine Learning Engineer Associate",
-        "cert_databricks_lakehouse_001": "Databricks Lakehouse",
         "edu_brown_ba_001": "Brown University",
     }
     elevated_creds = [cred_labels[cid] for cid in cred_ids if cid in cred_labels]

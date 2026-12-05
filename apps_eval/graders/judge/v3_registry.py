@@ -63,7 +63,11 @@ class JudgeRubricRegistryV3:
         if not observed_sha or observed_sha != expected_sha:
             raise ValueError(f"Judge v3 rubric SHA-256 mismatch: expected {expected_sha}, got {observed_sha!r}.")
         try:
-            inner = _eng.JudgeRubricRegistryV3.load(target)
+            local_catalog = target.parent / "judge_archetypes_v3.json"
+            if raw.get("central_catalog_ref") and local_catalog.is_file():
+                inner = _eng.JudgeRubricRegistryV3.load(target, central_catalog_path=local_catalog)
+            else:
+                inner = _eng.JudgeRubricRegistryV3.load(target)
         except Exception as exc:
             msg = str(exc)
             if "exceeds 25 words" in msg:

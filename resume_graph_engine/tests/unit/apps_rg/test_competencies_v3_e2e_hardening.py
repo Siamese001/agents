@@ -33,7 +33,7 @@ def _brown_weak_llm_v3_payload() -> dict:
             {
                 "category_label": "Data Platforms",
                 "terms": [
-                    {"term": "Databricks Lakehouse Fundamentals", "source_fact_ids": ["fact_certs_001"]},
+                    {"term": "AWS Certified Machine Learning Engineer", "source_fact_ids": ["fact_certs_001"]},
                     {"term": "unified data platform", "source_fact_ids": ["bul_unify_001"]},
                     {"term": "designed", "source_fact_ids": ["bul_unify_002"]},
                 ],

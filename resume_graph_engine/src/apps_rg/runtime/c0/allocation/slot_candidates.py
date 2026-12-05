@@ -202,7 +202,33 @@ def _default_slot_specs(
         exec_profile, ("early_career", "ey", "insurtech")
     )
     available_t1 = tuple(lane for lane in preferred_t1 if lane in available_exec_lanes)
-    for index, employer_lane in enumerate(("slalom", "unify", "ibm"), start=1):
+    def _exec_root_eligible(rid: str) -> bool:
+        bkt = exec_grouped.get(rid)
+        return bool(
+            bkt
+            and any(r.get("authority_pass") is True for r in bkt["root"])
+            and any(s.get("authority_pass") is True for s in bkt["leaf_skill"])
+            and any(f.get("authority_pass") is True for f in bkt["source_fact"])
+        )
+
+    slalom_eligible_roots = [
+        rid
+        for rid, bkt in exec_grouped.items()
+        if any(r.get("authority_pass") is True and str(r.get("employer_lane") or "") == "slalom" for r in bkt["root"])
+        and any(s.get("authority_pass") is True for s in bkt["leaf_skill"])
+        and any(f.get("authority_pass") is True for f in bkt["source_fact"])
+    ]
+    reserve_scale_on_claim2 = (
+        _exec_root_eligible("reb_slalom_engineering_practice_leadership")
+        and len(slalom_eligible_roots) >= 2
+        and exec_profile != "ai_partnerships_gtm"
+    )
+    claim_lanes = (
+        ("slalom", "slalom", "unify")
+        if reserve_scale_on_claim2
+        else ("slalom", "unify", "ibm")
+    )
+    for index, employer_lane in enumerate(claim_lanes, start=1):
         slots.append(
             {
                 "slot_id": f"executive_summary:claim:{index:02d}",
@@ -308,8 +334,45 @@ def _candidate_sets_from_section_plans(
             and any(r.get("authority_pass") is True for r in bkt["source_fact"])
         )
         sec_slot_count = sum(1 for rs in slot_specs if str(rs.get("section_id") or "") == slot.section_id)
+        exec_creds = list(route.get("credential_elevation_ids") or sec_plan.get("credential_elevation_ids") or ())
+        exec_scale_root_id = "reb_slalom_engineering_practice_leadership"
+        exec_cred_root_id = "reb_early_career_credentials_quantitative_pedigree"
+        def _bkt_ok(rid: str) -> bool:
+            b = grouped_by_section[slot.section_id].get(rid)
+            return bool(
+                b
+                and any(r.get("authority_pass") is True for r in b["root"])
+                and any(s.get("authority_pass") is True for s in b["leaf_skill"])
+                and any(f.get("authority_pass") is True for f in b["source_fact"])
+            )
+        exec_slalom_roots = [
+            rid
+            for rid, b in grouped_by_section[slot.section_id].items()
+            if any(r.get("authority_pass") is True and str(r.get("employer_lane") or "") == "slalom" for r in b["root"])
+            and any(s.get("authority_pass") is True for s in b["leaf_skill"])
+            and any(f.get("authority_pass") is True for f in b["source_fact"])
+        ]
+        pin_scale_claim2 = (
+            slot.section_id == "executive_summary"
+            and sec_profile != "ai_partnerships_gtm"
+            and _bkt_ok(exec_scale_root_id)
+            and len(exec_slalom_roots) >= 2
+        )
+        pin_cred_claim4 = (
+            slot.section_id == "executive_summary"
+            and bool(exec_creds)
+            and _bkt_ok(exec_cred_root_id)
+            and (not slot.allowed_employer_lanes or "early_career" in slot.allowed_employer_lanes)
+        )
         rows: list[dict[str, Any]] = []
         for root_id, bucket in grouped_by_section[slot.section_id].items():
+            if pin_scale_claim2:
+                if slot.slot_id == "executive_summary:claim:02" and root_id != exec_scale_root_id:
+                    continue
+                if slot.slot_id == "executive_summary:claim:01" and root_id == exec_scale_root_id:
+                    continue
+            if pin_cred_claim4 and slot.slot_id == "executive_summary:claim:04" and root_id != exec_cred_root_id:
+                continue
             if (
                 enforce_career_band
                 and not slot.employer_lane

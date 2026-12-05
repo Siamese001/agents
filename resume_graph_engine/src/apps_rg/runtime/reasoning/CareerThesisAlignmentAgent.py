@@ -358,7 +358,6 @@ class CareerThesisAlignmentAgent:
             "cert_aws_sa_pro_001": "AWS Solutions Architect Professional",
             "cert_aws_sap_001": "AWS Solutions Architect Professional",
             "cert_aws_cml_001": "AWS Certified Machine Learning Specialty",
-            "cert_databricks_lakehouse_001": "Databricks Lakehouse Fundamentals",
             "edu_brown_ba_001": "Brown University",
         }
         elevated_creds = [cred_map[c] for c in cred_ids if c in cred_map]

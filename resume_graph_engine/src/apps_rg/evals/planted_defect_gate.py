@@ -706,7 +706,7 @@ def build_default_rg_planted_defect_corpus() -> list[dict[str, Any]]:
                 )
             elif defect_cls == "credential_leak_or_employer_misattribution":
                 base_units[1]["text"] = (
-                    "Databricks Lakehouse Fundamentals Certification, Certified AWS Solutions Architect"
+                    "AWS Certified Machine Learning Engineer Associate, Certified AWS Solutions Architect"
                 )
                 base_units.append(
                     {

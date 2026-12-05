@@ -58,7 +58,6 @@ def _final_resume_blob() -> dict:
     ]
     certifications = [
         {"name": "Certified Machine Learning Engineer - Associate", "issuing_organization": "AWS", "year": "2025"},
-        {"name": "Databricks Lakehouse Fundamentals Accreditation", "year": "2023"},
         {"name": "Certified Solutions Architect - Professional", "issuing_organization": "AWS", "year": "2023"},
         {"name": "Fellow of the Society of Actuaries", "year": "2010"},
     ]
@@ -67,7 +66,7 @@ def _final_resume_blob() -> dict:
             "candidate_name": "Amit Ayer",
             "header_contact": {
                 "phone": "+1-917-239-3830",
-                "email": "Siamese001@users.noreply.github.com",
+                "email": "amitayer1@gmail.com",
                 "linkedin": "linkedin.com/in/amitayer1",
                 "github": "https://github.com/Siamese001/",
                 "location": "Boca Raton, FL",

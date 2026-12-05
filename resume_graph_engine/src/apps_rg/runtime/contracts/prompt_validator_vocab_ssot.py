@@ -369,12 +369,236 @@ NARRATIVE_AUTHORITY_SIGNALS: frozenset[str] = frozenset({
     "transformation", "transformations", "advisory", "systems", "programs", "leadership",
 })
 
+# ---------------------------------------------------------------------------
+# Executive summary altitude & jargon SSOT (executive_summary_v2, altitude X2 gates)
+# ---------------------------------------------------------------------------
+
+EXECUTIVE_SUMMARY_IMPLEMENTATION_JARGON_TOKENS: tuple[str, ...] = (
+    "kinesis",
+    "s3",
+    "opentelemetry",
+    "validation mesh",
+    "validation meshes",
+    "gate conformance",
+    "kafka",
+    "kubernetes",
+    "terraform",
+    "docker",
+    "airflow",
+    "snowflake",
+    "vector index",
+    "chromadb",
+    "sqlite",
+    "json schema",
+    "microservices",
+    "api gateway",
+)
+
+EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS: tuple[str, ...] = (
+    "Enterprise AI and cloud platform executive who takes agentic systems and regulated workloads from prototype into production.",
+    "Agentic AI engineering leader who unites platform architecture with embedded client delivery to scale production adoption.",
+    "Enterprise AI executive aligning governed multi-agent platforms and business adoption across regulated financial organizations.",
+    "Applied AI and cloud platform executive turning enterprise AI strategy into governed production capabilities across regulated lines.",
+    "Technology and AI executive uniting platform architecture with regulated risk discipline to deliver measurable business impact.",
+)
+
+EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS: frozenset[str] = frozenset({
+    "reb_slalom_engineering_practice_leadership",
+    "reb_unify_platform_commercialization_leadership",
+    "fact_slalom_001",
+    "fact_slalom_006",
+    "metric_slalom_consulting_engineering_footprint_scale",
+    "metric_unify_team_scaled_8_to_28",
+    "metric_unify_22m_ip_led_revenue",
+})
+
+EXECUTIVE_SUMMARY_CREDENTIAL_SURFACE_MARKERS: dict[str, tuple[str, ...]] = {
+    "cert_fsa_001": (
+        "fsa",
+        "fellow of the society of actuaries",
+        "society of actuaries",
+    ),
+    "edu_columbia_ms_001": (
+        "columbia",
+        "m.s. in biostatistics",
+        "ms in biostatistics",
+        "biostatistics",
+    ),
+    "cert_aws_sa_pro_001": (
+        "aws solutions architect",
+        "aws certified solutions architect",
+        "solutions architect professional",
+    ),
+}
+
+_EXEC_SUMMARY_LEADERSHIP_SCALE_RE: re.Pattern[str] = re.compile(
+    r"(?:"
+    r"\b\d+\+?\s+(?:software\s+engineers?|engineers?|data\s+leaders?|specialists?|person|people|architects?|technologists?|team\s+members?)\b|"
+    r"\b(?:from\s+)?\d+\s+to\s+\d+\s+(?:specialists?|engineers?|leaders?|people|members?)?\b|"
+    r"\b\d+\s+(?:enterprise\s+)?(?:ai\s+and\s+analytics\s+)?charters?\b|"
+    r"\$\d+(?:\.\d+)?\s*m\+?\s+(?:in\s+)?(?:cumulative\s+|sow\s+|ip-led\s+|productized\s+|platform\s+|annual\s+)?(?:portfolio|sow|revenue|arr|p&l|value)\b|"
+    r"\b(?:directing|directed|led|leading|scaled|scaling|built\s+and\s+led|stewarding|stewarded|oversaw|managed)\s+(?:a\s+|an\s+)?(?:\d+\+?[-\s]?(?:person|engineer|member|specialist)?\s+)?(?:engineering\s+organization|cloud\s+and\s+ai\s+practice|ai\s+practice|practice|organization|organizations|multi-charter|portfolio|global\s+teams?)\b|"
+    r"\b(?:p&l\s+(?:ownership|stewardship|accountability|execution)|practice\s+leadership|engineering\s+organization\s+scale)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+_COPY_GUARD_STOPWORDS: frozenset[str] = frozenset({
+    "a", "an", "the", "and", "or", "of", "in", "to", "for", "with", "from", "into",
+    "who", "that", "on", "at", "by", "across", "as", "is", "are",
+})
+
+
+def find_executive_summary_implementation_jargon(text: str) -> list[str]:
+    """Return deduplicated tool-level plumbing nouns found in executive summary prose."""
+    low = str(text or "").lower()
+    seen_canonical: list[str] = []
+    for tok in EXECUTIVE_SUMMARY_IMPLEMENTATION_JARGON_TOKENS:
+        if re.search(rf"\b{re.escape(tok)}\b", low):
+            canon = "validation mesh" if tok == "validation meshes" else tok
+            if canon not in seen_canonical:
+                seen_canonical.append(canon)
+    return seen_canonical
+
+
+def evaluate_executive_summary_leadership_scope(
+    text: str,
+    claim_ledger: tuple[dict[str, object], ...] | list[dict[str, object]] | object = (),
+) -> tuple[bool, str]:
+    """Check whether executive summary surfaces verified executive leadership scale."""
+    raw = str(text or "").strip()
+    scale_match = _EXEC_SUMMARY_LEADERSHIP_SCALE_RE.search(raw)
+    cited_ids: set[str] = set()
+    if isinstance(claim_ledger, (list, tuple)):
+        for row in claim_ledger:
+            if isinstance(row, dict):
+                for sid in row.get("source_fact_ids") or ():
+                    if s := str(sid or "").strip():
+                        cited_ids.add(s)
+    bound_scale_ids = sorted(cited_ids & EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS)
+    if scale_match:
+        return True, f"scale_signal:{scale_match.group(0)}"
+    if bound_scale_ids:
+        return False, f"bound_scale_fact_not_surfaced:{bound_scale_ids}"
+    return False, "missing_verified_leadership_scope_and_scale_proof"
+
+
+def evaluate_executive_summary_credential_elevation(
+    text: str,
+    credential_elevation_ids: tuple[str, ...] | list[str] | None = None,
+) -> tuple[bool, str]:
+    """Verify at least one elevated credential surfaces when profile requests credential elevation."""
+    ids = [str(c).strip() for c in (credential_elevation_ids or ()) if str(c).strip()]
+    if not ids:
+        return True, "no_elevated_credentials_required"
+    low = str(text or "").lower()
+    matched: list[str] = []
+    for cid in ids:
+        markers = EXECUTIVE_SUMMARY_CREDENTIAL_SURFACE_MARKERS.get(cid, ())
+        for m in markers:
+            if re.search(rf"\b{re.escape(m)}\b", low):
+                matched.append(f"{cid}:{m}")
+                break
+    if matched:
+        return True, f"elevated_credential_present:{matched[0]}"
+    return False, f"missing_elevated_credential:expected_one_of_{ids}"
+
+
+def evaluate_executive_summary_template_copy_guard(
+    first_sentence: str,
+    *,
+    threshold: float = 0.60,
+) -> tuple[bool, float, str]:
+    """Reject S1 openers that copy a template or example opener (content-token Jaccard >= 0.60)."""
+    s1_tokens = {
+        w for w in re.findall(r"[a-z0-9]+", str(first_sentence or "").lower())
+        if w and w not in _COPY_GUARD_STOPWORDS
+    }
+    if not s1_tokens:
+        return True, 0.0, "empty_s1"
+    worst_sim = 0.0
+    worst_ref = ""
+    for ref in EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS:
+        ref_tokens = {
+            w for w in re.findall(r"[a-z0-9]+", ref.lower())
+            if w and w not in _COPY_GUARD_STOPWORDS
+        }
+        union = s1_tokens | ref_tokens
+        sim = (len(s1_tokens & ref_tokens) / len(union)) if union else 0.0
+        if sim > worst_sim:
+            worst_sim = sim
+            worst_ref = ref[:64]
+    if worst_sim >= threshold:
+        return False, round(worst_sim, 4), f"template_copy_jaccard={worst_sim:.2f}>={threshold:.2f}:{worst_ref!r}"
+    return True, round(worst_sim, 4), f"max_jaccard={worst_sim:.2f}"
+
+
+def evaluate_executive_summary_altitude_x2_gates(
+    *,
+    resume_display_text: str,
+    first_sentence: str,
+    claim_ledger: object = (),
+    credential_elevation_ids: tuple[str, ...] | list[str] | None = None,
+) -> list[dict[str, object]]:
+    """Return the 4 deterministic executive-altitude X2 gate dicts (leadership, jargon, credentials, copy-guard)."""
+    def _g(gid: str, ok: bool, obs: object, thresh: str, reason: str | None = None) -> dict[str, object]:
+        return {
+            "gate_id": gid,
+            "gate_type": "DETERMINISTIC_V2",
+            "pass": bool(ok),
+            "observed_value": obs,
+            "threshold": thresh,
+            "failure_reason": None if ok else (reason or f"{gid}_failed"),
+            "evidence_ref": "l2_output.json",
+        }
+
+    scale_ok, scale_detail = evaluate_executive_summary_leadership_scope(resume_display_text, claim_ledger)
+    jargon_hits = find_executive_summary_implementation_jargon(resume_display_text)
+    jargon_ok = len(jargon_hits) <= 1
+    cred_ok, cred_detail = evaluate_executive_summary_credential_elevation(resume_display_text, credential_elevation_ids)
+    copy_ok, copy_sim, copy_detail = evaluate_executive_summary_template_copy_guard(first_sentence)
+    return [
+        _g(
+            "x2_executive_summary_leadership_scope_present",
+            scale_ok,
+            scale_detail,
+            "verified leadership-scale proof (headcount/charters/$M+ portfolio/practice scale)",
+            None if scale_ok else f"{scale_detail}. Include verified executive leadership scope (e.g. 105 engineers / 33 charters / $25M+ portfolio or org scale).",
+        ),
+        _g(
+            "x2_executive_summary_implementation_jargon_cap",
+            jargon_ok,
+            jargon_hits or "clean",
+            "<= 1 tool-level implementation plumbing noun",
+            None if jargon_ok else f"implementation_jargon_hits={jargon_hits} (count={len(jargon_hits)}>1). Elevate prose to executive strategy, governance, and business outcomes.",
+        ),
+        _g(
+            "x2_executive_summary_credential_elevation",
+            cred_ok,
+            cred_detail,
+            "surface >= 1 elevated credential when credential_elevation_ids is non-empty",
+            None if cred_ok else f"{cred_detail}. Weave one verified elevated credential (e.g. Fellow of the Society of Actuaries (FSA)) naturally into S4.",
+        ),
+        _g(
+            "x2_executive_summary_template_copy_guard",
+            copy_ok,
+            {"max_jaccard": copy_sim, "detail": copy_detail},
+            "S1 template/example opener similarity < 0.60",
+            None if copy_ok else f"{copy_detail}. Write an original role-family executive S1 opener rather than copying template prose.",
+        ),
+    ]
+
+
 __all__ = [
     "APPROVED_HEADLINE_SENIORITY_PREFIXES",
     "APPROVED_HEADLINE_VALUE_PROP_ANCHORS",
     "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
     "COMPETENCIES_TERM_MAX_WORDS",
     "COMPETENCIES_TERM_MIN_WORDS",
+    "EXECUTIVE_SUMMARY_CREDENTIAL_SURFACE_MARKERS",
+    "EXECUTIVE_SUMMARY_IMPLEMENTATION_JARGON_TOKENS",
+    "EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS",
+    "EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS",
     "EXPERIENCE_STRONG_ACTION_VERBS",
     "EXPERIENCE_WEAK_ACTION_VERBS",
     "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
@@ -387,6 +611,11 @@ __all__ = [
     "NARRATIVE_CONSULTING_PHRASES",
     "NARRATIVE_STRONG_VERBS",
     "NARRATIVE_WEAK_VERBS",
+    "evaluate_executive_summary_altitude_x2_gates",
+    "evaluate_executive_summary_credential_elevation",
+    "evaluate_executive_summary_leadership_scope",
+    "evaluate_executive_summary_template_copy_guard",
+    "find_executive_summary_implementation_jargon",
     "sanitize_allocated_skill_concept_hint",
     "validate_headline_value_prop_segment1",
 ]

@@ -475,10 +475,6 @@ def run_materializer_ingress(
             "pillar_agentic_ai_platforms",
             "pillar_cloud_data_aws",
         ),
-        "cert_databricks_lakehouse_001": (
-            "pillar_cloud_data_aws",
-            "pillar_agentic_ai_platforms",
-        ),
         "edu_columbia_ms_001": (
             "pillar_actuarial_foundation",
             "pillar_risk_management",

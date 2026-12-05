@@ -603,7 +603,7 @@ def _deterministic_preflight_blockers(final_resume: dict[str, Any]) -> list[str]
             comp_block = _block_after_heading(
                 flat, comp_heading, stop_headings=("PROFESSIONAL EXPERIENCE", "EDUCATION", "CERTIFICATIONS")
             )
-            for needle in ("AWS Certified", "Databricks Lakehouse Fundamentals", "Fellow of the Society"):
+            for needle in ("AWS Certified", "Fellow of the Society"):
                 if needle in comp_block:
                     blockers.append(f"credential_name_in_competencies_block:{needle}")
     certification_heading = "CERTIFICATIONS & CREDENTIALS"
@@ -612,12 +612,23 @@ def _deterministic_preflight_blockers(final_resume: dict[str, Any]) -> list[str]
             certification_heading,
             1,
         )
+        # Allow authorized top-section credential elevation in Headline / Executive Summary;
+        # enforce section ownership duplication across Competencies & Professional Experience.
+        body_before_certifications = before_certifications
+        for body_marker in (
+            "ENGINEERING & PLATFORM COMPETENCIES",
+            "EXECUTIVE & TRANSFORMATION COMPETENCIES",
+            "CORE COMPETENCIES",
+            "PROFESSIONAL EXPERIENCE",
+        ):
+            if body_marker in before_certifications:
+                body_before_certifications = before_certifications.split(body_marker, 1)[1]
+                break
         for needle in (
             "AWS Certified",
-            "Databricks Lakehouse Fundamentals",
             "Fellow of the Society of Actuaries",
         ):
-            if needle in certification_block and needle in before_certifications:
+            if needle in certification_block and needle in body_before_certifications:
                 blockers.append(
                     f"credential_section_ownership_duplicate:{needle}"
                 )

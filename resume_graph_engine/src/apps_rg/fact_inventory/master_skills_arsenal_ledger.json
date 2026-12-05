@@ -109,8 +109,8 @@
     "w4a_hardened": true,
     "primary_taxonomy": "capability_domain",
     "source_coded_taxonomy_forbidden_as_primary": true,
-    "node_count": 366,
-    "edge_count": 2560,
+    "node_count": 365,
+    "edge_count": 2554,
     "deep_agentic_row_count": 78,
     "career_track_count": 3,
     "career_track_materialized_at": "2026-05-20T12:20:17Z",
@@ -459,15 +459,15 @@
     "node_semantic_hardening": {
       "contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "wave_id": "C03_CLUSTER_EMBEDDING_W1",
-      "node_count": 366,
-      "hardened_node_count": 360,
+      "node_count": 365,
+      "hardened_node_count": 359,
       "held_internal_only_node_count": 6,
       "description_change_count": 41,
       "fact_missing_removed_count": 0,
       "edge_count": 2120,
       "graph_edges_sha256_before": "9b5a1454bd359d845bb7b7a421ce6aa8e0b8e51049fc92161cfe23dec451a91f",
       "graph_edges_sha256_after": "9b5a1454bd359d845bb7b7a421ce6aa8e0b8e51049fc92161cfe23dec451a91f",
-      "skill_row_count": 246,
+      "skill_row_count": 245,
       "production_promotion_authorized": false
     },
     "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
@@ -517,12 +517,12 @@
       "source_graph_edges_sha256": "5bd99e782b42b825e201519e8cfeae721c76949131c4056e265e175e2e532b90",
       "source_graph_nodes_sha256": "bf57af2740cc03920157282a03cc7689be318339e01385cb3391800465b3fb49",
       "source_skill_rows_sha256": "bc865f25e8baf9a404ae8eb323afb92ee52922cee614c6b394cd4421b488aa8c",
-      "source_w1_marker_sha256": "65fa11acb92e1e59c83972647d310d46f5e0ce75f988ce54b7e333c6824c0842",
+      "source_w1_marker_sha256": "a367e7df945847097ec51dec7204b6363e60794fabc47ae9bae8bcd8dc8077a1",
       "source_w2_marker_sha256": "9e67792c0aae6a0d67603a40765c962acf4679562e492ba7f229ca0527854442",
-      "current_edge_count": 2560,
-      "current_graph_edges_sha256": "c8c0959c33e568abf03d47e7b67af315f79cb13a23f00d06a931cc7a4eb69ee6",
-      "current_graph_nodes_sha256": "bf57af2740cc03920157282a03cc7689be318339e01385cb3391800465b3fb49",
-      "current_skill_rows_sha256": "bc865f25e8baf9a404ae8eb323afb92ee52922cee614c6b394cd4421b488aa8c",
+      "current_edge_count": 2554,
+      "current_graph_edges_sha256": "b1275b1f7f23d933c2a3e934ec43203ec855aba632ff3954d20b4a108c9a0ff8",
+      "current_graph_nodes_sha256": "54e7db428a529a8f99c403d6f75e77bbdf9d73026e0a225f9e329eb89f47876d",
+      "current_skill_rows_sha256": "c7b896ed44a2fd988a9ca3cdbe7e8769f0e9ff19c24540862f251c0d8d66e560",
       "retired_edge_count": 1,
       "retired_edge_reason_counts": {
         "EXTERNAL_ELIGIBLE_EDGE_CONFLICTS_WITH_INELIGIBLE_ROW": 1
@@ -544,11 +544,11 @@
       "safety_row_change_count": 0,
       "safety_row_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
       "semantic_status_counts": {
-        "HARDENED": 2560
+        "HARDENED": 2554
       },
       "lifecycle_disposition_counts": {
-        "ACTIVE_POLICY_GATED": 1782,
-        "HELD_NON_ACTIVE_ENDPOINT": 317,
+        "ACTIVE_POLICY_GATED": 1777,
+        "HELD_NON_ACTIVE_ENDPOINT": 316,
         "INTERNAL_TRAVERSAL_ONLY": 461
       },
       "production_promotion_authorized": false
@@ -1486,7 +1486,6 @@
       "evidence_risk": "low",
       "source_refs": [
         "bul_ibm_005",
-        "cert_databricks_lakehouse_001",
         "fact_partnerships_gtm_001",
         "fact_partnerships_gtm_003"
       ],
@@ -1497,7 +1496,6 @@
       "canonical_assertion_text": "Hyperscaler alliances (IBM/AWS), AWS partner accreditations, alliance co-sell motions, and partner-derived revenue — not cloud marketplace listing GTM (no marketplace evidence). This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority.",
       "authority_refs": [
         "bul_ibm_005",
-        "cert_databricks_lakehouse_001",
         "fact_partnerships_gtm_001",
         "fact_partnerships_gtm_003",
         "ledger:graph_nodes/pillar_hyperscaler_marketplace_partner_gtm"
@@ -5217,36 +5215,6 @@
       "authority_refs": [
         "Industry Solutions - Amit Ayer.txt",
         "fact_engineering_platform_002"
-      ],
-      "semantic_hardening_status": "HARDENED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W1",
-      "human_confirmation_required": false
-    },
-    {
-      "node_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-      "node_type": "skill_row",
-      "label": "Databricks Lakehouse Fundamentals",
-      "description": "Databricks Lakehouse Fundamentals Accreditation (2023); AWS/Databricks lakehouse architecture in platform engineering.",
-      "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
-      "visibility_rule": "role_family_match",
-      "activation_status": "ACTIVE_CONFIRMED",
-      "evidence_risk": "low",
-      "source_refs": [
-        "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-        "cert_databricks_lakehouse_001"
-      ],
-      "projection_behavior": "rank_and_project_facts",
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "confidence_grade": "HIGH",
-      "confidence_grade_derived": "HIGH",
-      "retrieval_eligible": true,
-      "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
-      "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Databricks Lakehouse Fundamentals Accreditation (2023); AWS/Databricks lakehouse architecture in platform engineering.",
-      "authority_refs": [
-        "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-        "cert_databricks_lakehouse_001",
-        "fact_engineering_platform_005"
       ],
       "semantic_hardening_status": "HARDENED",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W1",
@@ -22550,122 +22518,6 @@
         "endpoint:section_unify_bullets",
         "ledger:graph_nodes/skill_sr_microservices_integration_platform",
         "ledger:skill_rows/skill_sr_microservices_integration_platform/allowed_sections"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_domain_skill_skill_sr_w12_databricks_lakehouse_fundamentals",
-      "edge_type": "capability_domain_contains_skill",
-      "source_node_id": "domain_senior_role_w12_partner",
-      "target_node_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-      "rationale": "Domain contains skill",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "senior role w12 partner classifies Databricks Lakehouse Fundamentals as a member capability for taxonomy traversal; membership is structural and does not independently prove a claim.",
-      "assertion_basis": "source_field_derivation",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_domain_skill_skill_sr_w12_databricks_lakehouse_fundamentals",
-        "contract:edge_types/capability_domain_contains_skill",
-        "endpoint:domain_senior_role_w12_partner",
-        "ledger:graph_nodes/skill_sr_w12_databricks_lakehouse_fundamentals",
-        "ledger:skill_rows/skill_sr_w12_databricks_lakehouse_fundamentals/domain_id"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_epoch_skill_skill_sr_w12_databricks_lakehouse_fundamentals",
-      "edge_type": "epoch_contains_skill",
-      "source_node_id": "epoch_partner_gtm_revenue_leadership",
-      "target_node_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-      "rationale": "Epoch contains skill",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "The Partner GTM & Revenue Leadership epoch classifies Databricks Lakehouse Fundamentals within its career phase according to the canonical skill-row epoch field; membership does not prove a claim.",
-      "assertion_basis": "source_field_derivation",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_epoch_skill_skill_sr_w12_databricks_lakehouse_fundamentals",
-        "contract:edge_types/epoch_contains_skill",
-        "ledger:graph_nodes/epoch_partner_gtm_revenue_leadership",
-        "ledger:graph_nodes/skill_sr_w12_databricks_lakehouse_fundamentals",
-        "ledger:skill_rows/skill_sr_w12_databricks_lakehouse_fundamentals/career_epoch"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "HELD_NON_ACTIVE_ENDPOINT",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_fact_skill_sr_w12_databricks_lakehouse_fundamentals_cert_databricks_lakehouse_001",
-      "edge_type": "skill_supported_by_fact",
-      "source_node_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-      "target_node_id": "cert_databricks_lakehouse_001",
-      "rationale": "Skill anchored to atomic proof fact",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Databricks Lakehouse Fundamentals may be supported by cert databricks lakehouse 001; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_fact_skill_sr_w12_databricks_lakehouse_fundamentals_cert_databricks_lakehouse_001",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:cert_databricks_lakehouse_001",
-        "evidence:cert_databricks_lakehouse_001",
-        "ledger:graph_nodes/skill_sr_w12_databricks_lakehouse_fundamentals",
-        "ledger:skill_rows/skill_sr_w12_databricks_lakehouse_fundamentals/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_external_eligible_skill_sr_w12_databricks_lakehouse_fundamentals",
-      "edge_type": "skill_external_claim_eligible",
-      "source_node_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-      "target_node_id": "policy_external_claim_policy",
-      "rationale": "Conditionally eligible when fact active",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Databricks Lakehouse Fundamentals is conditionally eligible under policy_external_claim_policy only when its current external-claim policy and linked active evidence both permit projection.",
-      "assertion_basis": "policy_predicate",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_external_eligible_skill_sr_w12_databricks_lakehouse_fundamentals",
-        "contract:edge_types/skill_external_claim_eligible",
-        "ledger:graph_nodes/policy_external_claim_policy",
-        "ledger:graph_nodes/skill_sr_w12_databricks_lakehouse_fundamentals",
-        "ledger:skill_rows/skill_sr_w12_databricks_lakehouse_fundamentals/external_claim_policy"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
-      "edge_id": "edge_skill_section_skill_sr_w12_databricks_lakehouse_fundamentals_competencies",
-      "edge_type": "skill_allowed_in_section",
-      "source_node_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-      "target_node_id": "section_competencies",
-      "rationale": "Allowed in competencies",
-      "projection_behavior": "graph_traversal",
-      "external_claim_policy": "skill_projection_not_proof",
-      "validation_status": "validated",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Databricks Lakehouse Fundamentals is allowlisted for the competencies section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
-      "assertion_basis": "source_field_derivation",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_section_skill_sr_w12_databricks_lakehouse_fundamentals_competencies",
-        "contract:edge_types/skill_allowed_in_section",
-        "endpoint:section_competencies",
-        "ledger:graph_nodes/skill_sr_w12_databricks_lakehouse_fundamentals",
-        "ledger:skill_rows/skill_sr_w12_databricks_lakehouse_fundamentals/allowed_sections"
       ],
       "edge_semantic_status": "HARDENED",
       "lifecycle_disposition": "ACTIVE_POLICY_GATED",
@@ -62633,34 +62485,6 @@
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
     },
     {
-      "edge_id": "edge_skill_supported_by_fact__skill_sr_w12_databricks_lakehouse_fundamentals__fact_engineering_platform_005",
-      "source_node_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-      "target_node_id": "fact_engineering_platform_005",
-      "edge_type": "skill_supported_by_fact",
-      "bridge_edge_family": "skill_fact",
-      "weight": 1.0,
-      "direction": "forward",
-      "validation_status": "validated",
-      "source_authority": "augmented_skills_graph",
-      "external_claim_policy": "atomic_fact_default_external_proof",
-      "projection_behavior": "rank_and_project_facts",
-      "rationale": "Verified engagement-shared fact fact_engineering_platform_005 grounds skill skill_sr_w12_databricks_lakehouse_fundamentals for AC2.4 metric closure.",
-      "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Databricks Lakehouse Fundamentals may be supported by engineering platform 005; external use is limited to the authorized content of that evidence record, not the skill label alone.",
-      "assertion_basis": "evidence_reference",
-      "assertion_basis_refs": [
-        "baseline:graph_edges/edge_skill_supported_by_fact__skill_sr_w12_databricks_lakehouse_fundamentals__fact_engineering_platform_005",
-        "contract:edge_types/skill_supported_by_fact",
-        "endpoint:fact_engineering_platform_005",
-        "evidence:fact_engineering_platform_005",
-        "ledger:graph_nodes/skill_sr_w12_databricks_lakehouse_fundamentals",
-        "ledger:skill_rows/skill_sr_w12_databricks_lakehouse_fundamentals/fact_id_links"
-      ],
-      "edge_semantic_status": "HARDENED",
-      "lifecycle_disposition": "ACTIVE_POLICY_GATED",
-      "hardening_wave": "C03_CLUSTER_EMBEDDING_W2"
-    },
-    {
       "edge_id": "edge_skill_supported_by_fact__skill_runtime_resilience_controls__fact_engineering_platform_005",
       "source_node_id": "skill_runtime_resilience_controls",
       "target_node_id": "fact_engineering_platform_005",
@@ -78507,12 +78331,10 @@
       "subskills": [
         "aws_partner_accreditation",
         "hyperscaler_alliance_co_sell",
-        "partner_co_sell_frameworks",
-        "databricks_accreditation"
+        "partner_co_sell_frameworks"
       ],
       "linked_fact_ids": [
         "bul_ibm_005",
-        "cert_databricks_lakehouse_001",
         "fact_partnerships_gtm_001",
         "fact_partnerships_gtm_003"
       ],
@@ -78522,8 +78344,7 @@
         "co-sell",
         "co-selling",
         "IBM–AWS alliance",
-        "partner-derived revenue",
-        "Databricks Lakehouse Fundamentals"
+        "partner-derived revenue"
       ],
       "forbidden_phrases_without_stronger_support": [
         "cloud marketplace",
@@ -78553,8 +78374,7 @@
       "archive_snippets": [
         "AWS Partner: Advanced Migration and Modernization Sales Training",
         "Structured multi-year hyperscaler alliances generating $15M in incremental revenue through co-sell motions",
-        "Forged co-selling frameworks with SIs and ISVs",
-        "Databricks Lakehouse Fundamentals Accreditation"
+        "Forged co-selling frameworks with SIs and ISVs"
       ],
       "evidence_sources": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
@@ -84575,73 +84395,6 @@
         "fact_engineering_platform_002": "primary"
       },
       "source_ledger_ref": "fact_engineering_platform_002",
-      "retrieval_eligible": true
-    },
-    {
-      "skill_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-      "fact_id_links": [
-        "cert_databricks_lakehouse_001",
-        "fact_engineering_platform_005"
-      ],
-      "pillar": "pillar_hyperscaler_marketplace_partner_gtm",
-      "subpillar": "databricks_lakehouse_fundamentals",
-      "career_stage": "cross_career",
-      "source_resume_files": [
-        "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
-      ],
-      "source_snippets": [
-        "Databricks Lakehouse Fundamentals Accreditation (2023); AWS/Databricks lakehouse architecture in platform engineering."
-      ],
-      "user_confirmed": false,
-      "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
-      "role_family_weights": {
-        "HYPERSCALER_MARKETPLACE_GTM": 1.0,
-        "ENGINEERING_PLATFORM": 1.0,
-        "PARTNERSHIPS_GTM": 1.0
-      },
-      "allowed_phrases": [
-        "Databricks Lakehouse Fundamentals",
-        "Databricks Lakehouse",
-        "AWS and Databricks"
-      ],
-      "forbidden_phrases": [],
-      "allowed_sections": [
-        "competencies"
-      ],
-      "visibility_rule": "role_family_match",
-      "evidence_risk": "low",
-      "activation_status": "ACTIVE_CONFIRMED",
-      "human_confirmation_required": false,
-      "external_claim_policy": "external_resume_claim_requires_active_fact_or_confirmed_snippet",
-      "projection_behavior": "rank_and_project_facts",
-      "career_epoch": "epoch_partner_gtm_revenue_leadership",
-      "domain_id": "domain_senior_role_w12_partner",
-      "domain": "Senior Role W12 Partner / Hyperscaler",
-      "capability": "Databricks Lakehouse Fundamentals",
-      "source_concepts": [],
-      "repo_evidence_files": [],
-      "node_type": "skill_row",
-      "ats_keywords": [
-        "Databricks Lakehouse Fundamentals"
-      ],
-      "achievement_framing_guidance": "Frame databricks_lakehouse_fundamentals with scope, mechanism, and outcome; metrics only from linked fact_id.",
-      "quantification_policy": "No invented numbers; require metric-bound fact_id or approved derivative.",
-      "narrative_synthesis_guidance": "Synthesize only from linked fact_id_links and approved bundles; skill_id is not proof.",
-      "claim_verification_policy": "External resume claims allowed only when external_claim_policy permits and fact_id backs metrics.",
-      "zero_hallucination_guardrail": "Do not claim databricks_lakehouse_fundamentals beyond repo evidence and linked facts; fail closed if proof missing.",
-      "career_track_id": "TRACK_DATA_TECH_CLOUD_ML",
-      "confidence_grade": "HIGH",
-      "confidence_grade_derived": "HIGH",
-      "graph_hop_path": [
-        "track_data_tech_cloud_ml",
-        "epoch_partner_gtm_revenue_leadership",
-        "skill_sr_w12_databricks_lakehouse_fundamentals",
-        "cert_databricks_lakehouse_001"
-      ],
-      "link_class_by_fact": {
-        "cert_databricks_lakehouse_001": "primary"
-      },
-      "source_ledger_ref": "cert_databricks_lakehouse_001",
       "retrieval_eligible": true
     },
     {
@@ -100571,34 +100324,6 @@
   ],
   "senior_role_w12_partner_matrix": [
     {
-      "skill": "databricks_lakehouse_fundamentals",
-      "skill_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-      "target_pillar": "pillar_hyperscaler_marketplace_partner_gtm",
-      "career_epoch": "epoch_partner_gtm_revenue_leadership",
-      "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "Databricks Lakehouse Fundamentals Accreditation (2023); AWS/Databricks lakehouse architecture in platform engineering.",
-      "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
-      "allowed_phrases": [
-        "Databricks Lakehouse Fundamentals",
-        "Databricks Lakehouse",
-        "AWS and Databricks"
-      ],
-      "role_relevance": [
-        "HYPERSCALER_MARKETPLACE_GTM",
-        "ENGINEERING_PLATFORM",
-        "PARTNERSHIPS_GTM"
-      ],
-      "where_to_use": [
-        "competencies"
-      ],
-      "risk_notes": "Accreditation + engineering fact; not Snowflake; not marketplace listing.",
-      "linked_fact_id": "cert_databricks_lakehouse_001",
-      "evidence_confidence": "HIGH",
-      "fact_id_links": [
-        "fact_engineering_platform_005"
-      ]
-    },
-    {
       "skill": "hyperscaler_alliance_co_sell",
       "skill_id": "skill_sr_w12_hyperscaler_alliance_co_sell",
       "target_pillar": "pillar_hyperscaler_marketplace_partner_gtm",
@@ -100711,13 +100436,6 @@
       "evidence_class": "ABSENT_EVIDENCE",
       "activation_decision": "DO_NOT_PROMOTE",
       "notes": "USER_CONFIRMED_PENDING_SOURCE; trading-desk feedback loops in archive are not partner-product scope."
-    },
-    {
-      "item_id": "skill_sr_w12_databricks_lakehouse_fundamentals",
-      "topic": "Databricks Lakehouse",
-      "evidence_class": "DIRECT_EVIDENCE",
-      "activation_decision": "ACTIVE_CONFIRMED",
-      "notes": "cert_databricks_lakehouse_001 + fact_engineering_platform_005; accreditation not marketplace."
     },
     {
       "item_id": "skill_sr_w12_hyperscaler_alliance_co_sell",

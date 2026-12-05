@@ -56,6 +56,19 @@ def validate_judge_rubrics_v3(
     if r_path.is_file() and e_path.is_file():
         try:
             reg = JudgeRubricRegistryV3.load(r_path)
+            stats["judge_rubrics_v3_sha256"] = reg.rubric_sha256
+            for prof in reg.list_profiles():
+                rendered = eng.render_v3_rubric_prompt(prof)
+                wc, cc = len(rendered.split()), len(rendered)
+                stats["profiles"][prof.profile_id] = {
+                    "cluster": prof.cluster,
+                    "check_count": len(prof.checks),
+                    "rendered_words": wc,
+                    "rendered_chars": cc,
+                    "pass_threshold": prof.pass_threshold,
+                }
+                if wc > eng.MAX_RENDERED_RUBRIC_WORDS or cc > eng.MAX_RENDERED_RUBRIC_CHARS:
+                    errors.append(f"Profile '{prof.profile_id}' exceeds 300w/1800c cap ({wc}w/{cc}c).")
             studio_prof = reg.get_profile("agent_trace_and_calibration:human_calibration_studio")
             ext_doc = json.loads(e_path.read_text(encoding="utf-8"))
             ext_checks = {str(c["id"]): c for c in (ext_doc.get("checks") or []) if isinstance(c, dict) and c.get("id")}

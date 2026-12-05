@@ -292,10 +292,43 @@ def check_resume_graph_engine_domain(repo_root: Path, *, inject_fault: bool = Fa
     if blocking_check.get("pass") is not False or blocking_check.get("decisive_failure") is not True:
         failures.append("blocking_x1d_mandate_differentiation_veto_failed")
 
+    # Pinned p_2d0751 executive summary altitude must-fail ratchet + high_stakes Judge v3 check (<0.05s)
+    p2d0751_bad = (
+        "Enterprise AI and cloud executive who moves regulated banking and insurance workloads from on-prem "
+        "constraints into cloud-native AWS delivery. "
+        "Engineered fail-closed validation meshes and OpenTelemetry lineage to enforce 100% deterministic gate "
+        "conformance across safety-critical agentic workflows. "
+        "Delivered 9 real-time Kinesis and S3 ingestion feeds to power underwriting analytics and pricing "
+        "decision support for insurer operations. "
+        "Established financial-services AI governance and model-risk controls through automated compliance "
+        "verification workflows."
+    )
+    p2d0751_gates = {
+        g["gate_id"]: g["pass"]
+        for g in evaluate_executive_summary_v2_x2(
+            resume_display_text=p2d0751_bad,
+            claim_ledger=good_ledger,
+            parsed_output={"resume_display_text": p2d0751_bad},
+            allowed_fact_ids={"f1"},
+            verified_numbers=frozenset({"9", "100%"}),
+            verified_corpus_lower="9 100% kinesis s3 opentelemetry validation meshes aws",
+            target_company="New York Life Insurance Company",
+            jd_text="VP Head of AI life insurer",
+            credential_elevation_ids=("cert_fsa_001", "edu_columbia_ms_001", "cert_aws_sa_pro_001"),
+        )
+    }
+    for req_fail in (
+        "x2_executive_summary_leadership_scope_present",
+        "x2_executive_summary_implementation_jargon_cap",
+        "x2_executive_summary_credential_elevation",
+    ):
+        if p2d0751_gates.get(req_fail) is not False:
+            failures.append(f"p_2d0751_altitude_gate_not_rejected:{req_fail}")
+
     return {
         "domain": "resume_graph_engine",
         "status": "PASS" if not failures else "FAIL",
-        "checks_run": 20,
+        "checks_run": 21,
         "failures": failures,
     }
 

@@ -44,13 +44,14 @@ POSITIVE_HUMAN_EXEC_SUMMARY = (
     "across regulated financial and utility operations. "
     "Productized governed multi-agent orchestration, deterministic policy gates, and GraphRAG retrieval into "
     "reusable enterprise platforms, generating $22M in IP-led revenue and expanding gross margins by 20%. "
-    "Scaled specialized AI platform engineering teams from 8 to 28 while compressing lab-to-production "
-    "delivery from six months to three weeks at 99.9% production uptime."
+    "Scaled specialized AI platform engineering teams from 8 to 28 with Fellow of the Society of Actuaries "
+    "(FSA) rigor, compressing delivery from six months to three weeks at 99.9% uptime."
 )
 
 VERIFIED_CORPUS = (
     "105 software engineers and data leaders $22m ip-led revenue 20% gross margin 8 to 28 "
-    "six months to three weeks 99.9% production uptime slalom unify consulting ibm aws databricks graphrag"
+    "six months to three weeks 99.9% production uptime fellow of the society of actuaries fsa "
+    "slalom unify consulting ibm aws databricks graphrag"
 )
 VERIFIED_NUMBERS = frozenset({"105", "$22m", "22m", "20%", "8", "28", "99.9%"})
 ALLOWED_IDS = {"reb_slalom_engineering_practice_leadership", "reb_unify_platform_commercialization_leadership", "reb_ibm_aws_modernization_architecture"}

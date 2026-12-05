@@ -11,7 +11,7 @@
   "header": {
     "name": "Amit Ayer",
     "phone": "+1-917-239-3830",
-    "email": "Siamese001@users.noreply.github.com",
+    "email": "amitayer1@gmail.com",
     "linkedin": "linkedin.com/in/amitayer1",
     "github": "https://github.com/Siamese001/",
     "location": "Boca Raton, FL"
@@ -502,12 +502,6 @@
         "evidence_confidence": 1.0
       },
       {
-        "fact_id": "cert_databricks_lakehouse_001",
-        "name": "Databricks Lakehouse Fundamentals Accreditation",
-        "year": "2023",
-        "evidence_confidence": 1.0
-      },
-      {
         "fact_id": "cert_aws_sa_pro_001",
         "name": "Certified Solutions Architect – Professional",
         "issuing_organization": "AWS",
@@ -659,16 +653,16 @@
       "dateless": true,
       "education_line": "M.S. in Biostatistics (with Distinction), Columbia University | B.A. in Biology (Cum Laude), Brown University",
       "executive_charter_line": "Fellow of the Society of Actuaries (FSA)",
-      "cloud_ai_credentials_line": "AWS Certified Solutions Architect Professional | AWS Certified Machine Learning Engineer Associate | Databricks Lakehouse"
+      "cloud_ai_credentials_line": "AWS Certified Solutions Architect Professional | AWS Certified Machine Learning Engineer Associate"
     }
   },
   "fact_metadata": {
-    "total_facts": 37,
+    "total_facts": 36,
     "employment_facts": 5,
     "bullet_facts": 18,
     "skill_facts": 8,
     "education_facts": 2,
-    "certification_facts": 4,
+    "certification_facts": 3,
     "verification_status": "pending_human_review",
     "last_verified": null,
     "next_scheduled_review": "2026-06-14"
