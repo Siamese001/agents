@@ -61,7 +61,6 @@ _CAPABILITY_SYNONYMS: dict[str, str] = {
     "platform leads": "Platform engineering leadership",
     "including senior engineers": "",
     "designed": "",
-    "databricks lakehouse fundamentals": "Databricks Lakehouse platform",
     "cataloging": "Data cataloging",
     "cohesive standards": "Enterprise architecture standards",
     "data lineage": "Enterprise data lineage",

@@ -50,6 +50,7 @@ def build_v2_prompt_messages(
     *, target_company: str, target_title: str, jd_text: str, briefing_text: str,
     allowed_fact_ids_ordered: Sequence[str], compact_verified_facts: Sequence[Mapping[str, Any]],
     prior_draft: str = "", rejection_feedback: str = "", diagnostic_focus: str = "",
+    credential_elevation_ids: Sequence[str] = (),
 ) -> list[dict[str, str]]:
     tpl = load_v2_prompt_template()
     citable_ids: list[str] = []
@@ -61,6 +62,7 @@ def build_v2_prompt_messages(
         citable_ids = [str(x) for x in allowed_fact_ids_ordered[:12] if str(x).strip()]
     user_body = str(tpl.get("user_template") or "").strip().format(
         target_company=target_company, target_title=target_title,
+        credential_elevation_ids_json=json.dumps([str(c) for c in (credential_elevation_ids or ()) if str(c).strip()], ensure_ascii=False),
         jd_excerpt=" ".join(str(jd_text or "").split())[:900],
         briefing_excerpt=" ".join(str(briefing_text or "").split())[:500] or "None provided.",
         allowed_fact_ids_json=json.dumps(citable_ids, ensure_ascii=False),
@@ -101,18 +103,10 @@ def parse_strict_json_without_mutation(raw_text: str) -> tuple[dict[str, Any] | 
 
 def _build_offline_mock_stub(compact_facts: Sequence[Mapping[str, Any]], allowed_fact_ids: set[str]) -> dict[str, Any]:
     ids = [str(f.get("fact_id") or "") for f in compact_facts if str(f.get("fact_id") or "") in allowed_fact_ids] or sorted(allowed_fact_ids)[:3] or ["exp_slalom_001"]
-    s1 = "Enterprise AI and platform engineering executive directing governed multi-agent systems and cloud delivery across regulated industries."
-    s2 = "Productized reusable agentic AI architectures, deterministic validation controls, and GraphRAG retrieval into enterprise production platforms."
-    s3 = "Scaled high-performing engineering teams while aligning C-suite stakeholders around measurable reliability, security, and commercial adoption."
-    return {
-        "resume_display_text": f"{s1} {s2} {s3}",
-        "claim_ledger": [
-            {"claim_text": s1, "source_fact_ids": [ids[0]]},
-            {"claim_text": s2, "source_fact_ids": [ids[min(1, len(ids) - 1)]]},
-            {"claim_text": s3, "source_fact_ids": [ids[-1]]},
-        ],
-        "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False, "companion_context_used_as_proof": False},
-    }
+    s1 = "Enterprise AI and platform engineering executive directing governed multi-agent systems across regulated industries."
+    s2 = "Directed 105 software engineers and data leaders across 33 enterprise charters while productizing reusable AI platforms."
+    s3 = "Combines Fellow of the Society of Actuaries (FSA) depth with executive governance to accelerate trusted production adoption."
+    return {"resume_display_text": f"{s1} {s2} {s3}", "claim_ledger": [{"claim_text": s1, "source_fact_ids": [ids[0]]}, {"claim_text": s2, "source_fact_ids": [ids[min(1, len(ids) - 1)]]}, {"claim_text": s3, "source_fact_ids": [ids[-1]]}], "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False, "companion_context_used_as_proof": False}}
 
 
 def generate_executive_summary_v2_turn(
@@ -121,11 +115,13 @@ def generate_executive_summary_v2_turn(
     allowed_fact_ids_ordered: Sequence[str], compact_verified_facts: Sequence[Mapping[str, Any]],
     prior_draft: str = "", rejection_feedback: str = "",
     diagnostic_focus: str = "", force_new_seed: bool = False, reasoning_effort: str = "",
+    credential_elevation_ids: Sequence[str] = (),
 ) -> GenerationTurnOutput:
     messages = build_v2_prompt_messages(
         target_company=target_company, target_title=target_title, jd_text=jd_text, briefing_text=briefing_text,
         allowed_fact_ids_ordered=allowed_fact_ids_ordered, compact_verified_facts=compact_verified_facts,
         prior_draft=prior_draft, rejection_feedback=rejection_feedback, diagnostic_focus=diagnostic_focus,
+        credential_elevation_ids=credential_elevation_ids,
     )
     compiled_prompt = json.dumps(messages, ensure_ascii=False, separators=(",", ":"))
     prompt_hash = sha16(compiled_prompt)

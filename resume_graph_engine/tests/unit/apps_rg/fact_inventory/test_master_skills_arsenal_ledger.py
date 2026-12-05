@@ -67,7 +67,7 @@ def _has_issue(issues: list[str], code: str) -> bool:
 def test_canonical_graph_issue_collector_accepts_reconciled_authority(ledger: dict) -> None:
     issues = collect_canonical_graph_issues(ledger)
     assert issues == []
-    assert ledger["graph_metadata"]["node_count"] == len(ledger["graph_nodes"]) == 366
+    assert ledger["graph_metadata"]["node_count"] == len(ledger["graph_nodes"]) == 365
     assert ledger["graph_metadata"]["edge_count"] == len(ledger["graph_edges"]) >= 2508
 
 
@@ -216,7 +216,7 @@ def test_derived_graph_endpoint_registry_is_closed(
         "section:experience": "resume_section_projection",
         "bul_insurtech_001": "bullet_fact",
         "policy_pending_source_internal_only": "policy_rule",
-        "cert_databricks_lakehouse_001": "certification_evidence",
+        "fact_certs_001": "atomic_proof_fact",
         "exp_insurtech_001": "experience_evidence",
         "atomic_fact_default_external_proof": "external_claim_policy",
         "cross_career": "career_epoch",
@@ -224,6 +224,7 @@ def test_derived_graph_endpoint_registry_is_closed(
     }
     for endpoint_id, endpoint_type in expected.items():
         assert classify_derived_graph_endpoint(endpoint_id, registry) == endpoint_type
+    assert classify_derived_graph_endpoint("cert_databricks_lakehouse_001", registry) is None
     assert classify_derived_graph_endpoint("concept_prefix_only_forgery", registry) is None
     assert classify_derived_graph_endpoint("repo_ffffff", registry) is None
     assert classify_derived_graph_endpoint("unregistered_endpoint", registry) is None

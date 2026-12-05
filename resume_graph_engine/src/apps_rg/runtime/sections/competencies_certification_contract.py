@@ -53,8 +53,6 @@ _CREDENTIAL_TERM_RE = re.compile(
 
 # Map normalized credential phrases to platform skill phrases (not credential names).
 _CREDENTIAL_TO_SKILL: tuple[tuple[str, str], ...] = (
-    ("databricks lakehouse fundamentals accreditation", "Databricks Lakehouse"),
-    ("databricks lakehouse fundamentals", "Databricks Lakehouse"),
     ("aws certified solutions architect professional", "AWS"),
     ("aws certified solutions architect", "AWS"),
     ("aws certified machine learning engineer", "AWS"),

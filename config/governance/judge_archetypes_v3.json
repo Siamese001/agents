@@ -1657,7 +1657,7 @@
           "failure_tag": "AI_FILLER_VOICE",
           "id": "natural_scannable_workday_prose",
           "pillar": "cold_reader_clarity",
-          "question": "Does it read as natural executive prose in short paragraphs without walls of text, AI clich\u00e9s, raw Markdown, or scheduling filler?",
+          "question": "Does it read as natural executive prose in short paragraphs without walls of text, AI clichés, raw Markdown, or scheduling filler?",
           "weight": 0.2
         },
         {
@@ -2243,11 +2243,11 @@
     "resume_sections:executive_summary": {
       "aliases": [],
       "archetype": "stakeholder_outreach_and_career",
-      "assurance_tier": "standard",
+      "assurance_tier": "high_stakes",
       "audience_context": "",
       "borderline_band": [
-        0.75,
-        0.85
+        0.8,
+        0.9
       ],
       "checks": [
         {
@@ -2257,7 +2257,7 @@
           "id": "verified_claim_entailment",
           "pillar": "factual_faithfulness",
           "question": "Is every metric, scope claim, and leadership credential entailed by verified source facts without exaggeration?",
-          "weight": 0.3
+          "weight": 0.25
         },
         {
           "critical": true,
@@ -2266,16 +2266,25 @@
           "id": "proof_boundary_integrity",
           "pillar": "factual_faithfulness",
           "question": "Does the summary keep candidate history distinct from target-company aspirations without conflating unrelated role episodes?",
+          "weight": 0.15
+        },
+        {
+          "critical": true,
+          "external_check_id": "scope_constraints_covered",
+          "failure_tag": "OMITTED_CONSTRAINT",
+          "id": "executive_altitude_and_scope",
+          "pillar": "completeness_and_relevance",
+          "question": "Does the summary present the candidate at the seniority of the target role through verified leadership scope and mandate ownership, rather than implementation-level engineering detail?",
           "weight": 0.2
         },
         {
-          "critical": false,
+          "critical": true,
           "external_check_id": "scope_constraints_covered",
           "failure_tag": "OMITTED_CONSTRAINT",
           "id": "mandate_fit_without_clutter",
           "pillar": "completeness_and_relevance",
           "question": "Does the summary foreground proof matching the target mandate without off-domain legacy clutter?",
-          "weight": 0.2
+          "weight": 0.15
         },
         {
           "critical": false,
@@ -2293,12 +2302,12 @@
           "id": "distinct_mechanism_to_outcome",
           "pillar": "actionability_and_proportion",
           "question": "Does each sentence advance a distinct executive mechanism and business outcome without repeating metrics?",
-          "weight": 0.15
+          "weight": 0.1
         }
       ],
       "cluster": "resume_sections",
       "cold_read_question": "After a six-second cold read, would a skeptical hiring committee immediately interview this executive for the target mandate?",
-      "pass_threshold": 0.8,
+      "pass_threshold": 0.85,
       "preflight_rules": {},
       "reasoning_effort": "high",
       "requires_competing_views": false,
@@ -2795,6 +2804,6 @@
     "argon"
   ],
   "rubric_id": "judge_archetypes_v3",
-  "rubric_sha256": "746b17fd16b6babc74b90113e9c48fb4a5e286b7d7abe7f5d06edf332572f9e2",
+  "rubric_sha256": "c96a31e6e2211bd26f475cbabc9480dc6c54021e942a643d46fedd5db5177b7a",
   "schema_version": "3.1.0"
 }

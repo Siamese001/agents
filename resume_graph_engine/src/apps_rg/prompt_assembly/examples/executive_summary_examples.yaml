@@ -39,13 +39,13 @@ examples:
     xml_wrapped: true
     before: null
     after: |
-      Engineering executive building governed AI platforms for regulated enterprise delivery.
-      Scaled an engineering organization from [A] to [B] specialists while generating $[X]M in productized platform revenue and lifting gross margins by [Y]%.
-      Replaced fragile manual controls with lineage-backed cloud execution that shortened production rollout cycles across banking and risk workflows.
-      Brings quantitative depth and board-level operating discipline to scale forward-deployed AI adoption across complex business lines.
+      Enterprise AI executive aligning governed multi-agent platforms and business adoption across regulated financial organizations.
+      Directed [A] engineers and data leaders across [B] enterprise AI charters, stewarding $[X]M+ in cumulative portfolio value with zero red escalations.
+      Productized reusable agentic AI platforms and model-risk controls that generated $[Y]M in revenue while lifting operating margins by [Z]%.
+      Brings Fellow of the Society of Actuaries (FSA) depth to connect executive AI strategy directly to policyholder trust and risk governance.
     claim_ledger_grounded: false
     annotation: >
-      STYLE VARIANT — 4-sentence spoken boardroom cadence (varied sentence lengths, zero AI bridge crutches). Metric placeholders [X]/[Y]/[A]/[B]
+      STYLE VARIANT — 4-slot executive-altitude spoken boardroom cadence (S1 identity, S2 verified leadership scope, S3 mandate proof, S4 natural credential differentiator; zero tool-level plumbing, zero AI bridge crutches). Metric placeholders [X]/[Y]/[Z]/[A]/[B]
       are intentionally domain-transposed; do NOT copy them — retrieve real values from C0 ALLOWED_SOURCE_FACT_IDS.
 
   - id: exec_summary_pos_integrated_cred_001
@@ -56,13 +56,13 @@ examples:
     xml_wrapped: true
     before: null
     after: |
-      Engineering executive who turns complex AI architectures into production platforms for regulated enterprises.
-      Delivered proof-backed revenue and margin expansion by productizing bespoke delivery into reusable cloud systems.
-      Quantitative actuarial rigor and model-risk governance cut regulatory reporting defects while keeping engineering teams moving fast.
-      Combines hands-on technical architecture with commercial accountability to embed enterprise AI across core operating units.
+      Applied AI and cloud platform executive turning enterprise AI strategy into governed production capabilities across regulated lines.
+      Scaled specialized AI platform organizations from [A] to [B] leaders while stewarding $[X]M in productized revenue and [Y]% margin expansion.
+      Established enterprise AI governance and regulatory audit controls that accelerated multi-business-unit rollout without compromising model risk discipline.
+      Combines actuarial fellowship rigor and quantitative risk training with hands-on platform leadership to scale trusted enterprise adoption.
     claim_ledger_grounded: false
     annotation: >
-      STYLE VARIANT — 4 sentences, credentials woven naturally into substantive outcomes (zero cert dumps, zero AI bridges).
+      STYLE VARIANT — 4-slot executive-altitude register with leadership scale and credentials woven naturally into substantive outcomes (zero cert dumps, zero tool plumbing, zero AI bridges).
 
   - id: exec_summary_pos_credibility_implied_001
     category: positive_variant
@@ -72,13 +72,13 @@ examples:
     xml_wrapped: true
     before: null
     after: |
-      Enterprise technology executive leading large engineering teams to ship governed AI platforms in regulated environments.
-      Generated proof-backed commercial growth and operating-margin expansion through reusable multi-agent cloud systems.
-      Quantitative risk training and disciplined data lineage strengthen production reliability without enumerating certification inventories.
-      Unites architectural depth with P&L execution to move high-stakes AI initiatives from prototype to sustained production impact.
+      Technology and AI executive uniting platform architecture with regulated risk discipline to deliver measurable business impact.
+      Led [A]-person engineering and data organizations across [B] enterprise charters to shift delivery from bespoke pilots to repeatable production platforms.
+      Delivered $[X]M in commercial platform value and shortened enterprise release cycles through accountable executive operating models.
+      Pairs quantitative risk depth with C-suite stakeholder alignment to scale trusted AI across high-stakes operating units.
     claim_ledger_grounded: false
     annotation: >
-      STYLE VARIANT — 4-sentence visual band, passes x2_exec_summary_no_credential_dump and spoken-cadence gates cleanly.
+      STYLE VARIANT — 4-sentence executive visual band, passes all executive-altitude, leadership-scope, and spoken-cadence gates cleanly.
 
   - id: exec_summary_pos_svp_it_strategy_001
     category: positive_variant
@@ -88,13 +88,13 @@ examples:
     xml_wrapped: true
     before: null
     after: |
-      Enterprise technology executive aligning governed AI platforms, regulatory lineage, and digital innovation across decentralized businesses.
-      Supply-chain platform modernization captured $[X]M in efficiency gains and expanded margins by [Y]% while scaling engineering from [A] to [B] specialists.
-      SOX and PCAOB lineage controls cut financial close defects by [Z]%, letting compliance accelerate rather than stall production launches.
-      Pairs actuarial stress-testing rigor with enterprise platform architecture to scale federated innovation programs with clear business accountability.
+      Enterprise AI and technology strategy executive guiding platform modernization, regulatory governance, and multi-unit adoption for regulated institutions.
+      Directed [A] engineers and data leaders across [B] charters, stewarding $[X]M+ in portfolio value while expanding gross margins by [Y]%.
+      Instituted enterprise model-risk and audit lineage controls that cut regulatory reporting defects by [Z]% and accelerated executive production launches.
+      Combines Fellow of the Society of Actuaries (FSA) credentials with enterprise platform leadership to deliver durable business accountability.
     claim_ledger_grounded: false
     annotation: >
-      STYLE VARIANT — 4-sentence SVP IT strategy spoken register (zero AI bridge crutches like 'Building on that' or 'Against that', varied sentence lengths, sharp hook + concrete proof + forward mandate fit). METRICS INTENTIONALLY TRANSPOSED — retrieve real values from C0 ALLOWED_SOURCE_FACT_IDS.
+      STYLE VARIANT — 4-slot SVP IT / Head of AI executive register (zero AI bridge crutches, zero tool-level plumbing, clear leadership scope + mandate outcome + credential differentiator). METRICS INTENTIONALLY TRANSPOSED — retrieve real values from C0 ALLOWED_SOURCE_FACT_IDS.
 
   - id: exec_summary_neg_thin_s6_recap_001
     category: negative
@@ -114,7 +114,7 @@ examples:
     xml_wrapped: true
     before: null
     after: |
-      Engineering executive building governed platforms for enterprise delivery. Leads lifecycle and commercial adoption across programs. Delivery outcomes remain grounded in selected executive facts. AWS Certified Machine Learning Engineer, AWS Certified Solutions Architect, Databricks Lakehouse Fundamentals, and Fellow of the Society of Actuaries credentials reinforce senior IT strategy leadership.
+      Engineering executive building governed platforms for enterprise delivery. Leads lifecycle and commercial adoption across programs. Delivery outcomes remain grounded in selected executive facts. AWS Certified Machine Learning Engineer, AWS Certified Solutions Architect, AWS Certified Cloud Practitioner, and Fellow of the Society of Actuaries credentials reinforce senior IT strategy leadership.
     annotation: >
       VIOLATION: credential/certification inventory block; belongs in certifications section.
 

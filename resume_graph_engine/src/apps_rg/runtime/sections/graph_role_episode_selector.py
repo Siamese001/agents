@@ -437,13 +437,16 @@ def _select_shared_roots_with_requirement_coverage(
     required_requirement_ids: tuple[str, ...],
     employer_weights: dict[str, float],
     max_items: int,
+    section_id: str = "",
+    credential_elevation_ids: tuple[str, ...] = (),
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Select shared-section root slots globally, not by employer quota.
 
     All rows are already graph-authorized.  The selector first rewards a root
     that covers an unmet JD requirement, then uses the existing job-fit score
-    and a deliberately small employer tie-break.  This keeps an employer from
-    reserving a slot for a weaker root while retaining useful career diversity.
+    and a deliberately small employer tie-break.  For executive_summary, it
+    caps the lowest-weight employer at <= 2 roots and reserves verified
+    leadership-scale and credential-elevation roots when authority-eligible.
     """
 
     required = set(required_requirement_ids)
@@ -462,9 +465,70 @@ def _select_shared_roots_with_requirement_coverage(
     for index, root in enumerate(ranked_by_fit, start=1):
         root["job_fit_rank"] = index
 
+    exec_reserved_ids: list[str] = []
+    if section_id == "executive_summary":
+        exec_reserved_ids.append("reb_slalom_engineering_practice_leadership")
+        if credential_elevation_ids:
+            exec_reserved_ids.append("reb_early_career_credentials_quantitative_pedigree")
+
+    lowest_weight_lanes: set[str] = set()
+    if section_id == "executive_summary" and employer_weights:
+        distinct_weights = sorted({float(v) for v in employer_weights.values()})
+        if len(distinct_weights) > 1:
+            min_w = distinct_weights[0]
+            lowest_weight_lanes = {
+                lane for lane, w in employer_weights.items() if float(w) <= min_w + 1e-9
+            }
+
+    selected_counts_by_lane: Counter[str] = Counter()
+
+    def _pick_root(root: dict[str, Any], *, gained: set[str], selection_score: float, job_fit_score: float, employer_tiebreak: float) -> None:
+        bundle_id = str(root["bundle"].get("role_episode_bundle_id") or "")
+        root["slot_selection_score"] = selection_score
+        root["slot_requirement_gain"] = sorted(gained)
+        root["slot_employer_tiebreak"] = round(employer_tiebreak, 6)
+        selected.append(root)
+        remaining.remove(root)
+        selected_counts_by_lane[root["employer_lane"]] += 1
+        covered.update(gained)
+        trace.append(
+            {
+                "slot_index": len(selected),
+                "role_episode_bundle_id": bundle_id,
+                "job_fit_rank": root["job_fit_rank"],
+                "job_fit_score": round(job_fit_score, 6),
+                "requirement_gain": sorted(gained),
+                "employer_tiebreak": round(employer_tiebreak, 6),
+                "slot_selection_score": selection_score,
+            }
+        )
+
+    for reserved_id in exec_reserved_ids:
+        if len(selected) >= max_items:
+            break
+        match = next(
+            (r for r in remaining if str(r["bundle"].get("role_episode_bundle_id") or "") == reserved_id),
+            None,
+        )
+        if match is not None:
+            req_ids = set(match.get("canonical_requirement_ids") or ())
+            gained = (req_ids & required) - covered
+            fit_sc = float(match.get("ranking_score") or 0.0)
+            emp_tb = float(employer_weights.get(match["employer_lane"], 0.0)) * _EMPLOYER_TIEBREAK_WEIGHT
+            sel_sc = round(fit_sc + (len(gained) * _REQUIREMENT_COVERAGE_BONUS) + emp_tb, 6)
+            _pick_root(match, gained=gained, selection_score=sel_sc, job_fit_score=fit_sc, employer_tiebreak=emp_tb)
+
     while remaining and len(selected) < max_items:
+        pool_candidates = [
+            r for r in remaining
+            if not (
+                lowest_weight_lanes
+                and r["employer_lane"] in lowest_weight_lanes
+                and selected_counts_by_lane[r["employer_lane"]] >= 2
+            )
+        ] or remaining
         scored: list[tuple[float, float, float, str, dict[str, Any], set[str]]] = []
-        for root in remaining:
+        for root in pool_candidates:
             requirement_ids = set(root.get("canonical_requirement_ids") or ())
             new_requirement_ids = (requirement_ids & required) - covered
             job_fit_score = float(root.get("ranking_score") or 0.0)
@@ -485,27 +549,11 @@ def _select_shared_roots_with_requirement_coverage(
                     new_requirement_ids,
                 )
             )
-        selection_score, job_fit_score, employer_tiebreak, bundle_id, root, gained = sorted(
+        selection_score, job_fit_score, employer_tiebreak, _bundle_id, root, gained = sorted(
             scored,
             key=lambda item: (-item[0], -item[1], -item[2], item[3]),
         )[0]
-        root["slot_selection_score"] = selection_score
-        root["slot_requirement_gain"] = sorted(gained)
-        root["slot_employer_tiebreak"] = round(employer_tiebreak, 6)
-        selected.append(root)
-        remaining.remove(root)
-        covered.update(gained)
-        trace.append(
-            {
-                "slot_index": len(selected),
-                "role_episode_bundle_id": bundle_id,
-                "job_fit_rank": root["job_fit_rank"],
-                "job_fit_score": round(job_fit_score, 6),
-                "requirement_gain": sorted(gained),
-                "employer_tiebreak": round(employer_tiebreak, 6),
-                "slot_selection_score": selection_score,
-            }
-        )
+        _pick_root(root, gained=gained, selection_score=selection_score, job_fit_score=job_fit_score, employer_tiebreak=employer_tiebreak)
 
     selected_ids = {
         str(root["bundle"].get("role_episode_bundle_id") or "") for root in selected
@@ -971,8 +1019,9 @@ def build_selected_graph_evidence_plan_for_section(
 
     positive_briefing = strip_negated_non_central_clauses(briefing_text)
     target_blob = f"{target_role}\n{jd_text}\n{positive_briefing}"
+    jd_role_blob = f"{target_role}\n{jd_text}".lower()
     has_explicit_cosell = any(
-        k in target_blob.lower()
+        k in jd_role_blob
         for k in ("co-sell", "cosell", "hyperscaler alliance", "partner gtm", "channel partner", "joint gtm", "joint go-to-market")
     )
     required_requirement_ids = tuple(
@@ -1021,7 +1070,7 @@ def build_selected_graph_evidence_plan_for_section(
             root["bundle"],
             target_role=target_role,
             jd_text=jd_text,
-            briefing_text=briefing_text,
+            briefing_text=positive_briefing,
             briefing_signal_packet=briefing_signal_packet,
         )
         bundle_id_str = str(root["bundle"].get("role_episode_bundle_id") or "")
@@ -1121,6 +1170,8 @@ def build_selected_graph_evidence_plan_for_section(
             required_requirement_ids=required_requirement_ids,
             employer_weights=employer_weights,
             max_items=max_items,
+            section_id=section_id,
+            credential_elevation_ids=tuple(mandate_route.credential_elevation_ids),
         )
     else:
         budgets = {}

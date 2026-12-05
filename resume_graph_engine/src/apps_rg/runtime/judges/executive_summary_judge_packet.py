@@ -91,6 +91,12 @@ def build_executive_summary_judge_packet(
     rubric_ref: str = JUDGE_RUBRIC_REF,
     section_rubric: str | None = None,
     proof_boundary: Mapping[str, Any] | None = None,
+    target_title: str = "",
+    target_role: str = "",
+    target_company: str = "",
+    jd_text: str = "",
+    briefing_text: str = "",
+    headline: str = "",
     **_extra: Any,
 ) -> dict[str, Any]:
     """Construct blind Executive Summary judge packet (strips deterministic gate priming from rendered prompt)."""
@@ -120,13 +126,36 @@ def build_executive_summary_judge_packet(
         "detail": parity_detail or "ok",
     }
     targeting = dict(targeting_context or {})
+    resolved_title = str(target_title or target_role or targeting.get("target_title") or targeting.get("target_role") or "").strip()
+    resolved_role = str(target_role or target_title or targeting.get("target_role") or targeting.get("target_title") or "").strip()
+    resolved_company = str(target_company or targeting.get("target_company") or "").strip()
+    resolved_jd = str(jd_text if jd_text != "" else (targeting.get("jd_text") or targeting.get("jd") or ""))
+    resolved_brief = str(briefing_text if briefing_text != "" else (targeting.get("briefing") or targeting.get("briefing_text") or ""))
+    resolved_headline = str(headline or targeting.get("headline") or "").strip()
+    if not resolved_headline and isinstance(_extra.get("proof_pool_metadata"), Mapping):
+        resolved_headline = str(_extra["proof_pool_metadata"].get("headline") or "").strip()
+    if resolved_role and not targeting.get("target_role"):
+        targeting["target_role"] = resolved_role
+    if resolved_title and not targeting.get("target_title"):
+        targeting["target_title"] = resolved_title
+    if resolved_company and not targeting.get("target_company"):
+        targeting["target_company"] = resolved_company
+    if resolved_jd and "jd_text" not in targeting:
+        targeting["jd_text"] = resolved_jd
+    if resolved_brief and "briefing" not in targeting:
+        targeting["briefing"] = resolved_brief
+    if resolved_headline:
+        targeting["headline"] = resolved_headline
+    if isinstance(_extra.get("graph_targeting_capsule"), Mapping) and "graph_targeting_capsule" not in targeting:
+        targeting["graph_targeting_capsule"] = dict(_extra["graph_targeting_capsule"])
+
     differentiators: dict[str, Any] = {}
     t_role = str(targeting.get("target_role") or targeting.get("target_title") or "").strip()
     t_jd = str(targeting.get("jd_text") or targeting.get("jd") or "").strip()
     if t_role or t_jd:
         from apps_rg.runtime.c0.mandate_routing_engine import resolve_mandate_route
 
-        _route = resolve_mandate_route(target_role=t_role, jd_text=t_jd)
+        _route = resolve_mandate_route(target_role=t_role, jd_text=t_jd, briefing_text=resolved_brief)
         differentiators = {
             "mandate_profile": _route.selector_profile,
             "canonical_projection_role": _route.canonical_projection_role,

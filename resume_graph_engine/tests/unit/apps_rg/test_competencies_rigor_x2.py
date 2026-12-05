@@ -124,7 +124,7 @@ def test_certifications_row_in_competencies_fails():
         {
             "category_label": "Certifications",
             "terms": [
-                _term("Databricks Lakehouse Fundamentals", "fact_certs_001"),
+                _term("AWS Certified Machine Learning Engineer", "fact_certs_001"),
                 _term("AWS Certified Solutions Architect", "fact_certs_001"),
                 _term("Fellow of the Society of Actuaries", "fact_certs_001"),
             ],

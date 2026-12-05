@@ -15,6 +15,7 @@ from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import (
 )
 from apps_rg.runtime.core_io import write_gateway as _wg
 from apps_rg.runtime.exit.executive_summary_x3 import aggregate_x3 as _aggregate_executive_summary_x3
+from apps_rg.runtime.judges.executive_summary_x1d import classify_judge_family_orthogonality
 from apps_rg.runtime.judges.executive_summary_x1d_dimension_verdicts import write_x1d_dimension_matrix_artifact
 from apps_rg.runtime.runtime_proof_layout import finalize_runtime_proof_run
 from apps_rg.runtime.section_l2_lane_integration import finalize_section_l2_after_output, prepare_section_l2_before_provider
@@ -98,14 +99,13 @@ def run_executive_summary_v2(
     }
     merge_transport_context(artifact_dir=str(artifact_dir.resolve()), run_id=run_id)
 
-    diagnostic_focus = str(getattr(args, "diagnostic_focus", "") or "").strip()
-    force_new_seed = bool(getattr(args, "force_new_seed", False))
-    reasoning_effort = str(getattr(args, "reasoning_effort", "") or "").strip().lower()
+    diagnostic_focus, force_new_seed, reasoning_effort = str(getattr(args, "diagnostic_focus", "") or "").strip(), bool(getattr(args, "force_new_seed", False)), str(getattr(args, "reasoning_effort", "") or "").strip().lower()
+    cred_ids = tuple(str(c) for c in (vctx.selected_fact_plan.get("credential_elevation_ids") or (vctx.selected_fact_plan.get("mandate_route") or {}).get("credential_elevation_ids") or ()) if str(c).strip())
     initial_messages = build_v2_prompt_messages(
         target_company=str(runtime_payload.get("target_company") or ""), target_title=str(runtime_payload.get("target_title") or ""),
         jd_text=str(runtime_payload.get("jd_text") or ""), briefing_text=str(runtime_payload.get("briefing") or ""),
         allowed_fact_ids_ordered=vctx.allowed_fact_ids_ordered, compact_verified_facts=vctx.compact_verified_facts,
-        diagnostic_focus=diagnostic_focus,
+        diagnostic_focus=diagnostic_focus, credential_elevation_ids=cred_ids,
     )
     initial_prompt_hash = sha16(json.dumps(initial_messages, ensure_ascii=False, separators=(",", ":")))
     gen_material = generation_material_context_from_bundle(require_material_targeting_bundle(runtime_payload))
@@ -172,7 +172,7 @@ def run_executive_summary_v2(
     parse_status, invalid_reason = classify_ledger_parse_state(turn.parsed_output, parse_error=turn.parse_error, raw_output=turn.raw_output)
     canon_doc = build_canonical_claim_ledger_v2_payload(normalize_exec_summary_claim_ledger(claim_ledger), parse_status=parse_status, invalid_reason=invalid_reason)
     _write_json(artifact_dir / "canonical_claim_ledger_v2.json", canon_doc)
-    _write_json(artifact_dir / "x1d_llm_judge_outputs.json", {"judges": x1d, "judge_count": len(x1d)})
+    _write_json(artifact_dir / "x1d_llm_judge_outputs.json", {"judges": x1d, "judge_count": len(x1d), "judge_family_orthogonality": classify_judge_family_orthogonality(x1d)})
     if x1d:
         write_x1d_dimension_matrix_artifact(artifact_dir / "x1d_dimension_matrix.json", x1d)
     output_hash, ledger_hash, allowed_hash = sha16(display_text), sha16(json.dumps(claim_ledger, sort_keys=True)), sha16(json.dumps(sorted(vctx.allowed_fact_ids)))
@@ -199,7 +199,7 @@ def run_executive_summary_v2(
         allowed_fact_ids=vctx.allowed_fact_ids, verified_numbers=vctx.verified_numbers,
         verified_corpus_lower=vctx.verified_corpus_lower, target_company=str(runtime_payload.get("target_company") or ""),
         jd_text=str(runtime_payload.get("jd_text") or ""), target_role=str(runtime_payload.get("target_title") or ""),
-        briefing_text=str(runtime_payload.get("briefing") or ""), x1d_judges=x1d,
+        briefing_text=str(runtime_payload.get("briefing") or ""), credential_elevation_ids=cred_ids, x1d_judges=x1d,
     )]
     write_section_x2_gate_outputs(artifact_dir, LANE_KEY, x2, runtime_payload=runtime_payload)
     x2_final = list(json.loads((artifact_dir / "x2_gate_outputs.json").read_text(encoding="utf-8")).get("gates") or x2)

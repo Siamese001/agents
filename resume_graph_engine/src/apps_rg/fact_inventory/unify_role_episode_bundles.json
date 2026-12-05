@@ -313,7 +313,6 @@
       ],
       "graph_skill_node_ids": [
         "skill_sr_cloud_data_platform_engineering",
-        "skill_sr_w12_databricks_lakehouse_fundamentals",
         "skill_dense_sparse_exact_retrieval_design",
         "skill_provider_and_egress_governance",
         "skill_runtime_resilience_controls"
@@ -1026,8 +1025,7 @@
       ],
       "linked_skill_ids": [
         "skill_sr_cloud_data_platform_engineering",
-        "skill_dense_sparse_exact_retrieval_design",
-        "skill_sr_w12_databricks_lakehouse_fundamentals"
+        "skill_dense_sparse_exact_retrieval_design"
       ]
     },
     "metric_unify_high_availability_distributed_service_patterns": {

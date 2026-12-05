@@ -265,6 +265,42 @@ def _mocked_output(provider_key: str, input_hash: str) -> JudgeOutput:
     return JudgeOutput(f"x1d_{provider_key}_exec_summary", p_name, provider_key, "MOCKED", "MOCKED", _policy_model_name(provider_key, "executive_summary"), False, False, None, input_hash=input_hash, output_hash="mocked-output", score=0.80, score_scale="0_to_1", normalized_score=0.80, threshold=DEFAULT_THRESHOLD, normalized_threshold=0.80, pass_=True, findings=["MOCKED plumbing judge."])
 
 
+def _infer_judge_vendor_family(row: Mapping[str, Any]) -> str:
+    for key in ("model_actual", "model_name", "model_requested"):
+        model_id = str(row.get(key) or "").strip()
+        if model_id:
+            caps = try_model_capabilities(model_id)
+            if caps and getattr(caps, "provider", None):
+                return str(caps.provider).strip().lower()
+    raw = " ".join(
+        str(row.get(k) or "")
+        for k in ("model_actual", "model_name", "model_requested", "provider_name")
+    ).lower()
+    if any(tok in raw for tok in ("claude", "anthropic")):
+        return "anthropic"
+    if any(tok in raw for tok in ("gemini", "google", "carbon", "hydrogen", "neon", "argon")):
+        return "google"
+    if any(tok in raw for tok in ("openai", "chatgpt", "sol")):
+        return "openai"
+    return "unknown"
+
+
+def classify_judge_family_orthogonality(judges: list[Mapping[str, Any]] | tuple[Mapping[str, Any], ...]) -> str:
+    """Reporting-only classification: 'orthogonal' (>=2 vendor families), 'degraded' (same family), or 'single_or_unknown'."""
+    active = [
+        j for j in (judges or ())
+        if isinstance(j, Mapping) and not bool(j.get("provider_blocked"))
+    ]
+    if len(active) < 2:
+        return "single_or_unknown"
+    families = {_infer_judge_vendor_family(j) for j in active} - {"unknown"}
+    if len(families) >= 2:
+        return "orthogonal"
+    if len(families) == 1:
+        return "degraded"
+    return "single_or_unknown"
+
+
 def run_llm_judges(*, resume_display_text: str, claim_ledger: list[dict[str, Any]], judge_keys: list[str], mode: str = "blocked_if_unavailable", artifact_base: Path | None = None, judge_packet: dict[str, Any] | None = None, judge_packet_ref: str | None = None, compiled_prompt: str | None = None, section_id: str = "executive_summary") -> list[JudgeOutput]:
     from apps_rg.runtime.judges.executive_summary_judge_packet import judge_contract_hash as _exec_contract, judge_packet_hash as _exec_h, render_judge_prompt_from_packet as _exec_r
     from apps_rg.runtime.judges.grade_only_judge_packet import judge_packet_hash as _gen_h, render_judge_prompt_from_packet as _gen_r

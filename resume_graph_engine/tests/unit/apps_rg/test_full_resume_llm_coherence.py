@@ -136,7 +136,7 @@ def test_duplicate_certifications_in_competencies_fails_deterministic_blocker(tm
                             "category_label": "Certifications",
                             "terms": [
                                 {"text": "AWS Certified Solutions Architect", "source_fact_id": "f1"},
-                                {"text": "Databricks Lakehouse Fundamentals", "source_fact_id": "f1"},
+                                {"text": "AWS Certified Machine Learning Engineer", "source_fact_id": "f1"},
                                 {"text": "Fellow of the Society of Actuaries", "source_fact_id": "f1"},
                             ],
                             "source_fact_ids": ["f1"],

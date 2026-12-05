@@ -1,9 +1,10 @@
-"""14 non-overlapping deterministic X2 invariants for executive_summary_v2 (<5ms, zero text mutation)."""
+"""18 non-overlapping deterministic X2 invariants for executive_summary_v2 (<5ms, zero text mutation)."""
 from __future__ import annotations
 
 import re
 from typing import Any, Mapping, Sequence
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import evaluate_executive_summary_altitude_x2_gates
 from apps_rg.runtime.validators import executive_summary_x2 as _shape
 MIN_SENTENCES, MAX_SENTENCES, MAX_WORDS = _shape.EXEC_SUMMARY_MIN_SENTENCES, _shape.EXEC_SUMMARY_MAX_SENTENCES, _shape.EXEC_SUMMARY_MAX_WORDS
 MIN_CHARS, MAX_CHARS, MAX_CHARS_PER_SENTENCE = _shape.EXEC_SUMMARY_MIN_CHARS, _shape.EXEC_SUMMARY_MAX_CHARS, _shape.EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE
@@ -14,6 +15,8 @@ EXEC_SUMMARY_V2_CORE_GATE_IDS: tuple[str, ...] = (
     "x2_v2_no_abstract_noun_soup", "x2_v2_no_inanimate_subject_openers", "x2_v2_cadence_and_opener_variety",
     "x2_v2_claim_ledger_parity", "x2_v2_zero_unverified_numbers", "x2_v2_zero_unverified_vendors_or_employers",
     "x2_v2_no_jd_phrase_copy", "x2_v2_no_undefined_mga_acronym",
+    "x2_executive_summary_leadership_scope_present", "x2_executive_summary_implementation_jargon_cap",
+    "x2_executive_summary_credential_elevation", "x2_executive_summary_template_copy_guard",
 )
 
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])")
@@ -104,7 +107,7 @@ def evaluate_executive_summary_v2_x2(
     *, resume_display_text: str, claim_ledger: Sequence[Mapping[str, Any]], parsed_output: Mapping[str, Any] | None,
     allowed_fact_ids: set[str], verified_numbers: frozenset[str], verified_corpus_lower: str,
     target_company: str, jd_text: str, target_role: str = "", briefing_text: str = "",
-    x1d_judges: Sequence[Mapping[str, Any]] | None = None,
+    credential_elevation_ids: Sequence[str] | None = None, x1d_judges: Sequence[Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     text = str(resume_display_text or "").strip()
     sentences = split_sentences(text)
@@ -152,7 +155,7 @@ def evaluate_executive_summary_v2_x2(
 
     unverified_nums = [
         raw.strip() for raw in _DISPLAY_NUMBER_RE.findall(text)
-        for norm in (re.sub(r"\s+", "", raw.strip().lower()).rstrip("+"),)
+        for norm in (re.sub(r"\s+", "", raw.strip().lower()).rstrip("+,."),)
         for bare in (norm.lstrip("$"),)
         if bare and bare not in _TRIVIAL_SMALL_INTS and norm not in verified_numbers and bare not in verified_numbers and bare not in verified_corpus_lower
     ]
@@ -188,7 +191,7 @@ def evaluate_executive_summary_v2_x2(
     mga_m, def_m = re.search(r"\bMGAs?\b", text), re.search(r"managing\s+general\s+agents?", text, re.I)
     mga_ok = not mga_m or bool(def_m and def_m.start() < mga_m.start())
     gates.append(_gate("x2_v2_no_undefined_mga_acronym", mga_ok, "ok" if mga_ok else "undefined_MGA", "Managing General Agents defined before MGA", "undefined_MGA_acronym" if not mga_ok else None))
-
+    gates.extend(evaluate_executive_summary_altitude_x2_gates(resume_display_text=text, first_sentence=sentences[0] if sentences else "", claim_ledger=claim_ledger, credential_elevation_ids=credential_elevation_ids))
     parse_ok = isinstance(parsed_output, Mapping) and bool(text)
     gates.append(_gate("x2_json_parse_valid", parse_ok, "valid" if parse_ok else "invalid", "valid JSON object"))
     if x1d_judges is not None:

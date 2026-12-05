@@ -553,10 +553,11 @@ _EXECUTIVE_COMMERCIAL_SIGNALS: tuple[str, ...] = (
 
 _NEGATED_NON_CENTRAL_CLAUSE_RE = re.compile(
     r"(?i)\b(?:"
-    r"(?:is|are|was|were)\s+not\s+(?:central|core|primary|applicable|relevant|part\s+of|a\s+b2b)"
+    r"(?:is|are|was|were)\s+not\s+(?:the\s+|a\s+|an\s+)?(?:central|core|primary|applicable|relevant|part\s+of|b2b)"
     r"|non[\s\-]?central"
     r"|not\s+a\s+b2b\s+software\s+vendor"
-    r"|rather\s+than\s+(?:a\s+)?(?:b2b|external|partner|co[\s\-]?sell|channel)"
+    r"|rather\s+than\s+(?:a\s+|an\s+|external\s+)?(?:b2b|external|partner|co[\s\-]?sell|channel|vendor)"
+    r"|ahead\s+of\s+(?:external|partner|co[\s\-]?sell|channel|commercial\s+alliances?)"
     r"|outside\s+(?:the\s+)?(?:core|primary)\s+(?:business\s+)?model"
     r")\b"
 )
