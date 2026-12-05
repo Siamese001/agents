@@ -733,7 +733,7 @@ def test_wave26_ibm_narrative_remit_framing_and_synthetic_phrase_guards() -> Non
     assert "analytics/BI governance" not in rewrite_text
     assert "partner solution advisory" not in rewrite_text
 
-    # Deterministic X2 jargon guard rejects the exact p_388180 synthetic sentence.
+    # Deterministic X2 jargon guard rejects both p_388180 synthetic filler and p_acb830 Partner remit echo.
     bad_sentence = (
         "Championed regulated banking and insurance client leadership at IBM, connecting ML decision "
         "support with AWS and cloud architecture to guide compliant enterprise decisions."
@@ -741,6 +741,16 @@ def test_wave26_ibm_narrative_remit_framing_and_synthetic_phrase_guards() -> Non
     bad_hits = [p for p in IBM_RESUME_JARGON_BANNED_PHRASES if p in bad_sentence.lower()]
     assert "client leadership" in bad_hits
     assert "guide compliant enterprise decisions" in bad_hits
+
+    bad_partner_remit = (
+        "Anchored IBM’s Lead Client Partner remit in AWS modernization and ML-informed decision "
+        "support for regulated financial institutions."
+    )
+    assert "partner remit" in [
+        p for p in IBM_RESUME_JARGON_BANNED_PHRASES if p in bad_partner_remit.lower()
+    ]
+    assert "frame the Lead Client Partner operating remit" not in u0_text
+    assert "frame the IBM Lead Client Partner operating remit" not in budget_block
 
     # Concrete Lead Client Partner operating remit sentence passes all core deterministic checks.
     good_sentence = (
