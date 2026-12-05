@@ -136,8 +136,8 @@ def test_wave1_mirrored_provider_profiles_and_scaled_timeout_resolvers(
     sd = cfg["runtime_limits"]["section_dispatch"]
     assert sd["lane_timeout_seconds"] == 600
     assert sd["run_timeout_seconds"] == 1500
-    assert sd["patch_run_timeout_seconds"] == 1500
-    assert sd["patch_lane_timeout_seconds"] == 720
+    assert sd["patch_run_timeout_seconds"] == 1800
+    assert sd["patch_lane_timeout_seconds"] == 900
 
     for env_key in (
         "APPS_RG_SECTION_LANE_TIMEOUT_SECONDS",
@@ -150,13 +150,13 @@ def test_wave1_mirrored_provider_profiles_and_scaled_timeout_resolvers(
         monkeypatch.delenv(env_key, raising=False)
 
     assert DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS == 1500.0
-    assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 720.0
-    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1500.0
+    assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 900.0
+    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1800.0
     assert resolve_section_lane_timeout_s() == 600.0
     assert resolve_section_run_timeout_s() == 1500.0
-    assert resolve_reserved_patch_budget_s() == 1500.0
-    assert resolve_patch_run_timeout_s() == 1500.0
-    assert resolve_patch_lane_timeout_s() == 720.0
+    assert resolve_reserved_patch_budget_s() == 1800.0
+    assert resolve_patch_run_timeout_s() == 1800.0
+    assert resolve_patch_lane_timeout_s() == 900.0
 
 
 def test_wave1_phase1_dispatcher_caps_ide_cli_parallelism_to_3_unless_pinned(
@@ -3046,10 +3046,10 @@ def test_wave14_semantic_display_labels_indexing_ban_and_720s_patch_timeout(
     ):
         monkeypatch.delenv(env_key, raising=False)
 
-    assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 720.0
-    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1500.0
-    assert resolve_patch_lane_timeout_s() == 720.0
-    assert resolve_patch_run_timeout_s() == 1500.0
+    assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 900.0
+    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1800.0
+    assert resolve_patch_lane_timeout_s() == 900.0
+    assert resolve_patch_run_timeout_s() == 1800.0
 
 
 def test_wave15_executive_competency_taxonomy_rebalance() -> None:
@@ -4396,8 +4396,8 @@ def test_wave20_patch_run_ide_cli_concurrency_cap_and_timeout_margin(
     sd = yaml.safe_load(app_cfg)["runtime_limits"]["section_dispatch"]
     assert sd["lane_timeout_seconds"] == 600
     assert sd["run_timeout_seconds"] == 1500
-    assert sd["patch_run_timeout_seconds"] == 1500
-    assert sd["patch_lane_timeout_seconds"] == 720
+    assert sd["patch_run_timeout_seconds"] == 1800
+    assert sd["patch_lane_timeout_seconds"] == 900
 
 
 def test_wave20_slalom_narrative_anti_boilerplate_and_domain_stop_ok() -> None:
