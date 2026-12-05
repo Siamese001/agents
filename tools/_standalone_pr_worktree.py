@@ -87,6 +87,21 @@ def verify_linear_ancestry(repo_root: Path, branch: str, target_branch: str = "m
         return True, "linear_ancestor"
     return False, f"Branch '{branch}' is behind '{target_branch}'; rebase required."
 
+def sync_worktree_preserving_local_changes(
+    root: Path, old_oid: str, new_oid: str, *, extra_env: dict[str, str] | None = None
+) -> tuple[bool, str]:
+    """Advance the primary checkout from `old_oid` to `new_oid` without discarding uncommitted local edits.
+
+    Uses a two-way `read-tree -m -u` so only paths changed between the two commits are rewritten.
+    Local modifications to untouched tracked files (e.g. live Studio ledgers) survive; a local edit that
+    collides with an incoming change makes git refuse, and the caller restores the ref.
+    """
+    proc = run_git_cmd(["read-tree", "-m", "-u", old_oid, new_oid], cwd=root, extra_env=extra_env)
+    if proc.returncode != 0:
+        return False, proc.stderr.strip() or proc.stdout.strip()
+    return True, "synced"
+
+
 def promote_branch_local_merge(
     repo_root: Path,
     branch: str,
@@ -128,9 +143,26 @@ def promote_branch_local_merge(
     upd = run_git_cmd(["update-ref", f"refs/heads/{target_branch}", new_main, old_main], cwd=root, extra_env=extra_env)
     if upd.returncode != 0:
         return {"ok": False, "reason": f"update-ref failed: {upd.stderr.strip()}"}
-    rst = run_git_cmd(["read-tree", "--reset", "-u", "HEAD"], cwd=root)
-    if rst.returncode != 0:
-        return {"ok": False, "reason": f"read-tree --reset -u HEAD failed: {rst.stderr.strip()}"}
+    ok_sync, sync_detail = sync_worktree_preserving_local_changes(root, old_main, new_main)
+    if not ok_sync:
+        rb_env = dict(extra_env)
+        if mint_envelope_fn is not None:
+            rb_env["GOVERNED_MERGE_AUTHORITY_ENVELOPE"] = json.dumps(
+                mint_envelope_fn(
+                    repo_root=root,
+                    ref_name=f"refs/heads/{target_branch}",
+                    old_oid=new_main,
+                    new_oid=old_main,
+                    op="rollback",
+                    mode=mode,
+                ),
+                separators=(",", ":"),
+            )
+        run_git_cmd(["update-ref", f"refs/heads/{target_branch}", old_main, new_main], cwd=root, extra_env=rb_env)
+        return {
+            "ok": False,
+            "reason": f"local changes conflict with merge; '{target_branch}' restored to {old_main[:10]}: {sync_detail}",
+        }
     return {"ok": True, "mode": mode, "op": "merge_noff", "old_main": old_main, "new_main": new_main, "tree_oid": tree_oid}
 
 def remove_clean_worktree_and_branch(repo_root: Path, branch: str, wt_path: Path | None = None) -> dict[str, Any]:

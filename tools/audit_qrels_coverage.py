@@ -126,6 +126,47 @@ def _scan_judged_candidates(evaluated_queries: Sequence[Mapping[str, Any]]) -> d
     }
 
 
+CORE_GOV_MCP = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
+DEFAULT_CROSS_PANEL_CEILING = 0.60
+
+
+def audit_cross_panel_repeats(
+    queue: Sequence[Mapping[str, Any]], *, ceiling: float = DEFAULT_CROSS_PANEL_CEILING
+) -> dict[str, Any]:
+    """Count near-copy passage pairs across different panels that involve at least one ungraded passage.
+
+    Pairs where both passages already carry a human grade are exempt (already paid for). A panel that
+    recorded `cross_panel_ceiling_relaxed_to` is judged at that bounded, reported ceiling instead.
+    """
+    if str(CORE_GOV_MCP) not in sys.path:
+        sys.path.insert(0, str(CORE_GOV_MCP))
+    from qrels_rigor_engine import content_jaccard, split_core_and_footer  # noqa: E402
+
+    rows: list[tuple[str, str, str, bool, float]] = []
+    for item in queue:
+        qid = str(item.get("qrel_id") or item.get("query_id") or "")
+        relaxed = float(item.get("cross_panel_ceiling_relaxed_to") or 0.0)
+        for c in item.get("candidates") or ():
+            core, _ = split_core_and_footer(str(c.get("core_statement") or ""))
+            graded = c.get("relevance_label") not in (None, "")
+            rows.append((qid, str(c.get("record_id") or ""), core, graded, relaxed))
+    violations: list[dict[str, Any]] = []
+    for i, (qa, ra, ca, ga, xa) in enumerate(rows):
+        for qb, rb, cb, gb, xb in rows[i + 1 :]:
+            if qa == qb or (ga and gb):
+                continue
+            eff = max(ceiling, xa, xb)
+            sim = content_jaccard(ca, cb)
+            if sim > eff + 1e-9:
+                violations.append({"a": f"{qa}:{ra}", "b": f"{qb}:{rb}", "jaccard": round(sim, 3), "ceiling": eff})
+    return {
+        "ceiling": ceiling,
+        "passages_checked": len(rows),
+        "cross_panel_near_duplicate_pairs": len(violations),
+        "sample_pairs": violations[:5],
+    }
+
+
 def audit_qrels_coverage(
     partitions_path: Path,
     ground_truth_path: Path,
@@ -140,6 +181,7 @@ def audit_qrels_coverage(
     min_holdout_passages: int = 20,
     ci95_lower_floor: float = 0.0,
     expected_grader_sha256: str | None = None,
+    queue_path: Path | None = None,
 ) -> dict[str, Any]:
     """Audit QRELS family leakage, 0-3 grade distribution, synthetic IDs, and SHA-256 Kappa receipt."""
     partitions_data = json.loads(partitions_path.read_text(encoding="utf-8"))
@@ -169,6 +211,11 @@ def audit_qrels_coverage(
     hold_ub = calculate_one_sided_upper_error_bound(hold_c, 0.95)
 
     failures: list[str] = []
+    cross_panel = None
+    if queue_path is not None and queue_path.is_file():
+        cross_panel = audit_cross_panel_repeats(json.loads(queue_path.read_text(encoding="utf-8")))
+        if cross_panel["cross_panel_near_duplicate_pairs"] > 0:
+            failures.append(f"cross_panel_near_duplicate_passages:{cross_panel['cross_panel_near_duplicate_pairs']}")
     if leakage["has_leakage"]:
         failures.append("topic_or_query_partition_leakage")
     if scan["has_synthetic_ids"]:
@@ -192,6 +239,7 @@ def audit_qrels_coverage(
         "failures": failures,
         "corpus_digest": str(gt_data.get("corpus_digest") or pool_data.get("corpus_digest") or ""),
         "family_leakage_audit": leakage,
+        "cross_panel_repeat_audit": cross_panel,
         "ground_truth_audit": {
             "total_queries": total_queries,
             "unanswerable_probes": scan["unanswerable_queries"],
@@ -224,6 +272,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--partitions", type=Path, default=REPO_ROOT / "data/qrels/qrels_partitions.v1.json")
     parser.add_argument("--ground-truth", type=Path, default=REPO_ROOT / "data/qrels/qrels_independent_ground_truth.v1.json")
     parser.add_argument("--pool", "--candidate-pool", dest="pool", type=Path, default=REPO_ROOT / "data/qrels/qrels_authentic_candidate_pool.v1.json")
+    parser.add_argument("--queue", type=Path, default=REPO_ROOT / "data/qrels/resume_hitl_qrels_queue.v1.json")
     parser.add_argument("--output", "--receipt", dest="receipt", type=Path, default=None)
     parser.add_argument("--min-queries", type=int, default=50)
     parser.add_argument("--min-candidates", type=int, default=1000)
@@ -245,6 +294,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         min_holdout_passages=60 if args.strict_200 else 20,
         ci95_lower_floor=0.70 if args.strict_200 else 0.0,
         expected_grader_sha256=expected_grader_sha,
+        queue_path=args.queue,
     )
     print(json.dumps(report, indent=2))
     return 0 if report["gate_status"] == "PASS" else 1
