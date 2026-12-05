@@ -332,3 +332,102 @@ def test_wave3_judge_v3_rubric_high_stakes_packet_context_and_orthogonality() ->
     ]
     assert classify_judge_family_orthogonality(same_family) == "degraded"
     assert classify_judge_family_orthogonality(cross_family) == "orthogonal"
+
+
+def test_wave24_exec_summary_attempt1_commercial_scale_and_900s_headroom(monkeypatch: Any) -> None:
+    from apps_rg.runtime.orchestration.patch_run import (
+        DEFAULT_PATCH_LANE_TIMEOUT_SECONDS,
+        DEFAULT_PATCH_RUN_TIMEOUT_SECONDS,
+        resolve_patch_lane_timeout_s,
+        resolve_patch_run_timeout_s,
+    )
+    from apps_rg.runtime.providers.wallclock_http_guard import WHOLE_RUN_DEADLINE_ENV
+    from apps_rg.runtime.sections.executive_summary_v2.evidence_firewall import (
+        verify_and_compact_fact_slice,
+    )
+
+    tpl = yaml.safe_load(TEMPLATE_PATH.read_text(encoding="utf-8"))
+    sys_prompt = str(tpl.get("system_prompt") or "")
+    assert "Enterprise AI executive leads..." in sys_prompt
+    assert "$25M+" in sys_prompt
+    assert "zero red escalations" in sys_prompt
+    assert "energy and utility" in sys_prompt
+    assert "6 outcome-led pods" in sys_prompt
+    assert "same-episode verified business or regulatory outcome" in sys_prompt
+    assert "35% fewer regulatory findings" in sys_prompt
+    assert "40% faster regulatory compliance submissions" in sys_prompt
+
+    # Evidence firewall preserves full commercial scale (>220 chars) and hydrates approved allowed_graph_evidence_ids metrics.
+    slalom_full_claim = (
+        "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters "
+        "(29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 "
+        "energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining "
+        "11 core workstreams with zero red escalations"
+    )
+    compact_rows, verified_nums, _ = verify_and_compact_fact_slice(
+        selected_fact_plan={
+            "facts": [
+                {
+                    "fact_id": "reb_slalom_engineering_practice_leadership",
+                    "employer": "Slalom",
+                    "claim_text": slalom_full_claim,
+                    "metric_outcome_ids": [],
+                    "allowed_graph_evidence_ids": ["reb_slalom_engineering_practice_leadership"],
+                },
+                {
+                    "fact_id": "reb_unify_regulated_enterprise_ai_governance",
+                    "employer": "Unify Consulting",
+                    "claim_text": "Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows",
+                    "metric_outcome_ids": [],
+                    "allowed_graph_evidence_ids": [
+                        "reb_unify_regulated_enterprise_ai_governance",
+                        "metric_unify_banking_regulatory_findings_reduction_35pct",
+                        "metric_unify_compliance_submission_acceleration_40pct",
+                    ],
+                },
+            ]
+        },
+        allowed_fact_ids={
+            "reb_slalom_engineering_practice_leadership",
+            "reb_unify_regulated_enterprise_ai_governance",
+        },
+        base_resume={"facts": {}},
+    )
+    by_fid = {row["fact_id"]: row for row in compact_rows}
+    assert "$25M+" in by_fid["reb_slalom_engineering_practice_leadership"]["claim"]
+    assert "zero red escalations" in by_fid["reb_slalom_engineering_practice_leadership"]["claim"]
+    unify_metrics_joined = " ".join(by_fid["reb_unify_regulated_enterprise_ai_governance"]["verified_metrics"])
+    assert "35%" in unify_metrics_joined
+    assert "40%" in unify_metrics_joined
+    assert "35%" in verified_nums
+    assert "40%" in verified_nums
+    assert "$25m" in verified_nums
+
+    # Both mirrored provider_profiles.yaml copies are byte-identical with 900s lane / 1800s run headroom.
+    root_cfg_path = REPO_ROOT / "config" / "provider_profiles.yaml"
+    app_cfg_path = RGE_ROOT / "src" / "apps_rg" / "config" / "provider_profiles.yaml"
+    assert root_cfg_path.read_bytes() == app_cfg_path.read_bytes()
+    sd = yaml.safe_load(app_cfg_path.read_text(encoding="utf-8"))["runtime_limits"]["section_dispatch"]
+    assert sd["patch_lane_timeout_seconds"] == 900
+    assert sd["patch_run_timeout_seconds"] == 1800
+
+    for env_key in (
+        "APPS_RG_PATCH_LANE_TIMEOUT_SECONDS",
+        "APPS_RG_PATCH_RUN_TIMEOUT_SECONDS",
+        "APPS_RG_SECTION_LANE_TIMEOUT_SECONDS",
+        "APPS_RG_SECTION_RUN_TIMEOUT_SECONDS",
+        WHOLE_RUN_DEADLINE_ENV,
+    ):
+        monkeypatch.delenv(env_key, raising=False)
+    assert DEFAULT_PATCH_LANE_TIMEOUT_SECONDS == 900.0
+    assert DEFAULT_PATCH_RUN_TIMEOUT_SECONDS == 1800.0
+    assert resolve_patch_lane_timeout_s() == 900.0
+    assert resolve_patch_run_timeout_s() == 1800.0
+
+    # IBM narrative prompt & PA guard against awkward 'Stewarded IBM client leadership' comma-stacked mashups.
+    ibm_tpl_text = (RGE_ROOT / "src/apps_rg/prompt_assembly/templates/ibm_position_narrative_v1.yaml").read_text(encoding="utf-8")
+    ibm_pa_text = (RGE_ROOT / "src/apps_rg/runtime/sections/ibm_narrative_pa.py").read_text(encoding="utf-8")
+    assert "Stewarded IBM client leadership" in ibm_tpl_text
+    assert "comma-stacked participial bullet mashups" in ibm_tpl_text
+    assert "Stewarded IBM client leadership" in ibm_pa_text
+    assert "comma-stacked participial bullet mashups" in ibm_pa_text

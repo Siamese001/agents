@@ -93,7 +93,9 @@ def verify_and_compact_fact_slice(
             raise RuntimeError(f"Truth firewall blocked unverified bundle/fact in executive_summary: {fid} ({support})")
         verified_metrics: list[str] = []
         verified_metric_ids: list[str] = []
-        for mid in [str(m).strip() for m in (fact.get("metric_outcome_ids") or fact.get("selected_metric_ids") or []) if str(m).strip()]:
+        explicit_mids = [str(m).strip() for m in (fact.get("metric_outcome_ids") or fact.get("selected_metric_ids") or []) if str(m).strip()]
+        auto_mids = [gid for gid in (str(g).strip() for g in (fact.get("allowed_graph_evidence_ids") or [])) if gid.startswith("metric_") and gid not in explicit_mids and (mn := metric_index.get(gid)) and mn.get("approved") is True and str(mn.get("support_level") or "").strip().lower() not in _BLOCKED_SUPPORT and (not (el := [str(s).strip() for s in (mn.get("section_eligibility") or []) if str(s).strip()]) or LANE_KEY in el)]
+        for mid in [*explicit_mids, *auto_mids]:
             mnode = metric_index.get(mid)
             if mnode is not None:
                 if mnode.get("approved") is not True or str(mnode.get("support_level") or "").strip().lower() in _BLOCKED_SUPPORT:
@@ -117,7 +119,7 @@ def verify_and_compact_fact_slice(
         claim_text = str(fact.get("claim_text") or "").strip()
         employer = str(fact.get("employer") or fact.get("source_employment") or "").strip()
         cite_ids = [cid for cid in ([fid] + [m for m in verified_metric_ids if m != fid]) if cid in allowed_fact_ids] or [fid]
-        compact_rows.append({"fact_id": fid, "citable_ids": cite_ids, "employer": employer, "claim": claim_text[:220], "verified_metrics": verified_metrics[:3]})
+        compact_rows.append({"fact_id": fid, "citable_ids": cite_ids, "employer": employer, "claim": claim_text[:400], "verified_metrics": verified_metrics[:3]})
         corpus_parts.extend([employer, claim_text, *verified_metrics])
     corpus_lower = " \n ".join(corpus_parts).lower()
     nums: set[str] = set()

@@ -43,7 +43,7 @@ north_star_semantic_contract: |
 
   North-star checks (self-enforce plus deterministic gates):
   - Exactly ONE crisp sentence ending with one period (preferred 22–36 words); IBM appears exactly once as employer anchor (case-insensitive "IBM").
-  - Polished executive SVP-engineering résumé tone; open directly with client and practice leadership grounded strictly in the finalized companion IBM bullets (synthesizing only themes and mechanisms present in those bullets, such as AWS/hybrid-cloud platforms, DevSecOps release resilience, or ML / NLP/ML decision support ONLY when present in finalized companion bullets — never injecting absent BI, NLP, or modernization tokens, and never sharing a companion bullet's opening verb) — NEVER write "Owned IBM's Partner remit", "Partner remit", or vague AI filler such as "durable operating outcomes"; not stacked KPI recap, not robotic "Operationalized ..., establishing ... that converted ..." AI filler.
+  - Polished executive SVP-engineering résumé tone; write one crisp, fluid executive sentence framing regulated banking and insurance practice leadership at IBM grounded strictly in the finalized companion IBM bullets (synthesizing only themes and mechanisms present in those bullets, such as AWS/hybrid-cloud platforms, DevSecOps release resilience, or ML / NLP/ML decision support ONLY when present in finalized companion bullets — never injecting absent BI, NLP, or modernization tokens, and never sharing a companion bullet's opening verb) — NEVER write "Stewarded IBM client leadership", "Owned IBM's Partner remit", "Partner remit", comma-stacked participial bullet mashups (", uniting ..., establishing ..."), or vague AI filler such as "durable operating outcomes"; not stacked KPI recap, not robotic "Operationalized ..., establishing ... that converted ..." AI filler.
   - Third person OR implied subject; no em dash; no inline [n] citations; no bullet characters.
 
 source_authority_hierarchy:
@@ -214,6 +214,7 @@ narrative_complement_guidance:
       client-facing instrumentation (as filler), so delivery stayed predictable"
     - "Echoing bullet sentence structure (Subject-Verb-Object stacked achievements)"
     - "Claiming 'Owned IBM's Partner remit', 'Partner remit', or 'Owned IBM's Partner role' (misread as owning IBM's corporate partner program rather than leading client accounts as Lead Client Partner)"
+    - "Awkward 'Stewarded IBM client leadership' openings or comma-stacked participial bullet mashups (', uniting ..., establishing ...') — write one crisp, fluid executive sentence framing regulated banking and insurance practice leadership at IBM without repeating bullet lists"
     - "Vague AI filler endings such as 'toward durable operating outcomes' or 'durable operating outcomes'"
     - >-
       Test/plumbing/mock language in normalized JSON payloads (never write phrases like mocked_runtime_slice,
@@ -236,6 +237,8 @@ narrative_complement_guidance:
       reason: "Career-bridge phrasing forbidden in display text; X2 fails clause decomposition"
     - bad: "Owned IBM's Partner remit across regulated banking and insurance accounts, guiding executive solution advisory toward durable operating outcomes."
       reason: "Inflates client-account leadership into owning IBM's corporate Partner remit and ends on vague AI filler ('durable operating outcomes')"
+    - bad: "Stewarded IBM client leadership across regulated banking and insurance, uniting ML analytics with AWS cloud architecture, establishing governed decision support for enterprise delivery."
+      reason: "Awkward 'Stewarded IBM client leadership' opening paired with comma-stacked participial bullet mashups instead of one crisp, fluid executive sentence"
     - good: "Drove governed AWS reference-architecture work for regulated financial-services clients at IBM, establishing cloud and data delivery discipline that made modernization programs more repeatable across enterprise operating environments."
       reason: "Capstone synthesis stays IBM-scoped; one executive thesis; no bullet-topic inventory or metric replay"
 
@@ -285,6 +288,8 @@ forbidden_terms_in_narrative:
     action: "REJECT — layer reference (unless job departure)"
   - term: "UWG"
     action: "REJECT — layer reference"
+  - term: "Stewarded IBM client leadership"
+    action: "REJECT — awkward synthetic opener and comma-stacked bullet mashup; write one crisp, fluid executive sentence framing regulated banking and insurance practice leadership at IBM"
   - term: "Owned IBM's Partner remit"
     action: "REJECT — misread as owning IBM's corporate partner program rather than leading client accounts"
   - term: "Partner remit"
