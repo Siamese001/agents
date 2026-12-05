@@ -9,7 +9,7 @@ from apps_rg.runtime.providers.wallclock_http_guard import (
     resolve_judge_total_budget_s,
 )
 
-MAX_COMPACT_CLAIM_CHARS = 260
+MAX_COMPACT_CLAIM_CHARS = 420
 
 
 def resolve_coherence_judge_effort(effort: str | None) -> str:
@@ -81,13 +81,23 @@ def compact_evidence_packet_for_prompt(evidence_packet: dict[str, Any]) -> dict[
             if b.get("skill_ids"):
                 b_entry["skill_ids"] = b.get("skill_ids")
             bindings_compact.append(b_entry)
-        compact_sections.append(
-            {
-                "section_id": sec.get("section_id"),
-                "selected_candidate_facts": facts_compact,
-                "graph_claim_bindings": bindings_compact,
-            }
-        )
+        compact_sec: dict[str, Any] = {
+            "section_id": sec.get("section_id"),
+            "selected_candidate_facts": facts_compact,
+            "graph_claim_bindings": bindings_compact,
+        }
+        if sec.get("verified_claim_metrics"):
+            compact_sec["verified_claim_metrics"] = sec["verified_claim_metrics"]
+        if sec.get("section_id") == "executive_summary" and sec.get("visible_claims"):
+            compact_sec["verified_claim_ledger"] = [
+                {
+                    "claim_text": str(vc.get("claim_text") or "").strip(),
+                    "source_fact_ids": list(vc.get("source_fact_ids") or []),
+                }
+                for vc in (sec.get("visible_claims") or [])
+                if isinstance(vc, dict) and str(vc.get("claim_text") or "").strip()
+            ]
+        compact_sections.append(compact_sec)
     return {
         "schema": evidence_packet.get("schema"),
         "authority_semantics": evidence_packet.get("authority_semantics") or [],

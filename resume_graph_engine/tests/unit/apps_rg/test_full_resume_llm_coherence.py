@@ -620,3 +620,85 @@ def test_emit_skipped_full_resume_llm_coherence_review_writes_fail_closed_stubs(
     assert gate.observed_value["skipped"] is True
     assert gate.observed_value["non_allow_lanes"] == ["headline", "ibm_narrative"]
 
+
+def test_wave27_full_resume_evidence_packet_hydrates_allowed_graph_metrics_and_prevents_catch22() -> None:
+    from apps_rg.runtime.assembly.coherence_prompt_compact import compact_evidence_packet_for_prompt
+    from apps_rg.runtime.assembly.full_resume_llm_coherence import _build_prompt
+
+    final = {
+        "final_resume_hash": "wave27hash",
+        "sections": [
+            {
+                "section_id": "executive_summary",
+                "section_kind": "generated_lane",
+                "l2_output_snapshot": {
+                    "claim_ledger": [
+                        {
+                            "claim_text": (
+                                "Established financial-services AI governance and model-risk controls that "
+                                "cut regulatory findings by 35% and accelerated compliance submissions by 40%."
+                            ),
+                            "source_fact_ids": [
+                                "reb_unify_regulated_enterprise_ai_governance",
+                                "metric_unify_banking_regulatory_findings_reduction_35pct",
+                                "metric_unify_compliance_submission_acceleration_40pct",
+                            ],
+                        }
+                    ],
+                    "selected_fact_plan": {
+                        "facts": [
+                            {
+                                "fact_id": "reb_unify_regulated_enterprise_ai_governance",
+                                "claim_text": "Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows",
+                                "metric_outcome_ids": [],
+                                "selected_metric_ids": [],
+                                "metric_values": [],
+                                "allowed_graph_evidence_ids": [
+                                    "reb_unify_regulated_enterprise_ai_governance",
+                                    "metric_unify_banking_regulatory_findings_reduction_35pct",
+                                    "metric_unify_compliance_submission_acceleration_40pct",
+                                ],
+                                "graph_skill_node_ids": ["skill_llm_judge_packet_design"],
+                            }
+                        ]
+                    },
+                    "graph_claim_bindings": [
+                        {
+                            "visible_claim_text": "Established financial-services AI governance and model-risk controls that cut regulatory findings by 35% and accelerated compliance submissions by 40%.",
+                            "fact_ids": ["fact_governance_002"],
+                            "skill_ids": ["skill_llm_judge_packet_design"],
+                            "binding_status": "PASS",
+                        }
+                    ],
+                },
+            }
+        ],
+    }
+
+    packet = build_full_resume_evidence_packet(final)
+    exec_sec = next(s for s in packet["sections"] if s["section_id"] == "executive_summary")
+    fact = exec_sec["selected_candidate_facts"][0]
+    assert "metric_unify_banking_regulatory_findings_reduction_35pct" in fact["metric_outcome_ids"]
+    assert "metric_unify_compliance_submission_acceleration_40pct" in fact["metric_outcome_ids"]
+    joined_vals = " ".join(fact["metric_values"])
+    assert "35%" in joined_vals
+    assert "40%" in joined_vals
+    assert len(exec_sec.get("verified_claim_metrics") or []) == 2
+
+    compact = compact_evidence_packet_for_prompt(packet)
+    compact_exec = next(s for s in compact["sections"] if s["section_id"] == "executive_summary")
+    assert len(compact_exec.get("verified_claim_metrics") or []) == 2
+    assert len(compact_exec.get("verified_claim_ledger") or []) == 1
+
+    prompt = _build_prompt(
+        full_resume_text="EXECUTIVE SUMMARY\nEstablished financial-services AI governance...",
+        target_company="New York Life Insurance Company",
+        target_role="VP, Head of Artificial Intelligence",
+        jd_context="Insurance AI leadership",
+        evidence_packet=packet,
+    )
+    assert "35%" in prompt
+    assert "40%" in prompt
+    assert "zero_cross_section_metric_echo" in prompt
+    assert "HALLUCINATED_FACT" in prompt
+

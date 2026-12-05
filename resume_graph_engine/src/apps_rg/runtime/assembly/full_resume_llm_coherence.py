@@ -87,14 +87,50 @@ def _mapping_rows(value: Any) -> list[dict[str, Any]]:
     return []
 
 
+_BLOCKED_METRIC_SUPPORT = frozenset(
+    {"quarantined_unverified_synthetic", "approved_by_graph_presence", "blocked"}
+)
+
+
+def _load_approved_metric_outcome_nodes() -> dict[str, dict[str, Any]]:
+    """Load approved role-episode metric_outcome_nodes for verified candidate proof hydration."""
+    apps_rg_root = Path(__file__).resolve().parents[2]
+    fact_dir = apps_rg_root / "fact_inventory"
+    if not fact_dir.is_dir():
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for p in sorted(fact_dir.glob("*_role_episode_bundles.json")):
+        try:
+            payload = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        nodes = payload.get("metric_outcome_nodes") or {}
+        items = (
+            nodes.items()
+            if isinstance(nodes, dict)
+            else [(m.get("metric_outcome_id"), m) for m in nodes if isinstance(m, dict)]
+        )
+        for mid, node in items:
+            if not mid or not isinstance(node, dict):
+                continue
+            if node.get("approved") is not True:
+                continue
+            if str(node.get("support_level") or "").strip().lower() in _BLOCKED_METRIC_SUPPORT:
+                continue
+            out[str(mid).strip()] = node
+    return out
+
+
 def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str, Any]:
     """Compact candidate-proof context for the whole-resume coherence panel.
 
     This projection intentionally excludes traversal, ranking, and candidate-pool
-    diagnostics. It carries only visible claims and their candidate fact/graph
-    bindings, so the judge can distinguish proof from JD targeting without being
-    asked to infer authority from repeated surface prose.
+    diagnostics. It carries visible claims, their candidate fact/graph bindings,
+    and approved graph metric_outcome_nodes so the judge can verify every metric
+    (including single-section Executive Summary metrics) against candidate proof
+    without requiring body-section repetition that would violate zero_cross_section_metric_echo.
     """
+    metric_index = _load_approved_metric_outcome_nodes()
     section_evidence: list[dict[str, Any]] = []
     for section in final_resume.get("sections") or []:
         if not isinstance(section, dict):
@@ -111,32 +147,67 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
                 for row in _mapping_rows(snapshot.get("claim_ledger"))
                 if str(row.get("claim_text") or row.get("claim") or "").strip()
             ]
+            cited_metric_ids_in_section: list[str] = []
+            for cl in claims:
+                for sfid in cl.get("source_fact_ids") or []:
+                    if sfid.startswith("metric_") and sfid not in cited_metric_ids_in_section:
+                        cited_metric_ids_in_section.append(sfid)
+
             plan = snapshot.get("selected_fact_plan")
             plan = plan if isinstance(plan, dict) else {}
-            facts = [
-                {
-                    "fact_id": str(row.get("fact_id") or row.get("candidate_fact_id") or "").strip(),
-                    "claim_text": str(row.get("claim_text") or "").strip(),
-                    "employer_lane": str(
-                        row.get("employer_lane") or row.get("source_employment") or ""
-                    ).strip(),
-                    "source_fact_ids": _strings(
-                        row.get("source_fact_ids") or row.get("linked_source_fact_ids")
-                    ),
-                    "graph_skill_node_ids": _strings(row.get("graph_skill_node_ids")),
-                    "metric_outcome_ids": _strings(
-                        row.get("metric_outcome_ids") or row.get("selected_metric_ids")
-                    ),
-                    "metric_values": _strings(row.get("metric_values")),
-                    "allocation_claim_unit_ids": _strings(
-                        row.get("allocation_claim_unit_ids")
-                    ),
-                    "verification_status": str(
-                        row.get("verification_status") or row.get("support_level") or ""
-                    ).strip(),
-                }
-                for row in _mapping_rows(plan.get("facts"))
-            ]
+            facts: list[dict[str, Any]] = []
+            for row in _mapping_rows(plan.get("facts")):
+                mids = _strings(
+                    row.get("metric_outcome_ids") or row.get("selected_metric_ids")
+                )
+                for gid in _strings(row.get("allowed_graph_evidence_ids")):
+                    if gid.startswith("metric_") and gid in metric_index and gid not in mids:
+                        mids.append(gid)
+                mvals = _strings(row.get("metric_values"))
+                for mid in mids:
+                    mnode = metric_index.get(mid)
+                    if mnode is None:
+                        continue
+                    mtext = str(mnode.get("metric") or mnode.get("claim_text") or "").strip()
+                    if mtext and mtext not in mvals:
+                        mvals.append(mtext)
+                facts.append(
+                    {
+                        "fact_id": str(row.get("fact_id") or row.get("candidate_fact_id") or "").strip(),
+                        "claim_text": str(row.get("claim_text") or "").strip(),
+                        "employer_lane": str(
+                            row.get("employer_lane") or row.get("source_employment") or ""
+                        ).strip(),
+                        "source_fact_ids": _strings(
+                            row.get("source_fact_ids") or row.get("linked_source_fact_ids")
+                        ),
+                        "graph_skill_node_ids": _strings(row.get("graph_skill_node_ids")),
+                        "metric_outcome_ids": mids,
+                        "metric_values": mvals,
+                        "allocation_claim_unit_ids": _strings(
+                            row.get("allocation_claim_unit_ids")
+                        ),
+                        "verification_status": str(
+                            row.get("verification_status") or row.get("support_level") or ""
+                        ).strip(),
+                    }
+                )
+            verified_claim_metrics: list[dict[str, str]] = []
+            for mid in cited_metric_ids_in_section:
+                mnode = metric_index.get(mid)
+                if mnode is None:
+                    continue
+                mtext = str(mnode.get("metric") or mnode.get("claim_text") or "").strip()
+                if mtext:
+                    verified_claim_metrics.append(
+                        {
+                            "metric_outcome_id": mid,
+                            "metric": mtext,
+                            "role_episode_bundle_id": str(
+                                mnode.get("role_episode_bundle_id") or ""
+                            ).strip(),
+                        }
+                    )
             bindings = [
                 {
                     "visible_claim_text": str(row.get("visible_claim_text") or "").strip(),
@@ -151,20 +222,21 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
             ]
             if not claims and not facts and not bindings:
                 continue
-            section_evidence.append(
-                {
-                    "section_id": sid,
-                    "allocation_plan_digest": str(
-                        snapshot.get("resume_graph_allocation_plan_digest")
-                        or plan.get("allocation_plan_digest")
-                        or ""
-                    ).strip(),
-                    "claim_binding_pass": snapshot.get("resume_graph_claim_binding_pass"),
-                    "visible_claims": claims,
-                    "selected_candidate_facts": facts,
-                    "graph_claim_bindings": bindings,
-                }
-            )
+            section_entry: dict[str, Any] = {
+                "section_id": sid,
+                "allocation_plan_digest": str(
+                    snapshot.get("resume_graph_allocation_plan_digest")
+                    or plan.get("allocation_plan_digest")
+                    or ""
+                ).strip(),
+                "claim_binding_pass": snapshot.get("resume_graph_claim_binding_pass"),
+                "visible_claims": claims,
+                "selected_candidate_facts": facts,
+                "graph_claim_bindings": bindings,
+            }
+            if verified_claim_metrics:
+                section_entry["verified_claim_metrics"] = verified_claim_metrics
+            section_evidence.append(section_entry)
         elif section.get("section_kind") == "locked_copy_inline" or "copied_text_exact" in section:
             copied_raw = section.get("copied_text_exact")
             if not copied_raw:
@@ -373,9 +445,10 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
     return {
         "schema": "apps_rg.full_resume_candidate_evidence_packet.v1",
         "authority_semantics": [
-            "This packet is candidate proof; TARGETING_CONTEXT is not proof.",
-            "Graph IDs and source-fact IDs are claim authority.",
-            "Whole-resume allocation may place a fact or metric in exactly one rendered section; surface-text repetition is not required for support.",
+            "This packet is authoritative verified candidate proof; TARGETING_CONTEXT is not proof.",
+            "For end_to_end_factual_consistency, verify every claim and numeric figure against BOTH the rendered body sections AND this CANDIDATE_EVIDENCE_PACKET (including selected_candidate_facts, metric_outcome_ids, metric_values, and verified_claim_metrics).",
+            "Graph IDs, source-fact IDs, and approved metric_outcome_nodes in CANDIDATE_EVIDENCE_PACKET are verified candidate claim authority.",
+            "Whole-resume allocation intentionally places a verified graph fact or metric in exactly one rendered section (for example, Executive Summary only) to satisfy zero_cross_section_metric_echo; surface-text repetition is not required for support, and NEVER flag a graph-verified Executive Summary metric as HALLUCINATED_FACT merely because it is not repeated in body experience bullets.",
         ],
         "sections": section_evidence,
         "overlap_engine_report": ov_report.to_dict(),
@@ -395,7 +468,11 @@ def _build_prompt(
     if evidence_packet:
         prompt_packet = _compact_evidence_packet_for_prompt(evidence_packet)
         evidence_block = (
-            "\nCANDIDATE_EVIDENCE_PACKET (candidate proof):\n"
+            "\nFACTUAL_CONSISTENCY_PROOF_RULE: For end_to_end_factual_consistency, verify all claims "
+            "and metrics against BOTH rendered body sections AND CANDIDATE_EVIDENCE_PACKET below; "
+            "never flag a graph-verified Executive Summary metric as HALLUCINATED_FACT merely because "
+            "it was intentionally not repeated in body bullets to satisfy zero_cross_section_metric_echo.\n"
+            "CANDIDATE_EVIDENCE_PACKET (candidate proof):\n"
             + json.dumps(
                 prompt_packet,
                 ensure_ascii=False,

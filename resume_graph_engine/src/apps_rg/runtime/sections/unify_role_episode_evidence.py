@@ -251,8 +251,13 @@ def external_eligible_unify_role_episode_bundles(section_id: str = "unify_bullet
             if b.get("activation_status") == "ACTIVE_CONFIRMED" and b.get("external_claim_policy") != "internal_only_not_external_claim"]
 
 
-def _mechanism_vocab_from_bundle(bundle: dict[str, Any]) -> list[str]:
+def _mechanism_vocab_from_bundle(
+    bundle: dict[str, Any],
+    *,
+    reserved_terms: set[str] | frozenset[str] = frozenset(),
+) -> list[str]:
     tokens: list[str] = []
+    reserved_low = {str(t).strip().lower() for t in (reserved_terms or ()) if str(t).strip()}
     for sig in (bundle.get("architecture_scope_signals") or []):
         s = str(sig).strip()
         if not s:
@@ -266,9 +271,19 @@ def _mechanism_vocab_from_bundle(bundle: dict[str, Any]) -> list[str]:
             "compliance checkpoints", "LLM document intelligence", "model-explainability", "solution roadmaps",
             "GSI partner enablement", "pre-sales solution architecture",
         ):
+            if kw.lower() in reserved_low:
+                continue
             if kw.lower() in s.lower() and kw not in tokens:
                 tokens.append(kw)
     return tokens[:8]
+
+
+def _scrub_reserved_terms_for_prompt(text: str, reserved_terms: set[str] | frozenset[str]) -> str:
+    cleaned = str(text or "")
+    for term in sorted(reserved_terms):
+        if term == "graphrag":
+            cleaned = re.sub(r"\bGraphRAG\b", "evidence-grounded retrieval", cleaned, flags=re.IGNORECASE)
+    return cleaned
 
 
 def build_unify_graph_traversal_sufficiency_receipt(
@@ -632,13 +647,19 @@ def format_unify_role_episode_evidence_pack(
         if slot_id in UNIFY_BULLET_SLOT_IDS and len(metric_ids) == 1:
             selected_metric_by_slot[slot_id] = metric_ids[0]
     active_slot_ids = tuple(s for s in UNIFY_BULLET_SLOT_IDS if s in slot_bundle_map) or UNIFY_BULLET_SLOT_IDS
+    reserved_terms = {
+        str(t).strip().lower()
+        for t in (runtime_payload.get("prior_lane_reserved_signature_terms") or ())
+        if str(t).strip()
+    }
+    reserved_terms.add("graphrag")
     for slot_id in active_slot_ids:
         bundle_id = slot_bundle_map.get(slot_id, "")
         bundle = get_bundle_by_id(bundle_id) if bundle_id else None
         if not bundle:
             slot_blocks.append(f"{slot_id} | ERROR: missing bundle {bundle_id}")
             continue
-        vocab = _mechanism_vocab_from_bundle(bundle)
+        vocab = _mechanism_vocab_from_bundle(bundle, reserved_terms=reserved_terms)
         selected_metric = selected_metric_by_slot.get(slot_id)
         bundle_metrics = _bundle_allowed_metric_outcome_ids(bundle)
         if selected_metric and selected_metric not in bundle_metrics:
@@ -684,18 +705,21 @@ def format_unify_role_episode_evidence_pack(
             "  executive_scope_signals:",
         ]
         for sig in bundle.get("executive_scope_signals") or []:
-            lines.append(f"    - {sig}")
+            lines.append(f"    - {_scrub_reserved_terms_for_prompt(str(sig), reserved_terms)}")
         lines.append("  architecture_scope_signals:")
         for sig in bundle.get("architecture_scope_signals") or []:
-            lines.append(f"    - {sig}")
-        lines.append(f"  operating_context: {bundle.get('operating_context')}")
+            lines.append(f"    - {_scrub_reserved_terms_for_prompt(str(sig), reserved_terms)}")
+        lines.append(f"  operating_context: {_scrub_reserved_terms_for_prompt(str(bundle.get('operating_context') or ''), reserved_terms)}")
         lines.append(f"  bullet_intent: {bundle.get('bullet_intent')}")
         skill_ids = list(bundle.get("graph_skill_node_ids") or [])
         if skill_ids:
             lines.append("  bound_skills (graph authority — vocabulary anchors only):")
             for sid in skill_ids:
                 sk = skill_index.get(sid) or {}
-                phrases = ", ".join(list(sk.get("allowed_phrases") or [])[:5])
+                phrases = ", ".join(
+                    _scrub_reserved_terms_for_prompt(str(p), reserved_terms)
+                    for p in list(sk.get("allowed_phrases") or [])[:5]
+                )
                 lines.append(f"    - {sid} | allowed_phrases: {phrases}")
         if vocab:
             lines.append("  proof_atoms (structured tokens only — no prose):")

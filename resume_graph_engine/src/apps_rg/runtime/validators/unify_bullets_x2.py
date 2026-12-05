@@ -567,6 +567,43 @@ def run_unify_bullets_x2_gates(
         {"max_pairwise_cosine": 0.34},
         None if ub_ov.passed else ub_ov.diagnostic_summary(section_id="unify_bullets"),
     )
+    reserved_sig_terms = sorted(
+        {
+            str(t).strip().lower()
+            for t in ((runtime_payload or {}).get("prior_lane_reserved_signature_terms") or ())
+            if str(t).strip()
+        }
+    )
+    if reserved_sig_terms:
+        import re as _re
+
+        from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon
+
+        _lex = RareTermLexicon.from_default_fact_inventory()
+        _reserved_set = set(reserved_sig_terms)
+        _sig_collisions: list[str] = []
+        for idx, b in enumerate(bullets or [], start=1):
+            if not isinstance(b, dict):
+                continue
+            bid = str(b.get("bullet_id") or f"B{idx}")
+            btxt = str(b.get("bullet_text") or "")
+            found = {t.lower() for t in _lex.extract_signature_terms(btxt)} & _reserved_set
+            for term in reserved_sig_terms:
+                if _re.search(rf"\b{_re.escape(term)}\b", btxt, _re.IGNORECASE):
+                    found.add(term)
+            for term in sorted(found):
+                _sig_collisions.append(f"{bid}:{term}")
+        add(
+            "x2_unify_no_prior_lane_signature_term_collision",
+            not _sig_collisions,
+            _sig_collisions or "none",
+            f"zero occurrences of prior-lane reserved signature terms {reserved_sig_terms}",
+            (
+                f"Unify bullets repeated prior-lane reserved signature term(s): {', '.join(_sig_collisions)}"
+                if _sig_collisions
+                else None
+            ),
+        )
     return gates
 
 

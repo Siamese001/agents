@@ -92,6 +92,19 @@ def _legacy_i0(
     count_word = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}.get(
         bullet_count, str(bullet_count)
     )
+    reserved_terms = sorted(
+        {
+            str(t).strip().lower()
+            for t in (runtime_payload.get("prior_lane_reserved_signature_terms") or ())
+            if str(t).strip()
+        }
+    )
+    reserved_clause = (
+        f" PRIOR-LANE RESERVED SIGNATURE TERMS (DO NOT EMIT ANY OF THESE TERMS IN UNIFY BULLETS): "
+        f"{', '.join(reserved_terms)}."
+        if reserved_terms
+        else ""
+    )
     return (
         "<!-- UNIFY_IBM_PROMPT_CORE_LAW_V3 — section I0; X2 gate IDs in PRODUCT_SHAPE only -->\n\n"
         "# Role\n"
@@ -162,8 +175,14 @@ def _legacy_i0(
         "Keep at most 2 participial '-ing' words per bullet (never stack 3+ '-ing' words such as "
         "'orchestrating ... cutting ... achieving ...' or repeated '-ing' modifiers like 'streaming ... bundling ... streaming'; "
         "use finite verbs, noun compounds, or 'that/which <verb>' and 'to <verb>' clauses instead). Dense mechanism "
-        "inventory is allowed in at most one bullet (no comma-stack of routing/orchestration/GraphRAG/gating/"
-        "traces across bullets). Do not use target-job title language (for example, 'SVP-level') in a bullet, "
+        "inventory is allowed in at most one bullet (no comma-stack of routing/orchestration/gating/"
+        "traces across bullets). CROSS-SECTION DIFFERENTIATION: Slalom owns bi-temporal knowledge-graph "
+        "and 'GraphRAG' retrieval; NEVER emit the term 'GraphRAG' in Unify bullets (even if a graph skill ID "
+        "contains that substring). For Unify's agentic platform control-plane slot, foreground deterministic "
+        "route policies, sandboxed tool execution, human override escalation paths, and replayable audit "
+        "proof bundles using a distinct opening verb (such as 'Built', 'Engineered', or 'Designed' rather "
+        "than 'Architected') to avoid duplicating Slalom's vocabulary."
+        f"{reserved_clause} Do not use target-job title language (for example, 'SVP-level') in a bullet, "
         "and do not copy target-JD phrases such as 'IT strategy innovation'; express the supported Unify "
         "achievement in its own words. BAN GENERIC COMMERCIAL AI FILLER: never write empty boilerplate such as "
         "'to accelerate commercial value realization', 'commercial value realization', or 'disciplined executive "

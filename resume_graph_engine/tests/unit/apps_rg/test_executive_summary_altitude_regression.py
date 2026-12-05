@@ -350,7 +350,7 @@ def test_wave24_exec_summary_attempt1_commercial_scale_and_900s_headroom(monkeyp
     sys_prompt = str(tpl.get("system_prompt") or "")
     assert "Enterprise AI executive leads..." in sys_prompt
     assert "$25M+" in sys_prompt
-    assert "zero red escalations" in sys_prompt
+    assert 'Do NOT include the phrase "zero red escalations"' in sys_prompt
     assert "energy and utility" in sys_prompt
     assert "6 outcome-led pods" in sys_prompt
     assert "same-episode verified business or regulatory outcome" in sys_prompt

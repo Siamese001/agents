@@ -38,6 +38,70 @@ from .lane_constants import (
 )
 
 
+def discover_prior_lane_reserved_signature_terms(
+    artifact_dir: Path,
+    *,
+    prior_lanes: tuple[str, ...] = ("slalom_bullets",),
+) -> list[str]:
+    """Extract signature terms already claimed by earlier banked bullet lanes in the same run."""
+    from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon
+
+    resolved = Path(artifact_dir).resolve()
+    ancestors = [resolved, *list(resolved.parents)[:6]]
+    prior_texts: list[str] = []
+    seen_paths: set[Path] = set()
+    for prior_lane in prior_lanes:
+        out_name = f"{prior_lane}_output.txt"
+        for anc in ancestors:
+            for cand in (
+                anc / "lanes" / prior_lane / out_name,
+                anc / prior_lane / out_name,
+            ):
+                if cand.is_file() and cand not in seen_paths:
+                    seen_paths.add(cand)
+                    try:
+                        txt = cand.read_text(encoding="utf-8").strip()
+                    except OSError:
+                        txt = ""
+                    if txt:
+                        prior_texts.append(txt)
+            ptr = anc / "sections" / prior_lane / "latest_successful_real_run.json"
+            if ptr.is_file() and ptr not in seen_paths:
+                seen_paths.add(ptr)
+                try:
+                    ptr_data = json.loads(ptr.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    ptr_data = {}
+                if isinstance(ptr_data, dict):
+                    raw_dir = str(
+                        ptr_data.get("artifact_dir")
+                        or ptr_data.get("run_dir")
+                        or ""
+                    ).strip()
+                    if raw_dir:
+                        p_dir = Path(raw_dir)
+                        if not p_dir.is_absolute():
+                            p_dir = (parent_attr("REPO_ROOT", REPO_ROOT) / p_dir).resolve()
+                        txt_file = p_dir / out_name
+                        if txt_file.is_file() and txt_file not in seen_paths:
+                            seen_paths.add(txt_file)
+                            try:
+                                txt = txt_file.read_text(encoding="utf-8").strip()
+                            except OSError:
+                                txt = ""
+                            if txt:
+                                prior_texts.append(txt)
+    if not prior_texts:
+        return []
+    lex = RareTermLexicon.from_default_fact_inventory()
+    reserved: set[str] = set()
+    for text in prior_texts:
+        for term in lex.extract_signature_terms(text):
+            if term:
+                reserved.add(str(term).strip().lower())
+    return sorted(reserved)
+
+
 def run_unify_ingress_stage(
     args: argparse.Namespace,
     *,
@@ -81,6 +145,9 @@ def run_unify_ingress_stage(
         _wg.ensure_dir(artifact_dir)
     else:
         artifact_dir = parent_attr("prepare_runtime_proof_run_dir", prepare_runtime_proof_run_dir)(parent_attr("REPO_ROOT", REPO_ROOT), LANE_KEY, args.provider, runtime_payload["run_id"])
+    reserved_terms = discover_prior_lane_reserved_signature_terms(artifact_dir)
+    if reserved_terms:
+        runtime_payload["prior_lane_reserved_signature_terms"] = reserved_terms
     return {
         "base": base,
         "base_path": base_path,
