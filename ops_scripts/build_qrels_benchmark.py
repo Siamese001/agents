@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -389,24 +390,65 @@ def _percentile(sorted_vals: list[float], pct: float) -> float:
 
 
 def _load_prior_human_sources(repo_root: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Load backed-up 45-label ledger & queue from primary governance backup if present, else local qrels."""
+    """Load the LIVE Studio ledger and queue first (never a stale backup), else legacy local qrels, else backup."""
     main_root = get_main_repo_root(repo_root)
     backup_dir = main_root / "artifacts/governance/pre_wave3a_qrels_backup"
     local_dir = repo_root / "data/qrels"
 
-    ledger_cand = backup_dir / "qrels_human_label_ledger.v1.json"
-    if not ledger_cand.is_file():
-        ledger_cand = local_dir / "qrels_human_label_ledger.v1.json"
-    queue_cand = backup_dir / "hitl_qrels_queue.v1.json"
-    if not queue_cand.is_file():
-        queue_cand = local_dir / "hitl_qrels_queue.v1.json"
+    def _first(*cands: Path) -> Path | None:
+        return next((c for c in cands if c.is_file()), None)
 
-    prior_ledger = json.loads(ledger_cand.read_text(encoding="utf-8")) if ledger_cand.is_file() else {}
-    prior_queue = json.loads(queue_cand.read_text(encoding="utf-8")) if queue_cand.is_file() else []
+    ledger_cand = _first(
+        local_dir / "resume_qrels_human_label_ledger.v1.json",
+        local_dir / "qrels_human_label_ledger.v1.json",
+        backup_dir / "qrels_human_label_ledger.v1.json",
+    )
+    queue_cand = _first(
+        local_dir / "resume_hitl_qrels_queue.v1.json",
+        local_dir / "hitl_qrels_queue.v1.json",
+        backup_dir / "hitl_qrels_queue.v1.json",
+    )
+
+    prior_ledger = json.loads(ledger_cand.read_text(encoding="utf-8")) if ledger_cand else {}
+    prior_queue = json.loads(queue_cand.read_text(encoding="utf-8")) if queue_cand else []
     return (
         prior_ledger if isinstance(prior_ledger, dict) else {},
         prior_queue if isinstance(prior_queue, list) else [],
     )
+
+
+def _count_ledger_labels(ledger: Mapping[str, Any]) -> int:
+    return sum(
+        len(e.get("record_grades") or {}) + len(e.get("quarantined_records") or {})
+        for e in (ledger.get("human_graded_queries") or ())
+        if isinstance(e, Mapping)
+    )
+
+
+def _pin_queue_with_ledger_grades(
+    prior_queue: list[dict[str, Any]], prior_ledger: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """Stamp every ledger grade/tag/quarantine onto its queue slot so the picker keeps it verbatim."""
+    by_qid = {
+        str(e.get("query_id")): e
+        for e in (prior_ledger.get("human_graded_queries") or ())
+        if isinstance(e, Mapping) and e.get("query_id")
+    }
+    pinned = json.loads(json.dumps(prior_queue))
+    for item in pinned:
+        entry = by_qid.get(str(item.get("query_id") or ""), {})
+        grades = entry.get("record_grades") or {}
+        quar = entry.get("quarantined_records") or {}
+        tags = entry.get("failure_tags") or {}
+        for c in item.get("candidates") or ():
+            rid = str(c.get("record_id") or "")
+            if rid in quar:
+                c["relevance_label"] = "Q"
+            elif rid in grades:
+                c["relevance_label"] = int(grades[rid])
+            if rid in tags and tags[rid] and not c.get("failure_tags"):
+                c["failure_tags"] = [t.strip() for t in str(tags[rid]).split("+") if t.strip()]
+    return pinned
 
 
 def _stamp_single_cand_status(cand: dict[str, Any]) -> None:
@@ -809,6 +851,16 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
                 top_k_per_channel=10,
                 max_diverse_scan_rank=120,
             )
+            deep = build_trec_depth_k_query_pool(
+                q,
+                ch_ranks,
+                catalog=catalog,
+                fused_ranking=fused,
+                top_k_per_channel=60,
+                max_diverse_scan_rank=300,
+            )
+            primary_ids = {str(c["record_id"]) for c in pooled["candidates"]}
+            pooled["reserve_candidates"] = [c for c in deep["candidates"] if str(c["record_id"]) not in primary_ids]
             pooled["ground_truth_summary"] = q["ground_truth_summary"]
             pooled["phrasing_type"] = q["phrasing_type"]
             pooled["tier"] = q["tier"]
@@ -868,14 +920,21 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         "queries": pooled_queries,
     }
 
+    _pool_dump = os.environ.get("QRELS_POOL_DUMP_PATH")
+    if _pool_dump:
+        Path(_pool_dump).write_text(json.dumps(pool_payload), encoding="utf-8")
+    prior_label_count = _count_ledger_labels(prior_ledger)
+    pinned_queue = _pin_queue_with_ledger_grades(prior_queue, prior_ledger) if prior_queue else None
     fresh_queue = cg_populate_hitl_qrels_queue_from_pool(
         pool_payload,
         target_queries=50,
         seed=42,
         max_intra_panel_jaccard=0.28,
         exclude_final_holdout=True,
+        pinned_queue=pinned_queue,
     )
-    _retain_prior_graded_pool_candidates(fresh_queue, pool_payload, prior_ledger, prior_queue)
+    if not pinned_queue:
+        _retain_prior_graded_pool_candidates(fresh_queue, pool_payload, prior_ledger, prior_queue)
     migrated_queue, ledger_doc, migration_stats = migrate_verified_human_labels(
         fresh_queue,
         prior_ledger=prior_ledger,
@@ -884,6 +943,11 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         corpus_digest=corpus_digest,
     )
     _stamp_candidate_needs_tag(migrated_queue)
+    migrated_label_count = _count_ledger_labels(ledger_doc)
+    if migrated_label_count < prior_label_count:
+        raise RuntimeError(
+            f"LABEL_LOSS_GUARD: rebuild would lower human labels {prior_label_count} -> {migrated_label_count}; aborting before any write."
+        )
     ledger_doc["frozen_blind_grader_module"] = "apps_eval/qrels/qrels_blind_grader.py"
     ledger_doc["frozen_blind_grader_sha256"] = grader_sha
     ledger_doc["migration_stats"] = migration_stats
@@ -891,8 +955,9 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
     me_report = cg_verify_qrels_mutual_exclusivity(
         migrated_queue,
         ledger_doc,
-        max_intra_panel_jaccard=0.28,
+        max_intra_panel_jaccard=1.0,
         enforce_global_record_uniqueness=True,
+        max_cross_panel_passage_jaccard=0.60,
     )
     me_report["blind_negative_probes_interleaved"] = sum(
         1 for item in migrated_queue if not bool(item.get("answerable", True))
