@@ -1254,6 +1254,11 @@ _NON_PARTNER_EXECUTIVE_DISPLAY_LABELS: Final[dict[str, str]] = {
 }
 _PARTNER_TARGET_PROFILES: frozenset[str] = frozenset({"ai_partnerships_gtm"})
 _FORBIDDEN_COMPETENCY_INTERNAL_JARGON_PHRASES: Final[tuple[str, ...]] = (
+    "direct durable writes",
+    "bounded execution without direct durable writes",
+    "bounded l2 execution",
+    "without direct durable writes",
+    "from tools or exit",
     "llm judge rubric",
     "relationship grounding for knowledge synthesis",
     "blueprint accelerators",
@@ -1266,6 +1271,21 @@ _FORBIDDEN_COMPETENCY_INTERNAL_JARGON_PHRASES: Final[tuple[str, ...]] = (
     "production mlops",
     "mlops lifecycle",
     "p&l impact",
+)
+_ENGINEERING_LEADERSHIP_MISROUTED_CLOUD_TOKENS: Final[tuple[str, ...]] = (
+    "public-versus-private cloud",
+    "public-vs-private cloud",
+    "public vs private cloud",
+    "cloud strategy",
+    "reb_insurtech_public_vs_private_cloud_strategy",
+    "skill_private_cloud_complexity_objection_handling",
+)
+_ENGINEERING_LEADERSHIP_MISROUTED_SECURITY_TOKENS: Final[tuple[str, ...]] = (
+    "insurer security",
+    "standards readiness",
+    "cloud adoption standards",
+    "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
+    "skill_insurance_regulator_cloud_adoption_engagement",
 )
 _NON_PARTNER_LEAKED_PHRASES: Final[tuple[str, ...]] = (
     "joint partner",
@@ -1736,6 +1756,11 @@ def polish_executive_competency_categories(
 
     return categories
 _BUNDLE_REPLENISH_TERMS: dict[str, tuple[str, ...]] = {
+    "ccb_agentic_platforms": (
+        "Multi-agent orchestration with managed checkpoints",
+        "Sandboxed agent tool execution controls",
+        "Governed agentic execution platform boundaries",
+    ),
     "ccb_retrieval_context_engineering": (
         "Predictive ML and credit risk adjudication",
         "Enterprise knowledge graph and AI grounding",
@@ -1804,6 +1829,29 @@ def is_enterprise_risk_bcbs_term(
         ]
     ).lower()
     return any(tok in blob for tok in _ENTERPRISE_RISK_BCBS_TOKENS)
+
+
+def is_engineering_leadership_misrouted_cloud_security_term(
+    term: dict[str, Any],
+    assignment: dict[str, Any] | None = None,
+) -> tuple[bool, str]:
+    """Return (True, preferred_bundle_id) when a term is cloud-infrastructure strategy or insurer security/standards readiness."""
+    assign = assignment or {}
+    blob = " ".join(
+        [
+            str(term.get("text") or term.get("term") or ""),
+            str(term.get("source_fact_id") or ""),
+            *(str(f) for f in (term.get("source_fact_ids") or [])),
+            *(str(s) for s in (term.get("source_skill_ids") or term.get("graph_skill_node_ids") or [])),
+            str(assign.get("skill_id") or ""),
+            str(assign.get("root_id") or ""),
+        ]
+    ).lower()
+    if any(tok in blob for tok in _ENGINEERING_LEADERSHIP_MISROUTED_CLOUD_TOKENS):
+        return True, "ccb_distributed_systems_engineering"
+    if any(tok in blob for tok in _ENGINEERING_LEADERSHIP_MISROUTED_SECURITY_TOKENS):
+        return True, "ccb_runtime_governance"
+    return False, ""
 
 
 def align_competency_category_display_labels(
@@ -1913,7 +1961,15 @@ def preserve_allocated_competency_terms_in_merged(
         return is_actuarial_quant_risk_term(term, assignment_by_unit.get(uid) or {})
 
     def _pick_replenish_fact_ids(bundle_id: str, cat: dict[str, Any]) -> list[str]:
-        if bundle_id == "ccb_llmops_reliability":
+        if bundle_id == "ccb_agentic_platforms":
+            preferred = [
+                "fact_engineering_platform_001",
+                "reb_unify_agentic_platform_architecture",
+                "reb_unify_regulated_enterprise_ai_governance",
+                "fact_governance_005",
+                "skill_hitl_escalation_architecture",
+            ]
+        elif bundle_id == "ccb_llmops_reliability":
             preferred = [
                 "fact_engineering_platform_003",
                 "fact_engineering_platform_004",
@@ -2118,6 +2174,19 @@ def preserve_allocated_competency_terms_in_merged(
             elif bid == "ccb_engineering_leadership" and has_runtime_gov_cat and is_enterprise_risk_bcbs_term(term, assignment_by_unit.get(uid) or {}):
                 should_move = True
                 preferred_dst = "ccb_runtime_governance"
+            elif bid == "ccb_engineering_leadership":
+                is_misrouted_cs, cs_dst = is_engineering_leadership_misrouted_cloud_security_term(
+                    term, assignment_by_unit.get(uid) or {}
+                )
+                if is_misrouted_cs:
+                    if uid:
+                        should_move = True
+                        preferred_dst = cs_dst
+                    else:
+                        # Strip unallocated cloud-strategy / insurer-security-readiness terms from
+                        # ccb_engineering_leadership and replenish with executive leadership terms.
+                        moved_terms.append(copy.deepcopy(term))
+                        continue
             if should_move:
                 moved_terms.append(copy.deepcopy(term))
                 if uid:
@@ -2257,6 +2326,9 @@ def preserve_allocated_competency_terms_in_merged(
     def _pick_target_category(src_bundle: str, term: dict[str, Any], uid: str) -> dict[str, Any]:
         forbids_partner = _term_forbids_partner_bundle(term, uid)
         is_actuarial_quant = _term_is_actuarial_quant_domain(term, uid)
+        forbids_eng_lead, _ = is_engineering_leadership_misrouted_cloud_security_term(
+            term, assignment_by_unit.get(uid) or {}
+        )
         eligible_categories = [
             cat
             for cat in categories
@@ -2270,12 +2342,18 @@ def preserve_allocated_competency_terms_in_merged(
                 and str(cat.get("competency_bundle_id") or "").strip()
                 in _ACTUARIAL_QUANT_FORBIDDEN_BUNDLES
             )
+            and not (
+                forbids_eng_lead
+                and str(cat.get("competency_bundle_id") or "").strip()
+                == "ccb_engineering_leadership"
+            )
         ] or categories
 
         if (
             src_bundle
             and not (forbids_partner and src_bundle == "ccb_partner_applied_ai_architecture")
             and not (is_actuarial_quant and src_bundle in _ACTUARIAL_QUANT_FORBIDDEN_BUNDLES)
+            and not (forbids_eng_lead and src_bundle == "ccb_engineering_leadership")
         ):
             for cat in eligible_categories:
                 if str(cat.get("competency_bundle_id") or "").strip() == src_bundle:
@@ -2757,6 +2835,7 @@ __all__ = [
     "high_signal_competencies_selection_score",
     "is_actuarial_quant_risk_term",
     "is_competencies_pool_generation",
+    "is_engineering_leadership_misrouted_cloud_security_term",
     "is_enterprise_risk_bcbs_term",
     "is_forbidden_partner_root_id",
     "max_competencies_regen_rounds",

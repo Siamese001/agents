@@ -111,6 +111,39 @@ _FORBIDDEN_SYNTHETIC_VENDOR_TOKENS = (
     "kafka",
 )
 
+# Opaque internal runtime/pipeline shorthand that must never leak into executive-facing competencies.
+_OPAQUE_INTERNAL_SHORTHAND_PHRASES = (
+    "direct durable writes",
+    "bounded execution without direct durable writes",
+    "bounded l2 execution",
+    "without direct durable writes",
+    "from tools or exit",
+    "runtime control gates",
+    "llm judge rubric",
+    "relationship grounding for knowledge synthesis",
+    "exit enforcement",
+    "bounded execution spine",
+    "runtime spine",
+)
+
+# Cloud-infrastructure strategy & insurer security/standards readiness belong in
+# ccb_distributed_systems_engineering or ccb_runtime_governance, never ccb_engineering_leadership.
+_ENGINEERING_LEADERSHIP_FORBIDDEN_CLOUD_SECURITY_PHRASES = (
+    "public-versus-private cloud",
+    "public-vs-private cloud",
+    "public vs private cloud",
+    "cloud strategy",
+    "insurer security",
+    "standards readiness",
+    "cloud adoption standards",
+)
+_ENGINEERING_LEADERSHIP_FORBIDDEN_CLOUD_SECURITY_FIDS = (
+    "reb_insurtech_public_vs_private_cloud_strategy",
+    "reb_insurtech_insurance_regulatory_cloud_adoption_standards",
+    "skill_private_cloud_complexity_objection_handling",
+    "skill_insurance_regulator_cloud_adoption_engagement",
+)
+
 # High-signal target-company operating vocabulary that must not leak from briefing/JD without C0 proof.
 _TARGET_OPERATING_LEAK_PHRASES = (
     "field adoption",
@@ -433,6 +466,61 @@ def _tool_unsupported(term: str, resume_blob: str) -> str | None:
         if tok in low and tok not in blob:
             return tok
     return None
+
+
+def find_opaque_internal_shorthand(term: str) -> str | None:
+    """Return the matched opaque internal runtime/pipeline shorthand phrase, or None if executive-readable."""
+    low = " ".join(str(term or "").strip().lower().split())
+    if not low:
+        return None
+    for phrase in _OPAQUE_INTERNAL_SHORTHAND_PHRASES:
+        if phrase in low:
+            return phrase
+    return None
+
+
+def check_engineering_leadership_category_routing(
+    competencies: list[dict[str, Any]],
+) -> tuple[bool, str | None]:
+    """Fail closed if ccb_engineering_leadership receives cloud-infrastructure strategy or insurer security/standards readiness."""
+    for cat in competencies if isinstance(competencies, list) else []:
+        if not isinstance(cat, dict):
+            continue
+        bid = str(cat.get("competency_bundle_id") or "").strip().lower()
+        disp = str(cat.get("resume_display_label") or cat.get("category_label") or "").strip().lower()
+        if bid != "ccb_engineering_leadership" and disp != "executive ai & engineering leadership":
+            continue
+        for raw_t in cat.get("terms") or []:
+            phrase = _term_phrase(raw_t)
+            low = " ".join(phrase.lower().split())
+            for bad_phrase in _ENGINEERING_LEADERSHIP_FORBIDDEN_CLOUD_SECURITY_PHRASES:
+                if bad_phrase in low:
+                    return (
+                        False,
+                        f"ccb_engineering_leadership misrouted cloud/security term ({bad_phrase!r}): {phrase!r} "
+                        "(route to ccb_distributed_systems_engineering or ccb_runtime_governance)",
+                    )
+            if isinstance(raw_t, dict):
+                cited_ids = {
+                    str(x).strip().lower()
+                    for x in [
+                        raw_t.get("source_fact_id"),
+                        *(raw_t.get("source_fact_ids") or []),
+                        *(raw_t.get("source_skill_ids") or []),
+                        *(raw_t.get("graph_skill_node_ids") or []),
+                    ]
+                    if str(x or "").strip()
+                }
+                bad_fids = sorted(
+                    cid for cid in cited_ids if cid in _ENGINEERING_LEADERSHIP_FORBIDDEN_CLOUD_SECURITY_FIDS
+                )
+                if bad_fids:
+                    return (
+                        False,
+                        f"ccb_engineering_leadership misrouted cloud/security source_id ({bad_fids[0]!r}): {phrase!r} "
+                        "(route to ccb_distributed_systems_engineering or ccb_runtime_governance)",
+                    )
+    return True, None
 
 
 def find_bullet_restatement_term(
@@ -1018,6 +1106,33 @@ def run_competencies_x2_gates(
         None if tool_bad is None else "Unsupported tool or framework token.",
     )
 
+    shorthand_bad = None
+    for t in _flatten_terms(competencies):
+        sh_hit = find_opaque_internal_shorthand(t)
+        if sh_hit:
+            shorthand_bad = f"{t}:{sh_hit}"
+            break
+    add(
+        "x2_competencies_no_opaque_internal_shorthand",
+        shorthand_bad is None,
+        shorthand_bad or "ok",
+        "executive-readable plain-English capability phrases with zero internal runtime jargon",
+        None
+        if shorthand_bad is None
+        else f"Opaque internal runtime shorthand in competency term ({shorthand_bad}); replace with executive-readable capability phrasing.",
+    )
+
+    lead_route_ok, lead_route_reason = check_engineering_leadership_category_routing(
+        competencies if isinstance(competencies, list) else []
+    )
+    add(
+        "x2_competencies_engineering_leadership_routing",
+        lead_route_ok,
+        lead_route_reason or "ok",
+        "ccb_engineering_leadership focuses on AI/engineering org scale, executive strategy, and operating-model delivery (not cloud strategy or insurer security/standards readiness)",
+        None if lead_route_ok else lead_route_reason,
+    )
+
     words: list[str] = []
     for t in _flatten_terms(competencies):
         for w in re.findall(r"[a-z]{3,}", t.lower()):
@@ -1383,9 +1498,11 @@ def run_competencies_x2_gates(
 
 __all__ = [
     "check_canonical_competency_terms",
+    "check_engineering_leadership_category_routing",
     "check_structured_term_primary_facts",
     "competencies_x2_gate_rows_internally_consistent",
     "find_bullet_restatement_term",
+    "find_opaque_internal_shorthand",
     "resolve_competencies_provider_transport_x2",
     "run_competencies_x2_gates",
     "term_primary_support_overlap",
