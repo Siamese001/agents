@@ -1,14 +1,158 @@
 {
   "schema_version": "2.0.0",
   "project_id": "agents-resume",
-  "corpus_digest": "cdde98918e70d146e1295a4e2e8f4fe6754c88fb7e154d9e313a65b5c826f40f",
+  "corpus_digest": "f0ba50ff6fe28887b9827608ead11092d37cecbe3783b26040f5b9c382ceb50b",
   "target_human_queries": 50,
   "target_human_passage_labels": 200,
-  "total_human_queries": 1,
-  "total_human_passage_labels": 22,
-  "remaining_queries_to_collect": 49,
-  "remaining_passage_labels_to_collect": 178,
+  "total_human_queries": 5,
+  "total_human_passage_labels": 38,
+  "remaining_queries_to_collect": 45,
+  "remaining_passage_labels_to_collect": 162,
   "human_graded_queries": [
+    {
+      "qrel_id": "anchor-01",
+      "query_id": "q_t3_05",
+      "topic_id": "topic_t3_05_insurtech_shared_resp_trap",
+      "partition": "dev",
+      "surface": "outreach_engine",
+      "answerable": true,
+      "split_role": "grader_calibration_70pct",
+      "query_text": "How were AWS shared-responsibility safety boundaries structured with insurer-owned controls?",
+      "target_record_id": "engagement_episode:fdd84f11beea742a",
+      "ground_truth_summary": "[Claim] Built safety operating-model framing around AWS shared responsibility and insurer-owned controls. | [Outcomes] 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and NYDFS cybersecurity requirements | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+      "record_grades": {
+        "metric_outcome_story:45628bf40944827c": 0,
+        "metric_outcome_story:636bad68da2bad61": 0,
+        "engagement_episode:fdd84f11beea742a": 2,
+        "skill_evidence_cluster:ebaf7ed253b503ae": 0
+      },
+      "passage_texts": {
+        "metric_outcome_story:45628bf40944827c": "[Claim] Graph evidence supports 100% deterministic gate mesh conformance across safety-critical agentic workflows and fail-closed release-readiness gates. | [Outcomes] 100% deterministic gate mesh conformance across safety-critical agentic workflows and fail-closed release-readiness gates | [Evidence] [Slalom] Designed and implemented outcome-based agentic evaluation harnesses, deterministic fail-closed validation meshes, and OpenTelemetry execution lineage achieving 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage across regulated enterprise workflows.",
+        "metric_outcome_story:636bad68da2bad61": "[Claim] Graph evidence supports semantic-edge governance controls for refactor safety. | [Outcomes] semantic-edge governance controls for refactor safety | [Evidence] [Unify Consulting] Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk.",
+        "engagement_episode:fdd84f11beea742a": "[Claim] Built safety operating-model framing around AWS shared responsibility and insurer-owned controls. | [Outcomes] 78 AWS IAM, KMS, VPC, and Config controls mapped to SOC 2 Type II and NYDFS cybersecurity requirements | [Evidence] [InsurTech Cloud Solutions] Drove early-stage AWS cloud modernization, re-hosting legacy relational database systems to AWS - establishing the cloud-migration foundation for insurance-technology platforms.",
+        "skill_evidence_cluster:ebaf7ed253b503ae": "[Claim] Designed sandbox and egress-control boundaries for agent tool execution with explicit side-effect limits. | [Outcomes] GraphRAG context-pack grounding surface for evidence-bound agent outputs; human override and escalation surface for governed agentic workflows; L0 route-policy dispatch surface for deterministic agent workflow selection | [Evidence] [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution."
+      },
+      "failure_tags": {
+        "metric_outcome_story:45628bf40944827c": "Wrong Employer+Out-of-Scope Query+Keyword Trap",
+        "metric_outcome_story:636bad68da2bad61": "Out-of-Scope Query+Wrong Employer",
+        "engagement_episode:fdd84f11beea742a": "Missing Proof",
+        "skill_evidence_cluster:ebaf7ed253b503ae": "Wrong Employer+Out-of-Scope Query"
+      },
+      "canonical_failure_tags": {
+        "metric_outcome_story:45628bf40944827c": "WRONG_ENTITY_OR_SCOPE+OUT_OF_SCOPE_QUERY+KEYWORD_TRAP",
+        "metric_outcome_story:636bad68da2bad61": "OUT_OF_SCOPE_QUERY+WRONG_ENTITY_OR_SCOPE",
+        "engagement_episode:fdd84f11beea742a": "MISSING_PROOF",
+        "skill_evidence_cluster:ebaf7ed253b503ae": "WRONG_ENTITY_OR_SCOPE+OUT_OF_SCOPE_QUERY"
+      }
+    },
+    {
+      "qrel_id": "anchor-02",
+      "query_id": "q_t2_28",
+      "topic_id": "topic_t2_28_unify_runtime_rollback",
+      "partition": "dev",
+      "surface": "apps_research",
+      "answerable": true,
+      "split_role": "grader_calibration_70pct",
+      "query_text": "How did Unify engineer runtime reliability governance and deterministic rollback controls for enterprise AI services?",
+      "target_record_id": "engagement_episode:6136445d1f6cc4bb",
+      "ground_truth_summary": "[Claim] Engineered runtime reliability governance, automated evaluation harnesses, OpenTelemetry observability, and deterministic rollback controls | [Outcomes] automated evaluation gates, telemetry, and rollback controls for runtime reliability; audit-grade runtime observability coverage for regulated AI workflows | [Evidence] [Unify Consulting] Strengthened retrieval quality, context assembly, evaluation gates, telemetry instrumentation, rollback controls, and AI CI/CD standards to make AI behavior more traceable, supportable, and repeatable.",
+      "record_grades": {
+        "skill_evidence_cluster:b42bf2da6aed114a": 0,
+        "skill_evidence_cluster:3feb9a9a44585398": 0,
+        "career_epoch_summary:bf1f13a7464bd48b": 0,
+        "engagement_episode:6136445d1f6cc4bb": 2
+      },
+      "passage_texts": {
+        "skill_evidence_cluster:b42bf2da6aed114a": "[Claim] Enterprise workflow adoption with auditability and stakeholder alignment. | [Outcomes] 105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations; client delivery cycle time compressed through repeatable agentic patterns and feature-velocity benchmarks with zero red escalations; CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization | [Evidence] Domain architecture concept: Enterpriseadoption; Domain architecture concept: Operatingmodel; [Slalom] Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility enterprise, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core outcome-led workstreams with zero red escalations.",
+        "skill_evidence_cluster:3feb9a9a44585398": "[Claim] Reusable agentic platform patterns for regulated enterprise workflows and auditability. | [Outcomes] client adoption compressed from months to weeks via Google Cloud Gemini Enterprise, Claude Code, and OpenAI Codex accelerators; joint AI partner co-sell and licensing expansion across Google Cloud (scaling Gemini Enterprise from 750 to 5,750+ seats toward 10,000+), Anthropic Claude ($2.4M enablement workstream and 45-day Claude Code pods), and OpenAI Codex (15 percentage point handoff reduction in 10 days); reusable multi-model agentic IP asset library spanning Google Cloud Vertex AI, Claude Managed Agents, and OpenAI Frontier driving high-margin delivery motions | [Evidence] Domain architecture concept: Enterpriseadoption; Domain architecture concept: Platformreuse; [Slalom] Championed joint partner co-sell initiatives and alliance solutions with Google Cloud, AWS, and Databricks, curating reusable agentic IP accelerators that compressed client adoption timeframes from months to weeks.",
+        "career_epoch_summary:bf1f13a7464bd48b": "[Claim] Organizes the Enterprise Risk & Governance career phase around Banking Platform & Responsible AI (Regulated), Enterprise Portfolio & Data Governance, Enterprise Risk / Controls, Regulatory Governance, and 1 more; the epoch scopes chronology and does not independently prove a claim. | [Outcomes] audit-control workflows automated with lineage-backed reconciliation controls; BCBS 239 risk-data domains with lineage, metadata, and aggregation controls; capital and liquidity assumption sets reconciled across finance, risk, and model validation",
+        "engagement_episode:6136445d1f6cc4bb": "[Claim] Engineered runtime reliability governance, automated evaluation harnesses, OpenTelemetry observability, and deterministic rollback controls | [Outcomes] automated evaluation gates, telemetry, and rollback controls for runtime reliability; audit-grade runtime observability coverage for regulated AI workflows | [Evidence] [Unify Consulting] Strengthened retrieval quality, context assembly, evaluation gates, telemetry instrumentation, rollback controls, and AI CI/CD standards to make AI behavior more traceable, supportable, and repeatable."
+      },
+      "failure_tags": {
+        "skill_evidence_cluster:b42bf2da6aed114a": "Out-of-Scope Query+Wrong Employer",
+        "skill_evidence_cluster:3feb9a9a44585398": "Wrong Employer+Out-of-Scope Query",
+        "career_epoch_summary:bf1f13a7464bd48b": "Out-of-Scope Query",
+        "engagement_episode:6136445d1f6cc4bb": "Missing Proof+Missing Scope"
+      },
+      "canonical_failure_tags": {
+        "skill_evidence_cluster:b42bf2da6aed114a": "OUT_OF_SCOPE_QUERY+WRONG_ENTITY_OR_SCOPE",
+        "skill_evidence_cluster:3feb9a9a44585398": "WRONG_ENTITY_OR_SCOPE+OUT_OF_SCOPE_QUERY",
+        "career_epoch_summary:bf1f13a7464bd48b": "OUT_OF_SCOPE_QUERY",
+        "engagement_episode:6136445d1f6cc4bb": "MISSING_PROOF+MISSING_SCOPE"
+      }
+    },
+    {
+      "qrel_id": "anchor-03",
+      "query_id": "q_t2_07",
+      "topic_id": "topic_t2_07_unify_ctrl_plane",
+      "partition": "dev",
+      "surface": "apps_research",
+      "answerable": true,
+      "split_role": "human_holdout_30pct",
+      "query_text": "How did Unify design deterministic routing policy and GraphRAG grounding inside a multi-layer agentic control plane?",
+      "target_record_id": "engagement_episode:66b22d32aa0665d1",
+      "ground_truth_summary": "[Claim] Architected and owned a multi-layer agentic AI platform control plane with deterministic route policy, GraphRAG grounding, and sandboxed tool execution | [Outcomes] policy-gated agent execution surface for governed enterprise AI workflows; replayable runtime traceability for governed agent execution; L0 route-policy dispatch surface for deterministic agent workflow selection | [Evidence] [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution.",
+      "record_grades": {
+        "skill_evidence_cluster:9d5615b93108eb1a": 1,
+        "metric_outcome_story:cf150812d587b15a": 0,
+        "skill_evidence_cluster:b4b243c9e478baa2": 0,
+        "engagement_episode:66b22d32aa0665d1": 2
+      },
+      "passage_texts": {
+        "skill_evidence_cluster:9d5615b93108eb1a": "[Claim] Graph-aware grounding via ADG structural queries for blast radius and deps. | [Outcomes] enterprise client AI adoption scaled across power generation, grid operations, regulatory compliance, and customer service lines of business; reusable multi-workflow agentic charter patterns backed by Volume-x-Price labor efficiency and NAV break-even business cases; hybrid semantic-lexical GraphRAG retrieval across governed enterprise workstreams validated by production release qualification gates with verified citation accuracy | [Evidence] Domain architecture concept: Adggraph; Domain architecture concept: Dependencygrounding; [Slalom] Architected a zero-raw-SQL fail-closed write-custody gateway enforcing 5-check physical disk integrity verification before atomic generational promotion with automated rollback, achieving zero silent data corruption and 0% orphan-node drift across regulated enterprise knowledge stores.",
+        "metric_outcome_story:cf150812d587b15a": "[Claim] Graph evidence supports partner enablement assets for AI solution accelerator commercialization. | [Outcomes] reusable partner enablement playbooks and solution accelerators for enterprise commercialization | [Evidence] Positioned technical delivery and stakeholder alignment as adoption levers for AI/cloud programs, with resume variants emphasizing customer success, renewal, and measurable business outcomes.; [IBM / Unify Consulting] Established strategic alliances with leading data providers, combining co-sell arrangements and subscription-based offerings to drive new financial-services revenue streams.; [Multiple] Forged relationships with cloud and AI vendors, combining market influence with solution roadmaps and joint go-to-market strategies to accelerate enterprise adoption of advanced analytics and platform services.",
+        "skill_evidence_cluster:b4b243c9e478baa2": "[Claim] Cache-aware fallback routing grounded in approved facts, not free-text targeting. | [Outcomes] local privacy-isolated acoustic capture eliminating cloud audio egress for regulated executive advisory; sub-second live executive advisory copilot and enterprise intelligence portal eliminating post-meeting decision evaporation across active consulting accounts; multi-stage multimodal synthesis pipeline with automated self-healing and pre-egress PII sanitization preserving end-to-end signal fidelity | [Evidence] Domain architecture concept: Cachefallback; Domain architecture concept: Groundedrouting; [Slalom] Architected and deployed a 100% local privacy-isolated acoustic airgap (<200ms zero-drop audio capture and local Metal speech recognition with knowledge-graph lexical priming and speaker attribution) paired with a sub-250ms live executive advisory copilot eliminating post-meeting decision evaporation across a 50-user enterprise account team.",
+        "engagement_episode:66b22d32aa0665d1": "[Claim] Architected and owned a multi-layer agentic AI platform control plane with deterministic route policy, GraphRAG grounding, and sandboxed tool execution | [Outcomes] policy-gated agent execution surface for governed enterprise AI workflows; replayable runtime traceability for governed agent execution; L0 route-policy dispatch surface for deterministic agent workflow selection | [Evidence] [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution."
+      },
+      "failure_tags": {
+        "skill_evidence_cluster:9d5615b93108eb1a": "Other Role/Era+Adjacent Work",
+        "metric_outcome_story:cf150812d587b15a": "Wrong Employer+Out-of-Scope Query",
+        "skill_evidence_cluster:b4b243c9e478baa2": "Out-of-Scope Query+Wrong Employer",
+        "engagement_episode:66b22d32aa0665d1": "Missing Proof"
+      },
+      "canonical_failure_tags": {
+        "skill_evidence_cluster:9d5615b93108eb1a": "ERA_OR_ROLE_TRANSFER+ADJACENT_SUBTOPIC",
+        "metric_outcome_story:cf150812d587b15a": "WRONG_ENTITY_OR_SCOPE+OUT_OF_SCOPE_QUERY",
+        "skill_evidence_cluster:b4b243c9e478baa2": "OUT_OF_SCOPE_QUERY+WRONG_ENTITY_OR_SCOPE",
+        "engagement_episode:66b22d32aa0665d1": "MISSING_PROOF"
+      }
+    },
+    {
+      "qrel_id": "anchor-04",
+      "query_id": "q_t3_10",
+      "topic_id": "topic_t3_10_ibm_exec_bi_trap",
+      "partition": "calibration",
+      "surface": "outreach_engine",
+      "answerable": true,
+      "split_role": "grader_calibration_70pct",
+      "query_text": "How did IBM link cloud modernization delivery data models to executive BI operating decisions?",
+      "target_record_id": "engagement_episode:91d3923348221396",
+      "ground_truth_summary": "[Claim] Built decision-support data models and BI views that connected modernization programs to executive operating decisions | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
+      "record_grades": {
+        "skill_evidence_cluster:087262e46a613107": 0,
+        "engagement_episode:ba63c12a08a64d64": 0,
+        "engagement_episode:91d3923348221396": 2,
+        "skill_evidence_cluster:06a4613973fdd0da": 0
+      },
+      "passage_texts": {
+        "skill_evidence_cluster:087262e46a613107": "[Claim] EY Insurance Core Modernization skill: core to bi reporting handoff. | [Outcomes] legacy-to-core data conversion rules, source-target mappings, and reconciliation controls defined for policy, claims, billing, and customer data; integration, data-conversion, and analytics handoff maps defined across insurance core systems and downstream platforms; policy, claims, billing, rating, and underwriting workflow maps for insurance core modernization | [Evidence] [Ernst & Young] Delivered Guidewire core-system implementations for insurance carriers, automating claims processing and modernizing policy administration to retire legacy platforms and accelerate product delivery.",
+        "engagement_episode:ba63c12a08a64d64": "[Claim] Architected ERM operating models and BCBS 239-aligned risk-data aggregation by defining three-lines-of-defense accountability, metadata standards, and auditable risk metrics. | [Outcomes] BCBS 239 risk-data domains with lineage, metadata, and aggregation controls; risk metric definitions standardized across business units, control owners, and reporting stakeholders; control-owner handoffs defined across first, second, and third lines of defense | [Evidence] [EY / IBM] Directed large-scale regulatory IT transformations and legacy-modernization programs for major financial institutions across risk, compliance, data, cloud, and architecture domains.; [EY] Facilitated post-M&A risk-model consolidation for a $1B asset portfolio, ensuring cohesive compliance controls and unified governance.",
+        "engagement_episode:91d3923348221396": "[Claim] Built decision-support data models and BI views that connected modernization programs to executive operating decisions | [Outcomes] traceable M&A technology-integration synergy and risk-model consolidation across a $1B regulated financial portfolio | [Evidence] [EY / IBM] Implemented Basel III / CCAR data lineage, cataloging, and automated validation frameworks that cut regulatory reporting errors by 40%.; [IBM] Conducted preliminary M&A due diligence and developed synergy models to quantify technology integration costs and revenue opportunities.; [IBM] Deployed transparent budget dashboards and microservices to reallocate underused resources and drive 30% cost optimization for senior finance teams.",
+        "skill_evidence_cluster:06a4613973fdd0da": "[Claim] SaaS metric optimization (ARR, churn, LTV/CAC), enterprise data governance \u2014 driving recurring revenue growth | [Outcomes] $10M in new annual recurring revenue (ARR) generated via Salesforce deal-prioritization analytics and multi-account P&L governance | [Evidence] [IBM] Designed analytics in Salesforce to prioritize high-potential deals, generating $10M in new annual recurring revenue and refining GTM strategies.; [IBM] Expanded client portfolios by 50% through targeted relationship-building and maintained a Salesforce forecast pipeline that drove $10M in net-new revenue."
+      },
+      "failure_tags": {
+        "skill_evidence_cluster:087262e46a613107": "Wrong Employer+Out-of-Scope Query",
+        "engagement_episode:ba63c12a08a64d64": "Wrong Employer+Out-of-Scope Query",
+        "engagement_episode:91d3923348221396": "Role/Era Blur+Missing Proof",
+        "skill_evidence_cluster:06a4613973fdd0da": "Out-of-Scope Query"
+      },
+      "canonical_failure_tags": {
+        "skill_evidence_cluster:087262e46a613107": "WRONG_ENTITY_OR_SCOPE+OUT_OF_SCOPE_QUERY",
+        "engagement_episode:ba63c12a08a64d64": "WRONG_ENTITY_OR_SCOPE+OUT_OF_SCOPE_QUERY",
+        "engagement_episode:91d3923348221396": "IMPRECISE_BOUNDARY+MISSING_PROOF",
+        "skill_evidence_cluster:06a4613973fdd0da": "OUT_OF_SCOPE_QUERY"
+      }
+    },
     {
       "qrel_id": "anchor-09",
       "query_id": "q_t1_01a",
@@ -253,11 +397,11 @@
     }
   ],
   "frozen_blind_grader_module": "apps_eval/qrels/qrels_blind_grader.py",
-  "frozen_blind_grader_sha256": "7d1e48195843e98e007f19d41da6284aa1336b35b062face827507d955014fea",
+  "frozen_blind_grader_sha256": "ab5de273450abda882a5236a795c35bdb7b95d8a577e32afcb80b5e8915e6036",
   "migration_stats": {
-    "migrated_passages": 22,
+    "migrated_passages": 38,
     "needs_tag_passages": 6,
-    "completed_queries": 1,
-    "available_prior_fingerprints": 62
+    "completed_queries": 5,
+    "available_prior_fingerprints": 38
   }
 }

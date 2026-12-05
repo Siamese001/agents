@@ -1,6 +1,6 @@
 {
   "schema_version": "2.0.0",
-  "corpus_digest": "cdde98918e70d146e1295a4e2e8f4fe6754c88fb7e154d9e313a65b5c826f40f",
+  "corpus_digest": "f0ba50ff6fe28887b9827608ead11092d37cecbe3783b26040f5b9c382ceb50b",
   "total_queries": 77,
   "answerable_count": 70,
   "unanswerable_count": 7,
@@ -12,10 +12,10 @@
       "tier4_near_domain_unanswerable": 7
     },
     "paraphrase_pairs_checked": 15,
-    "mean_paraphrase_cosine": 0.591,
+    "mean_paraphrase_cosine": 0.5911,
     "orthogonal_pairs_checked": 2211,
     "mean_cross_topic_cosine": 0.4574,
-    "max_cross_topic_cosine": 0.7883
+    "max_cross_topic_cosine": 0.7884
   },
   "queries": [
     {
@@ -490,7 +490,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "engagement_episode:5d76ff6625d2c495",
+      "target_record_id": "engagement_episode:51776055a60034f4",
       "ground_truth_summary": "[Claim] Architected distributed cloud and data execution infrastructure integrating high-availability services and governed enterprise data pipelines | [Outcomes] cloud data/runtime integration patterns across Databricks, vector services, and API gateways; high-availability distributed service patterns for enterprise AI platforms | [Evidence] [Unify Consulting] Architected cloud-native microservices across AWS and Databricks Lakehouse, integrating enterprise data pipelines, vector services, API gateways, identity controls, and highly available execution layers.",
       "query_text": "How did Unify architect resilient distributed cloud infrastructure over governed enterprise datasets?"
     },
