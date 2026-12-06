@@ -164,4 +164,4 @@ def test_slalom_graph_outcomes_flow_into_evidence_packet_and_prompt() -> None:
     assert "value-outcome-oriented" in nar_tpl
     assert "practice-leadership-only" in nar_tpl
     assert "graph_business_outcome" in bul_tpl
-    assert "practice-leadership-only" in ROLE_EPISODE_RUBRIC
+    assert "resume_sections:role_narrative" in ROLE_EPISODE_RUBRIC

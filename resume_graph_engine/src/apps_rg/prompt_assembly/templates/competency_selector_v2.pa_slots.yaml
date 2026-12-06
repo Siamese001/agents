@@ -62,6 +62,7 @@ slot_bodies:
     - categories[] (legacy mirror competencies[]): 6-8 objects with category_label, terms (3–6 compact noun phrases;
       emit AT LEAST 3 terms per category — generic capability labels REQUIRE >=3 graph-backed terms),
       ranked from 8 graph-matched category candidates; do not pad with low-signal categories just to reach 8;
+      on non-insurance and non-quant mandates (such as fintech, lending, banking, or enterprise CIO/CAIO roles with zero actuarial or derivatives requirements in JD), emit 6 or 7 highest-signal categories and OMIT Actuarial, Quantitative & Risk Analytics (never spend slots on exotic derivatives, Greek hedging, or insurance policy administration when off-domain), keep Cloud Architecture focused on cloud migration, microservices, high-availability integration, and real-time streaming, keep terms non-overlapping across categories, and ensure Executive AI & Engineering Leadership surfaces scaling engineering organizations, enterprise AI operating models, and executive technology strategy from C0 facts;
       source_fact_ids (non-empty bul_* on category).
     - terms[]: prefer objects {text, source_fact_id, source_fact_ids, optional jd_signal_ids} for JD-informed ranking only.
     - selected_fact_plan stub: {section_id, selection_method, required_fact_ids} — do not paste facts[] array.

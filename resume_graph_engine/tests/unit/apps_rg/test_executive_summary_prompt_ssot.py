@@ -84,9 +84,9 @@ def test_lane_registry_exec_summary_critical_gates_include_proof_flags():
     from tests.unit.apps_rg.section_rigor.lane_registry import spec_for_lane
 
     spec = spec_for_lane("executive_summary")
-    assert "x2_exec_summary_sentence_band_3_to_4" in spec.critical_gates
-    assert "x2_exec_summary_visual_char_band" in spec.critical_gates
-    assert "x2_exec_summary_jd_alignment_proof_flags" in spec.critical_gates
+    assert "x2_v2_sentence_band_3_to_4" in spec.critical_gates
+    assert "x2_v2_visual_char_band_420_to_680" in spec.critical_gates
+    assert "x2_v2_claim_ledger_parity" in spec.critical_gates
 
 
 @pytest.mark.parametrize(

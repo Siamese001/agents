@@ -401,8 +401,12 @@ _INSURANCE_SIGNALS: tuple[str, ...] = (
     "insurer",
     "insurtech",
     "carrier",
-    "underwriting",
-    "claims",
+    "insurance underwriting",
+    "insurance claims",
+    "claims automation",
+    "claims processing",
+    "property and casualty",
+    "p&c",
     "policy administration",
     "guidewire",
     "actuarial",
@@ -422,6 +426,15 @@ _BANKING_MODEL_RISK_SIGNALS: tuple[str, ...] = (
     "global bank",
     "institutional bank",
     "capital markets",
+    "lending",
+    "lender",
+    "fintech",
+    "fair-lending",
+    "fair lending",
+    "ecoa",
+    "regulation b",
+    "credit risk",
+    "loan origination",
     "sr 11-7",
     "sr 11 7",
     "bcbs 239",
@@ -567,13 +580,18 @@ _MARKDOWN_HEADING_LINE_RE = re.compile(r"^\s*#{1,6}\s+")
 
 
 def strip_negated_non_central_clauses(text: str) -> str:
-    """Remove fixed briefing template headings and sentences asserting a motion is NOT central."""
+    """Remove fixed briefing template headings, proof-disclaimer footers, and negated non-central clauses."""
     raw = str(text or "")
     if not raw.strip():
         return ""
     kept: list[str] = []
+    skip_section = False
     for line in raw.splitlines():
         if _MARKDOWN_HEADING_LINE_RE.match(line):
+            heading_low = _MARKDOWN_HEADING_LINE_RE.sub("", line).strip().lower()
+            skip_section = heading_low.startswith("do not use as proof")
+            continue
+        if skip_section:
             continue
         sentences = re.split(r"(?<=[.!?])\s+", line)
         line_kept = [s for s in sentences if s and not _NEGATED_NON_CENTRAL_CLAUSE_RE.search(s)]
@@ -632,15 +650,26 @@ def resolve_mandate_route(
     )
     role_has_ins = any(
         has_word_signal(role_clean, tok)
-        for tok in ("insurance", "insurer", "insurtech", "carrier", "actuarial", "underwriting", "brokerage")
+        for tok in ("insurance", "insurer", "insurtech", "carrier", "actuarial", "brokerage")
     )
     role_has_bank_risk = any(
         has_word_signal(role_clean, tok)
-        for tok in ("model risk", "mrm", "chief ai", "risk officer", "banking", "governance")
+        for tok in ("model risk", "mrm", "chief ai", "risk officer", "banking", "lending", "fintech", "governance")
     )
     role_has_tech_exec = any(
         has_word_signal(role_clean, tok)
-        for tok in ("cto", "chief technology", "lead engineer", "svp engineering", "vp engineering", "ai", "agentic")
+        for tok in (
+            "cto",
+            "chief technology",
+            "chief information",
+            "cio",
+            "cito",
+            "lead engineer",
+            "svp engineering",
+            "vp engineering",
+            "ai",
+            "agentic",
+        )
     )
 
     # FDE context strictly requires explicit forward-deployed signals (NEVER SR 11-7 / model risk!).
@@ -764,10 +793,18 @@ def resolve_mandate_route(
         sel_prof = "balanced_enterprise_ai"
         rationale = "Generalist executive AI and enterprise technology leadership mandate."
 
+    has_capital_mrm = any(
+        has_word_signal(blob, tok)
+        for tok in ("sr 11-7", "sr 11 7", "bcbs 239", "ccar", "basel", "stress testing", "capital markets")
+    )
     # Refine track weights with domain-aware bumps while keeping 3-era representation intact.
     base_tracks = dict(PROJECTION_TRACK_WEIGHTS.get(proj) or PROJECTION_TRACK_WEIGHTS["SVP_ENGINEERING_AI_PLATFORM"])
-    if ins_hits >= 2 or bank_hits >= 2 or health_hits >= 2 or quant_hits >= 2:
+    if ins_hits >= 2 or has_capital_mrm or health_hits >= 2 or quant_hits >= 2:
         base_tracks["track_actuarial_risk_derivatives"] += 0.05
+    elif sel_prof == "banking_model_risk_ai" and ins_hits == 0 and quant_hits == 0 and role_has_tech_exec:
+        base_tracks["track_actuarial_risk_derivatives"] = max(0.18, base_tracks["track_actuarial_risk_derivatives"] - 0.12)
+        base_tracks["track_data_tech_cloud_ml"] += 0.08
+        base_tracks["track_genai_agentic"] += 0.04
     if partner_hits >= 2 or pe_hits >= 2 or has_word_signal(blob, "aws") or has_word_signal(blob, "cloud"):
         base_tracks["track_data_tech_cloud_ml"] += 0.04
     if agentic_hits >= 2:
@@ -780,6 +817,9 @@ def resolve_mandate_route(
     employer_weights = dict(
         SELECTOR_EMPLOYER_WEIGHTS.get(sel_prof) or SELECTOR_EMPLOYER_WEIGHTS["balanced_enterprise_ai"]
     )
+    if sel_prof == "banking_model_risk_ai" and ins_hits == 0 and quant_hits == 0 and not has_capital_mrm and role_has_tech_exec:
+        employer_weights["ibm"] = max(employer_weights.get("ibm", 0.75), 0.85)
+        employer_weights["early_career"] = min(employer_weights.get("early_career", 0.85), 0.50)
     slot_budgets = dict(
         SLOT_BUDGET_BY_PROFILE.get(sel_prof) or SLOT_BUDGET_BY_PROFILE["balanced_enterprise_ai"]
     )
@@ -787,9 +827,9 @@ def resolve_mandate_route(
     # Credential elevation policy (canonical graph node IDs): elevate FSA / Columbia MS / AWS SA Pro
     # strictly when differentiating for the target mandate (role-routed actuarial elevation).
     creds: list[str] = []
-    if ins_hits >= 1 or bank_hits >= 1 or health_hits >= 1 or quant_hits >= 1 or pe_hits >= 2:
+    if ins_hits >= 1 or has_capital_mrm or health_hits >= 1 or quant_hits >= 1 or pe_hits >= 2:
         creds.append("cert_fsa_001")
-    if health_hits >= 1 or role_has_cdao or quant_hits >= 1 or bank_hits >= 1 or ins_hits >= 2:
+    if health_hits >= 1 or role_has_cdao or quant_hits >= 1 or has_capital_mrm or ins_hits >= 2:
         creds.append("edu_columbia_ms_001")
     if agentic_hits >= 1 or partner_hits >= 1 or has_word_signal(blob, "aws") or has_word_signal(blob, "cloud"):
         creds.append("cert_aws_sa_pro_001")

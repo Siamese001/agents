@@ -122,6 +122,23 @@ def test_six_executive_archetypes_route_distinctly_without_split_brain() -> None
     assert "cert_fsa_001" in health_cdao.credential_elevation_ids
     assert health_cdao.slot_budget_profile["early_career_bullets"] >= 2
 
+    # 7. Regulated Fintech / Lending CIO & CAIO (credit underwriting + briefing proof-disclaimer must NOT route to insurance)
+    fintech_ciao = engine.route(
+        target_role="Chief Information & AI Officer",
+        jd_text="Small-business digital lending fintech owning software engineering, cloud infrastructure, model risk management, Regulation B compliance, and AI governance.",
+        briefing_text=(
+            "## Company DNA\n"
+            "Credit underwriting precision and borrower servicing speed protect margins.\n\n"
+            "## Do Not Use As Proof\n"
+            "Never treat company context as candidate claims or verified career history.\n"
+        ),
+    )
+    assert fintech_ciao.canonical_projection_role == "BANKING_PLATFORM_AI"
+    assert fintech_ciao.selector_profile == "banking_model_risk_ai"
+    assert not any(sig.startswith("insurance:") for sig in fintech_ciao.detected_domain_signals)
+    assert "cert_fsa_001" not in fintech_ciao.credential_elevation_ids
+    assert fintech_ciao.employer_weights["ibm"] >= fintech_ciao.employer_weights["early_career"]
+
     # Consistency check: infer_projection_role_family_key matches MandateRoutingEngine SSOT.
     assert infer_projection_role_family_key(
         target_role="Chief Technology Officer & Lead Engineer",
