@@ -2,7 +2,9 @@
 """Ratchet linter preventing new hardcoded domain-vocabulary frozenset literals or standard exemptions in apps_rg."""
 from __future__ import annotations
 
+import argparse
 import ast
+import json
 from pathlib import Path
 import sys
 
@@ -112,8 +114,39 @@ def audit_apps_rg_domain_literals(repo_root: Path | None = None) -> list[str]:
     return errors
 
 
-def main() -> int:
-    errs = audit_apps_rg_domain_literals(REPO_ROOT)
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Enforce apps_rg domain-literal ceiling ratchet.",
+    )
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=REPO_ROOT,
+        help="Repository root to audit (defaults to current repo).",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit audit result as JSON.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run apps_rg domain-literal ratchet audit against --repo-root."""
+    args = _parse_args(argv)
+    target_root = args.repo_root.resolve()
+    errs = audit_apps_rg_domain_literals(target_root)
+    payload = {
+        "status": "FAIL" if errs else "PASS",
+        "repo_root": str(target_root),
+        "validator_judge_frozenset_ceiling": MAX_VALIDATOR_JUDGE_FROZENSET_CALLS,
+        "quality_engine_frozenset_ceiling": MAX_QUALITY_ENGINE_FROZENSET_CALLS,
+        "violations": errs,
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2))
+        return 1 if errs else 0
     if errs:
         for e in errs:
             print(e, file=sys.stderr)

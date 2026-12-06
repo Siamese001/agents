@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import sqlite3
 import subprocess
+import tempfile
 import threading
 from typing import Any, Iterator, Sequence
 
@@ -21,13 +22,11 @@ MAX_QUESTION_LENGTH: int = 300
 MAX_OPTION_LENGTH: int = 115
 MAX_CONFIDENCE_PREFIX_OFFSET: int = 45
 DEFAULT_STORE_PATH = Path("artifacts/governance/hitl_decisions.sqlite")
+GLOBAL_HITL_STORE_REL = Path(".gemini") / "config" / "plugins" / "core-governance" / ".local_data" / "global_hitl_decisions.sqlite"
 
 
-def _resolve_default_store_path() -> Path:
-    """Resolve persistent HITL store in primary git repository root so history survives worktree cleanup."""
-    env_override = os.environ.get("HITL_STORE_PATH")
-    if env_override:
-        return Path(env_override).resolve()
+def _resolve_primary_repo_root() -> Path:
+    """Resolve primary git repository root via --git-common-dir (worktree-safe)."""
     repo_dir = Path(__file__).resolve().parents[1]
     try:
         proc = subprocess.run(
@@ -38,10 +37,23 @@ def _resolve_default_store_path() -> Path:
             common_raw = Path(proc.stdout.strip())
             common_dir = (common_raw if common_raw.is_absolute() else (repo_dir / common_raw)).resolve()
             if common_dir.name == ".git":
-                return (common_dir.parent / DEFAULT_STORE_PATH).resolve()
+                return common_dir.parent.resolve()
     except (OSError, subprocess.SubprocessError):  # guardian: allow-silent-swallow -- fallback to local repo path if git is unavailable
         pass
-    return (repo_dir / DEFAULT_STORE_PATH).resolve()
+    return repo_dir
+
+
+def _resolve_default_store_path() -> Path:
+    """Resolve persistent HITL store in primary git repository root so history survives worktree cleanup."""
+    env_override = os.environ.get("HITL_STORE_PATH")
+    if env_override:
+        return Path(env_override).resolve()
+    return (_resolve_primary_repo_root() / DEFAULT_STORE_PATH).resolve()
+
+
+def _resolve_global_store_path() -> Path:
+    """Return the centralized core-governance global HITL store path inspected by Studios."""
+    return (Path.home() / GLOBAL_HITL_STORE_REL).resolve()
 
 
 AUTHENTIC_USER_ARTIFACT_APPROVAL_MARKERS = (
@@ -129,9 +141,17 @@ def calculate_calibrated_confidence(
 
 
 class HITLDecisionStore:
-    """Thread-safe persistent SQLite store for HITL decisions and system learning."""
+    """Thread-safe persistent SQLite store for HITL decisions with primary-repo dual-tier bridge.
+
+    Writes decisions to the primary repository SQLite store (``artifacts/governance/hitl_decisions.sqlite``)
+    and mirrors primary-store records into core-governance ``CentralHitlDecisionStore`` so repo-local
+    calibration and the centralized global Studio store (``global_hitl_decisions.sqlite``) stay aligned.
+    Test runs (``PYTEST_CURRENT_TEST``), temp directories, and custom non-default ``db_path`` stores stay
+    strictly isolated.
+    """
 
     def __init__(self, db_path: Path | str | None = None) -> None:
+        self._explicit_db_path = db_path is not None
         self.db_path = Path(db_path).resolve() if db_path is not None else _resolve_default_store_path()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn: sqlite3.Connection | None = None
@@ -181,6 +201,92 @@ class HITLDecisionStore:
             conn.execute("CREATE INDEX IF NOT EXISTS idx_hitl_category ON hitl_decisions(category)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_hitl_outcome ON hitl_decisions(outcome)")
 
+    def _should_bridge_to_central(self) -> bool:
+        """Bridge only default primary-store writes outside pytest and temp directories."""
+        if "PYTEST_CURRENT_TEST" in os.environ:
+            return False
+        if self._explicit_db_path and self.db_path != _resolve_default_store_path():
+            return False
+        db_str = str(self.db_path)
+        temp_prefixes = (
+            "/tmp/",
+            "/private/tmp/",
+            "/var/folders/",
+            "/private/var/folders/",
+            str(Path(tempfile.gettempdir()).resolve()) + os.sep,
+        )
+        return not any(db_str.startswith(prefix) for prefix in temp_prefixes)
+
+    def _bridge_to_central(
+        self,
+        *,
+        decision_id: str,
+        category: str,
+        context_summary: str,
+        options: Sequence[Any],
+        selected_option: str,
+        operator_action: str,
+        margin: float,
+        calibrated_confidence: float,
+        outcome: str,
+    ) -> None:
+        """Mirror a decision record into core-governance CentralHitlDecisionStore when active."""
+        if not self._should_bridge_to_central():
+            return
+        with contextlib.suppress(Exception):
+            import importlib.util
+            import sys as _sys
+
+            _cg_mod = _sys.modules.get("hitl_decision_engine")
+            if _cg_mod is None:
+                _cg_dir = _resolve_global_store_path().parents[1] / "mcp"
+                _ac_path = _cg_dir / "atomic_concurrency.py"
+                if "atomic_concurrency" not in _sys.modules and _ac_path.is_file():
+                    _ac_spec = importlib.util.spec_from_file_location("atomic_concurrency", _ac_path)
+                    if _ac_spec and _ac_spec.loader:
+                        _ac_mod = importlib.util.module_from_spec(_ac_spec)
+                        _sys.modules["atomic_concurrency"] = _ac_mod
+                        _ac_spec.loader.exec_module(_ac_mod)
+                _cg_path = _cg_dir / "hitl_decision_engine.py"
+                if _cg_path.is_file():
+                    _spec = importlib.util.spec_from_file_location("hitl_decision_engine", _cg_path)
+                    if _spec and _spec.loader:
+                        _cg_mod = importlib.util.module_from_spec(_spec)
+                        _sys.modules["hitl_decision_engine"] = _cg_mod
+                        _spec.loader.exec_module(_cg_mod)
+            if _cg_mod is not None:
+                _is_auto = operator_action == "PROCEED_AUTONOMOUSLY"
+                _cal_top = round(max(0.0, min(1.0, float(calibrated_confidence))), 4)
+                _cal_sec = round(max(0.0, min(1.0, _cal_top - float(margin))), 4)
+                _central_opts: list[Any] = []
+                for _idx, _opt in enumerate(options):
+                    _fallback_sc = _cal_top if _idx == 0 else _cal_sec
+                    if isinstance(_opt, dict):
+                        _d = dict(_opt)
+                        _d.setdefault("confidence_score", _fallback_sc)
+                        _d.setdefault("calibrated_confidence", _fallback_sc)
+                        _central_opts.append(_d)
+                    else:
+                        _central_opts.append(
+                            {
+                                "label": str(_opt),
+                                "confidence_score": _fallback_sc,
+                                "calibrated_confidence": _fallback_sc,
+                            }
+                        )
+                _central = _cg_mod.CentralHitlDecisionStore(repo_root=_resolve_primary_repo_root())
+                _central.record_decision(
+                    decision_id=decision_id,
+                    category=category,
+                    prompt=context_summary or decision_id,
+                    options=_central_opts or options,
+                    selected_option=selected_option,
+                    operator_id=("autonomous_gate" if _is_auto else "human_operator"),
+                    operator_class=("autonomous_gate" if _is_auto else "human_operator"),
+                    operator_action=operator_action,
+                    outcome=outcome,
+                )
+
     def record_decision(
         self, decision_id: str, task_id: str, category: str, options: Sequence[Any],
         selected_option: str, operator_action: str, margin: float, calibrated_confidence: float,
@@ -201,54 +307,17 @@ class HITLDecisionStore:
                  selected_option, operator_action, margin, calibrated_confidence, outcome, now, now),
             )
             self._update_learning_aggregates(category, operator_action, outcome, margin, now)
-        if "PYTEST_CURRENT_TEST" not in os.environ and not str(self.db_path).startswith("/tmp/"):
-            with contextlib.suppress(Exception):
-                import importlib.util
-                import sys as _sys
-
-                _cg_mod = _sys.modules.get("hitl_decision_engine")
-                if _cg_mod is None:
-                    _cg_dir = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
-                    _ac_path = _cg_dir / "atomic_concurrency.py"
-                    if "atomic_concurrency" not in _sys.modules and _ac_path.is_file():
-                        _ac_spec = importlib.util.spec_from_file_location("atomic_concurrency", _ac_path)
-                        if _ac_spec and _ac_spec.loader:
-                            _ac_mod = importlib.util.module_from_spec(_ac_spec)
-                            _sys.modules["atomic_concurrency"] = _ac_mod
-                            _ac_spec.loader.exec_module(_ac_mod)
-                    _cg_path = _cg_dir / "hitl_decision_engine.py"
-                    if _cg_path.is_file():
-                        _spec = importlib.util.spec_from_file_location("hitl_decision_engine", _cg_path)
-                        if _spec and _spec.loader:
-                            _cg_mod = importlib.util.module_from_spec(_spec)
-                            _sys.modules["hitl_decision_engine"] = _cg_mod
-                            _spec.loader.exec_module(_cg_mod)
-                if _cg_mod is not None:
-                    _is_auto = operator_action == "PROCEED_AUTONOMOUSLY"
-                    _cal_top = round(max(0.0, min(1.0, float(calibrated_confidence))), 4)
-                    _cal_sec = round(max(0.0, min(1.0, _cal_top - float(margin))), 4)
-                    _central_opts: list[Any] = []
-                    for _idx, _opt in enumerate(options):
-                        _fallback_sc = _cal_top if _idx == 0 else _cal_sec
-                        if isinstance(_opt, dict):
-                            _d = dict(_opt)
-                            _d.setdefault("confidence_score", _fallback_sc)
-                            _d.setdefault("calibrated_confidence", _fallback_sc)
-                            _central_opts.append(_d)
-                        else:
-                            _central_opts.append({"label": str(_opt), "confidence_score": _fallback_sc, "calibrated_confidence": _fallback_sc})
-                    _central = _cg_mod.CentralHitlDecisionStore(repo_root=Path(__file__).resolve().parents[1])
-                    _central.record_decision(
-                        decision_id=decision_id,
-                        category=category,
-                        prompt=context_summary or decision_id,
-                        options=_central_opts or options,
-                        selected_option=selected_option,
-                        operator_id=("autonomous_gate" if _is_auto else "human_operator"),
-                        operator_class=("autonomous_gate" if _is_auto else "human_operator"),
-                        operator_action=operator_action,
-                        outcome=outcome,
-                    )
+        self._bridge_to_central(
+            decision_id=decision_id,
+            category=category,
+            context_summary=context_summary,
+            options=options,
+            selected_option=selected_option,
+            operator_action=operator_action,
+            margin=margin,
+            calibrated_confidence=calibrated_confidence,
+            outcome=outcome,
+        )
         return {"decision_id": decision_id, "category": category, "operator_action": operator_action, "margin": margin, "status": "STORED"}
 
     def record_outcome(self, decision_id: str, outcome: str) -> bool:
@@ -333,6 +402,8 @@ class HITLDecisionStore:
             "total_decisions": total_decisions, "outcomes": outcomes, "categories": categories_data,
             "ambiguity_threshold": DEFAULT_AMBIGUITY_THRESHOLD, "min_confidence_floor": DEFAULT_MIN_CONFIDENCE_FLOOR,
             "store_path": str(self.db_path),
+            "global_store_path": str(_resolve_global_store_path()),
+            "central_bridge_active": self._should_bridge_to_central(),
         }
 
     def close(self) -> None:
@@ -797,6 +868,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print("=== HITL Governance Calibration & System Learning Status ===")
     print(f"Store Location:       {metrics['store_path']}")
+    print(f"Global Studio Store:  {metrics['global_store_path']}")
+    print(f"Central Bridge Active:{metrics['central_bridge_active']}")
     print(f"Ambiguity Threshold:  {metrics['ambiguity_threshold']:.0%} (diff > {metrics['ambiguity_threshold']:.0%} proceeds autonomously)")
     print(f"Total Decisions:      {metrics['total_decisions']}")
     print(f"Outcome Distribution: {metrics['outcomes']}")

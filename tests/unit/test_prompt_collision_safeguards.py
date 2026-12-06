@@ -80,16 +80,20 @@ def _run_hook(fn, payload: dict[str, object], repo_root: Path) -> dict[str, obje
 
 
 def test_wave1_prompt_stage_manifests_and_write_scope(tmp_path: Path) -> None:
-    """All 7 consolidated sidecar prompts declare stage isolation and write outside scope allows solo root-cause fixes."""
+    """All 7 consolidated sidecar prompts declare run_sidecar stage isolation and write outside scope allows solo root-cause fixes."""
     assert len(PROMPT_STAGE_ALLOWED_WRITE_PATHS) == 7
     prompt_files = sorted((REPO_ROOT / "automations" / "prompts").glob("agents_*_agent.md"))
     assert len(prompt_files) == 7
+    run_sidecar_text = (REPO_ROOT / "tools" / "run_sidecar.py").read_text(encoding="utf-8")
+    assert "PYTHONDONTWRITEBYTECODE" in run_sidecar_text
+    assert "AGY_SIDECAR_AGENT_ID" in run_sidecar_text
+    assert "token_hex(3)" in run_sidecar_text
     for pf in prompt_files:
         text = pf.read_text(encoding="utf-8")
         assert "PYTHONDONTWRITEBYTECODE=1" in text, pf.name
         assert "-p no:cacheprovider" in text, pf.name
-        assert "HEX6" in text, pf.name
-        assert "AGY_SIDECAR_AGENT_ID=" in text, pf.name
+        assert "tools/run_sidecar.py --agent " in text, pf.name
+        assert "--stage-only" in text, pf.name
 
     blocked_cross, reason_cross = evaluate_prompt_stage_write_scope(
         "agents/runtime/supervisor.py", tmp_path, agent_id="agents-architecture-cost-governance"

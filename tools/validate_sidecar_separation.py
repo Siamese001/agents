@@ -216,10 +216,13 @@ EXPECTED_NEE_SIDECARS: tuple[str, ...] = (
 PROMPT_URI_RE = re.compile(r"file://(/[^\s\"']+?\.md)")
 
 RETIRED_SCHEDULE_TIME_RE = re.compile(r"\b0[567]:[0-5][0-9]\s+ET\b")
+SHELL_CD_CHAIN_RE = re.compile(r"\bcd\s+[^\n]*&&")
+SHELL_EXPORT_RE = re.compile(r"(?<![A-Za-z0-9_])export\s+")
 
 REQUIRED_SHARED_CONTRACT_MARKERS: tuple[str, ...] = (
     "INV-REPO-SEPARATION-AGENTS-ONLY",
     "urn:agents:on-demand-assurance-control-matrix:3.0.0",
+    "## 0. Launch Contract",
     "PREFLIGHT_ZERO_DEFECT_FAST_EXIT",
     "UNCONDITIONAL_WAVE_PLAN_MANDATE",
     "INV-REMEDIATION-QUOTA-FLOOR",
@@ -227,26 +230,31 @@ REQUIRED_SHARED_CONTRACT_MARKERS: tuple[str, ...] = (
     "INV-RUNTIME-PROOF-5POINT",
     "INV-AUTOMATION-PERSISTENT-LEARNING-LOOP",
     "INV-PARALLEL-AGENT-MECE-ISOLATION",
+    "tools/run_sidecar.py",
+    "--phase detect",
+    "--stage-only",
     "validate_implementation_plan.py",
-    "--consolidate-sidecar",
-    "--write-manifest",
-    'cd "${WORKTREE_DIR}"',
     "Dimension Findings Table",
     "pr_governance.py",
+    "Staged, awaiting approval",
 )
 
 REQUIRED_PROMPT_PARITY_MARKERS: tuple[str, ...] = (
     "INV-REPO-SEPARATION-AGENTS-ONLY",
     "urn:agents:on-demand-assurance-control-matrix:3.0.0",
+    "## 0. Launch Contract",
     "PREFLIGHT_ZERO_DEFECT_FAST_EXIT",
     "UNCONDITIONAL_WAVE_PLAN_MANDATE",
     "INV-RUNTIME-PROOF-5POINT",
     "INV-AUTOMATION-PERSISTENT-LEARNING-LOOP",
+    "tools/run_sidecar.py",
+    "--phase detect",
+    "--phase preflight",
+    "--phase provision",
+    "--phase stage",
+    "--stage-only",
     "Phase 0",
     "Step 0.1",
-    "--consolidate-sidecar",
-    "--write-manifest",
-    'cd "${WORKTREE_DIR}"',
     "Phase 1",
     "Phase 1.5",
     "Phase 2",
@@ -255,7 +263,28 @@ REQUIRED_PROMPT_PARITY_MARKERS: tuple[str, ...] = (
     "Dimension Findings Table",
     "HITLDecisionStore",
     "pr_governance.py",
+    "Staged, awaiting approval",
 )
+
+
+def _validate_prompt_shell_isolation(label: str, text: str) -> list[str]:
+    """Enforce zero shell-boilerplate placeholders, zero auto-merge markers, and run_sidecar isolation."""
+    errs: list[str] = []
+    if SHELL_EXPORT_RE.search(text):
+        errs.append(f"{label}: contains forbidden shell 'export ' boilerplate instead of tools/run_sidecar.py")
+    if "<REPO_ROOT>" in text:
+        errs.append(f"{label}: contains raw '<REPO_ROOT>' placeholder instead of tools/run_sidecar.py resolution")
+    if "PYTHONPATH=" in text:
+        errs.append(f"{label}: contains inline 'PYTHONPATH=' prefix instead of tools/run_sidecar.py internal setup")
+    if SHELL_CD_CHAIN_RE.search(text):
+        errs.append(f"{label}: contains chained shell 'cd ... &&' command")
+    if "/.venv/bin/pytest\"" in text:
+        errs.append(f"{label}: invokes ungranted '.venv/bin/pytest' binary instead of '.venv/bin/python -m pytest'")
+    if "python3 -c" in text:
+        errs.append(f"{label}: invokes bare system 'python3 -c' instead of '.venv/bin/python'")
+    if "PR_MERGE_AUTHORIZATION" in text or "| **Merge to Main** | ✅ Complete" in text:
+        errs.append(f"{label}: retains retired auto-merge contract ('PR_MERGE_AUTHORIZATION' / 'Merge to Main ✅ Complete')")
+    return errs
 
 
 def resolve_antigravity_skills_paths(repo_root: Path = REPO_ROOT) -> list[str]:
@@ -392,6 +421,7 @@ def validate_sidecar_separation(
                 violations.append(f"_shared_governance_contract.md missing mandatory parity marker '{marker}'")
         if NEE_CANONICAL_ROOT in shared_text:
             violations.append(f"_shared_governance_contract.md contains forbidden path '{NEE_CANONICAL_ROOT}'")
+        violations.extend(_validate_prompt_shell_isolation("_shared_governance_contract.md", shared_text))
 
     # 1b. Reject unindexed rogue prompt files in automations/prompts/
     if prompts_dir.is_dir():
@@ -458,27 +488,20 @@ def validate_sidecar_separation(
                     f"{spec['prompt_file']}: retains retired daily cron timestamp or 'MODE: scheduled' boilerplate"
                 )
             p15_idx = p_text.find("Phase 1.5")
-            cons_idx = p_text.find("--consolidate-sidecar")
-            if p15_idx != -1 and cons_idx != -1 and cons_idx < p15_idx:
+            prov_idx = p_text.find("--phase provision")
+            if p15_idx != -1 and prov_idx != -1 and prov_idx < p15_idx:
                 violations.append(
-                    f"{spec['prompt_file']}: invokes --consolidate-sidecar before Phase 1.5 read-only preflight"
+                    f"{spec['prompt_file']}: invokes --phase provision before Phase 1.5 read-only preflight"
                 )
             if 'git -C "${PRIMARY_REPO_ROOT}" worktree prune' in p_text:
                 violations.append(
-                    f"{spec['prompt_file']}: invokes unlocked 'git worktree prune' outside --consolidate-sidecar lock"
+                    f"{spec['prompt_file']}: invokes unlocked 'git worktree prune' outside run_sidecar provision"
                 )
-            if "${RUN_TS}-${HEX6}" not in p_text:
+            if "<run_id>/receipt.json" not in p_text:
                 violations.append(
-                    f"{spec['prompt_file']}: RUN_DIR must append '${{RUN_TS}}-${{HEX6}}' to avoid same-second collisions"
+                    f"{spec['prompt_file']}: must declare .local/sidecar_runs/<agent>/<run_id>/receipt.json artifact contract"
                 )
-            if "/.venv/bin/pytest\"" in p_text:
-                violations.append(
-                    f"{spec['prompt_file']}: invokes ungranted '.venv/bin/pytest' binary instead of '.venv/bin/python -m pytest'"
-                )
-            if "python3 -c" in p_text:
-                violations.append(
-                    f"{spec['prompt_file']}: invokes bare system 'python3 -c' instead of '.venv/bin/python -c'"
-                )
+            violations.extend(_validate_prompt_shell_isolation(spec["prompt_file"], p_text))
             validated_prompts_count += 1
 
         for req_ep in (det_ep, *sec_eps):

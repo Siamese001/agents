@@ -173,7 +173,7 @@ def test_derive_branch_merge_title_fallback(tmp_path: Path) -> None:
 
 
 def test_all_four_consolidated_agent_prompts_enforce_conventional_branch_and_governed_submit() -> None:
-    """Verify all 7 consolidated agent prompts + shared contract enforce chore/ branches, stateless -C submit, --timeout=60, and zero raw merge."""
+    """Verify all 7 consolidated agent prompts + shared contract enforce chore/ branches via run_sidecar.py, --stage-only, and zero raw merge."""
     import re
     import shlex
     from tools.validate_sidecar_separation import EXPECTED_AGENTS_SIDECARS, REPO_ROOT
@@ -181,19 +181,25 @@ def test_all_four_consolidated_agent_prompts_enforce_conventional_branch_and_gov
     parser = build_parser()
     prompts_dir = REPO_ROOT / "automations" / "prompts"
     shared_text = (prompts_dir / "_shared_governance_contract.md").read_text(encoding="utf-8")
-    branch_re = re.compile(r'export BRANCH_NAME="([^"]+)"')
+    run_sidecar_text = (REPO_ROOT / "tools" / "run_sidecar.py").read_text(encoding="utf-8")
+    branch_re = re.compile(r"(chore/[a-z0-9<>_-]+-<YYYYMMDDTHHMMSSZ>-<6hex>)")
     pr_gov_re = re.compile(r'pr_governance\.py"?\s+([^\n`]+)')
 
     m_branch = branch_re.search(shared_text)
     assert m_branch is not None
     concrete_branch = (
         m_branch.group(1)
-        .replace("${AGENT_SLUG}", "architecture-cost")
-        .replace("${RUN_TS}", "20261102T060000Z")
-        .replace("${HEX6}", "abc123")
+        .replace("<agent-slug>", "architecture-cost")
+        .replace("<YYYYMMDDTHHMMSSZ>", "20261102T060000Z")
+        .replace("<6hex>", "abc123")
     )
     assert CONVENTIONAL_BRANCH_RE.match(concrete_branch)
     assert "--stage-only" in shared_text
+    assert "tools/run_sidecar.py" in shared_text
+    assert "--timeout=60" in shared_text
+    assert "--timeout=60" in run_sidecar_text
+    assert '"-p"' in run_sidecar_text and '"no:cacheprovider"' in run_sidecar_text
+    assert "--stage-only" in run_sidecar_text
 
     for sidecar_id, spec in EXPECTED_AGENTS_SIDECARS.items():
         prompt_path = prompts_dir / spec["prompt_file"]
@@ -201,20 +207,17 @@ def test_all_four_consolidated_agent_prompts_enforce_conventional_branch_and_gov
 
         assert 'BRANCH_NAME="automation/' not in text, f"{sidecar_id} still uses forbidden automation/ prefix"
         assert "merge --no-ff" not in text, f"{sidecar_id} still invokes raw git merge --no-ff"
-        assert "--timeout=60" in text, f"{sidecar_id} missing --timeout=60 pytest enforcement"
+        assert f"--agent {sidecar_id}" in text, f"{sidecar_id} missing run_sidecar.py --agent flag"
+        assert "--stage-only" in text, f"{sidecar_id} missing --stage-only governance contract"
 
         matches = pr_gov_re.findall(text)
         assert len(matches) >= 1, f"{sidecar_id} must declare pr_governance.py submit command"
         for raw_tail in matches:
-            cleaned = (
-                raw_tail.strip()
-                .rstrip(".,;")
-                .replace("${WORKTREE_DIR}", "/tmp/wt")
-                .replace("${BRANCH_NAME}", concrete_branch)
-            )
+            cleaned = raw_tail.strip().rstrip(".,;").replace("<branch>", concrete_branch)
             tokens = shlex.split(cleaned)
             ns = parser.parse_args(tokens)
             assert ns.command == "submit"
+            assert ns.stage_only is True
 
 
 def test_sidecar_validator_rejects_automation_branch_and_raw_merge(tmp_path: Path) -> None:
