@@ -25,6 +25,7 @@ from apps_rg.runtime.product_output_policy import PHASE1_PRIOR_LANE_FAILED_BLOCK
 from apps_rg.runtime.providers.wallclock_http_guard import (
     AntigravityCancelledError,
     DaemonWorkerPool,
+    bind_lane_deadline,
     cancel_antigravity_response_async,
     mark_artifact_dir_cancelled,
     resolve_section_lane_timeout_s,
@@ -348,8 +349,8 @@ def dispatch_phase1_lanes_managed(
                     continue
                 if hasattr(reporter, "set_status"):
                     reporter.set_status(f"running {lane}")
-                cancel_ev = threading.Event()
                 budget = min(lane_timeouts[lane], rem_run)
+                cancel_ev = bind_lane_deadline(threading.Event(), time.monotonic() + budget)
                 fut = pool.submit(
                     run_lane_in_context,
                     ctx,
@@ -427,8 +428,8 @@ def dispatch_phase1_lanes_managed(
                     made_progress = True
                     continue
                 pending.remove(lane)
-                cancel_ev = threading.Event()
                 lane_deadline = min(run_deadline, time.monotonic() + lane_timeouts[lane])
+                cancel_ev = bind_lane_deadline(threading.Event(), lane_deadline)
                 fut = pool.submit(
                     run_lane_in_context,
                     ctx,

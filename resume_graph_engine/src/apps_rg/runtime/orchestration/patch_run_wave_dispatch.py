@@ -14,6 +14,7 @@ from typing import Any
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 from apps_rg.runtime.providers.wallclock_http_guard import (
     DaemonWorkerPool,
+    bind_lane_deadline,
     mark_artifact_dir_cancelled,
 )
 
@@ -377,7 +378,10 @@ def dispatch_patch_lanes_wave_parallel(
                         flush=True,
                     )
                     l_start = time.monotonic()
-                    cancel_ev = threading.Event()
+                    cancel_ev = bind_lane_deadline(
+                        threading.Event(),
+                        min(l_start + _lane_budget(lane), clock_start + run_timeout),
+                    )
                     fut = executor.submit(
                         dispatch,
                         plan=plan,

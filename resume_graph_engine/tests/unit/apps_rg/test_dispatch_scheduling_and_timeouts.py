@@ -172,3 +172,98 @@ def test_patch_round_refusal_reason_strict_count() -> None:
     assert reason and "round 4" in reason and "patch_run_max_rounds=3" in reason
     assert patch_round_refusal_reason({"decisive_status": "FAIL"}, 1)  # legacy receipt = round 1
     assert patch_round_refusal_reason({"patch_round_index": 50}, 0) is None  # 0 = unlimited
+
+
+def test_remaining_lane_budget_follows_bound_cancel_event() -> None:
+    from apps_rg.runtime.providers.wallclock_http_guard import (
+        bind_lane_deadline,
+        lane_cancellation_scope,
+        remaining_lane_budget_s,
+    )
+
+    assert remaining_lane_budget_s() is None
+    ev = bind_lane_deadline(threading.Event(), time.monotonic() + 100.0)
+    with lane_cancellation_scope(ev):
+        remaining = remaining_lane_budget_s()
+        assert remaining is not None and 95.0 < remaining <= 100.0
+    assert remaining_lane_budget_s() is None
+
+
+def test_lane_budget_allows_regen(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps_rg.runtime.providers import wallclock_http_guard as guard
+    from apps_rg.runtime.providers.wallclock_http_guard import lane_budget_allows_regen as regen_budget_allows_attempt
+
+    monkeypatch.setattr(guard, "remaining_lane_budget_s", lambda: None)
+    assert regen_budget_allows_attempt([500.0], [])  # unbounded lane
+    monkeypatch.setattr(guard, "remaining_lane_budget_s", lambda: 373.0)
+    assert not regen_budget_allows_attempt([366.0, 521.0], [])  # FairSquare live run numbers
+    monkeypatch.setattr(guard, "remaining_lane_budget_s", lambda: 894.0)
+    assert regen_budget_allows_attempt([366.0], [])
+    assert not regen_budget_allows_attempt([366.0], [600.0])  # measured judge time raises reserve
+
+
+def _run_loop_with_failing_x2(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, budget_ok: bool) -> tuple[Any, list[int]]:
+    from apps_rg.runtime.sections.executive_summary_v2 import blind_judge_and_loop as loop
+    from apps_rg.runtime.sections.executive_summary_v2.prompt_and_generate import GenerationTurnOutput
+
+    calls: list[int] = []
+
+    def _turn(**kwargs: Any) -> Any:
+        calls.append(int(kwargs["attempt"]))
+        return GenerationTurnOutput(
+            attempt=int(kwargs["attempt"]), messages=[], compiled_prompt="p", prompt_hash="h",
+            model_name="gemini-4-carbon-high", temperature=0.4, runtime_generation_status="REAL_LLM",
+            raw_output="draft", parsed_output={}, resume_display_text="draft", claim_ledger=[],
+            parse_error="", provider_request_data={}, provider_result_data={},
+        )
+
+    monkeypatch.setattr(loop, "evaluate_executive_summary_v2_x2", lambda **_k: [{"gate_id": "g", "pass": False}])
+    monkeypatch.setattr(loop, "format_x2_failure_feedback", lambda _gates: "fix g")
+    from apps_rg.runtime.providers.wallclock_http_guard import LaneRegenBudget
+
+    def _allows(self: LaneRegenBudget) -> bool:
+        self.exhausted = self.exhausted or not budget_ok
+        return budget_ok
+
+    monkeypatch.setattr(LaneRegenBudget, "allows", _allows)
+    outcome = loop.run_bounded_v2_generation_and_judge_loop(
+        provider_name="external_claude", judge_mode="live", temperature=0.4, input_payload_hash="x", run_id="r",
+        artifact_dir=tmp_path, target_company="Acme", target_title="CIO", jd_text="jd", briefing_text="b",
+        selected_fact_plan={}, allowed_fact_ids=set(), allowed_fact_ids_ordered=[], compact_verified_facts=[],
+        verified_numbers=frozenset(), verified_corpus_lower="", proof_pool_metadata={}, generate_turn_fn=_turn,
+        evaluate_judges_fn=lambda **_k: pytest.fail("judges must not run on X2 fail-fast"),
+    )
+    return outcome, calls
+
+
+def test_exec_summary_loop_stops_regen_when_lane_budget_exhausted(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    outcome, calls = _run_loop_with_failing_x2(monkeypatch, tmp_path, budget_ok=False)
+    assert calls == [1]
+    assert outcome.attempts_used == 1 and outcome.winning_attempt == 1
+    assert outcome.final_turn.resume_display_text == "draft"  # draft kept, not lost to LANE_TIMEOUT
+    assert outcome.attempt_history[-1]["regen_budget_exhausted"] is True
+
+
+def test_exec_summary_loop_uses_all_attempts_when_budget_allows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    outcome, calls = _run_loop_with_failing_x2(monkeypatch, tmp_path, budget_ok=True)
+    assert calls == [1, 2, 3]
+    assert "regen_budget_exhausted" not in outcome.attempt_history[-1]
+
+
+def test_lane_regen_budget_times_calls_and_latches_exhaustion(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps_rg.runtime.providers import wallclock_http_guard as guard
+
+    budget = guard.LaneRegenBudget()
+    assert budget.turn(lambda **kw: kw["x"], x=7) == 7 and len(budget.turn_seconds) == 1
+    with pytest.raises(ValueError):
+        budget.judge(lambda: (_ for _ in ()).throw(ValueError("boom")))
+    assert len(budget.judge_seconds) == 1  # timed even when the call raises
+    monkeypatch.setattr(guard, "remaining_lane_budget_s", lambda: 0.0)
+    assert not budget.allows() and budget.exhausted
+    history: list[dict[str, Any]] = [{"attempt": 1}]
+    budget.annotate(history)
+    assert history[-1]["regen_budget_exhausted"] is True

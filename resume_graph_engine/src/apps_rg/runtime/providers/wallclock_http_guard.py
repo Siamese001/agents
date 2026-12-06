@@ -6,7 +6,7 @@ import os
 import queue
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future
 from contextlib import contextmanager
 from pathlib import Path
@@ -30,6 +30,80 @@ def is_lane_cancelled() -> bool:
     """Return True when the current worker thread belongs to a timed-out/cancelled lane."""
     ev = current_cancel_event()
     return bool(ev is not None and ev.is_set())
+
+
+_LANE_DEADLINE_ATTR = "apps_rg_lane_deadline_monotonic"
+
+
+def bind_lane_deadline(cancel_event: threading.Event, deadline_monotonic: float) -> threading.Event:
+    """Attach a lane's monotonic wall-clock deadline to its cancel event.
+
+    The cancel event already follows a lane into every nested ``DaemonWorkerPool`` and judge pool,
+    so carrying the deadline on it lets deep callers (e.g. a regen loop) budget without new plumbing.
+    """
+    setattr(cancel_event, _LANE_DEADLINE_ATTR, float(deadline_monotonic))
+    return cancel_event
+
+
+def remaining_lane_budget_s() -> float | None:
+    """Seconds left before the current lane's dispatcher deadline (None outside a bounded lane)."""
+    deadline = getattr(current_cancel_event(), _LANE_DEADLINE_ATTR, None)
+    if not isinstance(deadline, (int, float)):
+        return None
+    return max(0.0, float(deadline) - time.monotonic())
+
+
+REGEN_TURN_HEADROOM = 1.15
+MIN_JUDGE_RESERVE_S = 240.0
+
+
+def lane_budget_allows_regen(turn_seconds: Sequence[float], judge_seconds: Sequence[float] = ()) -> bool:
+    """True when the current lane can afford another generate (+ judge) turn before its deadline.
+
+    Deadline-aware regen: a third ~600s carbon-high executive_summary turn started near the lane
+    deadline turned two finished drafts into a LANE_TIMEOUT. Requires the remaining budget to cover
+    the slowest turn so far (with headroom) plus a judge pass; unbounded lanes always allow.
+    """
+    remaining = remaining_lane_budget_s()
+    if remaining is None or not turn_seconds:
+        return True
+    judge_reserve = max(MIN_JUDGE_RESERVE_S, max(judge_seconds, default=0.0))
+    return remaining >= REGEN_TURN_HEADROOM * max(turn_seconds) + judge_reserve
+
+
+class LaneRegenBudget:
+    """Times a regen loop's generate/judge calls and decides whether another attempt fits.
+
+    ``allows()`` latches ``exhausted`` when it says no, so the loop can record why it stopped.
+    """
+
+    def __init__(self) -> None:
+        self.turn_seconds: list[float] = []
+        self.judge_seconds: list[float] = []
+        self.exhausted = False
+
+    def _timed(self, bucket: list[float], fn: Callable[..., Any], /, **kwargs: Any) -> Any:
+        started = time.monotonic()
+        try:
+            return fn(**kwargs)
+        finally:
+            bucket.append(time.monotonic() - started)
+
+    def turn(self, fn: Callable[..., Any], /, **kwargs: Any) -> Any:
+        return self._timed(self.turn_seconds, fn, **kwargs)
+
+    def judge(self, fn: Callable[..., Any], /, **kwargs: Any) -> Any:
+        return self._timed(self.judge_seconds, fn, **kwargs)
+
+    def allows(self) -> bool:
+        ok = lane_budget_allows_regen(self.turn_seconds, self.judge_seconds)
+        self.exhausted = self.exhausted or not ok
+        return ok
+
+    def annotate(self, attempt_history: list[dict[str, Any]]) -> None:
+        """Mark the final attempt record when the lane budget (not the attempt cap) ended the loop."""
+        if self.exhausted and attempt_history:
+            attempt_history[-1]["regen_budget_exhausted"] = True
 
 
 @contextmanager
