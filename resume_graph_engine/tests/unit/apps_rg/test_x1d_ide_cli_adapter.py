@@ -129,7 +129,10 @@ def test_api_keys_in_environment_are_ignored_under_ide_transport(ide_on):
 )
 def test_anthropic_written_lanes_get_non_anthropic_second_judge(lane):
     model, maker = ide.second_judge_model(lane)
-    assert maker == "anthropic" and not model.startswith("claude")
+    writer = ide.actual_lane_writer_model(lane) or ide.lane_writer_model(lane)
+    assert maker == "google"
+    assert not model.startswith("claude")
+    assert not ide._collides_with_writer(model, writer)
 
 
 @pytest.mark.parametrize(
@@ -152,12 +155,17 @@ def test_resolution_pins_slot_one_to_argon_and_slot_two_by_maker(ide_on):
     one = resolve_section_proof_judge_model("executive_summary", "gemini_pro")
     two = resolve_section_proof_judge_model("executive_summary", "openai_chatgpt")
     exec_writer = resolve_ide_cli_generation_slug(ide.lane_writer_model("executive_summary") or "")
-    assert not one.blocked and "argon" in one.model_actual and one.model_source == "yaml_judge_models"
-    assert not two.blocked and two.model_actual != one.model_actual and two.model_actual != exec_writer
-    assert "writer_maker=anthropic" in two.model_source
+    assert not one.blocked and one.model_actual == "gemini-4-neon-high"
+    assert one.model_source == "yaml_ide_cli_judging.first_judge_by_writer_family:carbon"
+    assert not ide._collides_with_writer(one.model_actual, exec_writer)
+    assert not two.blocked and two.model_actual == "gemini-4-hydrogen-medium"
+    assert two.model_actual != one.model_actual and not ide._collides_with_writer(two.model_actual, exec_writer)
+    assert "writer_maker=google" in two.model_source
     nar_one = resolve_section_proof_judge_model("unify_narrative", "gemini_pro")
     nar = resolve_section_proof_judge_model("unify_narrative", "openai_chatgpt")
     nar_writer = resolve_ide_cli_generation_slug(ide.lane_writer_model("unify_narrative") or "")
+    assert not nar_one.blocked and nar_one.model_actual == "gemini-4-carbon-medium"
+    assert nar_one.model_source == "yaml_judge_models"
     assert not nar.blocked and nar.model_actual != nar_one.model_actual and nar.model_actual != nar_writer
     assert "writer_maker=openai" in nar.model_source
 

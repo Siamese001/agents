@@ -287,6 +287,152 @@ models:
     hf_revision: null
     artifact_sha256: null
 
+  gemini-4-neon-medium:
+    provider: google_gemini
+    snapshot_id: gemini-4-neon-medium
+    status: active
+    deprecated_on: null
+    retire_after: null
+    replacement: null
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+      - advisory_selector
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: ide_gemini4_in_process
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-4-neon-high:
+    provider: google_gemini
+    snapshot_id: gemini-4-neon-high
+    status: active
+    deprecated_on: null
+    retire_after: null
+    replacement: null
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+      - advisory_selector
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: ide_gemini4_in_process
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-4-hydrogen-medium:
+    provider: google_gemini
+    snapshot_id: gemini-4-hydrogen-medium
+    status: active
+    deprecated_on: null
+    retire_after: null
+    replacement: null
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: ide_gemini4_in_process
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-4-hydrogen-high:
+    provider: google_gemini
+    snapshot_id: gemini-4-hydrogen-high
+    status: active
+    deprecated_on: null
+    retire_after: null
+    replacement: null
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: ide_gemini4_in_process
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-3.8-flash-medium:
+    provider: google_gemini
+    snapshot_id: gemini-3.8-flash-medium
+    status: active
+    deprecated_on: null
+    retire_after: null
+    replacement: null
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: google_gemini_pricing_v2
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-3.8-flash-high:
+    provider: google_gemini
+    snapshot_id: gemini-3.8-flash-high
+    status: active
+    deprecated_on: null
+    retire_after: null
+    replacement: null
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: google_gemini_pricing_v2
+    hf_revision: null
+    artifact_sha256: null
+
   gpt-5.6-terra:
     provider: openai
     snapshot_id: gpt-5.6-terra
@@ -509,11 +655,11 @@ roles:
       temperature: null
 
   generation.competencies:
-    model: claude-sonnet-5-5-medium
+    model: gemini-4-neon-medium
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.claude
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: generation_backup.competencies
     params:
@@ -521,11 +667,11 @@ roles:
       temperature: null
 
   generation.slalom_bullets:
-    model: claude-sonnet-5-5-medium
+    model: gemini-4-neon-medium
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.claude
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: generation_backup.slalom_bullets
     params:
@@ -533,11 +679,11 @@ roles:
       temperature: null
 
   generation.unify_bullets:
-    model: claude-sonnet-5-5-medium
+    model: gemini-4-neon-medium
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.claude
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: generation_backup.unify_bullets
     params:
@@ -545,11 +691,11 @@ roles:
       temperature: null
 
   generation.ibm_bullets:
-    model: claude-sonnet-5-5-medium
+    model: gemini-4-neon-medium
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.claude
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: generation_backup.ibm_bullets
     params:
@@ -557,11 +703,11 @@ roles:
       temperature: null
 
   generation.insurtech_bullets:
-    model: claude-sonnet-5-5-medium
+    model: gemini-4-neon-medium
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.claude
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: generation_backup.insurtech_bullets
     params:
@@ -569,11 +715,11 @@ roles:
       temperature: null
 
   generation.ey_bullets:
-    model: claude-sonnet-5-5-medium
+    model: gemini-4-neon-medium
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.claude
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: generation_backup.ey_bullets
     params:
@@ -581,11 +727,11 @@ roles:
       temperature: null
 
   generation.headline:
-    model: claude-sonnet-5-5-high
+    model: gemini-4-neon-medium
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.claude
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: generation_backup.headline
     params:
@@ -593,15 +739,15 @@ roles:
       temperature: null
 
   generation.executive_summary:
-    model: claude-sonnet-5-5-high
+    model: gemini-4-carbon-high
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.claude
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: generation_backup.executive_summary
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   # Anthropic limit backup roles
@@ -752,7 +898,7 @@ roles:
 
   # Selectors
   selector.competencies_graph_pool_selector:
-    model: claude-sonnet-5-5-medium
+    model: gemini-4-neon-medium
     provider: anthropic_claude
     tier: mid
     proof_eligible: false
@@ -774,7 +920,7 @@ roles:
       reasoning_effort: low
 
   selector.employment_bullet_pool_selector:
-    model: claude-sonnet-5-5-medium
+    model: gemini-4-neon-medium
     provider: anthropic_claude
     tier: mid
     proof_eligible: false
@@ -808,9 +954,9 @@ roles:
 
   # Voice repair and thesis alignment
   repair.executive_voice:
-    model: claude-sonnet-5-5-medium
+    model: gemini-4-neon-medium
     provider: external_claude
-    tier: frontier
+    tier: mid
     proof_eligible: false
     owner: apps_rg.executive_voice_repair
     review_after: "2026-11-07"
@@ -821,7 +967,7 @@ roles:
       max_tokens: 1024
 
   reasoning.career_thesis_alignment:
-    model: claude-sonnet-5-5-high
+    model: gemini-4-neon-high
     provider: external_claude
     tier: frontier
     proof_eligible: true
@@ -829,11 +975,11 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   reasoning.l1_cognitive_planner:
-    model: claude-sonnet-5-5-high
+    model: gemini-4-neon-high
     provider: external_claude
     tier: frontier
     proof_eligible: false
@@ -841,13 +987,13 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
-      reasoning_effort: medium
+      effort: high
+      reasoning_effort: high
       ide_dual_mode_role: high_reasoning_roles
       temperature: null
 
   reasoning.l1_post_c0_strategist:
-    model: claude-sonnet-5-5-high
+    model: gemini-4-neon-high
     provider: external_claude
     tier: frontier
     proof_eligible: true
@@ -855,8 +1001,8 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
-      reasoning_effort: medium
+      effort: high
+      reasoning_effort: high
       ide_dual_mode_role: high_reasoning_roles
       temperature: null
 
@@ -872,7 +1018,7 @@ roles:
       effort: low
       reasoning_effort: low
       ide_dual_mode_role: medium_reasoning_roles
-      orthogonal_to_drafter_family: anthropic
+      orthogonal_to_drafter_family: google_gemini
       temperature: null
 
   # Research

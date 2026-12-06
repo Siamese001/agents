@@ -29,7 +29,26 @@ def test_no_source_file_imports_inprocess_ide_provider_or_emits_msg_ide_id():
 
 
 def test_sonnet_5_5_model_under_external_api_hits_http_never_canned_content(monkeypatch):
-    """Under external_api transport, a `5-5-` model id must reach HTTP (or fail closed), never canned content."""
+    """Forbidden Claude slugs block fail-closed; permitted legacy slugs under explicit external_api test hit HTTP never canned content."""
+    from apps_rg.runtime.providers import ide_cli_generation as icg
+
+    blocked_prov = ExternalProvider(
+        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
+        model="claude-sonnet-5-5-high",
+        environ={
+            "APPS_RG_GENERATION_TRANSPORT": "external_api",
+            "ANTHROPIC_API_KEY": "sk-ant-fake",
+        },
+    )
+    blocked_res = blocked_prov.generate(
+        SimpleNamespace(user_instruction="Generate executive summary JSON"),
+        token_budget=600,
+        timeout_seconds=15,
+    )
+    assert blocked_res.runtime_generation_status == "BLOCKED"
+    assert blocked_res.provider_attempted is False
+    assert "forbidden vendor family" in (blocked_res.exact_provider_error or "").lower()
+
     reached: dict[str, str] = {}
 
     def fake_urlopen(req, timeout=None):
@@ -37,6 +56,7 @@ def test_sonnet_5_5_model_under_external_api_hits_http_never_canned_content(monk
         reached["url"] = url
         raise HTTPError(url, 401, "Unauthorized", None, io.BytesIO(b"invalid api key"))
 
+    monkeypatch.setattr(icg, "forbidden_vendor_families", lambda: ())
     monkeypatch.setattr(ep.urllib.request, "urlopen", fake_urlopen)
     prov = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
@@ -56,9 +76,11 @@ def test_sonnet_5_5_model_under_external_api_hits_http_never_canned_content(monk
 
 
 def test_sonnet_5_5_model_under_ide_cli_blocks_when_cli_unconfigured():
+    from apps_rg.runtime.section_model_limits import resolve_section_generation_model
+
     prov = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model="claude-sonnet-5-5-high",
+        model=resolve_section_generation_model("executive_summary"),
         environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": ""},
     )
     compiled = SimpleNamespace(

@@ -29,8 +29,9 @@ def test_list_roles_and_models_non_empty() -> None:
     assert len(models) >= 5
     assert "generation.slalom_bullets" in roles
     assert "gpt-5.6-luna" in models
-    assert "claude-sonnet-5-5-medium" in models
-    assert "claude-sonnet-5-5-high" in models
+    assert "gemini-4-neon-medium" in models
+    assert "gemini-4-carbon-high" in models
+    assert "gemini-4-hydrogen-medium" in models
     assert "gemini-3.8-flash" in models
     assert "BAAI/bge-m3" in models
 
@@ -39,13 +40,13 @@ def test_resolve_generation_roles() -> None:
     resolved = resolve("generation.slalom_bullets")
     assert isinstance(resolved, ResolvedModel)
     assert resolved.role == "generation.slalom_bullets"
-    assert resolved.model == "claude-sonnet-5-5-medium"
+    assert resolved.model == "gemini-4-neon-medium"
     assert resolved.provider == "external_claude"
-    assert resolved.snapshot_id == "claude-sonnet-5-5-medium"
+    assert resolved.snapshot_id == "gemini-4-neon-medium"
     assert resolved.tier == "frontier"
     assert resolved.proof_eligible is True
     assert resolved.params.get("effort") == "medium"
-    assert resolved.tokenizer_family == "claude_bpe"
+    assert resolved.tokenizer_family == "gemini_tokenizer"
     assert resolved.pricing["input_cost_per_mtok"] > 0
     assert resolved.pricing["output_cost_per_mtok"] > 0
 
@@ -53,7 +54,7 @@ def test_resolve_generation_roles() -> None:
 def test_resolve_shorthand_role_lookup() -> None:
     resolved = resolve("slalom_bullets")
     assert resolved.role == "generation.slalom_bullets"
-    assert resolved.model == "claude-sonnet-5-5-medium"
+    assert resolved.model == "gemini-4-neon-medium"
 
     narrative = resolve("ibm_narrative")
     assert narrative.role == "generation.ibm_narrative"

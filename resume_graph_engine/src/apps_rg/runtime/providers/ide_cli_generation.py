@@ -1,10 +1,10 @@
-"""IDE CLI generation transport for Anthropic-pinned section writers and selectors: keyless, model-pinned, fail-closed.
+"""IDE CLI generation transport for governed Gemini IDE section writers and selectors: keyless, model-pinned, fail-closed.
 
 Selected by ``ide_cli_generation.transport`` in ``provider_profiles.yaml`` (env ``APPS_RG_GENERATION_TRANSPORT`` overrides).
 When selected and the requested model is listed in ``ide_cli_generation.ide_models``, ``ExternalProvider`` invokes the
 headless Antigravity CLI (``agy -p``) with API-key env vars stripped, session-only deny-all tool permissions, and
-strict ``init.model == requested_model`` verification. Any transport or CLI error raises ``ProviderGatewayError``
-so ``ExternalProvider.generate`` returns ``runtime_generation_status="BLOCKED"`` — never canned content.
+strict ``init.model == requested_model`` verification. Forbidden vendor families (Anthropic/Claude) or transport errors
+raise ``ProviderGatewayError`` so ``ExternalProvider.generate`` returns ``runtime_generation_status="BLOCKED"``.
 """
 from __future__ import annotations
 
@@ -79,6 +79,69 @@ def ide_cli_generation_models() -> tuple[str, ...]:
     return tuple(str(item).strip() for item in raw if str(item).strip())
 
 
+def forbidden_vendor_families() -> tuple[str, ...]:
+    cfg = _generation_cfg()
+    if "forbid_vendor_families" in cfg:
+        raw = cfg.get("forbid_vendor_families") or []
+        if not isinstance(raw, list):
+            return ("anthropic",)
+        return tuple(str(item).strip().lower() for item in raw if str(item).strip())
+    return ("anthropic",)
+
+
+def model_vendor_family(model: str | None) -> str:
+    low = str(model or "").strip().lower()
+    if not low:
+        return ""
+    if low.startswith("claude") or "anthropic" in low:
+        return "anthropic"
+    if low.startswith(("gpt", "o1", "o3", "o4")):
+        return "openai"
+    if low.startswith("gemini"):
+        return "google_gemini"
+    from apps_rg.runtime.model_capabilities import try_model_capabilities
+
+    caps = try_model_capabilities(str(model or "").strip())
+    if caps is not None and getattr(caps, "provider", None):
+        return str(caps.provider).strip().lower()
+    return ""
+
+
+def assert_vendor_family_allowed(model: str | None, *, context: str = "") -> None:
+    slug = str(model or "").strip()
+    if not slug:
+        return
+    family = model_vendor_family(slug)
+    forbidden = set(forbidden_vendor_families())
+    if family and family in forbidden:
+        where = f" ({context})" if context else ""
+        raise ProviderGatewayError(
+            f"Blocked forbidden vendor family {family!r} for model {slug!r}{where}"
+        )
+
+
+def high_reasoning_roles() -> frozenset[str]:
+    path = get_provider_profiles_path()
+    data = _profiles_cached(str(path), path.stat().st_mtime_ns)
+    policy = data.get("ide_carbon4_routing_policy") or {}
+    raw = policy.get("high_reasoning_roles") if isinstance(policy, Mapping) else None
+    if not isinstance(raw, list):
+        return frozenset()
+    return frozenset(str(item).strip() for item in raw if str(item).strip())
+
+
+def expected_models_by_section() -> dict[str, str]:
+    raw = _generation_cfg().get("expected_models_by_section") or {}
+    out: dict[str, str] = {}
+    if isinstance(raw, Mapping):
+        for sec, mod in raw.items():
+            s_sec = str(sec or "").strip()
+            s_mod = str(mod or "").strip()
+            if s_sec and s_mod:
+                out[s_sec] = s_mod
+    return out
+
+
 def resolve_ide_cli_generation_slug(model: str) -> str:
     """Resolve a configured section model pin through `ide_cli_generation.model_map` (identity if unmapped)."""
     pin = str(model or "").strip()
@@ -118,8 +181,7 @@ def _resolved_agy_bin(environ: Mapping[str, str] | None = None, agy_bin: str | N
     var = str(_generation_cfg().get("cli_env_var") or AGY_CLI_ENV_VAR)
     if environ is not None and var in environ:
         val = str(environ.get(var) or "").strip()
-        if val:
-            return val
+        return val or None
     val = str(get_env_str(var) or "").strip()
     if val:
         return val
@@ -225,6 +287,7 @@ def _step_generation_slug_for_effort(
     *,
     downgrade_high_effort: bool,
     approved_models: tuple[str, ...],
+    protect_high_reasoning: bool = False,
 ) -> tuple[str, str | None]:
     from apps_rg.runtime.model_capabilities import try_model_capabilities
 
@@ -232,26 +295,51 @@ def _step_generation_slug_for_effort(
     allowed_efforts = tuple((caps.reasoning_efforts or ()) if caps is not None else ())
     eff_out = effort if (not caps or not effort or effort in allowed_efforts) else None
     cli_slug = base_slug
-    if downgrade_high_effort and cli_slug.endswith("-high"):
-        cli_slug = cli_slug[:-5] + "-medium"
-    elif eff_out in {"low", "medium"} and cli_slug.endswith("-high"):
-        base_prefix = cli_slug[:-5]
-        stepped_slug = f"{base_prefix}-{eff_out}"
-        if stepped_slug in approved_models or any(m.startswith(base_prefix + "-") for m in approved_models):
-            cli_slug = stepped_slug
-    elif eff_out == "low" and cli_slug.endswith("-medium"):
-        base_prefix = cli_slug[:-7]
-        stepped_slug = f"{base_prefix}-low"
-        if stepped_slug in approved_models or any(m.startswith(base_prefix + "-") for m in approved_models):
-            cli_slug = stepped_slug
+    if protect_high_reasoning:
+        if cli_slug.endswith("-high"):
+            if eff_out == "medium" and not downgrade_high_effort:
+                base_prefix = cli_slug[:-5]
+                stepped_slug = f"{base_prefix}-medium"
+                if stepped_slug in approved_models or any(m.startswith(base_prefix + "-") for m in approved_models):
+                    cli_slug = stepped_slug
+            elif eff_out in {None, "low"}:
+                eff_out = "high" if (not allowed_efforts or "high" in allowed_efforts) else eff_out
+        elif cli_slug.endswith("-medium") and eff_out == "low":
+            eff_out = "medium" if (not allowed_efforts or "medium" in allowed_efforts) else eff_out
+    else:
+        if downgrade_high_effort and cli_slug.endswith("-high"):
+            cli_slug = cli_slug[:-5] + "-medium"
+        elif eff_out in {"low", "medium"} and cli_slug.endswith("-high"):
+            base_prefix = cli_slug[:-5]
+            stepped_slug = f"{base_prefix}-{eff_out}"
+            if stepped_slug in approved_models or any(m.startswith(base_prefix + "-") for m in approved_models):
+                cli_slug = stepped_slug
+        elif eff_out == "low" and cli_slug.endswith("-medium"):
+            base_prefix = cli_slug[:-7]
+            stepped_slug = f"{base_prefix}-low"
+            if stepped_slug in approved_models or any(m.startswith(base_prefix + "-") for m in approved_models):
+                cli_slug = stepped_slug
     return cli_slug, eff_out
 
 
-def ide_cli_generation_quota_backups() -> tuple[str, ...]:
-    raw = _generation_cfg().get("quota_backup_models") or []
-    if not isinstance(raw, list):
-        return ()
-    return tuple(str(item).strip() for item in raw if str(item).strip())
+def ide_cli_generation_quota_backups(section_id: str | None = None) -> tuple[str, ...]:
+    cfg = _generation_cfg()
+    ordered: list[str] = []
+    by_section = cfg.get("quota_backup_models_by_section") or {}
+    if section_id and isinstance(by_section, Mapping):
+        sec_raw = by_section.get(section_id) or []
+        if isinstance(sec_raw, list):
+            for item in sec_raw:
+                s = str(item).strip()
+                if s and s not in ordered and model_vendor_family(s) not in forbidden_vendor_families():
+                    ordered.append(s)
+    raw = cfg.get("quota_backup_models") or []
+    if isinstance(raw, list):
+        for item in raw:
+            s = str(item).strip()
+            if s and s not in ordered and model_vendor_family(s) not in forbidden_vendor_families():
+                ordered.append(s)
+    return tuple(ordered)
 
 
 def call_ide_cli_generation(
@@ -268,7 +356,26 @@ def call_ide_cli_generation(
     requested_model = str(body.get("model") or request.get("model") or "").strip()
     if not requested_model:
         raise ProviderGatewayError("IDE CLI generation requires a non-empty model slug")
+    assert_vendor_family_allowed(requested_model, context="requested_model")
     primary_base = resolve_ide_cli_generation_slug(requested_model)
+    assert_vendor_family_allowed(primary_base, context="resolved_slug")
+    attempt_ctx = request.get("_provider_attempt_context") if isinstance(request.get("_provider_attempt_context"), Mapping) else {}
+    cache_seed = request.get("anthropic_cache_receipt_seed") if isinstance(request.get("anthropic_cache_receipt_seed"), Mapping) else {}
+    section_id = str(
+        request.get("section_id")
+        or attempt_ctx.get("section_id")
+        or cache_seed.get("section_id")
+        or ""
+    ).strip()
+    expected_map = expected_models_by_section()
+    expected_model = expected_map.get(section_id) if section_id else ""
+    if not expected_model:
+        expected_model = primary_base
+    protected_roles = high_reasoning_roles()
+    protect_high_reasoning = bool(
+        (section_id and section_id in protected_roles)
+        or (expected_map.get("executive_summary") and primary_base == expected_map.get("executive_summary"))
+    )
     effort_raw = str(request.get("reasoning_effort") or "").strip().lower()
     effort = effort_raw if effort_raw in {"low", "medium", "high", "xhigh"} else None
     approved_models = ide_cli_generation_models()
@@ -277,16 +384,19 @@ def call_ide_cli_generation(
         effort,
         downgrade_high_effort=downgrade_high_effort,
         approved_models=approved_models,
+        protect_high_reasoning=protect_high_reasoning,
     )
     candidates: list[tuple[str, str | None]] = [(primary_slug, primary_eff)]
-    for b_base in ide_cli_generation_quota_backups():
+    for b_base in ide_cli_generation_quota_backups(section_id or None):
         if b_base not in approved_models:
             continue
+        assert_vendor_family_allowed(b_base, context="quota_backup_model")
         b_slug, b_eff = _step_generation_slug_for_effort(
             b_base,
             effort,
             downgrade_high_effort=downgrade_high_effort,
             approved_models=approved_models,
+            protect_high_reasoning=protect_high_reasoning,
         )
         if all(c[0] != b_slug for c in candidates):
             candidates.append((b_slug, b_eff))
@@ -333,6 +443,7 @@ def call_ide_cli_generation(
                 agy_bin=resolved_bin,
             )
             cli_slug = cand_slug
+            active_eff = cand_eff
             break
         except AgyTransportError as exc:
             last_exc = exc
@@ -342,6 +453,15 @@ def call_ide_cli_generation(
             break
     if res is None:
         raise ProviderGatewayError(f"IDE CLI generation failed: {last_exc}") from last_exc
+
+    observed_model = str(res.model_reported or "").strip()
+    assert_vendor_family_allowed(observed_model, context="observed_model")
+    degraded_writer = bool(expected_model and observed_model and observed_model != expected_model)
+    degraded_writer_reason = (
+        f"quota_fallback: expected={expected_model}, observed={observed_model}, cli_slug={cli_slug}"
+        if degraded_writer
+        else None
+    )
 
     completed_after_s = round(time.monotonic() - t0, 4)
     text = _strip_outer_json_fence(str(res.response or ""))
@@ -387,6 +507,11 @@ def call_ide_cli_generation(
     return {
         "text": text,
         "model": res.model_reported,
+        "expected_model": expected_model,
+        "degraded_writer": degraded_writer,
+        "degraded_writer_reason": degraded_writer_reason,
+        "reasoning_effort": active_eff or effort,
+        "section_id": section_id or None,
         "transport": "ide_cli",
         "conversation_id": res.conversation_id,
         "usage": usage,
@@ -397,6 +522,10 @@ def call_ide_cli_generation(
             "transport": "ide_cli",
             "model": res.model_reported,
             "model_requested": requested_model,
+            "expected_model": expected_model,
+            "degraded_writer": degraded_writer,
+            "degraded_writer_reason": degraded_writer_reason,
+            "reasoning_effort": active_eff or effort,
             "cli_slug": cli_slug,
             "usage": usage,
             "stop_reason": "end_turn",
@@ -412,11 +541,17 @@ __all__ = [
     "GENERATION_TIMEOUT_ENV",
     "GENERATION_TRANSPORT_ENV",
     "IDE_CLI_GENERATION_MARKER",
+    "assert_vendor_family_allowed",
     "build_ide_cli_generation_prompt",
     "call_ide_cli_generation",
+    "expected_models_by_section",
+    "forbidden_vendor_families",
     "generation_transport",
+    "high_reasoning_roles",
     "ide_cli_generation_models",
+    "ide_cli_generation_quota_backups",
     "ide_cli_generation_unavailable_reason",
+    "model_vendor_family",
     "resolve_ide_cli_generation_slug",
     "uses_ide_cli_generation",
 ]

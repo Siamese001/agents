@@ -416,8 +416,8 @@ def test_ide_cli_effort_forwarding_and_low_effort_slug_stepping(
 
     monkeypatch.setattr(icg, "run_agy", _fake_gen_agy)
     resp = icg.call_ide_cli_generation(
-        request={"model": "claude-sonnet-5-5-high", "reasoning_effort": "low"},
-        body={"model": "claude-sonnet-5-5-high", "messages": [{"role": "user", "content": "Draft headline"}]},
+        request={"model": "gemini-4-neon-medium", "reasoning_effort": "low"},
+        body={"model": "gemini-4-neon-medium", "messages": [{"role": "user", "content": "Draft section"}]},
         environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": "/fake/agy"},
     )
     assert gen_calls[0]["model"] == "gemini-4-neon-low"
@@ -3414,7 +3414,7 @@ def test_competencies_frozen_single_path_with_governed_baseline_skips_llm_select
     slot1 = resolve_section_proof_judge_model("executive_summary", "gemini_pro")
     slot2 = resolve_section_proof_judge_model("executive_summary", "openai_chatgpt")
     assert slot1.reasoning_effort == "high"
-    assert slot2.reasoning_effort == "low"
+    assert slot2.reasoning_effort == "medium"
 
     from apps_rg.runtime.sections.competencies_capability_projection import finalize_competencies_v3_output
     from apps_rg.runtime.sections.competencies_lane_runtime import canonicalize_competency_terms_for_proof

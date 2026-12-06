@@ -397,7 +397,7 @@ def run_competencies_lane_execution(
         provider_requested=str(args.provider),
         compiled_prompt_artifact=section_compiled.artifact,
         anthropic_workload_kind="SELF_CONSISTENCY",
-        reasoning_effort=getattr(args, "reasoning_effort", None) or "low",
+        reasoning_effort=getattr(args, "reasoning_effort", None),
         force_new_seed=bool(getattr(args, "force_new_seed", False)),
     )
     provider_request_data = provider_req.to_dict()

@@ -48,6 +48,13 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
     """Inventory requested model pins without becoming a routing authority."""
     profiles, _catalog = _load_sources()
     rows: list[dict[str, Any]] = []
+    gen_cfg = profiles.get("ide_cli_generation") or {}
+    use_ide_cli = isinstance(gen_cfg, dict) and str(gen_cfg.get("transport") or "").strip().lower() == "ide_cli"
+    ide_models = {
+        str(m).strip()
+        for m in (gen_cfg.get("ide_models") or [])
+        if str(m).strip()
+    } if isinstance(gen_cfg, dict) else set()
 
     for profile_key, profile in (profiles.get("profiles") or {}).items():
         if not isinstance(profile, dict):
@@ -59,19 +66,24 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
         effort_by_section = effort_by_section if isinstance(effort_by_section, dict) else {}
         provider_key = str(profile.get("provider_profile") or "")
         for section_id, model in model_by_section.items():
+            model_str = str(model)
+            if provider_key == "external_claude" and (
+                use_ide_cli or model_str in ide_models or model_str.lower().startswith("gemini")
+            ):
+                endpoint = "ide_cli"
+            elif provider_key == "external_claude":
+                endpoint = "anthropic_messages"
+            else:
+                endpoint = "responses"
             rows.append(
                 {
                     "app_id": "apps_rg",
                     "role_type": "generator",
                     "role_id": str(section_id),
                     "provider_key": provider_key,
-                    "model": str(model),
+                    "model": model_str,
                     "effort": str(effort_by_section.get(section_id) or ""),
-                    "endpoint": (
-                        "anthropic_messages"
-                        if provider_key == "external_claude"
-                        else "responses"
-                    ),
+                    "endpoint": endpoint,
                     "structured_output_required": True,
                     "owner": str(profile.get("pin_owner") or ""),
                     "review_after": str(profile.get("pin_review_after") or ""),
@@ -146,19 +158,25 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
     for selector_role, selector in (profiles.get("selector_models") or {}).items():
         if not isinstance(selector, dict):
             continue
+        sel_model = str(selector.get("model") or "")
+        sel_provider_key = str(selector.get("provider_key") or "")
+        if sel_provider_key == "anthropic_claude" and (
+            use_ide_cli or sel_model in ide_models or sel_model.lower().startswith("gemini")
+        ):
+            sel_endpoint = "ide_cli"
+        elif sel_provider_key == "anthropic_claude":
+            sel_endpoint = "anthropic_messages"
+        else:
+            sel_endpoint = "chat_completions"
         rows.append(
             {
                 "app_id": "apps_rg",
                 "role_type": str(selector.get("role") or ""),
                 "role_id": str(selector_role),
-                "provider_key": str(selector.get("provider_key") or ""),
-                "model": str(selector.get("model") or ""),
+                "provider_key": sel_provider_key,
+                "model": sel_model,
                 "effort": str(selector.get("reasoning_effort") or ""),
-                "endpoint": (
-                    "anthropic_messages"
-                    if selector.get("provider_key") == "anthropic_claude"
-                    else "chat_completions"
-                ),
+                "endpoint": sel_endpoint,
                 "structured_output_required": True,
                 "owner": str(selector.get("owner") or ""),
                 "review_after": str(selector.get("review_after") or ""),
@@ -332,11 +350,28 @@ def audit_model_pin_ownership() -> tuple[ModelPinOwnershipViolation, ...]:
             )
             continue
         expected_provider = _PROVIDER_BY_KEY.get(str(row.get("provider_key") or ""))
+        if row.get("endpoint") == "ide_cli":
+            expected_provider = "google_gemini"
         if expected_provider and capability.get("provider") != expected_provider:
             violations.append(
                 ModelPinOwnershipViolation(
                     "catalog_provider_mismatch",
                     f"{model!r} expected provider {expected_provider!r}, got {capability.get('provider')!r}",
+                )
+            )
+        gen_cfg = profiles.get("ide_cli_generation") or {}
+        forbid_families = {
+            str(item).strip().lower()
+            for item in ((gen_cfg.get("forbid_vendor_families") if isinstance(gen_cfg, dict) else None) or [])
+            if str(item).strip()
+        }
+        if "anthropic" in forbid_families and (
+            capability.get("provider") == "anthropic" or model.lower().startswith("claude")
+        ):
+            violations.append(
+                ModelPinOwnershipViolation(
+                    "forbidden_vendor_family",
+                    f"{identity!r}: forbidden anthropic/claude model {model!r}",
                 )
             )
         effort = str(row.get("effort") or "")

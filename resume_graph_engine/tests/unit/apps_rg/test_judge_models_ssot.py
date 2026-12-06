@@ -47,16 +47,26 @@ def test_yaml_standard_covers_code_profile_providers():
     assert set(jm) >= set(_STANDARD_PROFILE)
 
 
-def test_resolver_sources_enhanced_gemini_from_yaml_when_env_absent():
-    # W3 repoint: with no APPS_RG_*_JUDGE_MODEL_* env overrides, the resolver sources the model
-    # from the YAML judge_models SSOT. enhanced/gemini_pro avoids the standard-only google_ai_pro
-    # special-case, so the YAML candidate is the first non-forbidden one.
+def test_resolver_sources_enhanced_gemini_from_yaml_when_env_absent(monkeypatch):
+    # Under external_api (unit default), resolver sources directly from judge_models;
+    # under ide_cli, executive_summary routes Slot 1 orthogonally off Carbon to Neon High.
     from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_judge_model
 
     res = resolve_section_proof_judge_model("executive_summary", "gemini_pro", environ={})
     assert res.model_actual == _judge_models()["enhanced"]["gemini_pro"]
     assert res.model_source == "yaml_judge_models"
     assert not res.blocked
+
+    monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")
+    exec_res = resolve_section_proof_judge_model("executive_summary", "gemini_pro", environ={})
+    assert exec_res.model_actual == "gemini-4-neon-high"
+    assert exec_res.model_source == "yaml_ide_cli_judging.first_judge_by_writer_family:carbon"
+    assert not exec_res.blocked
+
+    nar_res = resolve_section_proof_judge_model("unify_narrative", "gemini_pro", environ={})
+    assert nar_res.model_actual == _judge_models()["standard"]["gemini_pro"]
+    assert nar_res.model_source == "yaml_judge_models"
+    assert not nar_res.blocked
 
 
 def test_resolver_rejects_anthropic_as_unknown_proof_provider():

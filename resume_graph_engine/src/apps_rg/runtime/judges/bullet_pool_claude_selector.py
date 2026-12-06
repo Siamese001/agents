@@ -998,6 +998,9 @@ def _call_anthropic_pool_selector(
         _write_artifact,
     )
 
+    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+
+    assert_vendor_family_allowed(model, context="bullet_pool_selector")
     timeout_s = pool_selector_timeout_s(default_seconds=timeout_s)
     max_tokens = _resolved_x1d_judge_max_output_tokens(attempt=1)
     selector_system_prompt = POOL_SELECTOR_SYSTEM_PROMPT
@@ -1156,6 +1159,7 @@ def _call_anthropic_pool_selector(
                 model_name=model,
             )
             return blocked, None
+        assert_vendor_family_allowed(cli_res.model_reported, context="bullet_pool_selector.observed")
         raw_response = json.dumps(
             {
                 "id": cli_res.conversation_id,
@@ -1397,6 +1401,9 @@ def _call_openai_pool_selector(
         _write_artifact,
     )
 
+    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+
+    assert_vendor_family_allowed(model, context="bullet_pool_selector")
     timeout_s = pool_selector_timeout_s(default_seconds=timeout_s)
     max_tokens = _resolved_x1d_judge_max_output_tokens(attempt=1)
     payload: dict[str, Any] = {

@@ -292,6 +292,8 @@ def test_external_provider_json_errors_fail_closed() -> None:
 
 
 def test_anthropic_messages_transport_omits_temperature_for_sonnet5(monkeypatch) -> None:
+    from apps_rg.runtime.providers import ide_cli_generation as icg
+
     captured: dict[str, object] = {}
 
     class _StreamResponse:
@@ -304,7 +306,7 @@ def test_anthropic_messages_transport_omits_temperature_for_sonnet5(monkeypatch)
         def __iter__(self):
             return iter(
                 [
-                    _anthropic_message_start(),
+                    b'data: {"type":"message_start","message":{"model":"claude-sonnet-5"}}\n',
                     b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"{}"}}\n',
                     b'data: {"type":"message_stop"}\n',
                 ]
@@ -315,10 +317,11 @@ def test_anthropic_messages_transport_omits_temperature_for_sonnet5(monkeypatch)
         captured["body"] = json.loads(req.data.decode("utf-8"))
         return _StreamResponse()
 
+    monkeypatch.setattr(icg, "forbidden_vendor_families", lambda: ())
     monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
     provider = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model=pins.CLAUDE_GENERATOR_MODEL,
+        model="claude-sonnet-5",
         environ={"ANTHROPIC_API_KEY": "test-key"},
     )
 
@@ -327,13 +330,15 @@ def test_anthropic_messages_transport_omits_temperature_for_sonnet5(monkeypatch)
     )
 
     assert response["text"] == "{}"
-    assert captured["body"]["model"] == pins.CLAUDE_GENERATOR_MODEL
+    assert captured["body"]["model"] == "claude-sonnet-5"
     assert "temperature" not in captured["body"]
     assert captured["body"]["thinking"] == {"type": "adaptive", "display": "omitted"}
     assert captured["body"]["output_config"] == {"effort": "low"}
 
 
 def test_anthropic_messages_transport_uses_explicit_section_effort(monkeypatch) -> None:
+    from apps_rg.runtime.providers import ide_cli_generation as icg
+
     captured: dict[str, object] = {}
 
     class _StreamResponse:
@@ -346,7 +351,7 @@ def test_anthropic_messages_transport_uses_explicit_section_effort(monkeypatch) 
         def __iter__(self):
             return iter(
                 [
-                    _anthropic_message_start(),
+                    b'data: {"type":"message_start","message":{"model":"claude-sonnet-5"}}\n',
                     b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"{}"}}\n',
                     b'data: {"type":"message_stop"}\n',
                 ]
@@ -356,10 +361,11 @@ def test_anthropic_messages_transport_uses_explicit_section_effort(monkeypatch) 
         captured["body"] = json.loads(req.data.decode("utf-8"))
         return _StreamResponse()
 
+    monkeypatch.setattr(icg, "forbidden_vendor_families", lambda: ())
     monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
     provider = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model=pins.CLAUDE_GENERATOR_MODEL,
+        model="claude-sonnet-5",
         environ={"ANTHROPIC_API_KEY": "test-key", "APPS_RG_ANTHROPIC_EFFORT": "low"},
     )
 
@@ -377,7 +383,7 @@ def test_anthropic_messages_transport_uses_explicit_section_effort(monkeypatch) 
 
 def test_explicit_section_effort_overrides_native_payload_effort() -> None:
     body = {
-        "model": pins.CLAUDE_GENERATOR_MODEL,
+        "model": "claude-sonnet-5",
         "output_config": {"effort": "low"},
     }
 
@@ -445,6 +451,9 @@ def test_anthropic_messages_transport_keeps_temperature_for_sonnet4(monkeypatch)
         captured["body"] = json.loads(req.data.decode("utf-8"))
         return _StreamResponse()
 
+    from apps_rg.runtime.providers import ide_cli_generation as icg
+
+    monkeypatch.setattr(icg, "forbidden_vendor_families", lambda: ())
     monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
     provider = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
