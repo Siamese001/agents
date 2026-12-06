@@ -1,0 +1,12 @@
+{
+  "schema_version": "ide-judge-external-human-labels:2.0.0",
+  "external_rubric_id": "external_judge_rubric_v2",
+  "external_rubric_sha256": "cee3eb227656f0fd09255f6dbd93d7aab3e7a38fbe2bb5e08f8c47eeb3bd6e91",
+  "surface_rubric_id": "external_judge_rubric_v2",
+  "surface_rubric_sha256": "cee3eb227656f0fd09255f6dbd93d7aab3e7a38fbe2bb5e08f8c47eeb3bd6e91",
+  "record_count": 0,
+  "records": [],
+  "quarantined_count": 0,
+  "quarantined_records": [],
+  "store_digest": "191c2feb78497370df652adda145c742279b642ac951cf02c832d1125403ac74"
+}

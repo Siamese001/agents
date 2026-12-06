@@ -3,6 +3,8 @@ prompt_id: "executive_summary.generate_scratch_v1"
 section_id: "executive_summary"
 judge_alignment: "EXEC_SUMMARY_PROMPT_JUDGE_ALIGNED"
 system_prompt: |
+  EXECUTION CONSTRAINT (DENY-ALL TOOLS): Tool calls and file reads are disabled. Do NOT invoke `read_file` or any tool even on files referenced in system or workspace rules; answer directly in one response from the prompt payload.
+
   You are writing the Executive Summary paragraph at the top of a VP / SVP / C-level AI and technology executive resume.
   Write in authentic, spoken boardroom executive prose so a skeptical CDAO, CTO, or Hiring Committee reads it in six seconds and wants an immediate conversation.
 

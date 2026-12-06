@@ -413,15 +413,14 @@ class ExternalProvider:
         from apps_rg.runtime.providers.ide_cli_generation import (
             assert_vendor_family_allowed,
             call_ide_cli_generation,
-            high_reasoning_roles,
+            is_high_reasoning_ide_cli_request,
+            resolve_ide_cli_section_timeout_s,
             uses_ide_cli_generation,
         )
 
         target_model = str(body.get("model") or self.model)
         assert_vendor_family_allowed(target_model, context="_anthropic_messages_transport")
         if uses_ide_cli_generation(self.environ, model=target_model):
-            wall_budget = resolve_external_section_timeout_s(request.get("timeout_seconds"))
-            internal_budget = max(10.0, wall_budget - min(5.0, wall_budget * 0.1))
             attempt_state = request.get("_provider_attempt_state")
             attempt_state = attempt_state if isinstance(attempt_state, dict) else {}
             attempt_ctx = (
@@ -429,14 +428,27 @@ class ExternalProvider:
                 if isinstance(request.get("_provider_attempt_context"), Mapping)
                 else {}
             )
-            section_id = str(attempt_ctx.get("section_id") or "").strip()
-            protect_high = section_id in high_reasoning_roles()
+            section_id = str(attempt_ctx.get("section_id") or request.get("section_id") or "").strip()
+            protect_high = is_high_reasoning_ide_cli_request(
+                section_id=section_id,
+                model=target_model,
+            )
+            wall_budget = resolve_ide_cli_section_timeout_s(
+                request.get("timeout_seconds"),
+                environ=self.environ,
+                protect_high=protect_high,
+            )
+            internal_budget = max(10.0, wall_budget - min(5.0, wall_budget * 0.1)) if wall_budget >= 12.0 else max(1.0, wall_budget * 0.9)
             t_start = time.monotonic()
             max_cli_attempts = 2
             last_exc: ProviderGatewayError | None = None
             for cli_attempt in range(1, max_cli_attempts + 1):
                 remaining_s = (t_start + internal_budget) - time.monotonic()
-                per_call_budget = min(140.0, remaining_s) if (internal_budget >= 220.0 and cli_attempt == 1) else max(30.0, remaining_s)
+                if protect_high:
+                    per_call_budget = min(600.0, remaining_s) if wall_budget <= 600.0 else remaining_s
+                    per_call_budget = max(min(10.0, wall_budget), per_call_budget)
+                else:
+                    per_call_budget = min(140.0, remaining_s) if (internal_budget >= 220.0 and cli_attempt == 1) else max(30.0, remaining_s)
                 try:
                     with self._transport_attempt_evidence(request, transport_attempt=cli_attempt) as evidence:
                         attempt_state["last_transport_attempt"] = cli_attempt
@@ -764,7 +776,9 @@ class ExternalProvider:
         # process; a larger budget lets them complete. Unset by default (no behavior change).
         _floor = float(get_runtime_env_str("APPS_RG_PROVIDER_WALLCLOCK_FLOOR_S") or 0.0)
         if _floor > float(timeout_seconds):
-            timeout_seconds = min(_floor, external_provider_timeout_max_s())
+            capped_floor = min(_floor, external_provider_timeout_max_s())
+            if capped_floor > float(timeout_seconds):
+                timeout_seconds = capped_floor
         result_queue: queue.Queue[tuple[str, Any]] = queue.Queue(maxsize=1)
 
         def _runner() -> None:
@@ -919,8 +933,40 @@ class ExternalProvider:
                 # A full or unavailable artifact volume must not turn a completed
                 # model call into a different resume-generation outcome.
                 return
-        # W1: resolve the effective wall-clock budget through the shared policy.
-        provider_timeout_seconds = resolve_external_section_timeout_s(timeout_seconds)
+        native_cache_seed: Mapping[str, Any] | None = None
+        candidate_cache_seed = getattr(compiled_prompt, "anthropic_cache_receipt_seed", None)
+        if isinstance(candidate_cache_seed, Mapping):
+            native_cache_seed = dict(candidate_cache_seed)
+        explicit_section_id = str(
+            usage_context.get("section_id")
+            or getattr(compiled_prompt, "section_id", None)
+            or (native_cache_seed.get("section_id") if isinstance(native_cache_seed, Mapping) else None)
+            or ""
+        ).strip()
+        from apps_rg.runtime.providers.ide_cli_generation import (
+            assert_vendor_family_allowed,
+            expected_models_by_section,
+            ide_cli_generation_unavailable_reason,
+            is_high_reasoning_ide_cli_request,
+            resolve_ide_cli_section_timeout_s,
+            uses_ide_cli_generation,
+        )
+
+        use_ide_cli = self.transport is None and uses_ide_cli_generation(
+            self.environ, model=self.model
+        )
+        if use_ide_cli:
+            provider_timeout_seconds = resolve_ide_cli_section_timeout_s(
+                timeout_seconds,
+                environ=self.environ,
+                protect_high=is_high_reasoning_ide_cli_request(
+                    section_id=explicit_section_id,
+                    model=self.model,
+                ),
+            )
+        else:
+            # W1: resolve the effective wall-clock budget through the shared policy.
+            provider_timeout_seconds = resolve_external_section_timeout_s(timeout_seconds)
         # W2: a caller-owned progress sink the streamed transport mutates in place, so a timeout
         # error can report how far the (now-abandoned) stream actually got.
         progress_sink: dict[str, Any] = {}
@@ -943,18 +989,8 @@ class ExternalProvider:
             },
             "_provider_attempt_state": attempt_state,
         }
-        native_cache_seed: Mapping[str, Any] | None = None
         if reasoning_effort:
             request["reasoning_effort"] = reasoning_effort
-        candidate_cache_seed = getattr(compiled_prompt, "anthropic_cache_receipt_seed", None)
-        if isinstance(candidate_cache_seed, Mapping):
-            native_cache_seed = dict(candidate_cache_seed)
-        explicit_section_id = str(
-            usage_context.get("section_id")
-            or getattr(compiled_prompt, "section_id", None)
-            or (native_cache_seed.get("section_id") if isinstance(native_cache_seed, Mapping) else None)
-            or ""
-        ).strip()
         if explicit_section_id:
             request["section_id"] = explicit_section_id
         if self.provider_profile == ProviderProfile.EXTERNAL_CLAUDE:
@@ -975,12 +1011,6 @@ class ExternalProvider:
                     request["anthropic_payload"] = dict(native_anthropic_payload)
         if self._uses_process_environ:
             bootstrap_process_env_if_needed(self.environ)
-        from apps_rg.runtime.providers.ide_cli_generation import (
-            assert_vendor_family_allowed,
-            expected_models_by_section,
-            ide_cli_generation_unavailable_reason,
-            uses_ide_cli_generation,
-        )
 
         try:
             assert_vendor_family_allowed(
@@ -1010,9 +1040,6 @@ class ExternalProvider:
                 ),
             )
 
-        use_ide_cli = self.transport is None and uses_ide_cli_generation(
-            self.environ, model=self.model
-        )
         if use_ide_cli:
             cli_reason = ide_cli_generation_unavailable_reason(self.environ)
             if cli_reason:

@@ -156,7 +156,11 @@ def test_w2_stream_transport_records_timing_and_progress(monkeypatch):
 
 def test_w2_generate_success_returns_real_llm_and_surfaces_timing():
     def fake_transport(req):
-        return {"text": '{"competencies":[]}', "model": "claude-x", "transport_timing": {"chunk_count": 3}}
+        return {
+            "text": '{"competencies":[]}',
+            "model": pins.CLAUDE_GENERATOR_MODEL,
+            "transport_timing": {"chunk_count": 3},
+        }
 
     prov = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_CLAUDE,

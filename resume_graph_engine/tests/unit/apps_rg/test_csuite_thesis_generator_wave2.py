@@ -339,3 +339,104 @@ def test_slot_candidates_excludes_internal_runtime_plumbing_from_executive_summa
         claim01 = next(r for r in exec_rows if r["claim_unit_id"] == "executive_summary:claim:01")
         assert claim01["root_id"] != "reb_slalom_governed_runtime_scaling"
         assert "reb_early_career_credentials_quantitative_pedigree" in exec_roots
+
+
+def test_standalone_section_only_allocation_and_prompt_align_required_vs_citable_with_zero_plumbing() -> None:
+    from apps_rg.runtime.c0.resume_graph_allocation import (
+        build_section_only_graph_allocation,
+        slice_section_plan_for_allocation,
+    )
+    from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
+    from apps_rg.runtime.sections.graph_evidence_contract import build_allowed_fact_ids_for_plan_facts
+    from apps_rg.runtime.sections.graph_role_episode_selector import build_selected_graph_evidence_plan_for_section
+
+    for company, role, jd, briefing in (
+        (
+            "New York Life Insurance Company",
+            "VP, Head of Artificial Intelligence",
+            "Lead Generative AI, applied AI platforms, underwriting and actuarial analytics transformation.",
+            "Internal field enablement through NYL360.",
+        ),
+        (
+            "Citigroup",
+            "Head of AI Strategy - Firmwide AI",
+            "Firmwide AI strategy, model risk governance, capital allocation, strategic partnerships.",
+            "OCC Bulletin 2026-13 governance and RoTCE leverage.",
+        ),
+    ):
+        plan, _ordered, _allowed = build_selected_graph_evidence_plan_for_section(
+            repo_root=RGE_ROOT,
+            section_id="executive_summary",
+            target_role=role,
+            jd_text=jd,
+            briefing_text=briefing,
+        )
+        alloc = build_section_only_graph_allocation(section_plan=plan, section_id="executive_summary")
+        sliced = slice_section_plan_for_allocation(
+            section_plan=plan,
+            allocation_plan=alloc["allocation_plan"],
+            final_evidence_contract=alloc["final_evidence_contract"],
+            section_id="executive_summary",
+        )
+        ordered, allowed = build_allowed_fact_ids_for_plan_facts(sliced["facts"])
+        compact_rows, _nums, _corpus = verify_and_compact_fact_slice(sliced, allowed, {"facts": {}})
+        msgs = build_v2_prompt_messages(
+            target_company=company,
+            target_title=role,
+            jd_text=jd,
+            briefing_text=briefing,
+            allowed_fact_ids_ordered=ordered,
+            compact_verified_facts=compact_rows,
+            credential_elevation_ids=sliced.get("credential_elevation_ids") or (),
+            selected_fact_plan=sliced,
+        )
+        user_msg = msgs[1]["content"]
+        req_block = user_msg.split("REQUIRED_ALLOCATION_FACT_IDS", 1)[1].split("ALLOWED_SOURCE_FACT_IDS:", 1)[0]
+        req_json = json.loads(req_block.split("\n", 1)[1].strip())
+        allowed_block = user_msg.split("ALLOWED_SOURCE_FACT_IDS:\n", 1)[1].split("\n\nVERIFIED_FACTS_JSON", 1)[0]
+        allowed_citable_ids = json.loads(allowed_block.strip())
+
+        req_fids = [row["fact_id"] for row in req_json]
+        assert len(req_fids) == len(set(req_fids))
+        assert len(req_fids) <= 4
+        assert set(req_fids) <= set(allowed_citable_ids)
+        assert not (set(req_fids) & EXECUTIVE_SUMMARY_INTERNAL_PLUMBING_ROOTS)
+        assert not (set(allowed_citable_ids) & EXECUTIVE_SUMMARY_INTERNAL_PLUMBING_ROOTS)
+        assert len(required_allocation_fact_bindings(sliced, section_id="executive_summary")) == len(req_fids)
+
+
+def test_evidence_firewall_prioritizes_allocated_roots_and_prompt_deduplicates_req_alloc() -> None:
+    facts = [
+        {"fact_id": f"reb_filler_{i:02d}", "claim_text": f"Filler claim {i}.", "allowed_graph_evidence_ids": [f"reb_filler_{i:02d}"]}
+        for i in range(1, 9)
+    ] + [
+        {"fact_id": "reb_tail_alloc_a", "claim_text": "Tail allocated claim A.", "allowed_graph_evidence_ids": ["reb_tail_alloc_a"]},
+        {"fact_id": "reb_tail_alloc_b", "claim_text": "Tail allocated claim B.", "allowed_graph_evidence_ids": ["reb_tail_alloc_b"]},
+    ]
+    plan = {
+        "facts": facts,
+        "allocation_assignments": [
+            {"section_id": "executive_summary", "claim_unit_id": "executive_summary:claim:01", "root_id": "reb_tail_alloc_a"},
+            {"section_id": "executive_summary", "claim_unit_id": "executive_summary:claim:02", "root_id": "reb_tail_alloc_a"},
+            {"section_id": "executive_summary", "claim_unit_id": "executive_summary:claim:03", "root_id": "reb_tail_alloc_b"},
+        ],
+    }
+    allowed = {f["fact_id"] for f in facts}
+    compact_rows, _nums, _corpus = verify_and_compact_fact_slice(plan, allowed, {"facts": {}})
+    compact_fids = [r["fact_id"] for r in compact_rows]
+    assert "reb_tail_alloc_a" in compact_fids
+    assert "reb_tail_alloc_b" in compact_fids
+
+    msgs = build_v2_prompt_messages(
+        target_company="TestCo",
+        target_title="VP AI",
+        jd_text="Enterprise AI",
+        briefing_text="",
+        allowed_fact_ids_ordered=sorted(allowed),
+        compact_verified_facts=compact_rows,
+        selected_fact_plan=plan,
+    )
+    user_msg = msgs[1]["content"]
+    req_block = user_msg.split("REQUIRED_ALLOCATION_FACT_IDS", 1)[1].split("ALLOWED_SOURCE_FACT_IDS:", 1)[0]
+    req_json = json.loads(req_block.split("\n", 1)[1].strip())
+    assert [r["fact_id"] for r in req_json] == ["reb_tail_alloc_a", "reb_tail_alloc_b"]

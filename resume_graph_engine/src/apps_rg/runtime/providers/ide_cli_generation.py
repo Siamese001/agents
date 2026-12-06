@@ -9,6 +9,7 @@ raise ``ProviderGatewayError`` so ``ExternalProvider.generate`` returns ``runtim
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import time
@@ -34,6 +35,11 @@ IDE_CLI_GENERATION_MARKER = "ide-cli-session"
 GENERATION_TRANSPORT_ENV = "APPS_RG_GENERATION_TRANSPORT"
 GENERATION_TIMEOUT_ENV = "APPS_RG_IDE_CLI_GENERATION_TIMEOUT_S"
 DEFAULT_GENERATION_TIMEOUT_S = 300
+DEFAULT_IDE_CLI_HIGH_TIMEOUT_S = 600.0
+IDE_CLI_TIMEOUT_MIN_S = 30.0
+IDE_CLI_TIMEOUT_MAX_S = 600.0
+IDE_CLI_HIGH_TIMEOUT_MAX_S = 840.0
+_DEFAULT_EXTERNAL_REQUEST_TIMEOUT_S = 180.0
 _TRANSPORTS = frozenset({"external_api", "ide_cli"})
 
 
@@ -243,6 +249,13 @@ def build_ide_cli_generation_prompt(
         sections.append(f"[USER]\n{fallback_prompt.strip()}")
     if not msg_sections and not fallback_prompt.strip() and sys_text in {"", "Return compact JSON only."}:
         raise ProviderGatewayError("IDE CLI generation received an empty prompt")
+    top_directive = (
+        "[EXECUTION ENVIRONMENT - TOOLS DISABLED]\n"
+        "Tool calls and file reads are disabled (deny-all). Do NOT invoke read_file or any tool, "
+        "even on files referenced in system or workspace rules. Answer directly in one response "
+        "from the prompt payload below."
+    )
+    sections.insert(0, top_directive)
     sections.append(
         "Return ONLY the requested output (raw JSON if JSON was requested, with no markdown code fences "
         "and no commentary). Do not invoke any tools."
@@ -266,6 +279,78 @@ def _normalize_usage(raw_usage: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def is_high_reasoning_ide_cli_request(
+    *,
+    section_id: str = "",
+    model: str = "",
+) -> bool:
+    """Return True for high-reasoning IDE CLI calls (e.g. executive_summary / gemini-4-carbon-high)."""
+    sid = str(section_id or "").strip()
+    target = str(model or "").strip()
+    if sid and sid in high_reasoning_roles():
+        return True
+    if target.endswith("-high"):
+        return True
+    expected_exec = expected_models_by_section().get("executive_summary")
+    if expected_exec and target and resolve_ide_cli_generation_slug(target) == expected_exec:
+        return True
+    return False
+
+
+def resolve_ide_cli_section_timeout_s(
+    requested: Any = None,
+    *,
+    environ: Mapping[str, str] | None = None,
+    protect_high: bool = False,
+) -> float:
+    """Resolve an IDE CLI section call's effective wall-clock budget (seconds).
+
+    - Honors ``APPS_RG_IDE_CLI_GENERATION_TIMEOUT_S`` bounded to [30.0, 840.0]s.
+    - When ``protect_high=True``, defaults to 600.0s (ignoring unconfigured or default 180s
+      ``DEFAULT_EXTERNAL_PROVIDER_TIMEOUT_SECONDS`` request floors, while respecting explicit
+      short test timeouts < 60s).
+    - When ``protect_high=False``, honors explicit positive ``requested`` or defaults to
+      ``DEFAULT_GENERATION_TIMEOUT_S`` (300.0s), bounded to [30.0, 600.0]s.
+    """
+    from apps_rg.runtime.env_bootstrap import get_env_str
+
+    if environ is not None and GENERATION_TIMEOUT_ENV in environ:
+        raw_env = str(environ.get(GENERATION_TIMEOUT_ENV) or "").strip()
+    else:
+        raw_env = str(get_env_str(GENERATION_TIMEOUT_ENV) or "").strip()
+    if raw_env:
+        try:
+            env_val = float(raw_env)
+        except (TypeError, ValueError):
+            env_val = 0.0
+        if math.isfinite(env_val) and env_val > 0:
+            return max(IDE_CLI_TIMEOUT_MIN_S, min(env_val, IDE_CLI_HIGH_TIMEOUT_MAX_S))
+
+    req_val: float | None = None
+    if requested is not None:
+        try:
+            parsed = float(requested)
+        except (TypeError, ValueError):
+            parsed = 0.0
+        if math.isfinite(parsed) and parsed > 0:
+            req_val = parsed
+
+    if protect_high:
+        if req_val is not None and req_val < 60.0:
+            return float(req_val)
+        if (
+            req_val is None
+            or math.isclose(req_val, _DEFAULT_EXTERNAL_REQUEST_TIMEOUT_S, abs_tol=1e-6)
+            or req_val < DEFAULT_IDE_CLI_HIGH_TIMEOUT_S
+        ):
+            return DEFAULT_IDE_CLI_HIGH_TIMEOUT_S
+        return min(float(req_val), IDE_CLI_HIGH_TIMEOUT_MAX_S)
+
+    if req_val is None:
+        return float(DEFAULT_GENERATION_TIMEOUT_S)
+    return max(IDE_CLI_TIMEOUT_MIN_S, min(float(req_val), IDE_CLI_TIMEOUT_MAX_S))
+
+
 def _resolved_timeout_s(
     request_timeout_s: float | None,
     environ: Mapping[str, str] | None = None,
@@ -274,8 +359,13 @@ def _resolved_timeout_s(
 
     env = snapshot_process_env() if environ is None else environ
     raw = str(env.get(GENERATION_TIMEOUT_ENV) or get_env_str(GENERATION_TIMEOUT_ENV) or "").strip()
-    if raw.isdigit() and int(raw) > 0:
-        return int(raw)
+    if raw:
+        try:
+            env_val = float(raw)
+        except (TypeError, ValueError):
+            env_val = 0.0
+        if math.isfinite(env_val) and env_val > 0:
+            return int(max(IDE_CLI_TIMEOUT_MIN_S, min(env_val, IDE_CLI_HIGH_TIMEOUT_MAX_S)))
     if request_timeout_s is not None and request_timeout_s > 0:
         return max(10, int(request_timeout_s))
     return DEFAULT_GENERATION_TIMEOUT_S
@@ -551,7 +641,9 @@ __all__ = [
     "ide_cli_generation_models",
     "ide_cli_generation_quota_backups",
     "ide_cli_generation_unavailable_reason",
+    "is_high_reasoning_ide_cli_request",
     "model_vendor_family",
     "resolve_ide_cli_generation_slug",
+    "resolve_ide_cli_section_timeout_s",
     "uses_ide_cli_generation",
 ]

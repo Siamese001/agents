@@ -62,10 +62,16 @@ def build_v2_prompt_messages(
                 citable_ids.append(s)
     if not citable_ids:
         citable_ids = [str(x) for x in allowed_fact_ids_ordered[:12] if str(x).strip()]
-    req_alloc = required_allocation_fact_bindings(selected_fact_plan, section_id=LANE_KEY) or [
+    citable_set = set(citable_ids)
+    raw_req = required_allocation_fact_bindings(selected_fact_plan, section_id=LANE_KEY) or [
         {"claim_unit_id": f"{LANE_KEY}:claim:{i:02d}", "fact_id": str(r.get("fact_id") or "")}
         for i, r in enumerate(compact_verified_facts, 1) if str(r.get("fact_id") or "").strip()
     ]
+    req_alloc, seen_req = [], set()
+    for b in raw_req:
+        if (fid := str(b.get("fact_id") or "").strip()) and (not citable_set or fid in citable_set) and fid not in seen_req:
+            seen_req.add(fid)
+            req_alloc.append({"claim_unit_id": str(b.get("claim_unit_id") or ""), "fact_id": fid})
     user_body = str(tpl.get("user_template") or "").strip().format(
         target_company=target_company, target_title=target_title,
         credential_elevation_ids_json=json.dumps(list(filter_executive_summary_credential_elevation_ids(credential_elevation_ids)), ensure_ascii=False),
@@ -124,12 +130,7 @@ def generate_executive_summary_v2_turn(
     diagnostic_focus: str = "", force_new_seed: bool = False, reasoning_effort: str = "",
     credential_elevation_ids: Sequence[str] = (), selected_fact_plan: Mapping[str, Any] | None = None,
 ) -> GenerationTurnOutput:
-    messages = build_v2_prompt_messages(
-        target_company=target_company, target_title=target_title, jd_text=jd_text, briefing_text=briefing_text,
-        allowed_fact_ids_ordered=allowed_fact_ids_ordered, compact_verified_facts=compact_verified_facts,
-        prior_draft=prior_draft, rejection_feedback=rejection_feedback, diagnostic_focus=diagnostic_focus,
-        credential_elevation_ids=credential_elevation_ids, selected_fact_plan=selected_fact_plan,
-    )
+    messages = build_v2_prompt_messages(target_company=target_company, target_title=target_title, jd_text=jd_text, briefing_text=briefing_text, allowed_fact_ids_ordered=allowed_fact_ids_ordered, compact_verified_facts=compact_verified_facts, prior_draft=prior_draft, rejection_feedback=rejection_feedback, diagnostic_focus=diagnostic_focus, credential_elevation_ids=credential_elevation_ids, selected_fact_plan=selected_fact_plan)
     compiled_prompt = json.dumps(messages, ensure_ascii=False, separators=(",", ":"))
     prompt_hash = sha16(compiled_prompt)
     bounded_temp = float(min(max(float(temperature), EXEC_SUMMARY_TEMP_RANGE[0]), EXEC_SUMMARY_TEMP_RANGE[1]))
