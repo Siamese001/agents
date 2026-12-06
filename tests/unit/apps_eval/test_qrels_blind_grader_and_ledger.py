@@ -308,7 +308,10 @@ def test_ensure_50_query_cohort_preserving_ledger_keeps_5x10_parity() -> None:
     assert Counter(item["batch_index"] for item in restored) == {1: 10, 2: 10, 3: 10, 4: 10, 5: 10}
     assert me_report["is_mutually_exclusive"] is True
     assert me_report["blind_negative_probes_interleaved"] == 5
-    all_rids = [c["record_id"] for item in restored for c in item["candidates"]]
-    assert len(set(all_rids)) == 200
+    all_pairs = [(item["query_id"], c["record_id"]) for item in restored for c in item["candidates"]]
+    assert len(all_pairs) == 200
+    assert len(set(all_pairs)) == 200
+    assert me_report["max_observed_non_target_reuse"] <= 3
+    assert me_report["leverage_gates"]["passed"] is True
 
 

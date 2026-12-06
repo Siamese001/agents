@@ -1,6 +1,6 @@
 {
   "calibration_contract": "urn:agents:qrels:weight-calibration:2.0.0",
-  "calibrated_at": "2026-12-05T18:05:10Z",
+  "calibrated_at": "2026-12-06T00:47:54Z",
   "corpus_digest": "f0ba50ff6fe28887b9827608ead11092d37cecbe3783b26040f5b9c382ceb50b",
   "rrf_k": 60,
   "partition_strategy": "dev_plus_calibration_strict",
@@ -243,5 +243,5 @@
     "true_negative_abstains": 7,
     "negative_probe_abstention_rate": 1.0
   },
-  "elapsed_seconds": 1.593
+  "elapsed_seconds": 1.605
 }

@@ -24,10 +24,14 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RG_SRC = REPO_ROOT / "resume_graph_engine" / "src"
-CORE_GOV_MCP = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
-for _p in (str(REPO_ROOT), str(RG_SRC), str(CORE_GOV_MCP)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+CORE_GOV_MCP = Path(
+    os.environ.get("CORE_GOVERNANCE_MCP_DIR")
+    or (Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp")
+)
+for _p in (str(RG_SRC), str(REPO_ROOT), str(CORE_GOV_MCP)):
+    if _p in sys.path:
+        sys.path.remove(_p)
+    sys.path.insert(0, _p)
 
 from apps_eval.qrels.qrels_blind_grader import (  # noqa: E402
     compute_grader_source_sha256,
@@ -56,10 +60,10 @@ from apps_rg.runtime.bge_multi_head import (  # noqa: E402
 from apps_rg.runtime.quad_graph_retriever import QuadGraphHybridRetriever, _rank_bm25_corpus  # noqa: E402
 from infrastructure.config.env_loader import get_main_repo_root  # noqa: E402
 from qrels_rigor_engine import (  # noqa: E402
-    content_jaccard as cg_content_jaccard,
     migrate_verified_human_labels,
-    normalize_text_key as cg_normalize_text_key,
+    panel_leverage_report,
     populate_hitl_qrels_queue_from_pool as cg_populate_hitl_qrels_queue_from_pool,
+    validate_leverage_gates,
     validate_query_set_rigor,
     verify_qrels_mutual_exclusivity as cg_verify_qrels_mutual_exclusivity,
 )
@@ -121,7 +125,7 @@ _CORPUS_FIRST_SPECS: tuple[tuple[str, str, str, str, str, str, str, str], ...] =
     ("q_t2_11", "topic_t2_11_unify_dep_graph", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:83fb8872b56b61c1", "How did Unify build a software dependency-graph accelerator with pre-merge semantic boundary checks?"),
     ("q_t2_12", "topic_t2_12_unify_ip_product", "calibration", "apps_research", "tier2_cross_domain_orthogonal", "executive", "engagement_episode:2770c81f871f1a09", "How did Unify package internal agentic capabilities into commercial repeatable software IP?"),
     ("q_t2_13", "topic_t2_13_ibm_quota_lead", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "engagement_episode:233a2e14d79d96ac", "How did quota-bearing technical sales leadership expand enterprise financial-services accounts at IBM?"),
-    ("q_t2_14", "topic_t2_14_unify_dist_data", "calibration", "outreach_engine", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:5d76ff6625d2c495", "How did Unify architect resilient distributed cloud infrastructure over governed enterprise datasets?"),
+    ("q_t2_14", "topic_t2_14_unify_dist_data", "calibration", "outreach_engine", "tier2_cross_domain_orthogonal", "engineering", "engagement_episode:51776055a60034f4", "How did Unify architect resilient distributed cloud infrastructure over governed enterprise datasets?"),
     ("q_t2_15", "topic_t2_15_ibm_sf_arr", "calibration", "apps_research", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:10beac6f04721010", "What commercial growth did IBM achieve from AI-powered Salesforce account scoring within its AWS alliance?"),
     ("q_t2_16", "topic_t2_16_insurtech_naic_nydfs", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "skill_evidence_cluster:6af3afdbf5b13863", "What NAIC and NYDFS insurer cloud compliance and regulator-readiness artifacts did InsurTech deliver?"),
     ("q_t2_17", "topic_t2_17_actuarial_capital", "calibration", "outreach_engine", "tier2_cross_domain_orthogonal", "shorthand", "skill_evidence_cluster:25b68159b4383568", "Towers Perrin ING Aetna early actuarial capital modeling experience"),
@@ -173,7 +177,7 @@ _STOPWORDS = frozenset(
 )
 
 
-QRELS_MAX_PER_FAMILY = 1  # each outcome-and-evidence family appears at most once queue-wide
+QRELS_MAX_RECORD_REUSE = 3  # non-target records/families may appear on up to 3 pages; targets are exempt
 
 
 def _resolve_sqlite_path(repo_root: Path) -> Path:
@@ -470,181 +474,6 @@ def _stamp_candidate_needs_tag(queue: list[dict[str, Any]]) -> None:
             _stamp_single_cand_status(cand)
 
 
-def _fingerprints_from_queue(prior_queue: list[dict[str, Any]]) -> set[tuple[str, str]]:
-    pairs: set[tuple[str, str]] = set()
-    for pq in prior_queue:
-        qn = cg_normalize_text_key(str(pq.get("query_text") or ""))
-        for c in pq.get("candidates") or ():
-            if c.get("relevance_label") is not None:
-                pairs.add((qn, cg_normalize_text_key(str(c.get("core_statement") or ""))))
-    return pairs
-
-
-def _fingerprints_from_ledger(prior_ledger: Mapping[str, Any]) -> set[tuple[str, str]]:
-    pairs: set[tuple[str, str]] = set()
-    for entry in prior_ledger.get("human_graded_queries") or ():
-        qn = cg_normalize_text_key(str(entry.get("query_text") or ""))
-        graded_ids = set(entry.get("record_grades") or {}) | set(entry.get("quarantined_records") or {})
-        for rid, ptxt in (entry.get("passage_texts") or {}).items():
-            if rid in graded_ids:
-                pairs.add((qn, cg_normalize_text_key(str(ptxt or ""))))
-    return pairs
-
-
-def _extract_prior_text_fingerprints(
-    prior_ledger: Mapping[str, Any],
-    prior_queue: list[dict[str, Any]],
-) -> set[tuple[str, str]]:
-    combined = _fingerprints_from_queue(prior_queue) | _fingerprints_from_ledger(prior_ledger)
-    return {(q, c) for q, c in combined if q and c}
-
-
-def _format_queue_slot_cand(slot_label: str, pool_cand: Mapping[str, Any], inc_prob: float) -> dict[str, Any]:
-    meta_keys = (
-        "dense_rank", "dense_score", "sparse_rank", "sparse_score",
-        "bm25_rank", "bm25_score", "colbert_rank", "colbert_score",
-        "fused_rank", "fused_score",
-    )
-    return {
-        "slot": slot_label,
-        "record_id": str(pool_cand.get("record_id") or ""),
-        "core_statement": str(pool_cand.get("core_statement") or ""),
-        "boilerplate_footer": str(pool_cand.get("boilerplate_footer") or ""),
-        "relevance_label": None,
-        "inclusion_prob": inc_prob,
-        **{k: pool_cand[k] for k in meta_keys if pool_cand.get(k) is not None},
-    }
-
-
-def _find_replacement_pool_cand(
-    other_pool_cands: list[dict[str, Any]],
-    other_cores: list[str],
-    used_rids: set[str],
-) -> Mapping[str, Any] | None:
-    for alt in other_pool_cands:
-        alt_rid = str(alt.get("record_id") or "")
-        alt_core = str(alt.get("core_statement") or "")
-        if not alt_rid or alt_rid in used_rids:
-            continue
-        if all(cg_content_jaccard(alt_core, prev) <= 0.28 for prev in other_cores):
-            return alt
-    return None
-
-
-def _try_evict_slot_on_other_query(
-    other_q: dict[str, Any],
-    rid: str,
-    pool_by_qid: Mapping[str, Mapping[str, Any]],
-    prior_pairs: set[tuple[str, str]],
-    used_rids: set[str],
-) -> bool | None:
-    cands = other_q["candidates"]
-    idx = next((i for i, c in enumerate(cands) if str(c.get("record_id") or "") == rid), None)
-    if idx is None:
-        return None
-    slot_c = cands[idx]
-    other_qn = cg_normalize_text_key(str(other_q.get("query_text") or ""))
-    is_protected = (
-        rid == str(other_q.get("target_record_id") or "")
-        or (other_qn, cg_normalize_text_key(str(slot_c["core_statement"]))) in prior_pairs
-    )
-    if is_protected:
-        return False
-    other_pq = pool_by_qid.get(str(other_q.get("query_id") or ""))
-    other_cores = [str(c["core_statement"]) for j, c in enumerate(cands) if j != idx]
-    alt = _find_replacement_pool_cand(list((other_pq or {}).get("candidates") or []), other_cores, used_rids)
-    if alt is None:
-        return False
-    used_rids.discard(rid)
-    used_rids.add(str(alt["record_id"]))
-    cands[idx] = _format_queue_slot_cand(str(slot_c["slot"]), alt, float(slot_c.get("inclusion_prob", 0.25)))
-    return True
-
-
-def _evict_ungraded_rid_holder(
-    rid: str,
-    owner_qid: str,
-    queue: list[dict[str, Any]],
-    pool_by_qid: Mapping[str, Mapping[str, Any]],
-    prior_pairs: set[tuple[str, str]],
-    used_rids: set[str],
-) -> bool:
-    for other_q in queue:
-        if str(other_q.get("query_id") or "") == owner_qid:
-            continue
-        res = _try_evict_slot_on_other_query(other_q, rid, pool_by_qid, prior_pairs, used_rids)
-        if res is not None:
-            return res
-    return False
-
-
-def _select_replaceable_slot_idx(
-    cands: list[dict[str, Any]],
-    c_core: str,
-    target_rid: str,
-    q_norm: str,
-    prior_pairs: set[tuple[str, str]],
-) -> int | None:
-    for i, slot_c in enumerate(cands):
-        slot_rid = str(slot_c.get("record_id") or "")
-        slot_core = cg_normalize_text_key(str(slot_c.get("core_statement") or ""))
-        if slot_rid == target_rid or (q_norm, slot_core) in prior_pairs:
-            continue
-        other_cores = [str(c["core_statement"]) for j, c in enumerate(cands) if j != i]
-        if all(cg_content_jaccard(c_core, prev) <= 0.28 for prev in other_cores):
-            return i
-    return None
-
-
-def _try_swap_in_prior_pool_cand(
-    q_item: dict[str, Any],
-    pool_cand: Mapping[str, Any],
-    prior_pairs: set[tuple[str, str]],
-    used_rids: set[str],
-    q_norm: str,
-    queue: list[dict[str, Any]],
-    pool_by_qid: Mapping[str, Mapping[str, Any]],
-) -> None:
-    rid = str(pool_cand.get("record_id") or "")
-    c_core = str(pool_cand.get("core_statement") or "")
-    if not rid or (q_norm, cg_normalize_text_key(c_core)) not in prior_pairs:
-        return
-    cands = q_item["candidates"]
-    if any(str(c.get("record_id") or "") == rid for c in cands):
-        return
-    owner_qid = str(q_item.get("query_id") or "")
-    if rid in used_rids and not _evict_ungraded_rid_holder(rid, owner_qid, queue, pool_by_qid, prior_pairs, used_rids):
-        return
-    idx = _select_replaceable_slot_idx(cands, c_core, str(q_item.get("target_record_id") or ""), q_norm, prior_pairs)
-    if idx is None:
-        return
-    slot_c = cands[idx]
-    used_rids.discard(str(slot_c["record_id"]))
-    used_rids.add(rid)
-    cands[idx] = _format_queue_slot_cand(str(slot_c["slot"]), pool_cand, float(slot_c.get("inclusion_prob", 0.25)))
-
-
-def _retain_prior_graded_pool_candidates(
-    queue: list[dict[str, Any]],
-    pool_payload: Mapping[str, Any],
-    prior_ledger: Mapping[str, Any],
-    prior_queue: list[dict[str, Any]],
-) -> None:
-    """Retain retrieved pool candidates that already have verified human grades when Jaccard/ME-valid."""
-    prior_pairs = _extract_prior_text_fingerprints(prior_ledger, prior_queue)
-    if not prior_pairs:
-        return
-    pool_by_qid = {str(q["query_id"]): q for q in (pool_payload.get("queries") or ())}
-    used_rids = {str(c["record_id"]) for q in queue for c in q["candidates"]}
-    for q_item in queue:
-        pq = pool_by_qid.get(str(q_item.get("query_id") or ""))
-        if not pq:
-            continue
-        q_norm = cg_normalize_text_key(str(q_item.get("query_text") or ""))
-        for pool_cand in pq.get("candidates") or ():
-            _try_swap_in_prior_pool_cand(q_item, pool_cand, prior_pairs, used_rids, q_norm, queue, pool_by_qid)
-
-
 def _collect_ledger_human_grades(
     ledger_doc: Mapping[str, Any],
 ) -> tuple[dict[tuple[str, str], int], list[int], list[int]]:
@@ -753,7 +582,7 @@ def ensure_50_query_cohort_preserving_ledger(
     target_queries: int = 50,
     batch_size: int = 10,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Backward-compatible helper delegating to centralized `core-governance` label migration."""
+    """Backward-compatible helper delegating to centralized `core-governance` leverage picker and label migration."""
     _ = catalog, batch_size
     corpus_digest = str(pool_payload.get("corpus_digest") or "")
     base_queue = (
@@ -765,21 +594,28 @@ def ensure_50_query_cohort_preserving_ledger(
             seed=42,
             max_intra_panel_jaccard=0.28,
             exclude_final_holdout=True,
-            max_per_family=QRELS_MAX_PER_FAMILY,
+            pin_prior_grades=False,
+            max_record_reuse=QRELS_MAX_RECORD_REUSE,
+            exempt_targets=True,
         )
     )
     migrated_q, _ledger_doc, _stats = migrate_verified_human_labels(
         base_queue,
         prior_ledger=ledger,
-        project_id="agents",
+        project_id="agents-resume",
         corpus_digest=corpus_digest,
     )
     _stamp_candidate_needs_tag(migrated_q)
     me_report = cg_verify_qrels_mutual_exclusivity(
         migrated_q,
         max_intra_panel_jaccard=0.28,
-        enforce_global_record_uniqueness=True,
+        max_cross_panel_passage_jaccard=0.60,
+        max_record_reuse=QRELS_MAX_RECORD_REUSE,
+        exempt_targets=True,
+        pool=pool_payload,
     )
+    lev_report = panel_leverage_report(migrated_q, pool_payload)
+    me_report["leverage_gates"] = validate_leverage_gates(lev_report, pool=pool_payload, fail_closed=True)
     me_report["blind_negative_probes_interleaved"] = sum(
         1 for item in migrated_q if not bool(item.get("answerable", True))
     )
@@ -928,23 +764,21 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
     if _pool_dump:
         Path(_pool_dump).write_text(json.dumps(pool_payload), encoding="utf-8")
     prior_label_count = _count_ledger_labels(prior_ledger)
-    pinned_queue = _pin_queue_with_ledger_grades(prior_queue, prior_ledger) if prior_queue else None
     fresh_queue = cg_populate_hitl_qrels_queue_from_pool(
         pool_payload,
         target_queries=50,
         seed=42,
         max_intra_panel_jaccard=0.28,
         exclude_final_holdout=True,
-        pinned_queue=pinned_queue,
-        max_per_family=QRELS_MAX_PER_FAMILY,
+        pin_prior_grades=False,
+        max_record_reuse=QRELS_MAX_RECORD_REUSE,
+        exempt_targets=True,
     )
-    if not pinned_queue:
-        _retain_prior_graded_pool_candidates(fresh_queue, pool_payload, prior_ledger, prior_queue)
     migrated_queue, ledger_doc, migration_stats = migrate_verified_human_labels(
         fresh_queue,
         prior_ledger=prior_ledger,
         prior_queue=prior_queue,
-        project_id="agents",
+        project_id="agents-resume",
         corpus_digest=corpus_digest,
     )
     _stamp_candidate_needs_tag(migrated_queue)
@@ -960,10 +794,15 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
     me_report = cg_verify_qrels_mutual_exclusivity(
         migrated_queue,
         ledger_doc,
-        max_intra_panel_jaccard=1.0,
-        enforce_global_record_uniqueness=True,
+        max_intra_panel_jaccard=0.28,
         max_cross_panel_passage_jaccard=0.60,
+        max_record_reuse=QRELS_MAX_RECORD_REUSE,
+        exempt_targets=True,
+        pool=pool_payload,
     )
+    lev_report = panel_leverage_report(migrated_queue, pool_payload)
+    lev_gates = validate_leverage_gates(lev_report, pool=pool_payload, fail_closed=True)
+    me_report["leverage_gates"] = lev_gates
     me_report["blind_negative_probes_interleaved"] = sum(
         1 for item in migrated_queue if not bool(item.get("answerable", True))
     )
@@ -971,7 +810,12 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
     qs_path.write_text(json.dumps(qs_payload, indent=2) + "\n", encoding="utf-8")
     part_path.write_text(json.dumps(partitions, indent=2) + "\n", encoding="utf-8")
     pool_path.write_text(json.dumps(pool_payload, indent=2) + "\n", encoding="utf-8")
-    for qp, lp, ldoc in ((queue_path, ledger_path, ledger_doc), (out_dir / "resume_hitl_qrels_queue.v1.json", out_dir / "resume_qrels_human_label_ledger.v1.json", {**ledger_doc, "project_id": "agents-resume"})):
+    resume_queue_path = out_dir / "resume_hitl_qrels_queue.v1.json"
+    resume_ledger_path = out_dir / "resume_qrels_human_label_ledger.v1.json"
+    for qp, lp, ldoc in (
+        (queue_path, ledger_path, {**ledger_doc, "project_id": "agents-resume"}),
+        (resume_queue_path, resume_ledger_path, {**ledger_doc, "project_id": "agents-resume"}),
+    ):
         qp.write_text(json.dumps(migrated_queue, indent=2) + "\n", encoding="utf-8")
         lp.write_text(json.dumps(ldoc, indent=2) + "\n", encoding="utf-8")
 
@@ -984,6 +828,7 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
             "hitl_queue_unique_records": me_report["unique_pending_record_ids"],
             "migration_stats": migration_stats,
             "mutual_exclusivity_audit": me_report,
+            "leverage_gates": lev_gates,
         }
 
     evaluated_queries, kappa_receipt = _build_evaluated_queries_and_interim_receipt(
@@ -1004,7 +849,7 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         canonical_weights=CANONICAL_QRELS_RRF_WEIGHTS,
         output_path=wt_path,
     )
-    cov_report = audit_qrels_coverage(part_path, gt_path, pool_path)
+    cov_report = audit_qrels_coverage(part_path, gt_path, pool_path, queue_path=resume_queue_path)
     return {
         "status": cov_report["gate_status"],
         "corpus_digest": corpus_digest,
