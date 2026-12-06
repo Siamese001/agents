@@ -152,9 +152,18 @@ def competency_display_rows(snapshot: dict[str, Any]) -> list[tuple[str, list[st
     has_explicit_labels = sum(
         1 for c in categories if (c.get("resume_display_label") or c.get("category_label"))
     ) >= 6
+    has_non_partner_exec_labels = any(
+        str(c.get("resume_display_label") or c.get("category_label") or "").strip()
+        in {
+            "Governed Agentic AI Platform Architecture",
+            "AI Governance, Model Risk & Compliance",
+            "Commercial AI Delivery & Business Impact",
+        }
+        for c in categories
+    )
     if has_explicit_labels:
         ordered_categories = list(categories)
-        if is_insurance_it:
+        if is_insurance_it or has_non_partner_exec_labels:
             ordered_categories.sort(
                 key=lambda c: _INSURANCE_IT_STRATEGY_DISPLAY_LABEL_PRIORITY.get(
                     str(c.get("resume_display_label") or c.get("category_label") or "").strip(),

@@ -6,9 +6,9 @@
   "judge_surface": "resume_engine:executive_summary",
   "presentation_seed": 20261206,
   "partition": "calibration",
-  "canonical_count": 12,
+  "canonical_count": 13,
   "repeat_anchor_count": 2,
-  "sample_count": 14,
+  "sample_count": 15,
   "items": [
     {
       "case_id": "es_round_a_01",
@@ -522,6 +522,47 @@
       "artifact_sha256": "bfc73f6cdec86dc4bccc6fa084c73f9df7916ecdfe677a53b36147f8213ce6d2",
       "blinded_text": "Enterprise AI and data executive who scales governed agentic systems and real-time analytics across regulated insurance and banking institutions. Engineered fail-closed validation meshes and OpenTelemetry lineage that enforce 100% deterministic gate conformance across safety-critical agentic workflows. Established enterprise AI governance and automated compliance workflows that cut regulatory findings by 35% across banking AI rollouts. Delivered 9 real-time Kinesis and S3 feeds powering insurer underwriting analytics and pricing decisions.",
       "core_answer_sha256": "bfc73f6cdec86dc4bccc6fa084c73f9df7916ecdfe677a53b36147f8213ce6d2"
+    },
+    {
+      "case_id": "es_live_015",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "fairsquare_chief_information_ai_officer",
+      "prompt_text": "Evaluate this Executive Summary for FairSquare (Chief Information & AI Officer, focusing on Enterprise AI delivery and governance) on factual grounding and positioning.",
+      "target_job_card": {
+        "target_company": "FairSquare",
+        "target_role": "Chief Information & AI Officer",
+        "target_mandate": "Enterprise AI delivery and governance",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Technology and AI executive who leads software and data organizations and puts explainable, audit-ready AI into regulated operations. Directed 105 software engineers and data leaders through outcome-led delivery pods to sustain core AI and analytics workstreams for a Fortune 200 utility with zero red escalations. Architected explainable NLP and ML risk models packaged for banking and insurance compliance officers, turning unstructured regulatory signals into actionable workflows that cut false positives by 20%. Established regulated financial-services AI governance, model-risk controls, and LLM document-intelligence workflows to reduce banking regulatory findings by 35% and accelerate compliance submissions by 40%. Instituted enterprise risk operating models and BCBS 239 lineage and aggregation controls that standardize auditable risk metrics and control-owner handoffs across three lines of defense.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Ernst & Young",
+          "date": "",
+          "excerpt": "Architected ERM operating models and BCBS 239-aligned risk-data aggregation by defining three-lines-of-defense accountability, metadata standards, and auditable risk metrics."
+        },
+        {
+          "source": "resume_engine:IBM",
+          "date": "",
+          "excerpt": "Architected NLP and ML decision-support pipelines translating unstructured regulatory and risk signals into actionable compliance workflows for banking and insurance institutions"
+        },
+        {
+          "source": "resume_engine:Slalom",
+          "date": "",
+          "excerpt": "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows"
+        }
+      ],
+      "evidence_context_sha256": "f0d8e9ca0488b4920f4352379cab1e45998177fb968f61bbd02d388577348ee7",
+      "artifact_sha256": "3fe487c45089738c38bda45da4575d9b6fa73a5f45dce101cef893fb021522da",
+      "blinded_text": "Technology and AI executive who leads software and data organizations and puts explainable, audit-ready AI into regulated operations. Directed 105 software engineers and data leaders through outcome-led delivery pods to sustain core AI and analytics workstreams for a Fortune 200 utility with zero red escalations. Architected explainable NLP and ML risk models packaged for banking and insurance compliance officers, turning unstructured regulatory signals into actionable workflows that cut false positives by 20%. Established regulated financial-services AI governance, model-risk controls, and LLM document-intelligence workflows to reduce banking regulatory findings by 35% and accelerate compliance submissions by 40%. Instituted enterprise risk operating models and BCBS 239 lineage and aggregation controls that standardize auditable risk metrics and control-owner handoffs across three lines of defense.",
+      "core_answer_sha256": "3fe487c45089738c38bda45da4575d9b6fa73a5f45dce101cef893fb021522da"
     }
   ]
 }

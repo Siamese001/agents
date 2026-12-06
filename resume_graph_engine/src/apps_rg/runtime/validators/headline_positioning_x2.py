@@ -300,10 +300,15 @@ def run_headline_positioning_x2_gates(
         narrowing.failure_reason,
     )
 
-    # JD-only phrase stuffing forbidden (HARD)
+    # JD-only phrase stuffing forbidden (HARD) — evaluate within each pipe-delimited segment
+    # so distinct 2-3 word capability pillars never glue across " | " separators.
     from apps_rg.runtime.sections.cross_section_signal_guards import detect_jd_only_phrases
 
-    jd_hits = detect_jd_only_phrases(headline_line, jd_text, min_run=4)
+    jd_hits: list[str] = []
+    for seg in str(headline_line or "").split("|"):
+        for hit in detect_jd_only_phrases(seg.strip(), jd_text, min_run=4):
+            if hit not in jd_hits:
+                jd_hits.append(hit)
     add(
         "x2_headline_jd_only_phrase_forbidden",
         not jd_hits,

@@ -1271,6 +1271,10 @@ _FORBIDDEN_COMPETENCY_INTERNAL_JARGON_PHRASES: Final[tuple[str, ...]] = (
     "production mlops",
     "mlops lifecycle",
     "p&l impact",
+    "write-custody gateway",
+    "subgraph caching",
+    "multimodal synthesis pipeline",
+    "live acoustic executive advisory",
 )
 _ENGINEERING_LEADERSHIP_MISROUTED_CLOUD_TOKENS: Final[tuple[str, ...]] = (
     "public-versus-private cloud",
@@ -1308,6 +1312,11 @@ _NON_PARTNER_LEAKED_PHRASES: Final[tuple[str, ...]] = (
     "monetization",
     "go-to-market",
     "gtm",
+    "pre-sales",
+    "presales",
+    "quota-aligned",
+    "revenue operations",
+    "portfolio forecasting",
 )
 _NON_PARTNER_COMMERCIAL_REPLACEMENTS: Final[tuple[str, ...]] = (
     "AI commercialization and gross margin expansion",
@@ -1886,6 +1895,13 @@ def align_competency_category_display_labels(
                 quant_count = sum(1 for t in terms if is_actuarial_quant_risk_term(t))
                 if quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms)):
                     cat["resume_display_label"] = _ACTUARIAL_QUANT_DISPLAY_LABEL
+                    continue
+                if (
+                    bid == "ccb_platform_productization"
+                    and quant_count == 0
+                    and str(cat.get("resume_display_label") or "").strip() == _ACTUARIAL_QUANT_DISPLAY_LABEL
+                ):
+                    cat["resume_display_label"] = "Platform Productization & Commercialization"
                     continue
             if bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS and eff_profile not in _PARTNER_TARGET_PROFILES:
                 cat["resume_display_label"] = _SEMANTIC_BUNDLE_DISPLAY_LABELS[bid]

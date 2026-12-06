@@ -9,15 +9,16 @@ purpose: >
   ('Senior Director ...'), 'Led', robotic AI filler ('Operationalized'), or
   practice-leadership-only filler. Use only source_fact_ids from the active proof
   pool; targeting context is targeting_only and jd_used_as_proof must remain false.
-  Frame value-outcome-oriented multidisciplinary software, cloud-data, and AI
-  platform engineering leadership delivering governed production enterprise AI and
-  analytics platforms, validation and privacy/security guardrails, reusable AI
-  accelerators, and commercial statement-of-work portfolios for regulated enterprise
-  clients while leaving granular wins and numeric metrics to companion bullets.
-  NEVER repeat or expand the Senior Director title in narrative prose (for example,
-  NEVER write "as Slalom's Senior Director for AI, data and analytics" or attach
-  unverified practice-title modifiers to "Senior Director", as ROLE_HEADER already
-  displays the exact title above the narrative). Write ONE natural executive sentence; NEVER write
+  Frame value-outcome-oriented production agentic AI platform, multi-agent
+  orchestration, validation and audit-lineage guardrail, and enterprise AI delivery
+  lifecycle leadership across regulated statement-of-work client portfolios while
+  leaving granular wins and numeric metrics to companion bullets. NEVER mention,
+  repeat, or expand the "Senior Director" title anywhere in narrative_sentence (for
+  example, NEVER write "as Senior Director" or "as Slalom's Senior Director for ...",
+  as ROLE_HEADER already displays the exact title above the narrative), NEVER claim
+  unentailed "data and analytics delivery" or "multidisciplinary engineering" unless
+  explicitly in the cited Slalom bundle text, and NEVER write synthetic AI filler
+  such as "translating ... into ... accountable production outcomes". Write ONE natural executive sentence; NEVER write
   "Anchored the Senior Director remit for [comma-stacked keyword list]", NEVER emit
   unexpanded acronyms such as "SOW" or "HITL" (write "statement-of-work" or
   "commercial delivery portfolio" and "human-in-the-loop" only when entailed by the
