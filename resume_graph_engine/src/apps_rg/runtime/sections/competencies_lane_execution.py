@@ -1064,11 +1064,11 @@ def run_competencies_lane_execution(
             continue
         for sid in cat.get("graph_skill_node_ids") or []:
             s = str(sid or "").strip()
-            if s and s not in comp_target_ids:
+            if s and (not allowed_fact_ids or s in allowed_fact_ids) and s not in comp_target_ids:
                 comp_target_ids.append(s)
         for sfid in cat.get("source_fact_ids") or []:
             s = str(sfid or "").strip()
-            if s and s not in comp_target_ids:
+            if s and (not allowed_fact_ids or s in allowed_fact_ids) and s not in comp_target_ids:
                 comp_target_ids.append(s)
     for x in sorted(str(v) for v in allowed_fact_ids if str(v).strip()):
         if x not in comp_target_ids:
@@ -1081,16 +1081,19 @@ def run_competencies_lane_execution(
             continue
         for sfid in bundle.get("linked_source_fact_ids") or []:
             s = str(sfid or "").strip()
-            if s and s not in comp_target_ids:
+            if s and (not allowed_fact_ids or s in allowed_fact_ids) and s not in comp_target_ids:
                 comp_target_ids.append(s)
+    has_explicit_bundles_in_allowed = any(
+        str(x).strip().startswith("reb_") for x in (allowed_fact_ids or set())
+    )
     comp_hydrated_facts = hydrate_judge_allowed_fact_packet_rows(
         existing_facts=comp_base_facts,
         target_ids=comp_target_ids,
         repo_root=REPO_ROOT,
         compact_schema=True,
-        include_backing_bundles=True,
-        max_backing_bundles_per_id=1,
-        max_total_backing_bundles=8,
+        include_backing_bundles=not has_explicit_bundles_in_allowed,
+        max_backing_bundles_per_id=0 if has_explicit_bundles_in_allowed else 1,
+        max_total_backing_bundles=0 if has_explicit_bundles_in_allowed else 8,
     )
     comp_allowed_fact_packet = {
         "allowed_fact_ids": sorted(
