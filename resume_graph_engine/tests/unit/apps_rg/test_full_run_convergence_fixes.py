@@ -4369,19 +4369,22 @@ def test_wave19_optional_ey_bullets_builder_validation_and_nonempty_enforcement(
 def test_wave20_patch_run_ide_cli_concurrency_cap_and_timeout_margin(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Wave 20 Gap 2: patch_run caps ide_cli concurrency to 2 (overridable via APPS_RG_PATCH_MAX_PARALLEL)
-    and mirrored provider_profiles.yaml raises Phase-1 lane_timeout_seconds to 600s / run_timeout to 1500s."""
+    """Wave 20 Gap 2: patch_run caps ide_cli concurrency to the SSOT cap (4; overridable via
+    APPS_RG_PATCH_MAX_PARALLEL) and mirrored provider_profiles.yaml raises Phase-1
+    lane_timeout_seconds to 600s / run_timeout to 1500s."""
     import yaml
     from apps_rg.runtime.orchestration.patch_run import (
         IDE_CLI_DEFAULT_PATCH_MAX_PARALLEL,
         resolve_effective_patch_max_parallel,
+        resolve_ide_cli_patch_max_parallel,
     )
 
-    assert IDE_CLI_DEFAULT_PATCH_MAX_PARALLEL == 2
+    assert IDE_CLI_DEFAULT_PATCH_MAX_PARALLEL == 4
+    assert resolve_ide_cli_patch_max_parallel() == 4
     monkeypatch.delenv("APPS_RG_PATCH_MAX_PARALLEL", raising=False)
     monkeypatch.setattr("apps_rg.runtime.judges.x1d_ide_cli.uses_ide_cli_judges", lambda: True)
     monkeypatch.setattr("apps_rg.runtime.providers.ide_cli_generation.uses_ide_cli_generation", lambda: True)
-    assert resolve_effective_patch_max_parallel(6, selected_count=5) == 2
+    assert resolve_effective_patch_max_parallel(6, selected_count=5) == 4
     assert resolve_effective_patch_max_parallel(6, selected_count=1) == 1
     assert resolve_effective_patch_max_parallel(6, selected_count=5, lane_provider="mock_provider") == 5
 

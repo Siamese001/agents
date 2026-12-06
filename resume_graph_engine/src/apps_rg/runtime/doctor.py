@@ -209,6 +209,37 @@ def _check_fact_vectors() -> DoctorCheck:
     )
 
 
+def _check_code_origin() -> DoctorCheck:
+    """Verify apps_rg is imported from the checkout doctor runs in (worktree + shared .venv trap)."""
+    from apps_rg.runtime.code_origin import detect_code_origin_mismatch
+
+    mismatch = detect_code_origin_mismatch()
+    if mismatch is not None:
+        return DoctorCheck("code_origin", False, REQUIRED, mismatch.describe(), mismatch.remediation)
+    from apps_rg.runtime.code_origin import imported_code_checkout
+
+    return DoctorCheck("code_origin", True, REQUIRED, f"apps_rg imported from {imported_code_checkout()}")
+
+
+def _check_skills_graph_sqlite() -> DoctorCheck:
+    """Verify the gitignored augmented skills graph SQLite (C03 graph lane input) is materialized."""
+    from apps_rg.fact_inventory.skills_graph.storage import default_graph_sqlite_path
+
+    path = default_graph_sqlite_path()
+    if path.is_file() and path.stat().st_size > 0:
+        return DoctorCheck(
+            "skills_graph_sqlite", True, REQUIRED, f"{path} ({path.stat().st_size // 1_000_000} MB)"
+        )
+    return DoctorCheck(
+        "skills_graph_sqlite",
+        False,
+        REQUIRED,
+        f"augmented skills graph SQLite missing or empty at {path}",
+        "Seed it in a worktree: python tools/pr_governance.py bootstrap <worktree>; or rebuild: "
+        "python resume_graph_engine/src/apps_rg/fact_inventory/run_materialize_augmented_skills_graph_sqlite.py",
+    )
+
+
 def run_doctor(
     *, strict: bool, bootstrap_env: bool = True, repo_root: Path | None = None
 ) -> tuple[list[DoctorCheck], int]:
@@ -233,6 +264,8 @@ def run_doctor(
             pass
 
     checks: list[DoctorCheck] = [
+        _check_code_origin(),
+        _check_skills_graph_sqlite(),
         _check_generation_provider_key(),
         *_check_judge_keys(),
         _check_chroma_path(),

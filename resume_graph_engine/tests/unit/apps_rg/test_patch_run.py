@@ -1359,3 +1359,46 @@ def test_recovery_directives_plumbing_prompt_effort_and_replay_bypass(tmp_path: 
     assert gw.last_effort == "medium"
     assert isinstance(res.provider_response.get("recovery_seed"), str)
     assert len(res.provider_response["recovery_seed"]) == 12
+
+
+def test_execute_patch_run_records_round_index_and_enforces_round_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps_rg.runtime.orchestration.patch_run import PatchRunRoundBudgetExceeded
+
+    repo, run_dir = _seed_integrated_run(tmp_path)
+    real_find_repo_root = pr.find_repo_root
+    monkeypatch.setattr(
+        pr,
+        "find_repo_root",
+        lambda start=None: repo if start is None else real_find_repo_root(start),
+    )
+    import apps_rg.runtime.validators.companion_bullet_finalization as cbf
+
+    monkeypatch.setattr(cbf, "companion_accepted_in_modular_sections_root", lambda *a, **k: True)
+    _patch_embedding_preflight(monkeypatch, [])
+
+    def _stub_aggregate(plan_arg: Any, **kwargs: Any) -> dict[str, Any]:
+        return {"decisive_status": "FAIL", "failure_reason": "stub", "full_success_eligibility": {}}
+
+    calls: list[str] = []
+    execute_patch_run(
+        build_patch_plan(run_dir),
+        dispatch_fn=_stub_dispatch_factory(repo, run_dir, calls),
+        aggregate_fn=_stub_aggregate,
+    )
+    receipt_path = run_dir / PATCH_RUN_RECEIPT_ARTIFACT
+    assert json.loads(receipt_path.read_text(encoding="utf-8"))["patch_round_index"] == 1
+
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    receipt["patch_round_index"] = 3
+    receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+    calls.clear()
+    with pytest.raises(PatchRunRoundBudgetExceeded, match="round 4"):
+        execute_patch_run(
+            build_patch_plan(run_dir, force_lanes_csv="headline"),
+            dispatch_fn=_stub_dispatch_factory(repo, run_dir, calls),
+            aggregate_fn=_stub_aggregate,
+        )
+    assert calls == []  # refused before any lane dispatch
+    assert PatchRunRoundBudgetExceeded.exit_code == 2

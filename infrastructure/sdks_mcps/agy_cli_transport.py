@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import subprocess
 import tempfile
 import threading
@@ -331,6 +332,64 @@ def _is_transient_model_catalog_race(text: str) -> bool:
     )
 
 
+class AgyCancelledError(AgyTransportError):
+    """The caller cancelled an in-flight CLI call (e.g. its lane hit its wall-clock deadline)."""
+
+
+CANCEL_POLL_INTERVAL_S = 0.5
+
+
+def _run_cancellable(
+    argv: list[str],
+    *,
+    cwd: str,
+    env: dict[str, str],
+    timeout_s: int,
+    should_cancel: Callable[[], bool],
+) -> subprocess.CompletedProcess[str]:
+    """Run ``argv`` like ``subprocess.run(capture_output=True, text=True)`` but kill it on cancel.
+
+    A blocking ``subprocess.run`` keeps a timed-out lane's CLI call (and its concurrency slot)
+    alive for up to its full timeout after the lane was abandoned; polling lets the caller
+    reclaim it within ``CANCEL_POLL_INTERVAL_S``.
+    """
+    # Own process group: killing only the CLI would leave its helper children holding the
+    # stdout/stderr pipes open, and the reap below would block until they exit on their own.
+    proc = subprocess.Popen(
+        argv,
+        cwd=cwd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        shell=False,
+        start_new_session=True,
+    )
+
+    def _kill_group() -> None:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            proc.kill()
+        proc.communicate()
+
+    deadline = time.monotonic() + float(timeout_s)
+    while True:
+        if should_cancel():
+            _kill_group()
+            raise AgyCancelledError("agy cancelled by caller")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            _kill_group()
+            raise subprocess.TimeoutExpired(argv, timeout_s)
+        try:
+            stdout, stderr = proc.communicate(timeout=min(CANCEL_POLL_INTERVAL_S, remaining))
+        except subprocess.TimeoutExpired:
+            continue
+        return subprocess.CompletedProcess(argv, proc.returncode, stdout, stderr)
+
+
 def run_agy(
     prompt: str,
     *,
@@ -340,6 +399,7 @@ def run_agy(
     timeout_s: int = 600,
     agy_bin: str | os.PathLike[str] | None = None,
     _resolver: Callable[[str | os.PathLike[str] | None], str] | None = None,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> AgyResult:
     if not prompt.strip():
         raise AgyTransportError("empty prompt")
@@ -367,17 +427,24 @@ def run_agy(
                 argv += ["--json-schema", json.dumps(json_schema)]
             try:
                 with _acquire_cli_slot() as queue_wait_s:
-                    proc = subprocess.run(
-                        argv,
-                        cwd=tmp,
-                        env=env,
-                        capture_output=True,
-                        text=True,
-                        encoding="utf-8",
-                        timeout=timeout_s,
-                        check=False,
-                        shell=False,
-                    )
+                    if should_cancel is not None and should_cancel():
+                        raise AgyCancelledError("agy cancelled by caller before dispatch")
+                    if should_cancel is None:
+                        proc = subprocess.run(
+                            argv,
+                            cwd=tmp,
+                            env=env,
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8",
+                            timeout=timeout_s,
+                            check=False,
+                            shell=False,
+                        )
+                    else:
+                        proc = _run_cancellable(
+                            argv, cwd=tmp, env=env, timeout_s=timeout_s, should_cancel=should_cancel
+                        )
             except subprocess.TimeoutExpired as exc:
                 raise AgyTransportError(f"agy timed out after {timeout_s}s") from exc
             except OSError as exc:
@@ -435,6 +502,7 @@ def run_agy(
 __all__ = [
     "AGY_CLI_ENV_VAR",
     "AGY_MAX_CONCURRENCY_ENV_VAR",
+    "AgyCancelledError",
     "AgyQuotaExhaustedError",
     "AgyResult",
     "AgyTransportError",

@@ -87,6 +87,7 @@ from tools.pr_governance_core import (  # noqa: E402
     cmd_rebase,
     cmd_review,
     cmd_shard_ready,
+    cmd_bootstrap,
     cmd_start,
     cmd_submit,
     cmd_sync,
@@ -121,6 +122,7 @@ __all__ = [
     "cmd_rebase",
     "cmd_review",
     "cmd_shard_ready",
+    "cmd_bootstrap",
     "cmd_start",
     "cmd_submit",
     "cmd_sync",
@@ -166,6 +168,13 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Deduplicate clean merged external chat worktrees before provisioning.",
     )
+
+    p_boot = sub.add_parser(
+        "bootstrap",
+        help="Seed gitignored runtime data + PYTHONPATH .worktree_env into an existing worktree.",
+    )
+    _add_workspace_flags(p_boot)
+    p_boot.add_argument("path", help="Path of the linked worktree to bootstrap.")
 
     p_cons = sub.add_parser("consolidate-host", help="Deduplicate clean external chat worktrees.")
     _add_workspace_flags(p_cons)
@@ -295,6 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         args.repo_root = resolve_effective_repo_root(args)
     dispatch = {
         "start": cmd_start,
+        "bootstrap": cmd_bootstrap,
         "consolidate-host": cmd_consolidate_host,
         "dehydrate": cmd_dehydrate,
         "finish": cmd_finish,

@@ -397,11 +397,37 @@ def remaining_whole_run_budget_s() -> float | None:
     return max(0.0, deadline - time.monotonic())
 
 
-def resolve_section_lane_timeout_s(override: float | None = None) -> float:
-    """Resolve hard per-lane wall-clock deadline for Phase-1 section dispatch."""
+def section_lane_timeout_override_s(mapping_path: str, lane: str | None) -> float | None:
+    """Return the SSOT per-lane timeout override under ``mapping_path`` for ``lane``, if any."""
+    if not lane:
+        return None
+    from apps_rg.runtime.section_model_limits import runtime_limit_mapping
+
+    try:
+        raw = runtime_limit_mapping(mapping_path).get(str(lane).strip())
+    except Exception:  # guardian: allow-broad-exception -- optional per-lane override; absent/invalid SSOT keeps the base timeout
+        return None
+    try:
+        val = float(raw) if raw is not None else 0.0
+    except (TypeError, ValueError):
+        return None
+    return val if val > 0 else None
+
+
+def resolve_section_lane_timeout_s(override: float | None = None, *, lane: str | None = None) -> float:
+    """Resolve hard per-lane wall-clock deadline for Phase-1 section dispatch.
+
+    Precedence: explicit ``override`` > ``APPS_RG_SECTION_LANE_TIMEOUT_SECONDS`` >
+    ``section_dispatch.lane_timeout_seconds_by_section[lane]`` > ``lane_timeout_seconds``.
+    """
     if override is not None and float(override) > 0:
         return float(override)
-    base = _env_or_ssot_seconds(
+    from apps_rg.config.runtime_env import get_runtime_env_str
+
+    per_lane = None
+    if not (get_runtime_env_str("APPS_RG_SECTION_LANE_TIMEOUT_SECONDS", "") or "").strip():
+        per_lane = section_lane_timeout_override_s("section_dispatch.lane_timeout_seconds_by_section", lane)
+    base = per_lane if per_lane is not None else _env_or_ssot_seconds(
         "APPS_RG_SECTION_LANE_TIMEOUT_SECONDS",
         "section_dispatch.lane_timeout_seconds",
         600.0,  # ssot: exempt(HARDCODED_TIMEOUT)

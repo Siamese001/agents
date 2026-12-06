@@ -7,6 +7,7 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -147,6 +148,7 @@ def dispatch_patch_lanes_wave_parallel(
     lane_timeout: float,
     run_timeout: float,
     clock_start: float,
+    lane_timeout_by_lane: Mapping[str, float] | None = None,
 ) -> dict[str, dict[str, Any]]:
     from apps_rg.runtime.integrated_lane_evidence_packaging import (
         emit_integrated_lane_pre_run_failure,
@@ -179,6 +181,10 @@ def dispatch_patch_lanes_wave_parallel(
     failed_lanes: dict[str, str] = {}
     total_lanes = len(plan.target_lanes)
     lane_idx_map = {lane: i for i, lane in enumerate(plan.target_lanes, start=1)}
+    per_lane_timeouts = dict(lane_timeout_by_lane or {})
+
+    def _lane_budget(lane_id: str) -> float:
+        return float(per_lane_timeouts.get(lane_id) or lane_timeout)
     raw_max_workers = resolve_max_parallel(default=6)
     max_workers_cap = resolve_effective_patch_max_parallel(
         raw_max_workers,
@@ -366,7 +372,7 @@ def dispatch_patch_lanes_wave_parallel(
                     idx = lane_idx_map.get(lane, 0)
                     print(
                         f"[patch_run] [{idx}/{total_lanes}] Dispatching lane '{lane}' "
-                        f"(lane_timeout={lane_timeout:.0f}s, workers={workers})...",
+                        f"(lane_timeout={_lane_budget(lane):.0f}s, workers={workers})...",
                         file=log_stream,
                         flush=True,
                     )
@@ -389,7 +395,7 @@ def dispatch_patch_lanes_wave_parallel(
                     max(
                         0.05,
                         min(
-                            lane_timeout - (now_mono - l_start),
+                            _lane_budget(_lane) - (now_mono - l_start),
                             run_timeout - (now_mono - clock_start),
                         ),
                     )
@@ -406,7 +412,7 @@ def dispatch_patch_lanes_wave_parallel(
                     for fut, (_lane, l_start, _ev) in running.items()
                     if fut not in done
                     and (
-                        (now_after - l_start) >= lane_timeout
+                        (now_after - l_start) >= _lane_budget(_lane)
                         or (now_after - clock_start) >= run_timeout
                     )
                 ]
@@ -421,11 +427,11 @@ def dispatch_patch_lanes_wave_parallel(
                         cancel_ev.set()
                         results[lane] = {
                             "fault": "timeout",
-                            "error": f"Lane '{lane}' timed out after {lane_timeout:.1f}s",
+                            "error": f"Lane '{lane}' timed out after {_lane_budget(lane):.1f}s",
                             "exit_status": "error",
                         }
                         print(
-                            f"[patch_run] [{idx}/{total_lanes}] ERROR: Lane '{lane}' TIMED OUT after {lane_timeout:.1f}s",
+                            f"[patch_run] [{idx}/{total_lanes}] ERROR: Lane '{lane}' TIMED OUT after {_lane_budget(lane):.1f}s",
                             file=log_stream,
                             flush=True,
                         )

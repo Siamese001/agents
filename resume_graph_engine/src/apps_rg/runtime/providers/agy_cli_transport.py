@@ -9,6 +9,7 @@ from infrastructure.sdks_mcps import agy_cli_transport as _canonical
 from infrastructure.sdks_mcps.agy_cli_transport import (
     AGY_CLI_ENV_VAR,
     AGY_MAX_CONCURRENCY_ENV_VAR,
+    AgyCancelledError,
     AgyQuotaExhaustedError,
     AgyResult,
     AgyTransportError,
@@ -52,7 +53,15 @@ def run_agy(
     timeout_s: int = 600,
     agy_bin: str | os.PathLike[str] | None = None,
 ) -> AgyResult:
-    """Delegate to canonical `infrastructure.sdks_mcps.agy_cli_transport.run_agy`."""
+    """Delegate to canonical `infrastructure.sdks_mcps.agy_cli_transport.run_agy`.
+
+    When called inside a lane cancellation scope (Phase-1 / patch_run lane workers and the
+    judge pools they spawn), the CLI subprocess is killed as soon as the lane is cancelled
+    instead of running on for its full timeout in an abandoned daemon thread.
+    """
+    from apps_rg.runtime.providers.wallclock_http_guard import current_cancel_event
+
+    cancel_event = current_cancel_event()
     return _canonical.run_agy(
         prompt,
         model=model,
@@ -61,12 +70,14 @@ def run_agy(
         timeout_s=timeout_s,
         agy_bin=agy_bin,
         _resolver=resolve_agy_bin,
+        should_cancel=cancel_event.is_set if cancel_event is not None else None,
     )
 
 
 __all__ = [
     "AGY_CLI_ENV_VAR",
     "AGY_MAX_CONCURRENCY_ENV_VAR",
+    "AgyCancelledError",
     "AgyQuotaExhaustedError",
     "AgyResult",
     "AgyTransportError",

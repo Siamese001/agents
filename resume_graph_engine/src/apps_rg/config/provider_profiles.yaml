@@ -360,6 +360,28 @@ runtime_limits:
     run_timeout_seconds: 1500
     patch_run_timeout_seconds: 1800
     patch_lane_timeout_seconds: 900
+    # Per-lane overrides. executive_summary runs up to 3 carbon-high regen
+    # attempts (~350s each) plus dual judges; 600s guaranteed a Phase-1
+    # LANE_TIMEOUT and a forced X3 recovery round.
+    lane_timeout_seconds_by_section:
+      executive_summary: 1260
+    patch_lane_timeout_seconds_by_section:
+      executive_summary: 1260
+    # Phase-1 lanes are dispatched longest-critical-path first so the slowest
+    # lane does not start last behind the worker cap; others keep
+    # GENERATED_LANES order.
+    phase1_dispatch_priority:
+      - executive_summary
+      - headline
+      - competencies
+    # Live ide_cli worker caps (env APPS_RG_PHASE1_MAX_PARALLEL /
+    # APPS_RG_PATCH_MAX_PARALLEL still pin explicitly).  The agy transport
+    # semaphore (AGY_CLI_MAX_CONCURRENCY=8) already bounds concurrent calls.
+    ide_cli_phase1_max_parallel: 3
+    ide_cli_patch_max_parallel: 4
+    # Maximum patch_run rounds per run dir (X3 auto-recovery counts as round
+    # 1). 0 disables the cap. Override per call with patch-run --max-rounds.
+    patch_run_max_rounds: 3
   # W1 external-model spend guard.  This is a conservative reservation of
 
   # estimated input plus requested maximum output, not a truncation policy.
