@@ -1,6 +1,8 @@
 ---
 trigger: glob
 globs: "{config/contracts/**,config/governance/**,resume_graph_engine/src/apps_rg/config/domain_contract/**}"
+paths:
+  - "{config/contracts/**,config/governance/**,resume_graph_engine/src/apps_rg/config/domain_contract/**}"
 ---
 
 # Contract Enforcement Rules (`agents` Overrides)

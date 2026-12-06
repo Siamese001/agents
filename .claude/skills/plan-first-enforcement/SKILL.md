@@ -1,0 +1,1 @@
+../../../.agents/rules/plan-first-enforcement.md

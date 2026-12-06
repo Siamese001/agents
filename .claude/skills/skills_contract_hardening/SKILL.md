@@ -1,0 +1,1 @@
+../../../.agents/rules/skills_contract_hardening.md

@@ -1,6 +1,8 @@
 ---
 trigger: glob
 globs: "{resume_graph_engine/src/apps_rg/runtime/providers/**,resume_graph_engine/src/apps_rg/runtime/judges/**,infrastructure/**}"
+paths:
+  - "{resume_graph_engine/src/apps_rg/runtime/providers/**,resume_graph_engine/src/apps_rg/runtime/judges/**,infrastructure/**}"
 ---
 
 # Provider Resilience & Keyless Transport Rules (`agents` Overrides)

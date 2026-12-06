@@ -1,0 +1,1 @@
+../../.agents/rules/output-brevity-governance.md

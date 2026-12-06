@@ -1,0 +1,1 @@
+../../../.agents/rules/git-worktree-governance.md

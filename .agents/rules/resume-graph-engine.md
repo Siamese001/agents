@@ -1,6 +1,8 @@
 ---
 trigger: glob
 globs: "resume_graph_engine/**"
+paths:
+  - "resume_graph_engine/**"
 ---
 
 # Resume Graph Engine (`apps_rg`) Governance

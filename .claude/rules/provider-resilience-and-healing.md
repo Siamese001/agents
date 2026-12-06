@@ -1,0 +1,1 @@
+../../.agents/rules/provider-resilience-and-healing.md

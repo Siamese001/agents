@@ -1,0 +1,1 @@
+../../../.agents/rules/adg-canonical-invariants.md

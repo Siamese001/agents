@@ -1,6 +1,8 @@
 ---
 trigger: glob
 globs: "apps_research/**"
+paths:
+  - "apps_research/**"
 ---
 
 # Apps Research Governance
