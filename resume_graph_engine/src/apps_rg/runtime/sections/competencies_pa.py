@@ -258,7 +258,7 @@ def build_competencies_assembly_input(
     alloc_block = ""
     has_actuarial_evidence = any(
         any(tok in str(fid).lower() for tok in ("early_career", "actuar", "greek", "solvency", "deriv"))
-        for fid in allowed_ids_list
+        for fid in (runtime_payload.get("allowed_fact_ids") or ())
     )
     if alloc_rows:
         from apps_rg.runtime.reasoning.competencies_graph_pool import (
