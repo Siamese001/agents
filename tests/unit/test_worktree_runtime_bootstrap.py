@@ -4,9 +4,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from tools.pr_governance_core.worktree import (
+    WORKTREE_ENV_FILE,
     WORKTREE_RUNTIME_DATA,
     bootstrap_worktree_runtime,
+    cmd_bootstrap,
     seed_worktree_runtime_data,
+    write_worktree_env_file,
 )
 
 
@@ -73,3 +76,35 @@ def test_worktree_env_file_is_git_ignored_so_teardown_stays_clean(tmp_path: Path
     bootstrap_worktree_runtime(tmp_path / "missing-primary", repo)  # idempotent exclude entry
     exclude = (repo / ".git" / "info" / "exclude").read_text(encoding="utf-8")
     assert exclude.splitlines().count("/.worktree_env") == 1
+
+
+def test_write_worktree_env_file_is_idempotent_and_named(tmp_path: Path) -> None:
+    first = write_worktree_env_file(tmp_path)
+    second = write_worktree_env_file(tmp_path)
+    assert first == second == tmp_path.resolve() / WORKTREE_ENV_FILE
+    assert second.read_text(encoding="utf-8").count("export PYTHONPATH=") == 1
+
+
+def test_cmd_bootstrap_rejects_non_worktree_and_primary_checkout(tmp_path: Path, capsys) -> None:
+    import argparse
+
+    root = tmp_path / "main"
+    root.mkdir()
+    assert cmd_bootstrap(argparse.Namespace(path=str(tmp_path / "nope"), repo_root=str(root))) == 1
+    assert "not a git worktree" in capsys.readouterr().out
+    (root / ".git").mkdir()
+    assert cmd_bootstrap(argparse.Namespace(path=str(root), repo_root=str(root))) == 1
+    assert "primary checkout" in capsys.readouterr().out
+
+
+def test_cmd_bootstrap_seeds_linked_worktree(tmp_path: Path, capsys) -> None:
+    import argparse
+
+    root, wt = tmp_path / "main", tmp_path / "wt"
+    _fake_primary(root)
+    wt.mkdir()
+    (wt / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
+    assert cmd_bootstrap(argparse.Namespace(path=str(wt), repo_root=str(root))) == 0
+    out = capsys.readouterr().out
+    assert "source" in out and WORKTREE_ENV_FILE in out
+    assert (wt / WORKTREE_RUNTIME_DATA[0]).is_file()
