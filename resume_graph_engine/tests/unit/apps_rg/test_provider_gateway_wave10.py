@@ -46,7 +46,7 @@ def _prompt() -> SimpleNamespace:
 def test_provider_profiles_config_uses_external_claude_default() -> None:
     data = load_provider_profiles_config()
     assert data["wave10a_policy"]["default_provider"] == "external_claude"
-    assert data["wave10a_policy"]["external_default_status"] == "claude_default_for_apps_rg_e2e"
+    assert data["wave10a_policy"]["external_default_status"] == "ide_gemini_default_for_apps_rg_e2e"
     profiles = data["profiles"]
     assert "default_model" not in profiles["external_openai_generator"]
     assert profiles["external_openai_generator"]["model_by_section"] == {
@@ -60,21 +60,21 @@ def test_provider_profiles_config_uses_external_claude_default() -> None:
     assert profiles["external_claude_generator"]["default"] is True
     assert "default_model" not in profiles["external_claude_generator"]
     assert profiles["external_claude_generator"]["model_by_section"] == {
-        "competencies": "claude-sonnet-5-5-medium",
-        "slalom_bullets": "claude-sonnet-5-5-medium",
-        "unify_bullets": "claude-sonnet-5-5-medium",
-        "ibm_bullets": "claude-sonnet-5-5-medium",
-        "insurtech_bullets": "claude-sonnet-5-5-medium",
-        "ey_bullets": "claude-sonnet-5-5-medium",
-        "headline": "claude-sonnet-5-5-high",
-        "executive_summary": "claude-sonnet-5-5-high",
+        "competencies": "gemini-4-neon-medium",
+        "slalom_bullets": "gemini-4-neon-medium",
+        "unify_bullets": "gemini-4-neon-medium",
+        "ibm_bullets": "gemini-4-neon-medium",
+        "insurtech_bullets": "gemini-4-neon-medium",
+        "ey_bullets": "gemini-4-neon-medium",
+        "headline": "gemini-4-neon-medium",
+        "executive_summary": "gemini-4-carbon-high",
     }
     assert "local_retired_provider_generator" not in profiles
 
 
 def test_external_claude_competencies_pin_is_sonnet() -> None:
     assert external_claude_generation_model(section_id="competencies") == DEFAULT_EXTERNAL_CLAUDE_MODEL
-    assert DEFAULT_EXTERNAL_CLAUDE_MODEL == "claude-sonnet-5-5-medium"
+    assert DEFAULT_EXTERNAL_CLAUDE_MODEL == "gemini-4-neon-medium"
     assert "haiku" not in DEFAULT_EXTERNAL_CLAUDE_MODEL
 
 
@@ -84,7 +84,7 @@ def test_external_openai_narrative_pin_is_gpt_56_luna() -> None:
 
 
 def test_competencies_primary_and_backup_models(monkeypatch) -> None:
-    assert resolve_section_generation_model("competencies") == "claude-sonnet-5-5-medium"
+    assert resolve_section_generation_model("competencies") == "gemini-4-neon-medium"
     with pytest.raises(SectionModelSSOTError):
         external_openai_generation_model(section_id="competencies")
     monkeypatch.setenv(

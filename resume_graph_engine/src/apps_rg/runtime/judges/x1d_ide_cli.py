@@ -138,19 +138,79 @@ def _collides_with_writer(judge_slug: str | None, writer_slug: str | None) -> bo
     return bool(jf and wf and jf == wf)
 
 
+def first_judge_model(section_id: str, tier_label: str) -> tuple[str, str]:
+    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
+
+    jm = _profiles().get("judge_models") or {}
+    tier_cfg = jm.get(tier_label) if isinstance(jm, Mapping) else {}
+    default_model = str((tier_cfg or {}).get("gemini_pro") or "").strip() if isinstance(tier_cfg, Mapping) else ""
+    if not default_model:
+        raise IdeCliJudgeConfigError(f"Missing judge_models.{tier_label}.gemini_pro")
+    try:
+        assert_vendor_family_allowed(default_model, context=f"judge_models.{tier_label}.gemini_pro")
+    except ProviderGatewayError as exc:
+        raise IdeCliJudgeConfigError(str(exc)) from exc
+
+    writer = actual_lane_writer_model(section_id) or lane_writer_model(section_id)
+    if writer and _collides_with_writer(default_model, writer):
+        writer_family = _ide_family_token(writer)
+        override_root = _judging_cfg().get("first_judge_by_writer_family") or {}
+        fam_entry = override_root.get(writer_family) if isinstance(override_root, Mapping) and writer_family else None
+        override = fam_entry.get(tier_label) if isinstance(fam_entry, Mapping) else fam_entry
+        override_slug = str(override or "").strip()
+        if not override_slug:
+            raise IdeCliJudgeConfigError(
+                f"Slot 1 judge {default_model!r} collides with writer {writer!r} ({section_id}) "
+                f"and ide_cli_judging.first_judge_by_writer_family.{writer_family}.{tier_label} is missing"
+            )
+        if _collides_with_writer(override_slug, writer):
+            raise IdeCliJudgeConfigError(
+                f"Slot 1 override {override_slug!r} still collides with writer {writer!r} ({section_id})"
+            )
+        try:
+            assert_vendor_family_allowed(override_slug, context=f"first_judge_by_writer_family.{writer_family}.{tier_label}")
+        except ProviderGatewayError as exc:
+            raise IdeCliJudgeConfigError(str(exc)) from exc
+        return override_slug, f"yaml_ide_cli_judging.first_judge_by_writer_family:{writer_family}"
+    return default_model, "yaml_judge_models"
+
+
 def second_judge_model(section_id: str) -> tuple[str, str]:
+    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
+
     writer = lane_writer_model(section_id)
     maker = maker_of(writer) if writer else DEFAULT_WRITER_MAKER
     actual_writer = actual_lane_writer_model(section_id)
+    writer_effective = actual_writer or writer
     mapping = _judging_cfg().get("second_judge_by_writer_maker") or {}
     model = mapping.get(maker) if isinstance(mapping, dict) else None
-    if model and actual_writer and _collides_with_writer(str(model), actual_writer) and isinstance(mapping, dict):
-        alt = mapping.get(maker_of(actual_writer))
-        if alt and not _collides_with_writer(str(alt), actual_writer):
+    if model and writer_effective and _collides_with_writer(str(model), writer_effective) and isinstance(mapping, dict):
+        alt = mapping.get(maker_of(writer_effective))
+        if alt and not _collides_with_writer(str(alt), writer_effective):
             model = alt
     if not model:
         raise IdeCliJudgeConfigError(f"ide_cli_judging.second_judge_by_writer_maker missing writer maker {maker!r} ({section_id})")
-    return str(model), maker
+    model_str = str(model).strip()
+    if (writer_effective and _collides_with_writer(model_str, writer_effective)) or (writer and _collides_with_writer(model_str, writer)):
+        raise IdeCliJudgeConfigError(
+            f"Slot 2 judge {model_str!r} collides with writer {writer_effective or writer!r} ({section_id})"
+        )
+    tier_key = "enhanced" if section_id == "executive_summary" else "standard"
+    try:
+        slot1_pin, _ = first_judge_model(section_id, tier_key)
+    except IdeCliJudgeConfigError:
+        slot1_pin = ""
+    if slot1_pin and _slug_base(model_str) == _slug_base(slot1_pin):
+        raise IdeCliJudgeConfigError(
+            f"Slot 2 judge {model_str!r} shares model base with Slot 1 judge {slot1_pin!r} ({section_id})"
+        )
+    try:
+        assert_vendor_family_allowed(model_str, context=f"second_judge_by_writer_maker:{section_id}")
+    except ProviderGatewayError as exc:
+        raise IdeCliJudgeConfigError(str(exc)) from exc
+    return model_str, maker
 
 
 def _timeout_s(section_id: str | None = None, reasoning_effort: str | None = None) -> int:
@@ -191,7 +251,11 @@ def _step_judge_pin_for_effort(pin_model: str, norm_effort: str | None) -> tuple
 
 def _governed_judge_quota_backups(section_id: str, provider_key: str, primary_pin: str) -> list[str]:
     from apps_rg.runtime.model_capabilities import try_model_capabilities
-    from apps_rg.runtime.providers.ide_cli_generation import resolve_ide_cli_generation_slug
+    from apps_rg.runtime.providers.ide_cli_generation import (
+        forbidden_vendor_families,
+        model_vendor_family,
+        resolve_ide_cli_generation_slug,
+    )
 
     cfg = _judging_cfg()
     writer_pin = lane_writer_model(section_id)
@@ -210,20 +274,24 @@ def _governed_judge_quota_backups(section_id: str, provider_key: str, primary_pi
             pass
         raw_backups = list(((cfg.get("quota_backup_first_judge_by_tier") or {}).get(tier_key)) or [])
     else:
-        jm = _profiles().get("judge_models") or {}
-        slot1_pin = str(((jm.get(tier_key) or {}) if isinstance(jm, Mapping) else {}).get("gemini_pro") or "")
+        try:
+            slot1_pin, _ = first_judge_model(section_id, tier_key)
+        except IdeCliJudgeConfigError:
+            slot1_pin = ""
         if slot1_pin:
             forbidden_bases.add(_slug_base(slot1_pin))
         eff_maker = maker_of(actual_writer) if actual_writer else (maker_of(writer_pin) if writer_pin else DEFAULT_WRITER_MAKER)
         decl_maker = maker_of(writer_pin) if writer_pin else DEFAULT_WRITER_MAKER
         bmap = cfg.get("quota_backup_second_judge_by_writer_maker") or {}
         raw_backups = list((bmap.get(decl_maker) or [])) + [m for m in (bmap.get(eff_maker) or []) if m not in (bmap.get(decl_maker) or [])]
+    forbidden_vendors = set(forbidden_vendor_families())
     valid: list[str] = []
     for item in raw_backups:
         b_pin = str(item or "").strip()
         caps = try_model_capabilities(b_pin) if b_pin else None
         if (
             b_pin
+            and model_vendor_family(b_pin) not in forbidden_vendors
             and _slug_base(b_pin) not in forbidden_bases
             and not _collides_with_writer(b_pin, writer_slug)
             and caps
@@ -238,8 +306,16 @@ def _governed_judge_quota_backups(section_id: str, provider_key: str, primary_pi
 def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key: str, artifact_base: Path | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, reasoning_effort: str | None = None, attempt: int = 1, section_id: str | None = None, response_schema: dict[str, Any] | None = None, agy_bin: str | None = None) -> JudgeOutput:
     """Execute one Judge v3 atomic binary evaluation via `agy -p` (fail-closed BLOCKED on error)."""
     from apps_rg.runtime.judges import executive_summary_x1d as x
+    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 
     sid = section_id or "executive_summary"
+    try:
+        assert_vendor_family_allowed(model, context=f"judge_requested:{sid}:{provider_key}")
+    except ProviderGatewayError as exc:
+        blocked = x._make_blocked_output(provider_key, input_hash, "BLOCKED_FORBIDDEN_VENDOR", "BLOCKED_FORBIDDEN_VENDOR", str(exc), model_name=model)
+        blocked.transport = "ide_cli"
+        return blocked
     full_prompt = f"{V3_JUDGE_SYSTEM_PROMPT}\n\n{prompt}\n"
     schema = response_schema or build_section_v3_response_schema(sid)
     norm_effort = str(reasoning_effort or "").strip().lower() or None
@@ -281,6 +357,12 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
         blocked = x._make_blocked_output(provider_key, input_hash, "BLOCKED_PROVIDER_UNAVAILABLE", b_status, f"IDE CLI judge call failed: {last_exc}", model_name=model)
         blocked.transport = "ide_cli"
         return blocked
+    try:
+        assert_vendor_family_allowed(res.model_reported, context=f"judge_observed:{sid}:{provider_key}")
+    except ProviderGatewayError as exc:
+        blocked = x._make_blocked_output(provider_key, input_hash, "BLOCKED_FORBIDDEN_VENDOR", "BLOCKED_FORBIDDEN_VENDOR", str(exc), model_name=res.model_reported)
+        blocked.transport = "ide_cli"
+        return blocked
     raw_path = x._artifact_path(provider_key, "provider_response_raw", artifact_base=artifact_base)
     x._write_artifact(raw_path, {"transport": "ide_cli", "model_reported": res.model_reported, "conversation_id": res.conversation_id, "usage": res.usage, "structured_output": res.structured_output})
     text = json.dumps(res.structured_output) if isinstance(res.structured_output, dict) else res.response
@@ -304,6 +386,16 @@ def pinned_ide_models_for_preflight(environ: Mapping[str, str] | None = None) ->
             pin = str(((data.get("judge_models") or {}).get(tier_name) or {}).get("gemini_pro") or "").strip()
             if pin and pin not in out["judges"]:
                 out["judges"].append(pin)
+        for fam_entry in (_judging_cfg().get("first_judge_by_writer_family") or {}).values():
+            if isinstance(fam_entry, Mapping):
+                for pin_val in fam_entry.values():
+                    pin = str(pin_val or "").strip()
+                    if pin and pin not in out["judges"]:
+                        out["judges"].append(pin)
+            else:
+                pin = str(fam_entry or "").strip()
+                if pin and pin not in out["judges"]:
+                    out["judges"].append(pin)
         for pin_val in (_judging_cfg().get("second_judge_by_writer_maker") or {}).values():
             pin = str(pin_val or "").strip()
             if pin and pin not in out["judges"]:

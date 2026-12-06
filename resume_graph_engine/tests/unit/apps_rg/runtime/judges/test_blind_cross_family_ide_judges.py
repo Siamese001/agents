@@ -72,11 +72,13 @@ def test_ide_cli_judge_never_downgrades_medium_or_high_to_low() -> None:
 
 
 def test_cross_family_ide_cli_second_judge_routing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Anthropic-written lanes use Open-Weights 120B Medium as Judge 2; OpenAI narrative lanes use Gemini 4 Neon Medium."""
+    """Gemini IDE writer lanes route orthogonally across Carbon/Neon/Hydrogen; OpenAI narrative lanes use Carbon Medium + Neon Medium."""
+    from apps_rg.runtime.judges.x1d_ide_cli import _collides_with_writer
+
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")
     monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "ide_cli")
 
-    for anthropic_lane in (
+    for ide_lane in (
         "headline",
         "executive_summary",
         "competencies",
@@ -85,15 +87,16 @@ def test_cross_family_ide_cli_second_judge_routing(monkeypatch: pytest.MonkeyPat
         "ibm_bullets",
         "insurtech_bullets",
     ):
-        actual_writer = actual_lane_writer_model(anthropic_lane)
-        slot1 = resolve_section_proof_judge_model(anthropic_lane, "gemini_pro")
-        slot2 = resolve_section_proof_judge_model(anthropic_lane, "openai_chatgpt")
+        actual_writer = actual_lane_writer_model(ide_lane)
+        slot1 = resolve_section_proof_judge_model(ide_lane, "gemini_pro")
+        slot2 = resolve_section_proof_judge_model(ide_lane, "openai_chatgpt")
         assert not slot1.blocked
         assert not slot2.blocked
-        assert slot2.model_actual == "gpt-oss-120b-medium"
+        assert slot2.model_actual == "gemini-4-hydrogen-medium"
         assert slot2.reasoning_effort == "medium"
         assert slot1.model_actual != slot2.model_actual
-        assert slot2.model_actual != actual_writer
+        assert not _collides_with_writer(slot1.model_actual, actual_writer)
+        assert not _collides_with_writer(slot2.model_actual, actual_writer)
         assert "flash-low" not in slot2.model_actual
 
     for narrative_lane in ("slalom_narrative", "unify_narrative", "ibm_narrative", "insurtech_narrative"):

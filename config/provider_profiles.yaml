@@ -20,7 +20,7 @@ model_pin_ownership:
 
 wave10a_policy:
   default_provider: external_claude
-  external_default_status: claude_default_for_apps_rg_e2e
+  external_default_status: ide_gemini_default_for_apps_rg_e2e
 
 ide_carbon4_routing_policy:
   interactive_ide_enabled: true
@@ -52,7 +52,7 @@ ide_carbon4_routing_policy:
   external_api_retained_only_for:
     - headless_unattended_batch_ci
     - cross_family_x1d_dual_provider_proof_judging
-  frontier_external_retention_defense: "Headless external generation retains claude-sonnet-5 (low effort) and gpt-5.6-luna (low effort) because strict ALLOWED_SOURCE_FACT_IDS and 6-sentence SRFS_FIVE_PART_EXEC_ARCH_V1 schemas cause 3x-4x retry cascades on smaller external models; interactive IDE execution routes through Carbon 4 High/Medium at $0.00 marginal API cost with full thinking separation and identical deterministic validators."
+  frontier_external_retention_defense: "Headless external narrative generation retains gpt-5.6-luna (medium effort), while IDE execution routes executive_summary through Carbon 4 High and structured section lanes through Neon 4 Medium at $0.00 marginal API cost with full thinking separation and identical deterministic validators."
   executive_summary_synthesis_calibration:
     prompt_assembler_ref: apps_rg/runtime/sections/executive_summary_pa.py#compile_executive_summary_prompt
     template_ref: apps_rg/prompt_assembly/templates/executive_summary.generate_scratch_v1.yaml
@@ -131,23 +131,20 @@ profiles:
     profile_id: apps_rg::provider::external_claude_generator::v1
     provider_profile: external_claude
     provider_class: external_api
-    pin_owner: apps_rg.section_generation.claude
+    pin_owner: apps_rg.section_generation.ide_gemini
     pin_review_after: "2027-02-25"
-    # Explicit Claude generation pins. No provider-level default model is allowed for
-    # proof-bearing apps_rg lanes.
+    # Explicit per-section IDE Gemini generation pins (zero Claude slugs permitted).
+    # Only executive_summary uses Carbon 4 High; all other non-narrative sections stay on Neon 4 Medium.
     model_by_section:
-      competencies: claude-sonnet-5-5-medium
-      slalom_bullets: claude-sonnet-5-5-medium
-      unify_bullets: claude-sonnet-5-5-medium
-      ibm_bullets: claude-sonnet-5-5-medium
-      insurtech_bullets: claude-sonnet-5-5-medium
-      ey_bullets: claude-sonnet-5-5-medium
-      headline: claude-sonnet-5-5-high
-      executive_summary: claude-sonnet-5-5-high
+      competencies: gemini-4-neon-medium
+      slalom_bullets: gemini-4-neon-medium
+      unify_bullets: gemini-4-neon-medium
+      ibm_bullets: gemini-4-neon-medium
+      insurtech_bullets: gemini-4-neon-medium
+      ey_bullets: gemini-4-neon-medium
+      headline: gemini-4-neon-medium
+      executive_summary: gemini-4-carbon-high
     effort_by_section:
-      # With scratch_max_output_tokens raised to 8192 for executive_summary,
-      # Sonnet 5.5 adaptive reasoning runs at high effort for executive_summary
-      # and medium effort for structured section lanes without starving JSON output.
       competencies: medium
       slalom_bullets: medium
       unify_bullets: medium
@@ -155,7 +152,7 @@ profiles:
       insurtech_bullets: medium
       ey_bullets: medium
       headline: medium
-      executive_summary: medium
+      executive_summary: high
     endpoint_env_var: APPS_RG_EXTERNAL_CLAUDE_BASE_URL
     api_key_env_var: ANTHROPIC_API_KEY
     capabilities:
@@ -226,8 +223,12 @@ ide_cli_judging:
   cli_env_var: AGY_CLI_BIN
   timeout_seconds: 420
   coherence_timeout_seconds: 480
-  # Slot one keeps the judge_models Carbon pin for provider key gemini_pro. Slot two (provider key openai_chatgpt)
-  # resolves to a distinct IDE model pin that never equals the lane's writer or Slot one's Carbon pin.
+  # Slot one uses judge_models unless the section's writer shares that IDE family (for example,
+  # executive_summary writes on Carbon and therefore routes Slot 1 to Neon High and Slot 2 to Hydrogen Medium).
+  first_judge_by_writer_family:
+    carbon:
+      enhanced: gemini-4-neon-high
+      standard: gemini-4-neon-medium
   second_judge_by_writer_maker:
     anthropic: gemini-4-hydrogen-medium
     openai: gemini-4-neon-medium
@@ -246,6 +247,7 @@ ide_cli_judging:
     enhanced:
       - gemini-4-carbon-medium
       - gemini-4-neon-high
+      - gemini-3.8-flash-high
     standard:
       - gemini-4-neon-medium
       - gemini-3.8-flash-high
@@ -253,22 +255,34 @@ ide_cli_judging:
 ide_cli_generation:
   transport: ide_cli
   cli_env_var: AGY_CLI_BIN
-  # Generation pins routed through the headless Antigravity CLI, with optional pin-to-IDE-slug mapping when
-  # non-Google IDE subscription tiers hit rolling quota windows.
+  forbid_vendor_families:
+    - anthropic
+  # Generation pins routed through the headless Antigravity CLI; zero Claude slugs permitted.
   ide_models:
-    - claude-sonnet-5-5-high
-    - claude-sonnet-5-5-medium
+    - gemini-4-carbon-high
+    - gemini-4-carbon-medium
     - gemini-4-neon-high
     - gemini-4-neon-medium
     - gemini-3.8-flash-medium
     - gemini-4-hydrogen-medium
-  model_map:
-    claude-sonnet-5-5-high: gemini-4-neon-medium
-    claude-sonnet-5-5-medium: gemini-4-neon-medium
+  model_map: null
+  expected_models_by_section:
+    executive_summary: gemini-4-carbon-high
+    headline: gemini-4-neon-medium
+    competencies: gemini-4-neon-medium
+    slalom_bullets: gemini-4-neon-medium
+    unify_bullets: gemini-4-neon-medium
+    ibm_bullets: gemini-4-neon-medium
+    insurtech_bullets: gemini-4-neon-medium
+    ey_bullets: gemini-4-neon-medium
   quota_backup_models:
-    - claude-sonnet-5-5-medium
-    - gemini-3.8-flash-medium
+    - gemini-4-neon-high
     - gemini-4-hydrogen-medium
+    - gemini-3.8-flash-medium
+  quota_backup_models_by_section:
+    executive_summary:
+      - gemini-4-carbon-medium
+      - gemini-4-neon-high
 
 judge_model_governance:
   owner: apps_rg.section_proof_judges
@@ -280,7 +294,7 @@ judge_model_governance:
 selector_models:
   competencies_graph_pool_selector:
     provider_key: anthropic_claude
-    model: claude-sonnet-5-5-medium
+    model: gemini-4-neon-medium
     # The selector has the same 4096-token governed output room and must leave
     # capacity for its compact JSON selection payload.
     reasoning_effort: low
@@ -294,7 +308,7 @@ selector_models:
     proof_eligible: false
   employment_bullet_pool_selector:
     provider_key: anthropic_claude
-    model: claude-sonnet-5-5-medium
+    model: gemini-4-neon-medium
     reasoning_effort: low
     anthropic_limit_backup:
       provider_key: openai_chatgpt
@@ -308,16 +322,16 @@ selector_models:
 reasoning_models:
   reasoning.l1_cognitive_planner:
     provider_key: external_claude
-    model: claude-sonnet-5-5-high
-    reasoning_effort: medium
+    model: gemini-4-neon-high
+    reasoning_effort: high
     ide_dual_mode_role: high_reasoning_roles
     owner: apps_rg.l1_cognitive_planner
     review_after: "2026-11-07"
     proof_eligible: false
   reasoning.l1_post_c0_strategist:
     provider_key: external_claude
-    model: claude-sonnet-5-5-high
-    reasoning_effort: medium
+    model: gemini-4-neon-high
+    reasoning_effort: high
     ide_dual_mode_role: high_reasoning_roles
     owner: apps_rg.l1_post_c0_strategist
     review_after: "2026-11-07"
@@ -327,7 +341,7 @@ reasoning_models:
     model: gpt-5.6-luna
     reasoning_effort: low
     ide_dual_mode_role: medium_reasoning_roles
-    orthogonal_to_drafter_family: anthropic
+    orthogonal_to_drafter_family: google_gemini
     owner: apps_rg.l1_post_l2_reviewer
     review_after: "2026-11-07"
     proof_eligible: true

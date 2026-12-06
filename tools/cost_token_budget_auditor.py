@@ -195,12 +195,12 @@ def _audit_pillar_1_provider_pinning_and_effort(
         roles_map = reg_data.get("roles") or {}
         voice_repair = roles_map.get("repair.executive_voice") or {}
         if str(voice_repair.get("model") or "") not in (
-            "claude-haiku-4-5-20251001",
-            "claude-sonnet-5",
-            "claude-sonnet-5-5-medium",
+            "gemini-4-neon-medium",
+            "gemini-4-carbon-medium",
+            "gemini-3.8-flash-medium",
         ):
             gaps.append(
-                "roles.repair.executive_voice must be right-sized to claude-haiku-4-5-20251001, claude-sonnet-5, or claude-sonnet-5-5-medium"
+                "roles.repair.executive_voice must be right-sized to gemini-4-neon-medium, gemini-4-carbon-medium, or gemini-3.8-flash-medium"
             )
         std_oa = ((roles_map.get("proof_judge.standard.openai_chatgpt") or {}).get("params") or {})
         if str(std_oa.get("reasoning_effort") or "") not in ("low", "medium", "high"):

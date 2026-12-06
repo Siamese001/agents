@@ -20,11 +20,17 @@ from apps_rg.runtime.section_judge_policy import REQUIRED_JUDGE_PROVIDER_KEYS
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _MODEL_LITERAL_CONTRACT_TESTS = {
+    "tests/end_to_end/test_judge_v3_resume_sections_and_coherence_e2e.py",
     "tests/unit/apps_research/test_apps_rg_targeting_brief_prompt.py",
     "tests/unit/apps_research/test_model_pin_governance.py",
+    "tests/unit/apps_rg/runtime/judges/test_blind_cross_family_ide_judges.py",
     "tests/unit/apps_rg/test_bare_pipeline_modes.py",
+    "tests/unit/apps_rg/test_executive_summary_altitude_regression.py",
+    "tests/unit/apps_rg/test_executive_summary_v2_engine.py",
     "tests/unit/apps_rg/test_full_resume_llm_coherence.py",
     "tests/unit/apps_rg/test_full_run_section_status.py",
+    "tests/unit/apps_rg/test_ide_cli_generation_provider.py",
+    "tests/unit/apps_rg/test_judge_healing_and_cold_sla.py",
     "tests/unit/apps_rg/test_judge_models_ssot.py",
     "tests/unit/apps_rg/test_model_capabilities.py",
     "tests/unit/apps_rg/test_model_pin_ownership.py",
@@ -34,7 +40,9 @@ _MODEL_LITERAL_CONTRACT_TESTS = {
     "tests/unit/apps_rg/test_section_judge_policy.py",
     "tests/unit/apps_rg/test_section_model_limits_ssot.py",
     "tests/unit/apps_rg/test_section_model_ssot_resolver.py",
+    "tests/unit/apps_rg/test_vendor_guard_and_writer_routing.py",
     "tests/unit/apps_rg/test_wave5_fast_cache_and_section_cache.py",
+    "tests/unit/apps_rg/test_x1d_ide_cli_adapter.py",
 }
 
 
@@ -70,7 +78,7 @@ def test_claude_selectors_remain_separate_from_proof_judges() -> None:
     ):
         selector = selectors[selector_role]
         assert selector["provider_key"] == "anthropic_claude"
-        assert selector["model"] == "claude-sonnet-5-5-medium"
+        assert selector["model"] == "gemini-4-neon-medium"
         assert selector["role"] == "advisory_selector"
         assert selector["review_after"] == "2026-11-07"
         assert selector["proof_eligible"] is False
@@ -91,7 +99,7 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
         ("apps_rg", "advisory_selector", "competencies_graph_pool_selector")
     ]
     assert competency_selector["provider_key"] == "anthropic_claude"
-    assert competency_selector["model"] == "claude-sonnet-5-5-medium"
+    assert competency_selector["model"] == "gemini-4-neon-medium"
     assert competency_selector["effort"] == "low"
     assert competency_selector["owner"] == "apps_rg.competencies_graph_pool"
     assert competency_selector["proof_eligible"] is False
@@ -125,7 +133,7 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
         "apps_rg_handoff_judge",
     ) in by_role
     gemini_rows = [
-        row for row in manifest if row["provider_key"] == "gemini_pro"
+        row for row in manifest if row["provider_key"] in {"gemini_pro", "ide_gemini_carbon"}
     ]
     assert {row["role_id"] for row in gemini_rows} == {
         "enhanced.gemini_pro",
@@ -135,7 +143,7 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
     by_gem_role = {row["role_id"]: row["model"] for row in gemini_rows}
     assert by_gem_role["enhanced.gemini_pro"] == "gemini-4-carbon-high"
     assert by_gem_role["standard.gemini_pro"] == "gemini-4-carbon-medium"
-    assert by_gem_role["apps_rg_handoff_judge"] == "gemini-4-argon-high"
+    assert by_gem_role["apps_rg_handoff_judge"] == "gemini-4-carbon-medium"
     assert all(row["effort"] == "high" for row in gemini_rows)
 
 

@@ -51,12 +51,15 @@ def test_anthropic_pool_selector_caches_system_but_not_candidate_pool(
             }
         )
 
+    from apps_rg.runtime.providers import ide_cli_generation as icg
+
+    monkeypatch.setattr(icg, "forbidden_vendor_families", lambda: ())
     monkeypatch.setattr(urllib.request, "urlopen", _urlopen)
 
     judge_output, parsed = subject._call_anthropic_pool_selector(
         api_key="test-key",
         prompt="SELECTION_SCHEMA stable\n\nCANDIDATE POOL\npath_index=0 bullet text",
-        model=pins.CLAUDE_GENERATOR_MODEL,
+        model="claude-sonnet-5",
         reasoning_effort="high",
         input_hash="input-hash",
         model_source="unit",

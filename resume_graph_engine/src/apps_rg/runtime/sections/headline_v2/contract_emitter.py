@@ -117,7 +117,6 @@ def run_headline_v2(args: SimpleNamespace, *, artifact_dir_override: Path | None
     _sli.prepare_section_l2_before_provider(artifact_dir, "headline", runtime_payload, provider_lane=str(args.provider))
     section_model = resolve_section_generation_model(LANE_KEY, provider_profile=str(args.provider))
     provider_req, provider_payload = build_section_request(messages=messages, prompt_hash=prompt_hash, input_payload_hash=input_payload_hash, temperature=args.temperature, max_tokens=HEADLINE_MAX_OUTPUT_TOKENS, model=section_model, provider_requested=str(args.provider), compiled_prompt_artifact=section_compiled.artifact, anthropic_workload_kind="ONE_SHOT", idempotent_replay_safe=True, reasoning_effort=getattr(args, "reasoning_effort", None), force_new_seed=bool(getattr(args, "force_new_seed", False)))
-    provider_payload["reasoning_effort"] = "low"
     provider_request_data = provider_req.to_dict()
     write_json(artifact_dir / "provider_request.json", provider_request_data)
     from apps_rg.runtime.providers import section_provider_call as _spc

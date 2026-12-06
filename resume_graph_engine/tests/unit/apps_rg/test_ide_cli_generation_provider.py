@@ -59,8 +59,9 @@ def _fake_agy_gen(monkeypatch, *, response_text=None, error=None, effort_sink=No
 def test_product_config_selects_ide_cli_for_sonnet_pins_and_keeps_luna_on_external(monkeypatch):
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
     assert icg.generation_transport() == "ide_cli"
-    assert icg.uses_ide_cli_generation(model="claude-sonnet-5-5-high") is True
-    assert icg.uses_ide_cli_generation(model="claude-sonnet-5-5-medium") is True
+    assert icg.uses_ide_cli_generation(model="gemini-4-carbon-high") is True
+    assert icg.uses_ide_cli_generation(model="gemini-4-neon-medium") is True
+    assert icg.uses_ide_cli_generation(model="claude-sonnet-5-5-high") is False
     assert icg.uses_ide_cli_generation(model="gpt-5.6-luna") is False
 
 
@@ -74,11 +75,11 @@ def test_successful_ide_cli_generation_returns_keyed_response_shape_and_real_usa
     calls = _fake_agy_gen(monkeypatch)
     prov = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model="claude-sonnet-5-5-high",
+        model="gemini-4-carbon-high",
         environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": "/fake/agy"},
     )
     compiled = SimpleNamespace(
-        reasoning_effort="medium",
+        reasoning_effort="high",
         prompt_blocks=[
             SimpleNamespace(role="system", content="You are a resume writer."),
             SimpleNamespace(role="user", content="Write JSON."),
@@ -90,11 +91,12 @@ def test_successful_ide_cli_generation_returns_keyed_response_shape_and_real_usa
         anthropic_cache_receipt_seed={"section_id": "executive_summary"},
     )
     res = prov.generate(compiled, token_budget=1800, timeout_seconds=120)
-    expected_slug = icg.resolve_ide_cli_generation_slug("claude-sonnet-5-5-high")
+    expected_slug = icg.resolve_ide_cli_generation_slug("gemini-4-carbon-high")
     assert res.runtime_generation_status == "REAL_LLM"
     assert res.provider_attempted is True and res.provider_available is True
     assert res.exact_provider_error is None
     assert res.model == expected_slug
+    assert res.provider_response.get("degraded_writer") is False
     parsed = json.loads(res.raw_model_output)
     assert parsed["executive_summary_sentences"][0]["source_fact_ids"] == ["bul_1"]
 
@@ -102,7 +104,7 @@ def test_successful_ide_cli_generation_returns_keyed_response_shape_and_real_usa
     assert tr["transport"] == "ide_cli"
     assert tr["conversation_id"] == "conv-gen-001"
     assert tr["raw_response"]["id"] == "conv-gen-001"
-    assert tr["raw_response"]["model_requested"] == "claude-sonnet-5-5-high"
+    assert tr["raw_response"]["model_requested"] == "gemini-4-carbon-high"
     assert tr["raw_response"]["cli_slug"] == expected_slug
     assert tr["raw_response"]["usage"]["input_tokens"] == 12400
     assert tr["raw_response"]["usage"]["output_tokens"] == 620
@@ -120,7 +122,7 @@ def test_successful_ide_cli_generation_returns_keyed_response_shape_and_real_usa
 @pytest.mark.parametrize(
     "err",
     [
-        "model mismatch: requested 'claude-sonnet-5-5-high', CLI reported 'gemini-3.8-flash-low'",
+        "model mismatch: requested 'gemini-4-neon-medium', CLI reported 'gemini-3.8-flash-low'",
         "tool calls attempted despite deny-all settings: ['command']",
         "agy timed out after 300s",
         "agy exit=1, result=missing: not signed in",
@@ -131,7 +133,7 @@ def test_every_cli_error_becomes_blocked_provider_result(ide_gen_env, monkeypatc
     _fake_agy_gen(monkeypatch, error=err)
     prov = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model="claude-sonnet-5-5-medium",
+        model="gemini-4-neon-medium",
         environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": "/fake/agy"},
     )
     compiled = SimpleNamespace(
@@ -149,7 +151,7 @@ def test_empty_cli_text_becomes_blocked_provider_result(ide_gen_env, monkeypatch
     _fake_agy_gen(monkeypatch, response_text="   ")
     prov = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model="claude-sonnet-5-5-medium",
+        model="gemini-4-neon-medium",
         environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": "/fake/agy"},
     )
     compiled = SimpleNamespace(user_instruction="Write bullets")
@@ -163,10 +165,24 @@ def test_empty_compiled_prompt_fails_closed_before_cli(ide_gen_env, monkeypatch)
     calls = _fake_agy_gen(monkeypatch)
     prov = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model="claude-sonnet-5-5-medium",
+        model="gemini-4-neon-medium",
         environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": "/fake/agy"},
     )
     res = prov.generate(SimpleNamespace(), token_budget=900, timeout_seconds=60)
     assert res.runtime_generation_status == "BLOCKED"
     assert "empty prompt" in (res.exact_provider_error or "")
+    assert calls == []
+
+
+def test_forbidden_claude_slug_blocks_before_cli(ide_gen_env, monkeypatch):
+    calls = _fake_agy_gen(monkeypatch)
+    prov = ExternalProvider(
+        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
+        model="claude-sonnet-5-5-high",
+        environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": "/fake/agy"},
+    )
+    res = prov.generate(SimpleNamespace(user_instruction="Write summary"), token_budget=900, timeout_seconds=60)
+    assert res.runtime_generation_status == "BLOCKED"
+    assert res.provider_attempted is False
+    assert "forbidden vendor family" in (res.exact_provider_error or "").lower()
     assert calls == []

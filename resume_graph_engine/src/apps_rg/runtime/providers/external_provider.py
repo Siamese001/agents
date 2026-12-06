@@ -411,16 +411,26 @@ class ExternalProvider:
             effort=request.get("reasoning_effort"),
         )
         from apps_rg.runtime.providers.ide_cli_generation import (
+            assert_vendor_family_allowed,
             call_ide_cli_generation,
+            high_reasoning_roles,
             uses_ide_cli_generation,
         )
 
         target_model = str(body.get("model") or self.model)
+        assert_vendor_family_allowed(target_model, context="_anthropic_messages_transport")
         if uses_ide_cli_generation(self.environ, model=target_model):
             wall_budget = resolve_external_section_timeout_s(request.get("timeout_seconds"))
             internal_budget = max(10.0, wall_budget - min(5.0, wall_budget * 0.1))
             attempt_state = request.get("_provider_attempt_state")
             attempt_state = attempt_state if isinstance(attempt_state, dict) else {}
+            attempt_ctx = (
+                request.get("_provider_attempt_context")
+                if isinstance(request.get("_provider_attempt_context"), Mapping)
+                else {}
+            )
+            section_id = str(attempt_ctx.get("section_id") or "").strip()
+            protect_high = section_id in high_reasoning_roles()
             t_start = time.monotonic()
             max_cli_attempts = 2
             last_exc: ProviderGatewayError | None = None
@@ -438,7 +448,7 @@ class ExternalProvider:
                             environ=self.environ,
                             timeout_s=per_call_budget,
                             evidence=evidence,
-                            downgrade_high_effort=(cli_attempt > 1),
+                            downgrade_high_effort=(cli_attempt > 1 and not protect_high),
                         )
                 except ProviderGatewayError as exc:
                     last_exc = exc
@@ -936,6 +946,17 @@ class ExternalProvider:
         native_cache_seed: Mapping[str, Any] | None = None
         if reasoning_effort:
             request["reasoning_effort"] = reasoning_effort
+        candidate_cache_seed = getattr(compiled_prompt, "anthropic_cache_receipt_seed", None)
+        if isinstance(candidate_cache_seed, Mapping):
+            native_cache_seed = dict(candidate_cache_seed)
+        explicit_section_id = str(
+            usage_context.get("section_id")
+            or getattr(compiled_prompt, "section_id", None)
+            or (native_cache_seed.get("section_id") if isinstance(native_cache_seed, Mapping) else None)
+            or ""
+        ).strip()
+        if explicit_section_id:
+            request["section_id"] = explicit_section_id
         if self.provider_profile == ProviderProfile.EXTERNAL_CLAUDE:
             native_anthropic_payload = getattr(compiled_prompt, "anthropic_payload", None)
             if isinstance(native_anthropic_payload, Mapping):
@@ -952,15 +973,42 @@ class ExternalProvider:
                         request["anthropic_payload"] = dict(native_anthropic_payload)
                 else:
                     request["anthropic_payload"] = dict(native_anthropic_payload)
-            candidate_cache_seed = getattr(compiled_prompt, "anthropic_cache_receipt_seed", None)
-            if isinstance(candidate_cache_seed, Mapping):
-                native_cache_seed = dict(candidate_cache_seed)
         if self._uses_process_environ:
             bootstrap_process_env_if_needed(self.environ)
         from apps_rg.runtime.providers.ide_cli_generation import (
+            assert_vendor_family_allowed,
+            expected_models_by_section,
             ide_cli_generation_unavailable_reason,
             uses_ide_cli_generation,
         )
+
+        try:
+            assert_vendor_family_allowed(
+                self.model,
+                context=f"provider={self.provider_profile.value}",
+            )
+        except ProviderGatewayError as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            _record_usage(outcome="FORBIDDEN_VENDOR_FAMILY", provider_status="BLOCKED")
+            return ProviderResult(
+                provider_requested=self.provider_profile.value,
+                provider_attempted=False,
+                provider_available=False,
+                exact_provider_error=error,
+                runtime_generation_status="BLOCKED",
+                model=self.model,
+                raw_model_output="",
+                provider_response=_provider_response_with_attempt(
+                    {
+                        "provider_profile": self.provider_profile.value,
+                        "anthropic_cache_receipt_seed": native_cache_seed,
+                    },
+                    provider_attempted=False,
+                    provider_available=False,
+                    runtime_generation_status="BLOCKED",
+                    exact_provider_error=error,
+                ),
+            )
 
         use_ide_cli = self.transport is None and uses_ide_cli_generation(
             self.environ, model=self.model
@@ -1099,6 +1147,51 @@ class ExternalProvider:
             )
         text = str(response.get("text") or response.get("content") or "")
         resolved_model = str(response.get("model") or self.model)
+        try:
+            assert_vendor_family_allowed(resolved_model, context="observed_model")
+        except ProviderGatewayError as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            _record_usage(outcome="FORBIDDEN_VENDOR_FAMILY", provider_status="BLOCKED", model_name=resolved_model)
+            return ProviderResult(
+                provider_requested=self.provider_profile.value,
+                provider_attempted=True,
+                provider_available=False,
+                exact_provider_error=error,
+                runtime_generation_status="BLOCKED",
+                model=resolved_model,
+                raw_model_output="",
+                provider_response=_provider_response_with_attempt(
+                    {
+                        "provider_profile": self.provider_profile.value,
+                        "model": resolved_model,
+                        "request_digest": request_digest,
+                        "transport_response": response,
+                    },
+                    provider_attempted=True,
+                    provider_available=False,
+                    runtime_generation_status="BLOCKED",
+                    exact_provider_error=error,
+                    model=resolved_model,
+                ),
+            )
+        section_id = str(request.get("section_id") or usage_context.get("section_id") or "").strip()
+        expected_map = expected_models_by_section()
+        expected_model = str(
+            response.get("expected_model")
+            or (expected_map.get(section_id) if section_id else "")
+            or self.model
+        )
+        degraded_writer = bool(response.get("degraded_writer"))
+        degraded_writer_reason = response.get("degraded_writer_reason")
+        if (
+            not degraded_writer
+            and expected_model
+            and resolved_model
+            and resolved_model != expected_model
+            and (self.provider_profile == ProviderProfile.EXTERNAL_CLAUDE or section_id in expected_map)
+        ):
+            degraded_writer = True
+            degraded_writer_reason = f"observed_model_mismatch: expected={expected_model}, observed={resolved_model}"
         if not text.strip():
             raw_response = response.get("raw_response") if isinstance(response.get("raw_response"), Mapping) else {}
             usage = raw_response.get("usage") if isinstance(raw_response, Mapping) else {}
@@ -1125,6 +1218,9 @@ class ExternalProvider:
                 provider_response=_provider_response_with_attempt(
                     {
                         "provider_profile": self.provider_profile.value, "model": resolved_model,
+                        "expected_model": expected_model,
+                        "degraded_writer": degraded_writer,
+                        "degraded_writer_reason": degraded_writer_reason,
                         "request_digest": request_digest, "effective_timeout_seconds": provider_timeout_seconds,
                         "transport_timing": response.get("transport_timing"), "transport_response": response,
                         "anthropic_cache_receipt_seed": request.get("anthropic_cache_receipt_seed"),
@@ -1154,6 +1250,9 @@ class ExternalProvider:
                 {
                     "provider_profile": self.provider_profile.value,
                     "model": resolved_model,
+                    "expected_model": expected_model,
+                    "degraded_writer": degraded_writer,
+                    "degraded_writer_reason": degraded_writer_reason,
                     "request_digest": request_digest,
                     "effective_timeout_seconds": provider_timeout_seconds,
                     "transport_timing": response.get("transport_timing"),

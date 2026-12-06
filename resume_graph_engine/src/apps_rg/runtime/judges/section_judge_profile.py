@@ -106,8 +106,10 @@ def _resolve_ide_cli_judge(
     tier: JudgeTier,
     tier_label: str,
 ) -> "SectionJudgeModelResolution":
-    """Resolve a proof judge for the IDE CLI transport (slot one: judge_models pin; slot two: by writer maker)."""
-    from apps_rg.runtime.judges.x1d_ide_cli import IdeCliJudgeConfigError, second_judge_model
+    """Resolve a proof judge for the IDE CLI transport (slot one: judge_models/override; slot two: by writer maker)."""
+    from apps_rg.runtime.judges.x1d_ide_cli import IdeCliJudgeConfigError, first_judge_model, second_judge_model
+    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 
     def _blocked(model_id: str, source: str, reason: str, effort: str | None = None) -> "SectionJudgeModelResolution":
         return SectionJudgeModelResolution(
@@ -125,13 +127,14 @@ def _resolve_ide_cli_judge(
         )
 
     if provider_key == "gemini_pro":
-        yaml_tier = _yaml_judge_models().get(tier_label) or {}
-        model_id = str(yaml_tier.get("gemini_pro") or "") if isinstance(yaml_tier, dict) else ""
-        source = "yaml_judge_models"
-        if not model_id:
-            raise SectionJudgeProfileSSOTError(
-                f"Missing judge_models.{tier_label}.gemini_pro in {_PROVIDER_PROFILES_PATH}"
-            )
+        try:
+            model_id, source = first_judge_model(sid, tier_label)
+        except IdeCliJudgeConfigError as exc:
+            if "Missing judge_models." in str(exc):
+                raise SectionJudgeProfileSSOTError(
+                    f"Missing judge_models.{tier_label}.gemini_pro in {_PROVIDER_PROFILES_PATH}"
+                ) from exc
+            return _blocked("", "yaml_ide_cli_judging", str(exc))
     else:
         try:
             model_id, maker = second_judge_model(sid)
@@ -144,6 +147,10 @@ def _resolve_ide_cli_judge(
         effort = "high"
     elif model_id.endswith("-medium") or "argon-medium" in model_id:
         effort = "medium"
+    try:
+        assert_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
+    except ProviderGatewayError as exc:
+        return _blocked(model_id, source, str(exc), effort)
     try:
         caps = try_model_capabilities(model_id)
         if caps is None:
@@ -247,9 +254,9 @@ def resolve_section_proof_judge_model(
 
     reasoning_effort: str | None = None
     if provider_key == "gemini_pro":
-        if "argon-medium" in model_id:
+        if model_id.endswith("-medium") or "argon-medium" in model_id:
             reasoning_effort = "medium"
-        elif "argon-high" in model_id:
+        elif model_id.endswith("-high") or "argon-high" in model_id:
             reasoning_effort = "high"
         else:
             reasoning_effort = (
@@ -266,7 +273,11 @@ def resolve_section_proof_judge_model(
         "gemini_pro": ("google_gemini", "gemini_generate_content_v1beta"),
         "openai_chatgpt": ("openai", "responses"),
     }[provider_key]
+    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
+
     try:
+        assert_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
         assert_model_request_capabilities(
             model_id,
             provider=provider,
@@ -275,7 +286,7 @@ def resolve_section_proof_judge_model(
             structured_output_required=True,
             proof_required=policy.judge_required_for_proof,
         )
-    except ModelCapabilityError as exc:
+    except (ModelCapabilityError, ProviderGatewayError) as exc:
         return SectionJudgeModelResolution(
             provider_key=provider_key,
             section_id=sid,
