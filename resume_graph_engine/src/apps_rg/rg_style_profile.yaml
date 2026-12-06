@@ -219,8 +219,8 @@ anti_patterns:
 # =============================================================================
 section_style:
   summary:
-    max_lines: 4
-    max_words: 110
+    max_lines: 5
+    max_words: 145
     forbidden:
       - first_person  # No "I", "my", "me"
       - generic_descriptors

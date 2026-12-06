@@ -431,9 +431,9 @@ output_contract:
   
   section_constraints:
     summary:
-      min_lines: 2
-      max_lines: 4
-      max_words: 110
+      min_lines: 4
+      max_lines: 5
+      max_words: 145
     
     experience:
       max_roles: 5

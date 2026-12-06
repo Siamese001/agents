@@ -14,6 +14,7 @@ from apps_rg.runtime.c0.c03_allowlist_coherence import (
     assert_pre_l2_allowlist_coherence, build_exec_summary_allowlist_receipt, filter_c03_evidence_to_allowed_pool,
 )
 from apps_rg.runtime.c0.section_proof_loader import apply_proof_pool_to_usage_ledger, load_section_proof_for_lane
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import strip_executive_summary_aws_cert_text
 from apps_rg.runtime.ingress.executive_summary_targeting_ingress import prepare_executive_summary_targeting_ingress
 from apps_rg.runtime.runtime_proof_layout import prepare_runtime_proof_run_dir
 from apps_rg.runtime.section_cli_defaults import coalesce_lane_provider_resolution_source
@@ -83,7 +84,8 @@ def verify_and_compact_fact_slice(
     """Enforce provenance + section_eligibility on allocated facts and extract verified allowlists."""
     metric_index = _load_metric_node_index()
     compact_rows: list[dict[str, Any]] = []
-    corpus_parts: list[str] = [json.dumps(base_resume.get("facts") or {}, ensure_ascii=False)]
+    corpus_parts: list[str] = [strip_executive_summary_aws_cert_text(json.dumps(base_resume.get("facts") or {}, ensure_ascii=False))]
+    alloc_num_parts: list[str] = []
     for fact in [r for r in (selected_fact_plan.get("facts") or []) if isinstance(r, dict)]:
         fid = str(fact.get("fact_id") or fact.get("role_episode_bundle_id") or "").strip()
         if not fid:
@@ -103,9 +105,9 @@ def verify_and_compact_fact_slice(
                 melig = [str(s).strip() for s in (mnode.get("section_eligibility") or []) if str(s).strip()]
                 if melig and LANE_KEY not in melig:
                     raise RuntimeError(f"Truth firewall blocked non-eligible metric in executive_summary: {mid} ({melig})")
-                mtext = str(mnode.get("metric") or mnode.get("claim_text") or "").strip()
+                mtext = strip_executive_summary_aws_cert_text(str(mnode.get("metric") or mnode.get("claim_text") or "").strip())
             else:
-                mtext = mid
+                mtext = strip_executive_summary_aws_cert_text(mid)
             if any(tok in mtext.lower() for tok in _FORBIDDEN_SYNTHETIC_TOKENS):
                 raise RuntimeError(f"Truth firewall blocked synthetic vendor token in metric {mid}: {mtext}")
             if mtext:
@@ -113,20 +115,17 @@ def verify_and_compact_fact_slice(
                 if mid in allowed_fact_ids:
                     verified_metric_ids.append(mid)
         if not verified_metrics and fact.get("metric_raw"):
-            mraw = str(fact.get("metric_raw") or "").strip()
+            mraw = strip_executive_summary_aws_cert_text(str(fact.get("metric_raw") or "").strip())
             if mraw and not any(tok in mraw.lower() for tok in _FORBIDDEN_SYNTHETIC_TOKENS):
                 verified_metrics.append(mraw)
-        claim_text = str(fact.get("claim_text") or "").strip()
+        claim_text = strip_executive_summary_aws_cert_text(str(fact.get("claim_text") or "").strip())
         employer = str(fact.get("employer") or fact.get("source_employment") or "").strip()
         cite_ids = [cid for cid in ([fid] + [m for m in verified_metric_ids if m != fid]) if cid in allowed_fact_ids] or [fid]
         compact_rows.append({"fact_id": fid, "citable_ids": cite_ids, "employer": employer, "claim": claim_text[:400], "verified_metrics": verified_metrics[:3]})
         corpus_parts.extend([employer, claim_text, *verified_metrics])
+        alloc_num_parts.extend([claim_text, *verified_metrics])
     corpus_lower = " \n ".join(corpus_parts).lower()
-    nums: set[str] = set()
-    for match in _NUMERIC_RE.findall(corpus_lower):
-        cleaned = re.sub(r"\s+", "", match.strip().lower()).rstrip("+")
-        if cleaned:
-            nums.update({cleaned, cleaned.lstrip("$")})
+    nums = {n for match in _NUMERIC_RE.findall(" \n ".join(alloc_num_parts).lower()) for cleaned in (re.sub(r"\s+", "", match.strip().lower()).rstrip("+"),) if cleaned for n in (cleaned, cleaned.lstrip("$"))}
     return compact_rows[:6], frozenset(nums), corpus_lower
 
 

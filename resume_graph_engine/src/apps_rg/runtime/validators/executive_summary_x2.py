@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 from apps_rg.config.runtime_env import get_runtime_env_str
-EXEC_SUMMARY_MIN_SENTENCES = 3
-EXEC_SUMMARY_TARGET_SENTENCES = 4
-EXEC_SUMMARY_MAX_SENTENCES = 4
-EXEC_SUMMARY_MIN_CHARS = 420
-EXEC_SUMMARY_MAX_CHARS = 680
-EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE = 210
-EXEC_SUMMARY_MAX_WORDS = 110
-EXEC_SUMMARY_MAX_WORDS_PER_SENTENCE = 32
+EXEC_SUMMARY_MIN_SENTENCES = 4
+EXEC_SUMMARY_TARGET_SENTENCES = 5
+EXEC_SUMMARY_MAX_SENTENCES = 5
+EXEC_SUMMARY_MIN_CHARS = 520
+EXEC_SUMMARY_MAX_CHARS = 980
+EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE = 250
+EXEC_SUMMARY_MAX_WORDS = 145
+EXEC_SUMMARY_MAX_WORDS_PER_SENTENCE = 40
 
 from apps_rg.runtime.validators.exec_summary_x2.constants import (
     ACTION_VERB_OPENERS,
@@ -137,6 +137,7 @@ from apps_rg.runtime.validators.exec_summary_x2.sentence_metric_checks import (
     check_exec_summary_display_roundtrip_integrity,
     check_exec_summary_jd_alignment_proof_flags,
     check_exec_summary_sentence_band_3_to_4,
+    check_exec_summary_sentence_band_4_to_5,
     check_exec_summary_sentence_count_4_5,
     check_exec_summary_sentence_count_5_6,
     check_exec_summary_sentence_count_6,

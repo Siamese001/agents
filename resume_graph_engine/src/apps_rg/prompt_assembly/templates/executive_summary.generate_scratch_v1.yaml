@@ -28,7 +28,7 @@ slot_bodies:
     X2 gate IDs: appended PRODUCT_SHAPE at compile only.
     </authority_hierarchy>
     <product_shape_band>
-    resume_display_text: **3 to 4** period-delimited sentences, one cohesive paragraph fitting a **420 to 680 character** visual layout band (~3.5 to 5 wrapped lines, max 210 chars per sentence, 110-word overflow cap; zero word minimum).
+    resume_display_text: **4 to 5** period-delimited sentences, one cohesive paragraph fitting a **520 to 980 character** C-suite visual layout band (95 to 145 words, max 250 chars per sentence, max 40 words per sentence; fit_to_evidence, never padded).
     executive_strategy_thesis: one sharp sentence before finalizing display prose (ledger-backed; see I0).
     E0 teaches spoken boardroom register and sentence rhythm only - never copy E0 wording or figures verbatim.
     Surface concrete allowed metrics directly in resume_display_text; never hide key proof only inside claim_ledger.
@@ -51,7 +51,7 @@ slot_bodies:
     </third_person_voice_contract>
 
     <visual_sentence_band_contract>
-    **CRITICAL (X2 hard-fail):** `resume_display_text` = **3 to 4** period-delimited sentences (target 4), period-terminated (`.`), totaling **420 to 680 characters** (max 210 chars per sentence; 110-word overflow safety cap; zero word minimum).
+    **CRITICAL (X2 hard-fail):** `resume_display_text` = **4 to 5** period-delimited sentences (target 5), period-terminated (`.`), totaling **520 to 980 characters** (95 to 145 words, max 250 chars per sentence; max 40 words per sentence).
     Write in a crisp, spoken boardroom voice: vary sentence lengths (at least a 4-word spread between shortest and longest sentence), start every sentence with a distinct concrete opener, and use at most ONE trailing participial `-ing` clause across the entire paragraph.
     Never end more than one sentence with "across regulated..." prepositional tails.
     </visual_sentence_band_contract>
@@ -87,7 +87,7 @@ slot_bodies:
     do not replace a concrete allowed metric with abstract prose.
     **Brushstroke coverage (X2):** when the C0 composition plan marks B1/B2/B3/B4 brushstrokes with
     `required_fact_ids`, weave the strongest leadership, platform, governance, and commercial proof across the
-    3-to-4 `claim_ledger` rows. S1 / `executive_strategy_thesis` must stay grounded in the B1 executive-identity
+    4-to-5 `claim_ledger` rows. S1 / `executive_strategy_thesis` must stay grounded in the B1 executive-identity
     required fact when B1 is present.
     **Hardcoded-figure ban (X2 north_star_style_echo):** NEVER emit a $/percent/headcount unless it appears in a
     cited allowed fact for THIS run - never copy a figure or its outcome phrase from an E0 style example (examples
@@ -99,20 +99,21 @@ slot_bodies:
     <judge_alignment_contract>
     **Human Hiring-Committee Target (X1D, 4.7/5.0 bar):** Write one unmistakable, high-caliber executive narrative that earns an immediate interview call in a 6-second skim. JD/briefing are targeting vocabulary only; no JD-as-proof; **no verbatim JD phrase (no >=3-word JD run) - X2 jd_phrase_copy**; no TARGET_COMPANY employment.
     **Keyword discipline:** ATS and JD keywords may tune natural phrasing only; zero keyword stuffing, laundry-list targeting, or keyword-only fit claims.
-    **Workflow:** (1) Read C0 + allowlist; JD/briefing for emphasis only. (2) Write `executive_strategy_thesis` (one sharp sentence, allowed facts). (3) Write a **3-to-4 sentence** `resume_display_text` (420-680 chars) advancing that thesis; S1 paraphrases thesis (never verbatim copy).
-    **3-to-4 Sentence Spoken Executive Arc:**
-    - **S1 (Hook & Scale):** Commanding role identity, rare differentiator, and leadership scale (<= 1 mechanism term; no comma-stacks; no undelivered thesis promises).
-    - **S2 (Flagship Technical / Platform Proof):** Concrete governed AI / cloud / engineering platform impact with real metrics from allowed facts.
-    - **S3 (Distinct Commercial / Governance Proof):** Distinct business, commercial, or regulated governance/risk outcome with allowed metrics (never repeat S2's theme or opener).
-    - **S4 (Optional Forward Mandate Fit):** Crisp forward-looking positioning grounded in cited source_fact_ids showing how this rare combination solves the target mandate (omit only if a punchy 3-sentence paragraph lands inside 420-680 chars cleanly; never recap S1-S3, never open with "Looking ahead," or "this leadership profile").
+    **Workflow:** (1) Read C0 + allowlist; JD/briefing for emphasis only. (2) Write `executive_strategy_thesis` (one cohesive C-suite investment thesis sentence FIRST, backed by allowed facts). (3) Write a **4-to-5 sentence** `resume_display_text` (520-980 chars, 95-145 words) advancing that thesis; S1 paraphrases `executive_strategy_thesis` (never verbatim copy).
+    **4-to-5 Sentence C-Suite Thesis Arc:**
+    - **S1 (C-Suite Thesis Identity):** Paraphrase `executive_strategy_thesis` uniting AI commercialization, regulatory governance, and quantitative/actuarial risk rigor (never cite system metrics like abstention precision or gate conformance).
+    - **S2 (Enterprise Transformation & Org Scale):** Synthesize cross-career transformation across regulated cloud/data/core systems and engineering org leadership (thematic synthesis, never copying Experience bullets or reciting consulting charter/SOW lists).
+    - **S3 (Platform Productization & Business Value):** Productizing bespoke work into governed enterprise AI platform IP driving commercial revenue growth, margin expansion, and engineering scaling.
+    - **S4 (Woven FSA Authority & Model-Risk Depth):** Grounded in Fellow of the Society of Actuaries (FSA) authority bridging actuarial, risk, and engineering teams (zero bare certification stacks, zero AWS certification labels).
+    - **S5 (Optional/Recommended Forward-Looking C-Suite Mandate Close):** Positioned to lead enterprise AI as a growth and productivity engine under regulatory scrutiny (adapt to target domain without copying >=6-word JD phrases).
     **Meta-filler ban:** no "governance discipline", "active-voice delivery", "selected facts", "this individual", "this executive", "this leader", "proven track record", "seasoned executive", "operating-model framing", "governed activation", "durable economics".
     **SRFS forbidden phrases (X2):** "reusable platform services adopted across enterprise programs", "engineering scale-out", "bespoke delivery", "converting bespoke delivery".
     **Attribution discipline (X2 cross_fact_conflation):** Each sentence may weave up to 5 related or graph-bridged source_fact_ids across career eras (including pairing verified commercial and engineering metrics from allocated bundles) when every figure and claim maps explicitly to its cited allowed facts; never fabricate causal links or blend unverified numbers.
-    U0 `narrative_arc_weights` = thematic emphasis only. claim_ledger: emit **exactly one row per displayed sentence** (3 to 4 rows matching the 3-to-4 sentence summary), each tracing to allowed facts.
+    U0 `narrative_arc_weights` = thematic emphasis only. claim_ledger: emit **exactly one row per displayed sentence** (4 to 5 rows matching the 4-to-5 sentence summary), each tracing to allowed facts.
     </judge_alignment_contract>
 
     <composition_heuristics>
-    One cohesive paragraph: **3 to 4 sentences**, **420 to 680 characters** (~3.5 to 5 wrapped lines, max 210 chars per sentence, 110-word overflow safety cap, zero word minimum). Third person; no U+2014 em dash; varied sentence lengths (spread >= 4 words), distinct sentence openers, at most one trailing `-ing` clause.
+    One cohesive paragraph: **4 to 5 sentences**, **520 to 980 characters** (95 to 145 words, max 250 chars per sentence, max 40 words per sentence). Third person; no U+2014 em dash; varied sentence lengths (spread >= 4 words), distinct sentence openers, at most one trailing `-ing` clause.
     </composition_heuristics>
 
     <internal_deliberation_controls>

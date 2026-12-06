@@ -48,26 +48,24 @@ PINNED_P_2D0751_BAD_SUMMARY = (
 )
 
 VERIFIED_EXECUTIVE_ALTITUDE_SUMMARY = (
-    "Enterprise AI and insurance transformation executive guiding governed multi-agent platforms from "
-    "strategy into regulated production. "
-    "Directed 105 software engineers and data leaders across 33 enterprise AI charters, stewarding $25M+ "
-    "in cumulative portfolio value with zero red escalations. "
+    "Enterprise AI and insurance transformation executive lifting platform gross margins by 20% "
+    "across regulated financial and commercial markets. "
+    "Directed 105 software engineers and data leaders across complex enterprise modernization portfolios "
+    "to standardize governed multi-agent execution at scale. "
     "Established enterprise AI governance and model-risk controls that cut banking regulatory audit "
-    "findings by 35% across core operating units. "
+    "findings by 35%. "
     "Combines Fellow of the Society of Actuaries (FSA) depth with cloud platform leadership to scale "
     "trusted advisor-facing AI."
 )
 
 VERIFIED_CORPUS = (
-    "105 software engineers and data leaders 33 enterprise ai charters $25m+ cumulative sow portfolio value "
-    "zero red escalations 35% regulatory audit findings reduction fellow of the society of actuaries fsa "
-    "columbia biostatistics aws certified solutions architect professional "
-    "9 real-time kinesis s3 100% deterministic gate conformance opentelemetry validation meshes "
-    "slalom unify consulting ibm insurtech ey"
+    "105 software engineers and data leaders $22m ip-led revenue 20% gross margin "
+    "35% regulatory audit findings reduction fellow of the society of actuaries fsa "
+    "columbia biostatistics slalom unify consulting ibm insurtech ey"
 )
-VERIFIED_NUMBERS = frozenset({"105", "33", "$25m", "25m", "35%", "9", "100%"})
+VERIFIED_NUMBERS = frozenset({"105", "$22m", "22m", "20%", "35%"})
 ALLOWED_IDS = {
-    "reb_slalom_governed_runtime_scaling",
+    "reb_unify_platform_commercialization_leadership",
     "reb_slalom_engineering_practice_leadership",
     "reb_unify_regulated_enterprise_ai_governance",
     "reb_early_career_credentials_quantitative_pedigree",
@@ -187,7 +185,7 @@ def test_p_2d0751_fails_closed_in_bounded_loop_with_zero_judge_calls(tmp_path: P
 
 def test_verified_executive_altitude_summary_passes_all_core_and_altitude_gates() -> None:
     good_ledger = [
-        {"claim_text": "S1", "source_fact_ids": ["reb_slalom_governed_runtime_scaling"]},
+        {"claim_text": "S1", "source_fact_ids": ["reb_unify_platform_commercialization_leadership"]},
         {"claim_text": "S2", "source_fact_ids": ["reb_slalom_engineering_practice_leadership"]},
         {"claim_text": "S3", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
         {"claim_text": "S4", "source_fact_ids": ["reb_early_career_credentials_quantitative_pedigree"]},
@@ -203,7 +201,7 @@ def test_verified_executive_altitude_summary_passes_all_core_and_altitude_gates(
         jd_text=NYL_JD_TEXT,
         target_role=NYL_TARGET_ROLE,
         briefing_text=NYL_BRIEFING_TEXT,
-        credential_elevation_ids=("cert_fsa_001", "edu_columbia_ms_001", "cert_aws_sa_pro_001"),
+        credential_elevation_ids=("cert_fsa_001", "edu_columbia_ms_001"),
     )
     by_id = _gate_map(gates)
     for gid in EXEC_SUMMARY_V2_CORE_GATE_IDS:
@@ -348,14 +346,14 @@ def test_wave24_exec_summary_attempt1_commercial_scale_and_900s_headroom(monkeyp
 
     tpl = yaml.safe_load(TEMPLATE_PATH.read_text(encoding="utf-8"))
     sys_prompt = str(tpl.get("system_prompt") or "")
-    assert "Enterprise AI executive leads..." in sys_prompt
-    assert "$25M+" in sys_prompt
-    assert 'Do NOT include the phrase "zero red escalations"' in sys_prompt
-    assert "energy and utility" in sys_prompt
-    assert "6 outcome-led pods" in sys_prompt
-    assert "same-episode verified business or regulatory outcome" in sys_prompt
-    assert "35% fewer regulatory findings" in sys_prompt
-    assert "40% faster regulatory compliance submissions" in sys_prompt
+    assert "executive_strategy_thesis" in sys_prompt
+    assert "4 to 5 sentences" in sys_prompt
+    assert "520 to 980 characters" in sys_prompt
+    assert "95 to 145 words" in sys_prompt
+    assert "Fellow of the Society of Actuaries (FSA)" in sys_prompt
+    assert "abstention precision" not in sys_prompt.lower()
+    assert "sow portfolio" not in sys_prompt.lower()
+    assert "aws solutions architect" not in sys_prompt.lower()
 
     # Evidence firewall preserves full commercial scale (>220 chars) and hydrates approved allowed_graph_evidence_ids metrics.
     slalom_full_claim = (
@@ -443,12 +441,12 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
         "credential_elevation_ids": ["cert_fsa_001", "edu_columbia_ms_001", "cert_aws_sa_pro_001"],
         "facts": [
             {
-                "fact_id": "reb_slalom_governed_runtime_scaling",
-                "role_episode_bundle_id": "reb_slalom_governed_runtime_scaling",
+                "fact_id": "reb_unify_platform_commercialization_leadership",
+                "role_episode_bundle_id": "reb_unify_platform_commercialization_leadership",
                 "allowed_graph_evidence_ids": [
-                    "reb_slalom_governed_runtime_scaling",
-                    "fact_slalom_003",
-                    "metric_slalom_validation_gate_mesh_conformance_pct",
+                    "reb_unify_platform_commercialization_leadership",
+                    "fact_unify_002",
+                    "metric_unify_22m_ip_led_revenue",
                 ],
             },
             {
@@ -483,14 +481,16 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
             {
                 "section_id": "executive_summary",
                 "claim_unit_id": "executive_summary:claim:01",
-                "root_id": "reb_slalom_governed_runtime_scaling",
-                "fact_id": "fact_slalom_003",
-                "skill_id": "skill_policy_bound_runtime_design",
-                "metric_outcome_id": "metric_slalom_validation_gate_mesh_conformance_pct",
+                "root_id": "reb_unify_platform_commercialization_leadership",
+                "fact_id": "fact_unify_002",
+                "skill_id": "skill_agentic_platform_commercialization",
+                "metric_outcome_id": "metric_unify_20pct_gross_margin_expansion",
+                "metric_value": "20",
+                "metric_unit": "PERCENT",
                 "counts_toward_global_uniqueness": True,
-                "graph_path_ids": ["root:reb_slalom_governed_runtime_scaling"],
+                "graph_path_ids": ["root:reb_unify_platform_commercialization_leadership"],
                 "edge_ids": ["edge:1"],
-                "citation_refs": ["fact_slalom_003"],
+                "citation_refs": ["fact_unify_002"],
             },
             {
                 "section_id": "executive_summary",
@@ -498,7 +498,7 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
                 "root_id": "reb_slalom_engineering_practice_leadership",
                 "fact_id": "fact_slalom_006",
                 "skill_id": "skill_operating_model_for_agentic_ai",
-                "root_claim_text": "Directed 105 software engineers and data leaders across 33 enterprise AI charters, stewarding $25M+ in cumulative portfolio value.",
+                "root_claim_text": "Directed 105 software engineers and data leaders across complex enterprise modernization initiatives.",
                 "counts_toward_global_uniqueness": True,
                 "graph_path_ids": ["root:reb_slalom_engineering_practice_leadership"],
                 "edge_ids": ["edge:2"],
@@ -510,6 +510,9 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
                 "root_id": "reb_unify_regulated_enterprise_ai_governance",
                 "fact_id": "fact_governance_002",
                 "skill_id": "skill_llm_judge_packet_design",
+                "metric_outcome_id": "metric_unify_banking_regulatory_findings_reduction_35pct",
+                "metric_value": "35",
+                "metric_unit": "PERCENT",
                 "root_claim_text": "Cut banking regulatory audit findings by 35%.",
                 "counts_toward_global_uniqueness": True,
                 "graph_path_ids": ["root:reb_unify_regulated_enterprise_ai_governance"],
@@ -530,7 +533,7 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
         ],
     }
 
-    # 1. Prompt explicitly lists REQUIRED_ALLOCATION_FACT_IDS (claim:01..04)
+    # 1. Prompt explicitly lists REQUIRED_ALLOCATION_FACT_IDS (claim:01..04) and filters AWS cert IDs
     msgs = build_v2_prompt_messages(
         target_company="New York Life Insurance Company",
         target_title=NYL_TARGET_ROLE,
@@ -538,24 +541,25 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
         briefing_text=NYL_BRIEFING_TEXT,
         allowed_fact_ids_ordered=sorted(ALLOWED_IDS),
         compact_verified_facts=[],
-        credential_elevation_ids=("cert_fsa_001",),
+        credential_elevation_ids=("cert_fsa_001", "edu_columbia_ms_001", "cert_aws_sa_pro_001"),
         selected_fact_plan=frozen_plan,
     )
     user_msg = msgs[1]["content"]
     assert "REQUIRED_ALLOCATION_FACT_IDS" in user_msg
     assert "executive_summary:claim:01" in user_msg
-    assert "reb_slalom_governed_runtime_scaling" in user_msg
+    assert "reb_unify_platform_commercialization_leadership" in user_msg
+    assert "cert_aws_sa_pro_001" not in user_msg
     assert "executive_summary:claim:04" in user_msg
 
     # 2. Pre-judge X2 catches orphan claim:01 (reproducing p_7e62c2) and passes once S1 binds claim:01
     orphan_ledger = [
-        {"claim_text": "Enterprise AI and insurance transformation executive guiding governed multi-agent platforms from strategy into regulated production.", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance", "reb_early_career_credentials_quantitative_pedigree"]},
-        {"claim_text": "Directed 105 software engineers and data leaders across 33 enterprise AI charters, stewarding $25M+ in cumulative portfolio value with zero red escalations.", "source_fact_ids": ["reb_slalom_engineering_practice_leadership"]},
-        {"claim_text": "Established enterprise AI governance and model-risk controls that cut banking regulatory audit findings by 35% across core operating units.", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
+        {"claim_text": "Enterprise AI and insurance transformation executive lifting platform gross margins by 20% across regulated financial and commercial markets.", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance", "reb_early_career_credentials_quantitative_pedigree"]},
+        {"claim_text": "Directed 105 software engineers and data leaders across complex enterprise modernization portfolios to standardize governed multi-agent execution at scale.", "source_fact_ids": ["reb_slalom_engineering_practice_leadership"]},
+        {"claim_text": "Established enterprise AI governance and model-risk controls that cut banking regulatory audit findings by 35%.", "source_fact_ids": ["reb_unify_regulated_enterprise_ai_governance"]},
         {"claim_text": "Combines Fellow of the Society of Actuaries (FSA) depth with cloud platform leadership to scale trusted advisor-facing AI.", "source_fact_ids": ["reb_early_career_credentials_quantitative_pedigree"]},
     ]
     bound_ledger = [
-        {**orphan_ledger[0], "source_fact_ids": ["reb_slalom_governed_runtime_scaling", "reb_unify_regulated_enterprise_ai_governance"]},
+        {**orphan_ledger[0], "source_fact_ids": ["reb_unify_platform_commercialization_leadership", "reb_unify_regulated_enterprise_ai_governance"]},
         *orphan_ledger[1:],
     ]
     fail_gates = _gate_map(
@@ -576,7 +580,7 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
     )
     assert fail_gates["x2_resume_graph_claim_binding"]["pass"] is False
     assert "executive_summary:claim:01" in str(fail_gates["x2_resume_graph_claim_binding"]["failure_reason"])
-    assert "reb_slalom_governed_runtime_scaling" in str(fail_gates["x2_resume_graph_claim_binding"]["failure_reason"])
+    assert "reb_unify_platform_commercialization_leadership" in str(fail_gates["x2_resume_graph_claim_binding"]["failure_reason"])
 
     pass_gates = _gate_map(
         evaluate_executive_summary_v2_x2(
@@ -661,7 +665,7 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
     )
     assert judge_attempts == [2]
     assert "x2_resume_graph_claim_binding" in seen_feedback[1]
-    assert "reb_slalom_governed_runtime_scaling" in seen_feedback[1]
+    assert "reb_unify_platform_commercialization_leadership" in seen_feedback[1]
     assert outcome.winning_attempt == 2
 
     # 4. Light polish assertions for ibm_narrative and unify_bullets

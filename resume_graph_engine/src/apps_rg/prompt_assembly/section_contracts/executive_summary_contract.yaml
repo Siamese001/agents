@@ -25,23 +25,23 @@ proof_points:
 
 length:
   display_text_sentence_band:
-    min: 3
-    max: 4
+    min: 4
+    max: 5
   visual_char_band:
-    min: 420
-    max: 680
-    max_per_sentence: 210
-  paragraph_max_words: 110
-  max_words_per_sentence: 32
+    min: 520
+    max: 980
+    max_per_sentence: 250
+  paragraph_max_words: 145
+  max_words_per_sentence: 40
   length_policy: fit_to_evidence
   x2_bounds_gate_ids:
     - x2_exec_summary_sentence_band_3_to_4
     - x2_exec_summary_visual_char_band
     - x2_exec_summary_paragraph_max_words
   note: >
-    Product shape: 3 to 4 crisp period-delimited sentences (420 to 680 characters, 3.5 to 5 wrapped lines)
-    forming one scannable boardroom-register executive paragraph (fit_to_evidence; max 110 words overflow cap,
-    zero word minimum). Legacy 6-sentence wall-of-text mode is retired. SelectedRoleFactSet controls allowed facts only.
+    Product shape: 4 to 5 crisp period-delimited sentences (520 to 980 characters, 95 to 145 words)
+    forming one scannable C-suite executive paragraph (fit_to_evidence; max 145 words overflow cap,
+    never padded). SelectedRoleFactSet controls allowed facts only.
 
 naturalness_guidance_ref: "forbidden_ai_phrases.yaml#generic_openers"
 naturalness_note: >

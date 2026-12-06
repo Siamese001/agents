@@ -137,6 +137,9 @@ def classify_ledger_parse_state(
                 return "SCHEMA_INVALID", "selected_fact_plan must be an object or omitted"
             return "OK", ""
 
+        est = parsed.get("executive_strategy_thesis")
+        if est is not None and not isinstance(est, str):
+            return "SCHEMA_INVALID", "executive_strategy_thesis must be a string when present"
         if not isinstance(parsed.get("resume_display_text"), str):
             return "SCHEMA_INVALID", "resume_display_text must be a string when present"
         cl = parsed.get("claim_ledger")

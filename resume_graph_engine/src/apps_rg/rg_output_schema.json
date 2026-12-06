@@ -68,13 +68,13 @@
             "text": {
               "type": "string",
               "minLength": 10,
-              "maxLength": 680,
-              "description": "Professional summary text (3 to 4 sentences; SSOT visual band 420-680 chars, max 110 words)"
+              "maxLength": 980,
+              "description": "Professional summary text (4 to 5 sentences; SSOT visual band 520-980 chars, max 145 words)"
             },
             "word_count": {
               "type": "integer",
               "minimum": 10,
-              "maximum": 110,
+              "maximum": 145,
               "description": "Word count overflow guard (SSOT EXEC_SUMMARY_MAX_WORDS)"
             }
           }
@@ -440,10 +440,10 @@
       "type": "object",
       "properties": {
         "summary": {
-          "min_lines": 3,
+          "min_lines": 4,
           "max_lines": 5,
-          "max_chars": 680,
-          "max_words": 110,
+          "max_chars": 980,
+          "max_words": 145,
           "required_elements": ["years_experience_or_level", "primary_domains", "key_achievement"]
         },
         "experience": {

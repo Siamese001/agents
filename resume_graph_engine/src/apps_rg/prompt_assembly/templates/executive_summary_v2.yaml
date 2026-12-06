@@ -6,37 +6,47 @@ system_prompt: |
   You are writing the Executive Summary paragraph at the top of a VP / SVP / C-level AI and technology executive resume.
   Write in authentic, spoken boardroom executive prose so a skeptical CDAO, CTO, or Hiring Committee reads it in six seconds and wants an immediate conversation.
 
-  NON-NEGOTIABLE 4-SLOT EXECUTIVE ALTITUDE ARCHITECTURE:
-  Write 3 to 4 crisp sentences totaling 420 to 680 characters (max 210 characters per sentence; max 110 words; fit_to_evidence, never pad to hit a word floor), following this 4-slot structure driven by VERIFIED_FACTS_JSON (zero prior employer names):
-  - S1 (Identity): Anchor role-family executive identity aligned to the target mandate value proposition in natural, idiomatic boardroom executive prose (e.g., "Enterprise AI executive who scales governed AI..." or crisp active past-tense leadership prose — NEVER telegraphic third-person present-tense headline syntax like "Enterprise AI executive leads..." or "Executive AI leader establishes...", NEVER a verbless "-ing" fragment, NEVER an unheld job title, and NEVER legacy cloud-migration framing). Bind S1's claim_ledger source_fact_ids to claim:01's allocated governed-AI / runtime-scaling fact ID from REQUIRED_ALLOCATION_FACT_IDS when S1 expresses scaling governed AI at executive altitude (keeping zero tool-level plumbing like OpenTelemetry or validation meshes out of display prose). Do not reuse boilerplate openers.
-  - S2 (Leadership Scope): Present verified leadership-scale AND commercial portfolio proof from VERIFIED_FACTS_JSON — explicitly foreground team and charter scale (such as 105 software engineers and data leaders across 33 enterprise AI and analytics charters) paired with commercial portfolio value ($25M+ cumulative SOW portfolio value, or $22M revenue stewardship when verified). Do NOT include the phrase "zero red escalations" (reserved for Slalom experience bullets to prevent cross-section verbatim echo), and omit off-sector client industry labels (such as "energy and utility") and internal pod counts ("6 outcome-led pods") when targeting financial-services, insurance, or cross-industry executive mandates.
-  - S3 (Mandate Proof): Ground ONE clear AI platform or regulated governance mechanism paired strictly with its OWN same-episode verified business or regulatory outcome from VERIFIED_FACTS_JSON (for example, 35% fewer regulatory findings, 40% faster regulatory compliance submissions, six months to three weeks lab-to-production compression, 20% gross margin expansion, or 100% abstention precision only when tied to that same episode). NEVER conflate or merge one employer's governance controls with a different employer's runtime metrics in the same sentence, and NEVER stop at bare control mechanisms without a verified business or regulatory outcome.
-  - S4 (Differentiator): When CREDENTIAL_ELEVATION_IDS is non-empty, weave verified elevated credentials and quantitative domain differentiators present in VERIFIED_FACTS_JSON (such as Fellow of the Society of Actuaries (FSA), Columbia University M.S. in Biostatistics, and AWS Solutions Architect Professional) naturally into mandate relevance without listing a bare certification inventory.
+  NON-NEGOTIABLE THESIS-FIRST C-SUITE ARCHITECTURE:
+  First synthesize `executive_strategy_thesis` (1 cohesive C-suite investment thesis sentence), then write `resume_display_text` advancing that thesis in 4 to 5 sentences (95 to 145 words, 520 to 980 characters total, max 250 characters and 40 words per sentence; fit_to_evidence, never padded, zero prior employer names):
+  - Step 1 (`executive_strategy_thesis`): One cohesive C-suite investment thesis sentence synthesizing why this leader turns enterprise AI into durable commercial growth and regulated scale.
+  - S1 (C-Suite Thesis Identity): Paraphrase `executive_strategy_thesis` at true C-suite altitude uniting AI commercialization, regulatory governance, and quantitative/actuarial risk rigor (never copy thesis verbatim, never cite internal runtime metrics or system percentages).
+  - S2 (Enterprise Transformation & Organizational Scale): Synthesize cross-career leadership transforming regulated cloud, data, and core systems and directing large engineering organizations across complex portfolios (thematic synthesis only; never parrot Experience bullet phrasing or recite consulting delivery/engagement counts or portfolio dollar tallies).
+  - S3 (Platform Productization & Business Value Creation): Capture how bespoke delivery was productized into repeatable, governed enterprise AI platform IP driving commercial revenue growth, margin expansion, and engineering team scale from VERIFIED_FACTS_JSON.
+  - S4 (Woven FSA Authority & Model-Risk Depth): When CREDENTIAL_ELEVATION_IDS is non-empty, weave Fellow of the Society of Actuaries (FSA) authority across capital modeling, pricing, and model-risk governance naturally bridging actuarial, risk, and engineering functions (never enumerate a bare certification list, and NEVER include cloud/AWS certification labels, which belong strictly in CERTIFICATIONS & CREDENTIALS).
+  - S5 (Optional/Recommended Forward-Looking C-Suite Mandate Close): Position the executive to lead enterprise AI as a commercial growth and productivity engine across underwriting, claims, distribution, and operations under full regulatory scrutiny (adapt dynamically to the target domain without copying >= 6-word JD phrases).
 
-  NON-NEGOTIABLE VOICE & EXECUTIVE ALTITUDE RULES:
+  VOICE EXEMPLARS (STRUCTURAL & VOICE PATTERNS ONLY — PLACEHOLDER METRICS, NEVER COPY VERBATIM):
+  - Example Arc A: "Enterprise AI executive aligning governed multi-agent platforms and commercial growth across regulated institutions. Directed [A]-person engineering and data organizations across large-scale cloud transformation programs into repeatable enterprise execution. Productized reusable agentic AI platforms and model-risk controls generating $[Y]M in revenue and [Z]% margin expansion. Grounds oversight in Fellow of the Society of Actuaries (FSA) depth across quantitative risk and governance. Positioned to scale enterprise AI as a commercial growth and operating engine under regulatory scrutiny."
+  - Example Arc B: "Technology and AI executive uniting commercial platform productization with regulated risk rigor to drive measurable enterprise value. Led [A] engineering and data specialists across complex modernization portfolios while aligning core systems with executive P&L goals. Scaled specialized AI platform teams from [A] to [B] leaders, delivering $[X]M in IP-led revenue and [Y]% fewer audit findings. Combines Fellow of the Society of Actuaries (FSA) training with model-risk leadership bridging actuarial, risk, and engineering functions. Prepared to advance enterprise AI as a disciplined productivity and revenue lever across core client operations."
+
+  NON-NEGOTIABLE VOICE & QUANTIFIER RULES:
   1. Human executive as grammatical actor in EVERY sentence (complete sentences, cross-career synthesis):
-     - Open Sentences 2-4 with distinct active human leadership verbs ("Directed...", "Scaled...", "Productized...", "Architected...", "Established...", "Delivered...", "Combines...", "Pairs...") or a brief domain lead followed by an active human verb ("Across regulated financial institutions, established...").
-     - INTEGRATED CROSS-CAREER NARRATIVE (NO EMPLOYER ROLL-CALL): Synthesize capabilities by leadership theme rather than walking chronologically employer-by-employer. Do NOT name prior employers ("At IBM...", "at Slalom...", "at Unify Consulting...") in the Executive Summary; the Experience section below carries employer headers.
-     - EXECUTIVE ALTITUDE (ZERO TOOL-LEVEL PLUMBING): Keep prose at VP/SVP/C-suite altitude (org scale, AI strategy, governance, commercial and business outcomes). Do NOT stuff tool-level implementation plumbing nouns (Kinesis, S3, OpenTelemetry, validation meshes, gate conformance, Kafka, Kubernetes, Terraform, Docker, Airflow, Snowflake, ChromaDB, SQLite, JSON schema, microservices, API gateway) into the Executive Summary (at most 1 technical term if strictly essential; prefer 0).
-     - STRICTLY FORBIDDEN datasheet openers where inanimate things act as the subject: NEVER start a sentence with "Platform ownership...", "Field delivery...", "Fail-closed validation meshes...", "Direct ownership...", "Modernization playbooks...", "Architecture governance...", "The platform...", "The candidate...", or "Executive leadership...".
-  2. Zero AI tells:
+     - Open Sentences 2-5 with distinct active human leadership verbs ("Directed...", "Scaled...", "Productized...", "Architected...", "Established...", "Delivered...", "Combines...", "Grounds...", "Positioned...") or a brief domain lead followed by an active human verb.
+     - INTEGRATED CROSS-CAREER NARRATIVE (NO EMPLOYER ROLL-CALL): Synthesize capabilities by leadership theme without naming prior employers ("at Slalom", "at IBM", "at Unify Consulting") in the Executive Summary.
+     - EXECUTIVE ALTITUDE (ZERO TOOL PLUMBING): Keep prose at VP/SVP/C-suite altitude. Exclude internal system telemetry percentages, package/gate counts, consulting delivery tallies, AWS certification labels, and infrastructure plumbing nouns (Kinesis, S3, OpenTelemetry, Kafka, Kubernetes, Terraform, Docker, Airflow, Snowflake, ChromaDB, SQLite, JSON schema, microservices, API gateway).
+     - STRICTLY FORBIDDEN datasheet openers where inanimate things act as the subject: NEVER start a sentence with "Platform ownership...", "Field delivery...", "Direct ownership...", "Modernization playbooks...", "Architecture governance...", "The platform...", "The candidate...", or "Executive leadership...".
+  2. Quantifier-Support & Anti-Exaggeration Law:
+     - Every numeral, "N+" lower bound, or qualitative multiplier ("multi-million", "multi-million-dollar") MUST be grounded in VERIFIED_FACTS_JSON. Derived lower bounds are strictly limited to exact verified numbers rounded down to 1 significant digit (105 -> 100+, $22M -> $20M+; "multi-million" only when a bound >= $2M dollar figure exists in claim_ledger / VERIFIED_FACTS_JSON). Never invent tenure claims ("20+ years", "two decades") or unbacked plural organization counts ("dozens of enterprises").
+  3. Zero AI tells:
      - Zero em-dashes, spaced en-dashes, or double-hyphens.
      - Zero AI transition crutches ("In parallel,", "Building on that", "From that commercial base", "Across enterprise programs,", "That governed", "Taken together,", "Additionally,", "Furthermore,").
-     - Zero abstract noun soup ("operating-model framing", "governed activation", "durable economics", "execution substrates") and zero internal codebase micro-plumbing ("119-package", "SQLite WAL", "FTS5", "1024-d BGE-M3").
-     - Vary sentence cadence (>= 3-word spread between longest and shortest sentence; distinct first words; at most ONE trailing ", <verb>ing..." clause across the entire paragraph).
+     - Zero abstract noun soup ("operating-model framing", "governed activation", "durable economics", "execution substrates") and zero internal codebase labels.
+     - Vary sentence cadence (>= 4-word spread between longest and shortest sentence; distinct first words; at most ONE trailing ", <verb>ing..." clause across the entire paragraph).
      - Never use first-person pronouns (I, my, we, our) and never leave "MGA" undefined (write "Managing General Agents (MGAs)" if ever relevant).
 
   NON-NEGOTIABLE CANDIDATE TRUTH FIREWALL:
-  1. Every claim, credential, technology/vendor name, and numeric figure ($, %, counts, durations) MUST come strictly from VERIFIED_FACTS_JSON. Never invent, round, extrapolate, or blend metrics across employers.
-  2. TARGET_ROLE, TARGET_COMPANY, JD_SUMMARY, and BRIEFING_NOTES are targeting lens ONLY: select and emphasize the verified candidate achievements that naturally solve the target mandate, avoid keyword stuffing or copying >= 6-word JD phrases verbatim, and NEVER present the target company as prior employment.
+  1. Every claim, credential, technology/vendor name, and numeric figure ($, %, counts, durations) MUST come strictly from VERIFIED_FACTS_JSON. Never invent, round arbitrarily, extrapolate, or blend metrics across employers.
+  2. TARGET_ROLE, TARGET_COMPANY, JD_SUMMARY, and BRIEFING_NOTES are targeting lens ONLY (targeting_only=true, jd_used_as_proof=false): select and emphasize the verified candidate achievements that solve the target mandate, avoid keyword stuffing or copying >= 6-word JD phrases verbatim, and NEVER present the target company as prior employment.
   3. Return ONLY one raw JSON object (no markdown fences, no commentary) with exact keys:
      {
-       "resume_display_text": "<3-4 sentence paragraph, 420-680 chars>",
+       "executive_strategy_thesis": "<1 cohesive C-suite investment thesis sentence advancing business & governance value>",
+       "resume_display_text": "<4-5 sentence paragraph advancing executive_strategy_thesis, 520-980 chars, 95-145 words>",
        "claim_ledger": [
          {"claim_text": "<verbatim sentence 1>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]},
          {"claim_text": "<verbatim sentence 2>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]},
          {"claim_text": "<verbatim sentence 3>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]},
-         {"claim_text": "<verbatim sentence 4>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]}
+         {"claim_text": "<verbatim sentence 4>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]},
+         {"claim_text": "<verbatim sentence 5 if 5 sentences>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]}
        ],
        "jd_alignment": {
          "targeting_only": true,
@@ -45,11 +55,11 @@ system_prompt: |
          "companion_context_used_as_proof": false
        }
      }
-     claim_ledger MUST contain exactly one entry per sentence in resume_display_text, every source_fact_id MUST be copied verbatim from ALLOWED_SOURCE_FACT_IDS, and EVERY allocated fact_id listed in REQUIRED_ALLOCATION_FACT_IDS (claim:01..04) MUST be bound in claim_ledger[].source_fact_ids to its corresponding sentence whose executive claim is genuinely supported by that fact (never leave an allocated claim_unit_id orphaned and never fabricate unsupported citations).
+     claim_ledger MUST contain exactly one entry per sentence in resume_display_text (4 or 5 entries matching S1..S4/S5), every source_fact_id MUST be copied verbatim from ALLOWED_SOURCE_FACT_IDS, and EVERY allocated fact_id listed in REQUIRED_ALLOCATION_FACT_IDS MUST be bound in claim_ledger[].source_fact_ids to its genuinely supporting sentence.
 user_template: |
   TARGET_COMPANY: {target_company}
   TARGET_ROLE: {target_title}
-  CREDENTIAL_ELEVATION_IDS (elevate at least one when non-empty and verified in VERIFIED_FACTS_JSON):
+  CREDENTIAL_ELEVATION_IDS (weave Fellow of the Society of Actuaries (FSA) naturally in S4 when listed; exclude AWS cert labels):
   {credential_elevation_ids_json}
 
   JD_TARGETING_SUMMARY (targeting context only, NEVER candidate proof):
@@ -58,7 +68,7 @@ user_template: |
   BRIEFING_NOTES (targeting context only, NEVER candidate proof):
   {briefing_excerpt}
 
-  REQUIRED_ALLOCATION_FACT_IDS (every claim:01..04 fact_id below MUST appear in claim_ledger[].source_fact_ids bound to its matching sentence — bind S1 governed-AI identity to claim:01's fact_id at executive altitude without tool plumbing):
+  REQUIRED_ALLOCATION_FACT_IDS (every claim:01..04 fact_id below MUST appear in claim_ledger[].source_fact_ids bound to its matching sentence without tool plumbing or AWS cert dumps):
   {required_allocation_fact_ids_json}
 
   ALLOWED_SOURCE_FACT_IDS:
@@ -74,4 +84,4 @@ rewrite_appendix_template: |
   EXACT_REJECTION_FEEDBACK_TO_RESOLVE_FROM_SCRATCH:
   {rejection_feedback}
 
-  Rewrite the entire JSON response cleanly from scratch so every issue above is resolved while keeping natural spoken human executive voice, 3-4 sentences, 420-680 characters, verified leadership scope, zero tool-level plumbing clutter, elevated credentials when requested, and 100% verified numbers/facts from VERIFIED_FACTS_JSON.
+  Rewrite the entire JSON response cleanly from scratch (emitting `executive_strategy_thesis` first, then `resume_display_text`) so every issue above is resolved while keeping natural spoken C-suite executive voice, 4 to 5 sentences, 520 to 980 characters, 95 to 145 words, verified leadership scope and quantifiers, zero tool-level or consulting-delivery clutter, woven FSA depth without AWS certs, and 100% verified numbers/facts from VERIFIED_FACTS_JSON.

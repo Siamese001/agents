@@ -57,10 +57,10 @@ ide_carbon4_routing_policy:
     prompt_assembler_ref: apps_rg/runtime/sections/executive_summary_pa.py#compile_executive_summary_prompt
     template_ref: apps_rg/prompt_assembly/templates/executive_summary.generate_scratch_v1.yaml
     thesis_first_generation: true
-    sentence_count_band: [3, 4]
-    visual_char_band: [420, 680]
-    max_chars_per_sentence: 210
-    hard_word_ceiling: 110
+    sentence_count_band: [4, 5]
+    visual_char_band: [520, 980]
+    max_chars_per_sentence: 250
+    hard_word_ceiling: 145
     max_mechanisms_s1: 1
     max_mechanisms_per_sentence: 2
     max_stock_bridges_s2_s5: 0

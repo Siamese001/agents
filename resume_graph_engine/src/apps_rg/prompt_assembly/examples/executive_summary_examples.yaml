@@ -1,9 +1,9 @@
 version: "1.0"
 section: executive_summary
 description: >
-  Multishot examples for the executive_summary section (visual layout band 3 to 4 sentences, 420 to 680 characters, max 110 words overflow cap).
+  Multishot examples for the executive_summary section (C-suite thesis band 4 to 5 sentences, 520 to 980 characters, 95 to 145 words).
   Proof substrate is always selected base-résumé facts + claim_ledger in runtime artifacts;
-  examples teach spoken boardroom voice and sentence rhythm only unless marked as STYLE_EXAMPLE_NOT_PROOF.
+  examples teach spoken C-suite voice and thesis-first arc only unless marked as STYLE_EXAMPLE_NOT_PROOF.
 
 examples:
   - id: exec_summary_gold_base_resume_001
@@ -39,14 +39,14 @@ examples:
     xml_wrapped: true
     before: null
     after: |
-      Enterprise AI executive aligning governed multi-agent platforms and business adoption across regulated financial organizations.
-      Directed [A] engineers and data leaders across [B] enterprise AI charters, stewarding $[X]M+ in cumulative SOW portfolio value.
+      Enterprise AI executive aligning governed multi-agent platforms and commercial growth across regulated financial institutions.
+      Directed [A]-person engineering and data organizations across large-scale cloud transformation programs to shift delivery from bespoke pilots into repeatable enterprise execution.
       Productized reusable agentic AI platforms and model-risk controls that generated $[Y]M in revenue while lifting operating margins by [Z]%.
-      Brings Fellow of the Society of Actuaries (FSA) depth to connect executive AI strategy directly to policyholder trust and risk governance.
+      Grounds executive strategy in Fellow of the Society of Actuaries (FSA) depth across quantitative risk modeling and audit-ready governance.
+      Positioned to scale trusted enterprise AI as an operating and revenue engine across underwriting, claims, and commercial workflows.
     claim_ledger_grounded: false
     annotation: >
-      STYLE VARIANT — 4-slot executive-altitude spoken boardroom cadence (S1 identity, S2 verified leadership scope, S3 mandate proof, S4 natural credential differentiator; zero tool-level plumbing, zero AI bridge crutches). Metric placeholders [X]/[Y]/[Z]/[A]/[B]
-      are intentionally domain-transposed; do NOT copy them — retrieve real values from C0 ALLOWED_SOURCE_FACT_IDS.
+      STYLE VARIANT — 5-sentence thesis-first C-suite arc (S1 thesis identity, S2 transformation & org scale, S3 platform IP productization & economics, S4 woven FSA authority, S5 forward mandate close; zero system metrics, zero consulting charter lists, zero AWS cert labels). Placeholders [A]/[Y]/[Z] are domain-transposed; retrieve real values from C0 VERIFIED_FACTS_JSON.
 
   - id: exec_summary_pos_integrated_cred_001
     category: positive_variant
@@ -57,12 +57,13 @@ examples:
     before: null
     after: |
       Applied AI and cloud platform executive turning enterprise AI strategy into governed production capabilities across regulated lines.
-      Scaled specialized AI platform organizations from [A] to [B] leaders while stewarding $[X]M in productized revenue and [Y]% margin expansion.
-      Established enterprise AI governance and regulatory audit controls that accelerated multi-business-unit rollout without compromising model risk discipline.
-      Combines actuarial fellowship rigor and quantitative risk training with hands-on platform leadership to scale trusted enterprise adoption.
+      Modernized core cloud and data architecture while leading [A] engineering specialists across multi-program delivery portfolios.
+      Scaled specialized AI product teams from [A] to [B] leaders while delivering $[X]M in IP-led revenue and [Y]% margin expansion.
+      Combines Fellow of the Society of Actuaries (FSA) analytical depth with regulated model-risk governance to accelerate compliant production rollouts.
+      Equipped to steward enterprise AI adoption that expands commercial velocity and operational resilience under rigorous regulatory scrutiny.
     claim_ledger_grounded: false
     annotation: >
-      STYLE VARIANT — 4-slot executive-altitude register with leadership scale and credentials woven naturally into substantive outcomes (zero cert dumps, zero tool plumbing, zero AI bridges).
+      STYLE VARIANT — 5-sentence C-suite register with scale, productization, woven FSA depth, and forward close (zero cert dumps, zero tool plumbing, zero AI bridges). Placeholders [A]/[B]/[X]/[Y] only.
 
   - id: exec_summary_pos_credibility_implied_001
     category: positive_variant
@@ -72,13 +73,14 @@ examples:
     xml_wrapped: true
     before: null
     after: |
-      Technology and AI executive uniting platform architecture with regulated risk discipline to deliver measurable business impact.
-      Led [A]-person engineering and data organizations across [B] enterprise charters to shift delivery from bespoke pilots to repeatable production platforms.
-      Delivered $[X]M in commercial platform value and shortened enterprise release cycles through accountable executive operating models.
-      Pairs quantitative risk depth with C-suite stakeholder alignment to scale trusted AI across high-stakes operating units.
+      Technology and AI executive uniting platform architecture with regulated risk discipline to deliver measurable commercial impact.
+      Led [A]-person engineering and data organizations across complex enterprise modernization initiatives, turning fragmented workflows into durable operating platforms.
+      Delivered $[X]M in productized platform revenue and cut regulatory findings by [Y]% through accountable governance and repeatable platform IP.
+      Pairs actuarial fellowship rigor with cross-functional risk and engineering leadership to sustain executive trust at scale.
+      Ready to drive enterprise AI as a disciplined growth and productivity lever across core client and operational systems.
     claim_ledger_grounded: false
     annotation: >
-      STYLE VARIANT — 4-sentence executive visual band, passes all executive-altitude, leadership-scope, and spoken-cadence gates cleanly.
+      STYLE VARIANT — 5-sentence C-suite thesis arc passing all altitude, quantifier, and spoken-cadence gates cleanly. Placeholders [A]/[X]/[Y] only.
 
   - id: exec_summary_pos_svp_it_strategy_001
     category: positive_variant
@@ -88,13 +90,14 @@ examples:
     xml_wrapped: true
     before: null
     after: |
-      Enterprise AI and technology strategy executive guiding platform modernization, regulatory governance, and multi-unit adoption for regulated institutions.
-      Directed [A] engineers and data leaders across [B] charters, stewarding $[X]M+ in portfolio value while expanding gross margins by [Y]%.
-      Instituted enterprise model-risk and audit lineage controls that cut regulatory reporting defects by [Z]% and accelerated executive production launches.
-      Combines Fellow of the Society of Actuaries (FSA) credentials with enterprise platform leadership to deliver durable business accountability.
+      Enterprise AI and technology strategy executive guiding platform modernization, regulatory governance, and commercial adoption for regulated institutions.
+      Directed [A] engineering and data leaders across enterprise transformation programs while aligning core cloud systems with executive P&L priorities.
+      Turned custom delivery into scalable AI platform IP generating $[X]M in revenue and expanding gross margins by [Y]%.
+      Grounds model-risk and audit oversight in Fellow of the Society of Actuaries (FSA) training to bridge actuarial, risk, and engineering teams.
+      Prepared to establish enterprise AI as a scalable growth and efficiency engine across underwriting, operations, and governance mandates.
     claim_ledger_grounded: false
     annotation: >
-      STYLE VARIANT — 4-slot SVP IT / Head of AI executive register (zero AI bridge crutches, zero tool-level plumbing, clear leadership scope + mandate outcome + credential differentiator). METRICS INTENTIONALLY TRANSPOSED — retrieve real values from C0 ALLOWED_SOURCE_FACT_IDS.
+      STYLE VARIANT — 5-sentence C-suite thesis arc (S1 thesis identity, S2 org/transformation scale, S3 IP productization & commercial lift, S4 woven FSA/risk bridge, S5 forward mandate close; zero consulting charter/SOW clutter, zero runtime-plumbing metrics, zero AWS cert lists). Placeholders [A]/[X]/[Y] only.
 
   - id: exec_summary_neg_thin_s6_recap_001
     category: negative

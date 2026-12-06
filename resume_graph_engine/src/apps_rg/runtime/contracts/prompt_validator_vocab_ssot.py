@@ -373,13 +373,44 @@ NARRATIVE_AUTHORITY_SIGNALS: frozenset[str] = frozenset({
 # Executive summary altitude & jargon SSOT (executive_summary_v2, altitude X2 gates)
 # ---------------------------------------------------------------------------
 
+EXECUTIVE_SUMMARY_INTERNAL_PLUMBING_ROOTS: frozenset[str] = frozenset({
+    "reb_slalom_governed_runtime_scaling",
+    "reb_slalom_dialectical_decision_bayesian_hitl",
+    "reb_slalom_live_copilot_acoustic_airgap",
+    "reb_slalom_bitemporal_graphrag_uwg",
+    "reb_slalom_autonomous_agentic_sdlc_mcp",
+})
+EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS = EXECUTIVE_SUMMARY_INTERNAL_PLUMBING_ROOTS
+
+EXEC_SUMMARY_DISALLOWED_CREDENTIAL_IDS: frozenset[str] = frozenset({
+    "cert_aws_sa_pro_001",
+    "cert_aws_cml_001",
+})
+
+EXECUTIVE_SUMMARY_AWS_CERT_LABELS: tuple[str, ...] = (
+    "aws solutions architect",
+    "aws certified",
+    "certified solutions architect",
+    "certified machine learning",
+)
+
+EXECUTIVE_SUMMARY_ZERO_TOLERANCE_TOKENS: tuple[str, ...] = (
+    "abstention precision",
+    "gate conformance",
+    "proof lineage",
+    "deterministic gate",
+    "cumulative sow portfolio",
+    "sow portfolio value",
+    "charters",
+    *EXECUTIVE_SUMMARY_AWS_CERT_LABELS,
+)
+
 EXECUTIVE_SUMMARY_IMPLEMENTATION_JARGON_TOKENS: tuple[str, ...] = (
     "kinesis",
     "s3",
     "opentelemetry",
     "validation mesh",
     "validation meshes",
-    "gate conformance",
     "kafka",
     "kubernetes",
     "terraform",
@@ -392,6 +423,7 @@ EXECUTIVE_SUMMARY_IMPLEMENTATION_JARGON_TOKENS: tuple[str, ...] = (
     "json schema",
     "microservices",
     "api gateway",
+    *EXECUTIVE_SUMMARY_ZERO_TOLERANCE_TOKENS,
 )
 
 EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS: tuple[str, ...] = (
@@ -400,6 +432,7 @@ EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS: tuple[str, ...] = (
     "Enterprise AI executive aligning governed multi-agent platforms and business adoption across regulated financial organizations.",
     "Applied AI and cloud platform executive turning enterprise AI strategy into governed production capabilities across regulated lines.",
     "Technology and AI executive uniting platform architecture with regulated risk discipline to deliver measurable business impact.",
+    "Enterprise AI and technology executive scaling governed platform architecture, commercial IP revenue, and regulated risk discipline across global enterprises.",
 )
 
 EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS: frozenset[str] = frozenset({
@@ -423,11 +456,6 @@ EXECUTIVE_SUMMARY_CREDENTIAL_SURFACE_MARKERS: dict[str, tuple[str, ...]] = {
         "m.s. in biostatistics",
         "ms in biostatistics",
         "biostatistics",
-    ),
-    "cert_aws_sa_pro_001": (
-        "aws solutions architect",
-        "aws certified solutions architect",
-        "solutions architect professional",
     ),
 }
 
@@ -483,15 +511,289 @@ def evaluate_executive_summary_leadership_scope(
     return False, "missing_verified_leadership_scope_and_scale_proof"
 
 
+def filter_executive_summary_credential_elevation_ids(
+    credential_elevation_ids: tuple[str, ...] | list[str] | object = (),
+) -> tuple[str, ...]:
+    """Filter elevated credential IDs to executive-summary-eligible quantitative pedigree only."""
+    return tuple(
+        str(c).strip()
+        for c in (credential_elevation_ids or ())
+        if str(c).strip() and str(c).strip() not in EXEC_SUMMARY_DISALLOWED_CREDENTIAL_IDS
+    )
+
+
+def strip_executive_summary_aws_cert_text(text: str) -> str:
+    """Strip AWS certification fragments from executive_summary evidence text (AWS stays in Certifications)."""
+    cleaned = re.sub(
+        r"\s*(?:\+|and|with|anchored\s+with)?\s*AWS\s+(?:Solutions\s+Architect|Certified(?:\s+[A-Za-z0-9–-]+){1,5})\s*(?:Professional|Associate|Practitioner|Specialty)?(?:\s+credentials?)?",
+        "",
+        str(text or ""),
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(r"\balongside\s+(?:for\s+regulated\b|with\b)", "for ", cleaned, flags=re.IGNORECASE)
+    return re.sub(r"\s{2,}", " ", cleaned).strip(" ,+")
+
+
+def find_executive_summary_zero_tolerance_tokens(text: str) -> list[str]:
+    """Return any system-metric, delivery-charter, or AWS cert tokens prohibited in executive_summary."""
+    low = str(text or "").lower()
+    return [
+        tok for tok in EXECUTIVE_SUMMARY_ZERO_TOLERANCE_TOKENS
+        if re.search(rf"\b{re.escape(tok)}\b", low)
+    ]
+
+
+_QUANT_TRIVIAL_SMALL_INTS: frozenset[str] = frozenset({"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"})
+_QUANT_TENURE_NUM_RE = re.compile(r"\b(\d+)\s*\+?\s*(?:years?|yrs?)\b", re.IGNORECASE)
+_QUANT_TENURE_DECADE_RE = re.compile(
+    r"\b(?:(?:two|three|four|five|multiple|several|over\s+a)\s+decades?|decades?\s+of)\b",
+    re.IGNORECASE,
+)
+_QUANT_MULTI_MILLION_RE = re.compile(r"\bmulti-?million(?:-?dollar)?\b", re.IGNORECASE)
+_QUANT_DOLLAR_MILLION_RE = re.compile(
+    r"\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(m|million|b|billion|k)?\b",
+    re.IGNORECASE,
+)
+_QUANT_DOZENS_ORG_RE = re.compile(
+    r"\b(?:dozens|hundreds|scores)\s+of\s+(?:[a-z0-9-]+\s+){0,3}"
+    r"(?:enterprises?|organizations?|institutions?|firms?|clients?|carriers?|insurers?|banks?|portfolios?|programs?)\b",
+    re.IGNORECASE,
+)
+_QUANT_MULT_FORTUNE_RE = re.compile(r"\b(?:multiple|several|numerous)\s+fortune\s+(\d+)\b", re.IGNORECASE)
+_QUANT_N_PLUS_ORG_RE = re.compile(
+    r"\b(\d+(?:,\d{3})*)\+\s*(?:[a-z0-9-]+\s+){0,2}"
+    r"(?:organizations?|institutions?|enterprises?|firms?|clients?|carriers?|insurers?|banks?)\b",
+    re.IGNORECASE,
+)
+_QUANT_PLUS_TOKEN_RE = re.compile(
+    r"(\$?\s*\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|m|b|k)?\+)",
+    re.IGNORECASE,
+)
+_QUANT_NUMBER_TOKEN_RE = re.compile(
+    r"\$?\d[\d,]*(?:\.\d+)?(?:\s*(?:%|(?:m|b|k|tb|ms|x)\b))?",
+    re.IGNORECASE,
+)
+
+
+def floor_1sig(value: int | float) -> int:
+    """Round positive integer/float down to 1 significant digit (105->100, 33->30, 25->20)."""
+    iv = int(value)
+    if iv <= 0:
+        return 0
+    s = str(iv)
+    return int(s[0] + "0" * (len(s) - 1))
+
+
+def _dollar_figures_gte_2m(blob: str) -> bool:
+    for m_num, m_unit in _QUANT_DOLLAR_MILLION_RE.findall(blob or ""):
+        val = float(m_num.replace(",", ""))
+        unit = (m_unit or "").lower()
+        if unit in ("b", "billion") and val >= 0.002:
+            return True
+        if unit in ("m", "million") and val >= 2.0:
+            return True
+        if not unit and val >= 2_000_000:
+            return True
+    return False
+
+
+def _bound_fact_blobs(
+    claim_ledger: object,
+    compact_facts: object,
+    selected_fact_plan: object,
+) -> tuple[str, bool]:
+    rows: list[dict[str, object]] = []
+    for src in (compact_facts, (selected_fact_plan or {}).get("facts") if isinstance(selected_fact_plan, dict) else None):
+        if isinstance(src, (list, tuple)):
+            rows.extend(r for r in src if isinstance(r, dict))
+    if not rows:
+        return "", False
+    cited: set[str] = set()
+    if isinstance(claim_ledger, (list, tuple)):
+        for item in claim_ledger:
+            if isinstance(item, dict):
+                cited.update(str(s).strip() for s in (item.get("source_fact_ids") or ()) if str(s).strip())
+    selected_rows = []
+    for row in rows:
+        keys = {
+            str(row.get("fact_id") or "").strip(),
+            str(row.get("role_episode_bundle_id") or "").strip(),
+            *(str(c).strip() for c in (row.get("citable_ids") or ()) if str(c).strip()),
+            *(str(c).strip() for c in (row.get("source_fact_ids") or ()) if str(c).strip()),
+        } - {""}
+        if not cited or (keys & cited):
+            selected_rows.append(row)
+    parts: list[str] = []
+    for row in selected_rows:
+        parts.append(str(row.get("claim") or row.get("claim_text") or ""))
+        for field in ("verified_metrics", "metric_values"):
+            vals = row.get(field)
+            if isinstance(vals, (list, tuple)):
+                parts.extend(str(v) for v in vals)
+    return " \n ".join(parts).lower(), True
+
+
+def _typed_verified_sets(
+    verified_numbers: object,
+    verified_corpus_lower: str,
+) -> tuple[set[str], set[int], set[int], set[float], set[int], set[float]]:
+    norm_tokens: set[str] = set()
+    for raw in verified_numbers or ():
+        tok = re.sub(r"\s+", "", str(raw or "").strip().lower()).rstrip("+,.")
+        if tok:
+            norm_tokens.update({tok, tok.lstrip("$")})
+    plain_ints: set[int] = set()
+    pct_vals: set[float] = set()
+    dollar_m_vals: set[float] = set()
+    for tok in norm_tokens:
+        clean = tok.replace(",", "")
+        if m := re.fullmatch(r"\$?(\d+(?:\.\d+)?)(m|b)", clean):
+            val = float(m.group(1)) * (1000.0 if m.group(2) == "b" else 1.0)
+            dollar_m_vals.add(val)
+        elif m := re.fullmatch(r"(\d+(?:\.\d+)?)%", clean):
+            pct_vals.add(float(m.group(1)))
+        elif re.fullmatch(r"\d+", clean):
+            if f"{clean}%" in norm_tokens or f"{clean}m" in norm_tokens or f"${clean}m" in norm_tokens:
+                continue
+            plain_ints.add(int(clean))
+    for m_num, m_unit in _QUANT_DOLLAR_MILLION_RE.findall(verified_corpus_lower or ""):
+        unit = (m_unit or "").lower()
+        if unit in ("m", "million", "b", "billion"):
+            val = float(m_num.replace(",", "")) * (1000.0 if unit in ("b", "billion") else 1.0)
+            dollar_m_vals.add(val)
+    allowed_plus_counts = set(plain_ints) | {floor_1sig(v) for v in plain_ints}
+    allowed_plus_dollar_m = {int(v) for v in dollar_m_vals if v >= 1.0} | {floor_1sig(v) for v in dollar_m_vals if v >= 1.0}
+    return norm_tokens, plain_ints, allowed_plus_counts, pct_vals, allowed_plus_dollar_m, dollar_m_vals
+
+
+def find_unsupported_exec_summary_quantifiers(
+    text: str,
+    *,
+    verified_numbers: object = (),
+    verified_corpus_lower: str = "",
+    claim_ledger: object = (),
+    compact_facts: object = None,
+    selected_fact_plan: Mapping[str, object] | None = None,
+) -> list[str]:
+    """Enforce Quantifier-Support Rule: exact or floor_1sig(N)+ only; ban unsupported tenure/multipliers/org stretch."""
+    raw_text = str(text or "")
+    corpus_low = str(verified_corpus_lower or "").lower()
+    bound_blob, has_rows = _bound_fact_blobs(claim_ledger, compact_facts, selected_fact_plan)
+    tenure_corpus = bound_blob if has_rows else corpus_low
+    norm_tokens, plain_ints, allowed_plus_counts, pct_vals, allowed_plus_dollar_m, dollar_m_vals = _typed_verified_sets(
+        verified_numbers, corpus_low
+    )
+    failures: list[str] = []
+    consumed_spans: list[tuple[int, int]] = []
+
+    def _add_span(s: int, e: int) -> None:
+        consumed_spans.append((s, e))
+
+    def _in_consumed(s: int, e: int) -> bool:
+        return any(s >= cs and e <= ce for cs, ce in consumed_spans)
+
+    for m in _QUANT_TENURE_NUM_RE.finditer(raw_text):
+        _add_span(m.start(), m.end())
+        num_s = m.group(1)
+        if not re.search(rf"\b{re.escape(num_s)}\s*\+?\s*(?:years?|yrs?)\b", tenure_corpus):
+            failures.append(f"unsupported_tenure:{m.group(0).strip()}")
+    for m in _QUANT_TENURE_DECADE_RE.finditer(raw_text):
+        if "decade" not in tenure_corpus:
+            failures.append(f"unsupported_tenure:{m.group(0).strip()}")
+
+    if _QUANT_MULTI_MILLION_RE.search(raw_text):
+        has_2m = _dollar_figures_gte_2m(bound_blob) if has_rows else (
+            any(v >= 2.0 for v in dollar_m_vals) or _dollar_figures_gte_2m(corpus_low)
+        )
+        if not has_2m:
+            failures.append("unsupported_multiplier:multi-million")
+
+    org_corpus = bound_blob if has_rows else corpus_low
+    for m in _QUANT_DOZENS_ORG_RE.finditer(raw_text):
+        head = m.group(0).split()[0].lower()
+        if head not in org_corpus:
+            failures.append(f"unsupported_org_quantifier:{m.group(0).strip()}")
+    for m in _QUANT_MULT_FORTUNE_RE.finditer(raw_text):
+        f_tok = f"fortune {m.group(1)}"
+        if f_tok not in org_corpus:
+            failures.append(f"unsupported_org_quantifier:{m.group(0).strip()}")
+    for m in _QUANT_N_PLUS_ORG_RE.finditer(raw_text):
+        _add_span(m.start(), m.end())
+        n_int = int(m.group(1).replace(",", ""))
+        org_num_matches = [
+            int(om.group(1).replace(",", ""))
+            for om in _QUANT_N_PLUS_ORG_RE.finditer(org_corpus)
+        ]
+        exact_org_counts = [
+            int(om.group(1).replace(",", ""))
+            for om in re.finditer(r"\b(\d+(?:,\d{3})*)\+?\s+(?:[a-z0-9-]+\s+){0,2}(?:tier-?1\s+)?(?:organizations?|institutions?|enterprises?|firms?|clients?|carriers?|insurers?|banks?)\b", org_corpus)
+        ]
+        allowed_org = set(org_num_matches) | set(exact_org_counts) | {floor_1sig(v) for v in exact_org_counts}
+        if n_int not in allowed_org:
+            failures.append(f"unsupported_org_quantifier:{m.group(0).strip()}")
+
+    for m in _QUANT_PLUS_TOKEN_RE.finditer(raw_text):
+        if _in_consumed(m.start(), m.end()):
+            continue
+        _add_span(m.start(), m.end())
+        raw_tok = m.group(1).strip()
+        tok = re.sub(r"\s+", "", raw_tok.lower()).rstrip("+")
+        bare = tok.lstrip("$")
+        if "$" in tok:
+            dm = re.fullmatch(r"\$?(\d+(?:\.\d+)?)(m|b|k)?", tok)
+            if not dm:
+                failures.append(f"unsupported_quantifier:{raw_tok}")
+                continue
+            val = float(dm.group(1).replace(",", "")) * (1000.0 if (dm.group(2) or "") == "b" else 1.0)
+            if tok not in norm_tokens and bare not in norm_tokens and int(val) not in allowed_plus_dollar_m:
+                failures.append(f"unsupported_quantifier:{raw_tok}")
+        elif "%" in tok:
+            pm = re.fullmatch(r"(\d+(?:\.\d+)?)%", bare)
+            allowed_pct_plus = {int(v) for v in pct_vals} | {floor_1sig(v) for v in pct_vals}
+            if bare not in norm_tokens and (not pm or int(float(pm.group(1))) not in allowed_pct_plus):
+                failures.append(f"unsupported_quantifier:{raw_tok}")
+        else:
+            num_clean = bare.replace(",", "")
+            if not num_clean.isdigit():
+                if bare not in norm_tokens:
+                    failures.append(f"unsupported_quantifier:{raw_tok}")
+                continue
+            iv = int(num_clean)
+            if iv not in allowed_plus_counts and num_clean not in {str(x) for x in plain_ints}:
+                failures.append(f"unsupported_quantifier:{raw_tok}")
+
+    for m in _QUANT_NUMBER_TOKEN_RE.finditer(raw_text):
+        if _in_consumed(m.start(), m.end()):
+            continue
+        raw_tok = m.group(0).strip()
+        norm = re.sub(r"\s+", "", raw_tok.lower()).rstrip("+,.")
+        bare = norm.lstrip("$")
+        if not bare:
+            continue
+        # Skip regulatory rule identifiers like "SR 11-7" or "BCBS 239" (governed by JD alignment gate).
+        prefix_ctx = raw_text[max(0, m.start() - 12) : m.start()].lower()
+        if re.search(r"(?:\bsr\s*11-|\bsr\s+|\bbcbs\s+)$", prefix_ctx):
+            continue
+        if bare in _QUANT_TRIVIAL_SMALL_INTS and not norm.startswith("$") and "%" not in norm:
+            continue
+        bare_clean = bare.replace(",", "")
+        if norm not in norm_tokens and bare not in norm_tokens and bare_clean not in norm_tokens:
+            failures.append(raw_tok)
+    return failures
+
+
 def evaluate_executive_summary_credential_elevation(
     text: str,
     credential_elevation_ids: tuple[str, ...] | list[str] | None = None,
 ) -> tuple[bool, str]:
-    """Verify at least one elevated credential surfaces when profile requests credential elevation."""
-    ids = [str(c).strip() for c in (credential_elevation_ids or ()) if str(c).strip()]
+    """Verify FSA/Columbia credential elevation without allowing AWS certification labels."""
+    low = str(text or "").lower()
+    aws_hits = [tok for tok in EXECUTIVE_SUMMARY_AWS_CERT_LABELS if re.search(rf"\b{re.escape(tok)}\b", low)]
+    if aws_hits:
+        return False, f"disallowed_aws_cert_in_executive_summary:{aws_hits}"
+    ids = list(filter_executive_summary_credential_elevation_ids(credential_elevation_ids))
     if not ids:
         return True, "no_elevated_credentials_required"
-    low = str(text or "").lower()
     matched: list[str] = []
     for cid in ids:
         markers = EXECUTIVE_SUMMARY_CREDENTIAL_SURFACE_MARKERS.get(cid, ())
@@ -554,7 +856,8 @@ def evaluate_executive_summary_altitude_x2_gates(
 
     scale_ok, scale_detail = evaluate_executive_summary_leadership_scope(resume_display_text, claim_ledger)
     jargon_hits = find_executive_summary_implementation_jargon(resume_display_text)
-    jargon_ok = len(jargon_hits) <= 1
+    zero_tol_hits = find_executive_summary_zero_tolerance_tokens(resume_display_text)
+    jargon_ok = not zero_tol_hits and len(jargon_hits) <= 1
     cred_ok, cred_detail = evaluate_executive_summary_credential_elevation(resume_display_text, credential_elevation_ids)
     copy_ok, copy_sim, copy_detail = evaluate_executive_summary_template_copy_guard(first_sentence)
     return [
@@ -562,15 +865,15 @@ def evaluate_executive_summary_altitude_x2_gates(
             "x2_executive_summary_leadership_scope_present",
             scale_ok,
             scale_detail,
-            "verified leadership-scale proof (headcount/charters/$M+ portfolio/practice scale)",
-            None if scale_ok else f"{scale_detail}. Include verified executive leadership scope (e.g. 105 engineers / 33 charters / $25M+ portfolio or org scale).",
+            "verified leadership-scale proof (headcount/$M+ IP revenue/practice scale)",
+            None if scale_ok else f"{scale_detail}. Include verified executive leadership scope (e.g. 105 engineers / $22M IP-led revenue / 20% margin or org scale).",
         ),
         _g(
             "x2_executive_summary_implementation_jargon_cap",
             jargon_ok,
-            jargon_hits or "clean",
-            "<= 1 tool-level implementation plumbing noun",
-            None if jargon_ok else f"implementation_jargon_hits={jargon_hits} (count={len(jargon_hits)}>1). Elevate prose to executive strategy, governance, and business outcomes.",
+            zero_tol_hits or jargon_hits or "clean",
+            "0 system-metric/SOW/charter/AWS-cert tokens and <= 1 plumbing noun",
+            None if jargon_ok else f"implementation_jargon_hits={jargon_hits} zero_tol={zero_tol_hits}. Elevate prose to C-suite strategy, governance, and commercial outcomes.",
         ),
         _g(
             "x2_executive_summary_credential_elevation",
@@ -595,10 +898,14 @@ __all__ = [
     "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
     "COMPETENCIES_TERM_MAX_WORDS",
     "COMPETENCIES_TERM_MIN_WORDS",
+    "EXEC_SUMMARY_DISALLOWED_CREDENTIAL_IDS",
+    "EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS",
+    "EXECUTIVE_SUMMARY_AWS_CERT_LABELS",
     "EXECUTIVE_SUMMARY_CREDENTIAL_SURFACE_MARKERS",
     "EXECUTIVE_SUMMARY_IMPLEMENTATION_JARGON_TOKENS",
     "EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS",
     "EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS",
+    "EXECUTIVE_SUMMARY_ZERO_TOLERANCE_TOKENS",
     "EXPERIENCE_STRONG_ACTION_VERBS",
     "EXPERIENCE_WEAK_ACTION_VERBS",
     "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
@@ -615,7 +922,12 @@ __all__ = [
     "evaluate_executive_summary_credential_elevation",
     "evaluate_executive_summary_leadership_scope",
     "evaluate_executive_summary_template_copy_guard",
+    "filter_executive_summary_credential_elevation_ids",
     "find_executive_summary_implementation_jargon",
+    "find_executive_summary_zero_tolerance_tokens",
+    "find_unsupported_exec_summary_quantifiers",
+    "floor_1sig",
+    "strip_executive_summary_aws_cert_text",
     "sanitize_allocated_skill_concept_hint",
     "validate_headline_value_prop_segment1",
 ]
