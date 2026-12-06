@@ -10,6 +10,7 @@ from typing import Any, Mapping, Sequence
 import yaml
 
 from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import filter_executive_summary_credential_elevation_ids
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.section_model_limits import external_openai_generation_model, resolve_section_generation_model
 from apps_rg.runtime.sections.executive_summary_context_limits import resolve_scratch_max_output_tokens
@@ -67,7 +68,7 @@ def build_v2_prompt_messages(
     ]
     user_body = str(tpl.get("user_template") or "").strip().format(
         target_company=target_company, target_title=target_title,
-        credential_elevation_ids_json=json.dumps([str(c) for c in (credential_elevation_ids or ()) if str(c).strip()], ensure_ascii=False),
+        credential_elevation_ids_json=json.dumps(list(filter_executive_summary_credential_elevation_ids(credential_elevation_ids)), ensure_ascii=False),
         jd_excerpt=" ".join(str(jd_text or "").split())[:900],
         briefing_excerpt=" ".join(str(briefing_text or "").split())[:500] or "None provided.",
         required_allocation_fact_ids_json=json.dumps(req_alloc, ensure_ascii=False),
@@ -108,11 +109,11 @@ def parse_strict_json_without_mutation(raw_text: str) -> tuple[dict[str, Any] | 
 
 
 def _build_offline_mock_stub(compact_facts: Sequence[Mapping[str, Any]], allowed_fact_ids: set[str]) -> dict[str, Any]:
-    ids = [str(f.get("fact_id") or "") for f in compact_facts if str(f.get("fact_id") or "") in allowed_fact_ids] or sorted(allowed_fact_ids)[:3] or ["exp_slalom_001"]
-    s1 = "Enterprise AI and platform engineering executive directing governed multi-agent systems across regulated industries."
-    s2 = "Directed 105 software engineers and data leaders across 33 enterprise charters while productizing reusable AI platforms."
-    s3 = "Combines Fellow of the Society of Actuaries (FSA) depth with executive governance to accelerate trusted production adoption."
-    return {"resume_display_text": f"{s1} {s2} {s3}", "claim_ledger": [{"claim_text": s1, "source_fact_ids": [ids[0]]}, {"claim_text": s2, "source_fact_ids": [ids[min(1, len(ids) - 1)]]}, {"claim_text": s3, "source_fact_ids": [ids[-1]]}], "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False, "companion_context_used_as_proof": False}}
+    ids = [str(f.get("fact_id") or "") for f in compact_facts if str(f.get("fact_id") or "") in allowed_fact_ids] or sorted(allowed_fact_ids)[:4] or ["exp_slalom_001"]
+    thesis = "Enterprise AI and transformation executive uniting commercial platform productization, regulatory governance, and actuarial rigor to turn AI into durable business growth."
+    sents = ("Enterprise AI and technology executive who turns complex AI systems into regulated commercial growth engines across large-scale operations.", "Directed 105 software engineers and data leaders to deliver governed cloud modernization and multi-model platforms across complex enterprise portfolios.", "Productized reusable enterprise AI IP that generated $22M in revenue and lifted gross margins by 20% while scaling specialized AI engineering teams.", "Grounds Fellow of the Society of Actuaries (FSA) risk discipline and model governance in cutting regulatory findings by 35% to accelerate trusted executive adoption.")
+    ledger = [{"claim_text": st, "source_fact_ids": [ids[min(i, len(ids) - 1)]]} for i, st in enumerate(sents)]
+    return {"executive_strategy_thesis": thesis, "resume_display_text": " ".join(sents), "claim_ledger": ledger, "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False, "companion_context_used_as_proof": False}}
 
 
 def generate_executive_summary_v2_turn(

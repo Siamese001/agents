@@ -236,7 +236,7 @@ def _exec_summary_shape() -> SectionProductShape:
         display_field="resume_display_text",
         shape_summary=(
             f"{EXEC_SUMMARY_MIN_SENTENCES}-{EXEC_SUMMARY_MAX_SENTENCES} sentences; "
-            f"{EXEC_SUMMARY_MIN_CHARS}-{EXEC_SUMMARY_MAX_CHARS} chars (3.5-5 wrapped lines); "
+            f"{EXEC_SUMMARY_MIN_CHARS}-{EXEC_SUMMARY_MAX_CHARS} chars (4-6 wrapped lines); "
             f"max {EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE} chars/sentence; "
             f"max {EXEC_SUMMARY_MAX_WORDS} words overflow cap; "
             "fit_to_evidence; human executive actor in all sentences; claim_ledger required (one row per sentence); zero post-LLM prose mutation"
@@ -262,8 +262,8 @@ def _exec_summary_shape() -> SectionProductShape:
             "x2_v2_no_undefined_mga_acronym",
         ),
         required_any_text_patterns=(
-            r"3\s*(?:to|-|–)\s*4\s+(?:crisp\s+|period-delimited\s+)?sentences",
-            r"420\s*(?:to|-|–)\s*680\s+char",
+            r"4\s*(?:to|-|–)\s*5\s+(?:crisp\s+|period-delimited\s+)?sentences",
+            r"520\s*(?:to|-|–)\s*980\s+char",
         ),
         required_all_text_patterns=(
             "fit_to_evidence",

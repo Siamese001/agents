@@ -52,10 +52,10 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
 
 
 _CLEAN_4_SENTENCE_SUMMARY = (
-    "Engineering executive building governed AI platforms for regulated financial enterprises. "
+    "Engineering executive building governed AI platforms for regulated financial enterprises across complex modernization programs. "
     "Scaled an ML engineering organization from 8 to 28 specialists while generating $22M in IP-led platform revenue and lifting gross margins by 20%. "
-    "Basel III and CCAR data lineage cut regulatory reporting errors by 40% across core banking risk workflows. "
-    "Combines deep technical architecture with commercial discipline to move enterprise AI initiatives into production."
+    "Basel III and CCAR data lineage frameworks cut regulatory reporting errors by 40% across core banking risk workflows and enterprise platforms. "
+    "Combines Fellow of the Society of Actuaries (FSA) depth with commercial accountability to move enterprise AI initiatives into production."
 )
 
 
@@ -71,15 +71,15 @@ def _all_6_human_verdicts(*, override: dict[str, dict] | None = None) -> dict[st
 
 class TestWave1VisualBandAndSpokenVoiceX2:
     def test_ssot_constants_match_visual_layout_band(self) -> None:
-        assert EXEC_SUMMARY_MIN_SENTENCES == 3
-        assert EXEC_SUMMARY_MAX_SENTENCES == 4
-        assert EXEC_SUMMARY_MIN_CHARS == 420
-        assert EXEC_SUMMARY_MAX_CHARS == 680
-        assert EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE == 210
-        assert EXEC_SUMMARY_MAX_WORDS == 110
+        assert EXEC_SUMMARY_MIN_SENTENCES == 4
+        assert EXEC_SUMMARY_MAX_SENTENCES == 5
+        assert EXEC_SUMMARY_MIN_CHARS == 520
+        assert EXEC_SUMMARY_MAX_CHARS == 980
+        assert EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE == 250
+        assert EXEC_SUMMARY_MAX_WORDS == 145
 
     def test_clean_four_sentence_summary_passes_all_new_x2_gates(self) -> None:
-        assert 420 <= len(_CLEAN_4_SENTENCE_SUMMARY) <= 680
+        assert 520 <= len(_CLEAN_4_SENTENCE_SUMMARY) <= 980
         assert check_exec_summary_sentence_band_3_to_4(_CLEAN_4_SENTENCE_SUMMARY)[0] is True
         assert check_exec_summary_visual_char_band(_CLEAN_4_SENTENCE_SUMMARY)[0] is True
         assert check_exec_summary_paragraph_max_words(_CLEAN_4_SENTENCE_SUMMARY)[0] is True
@@ -88,16 +88,18 @@ class TestWave1VisualBandAndSpokenVoiceX2:
         assert check_exec_summary_rhythm_and_cadence_variety(_CLEAN_4_SENTENCE_SUMMARY)[0] is True
 
     def test_three_sentence_summary_passes_band_and_zero_word_min(self) -> None:
-        three_sent = (
-            "Engineering executive shipping production AI platforms for major regulated banks. "
-            "Scaled engineering from 8 to 28 specialists, generated $22M in IP-led revenue, and lifted gross margins by 20% while replacing fragile manual release pipelines across enterprise accounts. "
-            "Basel III and CCAR lineage controls cut regulatory reporting defects by 40% while shortening production risk stress-test cycles for senior leadership."
+        five_sent = (
+            "Engineering executive shipping production AI platforms for major regulated financial institutions. "
+            "Directed large technology teams across core cloud transformations to establish durable enterprise execution. "
+            "Scaled engineering from 8 to 28 specialists, generated $22M in IP-led revenue, and lifted gross margins by 20%. "
+            "Grounds risk governance in Fellow of the Society of Actuaries (FSA) depth while cutting regulatory reporting defects by 40%. "
+            "Positioned to lead enterprise AI as a commercial growth and productivity engine across core mandates."
         )
-        assert check_exec_summary_sentence_band_3_to_4(three_sent)[0] is True
-        assert check_exec_summary_visual_char_band(three_sent)[0] is True
-        assert check_exec_summary_paragraph_max_words(three_sent)[0] is True
+        assert check_exec_summary_sentence_band_3_to_4(five_sent)[0] is True
+        assert check_exec_summary_visual_char_band(five_sent)[0] is True
+        assert check_exec_summary_paragraph_max_words(five_sent)[0] is True
 
-    @pytest.mark.parametrize("n_sents", [2, 5, 6])
+    @pytest.mark.parametrize("n_sents", [2, 3, 6])
     def test_rejects_sentence_counts_outside_3_to_4(self, n_sents: int) -> None:
         text = " ".join(f"Sentence number {i} delivers measurable platform scale." for i in range(1, n_sents + 1))
         ok, reason = check_exec_summary_sentence_band_3_to_4(text)
@@ -105,27 +107,28 @@ class TestWave1VisualBandAndSpokenVoiceX2:
         assert reason is not None
 
     def test_visual_char_band_rejects_too_short_too_long_and_overlong_sentence(self) -> None:
-        too_short = "Engineering executive shipping AI. Scaled teams fast. Cut errors by 40%."
+        too_short = "Engineering executive shipping AI. Scaled teams fast. Cut errors by 40%. Built governance."
         assert check_exec_summary_visual_char_band(too_short)[0] is False
 
         overlong_sent = (
-            "Engineering executive building governed AI platforms across regulated enterprise banks. "
-            "Scaled an enterprise ML engineering organization from 8 to 28 specialists while generating $22M in IP-led platform revenue and lifting gross margins by 20% across multi-year regulated banking transformation accounts worldwide. "
-            "Basel III lineage cut reporting defects by 40% across risk teams. "
-            "Pairs actuarial depth with commercial accountability."
+            "Engineering executive building governed AI platforms across regulated enterprise banks and insurers. "
+            "Scaled an enterprise ML engineering organization from 8 to 28 specialists while generating $22M in IP-led platform revenue and lifting gross margins by 20% across complex regulated banking and financial transformation programs worldwide at sustained enterprise scale. "
+            "Basel III data lineage frameworks cut regulatory reporting defects by 40% across core banking risk teams. "
+            "Pairs actuarial depth with commercial accountability for executive governance."
         )
-        assert 420 <= len(overlong_sent) <= 680
+        assert 520 <= len(overlong_sent) <= 980
         ok, reason = check_exec_summary_visual_char_band(overlong_sent)
         assert ok is False
         assert "exceeds max" in (reason or "")
 
         too_long_total = (
-            "Engineering executive leading enterprise AI platform transformations across major regulated banks and global financial institutions with deep technical and operating command. "
-            "Scaled an engineering organization from 8 to 28 specialists while generating $22M in IP-led platform revenue and lifting gross margins by 20% across multi-year client accounts. "
-            "Basel III and CCAR data lineage frameworks cut regulatory reporting errors by 40% while shortening production stress-test cycles for senior risk leaders across core divisions. "
-            "Combines hands-on cloud platform engineering with commercial accountability to embed enterprise AI across core business lines and operating units at sustained enterprise scale."
+            "Engineering executive leading enterprise AI platform transformations across major regulated banks and global financial institutions with deep technical and operating command across business units and global regions. "
+            "Scaled an engineering organization from 8 to 28 specialists while generating $22M in IP-led platform revenue and lifting gross margins by 20% across multi-year enterprise accounts with full accountability. "
+            "Basel III and CCAR data lineage frameworks cut regulatory reporting errors by 40% while shortening production stress-test cycles for senior risk leaders across core divisions and operating lines. "
+            "Combines hands-on cloud platform engineering with commercial accountability to embed enterprise AI across core business lines and operating units at sustained global scale and regulatory rigor. "
+            "Positioned to align technical execution, capital efficiency, and product governance to deliver durable institutional performance across regulated operating environments."
         )
-        assert len(too_long_total) > 680
+        assert len(too_long_total) > 980
         assert check_exec_summary_visual_char_band(too_long_total)[0] is False
 
     @pytest.mark.parametrize(
@@ -211,7 +214,7 @@ class TestWave2PromptTemplateAndE0Cleanup:
         assert "<approved_non_stock_openers>" not in text
         assert "exactly six" not in text.lower()
         assert "exactly 6" not in text.lower()
-        assert "420 to 680" in text or "420-680" in text
+        assert "520 to 980" in text or "520-980" in text
 
 
 class TestWave3BlindHumanJudgeAndThreshold47:
@@ -454,8 +457,12 @@ class TestWave3BlindHumanJudgeAndThreshold47:
         g4 = _sentence_gate(_CLEAN_4_SENTENCE_SUMMARY)
         assert g4["pass"] is True
 
+        g5 = _sentence_gate("One. Two. Three. Four. Five.")
+        assert g5["pass"] is True
+
         g3 = _sentence_gate("One. Two. Three.")
-        assert g3["pass"] is True
+        assert g3["pass"] is False
+        assert "sentence_count=3" in str(g3["failure_reason"])
 
         g6 = _sentence_gate("One. Two. Three. Four. Five. Six.")
         assert g6["pass"] is False

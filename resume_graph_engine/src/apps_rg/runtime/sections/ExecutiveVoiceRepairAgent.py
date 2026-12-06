@@ -131,20 +131,20 @@ ALLOWED GROUNDED FACTS (Do NOT introduce external ungrounded metrics or facts):
 {chr(10).join(facts_summary) if facts_summary else "Preserve all facts already present in the draft."}
 
 CRITICAL RULES:
-1. PRESERVE THE VISUAL LAYOUT BAND: Output 3 to 4 crisp, spoken executive sentences totaling 420 to 680 characters (max 210 chars per sentence, max 110 words overflow cap) in a single cohesive paragraph.
+1. PRESERVE THE VISUAL LAYOUT BAND: Output 4 to 5 crisp, spoken C-suite sentences totaling 520 to 980 characters (95 to 145 words, max 250 chars per sentence) in a single cohesive paragraph.
 2. SURGICAL EDIT: Modify ONLY the sentences that were flagged or require alignment with the diagnostic. Keep unflagged sentences unchanged.
 3. ELIMINATE VOICE & AI-SLOP ISSUES:
    - Remove ALL AI bridge crutches ("In parallel,", "Building on that", "From that commercial base", "Against that", "Across enterprise programs,", "The same platform discipline", "That governed...") and abstract noun soup ("operating-model framing", "governed activation", "durable economics").
    - Vary sentence lengths (>= 4 words spread) and start each sentence with a distinct concrete opener; at most one trailing `-ing` clause.
-   - S1: Sharp, authoritative executive hook (zero generic fluff).
-   - S2-S3: Concrete technical/platform and commercial/governance proof with grounded numbers.
-   - Optional S4: Crisp forward-looking mandate fit grounded in allowed facts (never a recap or cert dump).
+   - S1: Sharp C-suite thesis identity uniting AI commercialization, regulatory governance, and quantitative rigor.
+   - S2-S3: Cross-career enterprise transformation & engineering org scale + governed platform IP productization & business outcomes (grounded numbers only; no consulting charter/SOW lists or runtime plumbing metrics).
+   - S4-S5: Woven Fellow of the Society of Actuaries (FSA) & model-risk depth (zero AWS cert labels or cert dumps) and crisp forward-looking C-suite mandate close.
 4. ABSOLUTELY NO HALLUCINATIONS: Do not introduce company names, numbers, or technologies not present in the draft or allowed facts.
 
 OUTPUT FORMAT:
 Return a JSON object with this exact schema:
 {{
-  "repaired_text": "Complete 3-to-4 sentence paragraph here (420 to 680 chars).",
+  "repaired_text": "Complete 4-to-5 sentence paragraph here (520 to 980 chars).",
   "changes_made": [
     {{"sentence_number": 3, "rationale": "Replaced AI bridge crutch and abstract noun soup with grounded executive outcome"}}
   ]

@@ -282,7 +282,7 @@ def load_frozen_post_x2_packet(repo_root: Path) -> dict[str, Any] | None:
 
 
 def build_brown_brown_six_sentence_packet() -> dict[str, Any]:
-    """Synthetic packet (compat name) matching the 3-to-4 sentence / 420-680 char visual band."""
+    """Synthetic packet (compat name) matching the 4-to-5 sentence / 520-980 char visual band."""
     resume = (
         "Technology strategy executive who turns complex AI architectures into production platforms for regulated businesses. "
         "Scaled an ML engineering organization from 8 to 28 specialists while generating $22M in IP-led revenue and lifting gross margins by 20%. "

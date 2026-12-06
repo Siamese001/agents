@@ -39,7 +39,7 @@ DIMENSION_PROMPT_PATTERNS: dict[str, tuple[str, ...]] = {
     "immediate_call_conviction": (r"immediate", r"hiring committee", r"executive", r"scale", r"hook"),
     "spoken_executive_authenticity": (r"spoken", r"boardroom", r"bridge crutch", r"noun soup", r"third.?person"),
     "differentiated_edge": (r"differentiator", r"proof", r"metric", r"scale", r"platform"),
-    "six_second_scannability": (r"six.?second", r"420", r"680", r"3 to 4", r"varied sentence"),
+    "six_second_scannability": (r"six.?second", r"520", r"980", r"4 to 5", r"varied sentence"),
     "strategic_mandate_resonance": (r"mandate", r"targeting", r"JD", r"briefing", r"role"),
     "factual_truth_and_non_exaggeration": (r"source_fact", r"claim_ledger", r"allowed", r"proof", r"NO FABRICATION"),
     "factual_support": (
@@ -188,7 +188,7 @@ _PROMPT_MARKER_EXTRA: dict[str, tuple[str, ...]] = {
     "immediate_call_conviction": (r"immediate", r"hiring committee", r"executive", r"scale", r"hook"),
     "spoken_executive_authenticity": (r"spoken", r"boardroom", r"bridge crutch", r"noun soup", r"third.?person"),
     "differentiated_edge": (r"differentiator", r"proof", r"metric", r"scale", r"platform"),
-    "six_second_scannability": (r"six.?second", r"420", r"680", r"3 to 4", r"varied sentence"),
+    "six_second_scannability": (r"six.?second", r"520", r"980", r"4 to 5", r"varied sentence"),
     "strategic_mandate_resonance": (r"mandate", r"targeting", r"JD", r"briefing", r"role"),
     "factual_truth_and_non_exaggeration": (r"source_fact", r"claim_ledger", r"allowed", r"proof", r"NO FABRICATION"),
     "factual_support": ("claim_ledger", "proof", "ground truth", "NO FABRICATION", "source_fact"),

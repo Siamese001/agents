@@ -79,7 +79,7 @@ SENTENCE_ARC_AI_PARTNERSHIPS: tuple[dict[str, str], ...] = (
         "brushstroke_id": "B4_business_role_fit",
         "arc_role": "ecosystem_capstone",
         "guidance": (
-            "S4 (optional if 3 crisp sentences land cleanly in 420-680 chars): forward-modal capstone grounded in "
+            "S4 (optional if 4 crisp sentences already land in 520-980 chars): forward-modal capstone grounded in "
             "cited source_fact_ids projecting how reusable AI platform productization and partner co-sell scale "
             "enterprise AI adoption; never name TARGET_COMPANY."
         ),
@@ -162,7 +162,7 @@ SENTENCE_ARC_SVP_STRATEGY: tuple[dict[str, str], ...] = (
         "brushstroke_id": "B4_business_role_fit",
         "arc_role": "enterprise_capstone",
         "guidance": (
-            "S4 (optional if 3 crisp sentences land cleanly in 420-680 chars): forward-looking mandate fit grounded in "
+            "S4 (optional if 4 crisp sentences already land in 520-980 chars): forward-looking mandate fit grounded in "
             "cited source_fact_ids projecting how this rare combination scales federated innovation; never recap S1-S3, "
             "never name TARGET_COMPANY, never open with 'Looking ahead,'."
         ),
@@ -245,7 +245,7 @@ def format_leadership_first_exec_summary_block(*, target_title: str = "") -> str
         "phrase (e.g. 'Engineering executive...', 'Enterprise technology and AI platform executive...'), "
         "organizational leadership scope, decision-making, and operating model before domain-specific keywords; "
         "never open with robotic third-person subjects like 'Executive leadership architects...' or 'Executive leadership identity...'.\n"
-        "- Synthesize a crisp 3-to-4 sentence spoken executive arc (420 to 680 characters, max 210 chars/sentence) across "
+        "- Synthesize a crisp 4-to-5 sentence C-suite executive arc (520 to 980 characters, 95 to 145 words, max 250 chars/sentence) across "
         "the allowed C0 facts without AI bridge crutches or dumping internal codebase package, readiness-gate, or MCP server counts.\n"
         "- JD and briefing only tune emphasis among proven facts; they do not reorder the arc or replace "
         "graph-backed evidence.\n"
@@ -370,9 +370,9 @@ def format_strategy_executive_u0_block(*, target_title: str = "") -> str:
         "STRATEGY_EXECUTIVE_SYNTHESIS (targeting only — NOT PROOF):\n"
         "- Required JSON field `executive_strategy_thesis` before `resume_display_text` (one ledger-backed sentence).\n"
         "- Open S1 with a sharp, boardroom-spoken executive hook; zero generic filler and zero repetitive 'That...' or AI transition crutches ('In parallel,', 'Building on that', 'Across enterprise programs,', 'From that commercial base').\n"
-        "- Visual layout band: 3 to 4 crisp sentences totaling 420 to 680 characters (max 210 chars/sentence, 110-word overflow safety cap, zero word minimum) with varied sentence lengths (spread >= 4 words) and distinct sentence openers.\n"
+        "- Visual layout band: 4 to 5 crisp sentences totaling 520 to 980 characters (95 to 145 words, max 250 chars/sentence) with varied sentence lengths (spread >= 4 words) and distinct sentence openers.\n"
         "- Foreground measurable commercial, scale, and regulated governance impact early in display prose (never hide metrics only in claim_ledger).\n"
-        "- Final sentence (when using 4 sentences): crisp forward-looking mandate fit grounded in source_fact_ids projecting how this rare combination advances the "
+        "- Final sentence (when using 5 sentences): crisp forward-looking mandate fit grounded in source_fact_ids projecting how this rare combination advances the "
         f"{role} mandate; forbidden: 'Looking ahead,', 'extend that arc toward', 'this leadership profile', 'can translate into'.\n"
         f"{format_svp_jd_emphasis_line()}"
         f"- Target role framing: {role} (positioning only). NEVER name TARGET_COMPANY in resume_display_text.\n"
@@ -384,7 +384,7 @@ def format_synthesis_repair_directive(*, strategy_executive: bool) -> str:
     if not strategy_executive:
         return ""
     return (
-        "SVP_SYNTHESIS_ARC: Write 3 to 4 crisp, spoken boardroom sentences (420 to 680 chars, zero AI bridge crutches): "
+        "SVP_SYNTHESIS_ARC: Write 4 to 5 crisp, spoken boardroom sentences (520 to 980 chars, 95 to 145 words, zero AI bridge crutches): "
         "S1 sharp executive hook; S2 flagship platform/scale proof with concrete metrics; S3 distinct commercial/governance "
         "outcome; optional S4 forward mandate fit grounded in allowed facts only (jd_used_as_proof=false). "
     )
@@ -406,18 +406,18 @@ def format_judge_regen_soft_material_preservation(
     prior_word_count: int,
     prior_ledger_rows: int,
 ) -> str:
-    """Soft regen guidance — visual layout band (3-4 sentences, 420-680 chars, zero word minimum)."""
+    """Soft regen guidance — visual layout band (4-5 sentences, 520-980 chars, 95-145 words)."""
     return (
         "MATERIAL_PRESERVATION (soft — not a word-count floor; hard X2 gates still apply):\n"
         "- Preserve material claims and ledger-backed support unless removal is required to satisfy "
         "X2 or judge feedback.\n"
-        "- Stay within the SSOT visual layout band (3 to 4 sentences, 420 to 680 characters, max 210 chars/sentence, "
-        "max 110 words overflow cap); do not pad or bloat to match prior length.\n"
+        "- Stay within the SSOT visual layout band (4 to 5 sentences, 520 to 980 characters, max 250 chars/sentence, "
+        "max 145 words overflow cap); do not pad or bloat to match prior length.\n"
         f"- Prior draft reference only: ~{max(0, prior_word_count)} words, "
         f"{max(0, prior_ledger_rows)} claim_ledger rows (zero minimum word count).\n"
         "- Weave unused allowed facts into prose and claim_ledger when grounded proof is missing; "
         "do not drop cited source_fact_ids without cause.\n"
-        "- 3 to 4 sentences in resume_display_text; claim_ledger row count matches sentence count (1-to-1).\n"
+        "- 4 to 5 sentences in resume_display_text; claim_ledger row count matches sentence count (1-to-1).\n"
     )
 
 
@@ -469,8 +469,8 @@ def format_x2_gate_failures_reject_reason(failed_gates: list[dict[str, Any]]) ->
 def format_judge_remediation_synthesis_default() -> str:
     """Default synthesis line when judge feedback is sparse (post-X1D regen)."""
     return (
-        "elevate hiring-committee conviction and spoken executive authenticity across 3 to 4 crisp sentences "
-        "(420 to 680 characters total, zero AI bridge crutches or abstract noun soup): "
+        "elevate hiring-committee conviction and spoken executive authenticity across 4 to 5 crisp sentences "
+        "(520 to 980 characters total, 95 to 145 words, zero AI bridge crutches or abstract noun soup): "
         "S1 sharp executive hook with scale and rare differentiator; "
         "S2 flagship technical/platform proof with concrete metrics; "
         "S3 distinct commercial or regulated governance outcome with allowed numbers; "

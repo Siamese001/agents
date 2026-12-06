@@ -82,6 +82,13 @@ EXEC_SUMMARY_INTERNAL_PLUMBING_BANNED_SUBSTRINGS: tuple[str, ...] = (
     "dual-track live executive copilot",
     "pcm audio spooler",
     "mlx whisper",
+    "abstention precision",
+    "gate conformance",
+    "proof lineage",
+    "deterministic gate",
+    "cumulative sow portfolio",
+    "sow portfolio value",
+    "charters",
 )
 
 EXEC_SUMMARY_STUTTERED_STEM_PATTERNS: tuple[str, ...] = (
@@ -356,8 +363,10 @@ EVIDENCE_UTIL_MIN_WORDS_PER_SENTENCE_WHEN_FOUR = 12
 # Vendor/cloud cert labels — inventory-style (e.g. AWS Associate). Not C0.3 phase-1 FSA rigor.
 VENDOR_NAMED_CERT_LABELS: tuple[str, ...] = (
     "aws certified",
+    "aws solutions architect",
     "databricks",
     "certified solutions architect",
+    "certified machine learning",
     "lakehouse fundamentals",
 )
 

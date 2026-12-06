@@ -77,25 +77,25 @@ def check_resume_graph_engine_domain(repo_root: Path, *, inject_fault: bool = Fa
         "Platform ownership covered unverified Kafka pipelines with 999% lift. "
         if inject_fault
         else (
-            "Enterprise AI and Cloud Architecture Leader with 20+ years scaling regulated transformations across Fortune 500 banking and financial platforms. "
-            "Built and led a 100+ person Cloud and AI practice delivering governed multi-agent data and cloud modernization programs across enterprise accounts. "
-            "Engineered validation workflows holding enterprise AI workloads to 100% deterministic gate conformance. "
-            "Partnered with C-suite technology executives to ship cloud-native platforms with strict auditability."
+            "Enterprise AI and Cloud Architecture executive uniting commercial platform growth, enterprise risk governance, and quantitative rigor across regulated banking and financial institutions. "
+            "Built and led a 100+ person Cloud and AI engineering organization modernizing regulated data, cloud infrastructure, and core financial systems across Fortune 500 portfolios. "
+            "Directed bespoke enterprise delivery into repeatable governed AI platform IP that accelerated commercial product adoption and drove $20M+ in durable portfolio growth. "
+            "Partnered with C-suite technology and risk executives as a Fellow of the Society of Actuaries (FSA) to scale accountable enterprise AI platforms under strict model-risk transparency."
         )
     )
     good_ledger = [
-        {"claim_text": "s1", "source_fact_ids": ["f1"]},
-        {"claim_text": "s2", "source_fact_ids": ["f1"]},
-        {"claim_text": "s3", "source_fact_ids": ["f1"]},
-        {"claim_text": "s4", "source_fact_ids": ["f1"]},
+        {"claim_text": "United commercial AI growth and risk governance across financial institutions", "source_fact_ids": ["f1"]},
+        {"claim_text": "Led a 105 person Cloud and AI organization across Fortune 500 portfolios", "source_fact_ids": ["f1"]},
+        {"claim_text": "Productized governed AI platform IP driving $25M portfolio growth", "source_fact_ids": ["f1"]},
+        {"claim_text": "Fellow of the Society of Actuaries (FSA) scaling accountable enterprise AI", "source_fact_ids": ["f1"]},
     ]
     good_gates = evaluate_executive_summary_v2_x2(
         resume_display_text=good_text,
         claim_ledger=good_ledger,
         parsed_output={"resume_display_text": good_text},
         allowed_fact_ids={"f1"},
-        verified_numbers=frozenset({"20", "500", "100", "100%"}),
-        verified_corpus_lower="20+ years fortune 500 100+ 100% agentic cloud",
+        verified_numbers=frozenset({"105", "500", "$25M", "25"}),
+        verified_corpus_lower="105 person cloud ai fortune 500 $25m fellow of the society of actuaries fsa regulated banking",
         target_company="Truist",
         jd_text="banking fde",
     )

@@ -76,13 +76,13 @@ domain_threshold_owners:
       - "resume_graph_engine/src/apps_rg/runtime/sections/section_product_shape_ssot/"
       - "resume_graph_engine/src/apps_rg/runtime/sections/shape_ssot/"
     canonical_symbols:
-      EXEC_SUMMARY_MAX_WORDS: 110
-      EXEC_SUMMARY_MAX_WORDS_PER_SENTENCE: 32
-      EXEC_SUMMARY_MIN_SENTENCES: 3
-      EXEC_SUMMARY_MAX_SENTENCES: 4
-      EXEC_SUMMARY_MIN_CHARS: 420
-      EXEC_SUMMARY_MAX_CHARS: 680
-      EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE: 210
+      EXEC_SUMMARY_MAX_WORDS: 145
+      EXEC_SUMMARY_MAX_WORDS_PER_SENTENCE: 40
+      EXEC_SUMMARY_MIN_SENTENCES: 4
+      EXEC_SUMMARY_MAX_SENTENCES: 5
+      EXEC_SUMMARY_MIN_CHARS: 520
+      EXEC_SUMMARY_MAX_CHARS: 980
+      EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE: 250
     governed_surfaces:
       - "resume_graph_engine/src/apps_rg/rg_output_schema.json"
       - "resume_graph_engine/src/apps_rg/rg_style_profile.yaml"
@@ -293,16 +293,20 @@ domain_threshold_owners:
 
 exempt_bound_literals:
   2: "Binary/plurality cardinality floor (len(items) < 2); structural arity check rather than a tunable threshold."
+  3: "Three-vote recurrence escalation floor for P1 findings severity classification."
   8: "Minimum non-trivial identifier/chunk token length floor (len(chunk) >= 8) in lexical tokenizers."
   12: "Truncated 12-hex deterministic ID prefix (stable_id length=12) and 12-slot review UI grid arity."
   16: "Truncated 64-bit SHA-256 hex digest prefix length (hexdigest()[:16], length=16)."
   20: "Generic low-water word/token floor and pagination split step (minimum_split_count=20)."
+  32: "Power-of-two Python @lru_cache(maxsize=32) YAML template memoization cache slot count."
   44: "Markdown wide diagnostic table cell minimum character pad width (min_width_ch=44)."
   50: "Short contact-signature and section-stub line filter length (len(section) < 50)."
   64: "Standard 256-bit SHA-256 lowercase hexadecimal digest width (64 hex characters)."
   71: "Prefixed 'sha256:' + 64-hex cryptographic digest string length (7 + 64 = 71 chars)."
+  110: "Unify bullets lower word floor (110 <= words <= 240) in ops_scripts/generation_parity_probe.py."
   255: "Standard single-byte string identifier key length ceiling (len(key) > 255)."
   256: "Power-of-two diagnostic smoke max_tokens=256 in local LLM connectivity check."
+  420: "HN Algolia API story_text preview truncation length (max_chars=420)."
   512: "Power-of-two Python @lru_cache(maxsize=512) memoization slot count and plan key cap."
   2048: "Power-of-two Python @lru_cache(maxsize=2048) memoization slot count."
   4096: "Power-of-two Python @lru_cache(maxsize=4096) cache slot count and 1024*float32 byte width."

@@ -5,6 +5,10 @@ from __future__ import annotations
 from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.contracts.metric_lexical_primitives import HOLD_METRIC_TEXT_RE
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS,
+    filter_executive_summary_credential_elevation_ids,
+)
 from apps_rg.runtime.c0.allocation.candidate_normalization import _candidate_sort_key
 from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     ALL_CLAIM_BEARING_SECTIONS,
@@ -179,7 +183,17 @@ def _default_slot_specs(
                 }
             )
     exec_profile = str(route.get("selector_profile") or exec_plan.get("target_role_profile") or "").strip()
-    exec_grouped = _authority_rows_by_root(exec_plan)
+    exec_grouped_all = _authority_rows_by_root(exec_plan)
+    has_non_plumbing_exec = any(
+        rid not in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS
+        and any(r.get("authority_pass") is True for r in bkt["root"])
+        for rid, bkt in exec_grouped_all.items()
+    )
+    exec_grouped = (
+        {rid: bkt for rid, bkt in exec_grouped_all.items() if rid not in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS}
+        if has_non_plumbing_exec
+        else exec_grouped_all
+    )
     available_exec_lanes = {
         str(r.get("employer_lane") or "")
         for bucket in exec_grouped.values()
@@ -211,6 +225,20 @@ def _default_slot_specs(
             and any(f.get("authority_pass") is True for f in bkt["source_fact"])
         )
 
+    def _exec_lane_has_metric(lane: str) -> bool:
+        return any(
+            any(r.get("authority_pass") is True and str(r.get("employer_lane") or "") == lane for r in bkt["root"])
+            and any(s.get("authority_pass") is True for s in bkt["leaf_skill"])
+            and any(f.get("authority_pass") is True for f in bkt["source_fact"])
+            and any(
+                m.get("authority_pass") is True
+                and m.get("approved", True) is True
+                and all(extract_exact_metric_value_unit(str(m.get("metric") or "")))
+                for m in bkt["metric_outcome"]
+            )
+            for bkt in exec_grouped.values()
+        )
+
     slalom_eligible_roots = [
         rid
         for rid, bkt in exec_grouped.items()
@@ -218,25 +246,45 @@ def _default_slot_specs(
         and any(s.get("authority_pass") is True for s in bkt["leaf_skill"])
         and any(f.get("authority_pass") is True for f in bkt["source_fact"])
     ]
-    reserve_scale_on_claim2 = (
-        _exec_root_eligible("reb_slalom_engineering_practice_leadership")
-        and len(slalom_eligible_roots) >= 2
-        and exec_profile != "ai_partnerships_gtm"
-    )
-    claim_lanes = (
-        ("slalom", "slalom", "unify")
-        if reserve_scale_on_claim2
-        else ("slalom", "unify", "ibm")
-    )
-    for index, employer_lane in enumerate(claim_lanes, start=1):
-        slots.append(
-            {
-                "slot_id": f"executive_summary:claim:{index:02d}",
-                "section_id": "executive_summary",
-                "metric_required": index == 1,
-                "employer_lane": employer_lane,
-            }
+    if exec_profile == "ai_partnerships_gtm":
+        claim1_lane = "slalom" if _exec_lane_has_metric("slalom") else next(
+            (l for l in ("unify", "ey", "ibm") if _exec_lane_has_metric(l)), "slalom"
         )
+        claim2_lane = "unify" if claim1_lane != "unify" else "slalom"
+        claim3_lanes: tuple[str, ...] = ("ibm",) if "ibm" in available_exec_lanes else tuple(
+            l for l in ("ey", "unify", "ibm") if l in available_exec_lanes
+        )
+    else:
+        claim1_lane = (
+            "unify"
+            if _exec_lane_has_metric("unify")
+            else next((l for l in ("slalom", "ey", "ibm") if _exec_lane_has_metric(l)), "unify")
+        )
+        reserve_scale_on_claim2 = (
+            _exec_root_eligible("reb_slalom_engineering_practice_leadership")
+            and (claim1_lane != "slalom" or len(slalom_eligible_roots) >= 2)
+        )
+        claim2_lane = (
+            "slalom"
+            if (reserve_scale_on_claim2 or (claim1_lane != "slalom" and slalom_eligible_roots))
+            else "unify"
+        )
+        claim3_lanes = tuple(l for l in ("unify", "ey", "ibm") if l in available_exec_lanes) or ("ibm",)
+    exec_claim_specs: tuple[tuple[str, tuple[str, ...]], ...] = (
+        (claim1_lane, ()),
+        (claim2_lane, ()),
+        ("", claim3_lanes) if len(claim3_lanes) > 1 else (claim3_lanes[0], ()),
+    )
+    for index, (employer_lane, allowed_lanes) in enumerate(exec_claim_specs, start=1):
+        exec_slot: dict[str, Any] = {
+            "slot_id": f"executive_summary:claim:{index:02d}",
+            "section_id": "executive_summary",
+            "metric_required": index == 1,
+            "employer_lane": employer_lane,
+        }
+        if allowed_lanes:
+            exec_slot["allowed_employer_lanes"] = allowed_lanes
+        slots.append(exec_slot)
     if available_t1:
         slots.append(
             {
@@ -337,6 +385,14 @@ def _candidate_sets_from_section_plans(
         exec_creds = list(route.get("credential_elevation_ids") or sec_plan.get("credential_elevation_ids") or ())
         exec_scale_root_id = "reb_slalom_engineering_practice_leadership"
         exec_cred_root_id = "reb_early_career_credentials_quantitative_pedigree"
+        exec_has_non_plumbing = (
+            slot.section_id == "executive_summary"
+            and any(
+                rid not in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS
+                and any(r.get("authority_pass") is True for r in b["root"])
+                for rid, b in grouped_by_section[slot.section_id].items()
+            )
+        )
         def _bkt_ok(rid: str) -> bool:
             b = grouped_by_section[slot.section_id].get(rid)
             return bool(
@@ -348,15 +404,21 @@ def _candidate_sets_from_section_plans(
         exec_slalom_roots = [
             rid
             for rid, b in grouped_by_section[slot.section_id].items()
-            if any(r.get("authority_pass") is True and str(r.get("employer_lane") or "") == "slalom" for r in b["root"])
+            if (not exec_has_non_plumbing or rid not in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS)
+            and any(r.get("authority_pass") is True and str(r.get("employer_lane") or "") == "slalom" for r in b["root"])
             and any(s.get("authority_pass") is True for s in b["leaf_skill"])
             and any(f.get("authority_pass") is True for f in b["source_fact"])
         ]
+        claim1_uses_slalom = any(
+            str(s.get("slot_id") or "") == "executive_summary:claim:01"
+            and str(s.get("employer_lane") or "") == "slalom"
+            for s in slot_specs
+        )
         pin_scale_claim2 = (
             slot.section_id == "executive_summary"
             and sec_profile != "ai_partnerships_gtm"
             and _bkt_ok(exec_scale_root_id)
-            and len(exec_slalom_roots) >= 2
+            and (len(exec_slalom_roots) >= 2 if claim1_uses_slalom else len(exec_slalom_roots) >= 1)
         )
         pin_cred_claim4 = (
             slot.section_id == "executive_summary"
@@ -366,6 +428,8 @@ def _candidate_sets_from_section_plans(
         )
         rows: list[dict[str, Any]] = []
         for root_id, bucket in grouped_by_section[slot.section_id].items():
+            if exec_has_non_plumbing and root_id in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS:
+                continue
             if pin_scale_claim2:
                 if slot.slot_id == "executive_summary:claim:02" and root_id != exec_scale_root_id:
                     continue

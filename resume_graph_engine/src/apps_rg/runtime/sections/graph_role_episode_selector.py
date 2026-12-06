@@ -17,6 +17,10 @@ from apps_rg.fact_inventory.augmented_skills_graph import (
 from apps_rg.fact_inventory.master_skills_arsenal_ledger import (
     skill_row_eligible_for_external_claim,
 )
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS,
+    filter_executive_summary_credential_elevation_ids,
+)
 from apps_rg.repository_layout import resolve_apps_rg_path
 from apps_rg.runtime.c0.c03_resume_graph_contracts import (
     TraversalRecorder,
@@ -468,7 +472,7 @@ def _select_shared_roots_with_requirement_coverage(
     exec_reserved_ids: list[str] = []
     if section_id == "executive_summary":
         exec_reserved_ids.append("reb_slalom_engineering_practice_leadership")
-        if credential_elevation_ids:
+        if filter_executive_summary_credential_elevation_ids(credential_elevation_ids):
             exec_reserved_ids.append("reb_early_career_credentials_quantitative_pedigree")
 
     lowest_weight_lanes: set[str] = set()
@@ -1035,8 +1039,18 @@ def build_selected_graph_evidence_plan_for_section(
         "target_role_profile": target_role_profile,
     }
     employer_weights = dict(mandate_route.employer_weights)
+    has_non_plumbing_exec_root = section_id == "executive_summary" and any(
+        str(r["bundle"].get("role_episode_bundle_id") or "") not in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS
+        and r["authority"]["authority_pass"]
+        for r in prepared_roots
+    )
     eligible_roots: list[dict[str, Any]] = []
     for root in prepared_roots:
+        if has_non_plumbing_exec_root and str(root["bundle"].get("role_episode_bundle_id") or "") in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS:
+            root["target_alignment_score"] = 0.0
+            root["ranking_score"] = 0.0
+            root["structural_rejection_reason"] = "exec_summary_internal_plumbing_excluded"
+            continue
         if not root["authority"]["authority_pass"]:
             root["target_alignment_score"] = 0.0
             root["ranking_score"] = 0.0
@@ -1687,7 +1701,11 @@ def build_selected_graph_evidence_plan_for_section(
         "role_family_key": canonical_projection_role,
         "canonical_projection_role": canonical_projection_role,
         "mandate_route": mandate_route.as_dict(),
-        "credential_elevation_ids": list(mandate_route.credential_elevation_ids),
+        "credential_elevation_ids": (
+            list(filter_executive_summary_credential_elevation_ids(mandate_route.credential_elevation_ids))
+            if section_id == "executive_summary"
+            else list(mandate_route.credential_elevation_ids)
+        ),
         "slot_budget_profile": dict(mandate_route.slot_budget_profile),
         "unify_bullet_slot_bundle_map_resolved": unify_slot_bundle_map,
         "ibm_bullet_slot_bundle_map_resolved": ibm_slot_bundle_map,

@@ -31,6 +31,11 @@ from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_j
 from apps_rg.runtime.judges.x1d_ide_cli import call_ide_cli_judge, lane_writer_model
 from apps_rg.runtime.providers.external_provider import ExternalProvider
 from apps_rg.runtime.providers.provider_gateway import ProviderProfile
+from apps_rg.runtime.validators.executive_summary_x2 import (
+    EXEC_SUMMARY_MAX_SENTENCES,
+    EXEC_SUMMARY_MAX_WORDS,
+    EXEC_SUMMARY_MIN_SENTENCES,
+)
 
 FIRST_PERSON_RE = re.compile(r"\b(?:I|me|my|mine|we|our|us)\b")
 PARITY_PROBE_TOKEN_BUDGET = 2800
@@ -107,14 +112,14 @@ def evaluate_lane_candidate_x2(
         bad_ids = sorted({fid for fid in cited_ids if allowed_ids and fid not in allowed_ids})
 
         gates["x2_schema_fields_present"] = bool(text and thesis and isinstance(ledger, list) and len(ledger) > 0)
-        gates["x2_sentence_count_6"] = len(sentences) == 6
-        gates["x2_word_band_110_to_150"] = 110 <= words <= 150
-        gates["x2_claim_ledger_6_rows"] = len(ledger) == 6
-        gates["x2_all_cited_facts_allowed"] = len(bad_ids) == 0 and len(cited_ids) >= 6
+        gates["x2_sentence_band_4_5"] = EXEC_SUMMARY_MIN_SENTENCES <= len(sentences) <= EXEC_SUMMARY_MAX_SENTENCES
+        gates["x2_word_band_95_to_145"] = 95 <= words <= EXEC_SUMMARY_MAX_WORDS
+        gates["x2_claim_ledger_matches_sentences"] = len(ledger) == len(sentences)
+        gates["x2_all_cited_facts_allowed"] = len(bad_ids) == 0 and len(cited_ids) >= EXEC_SUMMARY_MIN_SENTENCES
         gates["x2_first_person_zero"] = FIRST_PERSON_RE.search(text) is None
         gates["x2_no_em_dash"] = ("\u2014" not in text) and (" -- " not in text)
         gates["x2_no_target_company_in_prose"] = target_company.lower() not in text.lower()
-        word_band = (110, 150)
+        word_band = (95, EXEC_SUMMARY_MAX_WORDS)
         margin = min(words - word_band[0], word_band[1] - words)
         primary_text = text
 

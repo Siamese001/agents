@@ -5,7 +5,10 @@ import re
 from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.c0.resume_graph_claim_binding import build_pre_x2_resume_graph_claim_binding_gate
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import evaluate_executive_summary_altitude_x2_gates
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    evaluate_executive_summary_altitude_x2_gates,
+    find_unsupported_exec_summary_quantifiers,
+)
 from apps_rg.runtime.validators import executive_summary_x2 as _shape
 MIN_SENTENCES, MAX_SENTENCES, MAX_WORDS = _shape.EXEC_SUMMARY_MIN_SENTENCES, _shape.EXEC_SUMMARY_MAX_SENTENCES, _shape.EXEC_SUMMARY_MAX_WORDS
 MIN_CHARS, MAX_CHARS, MAX_CHARS_PER_SENTENCE = _shape.EXEC_SUMMARY_MIN_CHARS, _shape.EXEC_SUMMARY_MAX_CHARS, _shape.EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE
@@ -47,17 +50,15 @@ _HUMAN_ROLE_NOUN_RE = re.compile(
 _ACTIVE_HUMAN_LEAD_VERBS = frozenset({
     "architected", "automated", "built", "championed", "commercialized", "combines", "compressed", "consolidated",
     "converted", "created", "cut", "decoupled", "delivered", "deployed", "designed", "directed", "drove",
-    "engineered", "established", "expanded", "forged", "founded", "co-founded", "generated", "guided", "headed",
-    "implemented", "launched", "leads", "led", "managed", "mapped", "modernized", "operationalized", "orchestrated",
-    "owned", "owns", "packaged", "paired", "pairs", "partnered", "pioneered", "productized", "re-architected",
+    "engineered", "established", "expanded", "forged", "founded", "co-founded", "generated", "grounds", "guided", "headed",
+    "implemented", "instituted", "launched", "leads", "led", "managed", "mapped", "modernized", "operationalized", "orchestrated",
+    "owned", "owns", "packaged", "paired", "pairs", "partnered", "pioneered", "positioned", "productized", "re-architected",
     "reduced", "replatformed", "scaled", "scales", "shaped", "shipped", "spearheaded", "standardized", "steered",
     "strengthened", "structured", "transformed", "translated", "unified", "unifies",
 })
 _PREP_LEAD_STARTERS = frozenset({"at", "across", "within", "through", "over", "for", "in", "spanning", "combining", "pairing"})
 _PARTICIPLE_TAIL_RE = re.compile(r",\s+[a-z]+ing\b", re.IGNORECASE)
-_DISPLAY_NUMBER_RE = re.compile(r"\$?\d[\d,]*(?:\.\d+)?(?:\s*(?:%|(?:m|b|k|tb|ms|x)\b))?", re.IGNORECASE)
 _WATCHLIST_VENDORS = ("confluent", "kafka", "snowflake", "kubernetes", "spark", "palantir", "servicenow", "workday", "sap", "mulesoft", "pinecone", "weaviate", "langchain")
-_TRIVIAL_SMALL_INTS = frozenset({"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"})
 _WORD_TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 
@@ -155,13 +156,8 @@ def evaluate_executive_summary_v2_x2(
             led_reasons.append(f"row_{i}_invalid_source_fact_ids:{sids}")
     gates.append(_gate("x2_v2_claim_ledger_parity", not led_reasons, {"rows": len(claim_ledger), "sentences": len(sentences)}, "1 row/sentence in allowed_fact_ids", "; ".join(led_reasons)))
 
-    unverified_nums = [
-        raw.strip() for raw in _DISPLAY_NUMBER_RE.findall(text)
-        for norm in (re.sub(r"\s+", "", raw.strip().lower()).rstrip("+,."),)
-        for bare in (norm.lstrip("$"),)
-        if bare and bare not in _TRIVIAL_SMALL_INTS and norm not in verified_numbers and bare not in verified_numbers and bare not in verified_corpus_lower
-    ]
-    gates.append(_gate("x2_v2_zero_unverified_numbers", not unverified_nums, unverified_nums or "all_verified", "0 unverified numbers", f"unverified_numbers:{unverified_nums}" if unverified_nums else None))
+    unverified_nums = find_unsupported_exec_summary_quantifiers(text, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, claim_ledger=claim_ledger, selected_fact_plan=selected_fact_plan)
+    gates.append(_gate("x2_v2_zero_unverified_numbers", not unverified_nums, unverified_nums or "all_verified", "0 unverified numbers/quantifiers", f"unverified_numbers:{unverified_nums}" if unverified_nums else None))
 
     low_text = text.lower()
     vendor_v = [f"unverified_vendor:{v}" for v in _WATCHLIST_VENDORS if re.search(rf"\b{re.escape(v)}\b", low_text) and v not in verified_corpus_lower]

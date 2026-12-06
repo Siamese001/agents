@@ -42,10 +42,11 @@ PINNED_V4_ROBOTIC_DRAFT = (
 POSITIVE_HUMAN_EXEC_SUMMARY = (
     "Enterprise AI and platform engineering executive directing 105 software engineers and data leaders "
     "across regulated financial and utility operations. "
-    "Productized governed multi-agent orchestration, deterministic policy gates, and GraphRAG retrieval into "
-    "reusable enterprise platforms, generating $22M in IP-led revenue and expanding gross margins by 20%. "
+    "Productized governed multi-agent orchestration and risk controls into reusable enterprise platforms, "
+    "generating $22M in IP-led revenue and expanding gross margins by 20%. "
     "Scaled specialized AI platform engineering teams from 8 to 28 with Fellow of the Society of Actuaries "
-    "(FSA) rigor, compressing delivery from six months to three weeks at 99.9% uptime."
+    "(FSA) rigor, compressing delivery from six months to three weeks at 99.9% uptime. "
+    "Positioned to steward governed enterprise AI platforms as a durable commercial growth engine."
 )
 
 VERIFIED_CORPUS = (
@@ -62,6 +63,7 @@ def _valid_ledger() -> list[dict[str, Any]]:
         {"claim_text": "S1", "source_fact_ids": ["reb_slalom_engineering_practice_leadership"]},
         {"claim_text": "S2", "source_fact_ids": ["reb_unify_platform_commercialization_leadership"]},
         {"claim_text": "S3", "source_fact_ids": ["reb_ibm_aws_modernization_architecture"]},
+        {"claim_text": "S4", "source_fact_ids": ["reb_slalom_engineering_practice_leadership"]},
     ]
 
 
@@ -151,7 +153,7 @@ def test_parse_strict_json_preserves_display_prose_byte_for_byte() -> None:
     assert err == ""
     assert parsed is not None
     assert disp == POSITIVE_HUMAN_EXEC_SUMMARY
-    assert len(ledger) == 3
+    assert len(ledger) == 4
 
 
 def test_blind_judge_prompt_is_blind_to_x2_and_enforces_inanimate_datasheet_ban() -> None:
@@ -341,14 +343,31 @@ def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
             row["fact_id"]
             for row in required_allocation_fact_bindings(kwargs.get("selected_fact_plan"), section_id="executive_summary")
         ] or fids
-        s_lines = _split(POSITIVE_HUMAN_EXEC_SUMMARY)
+        uniq_fids = list(dict.fromkeys(alloc_fids))
+        s_lines = _split(
+            "Enterprise AI and platform engineering executive directing 105 software engineers and data leaders "
+            "across regulated enterprise programs. "
+            "Led cloud modernization and executive architecture alignments sustaining 99.9% production uptime "
+            "and repeatable delivery across global financial institutions. "
+            "Instituted enterprise model-risk governance cutting banking regulatory findings by 35% across lines. "
+            "Combines Fellow of the Society of Actuaries (FSA) depth with commercial rigor to advance trusted enterprise AI across core banking mandates."
+        )
+        prod_text = " ".join(s_lines)
         led = [
-            {"claim_text": "Enterprise AI and platform engineering executive directing governed multi-agent architectures across regulated financial operations.", "source_fact_ids": [alloc_fids[0], *alloc_fids[3:]] if len(alloc_fids) > 3 else [alloc_fids[0]]},
-            {"claim_text": "Productized governed multi-agent orchestration, deterministic policy gates, and GraphRAG retrieval into reusable enterprise platforms.", "source_fact_ids": [alloc_fids[min(1, len(alloc_fids) - 1)]]},
-            {"claim_text": "Scaled specialized AI platform engineering teams with Fellow of the Society of Actuaries (FSA) rigor to accelerate trusted delivery.", "source_fact_ids": [alloc_fids[min(2, len(alloc_fids) - 1)]]},
+            {"claim_text": s_lines[0], "source_fact_ids": [f for f in uniq_fids if "slalom" in f][:5] or [uniq_fids[0]]},
+            {"claim_text": s_lines[1], "source_fact_ids": [f for f in uniq_fids if "ibm" in f][:5] or [uniq_fids[min(1, len(uniq_fids) - 1)]]},
+            {"claim_text": s_lines[2], "source_fact_ids": [f for f in uniq_fids if "unify" in f][:5] or [uniq_fids[0]]},
+            {"claim_text": s_lines[3], "source_fact_ids": [f for f in uniq_fids if "early_career" in f][:5] or [uniq_fids[-1]]},
         ]
+        bound_set = {x for row in led for x in row["source_fact_ids"]}
+        for idx_r, rem in enumerate([f for f in uniq_fids if f not in bound_set]):
+            led[idx_r % len(led)]["source_fact_ids"].append(rem)
         assert len(led) == len(s_lines)
-        raw = json.dumps({"resume_display_text": POSITIVE_HUMAN_EXEC_SUMMARY, "claim_ledger": led})
+        raw = json.dumps({
+            "executive_strategy_thesis": "Enterprise AI executive uniting cloud modernization, regulatory governance, and actuarial rigor to turn AI into durable business growth.",
+            "resume_display_text": prod_text,
+            "claim_ledger": led,
+        })
         return GenerationTurnOutput(
             attempt=att,
             messages=[{"role": "user", "content": "product_test"}],
@@ -358,8 +377,12 @@ def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
             temperature=0.45,
             runtime_generation_status="REAL_LLM",
             raw_output=raw,
-            parsed_output={"resume_display_text": POSITIVE_HUMAN_EXEC_SUMMARY, "claim_ledger": led},
-            resume_display_text=POSITIVE_HUMAN_EXEC_SUMMARY,
+            parsed_output={
+                "executive_strategy_thesis": "Enterprise AI executive uniting cloud modernization, regulatory governance, and actuarial rigor to turn AI into durable business growth.",
+                "resume_display_text": prod_text,
+                "claim_ledger": led,
+            },
+            resume_display_text=prod_text,
             claim_ledger=led,
             parse_error="",
             provider_request_data={"provider": "external_claude", "model": "claude-sonnet-5-5-high"},

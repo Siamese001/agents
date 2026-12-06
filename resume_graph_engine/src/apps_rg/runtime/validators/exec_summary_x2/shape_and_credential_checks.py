@@ -71,7 +71,7 @@ def check_exec_summary_paragraph_max_words(
 def check_exec_summary_visual_char_band(
     resume_display_text: str,
 ) -> tuple[bool, str | None]:
-    """Enforce visual page-1 height via character width band (420-680 chars, <=210/sentence)."""
+    """Enforce visual page-1 height via SSOT character width band."""
     from apps_rg.runtime.validators.executive_summary_x2 import (
         EXEC_SUMMARY_MAX_CHARS,
         EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE,
@@ -236,6 +236,14 @@ def _sentence_fsa_rigor_only(low: str) -> bool:
 
 def check_exec_summary_no_credential_dump(resume_display_text: str) -> tuple[bool, str | None]:
     from apps_rg.runtime.sections.competencies_certification_contract import is_credential_competency_term
+
+    low_full = str(resume_display_text or "").lower()
+    aws_hits = [
+        m for m in ("aws certified", "aws solutions architect", "certified solutions architect", "certified machine learning")
+        if m in low_full
+    ]
+    if aws_hits:
+        return False, f"AWS vendor certification label banned in executive summary display prose: {aws_hits}"
 
     sentences = split_sentences(resume_display_text)
     fsa_only_indexes = [i for i, s in enumerate(sentences) if _sentence_fsa_rigor_only(s.lower())]

@@ -25,12 +25,12 @@ BRUSHSTROKE_ROLES = (
     "B4_business_role_fit",
 )
 
-# 3-to-4 sentence visual layout band: index 0..3 maps to brushstroke + arc role (runtime + PA injection).
+# 4-to-5 sentence C-suite visual layout band: index 0..3 maps to brushstroke + arc role (runtime + PA injection).
 SENTENCE_ARC_DEFAULT: tuple[dict[str, str], ...] = (
-    {"brushstroke_id": "B1_executive_identity", "arc_role": "thesis", "guidance": "Sharp executive role-identity hook uniting 100+ person organization leadership or enterprise practice scale, forward-deployed AI & cloud transformation, and regulated enterprise delivery from allowed facts (open with 'Engineering executive...' or 'Enterprise technology executive...'; <= 1 mechanism term; zero AI bridges or generic fluff)."},
-    {"brushstroke_id": "B2_governed_platform_system", "arc_role": "platform_system", "guidance": "Flagship governed AI platform / forward-deployed cloud architecture proof with concrete metrics from allowed facts (max two mechanism terms verbatim; never dump internal codebase package, gate, or MCP server counts)."},
-    {"brushstroke_id": "B3_control_evidence_discipline", "arc_role": "commercial_and_governance_outcomes", "guidance": "Distinct commercial, scale, or regulated governance/lineage outcome with allowed dollar/percent/headcount metrics woven naturally into prose (no AI bridge crutches like 'In parallel,' or 'Building on that')."},
-    {"brushstroke_id": "B4_business_role_fit", "arc_role": "integrated_capstone", "guidance": "Optional crisp forward-looking mandate fit grounded in allowed facts only showing how this rare combination solves the target mandate (omit only if 3 crisp sentences already land cleanly in 420-680 chars; never recap S1-S3)."},
+    {"brushstroke_id": "B1_executive_identity", "arc_role": "thesis", "guidance": "Sharp C-suite role-identity hook uniting 100+ person organization leadership or enterprise practice scale, forward-deployed AI & cloud transformation, and regulated enterprise delivery from allowed facts (zero AI bridges or generic fluff)."},
+    {"brushstroke_id": "B2_governed_platform_system", "arc_role": "platform_system", "guidance": "Flagship governed AI platform / forward-deployed cloud architecture proof with concrete metrics from allowed facts (never cite internal codebase package, gate, or abstention-precision clutter)."},
+    {"brushstroke_id": "B3_control_evidence_discipline", "arc_role": "commercial_and_governance_outcomes", "guidance": "Distinct commercial, scale, or regulated governance outcome with allowed dollar/percent/headcount metrics woven naturally into prose (no AI bridge crutches like 'In parallel,' or 'Building on that')."},
+    {"brushstroke_id": "B4_business_role_fit", "arc_role": "integrated_capstone", "guidance": "Woven FSA quantitative authority + forward-looking C-suite mandate close grounded in allowed facts fitting 4 to 5 sentences (520 to 980 chars; never recap earlier sentences, never dump AWS certs)."},
 )
 
 MECHANISM_TERMS = (
@@ -414,7 +414,7 @@ def format_composition_plan_for_pa(plan: dict[str, Any]) -> str:
         )
     # Spoken boardroom voice directive: forbid synthetic AI transition crutches across all sentences.
     lines.append(
-        "spoken_voice_directive: Write 3 to 4 crisp sentences (420 to 680 characters total, max 210 chars/sentence). "
+        "spoken_voice_directive: Write 4 to 5 crisp sentences (520 to 980 characters total, 95 to 145 words, max 250 chars/sentence). "
         "Open every sentence with a distinct concrete subject or role hook; NEVER use AI bridge crutches "
         '("In parallel,", "Building on that", "From that commercial base", "Against that", "Across enterprise programs,", '
         '"The same platform discipline", "That governed...", "That operating foundation").'

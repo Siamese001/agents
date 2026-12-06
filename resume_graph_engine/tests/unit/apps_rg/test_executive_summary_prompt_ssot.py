@@ -34,8 +34,8 @@ def test_executive_summary_template_rejects_legacy_2_3_default_band():
     raw = TEMPLATE.read_text(encoding="utf-8")
     for pat in _LEGACY_DEFAULT_PATTERNS:
         assert pat.search(raw) is None, f"legacy 2-3 default still present: {pat.pattern}"
-    assert "3 to 4" in raw.lower() or "3-to-4" in raw.lower()
-    assert "420 to 680" in raw.lower() or "420-680" in raw.lower()
+    assert "4 to 5" in raw.lower() or "4-to-5" in raw.lower()
+    assert "520 to 980" in raw.lower() or "520-980" in raw.lower()
 
 
 def test_competency_pa_slots_category_band_matches_x2():
@@ -97,11 +97,11 @@ def test_lane_registry_exec_summary_critical_gates_include_proof_flags():
             True,
         ),
         (
-            "One. Two. Three.",
+            "One. Two. Three. Four. Five.",
             True,
         ),
         (
-            "One. Two. Three. Four. Five.",
+            "One. Two. Three.",
             False,
         ),
         (
