@@ -1,0 +1,15 @@
+{
+  "schema": "urn:core-governance:qrels-grader-lock-receipt:1.0.0",
+  "locked_at_utc": "2026-12-06T01:13:57Z",
+  "corpus_digest": "f0ba50ff6fe28887b9827608ead11092d37cecbe3783b26040f5b9c382ceb50b",
+  "grader_sha256": "66293c191be34a56a4cded5c77c74916679f1f9fcc5e57f28209affc9decb307",
+  "calibration_dataset_relpath": "data/qrels/qrels_partitions.v1.json",
+  "calibration_only_dataset_sha256": "ba3923c5a09e19ec43a3370697b5c007dbb2b85cc280059cbb73185bac6dc8bb",
+  "calibration_query_count": 58,
+  "sealed_holdout_relpath": "data/qrels/sealed_holdout_qrels.v1.json",
+  "sealed_holdout_sha256": "6c133baef8e1329e514b58d2df8ba10a8e551ca55fe75e35fad9b45319290b6d",
+  "sealed_holdout_query_count": 129,
+  "sealed_holdout_answerable_count": 117,
+  "sealed_holdout_unanswerable_count": 12,
+  "lock_digest": "bb6f870e898d23a0bf42a15781681a919e69a6c31da843cf2d94f9dc803297dd"
+}

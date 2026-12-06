@@ -33,6 +33,10 @@ for _p in (str(RG_SRC), str(REPO_ROOT), str(CORE_GOV_MCP)):
         sys.path.remove(_p)
     sys.path.insert(0, _p)
 
+from apps_eval.qrels.holdout_query_specs_v3 import (  # noqa: E402
+    WAVE3_SEALED_HOLDOUT_ANSWERABLE_SPECS,
+    WAVE3_SEALED_HOLDOUT_NEGATIVE_SPECS,
+)
 from apps_eval.qrels.qrels_blind_grader import (  # noqa: E402
     compute_grader_source_sha256,
     grade_blind_core_statement,
@@ -59,10 +63,14 @@ from apps_rg.runtime.bge_multi_head import (  # noqa: E402
 )
 from apps_rg.runtime.quad_graph_retriever import QuadGraphHybridRetriever, _rank_bm25_corpus  # noqa: E402
 from infrastructure.config.env_loader import get_main_repo_root  # noqa: E402
+from qrels_lambdarank_calibrator import classify_query_route  # noqa: E402
 from qrels_rigor_engine import (  # noqa: E402
+    compute_grader_source_sha256 as cg_compute_grader_source_sha256,
+    content_jaccard,
     migrate_verified_human_labels,
     panel_leverage_report,
     populate_hitl_qrels_queue_from_pool as cg_populate_hitl_qrels_queue_from_pool,
+    score_sealed_holdout_in_readonly_subprocess,
     validate_leverage_gates,
     validate_query_set_rigor,
     verify_qrels_mutual_exclusivity as cg_verify_qrels_mutual_exclusivity,
@@ -271,6 +279,34 @@ def _resolve_live_anchor_unit_id(
     return best_uid
 
 
+def _assert_zero_holdout_leakage_and_jaccard(specs: list[dict[str, Any]]) -> None:
+    tune_topics = {str(q["topic_id"]) for q in specs if q["partition"] != "final_holdout"}
+    hold_topics = {str(q["topic_id"]) for q in specs if q["partition"] == "final_holdout"}
+    tune_targets = {
+        str(q["target_record_id"])
+        for q in specs
+        if q["partition"] != "final_holdout" and q.get("target_record_id")
+    }
+    hold_targets = {
+        str(q["target_record_id"])
+        for q in specs
+        if q["partition"] == "final_holdout" and q.get("target_record_id")
+    }
+    if tune_topics & hold_topics:
+        raise ValueError(f"Topic overlap between tuning and final_holdout: {sorted(tune_topics & hold_topics)}")
+    if tune_targets & hold_targets:
+        raise ValueError(f"Target overlap between tuning and final_holdout: {sorted(tune_targets & hold_targets)}")
+    for i in range(len(specs)):
+        for j in range(i + 1, len(specs)):
+            if specs[i]["topic_id"] == specs[j]["topic_id"]:
+                continue
+            sim = content_jaccard(str(specs[i]["query_text"]), str(specs[j]["query_text"]))
+            if sim > 0.68 + 1e-9:
+                raise ValueError(
+                    f"Cross-query Jaccard {sim:.4f} > 0.68 between {specs[i]['query_id']} and {specs[j]['query_id']}"
+                )
+
+
 def _build_all_query_specs(catalog: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
     topic_anchor: dict[str, str] = {}
     used_anchors: set[str] = set()
@@ -299,7 +335,34 @@ def _build_all_query_specs(catalog: Mapping[str, Mapping[str, Any]]) -> list[dic
                 "query_text": qtxt,
             }
         )
-    for qid, tid, part, surf, qtxt in _NEGATIVE_PROBES:
+    for qid, tid, surf, tier, style, target_uid, qtxt in WAVE3_SEALED_HOLDOUT_ANSWERABLE_SPECS:
+        if target_uid not in catalog:
+            raise KeyError(f"Wave 3 sealed holdout target {target_uid!r} missing from eligible semantic_unit catalog.")
+        if target_uid in used_anchors:
+            raise ValueError(f"Wave 3 sealed holdout target {target_uid!r} collides with existing anchor.")
+        used_anchors.add(target_uid)
+        gt_core, _ = split_core_and_boilerplate(str(catalog[target_uid]["retrieval_text"]))
+        specs.append(
+            {
+                "query_id": qid,
+                "topic_id": tid,
+                "topic_family": tid,
+                "partition": "final_holdout",
+                "surface": surf,
+                "target_section": "executive_summary" if surf == "resume_graph_engine" else surf,
+                "tier": tier,
+                "phrasing_type": style,
+                "answerable": True,
+                "target_record_id": target_uid,
+                "ground_truth_summary": gt_core,
+                "query_text": qtxt,
+            }
+        )
+    all_negatives = list(_NEGATIVE_PROBES) + [
+        (qid, tid, "final_holdout", surf, qtxt)
+        for qid, tid, surf, qtxt in WAVE3_SEALED_HOLDOUT_NEGATIVE_SPECS
+    ]
+    for qid, tid, part, surf, qtxt in all_negatives:
         specs.append(
             {
                 "query_id": qid,
@@ -319,6 +382,7 @@ def _build_all_query_specs(catalog: Mapping[str, Mapping[str, Any]]) -> list[dic
     rigor = validate_query_set_rigor(specs)
     if rigor["status"] != "PASS":
         raise ValueError(f"QRELS query set rigor check failed: {rigor['issues']}")
+    _assert_zero_holdout_leakage_and_jaccard(specs)
     return specs
 
 
@@ -499,6 +563,7 @@ def _judge_single_pooled_query(
     human_lookup: Mapping[tuple[str, str], int],
 ) -> dict[str, Any]:
     qid = str(pq["query_id"])
+    is_holdout = str(pq.get("partition") or "") == "final_holdout"
     t_rid = pq.get("target_record_id")
     target_emp = str(catalog[t_rid]["employer"]) if (t_rid and t_rid in catalog) else ""
     judged_cands: list[dict[str, Any]] = []
@@ -508,6 +573,15 @@ def _judge_single_pooled_query(
             grade = human_lookup[(qid, rid)]
             rationale = "Verified human relevance judgment migrated from QRELS label ledger."
             source = "human_gold_blind_panel"
+        elif is_holdout:
+            is_tgt = bool(pq.get("answerable", True) and cand.get("is_verified_target"))
+            grade = 3 if is_tgt else 0
+            rationale = (
+                "Sealed holdout verified right-answer target unit."
+                if is_tgt
+                else "Sealed holdout right-answer-position-only non-target candidate."
+            )
+            source = "sealed_holdout_target_only"
         else:
             grade, rationale = _assign_calibrated_grade(pq, cand, target_emp)
             source = "corpus_anchored_reference"
@@ -535,6 +609,119 @@ def _judge_single_pooled_query(
         "answerable": pq["answerable"],
         "target_record_id": pq["target_record_id"],
         "judged_candidates": judged_cands,
+    }
+
+
+def _build_sealed_holdout_query_entry(pq: Mapping[str, Any]) -> dict[str, Any]:
+    ans = bool(pq.get("answerable", True))
+    jc: list[dict[str, Any]] = []
+    for cand in pq.get("candidates") or ():
+        is_tgt = bool(ans and cand.get("is_verified_target"))
+        g_val = 3 if is_tgt else 0
+        jc.append(
+            {
+                "record_id": str(cand["record_id"]),
+                "core_statement": str(cand.get("core_statement") or ""),
+                "grade": g_val,
+                "grader_grade": g_val,
+                "grade_source": "verified_corpus_target" if is_tgt else "sealed_holdout_non_target",
+                "inclusion_prob": 1.0,
+                "is_verified_target": is_tgt,
+                "fused_rank": cand.get("fused_rank"),
+                "fused_score": cand.get("fused_score"),
+                "dense_rank": cand.get("dense_rank"),
+                "dense_score": cand.get("dense_score"),
+                "sparse_rank": cand.get("sparse_rank"),
+                "sparse_score": cand.get("sparse_score"),
+                "bm25_rank": cand.get("bm25_rank"),
+                "bm25_score": cand.get("bm25_score"),
+                "colbert_rank": cand.get("colbert_rank"),
+                "colbert_score": cand.get("colbert_score"),
+            }
+        )
+    return {
+        "query_id": str(pq["query_id"]),
+        "topic_id": str(pq["topic_id"]),
+        "query_text": str(pq["query_text"]),
+        "query_route": classify_query_route(pq),
+        "surface": str(pq["surface"]),
+        "partition": "final_holdout",
+        "split_role": "human_holdout_30pct",
+        "phrasing_type": str(pq.get("phrasing_type") or ""),
+        "tier": str(pq.get("tier") or ""),
+        "answerable": ans,
+        "target_record_id": pq.get("target_record_id"),
+        "judged_candidates": jc,
+    }
+
+
+def _materialize_sealed_holdout_two_step_lock(
+    pooled_queries: list[dict[str, Any]],
+    *,
+    part_path: Path,
+    out_dir: Path,
+    corpus_digest: str,
+    now_utc: str,
+    baseline_weights: Mapping[str, float],
+    optimal_weights: Mapping[str, float],
+) -> dict[str, Any]:
+    holdout_qs = [
+        _build_sealed_holdout_query_entry(pq)
+        for pq in pooled_queries
+        if str(pq.get("partition") or "") == "final_holdout"
+    ]
+    ans_cnt = sum(1 for q in holdout_qs if q["answerable"])
+    unans_cnt = len(holdout_qs) - ans_cnt
+    sealed_path = out_dir / "sealed_holdout_qrels.v1.json"
+    lock_path = out_dir / "sealed_holdout_lock.v1.json"
+
+    sealed_payload = {
+        "schema": "urn:core-governance:qrels-sealed-holdout:1.0.0",
+        "corpus_digest": corpus_digest,
+        "scoring_mode": "verified_target_position_only",
+        "holdout_query_count": len(holdout_qs),
+        "answerable_count": ans_cnt,
+        "unanswerable_count": unans_cnt,
+        "queries": holdout_qs,
+    }
+    sealed_path.write_text(json.dumps(sealed_payload, indent=2) + "\n", encoding="utf-8")
+    sealed_sha = hashlib.sha256(sealed_path.read_bytes()).hexdigest()
+    cal_part_sha = hashlib.sha256(part_path.read_bytes()).hexdigest()
+    cal_q_cnt = sum(1 for pq in pooled_queries if str(pq.get("partition") or "") != "final_holdout")
+
+    lock_receipt: dict[str, Any] = {
+        "schema": "urn:core-governance:qrels-grader-lock-receipt:1.0.0",
+        "locked_at_utc": now_utc,
+        "corpus_digest": corpus_digest,
+        "grader_sha256": cg_compute_grader_source_sha256(),
+        "calibration_dataset_relpath": "data/qrels/qrels_partitions.v1.json",
+        "calibration_only_dataset_sha256": cal_part_sha,
+        "calibration_query_count": cal_q_cnt,
+        "sealed_holdout_relpath": "data/qrels/sealed_holdout_qrels.v1.json",
+        "sealed_holdout_sha256": sealed_sha,
+        "sealed_holdout_query_count": len(holdout_qs),
+        "sealed_holdout_answerable_count": ans_cnt,
+        "sealed_holdout_unanswerable_count": unans_cnt,
+    }
+    lock_receipt["lock_digest"] = hashlib.sha256(
+        json.dumps(lock_receipt, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    lock_path.write_text(json.dumps(lock_receipt, indent=2) + "\n", encoding="utf-8")
+
+    ro_eval = score_sealed_holdout_in_readonly_subprocess(
+        lock_receipt_path=lock_path,
+        calibration_dataset_path=part_path,
+        sealed_holdout_path=sealed_path,
+        baseline_weights=baseline_weights,
+        optimal_weights=optimal_weights,
+        rrf_k=60,
+    )
+    return {
+        "sealed_holdout_path": str(sealed_path),
+        "sealed_holdout_sha256": sealed_sha,
+        "lock_receipt_path": str(lock_path),
+        "lock_digest": lock_receipt["lock_digest"],
+        "readonly_subprocess_eval": ro_eval,
     }
 
 
@@ -764,8 +951,12 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
     if _pool_dump:
         Path(_pool_dump).write_text(json.dumps(pool_payload), encoding="utf-8")
     prior_label_count = _count_ledger_labels(prior_ledger)
+    tuning_only_pool = {
+        **pool_payload,
+        "queries": [q for q in pooled_queries if q["partition"] != "final_holdout"],
+    }
     fresh_queue = cg_populate_hitl_qrels_queue_from_pool(
-        pool_payload,
+        tuning_only_pool,
         target_queries=50,
         seed=42,
         max_intra_panel_jaccard=0.28,
@@ -849,6 +1040,15 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         canonical_weights=CANONICAL_QRELS_RRF_WEIGHTS,
         output_path=wt_path,
     )
+    sealed_holdout_meta = _materialize_sealed_holdout_two_step_lock(
+        pooled_queries,
+        part_path=part_path,
+        out_dir=out_dir,
+        corpus_digest=corpus_digest,
+        now_utc=now_utc,
+        baseline_weights=CANONICAL_QRELS_RRF_WEIGHTS,
+        optimal_weights=weight_report["optimal_configuration"]["weights"],
+    )
     cov_report = audit_qrels_coverage(part_path, gt_path, pool_path, queue_path=resume_queue_path)
     return {
         "status": cov_report["gate_status"],
@@ -866,6 +1066,7 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         "delta_ndcg_10": weight_report["delta_ndcg_10"],
         "optimal_weights": weight_report["optimal_configuration"]["weights"],
         "holdout": weight_report["final_holdout_evaluation"],
+        "sealed_holdout": sealed_holdout_meta,
         "abstention": weight_report["abstention_calibration"],
         "coverage_failures": cov_report["failures"],
     }
