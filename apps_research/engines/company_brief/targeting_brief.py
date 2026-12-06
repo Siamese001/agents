@@ -94,6 +94,21 @@ class _CompanyBriefTargetingBriefMixin:
             if judge_v3_repair_guidance.strip():
                 prompt = f"{prompt}\n\n{judge_v3_repair_guidance.strip()}\n"
             markdown = self._call_llm_plain_markdown(prompt).strip()
+            if (
+                has_research
+                and not gate_failed
+                and markdown.upper().startswith("BLOCKED: COMPANY_NOT_IDENTIFIABLE")
+            ):
+                disambig_prompt = (
+                    f"{prompt}\n\n"
+                    "HOMONYM DISAMBIGUATION NOTE: Grounded C0 research passed support gates for "
+                    f"{company_name!r}. When multiple homonym organizations share the name "
+                    f"{company_name!r} in VERIFIED RESEARCH NOTES, select the entity matching "
+                    "the JD CONTEXT industry and business model, ignore unrelated homonyms, and "
+                    "synthesize the complete markdown briefing packet unless zero facts in "
+                    "VERIFIED RESEARCH NOTES pertain to that organization.\n"
+                )
+                markdown = self._call_llm_plain_markdown(disambig_prompt).strip()
 
         if not markdown or markdown.upper().startswith("BLOCKED:"):
             raise unavailable_err(
