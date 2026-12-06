@@ -219,6 +219,26 @@ def _enforce_gate_order(
     return None
 
 
+def _enforce_code_origin(action: str) -> int | None:
+    """Refuse a provider run whose imported apps_rg code belongs to another checkout.
+
+    Worktrees share the main checkout's .venv, whose editable finder maps apps_rg to main, so a
+    worktree run silently executes main's code and data unless PYTHONPATH points at the worktree.
+    """
+    from apps_rg.runtime.cli_exit_codes import EXIT_CONFIG_ERROR
+    from apps_rg.runtime.code_origin import ALLOW_FOREIGN_CODE_ROOT_ENV, detect_code_origin_mismatch
+
+    if os.environ.get(ALLOW_FOREIGN_CODE_ROOT_ENV) == "1":
+        return None
+    mismatch = detect_code_origin_mismatch()
+    if mismatch is None:
+        return None
+    print(f"[resume_engine] {action} refused: {mismatch.describe()}", file=sys.stderr, flush=True)
+    print(f"[resume_engine] fix: {mismatch.remediation}", file=sys.stderr, flush=True)
+    print(f"[resume_engine] override (intentional cross-checkout run): {ALLOW_FOREIGN_CODE_ROOT_ENV}=1", file=sys.stderr, flush=True)
+    return EXIT_CONFIG_ERROR
+
+
 def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     """Sole public unified CLI entrypoint for resume_engine."""
     raw_argv = list(sys.argv[1:] if argv is None else argv)
@@ -240,6 +260,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     action = getattr(args, "action", "") or "run"
 
     is_provider_action = action in {"run", "bootstrap", "patch-run", "preflight"}
+    if action in {"run", "patch-run"}:
+        origin_rc = _enforce_code_origin(action)
+        if origin_rc is not None:
+            return origin_rc
+
     gate_rc = _enforce_gate_order(prog, args, requires_preflight=is_provider_action)
     if gate_rc is not None:
         return gate_rc
@@ -260,6 +285,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             _print_json_result(result)
         else:
             _print_result(result)
+        print(f"[resume_engine] run finished in {_elapsed_ms / 1000.0:.1f}s", file=sys.stderr, flush=True)
         from infrastructure.config.env_loader import get_env_str
 
         if ("pytest" not in sys.modules and not os.environ.get("PYTEST_CURRENT_TEST")) or get_env_str("AGENTS_TRACE_IN_PYTEST") == "1":

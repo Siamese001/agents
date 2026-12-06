@@ -10,6 +10,7 @@ from apps_rg.runtime.judges.executive_summary_judge_packet import build_executiv
 from apps_rg.runtime.judges.executive_summary_x1d import run_llm_judges
 from apps_rg.runtime.judges.executive_summary_x1d_dimension_verdicts import executive_summary_human_dimension_floor_passes
 from apps_rg.runtime.judges.v3_section_judge import get_apps_rg_v3_profile
+from apps_rg.runtime.providers.wallclock_http_guard import LaneRegenBudget
 from apps_rg.runtime.section_judge_policy import get_section_judge_policy
 
 from .evidence_firewall import APPS_RG_SRC_ROOT, LANE_KEY
@@ -138,7 +139,7 @@ def run_bounded_v2_generation_and_judge_loop(
     evaluate_judges_fn: Callable[..., tuple[list[dict[str, Any]], dict[str, Any]]] = evaluate_blind_dual_judges,
     diagnostic_focus: str = "", force_new_seed: bool = False, reasoning_effort: str = "",
 ) -> LoopExecutionOutcome:
-    prior_draft, rejection_feedback = "", ""
+    prior_draft, rejection_feedback, budget = "", "", LaneRegenBudget()  # deadline-aware regen (no doomed turns)
     attempt_history: list[dict[str, Any]] = []
     last_turn: GenerationTurnOutput | None = None
     last_x2: list[dict[str, Any]] = []
@@ -151,8 +152,8 @@ def run_bounded_v2_generation_and_judge_loop(
     accepts_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in fn_params.values())
     extra_turn_kw = {k: v for k, v in (("diagnostic_focus", diagnostic_focus), ("force_new_seed", force_new_seed), ("reasoning_effort", reasoning_effort), ("credential_elevation_ids", cred_ids), ("selected_fact_plan", selected_fact_plan)) if accepts_kw or k in fn_params}
     for attempt in range(1, MAX_V2_ATTEMPTS + 1):
-        turn = generate_turn_fn(
-            attempt=attempt, provider_name=provider_name, temperature=temperature, input_payload_hash=input_payload_hash,
+        turn = budget.turn(
+            generate_turn_fn, attempt=attempt, provider_name=provider_name, temperature=temperature, input_payload_hash=input_payload_hash,
             run_id=run_id, artifact_dir=artifact_dir, target_company=target_company, target_title=target_title,
             jd_text=jd_text, briefing_text=briefing_text, allowed_fact_ids=allowed_fact_ids,
             allowed_fact_ids_ordered=allowed_fact_ids_ordered, compact_verified_facts=compact_verified_facts,
@@ -167,7 +168,7 @@ def run_bounded_v2_generation_and_judge_loop(
         pre_x2 = evaluate_executive_summary_v2_x2(resume_display_text=turn.resume_display_text, claim_ledger=turn.claim_ledger, parsed_output=turn.parsed_output, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, credential_elevation_ids=cred_ids, x1d_judges=None, selected_fact_plan=selected_fact_plan)
         if failed_x2 := [g for g in pre_x2 if not g["pass"]]:
             attempt_history.append({"attempt": attempt, "stage": "x2_failed_fast", "failed_gates": [g["gate_id"] for g in failed_x2]})
-            if attempt < MAX_V2_ATTEMPTS and str(provider_name).strip().lower() != "mock":
+            if attempt < MAX_V2_ATTEMPTS and str(provider_name).strip().lower() != "mock" and budget.allows():
                 prior_draft, rejection_feedback = turn.resume_display_text or turn.raw_output, format_x2_failure_feedback(failed_x2)
                 continue
             if best_rank is None:
@@ -175,8 +176,8 @@ def run_bounded_v2_generation_and_judge_loop(
                 winning_attempt = attempt
                 last_x2 = evaluate_executive_summary_v2_x2(resume_display_text=turn.resume_display_text, claim_ledger=turn.claim_ledger, parsed_output=turn.parsed_output, allowed_fact_ids=allowed_fact_ids, verified_numbers=verified_numbers, verified_corpus_lower=verified_corpus_lower, target_company=target_company, jd_text=jd_text, target_role=target_title, briefing_text=briefing_text, credential_elevation_ids=cred_ids, x1d_judges=last_x1d, selected_fact_plan=selected_fact_plan)
             break
-        x1d_rows, packet = evaluate_judges_fn(
-            artifact_dir=artifact_dir, attempt=attempt, turn=turn, selected_fact_plan=selected_fact_plan,
+        x1d_rows, packet = budget.judge(
+            evaluate_judges_fn, artifact_dir=artifact_dir, attempt=attempt, turn=turn, selected_fact_plan=selected_fact_plan,
             allowed_fact_ids=allowed_fact_ids, proof_pool_metadata=proof_pool_metadata, target_title=target_title,
             target_company=target_company, jd_text=jd_text, briefing_text=briefing_text, judge_mode=judge_mode,
         )
@@ -188,10 +189,11 @@ def run_bounded_v2_generation_and_judge_loop(
             best_rank = cur_rank
             last_turn, last_x2, last_x1d, last_packet, winning_attempt = turn, cur_x2, x1d_rows, packet, attempt
         attempt_history.append({"attempt": attempt, "stage": "x1d_evaluated", "both_judges_pass": both_pass, "scores": [r.get("score") for r in x1d_rows], "decisive_failures": [bool(r.get("decisive_failure")) for r in x1d_rows]})
-        if both_pass or any(bool(r.get("provider_blocked")) for r in x1d_rows) or str(provider_name).strip().lower() == "mock":
+        if both_pass or any(bool(r.get("provider_blocked")) for r in x1d_rows) or str(provider_name).strip().lower() == "mock" or (attempt < MAX_V2_ATTEMPTS and not budget.allows()):
             break
         if attempt < MAX_V2_ATTEMPTS:
             prior_draft, rejection_feedback = turn.resume_display_text, format_blind_judge_feedback(x1d_rows)
+    budget.annotate(attempt_history)
     assert last_turn is not None
     if last_packet is not None and winning_attempt != len(attempt_history):
         write_executive_summary_judge_packet(artifact_dir / "judge_packet.json", last_packet)

@@ -49,7 +49,18 @@ _CORRELATED_CLI_RUN_ENV = "APPS_RG_CORRELATED_CLI_RUN"
 
 DEFAULT_PATCH_LANE_TIMEOUT_SECONDS = 900.0  # ssot: exempt(HARDCODED_TIMEOUT)
 DEFAULT_PATCH_RUN_TIMEOUT_SECONDS = 1800.0  # ssot: exempt(HARDCODED_TIMEOUT)
-IDE_CLI_DEFAULT_PATCH_MAX_PARALLEL = 2
+IDE_CLI_DEFAULT_PATCH_MAX_PARALLEL = 4
+DEFAULT_PATCH_RUN_MAX_ROUNDS = 3
+
+
+def resolve_ide_cli_patch_max_parallel() -> int:
+    """Live ide_cli patch worker cap from SSOT ``section_dispatch.ide_cli_patch_max_parallel``."""
+    from apps_rg.runtime.section_model_limits import runtime_limit_int
+
+    try:
+        return max(1, int(runtime_limit_int("section_dispatch.ide_cli_patch_max_parallel")))
+    except Exception:  # guardian: allow-broad-exception -- emergency fallback if SSOT unavailable in thin unit test
+        return IDE_CLI_DEFAULT_PATCH_MAX_PARALLEL
 
 
 def resolve_effective_patch_max_parallel(
@@ -58,7 +69,7 @@ def resolve_effective_patch_max_parallel(
     selected_count: int = 1,
     lane_provider: str = "",
 ) -> int:
-    """Resolve effective patch_run parallel worker cap, throttling live ide_cli runs to 2 unless pinned."""
+    """Resolve effective patch_run parallel worker cap, throttling live ide_cli runs to the SSOT cap unless pinned."""
     explicit_env = str(get_runtime_env_str("APPS_RG_PATCH_MAX_PARALLEL", "") or "").strip()
     if explicit_env.isdigit() and int(explicit_env) > 0:
         return max(1, min(int(explicit_env), max(1, int(selected_count))))
@@ -69,7 +80,7 @@ def resolve_effective_patch_max_parallel(
     from apps_rg.runtime.providers.ide_cli_generation import uses_ide_cli_generation
 
     if uses_ide_cli_judges() or uses_ide_cli_generation():
-        return min(cap, IDE_CLI_DEFAULT_PATCH_MAX_PARALLEL)
+        return min(cap, resolve_ide_cli_patch_max_parallel())
     return cap
 
 
@@ -86,10 +97,14 @@ def _ssot_patch_timeout_seconds(ssot_path: str, fallback: float) -> float:
         return fallback
 
 
-def resolve_patch_lane_timeout_s(override: float | None = None) -> float:
+def resolve_patch_lane_timeout_s(override: float | None = None, *, lane: str | None = None) -> float:
+    """Resolve patch lane timeout: override > env > per-lane SSOT > patch_lane_timeout_seconds."""
     if override is not None and override > 0:
         return float(override)
-    base = _ssot_patch_timeout_seconds(
+    from apps_rg.runtime.providers.wallclock_http_guard import section_lane_timeout_override_s
+
+    per_lane = section_lane_timeout_override_s("section_dispatch.patch_lane_timeout_seconds_by_section", lane)
+    base = per_lane if per_lane is not None else _ssot_patch_timeout_seconds(
         "section_dispatch.patch_lane_timeout_seconds",
         DEFAULT_PATCH_LANE_TIMEOUT_SECONDS,
     )
@@ -317,6 +332,60 @@ class PatchRunInputError(Exception):
     """Input/argument error — maps to process exit 2 (same family as CLI config errors)."""
 
     exit_code = 2
+
+
+class PatchRunRoundBudgetExceeded(PatchRunInputError):
+    """The run dir already consumed its patch_run round budget (section_dispatch.patch_run_max_rounds)."""
+
+
+def resolve_patch_run_max_rounds(override: int | None = None) -> int:
+    """Max patch_run rounds per run dir: explicit override > SSOT ``patch_run_max_rounds``; 0 = unlimited."""
+    if override is not None and int(override) >= 0:
+        return int(override)
+    from apps_rg.runtime.section_model_limits import runtime_limit_int
+
+    try:
+        return max(0, int(runtime_limit_int("section_dispatch.patch_run_max_rounds")))
+    except Exception:  # guardian: allow-broad-exception -- emergency fallback if SSOT unavailable in thin unit test
+        return DEFAULT_PATCH_RUN_MAX_ROUNDS
+
+
+def _read_prior_patch_receipt(run_dir: Path) -> dict[str, Any] | None:
+    path = Path(run_dir) / PATCH_RUN_RECEIPT_ARTIFACT
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def patch_round_refusal_reason(prior_receipt: Mapping[str, Any] | None, max_rounds: int) -> str | None:
+    """Decide whether the next patch_run round on this run dir must be refused.
+
+    ``prior_receipt`` is the run dir's last ``patch_run_receipt.json`` (None before the first
+    round; X3 auto-recovery writes round 1). Return a human-readable refusal reason, or None to
+    allow the round. The caller records ``patch_round_index`` = prior index + 1 on every round.
+    """
+    # Strict count: progress-based extensions would let a lane whose judges split (0.6 vs 1.0)
+    # loop indefinitely, which is the failure mode this budget exists to stop.
+    if max_rounds <= 0 or not prior_receipt:
+        return None
+    next_round = next_patch_round_index(prior_receipt)
+    if next_round > max_rounds:
+        return f"patch round {next_round} exceeds patch_run_max_rounds={max_rounds}."
+    return None
+
+
+def next_patch_round_index(prior_receipt: Mapping[str, Any] | None) -> int:
+    """Round number for the next patch_run (legacy receipts without an index count as round 1)."""
+    if not prior_receipt:
+        return 1
+    try:
+        return max(1, int(prior_receipt.get("patch_round_index") or 1)) + 1
+    except (TypeError, ValueError):
+        return 2
 
 
 def _run_patch_runtime_preflight(
@@ -1246,6 +1315,9 @@ def _dispatch_patch_lanes(
         lane_timeout=resolve_patch_lane_timeout_s(lane_timeout_s),
         run_timeout=resolve_patch_run_timeout_s(run_timeout_s),
         clock_start=start_time if start_time is not None else time.monotonic(),
+        lane_timeout_by_lane={
+            lane: resolve_patch_lane_timeout_s(lane_timeout_s, lane=lane) for lane in plan.target_lanes
+        },
     )
 
 
@@ -1623,6 +1695,7 @@ def execute_patch_run(
     run_timeout_s: float | None = None,
     recovery_directives: Mapping[str, Any] | None = None,
     close_product_run: bool = True,
+    max_rounds: int | None = None,
 ) -> dict[str, Any]:
     """Run the patch plan: dispatch target lanes, re-aggregate, write receipt.
 
@@ -1653,6 +1726,16 @@ def execute_patch_run(
             f"patch-run execution requires the run dir's repo root ({plan.repo}) to be the "
             f"active checkout ({repo_here}); run patch-run from that checkout "
             "(dry-run works from anywhere)."
+        )
+
+    prior_receipt = _read_prior_patch_receipt(plan.run_dir)
+    patch_round_index = next_patch_round_index(prior_receipt)
+    refusal = patch_round_refusal_reason(prior_receipt, resolve_patch_run_max_rounds(max_rounds))
+    if refusal:
+        raise PatchRunRoundBudgetExceeded(
+            f"{refusal} Deliver the resume with the blocked lanes flagged FAIL "
+            f"(forensics: {plan.run_dir / 'section_failure_forensics'}) and report proposed fixes; "
+            "re-run with --max-rounds N (0 = unlimited) only when explicitly authorized."
         )
 
     lane_timeout = resolve_patch_lane_timeout_s(lane_timeout_s)
@@ -1739,7 +1822,7 @@ def execute_patch_run(
                 plan,
                 lane_provider=lane_provider,
                 dispatch_fn=dispatch_fn,
-                lane_timeout_s=lane_timeout,
+                lane_timeout_s=lane_timeout_s,
                 run_timeout_s=run_timeout,
                 start_time=run_start_time,
             )
@@ -1768,6 +1851,7 @@ def execute_patch_run(
         "run_token": run_token,
         "patched_lanes": list(plan.target_lanes),
         "force_lanes": list(plan.force_lanes),
+        "patch_round_index": patch_round_index,
         "timeouts": {
             "lane_timeout_seconds": lane_timeout,
             "run_timeout_seconds": run_timeout,
@@ -1887,12 +1971,14 @@ def run_patch_from_cli(args: Any) -> int:
 
     lane_timeout = getattr(args, "lane_timeout", None)
     run_timeout = getattr(args, "timeout", None)
+    max_rounds = getattr(args, "max_rounds", None)
     try:
         result = execute_patch_run(
             plan,
             dry_run=bool(getattr(args, "dry_run", False)),
             lane_timeout_s=float(lane_timeout) if lane_timeout is not None else None,
             run_timeout_s=float(run_timeout) if run_timeout is not None else None,
+            max_rounds=int(max_rounds) if max_rounds is not None else None,
         )
     except PatchRunInputError as exc:
         print(f"ERROR: {exc}", flush=True)
@@ -1911,7 +1997,14 @@ def main(argv: list[str] | None = None) -> int:
         "--lane-timeout",
         type=float,
         default=None,
-        help="Per-lane dispatch timeout in seconds (default: 360).",
+        help="Per-lane dispatch timeout in seconds (default: SSOT patch_lane_timeout_seconds[_by_section]).",
+    )
+    parser.add_argument(
+        "--max-rounds",
+        type=int,
+        default=None,
+        help="Max patch rounds per run dir, X3 auto-recovery included (default: SSOT "
+        "section_dispatch.patch_run_max_rounds; 0 = unlimited).",
     )
     parser.add_argument(
         "--timeout",
@@ -1932,11 +2025,15 @@ __all__ = [
     "PATCH_RUN_RECEIPT_ARTIFACT",
     "PatchPlan",
     "PatchRunInputError",
+    "PatchRunRoundBudgetExceeded",
     "PatchTargeting",
     "aggregate_patched_run",
     "build_patch_plan",
     "classify_all_lane_states",
     "classify_lane_state",
+    "next_patch_round_index",
+    "patch_round_refusal_reason",
+    "resolve_patch_run_max_rounds",
     "derive_patch_targeting",
     "execute_patch_run",
     "latest_lane_run_dir_any",

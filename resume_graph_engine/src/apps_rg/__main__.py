@@ -448,6 +448,20 @@ def _print_json_result(result: dict[str, Any]) -> None:
     print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True), flush=True)
 
 
+def _stage_duration_seconds(stage: dict[str, Any]) -> float | None:
+    """Wall-clock seconds between a stage record's started/finished UTC timestamps, if both exist."""
+    from datetime import datetime
+
+    started, finished = stage.get("started_at_utc"), stage.get("finished_at_utc")
+    if not (isinstance(started, str) and isinstance(finished, str)):
+        return None
+    try:
+        delta = datetime.fromisoformat(finished) - datetime.fromisoformat(started)
+    except ValueError:
+        return None
+    return max(0.0, delta.total_seconds())
+
+
 def _print_result(result: dict[str, Any]) -> None:
     print(
         "APPS_RG "
@@ -472,6 +486,9 @@ def _print_result(result: dict[str, Any]) -> None:
         if not isinstance(stage, dict):
             continue
         line = f"{stage.get('stage', '?')} {stage.get('status', '?')}"
+        duration_s = _stage_duration_seconds(stage)
+        if duration_s is not None:
+            line += f" {duration_s:.1f}s"
         if stage.get("error"):
             line += f" {stage['error']}"
         print(line, flush=True)

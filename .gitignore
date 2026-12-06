@@ -262,3 +262,6 @@ resume_graph_engine/artifacts/apps_rg/bare_runs/**/*.docx
 
 # Permanent atomic concurrency mutex sentinels (never commit, never unlink)
 *.mutex
+
+# Per-worktree PYTHONPATH pin written by tools/pr_governance.py start/bootstrap
+/.worktree_env

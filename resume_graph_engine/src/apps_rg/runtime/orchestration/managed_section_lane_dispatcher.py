@@ -25,6 +25,7 @@ from apps_rg.runtime.product_output_policy import PHASE1_PRIOR_LANE_FAILED_BLOCK
 from apps_rg.runtime.providers.wallclock_http_guard import (
     AntigravityCancelledError,
     DaemonWorkerPool,
+    bind_lane_deadline,
     cancel_antigravity_response_async,
     mark_artifact_dir_cancelled,
     resolve_section_lane_timeout_s,
@@ -114,13 +115,44 @@ _DEPENDENCY_FAILED_BLOCKER = "UPSTREAM_DEPENDENCY_FAILED"
 IDE_CLI_DEFAULT_PHASE1_MAX_PARALLEL = 3
 
 
+def _section_dispatch_ssot() -> dict[str, Any]:
+    from apps_rg.runtime.section_model_limits import runtime_limit_mapping
+
+    try:
+        return runtime_limit_mapping("section_dispatch")
+    except Exception:  # guardian: allow-broad-exception -- emergency fallback if SSOT unavailable in thin unit test
+        return {}
+
+
+def resolve_ide_cli_phase1_max_parallel() -> int:
+    """Live ide_cli Phase-1 worker cap from SSOT ``section_dispatch.ide_cli_phase1_max_parallel``."""
+    try:
+        return max(1, int(_section_dispatch_ssot().get("ide_cli_phase1_max_parallel") or IDE_CLI_DEFAULT_PHASE1_MAX_PARALLEL))
+    except (TypeError, ValueError):
+        return IDE_CLI_DEFAULT_PHASE1_MAX_PARALLEL
+
+
+def phase1_dispatch_order(lanes: tuple[str, ...]) -> tuple[str, ...]:
+    """Order Phase-1 lanes by SSOT ``section_dispatch.phase1_dispatch_priority`` (stable for the rest).
+
+    The slowest lanes (executive_summary carbon-high regen loop) must start first; dispatching
+    them last behind the worker cap made the whole Phase-1 barrier wait on their full duration.
+    Dependencies still gate submission, so a prioritized lane never jumps its upstream lanes.
+    """
+    raw = _section_dispatch_ssot().get("phase1_dispatch_priority") or ()
+    priority = [str(item).strip() for item in raw if str(item).strip()] if isinstance(raw, (list, tuple)) else []
+    rank = {lane: i for i, lane in enumerate(priority)}
+    unique = tuple(dict.fromkeys(lanes))
+    return tuple(sorted(unique, key=lambda lane: (rank.get(lane, len(rank)), unique.index(lane))))
+
+
 def resolve_effective_phase1_max_parallel(
     requested_max_parallel: int,
     *,
     ctx: LaneExecutionContext | None = None,
     selected_count: int = 1,
 ) -> int:
-    """Resolve effective Phase-1 parallel worker cap, throttling live ide_cli runs to 3 unless pinned."""
+    """Resolve effective Phase-1 parallel worker cap, throttling live ide_cli runs to the SSOT cap unless pinned."""
     cap = max(1, min(int(requested_max_parallel), max(1, int(selected_count))))
     explicit_env = str(get_runtime_env_str("APPS_RG_PHASE1_MAX_PARALLEL", "") or "").strip()
     if explicit_env.isdigit():
@@ -134,7 +166,7 @@ def resolve_effective_phase1_max_parallel(
     from apps_rg.runtime.providers.ide_cli_generation import uses_ide_cli_generation
 
     if uses_ide_cli_generation():
-        return min(cap, IDE_CLI_DEFAULT_PHASE1_MAX_PARALLEL)
+        return min(cap, resolve_ide_cli_phase1_max_parallel())
     return cap
 
 
@@ -267,7 +299,7 @@ def dispatch_phase1_lanes_managed(
 ) -> dict[str, LaneDispatchOutcome]:
     """Dispatch Phase-1 lanes with bounded ready queue and hard wall-clock deadlines."""
     outcomes: dict[str, LaneDispatchOutcome] = {}
-    effective_lane_timeout = resolve_section_lane_timeout_s(lane_timeout_s)
+    lane_timeouts = {lane: resolve_section_lane_timeout_s(lane_timeout_s, lane=lane) for lane in lanes_in_order}
     effective_run_timeout = resolve_section_run_timeout_s(run_timeout_s)
     run_deadline = time.monotonic() + effective_run_timeout
 
@@ -317,8 +349,8 @@ def dispatch_phase1_lanes_managed(
                     continue
                 if hasattr(reporter, "set_status"):
                     reporter.set_status(f"running {lane}")
-                cancel_ev = threading.Event()
-                budget = min(effective_lane_timeout, rem_run)
+                budget = min(lane_timeouts[lane], rem_run)
+                cancel_ev = bind_lane_deadline(threading.Event(), time.monotonic() + budget)
                 fut = pool.submit(
                     run_lane_in_context,
                     ctx,
@@ -337,7 +369,7 @@ def dispatch_phase1_lanes_managed(
         reporter.done()
         return outcomes
 
-    selected = tuple(dict.fromkeys(lanes_in_order))
+    selected = phase1_dispatch_order(lanes_in_order)
     dependencies = section_dag_dependencies(lanes=selected)
     pending = set(selected)
     running: dict[Future[Any], tuple[str, float, threading.Event]] = {}
@@ -396,8 +428,8 @@ def dispatch_phase1_lanes_managed(
                     made_progress = True
                     continue
                 pending.remove(lane)
-                cancel_ev = threading.Event()
-                lane_deadline = min(run_deadline, time.monotonic() + effective_lane_timeout)
+                lane_deadline = min(run_deadline, time.monotonic() + lane_timeouts[lane])
+                cancel_ev = bind_lane_deadline(threading.Event(), lane_deadline)
                 fut = pool.submit(
                     run_lane_in_context,
                     ctx,
@@ -434,7 +466,7 @@ def dispatch_phase1_lanes_managed(
                     cancel_ev.set()
                     _quarantine_timed_out_lane(ctx, lane)
                     kind = "RUN_TIMEOUT" if now_after >= run_deadline and lane_dl >= run_deadline else "LANE_TIMEOUT"
-                    _record(lane, _lane_timeout_outcome(lane, effective_lane_timeout, kind=kind))
+                    _record(lane, _lane_timeout_outcome(lane, lane_timeouts[lane], kind=kind))
                 continue
 
             if pending and not made_progress:

@@ -77,6 +77,7 @@ from .sync import (
 from .worktree import (
     cmd_dehydrate,
     cmd_finish,
+    cmd_bootstrap,
     cmd_start,
     cmd_worktree_list,
     list_active_worktrees,
@@ -114,6 +115,7 @@ __all__ = [
     "cmd_rebase",
     "cmd_review",
     "cmd_shard_ready",
+    "cmd_bootstrap",
     "cmd_start",
     "cmd_submit",
     "cmd_sync",
