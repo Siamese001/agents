@@ -10,7 +10,7 @@ human labels via `core-governance` `qrels_rigor_engine`, and runs holdout-isolat
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -67,7 +67,7 @@ from qrels_lambdarank_calibrator import classify_query_route  # noqa: E402
 from qrels_rigor_engine import (  # noqa: E402
     compute_grader_source_sha256 as cg_compute_grader_source_sha256,
     content_jaccard,
-    migrate_verified_human_labels,
+    migrate_verified_human_labels as cg_migrate_verified_human_labels,
     panel_leverage_report,
     populate_hitl_qrels_queue_from_pool as cg_populate_hitl_qrels_queue_from_pool,
     score_sealed_holdout_in_readonly_subprocess,
@@ -75,7 +75,10 @@ from qrels_rigor_engine import (  # noqa: E402
     validate_query_set_rigor,
     verify_qrels_mutual_exclusivity as cg_verify_qrels_mutual_exclusivity,
 )
-from tools.audit_qrels_coverage import audit_qrels_coverage  # noqa: E402
+from tools.audit_qrels_coverage import (  # noqa: E402
+    assert_single_surface_queue,
+    audit_qrels_coverage,
+)
 
 # Tier 4: Realistic near-domain unanswerable probes (5 in dev+calibration for 50-query HITL queue,
 # plus 2 in untouched final_holdout; zero numeric giveaways, zero grounded corpus evidence).
@@ -87,6 +90,11 @@ _NEGATIVE_PROBES: tuple[tuple[str, str, str, str, str], ...] = (
     ("q_neg_07", "topic_neg_07_snowflake_gaming_ads", "calibration", "outreach_engine", "Which real-time ad-bidding Snowflake lakehouse did the candidate build for a mobile gaming publisher?"),
     ("q_neg_04", "topic_neg_04_sap_s4hana_auto", "final_holdout", "outreach_engine", "What SAP S/4HANA ERP finance cutover did the candidate lead for European automotive manufacturing?"),
     ("q_neg_05", "topic_neg_05_tsmc_euv_ml", "final_holdout", "resume_graph_engine", "What semiconductor EUV lithography yield-optimization ML pipeline did the candidate deploy at TSMC?"),
+    # --- Wave 3B Judge-v3-verified resume_graph_engine tuning unanswerable probes ---
+    ("q_neg_rg_01", "topic_neg_rg_01_lockheed_aegis_ada_radar", "dev", "resume_graph_engine", "What Ada real-time shipboard Aegis phased-array radar fire-control software did the candidate certify at Lockheed Martin?"),
+    ("q_neg_rg_02", "topic_neg_rg_02_cerner_millennium_hl7_icu", "dev", "resume_graph_engine", "How did the candidate deploy Cerner Millennium HL7 bedside ICU ventilator telemetry integration for a pediatric hospital system?"),
+    ("q_neg_rg_04", "topic_neg_rg_04_asml_cleanroom_wafer_stepper", "calibration", "resume_graph_engine", "How did the candidate calibrate sub-nanometer cleanroom wafer-stage interferometry servo loops on photolithography steppers at ASML?"),
+    ("q_neg_rg_05", "topic_neg_rg_05_amadeus_gds_edifact_ticketing", "calibration", "resume_graph_engine", "Which EDIFACT airline passenger interline e-ticketing reservation cutover did the candidate lead on Amadeus GDS?"),
 )
 
 # 60 unique answerable topics (45 in dev+calibration + 15 in untouched final_holdout; 70 answerable queries
@@ -173,6 +181,43 @@ _CORPUS_FIRST_SPECS: tuple[tuple[str, str, str, str, str, str, str, str], ...] =
     ("q_t3_18", "topic_t3_18_unify_bank_ai_gov_trap", "final_holdout", "outreach_engine", "tier3_adversarial_hard_negative", "multi_hop", "engagement_episode:a957a7264b101a8d", "How did Unify establish regulated financial-services AI governance, model-risk controls, and automated compliance checks?"),
     ("q_t3_19", "topic_t3_19_insurtech_gw_decouple_trap", "final_holdout", "apps_research", "tier3_adversarial_hard_negative", "multi_hop", "metric_outcome_story:3b2c5aaff019539b", "How were PolicyCenter, ClaimCenter, and BillingCenter workflows decoupled during InsurTech carrier modernization?"),
     ("q_t3_20", "topic_t3_20_unify_ready_gates_trap", "final_holdout", "apps_research", "tier3_adversarial_hard_negative", "shorthand", "metric_outcome_story:84e68004516c980f", "Unify production-readiness quality gates across the AI solution lifecycle"),
+
+    # --- Wave 3B Judge-v3-verified resume_graph_engine tuning answerable topics (35 unique topics) ---
+    ("q_rg_t01", "topic_rg_t01_epoch_actuarial_fin_eng", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "multi_hop", "career_epoch_summary:c4dffc3d95aef8a8", "How does the Actuarial and Financial Engineering career phase organize Actuarial Foundation, Capital Modeling, Derivatives, and Greeks chronology?"),
+    ("q_rg_t02", "topic_rg_t02_epoch_cloud_data_platform", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "multi_hop", "career_epoch_summary:e7f53a74b6b3742b", "Which Cloud Data AWS, Insurer IT Strategy, and Interoperability capability domains are grouped under the Cloud and Data Platform Engineering career phase?"),
+    ("q_rg_t03", "topic_rg_t03_insurtech_kms_pii_tokenization", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "metric_outcome_story:eb5bc91f38d72976", "InsurTech Cloud Solutions field-level KMS encryption and PII tokenization controls protecting policyholder records"),
+    ("q_rg_t04", "topic_rg_t04_insurtech_kinesis_s3_feeds", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "metric_outcome_story:7b4a4e66fad78704", "InsurTech real-time Kinesis and S3 ingestion feeds streaming policy claim MVR and catastrophe-risk signals"),
+    ("q_rg_t05", "topic_rg_t05_slalom_acoustic_airgap_no_egress", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:51a38b0f1e532fb6", "What Slalom outcome demonstrates local privacy-isolated acoustic capture eliminating cloud audio egress for regulated executive advisory?"),
+    ("q_rg_t06", "topic_rg_t06_slalom_cross_provider_judge_panels", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:d9e269e4b8ee25c0", "How did Slalom use independent cross-provider LLM judge panels with closed-loop rubric calibration to eliminate ungrounded claims before executive release?"),
+    ("q_rg_t07", "topic_rg_t07_slalom_gate_mesh_conformance", "dev", "resume_graph_engine", "tier3_adversarial_hard_negative", "engineering", "metric_outcome_story:45628bf40944827c", "Which Slalom outcome proves deterministic gate mesh conformance across safety-critical agentic workflows and fail-closed release-readiness gates?"),
+    ("q_rg_t08", "topic_rg_t08_slalom_volume_price_nav_charters", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "metric_outcome_story:817dc263a19d2e87", "Slalom reusable multi-workflow agentic charter patterns with Volume-x-Price labor efficiency and NAV break-even business cases"),
+    ("q_rg_t09", "topic_rg_t09_unify_blast_radius_visibility", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "metric_outcome_story:1235d33ac5a5cb65", "Unify Consulting dependency-graph blast-radius visibility for legacy modernization planning"),
+    ("q_rg_t10", "topic_rg_t10_unify_l0_route_policy_dispatch", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "metric_outcome_story:471bdca0211faaeb", "Unify Consulting L0 route-policy dispatch surface for deterministic agent workflow selection"),
+    ("q_rg_t11", "topic_rg_t11_unify_team_expansion_productization", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:24109e79009245f8", "How did the candidate scale the platform ML engineering organization at Unify Consulting while commercializing reusable AI platform capability?"),
+    ("q_rg_t12", "topic_rg_t12_unify_consumption_renewal_signals", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:d0d5e851073237e2", "What consumption and renewal signal instrumentation supported enterprise AI platform adoption at Unify Consulting?"),
+    ("q_rg_t13", "topic_rg_t13_ibm_explainable_compliance_false_pos", "dev", "resume_graph_engine", "tier3_adversarial_hard_negative", "engineering", "metric_outcome_story:30b9705ba79d5bb0", "How did packaging explainable AI and ML anomaly risk models for compliance officers reduce false positives at IBM?"),
+    ("q_rg_t14", "topic_rg_t14_ibm_budget_dashboards_cost_opt", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "skill_evidence_cluster:b3cbb1639fec8bf5", "How did transparent budget dashboards and microservices reallocate underused resources for senior finance teams at IBM?"),
+    ("q_rg_t15", "topic_rg_t15_ey_challenger_model_variants", "dev", "resume_graph_engine", "tier3_adversarial_hard_negative", "engineering", "metric_outcome_story:0c24ff4cc6ad4aaf", "What EY outcome shows challenger and model variants validated across regulatory, capital, and remediation workflows?"),
+    ("q_rg_t16", "topic_rg_t16_ey_doc_standards_data_catalogs", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "skill_evidence_cluster:fb7f565253aa4085", "Ernst & Young documentation standards and centralized data catalogs expediting enterprise audits"),
+    ("q_rg_t17", "topic_rg_t17_early_rho_interest_rate_hedging", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "skill_evidence_cluster:0f929092c529af18", "Early career rho hedging and interest-rate sensitivity analysis actuarial derivatives foundation"),
+    ("q_rg_t18", "topic_rg_t18_unify_meddpicc_deal_qualification", "dev", "resume_graph_engine", "tier2_cross_domain_orthogonal", "exact_identifier", "skill_evidence_cluster:ee90f8dd407d6478", "Applying MEDDPICC principles at Unify Consulting to qualify complex enterprise opportunities and build decision-maker consensus"),
+    ("q_rg_t19", "topic_rg_t19_slalom_multirole_decision_recs", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:88fd5c48f8a5b874", "What Slalom outcome describes a multi-role strategic decision intelligence engine producing audit-backed executive recommendations across enterprise portfolios?"),
+    ("q_rg_t20", "topic_rg_t20_slalom_bayesian_hitl_auditability", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "multi_hop", "metric_outcome_story:c5ecae2b231addbb", "How did confidence-calibrated Bayesian human-in-the-loop escalation deliver policy-gate auditability and full abstention precision at Slalom?"),
+    ("q_rg_t21", "topic_rg_t21_slalom_quarterly_sow_expansion", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "metric_outcome_story:f347355107938df8", "How did reusable AI-PDLC charter blueprints drive multi-million-dollar quarterly AI engineering delivery SOW expansion at Slalom?"),
+    ("q_rg_t22", "topic_rg_t22_unify_semantic_edge_refactor_safety", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "metric_outcome_story:636bad68da2bad61", "Unify Consulting semantic-edge governance controls for software refactor safety"),
+    ("q_rg_t23", "topic_rg_t23_unify_continue_repair_rollback_stop", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:d7433b719177b57a", "Which Unify Consulting outcome covers the runtime gate verdict contract surface for continue, repair, rollback, and stop decisions?"),
+    ("q_rg_t24", "topic_rg_t24_unify_ha_distributed_service_patterns", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "metric_outcome_story:8986eb7fa33d7283", "Unify Consulting high-availability distributed service patterns for enterprise AI platforms on AWS and Databricks"),
+    ("q_rg_t25", "topic_rg_t25_unify_nps_anomaly_customer_health", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "multi_hop", "skill_evidence_cluster:9643eab665ae8935", "How did integrating anomaly detection with a structured NPS feedback process reinforce trust and maximize platform utilization at Unify Consulting?"),
+    ("q_rg_t26", "topic_rg_t26_unify_channel_partial_pl_oversight", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "executive", "skill_evidence_cluster:34114752be805835", "What P&L accountability did the candidate hold for the global AI channel program built from inception at Unify Consulting?"),
+    ("q_rg_t27", "topic_rg_t27_ibm_saas_arr_churn_ltv_cac", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "exact_identifier", "skill_evidence_cluster:06a4613973fdd0da", "IBM SaaS metric optimization across ARR churn and LTV/CAC paired with enterprise data governance"),
+    ("q_rg_t28", "topic_rg_t28_ibm_multichannel_gtm_mktg_prod_sales", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "multi_hop", "skill_evidence_cluster:4e29820ee1fa39ef", "How did the candidate architect multi-channel GTM strategies aligning marketing, product, and sales to expand market share and ARR at IBM?"),
+    ("q_rg_t29", "topic_rg_t29_ibm_sales_forecasting_crm_harmony", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "executive", "skill_evidence_cluster:8ef25bf3ebefc49f", "How were sales forecasting frameworks implemented at IBM by harmonizing CRM data with executive insights for accurate revenue projections?"),
+    ("q_rg_t30", "topic_rg_t30_ey_capital_liquidity_reconciliation", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "multi_hop", "metric_outcome_story:94c6232a316588ea", "Which EY outcome demonstrates capital and liquidity assumption sets reconciled across finance, risk, and model validation?"),
+    ("q_rg_t31", "topic_rg_t31_ey_model_risk_audit_remediation", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "engineering", "metric_outcome_story:90b5da0e636c325e", "How does EY graph evidence capture model-risk and audit findings remediated through validation evidence and control redesign?"),
+    ("q_rg_t32", "topic_rg_t32_ey_finra_sec_securities_mandates", "calibration", "resume_graph_engine", "tier3_adversarial_hard_negative", "exact_identifier", "skill_evidence_cluster:3fa525153cce0797", "Ernst & Young securities regulatory compliance satisfying FINRA and SEC mandates"),
+    ("q_rg_t33", "topic_rg_t33_ey_actuarial_software_sale_rollout", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "skill_evidence_cluster:ebe1b5fd70c525c6", "Ernst & Young sale and rollout of specialized actuarial insurance software for risk solutions"),
+    ("q_rg_t34", "topic_rg_t34_early_theta_time_decay_hedging", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "shorthand", "skill_evidence_cluster:793fa118008153d9", "Early actuarial theta and time-decay hedging in derivatives portfolios"),
+    ("q_rg_t35", "topic_rg_t35_early_fsa_columbia_aws_story", "calibration", "resume_graph_engine", "tier2_cross_domain_orthogonal", "multi_hop", "metric_outcome_story:0fef2fed57a0c9b3", "Which outcome story anchors the Fellow of the Society of Actuaries charter and Columbia Biostatistics degree with AWS Solutions Architect Professional certification?"),
 )
 
 _STOPWORDS = frozenset(
@@ -538,13 +583,79 @@ def _stamp_candidate_needs_tag(queue: list[dict[str, Any]]) -> None:
             _stamp_single_cand_status(cand)
 
 
+def _partition_off_surface_ledger_grades(
+    ledger_doc: dict[str, Any],
+    stats: dict[str, int],
+    *,
+    expected_surface: str,
+) -> tuple[dict[str, Any], dict[str, int]]:
+    off_surface_cnt = 0
+    for entry in ledger_doc.get("human_graded_queries") or ():
+        if not isinstance(entry, dict):
+            continue
+        e_surf = str(entry.get("surface") or "").strip()
+        if e_surf and e_surf != expected_surface:
+            entry["retention_disposition"] = "retained_off_surface"
+            off_surface_cnt += len(entry.get("record_grades") or {}) + len(entry.get("quarantined_records") or {})
+    raw_off_page = int(stats.get("retained_off_page", 0))
+    adj_off_page = max(0, raw_off_page - off_surface_cnt)
+    updated_stats = {
+        **stats,
+        "retained_off_page": adj_off_page,
+        "retained_off_surface": off_surface_cnt,
+    }
+    ledger_doc["retained_off_page_passage_labels"] = adj_off_page
+    ledger_doc["retained_off_surface_passage_labels"] = off_surface_cnt
+    ledger_doc["migration_stats"] = updated_stats
+    return ledger_doc, updated_stats
+
+
+def migrate_verified_human_labels(
+    new_queue: Sequence[Mapping[str, Any]],
+    *,
+    prior_ledger: Mapping[str, Any] | None = None,
+    prior_queue: Sequence[Mapping[str, Any]] | None = None,
+    project_id: str = "agents",
+    corpus_digest: str = "",
+    expected_surface: str | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, int]]:
+    """Migrate verified human labels while tagging off-surface entries as `retained_off_surface` (never deleted)."""
+    migrated_q, ledger_doc, stats = cg_migrate_verified_human_labels(
+        new_queue,
+        prior_ledger=prior_ledger,
+        prior_queue=prior_queue,
+        project_id=project_id,
+        corpus_digest=corpus_digest,
+    )
+    eff_surface = expected_surface
+    if eff_surface is None and new_queue:
+        surfaces = {str(q.get("surface") or "").strip() for q in new_queue if isinstance(q, Mapping)}
+        if len(surfaces) == 1 and "" not in surfaces:
+            eff_surface = next(iter(surfaces))
+    if eff_surface:
+        ledger_doc, stats = _partition_off_surface_ledger_grades(
+            ledger_doc, stats, expected_surface=eff_surface
+        )
+    else:
+        stats = {**stats, "retained_off_surface": 0}
+        ledger_doc["retained_off_surface_passage_labels"] = 0
+        ledger_doc["migration_stats"] = stats
+    return migrated_q, ledger_doc, stats
+
+
 def _collect_ledger_human_grades(
     ledger_doc: Mapping[str, Any],
+    *,
+    allowed_surface: str | None = None,
 ) -> tuple[dict[tuple[str, str], int], list[int], list[int]]:
     human_lookup: dict[tuple[str, str], int] = {}
     human_gold: list[int] = []
     blind_grader: list[int] = []
     for entry in ledger_doc.get("human_graded_queries") or ():
+        if allowed_surface is not None:
+            e_surf = str(entry.get("surface") or "").strip()
+            if e_surf != allowed_surface or entry.get("retention_disposition") == "retained_off_surface":
+                continue
         qid = str(entry.get("query_id") or "")
         p_texts = entry.get("passage_texts") or {}
         for rid, hg in (entry.get("record_grades") or {}).items():
@@ -664,18 +775,28 @@ def _materialize_sealed_holdout_two_step_lock(
     now_utc: str,
     baseline_weights: Mapping[str, float],
     optimal_weights: Mapping[str, float],
+    sealed_filename: str = "sealed_holdout_qrels.v1.json",
+    lock_filename: str = "sealed_holdout_lock.v1.json",
+    expected_surface: str | None = None,
 ) -> dict[str, Any]:
     holdout_qs = [
         _build_sealed_holdout_query_entry(pq)
         for pq in pooled_queries
         if str(pq.get("partition") or "") == "final_holdout"
     ]
+    if expected_surface is not None:
+        assert_single_surface_queue(holdout_qs, expected_surface=expected_surface)
     ans_cnt = sum(1 for q in holdout_qs if q["answerable"])
     unans_cnt = len(holdout_qs) - ans_cnt
-    sealed_path = out_dir / "sealed_holdout_qrels.v1.json"
-    lock_path = out_dir / "sealed_holdout_lock.v1.json"
+    if expected_surface == "resume_graph_engine":
+        if ans_cnt < 95 or unans_cnt < 10:
+            raise ValueError(
+                f"Resume sealed holdout below floor: answerable={ans_cnt} (need >=95), unanswerable={unans_cnt} (need >=10)."
+            )
+    sealed_path = out_dir / sealed_filename
+    lock_path = out_dir / lock_filename
 
-    sealed_payload = {
+    sealed_payload: dict[str, Any] = {
         "schema": "urn:core-governance:qrels-sealed-holdout:1.0.0",
         "corpus_digest": corpus_digest,
         "scoring_mode": "verified_target_position_only",
@@ -684,6 +805,8 @@ def _materialize_sealed_holdout_two_step_lock(
         "unanswerable_count": unans_cnt,
         "queries": holdout_qs,
     }
+    if expected_surface is not None:
+        sealed_payload["surface"] = expected_surface
     sealed_path.write_text(json.dumps(sealed_payload, indent=2) + "\n", encoding="utf-8")
     sealed_sha = hashlib.sha256(sealed_path.read_bytes()).hexdigest()
     cal_part_sha = hashlib.sha256(part_path.read_bytes()).hexdigest()
@@ -694,15 +817,17 @@ def _materialize_sealed_holdout_two_step_lock(
         "locked_at_utc": now_utc,
         "corpus_digest": corpus_digest,
         "grader_sha256": cg_compute_grader_source_sha256(),
-        "calibration_dataset_relpath": "data/qrels/qrels_partitions.v1.json",
+        "calibration_dataset_relpath": f"data/qrels/{part_path.name}",
         "calibration_only_dataset_sha256": cal_part_sha,
         "calibration_query_count": cal_q_cnt,
-        "sealed_holdout_relpath": "data/qrels/sealed_holdout_qrels.v1.json",
+        "sealed_holdout_relpath": f"data/qrels/{sealed_filename}",
         "sealed_holdout_sha256": sealed_sha,
         "sealed_holdout_query_count": len(holdout_qs),
         "sealed_holdout_answerable_count": ans_cnt,
         "sealed_holdout_unanswerable_count": unans_cnt,
     }
+    if expected_surface is not None:
+        lock_receipt["surface"] = expected_surface
     lock_receipt["lock_digest"] = hashlib.sha256(
         json.dumps(lock_receipt, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
@@ -716,11 +841,16 @@ def _materialize_sealed_holdout_two_step_lock(
         optimal_weights=optimal_weights,
         rrf_k=60,
     )
+    if int(ro_eval.get("false_abstains", 0)) != 0:
+        raise ValueError(f"Sealed holdout false_abstains={ro_eval.get('false_abstains')} != 0 on {sealed_filename}")
     return {
         "sealed_holdout_path": str(sealed_path),
         "sealed_holdout_sha256": sealed_sha,
         "lock_receipt_path": str(lock_path),
         "lock_digest": lock_receipt["lock_digest"],
+        "holdout_query_count": len(holdout_qs),
+        "answerable_count": ans_cnt,
+        "unanswerable_count": unans_cnt,
         "readonly_subprocess_eval": ro_eval,
     }
 
@@ -731,8 +861,12 @@ def _build_evaluated_queries_and_interim_receipt(
     ledger_doc: Mapping[str, Any],
     grader_sha: str,
     now_utc: str,
+    *,
+    allowed_surface: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    human_lookup, human_gold, blind_grader = _collect_ledger_human_grades(ledger_doc)
+    human_lookup, human_gold, blind_grader = _collect_ledger_human_grades(
+        ledger_doc, allowed_surface=allowed_surface
+    )
     evaluated_queries = [_judge_single_pooled_query(pq, catalog, human_lookup) for pq in pooled_queries]
     ck = compute_cohens_kappa(human_gold, blind_grader) if human_gold else 0.0
     qwk = compute_quadratic_weighted_kappa(human_gold, blind_grader) if human_gold else 0.0
@@ -772,11 +906,21 @@ def ensure_50_query_cohort_preserving_ledger(
     """Backward-compatible helper delegating to centralized `core-governance` leverage picker and label migration."""
     _ = catalog, batch_size
     corpus_digest = str(pool_payload.get("corpus_digest") or "")
+    eff_pool = pool_payload
+    pool_surf = str(pool_payload.get("surface") or "").strip()
+    if pool_surf == "resume_graph_engine":
+        eff_pool = {
+            **pool_payload,
+            "queries": [
+                q for q in (pool_payload.get("queries") or ())
+                if str(q.get("surface") or "").strip() == "resume_graph_engine"
+            ],
+        }
     base_queue = (
         pending_queue[:target_queries]
         if len(pending_queue) >= target_queries
         else cg_populate_hitl_qrels_queue_from_pool(
-            pool_payload,
+            eff_pool,
             target_queries=target_queries,
             seed=42,
             max_intra_panel_jaccard=0.28,
@@ -786,11 +930,14 @@ def ensure_50_query_cohort_preserving_ledger(
             exempt_targets=True,
         )
     )
+    if pool_surf == "resume_graph_engine":
+        assert_single_surface_queue(base_queue, expected_surface="resume_graph_engine")
     migrated_q, _ledger_doc, _stats = migrate_verified_human_labels(
         base_queue,
         prior_ledger=ledger,
         project_id="agents-resume",
         corpus_digest=corpus_digest,
+        expected_surface="resume_graph_engine" if pool_surf == "resume_graph_engine" else None,
     )
     _stamp_candidate_needs_tag(migrated_q)
     me_report = cg_verify_qrels_mutual_exclusivity(
@@ -799,14 +946,45 @@ def ensure_50_query_cohort_preserving_ledger(
         max_cross_panel_passage_jaccard=0.60,
         max_record_reuse=QRELS_MAX_RECORD_REUSE,
         exempt_targets=True,
-        pool=pool_payload,
+        pool=eff_pool,
     )
-    lev_report = panel_leverage_report(migrated_q, pool_payload)
-    me_report["leverage_gates"] = validate_leverage_gates(lev_report, pool=pool_payload, fail_closed=True)
+    lev_report = panel_leverage_report(migrated_q, eff_pool)
+    me_report["leverage_gates"] = validate_leverage_gates(lev_report, pool=eff_pool, fail_closed=True)
+    if pool_surf == "resume_graph_engine":
+        me_report["surface_isolation"] = assert_single_surface_queue(
+            migrated_q, expected_surface="resume_graph_engine"
+        )
     me_report["blind_negative_probes_interleaved"] = sum(
         1 for item in migrated_q if not bool(item.get("answerable", True))
     )
     return migrated_q, me_report
+
+
+def _build_resume_partitions_payload(
+    resume_specs: Sequence[Mapping[str, Any]],
+    corpus_digest: str,
+) -> dict[str, Any]:
+    parts: dict[str, Any] = {
+        "schema_version": "2.0.0",
+        "surface": "resume_graph_engine",
+        "corpus_digest": corpus_digest,
+        "partition_strategy": "topic_grouped_zero_family_leakage",
+        "topic_assignments": {"dev": [], "calibration": [], "final_holdout": []},
+        "query_partitions": {"dev": [], "calibration": [], "final_holdout": []},
+    }
+    for q in resume_specs:
+        part = str(q["partition"])
+        tid = str(q["topic_id"])
+        if tid not in parts["topic_assignments"][part]:
+            parts["topic_assignments"][part].append(tid)
+        parts["query_partitions"][part].append(str(q["query_id"]))
+    parts["summary"] = {
+        "total_queries": len(resume_specs),
+        "dev_queries": len(parts["query_partitions"]["dev"]),
+        "calibration_queries": len(parts["query_partitions"]["calibration"]),
+        "final_holdout_queries": len(parts["query_partitions"]["final_holdout"]),
+    }
+    return parts
 
 
 def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> dict[str, Any]:
@@ -998,28 +1176,124 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         1 for item in migrated_queue if not bool(item.get("answerable", True))
     )
 
+    # --- Dedicated `resume_graph_engine` single-surface suite ---
+    resume_specs = [q for q in query_set if q["surface"] == "resume_graph_engine"]
+    resume_pooled = [pq for pq in pooled_queries if pq["surface"] == "resume_graph_engine"]
+    assert_single_surface_queue(resume_specs, expected_surface="resume_graph_engine")
+    assert_single_surface_queue(resume_pooled, expected_surface="resume_graph_engine")
+    resume_rigor = validate_query_set_rigor(resume_specs)
+    if resume_rigor["status"] != "PASS":
+        raise ValueError(f"Resume-scoped QRELS rigor check failed: {resume_rigor['issues']}")
+    _assert_zero_holdout_leakage_and_jaccard(resume_specs)
+
+    resume_embeddings = {q["query_id"]: query_embeddings[q["query_id"]] for q in resume_specs}
+    resume_strat_summary = audit_cosine_stratification(resume_embeddings, resume_specs)
+    resume_dominance = compute_pre_grading_dominance_audit(resume_pooled)
+    resume_partitions = _build_resume_partitions_payload(resume_specs, corpus_digest)
+    resume_qs_payload = {
+        "schema_version": "2.0.0",
+        "surface": "resume_graph_engine",
+        "corpus_digest": corpus_digest,
+        "total_queries": len(resume_specs),
+        "answerable_count": sum(1 for q in resume_specs if q["answerable"]),
+        "unanswerable_count": sum(1 for q in resume_specs if not q["answerable"]),
+        "stratification_audit": resume_strat_summary,
+        "queries": resume_specs,
+    }
+    resume_pool_payload = {
+        "schema_version": "2.0.0",
+        "surface": "resume_graph_engine",
+        "corpus_digest": corpus_digest,
+        "presentation_seed": 42,
+        "total_queries": len(resume_pooled),
+        "total_candidates": sum(q["candidate_count"] for q in resume_pooled),
+        "live_latency_measurement": latency_stats,
+        "pre_grading_dominance_audit": resume_dominance,
+        "queries": resume_pooled,
+    }
+    resume_tuning_only_pool = {
+        **resume_pool_payload,
+        "queries": [q for q in resume_pooled if q["partition"] != "final_holdout"],
+    }
+    resume_fresh_queue = cg_populate_hitl_qrels_queue_from_pool(
+        resume_tuning_only_pool,
+        target_queries=50,
+        seed=42,
+        max_intra_panel_jaccard=0.28,
+        exclude_final_holdout=True,
+        pin_prior_grades=False,
+        max_record_reuse=QRELS_MAX_RECORD_REUSE,
+        exempt_targets=True,
+    )
+    resume_surface_audit = assert_single_surface_queue(
+        resume_fresh_queue, expected_surface="resume_graph_engine"
+    )
+    resume_migrated_queue, resume_ledger_doc, resume_migration_stats = migrate_verified_human_labels(
+        resume_fresh_queue,
+        prior_ledger=prior_ledger,
+        prior_queue=prior_queue,
+        project_id="agents-resume",
+        corpus_digest=corpus_digest,
+        expected_surface="resume_graph_engine",
+    )
+    _stamp_candidate_needs_tag(resume_migrated_queue)
+    assert_single_surface_queue(resume_migrated_queue, expected_surface="resume_graph_engine")
+    resume_migrated_label_count = _count_ledger_labels(resume_ledger_doc)
+    if resume_migrated_label_count < prior_label_count:
+        raise RuntimeError(
+            f"LABEL_LOSS_GUARD: Resume rebuild would lower human labels {prior_label_count} -> {resume_migrated_label_count}; aborting before any write."
+        )
+    resume_ledger_doc["frozen_blind_grader_module"] = "apps_eval/qrels/qrels_blind_grader.py"
+    resume_ledger_doc["frozen_blind_grader_sha256"] = grader_sha
+    resume_ledger_doc["migration_stats"] = resume_migration_stats
+    resume_ledger_doc["project_id"] = "agents-resume"
+
+    resume_me_report = cg_verify_qrels_mutual_exclusivity(
+        resume_migrated_queue,
+        resume_ledger_doc,
+        max_intra_panel_jaccard=0.28,
+        max_cross_panel_passage_jaccard=0.60,
+        max_record_reuse=QRELS_MAX_RECORD_REUSE,
+        exempt_targets=True,
+        pool=resume_pool_payload,
+    )
+    resume_lev_report = panel_leverage_report(resume_migrated_queue, resume_pool_payload)
+    resume_lev_gates = validate_leverage_gates(resume_lev_report, pool=resume_pool_payload, fail_closed=True)
+    resume_me_report["leverage_gates"] = resume_lev_gates
+    resume_me_report["surface_isolation"] = resume_surface_audit
+    resume_me_report["blind_negative_probes_interleaved"] = sum(
+        1 for item in resume_migrated_queue if not bool(item.get("answerable", True))
+    )
+
     qs_path.write_text(json.dumps(qs_payload, indent=2) + "\n", encoding="utf-8")
     part_path.write_text(json.dumps(partitions, indent=2) + "\n", encoding="utf-8")
     pool_path.write_text(json.dumps(pool_payload, indent=2) + "\n", encoding="utf-8")
+    queue_path.write_text(json.dumps(migrated_queue, indent=2) + "\n", encoding="utf-8")
+    ledger_path.write_text(json.dumps({**ledger_doc, "project_id": "agents-resume"}, indent=2) + "\n", encoding="utf-8")
+
+    resume_qs_path = out_dir / "resume_qrels_query_set.v1.json"
+    resume_part_path = out_dir / "resume_qrels_partitions.v1.json"
+    resume_pool_path = out_dir / "resume_qrels_authentic_candidate_pool.v1.json"
     resume_queue_path = out_dir / "resume_hitl_qrels_queue.v1.json"
     resume_ledger_path = out_dir / "resume_qrels_human_label_ledger.v1.json"
-    for qp, lp, ldoc in (
-        (queue_path, ledger_path, {**ledger_doc, "project_id": "agents-resume"}),
-        (resume_queue_path, resume_ledger_path, {**ledger_doc, "project_id": "agents-resume"}),
-    ):
-        qp.write_text(json.dumps(migrated_queue, indent=2) + "\n", encoding="utf-8")
-        lp.write_text(json.dumps(ldoc, indent=2) + "\n", encoding="utf-8")
+    resume_wt_path = out_dir / "resume_qrels_weight_calibration_results.v1.json"
+
+    resume_qs_path.write_text(json.dumps(resume_qs_payload, indent=2) + "\n", encoding="utf-8")
+    resume_part_path.write_text(json.dumps(resume_partitions, indent=2) + "\n", encoding="utf-8")
+    resume_pool_path.write_text(json.dumps(resume_pool_payload, indent=2) + "\n", encoding="utf-8")
+    resume_queue_path.write_text(json.dumps(resume_migrated_queue, indent=2) + "\n", encoding="utf-8")
+    resume_ledger_path.write_text(json.dumps(resume_ledger_doc, indent=2) + "\n", encoding="utf-8")
 
     if not write_ground_truth:
         return {
             "status": "PASS",
             "corpus_digest": corpus_digest,
-            "total_queries": len(pooled_queries),
-            "hitl_queue_queries": len(migrated_queue),
-            "hitl_queue_unique_records": me_report["unique_pending_record_ids"],
-            "migration_stats": migration_stats,
-            "mutual_exclusivity_audit": me_report,
-            "leverage_gates": lev_gates,
+            "total_queries": len(resume_pooled),
+            "hitl_queue_queries": len(resume_migrated_queue),
+            "hitl_queue_unique_records": resume_me_report["unique_pending_record_ids"],
+            "migration_stats": resume_migration_stats,
+            "mutual_exclusivity_audit": resume_me_report,
+            "leverage_gates": resume_lev_gates,
         }
 
     evaluated_queries, kappa_receipt = _build_evaluated_queries_and_interim_receipt(
@@ -1049,25 +1323,71 @@ def _run_unified_qrels_build(repo_root: Path, *, write_ground_truth: bool) -> di
         baseline_weights=CANONICAL_QRELS_RRF_WEIGHTS,
         optimal_weights=weight_report["optimal_configuration"]["weights"],
     )
-    cov_report = audit_qrels_coverage(part_path, gt_path, pool_path, queue_path=resume_queue_path)
+
+    resume_evaluated_queries, resume_kappa_receipt = _build_evaluated_queries_and_interim_receipt(
+        resume_pooled,
+        catalog,
+        resume_ledger_doc,
+        grader_sha,
+        now_utc,
+        allowed_surface="resume_graph_engine",
+    )
+    resume_gt_payload = {
+        "schema_version": "3.0.0",
+        "surface": "resume_graph_engine",
+        "dataset_contract": "urn:agents:qrels:independent-judgments:3.0.0",
+        "corpus_digest": corpus_digest,
+        "kappa_calibration_receipt": resume_kappa_receipt,
+        "evaluated_queries": resume_evaluated_queries,
+    }
+    resume_weight_report = run_holdout_isolated_weight_calibration(
+        resume_gt_payload,
+        resume_partitions,
+        canonical_weights=CANONICAL_QRELS_RRF_WEIGHTS,
+        output_path=resume_wt_path,
+    )
+    resume_sealed_holdout_meta = _materialize_sealed_holdout_two_step_lock(
+        resume_pooled,
+        part_path=resume_part_path,
+        out_dir=out_dir,
+        corpus_digest=corpus_digest,
+        now_utc=now_utc,
+        baseline_weights=CANONICAL_QRELS_RRF_WEIGHTS,
+        optimal_weights=resume_weight_report["optimal_configuration"]["weights"],
+        sealed_filename="resume_sealed_holdout_qrels.v1.json",
+        lock_filename="resume_sealed_holdout_lock.v1.json",
+        expected_surface="resume_graph_engine",
+    )
+
+    cov_report = audit_qrels_coverage(
+        part_path,
+        gt_path,
+        pool_path,
+        queue_path=resume_queue_path,
+        expected_queue_surface="resume_graph_engine",
+    )
     return {
         "status": cov_report["gate_status"],
         "corpus_digest": corpus_digest,
         "total_queries": pool_payload["total_queries"],
         "total_candidates": pool_payload["total_candidates"],
-        "hitl_queue_queries": len(migrated_queue),
-        "hitl_queue_unique_records": me_report["unique_pending_record_ids"],
-        "migration_stats": migration_stats,
-        "mutual_exclusivity_audit": me_report,
-        "cohens_kappa": kappa_receipt["cohens_kappa"],
-        "quadratic_weighted_kappa": kappa_receipt["quadratic_weighted_kappa"],
-        "dominance": dominance,
-        "weight_verdict": weight_report["verdict"],
-        "delta_ndcg_10": weight_report["delta_ndcg_10"],
-        "optimal_weights": weight_report["optimal_configuration"]["weights"],
-        "holdout": weight_report["final_holdout_evaluation"],
+        "resume_total_queries": resume_pool_payload["total_queries"],
+        "resume_total_candidates": resume_pool_payload["total_candidates"],
+        "hitl_queue_queries": len(resume_migrated_queue),
+        "hitl_queue_unique_records": resume_me_report["unique_pending_record_ids"],
+        "migration_stats": resume_migration_stats,
+        "mutual_exclusivity_audit": resume_me_report,
+        "leverage_report": resume_lev_report,
+        "cohens_kappa": resume_kappa_receipt["cohens_kappa"],
+        "quadratic_weighted_kappa": resume_kappa_receipt["quadratic_weighted_kappa"],
+        "dominance": resume_dominance,
+        "weight_verdict": resume_weight_report["verdict"],
+        "delta_ndcg_10": resume_weight_report["delta_ndcg_10"],
+        "optimal_weights": resume_weight_report["optimal_configuration"]["weights"],
+        "holdout": resume_weight_report["final_holdout_evaluation"],
         "sealed_holdout": sealed_holdout_meta,
-        "abstention": weight_report["abstention_calibration"],
+        "resume_sealed_holdout": resume_sealed_holdout_meta,
+        "abstention": resume_weight_report["abstention_calibration"],
         "coverage_failures": cov_report["failures"],
     }
 

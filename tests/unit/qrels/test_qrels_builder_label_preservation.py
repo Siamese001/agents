@@ -10,8 +10,10 @@ from ops_scripts.build_qrels_benchmark import (
     _count_ledger_labels,
     _load_prior_human_sources,
     _pin_queue_with_ledger_grades,
+    assert_single_surface_queue,
     migrate_verified_human_labels,
 )
+from tools.audit_qrels_coverage import audit_qrels_coverage
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 QRELS_DIR = REPO_ROOT / "data" / "qrels"
@@ -130,9 +132,13 @@ def test_wave0_38_human_grades_preserved_byte_for_byte_in_resume_ledger() -> Non
 
     stats = live_ledger.get("migration_stats")
     if isinstance(stats, dict) and "reused_on_page" in stats and "retained_off_page" in stats:
-        assert int(stats["reused_on_page"]) + int(stats["retained_off_page"]) == int(stats["migrated_passages"])
+        off_surf = int(stats.get("retained_off_surface", 0))
+        assert int(stats["reused_on_page"]) + int(stats["retained_off_page"]) + off_surf == int(
+            stats["migrated_passages"]
+        )
+        assert off_surf == 31
         if int(live_ledger["total_human_passage_labels"]) == 38:
-            assert int(stats["reused_on_page"]) + int(stats["retained_off_page"]) == 38
+            assert int(stats["reused_on_page"]) + int(stats["retained_off_page"]) + off_surf == 38
 
     if WAVE0_SNAPSHOT_PATH.is_file():
         snap_bytes = WAVE0_SNAPSHOT_PATH.read_bytes()
@@ -171,6 +177,71 @@ def test_wave0_38_human_grades_preserved_byte_for_byte_in_resume_ledger() -> Non
             project_id="agents-resume",
             corpus_digest=str(live_ledger.get("corpus_digest") or ""),
         )
-        assert remig_stats["reused_on_page"] + remig_stats["retained_off_page"] == 38
+        assert (
+            remig_stats["reused_on_page"]
+            + remig_stats["retained_off_page"]
+            + remig_stats.get("retained_off_surface", 0)
+            == 38
+        )
+        assert remig_stats["retained_off_surface"] == 31
         assert remig_stats["migrated_passages"] == 38
         _assert_wave0_38_grades_intact(remig_ledger)
+
+
+def test_resume_queue_surface_isolation_guard_positive_and_negative_witness(tmp_path: Path) -> None:
+    import pytest
+
+    resume_queue_path = QRELS_DIR / "resume_hitl_qrels_queue.v1.json"
+    resume_pool_path = QRELS_DIR / "resume_qrels_authentic_candidate_pool.v1.json"
+    resume_part_path = QRELS_DIR / "resume_qrels_partitions.v1.json"
+    resume_qs_path = QRELS_DIR / "resume_qrels_query_set.v1.json"
+    resume_sealed_path = QRELS_DIR / "resume_sealed_holdout_qrels.v1.json"
+    resume_lock_path = QRELS_DIR / "resume_sealed_holdout_lock.v1.json"
+
+    for fp in (
+        resume_queue_path,
+        resume_pool_path,
+        resume_part_path,
+        resume_qs_path,
+        resume_sealed_path,
+        resume_lock_path,
+    ):
+        assert fp.is_file(), f"Missing dedicated Resume QRELS artifact: {fp}"
+
+    live_queue = json.loads(resume_queue_path.read_text(encoding="utf-8"))
+    assert len(live_queue) == 50
+    assert sum(1 for q in live_queue if q["answerable"]) == 45
+    assert sum(1 for q in live_queue if not q["answerable"]) == 5
+
+    # Positive witness: 50/50 questions strictly `resume_graph_engine`
+    surf_report = assert_single_surface_queue(live_queue, expected_surface="resume_graph_engine")
+    assert surf_report["is_isolated"] is True
+    assert surf_report["surface_counts"] == {"resume_graph_engine": 50}
+
+    resume_pool = json.loads(resume_pool_path.read_text(encoding="utf-8"))
+    resume_qs = json.loads(resume_qs_path.read_text(encoding="utf-8"))
+    resume_sealed = json.loads(resume_sealed_path.read_text(encoding="utf-8"))
+    assert_single_surface_queue(resume_pool["queries"], expected_surface="resume_graph_engine")
+    assert_single_surface_queue(resume_qs["queries"], expected_surface="resume_graph_engine")
+    assert_single_surface_queue(resume_sealed["queries"], expected_surface="resume_graph_engine")
+    assert resume_sealed["answerable_count"] >= 95
+    assert resume_sealed["unanswerable_count"] >= 10
+
+    # Negative witness 1: direct guard rejects injected `outreach_engine` item fail-closed
+    contaminated_queue = json.loads(json.dumps(live_queue))
+    contaminated_queue[7]["surface"] = "outreach_engine"
+    contaminated_queue[7]["query_id"] = "q_injected_outreach"
+    with pytest.raises(ValueError, match="QRELS_SURFACE_CONTAMINATION"):
+        assert_single_surface_queue(contaminated_queue, expected_surface="resume_graph_engine")
+
+    # Negative witness 2: `audit_qrels_coverage` fails closed on contaminated `resume_hitl_qrels_queue.v1.json`
+    bad_queue_file = tmp_path / "resume_hitl_qrels_queue.v1.json"
+    bad_queue_file.write_text(json.dumps(contaminated_queue), encoding="utf-8")
+    cov_bad = audit_qrels_coverage(
+        QRELS_DIR / "qrels_partitions.v1.json",
+        QRELS_DIR / "qrels_independent_ground_truth.v1.json",
+        QRELS_DIR / "qrels_authentic_candidate_pool.v1.json",
+        queue_path=bad_queue_file,
+    )
+    assert cov_bad["gate_status"] == "FAIL"
+    assert any("surface_isolation_violation" in f for f in cov_bad["failures"])

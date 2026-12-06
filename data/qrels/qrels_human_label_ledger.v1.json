@@ -17,7 +17,8 @@
     "retained_off_page": 19,
     "needs_tag_passages": 0,
     "completed_queries": 1,
-    "available_prior_fingerprints": 38
+    "available_prior_fingerprints": 38,
+    "retained_off_surface": 0
   },
   "human_graded_queries": [
     {
@@ -407,6 +408,7 @@
       }
     }
   ],
+  "retained_off_surface_passage_labels": 0,
   "frozen_blind_grader_module": "apps_eval/qrels/qrels_blind_grader.py",
   "frozen_blind_grader_sha256": "ab5de273450abda882a5236a795c35bdb7b95d8a577e32afcb80b5e8915e6036"
 }

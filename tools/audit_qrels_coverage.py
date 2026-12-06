@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -238,6 +239,51 @@ def audit_cross_panel_repeats(
     }
 
 
+def assert_single_surface_queue(
+    queue: Sequence[Mapping[str, Any]],
+    expected_surface: str = "resume_graph_engine",
+) -> dict[str, Any]:
+    """Fail-closed surface guard ensuring a single-surface QRELS queue has 0 off-surface items."""
+    target_surface = str(expected_surface or "").strip()
+    if not target_surface:
+        raise ValueError("expected_surface must be a non-empty string.")
+    if not isinstance(queue, Sequence) or isinstance(queue, (str, bytes)) or len(queue) == 0:
+        raise ValueError("QRELS_EMPTY_QUEUE: single-surface queue must be a non-empty sequence.")
+    surface_counts: Counter[str] = Counter()
+    offending: list[dict[str, str]] = []
+    for idx, item in enumerate(queue):
+        if not isinstance(item, Mapping):
+            raise ValueError(f"QRELS_INVALID_QUEUE_ITEM: index {idx} is not a mapping.")
+        qid = str(item.get("query_id") or item.get("qrel_id") or f"index_{idx}")
+        surf = str(item.get("surface") or "").strip()
+        surface_counts[surf or "<missing>"] += 1
+        if surf != target_surface:
+            offending.append({"query_id": qid, "surface": surf or "<missing>"})
+    if offending:
+        raise ValueError(
+            f"QRELS_SURFACE_CONTAMINATION: expected 100% surface={target_surface!r}, "
+            f"found {len(offending)} off-surface queries (counts={dict(surface_counts)}): {offending[:10]}"
+        )
+    return {
+        "expected_surface": target_surface,
+        "total_queries": len(queue),
+        "surface_counts": dict(surface_counts),
+        "offending_queries": [],
+        "is_isolated": True,
+    }
+
+
+def _infer_expected_queue_surface(queue_path: Path, explicit_surface: str | None) -> str | None:
+    if explicit_surface is not None and str(explicit_surface).strip():
+        return str(explicit_surface).strip()
+    qname = queue_path.name.lower()
+    if qname.startswith("resume_"):
+        return "resume_graph_engine"
+    if qname.startswith("outreach_"):
+        return "outreach_engine"
+    return None
+
+
 def audit_family_repeats(
     queue: Sequence[Mapping[str, Any]],
     *,
@@ -288,6 +334,7 @@ def audit_qrels_coverage(
     ci95_lower_floor: float = 0.0,
     expected_grader_sha256: str | None = None,
     queue_path: Path | None = None,
+    expected_queue_surface: str | None = None,
 ) -> dict[str, Any]:
     """Audit QRELS family leakage, 0-3 grade distribution, synthetic IDs, and SHA-256 Kappa receipt."""
     partitions_data = json.loads(partitions_path.read_text(encoding="utf-8"))
@@ -331,6 +378,14 @@ def audit_qrels_coverage(
             exempt_targets=True,
         )
         cross_panel["family_repeat_audit"] = family
+        eff_expected_surface = _infer_expected_queue_surface(queue_path, expected_queue_surface)
+        if eff_expected_surface:
+            try:
+                cross_panel["surface_isolation"] = assert_single_surface_queue(
+                    queue_data, expected_surface=eff_expected_surface
+                )
+            except ValueError as exc:
+                failures.append(f"surface_isolation_violation:{exc}")
         _ensure_core_gov_on_path()
         from qrels_rigor_engine import verify_qrels_mutual_exclusivity  # noqa: E402
 
@@ -406,6 +461,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--ground-truth", type=Path, default=REPO_ROOT / "data/qrels/qrels_independent_ground_truth.v1.json")
     parser.add_argument("--pool", "--candidate-pool", dest="pool", type=Path, default=REPO_ROOT / "data/qrels/qrels_authentic_candidate_pool.v1.json")
     parser.add_argument("--queue", type=Path, default=REPO_ROOT / "data/qrels/resume_hitl_qrels_queue.v1.json")
+    parser.add_argument("--expected-surface", dest="expected_surface", type=str, default=None)
     parser.add_argument("--output", "--receipt", dest="receipt", type=Path, default=None)
     parser.add_argument("--min-queries", type=int, default=50)
     parser.add_argument("--min-candidates", type=int, default=1000)
@@ -428,6 +484,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ci95_lower_floor=0.70 if args.strict_200 else 0.0,
         expected_grader_sha256=expected_grader_sha,
         queue_path=args.queue,
+        expected_queue_surface=args.expected_surface,
     )
     print(json.dumps(report, indent=2))
     return 0 if report["gate_status"] == "PASS" else 1
