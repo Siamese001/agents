@@ -377,6 +377,7 @@ def _sanitize_categories_for_judge_packet(
         _ACTUARIAL_QUANT_DISPLAY_LABEL,
         _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL,
         _DISTRIBUTED_CLOUD_DISPLAY_LABEL,
+        _NON_ACTUARIAL_PRODUCTIZATION_DISPLAY_LABEL,
         _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL,
         _PARTNER_TARGET_PROFILES,
         _RUNTIME_ENTERPRISE_RISK_DISPLAY_LABEL,
@@ -451,6 +452,13 @@ def _sanitize_categories_for_judge_packet(
             cat["resume_display_label"] = _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
         elif terms and (quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms))):
             cat["resume_display_label"] = _ACTUARIAL_QUANT_DISPLAY_LABEL
+        elif (
+            bid == "ccb_platform_productization"
+            and quant_count == 0
+            and is_non_partner_profile
+            and eff_profile != "insurance_agentic_ai"
+        ):
+            cat["resume_display_label"] = _NON_ACTUARIAL_PRODUCTIZATION_DISPLAY_LABEL
         elif bid == "ccb_runtime_governance" and eff_profile not in _PARTNER_TARGET_PROFILES:
             cat["resume_display_label"] = (
                 _RUNTIME_GOVERNANCE_DISPLAY_LABEL

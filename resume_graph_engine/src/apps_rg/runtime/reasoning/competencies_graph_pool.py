@@ -1241,6 +1241,7 @@ _RETRIEVAL_GROUNDING_DISPLAY_LABEL: Final[str] = "Enterprise AI, Analytics & Kno
 _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL: Final[str] = "Commercial AI Delivery & Business Impact"
 _DISTRIBUTED_CLOUD_DISPLAY_LABEL: Final[str] = "Cloud Architecture, Streaming & High-Performance Compute"
 _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL: Final[str] = "Cloud Architecture, Streaming & DevSecOps"
+_NON_ACTUARIAL_PRODUCTIZATION_DISPLAY_LABEL: Final[str] = "Reusable AI Platforms & Workflow Automation"
 _ENGINEERING_LEADERSHIP_DISPLAY_LABEL: Final[str] = "Executive AI & Engineering Leadership"
 _SEMANTIC_BUNDLE_DISPLAY_LABELS: Final[dict[str, str]] = {
     "ccb_agentic_platforms": _AGENTIC_PLATFORMS_DISPLAY_LABEL,
@@ -1275,13 +1276,19 @@ _FORBIDDEN_COMPETENCY_INTERNAL_JARGON_PHRASES: Final[tuple[str, ...]] = (
     "p&l impact",
     "write-custody gateway",
     "fail-closed write custody",
+    "fail-closed transactional integrity",
+    "cryptographic provenance",
+    "artifact chains",
     "atomic generational promotion",
     "pre-merge semantic boundary",
     "subgraph caching",
-    "multimodal synthesis pipeline",
+    "multimodal synthesis",
     "live acoustic executive advisory",
     "privacy-isolated local executive advisory",
     "executive architecture workshops",
+    "client portfolio stewardship",
+    "commercial pilots",
+    "lifecycle commercialization and packaging",
 )
 _ENGINEERING_LEADERSHIP_MISROUTED_CLOUD_TOKENS: Final[tuple[str, ...]] = (
     "public-versus-private cloud",
@@ -1321,6 +1328,8 @@ _NON_PARTNER_LEAKED_PHRASES: Final[tuple[str, ...]] = (
     "gtm",
     "pre-sales",
     "presales",
+    "commercial pilots",
+    "solution engineering and commercial",
     "quota-aligned",
     "revenue operations",
     "portfolio forecasting",
@@ -1995,9 +2004,16 @@ def align_competency_category_display_labels(
                 if (
                     bid == "ccb_platform_productization"
                     and quant_count == 0
-                    and str(cat.get("resume_display_label") or "").strip() == _ACTUARIAL_QUANT_DISPLAY_LABEL
+                    and (
+                        is_non_partner_profile
+                        or str(cat.get("resume_display_label") or "").strip() == _ACTUARIAL_QUANT_DISPLAY_LABEL
+                    )
                 ):
-                    cat["resume_display_label"] = "Platform Productization & Commercialization"
+                    cat["resume_display_label"] = (
+                        _NON_ACTUARIAL_PRODUCTIZATION_DISPLAY_LABEL
+                        if is_non_partner_profile and str(eff_profile) != "insurance_agentic_ai"
+                        else "Platform Productization & Commercialization"
+                    )
                     continue
             if bid == "ccb_runtime_governance" and eff_profile not in _PARTNER_TARGET_PROFILES:
                 cat["resume_display_label"] = (

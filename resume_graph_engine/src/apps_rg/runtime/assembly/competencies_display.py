@@ -53,7 +53,8 @@ _INSURANCE_IT_STRATEGY_DISPLAY_LABEL_PRIORITY: dict[str, int] = {
     "GraphRAG, Hybrid Retrieval & Context Engineering": 4,
     "AI Risk, Decisioning & Context Engineering": 4,
     "Technology Strategy & Innovation": 4,
-    "Executive AI & Engineering Leadership": 5,
+    "Executive AI & Engineering Leadership": 4,
+    "Reusable AI Platforms & Workflow Automation": 5,
     "Carrier & Brokerage Cloud Migration Leadership": 5,
     "Engineering Leadership & Operating Model": 5,
     "AWS Migration Execution & Leadership": 5,
@@ -234,6 +235,7 @@ def ensure_allocation_plan_coverage(
     parsed: dict[str, Any],
     *,
     selected_plan: dict[str, Any] | None = None,
+    target_role_profile: str = "",
 ) -> dict[str, Any]:
     """Normalize mid-line capitalized claim splices and align category ordering with target profile."""
     if not isinstance(parsed, dict):
@@ -242,7 +244,12 @@ def ensure_allocation_plan_coverage(
         normalize_competency_surface_term,
     )
 
-    target_profile = str((selected_plan or {}).get("target_role_profile") or "").strip()
+    target_profile = str(
+        target_role_profile
+        or (selected_plan or {}).get("target_role_profile")
+        or parsed.get("target_role_profile")
+        or ""
+    ).strip()
     for surface_key in ("categories", "competencies"):
         raw_cats = parsed.get(surface_key)
         if not isinstance(raw_cats, list):
@@ -272,7 +279,20 @@ def ensure_allocation_plan_coverage(
                 else:
                     new_terms.append(term)
             cat["terms"] = new_terms
-        if bool(target_profile) and target_profile != "ai_partnerships_gtm" and len(cats) >= 6:
+        has_exec_non_partner_lbls = any(
+            str(c.get("resume_display_label") or c.get("category_label") or "").strip()
+            in {
+                "Governed Agentic AI Platform Architecture",
+                "AI Governance, Model Risk & Compliance",
+                "AI Governance, Enterprise Risk & Compliance",
+                "Commercial AI Delivery & Business Impact",
+            }
+            for c in cats
+        )
+        if (
+            (bool(target_profile) and target_profile != "ai_partnerships_gtm")
+            or (target_profile != "ai_partnerships_gtm" and has_exec_non_partner_lbls)
+        ) and len(cats) >= 6:
             cats.sort(
                 key=lambda c: _INSURANCE_IT_STRATEGY_DISPLAY_LABEL_PRIORITY.get(
                     str(c.get("resume_display_label") or c.get("category_label") or "").strip(),

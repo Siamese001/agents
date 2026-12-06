@@ -851,7 +851,11 @@ def run_competencies_lane_execution(
                 allowed_fact_ids=allowed_fact_ids,
             )
             if _allow_comp_prose_mutation:
-                _ensure_allocation_plan_coverage(parsed, selected_plan=selected_graph_plan)
+                _ensure_allocation_plan_coverage(
+                    parsed,
+                    selected_plan=selected_graph_plan,
+                    target_role_profile=_lane_target_prof,
+                )
             # Keep the claim ledger's allocation identity after the final
             # reconciliation.  The builder now preserves explicit claim-unit
             # IDs rather than silently replacing them with text-only rows.
@@ -1348,6 +1352,11 @@ def run_competencies_lane_execution(
                 cand_parsed,
                 target_role_profile=_target_prof,
                 allowed_fact_ids=allowed_fact_ids,
+            )
+            _ensure_allocation_plan_coverage(
+                cand_parsed,
+                selected_plan=_cand_graph_plan,
+                target_role_profile=_target_prof,
             )
             rebuild_claim_ledger_from_competencies(cand_parsed, allowed_fact_ids)
             _cand_disc_ledger = build_competencies_graph_authority_discrepancy_ledger(

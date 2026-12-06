@@ -466,15 +466,18 @@ def run_role_episode_generation_stage(
                 }
                 overlap_words = sorted((comp_words & narr_words) - stop_ok)[:18]
                 overlap_hint = (
-                    f" CRITICAL COSINE ECHO FIX: replace/avoid these companion-bullet detail words {overlap_words} while keeping concrete AI, data/analytics, and governed production delivery scope intact."
+                    f" CRITICAL COSINE ECHO FIX: replace/avoid these companion-bullet detail words {overlap_words} while keeping concrete enterprise AI and governed production delivery scope intact."
                     if overlap_words
                     else ""
                 )
                 slalom_extra = (
-                    " For slalom_narrative, EXPLICITLY name Senior Director enterprise AI, data/analytics, and governed production "
-                    "delivery scope (e.g., multi-disciplinary AI/data engineering delivery, reusable governed AI platforms, commercial "
-                    "SOW portfolio stewardship, and regulated-enterprise model governance / HITL controls — without repeating companion "
-                    "bullet numbers or claiming firm-wide Slalom ownership), and STRICTLY BAN vague boilerplate ('an AI transformation "
+                    " For slalom_narrative, synthesize the verified Slalom role charter in ONE natural, active executive sentence "
+                    "(e.g., owning enterprise AI Product Delivery Lifecycle operating models, regulated compliance and decision-intelligence "
+                    "workflow delivery, reusable AI platform assets, and statement-of-work client execution across regulated enterprise "
+                    "engagements — NEVER repeat or mention 'Senior Director' from ROLE_HEADER, NEVER claim unattested 'data/analytics', "
+                    "'data and analytics', or 'multidisciplinary' scope absent from the Slalom fact packet, NEVER use synthetic 'remit' "
+                    "or 'stewardship' phrasing, NEVER repeat companion bullet numbers, and NEVER claim firm-wide Slalom ownership), "
+                    "and STRICTLY BAN vague boilerplate ('an AI transformation "
                     "charter', 'demanding operating environments', 'complex technology programs', 'complex technical requirements', "
                     "'measurable business value', 'novel systems', 'durable client value', 'strategic workflow initiatives')."
                     if sid == "slalom_narrative"
