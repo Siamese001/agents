@@ -317,12 +317,102 @@ def build_whole_resume_graph_allocation(
     }
 
 
+def _finalize_section_only_result(
+    plan: dict[str, Any],
+    *,
+    section_plan: Mapping[str, Any],
+    section_id: str,
+) -> dict[str, Any]:
+    authority = section_plan.get("source_authority_contract") or {}
+    traversal = section_plan.get("graph_traversal_receipt") or {}
+    contract: dict[str, Any] = {
+        "schema_version": "section_final_graph_evidence_contract_v1",
+        "section_id": section_id,
+        "allocation_scope": SECTION_ONLY_SCOPE,
+        "allocation_plan_digest": plan["allocation_plan_digest"],
+        "source_section_plan_id": str(section_plan.get("plan_id") or ""),
+        "source_section_plan_digest": str(section_plan.get("plan_digest") or ""),
+        "graph_digest": str(authority.get("graph_digest") or ""),
+        "assignments": list(plan["assignments"]),
+        "assignment_count": len(plan["assignments"]),
+        "representation_mode": "SECTION_ONLY",
+        "derived_from_section_id": "",
+        "counts_toward_global_uniqueness": False,
+        "traversal_receipt_digest": str(traversal.get("events_digest") or ""),
+        "traversal_conservation_pass": traversal.get("pass") is True,
+        "pass": traversal.get("pass") is True,
+    }
+    contract["contract_digest"] = stable_digest(contract)
+    return {
+        "allocation_plan": plan,
+        "usage_ledger": build_resume_graph_usage_ledger(plan),
+        "final_evidence_contract": contract,
+    }
+
+
 def build_section_only_graph_allocation(
     *,
     section_plan: Mapping[str, Any],
     section_id: str,
 ) -> dict[str, Any]:
     """Freeze a standalone section without asserting whole-resume uniqueness."""
+    authority = section_plan.get("source_authority_contract") or {}
+    if section_id == "executive_summary":
+        from apps_rg.runtime.c0.allocation.slot_candidates import (
+            _authority_rows_by_root,
+            _executive_summary_slot_specs,
+        )
+        from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+            EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS,
+        )
+
+        exec_grouped_all = _authority_rows_by_root(section_plan)
+        has_non_plumbing = any(
+            rid not in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS
+            and any(r.get("authority_pass") is True for r in bkt["root"])
+            and any(s.get("authority_pass") is True for s in bkt["leaf_skill"])
+            and any(f.get("authority_pass") is True for f in bkt["source_fact"])
+            for rid, bkt in exec_grouped_all.items()
+        )
+        eligible_roots = [
+            rid
+            for rid, bkt in exec_grouped_all.items()
+            if (not has_non_plumbing or rid not in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS)
+            and any(r.get("authority_pass") is True for r in bkt["root"])
+            and any(s.get("authority_pass") is True for s in bkt["leaf_skill"])
+            and any(f.get("authority_pass") is True for f in bkt["source_fact"])
+        ]
+        if eligible_roots:
+            exec_slots = _executive_summary_slot_specs(section_plan)
+            exec_candidates = _candidate_sets_from_section_plans(
+                {"executive_summary": section_plan},
+                exec_slots,
+            )
+            active_slots = [s for s in exec_slots if exec_candidates.get(s["slot_id"])]
+            if active_slots and len(eligible_roots) >= len(active_slots):
+                try:
+                    plan = allocate_candidate_sets(
+                        candidate_sets={s["slot_id"]: exec_candidates[s["slot_id"]] for s in active_slots},
+                        slot_specs=active_slots,
+                        graph_digest=str(authority.get("graph_digest") or "unknown"),
+                        policy_digest=stable_digest(
+                            {
+                                "scope": SECTION_ONLY_SCOPE,
+                                "section_id": section_id,
+                                "source_plan_digest": section_plan.get("plan_digest"),
+                            }
+                        ),
+                        allocation_scope=SECTION_ONLY_SCOPE,
+                        section_plan_digests={section_id: str(section_plan.get("plan_digest") or "")},
+                        max_fact_reuse=max(len(active_slots), 1),
+                        max_source_family_share=1.0,
+                    )
+                    return _finalize_section_only_result(
+                        plan, section_plan=section_plan, section_id=section_id
+                    )
+                except ResumeGraphAllocationError:
+                    pass
+
     facts_by_root = {
         str(row.get("role_episode_bundle_id") or row.get("fact_id") or ""): dict(row)
         for row in section_plan.get("facts") or []
@@ -333,6 +423,29 @@ def build_section_only_graph_allocation(
         for row in section_plan.get("selected_skills") or []
         if isinstance(row, Mapping) and row.get("skill_id")
     ]
+    if section_id == "executive_summary" and selected_skills:
+        from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+            EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS,
+        )
+
+        non_plumbing = [
+            row
+            for row in selected_skills
+            if str(row.get("role_episode_bundle_id") or "") not in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS
+        ]
+        pool_skills = non_plumbing or selected_skills
+        deduped_by_root: list[dict[str, Any]] = []
+        seen_roots: set[str] = set()
+        for row in pool_skills:
+            rid = str(row.get("role_episode_bundle_id") or "").strip()
+            key = rid or str(row.get("skill_id") or "")
+            if key in seen_roots:
+                continue
+            seen_roots.add(key)
+            deduped_by_root.append(row)
+            if len(deduped_by_root) >= 4:
+                break
+        selected_skills = deduped_by_root
     if not selected_skills:
         raise ResumeGraphAllocationError(
             f"{section_id}: standalone graph plan has no selected skills",
@@ -419,7 +532,6 @@ def build_section_only_graph_allocation(
         }
         candidate["candidate_id"] = "section-only:" + stable_digest(candidate)[:24]
         candidates[slot_id] = [candidate]
-    authority = section_plan.get("source_authority_contract") or {}
     plan = allocate_candidate_sets(
         candidate_sets=candidates,
         slot_specs=slot_specs,
@@ -436,30 +548,9 @@ def build_section_only_graph_allocation(
         max_fact_reuse=max(len(slot_specs), 1),
         max_source_family_share=1.0,
     )
-    traversal = section_plan.get("graph_traversal_receipt") or {}
-    contract: dict[str, Any] = {
-        "schema_version": "section_final_graph_evidence_contract_v1",
-        "section_id": section_id,
-        "allocation_scope": SECTION_ONLY_SCOPE,
-        "allocation_plan_digest": plan["allocation_plan_digest"],
-        "source_section_plan_id": str(section_plan.get("plan_id") or ""),
-        "source_section_plan_digest": str(section_plan.get("plan_digest") or ""),
-        "graph_digest": str(authority.get("graph_digest") or ""),
-        "assignments": list(plan["assignments"]),
-        "assignment_count": len(plan["assignments"]),
-        "representation_mode": "SECTION_ONLY",
-        "derived_from_section_id": "",
-        "counts_toward_global_uniqueness": False,
-        "traversal_receipt_digest": str(traversal.get("events_digest") or ""),
-        "traversal_conservation_pass": traversal.get("pass") is True,
-        "pass": traversal.get("pass") is True,
-    }
-    contract["contract_digest"] = stable_digest(contract)
-    return {
-        "allocation_plan": plan,
-        "usage_ledger": build_resume_graph_usage_ledger(plan),
-        "final_evidence_contract": contract,
-    }
+    return _finalize_section_only_result(
+        plan, section_plan=section_plan, section_id=section_id
+    )
 
 
 def write_whole_resume_graph_allocation_bundle(

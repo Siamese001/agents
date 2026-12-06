@@ -83,6 +83,11 @@ artifacts/apps_rg/prompt_authority/*
 artifacts/apps_rg/runs/*
 !artifacts/apps_rg/runs/anthropic_partnership_fresh_s2e_20260630_094000/
 !artifacts/apps_rg/runs/anthropic_partnership_fresh_s2e_20260630_094000/*
+!artifacts/eval_harness/
+artifacts/eval_harness/*
+!artifacts/eval_harness/blind_packets/
+artifacts/eval_harness/blind_packets/*
+!artifacts/eval_harness/blind_packets/resume_exec_summary_pool_v3.json
 
 # IDE & Editor
 .DS_Store/
@@ -254,3 +259,6 @@ resume_graph_engine/artifacts/apps_rg/cache/
 
 # Wave 0 egress: never track generated bare_runs DOCX artifacts
 resume_graph_engine/artifacts/apps_rg/bare_runs/**/*.docx
+
+# Permanent atomic concurrency mutex sentinels (never commit, never unlink)
+*.mutex

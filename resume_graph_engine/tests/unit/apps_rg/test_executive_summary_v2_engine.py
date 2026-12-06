@@ -344,19 +344,26 @@ def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
             for row in required_allocation_fact_bindings(kwargs.get("selected_fact_plan"), section_id="executive_summary")
         ] or fids
         uniq_fids = list(dict.fromkeys(alloc_fids))
+        ibm_fids = [f for f in uniq_fids if "ibm" in f][:5]
+        platform_fids = [f for f in uniq_fids if "platform" in f or "commercialization" in f][:5]
+        s2_text = (
+            "Led cloud modernization and executive architecture alignments sustaining 99.9% production uptime "
+            "and repeatable delivery across global financial institutions. "
+            if ibm_fids
+            else "Productized core agentic AI platform capabilities into repeatable commercial delivery, scaling the engineering organization from 8 to 28 across enterprise mandates. "
+        )
         s_lines = _split(
             "Enterprise AI and platform engineering executive directing 105 software engineers and data leaders "
             "across regulated enterprise programs. "
-            "Led cloud modernization and executive architecture alignments sustaining 99.9% production uptime "
-            "and repeatable delivery across global financial institutions. "
-            "Instituted enterprise model-risk governance cutting banking regulatory findings by 35% across lines. "
+            + s2_text
+            + "Instituted enterprise model-risk governance cutting banking regulatory findings by 35% across lines. "
             "Combines Fellow of the Society of Actuaries (FSA) depth with commercial rigor to advance trusted enterprise AI across core banking mandates."
         )
         prod_text = " ".join(s_lines)
         led = [
             {"claim_text": s_lines[0], "source_fact_ids": [f for f in uniq_fids if "slalom" in f][:5] or [uniq_fids[0]]},
-            {"claim_text": s_lines[1], "source_fact_ids": [f for f in uniq_fids if "ibm" in f][:5] or [uniq_fids[min(1, len(uniq_fids) - 1)]]},
-            {"claim_text": s_lines[2], "source_fact_ids": [f for f in uniq_fids if "unify" in f][:5] or [uniq_fids[0]]},
+            {"claim_text": s_lines[1], "source_fact_ids": ibm_fids or platform_fids or [uniq_fids[min(1, len(uniq_fids) - 1)]]},
+            {"claim_text": s_lines[2], "source_fact_ids": [f for f in uniq_fids if "regulated" in f][:5] or [f for f in uniq_fids if "unify" in f][:5] or [uniq_fids[0]]},
             {"claim_text": s_lines[3], "source_fact_ids": [f for f in uniq_fids if "early_career" in f][:5] or [uniq_fids[-1]]},
         ]
         bound_set = {x for row in led for x in row["source_fact_ids"]}

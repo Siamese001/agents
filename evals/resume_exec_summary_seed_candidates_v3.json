@@ -1,0 +1,173 @@
+{
+  "schema_version": "apps_rg.exec_summary_calibration_seeds.v3",
+  "description": "Verbatim non-Carbon calibration seed candidates (3 historical best-of-era + 3 known regressions) with grounded source excerpts and non-blind provenance metadata kept strictly outside the blind pool.",
+  "candidates": [
+    {
+      "seed_id": "hist_jul08_b1d2cb4a7a",
+      "origin_category": "historical_best_of_era",
+      "provenance_source": "git show b1d2cb4a7a:tests/unit/apps_rg/test_executive_summary_voice_repair_synthesis.py (_LIVE_MODEL_DISPLAY / exec_summary_20260611_145208)",
+      "judge_surface": "resume_engine:executive_summary",
+      "topic_family": "regulated_financial_insurance_ai_strategy",
+      "target_job_card": {
+        "target_company": "Regulated Financial & Insurance Enterprise",
+        "target_role": "VP / SVP, Enterprise AI Strategy",
+        "target_mandate": "Governed agentic AI platform delivery, regulatory lineage discipline, and quantitative rigor",
+        "section_label": "Executive Summary"
+      },
+      "prompt_text": "Evaluate this Executive Summary for a Regulated Financial & Insurance Enterprise VP of AI Strategy (requiring governed agentic platform delivery, regulatory lineage, and actuarial rigor) on grounding and positioning.",
+      "core_answer_text": "Enterprise technology executive who aligns governed agentic AI platform delivery, regulatory lineage discipline, and quantitative rigor into one coherent AI strategy for regulated financial and insurance enterprises. Through that platform foundation, large-scale regulatory IT transformations and legacy-modernization programs across risk, compliance, data, and cloud domains established the operating model depth this role demands. Building on that foundation, productizing agentic AI primitives into governed platform services generated $22M in IP-led revenue and expanded gross margins by 20% while scaling the ML engineering organization from 8 to 28 specialists. In parallel, implementing Basel III and CCAR data lineage and automated validation frameworks reduced regulatory reporting errors by 40%, embedding audit-ready evidence discipline into the platform delivery model. That regulatory foundation is grounded in quantitative rigor established through FSA-chartered actuarial work in capital modeling and portfolio stress analytics, informing data governance and AI strategy at scale. That convergence of platform monetization, governance depth, and actuarial rigor positions this leader to scale enterprise agentic AI across underwriting, claims, and operations with measurable accuracy and productivity outcomes.",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting Platform Commercialization (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Productized core agentic AI primitives into reusable platform services, generating $22M in IP-led revenue, expanding gross margins by 20%, and scaling the ML engineering organization from 8 to 28 specialists."
+        },
+        {
+          "source": "resume_engine:Ernst & Young / Early Career Quantitative & Regulatory Lineage",
+          "date": "",
+          "excerpt": "Implemented Basel III / CCAR data lineage and automated validation frameworks cutting regulatory reporting errors and audit remediation costs by 40%, grounded in Fellow of the Society of Actuaries (FSA) capital modeling."
+        }
+      ]
+    },
+    {
+      "seed_id": "hist_may07_d259d530fb",
+      "origin_category": "historical_best_of_era",
+      "provenance_source": "git show d259d530fb:apps_shared/data/master_resume.json (executive_summary)",
+      "judge_surface": "resume_engine:executive_summary",
+      "topic_family": "agentic_platform_runtime_architecture",
+      "target_job_card": {
+        "target_company": "Regulated Enterprise Technology",
+        "target_role": "SVP Engineering, Agentic AI Platforms",
+        "target_mandate": "Production-grade AI platform runtime architecture, deterministic routing, and IP commercialization",
+        "section_label": "Executive Summary"
+      },
+      "prompt_text": "Assess this Executive Summary for an SVP Engineering, Agentic AI Platforms mandate (requiring governed runtime architecture, deterministic routing, and platform commercialization) on factual grounding and scope.",
+      "core_answer_text": "Engineering executive building production-grade AI platforms and the runtime architecture that makes autonomous systems usable in regulated enterprise environments. Designs and operates governed AI systems that combine deterministic routing, multi-agent orchestration, graph-aware retrieval, sandboxed execution, policy enforcement, replayable traces, evaluation discipline, and human escalation controls to improve reliability, auditability, and deployment speed. Leads the full platform lifecycle across architecture, operating model, engineering scale-out, and commercialization, converting bespoke delivery into reusable platform services adopted across enterprise programs. Generated $22M in productized AI revenue, expanded gross margins by 20%, reclaimed $14M in operating capacity, and reduced deployment cycles by turning complex AI capabilities into repeatable, production-ready infrastructure. Fellow of the Society of Actuaries with advanced training in causal inference, statistics, and distributed systems engineering.",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting Agentic AI Platform Architecture (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Designed and operationalized a governed agentic AI platform combining deterministic routing, multi-agent orchestration, GraphRAG retrieval, sandboxed execution, policy gating, and replayable execution traces."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Commercialization & SOA Credential",
+          "date": "",
+          "excerpt": "Productized core agentic AI primitives into reusable platform services generating $22M in IP-led revenue and expanding gross margins by 20%, compressing lab-to-production cycles from six months to three weeks; Fellow of the Society of Actuaries (FSA)."
+        }
+      ]
+    },
+    {
+      "seed_id": "hist_oct10_521c293a",
+      "origin_category": "historical_best_of_era",
+      "provenance_source": "artifacts/e2e_lifecycle/e2e_1fef10a3/resume/FINAL_RESUME_OUTPUT.txt (commit 521c293a)",
+      "judge_surface": "resume_engine:executive_summary",
+      "topic_family": "anthropic_partnerships_platform_modernization",
+      "target_job_card": {
+        "target_company": "Anthropic",
+        "target_role": "Manager of Applied AI Architecture, Partnerships",
+        "target_mandate": "Governed risk platforms, cloud modernization execution, and partner-facing technical scale",
+        "section_label": "Executive Summary"
+      },
+      "prompt_text": "Evaluate this Executive Summary for Anthropic (Manager of Applied AI Architecture, Partnerships, spanning cloud modernization, governed risk platforms, and commercialization) on credibility and relevance.",
+      "core_answer_text": "Technology strategy executive aligning governed risk platforms, cloud modernization execution, and platform commercialization into one leadership agenda for regulated enterprise delivery. Led AWS modernization execution for monolithic policy administration and insurance platform workloads, establishing a cloud-native operating foundation for enterprise scale. From that operating base, architected ERM operating models and BCBS 239-aligned risk-data aggregation, defining three-lines-of-defense accountability, metadata standards, and auditable risk metrics across the enterprise. In parallel, those metadata standards and auditable control practices extended risk-reporting accountability across platform delivery while preserving execution velocity for regulated programs. The same platform foundation underpins platform productization and IP-led revenue growth, with margin expansion and engineering team scale reflecting commercial outcomes from governed delivery. That integrated combination of risk governance, cloud modernization execution, and platform commercialization positions enterprise technology leadership for continued partner-facing technical scale and enterprise adoption.",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:IBM & InsurTech Cloud Modernization & BCBS 239 Risk Lineage",
+          "date": "",
+          "excerpt": "Led legacy-to-cloud AWS modernization across policy, billing, and claims workloads, architected BCBS 239-aligned risk-data aggregation and metadata lineage reducing regulatory latency by 50%, and structured $15M in hyperscaler co-sell alliances."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Platform Commercialization (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Productized core agentic AI primitives into reusable platform services, generating $22M in IP-led revenue, expanding gross margins by 20%, and scaling the ML engineering organization from 8 to 28 specialists."
+        }
+      ]
+    },
+    {
+      "seed_id": "reg_p_2d0751",
+      "origin_category": "known_regression",
+      "provenance_source": "resume_graph_engine/tests/unit/apps_rg/test_executive_summary_altitude_regression.py (PINNED_P_2D0751_BAD_SUMMARY)",
+      "judge_surface": "resume_engine:executive_summary",
+      "topic_family": "nyl_vp_head_of_ai_altitude",
+      "target_job_card": {
+        "target_company": "New York Life Insurance Company",
+        "target_role": "VP, Head of Artificial Intelligence",
+        "target_mandate": "Enterprise AI transformation across insurance operations, analytics, and governance",
+        "section_label": "Executive Summary"
+      },
+      "prompt_text": "Assess this Executive Summary for New York Life Insurance Company (VP, Head of Artificial Intelligence, focused on enterprise AI transformation and governance) on executive cadence and altitude.",
+      "core_answer_text": "Enterprise AI and cloud executive who moves regulated banking and insurance workloads from on-prem constraints into cloud-native AWS delivery. Engineered fail-closed validation meshes and OpenTelemetry lineage to enforce 100% deterministic gate conformance across safety-critical agentic workflows. Delivered 9 real-time Kinesis and S3 ingestion feeds to power underwriting analytics and pricing decision support for insurer operations. Established financial-services AI governance and model-risk controls through automated compliance verification workflows.",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:IBM Cloud Infrastructure Modernization",
+          "date": "",
+          "excerpt": "Led migration from legacy on-prem environments to scalable cloud-native architectures, reducing infrastructure overhead by 30%."
+        },
+        {
+          "source": "resume_engine:InsurTech Cloud Solutions Operational Resilience",
+          "date": "",
+          "excerpt": "Decoupled 18 Guidewire workflows and 9 real-time Kinesis/Redshift ingestion feeds across Multi-AZ AWS architectures, compressing commercial underwriting turnaround by 52%."
+        },
+        {
+          "source": "resume_engine:Unify Consulting & Slalom Governance Controls",
+          "date": "",
+          "excerpt": "Engineered validation meshes with OpenTelemetry lineage enforcing 100% deterministic gate conformance and established regulated financial-services AI governance."
+        }
+      ]
+    },
+    {
+      "seed_id": "reg_p_6c6d32",
+      "origin_category": "known_regression",
+      "provenance_source": "scratch/run_backup_pre_csuite/modular_r4/sections/executive_summary/real/p_6c6d32/resume_display_text.txt",
+      "judge_surface": "resume_engine:executive_summary",
+      "topic_family": "nyl_vp_head_of_ai_scale_governance",
+      "target_job_card": {
+        "target_company": "New York Life Insurance Company",
+        "target_role": "VP, Head of Artificial Intelligence",
+        "target_mandate": "Regulated insurance AI governance, organizational leadership, and enterprise scale",
+        "section_label": "Executive Summary"
+      },
+      "prompt_text": "Evaluate this Executive Summary for New York Life Insurance Company (VP, Head of Artificial Intelligence, requiring regulated AI governance and organizational scale) on factual grounding and positioning.",
+      "core_answer_text": "Enterprise AI executive who scales governed AI across regulated enterprise workloads with audit-grade provenance and 100% abstention precision. Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters, stewarding $25M+ in cumulative SOW portfolio value. Established regulated financial-services AI governance and model-risk controls that cut regulatory findings by 35% and accelerated compliance submissions by 40%. Combines Fellow of the Society of Actuaries (FSA), Columbia University M.S. in Biostatistics, and AWS Solutions Architect Professional credentials for regulated insurance and financial AI leadership.",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Slalom Engineering Practice & Runtime Scaling",
+          "date": "",
+          "excerpt": "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value; engineered outcome-based evaluation harnesses enforcing 100% abstention precision."
+        },
+        {
+          "source": "resume_engine:Unify Consulting & Early Career Pedigree",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance lowering regulatory findings by 35% and accelerating submissions by 40%; combines FSA charter, Columbia M.S. in Biostatistics, and AWS Solutions Architect Professional credentials."
+        }
+      ]
+    },
+    {
+      "seed_id": "reg_a3b9278d",
+      "origin_category": "known_regression",
+      "provenance_source": "resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9c8434eabdeb/lanes/executive_summary/resume_display_text.txt (commit a3b9278d)",
+      "judge_surface": "resume_engine:executive_summary",
+      "topic_family": "nyl_vp_head_of_ai_analytics_controls",
+      "target_job_card": {
+        "target_company": "New York Life Insurance Company",
+        "target_role": "VP, Head of Artificial Intelligence",
+        "target_mandate": "Enterprise AI governance, underwriting analytics, and regulated insurance scale",
+        "section_label": "Executive Summary"
+      },
+      "prompt_text": "Assess this Executive Summary for New York Life Insurance Company (VP, Head of Artificial Intelligence, spanning AI governance and underwriting analytics) on scope, grounding, and clarity.",
+      "core_answer_text": "Enterprise AI and data executive who scales governed agentic systems and real-time analytics across regulated insurance and banking institutions. Engineered fail-closed validation meshes and OpenTelemetry lineage that enforce 100% deterministic gate conformance across safety-critical agentic workflows. Established enterprise AI governance and automated compliance workflows that cut regulatory findings by 35% across banking AI rollouts. Delivered 9 real-time Kinesis and S3 feeds powering insurer underwriting analytics and pricing decisions.",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Slalom Governed Runtime Scaling",
+          "date": "",
+          "excerpt": "Engineered fail-closed validation meshes and OpenTelemetry forensic lineage delivering 100% deterministic gate mesh conformance across safety-critical agentic workflows."
+        },
+        {
+          "source": "resume_engine:Unify Consulting & InsurTech Underwriting Analytics",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance delivering 35% reduction in regulatory findings across banking AI rollouts; delivered 9 real-time Kinesis and S3 ingestion feeds powering insurer underwriting analytics."
+        }
+      ]
+    }
+  ]
+}

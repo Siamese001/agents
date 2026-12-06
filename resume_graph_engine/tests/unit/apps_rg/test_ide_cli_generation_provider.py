@@ -186,3 +186,61 @@ def test_forbidden_claude_slug_blocks_before_cli(ide_gen_env, monkeypatch):
     assert res.provider_attempted is False
     assert "forbidden vendor family" in (res.exact_provider_error or "").lower()
     assert calls == []
+
+
+def test_resolve_ide_cli_section_timeout_s_and_protect_high_budget(monkeypatch):
+    monkeypatch.delenv("APPS_RG_IDE_CLI_GENERATION_TIMEOUT_S", raising=False)
+    assert icg.resolve_ide_cli_section_timeout_s(None, protect_high=False) == 300.0
+    assert icg.resolve_ide_cli_section_timeout_s(120, protect_high=False) == 120.0
+    assert icg.resolve_ide_cli_section_timeout_s(10, protect_high=False) == 30.0
+    assert icg.resolve_ide_cli_section_timeout_s(900, protect_high=False) == 600.0
+
+    # protect_high ignores unconfigured or 180s default floor, defaults to 600s, respects <60s test timeout
+    assert icg.resolve_ide_cli_section_timeout_s(None, protect_high=True) == 600.0
+    assert icg.resolve_ide_cli_section_timeout_s(180.0, protect_high=True) == 600.0
+    assert icg.resolve_ide_cli_section_timeout_s(300.0, protect_high=True) == 600.0
+    assert icg.resolve_ide_cli_section_timeout_s(45.0, protect_high=True) == 45.0
+    assert icg.resolve_ide_cli_section_timeout_s(700.0, protect_high=True) == 700.0
+    assert icg.resolve_ide_cli_section_timeout_s(9999.0, protect_high=True) == 840.0
+
+    # APPS_RG_IDE_CLI_GENERATION_TIMEOUT_S override bounded [30.0, 840.0]
+    assert icg.resolve_ide_cli_section_timeout_s(180, environ={"APPS_RG_IDE_CLI_GENERATION_TIMEOUT_S": "720"}, protect_high=True) == 720.0
+    assert icg.resolve_ide_cli_section_timeout_s(180, environ={"APPS_RG_IDE_CLI_GENERATION_TIMEOUT_S": "5"}, protect_high=True) == 30.0
+    assert icg.resolve_ide_cli_section_timeout_s(180, environ={"APPS_RG_IDE_CLI_GENERATION_TIMEOUT_S": "1200"}, protect_high=True) == 840.0
+
+
+def test_protect_high_attempt1_not_chopped_to_140s_and_top_no_tools_banner(ide_gen_env, monkeypatch):
+    monkeypatch.delenv("APPS_RG_IDE_CLI_GENERATION_TIMEOUT_S", raising=False)
+    calls = _fake_agy_gen(monkeypatch)
+    prov = ExternalProvider(
+        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
+        model="gemini-4-carbon-high",
+        environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": "/fake/agy"},
+    )
+    compiled = SimpleNamespace(
+        reasoning_effort="high",
+        section_id="executive_summary",
+        prompt_blocks=[
+            SimpleNamespace(role="system", content="Follow rules."),
+            SimpleNamespace(role="user", content="Write JSON."),
+        ],
+    )
+    res = prov.generate(compiled, token_budget=2500, timeout_seconds=180)
+    assert res.runtime_generation_status == "REAL_LLM"
+    assert res.provider_response["effective_timeout_seconds"] == 600.0
+    assert calls[0]["timeout_s"] >= 590
+
+    built = calls[0]["prompt"]
+    sys_idx = built.index("[SYSTEM INSTRUCTIONS]")
+    top_slice = built[:sys_idx]
+    assert "deny-all" in top_slice.lower()
+    assert "read_file" in top_slice
+    assert "Do NOT invoke" in top_slice
+
+    from pathlib import Path
+    import yaml
+
+    tpl_path = Path(__file__).resolve().parents[3] / "src/apps_rg/prompt_assembly/templates/executive_summary_v2.yaml"
+    sys_prompt = str(yaml.safe_load(tpl_path.read_text(encoding="utf-8")).get("system_prompt") or "")
+    assert "read_file" in sys_prompt[:300]
+    assert "disabled" in sys_prompt[:300].lower()

@@ -700,7 +700,118 @@ def _emit_terminal_mandatory_closeout(
                 "terminal_closeout_failed": True,
             }
         )
+    _enqueue_exec_summary_calibration_candidate(
+        artifact_dir=artifact_dir,
+        repo_root=repo_root,
+        payload=payload,
+    )
     return payload
+
+
+def _read_closeout_json(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {}
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return raw if isinstance(raw, dict) else {}
+
+
+def _extract_closeout_exec_summary_context(
+    artifact_dir: Path,
+    payload: dict[str, Any],
+) -> tuple[str, str, str, list[dict[str, str]]]:
+    text = ""
+    for cand in (
+        artifact_dir / "lanes" / "executive_summary" / "resume_display_text.txt",
+        artifact_dir / "resume_display_text.txt",
+    ):
+        if cand.is_file():
+            text = cand.read_text(encoding="utf-8").strip()
+            if text:
+                break
+    if not text:
+        for doc_name in ("FINAL_RESUME_OUTPUT.json", "APPS_RG_MANDATORY_RUN_OUTPUT.json"):
+            doc = _read_closeout_json(artifact_dir / doc_name)
+            sections = doc.get("sections") if isinstance(doc.get("sections"), dict) else {}
+            sec_val = sections.get("executive_summary")
+            if isinstance(sec_val, str) and sec_val.strip():
+                text = sec_val.strip()
+                break
+            if isinstance(sec_val, dict):
+                cand_txt = str(sec_val.get("display_text") or sec_val.get("text") or "").strip()
+                if cand_txt:
+                    text = cand_txt
+                    break
+    if len(text.split()) < 10:
+        return "", "", "", []
+
+    target_company = str(payload.get("target_company") or "").strip()
+    target_role = str(payload.get("target_role") or "").strip()
+    if not target_company or not target_role:
+        for req_path in (
+            artifact_dir / "apps_rg_u0_validated_request.json",
+            artifact_dir / "lanes" / "executive_summary" / "validated_request.json",
+        ):
+            req_doc = _read_closeout_json(req_path)
+            inner = req_doc.get("payload") if isinstance(req_doc.get("payload"), dict) else req_doc
+            app_payload = inner.get("app_payload") if isinstance(inner.get("app_payload"), dict) else inner
+            target_company = target_company or str(app_payload.get("target_company") or "").strip()
+            target_role = target_role or str(app_payload.get("target_role") or "").strip()
+            if target_company and target_role:
+                break
+
+    excerpts: list[dict[str, str]] = []
+    jp = _read_closeout_json(artifact_dir / "lanes" / "executive_summary" / "judge_packet.json")
+    raw_facts = jp.get("allowed_fact_packet")
+    if isinstance(raw_facts, list):
+        seen: set[str] = set()
+        for fact in raw_facts:
+            if not isinstance(fact, dict):
+                continue
+            claim = str(fact.get("claim_text") or "").strip()
+            employer = str(fact.get("employer") or fact.get("source_employment") or "Base Resume").strip()
+            if claim and claim not in seen:
+                seen.add(claim)
+                excerpts.append({"source": f"resume_engine:{employer}", "date": "", "excerpt": claim})
+                if len(excerpts) >= 4:
+                    break
+    return text, target_company, target_role, excerpts
+
+
+def _enqueue_exec_summary_calibration_candidate(
+    *,
+    artifact_dir: Path,
+    repo_root: Path,
+    payload: dict[str, Any],
+) -> None:
+    """Non-blocking post-closeout enqueue into the v3 Executive Summary calibration pool."""
+    try:
+        text, target_company, target_role, excerpts = _extract_closeout_exec_summary_context(
+            artifact_dir,
+            payload,
+        )
+        if not text:
+            return
+        pool_override = get_runtime_env_str("APPS_RG_CALIBRATION_POOL_V3_PATH", "").strip()
+        if not pool_override and (
+            get_runtime_env_str("PYTEST_CURRENT_TEST", "") or "pytest" in sys.modules
+        ):
+            return
+        outer_root = repo_root.parent if repo_root.name == "resume_graph_engine" else repo_root
+        from tools.harvest_resume_judge_calibration_pool import (
+            enqueue_exec_summary_candidate_nonblocking,
+        )
+
+        enqueue_exec_summary_candidate_nonblocking(
+            core_answer_text=text,
+            target_company=target_company,
+            target_role=target_role,
+            source_evidence_excerpts=excerpts,
+            pool_path=pool_override or None,
+            repo_root=outer_root,
+            respect_pytest_isolation=not bool(pool_override),
+        )
+    except Exception:  # guardian: allow-broad-exception -- non-blocking harvest enqueue must never fail closeout
+        return
 
 
 def _activate_product_stage_ledger(

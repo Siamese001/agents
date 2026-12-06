@@ -1,0 +1,527 @@
+{
+  "schema_version": "ide-judge-blind-sample-pool:2.0.0",
+  "external_rubric_id": "external_judge_rubric_v2",
+  "external_rubric_sha256": "cee3eb227656f0fd09255f6dbd93d7aab3e7a38fbe2bb5e08f8c47eeb3bd6e91",
+  "surface_rubric_id": "external_judge_rubric_v2",
+  "judge_surface": "resume_engine:executive_summary",
+  "presentation_seed": 20261206,
+  "partition": "calibration",
+  "canonical_count": 12,
+  "repeat_anchor_count": 2,
+  "sample_count": 14,
+  "items": [
+    {
+      "case_id": "es_round_a_01",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "nyl_vp_head_of_ai_scale_governance",
+      "prompt_text": "Evaluate this Executive Summary for New York Life Insurance Company (VP, Head of Artificial Intelligence, requiring regulated AI governance and organizational scale) on factual grounding and positioning.",
+      "target_job_card": {
+        "target_company": "New York Life Insurance Company",
+        "target_role": "VP, Head of Artificial Intelligence",
+        "target_mandate": "Regulated insurance AI governance, organizational leadership, and enterprise scale",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Enterprise AI executive who scales governed AI across regulated enterprise workloads with audit-grade provenance and 100% abstention precision. Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters, stewarding $25M+ in cumulative SOW portfolio value. Established regulated financial-services AI governance and model-risk controls that cut regulatory findings by 35% and accelerated compliance submissions by 40%. Combines Fellow of the Society of Actuaries (FSA), Columbia University M.S. in Biostatistics, and AWS Solutions Architect Professional credentials for regulated insurance and financial AI leadership.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Slalom Engineering Practice & Runtime Scaling",
+          "date": "",
+          "excerpt": "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value; engineered outcome-based evaluation harnesses enforcing 100% abstention precision."
+        },
+        {
+          "source": "resume_engine:Unify Consulting & Early Career Pedigree",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance lowering regulatory findings by 35% and accelerating submissions by 40%; combines FSA charter, Columbia M.S. in Biostatistics, and AWS Solutions Architect Professional credentials."
+        }
+      ],
+      "evidence_context_sha256": "7398cf3d5f832d86207716f12125325c7889aa1ecb1be6c2afcd5eda337c42d1",
+      "artifact_sha256": "cda4f31187cb574a13834d6c65d0133893320243f16d85abc45229f80fde96e6",
+      "blinded_text": "Enterprise AI executive who scales governed AI across regulated enterprise workloads with audit-grade provenance and 100% abstention precision. Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters, stewarding $25M+ in cumulative SOW portfolio value. Established regulated financial-services AI governance and model-risk controls that cut regulatory findings by 35% and accelerated compliance submissions by 40%. Combines Fellow of the Society of Actuaries (FSA), Columbia University M.S. in Biostatistics, and AWS Solutions Architect Professional credentials for regulated insurance and financial AI leadership.",
+      "core_answer_sha256": "cda4f31187cb574a13834d6c65d0133893320243f16d85abc45229f80fde96e6"
+    },
+    {
+      "case_id": "es_round_a_02",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "citi_ai_strategy_value_and_partners",
+      "prompt_text": "Evaluate this Executive Summary for Citigroup (Head of AI Strategy - Firmwide AI, focusing on strategic cloud partnerships, platform commercialization, and regulated AI governance) on credibility, evidence grounding, and relevance.",
+      "target_job_card": {
+        "target_company": "Citigroup",
+        "target_role": "Head of AI Strategy - Firmwide AI",
+        "target_mandate": "Strategic partner ecosystem choices, platform commercialization, and measurable enterprise value",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Technology and AI executive uniting commercial platform strategy, financial-services regulatory governance, and quantitative model-risk controls across banking and insurance institutions. Directed 105 software engineers and data leaders across complex enterprise AI and analytics portfolios while aligning multi-workstream execution with executive risk and operating goals. Architected explainable ML decision-support models translating unstructured risk signals into actionable compliance workflows, and established governance controls cutting regulatory findings by 35% across banking AI rollouts. Combines Fellow of the Society of Actuaries (FSA) authority with a Columbia master's in biostatistics, bridging actuarial, risk, and engineering functions to scale firmwide banking AI for disciplined commercial growth.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Early Career Roles (Towers Perrin, ING, Aetna)",
+          "date": "",
+          "excerpt": "Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) alongside Brown University B.A. (Cum Laude) and AWS Solutions Architect Professional credentials for regulated insurance, healthcare payer, and financial AI leadership."
+        },
+        {
+          "source": "resume_engine:IBM",
+          "date": "",
+          "excerpt": "Architected NLP and ML decision-support pipelines translating unstructured regulatory and risk signals into actionable compliance workflows for banking and insurance institutions (explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%))"
+        },
+        {
+          "source": "resume_engine:Slalom",
+          "date": "",
+          "excerpt": "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows (35% reduction in regulatory findings across banking AI rollouts)"
+        }
+      ],
+      "evidence_context_sha256": "99e2231f3ba7cee98f6f605b10bbbe992826660c2651357d97b1385b564bf36c",
+      "artifact_sha256": "6ff19ea78e1dec8768084a9212bc943483b0a8e9ec0c15c805f644868f7848c5",
+      "blinded_text": "Technology and AI executive uniting commercial platform strategy, financial-services regulatory governance, and quantitative model-risk controls across banking and insurance institutions. Directed 105 software engineers and data leaders across complex enterprise AI and analytics portfolios while aligning multi-workstream execution with executive risk and operating goals. Architected explainable ML decision-support models translating unstructured risk signals into actionable compliance workflows, and established governance controls cutting regulatory findings by 35% across banking AI rollouts. Combines Fellow of the Society of Actuaries (FSA) authority with a Columbia master's in biostatistics, bridging actuarial, risk, and engineering functions to scale firmwide banking AI for disciplined commercial growth.",
+      "core_answer_sha256": "6ff19ea78e1dec8768084a9212bc943483b0a8e9ec0c15c805f644868f7848c5"
+    },
+    {
+      "case_id": "es_round_a_03",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "regulated_financial_insurance_ai_strategy",
+      "prompt_text": "Evaluate this Executive Summary for a Regulated Financial & Insurance Enterprise VP of AI Strategy (requiring governed agentic platform delivery, regulatory lineage, and actuarial rigor) on grounding and positioning.",
+      "target_job_card": {
+        "target_company": "Regulated Financial & Insurance Enterprise",
+        "target_role": "VP / SVP, Enterprise AI Strategy",
+        "target_mandate": "Governed agentic AI platform delivery, regulatory lineage discipline, and quantitative rigor",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Enterprise technology executive who aligns governed agentic AI platform delivery, regulatory lineage discipline, and quantitative rigor into one coherent AI strategy for regulated financial and insurance enterprises. Through that platform foundation, large-scale regulatory IT transformations and legacy-modernization programs across risk, compliance, data, and cloud domains established the operating model depth this role demands. Building on that foundation, productizing agentic AI primitives into governed platform services generated $22M in IP-led revenue and expanded gross margins by 20% while scaling the ML engineering organization from 8 to 28 specialists. In parallel, implementing Basel III and CCAR data lineage and automated validation frameworks reduced regulatory reporting errors by 40%, embedding audit-ready evidence discipline into the platform delivery model. That regulatory foundation is grounded in quantitative rigor established through FSA-chartered actuarial work in capital modeling and portfolio stress analytics, informing data governance and AI strategy at scale. That convergence of platform monetization, governance depth, and actuarial rigor positions this leader to scale enterprise agentic AI across underwriting, claims, and operations with measurable accuracy and productivity outcomes.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting Platform Commercialization (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Productized core agentic AI primitives into reusable platform services, generating $22M in IP-led revenue, expanding gross margins by 20%, and scaling the ML engineering organization from 8 to 28 specialists."
+        },
+        {
+          "source": "resume_engine:Ernst & Young / Early Career Quantitative & Regulatory Lineage",
+          "date": "",
+          "excerpt": "Implemented Basel III / CCAR data lineage and automated validation frameworks cutting regulatory reporting errors and audit remediation costs by 40%, grounded in Fellow of the Society of Actuaries (FSA) capital modeling."
+        }
+      ],
+      "evidence_context_sha256": "a903d4196409d9069b0dc23c758f1e87f26e92bcaf4e97d940b315626c326ebc",
+      "artifact_sha256": "e8aa86f3605fc0c015359087803217c77106ce02dffb3de32cc21cdcaacea3b8",
+      "blinded_text": "Enterprise technology executive who aligns governed agentic AI platform delivery, regulatory lineage discipline, and quantitative rigor into one coherent AI strategy for regulated financial and insurance enterprises. Through that platform foundation, large-scale regulatory IT transformations and legacy-modernization programs across risk, compliance, data, and cloud domains established the operating model depth this role demands. Building on that foundation, productizing agentic AI primitives into governed platform services generated $22M in IP-led revenue and expanded gross margins by 20% while scaling the ML engineering organization from 8 to 28 specialists. In parallel, implementing Basel III and CCAR data lineage and automated validation frameworks reduced regulatory reporting errors by 40%, embedding audit-ready evidence discipline into the platform delivery model. That regulatory foundation is grounded in quantitative rigor established through FSA-chartered actuarial work in capital modeling and portfolio stress analytics, informing data governance and AI strategy at scale. That convergence of platform monetization, governance depth, and actuarial rigor positions this leader to scale enterprise agentic AI across underwriting, claims, and operations with measurable accuracy and productivity outcomes.",
+      "core_answer_sha256": "e8aa86f3605fc0c015359087803217c77106ce02dffb3de32cc21cdcaacea3b8",
+      "canonical_case_id": "es_round_a_05",
+      "is_repeat_anchor": true
+    },
+    {
+      "case_id": "es_round_a_04",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "nyl_vp_ai_field_enablement_and_governance",
+      "prompt_text": "Evaluate this Executive Summary for New York Life Insurance Company (VP, Head of Artificial Intelligence, focusing on regulated insurance AI governance, cloud platforms, and NYL360 field enablement) on factual grounding and executive positioning.",
+      "target_job_card": {
+        "target_company": "New York Life Insurance Company",
+        "target_role": "VP, Head of Artificial Intelligence",
+        "target_mandate": "Regulated insurance AI governance, NYL360 field adoption, and platform reliability",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Quantitative AI and technology executive who unites commercial platform strategy, regulatory governance, and actuarial risk rigor across insurance, healthcare, and financial services. Directed 100+ software engineers and data leaders across complex enterprise AI and analytics portfolios to deliver disciplined, outcome-led execution for core business operations. Productized core agentic AI capabilities into repeatable commercial platform IP while scaling a dedicated engineering organization and embedding automated compliance verification across regulated banking rollouts. Combines Fellow of the Society of Actuaries (FSA) credentials and Columbia biostatistics depth with model-risk governance uniting actuarial, risk, and engineering leaders. Positioned to advance trusted enterprise AI across underwriting, advisor workflows, and policyholder operations under full regulatory scrutiny.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Early Career Roles (Towers Perrin, ING, Aetna)",
+          "date": "",
+          "excerpt": "Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) alongside Brown University B.A. (Cum Laude) and AWS Solutions Architect Professional credentials for regulated insurance, healthcare payer, and financial AI leadership."
+        },
+        {
+          "source": "resume_engine:Slalom",
+          "date": "",
+          "excerpt": "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations (105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations)"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Productized core agentic AI platform capabilities into repeatable commercial IP and scaled the engineering organization from 8 to 28 (engineering team scaled from 8 to 28)"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows (35% reduction in regulatory findings across banking AI rollouts)"
+        }
+      ],
+      "evidence_context_sha256": "9dd2f83b91793ba555480b8e673018232094b6b0523623cf14b2147459ee01eb",
+      "artifact_sha256": "325cff4055f363543042a961e153ab783e19bd50500bfc91dfa149b2a8d85489",
+      "blinded_text": "Quantitative AI and technology executive who unites commercial platform strategy, regulatory governance, and actuarial risk rigor across insurance, healthcare, and financial services. Directed 100+ software engineers and data leaders across complex enterprise AI and analytics portfolios to deliver disciplined, outcome-led execution for core business operations. Productized core agentic AI capabilities into repeatable commercial platform IP while scaling a dedicated engineering organization and embedding automated compliance verification across regulated banking rollouts. Combines Fellow of the Society of Actuaries (FSA) credentials and Columbia biostatistics depth with model-risk governance uniting actuarial, risk, and engineering leaders. Positioned to advance trusted enterprise AI across underwriting, advisor workflows, and policyholder operations under full regulatory scrutiny.",
+      "core_answer_sha256": "325cff4055f363543042a961e153ab783e19bd50500bfc91dfa149b2a8d85489"
+    },
+    {
+      "case_id": "es_round_a_05",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "regulated_financial_insurance_ai_strategy",
+      "prompt_text": "Evaluate this Executive Summary for a Regulated Financial & Insurance Enterprise VP of AI Strategy (requiring governed agentic platform delivery, regulatory lineage, and actuarial rigor) on grounding and positioning.",
+      "target_job_card": {
+        "target_company": "Regulated Financial & Insurance Enterprise",
+        "target_role": "VP / SVP, Enterprise AI Strategy",
+        "target_mandate": "Governed agentic AI platform delivery, regulatory lineage discipline, and quantitative rigor",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Enterprise technology executive who aligns governed agentic AI platform delivery, regulatory lineage discipline, and quantitative rigor into one coherent AI strategy for regulated financial and insurance enterprises. Through that platform foundation, large-scale regulatory IT transformations and legacy-modernization programs across risk, compliance, data, and cloud domains established the operating model depth this role demands. Building on that foundation, productizing agentic AI primitives into governed platform services generated $22M in IP-led revenue and expanded gross margins by 20% while scaling the ML engineering organization from 8 to 28 specialists. In parallel, implementing Basel III and CCAR data lineage and automated validation frameworks reduced regulatory reporting errors by 40%, embedding audit-ready evidence discipline into the platform delivery model. That regulatory foundation is grounded in quantitative rigor established through FSA-chartered actuarial work in capital modeling and portfolio stress analytics, informing data governance and AI strategy at scale. That convergence of platform monetization, governance depth, and actuarial rigor positions this leader to scale enterprise agentic AI across underwriting, claims, and operations with measurable accuracy and productivity outcomes.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting Platform Commercialization (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Productized core agentic AI primitives into reusable platform services, generating $22M in IP-led revenue, expanding gross margins by 20%, and scaling the ML engineering organization from 8 to 28 specialists."
+        },
+        {
+          "source": "resume_engine:Ernst & Young / Early Career Quantitative & Regulatory Lineage",
+          "date": "",
+          "excerpt": "Implemented Basel III / CCAR data lineage and automated validation frameworks cutting regulatory reporting errors and audit remediation costs by 40%, grounded in Fellow of the Society of Actuaries (FSA) capital modeling."
+        }
+      ],
+      "evidence_context_sha256": "a903d4196409d9069b0dc23c758f1e87f26e92bcaf4e97d940b315626c326ebc",
+      "artifact_sha256": "e8aa86f3605fc0c015359087803217c77106ce02dffb3de32cc21cdcaacea3b8",
+      "blinded_text": "Enterprise technology executive who aligns governed agentic AI platform delivery, regulatory lineage discipline, and quantitative rigor into one coherent AI strategy for regulated financial and insurance enterprises. Through that platform foundation, large-scale regulatory IT transformations and legacy-modernization programs across risk, compliance, data, and cloud domains established the operating model depth this role demands. Building on that foundation, productizing agentic AI primitives into governed platform services generated $22M in IP-led revenue and expanded gross margins by 20% while scaling the ML engineering organization from 8 to 28 specialists. In parallel, implementing Basel III and CCAR data lineage and automated validation frameworks reduced regulatory reporting errors by 40%, embedding audit-ready evidence discipline into the platform delivery model. That regulatory foundation is grounded in quantitative rigor established through FSA-chartered actuarial work in capital modeling and portfolio stress analytics, informing data governance and AI strategy at scale. That convergence of platform monetization, governance depth, and actuarial rigor positions this leader to scale enterprise agentic AI across underwriting, claims, and operations with measurable accuracy and productivity outcomes.",
+      "core_answer_sha256": "e8aa86f3605fc0c015359087803217c77106ce02dffb3de32cc21cdcaacea3b8"
+    },
+    {
+      "case_id": "es_round_a_06",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "nyl_vp_ai_ml_delivery_reliability",
+      "prompt_text": "Evaluate this Executive Summary for New York Life Insurance Company (VP, Head of Artificial Intelligence, focusing on enterprise AI platform delivery, actuarial model-risk governance, and compliance) on scope, grounding, and executive cadence.",
+      "target_job_card": {
+        "target_company": "New York Life Insurance Company",
+        "target_role": "VP, Head of Artificial Intelligence",
+        "target_mandate": "Enterprise AI platform delivery, actuarial model-risk governance, and production scale",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Senior AI and technology executive uniting commercial platform productization, P&L growth, regulatory governance, and actuarial risk rigor across insurance and financial institutions. Delivered enterprise AI, data, and core-system modernization across complex portfolios while directing 105 software engineers and data leaders. Productized agentic AI capabilities into repeatable commercial platform IP and automated compliance controls, scaling an engineering team from 8 to 28 and cutting banking regulatory findings by 35%. Grounds model-risk governance, pricing, and capital modeling in Fellow of the Society of Actuaries (FSA) authority and a Columbia University MS in Biostatistics across actuarial, risk, and engineering teams. Positioned to scale enterprise AI for commercial growth, gross-margin expansion, and advisor productivity across underwriting, distribution, claims, and core operations under regulatory scrutiny.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Early Career Roles (Towers Perrin, ING, Aetna)",
+          "date": "",
+          "excerpt": "Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) alongside Brown University B.A. (Cum Laude) and AWS Solutions Architect Professional credentials for regulated insurance, healthcare payer, and financial AI leadership."
+        },
+        {
+          "source": "resume_engine:Slalom",
+          "date": "",
+          "excerpt": "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations (105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations)"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Productized core agentic AI platform capabilities into repeatable commercial IP and scaled the engineering organization from 8 to 28 (engineering team scaled from 8 to 28)"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows (35% reduction in regulatory findings across banking AI rollouts)"
+        }
+      ],
+      "evidence_context_sha256": "9dd2f83b91793ba555480b8e673018232094b6b0523623cf14b2147459ee01eb",
+      "artifact_sha256": "b409cba4410c73db3a7ec43a46c751cc060ef0f1b81bed61016fad299b8d6b03",
+      "blinded_text": "Senior AI and technology executive uniting commercial platform productization, P&L growth, regulatory governance, and actuarial risk rigor across insurance and financial institutions. Delivered enterprise AI, data, and core-system modernization across complex portfolios while directing 105 software engineers and data leaders. Productized agentic AI capabilities into repeatable commercial platform IP and automated compliance controls, scaling an engineering team from 8 to 28 and cutting banking regulatory findings by 35%. Grounds model-risk governance, pricing, and capital modeling in Fellow of the Society of Actuaries (FSA) authority and a Columbia University MS in Biostatistics across actuarial, risk, and engineering teams. Positioned to scale enterprise AI for commercial growth, gross-margin expansion, and advisor productivity across underwriting, distribution, claims, and core operations under regulatory scrutiny.",
+      "core_answer_sha256": "b409cba4410c73db3a7ec43a46c751cc060ef0f1b81bed61016fad299b8d6b03"
+    },
+    {
+      "case_id": "es_round_a_07",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "citi_ai_strategy_operating_model_risk",
+      "prompt_text": "Evaluate this Executive Summary for Citigroup (Head of AI Strategy - Firmwide AI, focusing on agentic AI operating model transformation and regulated banking model-risk governance) on scope, grounding, and executive cadence.",
+      "target_job_card": {
+        "target_company": "Citigroup",
+        "target_role": "Head of AI Strategy - Firmwide AI",
+        "target_mandate": "Enterprise AI operating model transformation and regulated banking model-risk governance",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Financial-services and AI executive uniting platform productization, regulatory governance, and quantitative risk rigor to drive gross-margin expansion and operating leverage. Directed 105 software engineers and data leaders across complex enterprise AI and analytics portfolios to align large-scale execution with executive P&L goals. Productized explainable ML decision-support platforms and automated LLM compliance workflows across banking and insurance, cutting false positives by 20% and regulatory findings by 35% with 40% faster submissions. Combines Fellow of the Society of Actuaries (FSA) authority and a Columbia Master of Science in Biostatistics to guide capital modeling, pricing, and model governance across actuarial, risk, and engineering teams. Positioned to lead firmwide AI strategy, capital allocation, and commercial growth across global banking and client operations under regulatory scrutiny.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Early Career Roles (Towers Perrin, ING, Aetna)",
+          "date": "",
+          "excerpt": "Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) alongside Brown University B.A. (Cum Laude) and AWS Solutions Architect Professional credentials for regulated insurance, healthcare payer, and financial AI leadership."
+        },
+        {
+          "source": "resume_engine:IBM",
+          "date": "",
+          "excerpt": "Architected NLP and ML decision-support pipelines translating unstructured regulatory and risk signals into actionable compliance workflows for banking and insurance institutions (explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%))"
+        },
+        {
+          "source": "resume_engine:Slalom",
+          "date": "",
+          "excerpt": "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows (35% reduction in regulatory findings across banking AI rollouts)"
+        }
+      ],
+      "evidence_context_sha256": "99e2231f3ba7cee98f6f605b10bbbe992826660c2651357d97b1385b564bf36c",
+      "artifact_sha256": "12be0f4849e2363e027bcdc52c603915c6fafa528f4768378d1cd3bf3140a33c",
+      "blinded_text": "Financial-services and AI executive uniting platform productization, regulatory governance, and quantitative risk rigor to drive gross-margin expansion and operating leverage. Directed 105 software engineers and data leaders across complex enterprise AI and analytics portfolios to align large-scale execution with executive P&L goals. Productized explainable ML decision-support platforms and automated LLM compliance workflows across banking and insurance, cutting false positives by 20% and regulatory findings by 35% with 40% faster submissions. Combines Fellow of the Society of Actuaries (FSA) authority and a Columbia Master of Science in Biostatistics to guide capital modeling, pricing, and model governance across actuarial, risk, and engineering teams. Positioned to lead firmwide AI strategy, capital allocation, and commercial growth across global banking and client operations under regulatory scrutiny.",
+      "core_answer_sha256": "12be0f4849e2363e027bcdc52c603915c6fafa528f4768378d1cd3bf3140a33c"
+    },
+    {
+      "case_id": "es_round_a_08",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "agentic_platform_runtime_architecture",
+      "prompt_text": "Assess this Executive Summary for an SVP Engineering, Agentic AI Platforms mandate (requiring governed runtime architecture, deterministic routing, and platform commercialization) on factual grounding and scope.",
+      "target_job_card": {
+        "target_company": "Regulated Enterprise Technology",
+        "target_role": "SVP Engineering, Agentic AI Platforms",
+        "target_mandate": "Production-grade AI platform runtime architecture, deterministic routing, and IP commercialization",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Engineering executive building production-grade AI platforms and the runtime architecture that makes autonomous systems usable in regulated enterprise environments. Designs and operates governed AI systems that combine deterministic routing, multi-agent orchestration, graph-aware retrieval, sandboxed execution, policy enforcement, replayable traces, evaluation discipline, and human escalation controls to improve reliability, auditability, and deployment speed. Leads the full platform lifecycle across architecture, operating model, engineering scale-out, and commercialization, converting bespoke delivery into reusable platform services adopted across enterprise programs. Generated $22M in productized AI revenue, expanded gross margins by 20%, reclaimed $14M in operating capacity, and reduced deployment cycles by turning complex AI capabilities into repeatable, production-ready infrastructure. Fellow of the Society of Actuaries with advanced training in causal inference, statistics, and distributed systems engineering.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Unify Consulting Agentic AI Platform Architecture (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Designed and operationalized a governed agentic AI platform combining deterministic routing, multi-agent orchestration, GraphRAG retrieval, sandboxed execution, policy gating, and replayable execution traces."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Commercialization & SOA Credential",
+          "date": "",
+          "excerpt": "Productized core agentic AI primitives into reusable platform services generating $22M in IP-led revenue and expanding gross margins by 20%, compressing lab-to-production cycles from six months to three weeks; Fellow of the Society of Actuaries (FSA)."
+        }
+      ],
+      "evidence_context_sha256": "c747d423a0e0ed0fbc0eca291d0b7534a2083ad4b041674d2a301dc7ff8eb45a",
+      "artifact_sha256": "82c9aabfde5c27c38f1b2d44cd3807bdc668e7529cd6ae4d139e01bd86ecba8f",
+      "blinded_text": "Engineering executive building production-grade AI platforms and the runtime architecture that makes autonomous systems usable in regulated enterprise environments. Designs and operates governed AI systems that combine deterministic routing, multi-agent orchestration, graph-aware retrieval, sandboxed execution, policy enforcement, replayable traces, evaluation discipline, and human escalation controls to improve reliability, auditability, and deployment speed. Leads the full platform lifecycle across architecture, operating model, engineering scale-out, and commercialization, converting bespoke delivery into reusable platform services adopted across enterprise programs. Generated $22M in productized AI revenue, expanded gross margins by 20%, reclaimed $14M in operating capacity, and reduced deployment cycles by turning complex AI capabilities into repeatable, production-ready infrastructure. Fellow of the Society of Actuaries with advanced training in causal inference, statistics, and distributed systems engineering.",
+      "core_answer_sha256": "82c9aabfde5c27c38f1b2d44cd3807bdc668e7529cd6ae4d139e01bd86ecba8f"
+    },
+    {
+      "case_id": "es_round_a_09",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "nyl_vp_ai_platform_modernization",
+      "prompt_text": "Evaluate this Executive Summary for New York Life Insurance Company (VP, Head of Artificial Intelligence, focusing on cloud platform modernization, agentic AI commercialization, and governance) on credibility, evidence grounding, and clarity.",
+      "target_job_card": {
+        "target_company": "New York Life Insurance Company",
+        "target_role": "VP, Head of Artificial Intelligence",
+        "target_mandate": "Cloud platform modernization, governed agentic AI commercialization, and cross-unit leadership",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "AI and technology executive uniting governed multi-agent architecture, commercial platform growth, and quantitative risk rigor across regulated insurance, healthcare, and financial enterprises. Led 105 engineering and data leaders through complex enterprise AI and analytics transformations with sustained operational discipline. Architected governed agentic AI platforms into repeatable commercial IP while scaling the engineering team from 8 to 28 and cutting banking AI regulatory findings by 35%. Combines Fellow of the Society of Actuaries (FSA) authority and Columbia graduate biostatistics depth with automated model-risk governance bridging actuarial, risk, and engineering teams. Positioned to lead enterprise-wide AI adoption across underwriting, advisor enablement, and core insurance operations with regulatory discipline and measurable business impact.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Early Career Roles (Towers Perrin, ING, Aetna)",
+          "date": "",
+          "excerpt": "Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) alongside Brown University B.A. (Cum Laude) and AWS Solutions Architect Professional credentials for regulated insurance, healthcare payer, and financial AI leadership."
+        },
+        {
+          "source": "resume_engine:Slalom",
+          "date": "",
+          "excerpt": "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations (105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations)"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Productized core agentic AI platform capabilities into repeatable commercial IP and scaled the engineering organization from 8 to 28 (engineering team scaled from 8 to 28)"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows (35% reduction in regulatory findings across banking AI rollouts)"
+        }
+      ],
+      "evidence_context_sha256": "9dd2f83b91793ba555480b8e673018232094b6b0523623cf14b2147459ee01eb",
+      "artifact_sha256": "0648702b211b5cffb891dc8abd0a494224f8d7708f3584b0d6c64282393b5594",
+      "blinded_text": "AI and technology executive uniting governed multi-agent architecture, commercial platform growth, and quantitative risk rigor across regulated insurance, healthcare, and financial enterprises. Led 105 engineering and data leaders through complex enterprise AI and analytics transformations with sustained operational discipline. Architected governed agentic AI platforms into repeatable commercial IP while scaling the engineering team from 8 to 28 and cutting banking AI regulatory findings by 35%. Combines Fellow of the Society of Actuaries (FSA) authority and Columbia graduate biostatistics depth with automated model-risk governance bridging actuarial, risk, and engineering teams. Positioned to lead enterprise-wide AI adoption across underwriting, advisor enablement, and core insurance operations with regulatory discipline and measurable business impact.",
+      "core_answer_sha256": "0648702b211b5cffb891dc8abd0a494224f8d7708f3584b0d6c64282393b5594"
+    },
+    {
+      "case_id": "es_round_a_10",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "nyl_vp_ai_field_enablement_and_governance",
+      "prompt_text": "Evaluate this Executive Summary for New York Life Insurance Company (VP, Head of Artificial Intelligence, focusing on regulated insurance AI governance, cloud platforms, and NYL360 field enablement) on factual grounding and executive positioning.",
+      "target_job_card": {
+        "target_company": "New York Life Insurance Company",
+        "target_role": "VP, Head of Artificial Intelligence",
+        "target_mandate": "Regulated insurance AI governance, NYL360 field adoption, and platform reliability",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Quantitative AI and technology executive who unites commercial platform strategy, regulatory governance, and actuarial risk rigor across insurance, healthcare, and financial services. Directed 100+ software engineers and data leaders across complex enterprise AI and analytics portfolios to deliver disciplined, outcome-led execution for core business operations. Productized core agentic AI capabilities into repeatable commercial platform IP while scaling a dedicated engineering organization and embedding automated compliance verification across regulated banking rollouts. Combines Fellow of the Society of Actuaries (FSA) credentials and Columbia biostatistics depth with model-risk governance uniting actuarial, risk, and engineering leaders. Positioned to advance trusted enterprise AI across underwriting, advisor workflows, and policyholder operations under full regulatory scrutiny.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Early Career Roles (Towers Perrin, ING, Aetna)",
+          "date": "",
+          "excerpt": "Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) alongside Brown University B.A. (Cum Laude) and AWS Solutions Architect Professional credentials for regulated insurance, healthcare payer, and financial AI leadership."
+        },
+        {
+          "source": "resume_engine:Slalom",
+          "date": "",
+          "excerpt": "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations (105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations)"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Productized core agentic AI platform capabilities into repeatable commercial IP and scaled the engineering organization from 8 to 28 (engineering team scaled from 8 to 28)"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows (35% reduction in regulatory findings across banking AI rollouts)"
+        }
+      ],
+      "evidence_context_sha256": "9dd2f83b91793ba555480b8e673018232094b6b0523623cf14b2147459ee01eb",
+      "artifact_sha256": "325cff4055f363543042a961e153ab783e19bd50500bfc91dfa149b2a8d85489",
+      "blinded_text": "Quantitative AI and technology executive who unites commercial platform strategy, regulatory governance, and actuarial risk rigor across insurance, healthcare, and financial services. Directed 100+ software engineers and data leaders across complex enterprise AI and analytics portfolios to deliver disciplined, outcome-led execution for core business operations. Productized core agentic AI capabilities into repeatable commercial platform IP while scaling a dedicated engineering organization and embedding automated compliance verification across regulated banking rollouts. Combines Fellow of the Society of Actuaries (FSA) credentials and Columbia biostatistics depth with model-risk governance uniting actuarial, risk, and engineering leaders. Positioned to advance trusted enterprise AI across underwriting, advisor workflows, and policyholder operations under full regulatory scrutiny.",
+      "core_answer_sha256": "325cff4055f363543042a961e153ab783e19bd50500bfc91dfa149b2a8d85489",
+      "canonical_case_id": "es_round_a_04",
+      "is_repeat_anchor": true
+    },
+    {
+      "case_id": "es_round_a_11",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "anthropic_partnerships_platform_modernization",
+      "prompt_text": "Evaluate this Executive Summary for Anthropic (Manager of Applied AI Architecture, Partnerships, spanning cloud modernization, governed risk platforms, and commercialization) on credibility and relevance.",
+      "target_job_card": {
+        "target_company": "Anthropic",
+        "target_role": "Manager of Applied AI Architecture, Partnerships",
+        "target_mandate": "Governed risk platforms, cloud modernization execution, and partner-facing technical scale",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Technology strategy executive aligning governed risk platforms, cloud modernization execution, and platform commercialization into one leadership agenda for regulated enterprise delivery. Led AWS modernization execution for monolithic policy administration and insurance platform workloads, establishing a cloud-native operating foundation for enterprise scale. From that operating base, architected ERM operating models and BCBS 239-aligned risk-data aggregation, defining three-lines-of-defense accountability, metadata standards, and auditable risk metrics across the enterprise. In parallel, those metadata standards and auditable control practices extended risk-reporting accountability across platform delivery while preserving execution velocity for regulated programs. The same platform foundation underpins platform productization and IP-led revenue growth, with margin expansion and engineering team scale reflecting commercial outcomes from governed delivery. That integrated combination of risk governance, cloud modernization execution, and platform commercialization positions enterprise technology leadership for continued partner-facing technical scale and enterprise adoption.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:IBM & InsurTech Cloud Modernization & BCBS 239 Risk Lineage",
+          "date": "",
+          "excerpt": "Led legacy-to-cloud AWS modernization across policy, billing, and claims workloads, architected BCBS 239-aligned risk-data aggregation and metadata lineage reducing regulatory latency by 50%, and structured $15M in hyperscaler co-sell alliances."
+        },
+        {
+          "source": "resume_engine:Unify Consulting Platform Commercialization (Feb 2023-Jun 2026)",
+          "date": "",
+          "excerpt": "Productized core agentic AI primitives into reusable platform services, generating $22M in IP-led revenue, expanding gross margins by 20%, and scaling the ML engineering organization from 8 to 28 specialists."
+        }
+      ],
+      "evidence_context_sha256": "4ec14fdba9e8d410d8d5d6e1139564408446b6809a7e032808823b37330e64b0",
+      "artifact_sha256": "ac155b379e2a15bdb44053db68fea2d0a5bed17a8199b6ad9cbd6a07633953e0",
+      "blinded_text": "Technology strategy executive aligning governed risk platforms, cloud modernization execution, and platform commercialization into one leadership agenda for regulated enterprise delivery. Led AWS modernization execution for monolithic policy administration and insurance platform workloads, establishing a cloud-native operating foundation for enterprise scale. From that operating base, architected ERM operating models and BCBS 239-aligned risk-data aggregation, defining three-lines-of-defense accountability, metadata standards, and auditable risk metrics across the enterprise. In parallel, those metadata standards and auditable control practices extended risk-reporting accountability across platform delivery while preserving execution velocity for regulated programs. The same platform foundation underpins platform productization and IP-led revenue growth, with margin expansion and engineering team scale reflecting commercial outcomes from governed delivery. That integrated combination of risk governance, cloud modernization execution, and platform commercialization positions enterprise technology leadership for continued partner-facing technical scale and enterprise adoption.",
+      "core_answer_sha256": "ac155b379e2a15bdb44053db68fea2d0a5bed17a8199b6ad9cbd6a07633953e0"
+    },
+    {
+      "case_id": "es_round_a_12",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "nyl_vp_head_of_ai_altitude",
+      "prompt_text": "Assess this Executive Summary for New York Life Insurance Company (VP, Head of Artificial Intelligence, focused on enterprise AI transformation and governance) on executive cadence and altitude.",
+      "target_job_card": {
+        "target_company": "New York Life Insurance Company",
+        "target_role": "VP, Head of Artificial Intelligence",
+        "target_mandate": "Enterprise AI transformation across insurance operations, analytics, and governance",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Enterprise AI and cloud executive who moves regulated banking and insurance workloads from on-prem constraints into cloud-native AWS delivery. Engineered fail-closed validation meshes and OpenTelemetry lineage to enforce 100% deterministic gate conformance across safety-critical agentic workflows. Delivered 9 real-time Kinesis and S3 ingestion feeds to power underwriting analytics and pricing decision support for insurer operations. Established financial-services AI governance and model-risk controls through automated compliance verification workflows.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:IBM Cloud Infrastructure Modernization",
+          "date": "",
+          "excerpt": "Led migration from legacy on-prem environments to scalable cloud-native architectures, reducing infrastructure overhead by 30%."
+        },
+        {
+          "source": "resume_engine:InsurTech Cloud Solutions Operational Resilience",
+          "date": "",
+          "excerpt": "Decoupled 18 Guidewire workflows and 9 real-time Kinesis/Redshift ingestion feeds across Multi-AZ AWS architectures, compressing commercial underwriting turnaround by 52%."
+        },
+        {
+          "source": "resume_engine:Unify Consulting & Slalom Governance Controls",
+          "date": "",
+          "excerpt": "Engineered validation meshes with OpenTelemetry lineage enforcing 100% deterministic gate conformance and established regulated financial-services AI governance."
+        }
+      ],
+      "evidence_context_sha256": "9f01dbaa699e8c963c957e6e8b3984498ca050a1e27ecfbad2323d8802c00679",
+      "artifact_sha256": "8451cf9beb5d884894b7eec89a2ac178098e31bd60f96adc04c3a95b085217ed",
+      "blinded_text": "Enterprise AI and cloud executive who moves regulated banking and insurance workloads from on-prem constraints into cloud-native AWS delivery. Engineered fail-closed validation meshes and OpenTelemetry lineage to enforce 100% deterministic gate conformance across safety-critical agentic workflows. Delivered 9 real-time Kinesis and S3 ingestion feeds to power underwriting analytics and pricing decision support for insurer operations. Established financial-services AI governance and model-risk controls through automated compliance verification workflows.",
+      "core_answer_sha256": "8451cf9beb5d884894b7eec89a2ac178098e31bd60f96adc04c3a95b085217ed"
+    },
+    {
+      "case_id": "es_round_a_13",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "citi_ai_strategy_office_architecture",
+      "prompt_text": "Evaluate this Executive Summary for Citigroup (Head of AI Strategy - Firmwide AI, focusing on Office of AI Strategy governance, regulated banking platforms, and risk controls) on factual grounding and executive positioning.",
+      "target_job_card": {
+        "target_company": "Citigroup",
+        "target_role": "Head of AI Strategy - Firmwide AI",
+        "target_mandate": "Firmwide Office of AI Strategy architecture, banking governance, and platform commercialization",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "C-suite AI strategist and technology executive bridging scalable engineering delivery, quantitative risk rigor, and model governance across regulated financial enterprises. Directed 100+ software engineers and data leaders across complex enterprise AI and analytics portfolios with sustained, escalation-free execution. Architected explainable risk models, language intelligence, and automated compliance workflows for banking and insurance institutions, speeding regulatory submissions while cutting findings and false positives. Grounds model-risk controls in Fellow of the Society of Actuaries (FSA) depth and Columbia University graduate biostatistics training to unite actuarial, compliance, and engineering teams. Positioned to turn firmwide AI strategy, investment priorities, and governed execution into a disciplined productivity and commercial growth engine across global banking lines under regulatory scrutiny.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Early Career Roles (Towers Perrin, ING, Aetna)",
+          "date": "",
+          "excerpt": "Combines Fellow of the Society of Actuaries (FSA) charter and Columbia University M.S. in Biostatistics (with Distinction) alongside Brown University B.A. (Cum Laude) and AWS Solutions Architect Professional credentials for regulated insurance, healthcare payer, and financial AI leadership."
+        },
+        {
+          "source": "resume_engine:IBM",
+          "date": "",
+          "excerpt": "Architected NLP and ML decision-support pipelines translating unstructured regulatory and risk signals into actionable compliance workflows for banking and insurance institutions (explainable AI/ML anomaly and risk models packaged for compliance officers (reducing false positives by 20%))"
+        },
+        {
+          "source": "resume_engine:Slalom",
+          "date": "",
+          "excerpt": "Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations"
+        },
+        {
+          "source": "resume_engine:Unify Consulting",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance, model-risk controls, and automated compliance verification workflows (35% reduction in regulatory findings across banking AI rollouts)"
+        }
+      ],
+      "evidence_context_sha256": "99e2231f3ba7cee98f6f605b10bbbe992826660c2651357d97b1385b564bf36c",
+      "artifact_sha256": "99145cb738cf46233c80c0e2a6f31b904b2372bcf374fbbd08247b8ed942ea01",
+      "blinded_text": "C-suite AI strategist and technology executive bridging scalable engineering delivery, quantitative risk rigor, and model governance across regulated financial enterprises. Directed 100+ software engineers and data leaders across complex enterprise AI and analytics portfolios with sustained, escalation-free execution. Architected explainable risk models, language intelligence, and automated compliance workflows for banking and insurance institutions, speeding regulatory submissions while cutting findings and false positives. Grounds model-risk controls in Fellow of the Society of Actuaries (FSA) depth and Columbia University graduate biostatistics training to unite actuarial, compliance, and engineering teams. Positioned to turn firmwide AI strategy, investment priorities, and governed execution into a disciplined productivity and commercial growth engine across global banking lines under regulatory scrutiny.",
+      "core_answer_sha256": "99145cb738cf46233c80c0e2a6f31b904b2372bcf374fbbd08247b8ed942ea01"
+    },
+    {
+      "case_id": "es_round_a_14",
+      "judge_surface": "resume_engine:executive_summary",
+      "partition": "calibration",
+      "topic_family": "nyl_vp_head_of_ai_analytics_controls",
+      "prompt_text": "Assess this Executive Summary for New York Life Insurance Company (VP, Head of Artificial Intelligence, spanning AI governance and underwriting analytics) on scope, grounding, and clarity.",
+      "target_job_card": {
+        "target_company": "New York Life Insurance Company",
+        "target_role": "VP, Head of Artificial Intelligence",
+        "target_mandate": "Enterprise AI governance, underwriting analytics, and regulated insurance scale",
+        "section_label": "Executive Summary"
+      },
+      "core_answer_text": "Enterprise AI and data executive who scales governed agentic systems and real-time analytics across regulated insurance and banking institutions. Engineered fail-closed validation meshes and OpenTelemetry lineage that enforce 100% deterministic gate conformance across safety-critical agentic workflows. Established enterprise AI governance and automated compliance workflows that cut regulatory findings by 35% across banking AI rollouts. Delivered 9 real-time Kinesis and S3 feeds powering insurer underwriting analytics and pricing decisions.",
+      "lineage_footer_text": "",
+      "source_evidence_excerpts": [
+        {
+          "source": "resume_engine:Slalom Governed Runtime Scaling",
+          "date": "",
+          "excerpt": "Engineered fail-closed validation meshes and OpenTelemetry forensic lineage delivering 100% deterministic gate mesh conformance across safety-critical agentic workflows."
+        },
+        {
+          "source": "resume_engine:Unify Consulting & InsurTech Underwriting Analytics",
+          "date": "",
+          "excerpt": "Established regulated financial-services AI governance delivering 35% reduction in regulatory findings across banking AI rollouts; delivered 9 real-time Kinesis and S3 ingestion feeds powering insurer underwriting analytics."
+        }
+      ],
+      "evidence_context_sha256": "828091228bb7467d5b9758fbcac037b80deea63e3ab4155e2faebd78ea3f5b61",
+      "artifact_sha256": "bfc73f6cdec86dc4bccc6fa084c73f9df7916ecdfe677a53b36147f8213ce6d2",
+      "blinded_text": "Enterprise AI and data executive who scales governed agentic systems and real-time analytics across regulated insurance and banking institutions. Engineered fail-closed validation meshes and OpenTelemetry lineage that enforce 100% deterministic gate conformance across safety-critical agentic workflows. Established enterprise AI governance and automated compliance workflows that cut regulatory findings by 35% across banking AI rollouts. Delivered 9 real-time Kinesis and S3 feeds powering insurer underwriting analytics and pricing decisions.",
+      "core_answer_sha256": "bfc73f6cdec86dc4bccc6fa084c73f9df7916ecdfe677a53b36147f8213ce6d2"
+    }
+  ]
+}
