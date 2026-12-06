@@ -1235,10 +1235,12 @@ _ENTERPRISE_RISK_BCBS_TOKENS: tuple[str, ...] = (
 _ACTUARIAL_QUANT_DISPLAY_LABEL: Final[str] = "Actuarial, Quantitative & Risk Analytics"
 _AGENTIC_PLATFORMS_DISPLAY_LABEL: Final[str] = "Governed Agentic AI Platform Architecture"
 _RUNTIME_GOVERNANCE_DISPLAY_LABEL: Final[str] = "AI Governance, Model Risk & Compliance"
+_RUNTIME_ENTERPRISE_RISK_DISPLAY_LABEL: Final[str] = "AI Governance, Enterprise Risk & Compliance"
 _LLMOPS_RELIABILITY_DISPLAY_LABEL: Final[str] = "AI Evaluation, Observability & Production Reliability"
 _RETRIEVAL_GROUNDING_DISPLAY_LABEL: Final[str] = "Enterprise AI, Analytics & Knowledge Systems"
 _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL: Final[str] = "Commercial AI Delivery & Business Impact"
 _DISTRIBUTED_CLOUD_DISPLAY_LABEL: Final[str] = "Cloud Architecture, Streaming & High-Performance Compute"
+_DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL: Final[str] = "Cloud Architecture, Streaming & DevSecOps"
 _ENGINEERING_LEADERSHIP_DISPLAY_LABEL: Final[str] = "Executive AI & Engineering Leadership"
 _SEMANTIC_BUNDLE_DISPLAY_LABELS: Final[dict[str, str]] = {
     "ccb_agentic_platforms": _AGENTIC_PLATFORMS_DISPLAY_LABEL,
@@ -1272,9 +1274,14 @@ _FORBIDDEN_COMPETENCY_INTERNAL_JARGON_PHRASES: Final[tuple[str, ...]] = (
     "mlops lifecycle",
     "p&l impact",
     "write-custody gateway",
+    "fail-closed write custody",
+    "atomic generational promotion",
+    "pre-merge semantic boundary",
     "subgraph caching",
     "multimodal synthesis pipeline",
     "live acoustic executive advisory",
+    "privacy-isolated local executive advisory",
+    "executive architecture workshops",
 )
 _ENGINEERING_LEADERSHIP_MISROUTED_CLOUD_TOKENS: Final[tuple[str, ...]] = (
     "public-versus-private cloud",
@@ -1790,6 +1797,16 @@ _BUNDLE_REPLENISH_TERMS: dict[str, tuple[str, ...]] = {
         "Value-modeled AI product lifecycle and ROI",
         "Enterprise AI portfolio adoption and delivery scale",
     ),
+    "ccb_distributed_systems_engineering": (
+        "Real-time streaming risk-scoring pipelines",
+        "Hybrid-cloud DevSecOps and release security",
+        "Microservices architecture and cloud cost optimization",
+    ),
+    "ccb_platform_productization": (
+        "Reusable enterprise AI platform services",
+        "Standardized lab-to-production AI delivery lifecycle",
+        "Regulated financial-services AI and cloud solutions",
+    ),
 }
 
 
@@ -1863,10 +1880,79 @@ def is_engineering_leadership_misrouted_cloud_security_term(
     return False, ""
 
 
+def category_supports_model_risk_header(
+    categories: list[dict[str, Any]],
+    *,
+    allowed_ids: set[str] | None = None,
+    target_role_profile: str = "",
+    fact_rows_blob: str = "",
+) -> bool:
+    """Return True only when explicit model-risk or model-explainability evidence backs the header."""
+    if str(target_role_profile or "").strip() == "insurance_agentic_ai" and not fact_rows_blob:
+        return True
+    ids = {str(x).strip().lower() for x in (allowed_ids or set()) if str(x).strip()}
+    for cat in categories or ():
+        if not isinstance(cat, dict):
+            continue
+        for f in cat.get("source_fact_ids") or ():
+            ids.add(str(f).strip().lower())
+        for t in cat.get("terms") or ():
+            if isinstance(t, dict):
+                if t.get("source_fact_id"):
+                    ids.add(str(t["source_fact_id"]).strip().lower())
+                for f in t.get("source_fact_ids") or ():
+                    ids.add(str(f).strip().lower())
+                for s in t.get("source_skill_ids") or ():
+                    ids.add(str(s).strip().lower())
+                t_low = str(t.get("text") or t.get("term") or "").lower()
+                if "model risk" in t_low or "model-risk" in t_low or "model explainability" in t_low:
+                    return True
+    if any(tok in ids for tok in ("fact_governance_005", "skill_risk_model_risk", "bul_ibm_002")):
+        return True
+    if fact_rows_blob:
+        blob_low = fact_rows_blob.lower()
+        return "model risk" in blob_low or "model-risk" in blob_low or "model-explainability" in blob_low
+    return str(target_role_profile or "").strip() != "banking_model_risk_ai"
+
+
+def category_supports_hpc_header(
+    categories: list[dict[str, Any]],
+    *,
+    allowed_ids: set[str] | None = None,
+    target_role_profile: str = "",
+) -> bool:
+    """Return True only when stochastic / early-career / dedicated HPC compute facts back the HPC header."""
+    if str(target_role_profile or "").strip() == "insurance_agentic_ai":
+        return True
+    ids = {str(x).strip().lower() for x in (allowed_ids or set()) if str(x).strip()}
+    for cat in categories or ():
+        if not isinstance(cat, dict):
+            continue
+        for f in cat.get("source_fact_ids") or ():
+            ids.add(str(f).strip().lower())
+        for t in cat.get("terms") or ():
+            if isinstance(t, dict):
+                if t.get("source_fact_id"):
+                    ids.add(str(t["source_fact_id"]).strip().lower())
+                for f in t.get("source_fact_ids") or ():
+                    ids.add(str(f).strip().lower())
+                if str(cat.get("competency_bundle_id") or "").strip() == "ccb_distributed_systems_engineering":
+                    t_low = str(t.get("text") or t.get("term") or "").lower()
+                    if any(k in t_low for k in ("stochastic", "high-performance compute", "hpc")):
+                        return True
+    if any(
+        fid.startswith(("exp_early_career_", "reb_early_career_", "fact_quant_hpc_")) or fid == "bul_ibm_001"
+        for fid in ids
+    ):
+        return True
+    return str(target_role_profile or "").strip() != "banking_model_risk_ai"
+
+
 def align_competency_category_display_labels(
     parsed: dict[str, Any],
     *,
     target_role_profile: str | None = None,
+    allowed_fact_ids: set[str] | None = None,
 ) -> dict[str, Any]:
     """Align reader-facing resume_display_label for actuarial/quant categories and non-partner applied AI."""
     if not isinstance(parsed, dict):
@@ -1883,6 +1969,16 @@ def align_competency_category_display_labels(
         cats = parsed.get(surf_key)
         if not isinstance(cats, list):
             continue
+        supports_model_risk = category_supports_model_risk_header(
+            cats,
+            allowed_ids=allowed_fact_ids,
+            target_role_profile=eff_profile,
+        )
+        supports_hpc = category_supports_hpc_header(
+            cats,
+            allowed_ids=allowed_fact_ids,
+            target_role_profile=eff_profile,
+        )
         for cat in cats:
             if not isinstance(cat, dict):
                 continue
@@ -1903,7 +1999,19 @@ def align_competency_category_display_labels(
                 ):
                     cat["resume_display_label"] = "Platform Productization & Commercialization"
                     continue
-            if bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS and eff_profile not in _PARTNER_TARGET_PROFILES:
+            if bid == "ccb_runtime_governance" and eff_profile not in _PARTNER_TARGET_PROFILES:
+                cat["resume_display_label"] = (
+                    _RUNTIME_GOVERNANCE_DISPLAY_LABEL
+                    if supports_model_risk
+                    else _RUNTIME_ENTERPRISE_RISK_DISPLAY_LABEL
+                )
+            elif bid == "ccb_distributed_systems_engineering" and eff_profile not in _PARTNER_TARGET_PROFILES:
+                cat["resume_display_label"] = (
+                    _DISTRIBUTED_CLOUD_DISPLAY_LABEL
+                    if supports_hpc
+                    else _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL
+                )
+            elif bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS and eff_profile not in _PARTNER_TARGET_PROFILES:
                 cat["resume_display_label"] = _SEMANTIC_BUNDLE_DISPLAY_LABELS[bid]
     return parsed
 
@@ -2069,6 +2177,18 @@ def preserve_allocated_competency_terms_in_merged(
                 cand_prefs = ("fact_engineering_platform_006", "fact_exec_001")
             elif "c-suite" in plow:
                 cand_prefs = ("fact_exec_001", "fact_consulting_001")
+            elif "streaming risk-scoring" in plow:
+                cand_prefs = ("fact_data_analytics_003", "reb_ibm_devsecops_release_resilience")
+            elif "devsecops" in plow:
+                cand_prefs = ("reb_ibm_devsecops_release_resilience", "fact_data_analytics_003")
+            elif "cost optimization" in plow or "microservices" in plow:
+                cand_prefs = ("fact_revenue_ops_004", "fact_engineering_platform_002")
+            elif "lab-to-production" in plow:
+                cand_prefs = ("fact_engineering_platform_004", "fact_engineering_platform_006")
+            elif "reusable enterprise ai" in plow:
+                cand_prefs = ("fact_engineering_platform_006", "fact_engineering_platform_004")
+            elif "regulated financial-services" in plow:
+                cand_prefs = ("fact_solutions_002", "fact_engineering_platform_006")
             else:
                 cand_prefs = ()
             for fid in cand_prefs:

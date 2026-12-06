@@ -45,6 +45,7 @@ _INSURANCE_IT_STRATEGY_DISPLAY_LABEL_PRIORITY: dict[str, int] = {
     "Governed Agentic AI Platform Architecture": 2,
     "AI Platform Leadership": 2,
     "AI Governance, Model Risk & Compliance": 3,
+    "AI Governance, Enterprise Risk & Compliance": 3,
     "Model Risk Governance & AI Runtime Control Gates": 3,
     "Governance, Risk & Compliance": 3,
     "Enterprise AI, Analytics & Knowledge Systems": 4,
@@ -58,6 +59,7 @@ _INSURANCE_IT_STRATEGY_DISPLAY_LABEL_PRIORITY: dict[str, int] = {
     "AWS Migration Execution & Leadership": 5,
     "Engineering & Delivery Leadership": 5,
     "Cloud Architecture, Streaming & High-Performance Compute": 6,
+    "Cloud Architecture, Streaming & DevSecOps": 6,
     "Cloud Architecture, Security & High-Performance Compute": 6,
     "Distributed Cloud & High-Performance Compute": 6,
     "Distributed Systems & Cloud Data Engineering": 6,
@@ -157,6 +159,7 @@ def competency_display_rows(snapshot: dict[str, Any]) -> list[tuple[str, list[st
         in {
             "Governed Agentic AI Platform Architecture",
             "AI Governance, Model Risk & Compliance",
+            "AI Governance, Enterprise Risk & Compliance",
             "Commercial AI Delivery & Business Impact",
         }
         for c in categories
@@ -269,7 +272,7 @@ def ensure_allocation_plan_coverage(
                 else:
                     new_terms.append(term)
             cat["terms"] = new_terms
-        if target_profile == "insurance_it_strategy" and len(cats) >= 6:
+        if bool(target_profile) and target_profile != "ai_partnerships_gtm" and len(cats) >= 6:
             cats.sort(
                 key=lambda c: _INSURANCE_IT_STRATEGY_DISPLAY_LABEL_PRIORITY.get(
                     str(c.get("resume_display_label") or c.get("category_label") or "").strip(),

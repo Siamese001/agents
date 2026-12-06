@@ -845,7 +845,11 @@ def run_competencies_lane_execution(
                         target_role_profile=_lane_target_prof,
                         c0_proof_blob=_lane_c0_proof_blob,
                     )
-            align_competency_category_display_labels(parsed, target_role_profile=_lane_target_prof)
+            align_competency_category_display_labels(
+                parsed,
+                target_role_profile=_lane_target_prof,
+                allowed_fact_ids=allowed_fact_ids,
+            )
             if _allow_comp_prose_mutation:
                 _ensure_allocation_plan_coverage(parsed, selected_plan=selected_graph_plan)
             # Keep the claim ledger's allocation identity after the final
@@ -1340,7 +1344,11 @@ def run_competencies_lane_execution(
                 align_competency_category_display_labels,
             )
 
-            align_competency_category_display_labels(cand_parsed, target_role_profile=_target_prof)
+            align_competency_category_display_labels(
+                cand_parsed,
+                target_role_profile=_target_prof,
+                allowed_fact_ids=allowed_fact_ids,
+            )
             rebuild_claim_ledger_from_competencies(cand_parsed, allowed_fact_ids)
             _cand_disc_ledger = build_competencies_graph_authority_discrepancy_ledger(
                 selected_plan=_cand_graph_plan,

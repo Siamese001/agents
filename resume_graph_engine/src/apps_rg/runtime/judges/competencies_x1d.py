@@ -370,11 +370,20 @@ def _sanitize_categories_for_judge_packet(
     target_role_profile: str = "",
 ) -> list[dict[str, Any]]:
     """Strip held internal C03 / unallowed skill IDs and align visible category_label for GRADE_ONLY judges."""
+    from apps_rg.runtime.assembly.competencies_display import (
+        _INSURANCE_IT_STRATEGY_DISPLAY_LABEL_PRIORITY,
+    )
     from apps_rg.runtime.reasoning.competencies_graph_pool import (
         _ACTUARIAL_QUANT_DISPLAY_LABEL,
+        _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL,
+        _DISTRIBUTED_CLOUD_DISPLAY_LABEL,
         _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL,
         _PARTNER_TARGET_PROFILES,
+        _RUNTIME_ENTERPRISE_RISK_DISPLAY_LABEL,
+        _RUNTIME_GOVERNANCE_DISPLAY_LABEL,
         _SEMANTIC_BUNDLE_DISPLAY_LABELS,
+        category_supports_hpc_header,
+        category_supports_model_risk_header,
         clean_competency_term_tautologies,
         is_actuarial_quant_risk_term,
     )
@@ -405,6 +414,31 @@ def _sanitize_categories_for_judge_packet(
 
     eff_profile = str(target_role_profile or "").strip()
     is_non_partner_profile = bool(eff_profile) and eff_profile not in _PARTNER_TARGET_PROFILES
+    fact_rows = (
+        allowed_fact_packet.get("facts")
+        if isinstance(allowed_fact_packet, dict)
+        else (allowed_fact_packet if isinstance(allowed_fact_packet, list) else None)
+    )
+    fact_rows_blob = (
+        " ".join(
+            str(r.get("claim_text") or r.get("text") or "")
+            for r in (fact_rows or ())
+            if isinstance(r, dict)
+        )
+        if isinstance(fact_rows, list) and fact_rows
+        else ""
+    )
+    supports_model_risk = category_supports_model_risk_header(
+        list(categories or ()),
+        allowed_ids=allowed_ids,
+        target_role_profile=eff_profile,
+        fact_rows_blob=fact_rows_blob,
+    )
+    supports_hpc = category_supports_hpc_header(
+        list(categories or ()),
+        allowed_ids=allowed_ids,
+        target_role_profile=eff_profile,
+    )
     sanitized: list[dict[str, Any]] = []
     for raw_cat in categories or []:
         if not isinstance(raw_cat, dict):
@@ -417,6 +451,18 @@ def _sanitize_categories_for_judge_packet(
             cat["resume_display_label"] = _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
         elif terms and (quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms))):
             cat["resume_display_label"] = _ACTUARIAL_QUANT_DISPLAY_LABEL
+        elif bid == "ccb_runtime_governance" and eff_profile not in _PARTNER_TARGET_PROFILES:
+            cat["resume_display_label"] = (
+                _RUNTIME_GOVERNANCE_DISPLAY_LABEL
+                if supports_model_risk
+                else _RUNTIME_ENTERPRISE_RISK_DISPLAY_LABEL
+            )
+        elif bid == "ccb_distributed_systems_engineering" and eff_profile not in _PARTNER_TARGET_PROFILES:
+            cat["resume_display_label"] = (
+                _DISTRIBUTED_CLOUD_DISPLAY_LABEL
+                if supports_hpc
+                else _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL
+            )
         elif bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS and eff_profile not in _PARTNER_TARGET_PROFILES:
             cat["resume_display_label"] = _SEMANTIC_BUNDLE_DISPLAY_LABELS[bid]
         display_lbl = str(cat.get("resume_display_label") or "").strip()
@@ -451,6 +497,13 @@ def _sanitize_categories_for_judge_packet(
             ]
         _align_judge_term_citations(cat, bundle_id=bid, allowed_ids=allowed_ids)
         sanitized.append(cat)
+    if is_non_partner_profile and len(sanitized) >= 6:
+        sanitized.sort(
+            key=lambda c: _INSURANCE_IT_STRATEGY_DISPLAY_LABEL_PRIORITY.get(
+                str(c.get("resume_display_label") or c.get("category_label") or "").strip(),
+                50,
+            )
+        )
     return sanitized
 
 
