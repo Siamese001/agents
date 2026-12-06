@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import os
+import sqlite3
+import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 import yaml
 
@@ -217,3 +220,161 @@ def apply_proposal_atomically(
         applied_at_utc=(now_utc.isoformat().replace("+00:00", "Z") if now_utc is not None else None),
     )
     return receipt
+
+
+def _load_json_object(path: Path, label: str) -> dict[str, Any]:
+    if not path.is_file():
+        raise CommitPreconditionError(f"{label}_MISSING:{path}")
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise CommitPreconditionError(f"{label}_NOT_OBJECT:{path}")
+    return raw
+
+
+def _collect_ledger_status(ledger_db: Path) -> dict[str, Any]:
+    if not ledger_db.is_file():
+        return {
+            "status": "NO_LEDGER",
+            "ledger_db": str(ledger_db),
+            "exists": False,
+            "applied_changes_count": 0,
+            "active_applied_count": 0,
+            "rollback_locks_count": 0,
+            "stage_seals_count": 0,
+            "recent_changes": [],
+        }
+    store = SqliteLearningLedgerStore(ledger_db)
+    try:
+        with store._lock:
+            applied_total = int(store._conn.execute("SELECT COUNT(*) FROM applied_changes").fetchone()[0])
+            active_total = int(
+                store._conn.execute(
+                    "SELECT COUNT(*) FROM applied_changes WHERE status = 'APPLIED'"
+                ).fetchone()[0]
+            )
+            locks_total = int(store._conn.execute("SELECT COUNT(*) FROM rollback_locks").fetchone()[0])
+            seals_total = int(store._conn.execute("SELECT COUNT(*) FROM learning_stage_seals").fetchone()[0])
+            recent_rows = store._conn.execute(
+                "SELECT commit_id, proposal_id, target_path, target_key, autonomy_tier, status, canary_status, applied_at_utc "
+                "FROM applied_changes ORDER BY applied_at_utc DESC LIMIT 10"
+            ).fetchall()
+        return {
+            "status": "OK",
+            "ledger_db": str(ledger_db),
+            "exists": True,
+            "applied_changes_count": applied_total,
+            "active_applied_count": active_total,
+            "rollback_locks_count": locks_total,
+            "stage_seals_count": seals_total,
+            "recent_changes": [dict(r) for r in recent_rows],
+        }
+    finally:
+        store.close()
+
+
+def _parse_cli_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    default_root = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(
+        description="Atomic Compare-and-Swap (CAS) post-runtime commit engine CLI.",
+    )
+    parser.add_argument("--repo-root", type=Path, default=default_root, help="Repository root path.")
+    parser.add_argument("--ledger-db", type=Path, default=None, help="Path to SQLite learning ledger DB.")
+    parser.add_argument("--rollback-dir", type=Path, default=None, help="Directory for rollback handle snapshots.")
+    parser.add_argument("--proposal-json", type=Path, default=None, help="Path to ImprovementProposal JSON payload.")
+    parser.add_argument(
+        "--holdout-verdict-json",
+        type=Path,
+        default=None,
+        help="Path to HoldoutReplayVerdict JSON payload.",
+    )
+    parser.add_argument(
+        "--approval-receipt-json",
+        type=Path,
+        default=None,
+        help="Optional Path to human HITL approval receipt JSON payload.",
+    )
+    parser.add_argument("--target-file", type=Path, default=None, help="Optional target file override.")
+    parser.add_argument(
+        "--confidence-margin",
+        type=float,
+        default=0.30,
+        help="Confidence margin forwarded to auto-apply policy evaluation.",
+    )
+    parser.add_argument("--status", action="store_true", help="Inspect ledger DB counts and recent applies.")
+    parser.add_argument("--json", action="store_true", help="Emit JSON output.")
+    return parser.parse_args(list(argv) if argv is not None else None)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entrypoint for inspecting ledger state or atomically committing a validated proposal."""
+    args = _parse_cli_args(argv)
+    repo_root = args.repo_root.resolve()
+    ledger_db = (args.ledger_db or (repo_root / ".local" / "learning_ledger.sqlite")).resolve()
+    rollback_dir = (args.rollback_dir or (repo_root / ".local" / "learning_rollbacks")).resolve()
+
+    if args.status and args.proposal_json is None and args.holdout_verdict_json is None:
+        try:
+            payload = _collect_ledger_status(ledger_db)
+        except (OSError, sqlite3.Error) as exc:
+            err = {"status": "ERROR", "error": str(exc), "ledger_db": str(ledger_db)}
+            print(json.dumps(err, indent=2) if args.json else f"[FAIL] {exc}", file=(sys.stdout if args.json else sys.stderr))
+            return 1
+        if args.json:
+            print(json.dumps(payload, indent=2))
+        else:
+            print(
+                f"Learning Ledger ({payload['status']}): db={payload['ledger_db']} "
+                f"applied={payload['applied_changes_count']} active={payload['active_applied_count']} "
+                f"locks={payload['rollback_locks_count']} seals={payload['stage_seals_count']}"
+            )
+        return 0
+
+    if args.proposal_json is None or args.holdout_verdict_json is None:
+        msg = "Both --proposal-json and --holdout-verdict-json are required unless --status is passed."
+        if args.json:
+            print(json.dumps({"status": "ERROR", "error": msg}, indent=2))
+        else:
+            print(f"[FAIL] {msg}", file=sys.stderr)
+        return 2
+
+    store = SqliteLearningLedgerStore(ledger_db)
+    try:
+        proposal_dict = _load_json_object(args.proposal_json.resolve(), "PROPOSAL_JSON")
+        verdict_dict = _load_json_object(args.holdout_verdict_json.resolve(), "HOLDOUT_VERDICT_JSON")
+        approval_dict = (
+            _load_json_object(args.approval_receipt_json.resolve(), "APPROVAL_RECEIPT_JSON")
+            if args.approval_receipt_json is not None
+            else None
+        )
+        proposal = ImprovementProposal(**proposal_dict)
+        verdict = HoldoutReplayVerdict(**verdict_dict)
+        receipt = apply_proposal_atomically(
+            proposal=proposal,
+            holdout_verdict=verdict,
+            repo_root=repo_root,
+            ledger_store=store,
+            rollback_dir=rollback_dir,
+            target_file_override=(args.target_file.resolve() if args.target_file is not None else None),
+            approval_receipt=approval_dict,
+            confidence_margin=args.confidence_margin,
+        )
+    except (CommitPreconditionError, ValueError, TypeError, OSError, json.JSONDecodeError, sqlite3.Error) as exc:
+        err_payload = {"status": "BLOCKED", "error": str(exc)}
+        if args.json:
+            print(json.dumps(err_payload, indent=2))
+        else:
+            print(f"[FAIL] {exc}", file=sys.stderr)
+        return 1
+    finally:
+        store.close()
+
+    out = receipt.to_dict()
+    if args.json:
+        print(json.dumps(out, indent=2))
+    else:
+        print(f"[PASS] Applied {receipt.commit_id} ({receipt.target_path}:{proposal.target_key})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

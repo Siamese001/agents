@@ -341,7 +341,11 @@ def main(argv: list[str] | None = None) -> int:
                     "gold_candidates_verified": total_gold_items,
                     "external_rubrics_verified": True,
                     "require_sealed_receipt": bool(args.require_sealed_receipt),
-                    "advisory": "Complete blind human grading via open_labeling_studio / ops_scripts/blind_human_grading_cli.py to seal live drift receipt.",
+                    "advisory": (
+                        "Complete blind human grading via judge-calibration studio "
+                        "(open_judge_calibration_studio; queue in data/judge_calibration/*_human_gold.v1.jsonl) "
+                        "or ops_scripts/blind_human_grading_cli.py to seal live drift receipt."
+                    ),
                 },
                 indent=2,
             )

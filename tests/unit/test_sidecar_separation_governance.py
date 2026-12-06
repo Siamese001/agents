@@ -131,8 +131,8 @@ def test_all_eight_agents_prompts_enforce_parity_and_wave_plan_mandate() -> None
         assert NEE_CANONICAL_ROOT not in text
 
 
-def test_validator_rejects_prompt_missing_wave_plan_mandate_or_consolidate_marker(tmp_path: Path) -> None:
-    """Negative control: validator fails closed if a prompt omits UNCONDITIONAL_WAVE_PLAN_MANDATE or --consolidate-sidecar."""
+def test_validator_rejects_prompt_missing_wave_plan_mandate_or_detect_marker(tmp_path: Path) -> None:
+    """Negative control: validator fails closed if a prompt omits UNCONDITIONAL_WAVE_PLAN_MANDATE or --phase detect."""
     fake_repo = tmp_path / "repo"
     prompts_dir = fake_repo / "automations" / "prompts"
     prompts_dir.mkdir(parents=True)
@@ -141,13 +141,13 @@ def test_validator_rejects_prompt_missing_wave_plan_mandate_or_consolidate_marke
         if md_file.name == "agents_domain_synthesis_pipelines_agent.md":
             content = content.replace("UNCONDITIONAL_WAVE_PLAN_MANDATE", "REMOVED_MANDATE")
         if md_file.name == "agents_architecture_cost_agent.md":
-            content = content.replace("--consolidate-sidecar", "--legacy-worktree-add")
+            content = content.replace("--phase detect", "--legacy-detect")
         (prompts_dir / md_file.name).write_text(content, encoding="utf-8")
 
     result = validate_sidecar_separation(repo_root=fake_repo, sidecars_root=DEFAULT_SIDECARS_ROOT)
     assert result["status"] == "FAIL"
     assert any("UNCONDITIONAL_WAVE_PLAN_MANDATE" in v for v in result["violations"])
-    assert any("--consolidate-sidecar" in v for v in result["violations"])
+    assert any("--phase detect" in v for v in result["violations"])
 
 
 def test_storage_worktree_hygiene_six_pillar_audit_and_sqlite_wal_remediation(tmp_path: Path) -> None:
@@ -391,8 +391,8 @@ def test_storage_hygiene_discovers_outreach_eval_dbs_and_expired_worktree_leases
     assert post["stale_files"] == []
 
 
-def test_validator_rejects_cron_timestamp_or_routing_mismatch_or_missing_manifest_flag(tmp_path: Path) -> None:
-    """Negative control: reject retired cron timestamps, pre-preflight consolidation, and routing drift."""
+def test_validator_rejects_cron_timestamp_or_routing_mismatch_or_missing_stage_only_flag(tmp_path: Path) -> None:
+    """Negative control: reject retired cron timestamps, routing drift, and missing --stage-only enforcement."""
     fake_repo = tmp_path / "repo"
     prompts_dir = fake_repo / "automations" / "prompts"
     routing_dir = fake_repo / ".agents" / "rules"
@@ -404,7 +404,7 @@ def test_validator_rejects_cron_timestamp_or_routing_mismatch_or_missing_manifes
         if md_file.name == "agents_core_runtime_orchestration_agent.md":
             content += "\nLegacy schedule (`05:00 ET`, MODE: scheduled)\n"
         if md_file.name == "agents_architecture_cost_agent.md":
-            content = content.replace("--write-manifest", "--missing-manifest")
+            content = content.replace("--stage-only", "--auto-merge")
         (prompts_dir / md_file.name).write_text(content, encoding="utf-8")
 
     routing_src = (REPO_ROOT / ".agents" / "rules" / "sidecar-automation-routing.md").read_text(encoding="utf-8")
@@ -417,7 +417,7 @@ def test_validator_rejects_cron_timestamp_or_routing_mismatch_or_missing_manifes
     assert result["status"] == "FAIL"
     joined = "\n".join(result["violations"])
     assert "retains retired daily cron timestamp" in joined
-    assert "--write-manifest" in joined
+    assert "--stage-only" in joined
     assert "tools/e2e_functionality_auditor.py" in joined
 
 
