@@ -863,12 +863,43 @@ def evaluate_executive_summary_template_copy_guard(
     return True, round(worst_sim, 4), f"max_jaccard={worst_sim:.2f}"
 
 
+_JD_BUDGET_OWNERSHIP_RE: re.Pattern[str] = re.compile(
+    r"\b(?:own(?:s|ing)?|manag(?:e|es|ing)|accountab\w*\s+for)\s+(?:the\s+|a\s+)?(?:[\w&/-]+\s+){0,3}budgets?\b|"
+    r"\bbudget\s+(?:ownership|accountability|authority)\b|\bbusiness\s+planning\b|\bp&l\s+(?:ownership|accountability|responsibility)\b",
+    re.IGNORECASE,
+)
+_VERIFIED_DOLLAR_STEWARDSHIP_RE: re.Pattern[str] = re.compile(
+    r"\$\d+(?:\.\d+)?\s*m\+?\s+(?:in\s+)?(?:cumulative\s+)?(?:sow\s+|client\s+|program\s+)?(?:portfolio|budget|p&l)\b",
+    re.IGNORECASE,
+)
+_SUMMARY_DOLLAR_STEWARDSHIP_RE: re.Pattern[str] = re.compile(
+    r"\$\d+(?:\.\d+)?\s*[mb]\+?\s+(?:[\w-]+\s+){0,2}(?:portfolio|budget|p&l)\b",
+    re.IGNORECASE,
+)
+
+
+def evaluate_executive_summary_budget_ownership(
+    text: str, jd_text: str = "", verified_corpus_lower: str = ""
+) -> tuple[bool, str]:
+    """When the JD asks for budget ownership and a verified dollar-stewardship fact exists, require it."""
+    if not _JD_BUDGET_OWNERSHIP_RE.search(str(jd_text or "")):
+        return True, "not_applicable:jd_has_no_budget_ownership_mandate"
+    verified = _VERIFIED_DOLLAR_STEWARDSHIP_RE.search(str(verified_corpus_lower or ""))
+    if not verified:
+        return True, "not_applicable:no_verified_dollar_stewardship_fact"
+    if _SUMMARY_DOLLAR_STEWARDSHIP_RE.search(str(text or "")):
+        return True, "budget_ownership_surfaced"
+    return False, f"jd_budget_mandate_unanswered:verified={verified.group(0)}"
+
+
 def evaluate_executive_summary_altitude_x2_gates(
     *,
     resume_display_text: str,
     first_sentence: str,
     claim_ledger: object = (),
     credential_elevation_ids: tuple[str, ...] | list[str] | None = None,
+    jd_text: str = "",
+    verified_corpus_lower: str = "",
 ) -> list[dict[str, object]]:
     """Return the 4 deterministic executive-altitude X2 gate dicts (leadership, jargon, credentials, copy-guard)."""
     def _g(gid: str, ok: bool, obs: object, thresh: str, reason: str | None = None) -> dict[str, object]:
@@ -883,12 +914,20 @@ def evaluate_executive_summary_altitude_x2_gates(
         }
 
     scale_ok, scale_detail = evaluate_executive_summary_leadership_scope(resume_display_text, claim_ledger)
+    budget_ok, budget_detail = evaluate_executive_summary_budget_ownership(resume_display_text, jd_text, verified_corpus_lower)
     jargon_hits = find_executive_summary_implementation_jargon(resume_display_text)
     zero_tol_hits = find_executive_summary_zero_tolerance_tokens(resume_display_text)
     jargon_ok = not zero_tol_hits and len(jargon_hits) <= 1
     cred_ok, cred_detail = evaluate_executive_summary_credential_elevation(resume_display_text, credential_elevation_ids)
     copy_ok, copy_sim, copy_detail = evaluate_executive_summary_template_copy_guard(first_sentence)
     return [
+        _g(
+            "x2_executive_summary_budget_ownership_surfaced",
+            budget_ok,
+            budget_detail,
+            "verified dollar stewardship surfaced when the JD asks for budget/P&L ownership",
+            None if budget_ok else f"{budget_detail}. The JD asks for budget ownership: state the verified dollar figure once in plain words (e.g. 'a $[X]M+ client portfolio'), never 'SOW' or charter counts.",
+        ),
         _g(
             "x2_executive_summary_leadership_scope_present",
             scale_ok,
@@ -948,6 +987,7 @@ __all__ = [
     "NARRATIVE_WEAK_VERBS",
     "evaluate_executive_summary_altitude_x2_gates",
     "evaluate_executive_summary_credential_elevation",
+    "evaluate_executive_summary_budget_ownership",
     "evaluate_executive_summary_leadership_scope",
     "evaluate_executive_summary_template_copy_guard",
     "filter_executive_summary_credential_elevation_ids",
