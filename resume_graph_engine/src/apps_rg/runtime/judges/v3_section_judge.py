@@ -17,7 +17,7 @@ from apps_eval.graders.judge.v3_registry import (
     JudgeProfileV3,
     JudgeRubricRegistryV3,
     UnknownJudgeProfileError,
-    render_v3_rubric_prompt,
+    render_v3_judge_visible_rubric,
 )
 
 JUDGE_RUBRIC_VERSION = "judge_v3_atomic_binary"
@@ -131,7 +131,7 @@ def get_apps_rg_v3_profile(section_id: str | None) -> JudgeProfileV3:
 
 
 def render_section_v3_rubric(section_id: str | None) -> str:
-    return render_v3_rubric_prompt(get_apps_rg_v3_profile(section_id))
+    return render_v3_judge_visible_rubric(get_apps_rg_v3_profile(section_id))
 
 
 def build_section_v3_response_schema(section_id: str | None) -> dict[str, Any]:

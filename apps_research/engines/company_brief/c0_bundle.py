@@ -53,6 +53,9 @@ class _CompanyBriefC0BundleMixin:
         from apps_research.engines.company_brief.contradiction_check import (
             run_dialectical_evidence_triad,
         )
+        from apps_research.engines.company_brief.source_provenance import (  # noqa: PLC0415
+            scope_sources_to_brief,
+        )
 
         describe_contract = _cbe("describe_jd_retrieval_contract")
         profile_req_families = _cbe("_PROFILE_REQUIRED_FAMILIES")
@@ -125,11 +128,23 @@ class _CompanyBriefC0BundleMixin:
         total_url_sources = len(set(all_urls))
         total_citation_anchors = len(all_urls) if all_urls else len(all_content_lines)
         total_sources = total_url_sources if total_url_sources > 0 else covered
+        source_scope = scope_sources_to_brief(
+            findings,
+            brief_text=str(synthesis.get("apps_rg_targeting_brief_markdown") or ""),
+            company_name=str((jd_context or {}).get("company_name") or "").strip() or topic,
+            jd_text=jd_text,
+        )
+        scoped_source_urls = (
+            sorted(set(source_scope.kept_urls))
+            if source_scope.mode == "brief_grounded"
+            else sorted(set(all_urls))
+        )
         source_portfolio_summary = {
             "total_final_sources": total_sources,
             "total_citation_anchors": total_citation_anchors,
             "authoritative_anchor_present": total_sources > 0,
-            "source_urls": sorted(set(all_urls))[:50],
+            "source_urls": scoped_source_urls[:50],
+            "source_scope": source_scope.summary(),
             "direct_jd_source_present": direct_jd_role_context,
             "direct_jd_content_hash": (
                 str(jd_context.get("jd_content_hash") or "") if direct_jd_role_context else ""

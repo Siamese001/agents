@@ -450,11 +450,30 @@ class CompanyBriefEngine(
 
         _t_judge = time.perf_counter()
         from apps_research.engines.judges.v3_brief_judge import (  # noqa: PLC0415
+            JUDGE_VISIBLE_LEAK_STATUS,
             RESEARCH_JUDGE_TRANSPORT_ENV,
+            TARGETING_BRIEF_DRAFT_KEYS,
             evaluate_research_brief_v3,
+            judge_safe_sidecar,
             run_research_brief_ide_cli_judge,
         )
 
+        from apps_research.engines.company_brief.source_provenance import (  # noqa: PLC0415
+            scope_sources_to_brief,
+            verified_external_sources as scoped_verified_external_sources,
+        )
+        from apps_research.prompt_assembly.consumer_briefs import extract_jd_text  # noqa: PLC0415
+
+        judged_company_name = str((jd_context or {}).get("company_name") or "").strip() or topic
+        judged_jd_text = (
+            extract_jd_text(jd_context=jd_context, jd_anchor=jd_anchor).strip() if jd_context else ""
+        )
+        # Company-brief judging sees authored content only: assembled brief fields plus brief text.
+        # Pipeline status (dispositions, block reasons, sidecar verdicts) would prime the judge.
+        judge_visible_brief_keys = frozenset(self._assemble_brief(topic=topic, synthesis={})) | {
+            "company_brief_text",
+            "apps_rg_targeting_brief_text",
+        }
         judge_transport = get_env_str(RESEARCH_JUDGE_TRANSPORT_ENV, "ide_cli").strip().lower()
         author_family = (
             "neon"
@@ -520,35 +539,34 @@ class CompanyBriefEngine(
                 cand_brief.get("targeting_brief_disposition") == "SEALED"
                 and cand_brief.get("apps_rg_targeting_brief_text")
             ):
-                verified_external_sources: list[dict[str, str]] = []
-                for fam, blob in research_findings.items():
-                    if not (blob or "").strip():
-                        continue
-                    for line in blob.splitlines():
-                        stripped = line.strip()
-                        if stripped.startswith("- "):
-                            verified_external_sources.append(
-                                {"family": str(fam), "evidence": stripped[2:][:320]}
-                            )
-                            if len(verified_external_sources) >= 30:
-                                break
-                    if len(verified_external_sources) >= 30:
-                        break
+                source_scope = scope_sources_to_brief(
+                    research_findings,
+                    brief_text=str(cand_brief.get("apps_rg_targeting_brief_text") or ""),
+                    company_name=judged_company_name,
+                    jd_text=judged_jd_text,
+                )
                 t_payload = {
                     "company_name": topic,
                     "targeting_brief_text": cand_brief.get("apps_rg_targeting_brief_text"),
-                    "sidecar": cand_brief.get("apps_rg_targeting_brief_sidecar") or {},
+                    "sidecar": judge_safe_sidecar(cand_brief.get("apps_rg_targeting_brief_sidecar")),
                     "verified_source_urls": list(
                         (cand_c0_bundle.get("source_portfolio_summary") or {}).get("source_urls") or []
                     )[:30],
-                    "verified_external_sources": verified_external_sources,
+                    "verified_external_sources": scoped_verified_external_sources(source_scope),
                 }
+                if judged_jd_text:
+                    # Source evidence travels as structured entries (like verified_external_sources)
+                    # so Stage A preflight lints only the authored brief, not quoted source text.
+                    t_payload["verified_direct_sources"] = [
+                        {"kind": "job_description", "evidence": judged_jd_text}
+                    ]
                 if judge_transport in {"", "ide_cli"}:
                     _, cand_t_card = run_research_brief_ide_cli_judge(
                         artifact_id=f"targeting_brief:{topic}",
                         brief_payload=t_payload,
                         profile_token="company_research_brief:targeting_brief_handoff",
                         author_model_family=author_family,
+                        draft_keys=TARGETING_BRIEF_DRAFT_KEYS,
                     )
                 else:
                     _, cand_t_card = evaluate_research_brief_v3(
@@ -557,6 +575,7 @@ class CompanyBriefEngine(
                         profile_token="company_research_brief:targeting_brief_handoff",
                         author_model_family=author_family,
                         llm_raw_response=None,
+                        draft_keys=TARGETING_BRIEF_DRAFT_KEYS,
                     )
                 cand_brief["_targeting_judge_v3_scorecard"] = cand_t_card.to_dict()
 
@@ -566,7 +585,7 @@ class CompanyBriefEngine(
                 public_brief_view = {
                     k: v
                     for k, v in cand_brief.items()
-                    if not str(k).startswith("_")
+                    if k in judge_visible_brief_keys
                     and not (k == "apps_rg_targeting_brief_text" and cand_brief.get("company_brief_text"))
                 }
                 if judge_transport in {"", "ide_cli"}:
@@ -605,6 +624,7 @@ class CompanyBriefEngine(
                 initial_status
                 not in {
                     "BLOCKED_IDE_CLI_UNAVAILABLE",
+                    JUDGE_VISIBLE_LEAK_STATUS,
                     "BLOCKED_IDE_CLI_CALL_FAILED",
                     "SKIPPED_NO_LLM",
                 }
