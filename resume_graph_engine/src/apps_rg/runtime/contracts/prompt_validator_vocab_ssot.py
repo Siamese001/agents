@@ -465,12 +465,38 @@ _EXEC_SUMMARY_LEADERSHIP_SCALE_RE: re.Pattern[str] = re.compile(
     r"\b\d+\+?(?:\s+|-)(?:software\s+engineers?|engineers?|data\s+leaders?|specialists?|person|people|architects?|technologists?|team\s+members?)\b|"
     r"\b(?:from\s+)?\d+\s+to\s+\d+\s+(?:specialists?|engineers?|leaders?|people|members?)?\b|"
     r"\b\d+\s+(?:enterprise\s+)?(?:ai\s+and\s+analytics\s+)?charters?\b|"
-    r"\$\d+(?:\.\d+)?\s*m\+?\s+(?:in\s+)?(?:cumulative\s+|sow\s+|ip-led\s+|productized\s+|platform\s+|annual\s+)?(?:portfolio|sow|revenue|arr|p&l|value)\b|"
-    r"\b(?:directing|directed|led|leading|scaled|scaling|built\s+and\s+led|stewarding|stewarded|oversaw|managed)\s+(?:a\s+|an\s+)?(?:\d+\+?[-\s]?(?:person|engineer|member|specialist)?\s+)?(?:(?:engineering|data)(?:\s+and\s+(?:engineering|data))?\s+organizations?|cloud\s+and\s+ai\s+practice|ai\s+practice|practice|organization|organizations|multi-charter|portfolio|global\s+teams?)\b|"
+    r"\$\d+(?:\.\d+)?\s*m\+?\s+(?:in\s+)?(?:cumulative\s+|sow\s+|ip-led\s+|productized\s+|platform\s+|annual\s+|client\s+|program\s+)?(?:portfolio|sow|revenue|arr|p&l|value|budget)\b|"
+    r"\b(?:directing|directed|led|leading|ran|running|scaled|scaling|built\s+and\s+led|stewarding|stewarded|oversaw|managed)\s+(?:a\s+|an\s+)?(?:\d+\+?[-\s]?(?:person|engineer|member|specialist)?\s+)?(?:(?:engineering|data)(?:\s+and\s+(?:engineering|data))?\s+organizations?|cloud\s+and\s+ai\s+practice|ai\s+practice|practice|organization|organizations|multi-charter|portfolio|global\s+teams?)\b|"
     r"\b(?:p&l\s+(?:ownership|stewardship|accountability|execution)|practice\s+leadership|engineering\s+organization\s+scale)\b"
     r")",
     re.IGNORECASE,
 )
+
+# A scale sentence must also say what the organization achieved or how it was run: a bare headcount
+# plus filler ("... portfolios with sustained operational discipline") reads as template padding.
+_EXEC_SUMMARY_SCALE_OUTCOME_RE: re.Pattern[str] = re.compile(
+    r"(?:\d+(?:\.\d+)?\s*%|\$\d|\bzero\b|\b(?:by|into|through|while|so\s+that)\b\s+\w+ing\b|"
+    r"\b(?:cut|cutting|reduc\w*|lower\w*|grew|grow\w*|generat\w*|deliver\w*|accelerat\w*|standardiz\w*|"
+    r"improv\w*|eliminat\w*|expand\w*|turn\w*\s+\w+\s+into|convert\w*|scal\w*\s+from)\b|"
+    # an action gerund attached to the organization ("... organization modernizing core systems",
+    # "... engineers, cutting ..."); free-standing -ing nouns (banking, lending, engineering) never count
+    r"\b(?:organizations?|teams?|engineers|leaders|specialists|people|person|pods|practice|portfolios?),?\s+"
+    r"(?!(?:including|spanning|during)\b)[a-z]{4,}ing\b|,\s+(?!(?:including|spanning|during)\b)[a-z]{4,}ing\b)",
+    re.IGNORECASE,
+)
+EXEC_SUMMARY_SCALE_FILLER_RE: re.Pattern[str] = re.compile(
+    r"\bwith\s+(?:sustained|consistent|disciplined|steady)\s+(?:\w+\s+)?(?:discipline|execution|rigor|excellence)\b",
+    re.IGNORECASE,
+)
+
+
+def _sentence_containing(text: str, start: int) -> str:
+    """Return the sentence of ``text`` that contains character offset ``start``."""
+    left = max(text.rfind(". ", 0, start), text.rfind("! ", 0, start), text.rfind("? ", 0, start))
+    right_candidates = [i for i in (text.find(". ", start), text.find("! ", start), text.find("? ", start)) if i != -1]
+    right = min(right_candidates) if right_candidates else len(text)
+    return text[(left + 2 if left != -1 else 0):right + 1]
+
 
 _COPY_GUARD_STOPWORDS: frozenset[str] = frozenset({
     "a", "an", "the", "and", "or", "of", "in", "to", "for", "with", "from", "into",
@@ -506,6 +532,11 @@ def evaluate_executive_summary_leadership_scope(
                         cited_ids.add(s)
     bound_scale_ids = sorted(cited_ids & EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS)
     if scale_match:
+        sentence = _sentence_containing(raw, scale_match.start())
+        if EXEC_SUMMARY_SCALE_FILLER_RE.search(sentence):
+            return False, f"scale_sentence_filler:{EXEC_SUMMARY_SCALE_FILLER_RE.search(sentence).group(0)}"
+        if not _EXEC_SUMMARY_SCALE_OUTCOME_RE.search(sentence.replace(scale_match.group(0), " ")):
+            return False, f"scale_without_outcome_or_mechanism:{scale_match.group(0)}"
         return True, f"scale_signal:{scale_match.group(0)}"
     if bound_scale_ids:
         return False, f"bound_scale_fact_not_surfaced:{bound_scale_ids}"
@@ -836,12 +867,43 @@ def evaluate_executive_summary_template_copy_guard(
     return True, round(worst_sim, 4), f"max_jaccard={worst_sim:.2f}"
 
 
+_JD_BUDGET_OWNERSHIP_RE: re.Pattern[str] = re.compile(
+    r"\b(?:own(?:s|ing)?|manag(?:e|es|ing)|accountab\w*\s+for)\s+(?:the\s+|a\s+)?(?:[\w&/-]+\s+){0,3}budgets?\b|"
+    r"\bbudget\s+(?:ownership|accountability|authority)\b|\bbusiness\s+planning\b|\bp&l\s+(?:ownership|accountability|responsibility)\b",
+    re.IGNORECASE,
+)
+_VERIFIED_DOLLAR_STEWARDSHIP_RE: re.Pattern[str] = re.compile(
+    r"\$\d+(?:\.\d+)?\s*m\+?\s+(?:in\s+)?(?:cumulative\s+)?(?:sow\s+|client\s+|program\s+)?(?:portfolio|budget|p&l)\b",
+    re.IGNORECASE,
+)
+_SUMMARY_DOLLAR_STEWARDSHIP_RE: re.Pattern[str] = re.compile(
+    r"\$\d+(?:\.\d+)?\s*[mb]\+?\s+(?:[\w-]+\s+){0,2}(?:portfolio|budget|p&l)\b",
+    re.IGNORECASE,
+)
+
+
+def evaluate_executive_summary_budget_ownership(
+    text: str, jd_text: str = "", verified_corpus_lower: str = ""
+) -> tuple[bool, str]:
+    """When the JD asks for budget ownership and a verified dollar-stewardship fact exists, require it."""
+    if not _JD_BUDGET_OWNERSHIP_RE.search(str(jd_text or "")):
+        return True, "not_applicable:jd_has_no_budget_ownership_mandate"
+    verified = _VERIFIED_DOLLAR_STEWARDSHIP_RE.search(str(verified_corpus_lower or ""))
+    if not verified:
+        return True, "not_applicable:no_verified_dollar_stewardship_fact"
+    if _SUMMARY_DOLLAR_STEWARDSHIP_RE.search(str(text or "")):
+        return True, "budget_ownership_surfaced"
+    return False, f"jd_budget_mandate_unanswered:verified={verified.group(0)}"
+
+
 def evaluate_executive_summary_altitude_x2_gates(
     *,
     resume_display_text: str,
     first_sentence: str,
     claim_ledger: object = (),
     credential_elevation_ids: tuple[str, ...] | list[str] | None = None,
+    jd_text: str = "",
+    verified_corpus_lower: str = "",
 ) -> list[dict[str, object]]:
     """Return the 4 deterministic executive-altitude X2 gate dicts (leadership, jargon, credentials, copy-guard)."""
     def _g(gid: str, ok: bool, obs: object, thresh: str, reason: str | None = None) -> dict[str, object]:
@@ -856,6 +918,7 @@ def evaluate_executive_summary_altitude_x2_gates(
         }
 
     scale_ok, scale_detail = evaluate_executive_summary_leadership_scope(resume_display_text, claim_ledger)
+    budget_ok, budget_detail = evaluate_executive_summary_budget_ownership(resume_display_text, jd_text, verified_corpus_lower)
     jargon_hits = find_executive_summary_implementation_jargon(resume_display_text)
     zero_tol_hits = find_executive_summary_zero_tolerance_tokens(resume_display_text)
     jargon_ok = not zero_tol_hits and len(jargon_hits) <= 1
@@ -863,11 +926,18 @@ def evaluate_executive_summary_altitude_x2_gates(
     copy_ok, copy_sim, copy_detail = evaluate_executive_summary_template_copy_guard(first_sentence)
     return [
         _g(
+            "x2_executive_summary_budget_ownership_surfaced",
+            budget_ok,
+            budget_detail,
+            "verified dollar stewardship surfaced when the JD asks for budget/P&L ownership",
+            None if budget_ok else f"{budget_detail}. The JD asks for budget ownership: state the verified dollar figure once in plain words (e.g. 'a $[X]M+ client portfolio'), never 'SOW' or charter counts.",
+        ),
+        _g(
             "x2_executive_summary_leadership_scope_present",
             scale_ok,
             scale_detail,
             "verified leadership-scale proof (headcount/$M+ IP revenue/practice scale)",
-            None if scale_ok else f"{scale_detail}. Include verified executive leadership scope (e.g. 105 engineers / $22M IP-led revenue / 20% margin or org scale).",
+            None if scale_ok else f"{scale_detail}. State verified leadership scale AND, in the same sentence, how it was run or one verified outcome (e.g. '[N] engineers ... cutting X by [P]%' / '... a $[X]M+ portfolio with zero escalations'); no bare headcount or 'with sustained ... discipline' filler.",
         ),
         _g(
             "x2_executive_summary_implementation_jargon_cap",
@@ -921,6 +991,7 @@ __all__ = [
     "NARRATIVE_WEAK_VERBS",
     "evaluate_executive_summary_altitude_x2_gates",
     "evaluate_executive_summary_credential_elevation",
+    "evaluate_executive_summary_budget_ownership",
     "evaluate_executive_summary_leadership_scope",
     "evaluate_executive_summary_template_copy_guard",
     "filter_executive_summary_credential_elevation_ids",

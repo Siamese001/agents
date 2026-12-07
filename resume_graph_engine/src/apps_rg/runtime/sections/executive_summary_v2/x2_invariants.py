@@ -189,7 +189,7 @@ def evaluate_executive_summary_v2_x2(
     mga_m, def_m = re.search(r"\bMGAs?\b", text), re.search(r"managing\s+general\s+agents?", text, re.I)
     mga_ok = not mga_m or bool(def_m and def_m.start() < mga_m.start())
     gates.append(_gate("x2_v2_no_undefined_mga_acronym", mga_ok, "ok" if mga_ok else "undefined_MGA", "Managing General Agents defined before MGA", "undefined_MGA_acronym" if not mga_ok else None))
-    gates.extend(evaluate_executive_summary_altitude_x2_gates(resume_display_text=text, first_sentence=sentences[0] if sentences else "", claim_ledger=claim_ledger, credential_elevation_ids=credential_elevation_ids))
+    gates.extend(evaluate_executive_summary_altitude_x2_gates(resume_display_text=text, first_sentence=sentences[0] if sentences else "", claim_ledger=claim_ledger, credential_elevation_ids=credential_elevation_ids, jd_text=jd_text, verified_corpus_lower=verified_corpus_lower))
     if (bind_gate := build_pre_x2_resume_graph_claim_binding_gate(section_id="executive_summary", claim_rows=claim_ledger, selected_fact_plan=selected_fact_plan)) is not None:
         gates.append(bind_gate)
     parse_ok = isinstance(parsed_output, Mapping) and bool(text)
