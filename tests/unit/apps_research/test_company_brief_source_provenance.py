@@ -293,6 +293,28 @@ def test_engine_judge_payload_scopes_sources_and_carries_jd_source(
     assert set(payload["verified_source_urls"]) == {TARGET_URL, TARGET_URL_2}
     evidence_urls = {entry.get("url") for entry in payload["verified_external_sources"]}
     assert evidence_urls == {TARGET_URL, TARGET_URL_2}
-    assert payload["verified_job_description_source"] == JD_TEXT
+    assert payload["verified_direct_sources"] == [{"kind": "job_description", "evidence": JD_TEXT}]
+    assert not any(
+        isinstance(value, str) and value == JD_TEXT for value in payload.values()
+    ), "JD source text must not be a top-level string linted as authored brief text"
     lineage_urls = brief["_c0_bundle"]["source_portfolio_summary"]["source_urls"]
     assert HOMONYM_URL not in lineage_urls
+
+
+def test_jd_source_does_not_trip_stage_a_preflight_on_authored_text() -> None:
+    """A real JD (long, em-dashes) carried as a source must not fail the brief's Stage A lint."""
+    from apps_research.engines.judges.v3_brief_judge import run_research_brief_preflight
+
+    long_jd = " ".join([JD_TEXT.replace("You will", "You will \u2014 from day one \u2014")] * 40)
+    payload = {
+        "company_name": "Northwind",
+        "targeting_brief_text": "# Northwind briefing\n- Imogen Castellane leads revenue.",
+        "verified_external_sources": [{"family": "company_basics", "evidence": "x", "url": TARGET_URL}],
+        "verified_direct_sources": [{"kind": "job_description", "evidence": long_jd}],
+    }
+
+    receipt = run_research_brief_preflight(payload)
+
+    assert receipt.passed, receipt.failed_gates
+    leaked = dict(payload, verified_job_description_source=long_jd)
+    assert not run_research_brief_preflight(leaked).passed

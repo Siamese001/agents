@@ -546,7 +546,11 @@ class CompanyBriefEngine(
                     "verified_external_sources": scoped_verified_external_sources(source_scope),
                 }
                 if judged_jd_text:
-                    t_payload["verified_job_description_source"] = judged_jd_text
+                    # Source evidence travels as structured entries (like verified_external_sources)
+                    # so Stage A preflight lints only the authored brief, not quoted source text.
+                    t_payload["verified_direct_sources"] = [
+                        {"kind": "job_description", "evidence": judged_jd_text}
+                    ]
                 if judge_transport in {"", "ide_cli"}:
                     _, cand_t_card = run_research_brief_ide_cli_judge(
                         artifact_id=f"targeting_brief:{topic}",
