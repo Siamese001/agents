@@ -1,0 +1,1 @@
+../../.agents/rules/apps-research.md

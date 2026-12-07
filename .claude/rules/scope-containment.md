@@ -1,0 +1,1 @@
+../../.agents/rules/scope-containment.md

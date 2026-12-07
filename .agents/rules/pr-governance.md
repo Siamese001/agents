@@ -1,6 +1,8 @@
 ---
 trigger: glob
 globs: "{tools/pr_governance*.py,tools/rebase_orchestrator.py,tools/verify_*merge*.py}"
+paths:
+  - "{tools/pr_governance*.py,tools/rebase_orchestrator.py,tools/verify_*merge*.py}"
 ---
 
 # PR Governance & Local Main Promotion Rules (`agents` Overrides)

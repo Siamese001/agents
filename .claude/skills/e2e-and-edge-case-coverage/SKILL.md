@@ -1,0 +1,1 @@
+../../../.agents/rules/e2e-and-edge-case-coverage.md

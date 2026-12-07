@@ -1,6 +1,8 @@
 ---
 trigger: glob
 globs: "{resume_graph_engine/src/apps_rg/runtime/**,apps_research/**,outreach_engine/**,apps_eval/**}"
+paths:
+  - "{resume_graph_engine/src/apps_rg/runtime/**,apps_research/**,outreach_engine/**,apps_eval/**}"
 ---
 
 # Runtime Evidence & Grounded Delivery Rules (`agents` Overrides)

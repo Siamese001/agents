@@ -38,7 +38,7 @@ MODEL_GUARDIAN_RE = re.compile(
 LAYER_GUARDIAN_RE = re.compile(r"#\s*guardian:\s*allow-layer-violation\s*--\s*(.+)", re.IGNORECASE)
 DEFAULT_EXEMPT_PATH_REGEXES: tuple[str, ...] = (
     r"^\.git/", r"^\.venv/", r"(?:^|/)__pycache__/", r"(?:^|/)\.pytest_cache/",
-    r"^\.agents/", r"^archive/", r"^scratch/", r"(?:^|/)antigravity(?:-cli|-ide|-test)?/brain/",
+    r"^\.agents/", r"^\.claude/", r"(?:^|/)CLAUDE\.md$", r"^archive/", r"^scratch/", r"(?:^|/)antigravity(?:-cli|-ide|-test)?/brain/",
 )
 DEFAULT_FORBIDDEN_IMPORTS: tuple[str, ...] = (
     "tests", "fixtures", "archive", "archives", "docs", "pytest", "unittest.mock",

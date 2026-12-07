@@ -1,0 +1,1 @@
+../../../.agents/rules/sidecar-automation-routing.md

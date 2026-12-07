@@ -1,0 +1,1 @@
+../../../.agents/rules/ssot-folder-enforcement.md
