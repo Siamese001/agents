@@ -14,7 +14,10 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 import yaml
 
-from apps_eval.graders.judge._core_governance_bridge import get_judge_ide_router_v3
+from apps_eval.graders.judge._core_governance_bridge import (
+    get_judge_blind_protocol_v3,
+    get_judge_ide_router_v3,
+)
 from apps_eval.graders.judge.preflight_lint import PreflightLintReceipt, run_preflight_lint
 from apps_eval.graders.judge.v3_evaluator import (
     JudgeV3SchemaError,
@@ -31,6 +34,23 @@ RESEARCH_JUDGE_TIMEOUT_ENV = "APPS_RESEARCH_IDE_CLI_JUDGE_TIMEOUT_S"
 # Parity with apps_rg X1D IDE CLI judges (420s standard / 480s high effort). 240s timed out a
 # high-effort FairSquare brief judge at 240.2s, which fail-closed the brief and blocked the run.
 DEFAULT_RESEARCH_JUDGE_TIMEOUT_S = 420
+JUDGE_VISIBLE_LEAK_STATUS = "BLOCKED_JUDGE_VISIBLE_LEAK"
+
+# The targeting sidecar is handoff metadata for apps_rg: generation/judge model identities,
+# X2 verdicts, semantic scores, and gate dispositions. Only raw retrieval provenance is
+# evidence a blind judge may see; everything else anchors the verdict or reveals the author.
+_JUDGE_SAFE_SIDECAR_KEYS: frozenset[str] = frozenset({"company_name", "source_register"})
+
+
+def judge_safe_sidecar(sidecar: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Project a targeting-brief sidecar to the allowlisted, non-priming fields."""
+    return {k: v for k, v in dict(sidecar or {}).items() if k in _JUDGE_SAFE_SIDECAR_KEYS}
+
+
+def judge_visible_payload_leaks(payload: Mapping[str, Any]) -> list[str]:
+    """Return blind-protocol leaks (model identities, scoring hints) in a judge payload."""
+    text = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    return list(get_judge_blind_protocol_v3().scan_judge_visible_leaks(text))
 HIGH_EFFORT_RESEARCH_JUDGE_TIMEOUT_S = 480
 
 
@@ -94,6 +114,13 @@ def evaluate_research_brief_v3(
             profile=profile,
             rubric_sha256=reg.rubric_sha256,
             preflight_receipt=preflight,
+        )
+    if judge_visible_payload_leaks(bundle.payload):
+        return preflight, build_skipped_v3_scorecard(
+            bundle=bundle,
+            profile=profile,
+            rubric_sha256=reg.rubric_sha256,
+            reason=JUDGE_VISIBLE_LEAK_STATUS,
         )
     if llm_raw_response is None:
         return preflight, build_skipped_v3_scorecard(
@@ -187,6 +214,13 @@ def run_research_brief_ide_cli_judge(
             rubric_sha256=reg.rubric_sha256,
             preflight_receipt=preflight,
         )
+    if judge_visible_payload_leaks(bundle.payload):
+        return preflight, build_skipped_v3_scorecard(
+            bundle=bundle,
+            profile=profile,
+            rubric_sha256=reg.rubric_sha256,
+            reason=JUDGE_VISIBLE_LEAK_STATUS,
+        )
     from infrastructure.config.env_loader import snapshot_process_env
 
     env = snapshot_process_env() if environ is None else environ
@@ -246,7 +280,10 @@ def run_research_brief_ide_cli_judge(
 
 
 __all__ = [
+    "JUDGE_VISIBLE_LEAK_STATUS",
     "RESEARCH_JUDGE_TRANSPORT_ENV",
+    "judge_safe_sidecar",
+    "judge_visible_payload_leaks",
     "evaluate_research_brief_v3",
     "run_research_brief_ide_cli_judge",
     "run_research_brief_preflight",

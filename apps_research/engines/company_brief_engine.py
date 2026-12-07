@@ -450,8 +450,10 @@ class CompanyBriefEngine(
 
         _t_judge = time.perf_counter()
         from apps_research.engines.judges.v3_brief_judge import (  # noqa: PLC0415
+            JUDGE_VISIBLE_LEAK_STATUS,
             RESEARCH_JUDGE_TRANSPORT_ENV,
             evaluate_research_brief_v3,
+            judge_safe_sidecar,
             run_research_brief_ide_cli_judge,
         )
 
@@ -465,6 +467,12 @@ class CompanyBriefEngine(
         judged_jd_text = (
             extract_jd_text(jd_context=jd_context, jd_anchor=jd_anchor).strip() if jd_context else ""
         )
+        # Company-brief judging sees authored content only: assembled brief fields plus brief text.
+        # Pipeline status (dispositions, block reasons, sidecar verdicts) would prime the judge.
+        judge_visible_brief_keys = frozenset(self._assemble_brief(topic=topic, synthesis={})) | {
+            "company_brief_text",
+            "apps_rg_targeting_brief_text",
+        }
         judge_transport = get_env_str(RESEARCH_JUDGE_TRANSPORT_ENV, "ide_cli").strip().lower()
         author_family = (
             "neon"
@@ -539,7 +547,7 @@ class CompanyBriefEngine(
                 t_payload = {
                     "company_name": topic,
                     "targeting_brief_text": cand_brief.get("apps_rg_targeting_brief_text"),
-                    "sidecar": cand_brief.get("apps_rg_targeting_brief_sidecar") or {},
+                    "sidecar": judge_safe_sidecar(cand_brief.get("apps_rg_targeting_brief_sidecar")),
                     "verified_source_urls": list(
                         (cand_c0_bundle.get("source_portfolio_summary") or {}).get("source_urls") or []
                     )[:30],
@@ -574,7 +582,7 @@ class CompanyBriefEngine(
                 public_brief_view = {
                     k: v
                     for k, v in cand_brief.items()
-                    if not str(k).startswith("_")
+                    if k in judge_visible_brief_keys
                     and not (k == "apps_rg_targeting_brief_text" and cand_brief.get("company_brief_text"))
                 }
                 if judge_transport in {"", "ide_cli"}:
@@ -613,6 +621,7 @@ class CompanyBriefEngine(
                 initial_status
                 not in {
                     "BLOCKED_IDE_CLI_UNAVAILABLE",
+                    JUDGE_VISIBLE_LEAK_STATUS,
                     "BLOCKED_IDE_CLI_CALL_FAILED",
                     "SKIPPED_NO_LLM",
                 }
