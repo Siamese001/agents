@@ -310,18 +310,22 @@ def test_offline_mock_stub_emits_thesis_first_4_sentence_summary() -> None:
 
 
 def test_slot_candidates_excludes_internal_runtime_plumbing_from_executive_summary() -> None:
-    for role, jd in (
+    # Third field: whether the JD carries an actuarial/insurance/biostat requirement that elevates credentials.
+    for role, jd, expects_credential_root in (
         (
             "VP of AI Architecture & Platform Engineering",
             "New York Life Insurance Company - Lead enterprise AI platform productization, regulated model-risk governance, and engineering scale.",
+            True,
         ),
         (
             "Senior Vice President, IT Strategy & Innovation",
             "Brown & Brown Insurance - Lead enterprise technology strategy, core P&C insurance platform modernization, and AI governance.",
+            True,
         ),
         (
             "Head of Forward Deployed Engineering",
             "Truist Financial Corporation - Build Forward Deployed Engineering organization, AWS modernization, and SR 11-7 governance.",
+            False,
         ),
     ):
         bundle = build_whole_resume_graph_allocation(
@@ -338,7 +342,9 @@ def test_slot_candidates_excludes_internal_runtime_plumbing_from_executive_summa
         )
         claim01 = next(r for r in exec_rows if r["claim_unit_id"] == "executive_summary:claim:01")
         assert claim01["root_id"] != "reb_slalom_governed_runtime_scaling"
-        assert "reb_early_career_credentials_quantitative_pedigree" in exec_roots
+        assert ("reb_early_career_credentials_quantitative_pedigree" in exec_roots) is expects_credential_root, (
+            f"{role}: credential root presence must follow JD relevance ({exec_roots})"
+        )
 
 
 def test_standalone_section_only_allocation_and_prompt_align_required_vs_citable_with_zero_plumbing() -> None:

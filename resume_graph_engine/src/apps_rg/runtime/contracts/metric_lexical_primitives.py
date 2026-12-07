@@ -189,6 +189,35 @@ def extract_exact_metric_value_unit(value: str) -> tuple[str, str]:
     return "", ""
 
 
+def one_significant_digit_lower_bound(value: str) -> str:
+    """Round a verified number down to 1 significant digit (105 -> 100, $25M -> 20).
+
+    This is the only derived "N+" lower bound generation prompts may render from
+    a verified figure; validators accept exactly this value and nothing looser.
+    """
+    raw = str(value or "").replace(",", "").strip()
+    try:
+        number = float(raw)
+    except ValueError:
+        return ""
+    if number < 1:
+        return ""
+    whole = int(number)
+    magnitude = 10 ** (len(str(whole)) - 1)
+    return str(whole // magnitude * magnitude)
+
+
+def renders_sanctioned_lower_bound(text: str, rendered_value: str, verified_value: str) -> bool:
+    """True when ``text`` renders ``rendered_value`` as an "N+" lower bound derived from ``verified_value``."""
+    rendered = str(rendered_value or "").replace(",", "").strip()
+    if not rendered or rendered != one_significant_digit_lower_bound(verified_value):
+        return False
+    shown = re.escape(str(rendered_value).strip())
+    return bool(
+        re.search(rf"(?<![\d.,]){shown}\s*(?:k|m|mm|million|b|bn|billion)?\s*\+", str(text or ""), re.IGNORECASE)
+    )
+
+
 QUANTIFIED_METRIC_OUTCOME_RE: Final[re.Pattern[str]] = re.compile(
     r"(?:\$|\busd\s*)\d[\d,]*(?:\.\d+)?\s*(?:k|m|mm|million|b|bn|billion)?\b|"
     r"\b\d[\d,]*(?:\.\d+)?\s*(?:%|percent\b|percentage\b|x\b|times\b)|"
@@ -454,7 +483,7 @@ __all__ = [
     "build_fact_anchor_lexical_tokens", "canonicalize_unify_gate_metric_text",
     "citation_repair_tokens", "extract_content_word_stems", "extract_entailment_numeric_tokens",
     "extract_exact_metric_value_unit", "extract_normalized_dollars", "extract_numeric_tokens",
-    "is_quantified_metric_outcome_text",
+    "is_quantified_metric_outcome_text", "one_significant_digit_lower_bound", "renders_sanctioned_lower_bound",
     "metric_surface_tokens", "metric_token_visible_in_text", "narrative_ledger_tokens",
     "normalize_dollar_token", "normalize_metric_signature", "normalize_numeric_token",
     "proof_fact_surface_tokens", "semantic_overlap_tokens", "stem_token", "surface_norm",
