@@ -477,7 +477,11 @@ _EXEC_SUMMARY_LEADERSHIP_SCALE_RE: re.Pattern[str] = re.compile(
 _EXEC_SUMMARY_SCALE_OUTCOME_RE: re.Pattern[str] = re.compile(
     r"(?:\d+(?:\.\d+)?\s*%|\$\d|\bzero\b|\b(?:by|into|through|while|so\s+that)\b\s+\w+ing\b|"
     r"\b(?:cut|cutting|reduc\w*|lower\w*|grew|grow\w*|generat\w*|deliver\w*|accelerat\w*|standardiz\w*|"
-    r"improv\w*|eliminat\w*|expand\w*|turn\w*\s+\w+\s+into|convert\w*|scal\w*\s+from)\b)",
+    r"improv\w*|eliminat\w*|expand\w*|turn\w*\s+\w+\s+into|convert\w*|scal\w*\s+from)\b|"
+    # an action gerund attached to the organization ("... organization modernizing core systems",
+    # "... engineers, cutting ..."); free-standing -ing nouns (banking, lending, engineering) never count
+    r"\b(?:organizations?|teams?|engineers|leaders|specialists|people|person|pods|practice|portfolios?),?\s+"
+    r"(?!(?:including|spanning|during)\b)[a-z]{4,}ing\b|,\s+(?!(?:including|spanning|during)\b)[a-z]{4,}ing\b)",
     re.IGNORECASE,
 )
 EXEC_SUMMARY_SCALE_FILLER_RE: re.Pattern[str] = re.compile(
