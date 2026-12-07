@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import random
 import re
+import subprocess
 import sys
 from typing import Any
 
@@ -24,6 +25,8 @@ JUDGE_SURFACE = "resume_engine:executive_summary"
 DEFAULT_PRESENTATION_SEED = 20261206
 
 DEFAULT_POOL_REL = Path("artifacts/eval_harness/blind_packets/resume_exec_summary_pool_v3.json")
+# Git-ignored (.gitignore blind_packets/* rule); live runs append here instead of the tracked pool.
+DEFAULT_LIVE_QUEUE_REL = Path("artifacts/eval_harness/blind_packets/resume_exec_summary_live_queue_v3.json")
 DEFAULT_LEDGER_REL = Path("evals/ide_judge_resume_exec_summary_human_labels_v3.json")
 DEFAULT_SEEDS_REL = Path("evals/resume_exec_summary_seed_candidates_v3.json")
 DEFAULT_CARBON_RUNS_DIR = (
@@ -760,6 +763,77 @@ def verify_pool_and_ledger(
     return errors
 
 
+def _primary_checkout_root(repo_root: Path) -> Path:
+    """Primary checkout for ``repo_root`` (shared by all linked worktrees), falling back to ``repo_root``."""
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=repo_root, capture_output=True, text=True, timeout=30, check=False, shell=False,
+            env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+        )
+    except (OSError, subprocess.SubprocessError):
+        return repo_root
+    common = Path(out.stdout.strip()) if out.returncode == 0 and out.stdout.strip() else None
+    return common.parent.resolve() if common is not None and common.name == ".git" else repo_root
+
+
+def default_live_queue_path(repo_root: Path | str | None = None) -> Path:
+    """Git-ignored live-sample queue in the primary checkout (never a tracked file, never a worktree)."""
+    root = (Path(repo_root) if repo_root else _default_repo_root()).resolve()
+    return _primary_checkout_root(root) / DEFAULT_LIVE_QUEUE_REL
+
+
+def _empty_pool_payload() -> dict[str, Any]:
+    return {
+        "schema_version": SCHEMA_VERSION_POOL,
+        "external_rubric_id": EXTERNAL_RUBRIC_ID,
+        "external_rubric_sha256": EXTERNAL_RUBRIC_SHA256,
+        "surface_rubric_id": SURFACE_RUBRIC_ID,
+        "judge_surface": JUDGE_SURFACE,
+        "presentation_seed": DEFAULT_PRESENTATION_SEED,
+        "partition": "calibration",
+        "canonical_count": 0,
+        "repeat_anchor_count": 0,
+    }
+
+
+def _append_blind_item(cur: Mapping[str, Any] | None, *, item_fields: Mapping[str, Any]) -> tuple[dict[str, Any], bool]:
+    """Append one blind ``es_live_NNN`` item unless its core answer is already present; refresh counts."""
+    items = list(cur.get("items") or []) if isinstance(cur, Mapping) else []
+    core_sha = _sha256_text(str(item_fields["core_answer_text"]))
+    if any(
+        isinstance(it, Mapping) and (it.get("artifact_sha256") == core_sha or it.get("core_answer_sha256") == core_sha)
+        for it in items
+    ):
+        return dict(cur or {}), False
+    existing_cids = {str(it.get("case_id") or "") for it in items if isinstance(it, Mapping)}
+    next_num = len(items) + 1
+    cid = f"es_live_{next_num:03d}"
+    while cid in existing_cids:
+        next_num += 1
+        cid = f"es_live_{next_num:03d}"
+    items.append(_build_blind_item(case_id=cid, **item_fields))
+    updated = dict(cur) if isinstance(cur, Mapping) and cur else _empty_pool_payload()
+    updated["items"] = items
+    updated["sample_count"] = len(items)
+    updated["canonical_count"] = sum(1 for it in items if isinstance(it, Mapping) and not it.get("is_repeat_anchor"))
+    return updated, True
+
+
+def _item_fields_from_blind_item(item: Mapping[str, Any]) -> dict[str, Any]:
+    """Rebuild ``_build_blind_item`` inputs from a queued item so promotion re-derives ids and hashes."""
+    card = item.get("target_job_card") if isinstance(item.get("target_job_card"), Mapping) else {}
+    return {
+        "target_company": str(card.get("target_company") or "Target Enterprise"),
+        "target_role": str(card.get("target_role") or "Executive AI Leader"),
+        "target_mandate": str(card.get("target_mandate") or "Enterprise AI delivery and governance"),
+        "prompt_text": str(item.get("prompt_text") or ""),
+        "topic_family": str(item.get("topic_family") or "exec_summary"),
+        "core_answer_text": str(item.get("core_answer_text") or item.get("blinded_text") or ""),
+        "source_evidence_excerpts": list(item.get("source_evidence_excerpts") or []),
+    }
+
+
 def enqueue_exec_summary_candidate_nonblocking(
     *,
     core_answer_text: str,
@@ -773,7 +847,12 @@ def enqueue_exec_summary_candidate_nonblocking(
     repo_root: Path | str | None = None,
     respect_pytest_isolation: bool = True,
 ) -> dict[str, Any]:
-    """Safely append one stripped Executive Summary candidate under permanent `.mutex` lock."""
+    """Append one stripped Executive Summary candidate under a permanent `.mutex` lock.
+
+    Without ``pool_path`` the candidate goes to the git-ignored live queue in the primary checkout,
+    so live runs never modify the tracked calibration pool (or dirty a feature worktree). A human
+    moves curated samples into the tracked pool with ``--promote-live-queue``.
+    """
     try:
         clean_answer = str(core_answer_text or "").strip()
         if not clean_answer:
@@ -783,71 +862,66 @@ def enqueue_exec_summary_candidate_nonblocking(
         ):
             return {"status": "skipped_pytest", "appended": False}
 
-        root = (Path(repo_root) if repo_root else _default_repo_root()).resolve()
-        target_pool = (Path(pool_path) if pool_path else (root / DEFAULT_POOL_REL)).resolve()
+        target = Path(pool_path).resolve() if pool_path else default_live_queue_path(repo_root)
         co = str(target_company or "Target Enterprise").strip()
         ro = str(target_role or "Executive AI Leader").strip()
         mandate = str(target_mandate or "Enterprise AI delivery and governance").strip()
-        t_family = str(topic_family or re.sub(r"[^a-z0-9]+", "_", f"{co}_{ro}".lower()).strip("_") or "exec_summary")
-        clean_prompt = str(prompt_text or "").strip() or (
-            f"Evaluate this Executive Summary for {co} ({ro}, focusing on {mandate}) "
-            "on factual grounding and positioning."
+        fields = {
+            "target_company": co,
+            "target_role": ro,
+            "target_mandate": mandate,
+            "prompt_text": str(prompt_text or "").strip() or (
+                f"Evaluate this Executive Summary for {co} ({ro}, focusing on {mandate}) "
+                "on factual grounding and positioning."
+            ),
+            "topic_family": str(topic_family or re.sub(r"[^a-z0-9]+", "_", f"{co}_{ro}".lower()).strip("_") or "exec_summary"),
+            "core_answer_text": clean_answer,
+            "source_evidence_excerpts": _sanitize_excerpts(source_evidence_excerpts),
+        }
+        target.parent.mkdir(parents=True, exist_ok=True)
+        updated, dirty = locked_read_modify_write_json(
+            target, lambda cur: _append_blind_item(cur, item_fields=fields), indent=2, sort_keys=False
         )
-        excerpts = _sanitize_excerpts(source_evidence_excerpts)
-        core_sha = _sha256_text(clean_answer)
-
-        def _mutator(cur: dict[str, Any]) -> tuple[dict[str, Any], bool]:
-            items = list(cur.get("items") or []) if isinstance(cur, Mapping) else []
-            if any(
-                isinstance(it, Mapping)
-                and (it.get("artifact_sha256") == core_sha or it.get("core_answer_sha256") == core_sha)
-                for it in items
-            ):
-                return dict(cur), False
-            next_num = len(items) + 1
-            cid = f"es_live_{next_num:03d}"
-            existing_cids = {str(it.get("case_id") or "") for it in items if isinstance(it, Mapping)}
-            while cid in existing_cids:
-                next_num += 1
-                cid = f"es_live_{next_num:03d}"
-            new_item = _build_blind_item(
-                case_id=cid,
-                target_company=co,
-                target_role=ro,
-                target_mandate=mandate,
-                prompt_text=clean_prompt,
-                topic_family=t_family,
-                core_answer_text=clean_answer,
-                source_evidence_excerpts=excerpts,
-            )
-            items.append(new_item)
-            updated = dict(cur) if isinstance(cur, Mapping) and cur else {
-                "schema_version": SCHEMA_VERSION_POOL,
-                "external_rubric_id": EXTERNAL_RUBRIC_ID,
-                "external_rubric_sha256": EXTERNAL_RUBRIC_SHA256,
-                "surface_rubric_id": SURFACE_RUBRIC_ID,
-                "judge_surface": JUDGE_SURFACE,
-                "presentation_seed": DEFAULT_PRESENTATION_SEED,
-                "partition": "calibration",
-                "canonical_count": 0,
-                "repeat_anchor_count": 0,
-            }
-            updated["items"] = items
-            updated["sample_count"] = len(items)
-            updated["canonical_count"] = sum(
-                1 for it in items if isinstance(it, Mapping) and not it.get("is_repeat_anchor")
-            )
-            return updated, True
-
-        updated, dirty = locked_read_modify_write_json(target_pool, _mutator, indent=2, sort_keys=False)
         return {
             "status": "appended" if dirty else "duplicate",
             "appended": bool(dirty),
-            "artifact_sha256": core_sha,
+            "artifact_sha256": _sha256_text(clean_answer),
             "sample_count": int(updated.get("sample_count") or 0),
+            "target_path": str(target),
         }
     except Exception as exc:  # guardian: allow-broad-exception -- non-blocking harvest enqueue must never fail closeout
         return {"status": "error", "appended": False, "error": f"{type(exc).__name__}: {exc}"}
+
+
+def promote_live_queue(
+    *, queue_path: Path | str | None = None, pool_path: Path | str | None = None, repo_root: Path | str | None = None
+) -> dict[str, Any]:
+    """Move every queued live sample into the tracked pool (dedupe + renumber), then empty the queue."""
+    root = (Path(repo_root) if repo_root else _default_repo_root()).resolve()
+    queue = Path(queue_path).resolve() if queue_path else default_live_queue_path(root)
+    pool = Path(pool_path).resolve() if pool_path else (root / DEFAULT_POOL_REL).resolve()
+    if not queue.is_file():
+        return {"status": "empty_queue", "promoted": 0, "duplicates": 0}
+    stats = {"promoted": 0, "duplicates": 0}
+
+    def _drain(cur: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        queued = [it for it in (cur.get("items") or []) if isinstance(it, Mapping)] if isinstance(cur, Mapping) else []
+
+        def _merge(pool_cur: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+            merged, changed = dict(pool_cur or {}), False
+            for item in queued:
+                merged, added = _append_blind_item(merged, item_fields=_item_fields_from_blind_item(item))
+                stats["promoted" if added else "duplicates"] += 1
+                changed = changed or added
+            return merged, changed
+
+        locked_read_modify_write_json(pool, _merge, indent=2, sort_keys=False)
+        drained = dict(cur) if isinstance(cur, Mapping) else _empty_pool_payload()
+        drained.update(items=[], sample_count=0, canonical_count=0)
+        return drained, bool(queued)
+
+    locked_read_modify_write_json(queue, _drain, indent=2, sort_keys=False)
+    return {"status": "promoted", **stats, "pool_path": str(pool), "queue_path": str(queue)}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -858,9 +932,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pool-path", type=Path, default=None, help="Override target v3 pool JSON path.")
     parser.add_argument("--ledger-path", type=Path, default=None, help="Override target v3 human labels ledger path.")
     parser.add_argument("--seed", type=int, default=DEFAULT_PRESENTATION_SEED, help="Deterministic shuffle seed.")
+    parser.add_argument(
+        "--promote-live-queue",
+        action="store_true",
+        help="Move queued live samples into the tracked v3 pool (dedupe + renumber), then empty the queue.",
+    )
     args = parser.parse_args(argv)
 
     root = _default_repo_root()
+    if args.promote_live_queue:
+        res = promote_live_queue(pool_path=args.pool_path, repo_root=root)
+        print(json.dumps(res))
+        return 0
     if args.verify:
         errs = verify_pool_and_ledger(repo_root=root, pool_path=args.pool_path, ledger_path=args.ledger_path)
         if errs:

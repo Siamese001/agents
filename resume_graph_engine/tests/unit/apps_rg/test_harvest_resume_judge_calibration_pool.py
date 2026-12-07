@@ -325,3 +325,64 @@ def test_closeout_hook_enqueues_under_mutex_and_isolates_errors(
     assert res_err["exit_status"] == "success"
     assert res_err["completion_status"] == "PASS"
     assert res_err.get("terminal_closeout_failed") is not True
+
+
+def _git(cwd: Path, *args: str) -> None:
+    import os
+    import subprocess
+
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, timeout=30)
+
+
+def test_default_live_queue_resolves_to_primary_checkout_from_linked_worktree(tmp_path: Path) -> None:
+    primary = tmp_path / "primary"
+    primary.mkdir()
+    _git(primary, "init", "-q")
+    _git(primary, "commit", "-q", "--allow-empty", "-m", "init")
+    linked = tmp_path / "linked"
+    _git(primary, "worktree", "add", "-q", "--detach", str(linked))
+
+    assert hrcp.default_live_queue_path(linked) == primary.resolve() / hrcp.DEFAULT_LIVE_QUEUE_REL
+    assert hrcp.default_live_queue_path(primary) == primary.resolve() / hrcp.DEFAULT_LIVE_QUEUE_REL
+    non_git = tmp_path / "plain"
+    non_git.mkdir()
+    assert hrcp.default_live_queue_path(non_git) == non_git.resolve() / hrcp.DEFAULT_LIVE_QUEUE_REL
+
+
+def test_default_enqueue_targets_live_queue_not_tracked_pool(tmp_path: Path) -> None:
+    pool = tmp_path / hrcp.DEFAULT_POOL_REL
+    pool.parent.mkdir(parents=True)
+    pool.write_text(json.dumps({"items": [], "sample_count": 0}), encoding="utf-8")
+    before = pool.read_bytes()
+
+    res = hrcp.enqueue_exec_summary_candidate_nonblocking(
+        core_answer_text="Enterprise AI executive scaling governed agentic platforms across regulated lenders.",
+        target_company="FairSquare",
+        target_role="Chief Information & AI Officer",
+        repo_root=tmp_path,
+        respect_pytest_isolation=False,
+    )
+    assert res["appended"] is True
+    assert Path(res["target_path"]) == (tmp_path / hrcp.DEFAULT_LIVE_QUEUE_REL).resolve()
+    assert pool.read_bytes() == before  # tracked pool untouched
+
+
+def test_promote_live_queue_moves_dedupes_renumbers_and_empties_queue(tmp_path: Path) -> None:
+    pool = tmp_path / "pool.json"
+    queue = tmp_path / "queue.json"
+    shared = "Enterprise AI executive scaling governed agentic platforms across regulated banks."
+    hrcp.enqueue_exec_summary_candidate_nonblocking(core_answer_text=shared, pool_path=pool)
+    for text in (shared, "Data and AI leader modernizing lending platforms with accountable model governance."):
+        hrcp.enqueue_exec_summary_candidate_nonblocking(
+            core_answer_text=text, target_company="FairSquare", target_role="CIAO", pool_path=queue
+        )
+
+    res = hrcp.promote_live_queue(queue_path=queue, pool_path=pool, repo_root=tmp_path)
+    assert res["promoted"] == 1 and res["duplicates"] == 1
+    pool_items = json.loads(pool.read_text(encoding="utf-8"))["items"]
+    assert [it["case_id"] for it in pool_items] == ["es_live_001", "es_live_002"]
+    assert pool_items[1]["target_job_card"]["target_company"] == "FairSquare"
+    assert json.loads(queue.read_text(encoding="utf-8"))["items"] == []
+    assert hrcp.promote_live_queue(queue_path=tmp_path / "missing.json", pool_path=pool)["status"] == "empty_queue"
