@@ -24,7 +24,7 @@ from apps_eval.graders.judge.v3_evaluator import (
     build_v3_response_schema,
     verify_verbatim_failure_span,
 )
-from apps_eval.graders.judge.v3_registry import JudgeProfileV3, JudgeRubricRegistryV3, render_v3_rubric_prompt
+from apps_eval.graders.judge.v3_registry import JudgeProfileV3, JudgeRubricRegistryV3, render_v3_judge_visible_rubric
 from apps_lic.runtime.model_registry import OutreachModelRegistry
 from infrastructure.sdks_mcps.agy_cli_transport import (
     AGY_CLI_ENV_VAR,
@@ -320,7 +320,7 @@ def call_outreach_x1d_ide_cli_judge(*, packet_dict: Mapping[str, Any], rubric: M
         {"candidate_draft_first": draft_part if draft_part else pkt, "source_evidence_after_draft": source_part if draft_part else {}},
         ensure_ascii=False,
     )
-    prompt = f"{render_v3_rubric_prompt(prof)}\n\n<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n{envelope_json}\n</sealed_blind_evaluation_envelope>\n"
+    prompt = f"{render_v3_judge_visible_rubric(prof)}\n\n<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n{envelope_json}\n</sealed_blind_evaluation_envelope>\n"
     return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, primary_model=target, backup_models=backups, forbidden_bases={_slug_base(target), peer_base}, slot=slot, pass_threshold=pass_threshold, drafter_family=drafter_family, agy_bin=agy_bin, environ=environ)
 
 
@@ -335,5 +335,5 @@ def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, 
     draft_obj = {"channel": channel, "recipient_class": recipient_class, "company_name": company_name, "subject": subject, "body": body}
     draft_json = json.dumps(draft_obj, ensure_ascii=False)
     envelope_json = json.dumps({"candidate_draft_first": draft_obj, "source_evidence_after_draft": {"verified_facts": list(verified_facts)}}, ensure_ascii=False)
-    prompt = f"{render_v3_rubric_prompt(prof)}\n\n<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n{envelope_json}\n</sealed_blind_evaluation_envelope>\n"
+    prompt = f"{render_v3_judge_visible_rubric(prof)}\n\n<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n{envelope_json}\n</sealed_blind_evaluation_envelope>\n"
     return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, primary_model=target, backup_models=backups, forbidden_bases={_slug_base(target)}, slot="rubric_panel", pass_threshold=pass_threshold, drafter_family=drafter_family, agy_bin=agy_bin, environ=environ)

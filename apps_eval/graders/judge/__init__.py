@@ -153,6 +153,7 @@ from apps_eval.graders.judge.v3_registry import (
     JudgeRubricRegistryV3,
     UnknownJudgeProfileError,
     compute_rubric_doc_sha256,
+    render_v3_judge_visible_rubric,
     render_v3_rubric_prompt,
 )
 from apps_eval.graders.judge.v3_trajectory_judge import (
@@ -260,6 +261,7 @@ __all__ = [
     "normalize_ide_judge_score",
     "normalize_judge_family",
     "parse_and_seal_v3_verdict",
+    "render_v3_judge_visible_rubric",
     "render_v3_rubric_prompt",
     "resolve_orthogonal_judge_family",
     "run_preflight_lint",

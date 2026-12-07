@@ -20,6 +20,7 @@ from apps_eval.graders.judge._core_governance_bridge import (
 )
 from apps_eval.graders.judge.preflight_lint import PreflightLintReceipt, run_preflight_lint
 from apps_eval.graders.judge.v3_evaluator import (
+    DEFAULT_V3_DRAFT_KEYS,
     JudgeV3SchemaError,
     JudgeV3Scorecard,
     build_skipped_v3_scorecard,
@@ -40,6 +41,8 @@ JUDGE_VISIBLE_LEAK_STATUS = "BLOCKED_JUDGE_VISIBLE_LEAK"
 # X2 verdicts, semantic scores, and gate dispositions. Only raw retrieval provenance is
 # evidence a blind judge may see; everything else anchors the verdict or reveals the author.
 _JUDGE_SAFE_SIDECAR_KEYS: frozenset[str] = frozenset({"company_name", "source_register"})
+# The targeting payload's authored artifact; every other key is source evidence for it.
+TARGETING_BRIEF_DRAFT_KEYS: tuple[str, ...] = ("targeting_brief_text",)
 
 
 def judge_safe_sidecar(sidecar: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -96,6 +99,7 @@ def evaluate_research_brief_v3(
     required_sources: Sequence[str] = (),
     artifact_path: Path | None = None,
     verify_verbatim_in: str | None = None,
+    draft_keys: Sequence[str] = DEFAULT_V3_DRAFT_KEYS,
 ) -> tuple[PreflightLintReceipt, JudgeV3Scorecard]:
     """Execute Stage A preflight followed by Stage B Judge v3 sealing (or honest SKIPPED_NO_LLM)."""
     reg = JudgeRubricRegistryV3.load()
@@ -106,6 +110,7 @@ def evaluate_research_brief_v3(
         author_model_family=author_model_family,
         registry=reg,
         artifact_path=artifact_path,
+        draft_keys=draft_keys,
     )
     preflight = run_research_brief_preflight(brief_payload, required_sources=required_sources)
     if not preflight.passed:
@@ -187,6 +192,7 @@ def run_research_brief_ide_cli_judge(
     artifact_path: Path | None = None,
     agy_bin: str | os.PathLike[str] | None = None,
     environ: Mapping[str, str] | None = None,
+    draft_keys: Sequence[str] = DEFAULT_V3_DRAFT_KEYS,
 ) -> tuple[PreflightLintReceipt, JudgeV3Scorecard]:
     """Execute keyless Antigravity IDE CLI (`agy -p`) Judge v3 for company or targeting briefs."""
     from infrastructure.sdks_mcps.agy_cli_transport import (
@@ -205,6 +211,7 @@ def run_research_brief_ide_cli_judge(
         author_model_family=author_model_family,
         registry=reg,
         artifact_path=artifact_path,
+        draft_keys=draft_keys,
     )
     preflight = run_research_brief_preflight(brief_payload, required_sources=required_sources)
     if not preflight.passed:
@@ -281,6 +288,7 @@ def run_research_brief_ide_cli_judge(
 
 __all__ = [
     "JUDGE_VISIBLE_LEAK_STATUS",
+    "TARGETING_BRIEF_DRAFT_KEYS",
     "RESEARCH_JUDGE_TRANSPORT_ENV",
     "judge_safe_sidecar",
     "judge_visible_payload_leaks",

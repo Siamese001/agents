@@ -452,6 +452,7 @@ class CompanyBriefEngine(
         from apps_research.engines.judges.v3_brief_judge import (  # noqa: PLC0415
             JUDGE_VISIBLE_LEAK_STATUS,
             RESEARCH_JUDGE_TRANSPORT_ENV,
+            TARGETING_BRIEF_DRAFT_KEYS,
             evaluate_research_brief_v3,
             judge_safe_sidecar,
             run_research_brief_ide_cli_judge,
@@ -565,6 +566,7 @@ class CompanyBriefEngine(
                         brief_payload=t_payload,
                         profile_token="company_research_brief:targeting_brief_handoff",
                         author_model_family=author_family,
+                        draft_keys=TARGETING_BRIEF_DRAFT_KEYS,
                     )
                 else:
                     _, cand_t_card = evaluate_research_brief_v3(
@@ -573,6 +575,7 @@ class CompanyBriefEngine(
                         profile_token="company_research_brief:targeting_brief_handoff",
                         author_model_family=author_family,
                         llm_raw_response=None,
+                        draft_keys=TARGETING_BRIEF_DRAFT_KEYS,
                     )
                 cand_brief["_targeting_judge_v3_scorecard"] = cand_t_card.to_dict()
 

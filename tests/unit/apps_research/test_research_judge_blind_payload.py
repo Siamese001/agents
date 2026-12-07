@@ -16,6 +16,7 @@ from apps_research.engines.company_brief_engine import CompanyBriefEngine
 from apps_research.engines.judges import v3_brief_judge
 from apps_research.engines.judges.v3_brief_judge import (
     JUDGE_VISIBLE_LEAK_STATUS,
+    TARGETING_BRIEF_DRAFT_KEYS,
     judge_safe_sidecar,
     judge_visible_payload_leaks,
     run_research_brief_ide_cli_judge,
@@ -122,9 +123,11 @@ def _stub_engine(
 
 def test_engine_judge_payloads_carry_no_sidecar_or_pipeline_status(monkeypatch: pytest.MonkeyPatch) -> None:
     captured: dict[str, dict[str, Any]] = {}
+    draft_keys_seen: dict[str, tuple[str, ...]] = {}
 
     def _judge(**kwargs: Any) -> tuple[Any, Any]:
         captured[kwargs["profile_token"]] = dict(kwargs["brief_payload"])
+        draft_keys_seen[kwargs["profile_token"]] = tuple(kwargs.get("draft_keys") or ())
         return MagicMock(passed=True), _passing_card()
 
     engine = _stub_engine(monkeypatch, synthesis_template="company_brief_synthesis_v1", judge=_judge)
@@ -136,6 +139,7 @@ def test_engine_judge_payloads_carry_no_sidecar_or_pipeline_status(monkeypatch: 
     assert "apps_rg_targeting_brief_sidecar" not in company_view
     assert not any(key.startswith("targeting_brief_") for key in company_view)
     assert company_view["company_brief_text"] == BRIEF_TEXT.strip()
+    assert draft_keys_seen["company_research_brief:targeting_brief_handoff"] == TARGETING_BRIEF_DRAFT_KEYS
     for payload in captured.values():
         assert judge_visible_payload_leaks(payload) == []
     # The handoff itself still carries the full sidecar for apps_rg.

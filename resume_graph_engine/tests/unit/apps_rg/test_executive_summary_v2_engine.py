@@ -172,8 +172,11 @@ def test_blind_judge_prompt_is_blind_to_x2_and_enforces_inanimate_datasheet_ban(
     prompt = render_judge_prompt_from_packet(packet)
     assert "DETERMINISTIC_GATE_SUMMARY" not in prompt
     assert "deterministic_gate_summary" not in prompt
-    assert "PROFILE: resume_sections:executive_summary" in prompt
-    assert "COLD_READ_QUESTION:" in prompt
+    # The rubric is judge-visible: questions only, no profile label, weights, or failure tags.
+    assert "PROFILE:" not in prompt
+    assert "COLD_READ_QUESTION:" not in prompt
+    assert "[CRITICAL" not in prompt and "w=0." not in prompt
+    assert "cold_read_takeaway" in prompt
     assert "BLIND_EVALUATION_PACKET:" in prompt
 
 

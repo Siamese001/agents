@@ -11,7 +11,10 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from apps_eval.graders.judge._core_governance_bridge import get_judge_v3_rigor_engine
+from apps_eval.graders.judge._core_governance_bridge import (
+    get_judge_blind_protocol_v3,
+    get_judge_v3_rigor_engine,
+)
 
 _eng = get_judge_v3_rigor_engine()
 AtomicCheckSpec = _eng.AtomicCheckSpec
@@ -22,7 +25,38 @@ MAX_CHECK_WORDS = _eng.MAX_CHECK_WORDS
 MAX_COLD_READ_WORDS = _eng.MAX_COLD_READ_WORDS
 MAX_RENDERED_RUBRIC_WORDS = _eng.MAX_RENDERED_RUBRIC_WORDS
 MAX_RENDERED_RUBRIC_CHARS = _eng.MAX_RENDERED_RUBRIC_CHARS
-render_v3_rubric_prompt = _eng.render_v3_rubric_prompt
+render_v3_rubric_prompt = _eng.render_v3_rubric_prompt  # internal audit rendering (weights, tags); never judge-visible
+
+
+def render_v3_judge_visible_rubric(profile: JudgeProfileV3) -> str:
+    """Render the single-pass Stage B rubric a blind judge may see.
+
+    Weights, critical flags, failure tags, and profile labels stay server-side: scoring
+    (`score_v3_atomic_checks`) applies them and derives failure tags from failed checks.
+    The response contract is unchanged (check-id keys, YES/NO, verbatim evidence_span).
+    Fails closed if the rendered text trips the central blind-protocol leak scan.
+    """
+    lines = [
+        "You are an independent reviewer reading this artifact cold. Do not use tools.",
+        f"First, answer this question in cold_read_takeaway: {profile.cold_read_question}",
+        "Then answer every check below YES or NO; every NO requires a verbatim evidence_span.",
+        "CHECKS:",
+    ]
+    lines.extend(f"- {chk.id}: {chk.question}" for chk in profile.checks)
+    lines.append(
+        'Return ONLY JSON: {"cold_read_takeaway":"...","checks":{"<check_id>":'
+        '{"verdict":"YES|NO","evidence_span":"..."}},"failure_tags":[]}'
+    )
+    rendered = "\n".join(lines)
+    wc = len(rendered.split())
+    if wc > MAX_RENDERED_RUBRIC_WORDS or len(rendered) > MAX_RENDERED_RUBRIC_CHARS:
+        raise _eng.JudgeRubricV3Error(
+            f"Rendered judge-visible rubric '{profile.profile_id}' exceeds anti-bloat cap ({wc}w/{len(rendered)}c)."
+        )
+    get_judge_blind_protocol_v3().assert_judge_visible_clean(
+        rendered, label=f"judge_visible_rubric:{profile.profile_id}"
+    )
+    return rendered
 
 DEFAULT_JUDGE_RUBRICS_V3_REL_PATH = Path("config/governance/judge_rubrics_v3.json")
 REQUIRED_CLUSTERS: tuple[str, ...] = (
@@ -122,5 +156,6 @@ __all__ = [
     "UnknownJudgeProfileError",
     "VALID_PILLARS",
     "compute_rubric_doc_sha256",
+    "render_v3_judge_visible_rubric",
     "render_v3_rubric_prompt",
 ]

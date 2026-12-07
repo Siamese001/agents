@@ -27,7 +27,11 @@ from apps_eval.graders.judge.preflight_lint import PreflightLintReceipt
 from apps_eval.graders.judge.v3_registry import (
     JudgeProfileV3,
     JudgeRubricRegistryV3,
-    render_v3_rubric_prompt,
+    render_v3_judge_visible_rubric,
+)
+
+DEFAULT_V3_DRAFT_KEYS: tuple[str, ...] = (
+    "candidate_draft", "candidate_output", "draft", "response", "answer", "summary", "body",
 )
 
 _rigor = get_judge_v3_rigor_engine()
@@ -101,8 +105,13 @@ def build_v3_evaluation_bundle(
     artifact_path: Path | None = None,
     repo_root: Path | None = None,
     available_families: Sequence[str] | None = None,
+    draft_keys: Sequence[str] = DEFAULT_V3_DRAFT_KEYS,
 ) -> tuple[BlindJudgeBundle, JudgeProfileV3, str]:
-    """Seal Layer 0 `BlindJudgeBundle` and compile the concise Stage B v3 prompt."""
+    """Seal Layer 0 `BlindJudgeBundle` and compile the concise Stage B v3 prompt.
+
+    ``draft_keys`` names the payload keys holding the artifact under evaluation; they are
+    placed in ``candidate_draft_first`` and everything else in ``source_evidence_after_draft``.
+    """
     reg = registry if registry is not None else JudgeRubricRegistryV3.load()
     profile = reg.get_profile(profile_token)
     bundle = build_sealed_blind_judge_bundle(
@@ -115,8 +124,7 @@ def build_v3_evaluation_bundle(
         repo_root=repo_root,
         available_families=available_families,
     )
-    rubric_block = render_v3_rubric_prompt(profile)
-    draft_keys = ("candidate_draft", "candidate_output", "draft", "response", "answer", "summary", "body")
+    rubric_block = render_v3_judge_visible_rubric(profile)
     draft_part = {k: bundle.payload[k] for k in draft_keys if k in bundle.payload}
     source_part = {k: v for k, v in bundle.payload.items() if k not in draft_part}
     sealed_envelope = {
