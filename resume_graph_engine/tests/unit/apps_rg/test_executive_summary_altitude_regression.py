@@ -787,11 +787,21 @@ def test_hyphenated_headcount_surfaces_leadership_scope_like_prompt_exemplar() -
     ledger = [{"claim_text": "S2", "source_fact_ids": ["metric_slalom_consulting_engineering_footprint_scale"]}]
     hyphenated = (
         "Directed a 105-person engineering and data organization across complex enterprise AI and "
-        "analytics portfolios with sustained operational discipline."
+        "analytics portfolios, cutting regulatory findings by 35%."
     )
     ok, reason = evaluate_executive_summary_leadership_scope(hyphenated, ledger)
     assert ok, reason
-    assert evaluate_executive_summary_leadership_scope("Led an engineering and data organization.", ledger)[0]
+    assert evaluate_executive_summary_leadership_scope(
+        "Led an engineering and data organization that cut release cycle time by 40%.", ledger
+    )[0]
+    # The scale sentence must also carry an outcome or mechanism: the strict judge failed this exact
+    # "... with sustained operational discipline" shape as filler, so X2 now rejects it up front.
+    filler_ok, filler_reason = evaluate_executive_summary_leadership_scope(
+        "Directed a 105-person engineering and data organization across complex enterprise AI and "
+        "analytics portfolios with sustained operational discipline.",
+        ledger,
+    )
+    assert not filler_ok and filler_reason.startswith("scale_sentence_filler:")
     # Placeholder exemplars and non-headcount hyphenations still do not count as verified scale.
     assert not evaluate_executive_summary_leadership_scope(
         "Directed [A]-person engineering and data organizations across cloud transformations.", ledger
