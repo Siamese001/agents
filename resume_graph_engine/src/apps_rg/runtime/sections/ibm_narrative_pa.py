@@ -135,10 +135,13 @@ def _theme_budget_block(companion_text: str = "") -> str:
     )
     thesis_guidance = (
         "- THESIS SHAPE & NATURAL EXECUTIVE VOICE (follow this intent, not a fixed string): frame "
-        "the IBM client-account operating remit concretely in ONE crisp executive sentence "
-        "grounded in the C0 IBM role-episode evidence bundles (executive workshops, commercial "
-        "pilot validation, reusable AWS/AI accelerators, and enterprise value realization / client "
-        "adoption across regulated banking and insurance accounts), anchoring on at least one "
+        "the IBM regulated banking and insurance architecture and delivery remit concretely in ONE crisp executive sentence "
+        "grounded in the C0 IBM role-episode evidence bundles (for partner/alliance target roles, foreground executive workshops, "
+        "commercial pilot validation, and reusable AWS/AI accelerators; for internal enterprise technology, CIO/CTO/CAIO, banking, "
+        "or insurance mandates, foreground enterprise cloud-platform modernization, data governance and regulatory auditability "
+        "foundations, and reusable cloud/ML delivery assets across regulated banking and insurance accounts — NEVER center internal "
+        "CIO/CAIO narratives on pre-sales workshops or pilot validation, NEVER inflate into corporate-wide 'IBM's ... mandate', "
+        "NEVER open with 'Anchored ... engagements in', and NEVER echo 'connect/connected X with/to Y'), anchoring on at least one "
         "concrete mechanism token already present in the cited finalized ACCEPTED_IBM_BULLETS "
         "below (for example, AWS or cloud when present below, or DevSecOps release resilience / "
         "ML or NLP/ML decision support ONLY when framing higher-level remit without echoing bullet "
@@ -150,7 +153,8 @@ def _theme_budget_block(companion_text: str = "") -> str:
         "pipeline, and architecture implementations and metrics to the companion bullets. Keep it "
         "crisp and readable on first pass (22-36 words preferred). FORBIDDEN PHRASES: NEVER write "
         "\"client leadership\", \"Stewarded IBM client leadership\", \"guide compliant enterprise "
-        "decisions\", redundant \"AWS and cloud architecture\", \"Owned IBM's Partner remit\", "
+        "decisions\", \"establishing governed decision visibility\", \"connect adoption with enterprise value\", "
+        "redundant \"AWS and cloud architecture\", \"Owned IBM's Partner remit\", "
         "\"Partner remit\", \"IBM's Lead Client Partner remit\", or \"Owned IBM's Partner role\" "
         "(auto-rejected by deterministic gates), and NEVER end with vague AI filler such as "
         "\"durable operating outcomes\", \"toward durable operating outcomes\", "
@@ -165,14 +169,16 @@ def _theme_budget_block(companion_text: str = "") -> str:
         "enumerate four program families in the opening clause.\n"
         if str(companion_text or "").strip()
         else "- THESIS SHAPE & NATURAL EXECUTIVE VOICE (follow this intent, not a fixed string): frame "
-        "the IBM client-account operating remit concretely in ONE crisp executive sentence "
-        "grounded in the allowed C0 IBM role-episode evidence bundles (executive workshops, "
-        "commercial pilot validation, reusable AWS/AI accelerators, and enterprise value "
-        "realization / client adoption across regulated banking and insurance accounts, anchoring "
+        "the IBM regulated banking and insurance architecture and delivery remit concretely in ONE crisp executive sentence "
+        "grounded in the allowed C0 IBM role-episode evidence bundles (for partner/alliance target roles, foreground executive "
+        "workshops, commercial pilot validation, and reusable AWS/AI accelerators; for internal enterprise technology, CIO/CTO/CAIO, "
+        "banking, or insurance mandates, foreground enterprise cloud-platform modernization, data governance and regulatory "
+        "auditability foundations, and reusable cloud/ML delivery assets across regulated banking and insurance accounts, anchoring "
         "on AWS/cloud or NLP/ML decision support only where grounded), leaving granular bullet "
         "implementations to the companion bullets. Keep it crisp and readable on first pass "
         "(22-36 words preferred). FORBIDDEN PHRASES: NEVER write \"client leadership\", "
-        "\"Stewarded IBM client leadership\", \"guide compliant enterprise decisions\", redundant "
+        "\"Stewarded IBM client leadership\", \"guide compliant enterprise decisions\", \"establishing governed decision visibility\", "
+        "\"connect adoption with enterprise value\", redundant "
         "\"AWS and cloud architecture\", \"Owned IBM's Partner remit\", \"Partner remit\", or "
         "\"Owned IBM's Partner role\", and NEVER end with vague AI filler such as \"durable "
         "operating outcomes\", \"toward durable operating outcomes\", \"across complex "
@@ -398,12 +404,14 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
         f"{_theme_budget_block(companion_text)}\n\n"
         "COMPANION SYNTHESIS:\n"
         "- ACCEPTED_IBM_BULLETS are primary synthesis context after finalization; C0 remains proof/provenance.\n"
-        "- Draw the higher-level IBM client-account operating mandate from the C0 IBM role-episode bundles "
-        "(executive workshops, commercial pilot validation, reusable AWS/AI accelerators, and enterprise "
-        "value realization / client adoption across regulated banking and insurance accounts), rather than "
-        "recapping the companion bullets' ML decision-support or architecture implementations.\n"
+        "- Synthesize the higher-level IBM regulated banking and insurance operating mandate from the C0 IBM role-episode bundles "
+        "(for partner/alliance target roles: executive workshops, commercial pilot validation, and reusable AWS/AI accelerators; "
+        "for internal enterprise technology, CIO/CTO/CAIO, banking, fintech, or insurance mandates: enterprise cloud-platform modernization, "
+        "governed data and risk-model auditability foundations, and production ML decision-support execution across regulated financial-services "
+        "and insurance accounts — NEVER center internal CIO/CAIO narratives on pre-sales workshops or pilot validation, and NEVER trail off "
+        "into generic AI filler like 'advance adoption and enterprise value' or 'enterprise value realization'), without repeating companion bullet metrics.\n"
         "- Anchor on at least one concrete mechanism token already present in the cited current companion "
-        "bullets (such as AWS or cloud); NEVER use the literal word 'Partner' / 'partner', 'BI', 'streaming', "
+        "bullets (such as AWS, cloud, ML, CCAR, HPC, or microservices); NEVER use the literal word 'Partner' / 'partner', 'BI', 'streaming', "
         "or 'co-sell' unless present in ACCEPTED_IBM_BULLETS.\n"
         "- Prefer one clean executive sentence over a comma-packed mechanism list; bullets carry detailed proof.\n"
         "- Do not summarize all five bullets, repeat the KPI set, or spin a different role story not entailed by "
@@ -413,10 +421,18 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
     return mechanical.strip()
 
 
-def _u0(companion_text: str) -> str:
+def _is_partner_alliance_target(runtime_payload: dict[str, Any] | None) -> bool:
+    if not isinstance(runtime_payload, dict):
+        return False
+    title_low = str(runtime_payload.get("target_title") or "").strip().lower()
+    return any(tok in title_low for tok in ("partner", "alliance", "ecosystem", "channel", "gtm"))
+
+
+def _u0(companion_text: str, runtime_payload: dict[str, Any] | None = None) -> str:
     companion_nonempty = bool(str(companion_text or "").strip())
     mech_terms = _companion_mechanism_terms(companion_text)
     used_openers = _companion_opening_verbs(companion_text)
+    is_partner = _is_partner_alliance_target(runtime_payload)
     mech_clause = (
         f" (using ONLY supported companion mechanisms from [{', '.join(mech_terms)}] — NEVER invent "
         "absent tokens such as 'BI', 'NLP', or 'cloud modernization' if not in the finalized bullets)"
@@ -428,21 +444,25 @@ def _u0(companion_text: str) -> str:
         if used_openers
         else ""
     )
+    remit_focus = (
+        "executive workshops, commercial pilot validation, and reusable AWS/AI accelerators grounded in C0 IBM role-episode evidence"
+        if is_partner
+        else "enterprise AWS/cloud modernization, governed data and regulatory auditability foundations, and ML risk-analytics / decision-support delivery grounded in C0 IBM role-episode evidence (do NOT frame around pre-sales workshops, pilot validation, or generic 'advance adoption and enterprise value' filler)"
+    )
     closing = (
-        "Write exactly one crisp narrative_sentence: frame the IBM client-account operating remit "
-        "across regulated banking and insurance accounts (executive workshops, commercial "
-        "pilot validation, reusable AWS/AI accelerators, and enterprise value realization / client "
-        f"adoption grounded in C0 IBM role-episode evidence){mech_clause}, polished SVP-level "
+        "Write exactly one crisp narrative_sentence: frame the IBM regulated banking and insurance "
+        f"architecture and delivery remit ({remit_focus}){mech_clause}, polished SVP-level "
         "executive prose readable on first pass, third person or implied subject, "
         f"IBM as employer anchor once, one period, preferred 22-36 words and hard max {NARRATIVE_MAX_WORDS} words."
         f"{opener_clause} "
         "NEVER write the literal word \"Partner\" / \"partner\" in narrative_sentence when absent "
         "from ACCEPTED_IBM_BULLETS (no \"Lead Client Partner remit\", \"Partner remit\", or "
         "\"Owned IBM's Partner remit\"), and NEVER write \"client leadership\", \"Stewarded IBM "
-        "client leadership\", \"guide compliant enterprise decisions\", redundant \"AWS and cloud "
+        "client leadership\", \"guide compliant enterprise decisions\", \"advance adoption and enterprise value\", "
+        "redundant \"AWS and cloud "
         "architecture\", comma-stacked participial bullet mashups (', uniting ..., establishing "
-        "...'), or vague AI filler such as \"durable operating outcomes\". Do not repeat companion "
-        "bullet ML decision-support or architecture lists, compress companion bullet fragments, "
+        "...'), or vague AI filler such as \"durable operating outcomes\". Do not repeat three-item companion "
+        "bullet lists, compress companion bullet fragments, "
         "or use AI filler ('Operationalized', robotic ', establishing ... that converted ...' "
         "clause chains); do not write a five-bullet summary or inject literal 'BI' / 'streaming' "
         "tokens absent from ACCEPTED_IBM_BULLETS. Do not restate companion metrics in "
@@ -490,7 +510,7 @@ def compile_ibm_narrative_prompt(
             confidence=0.0,
             source_tag="jd_requirements",
         ),
-        u0_user_task=_u0(companion_text),
+        u0_user_task=_u0(companion_text, runtime_payload=runtime_payload),
         r0_response_schema=NARRATIVE_R0,
         render_context={
             "section_id": "ibm_narrative",

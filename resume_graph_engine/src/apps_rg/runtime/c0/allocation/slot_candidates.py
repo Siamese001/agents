@@ -420,7 +420,11 @@ def _candidate_sets_from_section_plans(
             and any(r.get("authority_pass") is True for r in bkt["source_fact"])
         )
         sec_slot_count = sum(1 for rs in slot_specs if str(rs.get("section_id") or "") == slot.section_id)
-        exec_creds = list(route.get("credential_elevation_ids") or sec_plan.get("credential_elevation_ids") or ())
+        exec_creds = list(
+            filter_executive_summary_credential_elevation_ids(
+                route.get("credential_elevation_ids") or sec_plan.get("credential_elevation_ids") or ()
+            )
+        )
         exec_scale_root_id = "reb_slalom_engineering_practice_leadership"
         exec_cred_root_id = "reb_early_career_credentials_quantitative_pedigree"
         exec_has_non_plumbing = (

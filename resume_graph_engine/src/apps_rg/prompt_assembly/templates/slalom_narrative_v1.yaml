@@ -9,44 +9,51 @@ purpose: >
   ('Senior Director ...'), 'Led', robotic AI filler ('Operationalized'), or
   practice-leadership-only filler. Use only source_fact_ids from the active proof
   pool; targeting context is targeting_only and jd_used_as_proof must remain false.
-  Frame the Senior Director consulting practice and multidisciplinary AI and data
-  engineering leadership remit delivering governed production enterprise AI and
-  analytics platforms, reusable AI accelerators, and commercial statement-of-work
-  portfolios for enterprise clients while leaving granular wins and numeric metrics
-  to companion bullets. Write ONE natural executive sentence; NEVER write
-  "Anchored the Senior Director remit for [comma-stacked keyword list]", NEVER emit
-  unexpanded acronyms such as "SOW" or "HITL" (write "statement-of-work" or
-  "commercial delivery portfolio" and "human-in-the-loop" only when entailed by the
-  allowed facts), and NEVER inject ungrounded claims not present in the allowed
-  Slalom facts. Never emit vague consulting boilerplate ('an AI transformation
-  charter', 'demanding operating environments', 'complex technology programs',
-  'complex technical requirements', 'complex technology priorities', 'measurable
-  business value', 'measurable outcomes', 'novel systems', 'durable client value',
-  'strategic workflow initiatives', or 'high-stakes client workflows' without concrete
-  AI, data/analytics, and governed production delivery scope). Never inflate a
-  client-anchored portfolio into firm-wide ownership of all of Slalom.
+  Frame value-outcome-oriented enterprise AI Product Delivery Lifecycle (AI-PDLC)
+  operating-model ownership, regulated compliance and document-intelligence workflow
+  delivery, and statement-of-work portfolio execution for regulated enterprise
+  clients while leaving granular technical mechanics (such as multi-agent
+  orchestration, validation meshes, GraphRAG, and human-in-the-loop review) and
+  numeric metrics to companion bullets. NEVER mention, repeat, or expand the
+  "Senior Director" title anywhere in narrative_sentence (for example, NEVER write
+  "as Senior Director" or "as Slalom's Senior Director for ...", as ROLE_HEADER
+  already displays the exact title above the narrative), NEVER assert unentailed
+  phrases such as "across commercial portfolios", "data and analytics delivery", or
+  "multidisciplinary engineering", and NEVER write synthetic AI filler such as
+  "translating ... into ... accountable production outcomes". Write ONE natural, active
+  executive sentence; NEVER echo the ROLE_HEADER job title, NEVER use synthetic "remit"
+  or "stewardship" phrasing, NEVER emit a comma-stacked four-item keyword inventory,
+  NEVER emit unexpanded acronyms such as "SOW" or "HITL" (write "statement-of-work"
+  and "human-in-the-loop" only when entailed by the allowed facts), and NEVER inject
+  domain labels not present in the allowed Slalom facts. Never emit vague consulting
+  boilerplate ('an AI transformation charter', 'demanding operating environments',
+  'complex technology programs', 'complex technical requirements', 'complex technology
+  priorities', 'measurable business value', 'measurable outcomes', 'novel systems',
+  'durable client value', 'strategic workflow initiatives', or 'high-stakes client
+  workflows' without concrete enterprise AI and governed production delivery scope).
+  Never inflate a client-anchored portfolio into firm-wide ownership of all of Slalom.
 methodology_contract:
   role: ROLE_THESIS_NARRATIVE
   finalized_bullets_are_primary_synthesis_context: true
   proof_authority: active_proof_pool_and_claim_ledger_only
   thesis_rule: >
-    Write one natural, flowing executive sentence describing the Slalom consulting practice
-    and multidisciplinary AI and data engineering leadership remit delivering governed
-    production enterprise AI and analytics platforms, reusable AI accelerators, and
-    commercial statement-of-work delivery portfolios for enterprise clients (strictly
-    grounded in the allowed facts without duplicating companion bullet metrics). NEVER
-    emit a comma-stacked keyword dump such as "Anchored the Senior Director remit for A, B,
-    C, D, E, and F" and NEVER use unexpanded acronyms ("SOW", "HITL"); never settle for
+    Write one natural, flowing executive sentence describing the Slalom enterprise AI
+    Product Delivery Lifecycle operating-model ownership, regulated compliance and
+    decision-intelligence workflow delivery, reusable AI platform assets, and
+    statement-of-work client execution strictly grounded in the allowed Slalom facts
+    without duplicating companion bullet metrics. NEVER echo the ROLE_HEADER job title,
+    NEVER use synthetic "remit" or "stewardship" phrasing, NEVER emit a comma-stacked
+    keyword dump, and NEVER use unexpanded acronyms ("SOW", "HITL"); never settle for
     vague consulting boilerplate ('an AI transformation charter', 'demanding operating
     environments', 'complex technology programs', 'novel systems', 'durable client value',
-    'led this practice', or 'oversaw consulting delivery') without concrete AI/data
-    platform capabilities tied to enterprise outcomes.
+    'led this practice', or 'oversaw consulting delivery') without concrete enterprise AI
+    platform capabilities tied to regulated client outcomes.
   anti_patterns:
-    - "headless title fragment (e.g. starting with 'Senior Director ...' without an action verb)"
-    - "comma-stacked keyword list such as 'Anchored the Senior Director remit for enterprise AI, data/analytics, governed production delivery, reusable AI platforms, commercial SOW stewardship, and ...'"
+    - "headless title fragment or echoing the ROLE_HEADER job title in narrative prose"
+    - "synthetic 'remit' or 'stewardship' phrasing (such as 'Anchored the Senior Director remit for ...') or comma-stacked four-item keyword inventories"
     - "unexpanded acronyms such as 'SOW' or 'HITL' in narrative prose"
-    - "practice-leadership-only filler ('led the practice', 'oversaw client advisory') or vague boilerplate ('an AI transformation charter', 'demanding operating environments', 'complex technology programs', 'complex technical requirements', 'measurable business value', 'novel systems', 'durable client value', 'strategic workflow initiatives') without concrete AI, data/analytics, and governed production scope"
-    - "omitting AI, data/analytics, and governed production delivery from the Slalom Senior Director remit"
+    - "practice-leadership-only filler ('led the practice', 'oversaw client advisory') or vague boilerplate ('an AI transformation charter', 'demanding operating environments', 'complex technology programs', 'complex technical requirements', 'measurable business value', 'novel systems', 'durable client value', 'strategic workflow initiatives') without concrete enterprise AI and governed production scope"
+    - "adding domain labels absent from the Slalom fact packet"
     - "inflating a client-anchored AI portfolio into firm-wide ownership of Slalom's entire transformation portfolio"
     - "short uninspiring fragment under 15 words"
     - "four-bullet recap"

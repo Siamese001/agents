@@ -28,7 +28,10 @@ from apps_eval.graders.judge.v3_registry import JudgeRubricRegistryV3
 
 RESEARCH_JUDGE_TRANSPORT_ENV = "APPS_RESEARCH_JUDGE_TRANSPORT"
 RESEARCH_JUDGE_TIMEOUT_ENV = "APPS_RESEARCH_IDE_CLI_JUDGE_TIMEOUT_S"
-DEFAULT_RESEARCH_JUDGE_TIMEOUT_S = 240
+# Parity with apps_rg X1D IDE CLI judges (420s standard / 480s high effort). 240s timed out a
+# high-effort FairSquare brief judge at 240.2s, which fail-closed the brief and blocked the run.
+DEFAULT_RESEARCH_JUDGE_TIMEOUT_S = 420
+HIGH_EFFORT_RESEARCH_JUDGE_TIMEOUT_S = 480
 
 
 def _default_research_judge_model_id() -> str:
@@ -137,6 +140,16 @@ def _verbatim_corpus_for_payload(payload: Any) -> str:
     return "\n".join(parts)
 
 
+def _research_judge_timeout_s(effort: str, env: Mapping[str, str]) -> int:
+    """IDE CLI research judge timeout: env override > high-effort budget > standard budget."""
+    raw_t = str(env.get(RESEARCH_JUDGE_TIMEOUT_ENV) or "").strip()
+    if raw_t.isdigit() and int(raw_t) > 0:
+        return int(raw_t)
+    if str(effort or "").strip().lower() in {"high", "xhigh", "max"}:
+        return HIGH_EFFORT_RESEARCH_JUDGE_TIMEOUT_S
+    return DEFAULT_RESEARCH_JUDGE_TIMEOUT_S
+
+
 def run_research_brief_ide_cli_judge(
     *,
     artifact_id: str,
@@ -195,8 +208,7 @@ def run_research_brief_ide_cli_judge(
             profile_reasoning=profile.reasoning_effort,
         )
     )
-    raw_t = str(env.get(RESEARCH_JUDGE_TIMEOUT_ENV) or "").strip()
-    timeout_s = int(raw_t) if raw_t.isdigit() and int(raw_t) > 0 else DEFAULT_RESEARCH_JUDGE_TIMEOUT_S
+    timeout_s = _research_judge_timeout_s(effort, env)
     no_tools_guard = (
         "EXECUTION CONSTRAINT: Tool calling is disabled for this evaluation call. "
         "Do NOT call search_web or any other tool. Return your JSON verdict directly.\n\n"

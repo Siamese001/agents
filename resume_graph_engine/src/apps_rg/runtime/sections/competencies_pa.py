@@ -256,6 +256,10 @@ def build_competencies_assembly_input(
     ).strip()
     is_non_partner_profile = bool(target_role_profile) and target_role_profile != "ai_partnerships_gtm"
     alloc_block = ""
+    has_actuarial_evidence = any(
+        any(tok in str(fid).lower() for tok in ("early_career", "actuar", "greek", "solvency", "deriv"))
+        for fid in (runtime_payload.get("allowed_fact_ids") or ())
+    )
     if alloc_rows:
         from apps_rg.runtime.reasoning.competencies_graph_pool import (
             REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY,
@@ -263,18 +267,50 @@ def build_competencies_assembly_input(
             is_forbidden_partner_root_id,
         )
 
+        has_actuarial_alloc = has_actuarial_evidence or any(
+            is_actuarial_quant_risk_term(
+                {"text": sanitize_allocated_skill_concept_hint(str(r.get("skill_id") or ""))},
+                r,
+            )
+            for r in alloc_rows
+            if isinstance(r, dict)
+        )
+        has_model_risk_evidence = any(
+            str(fid).strip().lower() in {"fact_governance_005", "skill_risk_model_risk", "bul_ibm_002"}
+            for fid in (runtime_payload.get("allowed_fact_ids") or ())
+        )
+        has_hpc_evidence = has_actuarial_alloc or any(
+            str(fid).strip().lower().startswith(("exp_early_career_", "reb_early_career_", "fact_quant_hpc_"))
+            or str(fid).strip().lower() == "bul_ibm_001"
+            for fid in (runtime_payload.get("allowed_fact_ids") or ())
+        )
+        gov_label_target = (
+            "AI Governance, Model Risk & Compliance"
+            if has_model_risk_evidence
+            else "AI Governance, Enterprise Risk & Compliance"
+        )
+        cloud_label_target = (
+            "Cloud Architecture, Streaming & High-Performance Compute"
+            if has_hpc_evidence
+            else "Cloud Architecture, Streaming & DevSecOps"
+        )
+        prod_label_clause = (
+            'ccb_platform_productization="Actuarial, Quantitative & Risk Analytics";'
+            if has_actuarial_alloc
+            else 'ccb_platform_productization="Reusable AI Platforms & Workflow Automation" (reusable enterprise AI platform services, standardized lab-to-production AI delivery lifecycle, and automated regulatory compliance workflows from fact_engineering_platform_004 / fact_engineering_platform_006 / fact_solutions_002 — ZERO "Actuarial" label or actuarial claims when no actuarial facts are in ALLOWED_SOURCE_FACT_IDS, ZERO repeated "commercialization" wording here so it stays distinct from Commercial AI Delivery & Business Impact, and NEVER emit "Privacy-isolated local executive advisory copilots");'
+        )
         required_bundles_csv = ", ".join(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.values())
         forbidden_cred_list = ", ".join(f"'{tok.capitalize()}'" for tok in COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[:-1]) + f", or '{COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[-1].capitalize()}'"
         non_partner_alloc_clause = (
-            ' For enterprise AI leadership profiles, rebalance all 8 executive "resume_display_label" headers so only 1-2 focus on agentic platforms/governance while showcasing full Head-of-AI / CAIO breadth grounded strictly in allowed facts: '
+            ' For enterprise AI leadership profiles, rebalance all 8 executive "resume_display_label" headers so only 1-2 focus on agentic platforms/governance while showcasing full CIO / Head-of-AI / CAIO breadth grounded strictly in allowed facts: '
             'ccb_agentic_platforms="Governed Agentic AI Platform Architecture", '
-            'ccb_runtime_governance="AI Governance, Model Risk & Compliance", '
-            'ccb_llmops_reliability="AI Evaluation, Observability & Production Reliability", '
-            'ccb_retrieval_context_engineering="Enterprise AI, Analytics & Knowledge Systems", '
-            'ccb_partner_applied_ai_architecture="Commercial AI Delivery & Business Impact" (commercial AI productization and enterprise delivery, enterprise AI operating model and margin expansion, value-modeled AI product lifecycle and ROI, reusable business-line AI platform adoption from fact_engineering_platform_006 / fact_solutions_001 / fact_solutions_002 / reb_slalom_nextgen_ai_solutions — ZERO literal "P&L", ZERO "Joint partner solution architecture and advisory", ZERO external vendor "licensing expansion", "hyperscaler alliance", "monetization", "co-sell", or "vendor licensing", ZERO "blueprint accelerators" or "reference blueprints", ZERO "executive buyers" or "demoable platform accelerators"), '
-            'ccb_distributed_systems_engineering="Cloud Architecture, Streaming & High-Performance Compute" (insurer AWS cloud modernization, AWS Kinesis and S3 real-time ingestion and streaming analytics feeds — NEVER emit Confluent or Kafka, high-performance stochastic capital compute), '
-            'ccb_engineering_leadership="Executive AI & Engineering Leadership" (scaling ML/AI and data engineering organizations, enterprise AI operating models, C-suite executive technology strategy/advisory, and portfolio/operating-model delivery — NEVER place cloud-infrastructure strategy such as "Public-versus-private cloud strategy" or "cloud strategy" nor insurer security/standards readiness such as "Insurer security and standards readiness" here; route cloud strategy to ccb_distributed_systems_engineering and security/standards controls to ccb_runtime_governance; ZERO "across regulated lines", ZERO "board-level" or "board technology vision" unless literally in C0 facts), '
-            'ccb_platform_productization="Actuarial, Quantitative & Risk Analytics";'
+            f'ccb_runtime_governance="{gov_label_target}" (three-lines-of-defense enterprise risk accountability, auditable BCBS 239 risk-data aggregation, pre-egress privacy sanitization, and when present in ALLOWED_SOURCE_FACT_IDS confidence-calibrated human-in-the-loop escalation — NEVER claim "Model Risk" in header or terms unless fact_governance_005 or skill_risk_model_risk is in ALLOWED_SOURCE_FACT_IDS), '
+            'ccb_llmops_reliability="AI Evaluation, Observability & Production Reliability" (audit-traceable AI provenance and automated rollback controls, production AI quality and release reliability, and automated AI evaluation gates citing ONLY IDs in ALLOWED_SOURCE_FACT_IDS — NEVER emit internal subsystem jargon like "Fail-closed write custody", "Fail-closed transactional integrity", "Verifiable receipt", "Artifact lineage chains", "Physical data integrity proofs", "Cryptographic provenance", "Atomic generational promotion", "Self-healing low-latency", or "Multimodal synthesis"), '
+            'ccb_retrieval_context_engineering="Enterprise AI, Analytics & Knowledge Systems" (combine Credit adjudication and default risk analytics with Evidence-grounded AI decision workflows and ONE knowledge-graph grounding term — NEVER repeat "knowledge graph" twice in the same category), '
+            'ccb_partner_applied_ai_architecture="Commercial AI Delivery & Business Impact" (value-modeled AI product lifecycle and ROI, enterprise modernization and stress-test ROI validation from fact_sales_accounts_002, reusable business-line AI adoption — ZERO literal "P&L", ZERO "Pre-sales", "pre-sales", "commercial pilots", "solution engineering", "CRM-harmonized", "revenue forecasting", "sales forecasting", "Quota-aligned", "quota", or "revenue operations", ZERO "Joint partner solution architecture and advisory", ZERO external vendor "licensing expansion", "hyperscaler alliance", "monetization", "co-sell", or "vendor licensing", ZERO "blueprint accelerators" or "reference blueprints", ZERO "executive buyers" or "demoable platform accelerators"), '
+            f'ccb_distributed_systems_engineering="{cloud_label_target}" (ALWAYS include Real-time streaming risk-scoring pipelines from fact_data_analytics_003 when in ALLOWED_SOURCE_FACT_IDS, Hybrid-cloud DevSecOps and automated release security from reb_ibm_devsecops_release_resilience, Microservices architecture and resource optimization from fact_revenue_ops_004, and Legacy-system dependency mapping and modernization from fact_engineering_platform_002 — NEVER repeat "hybrid-cloud" twice in the same category, NEVER emit internal linter jargon like "Pre-merge semantic boundary drift detection", "boundary checks", "write-custody gateway", or "subgraph caching", and NEVER claim "High-Performance Compute" in the header unless fact_quant_hpc_* or exp_early_career_* is in ALLOWED_SOURCE_FACT_IDS), '
+            'ccb_engineering_leadership="Executive AI & Engineering Leadership" (enterprise AI operating model and governance leadership, large-scale regulatory IT transformation leadership from fact_consulting_001, IT budget governance and cloud cost optimization from fact_revenue_ops_004, and when fact_engineering_platform_006 is in ALLOWED_SOURCE_FACT_IDS scaling ML and AI engineering organizations — NEVER emit "copilot deployment", "advisory copilot", "live acoustic", "executive workshops", "Executive architecture workshops", "client portfolio stewardship", "regulatory metadata standards" overlapping BCBS 239, cloud-infrastructure strategy such as "Public-versus-private cloud strategy" or "cloud strategy", or insurer security/standards readiness such as "Insurer security and standards readiness" here; route cloud strategy to ccb_distributed_systems_engineering and security/standards controls to ccb_runtime_governance; ZERO "across regulated lines", ZERO "board-level" or "board technology vision" unless literally in C0 facts), '
+            f"{prod_label_clause}"
             if is_non_partner_profile
             else ""
         )
@@ -289,6 +325,14 @@ def build_competencies_assembly_input(
             fid = str(arow.get("fact_id") or "").strip()
             rid = str(arow.get("root_id") or arow.get("role_episode_bundle_id") or "").strip()
             kw_hint = sanitize_allocated_skill_concept_hint(skid)
+            if is_non_partner_profile:
+                _non_partner_skill_hints = {
+                    "skill_revops_sales_forecasting_frameworks": "enterprise modernization and stress-test ROI validation",
+                    "skill_partner_presales_sa_support": "IT budget dashboards and microservices cost optimization",
+                    "skill_receipt_and_artifact_chain_design": "audit-traceable AI provenance and automated rollback",
+                    "skill_static_governance_drift_detection": "legacy-system dependency mapping and architecture governance",
+                }
+                kw_hint = _non_partner_skill_hints.get(skid, kw_hint)
             if cuid or skid:
                 root_suffix = f', root_id="{rid}"' if rid else ""
                 guard_tags: list[str] = []
@@ -398,11 +442,11 @@ def build_competencies_assembly_input(
         "when source facts support it; do not force a weak family into display only to preserve a static count. "
         "Use graph/fact-backed terms that name each selected family's mechanisms:\n"
         "    1. Agentic Platform (set \"resume_display_label\": \"Governed Agentic AI Platform Architecture\") — multi-agent orchestration control planes, tool-sandboxed agent execution / governed agentic execution boundaries, deterministic workflow routing (NEVER emit repeated word-root tautologies like 'Policy-bound bounded' or opaque runtime shorthand like 'Bounded execution without direct durable writes' / 'direct durable writes' / 'Bounded L2 execution')\n"
-        "    2. AI Governance & Model Risk (set \"resume_display_label\": \"AI Governance, Model Risk & Compliance\"; NEVER emit 'Runtime Control Gates' or unverified regulatory-authority phrasing like 'supervisory governance' / 'regulatory supervision') — human-in-the-loop oversight, three-lines-of-defense ERM, BCBS 239 risk-data aggregation, model-risk governance and validation\n"
+        "    2. AI Governance & Enterprise Risk (set \"resume_display_label\": \"AI Governance, Model Risk & Compliance\" ONLY when fact_governance_005 or skill_risk_model_risk is in ALLOWED_SOURCE_FACT_IDS, otherwise set \"resume_display_label\": \"AI Governance, Enterprise Risk & Compliance\"; NEVER emit 'Runtime Control Gates' or unverified regulatory-authority phrasing like 'supervisory governance' / 'regulatory supervision') — human-in-the-loop oversight, three-lines-of-defense ERM, BCBS 239 risk-data aggregation, pre-egress privacy controls\n"
         "    3. Enterprise AI, Analytics & Knowledge Systems (set \"resume_display_label\": \"Enterprise AI, Analytics & Knowledge Systems\"; NEVER emit unverified 'Data Science' header or term unless literally in C0 facts) — ALWAYS include verified predictive credit-risk ML ('Credit adjudication and default risk analytics' cited to skill_credit_adjudication_default_risk when present in ALLOWED_SOURCE_FACT_IDS) paired with Enterprise knowledge graph and AI grounding (cite fact_slalom_009 or skill_graph_aware_relationship_grounding) and Evidence-grounded AI decision workflows (cite fact_solutions_002 or fact_slalom_009) — NEVER fill all 3 terms with RAG/prompt-assembly phrasing and NEVER emit 'prompt assembly', 'relationship grounding for knowledge synthesis', 'indexing', 'search indexing', or 'chunking'\n"
-        "    4. AI Evaluation, Observability & Production Reliability (set \"resume_display_label\": \"AI Evaluation, Observability & Production Reliability\") — Automated AI evaluation and quality assurance, AI CI/CD, observability, and production reliability, Confidence-calibrated human oversight workflows (cite fact_engineering_platform_003 / fact_engineering_platform_004 / skill_audit_grade_observability / fact_slalom_010; NEVER emit literal 'MLOps', 'Production reliability lifecycle for machine learning', 'Automated LLM judge rubric quality assurance', or 'LLM judge rubric')\n"
-        "    5. Cloud Architecture, Streaming & High-Performance Compute (set \"resume_display_label\": \"Cloud Architecture, Streaming & High-Performance Compute\") — insurer AWS cloud modernization, real-time ingestion and streaming analytics feeds, high-performance stochastic capital compute (NEVER invent 'lakehouse', 'data mesh', 'data fabric', 'warehouse', or unverified 'cloud security' / 'SOC 2' unless explicitly present in C0 facts)\n"
-        "    6. Actuarial, Quantitative & Risk Analytics (ccb_platform_productization; set \"resume_display_label\": \"Actuarial, Quantitative & Risk Analytics\" when actuarial/derivatives skills are bound) — multi-Greek derivatives stress testing and hedging, embedded-option insurance liability and statutory reserving, quantitative actuarial pricing and solvency leadership\n"
+        "    4. AI Evaluation, Observability & Production Reliability (set \"resume_display_label\": \"AI Evaluation, Observability & Production Reliability\") — Automated AI evaluation gates and CI/CD (fact_engineering_platform_003), Transactional data integrity and automated rollback (fact_slalom_011), Standardized AI monitoring and release reliability (fact_engineering_platform_004) — NEVER emit literal 'MLOps', 'Production reliability lifecycle for machine learning', 'Automated LLM judge rubric quality assurance', 'LLM judge rubric', 'Fail-closed write custody', 'Atomic generational promotion', or 'Self-healing multimodal synthesis'\n"
+        "    5. Cloud Architecture, Streaming & DevSecOps / High-Performance Compute (set \"resume_display_label\": \"Cloud Architecture, Streaming & High-Performance Compute\" ONLY when fact_quant_hpc_* or exp_early_career_* is in ALLOWED_SOURCE_FACT_IDS, otherwise set \"resume_display_label\": \"Cloud Architecture, Streaming & DevSecOps\") — Real-time streaming risk-scoring pipelines (fact_data_analytics_003), Hybrid-cloud DevSecOps and automated release security (reb_ibm_devsecops_release_resilience), Microservices architecture and cloud cost optimization (fact_revenue_ops_004), Legacy-system dependency mapping and modernization (fact_engineering_platform_002) — NEVER emit 'Pre-merge semantic boundary drift detection' and NEVER invent 'lakehouse', 'data mesh', 'data fabric', 'warehouse', or unverified 'cloud security' / 'SOC 2' unless explicitly present in C0 facts\n"
+        "    6. Platform Productization OR Actuarial & Quantitative Analytics (ccb_platform_productization; ONLY set \"resume_display_label\": \"Actuarial, Quantitative & Risk Analytics\" when actuarial/derivatives facts are present in ALLOWED_SOURCE_FACT_IDS — otherwise set \"resume_display_label\": \"Platform Productization & Commercialization\" covering reusable AI platform productization, lab-to-production cycle-time acceleration, and governed business-line workflow adoption, with ZERO unverified 'Actuarial' headers or terms)\n"
         + (
             "    7. Commercial AI Delivery & Business Impact (ccb_partner_applied_ai_architecture; set \"resume_display_label\": \"Commercial AI Delivery & Business Impact\") — Commercial AI productization and enterprise delivery (fact_engineering_platform_006), Enterprise AI commercialization and margin expansion / Enterprise AI operating model and margin expansion (fact_engineering_platform_006 / reb_slalom_nextgen_ai_solutions), Value-modeled AI product lifecycle and ROI (fact_solutions_001 / reb_slalom_nextgen_ai_solutions), Reusable business-line AI platform adoption (fact_engineering_platform_004 / fact_solutions_002) — NEVER emit 'Joint partner solution architecture and advisory', 'partner advisory', 'licensing expansion', 'hyperscaler alliance', 'monetization', 'co-sell', 'vendor licensing', literal 'P&L', 'blueprint accelerators', 'reference blueprints', 'executive buyers', 'demoable platform accelerators', 'field adoption', or 'agent distribution'\n"
             if is_non_partner_profile

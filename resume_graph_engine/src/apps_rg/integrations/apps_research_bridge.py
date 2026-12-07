@@ -595,6 +595,13 @@ class AppsResearchBridge:
 
         if is_blocked:
             terminal_error = str(getattr(raw, "hop_terminal_error", "") or "").strip()
+            if block_reason == "missing_company_brief_text" and not terminal_error:
+                # The producer can fail-close the brief without blocking the hop (e.g. judge_v3
+                # timeout); surface its own reason instead of the generic missing-text code.
+                fec_context = getattr(raw, "fec_run_context", None) or {}
+                brief = fec_context.get("company_brief") if isinstance(fec_context, dict) else None
+                if isinstance(brief, dict):
+                    terminal_error = str(brief.get("targeting_brief_block_reason") or "").strip()
             if block_reason == "missing_company_brief_text" and terminal_error:
                 block_reason = f"{block_reason}:{terminal_error}"
             forensic_ref = self._persist_blocked_run_forensics(
