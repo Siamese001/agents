@@ -11,11 +11,9 @@ echo "=== [Git Hook] Running Pre-Commit Governance Gates ==="
 # 0A. Direct-to-Main Barrier (zero hotfix bypass)
 CURRENT_BRANCH=$(git symbolic-ref --short -q HEAD || true)
 if [ "$CURRENT_BRANCH" = "main" ] || [ "$CURRENT_BRANCH" = "master" ]; then
-  IS_MERGE=0
-  if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
-    IS_MERGE=1
-  fi
-  if [ "$IS_MERGE" -ne 1 ] && [ "${GOVERNED_PR_MERGE:-0}" != "1" ]; then
+  # MERGE_HEAD alone is not authority: a stale one (abandoned merge) would silently open main.
+  # Every governed path (pr_governance lifecycle, merge_train) commits with GOVERNED_PR_MERGE=1.
+  if [ "${GOVERNED_PR_MERGE:-0}" != "1" ]; then
     echo "COMMIT REJECTED: Direct commits to '$CURRENT_BRANCH' are strictly prohibited."
     echo "All development must occur in an isolated feature worktree and be merged via PR governance."
     echo "To start a feature branch: python tools/pr_governance.py start feat/<name>"
