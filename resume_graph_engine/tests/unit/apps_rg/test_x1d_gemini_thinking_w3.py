@@ -18,78 +18,60 @@ def test_w3_gemini_thinking_level_is_mandatory() -> None:
 
 
 def test_w3_gemini_thinking_uses_source_controlled_tier_levels() -> None:
+    # Tier levels were raised by the 09/16 judge red-team alignment (standard=medium, enhanced=high);
+    # test_section_judge_policy and the red-team consistency suite pin the same SSOT values.
     standard = subject._gemini_generation_config(
-        thinking_level="low",
+        thinking_level="medium",
         section_id="headline",
     )
     enhanced = subject._gemini_generation_config(
-        thinking_level="medium",
+        thinking_level="high",
         section_id="executive_summary",
     )
 
-    assert standard["thinkingConfig"] == {"thinkingLevel": "low"}
-    assert enhanced["thinkingConfig"] == {"thinkingLevel": "medium"}
+    assert standard["thinkingConfig"] == {"thinkingLevel": "medium"}
+    assert enhanced["thinkingConfig"] == {"thinkingLevel": "high"}
     matrix = policy_matrix_export()
-    assert matrix["headline"]["judge_runtime_profile"]["gemini_thinking_level"] == "low"
-    assert matrix["executive_summary"]["judge_runtime_profile"]["gemini_thinking_level"] == "medium"
+    assert matrix["headline"]["judge_runtime_profile"]["gemini_thinking_level"] == "medium"
+    assert matrix["executive_summary"]["judge_runtime_profile"]["gemini_thinking_level"] == "high"
 
 
-def test_w3_gemini_request_and_receipt_disclose_applied_thinking_level(
+def test_w3_gemini_thinking_level_reaches_ide_cli_judge_and_external_http_is_blocked(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(subject, "_judge_live_https_allowed_under_pytest", lambda: True)
-    response_doc = {
-        "candidates": [
-            {
-                "content": {
-                    "parts": [
-                        {
-                            "text": json.dumps(
-                                {
-                                    "score_scale": "0_to_5",
-                                    "score": 4.5,
-                                    "threshold": 4.0,
-                                    "pass": True,
-                                    "decisive_failure": False,
-                                    "findings": ["grounded"],
-                                    "cited_sentence_indexes": [],
-                                    "remediation_suggestions": [],
-                                }
-                            )
-                        }
-                    ]
-                },
-                "finishReason": "STOP",
-            }
-        ],
-        "usageMetadata": {
-            "promptTokenCount": 100,
-            "candidatesTokenCount": 20,
-            "thoughtsTokenCount": 50,
-            "totalTokenCount": 170,
-        },
-    }
-    http_response = MagicMock()
-    http_response.read.return_value = json.dumps(response_doc).encode("utf-8")
-    http_response.__enter__.return_value = http_response
-    monkeypatch.setattr(subject.urllib.request, "urlopen", lambda *_args, **_kwargs: http_response)
+    # External Gemini HTTP was removed in the Judge v3 rebuild (11/24); the thinking level now travels
+    # to the IDE CLI judge as reasoning_effort, and non-IDE keys are refused.
+    seen: dict[str, object] = {}
+    sentinel = MagicMock(provider_status="MODEL_BACKED_PASS")
 
+    def _fake_ide_cli_judge(**kwargs: object) -> object:
+        seen.update(kwargs)
+        return sentinel
+
+    monkeypatch.setattr(subject, "call_ide_cli_judge", _fake_ide_cli_judge)
     output = subject._call_gemini(
-        "test-key",
+        subject.IDE_CLI_SESSION_MARKER,
         "Judge this compact resume output.",
-        "gemini-3.1-pro-preview",
+        "gemini-4-carbon-medium",
         "input-hash",
         "gemini_pro",
         artifact_base=tmp_path,
-        thinking_level="low",
+        thinking_level="medium",
         section_id="headline",
     )
+    assert output is sentinel
+    assert seen["reasoning_effort"] == "medium"
+    assert seen["section_id"] == "headline"
 
-    assert output.provider_status == "MODEL_BACKED_PASS"
-    request_docs = list(tmp_path.glob("*gemini*provider_request*.json"))
-    assert len(request_docs) == 1
-    request_doc = json.loads(request_docs[0].read_text(encoding="utf-8"))
-    assert request_doc["payload"]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "low"}
-    assert request_doc["gemini_thinking_config"] == {"thinkingLevel": "low"}
-    assert request_doc["gemini_thinking_optimization_enabled"] is True
+    monkeypatch.setattr(subject, "_judge_live_https_allowed_under_pytest", lambda: True)
+    blocked = subject._call_gemini(
+        "real-api-key",
+        "Judge this compact resume output.",
+        "gemini-4-carbon-medium",
+        "input-hash",
+        "gemini_pro",
+        thinking_level="medium",
+        section_id="headline",
+    )
+    assert blocked.provider_status == "EXTERNAL_HTTP_DISABLED_USE_IDE_CLI"
