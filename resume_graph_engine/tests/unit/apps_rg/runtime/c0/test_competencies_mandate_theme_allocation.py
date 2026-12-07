@@ -20,6 +20,20 @@ from apps_rg.runtime.sections.competency_capability_registry import (
 from apps_rg.runtime.validators.competencies_quality_x2 import (
     required_capability_family_floor,
 )
+from apps_rg.runtime.c0.allocation.contracts_and_validation import (
+    _validate_assignment_uniqueness,
+)
+from apps_rg.runtime.reasoning.competencies_graph_pool import (
+    assemble_allocated_only_competencies,
+)
+from apps_rg.runtime.sections.competency_term_slots import (
+    COMPETENCY_TERMS_PER_CATEGORY,
+    competencies_term_slot_specs,
+    competency_bundle_eligible,
+)
+from apps_rg.runtime.validators.competencies_x2 import (
+    check_competencies_all_terms_allocated,
+)
 from apps_rg.runtime.c0.allocation.solver import (
     COMPETENCIES_MAX_TERMS_PER_ROOT,
     allocate_candidate_sets,
@@ -105,11 +119,13 @@ def _exec_vs_competencies(theme_tagged: bool) -> dict[str, str]:
     return _allocate(slots, candidates)
 
 
-def test_competencies_claims_sole_mandate_theme_skill_before_exec_summary() -> None:
+def test_competencies_covers_mandate_theme_even_when_exec_summary_uses_the_skill() -> None:
+    # Competencies is a section-scoped uniqueness namespace: it may name a skill the executive
+    # summary also proves, so neither section has to give up the sole theme-evidencing skill.
     chosen = _exec_vs_competencies(theme_tagged=True)
     comp_skills = {v for k, v in chosen.items() if k.startswith("competencies:")}
     assert "skill_sole_theme" in comp_skills
-    assert chosen["executive_summary:claim:01"] == "skill_exec_alt"
+    assert chosen["executive_summary:claim:01"] == "skill_sole_theme"
 
 
 def test_without_theme_evidence_exec_summary_priority_is_unchanged() -> None:
@@ -318,3 +334,152 @@ def test_selection_gate_accepts_seven_categories_for_in_house_role() -> None:
 def test_x2_family_floor_is_role_adaptive() -> None:
     assert required_capability_family_floor({"selected_graph_evidence_plan": _PARTNER_PLAN}) == 8
     assert required_capability_family_floor({"selected_graph_evidence_plan": _IN_HOUSE_PLAN}) == 7
+
+
+# --- Allocated-only competencies (every visible term is a bundle-bound allocated unit) ---------
+
+
+
+def test_term_slots_are_three_per_role_adaptive_bundle() -> None:
+    in_house = competencies_term_slot_specs(_IN_HOUSE_PLAN)
+    partner = competencies_term_slot_specs(_PARTNER_PLAN)
+    assert len(in_house) == 7 * COMPETENCY_TERMS_PER_CATEGORY
+    assert len(partner) == 8 * COMPETENCY_TERMS_PER_CATEGORY
+    assert all(s["competency_bundle_id"] for s in in_house)
+    assert not any(s["competency_bundle_id"] == "ccb_partner_applied_ai_architecture" for s in in_house)
+    assert [s["slot_id"] for s in in_house[:2]] == ["competencies:skill:01", "competencies:skill:02"]
+
+
+def test_domain_table_eligibility_routes_skills_to_their_category() -> None:
+    # Model risk (domain_enterprise_risk) belongs in governance only.
+    assert competency_bundle_eligible("ccb_runtime_governance", root_id="reb_x", skill_id="skill_risk_model_risk")
+    assert not competency_bundle_eligible("ccb_engineering_leadership", root_id="reb_x", skill_id="skill_risk_model_risk")
+    # Revenue-ops / partner-domain skills fit only the partner bundle.
+    assert not competency_bundle_eligible("ccb_runtime_governance", root_id="reb_x", skill_id="skill_saas_arr_ltv_cac_metrics")
+    assert competency_bundle_eligible(
+        "ccb_partner_applied_ai_architecture", root_id="reb_unify_partner_channel_cosell", skill_id="skill_partner_co_selling"
+    )
+    # Partner guard: InsurTech roots never fill the partner bundle.
+    assert not competency_bundle_eligible(
+        "ccb_partner_applied_ai_architecture", root_id="reb_insurtech_aws_migration_execution", skill_id="skill_partner_co_selling"
+    )
+
+
+def _bound(slot_id: str, bundle: str) -> dict[str, Any]:
+    return {"slot_id": slot_id, "section_id": "competencies", "metric_required": False, "competency_bundle_id": bundle}
+
+
+def test_root_cap_is_per_category_for_bundle_bound_slots() -> None:
+    slots, candidates = [], {}
+    for i, bundle in enumerate(["ccb_a", "ccb_a", "ccb_a", "ccb_b", "ccb_b"], start=1):
+        sid = f"competencies:skill:{i:02d}"
+        slots.append(_bound(sid, bundle))
+        rows = [
+            {**_cand(sid, "competencies", f"skill_{bundle}_{j}", root_id="reb_shared", fact_id=f"fact_{bundle}_{j}", align=9.0 - j),
+             "competency_bundle_id": bundle}
+            for j in range(3)
+        ] + [
+            {**_cand(sid, "competencies", f"skill_{bundle}_alt", root_id=f"reb_alt_{bundle}", fact_id=f"fact_{bundle}_alt", align=1.0),
+             "competency_bundle_id": bundle}
+        ]
+        candidates[sid] = rows
+    chosen = _allocate(slots, candidates)
+    from_shared = {k: v for k, v in chosen.items() if not v.endswith("_alt")}
+    # Two per category from the shared root (4 total), the third ccb_a slot takes its alternative.
+    assert len(from_shared) == 2 * COMPETENCIES_MAX_TERMS_PER_ROOT
+
+
+def test_uniqueness_receipt_scopes_competencies_separately() -> None:
+    rows = [
+        {"section_id": "executive_summary", "skill_id": "skill_x", "counts_toward_global_uniqueness": True},
+        {"section_id": "competencies", "skill_id": "skill_x", "counts_toward_global_uniqueness": True},
+    ]
+    assert _validate_assignment_uniqueness(rows)["pass"] is True
+    rows.append({"section_id": "competencies", "skill_id": "skill_x", "counts_toward_global_uniqueness": True})
+    assert _validate_assignment_uniqueness(rows)["repeated_skill_ids"] == ["skill_x"]
+
+
+_UNITS = [
+    {"section_id": "competencies", "claim_unit_id": "competencies:skill:01", "competency_bundle_id": "ccb_runtime_governance",
+     "skill_id": "skill_risk_model_risk", "fact_id": "fact_governance_005"},
+    {"section_id": "competencies", "claim_unit_id": "competencies:skill:02", "competency_bundle_id": "ccb_runtime_governance",
+     "skill_id": "skill_hitl_escalation_architecture", "fact_id": "fact_governance_002"},
+]
+
+
+def _meta() -> dict[str, Any]:
+    return {"selected_graph_evidence_plan": {"allocation_assignments": _UNITS}}
+
+
+def test_all_terms_allocated_gate_rejects_filler_and_misplacement() -> None:
+    good = [{"competency_bundle_id": "ccb_runtime_governance", "terms": [
+        {"term": "Model explainability and data security", "allocation_claim_unit_id": "competencies:skill:01"},
+        {"term": "Human-in-the-loop escalation architecture", "allocation_claim_unit_id": "competencies:skill:02"},
+    ]}]
+    assert check_competencies_all_terms_allocated(good, _meta())[0]
+    filler = [{**good[0], "terms": [*good[0]["terms"], {"term": "Enterprise AI value realization"}]}]
+    ok, _, observed = check_competencies_all_terms_allocated(filler, _meta())
+    assert not ok and observed["unallocated_terms"] == ["Enterprise AI value realization"]
+    moved = [{**good[0], "competency_bundle_id": "ccb_llmops_reliability"}]
+    assert check_competencies_all_terms_allocated(moved, _meta())[2]["misplaced_units"]
+    missing = [{**good[0], "terms": good[0]["terms"][:1]}]
+    assert check_competencies_all_terms_allocated(missing, _meta())[2]["missing_units"] == ["competencies:skill:02"]
+    # Legacy (unbound) allocations leave the gate inert.
+    assert check_competencies_all_terms_allocated(filler, {"selected_graph_evidence_plan": {"allocation_assignments": []}})[0]
+
+
+def test_assembler_keeps_only_allocated_units_in_their_category() -> None:
+    merged = {"competencies": [
+        {"competency_bundle_id": "ccb_llmops_reliability", "category_label": "LLMOps", "terms": [
+            {"term": "Model explainability and data security", "allocation_claim_unit_id": "competencies:skill:01"},
+            {"term": "Filler phrase from anchors"},
+        ]},
+    ]}
+
+    class _Path:
+        parsed = {"competencies": [{"competency_bundle_id": "ccb_runtime_governance", "category_label": "Governance", "terms": [
+            {"term": "Human-in-the-loop escalation design", "allocation_claim_unit_id": "competencies:skill:02"},
+        ]}]}
+
+    out = assemble_allocated_only_competencies([_Path()], merged, _UNITS)
+    cats = out["competencies"]
+    assert [c["competency_bundle_id"] for c in cats] == ["ccb_runtime_governance"]
+    assert [t["allocation_claim_unit_id"] for t in cats[0]["terms"]] == ["competencies:skill:01", "competencies:skill:02"]
+    assert cats[0]["terms"][0]["source_fact_ids"] == ["fact_governance_005"]
+    assert out["allocated_only_assembly"]["unphrased_unit_ids"] == []
+
+
+def test_allocated_only_headers_follow_the_categorys_own_units() -> None:
+    from apps_rg.runtime.judges.competencies_x1d import _sanitize_categories_for_judge_packet
+    from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        _ACTUARIAL_QUANT_DISPLAY_LABEL,
+        _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL,
+    )
+
+    def unit(n: int, text: str, fact: str) -> dict[str, Any]:
+        return {"term": text, "text": text, "allocation_claim_unit_id": f"competencies:skill:{n:02d}",
+                "source_fact_id": fact, "source_fact_ids": [fact]}
+
+    cats = [
+        {"competency_bundle_id": "ccb_platform_productization", "category_label": "Platform Productization",
+         "resume_display_label": _ACTUARIAL_QUANT_DISPLAY_LABEL, "terms": [
+             unit(1, "Enterprise productization of agentic workflows", "fact_engineering_platform_006"),
+             unit(2, "Scalable delivery operating model design", "fact_slalom_006"),
+             unit(3, "Specialized actuarial software rollout", "fact_quant_act_003"),
+         ]},
+        {"competency_bundle_id": "ccb_distributed_systems_engineering", "category_label": "Cloud",
+         "terms": [
+             unit(4, "DevSecOps release resilience and security scanning", "fact_data_analytics_002"),
+             unit(5, "Cloud-native AWS platform modernization", "fact_data_analytics_003"),
+             unit(6, "Regulated financial-services IT modernization", "fact_governance_003"),
+         ]},
+    ]
+    out = _sanitize_categories_for_judge_packet(
+        cats, allowed_fact_packet={"allowed_fact_ids": ["fact_quant_hpc_003", "exp_early_career_001"]},
+        target_role_profile="banking_model_risk_ai",
+    )
+    by_bundle = {c["competency_bundle_id"]: c for c in out}
+    # One actuarial unit of three is not an actuarial category.
+    assert by_bundle["ccb_platform_productization"]["resume_display_label"] != _ACTUARIAL_QUANT_DISPLAY_LABEL
+    # HPC facts allowed elsewhere do not earn an HPC header for a category without HPC units.
+    assert by_bundle["ccb_distributed_systems_engineering"]["resume_display_label"] == _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL

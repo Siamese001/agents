@@ -151,6 +151,8 @@ def _normalize_candidate(
         reasons.append("employer_locality_mismatch")
     if slot.required_root_id and row["root_id"] != slot.required_root_id:
         reasons.append("slot_role_episode_bundle_mismatch")
+    if slot.competency_bundle_id and str(row.get("competency_bundle_id") or "") != slot.competency_bundle_id:
+        reasons.append("slot_competency_bundle_mismatch")
     if slot.metric_outcome_required:
         if not row["metric_outcome_id"]:
             reasons.append("metric_outcome_required_missing_metric_outcome_id")
@@ -182,7 +184,7 @@ def _assignment_view(row: Mapping[str, Any], *, slot: _Slot) -> dict[str, Any]:
         "best_eligible_rejected_candidate_id", "graph_path_ids", "edge_ids",
         "citation_refs", "source_refs", "root_bundle_theme", "root_claim_text",
         "root_claim_action", "root_claim_scope", "root_claim_outcome",
-        "fact_anchor", "raw_chunk",
+        "fact_anchor", "raw_chunk", "skill_text",
     )
     out = {key: row.get(key) for key in fields if key in row}
     out["section_id"] = slot.section_id
@@ -191,5 +193,7 @@ def _assignment_view(row: Mapping[str, Any], *, slot: _Slot) -> dict[str, Any]:
     out["metric_outcome_required"] = slot.metric_outcome_required
     if slot.required_root_id:
         out["required_root_id"] = slot.required_root_id
+    if slot.competency_bundle_id:
+        out["competency_bundle_id"] = slot.competency_bundle_id
     out["counts_toward_global_uniqueness"] = slot.counts_toward_global_uniqueness
     return out

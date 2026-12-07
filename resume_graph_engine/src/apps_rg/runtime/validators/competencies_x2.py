@@ -516,6 +516,57 @@ def check_competency_terms_grounded_in_cited_evidence(
     return True, None, []
 
 
+def check_competencies_all_terms_allocated(
+    competencies: list[dict[str, Any]],
+    proof_pool_metadata: dict[str, Any] | None,
+) -> tuple[bool, str | None, dict[str, Any]]:
+    """Allocated-only competencies: the visible section is exactly the bundle-bound allocation.
+
+    Active when the section's allocation assignments carry ``competency_bundle_id``. Every visible
+    term must carry an allocated ``allocation_claim_unit_id``, each unit must appear exactly once,
+    and each unit must sit in the category of its assigned bundle. Inert otherwise.
+    """
+    plan = (proof_pool_metadata or {}).get("selected_graph_evidence_plan") or {}
+    rows = [r for r in (plan.get("allocation_assignments") or []) if isinstance(r, dict)]
+    bundle_by_unit = {
+        str(r.get("claim_unit_id") or ""): str(r.get("competency_bundle_id") or "")
+        for r in rows
+        if str(r.get("section_id") or "competencies") == "competencies" and str(r.get("competency_bundle_id") or "").strip()
+    }
+    if not bundle_by_unit:
+        return True, None, {"mode": "inactive"}
+    seen: dict[str, int] = {}
+    unallocated: list[str] = []
+    misplaced: list[str] = []
+    for cat in competencies or []:
+        if not isinstance(cat, dict):
+            continue
+        cat_bundle = str(cat.get("competency_bundle_id") or "").strip()
+        for raw_t in cat.get("terms") or []:
+            phrase = _term_phrase(raw_t)
+            unit = str(raw_t.get("allocation_claim_unit_id") or "").strip() if isinstance(raw_t, dict) else ""
+            if unit not in bundle_by_unit:
+                unallocated.append(phrase[:60])
+                continue
+            seen[unit] = seen.get(unit, 0) + 1
+            if cat_bundle and cat_bundle != bundle_by_unit[unit]:
+                misplaced.append(f"{unit}->{cat_bundle} (assigned {bundle_by_unit[unit]})")
+    missing = sorted(u for u in bundle_by_unit if u not in seen)
+    duplicated = sorted(u for u, n in seen.items() if n > 1)
+    observed = {
+        "allocated_unit_count": len(bundle_by_unit),
+        "unallocated_terms": unallocated,
+        "missing_units": missing,
+        "duplicated_units": duplicated,
+        "misplaced_units": misplaced,
+    }
+    ok = not (unallocated or missing or duplicated or misplaced)
+    reason = None if ok else (
+        f"unallocated={len(unallocated)} missing={len(missing)} duplicated={len(duplicated)} misplaced={len(misplaced)}"
+    )
+    return ok, reason, observed
+
+
 def _one_token_technical_cap_ok(term: str) -> bool:
     """Heuristic: acronym / product token shapes (GraphRAG, AWS, external model, ChromaDB)."""
     p = term.strip()
@@ -1134,6 +1185,18 @@ def run_competencies_x2_gates(
         support_reason or "ok",
         "resume_or_graph_skill_support",
         None if support_ok else support_reason,
+    )
+
+    alloc_only_ok, alloc_only_reason, alloc_only_observed = check_competencies_all_terms_allocated(
+        competencies if isinstance(competencies, list) else [],
+        proof_pool_metadata if isinstance(proof_pool_metadata, dict) else None,
+    )
+    add(
+        "x2_competencies_all_terms_allocated",
+        alloc_only_ok,
+        alloc_only_observed,
+        "every_visible_term_is_exactly_one_bundle_bound_allocation_unit",
+        alloc_only_reason,
     )
 
     grounded_ok, grounded_reason, grounded_failures = check_competency_terms_grounded_in_cited_evidence(

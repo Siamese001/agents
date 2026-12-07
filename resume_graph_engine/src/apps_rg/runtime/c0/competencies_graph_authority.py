@@ -774,6 +774,12 @@ def _recompute_category_authority_from_visible_terms(
         category["allocation_claim_unit_ids"] = _strings(claim_units)
 
 
+def allocated_only_competencies_plan(plan: Mapping[str, Any] | None) -> bool:
+    """True when the competencies allocation binds every term slot to a competency bundle."""
+    rows = (plan or {}).get("allocation_assignments") or [] if isinstance(plan, Mapping) else []
+    return any(isinstance(r, Mapping) and str(r.get("competency_bundle_id") or "").strip() for r in rows)
+
+
 def _align_partner_commercial_display_label(
     categories: Iterable[dict[str, Any]],
 ) -> list[dict[str, str]]:
@@ -969,6 +975,10 @@ def materialize_unmatched_competencies_allocation_terms(
         _recompute_category_authority_from_visible_terms(
             row for row in raw_categories if isinstance(row, dict)
         )
+        if allocated_only_competencies_plan(selected_plan):
+            # Every category is fully allocated by construction; the partner relabel heuristic
+            # (three allocated productization terms => partner commercialization) does not apply.
+            continue
         display_label_adjustments.extend(
             {"surface": surface_name, **change}
             for change in _align_partner_commercial_display_label(

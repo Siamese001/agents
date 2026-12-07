@@ -581,6 +581,34 @@ def build_competencies_targeting_context(
             if fact_ids:
                 term["source_fact_id"] = fact_ids[0]
             terms.append(term)
+        bundle_units = [
+            unit
+            for unit in comp_alloc_assignments
+            if str(unit.get("competency_bundle_id") or "").strip() == bundle_id
+        ]
+        if bundle_units:
+            # Allocated-only mode: the baseline category is exactly this bundle's allocated units
+            # (graph-authored surface phrase per unit), never vocabulary-anchor filler.
+            from apps_rg.runtime.c0.competencies_graph_authority import _allocation_surface_phrase
+
+            terms = []
+            for unit in bundle_units:
+                text, _source = _allocation_surface_phrase(unit, selected_plan=selected_plan)
+                fid = str(unit.get("fact_id") or "").strip()
+                sid = str(unit.get("skill_id") or "").strip()
+                terms.append(
+                    {
+                        "text": text,
+                        "term": text,
+                        "source_fact_id": fid,
+                        "source_fact_ids": [fid] if fid else [],
+                        "source_skill_ids": [sid] if sid else [],
+                        "graph_skill_node_ids": [sid] if sid else [],
+                        "allocation_claim_unit_id": str(unit.get("claim_unit_id") or ""),
+                        "support_class": "FACT_AND_SKILL_GRAPH",
+                        "proof_source": "competency_bundle_allocated_unit_baseline",
+                    }
+                )
         cat_label = (
             _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
             if non_partner_arch
@@ -2068,6 +2096,102 @@ def align_competency_category_display_labels(
     return parsed
 
 
+def assemble_allocated_only_competencies(
+    paths: list[Any],
+    merged_parsed: dict[str, Any],
+    allocation_assignments: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Allocated-only competencies: each category is exactly its bundle's allocated units.
+
+    The phrase for a unit is the model-authored term carrying that unit id, taken from the merged
+    selection first and then from any self-consistency path (the governed baseline path, built from
+    the units' graph-authored surfaces, is the last resort). Terms without an allocated unit id are
+    not carried. A unit no path phrased stays absent so reconciliation and X2 fail closed.
+    """
+    units = sorted(
+        (
+            row
+            for row in allocation_assignments
+            if isinstance(row, dict)
+            and str(row.get("section_id") or "competencies") == "competencies"
+            and str(row.get("competency_bundle_id") or "").strip()
+        ),
+        key=lambda row: str(row.get("claim_unit_id") or ""),
+    )
+    unit_by_id = {str(u.get("claim_unit_id") or ""): u for u in units}
+
+    def _categories_of(parsed: Any) -> list[dict[str, Any]]:
+        if not isinstance(parsed, dict):
+            return []
+        return [c for c in (parsed.get("competencies") or parsed.get("categories") or []) if isinstance(c, dict)]
+
+    sources: list[list[dict[str, Any]]] = [_categories_of(merged_parsed)]
+    baseline_sources: list[list[dict[str, Any]]] = []
+    for path in paths or []:
+        parsed = getattr(path, "parsed", None)
+        target = baseline_sources if isinstance(parsed, dict) and parsed.get("candidate_origin") == "governed_required_bundle_baseline" else sources
+        target.append(_categories_of(parsed))
+    sources.extend(baseline_sources)
+
+    phrased: dict[str, dict[str, Any]] = {}
+    category_shell: dict[str, dict[str, Any]] = {}
+    for cats in sources:
+        for cat in cats:
+            bundle_id = str(cat.get("competency_bundle_id") or "").strip()
+            if bundle_id and bundle_id not in category_shell:
+                category_shell[bundle_id] = cat
+            for term in cat.get("terms") or []:
+                if not isinstance(term, dict):
+                    continue
+                unit_id = str(term.get("allocation_claim_unit_id") or "").strip()
+                if unit_id in unit_by_id and unit_id not in phrased:
+                    phrased[unit_id] = term
+
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        visible_graph_surface_taxonomy_for_bundle,
+    )
+
+    assembled: list[dict[str, Any]] = []
+    for bundle_id in dict.fromkeys(str(u["competency_bundle_id"]).strip() for u in units):
+        shell = copy.deepcopy(category_shell.get(bundle_id) or {})
+        if not shell:
+            taxonomy_id, taxonomy_label = visible_graph_surface_taxonomy_for_bundle(bundle_id)
+            shell = {"category_id": taxonomy_id, "category_label": taxonomy_label, "competency_bundle_id": bundle_id}
+        shell["competency_bundle_id"] = bundle_id
+        terms: list[dict[str, Any]] = []
+        for unit in (u for u in units if str(u["competency_bundle_id"]).strip() == bundle_id):
+            unit_id = str(unit.get("claim_unit_id") or "")
+            found = phrased.get(unit_id)
+            if not found:
+                continue
+            term = copy.deepcopy(found)
+            fid = str(unit.get("fact_id") or "").strip()
+            sid = str(unit.get("skill_id") or "").strip()
+            term["allocation_claim_unit_id"] = unit_id
+            term["source_skill_ids"] = [sid] if sid else []
+            term["graph_skill_node_ids"] = [sid] if sid else []
+            if fid:
+                term["source_fact_id"] = fid
+                term["source_fact_ids"] = [fid]
+            terms.append(term)
+        shell["terms"] = terms
+        shell["allocation_claim_unit_ids"] = [str(t["allocation_claim_unit_id"]) for t in terms]
+        shell["graph_skill_node_ids"] = sorted({s for t in terms for s in t.get("source_skill_ids") or []})
+        shell["source_fact_ids"] = sorted({f for t in terms for f in t.get("source_fact_ids") or []})
+        _sync_category_skills_mirror(shell)
+        assembled.append(shell)
+
+    out = dict(merged_parsed)
+    out["competencies"] = assembled
+    out["categories"] = copy.deepcopy(assembled)
+    out["allocated_only_assembly"] = {
+        "allocated_unit_count": len(units),
+        "phrased_unit_count": sum(len(c["terms"]) for c in assembled),
+        "unphrased_unit_ids": sorted(u for u in unit_by_id if u not in phrased),
+    }
+    return out
+
+
 def preserve_allocated_competency_terms_in_merged(
     paths: list[Any],
     merged_parsed: dict[str, Any],
@@ -2098,6 +2222,12 @@ def preserve_allocated_competency_terms_in_merged(
     ]
     if not categories:
         return merged_parsed
+    if any(
+        str(row.get("competency_bundle_id") or "").strip()
+        for row in allocation_assignments or ()
+        if isinstance(row, dict)
+    ):
+        return assemble_allocated_only_competencies(paths, merged_parsed, allocation_assignments or [])
 
     allowed = {str(x).strip() for x in (allowed_fact_ids or set()) if str(x).strip()}
     forbidden_partner = {

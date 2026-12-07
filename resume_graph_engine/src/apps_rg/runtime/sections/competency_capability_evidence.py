@@ -1030,6 +1030,9 @@ def hydrate_competency_bundle_graph_evidence(
     }
     if not by_id or not allowed:
         return competencies
+    from apps_rg.runtime.c0.competencies_graph_authority import allocated_only_competencies_plan
+
+    allocated_only = allocated_only_competencies_plan(selected_graph_evidence_plan)
 
     for idx, cat in enumerate(competencies):
         if not isinstance(cat, dict):
@@ -1073,6 +1076,10 @@ def hydrate_competency_bundle_graph_evidence(
 
         for term_idx, raw_term in enumerate(cat.get("terms") or []):
             if not isinstance(raw_term, dict):
+                continue
+            if allocated_only and str(raw_term.get("allocation_claim_unit_id") or "").strip():
+                # Allocated-only mode: the unit's own skill and fact are its evidence; bundle-wide
+                # facts and skills must not be merged into the term's citation.
                 continue
             term_ids = [
                 root

@@ -563,7 +563,13 @@ def run_competencies_lane_execution(
 
         sync_categories_competencies(parsed)
         record_mechanical(artifact_dir, operation="competencies_pre_x2_deterministic_pipeline", reason="sync_and_coerce")
-        _allow_comp_prose_mutation = runtime_generation_status != "REAL_LLM"
+        from apps_rg.runtime.c0.competencies_graph_authority import allocated_only_competencies_plan as _alloc_only_plan
+
+        # Allocated-only sections carry exactly the allocated units; deterministic term adders
+        # (anchor augmentation, min-term backfill, surface enrichment) never run, mock or live.
+        _allow_comp_prose_mutation = runtime_generation_status != "REAL_LLM" and not _alloc_only_plan(
+            (pp_meta.get("selected_graph_evidence_plan") or {}) if isinstance(pp_meta, dict) else {}
+        )
         if _allow_comp_prose_mutation:
             collapse_duplicate_competency_terms(
                 parsed, bullet_rows, resume_blob, allow_prose_mutation=True
@@ -1515,6 +1521,11 @@ def run_competencies_lane_execution(
         and isinstance(parsed, dict)
     ):
         from apps_rg.runtime.validators.competencies_x2 import _STOPWORDS as _COMP_X2_STOPWORDS
+        from apps_rg.runtime.c0.competencies_graph_authority import allocated_only_competencies_plan
+
+        _comp_allocated_only = allocated_only_competencies_plan(
+            (pp_meta.get("selected_graph_evidence_plan") or {}) if isinstance(pp_meta, dict) else {}
+        )
 
         def _describe_comp_x2_failures(
             cur_comps_list: list[dict[str, Any]],
@@ -1573,7 +1584,13 @@ def run_competencies_lane_execution(
                         "MISSING_ALLOCATED_GRAPH_SKILLS_ADD_ONE_5_TO_7_WORD_TERM_FOR_EACH: "
                         + "; ".join(_missing_specs)
                     )
-            if alloc_protected:
+            if alloc_protected and _comp_allocated_only:
+                details.append(
+                    "ALLOCATED_ONLY_SECTION (every term is an allocated unit): keep each term's allocation_claim_unit_id, "
+                    "source_skill_ids, source_fact_id and category; REPHRASE unit text from its own skill wording to fix "
+                    "the failing gates; add or remove no terms."
+                )
+            elif alloc_protected:
                 details.append(
                     "PRESERVE_THESE_ALLOCATED_TERMS_VERBATIM (edit OTHER non-allocated terms to lower word counts): "
                     + " | ".join(alloc_protected[:8])
@@ -1592,9 +1609,17 @@ def run_competencies_lane_execution(
                     "repair_needed": True,
                     "findings": rich_findings or list(pre_x2_failed),
                     "remediation_suggestions": [
-                        "Keep all 8 categories (3 to 5 concise 5-to-7-word noun phrases each), preserve allocated terms verbatim, "
-                        "replace repeated words on non-allocated terms so NO non-stopword appears >3 times across the entire table, "
-                        "and rewrite any bullet-restatement phrase into a concise capability noun phrase grounded in allowed facts."
+                        (
+                            "Keep every category and every allocated unit (ids unchanged, no added or removed terms); "
+                            "rephrase unit text from its own skill wording so NO non-stopword appears >3 times across the "
+                            "entire table and no term restates a bullet."
+                        )
+                        if _comp_allocated_only
+                        else (
+                            "Keep all 8 categories (3 to 5 concise 5-to-7-word noun phrases each), preserve allocated terms verbatim, "
+                            "replace repeated words on non-allocated terms so NO non-stopword appears >3 times across the entire table, "
+                            "and rewrite any bullet-restatement phrase into a concise capability noun phrase grounded in allowed facts."
+                        )
                     ],
                 },
                 allowed_facts=comp_allowed_fact_packet["facts"],

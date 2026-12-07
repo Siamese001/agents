@@ -256,11 +256,16 @@ def build_competencies_assembly_input(
     ).strip()
     is_non_partner_profile = bool(target_role_profile) and target_role_profile != "ai_partnerships_gtm"
     alloc_block = ""
+    # Allocated-only mode: every visible term is a bundle-bound allocation unit.
+    allocated_only_mode = any(
+        str(r.get("competency_bundle_id") or "").strip() for r in alloc_rows if isinstance(r, dict)
+    )
     has_actuarial_evidence = any(
         any(tok in str(fid).lower() for tok in ("early_career", "actuar", "greek", "solvency", "deriv"))
         for fid in (runtime_payload.get("allowed_fact_ids") or ())
     )
     if alloc_rows:
+        from apps_rg.runtime.sections.competency_term_slots import allocated_competency_term_table
         from apps_rg.runtime.reasoning.competencies_graph_pool import (
             is_actuarial_quant_risk_term,
             is_forbidden_partner_root_id,
@@ -290,6 +295,20 @@ def build_competencies_assembly_input(
             or str(fid).strip().lower() == "bul_ibm_001"
             for fid in (runtime_payload.get("allowed_fact_ids") or ())
         )
+        if allocated_only_mode:
+            # Header variants follow the bundle's own allocated units, not evidence elsewhere.
+            _prod_units = [r for r in alloc_rows if isinstance(r, dict) and r.get("competency_bundle_id") == "ccb_platform_productization"]
+            _dist_units = [r for r in alloc_rows if isinstance(r, dict) and r.get("competency_bundle_id") == "ccb_distributed_systems_engineering"]
+            has_actuarial_alloc = bool(_prod_units) and 2 * sum(
+                1
+                for r in _prod_units
+                if is_actuarial_quant_risk_term({"text": sanitize_allocated_skill_concept_hint(str(r.get("skill_id") or ""))}, r)
+            ) > len(_prod_units)
+            has_hpc_evidence = any(
+                str(r.get("fact_id") or "").startswith(("exp_early_career_", "reb_early_career_", "fact_quant_hpc_"))
+                or "stochastic" in str(r.get("skill_id") or "")
+                for r in _dist_units
+            )
         gov_label_target = (
             "AI Governance, Model Risk & Compliance"
             if has_model_risk_evidence
@@ -358,6 +377,8 @@ def build_competencies_assembly_input(
                 alloc_lines.append(
                     f'- allocation_claim_unit_id="{cuid}", source_skill_ids=["{skid}"], source_fact_id="{fid}"{root_suffix} (capability concept: {kw_hint}){guard_suffix}'
                 )
+        if allocated_only_mode:
+            alloc_lines = [alloc_lines[0], allocated_competency_term_table(alloc_rows, list(required_bundle_map.values()))]
         if len(alloc_lines) > 1:
             alloc_block = "\n".join(alloc_lines) + "\n"
 
@@ -416,6 +437,15 @@ def build_competencies_assembly_input(
         "shorter terms are allowed only for resume-grounded technical names, "
         "acronyms, platforms, products, or credentials (for example GraphRAG, AWS, external model); "
         "never emit bare generic skills or commodity phrases without proof overlap.\n"
+        + (
+            "  ALLOCATED-ONLY MODE (overrides the term-count and optional-field rules above): the section is "
+            "EXACTLY the rows of ALLOCATED_TERM_TABLE. Emit one category per competency_bundle_id in that table "
+            "containing exactly its rows; every term MUST carry its row's allocation_claim_unit_id, "
+            "source_skill_ids and source_fact_id; emit NO other terms.\n"
+            if allocated_only_mode
+            else ""
+        )
+        +
         "  - source_fact_ids: non-empty array of bul_* ids backing the category\n"
         "  - competency_bundle_id: required when COMPETENCY_CAPABILITY_EVIDENCE_PACK is present\n"
         "  - capability_family: required bundle capability family\n"

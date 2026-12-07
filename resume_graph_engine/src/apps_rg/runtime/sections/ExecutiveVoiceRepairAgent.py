@@ -232,6 +232,13 @@ def _build_competencies_repair_prompt(
         (role_bundle_map if isinstance(role_bundle_map, dict) and role_bundle_map else REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY).values()
     )
     n_required_bundles = len(required_bundle_ids)
+    n_alloc_units = sum(
+        1
+        for cat in current_competencies
+        if isinstance(cat, dict)
+        for term in cat.get("terms") or []
+        if isinstance(term, dict) and str(term.get("allocation_claim_unit_id") or "").strip()
+    )
     required_bundles_csv = ", ".join(required_bundle_ids)
     commercial_header_clause = (
         ', and "Commercial AI Delivery & Business Impact" on ccb_partner_applied_ai_architecture'
@@ -273,7 +280,7 @@ RULES:
    - Frame ccb_partner_applied_ai_architecture on non-partner profiles under resume_display_label "Commercial AI Delivery & Business Impact" with verified commercial AI productization, enterprise delivery, operating model and margin expansion, value-modeled AI product lifecycle/ROI, and reusable business-line adoption — NEVER emit 'Joint partner solution architecture and advisory', 'partner advisory', 'licensing expansion', 'hyperscaler alliance', 'monetization', 'co-sell', 'vendor licensing', literal 'P&L', 'blueprint accelerators', or 'reference blueprints'.
 5. Keep categories mutually distinct with ZERO overlap and ZERO internal pipeline/runtime jargon: keep model-risk, operating governance, BCBS 239, insurer security/standards readiness, and regulatory risk strictly in "AI Governance, Model Risk & Compliance" and keep cloud-infrastructure strategy ('Public-versus-private cloud strategy', 'cloud strategy') in "Cloud Architecture, Streaming & High-Performance Compute" (NEVER emit 'Runtime Control Gates' and NEVER place cloud-infrastructure strategy or insurer security/standards readiness in "Executive AI & Engineering Leadership", which stays strictly on scaling ML/AI and data engineering organizations, enterprise AI operating models, executive technology strategy/advisory, and portfolio/operating-model delivery with ZERO 'board-level', ZERO 'board technology vision', and ZERO 'across regulated lines'); NEVER emit opaque internal runtime shorthand such as 'direct durable writes', 'Bounded execution without direct durable writes', 'Bounded L2 execution', literal 'MLOps', 'Production reliability lifecycle for machine learning', 'LLM judge rubric', 'Automated LLM judge rubric quality assurance', 'exit enforcement', 'exit control', 'x1/x2/x3', or 'runtime spine' (use executive plain-English terms like 'Tool-sandboxed agent execution', 'Governed agentic execution boundaries', 'Automated AI evaluation and quality assurance', 'AI CI/CD, observability, and production reliability', and 'Confidence-calibrated human oversight workflows').
 6. Replace generic table-stakes phrases (like 'stakeholder alignment across delivery teams') with concrete executive AI/cloud/risk mechanisms grounded in ALLOWED GROUNDED FACTS.
-7. PRESERVE ALL 8/8 ALLOCATED UNITS: Keep EVERY existing allocation_claim_unit_id (competencies:skill:01..08), source_skill_ids, competency_bundle_id, resume_display_label, and frozen graph binding intact in your output.
+7. PRESERVE ALL {n_alloc_units} ALLOCATED UNITS: Keep EVERY existing allocation_claim_unit_id, source_skill_ids, source_fact_id, competency_bundle_id, resume_display_label, and frozen graph binding intact in your output (you may rephrase a term's text from its own skill wording, never its ids); never add a term without an allocation_claim_unit_id.
 
 OUTPUT FORMAT:
 Return a JSON object:
@@ -943,9 +950,21 @@ def repair_section_with_executive_voice_agent(
                         merged_comps = []
                         break
 
+                    from apps_rg.runtime.sections.competencies_rigor import MAX_ITEMS_PER_CATEGORY
+
+                    orig_term_by_unit = {
+                        str(t.get("allocation_claim_unit_id") or "").strip(): t
+                        for t in orig_terms
+                        if isinstance(t, dict) and str(t.get("allocation_claim_unit_id") or "").strip()
+                    }
                     rebuilt_terms: list[dict[str, Any]] = []
-                    for idx_t, (skill_str, rep_term_dict) in enumerate(parsed_skills[:4]):
-                        template_t = dict(orig_terms[idx_t]) if (matched_identity and idx_t < len(orig_terms)) else {}
+                    for idx_t, (skill_str, rep_term_dict) in enumerate(parsed_skills[:MAX_ITEMS_PER_CATEGORY]):
+                        rep_unit = str((rep_term_dict or {}).get("allocation_claim_unit_id") or "").strip()
+                        if rep_unit and rep_unit in orig_term_by_unit:
+                            # Bind a repaired term to its original unit by id, never by position.
+                            template_t = dict(orig_term_by_unit[rep_unit])
+                        else:
+                            template_t = dict(orig_terms[idx_t]) if (matched_identity and idx_t < len(orig_terms)) else {}
                         template_t["term"] = skill_str
                         template_t["text"] = skill_str
                         rep_t_sids: list[str] = []
