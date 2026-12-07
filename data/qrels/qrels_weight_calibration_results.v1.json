@@ -1,6 +1,6 @@
 {
   "calibration_contract": "urn:agents:qrels:weight-calibration:2.0.0",
-  "calibrated_at": "2026-12-06T02:10:15Z",
+  "calibrated_at": "2026-12-07T19:07:15Z",
   "corpus_digest": "f0ba50ff6fe28887b9827608ead11092d37cecbe3783b26040f5b9c382ceb50b",
   "rrf_k": 60,
   "partition_strategy": "dev_plus_calibration_strict",
@@ -212,21 +212,21 @@
     "colbert": 0.1
   },
   "canonical_metrics": {
-    "mean_ndcg_10": 0.9567,
-    "mean_mrr_10": 0.9801,
-    "mean_recall_10": 0.9342
+    "mean_ndcg_10": 0.8926,
+    "mean_mrr_10": 0.8578,
+    "mean_recall_10": 0.9234
   },
   "optimal_configuration": {
     "weights": {
-      "dense": 0.05,
-      "sparse": 0.8,
-      "bm25": 0.05,
-      "colbert": 0.1
+      "dense": 0.3,
+      "sparse": 0.4,
+      "bm25": 0.3,
+      "colbert": 0.0
     },
-    "mean_ndcg_10": 0.9625,
-    "mean_mrr_10": 0.9785
+    "mean_ndcg_10": 0.9062,
+    "mean_mrr_10": 0.8781
   },
-  "delta_ndcg_10": 0.0058,
+  "delta_ndcg_10": 0.0136,
   "validation_delta_threshold": 0.02,
   "is_validated": true,
   "verdict": "VALIDATED",
@@ -238,10 +238,10 @@
         "bm25": 0.0,
         "colbert": 0.0
       },
-      "mean_ndcg_10": 0.9171,
-      "mean_mrr_10": 0.9597,
-      "mean_recall_10": 0.8777,
-      "delta_vs_canonical": -0.0396
+      "mean_ndcg_10": 0.8399,
+      "mean_mrr_10": 0.8583,
+      "mean_recall_10": 0.8486,
+      "delta_vs_canonical": -0.0527
     },
     "sparse_only": {
       "weights": {
@@ -250,10 +250,10 @@
         "bm25": 0.0,
         "colbert": 0.0
       },
-      "mean_ndcg_10": 0.9601,
-      "mean_mrr_10": 0.9784,
-      "mean_recall_10": 0.9407,
-      "delta_vs_canonical": 0.0034
+      "mean_ndcg_10": 0.8833,
+      "mean_mrr_10": 0.8564,
+      "mean_recall_10": 0.8871,
+      "delta_vs_canonical": -0.0093
     },
     "bm25_only": {
       "weights": {
@@ -262,10 +262,10 @@
         "bm25": 1.0,
         "colbert": 0.0
       },
-      "mean_ndcg_10": 0.9273,
-      "mean_mrr_10": 0.9811,
-      "mean_recall_10": 0.91,
-      "delta_vs_canonical": -0.0294
+      "mean_ndcg_10": 0.8576,
+      "mean_mrr_10": 0.8308,
+      "mean_recall_10": 0.8627,
+      "delta_vs_canonical": -0.035
     },
     "colbert_only": {
       "weights": {
@@ -274,10 +274,10 @@
         "bm25": 0.0,
         "colbert": 1.0
       },
-      "mean_ndcg_10": 0.8612,
-      "mean_mrr_10": 0.8885,
-      "mean_recall_10": 0.8289,
-      "delta_vs_canonical": -0.0955
+      "mean_ndcg_10": 0.6918,
+      "mean_mrr_10": 0.6293,
+      "mean_recall_10": 0.7006,
+      "delta_vs_canonical": -0.2008
     },
     "no_bm25": {
       "weights": {
@@ -286,10 +286,10 @@
         "bm25": 0.0,
         "colbert": 0.4
       },
-      "mean_ndcg_10": 0.9192,
-      "mean_mrr_10": 0.9455,
-      "mean_recall_10": 0.8872,
-      "delta_vs_canonical": -0.0375
+      "mean_ndcg_10": 0.8283,
+      "mean_mrr_10": 0.8252,
+      "mean_recall_10": 0.8364,
+      "delta_vs_canonical": -0.0643
     },
     "no_colbert": {
       "weights": {
@@ -298,10 +298,10 @@
         "bm25": 0.4,
         "colbert": 0.0
       },
-      "mean_ndcg_10": 0.9548,
-      "mean_mrr_10": 0.9785,
-      "mean_recall_10": 0.9384,
-      "delta_vs_canonical": -0.0019
+      "mean_ndcg_10": 0.8975,
+      "mean_mrr_10": 0.8703,
+      "mean_recall_10": 0.9391,
+      "delta_vs_canonical": 0.0049
     },
     "equal_weights": {
       "weights": {
@@ -310,62 +310,62 @@
         "bm25": 0.25,
         "colbert": 0.25
       },
-      "mean_ndcg_10": 0.9463,
-      "mean_mrr_10": 0.966,
-      "mean_recall_10": 0.9286,
-      "delta_vs_canonical": -0.0104
+      "mean_ndcg_10": 0.8773,
+      "mean_mrr_10": 0.8508,
+      "mean_recall_10": 0.9205,
+      "delta_vs_canonical": -0.0153
     }
   },
   "top_5_simplex_configs": [
     {
       "weights": {
-        "dense": 0.05,
-        "sparse": 0.8,
-        "bm25": 0.05,
-        "colbert": 0.1
+        "dense": 0.3,
+        "sparse": 0.4,
+        "bm25": 0.3,
+        "colbert": 0.0
       },
-      "mean_ndcg_10": 0.9625,
-      "mean_mrr_10": 0.9785
+      "mean_ndcg_10": 0.9062,
+      "mean_mrr_10": 0.8781
     },
     {
       "weights": {
-        "dense": 0.0,
-        "sparse": 0.8,
-        "bm25": 0.1,
-        "colbert": 0.1
+        "dense": 0.3,
+        "sparse": 0.35,
+        "bm25": 0.35,
+        "colbert": 0.0
       },
-      "mean_ndcg_10": 0.9624,
-      "mean_mrr_10": 0.9784
+      "mean_ndcg_10": 0.9055,
+      "mean_mrr_10": 0.8763
     },
     {
       "weights": {
-        "dense": 0.15,
-        "sparse": 0.7,
-        "bm25": 0.1,
-        "colbert": 0.05
+        "dense": 0.25,
+        "sparse": 0.3,
+        "bm25": 0.45,
+        "colbert": 0.0
       },
-      "mean_ndcg_10": 0.9623,
-      "mean_mrr_10": 0.9785
+      "mean_ndcg_10": 0.9054,
+      "mean_mrr_10": 0.878
     },
     {
       "weights": {
-        "dense": 0.05,
-        "sparse": 0.8,
-        "bm25": 0.1,
-        "colbert": 0.05
+        "dense": 0.2,
+        "sparse": 0.4,
+        "bm25": 0.4,
+        "colbert": 0.0
       },
-      "mean_ndcg_10": 0.9623,
-      "mean_mrr_10": 0.9784
+      "mean_ndcg_10": 0.9052,
+      "mean_mrr_10": 0.8796
     },
     {
       "weights": {
-        "dense": 0.1,
-        "sparse": 0.8,
-        "bm25": 0.05,
-        "colbert": 0.05
+        "dense": 0.25,
+        "sparse": 0.35,
+        "bm25": 0.4,
+        "colbert": 0.0
       },
-      "mean_ndcg_10": 0.9621,
-      "mean_mrr_10": 0.9785
+      "mean_ndcg_10": 0.9041,
+      "mean_mrr_10": 0.8771
     }
   ],
   "final_holdout_evaluation": {
@@ -375,8 +375,8 @@
       "mean_recall_10": 1.0
     },
     "optimal_simplex": {
-      "mean_ndcg_10": 0.9628,
-      "mean_mrr_10": 0.9499,
+      "mean_ndcg_10": 0.9736,
+      "mean_mrr_10": 0.9644,
       "mean_recall_10": 1.0
     },
     "dynamic_intent": {
@@ -410,12 +410,12 @@
     }
   },
   "abstention_calibration": {
-    "tau_abstain": 0.00394,
+    "tau_abstain": 0.003294,
     "eval_answerable_count": 261,
     "eval_unanswerable_count": 29,
     "false_abstains": 0,
     "true_negative_abstains": 29,
     "negative_probe_abstention_rate": 1.0
   },
-  "elapsed_seconds": 2.673
+  "elapsed_seconds": 3.296
 }

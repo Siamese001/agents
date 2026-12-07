@@ -6,15 +6,15 @@
   "target_human_passage_labels": 200,
   "total_human_queries": 1,
   "total_human_passage_labels": 38,
-  "on_page_human_passage_labels": 19,
-  "retained_off_page_passage_labels": 19,
+  "on_page_human_passage_labels": 17,
+  "retained_off_page_passage_labels": 21,
   "remaining_queries_to_collect": 49,
   "remaining_passage_labels_to_collect": 162,
-  "remaining_on_page_passage_labels_to_collect": 181,
+  "remaining_on_page_passage_labels_to_collect": 183,
   "migration_stats": {
     "migrated_passages": 38,
-    "reused_on_page": 19,
-    "retained_off_page": 19,
+    "reused_on_page": 17,
+    "retained_off_page": 21,
     "needs_tag_passages": 0,
     "completed_queries": 1,
     "available_prior_fingerprints": 38,
@@ -295,7 +295,7 @@
       "surface": "resume_graph_engine",
       "answerable": true,
       "split_role": "grader_calibration_70pct",
-      "query_text": "How were analytics and ML decision workflows turned into executive banking processes specifically at IBM rather than Slalom or Unify?",
+      "query_text": "Turn analytics and machine learning into decision workflows for banking executives",
       "target_record_id": "engagement_episode:345aef7d33756e6a",
       "ground_truth_summary": "[Claim] Translated analytics and ML-enabled decision support into executive decision workflows for regulated banking and insurance clients | [Outcomes] CCAR and derivative stress-test cycles compressed from weeks to hours across containerized HPC risk workflows; 100% audit-traceable CCAR and Basel III risk-scenario lineage unified across 3 banking business units | [Evidence] [IBM] Re-architected monolithic risk analytics with containerized microservices and HPC, trimming calculation or stress-testing cycles by 40% and enabling real-time stress testing.; [IBM] Unified data latency governance processes across three business units, enabling standardized risk metrics and more consistent CCAR compliance.",
       "record_grades": {
@@ -321,7 +321,7 @@
       "surface": "resume_graph_engine",
       "answerable": true,
       "split_role": "human_holdout_30pct",
-      "query_text": "What quantitative capital and market-risk hedging work did the candidate lead for insurers at Ernst & Young?",
+      "query_text": "Leadership of insurer capital and market-risk hedging programs",
       "target_record_id": "engagement_episode:176d51dc77e00fda",
       "ground_truth_summary": "[Claim] Led quantitative derivatives, variable-annuity hedging, and insurance-capital work using exotic pricing, liability Greeks, higher-order stress testing, and hedge design. | [Outcomes] derivative pricing model families reviewed across exotics, structured derivatives, and liability guarantees; Greek, higher-order Greek, and cross-Greek stress scenarios run for hedge design; variable-annuity and liability hedge design programs led using liability Greeks and capital stress testing | [Evidence] [Ernst & Young] Contributed to the sale and rollout of specialized actuarial/insurance software, expanding adoption of advanced risk solutions for leading insurers.; [Ernst & Young] Led insurance regulatory IT modernization aligned to Solvency II capital-adequacy and AG43 actuarial-reporting requirements across property & casualty and life insurers.",
       "record_grades": {
@@ -359,27 +359,27 @@
       "surface": "resume_graph_engine",
       "answerable": true,
       "split_role": "human_holdout_30pct",
-      "query_text": "Which Slalom multi-agent reasoning architecture coordinated specialized personas and cross-provider judge panels for executive strategy?",
+      "query_text": "Multi-agent reasoning systems combining specialist agent roles with cross-vendor model review",
       "target_record_id": "engagement_episode:1ac5fd2908284d26",
       "ground_truth_summary": "[Claim] Engineered a multi-stage strategic decision intelligence engine orchestrating 18 specialized reasoning roles across 6 analytical modalities with independent cross-provider LLM judge panels and confidence-calibrated Bayesian human-in-the-loop (HITL) escalation, cutting executive review bottlenecks while achieving 99% policy-gate auditability and 100% abstention precision | [Outcomes] multi-role strategic decision intelligence engine producing audit-backed executive recommendations across complex enterprise portfolios; 99% policy-gate auditability and full abstention precision via confidence-calibrated Bayesian human-in-the-loop (HITL) escalation; independent cross-provider LLM judge panels with closed-loop rubric calibration eliminating ungrounded claims before executive release | [Evidence] [Slalom] Built a 7-wave, 18-role strategic decision intelligence engine across 6 cognitive modalities with independent cross-provider LLM judge panels and confidence-calibrated Bayesian human-in-the-loop (HITL) escalation (20% ambiguity margin, 65% floor), cutting executive review bottlenecks while maintaining 99% policy-gate auditability and 100% abstention precision.",
       "record_grades": {
-        "metric_outcome_story:29db57595e8a2692": 2,
         "metric_outcome_story:f046e8a14df157d0": 1,
+        "metric_outcome_story:29db57595e8a2692": 2,
         "metric_outcome_story:a1e26f9ed531dedf": 1
       },
       "passage_texts": {
-        "metric_outcome_story:29db57595e8a2692": "[Claim] Graph evidence supports modular multi-layer agentic platform architecture and enterprise intelligence portal enforcing strict service boundary contracts with zero architecture drift. | [Outcomes] modular multi-layer agentic platform architecture and enterprise intelligence portal enforcing strict service boundary contracts with zero architecture drift | [Evidence] [Slalom] Engineered a 7-layer modular agentic software delivery platform governed by 38 fail-closed release-readiness gates, 26 autonomous governance sidecar agents, warm in-process Model Context Protocol (MCP) tool servers, closed-loop system learning across 8 production telemetry surfaces, and a 50-user executive intelligence portal compressing delivery turnaround with zero governance drift.",
         "metric_outcome_story:f046e8a14df157d0": "[Claim] Graph evidence supports sub-second live executive advisory copilot and enterprise intelligence portal eliminating post-meeting decision evaporation across active consulting accounts. | [Outcomes] sub-second live executive advisory copilot and enterprise intelligence portal eliminating post-meeting decision evaporation across active consulting accounts | [Evidence] [Slalom] Architected and deployed a 100% local privacy-isolated acoustic airgap (<200ms zero-drop audio capture and local Metal speech recognition with knowledge-graph lexical priming and speaker attribution) paired with a sub-250ms live executive advisory copilot eliminating post-meeting decision evaporation across a 50-user enterprise account team.; [Slalom] Engineered a production 3-stage multimodal synthesis pipeline (forensic speaker-attributed transcript, executive brief, canonical signal projection) with pre-egress PII/credential sanitization and a 3-tier deterministic self-healing mesh achieving 0% silent signal loss across executive decision briefings.",
+        "metric_outcome_story:29db57595e8a2692": "[Claim] Graph evidence supports modular multi-layer agentic platform architecture and enterprise intelligence portal enforcing strict service boundary contracts with zero architecture drift. | [Outcomes] modular multi-layer agentic platform architecture and enterprise intelligence portal enforcing strict service boundary contracts with zero architecture drift | [Evidence] [Slalom] Engineered a 7-layer modular agentic software delivery platform governed by 38 fail-closed release-readiness gates, 26 autonomous governance sidecar agents, warm in-process Model Context Protocol (MCP) tool servers, closed-loop system learning across 8 production telemetry surfaces, and a 50-user executive intelligence portal compressing delivery turnaround with zero governance drift.",
         "metric_outcome_story:a1e26f9ed531dedf": "[Claim] Graph evidence supports client delivery cycle time compressed through repeatable agentic patterns and feature-velocity benchmarks with zero red escalations. | [Outcomes] client delivery cycle time compressed through repeatable agentic patterns and feature-velocity benchmarks with zero red escalations | [Evidence] [Slalom] Architected and delivered enterprise multi-agent runtime and typed Agent-to-Agent (A2A) orchestration protocols (LangGraph, AWS Bedrock/AgentCore) across utility AI charters, advancing a $3.5M multi-agent modernization program, SCADA/Maximo grid-restoration intelligence, and customer outage self-service targeting 20% call-center deflection.; [Slalom] Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility enterprise, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core outcome-led workstreams with zero red escalations."
       },
       "failure_tags": {
-        "metric_outcome_story:29db57595e8a2692": "Missing Proof+Missing Scope",
         "metric_outcome_story:f046e8a14df157d0": "Generic Stub",
+        "metric_outcome_story:29db57595e8a2692": "Missing Proof+Missing Scope",
         "metric_outcome_story:a1e26f9ed531dedf": "Generic Stub"
       },
       "canonical_failure_tags": {
-        "metric_outcome_story:29db57595e8a2692": "MISSING_PROOF+MISSING_SCOPE",
         "metric_outcome_story:f046e8a14df157d0": "STRUCTURAL_STUB",
+        "metric_outcome_story:29db57595e8a2692": "MISSING_PROOF+MISSING_SCOPE",
         "metric_outcome_story:a1e26f9ed531dedf": "STRUCTURAL_STUB"
       }
     },
@@ -391,7 +391,7 @@
       "surface": "resume_graph_engine",
       "answerable": true,
       "split_role": "grader_calibration_70pct",
-      "query_text": "How did Unify build a software dependency-graph accelerator with pre-merge semantic boundary checks?",
+      "query_text": "Code dependency mapping with automated pre-merge checks for safe refactoring",
       "target_record_id": "engagement_episode:83fb8872b56b61c1",
       "ground_truth_summary": "[Claim] Built a dependency-graph intelligence accelerator mapping 120+ service dependencies and pre-merge semantic boundary checks | [Outcomes] dependency-graph blast-radius visibility for modernization planning; semantic-edge governance controls for refactor safety | [Evidence] [Unify Consulting] Built and applied software dependency graph intelligence to accelerate legacy-system analysis, expose dependency chains, improve architecture visibility, and reduce refactor risk.",
       "record_grades": {
