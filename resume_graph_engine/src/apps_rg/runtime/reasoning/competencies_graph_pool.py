@@ -39,6 +39,28 @@ REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY: Final[dict[str, str]] = {
     "partner_architecture": "ccb_partner_applied_ai_architecture",
     "engineering_leadership": "ccb_engineering_leadership",
 }
+
+
+def required_competency_bundle_by_family(plan: Any = None) -> dict[str, str]:
+    """Role-adaptive required family -> bundle map (partner family only for partner mandates).
+
+    ``plan`` is the section's selected graph evidence plan (or any dict carrying
+    ``target_role_profile`` / ``selected_competency_families``). The rule lives in
+    ``competency_capability_registry.competencies_partner_family_required``.
+    """
+    from apps_rg.runtime.sections.competency_capability_registry import (
+        competencies_partner_family_required,
+    )
+
+    if competencies_partner_family_required(plan):
+        return dict(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY)
+    return {
+        family: bundle_id
+        for family, bundle_id in REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.items()
+        if family != "partner_architecture"
+    }
+
+
 # W6: closeout-mode regen cap when APPS_RG_E2E_CLOSEOUT_MODE=1 and no explicit regen-round env.
 DEFAULT_COMPETENCIES_CLOSEOUT_MAX_REGEN_ROUNDS: Final[int] = 1
 
@@ -463,8 +485,9 @@ def build_competencies_targeting_context(
         "ccb_runtime_governance",
         "ccb_partner_applied_ai_architecture",
     }
+    required_bundle_by_family = required_competency_bundle_by_family(selected_plan or {"target_role_profile": target_profile})
     governed_required_candidates: list[dict[str, Any]] = []
-    for family, bundle_id in REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.items():
+    for family, bundle_id in required_bundle_by_family.items():
         record = records_by_id.get(bundle_id)
         if not isinstance(record, dict):
             continue
@@ -613,6 +636,7 @@ def build_competencies_targeting_context(
         "forbidden_partner_fact_ids": sorted(forbidden_partner_fids),
         "allocation_assignments": comp_alloc_assignments,
         "governed_required_bundle_candidates": governed_required_candidates,
+        "required_competency_bundle_by_family": required_bundle_by_family,
     }
 
 
@@ -2843,6 +2867,7 @@ def evaluate_competencies_selection_quality(
     selections: list[dict[str, Any]],
     merged_parsed: dict[str, Any],
     min_score: float | None = None,
+    required_bundle_by_family: dict[str, str] | None = None,
 ) -> CompetenciesSelectionGate:
     threshold = min_score if min_score is not None else min_competencies_selection_score()
     min_final = COMPETENCIES_MIN_CATEGORY_COUNT
@@ -2899,14 +2924,19 @@ def evaluate_competencies_selection_quality(
     # The old union of text matches and bundle identities let six rows claim
     # all eight families, only to lose two families after enrichment. Require
     # the exact governed bundle for every family at the selector boundary.
+    required_map = (
+        dict(required_bundle_by_family)
+        if required_bundle_by_family
+        else dict(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY)
+    )
     covered_families = {
         family
-        for family, required_bundle_id in REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.items()
+        for family, required_bundle_id in required_map.items()
         if required_bundle_id in bundle_ids
     }
     missing_capability_families = tuple(
         family
-        for family in REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY
+        for family in required_map
         if family not in covered_families
     )
 
@@ -2978,6 +3008,7 @@ __all__ = [
     "COMPETENCIES_MIN_CATEGORY_COUNT",
     "COMPETENCIES_REGEN_EXTRA_PATHS",
     "REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY",
+    "required_competency_bundle_by_family",
     "COMPETENCIES_SC_PATH_COUNT",
     "DEFAULT_COMPETENCIES_HIGH_SIGNAL_SELECTION_SCORE",
     "DEFAULT_COMPETENCIES_INITIAL_SC_PATH_COUNT",

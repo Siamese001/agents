@@ -1528,6 +1528,16 @@ def run_competencies_lane_execution(
                 obs = g.get("observed_value")
                 reason = str(g.get("failure_reason") or "")
                 details.append(f"{gid}: observed={obs!r} ({reason})")
+                if gid == "x2_competency_term_grounded_in_cited_evidence" and isinstance(obs, list):
+                    details.append(
+                        "REWORD_FROM_OWN_CITED_EVIDENCE (use only capabilities its cited skills/facts state; "
+                        "drop unsupported_tokens, do not widen scope): "
+                        + " | ".join(
+                            f"{row.get('term')!r} unsupported={row.get('unsupported_tokens')}"
+                            for row in obs[:8]
+                            if isinstance(row, dict)
+                        )
+                    )
             freq: dict[str, int] = {}
             alloc_protected: list[str] = []
             for cat in cur_comps_list:

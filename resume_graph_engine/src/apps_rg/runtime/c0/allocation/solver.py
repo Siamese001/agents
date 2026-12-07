@@ -32,6 +32,10 @@ from apps_rg.runtime.c0.c03_resume_graph_contracts import (
 )
 from apps_rg.runtime.c0.c0_fact_anchor import select_disjoint_narrative_candidates
 
+# A competencies section is a capability index: at most this many terms may come from one
+# role-episode root, so one strongly aligned episode cannot crowd out mandate coverage.
+COMPETENCIES_MAX_TERMS_PER_ROOT = 2
+
 
 def allocate_candidate_sets(
     *,
@@ -122,6 +126,7 @@ def allocate_candidate_sets(
     used_section_roots: dict[str, set[str]] = defaultdict(set)
     fact_counts: Counter[str] = Counter()
     family_counts: Counter[str] = Counter()
+    competencies_root_counts: Counter[str] = Counter()
     search_states = 0
     budget_exhausted = False
     from apps_rg.runtime.c0.c0_perf_sync_helpers import compute_distinct_root_sections, slot_priority_tier
@@ -188,11 +193,37 @@ def allocate_candidate_sets(
             return False
         if slot.section_id in distinct_root_sections and root_id and root_id in used_section_roots[slot.section_id]:
             return False
+        if (
+            slot.section_id == "competencies"
+            and root_id
+            and competencies_root_counts[root_id] >= COMPETENCIES_MAX_TERMS_PER_ROOT
+        ):
+            return False
         if slot.section_id == "executive_summary" and root_id in _AWS_MIGRATION_EXEC_SUMMARY_ROOTS and (used_section_roots["executive_summary"] & _AWS_MIGRATION_EXEC_SUMMARY_ROOTS):
             return False
         if (visible and fact_counts[fact_key] >= max_fact_reuse) or (visible and family_counts[family] >= max_family_uses):
             return False
         return True
+
+    competencies_slots = [slot for slot in slots if slot.section_id == "competencies"]
+
+    def pending_competencies_themes() -> frozenset[str]:
+        """JD themes a still-open competencies slot can cover that no chosen term covers yet."""
+        covered = {
+            str(theme)
+            for slot_id, row in chosen.items()
+            if str(row.get("section_id") or "") == "competencies"
+            for theme in row.get("mandate_theme_ids") or ()
+        }
+        coverable: set[str] = set()
+        for slot in competencies_slots:
+            if slot.slot_id in chosen:
+                continue
+            for row in eligible_by_slot[slot.slot_id]:
+                themes = set(row.get("mandate_theme_ids") or ()) - covered - coverable
+                if themes and _is_row_feasible(row, slot):
+                    coverable |= themes
+        return frozenset(coverable)
 
     def has_feasible_row(slot: _Slot) -> bool:
         return any(_is_row_feasible(row, slot) for row in eligible_by_slot[slot.slot_id])
@@ -243,8 +274,10 @@ def allocate_candidate_sets(
                 for other_rid, other_fps in lane_root_sole_fps.items()
             )
 
+        pending = pending_competencies_themes() if slot.section_id == "competencies" else frozenset()
         rows.sort(
             key=lambda row: (
+                0 if (not pending or pending & set(row.get("mandate_theme_ids") or ())) else 1,
                 1 if (slot.section_id == "headline" and str(row.get("skill_id") or "") in {"skill_risk_three_lines_of_defense", "skill_p2_tech_adoption_derisking"}) else 0,
                 1
                 if (
@@ -283,7 +316,9 @@ def allocate_candidate_sets(
                         and bool(lane_sole_fps)
                     )
                 ) else 1,
-                0 if is_bullet_section else fact_counts[_fact_reuse_key(row)],
+                # Competencies rank on the objective (mandate alignment); per-root caps carry
+                # their diversity instead of fact spreading, which preferred unused off-mandate facts.
+                0 if (is_bullet_section or slot.section_id == "competencies") else fact_counts[_fact_reuse_key(row)],
                 *_candidate_sort_key(row),
                 fact_counts[_fact_reuse_key(row)] if is_bullet_section else 0,
             )
@@ -300,7 +335,18 @@ def allocate_candidate_sets(
             return False
         unresolved = [slot for slot in slots if slot.slot_id not in chosen]
         ranked = [(count_feasible_rows(slot), slot) for slot in unresolved]
-        ranked.sort(key=lambda pair: (0 if pair[0] <= 1 else 1, slot_priority_tier(pair[1]), pair[0], pair[1].slot_id))
+        # Mandate-theme coverage is fixed at allocation: while a JD theme is coverable but not yet
+        # covered in competencies, a competencies slot is resolved before the exec summary and
+        # headline, which could otherwise consume the only skill that evidences the theme.
+        theme_first = any(s.section_id == "competencies" for s in unresolved) and bool(pending_competencies_themes())
+        ranked.sort(
+            key=lambda pair: (
+                0 if pair[0] <= 1 else 1,
+                -1 if (theme_first and pair[1].section_id == "competencies") else slot_priority_tier(pair[1]),
+                pair[0],
+                pair[1].slot_id,
+            )
+        )
         row_count, slot = ranked[0]
         if row_count == 0:
             return False
@@ -317,6 +363,8 @@ def allocate_candidate_sets(
             chosen[slot.slot_id] = row
             if slot.section_id in distinct_root_sections and root_id:
                 used_section_roots[slot.section_id].add(root_id)
+            if slot.section_id == "competencies" and root_id:
+                competencies_root_counts[root_id] += 1
             if visible:
                 used_skills.add(skill_id)
                 if metric_id:
@@ -336,6 +384,8 @@ def allocate_candidate_sets(
                 return True
             if slot.section_id in distinct_root_sections and root_id:
                 used_section_roots[slot.section_id].discard(root_id)
+            if slot.section_id == "competencies" and root_id:
+                competencies_root_counts[root_id] -= 1
             if visible:
                 used_skills.remove(skill_id)
                 if metric_id:

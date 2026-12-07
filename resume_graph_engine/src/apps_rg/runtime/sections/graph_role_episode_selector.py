@@ -685,6 +685,27 @@ def _root_authority(bundle: dict[str, Any], *, section_id: str) -> dict[str, Any
     )
 
 
+def _skill_surface_text(row: dict[str, Any] | None) -> str:
+    """The skill's own graph-authored wording (capability, allowed phrases, source snippets).
+
+    Downstream theme matching must read what the skill itself evidences, never the
+    parent role-episode claim text, so a skill is not credited with a sibling's theme.
+    """
+    if not isinstance(row, dict):
+        return ""
+    parts: list[str] = [str(row.get("capability") or "")]
+    for key in ("allowed_phrases", "source_snippets"):
+        parts.extend(str(v) for v in row.get(key) or [] if str(v).strip())
+    seen: set[str] = set()
+    out: list[str] = []
+    for part in parts:
+        text = " ".join(part.split()).strip()
+        if text and text.lower() not in seen:
+            seen.add(text.lower())
+            out.append(text)
+    return " | ".join(out)
+
+
 def _skill_authority(
     *,
     skill_id: str,
@@ -1424,6 +1445,7 @@ def build_selected_graph_evidence_plan_for_section(
                     "skill_label": str(
                         row["row"].get("label") or row["row"].get("name") or ""
                     ),
+                    "skill_text": _skill_surface_text(row["row"]),
                     "source_refs": list(row["authority"].get("source_refs") or []),
                 },
             )

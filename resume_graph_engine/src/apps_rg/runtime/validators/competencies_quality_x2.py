@@ -16,6 +16,10 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from apps_rg.runtime.sections.competency_capability_registry import (
+    PARTNER_TARGET_PROFILES,
+    competencies_partner_family_required,
+)
 from apps_rg.runtime.validators.bullet_ngram_overlap_x2 import (
     compute_max_ngram_overlap_multi_reference,
 )
@@ -635,11 +639,6 @@ def _selected_graph_plan(proof_pool_metadata: dict[str, Any] | None) -> dict[str
 
 PARTNER_ARCHITECTURE_BUNDLE_ID = "ccb_partner_applied_ai_architecture"
 PARTNER_ARCHITECTURE_FAMILY = "partner_applied_ai_architecture"
-PARTNER_TARGET_PROFILES = frozenset({
-    "ai_partnerships_gtm",
-    "PARTNER_APPLIED_AI_ARCHITECTURE",
-    "ANTHROPIC_PARTNERSHIPS_APPLIED_AI",
-})
 FORBIDDEN_PARTNER_EMPLOYER_LANES = frozenset({"insurtech", "ey"})
 PARTNER_TEXT_RE = re.compile(
     r"\b(partner|partnership|alliance|co-?sell|cosell|ecosystem|hyperscaler)\b",
@@ -728,23 +727,16 @@ def _selected_fact_employer_map(proof_pool_metadata: dict[str, Any] | None) -> d
 
 
 def _partner_profile_active(proof_pool_metadata: dict[str, Any] | None) -> bool:
-    plan = _selected_graph_plan(proof_pool_metadata)
-    profile = str(plan.get("target_role_profile") or "").strip()
-    if profile in PARTNER_TARGET_PROFILES:
-        return True
-    for key in (
-        proof_pool_metadata.get("role_family_key") if isinstance(proof_pool_metadata, dict) else "",
-        plan.get("role_family_key"),
-        plan.get("projection_role_family_key"),
-    ):
-        if str(key or "").strip() in PARTNER_TARGET_PROFILES:
-            return True
-    selected_families = {
-        str(x).strip()
-        for x in (plan.get("selected_competency_families") or [])
-        if str(x).strip()
-    }
-    return PARTNER_ARCHITECTURE_FAMILY in selected_families
+    plan = dict(_selected_graph_plan(proof_pool_metadata))
+    if isinstance(proof_pool_metadata, dict) and not plan.get("role_family_key"):
+        plan["role_family_key"] = proof_pool_metadata.get("role_family_key")
+    return competencies_partner_family_required(plan)
+
+
+def required_capability_family_floor(proof_pool_metadata: dict[str, Any] | None) -> int:
+    """X2 family-coverage floor: all 8 for partner mandates, 7 when partner delivery is optional."""
+    floor = len(REQUIRED_CAPABILITY_FAMILIES)
+    return floor if _partner_profile_active(proof_pool_metadata) else floor - 1
 
 
 def check_partner_architecture_bundle_present(

@@ -21,6 +21,7 @@ from apps_rg.runtime.sections.competencies_term_phrase import term_phrase
 logger = logging.getLogger(__name__)
 from apps_rg.runtime.sections.competency_capability_registry import (
     REQUIRED_CAPABILITY_FAMILIES,
+    required_capability_families_for_plan,
     get_bundle_by_id,
     get_bundles_for_section,
     validate_competency_bundle,
@@ -620,6 +621,7 @@ def _filter_packet_by_selected_graph_plan(
             "competencies: selected_graph_evidence_plan must include competency families or skill ids"
         )
 
+    required_families = required_capability_families_for_plan(selected_graph_plan)
     filtered: list[dict[str, Any]] = []
     for rec in packet.get("competency_bundles") or []:
         if not isinstance(rec, dict):
@@ -634,7 +636,7 @@ def _filter_packet_by_selected_graph_plan(
         # (it's in the prompt header) with no bundle to bind, yielding an orphan category
         # (bundle_id=None, graph_skill_node_ids=[]). Required-family bundles are graph-backed
         # ACTIVE bundles, so retaining them admits no non-graph content.
-        if family in REQUIRED_CAPABILITY_FAMILIES:
+        if family in required_families:
             include = True
         elif selected_families:
             include = family in selected_families
@@ -754,6 +756,9 @@ def append_competencies_path_diversity_to_messages(
     return out
 
 
+_COUNT_WORDS: dict[int, str] = {6: "six", 7: "seven", 8: "eight"}
+
+
 def format_competency_capability_evidence_pack(
     runtime_payload: dict[str, Any],
     *,
@@ -765,9 +770,11 @@ def format_competency_capability_evidence_pack(
         section_id=section_id,
         packet_key="competency_capability_section_packet",
     )
-    packet = _filter_packet_by_selected_graph_plan(packet, _selected_graph_plan(runtime_payload))
+    selected_plan = _selected_graph_plan(runtime_payload)
+    packet = _filter_packet_by_selected_graph_plan(packet, selected_plan)
     runtime_payload["competency_capability_section_packet"] = packet
     runtime_payload["competency_bundle_ids"] = packet["competency_bundle_ids"]
+    required_families = required_capability_families_for_plan(selected_plan)
 
     header_lines = [
         f"{COMPETENCY_CAPABILITY_EVIDENCE_PACK_MARKER} "
@@ -779,8 +786,8 @@ def format_competency_capability_evidence_pack(
         "- Generic taxonomy labels may be display wrappers only — never proof on their own.",
         "- A term attached only to default_fid is NOT proof.",
         "- Candidate capability families to prioritize: "
-        + ", ".join(REQUIRED_CAPABILITY_FAMILIES[:8])
-        + ". The final X2 coverage floor is all eight differentiated families across "
+        + ", ".join(required_families)
+        + f". The final X2 coverage floor is all {_COUNT_WORDS.get(len(required_families), str(len(required_families)))} differentiated families across "
         "the selector-authorized 6-8 categories. A category may carry more than one "
         "graph-backed family, but every family must remain visibly represented.",
     ]

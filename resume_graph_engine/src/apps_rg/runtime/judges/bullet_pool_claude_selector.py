@@ -610,6 +610,14 @@ def _is_competencies_graph_pool(section_id: str, slot_kind: SlotKind) -> bool:
     return str(section_id or "").strip().lower() == "competencies" and slot_kind == "competencies"
 
 
+def _required_competency_bundle_ids(targeting_context: dict[str, Any] | None) -> tuple[str, ...]:
+    """Role-adaptive governed bundles from the targeting context (full floor when absent)."""
+    role_map = (targeting_context or {}).get("required_competency_bundle_by_family")
+    if isinstance(role_map, dict) and role_map:
+        return tuple(str(v) for v in role_map.values())
+    return tuple(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.values())
+
+
 def _competencies_graph_selection_prompt(
     *,
     pool_text: str,
@@ -626,6 +634,8 @@ def _competencies_graph_selection_prompt(
     jd = (targeting_context or {}).get("jd_text") or ""
     briefing = (targeting_context or {}).get("briefing") or ""
     skills_ref = (targeting_context or {}).get("skills_graph_ref") or ""
+    required_bundle_ids = _required_competency_bundle_ids(targeting_context)
+    n_max = min(n_max, len(required_bundle_ids))
     return (
         "You are the sole selector for competencies (graph_8x8_v1).\n"
         f"{n_paths} PROVIDER_MODEL self-consistency paths produced candidate category sets (up to {n_candidate} labels). "
@@ -640,8 +650,8 @@ def _competencies_graph_selection_prompt(
         "- Select at most one row per competency_bundle_id and at most one row per "
         "taxonomy_category_id. The final set must contain distinct graph bundles and distinct "
         "taxonomy wrappers; repeated variants from one bundle are alternatives, not separate categories.\n"
-        "- Select exactly one row for each of these eight governed competency_bundle_id values: "
-        f"{', '.join(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.values())}. Text associated with one bundle "
+        f"- Select exactly one row for each of these {len(required_bundle_ids)} governed competency_bundle_id values: "
+        f"{', '.join(required_bundle_ids)}. Text associated with one bundle "
         "cannot substitute for a missing bundle family. If a required bundle has no valid candidate, do not "
         "claim complete coverage; the runtime will regenerate the pool.\n"
         f"- Minimum score floor: only select variants with score >= {min_score_threshold:.2f} AND passes=true.\n"
@@ -1988,7 +1998,7 @@ def _complete_governed_required_bundle_selections(
     threshold. Optional or duplicate bundle rows are removed because the final
     contract is exactly one category per required governed bundle.
     """
-    required_bundle_ids = tuple(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.values())
+    required_bundle_ids = _required_competency_bundle_ids(targeting_context)
     required_set = set(required_bundle_ids)
     path_by_index = {path.path_index: path for path in paths}
 

@@ -378,6 +378,8 @@ def _candidate_sets_from_section_plans(
     from apps_rg.runtime.c0.c0_perf_sync_helpers import (
         compute_candidate_alignment_and_independence,
         compute_career_band_filter,
+        competencies_mandate_theme_ids,
+        competencies_skill_text,
         diversify_slot_candidates,
     )
 
@@ -612,6 +614,13 @@ def _candidate_sets_from_section_plans(
                             "root_claim_scope": str(root.get("claim_scope") or ""),
                             "root_claim_outcome": str(root.get("claim_outcome") or ""),
                         }
+                        if slot.section_id == "competencies":
+                            candidate["mandate_theme_ids"] = list(
+                                competencies_mandate_theme_ids(
+                                    section_plans.get(slot.section_id) or {},
+                                    competencies_skill_text(skill),
+                                )
+                            )
                         candidate["candidate_id"] = "alloc-cand:" + stable_digest(candidate)[:24]
                         rows.append(candidate)
         rows.sort(key=_candidate_sort_key)

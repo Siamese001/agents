@@ -43,6 +43,43 @@ REQUIRED_CAPABILITY_FAMILIES: tuple[str, ...] = (
     "engineering_leadership",
 )
 
+PARTNER_APPLIED_AI_FAMILY = "partner_applied_ai_architecture"
+PARTNER_APPLIED_AI_BUNDLE_ID = "ccb_partner_applied_ai_architecture"
+# Target profiles whose mandate is partner/applied-AI architecture (alliance, co-sell, SI enablement).
+PARTNER_TARGET_PROFILES: frozenset[str] = frozenset({
+    "ai_partnerships_gtm",
+    "PARTNER_APPLIED_AI_ARCHITECTURE",
+    "ANTHROPIC_PARTNERSHIPS_APPLIED_AI",
+})
+
+
+def competencies_partner_family_required(plan: Any) -> bool:
+    """True when the role mandate calls for the partner/applied-AI architecture family.
+
+    Single rule for every competencies stage (pool baseline, selector, PA prompt, packet
+    filter, repair, X2): the target profile is a partner profile, or JD-fit graph selection
+    put the partner family in ``selected_competency_families``. An in-house executive role
+    otherwise does not spend a category on partner/commercial delivery.
+    """
+    if not isinstance(plan, dict):
+        return True
+    for key in ("target_role_profile", "role_family_key", "projection_role_family_key"):
+        if str(plan.get(key) or "").strip() in PARTNER_TARGET_PROFILES:
+            return True
+    families = {str(x).strip() for x in plan.get("selected_competency_families") or [] if str(x).strip()}
+    if not families and not str(plan.get("target_role_profile") or "").strip():
+        # No role context (legacy fixtures, standalone calls): keep the full governed floor.
+        return True
+    return PARTNER_APPLIED_AI_FAMILY in families
+
+
+def required_capability_families_for_plan(plan: Any) -> tuple[str, ...]:
+    """Role-adaptive required families: the partner family is required only for partner mandates."""
+    if competencies_partner_family_required(plan):
+        return REQUIRED_CAPABILITY_FAMILIES
+    return tuple(f for f in REQUIRED_CAPABILITY_FAMILIES if f != PARTNER_APPLIED_AI_FAMILY)
+
+
 OPTIONAL_CAPABILITY_FAMILIES: tuple[str, ...] = (
     "partnerships_ecosystem_execution",
     "insurance_domain_modernization",

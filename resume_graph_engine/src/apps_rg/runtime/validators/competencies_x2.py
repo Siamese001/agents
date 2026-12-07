@@ -7,6 +7,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    COMPETENCY_GROUNDING_FRAME_WORDS as _GROUNDING_FRAME_WORDS,
+)
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.validators.competencies_proof_markers import scan_mock_fixture_markers
 from apps_rg.runtime.validators.executive_summary_x2 import (
@@ -363,6 +366,154 @@ def term_supports_resume_or_graph(
             if support_class == SUPPORT_CLASS_FACT_ONLY and primary in allowed_fact_ids:
                 return True
     return False
+
+
+_GROUNDING_TOKEN_RE = re.compile(r"[a-z0-9]+")
+_GROUNDING_PREFIX_LEN = 5
+# A term fails when MORE than this share of its content words is absent from its own cited
+# evidence. Calibrated on prior multi-JD runs: allocated claim terms almost never exceed it, while
+# terms paraphrased from authored vocabulary anchors (e.g. stretching a routing skill into
+# "multi-agent orchestration") routinely do.
+MAX_UNSUPPORTED_TERM_TOKEN_SHARE = 0.5
+
+
+def competencies_cited_evidence_text_by_id(proof_pool_metadata: dict[str, Any] | None) -> dict[str, str]:
+    """Verified wording per cited ID from the section's graph decision ledger.
+
+    Skill IDs map to the skill's own graph wording; role-episode roots map to their verified
+    claim text; source facts map to the claim text of every root that binds them.
+    """
+    ledger = (proof_pool_metadata or {}).get("graph_candidate_decision_ledger") or []
+    root_text: dict[str, str] = {}
+    texts: dict[str, list[str]] = {}
+    fact_roots: dict[str, set[str]] = {}
+    for row in ledger:
+        if not isinstance(row, dict) or row.get("authority_pass") is not True:
+            continue
+        cid = str(row.get("candidate_id") or "").strip()
+        ctype = str(row.get("candidate_type") or "")
+        if not cid:
+            continue
+        if ctype == "role_episode_root":
+            root_text[cid] = " ".join(
+                str(row.get(k) or "")
+                for k in ("claim_text", "claim_action", "claim_scope", "claim_outcome", "bundle_theme")
+            )
+        elif ctype == "leaf_skill":
+            texts.setdefault(cid, []).append(
+                " ".join(
+                    [cid, str(row.get("skill_label") or ""), str(row.get("skill_text") or "")]
+                    + [str(ref) for ref in row.get("source_refs") or [] if " " in str(ref)]
+                )
+            )
+        elif ctype == "source_fact":
+            fact_roots.setdefault(cid, set()).add(str(row.get("root_id") or ""))
+    # Every skill's graph-authored wording (capability, allowed phrases, verified archive
+    # snippets) and, through its fact links, the snippets that evidence each source fact.
+    fact_snippets: dict[str, list[str]] = {}
+    for srow in _graph_skill_rows():
+        sid = str(srow.get("skill_id") or "").strip()
+        if not sid:
+            continue
+        surface = _skill_row_surface_text(srow)
+        texts.setdefault(sid, []).append(f"{sid} {surface}")
+        for fid in srow.get("fact_id_links") or []:
+            fact_snippets.setdefault(str(fid).strip(), []).extend(
+                str(v) for v in srow.get("source_snippets") or [] if str(v).strip()
+            )
+    out = {cid: " ".join(parts) for cid, parts in texts.items()}
+    out.update(root_text)
+    for fid in set(fact_roots) | set(fact_snippets):
+        out[fid] = " ".join(
+            [root_text.get(r, "") for r in sorted(fact_roots.get(fid, ()))] + fact_snippets.get(fid, [])
+        )
+    return out
+
+
+def _graph_skill_rows() -> list[dict[str, Any]]:
+    try:
+        from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+
+        rows = load_augmented_skills_graph().get("skill_rows") or []
+    except (OSError, ValueError, KeyError):
+        return []
+    return [row for row in rows if isinstance(row, dict)]
+
+
+def _skill_row_surface_text(row: dict[str, Any]) -> str:
+    from apps_rg.runtime.sections.graph_role_episode_selector import _skill_surface_text
+
+    return _skill_surface_text(row)
+
+
+def _grounding_tokens(text: str) -> list[str]:
+    return [
+        tok
+        for tok in _GROUNDING_TOKEN_RE.findall(str(text or "").lower().replace("_", " "))
+        if len(tok) > 2 and tok not in _STOPWORDS and tok not in _GROUNDING_FRAME_WORDS
+    ]
+
+
+_HYPHEN_COMPOUND_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)+")
+
+
+def unsupported_term_tokens(phrase: str, cited_text: str) -> list[str]:
+    """Content tokens of ``phrase`` with no prefix match in its own cited evidence text.
+
+    A hyphenated compound whose initials appear in the evidence (human-in-the-loop -> hitl)
+    counts as supported, so a spelled-out acronym is not mistaken for an unsupported claim.
+    """
+    evidence_tokens = set(_GROUNDING_TOKEN_RE.findall(cited_text.lower().replace("_", " ")))
+    evidence_prefixes = {tok[:_GROUNDING_PREFIX_LEN] for tok in evidence_tokens}
+    expanded: set[str] = set()
+    for compound in _HYPHEN_COMPOUND_RE.findall(str(phrase or "").lower()):
+        parts = compound.split("-")
+        if "".join(part[0] for part in parts) in evidence_tokens:
+            expanded.update(parts)
+    return [
+        tok
+        for tok in _grounding_tokens(phrase)
+        if tok not in expanded and tok[:_GROUNDING_PREFIX_LEN] not in evidence_prefixes
+    ]
+
+
+def check_competency_terms_grounded_in_cited_evidence(
+    competencies: list[dict[str, Any]],
+    proof_pool_metadata: dict[str, Any] | None,
+) -> tuple[bool, str | None, list[dict[str, Any]]]:
+    """Each visible term must be worded from the evidence it cites, not merely cite allowlisted IDs.
+
+    ``term_supports_resume_or_graph`` proves the IDs are allowed; this proves the phrase is what
+    those IDs say. A term fails when more than ``MAX_UNSUPPORTED_TERM_TOKEN_SHARE`` of its content
+    words appear nowhere in the wording of its own cited skills and facts.
+    """
+    text_by_id = competencies_cited_evidence_text_by_id(proof_pool_metadata)
+    if not text_by_id:
+        return True, None, []
+    failures: list[dict[str, Any]] = []
+    for cat in competencies or []:
+        if not isinstance(cat, dict):
+            continue
+        for raw_t in cat.get("terms") or []:
+            if not isinstance(raw_t, dict):
+                continue
+            phrase = _term_phrase(raw_t)
+            cited = [
+                str(x).split("_metric_")[0].strip()
+                for x in list(raw_t.get("source_skill_ids") or []) + list(raw_t.get("source_fact_ids") or [])
+                if str(x).strip()
+            ]
+            cited_text = " ".join(text_by_id.get(cid, "") for cid in cited)
+            content = _grounding_tokens(phrase)
+            if not phrase or not content or not cited_text.strip():
+                continue
+            missing = unsupported_term_tokens(phrase, cited_text)
+            if len(missing) > MAX_UNSUPPORTED_TERM_TOKEN_SHARE * len(content):
+                failures.append({"term": phrase, "unsupported_tokens": missing, "cited_ids": cited})
+    if failures:
+        first = failures[0]
+        return False, f"term not worded from its cited evidence: {first['term'][:60]!r} unsupported={first['unsupported_tokens']}", failures
+    return True, None, []
 
 
 def _one_token_technical_cap_ok(term: str) -> bool:
@@ -985,6 +1136,18 @@ def run_competencies_x2_gates(
         None if support_ok else support_reason,
     )
 
+    grounded_ok, grounded_reason, grounded_failures = check_competency_terms_grounded_in_cited_evidence(
+        competencies if isinstance(competencies, list) else [],
+        proof_pool_metadata if isinstance(proof_pool_metadata, dict) else None,
+    )
+    add(
+        "x2_competency_term_grounded_in_cited_evidence",
+        grounded_ok,
+        grounded_failures or "ok",
+        f"unsupported_content_token_share<={MAX_UNSUPPORTED_TERM_TOKEN_SHARE}_vs_own_cited_skill_and_fact_text",
+        None if grounded_ok else grounded_reason,
+    )
+
     jd_only = False
     jd_hit = None
     for t in _flatten_terms(competencies):
@@ -1403,6 +1566,7 @@ def run_competencies_x2_gates(
         check_source_fact_concentration_limit,
         check_technical_density_floor,
         competency_bundle_consumption_active,
+        required_capability_family_floor,
         selected_graph_evidence_depth_result,
     )
 
@@ -1422,7 +1586,9 @@ def run_competencies_x2_gates(
             check_partner_terms_source_roots(comps_list, proof_pool_metadata),
             check_competency_rigor_floor(comps_list),
             check_technical_density_floor(comps_list),
-            check_required_capability_families_covered(comps_list, min_families=8),
+            check_required_capability_families_covered(
+                comps_list, min_families=required_capability_family_floor(proof_pool_metadata)
+            ),
             check_source_fact_concentration_limit(comps_list),
             check_per_category_confidence_nonconstant(comps_list),
             check_competencies_rejected_neighbor_audit_present(parsed_output, proof_pool_metadata),
