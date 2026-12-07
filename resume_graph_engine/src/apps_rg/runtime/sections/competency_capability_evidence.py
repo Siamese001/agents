@@ -322,7 +322,7 @@ VISIBLE_GRAPH_SURFACE_TERM_OVERRIDES: dict[str, tuple[str, ...]] = {
         "joint GTM enablement for partner pursuits",
     ),
     "ccb_agentic_platforms": (
-        "governed multi-agent orchestration control planes",
+        "governed agentic workflow execution boundaries",
         "agentic workflow routing across enterprise systems",
         "reusable accelerator assets for agentic platforms",
     ),

@@ -1821,7 +1821,7 @@ _BUNDLE_REPLENISH_TERMS: dict[str, tuple[str, ...]] = {
     "ccb_distributed_systems_engineering": (
         "Real-time streaming risk-scoring pipelines",
         "Hybrid-cloud DevSecOps and release security",
-        "Microservices architecture and cloud cost optimization",
+        "Legacy-system dependency mapping and modernization",
     ),
     "ccb_platform_productization": (
         "Reusable enterprise AI platform services",

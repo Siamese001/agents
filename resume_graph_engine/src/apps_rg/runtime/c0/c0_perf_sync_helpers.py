@@ -483,6 +483,31 @@ _ARCHETYPE_ROOT_BOOSTS: dict[str, tuple[tuple[str, ...], dict[str, float]]] = {
 }
 
 
+# JD mandate theme (canonical requirement id) -> evidence vocabulary in a candidate's own root/skill
+# text. Competencies previously ranked purely by proof and per-root boosts, so verified capabilities
+# a JD explicitly asked for (explainability, data protection, team development) lost slots to niche
+# high-proof skills. The boost only applies when the JD asks for the theme AND the candidate's own
+# verified text evidences it, so it can never surface JD-only coverage.
+COMPETENCIES_MANDATE_THEME_EVIDENCE: dict[str, tuple[str, ...]] = {
+    "model_explainability": ("explainab", "interpretab", "transparen"),
+    "data_protection_security": ("security", "privacy", "data protection", "pre-egress", "sanitiz"),
+    "team_development_leadership": ("talent", "coach", "mentor", "hiring", "team scaling", "engineering organization", "practice leadership", "scaling ml"),
+}
+COMPETENCIES_MANDATE_THEME_BOOST = 2.0
+
+
+def competencies_mandate_theme_boost(sec_plan: Mapping[str, Any] | None, candidate_text: str) -> float:
+    """Alignment boost for a competencies candidate whose own text evidences a JD-requested theme."""
+    reqs = set((sec_plan or {}).get("canonical_jd_requirement_ids") or ())
+    blob = str(candidate_text or "").lower()
+    hits = sum(
+        1
+        for theme, vocab in COMPETENCIES_MANDATE_THEME_EVIDENCE.items()
+        if theme in reqs and any(tok in blob for tok in vocab)
+    )
+    return COMPETENCIES_MANDATE_THEME_BOOST if hits else 0.0
+
+
 def compute_candidate_alignment_and_independence(
     *,
     root: dict[str, Any],
@@ -562,6 +587,17 @@ def compute_candidate_alignment_and_independence(
         hit_count = sum(1 for t in triggers if t in cand_blob)
         if hit_count:
             raw_align += hit_count * 0.25
+    if sec_id == "competencies":
+        raw_align += competencies_mandate_theme_boost(
+            sec_plan,
+            " ".join(
+                str(x or "")
+                for x in (
+                    root.get("bundle_theme"), root.get("claim_text"), root.get("claim_scope"),
+                    skill.get("candidate_id"), skill.get("skill_label"), skill.get("skill_text"),
+                )
+            ),
+        )
     # Preserve real proof differentiation below 1.0 (no >= 0.85 -> 1.0 clamp), while capping
     # HIGH-verified skills at 1.0 for lexicographic tiering and carrying extra corroboration depth into alignment.
     if raw_proof > 1.0:

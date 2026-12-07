@@ -120,6 +120,10 @@ _CANONICAL_REQUIREMENT_PATTERNS: dict[str, tuple[str, ...]] = {
     "actuarial_quant_hpc": ("actuarial", "fsa", "derivatives", "greeks", "stochastic", "hpc", "capital modeling", "ifrs 17", "solvency ii", "economic capital"),
     "healthcare_biostat_data": ("healthcare", "payer", "health plan", "mlr", "medical loss ratio", "hipaa", "biostatistics", "clinical", "medicare", "medicaid"),
     "commercial_pnl_value": ("p l", "ebitda", "margin expansion", "ip revenue", "private equity", "operating partner", "commercialization", "value creation"),
+    # Executive CIO/CAIO mandate themes that competencies must cover when verified evidence exists.
+    "model_explainability": ("explainability", "explainable", "interpretability", "model transparency", "audit standards"),
+    "data_protection_security": ("data protection", "data privacy", "privacy", "security", "cybersecurity"),
+    "team_development_leadership": ("coach", "develop and retain", "reskilling", "talent development", "distributed team", "growing people", "development plans"),
 }
 _PARTNER_ONLY_REQUIREMENT_IDS = frozenset({"partner_cosell", "hyperscaler_alliance", "si_enablement", "partner_gtm"})
 _COSELL_HEAVY_ROOT_IDS = frozenset({

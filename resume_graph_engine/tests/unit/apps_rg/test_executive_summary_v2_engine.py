@@ -41,7 +41,7 @@ PINNED_V4_ROBOTIC_DRAFT = (
 
 POSITIVE_HUMAN_EXEC_SUMMARY = (
     "Enterprise AI and platform engineering executive directing 105 software engineers and data leaders "
-    "across regulated financial and utility operations. "
+    "across regulated financial and utility operations by standardizing governed delivery. "
     "Productized governed multi-agent orchestration and risk controls into reusable enterprise platforms, "
     "generating $22M in IP-led revenue and expanding gross margins by 20%. "
     "Scaled specialized AI platform engineering teams from 8 to 28 with Fellow of the Society of Actuaries "
@@ -121,10 +121,10 @@ def test_pinned_v4_robotic_inanimate_draft_fails_inanimate_opener_and_truth_gate
     ("mutated_text", "expected_failed_gate"),
     [
         (POSITIVE_HUMAN_EXEC_SUMMARY.replace("Enterprise AI", "I am an enterprise AI"), "x2_v2_no_first_person_pronouns"),
-        (POSITIVE_HUMAN_EXEC_SUMMARY.replace("operations. Productized", "operations — productized"), "x2_v2_no_em_dash_or_ai_punctuation"),
+        (POSITIVE_HUMAN_EXEC_SUMMARY.replace("delivery. Productized", "delivery — productized"), "x2_v2_no_em_dash_or_ai_punctuation"),
         (POSITIVE_HUMAN_EXEC_SUMMARY.replace("Scaled specialized", "In parallel, scaled specialized"), "x2_v2_no_ai_bridge_crutches"),
         (POSITIVE_HUMAN_EXEC_SUMMARY.replace("enterprise platforms", "execution substrates and durable economics"), "x2_v2_no_abstract_noun_soup"),
-        (POSITIVE_HUMAN_EXEC_SUMMARY.replace("utility operations.", "utility operations and MGAs."), "x2_v2_no_undefined_mga_acronym"),
+        (POSITIVE_HUMAN_EXEC_SUMMARY.replace("utility operations by", "utility operations and MGAs by"), "x2_v2_no_undefined_mga_acronym"),
     ],
 )
 def test_individual_x2_v2_negative_controls_fail_deterministically(
@@ -357,7 +357,7 @@ def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
         )
         s_lines = _split(
             "Enterprise AI and platform engineering executive directing 105 software engineers and data leaders "
-            "across regulated enterprise programs. "
+            "across regulated enterprise programs by standardizing governed delivery. "
             + s2_text
             + "Instituted enterprise model-risk governance cutting banking regulatory findings by 35% across lines. "
             "Combines Fellow of the Society of Actuaries (FSA) depth with commercial rigor to advance trusted enterprise AI across core banking mandates."
