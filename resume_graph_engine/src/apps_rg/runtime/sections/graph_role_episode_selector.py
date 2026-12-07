@@ -3,9 +3,7 @@ from __future__ import annotations
 
 import json
 import math
-import re
 from collections import Counter
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -103,28 +101,14 @@ from apps_rg.runtime.c0.mandate_routing_engine import (
 )
 
 # A role episode is always admitted by graph authority before it reaches this
-# selector.  These requirement ids therefore describe *targeting coverage*,
-# never claim authority.  They deliberately use stable ids rather than the
-# varied phrases emitted by job descriptions and graph bundles.
-_CANONICAL_REQUIREMENT_PATTERNS: dict[str, tuple[str, ...]] = {
-    "partner_cosell": ("co-sell", "co sell", "co-selling", "joint gtm", "joint go to market"),
-    "hyperscaler_alliance": ("hyperscaler", "aws alliance", "cloud alliance", "strategic alliance", "gcp", "google cloud", "vertex ai", "model armor", "anthropic", "claude", "openai", "codex"),
-    "si_enablement": ("systems integrator", "system integrator", " si ", "sis", "isv", "partner enablement"),
-    "solution_architecture": ("solution architecture", "reference architecture", "applied ai architecture"),
-    "deployment_adoption": ("deployment", "adoption", "production rollout", "go live"),
-    "partner_gtm": ("partner gtm", "partner motion", "channel", "ecosystem", "partner-led"),
-    "forward_deployed_execution": ("forward deployed", "forward deployment", "rapid prototyping", "prototype to production", "client delivery"),
-    "engineering_org_leadership": ("105 software engineers", "engineering practice leadership", "build the fde team", "operating model"),
-    "regulated_ai_governance": ("model risk", "sr 11 7", "bcbs 239", "ccar", "regulated financial", "banking", "ai governance", "regulatory", "compliance", "basel"),
-    "insurance_core_modernization": ("insurance", "insurer", "insurtech", "underwriting", "claims", "guidewire", "policy administration", "brokerage", "carrier", "actuarial", "fsa", "reserving", "annuity"),
-    "actuarial_quant_hpc": ("actuarial", "fsa", "derivatives", "greeks", "stochastic", "hpc", "capital modeling", "ifrs 17", "solvency ii", "economic capital"),
-    "healthcare_biostat_data": ("healthcare", "payer", "health plan", "mlr", "medical loss ratio", "hipaa", "biostatistics", "clinical", "medicare", "medicaid"),
-    "commercial_pnl_value": ("p l", "ebitda", "margin expansion", "ip revenue", "private equity", "operating partner", "commercialization", "value creation"),
-    # Executive CIO/CAIO mandate themes that competencies must cover when verified evidence exists.
-    "model_explainability": ("explainability", "explainable", "interpretability", "model transparency", "audit standards"),
-    "data_protection_security": ("data protection", "data privacy", "privacy", "security", "cybersecurity"),
-    "team_development_leadership": ("coach", "develop and retain", "reskilling", "talent development", "distributed team", "growing people", "development plans"),
-}
+# selector.  Requirement ids describe *targeting coverage*, never claim
+# authority; the vocabulary is shared with the mandate router via the c0 SSOT.
+from apps_rg.runtime.c0.jd_requirement_ids import (
+    CANONICAL_REQUIREMENT_PATTERNS as _CANONICAL_REQUIREMENT_PATTERNS,
+    canonical_requirement_ids as _canonical_requirement_ids,
+    normalized_requirement_text as _normalized_text,
+)
+
 _PARTNER_ONLY_REQUIREMENT_IDS = frozenset({"partner_cosell", "hyperscaler_alliance", "si_enablement", "partner_gtm"})
 _COSELL_HEAVY_ROOT_IDS = frozenset({
     "reb_unify_partner_channel_cosell", "reb_unify_hyperscaler_joint_solution_architecture",
@@ -261,7 +245,6 @@ _TARGET_TERMS = (
     "operating model", "model risk", "sr 11 7", "bcbs 239", "ccar", "basel", "banking",
     "financial services", "devsecops", "microservices", "105",
 )
-_WORD_RE = re.compile(r"[a-z0-9]+")
 
 
 _BUNDLE_DOC_CACHE: dict[Path, tuple[int, int, str]] = {}
@@ -378,28 +361,6 @@ def _allocate_employer_root_budgets(
         if not changed:
             break
     return {employer: count for employer, count in budgets.items() if count > 0}
-
-
-@lru_cache(maxsize=4096)
-def _normalized_text(value: str) -> str:
-    return " ".join(_WORD_RE.findall(str(value or "").casefold().replace("_", " ")))
-
-
-@lru_cache(maxsize=512)
-def _canonical_requirement_ids(value: str) -> tuple[str, ...]:
-    """Return the stable target-requirement ids evidenced by ``value``.
-
-    This is deliberately a small, deterministic normalizer.  It makes the JD
-    requirement -> selected graph-path mapping inspectable without granting a
-    JD phrase any claim authority.
-    """
-
-    normalized = f" {_normalized_text(value)} "
-    return tuple(
-        requirement_id
-        for requirement_id, patterns in _CANONICAL_REQUIREMENT_PATTERNS.items()
-        if any(f" {_normalized_text(pattern)} " in normalized for pattern in patterns)
-    )
 
 
 def _root_requirement_ids(root: dict[str, Any]) -> tuple[str, ...]:

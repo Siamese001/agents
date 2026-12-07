@@ -14,6 +14,10 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from apps_rg.repository_layout import repository_root, resolve_apps_rg_path
+from apps_rg.runtime.c0.jd_requirement_ids import (
+    canonical_requirement_ids,
+    jd_relevant_credential_elevation_ids,
+)
 
 ROOT = repository_root(Path(__file__))
 
@@ -835,6 +839,11 @@ def resolve_mandate_route(
         creds.append("cert_aws_sa_pro_001")
     if not creds:
         creds.extend(["cert_fsa_001", "cert_aws_sa_pro_001"])
+    # JD-relevance gate: domain credentials (actuarial / biostatistics) elevate only when the
+    # role + JD (not briefing market context) carry a matching canonical requirement id.
+    creds = list(
+        jd_relevant_credential_elevation_ids(creds, canonical_requirement_ids(f"{role_clean}\n{jd_clean}"))
+    )
 
     return MandateRouteDecision(
         canonical_projection_role=proj,
