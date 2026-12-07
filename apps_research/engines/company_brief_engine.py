@@ -747,7 +747,13 @@ class CompanyBriefEngine(
         _sub_stages.append({
             "sub_stage_id": "research.judge_v3",
             "sub_stage_name": "Clean-Slate Judge v3 Evaluation",
-            "status": "PASS" if (not brief_scorecard.llm_judge_executed or brief_scorecard.passed) else "FAIL",
+            # A judge that was blocked (timeout, CLI unavailable) never ran: reporting PASS here hid a
+            # fail-closed brief behind an all-PASS sub-stage list.
+            "status": (
+                "BLOCKED"
+                if str(getattr(brief_scorecard, "status", "") or "").upper().startswith("BLOCKED")
+                else "PASS" if (not brief_scorecard.llm_judge_executed or brief_scorecard.passed) else "FAIL"
+            ),
             "duration_ms": round((time.perf_counter() - _t_judge) * 1000, 3),
             "meta": {
                 "profile_id": brief_scorecard.profile_id,

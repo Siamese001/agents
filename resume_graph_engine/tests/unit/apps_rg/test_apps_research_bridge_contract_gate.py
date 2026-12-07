@@ -356,3 +356,41 @@ def test_bridge_falls_back_to_canonical_brief_on_retrieval_failure(tmp_path: Pat
     assert result.company_brief_text != ""
     assert "Blend" in result.company_brief_text
 
+
+
+def test_bridge_surfaces_producer_brief_block_reason_when_hop_completed(tmp_path: Path) -> None:
+    """Producer fail-closed the brief (judge_v3 timeout) but the hop completed with no terminal
+    error: the block reason must carry the producer's reason, not just missing_company_brief_text."""
+    raw = SimpleNamespace(
+        run_id="research-run-2",
+        is_blocked=False,
+        block_reason="",
+        company_brief_text="",
+        hop_terminal_error="",
+        hop_checkpoints=(),
+        fec_run_context={
+            "company_brief": {
+                "targeting_brief_disposition": "BLOCKED",
+                "targeting_brief_block_reason": "judge_v3_failed:BLOCKED_IDE_CLI_CALL_FAILED",
+            }
+        },
+        evidence_items=(),
+        confidence_score=0.0,
+        support_coverage=0.0,
+        is_stale=False,
+        age_days=0.0,
+    )
+    bridge = AppsResearchBridge(artifact_runs_root=tmp_path / "apps_research" / "runs")
+
+    result = bridge._translate(
+        raw=raw,
+        run_id="parent-run",
+        trace_id="trace-2",
+        request_id="request-2",
+        t_start=0.0,
+        company_name="FairSquare",
+        job_title="Chief Information & AI Officer",
+    )
+
+    assert result.is_blocked is True
+    assert "missing_company_brief_text:judge_v3_failed:BLOCKED_IDE_CLI_CALL_FAILED" in result.block_reason

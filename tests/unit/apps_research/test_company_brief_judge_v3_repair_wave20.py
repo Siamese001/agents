@@ -196,3 +196,37 @@ def test_wave20_judge_v3_bounded_repair_retry_blocks_with_forensics_when_attempt
     assert sub_by_id["research.judge_v3"]["status"] == "FAIL"
     assert sub_by_id["research.judge_v3"]["meta"]["failed_check_ids"] == ["verified_signal_provenance"]
     assert "uncorroborated claim" in sub_by_id["research.judge_v3"]["meta"]["rationale_snippet"]
+
+
+def test_judge_v3_timeout_blocks_brief_and_reports_blocked_not_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A judge that never ran (agy timeout -> BLOCKED_IDE_CLI_CALL_FAILED) fail-closes the brief;
+    its sub-stage must say BLOCKED instead of PASS (live FairSquare run showed all-PASS + no brief)."""
+    import dataclasses
+
+    blocked = dataclasses.replace(
+        _make_scorecard(passed=False, score=0.0, failed_checks=(), rationale=""),
+        llm_judge_executed=False,
+        status="BLOCKED_IDE_CLI_CALL_FAILED",
+        critical_veto_triggered=False,
+        failure_tags=(),
+    )
+    engine, synth_calls = _stub_engine(monkeypatch, judge_sequence=[blocked])
+
+    brief = engine.execute({"topic": "Acme Insurer", "depth": "standard"})
+
+    assert len(synth_calls) == 1  # no repair retry for a judge that never ran
+    assert brief["targeting_brief_disposition"] == "BLOCKED"
+    assert brief["company_brief_text"] == ""
+    assert brief["targeting_brief_block_reason"].startswith("judge_v3_failed:BLOCKED_IDE_CLI_CALL_FAILED")
+    sub_by_id = {row["sub_stage_id"]: row for row in brief["_sub_stages"]}
+    assert sub_by_id["research.judge_v3"]["status"] == "BLOCKED"
+
+
+def test_research_judge_timeout_scales_with_effort_and_env_override() -> None:
+    from apps_research.engines.judges import v3_brief_judge as vj
+
+    assert vj._research_judge_timeout_s("medium", {}) == vj.DEFAULT_RESEARCH_JUDGE_TIMEOUT_S == 420
+    assert vj._research_judge_timeout_s("high", {}) == vj.HIGH_EFFORT_RESEARCH_JUDGE_TIMEOUT_S == 480
+    assert vj._research_judge_timeout_s("high", {vj.RESEARCH_JUDGE_TIMEOUT_ENV: "90"}) == 90
