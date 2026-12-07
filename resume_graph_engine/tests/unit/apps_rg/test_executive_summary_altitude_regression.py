@@ -774,3 +774,45 @@ def test_wave26_ibm_narrative_remit_framing_and_synthetic_phrase_guards() -> Non
     cosine_res = check_narrative_bullet_cosine_similarity(good_sentence, companion_text)
     assert cosine_res.passed, cosine_res.failure_reason
 
+
+
+def test_hyphenated_headcount_surfaces_leadership_scope_like_prompt_exemplar() -> None:
+    """A run drafted the prompt exemplar's '[A]-person engineering and data organizations' shape with a
+    real headcount and X2 rejected it as missing leadership scale, burning the turn reserved for judge
+    feedback. Hyphenated headcounts and 'engineering and data organization' must count as scale."""
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        evaluate_executive_summary_leadership_scope,
+    )
+
+    ledger = [{"claim_text": "S2", "source_fact_ids": ["metric_slalom_consulting_engineering_footprint_scale"]}]
+    hyphenated = (
+        "Directed a 105-person engineering and data organization across complex enterprise AI and "
+        "analytics portfolios with sustained operational discipline."
+    )
+    ok, reason = evaluate_executive_summary_leadership_scope(hyphenated, ledger)
+    assert ok, reason
+    assert evaluate_executive_summary_leadership_scope("Led an engineering and data organization.", ledger)[0]
+    # Placeholder exemplars and non-headcount hyphenations still do not count as verified scale.
+    assert not evaluate_executive_summary_leadership_scope(
+        "Directed [A]-person engineering and data organizations across cloud transformations.", ledger
+    )[0]
+    assert not evaluate_executive_summary_leadership_scope("Delivered a 2-week pilot across three teams.", ledger)[0]
+
+    summary = VERIFIED_EXECUTIVE_ALTITUDE_SUMMARY.replace(
+        "105 software engineers and data leaders", "a 105-person engineering and data organization"
+    )
+    assert summary != VERIFIED_EXECUTIVE_ALTITUDE_SUMMARY
+    gates = evaluate_executive_summary_v2_x2(
+        resume_display_text=summary,
+        claim_ledger=[{"claim_text": "S2", "source_fact_ids": ["reb_slalom_engineering_practice_leadership"]}],
+        parsed_output={"resume_display_text": summary, "jd_alignment": {"jd_used_as_proof": False}},
+        allowed_fact_ids=ALLOWED_IDS,
+        verified_numbers=VERIFIED_NUMBERS,
+        verified_corpus_lower=VERIFIED_CORPUS,
+        target_company="New York Life Insurance Company",
+        jd_text=NYL_JD_TEXT,
+        target_role=NYL_TARGET_ROLE,
+        briefing_text=NYL_BRIEFING_TEXT,
+        credential_elevation_ids=("cert_fsa_001", "edu_columbia_ms_001"),
+    )
+    assert _gate_map(gates)["x2_executive_summary_leadership_scope_present"]["pass"] is True
