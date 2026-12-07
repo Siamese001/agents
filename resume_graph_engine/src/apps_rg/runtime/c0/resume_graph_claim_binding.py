@@ -18,6 +18,7 @@ from apps_rg.runtime.c0.c03_resume_graph_contracts import (
     stable_digest,
 )
 from apps_rg.runtime.c0.resume_graph_allocation import extract_exact_metric_value_unit
+from apps_rg.runtime.contracts.metric_lexical_primitives import renders_sanctioned_lower_bound
 
 GRAPH_CLAIM_BINDINGS_ARTIFACT = "graph_claim_bindings.json"
 GRAPH_CLAIM_BINDING_CONTRACT_SCHEMA = "resume_graph_claim_binding_contract_v1"
@@ -457,7 +458,18 @@ def _binding_for_claim(
             )
             in distinct_rendered_pairs
         ]
-        if not distinct_rendered_pairs.issubset(allocated_pairs):
+        # A rendered "N+" lower bound binds when it is the prompt-sanctioned 1-significant-digit
+        # floor of an allocated verified value with the same unit ($25M+ verified -> "$20M+").
+        unbound_pairs = {
+            (value, unit)
+            for value, unit in distinct_rendered_pairs
+            if (value, unit) not in allocated_pairs
+            and not any(
+                unit == allocated_unit and renders_sanctioned_lower_bound(text, value, allocated_value)
+                for allocated_value, allocated_unit in allocated_pairs
+            )
+        }
+        if unbound_pairs:
             failures.append("rendered_metric_exact_value_unit_binding_failed")
         elif len(exact) == 1:
             bound_metric = exact[0]
