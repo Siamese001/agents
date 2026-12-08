@@ -28,7 +28,7 @@ def test_binding_failure_lists_observed_reason_and_verified_surfaces() -> None:
     assert "105 software engineers and data leaders" in text
     assert "35% reduction in regulatory findings" in text
     assert "3,500+ governed entities" not in text  # another section's metric is not offered
-    assert "no rounding" in text
+    assert "sanctioned one-significant-digit 'N+' floor" in text
     # Minimal revision, not a from-scratch rewrite that re-breaks already-passing checks.
     assert "fix ONLY these checks" in text and "rewrite from scratch" not in text
 
