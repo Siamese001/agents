@@ -72,7 +72,7 @@ judge_row_passes_v3_bar = judge_row_passes_4_7_human_bar
 
 def format_x2_failure_feedback(failed_gates: Sequence[Mapping[str, Any]], *, selected_fact_plan: Mapping[str, Any] | None = None) -> str:
     obs = [", ".join(map(str, o.get("failure_reasons") or [])) if isinstance(o := g.get("observed_value"), Mapping) else o for g in failed_gates]
-    lines = ["Deterministic X2 invariants failed (rewrite from scratch to satisfy ALL checks at once):"] + [f"- {g.get('gate_id')}: {g.get('failure_reason')}" + (f"; observed: {str(o)[:240]}" if o not in (None, "", [], {}, False, 0) else "") + f" (required: {g.get('threshold')})" for g, o in zip(failed_gates, obs)]
+    lines = ["Deterministic X2 invariants failed. Revise the prior draft minimally: fix ONLY these checks and keep every other sentence, figure, and fact unchanged (a full rewrite re-breaks checks that already pass):"] + [f"- {g.get('gate_id')}: {g.get('failure_reason')}" + (f"; observed: {str(o)[:240]}" if o not in (None, "", [], {}, False, 0) else "") + f" (required: {g.get('threshold')})" for g, o in zip(failed_gates, obs)]
     surfaces = sorted({" ".join(str(a.get("metric_text") or "").split()) for a in (selected_fact_plan or {}).get("allocation_assignments") or [] if isinstance(a, Mapping) and str(a.get("section_id") or "executive_summary") == "executive_summary" and str(a.get("metric_text") or "").strip()})
     return "\n".join(lines + (["- Every number in a claim must match a verified figure EXACTLY (no rounding, no '+' or approximate restatement, no changed units). Verified metric surfaces: " + ("; ".join(surfaces) or "only figures stated verbatim in the verified facts")] if any(g.get("gate_id") == "x2_resume_graph_claim_binding" for g in failed_gates) else []))
 
