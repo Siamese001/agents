@@ -45,15 +45,10 @@ def test_dotenv_load_is_called_at_module_level(executor_source: str):
     assert re.search(r"^load_dotenv\(\)", executor_source, re.MULTILINE)
 
 
-def test_setup_client_reads_api_key_from_environ(executor_source: str):
-    assert 'os.environ.get("ANTHROPIC_API_KEY")' in executor_source
-
-
-def test_setup_client_warns_when_api_key_missing(executor_source: str):
-    assert re.search(
-        r'logger\.warning\(\s*"ANTHROPIC_API_KEY not set',
-        executor_source,
-    )
+def test_setup_client_is_keyless(executor_source: str):
+    """Keyless: the retired executor reads no provider API key at all."""
+    assert "ANTHROPIC_API_KEY" not in executor_source
+    assert "self._client = None" in executor_source
 
 
 def test_cascade_breakage_is_acknowledged():
