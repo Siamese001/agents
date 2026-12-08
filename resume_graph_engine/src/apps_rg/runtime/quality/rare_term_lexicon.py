@@ -127,6 +127,30 @@ def _collect_corpus_units_and_header_tokens(fact_dir: Path) -> tuple[list[str], 
     return units, header_tokens, hasher.hexdigest()[:16]
 
 
+
+# Absolute zero outcomes ("zero red escalations", "zero-rollback cutovers") carry no digits,
+# so the numeric fingerprint misses them; two sections surfacing the same one read as an echo.
+_ZERO_OUTCOME_RE = re.compile(r"\bzero(-|\s+)([a-z]+(?:-[a-z]+)?)(?:\s+([a-z]+))?", re.IGNORECASE)
+
+
+def extract_zero_outcomes(text: str) -> tuple[str, ...]:
+    """Normalized absolute zero outcomes: hyphenated forms key on the outcome word, spaced
+    forms on the two-word outcome ("zero red escalations" -> "red escalations")."""
+    out: list[str] = []
+    for sep, first, second in _ZERO_OUTCOME_RE.findall(str(text or "")):
+        first_l = first.lower()
+        if first_l in ENGLISH_GRAMMAR_STOPWORDS:
+            continue
+        if sep == "-":
+            key = first_l.split("-")[0]
+        elif second and second.lower() not in ENGLISH_GRAMMAR_STOPWORDS:
+            key = f"{first_l} {second.lower()}"
+        else:
+            key = first_l
+        if key not in out:
+            out.append(key)
+    return tuple(out)
+
 @dataclass(frozen=True)
 class RareTermLexicon:
     """Corpus-derived IDF table and rare signature term inventory."""
@@ -307,6 +331,7 @@ class RareTermLexicon:
             return cached_fp
         sigs = [f"sig:{s}" for s in self.extract_signature_terms(text)]
         nums = [f"num:{n}" for n in extract_normalized_number_units(text)]
-        res = frozenset([*sigs, *nums])
+        zeros = [f"zero:{z}" for z in extract_zero_outcomes(text)]
+        res = frozenset([*sigs, *nums, *zeros])
         _FINGERPRINT_CACHE[fp_key] = res
         return res

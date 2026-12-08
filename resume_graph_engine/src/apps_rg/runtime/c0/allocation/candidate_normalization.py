@@ -11,7 +11,7 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     normalize_metric_signature,
 )
 from apps_rg.runtime.c0.c0_fact_anchor import build_fact_anchor
-from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon
+from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon, extract_zero_outcomes
 
 
 def _candidate_score(
@@ -88,6 +88,10 @@ def _selection_margin_receipt(
     }
 
 
+# Sections whose prose restates the role episode's outcome, not only an allocated metric.
+_OUTCOME_RESTATING_SECTIONS = ("executive_summary", "headline")
+
+
 def _normalize_candidate(
     raw: Mapping[str, Any],
     *,
@@ -111,7 +115,13 @@ def _normalize_candidate(
         row["metric_fingerprint_tokens"] = sorted(str(x) for x in raw_fps if str(x).strip())
     else:
         lexicon = RareTermLexicon.from_default_fact_inventory()
-        row["metric_fingerprint_tokens"] = sorted(lexicon.extract_metric_fingerprint(row["metric_text"]))
+        fps = set(lexicon.extract_metric_fingerprint(row["metric_text"]))
+        if row["section_id"] in _OUTCOME_RESTATING_SECTIONS:
+            # Summary-style sections write from the role episode's claim and outcome prose even
+            # when no metric is allocated, so its absolute zero outcomes are claimed as well.
+            outcome_text = " ".join(str(row.get(k) or "") for k in ("root_claim_text", "root_claim_outcome"))
+            fps.update(f"zero:{z}" for z in extract_zero_outcomes(outcome_text))
+        row["metric_fingerprint_tokens"] = sorted(fps)
     row["employer_lane"] = str(row.get("employer_lane") or "").strip()
     row["source_family"] = str(
         row.get("source_family") or row["employer_lane"] or row["fact_id"]
