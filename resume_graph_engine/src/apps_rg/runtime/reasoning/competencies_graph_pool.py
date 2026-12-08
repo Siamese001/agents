@@ -1988,6 +1988,18 @@ def category_supports_model_risk_header(
     return str(target_role_profile or "").strip() != "banking_model_risk_ai"
 
 
+def category_units_evidence_hpc(terms: Any) -> bool:
+    """True when a category's own terms name stochastic / HPC compute or cite HPC facts."""
+    for term in terms:
+        text = str(term.get("text") or term.get("term") or "").lower()
+        if any(k in text for k in ("stochastic", "high-performance compute", "hpc")):
+            return True
+        cited = [str(term.get("source_fact_id") or ""), *(str(f) for f in term.get("source_fact_ids") or [])]
+        if any(f.lower().startswith(("exp_early_career_", "reb_early_career_", "fact_quant_hpc_")) for f in cited):
+            return True
+    return False
+
+
 def category_supports_hpc_header(
     categories: list[dict[str, Any]],
     *,
@@ -1995,6 +2007,17 @@ def category_supports_hpc_header(
     target_role_profile: str = "",
 ) -> bool:
     """Return True only when stochastic / early-career / dedicated HPC compute facts back the HPC header."""
+    all_terms = [t for c in categories or () if isinstance(c, dict) for t in c.get("terms") or () if isinstance(t, dict)]
+    if all_terms and all(str(t.get("allocation_claim_unit_id") or "").strip() for t in all_terms):
+        # Allocated-only section: the header must describe the cloud category's own units, not
+        # HPC evidence that is merely allowed elsewhere in the run.
+        return category_units_evidence_hpc(
+            t
+            for c in categories or ()
+            if isinstance(c, dict) and str(c.get("competency_bundle_id") or "").strip() == "ccb_distributed_systems_engineering"
+            for t in c.get("terms") or ()
+            if isinstance(t, dict)
+        )
     if str(target_role_profile or "").strip() == "insurance_agentic_ai":
         return True
     ids = {str(x).strip().lower() for x in (allowed_ids or set()) if str(x).strip()}

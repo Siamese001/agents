@@ -27,20 +27,6 @@ COMPETENCIES_RUBRIC = render_section_v3_rubric("competencies")
 
 
 
-def _category_units_evidence_hpc(terms: list[dict[str, Any]]) -> bool:
-    """True when a category's own allocated terms cite or name stochastic / HPC compute."""
-    for term in terms:
-        text = str(term.get("text") or term.get("term") or "").lower()
-        if any(k in text for k in ("stochastic", "high-performance compute", "hpc")):
-            return True
-        cited = [str(term.get("source_fact_id") or ""), *(str(f) for f in term.get("source_fact_ids") or [])]
-        if any(
-            fid.lower().startswith(("exp_early_career_", "reb_early_career_", "fact_quant_hpc_"))
-            for fid in cited
-        ):
-            return True
-    return False
-
 def _is_test_environment() -> bool:
     return bool(get_runtime_env_str("PYTEST_CURRENT_TEST") or ("pytest" in sys.modules))
 
@@ -389,6 +375,7 @@ def _sanitize_categories_for_judge_packet(
         _INSURANCE_IT_STRATEGY_DISPLAY_LABEL_PRIORITY,
     )
     from apps_rg.runtime.reasoning.competencies_graph_pool import (
+        category_units_evidence_hpc,
         _ACTUARIAL_QUANT_DISPLAY_LABEL,
         _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL,
         _DISTRIBUTED_CLOUD_DISPLAY_LABEL,
@@ -468,7 +455,7 @@ def _sanitize_categories_for_judge_packet(
         terms = [t for t in (cat.get("terms") or []) if isinstance(t, dict)]
         quant_count = sum(1 for t in terms if is_actuarial_quant_risk_term(t))
         if allocated_only and bid == "ccb_distributed_systems_engineering":
-            supports_hpc = _category_units_evidence_hpc(terms)
+            supports_hpc = category_units_evidence_hpc(terms)
         if bid == "ccb_partner_applied_ai_architecture" and is_non_partner_profile:
             cat["resume_display_label"] = _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
         elif terms and (quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms))):
