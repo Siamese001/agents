@@ -88,6 +88,121 @@ def test_detect_launch_mode_env_override_and_policy(tmp_path: Path) -> None:
     assert out["policy"]["stage_flag"] == "--stage-only"
 
 
+_CLAUDE_SID = "local_b344248f-b6cc-458e-9eb1-ee7e706fd2e8"
+
+
+def _write_claude_session_record(sessions_root: Path, sid: str, record: dict[str, Any] | str) -> Path:
+    """Write a fake host-written Claude desktop session record at `<root>/<acct>/<org>/<sid>.json`."""
+    rec_dir = sessions_root / "acct-0000" / "org-0000"
+    rec_dir.mkdir(parents=True, exist_ok=True)
+    path = rec_dir / f"{sid}.json"
+    path.write_text(record if isinstance(record, str) else json.dumps(record), encoding="utf-8")
+    return path
+
+
+def _detect_with_claude_root(repo: Path, sessions_root: Path, env: dict[str, str], tmp_path: Path) -> dict[str, Any]:
+    return run_sidecar.detect_launch_mode(
+        "agents-evals-flywheel-assurance",
+        exec_root=repo,
+        primary_root=repo,
+        env=env,
+        metadata_fetcher=lambda _cid: None,
+        app_data_dir=tmp_path / "empty_appdata",
+        claude_sessions_root=sessions_root,
+    )
+
+
+def test_detect_launch_mode_claude_desktop_run_now_record(tmp_path: Path) -> None:
+    """A host-written Claude session record with an allowlisted `scheduledTaskId` and in-repo cwd yields run_button."""
+    repo = _init_fake_agents_repo(tmp_path)
+    sessions_root = tmp_path / "claude-code-sessions"
+    worktree_cwd = repo / ".worktrees" / "some_slug"
+    worktree_cwd.mkdir(parents=True)
+    _write_claude_session_record(
+        sessions_root,
+        _CLAUDE_SID,
+        {"scheduledTaskId": "agents-evals-flywheel-assurance", "cwd": str(worktree_cwd), "originCwd": str(repo)},
+    )
+    out = _detect_with_claude_root(repo, sessions_root, {"CLAUDE_CODE_HOST_SESSION_ID": _CLAUDE_SID}, tmp_path)
+    assert out["launch"] == "run_button"
+    assert out["detection_source"] == "claude_desktop:scheduled_task_run"
+    assert out["sidecar_id"] == "agents-evals-flywheel-assurance"
+    assert out["policy"]["allow_ask_question"] is False
+    assert out["policy"]["allow_brain_implementation_plan"] is False
+    assert out["policy"]["allow_model_switch_for_judge"] is False
+    assert out["policy"]["allow_auto_merge_to_main"] is False
+    assert out["policy"]["stage_flag"] == "--stage-only"
+
+    # originCwd fallback when cwd is absent; a differing task id is reported as-is (never swapped).
+    _write_claude_session_record(
+        sessions_root,
+        _CLAUDE_SID,
+        {"scheduledTaskId": "agents-research-intelligence-handoff", "originCwd": str(repo)},
+    )
+    other = _detect_with_claude_root(repo, sessions_root, {"CLAUDE_CODE_HOST_SESSION_ID": _CLAUDE_SID}, tmp_path)
+    assert other["launch"] == "run_button"
+    assert other["sidecar_id"] == "agents-research-intelligence-handoff"
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "id_not_found",
+        "no_scheduled_task_id",
+        "task_not_allowlisted",
+        "cwd_outside_repo",
+        "cwd_sibling_prefix",
+        "malformed_json",
+        "bad_session_id",
+        "missing_env",
+        "spoofed_prompt_claim",
+    ],
+)
+def test_detect_launch_mode_claude_desktop_record_fails_closed(tmp_path: Path, case: str) -> None:
+    """Every malformed, unattributed, or spoofed Claude desktop signal must fall through to `pasted`."""
+    repo = _init_fake_agents_repo(tmp_path)
+    sessions_root = tmp_path / "claude-code-sessions"
+    good = {"scheduledTaskId": "agents-evals-flywheel-assurance", "cwd": str(repo)}
+    env: dict[str, str] = {"CLAUDE_CODE_HOST_SESSION_ID": _CLAUDE_SID}
+
+    if case == "id_not_found":
+        _write_claude_session_record(sessions_root, "local_00000000-0000-0000-0000-000000000000", good)
+    elif case == "no_scheduled_task_id":
+        _write_claude_session_record(sessions_root, _CLAUDE_SID, {"cwd": str(repo), "originCwd": str(repo)})
+    elif case == "task_not_allowlisted":
+        _write_claude_session_record(sessions_root, _CLAUDE_SID, {"scheduledTaskId": "die-graph-hygiene", "cwd": str(repo)})
+    elif case == "cwd_outside_repo":
+        outside = tmp_path / "elsewhere"
+        outside.mkdir()
+        _write_claude_session_record(sessions_root, _CLAUDE_SID, {**good, "cwd": str(outside)})
+    elif case == "cwd_sibling_prefix":
+        sibling = tmp_path / "agents-evil"
+        sibling.mkdir()
+        _write_claude_session_record(sessions_root, _CLAUDE_SID, {**good, "cwd": str(sibling)})
+    elif case == "malformed_json":
+        _write_claude_session_record(sessions_root, _CLAUDE_SID, "{not json")
+    elif case == "bad_session_id":
+        _write_claude_session_record(sessions_root, _CLAUDE_SID, good)
+        env = {"CLAUDE_CODE_HOST_SESSION_ID": "../x"}
+    elif case == "missing_env":
+        _write_claude_session_record(sessions_root, _CLAUDE_SID, good)
+        env = {}
+    elif case == "spoofed_prompt_claim":
+        _write_claude_session_record(sessions_root, _CLAUDE_SID, {"cwd": str(repo)})
+        env = {
+            "CLAUDE_CODE_HOST_SESSION_ID": _CLAUDE_SID,
+            "PROMPT_CLAIM_LAUNCH": "run_button: agents-evals-flywheel-assurance",
+            "CLAUDE_CODE_SESSION_ATTENDED": "0",
+            "CLAUDE_CODE_ENTRYPOINT": "claude-desktop",
+        }
+
+    out = _detect_with_claude_root(repo, sessions_root, env, tmp_path)
+    assert out["launch"] == "pasted"
+    assert out["sidecar_id"] is None
+    assert out["detection_source"] == "default:pasted"
+    assert out["policy"]["allow_ask_question"] is True
+
+
 def test_detect_launch_mode_agentapi_direct_root_and_spoof_resistance(tmp_path: Path) -> None:
     """Verify `agentapi` direct `sourceMetadata.sidecar`, subagent `rootConversationId` fallback, and spoof resistance."""
     repo = _init_fake_agents_repo(tmp_path)
@@ -193,6 +308,7 @@ def test_detect_launch_mode_sidecar_data_events_fallback_and_cli_json(tmp_path: 
     child_env["ANTIGRAVITY_APP_DATA_DIR"] = str(app_data)
     child_env["ANTIGRAVITY_AGENTAPI_BIN"] = str(agentapi_bin)
     child_env.pop("AGY_AUTOMATION_ON_DEMAND", None)
+    child_env.pop("CLAUDE_CODE_HOST_SESSION_ID", None)
 
     proc = subprocess.run(
         [

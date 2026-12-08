@@ -635,6 +635,63 @@ def _scan_sidecar_data_events(app_data_dir: Path, target_conv_ids: set[str]) -> 
     return None
 
 
+_CLAUDE_HOST_SESSION_ID_RE = re.compile(r"^local_[0-9a-fA-F-]{36}$")
+_CLAUDE_SESSION_RECORD_MAX_BYTES = 16 * 1024 * 1024
+
+
+def _default_claude_sessions_root() -> Path:
+    return Path.home() / "Library" / "Application Support" / "Claude" / "claude-code-sessions"
+
+
+def _resolve_claude_desktop_run_now(
+    env: Mapping[str, str],
+    *,
+    sessions_root: Path | None = None,
+    primary_root: Path | None = None,
+) -> str | None:
+    """Return the allowlisted scheduled-task id when the Claude desktop host launched this session via "Run now".
+
+    Reads only the host-written session record
+    `<sessions_root>/<accountUuid>/<orgUuid>/<CLAUDE_CODE_HOST_SESSION_ID>.json` and requires its
+    `scheduledTaskId` to be an `AGENT_SPECS` id and its `cwd` (fallback `originCwd`) to resolve to
+    `primary_root` or a path inside it. Interactive sessions carry no `scheduledTaskId`. Fails closed
+    (returns `None`) on any malformed id, missing/oversized/unreadable record, or JSON error.
+    """
+    sid = str(env.get("CLAUDE_CODE_HOST_SESSION_ID") or "").strip()
+    if not _CLAUDE_HOST_SESSION_ID_RE.fullmatch(sid):
+        return None
+    root = Path(sessions_root) if sessions_root is not None else _default_claude_sessions_root()
+    try:
+        if not root.is_dir():
+            return None
+        record_path = next(iter(sorted(root.glob(f"*/*/{sid}.json"))), None)
+        if record_path is None or not record_path.is_file():
+            return None
+        if record_path.stat().st_size > _CLAUDE_SESSION_RECORD_MAX_BYTES:
+            return None
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+        return None
+    if not isinstance(record, Mapping):
+        return None
+    task_id = record.get("scheduledTaskId")
+    if not isinstance(task_id, str) or task_id not in AGENT_SPECS:
+        return None
+    if primary_root is None:
+        return None
+    raw_cwd = record.get("cwd") or record.get("originCwd")
+    if not isinstance(raw_cwd, str) or not raw_cwd.strip():
+        return None
+    try:
+        rec_cwd = Path(raw_cwd).expanduser().resolve()
+        repo = Path(primary_root).resolve()
+    except (OSError, RuntimeError, ValueError):
+        return None
+    if rec_cwd != repo and repo not in rec_cwd.parents:
+        return None
+    return task_id
+
+
 def _build_launch_policy(launch: str) -> dict[str, Any]:
     is_run_button = launch == "run_button"
     return {
@@ -656,6 +713,7 @@ def detect_launch_mode(
     agentapi_bin: Path | str | None = None,
     app_data_dir: Path | None = None,
     metadata_fetcher: Callable[[str], Mapping[str, Any] | None] | None = None,
+    claude_sessions_root: Path | None = None,
 ) -> dict[str, Any]:
     """Detect `(A) run_button` vs `(B) pasted` from real runtime metadata (never prompt text)."""
     eff_env = os.environ if env is None else env
@@ -723,6 +781,17 @@ def detect_launch_mode(
     ev_sid = _scan_sidecar_data_events(eff_app_data, target_ids)
     if ev_sid:
         return _finish("run_button", ev_sid, "sidecar_data_events", root_id)
+
+    # Claude desktop "Run now": the host app (not the prompt) writes a session record keyed by
+    # CLAUDE_CODE_HOST_SESSION_ID carrying `scheduledTaskId`. The task id is reported as-is even if it
+    # differs from `agent_id`, mirroring the AGY_SIDECAR_AGENT_ID env path.
+    claude_task_id = _resolve_claude_desktop_run_now(
+        eff_env,
+        sessions_root=claude_sessions_root,
+        primary_root=primary_root,
+    )
+    if claude_task_id:
+        return _finish("run_button", claude_task_id, "claude_desktop:scheduled_task_run", root_id)
 
     return _finish("pasted", None, "default:pasted", root_id)
 
