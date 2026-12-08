@@ -48,14 +48,25 @@ def competencies_term_slot_specs(section_plan: Mapping[str, Any] | None) -> list
 
 
 @lru_cache(maxsize=1)
-def _domain_bundle_map() -> tuple[dict[str, frozenset[str]], frozenset[str]]:
-    """(domain_id -> eligible bundle ids, catch-all domains) from the reviewed config table."""
+def _domain_bundle_map() -> tuple[dict[str, frozenset[str]], frozenset[str], dict[str, frozenset[str]]]:
+    """(domain_id -> eligible bundles, catch-all domains, domain_id -> required mandate signals)."""
     doc = yaml.safe_load(_DOMAIN_MAP_PATH.read_text(encoding="utf-8")) or {}
     mapping = {
         str(domain): frozenset(str(b) for b in bundles or [])
         for domain, bundles in (doc.get("domain_bundles") or {}).items()
     }
-    return mapping, frozenset(str(d) for d in doc.get("catch_all_domains") or [])
+    required = {
+        str(domain): frozenset(str(s) for s in signals or [])
+        for domain, signals in (doc.get("domain_required_signals") or {}).items()
+    }
+    return mapping, frozenset(str(d) for d in doc.get("catch_all_domains") or []), required
+
+
+def mandate_signal_families(mandate_route: Mapping[str, Any] | None) -> frozenset[str] | None:
+    """Domain signal families detected in the JD ("banking_mrm:8" -> "banking_mrm"); None if unknown."""
+    if not isinstance(mandate_route, Mapping) or "detected_domain_signals" not in mandate_route:
+        return None
+    return frozenset(str(s).split(":", 1)[0].strip() for s in mandate_route.get("detected_domain_signals") or [] if str(s).strip())
 
 
 @lru_cache(maxsize=1)
@@ -85,6 +96,7 @@ def competency_bundle_eligible(
     root_id: str,
     skill_id: str,
     skill_text: str = "",
+    mandate_signals: frozenset[str] | None = None,
 ) -> bool:
     """Whether a (root, skill) candidate may fill a term slot of ``bundle_id``.
 
@@ -109,8 +121,11 @@ def competency_bundle_eligible(
     if not sid or is_held_internal_competency_skill_id(sid):
         return False
     members, roots = _bundle_members_and_roots(bundle_id)
-    domain_map, catch_all = _domain_bundle_map()
+    domain_map, catch_all, required_signals = _domain_bundle_map()
     domain = _skill_domains().get(sid, "")
+    if mandate_signals is not None and domain in required_signals and not (required_signals[domain] & mandate_signals):
+        # The JD carries none of the mandate domains this skill's domain belongs to.
+        return False
     if sid in members:
         positive = True
     elif domain in domain_map:
@@ -174,4 +189,5 @@ __all__ = [
     "competencies_term_slot_specs",
     "competency_bundle_eligible",
     "competency_term_slot_bundles",
+    "mandate_signal_families",
 ]

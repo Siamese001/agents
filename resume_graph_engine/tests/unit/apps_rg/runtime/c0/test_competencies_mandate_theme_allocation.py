@@ -483,3 +483,37 @@ def test_allocated_only_headers_follow_the_categorys_own_units() -> None:
     assert by_bundle["ccb_platform_productization"]["resume_display_label"] != _ACTUARIAL_QUANT_DISPLAY_LABEL
     # HPC facts allowed elsewhere do not earn an HPC header for a category without HPC units.
     assert by_bundle["ccb_distributed_systems_engineering"]["resume_display_label"] == _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL
+
+
+def test_actuarial_domains_need_an_actuarial_relevant_mandate_signal() -> None:
+    from apps_rg.runtime.sections.competency_term_slots import mandate_signal_families
+
+    lending = mandate_signal_families({"detected_domain_signals": ["banking_mrm:8"]})
+    insurer = mandate_signal_families({"detected_domain_signals": ["insurance:2"]})
+    kw = dict(root_id="reb_early_career_actuarial_pricing_reserving", skill_id="skill_actuarial_actuarial_software")
+    assert not competency_bundle_eligible("ccb_platform_productization", mandate_signals=lending, **kw)
+    assert competency_bundle_eligible("ccb_platform_productization", mandate_signals=insurer, **kw)
+    # Unknown route (legacy callers) keeps prior behavior.
+    assert competency_bundle_eligible("ccb_platform_productization", mandate_signals=None, **kw)
+    assert mandate_signal_families({}) is None
+    # Credit risk is not an actuarial-domain skill and stays eligible for a lender.
+    assert competency_bundle_eligible(
+        "ccb_runtime_governance", root_id="reb_x", skill_id="skill_risk_model_risk", mandate_signals=lending
+    )
+
+
+def test_competencies_do_not_inherit_archetype_root_boosts() -> None:
+    boosted_root = {"root_id": "reb_ey_capital_optimization_solvency", "target_alignment_score": 1.0}
+    plain_root = {"root_id": "reb_unboosted", "target_alignment_score": 1.0}
+    plan = {"target_role_profile": "banking_model_risk_ai"}
+
+    def align(section: str, root: dict[str, Any]) -> float:
+        _, a, _ = compute_candidate_alignment_and_independence(
+            root=root, skill={"candidate_id": "skill_x", "target_alignment_score": 1.0}, metric=None,
+            root_weight=1.0, citation_refs=["fact_x"], skill_sources=["fact_y"],
+            sec_plan={**plan, "section_id": section},
+        )
+        return a
+
+    assert align("competencies", boosted_root) == align("competencies", plain_root)
+    assert align("executive_summary", boosted_root) > align("executive_summary", plain_root)

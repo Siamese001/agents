@@ -577,7 +577,11 @@ def compute_candidate_alignment_and_independence(
         sec_reqs = set((sec_plan or {}).get("canonical_jd_requirement_ids") or ())
         mandate_route = (sec_plan or {}).get("mandate_route") if isinstance((sec_plan or {}).get("mandate_route"), Mapping) else {}
         is_fde = bool(mandate_route.get("fde_context")) or ("forward_deployed_execution" in sec_reqs)
-        if active_arch == "ai_ml_platform" and is_fde:
+        # Competencies is bundle-bound and ranked by mandate themes; per-archetype root boosts (tuned
+        # for narrative sections) would let favored episodes crowd a category with off-mandate skills.
+        if sec_id == "competencies":
+            triggers = ()
+        elif active_arch == "ai_ml_platform" and is_fde:
             fde_root_boosts = {
                 "reb_slalom_engineering_practice_leadership": 3.5, "reb_slalom_agentic_client_delivery": 3.4,
                 "reb_slalom_governed_runtime_scaling": 3.3, "reb_slalom_nextgen_ai_solutions": 3.1,
