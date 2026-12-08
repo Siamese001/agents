@@ -13,10 +13,6 @@ def _yaml_data() -> dict:
     return yaml.safe_load(sml._PROVIDER_PROFILES_PATH.read_text(encoding="utf-8"))
 
 
-def _yaml_openai_section_model(section_id: str) -> str:
-    return _yaml_data()["profiles"]["external_openai_generator"]["model_by_section"][section_id]
-
-
 def _yaml_claude_section_model(section_id: str) -> str:
     return _yaml_data()["profiles"]["external_claude_generator"]["model_by_section"][section_id]
 
@@ -37,10 +33,10 @@ def test_explicit_section_effort_map() -> None:
         "insurtech_bullets": "medium",
         "headline": "medium",
         "executive_summary": "high",
-        "slalom_narrative": "medium",
-        "unify_narrative": "medium",
-        "ibm_narrative": "medium",
-        "insurtech_narrative": "medium",
+        "slalom_narrative": "high",
+        "unify_narrative": "high",
+        "ibm_narrative": "high",
+        "insurtech_narrative": "high",
     }
     assert {
         section_id: sml.resolve_section_generation_effort(section_id)
@@ -70,23 +66,27 @@ def test_explicit_claude_section_pins() -> None:
     )
 
 
-def test_explicit_openai_section_pins() -> None:
+def test_narrative_sections_pin_keyless_neon_high() -> None:
+    assert "model_by_section" not in _yaml_data()["profiles"]["external_openai_generator"]
     for section_id in (
         "slalom_narrative",
         "unify_narrative",
         "ibm_narrative",
         "insurtech_narrative",
+        "ey_narrative",
     ):
         assert (
-            sml.external_openai_generation_model(section_id=section_id)
-            == _yaml_openai_section_model(section_id)
-            == "gpt-5.6-luna"
+            sml.resolve_section_generation_model(section_id)
+            == _yaml_claude_section_model(section_id)
+            == "gemini-4-neon-high"
         )
+        # The external_openai label owns no pins: it resolves the lane's keyless IDE pin.
+        assert sml.external_openai_generation_model(section_id=section_id) == "gemini-4-neon-high"
         assert (
             sml.resolve_section_generation_effort(
                 section_id, provider_profile="external_openai"
             )
-            == "medium"
+            == "high"
         )
 
 
@@ -96,7 +96,7 @@ def test_missing_section_id_fails_closed() -> None:
     with pytest.raises(sml.SectionModelSSOTError):
         sml.external_claude_generation_model({})
     with pytest.raises(sml.SectionModelSSOTError):
-        sml.external_openai_generation_model(section_id="headline")
+        sml.external_openai_generation_model(section_id="unknown_section")
     with pytest.raises(sml.SectionModelSSOTError):
         sml.resolve_section_generation_effort(None)
     with pytest.raises(sml.SectionModelSSOTError):
@@ -111,32 +111,30 @@ def test_env_override_is_ignored_for_explicit_section() -> None:
 def test_openai_model_source_reports_only_configured_section() -> None:
     assert (
         sml.external_openai_generation_model_source("unify_narrative")
-        == "apps_rg/config/provider_profiles.yaml:profiles.external_openai_generator.model_by_section.unify_narrative"
+        == "apps_rg/config/provider_profiles.yaml:profiles.external_claude_generator.model_by_section.unify_narrative"
     )
     with pytest.raises(sml.SectionModelSSOTError):
-        sml.external_openai_generation_model_source("headline")
+        sml.external_openai_generation_model_source("unknown_section")
 
 
-def test_anthropic_limit_backup_is_explicit_and_preflight_gated() -> None:
+def test_anthropic_limit_preflight_keeps_keyless_ide_pins() -> None:
+    """Keyless: no keyed backup pins exist, so a limit signal keeps every lane on its IDE pin."""
     env = {"APPS_RG_ANTHROPIC_LIMIT_PREFLIGHT": "credit balance too low"}
-    profiles = _yaml_data()["profiles"]
-    openai = profiles["external_openai_generator"]
+    openai = _yaml_data()["profiles"]["external_openai_generator"]
+    assert "anthropic_limit_backup_model_by_section" not in openai
+    assert "anthropic_limit_backup_effort_by_section" not in openai
 
     for section_id in ("competencies", "headline", "executive_summary"):
         assert sml.resolve_section_generation_model(
             section_id,
             env,
             provider_profile="external_openai",
-        ) == openai["anthropic_limit_backup_model_by_section"][section_id]
+        ) == _yaml_claude_section_model(section_id)
         assert sml.resolve_section_generation_effort(
             section_id,
             env,
             provider_profile="external_openai",
-        ) == openai["anthropic_limit_backup_effort_by_section"][section_id]
-
-    assert sml.external_openai_generation_model_source("headline", env).endswith(
-        "anthropic_limit_backup_model_by_section.headline"
-    )
+        ) == sml.resolve_section_generation_effort(section_id)
 
 
 def test_selector_models_are_explicit_and_advisory() -> None:
@@ -157,23 +155,22 @@ def test_selector_models_are_explicit_and_advisory() -> None:
     assert sml.resolve_selector_reasoning_effort("employment_bullet_pool_selector") == "low"
 
 
-def test_anthropic_limit_routes_selector_model_and_effort_as_one_identity() -> None:
+def test_anthropic_limit_preflight_keeps_selector_on_ide_pin() -> None:
     env = {"APPS_RG_ANTHROPIC_LIMIT_PREFLIGHT": "credit balance too low"}
     selector = _yaml_data()["selector_models"]["employment_bullet_pool_selector"]
-    backup = selector["anthropic_limit_backup"]
+    assert "anthropic_limit_backup" not in selector
 
     provider, model, source = sml.resolve_selector_provider_model(
         "employment_bullet_pool_selector", env
     )
 
-    assert provider == backup["provider_key"]
-    assert model == backup["model"]
-    assert source.endswith("anthropic_limit_backup.model")
+    assert (provider, model) == (selector["provider_key"], selector["model"])
+    assert source.endswith("employment_bullet_pool_selector.model")
     assert (
         sml.resolve_selector_reasoning_effort(
             "employment_bullet_pool_selector", env
         )
-        == backup["reasoning_effort"]
+        == selector["reasoning_effort"]
     )
 
 

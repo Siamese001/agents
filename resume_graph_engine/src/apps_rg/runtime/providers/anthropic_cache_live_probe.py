@@ -96,6 +96,9 @@ def run_live_cache_probe(
     sleep_seconds: float = 0.0,
     input_usd_per_million: float | None = None,
 ) -> dict[str, Any]:
+    from apps_rg.runtime.providers.ide_cli_generation import assert_external_api_allowed
+
+    assert_external_api_allowed("anthropic_cache_live_probe")
     if not str(api_key or "").strip():
         raise ValueError("Anthropic API key is required")
     if not model:

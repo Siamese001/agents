@@ -190,7 +190,7 @@ def _handle_preflight(args: argparse.Namespace, prog: str = "python -m outreach_
         except (ImportError, OSError, ValueError):
             pass
         from agents.live_preflight import assert_engine_live_preflight
-        assert_engine_live_preflight(prog, providers=("openai",), allow_offline=offline_smoke)
+        assert_engine_live_preflight(prog, providers=("ide_cli",), allow_offline=offline_smoke)
         all_pins = _get_all_pins()
         db_path = get_outreach_candidate_graph_db_path(repo_root)
         custody = verify_sqlite_custody(db_path)

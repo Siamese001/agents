@@ -513,6 +513,13 @@ def _call_llm_repair(
                     return None
         except Exception:  # guardian: allow-broad-exception -- optional voice repair returns None on CLI or parse failure
             return None
+    from apps_rg.runtime.providers.ide_cli_generation import assert_external_api_allowed
+
+    assert_external_api_allowed(
+        "executive_voice_repair.openai_chat_completions"
+        if is_openai_auditor
+        else "executive_voice_repair.anthropic_messages"
+    )
     api_key = (
         get_runtime_env_str("OPENAI_API_KEY")
         if is_openai_auditor
@@ -660,18 +667,22 @@ def repair_section_with_executive_voice_agent(
 
     from apps_rg.runtime.env_bootstrap import get_env_str, is_pytest_or_test_harness_env
     from apps_rg.runtime.providers.ide_cli_generation import (
+        external_api_forbidden,
         ide_cli_generation_unavailable_reason,
         uses_ide_cli_generation,
     )
 
     is_test = is_pytest_or_test_harness_env() or ("pytest" in sys.modules)
     is_ide_cli_ready = uses_ide_cli_generation(model=DEFAULT_REPAIR_MODEL) and not ide_cli_generation_unavailable_reason()
-    is_live_key_present = bool(get_env_str("ANTHROPIC_API_KEY")) or is_ide_cli_ready
+    is_live_key_present = is_ide_cli_ready or (
+        not external_api_forbidden() and bool(get_env_str("ANTHROPIC_API_KEY"))
+    )
 
     if not mock_mode and not is_live_key_present and not is_test:
         raise RuntimeError(
-            f"LIVE_REPAIR_KEY_REQUIRED: ANTHROPIC_API_KEY is not configured (and IDE CLI transport is unavailable) for ExecutiveVoiceRepairAgent on '{sec}'. "
-            "Silent mock degradation is strictly forbidden in production runtime."
+            f"LIVE_REPAIR_IDE_CLI_REQUIRED: the headless Antigravity CLI (agy) is unavailable for "
+            f"ExecutiveVoiceRepairAgent on '{sec}'; run `python -m apps_rg doctor` and fix ide_cli_generation. "
+            "No provider API key is used. Silent mock degradation is strictly forbidden in production runtime."
         )
 
     if mock_mode or (not is_live_key_present and is_test):

@@ -30,6 +30,21 @@ _PROVIDER_BY_KEY = {
 }
 
 
+def _generator_endpoint(
+    provider_key: str, model: str, use_ide_cli: bool, ide_models: set[str]
+) -> str:
+    """Endpoint a generator pin actually reaches: ide_cli for every IDE-pinned model.
+
+    ``ExternalProvider._default_transport`` routes any ``ide_models`` pin through ``agy`` whatever
+    the provider profile label; only non-IDE pins reach a (fail-closed) keyed HTTP transport.
+    """
+    if use_ide_cli and model in ide_models:
+        return "ide_cli"
+    if provider_key == "external_claude":
+        return "anthropic_messages"
+    return "responses"
+
+
 @dataclass(frozen=True)
 class ModelPinOwnershipViolation:
     code: str
@@ -67,14 +82,7 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
         provider_key = str(profile.get("provider_profile") or "")
         for section_id, model in model_by_section.items():
             model_str = str(model)
-            if provider_key == "external_claude" and (
-                use_ide_cli or model_str in ide_models or model_str.lower().startswith("gemini")
-            ):
-                endpoint = "ide_cli"
-            elif provider_key == "external_claude":
-                endpoint = "anthropic_messages"
-            else:
-                endpoint = "responses"
+            endpoint = _generator_endpoint(provider_key, model_str, use_ide_cli, ide_models)
             rows.append(
                 {
                     "app_id": "apps_rg",
@@ -108,7 +116,7 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                     "provider_key": provider_key,
                     "model": str(model),
                     "effort": str(backup_efforts.get(section_id) or ""),
-                    "endpoint": "responses",
+                    "endpoint": _generator_endpoint(provider_key, str(model), use_ide_cli, ide_models),
                     "structured_output_required": True,
                     "owner": str(profile.get("pin_owner") or ""),
                     "review_after": str(profile.get("pin_review_after") or ""),
@@ -121,6 +129,8 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                 }
             )
 
+    judge_cfg = profiles.get("ide_cli_judging") or {}
+    use_ide_judges = isinstance(judge_cfg, dict) and str(judge_cfg.get("transport") or "").strip().lower() == "ide_cli"
     judge_governance = profiles.get("judge_model_governance") or {}
     judge_limits = ((profiles.get("runtime_limits") or {}).get("judge") or {})
     judge_effort_by_provider = {
@@ -140,7 +150,9 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                     "model": str(model),
                     "effort": judge_effort_by_provider.get(str(provider_key), ""),
                     "endpoint": (
-                        "responses"
+                        "ide_cli"
+                        if use_ide_judges and str(model) in ide_models
+                        else "responses"
                         if provider_key == "openai_chatgpt"
                         else "gemini_generate_content_v1beta"
                     ),
@@ -160,9 +172,7 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
             continue
         sel_model = str(selector.get("model") or "")
         sel_provider_key = str(selector.get("provider_key") or "")
-        if sel_provider_key == "anthropic_claude" and (
-            use_ide_cli or sel_model in ide_models or sel_model.lower().startswith("gemini")
-        ):
+        if use_ide_cli and sel_model in ide_models:
             sel_endpoint = "ide_cli"
         elif sel_provider_key == "anthropic_claude":
             sel_endpoint = "anthropic_messages"
@@ -199,7 +209,9 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                     "model": str(backup.get("model") or ""),
                     "effort": str(backup.get("reasoning_effort") or ""),
                     "endpoint": (
-                        "anthropic_messages"
+                        "ide_cli"
+                        if use_ide_cli and str(backup.get("model") or "") in ide_models
+                        else "anthropic_messages"
                         if backup_provider_key == "anthropic_claude"
                         else "chat_completions"
                     ),
@@ -365,13 +377,17 @@ def audit_model_pin_ownership() -> tuple[ModelPinOwnershipViolation, ...]:
             for item in ((gen_cfg.get("forbid_vendor_families") if isinstance(gen_cfg, dict) else None) or [])
             if str(item).strip()
         }
-        if "anthropic" in forbid_families and (
-            capability.get("provider") == "anthropic" or model.lower().startswith("claude")
-        ):
+        model_low = model.lower()
+        model_family = str(capability.get("provider") or "").lower()
+        if model_low.startswith("claude"):
+            model_family = "anthropic"
+        elif model_low.startswith(("gpt", "o1", "o3", "o4")):
+            model_family = "openai"
+        if row.get("app_id") == "apps_rg" and model_family and model_family in forbid_families:
             violations.append(
                 ModelPinOwnershipViolation(
                     "forbidden_vendor_family",
-                    f"{identity!r}: forbidden anthropic/claude model {model!r}",
+                    f"{identity!r}: forbidden {model_family} model {model!r}",
                 )
             )
         effort = str(row.get("effort") or "")

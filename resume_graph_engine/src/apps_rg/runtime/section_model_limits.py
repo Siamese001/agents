@@ -427,10 +427,8 @@ def resolve_section_generation_effort(
                                 f"Invalid generation effort {openai_effort!r} for section={sid!r} in {_PROVIDER_PROFILES_PATH}"
                             )
                         return openai_effort
-                    raise SectionModelSSOTError(
-                        f"Missing profiles.external_openai_generator.effort_by_section.{sid} "
-                        f"and Anthropic-limit preflight is inactive in {_PROVIDER_PROFILES_PATH}"
-                    )
+                    # Keyless: the external_openai profile owns no pins; the lane's IDE
+                    # generation pin (and its effort) is authoritative and routes via ide_cli.
         elif provider_value == "external_claude":
             res = resolve(f"generation.{sid}")
             if res.provider != "external_claude":
@@ -496,10 +494,8 @@ def resolve_section_generation_model(
                 openai_model = _ssot_model_by_section("external_openai_generator").get(sid)
                 if openai_model:
                     return openai_model
-                raise SectionModelSSOTError(
-                    f"Missing profiles.external_openai_generator.model_by_section.{sid} and "
-                    f"Anthropic-limit preflight is inactive in {_PROVIDER_PROFILES_PATH}"
-                )
+                # Keyless: no OpenAI-owned pin exists; the lane's IDE generation pin wins and
+                # ExternalProvider routes it through ide_cli whatever the profile label.
             return res.model
         except ModelResolutionError as exc:
             raise SectionModelSSOTError(
@@ -568,6 +564,11 @@ def external_openai_generation_model_source(
                 "apps_rg/config/provider_profiles.yaml:profiles."
                 f"external_openai_generator.anthropic_limit_backup_model_by_section.{sid}"
             )
+    if sid and sid in _ssot_model_by_section("external_claude_generator"):
+        return (
+            "apps_rg/config/provider_profiles.yaml:"
+            f"profiles.external_claude_generator.model_by_section.{sid}"
+        )
     raise SectionModelSSOTError(
         f"Missing profiles.external_openai_generator.model_by_section.{sid or '<empty>'} in {_PROVIDER_PROFILES_PATH}"
     )

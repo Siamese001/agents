@@ -37,7 +37,14 @@ _STDLIB_URLOPEN = urllib.request.urlopen
 
 def urlopen_provider_request(request: urllib.request.Request, *, timeout: float) -> Any:
     """Canonical provider HTTP dispatch with hard wall-clock body-read cap."""
+    from apps_rg.runtime.providers.ide_cli_generation import (
+        assert_url_not_forbidden_commercial_llm,
+    )
     from apps_rg.runtime.providers.wallclock_http_guard import urlopen_with_wallclock_cap
+
+    assert_url_not_forbidden_commercial_llm(
+        str(getattr(request, "full_url", "") or ""), context="urlopen_provider_request"
+    )
     return urlopen_with_wallclock_cap(request, timeout=timeout, opener=urllib.request.urlopen)
 
 
@@ -48,7 +55,13 @@ def _urlopen_with_attempt_evidence(
     evidence: Any,
 ) -> Any:
     """Use the instrumented product transport while preserving injected tests."""
+    from apps_rg.runtime.providers.ide_cli_generation import (
+        assert_url_not_forbidden_commercial_llm,
+    )
 
+    assert_url_not_forbidden_commercial_llm(
+        str(getattr(request, "full_url", "") or ""), context="provider_http_transport"
+    )
     current = urllib.request.urlopen
     if current is not _STDLIB_URLOPEN:
         return current(request, timeout=timeout)
@@ -331,6 +344,25 @@ class ExternalProvider:
         self._supports_anthropic_prompt_caching = supports_anthropic_prompt_caching
 
     def _default_transport(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Route every IDE-pinned model through ``agy`` whatever the provider profile label.
+
+        Only a model outside ``ide_cli_generation.ide_models`` reaches a keyed HTTP transport, and
+        those transports fail closed while ``forbid_external_api`` is set.
+        """
+        from apps_rg.runtime.providers.ide_cli_generation import uses_ide_cli_generation
+
+        target_model = str(request.get("model") or self.model)
+        if uses_ide_cli_generation(self.environ, model=target_model):
+            if self.provider_profile == ProviderProfile.EXTERNAL_CLAUDE:
+                return self._anthropic_messages_transport(request)
+            system, messages = _anthropic_system_and_messages(request)
+            body: dict[str, Any] = {
+                "model": target_model,
+                "max_tokens": int(request.get("max_tokens") or 900),
+                "system": system,
+                "messages": messages,
+            }
+            return self._ide_cli_transport(request, body)
         if self.provider_profile == ProviderProfile.EXTERNAL_CLAUDE:
             return self._anthropic_messages_transport(request)
         return self._openai_responses_transport(request)
@@ -384,6 +416,67 @@ class ExternalProvider:
             transport_attempt=transport_attempt,
         )
 
+    def _ide_cli_transport(self, request: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+        """Keyless generation through the headless Antigravity CLI (``agy -p``)."""
+        from apps_rg.runtime.providers.ide_cli_generation import (
+            assert_vendor_family_allowed,
+            call_ide_cli_generation,
+            is_high_reasoning_ide_cli_request,
+            resolve_ide_cli_section_timeout_s,
+        )
+
+        target_model = str(body.get("model") or self.model)
+        assert_vendor_family_allowed(target_model, context="_ide_cli_transport")
+        attempt_state = request.get("_provider_attempt_state")
+        attempt_state = attempt_state if isinstance(attempt_state, dict) else {}
+        attempt_ctx = (
+            request.get("_provider_attempt_context")
+            if isinstance(request.get("_provider_attempt_context"), Mapping)
+            else {}
+        )
+        section_id = str(attempt_ctx.get("section_id") or request.get("section_id") or "").strip()
+        protect_high = is_high_reasoning_ide_cli_request(
+            section_id=section_id,
+            model=target_model,
+        )
+        wall_budget = resolve_ide_cli_section_timeout_s(
+            request.get("timeout_seconds"),
+            environ=self.environ,
+            protect_high=protect_high,
+        )
+        internal_budget = max(10.0, wall_budget - min(5.0, wall_budget * 0.1)) if wall_budget >= 12.0 else max(1.0, wall_budget * 0.9)
+        t_start = time.monotonic()
+        max_cli_attempts = 2
+        last_exc: ProviderGatewayError | None = None
+        for cli_attempt in range(1, max_cli_attempts + 1):
+            remaining_s = (t_start + internal_budget) - time.monotonic()
+            if protect_high:
+                per_call_budget = min(600.0, remaining_s) if wall_budget <= 600.0 else remaining_s
+                per_call_budget = max(min(10.0, wall_budget), per_call_budget)
+            else:
+                per_call_budget = min(140.0, remaining_s) if (internal_budget >= 220.0 and cli_attempt == 1) else max(30.0, remaining_s)
+            try:
+                with self._transport_attempt_evidence(request, transport_attempt=cli_attempt) as evidence:
+                    attempt_state["last_transport_attempt"] = cli_attempt
+                    attempt_state.setdefault("attempt_ids", []).append(evidence.attempt_id)
+                    evidence.mark_local_dispatch_started()
+                    return call_ide_cli_generation(
+                        request=request,
+                        body=body,
+                        environ=self.environ,
+                        timeout_s=per_call_budget,
+                        evidence=evidence,
+                        downgrade_high_effort=(cli_attempt > 1 and not protect_high),
+                    )
+            except ProviderGatewayError as exc:
+                last_exc = exc
+                rem_after = (t_start + internal_budget) - time.monotonic()
+                if cli_attempt < max_cli_attempts and "timed out" in str(exc).lower() and rem_after >= 35.0:
+                    continue
+                raise
+        assert last_exc is not None
+        raise last_exc
+
     def _anthropic_messages_transport(self, request: dict[str, Any]) -> dict[str, Any]:
         # STREAM the Messages API (SSE). Non-streaming holds the connection idle for the whole
         # server-side generation (~30s for a multi-thousand-token output); in the long-lived run
@@ -411,66 +504,17 @@ class ExternalProvider:
             effort=request.get("reasoning_effort"),
         )
         from apps_rg.runtime.providers.ide_cli_generation import (
+            assert_external_api_allowed,
             assert_vendor_family_allowed,
-            call_ide_cli_generation,
-            is_high_reasoning_ide_cli_request,
-            resolve_ide_cli_section_timeout_s,
             uses_ide_cli_generation,
         )
 
         target_model = str(body.get("model") or self.model)
         assert_vendor_family_allowed(target_model, context="_anthropic_messages_transport")
         if uses_ide_cli_generation(self.environ, model=target_model):
-            attempt_state = request.get("_provider_attempt_state")
-            attempt_state = attempt_state if isinstance(attempt_state, dict) else {}
-            attempt_ctx = (
-                request.get("_provider_attempt_context")
-                if isinstance(request.get("_provider_attempt_context"), Mapping)
-                else {}
-            )
-            section_id = str(attempt_ctx.get("section_id") or request.get("section_id") or "").strip()
-            protect_high = is_high_reasoning_ide_cli_request(
-                section_id=section_id,
-                model=target_model,
-            )
-            wall_budget = resolve_ide_cli_section_timeout_s(
-                request.get("timeout_seconds"),
-                environ=self.environ,
-                protect_high=protect_high,
-            )
-            internal_budget = max(10.0, wall_budget - min(5.0, wall_budget * 0.1)) if wall_budget >= 12.0 else max(1.0, wall_budget * 0.9)
-            t_start = time.monotonic()
-            max_cli_attempts = 2
-            last_exc: ProviderGatewayError | None = None
-            for cli_attempt in range(1, max_cli_attempts + 1):
-                remaining_s = (t_start + internal_budget) - time.monotonic()
-                if protect_high:
-                    per_call_budget = min(600.0, remaining_s) if wall_budget <= 600.0 else remaining_s
-                    per_call_budget = max(min(10.0, wall_budget), per_call_budget)
-                else:
-                    per_call_budget = min(140.0, remaining_s) if (internal_budget >= 220.0 and cli_attempt == 1) else max(30.0, remaining_s)
-                try:
-                    with self._transport_attempt_evidence(request, transport_attempt=cli_attempt) as evidence:
-                        attempt_state["last_transport_attempt"] = cli_attempt
-                        attempt_state.setdefault("attempt_ids", []).append(evidence.attempt_id)
-                        evidence.mark_local_dispatch_started()
-                        return call_ide_cli_generation(
-                            request=request,
-                            body=body,
-                            environ=self.environ,
-                            timeout_s=per_call_budget,
-                            evidence=evidence,
-                            downgrade_high_effort=(cli_attempt > 1 and not protect_high),
-                        )
-                except ProviderGatewayError as exc:
-                    last_exc = exc
-                    rem_after = (t_start + internal_budget) - time.monotonic()
-                    if cli_attempt < max_cli_attempts and "timed out" in str(exc).lower() and rem_after >= 35.0:
-                        continue
-                    raise
-            assert last_exc is not None
-            raise last_exc
+            return self._ide_cli_transport(request, body)
 
+        assert_external_api_allowed("anthropic_messages_transport")
         url = str(request.get("base_url") or self.base_url or DEFAULT_ANTHROPIC_MESSAGES_URL)
         headers = {
             "Content-Type": "application/json",
@@ -686,6 +730,9 @@ class ExternalProvider:
         }
 
     def _openai_responses_transport(self, request: dict[str, Any]) -> dict[str, Any]:
+        from apps_rg.runtime.providers.ide_cli_generation import assert_external_api_allowed
+
+        assert_external_api_allowed("openai_responses_transport")
         prompt = str(request.get("prompt") or "")
         timeout_seconds = resolve_external_section_timeout_s(request.get("timeout_seconds"))
         body = {
@@ -944,8 +991,10 @@ class ExternalProvider:
             or ""
         ).strip()
         from apps_rg.runtime.providers.ide_cli_generation import (
+            EXTERNAL_API_FORBIDDEN_MESSAGE,
             assert_vendor_family_allowed,
             expected_models_by_section,
+            external_api_forbidden,
             ide_cli_generation_unavailable_reason,
             is_high_reasoning_ide_cli_request,
             resolve_ide_cli_section_timeout_s,
@@ -1064,6 +1113,31 @@ class ExternalProvider:
                         exact_provider_error=error,
                     ),
                 )
+        elif self.transport is None and external_api_forbidden():
+            error = (
+                f"{EXTERNAL_API_FORBIDDEN_MESSAGE} (model {self.model!r} is not an "
+                "ide_cli_generation.ide_models pin)"
+            )
+            _record_usage(outcome="FAIL_CLOSED_EXTERNAL_API", provider_status="BLOCKED")
+            return ProviderResult(
+                provider_requested=self.provider_profile.value,
+                provider_attempted=False,
+                provider_available=False,
+                exact_provider_error=error,
+                runtime_generation_status="BLOCKED",
+                model=self.model,
+                raw_model_output="",
+                provider_response=_provider_response_with_attempt(
+                    {
+                        "provider_profile": self.provider_profile.value,
+                        "anthropic_cache_receipt_seed": native_cache_seed,
+                    },
+                    provider_attempted=False,
+                    provider_available=False,
+                    runtime_generation_status="BLOCKED",
+                    exact_provider_error=error,
+                ),
+            )
         elif not str(self.environ.get(self.api_key_env_var) or "").strip():
             error = f"External provider credential unavailable: {self.api_key_env_var}"
             return ProviderResult(

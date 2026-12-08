@@ -186,8 +186,8 @@ def _enhanced_providers() -> tuple[str, ...]:
 
 
 def _standard_providers() -> tuple[str, ...]:
-    # bullets + narratives: single cross-provider backstop by default (narratives use
-    # external_openai and must not self-judge; bullet lanes support dual panel via env).
+    # bullets + narratives: single cross-family backstop by default (narratives write on the
+    # IDE Neon family and must not self-judge; bullet lanes support dual panel via env).
     import os
 
     if get_runtime_env_str("APPS_RG_DUAL_BULLET_JUDGES", "").strip().lower() in ("1", "true", "yes"):
@@ -225,7 +225,7 @@ _SECTION_POLICIES: dict[str, SectionJudgePolicy] = {
     ),
     "slalom_narrative": SectionJudgePolicy(
         section_name="slalom_narrative",
-        generator_model_class=GeneratorModelClass.EXTERNAL_OPENAI,
+        generator_model_class=GeneratorModelClass.EXTERNAL_CLAUDE,
         judge_required_for_proof=True,
         judge_tier=JudgeTier.STANDARD_REASONING,
         required_judge_providers=_standard_providers(),
@@ -262,7 +262,7 @@ _SECTION_POLICIES: dict[str, SectionJudgePolicy] = {
 
     "unify_narrative": SectionJudgePolicy(
         section_name="unify_narrative",
-        generator_model_class=GeneratorModelClass.EXTERNAL_OPENAI,
+        generator_model_class=GeneratorModelClass.EXTERNAL_CLAUDE,
         judge_required_for_proof=True,
         judge_tier=JudgeTier.STANDARD_REASONING,
         required_judge_providers=_standard_providers(),
@@ -271,7 +271,7 @@ _SECTION_POLICIES: dict[str, SectionJudgePolicy] = {
     ),
     "ibm_narrative": SectionJudgePolicy(
         section_name="ibm_narrative",
-        generator_model_class=GeneratorModelClass.EXTERNAL_OPENAI,
+        generator_model_class=GeneratorModelClass.EXTERNAL_CLAUDE,
         judge_required_for_proof=True,
         judge_tier=JudgeTier.STANDARD_REASONING,
         required_judge_providers=_standard_providers(),
@@ -280,7 +280,7 @@ _SECTION_POLICIES: dict[str, SectionJudgePolicy] = {
     ),
     "insurtech_narrative": SectionJudgePolicy(
         section_name="insurtech_narrative",
-        generator_model_class=GeneratorModelClass.EXTERNAL_OPENAI,
+        generator_model_class=GeneratorModelClass.EXTERNAL_CLAUDE,
         judge_required_for_proof=True,
         judge_tier=JudgeTier.STANDARD_REASONING,
         required_judge_providers=_standard_providers(),

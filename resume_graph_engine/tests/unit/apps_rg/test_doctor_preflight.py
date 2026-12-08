@@ -2,7 +2,7 @@
 
 Plan: apps-rg-e2e-gap-remediation-7e2d9c.
 
-- G1: doctor --strict exits non-zero with the exact missing-key list.
+- G1: doctor --strict exits non-zero when the keyless headless agy CLI is unavailable.
 - G2-preflight: a checkout without fact_vectors exits non-zero with a bootstrap suggestion.
 
 Deterministic product-mode unit tests: ``bootstrap_env=False`` so .env is not reloaded and the
@@ -32,13 +32,33 @@ def _by_name(checks: list[mod.DoctorCheck], name: str) -> mod.DoctorCheck:
     return next(c for c in checks if c.name == name)
 
 
-def test_strict_missing_generation_key_blocks(_clean_env) -> None:
+def test_doctor_requires_ide_cli_not_provider_keys(_clean_env, monkeypatch) -> None:
+    """Keyless: no provider API key is checked; the headless agy CLI is the required prerequisite."""
+    from apps_rg.runtime.providers import ide_cli_generation as icg
+
+    monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
+    monkeypatch.setattr(icg, "ide_cli_generation_unavailable_reason", lambda environ=None, agy_bin=None: "")
+    checks, _ = mod.run_doctor(strict=True, bootstrap_env=False)
+    names = {c.name for c in checks}
+    assert "generation_provider_key" not in names
+    assert not [n for n in names if n.startswith("judge_key:")]
+    ide = _by_name(checks, "ide_cli_generation")
+    assert ide.ok and ide.severity == mod.REQUIRED
+
+    monkeypatch.setattr(
+        icg, "ide_cli_generation_unavailable_reason", lambda environ=None, agy_bin=None: "agy not found"
+    )
     checks, code = mod.run_doctor(strict=True, bootstrap_env=False)
     assert code == EXIT_CONFIG_ERROR
-    key_check = _by_name(checks, "generation_provider_key")
-    assert key_check.is_blocking
-    assert "ANTHROPIC_API_KEY" in key_check.detail
-    assert "OPENAI_API_KEY" in key_check.detail
+    ide = _by_name(checks, "ide_cli_generation")
+    assert ide.is_blocking and "agy not found" in ide.detail
+
+
+def test_doctor_blocks_external_api_transport_override(_clean_env, monkeypatch) -> None:
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "external_api")
+    checks, code = mod.run_doctor(strict=True, bootstrap_env=False)
+    assert code == EXIT_CONFIG_ERROR
+    assert _by_name(checks, "ide_cli_generation").is_blocking
 
 
 def test_missing_fact_vectors_suggests_bootstrap(_clean_env) -> None:
@@ -47,14 +67,6 @@ def test_missing_fact_vectors_suggests_bootstrap(_clean_env) -> None:
     fv = _by_name(checks, "fact_vectors_collection")
     assert not fv.ok
     assert "bootstrap fact-vectors" in fv.remediation
-
-
-def test_judge_keys_are_recommended_never_blocking(_clean_env) -> None:
-    checks, _ = mod.run_doctor(strict=True, bootstrap_env=False)
-    for var in ("GOOGLE_API_KEY", "OPENAI_API_KEY"):
-        jk = _by_name(checks, f"judge_key:{var}")
-        assert jk.severity == mod.RECOMMENDED
-        assert jk.is_blocking is False
 
 
 def test_non_strict_exits_zero_even_with_failures(_clean_env) -> None:

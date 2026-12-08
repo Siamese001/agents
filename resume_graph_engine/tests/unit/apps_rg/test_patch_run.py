@@ -894,12 +894,9 @@ def test_default_dispatch_threads_derived_jd_brief_into_canonical_primitives(
         assert len(str((attempt_dir / "integrated_runtime_entrypoint_invocation.json").relative_to(repo))) < 260
         assert kwargs["resume_path"] == ""
         assert str(kwargs["lane_provider"]).strip() != ""
-        if lane == "ibm_narrative":
-            assert kwargs["lane_provider"] == "external_openai"
-            assert kwargs["lane_provider_resolution_source"] == "DEV_DEFAULT_EXTERNAL_OPENAI"
-        else:
-            assert kwargs["lane_provider"] == "external_claude"
-            assert kwargs["lane_provider_resolution_source"] == "DEV_DEFAULT_EXTERNAL_CLAUDE"
+        # Keyless: every lane, narratives included, defaults to the IDE (agy) profile.
+        assert kwargs["lane_provider"] == "external_claude"
+        assert kwargs["lane_provider_resolution_source"] == "DEV_DEFAULT_EXTERNAL_CLAUDE"
         assert kwargs["lane_mock_judges"] is False
         assert kwargs["lane_allow_non_allow_exit_zero"] is False
 
@@ -1013,7 +1010,7 @@ def test_aggregate_refreshes_evidence_status_and_fails_on_missing_lane(
     assert calls_doc["lane_provider_global_override"] == ""
     assert calls_doc["lane_provider_by_lane"]["competencies"] == "external_claude"
     assert calls_doc["lane_provider_by_lane"]["ibm_bullets"] == "external_claude"
-    assert calls_doc["lane_provider_by_lane"]["ibm_narrative"] == "external_openai"
+    assert calls_doc["lane_provider_by_lane"]["ibm_narrative"] == "external_claude"
     assert agg["lane_provider_by_lane"]["competencies"] == "external_claude"
 
 

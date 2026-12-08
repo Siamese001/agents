@@ -95,6 +95,46 @@ def forbidden_vendor_families() -> tuple[str, ...]:
     return ("anthropic",)
 
 
+EXTERNAL_API_FORBIDDEN_MESSAGE = "FAIL_CLOSED: external API forbidden; use ide_cli"
+COMMERCIAL_LLM_HOSTS: frozenset[str] = frozenset(
+    {
+        "api.openai.com",
+        "api.anthropic.com",
+        "generativelanguage.googleapis.com",
+    }
+)
+
+
+def external_api_forbidden() -> bool:
+    """True unless ``ide_cli_generation.forbid_external_api`` is explicitly ``false``.
+
+    Fail-closed default: a missing key keeps keyed commercial HTTP transports disabled.
+    """
+    raw = _generation_cfg().get("forbid_external_api", True)
+    if isinstance(raw, str):
+        return raw.strip().lower() not in {"false", "0", "no", "off"}
+    return bool(raw) if raw is not None else True
+
+
+def assert_external_api_allowed(context: str = "") -> None:
+    """Raise ``ProviderGatewayError`` before any keyed commercial LLM HTTP request is built."""
+    if external_api_forbidden():
+        where = f" ({context})" if context else ""
+        raise ProviderGatewayError(f"{EXTERNAL_API_FORBIDDEN_MESSAGE}{where}")
+
+
+def assert_url_not_forbidden_commercial_llm(url: str, *, context: str = "") -> None:
+    """Defense in depth at the HTTP chokepoint: refuse commercial LLM hosts when forbidden."""
+    from urllib.parse import urlparse
+
+    try:
+        host = str(urlparse(str(url or "")).hostname or "").lower()
+    except ValueError:
+        host = ""
+    if host in COMMERCIAL_LLM_HOSTS:
+        assert_external_api_allowed(context or host)
+
+
 def model_vendor_family(model: str | None) -> str:
     low = str(model or "").strip().lower()
     if not low:
@@ -628,13 +668,18 @@ def call_ide_cli_generation(
 
 
 __all__ = [
+    "COMMERCIAL_LLM_HOSTS",
+    "EXTERNAL_API_FORBIDDEN_MESSAGE",
     "GENERATION_TIMEOUT_ENV",
     "GENERATION_TRANSPORT_ENV",
     "IDE_CLI_GENERATION_MARKER",
+    "assert_external_api_allowed",
+    "assert_url_not_forbidden_commercial_llm",
     "assert_vendor_family_allowed",
     "build_ide_cli_generation_prompt",
     "call_ide_cli_generation",
     "expected_models_by_section",
+    "external_api_forbidden",
     "forbidden_vendor_families",
     "generation_transport",
     "high_reasoning_roles",

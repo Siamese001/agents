@@ -68,8 +68,7 @@ for result in results['results']:
 
 ### Environment Variables
 ```bash
-# OpenAI API (optional - uses mock embeddings if not set)
-export OPENAI_API_KEY=your_api_key_here
+# No provider API key is needed (LLM calls are keyless via the headless Antigravity CLI).
 
 # Redis (optional - uses in-memory fallback if not available)
 export REDIS_URL=redis://localhost:6379
@@ -107,8 +106,7 @@ rag = L3SemanticRAG(persist_directory="/custom/path/chromadb")
 # Ingest all documentation
 python tools/ingestion/ingest_docs.py
 
-# Ingest with real embeddings
-export OPENAI_API_KEY=your_key
+# Ingest (keyless; no provider API key)
 python tools/ingestion/ingest_docs.py
 
 # Test with limited files

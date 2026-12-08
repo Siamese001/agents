@@ -142,25 +142,29 @@ def preflight_x1d_judge_policy(
         )
     elif quorum_satisfied:
         decisive_reason = (
-            "X1D_PREFLIGHT_QUORUM_SATISFIED: all required providers have a non-empty resolved credential "
-            "per resolve_x1d_provider_credentials / run_llm_judges "
-            "(Gemini: GOOGLE_API_KEY, then deprecated GEMINI_API_KEY alias)."
+            "X1D_PREFLIGHT_QUORUM_SATISFIED: all required judge slots resolved the keyless ide_cli session "
+            "per resolve_x1d_provider_credentials / run_llm_judges (headless Antigravity CLI; no API key)."
         )
 
     remediation_parts: list[str] = [
-        "Credential resolver: apps_rg.runtime.judges.executive_summary_x1d.resolve_x1d_provider_credentials — "
-        "same chain as lane judges (Gemini prefers GOOGLE_API_KEY, then deprecated GEMINI_API_KEY).",
-        f"Checked env vars (non-secret): {env_vars_checked!r}",
+        "Judge transport resolver: apps_rg.runtime.judges.executive_summary_x1d.resolve_x1d_provider_credentials — "
+        "same chain as lane judges; it returns the keyless ide_cli session marker when the headless "
+        "Antigravity CLI is ready. No provider API key is read.",
+        f"Resolver detail (non-secret): {env_vars_checked!r}",
     ]
     if unavailable:
         hints: list[str] = []
         for p in unavailable:
             cands = env_vars_checked.get(p) or [str(_primary_env_for_runtime(p) or p)]
             hints.append(f"{p}=({', '.join(str(x) for x in cands if x)})")
-        remediation_parts.append("Set non-empty credential for — " + "; ".join(hints))
+        remediation_parts.append(
+            "Make the headless Antigravity CLI (agy) available for — "
+            + "; ".join(hints)
+            + " (run `python -m apps_rg doctor`)"
+        )
     if repo_dotenv_path_existed and not repo_dotenv_loaded:
         remediation_parts.append(
-            "Repo .env exists but python-dotenv failed to import — install python-dotenv or export keys in the shell."
+            "Repo .env exists but python-dotenv failed to import — install python-dotenv or export AGY_CLI_BIN in the shell."
         )
     elif repo_dotenv_path_existed and repo_dotenv_loaded:
         remediation_parts.append(
@@ -168,9 +172,8 @@ def preflight_x1d_judge_policy(
         )
     elif not repo_dotenv_path_existed:
         remediation_parts.append(
-            "No repo-root .env file found — export GOOGLE_API_KEY (Gemini/Google AI Studio; GEMINI_API_KEY is deprecated), "
-            "OPENAI_API_KEY for judges, "
-            "or add them to .env at the repository root (dispatch modules call load_dotenv() at import)."
+            "No repo-root .env file found — judges run keyless through the headless Antigravity CLI; "
+            "sign in to the Antigravity IDE or set AGY_CLI_BIN (optionally in .env at the repository root)."
         )
 
     remediation_hint = " ".join(remediation_parts)
@@ -179,8 +182,8 @@ def preflight_x1d_judge_policy(
         "authority_scope": X1D_JUDGE_PREFLIGHT_AUTHORITY_SCOPE,
         "core_x1_gate_authority": False,
         "credential_vs_runtime_capability_disclaimer": (
-            "Quorum preflight validates the same credential resolver as lane judges: "
-            "resolve_x1d_provider_credentials (Gemini tries GOOGLE_API_KEY then deprecated GEMINI_API_KEY). "
+            "Quorum preflight validates the same transport resolver as lane judges: "
+            "resolve_x1d_provider_credentials (keyless ide_cli session; no API key). "
             "It does not prove live quota tiers, RPM/RPD limits, billing state, OAuth/network egress, "
             "SDK availability, allowed model catalogs, or that judge HTTP calls succeed."
         ),

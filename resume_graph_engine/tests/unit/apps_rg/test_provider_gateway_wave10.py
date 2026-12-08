@@ -49,13 +49,8 @@ def test_provider_profiles_config_uses_external_claude_default() -> None:
     assert data["wave10a_policy"]["external_default_status"] == "ide_gemini_default_for_apps_rg_e2e"
     profiles = data["profiles"]
     assert "default_model" not in profiles["external_openai_generator"]
-    assert profiles["external_openai_generator"]["model_by_section"] == {
-        "slalom_narrative": "gpt-5.6-luna",
-        "unify_narrative": "gpt-5.6-luna",
-        "ibm_narrative": "gpt-5.6-luna",
-        "insurtech_narrative": "gpt-5.6-luna",
-        "ey_narrative": "gpt-5.6-luna",
-    }
+    # Keyless: the external_openai profile owns no pins (narratives moved to IDE Neon High).
+    assert "model_by_section" not in profiles["external_openai_generator"]
     assert profiles["external_openai_generator"]["default"] is False
     assert profiles["external_claude_generator"]["default"] is True
     assert "default_model" not in profiles["external_claude_generator"]
@@ -68,6 +63,11 @@ def test_provider_profiles_config_uses_external_claude_default() -> None:
         "ey_bullets": "gemini-4-neon-medium",
         "headline": "gemini-4-neon-medium",
         "executive_summary": "gemini-4-carbon-high",
+        "slalom_narrative": "gemini-4-neon-high",
+        "unify_narrative": "gemini-4-neon-high",
+        "ibm_narrative": "gemini-4-neon-high",
+        "insurtech_narrative": "gemini-4-neon-high",
+        "ey_narrative": "gemini-4-neon-high",
     }
     assert "local_retired_provider_generator" not in profiles
 
@@ -78,20 +78,22 @@ def test_external_claude_competencies_pin_is_sonnet() -> None:
     assert "haiku" not in DEFAULT_EXTERNAL_CLAUDE_MODEL
 
 
-def test_external_openai_narrative_pin_is_gpt_56_luna() -> None:
+def test_external_openai_narrative_pin_is_keyless_neon_high() -> None:
     assert external_openai_generation_model(section_id="unify_narrative") == DEFAULT_EXTERNAL_OPENAI_MODEL
-    assert DEFAULT_EXTERNAL_OPENAI_MODEL == "gpt-5.6-luna"
+    assert DEFAULT_EXTERNAL_OPENAI_MODEL == "gemini-4-neon-high"
 
 
-def test_competencies_primary_and_backup_models(monkeypatch) -> None:
+def test_competencies_primary_model_survives_anthropic_limit_signal(monkeypatch) -> None:
     assert resolve_section_generation_model("competencies") == "gemini-4-neon-medium"
+    assert external_openai_generation_model(section_id="competencies") == "gemini-4-neon-medium"
     with pytest.raises(SectionModelSSOTError):
-        external_openai_generation_model(section_id="competencies")
+        external_openai_generation_model(section_id="unknown_section")
     monkeypatch.setenv(
         "APPS_RG_ANTHROPIC_LIMIT_PREFLIGHT",
         "credit balance too low",
     )
-    assert external_openai_generation_model(section_id="competencies") == "gpt-5.6-luna"
+    # No keyed OpenAI backup exists any more: the limit signal keeps the IDE pin.
+    assert external_openai_generation_model(section_id="competencies") == "gemini-4-neon-medium"
 
 
 def test_section_request_uses_external_claude_section_pin() -> None:
@@ -279,9 +281,11 @@ def test_openai_responses_transport_omits_temperature_for_catalog_model(monkeypa
         return _Response()
 
     monkeypatch.setattr(external_provider_module.urllib.request, "urlopen", _urlopen)
+    # Legacy keyed HTTP plumbing (fail-closed in product config; the unit conftest lifts the guard).
+    legacy_openai_model = "gpt-5.6-luna"
     provider = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_OPENAI,
-        model=pins.OPENAI_GENERATOR_MODEL,
+        model=legacy_openai_model,
         environ={"OPENAI_API_KEY": "test"},
     )
 
@@ -290,7 +294,7 @@ def test_openai_responses_transport_omits_temperature_for_catalog_model(monkeypa
     )
 
     assert response["text"] == "{\"ok\":true}"
-    assert captured["body"]["model"] == pins.OPENAI_GENERATOR_MODEL
+    assert captured["body"]["model"] == legacy_openai_model
     assert "temperature" not in captured["body"]
 
 

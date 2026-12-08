@@ -574,7 +574,13 @@ def test_real_transport_retry_is_reconstructable_as_two_distinct_attempts(
 
 def test_external_provider_default_transport_uses_real_write_proof(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Legacy keyed HTTP plumbing against a local server only: product config fails closed
+    # (forbid_external_api), so lift that guard for this transport-evidence test.
+    from apps_rg.runtime.providers import ide_cli_generation as _icg
+
+    monkeypatch.setattr(_icg, "external_api_forbidden", lambda: False)
     class _Handler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:  # noqa: N802 - stdlib handler API
             length = int(self.headers.get("Content-Length") or 0)
@@ -582,7 +588,7 @@ def test_external_provider_default_transport_uses_real_write_proof(
             payload = json.dumps(
                 {
                     "id": "resp-local",
-                    "model": "gpt-test",
+                    "model": "gemini-test",
                     "output_text": "generated",
                     "usage": {"input_tokens": 1, "output_tokens": 1},
                 }
@@ -607,7 +613,7 @@ def test_external_provider_default_transport_uses_real_write_proof(
     try:
         provider = ExternalProvider(
             provider_profile=ProviderProfile.EXTERNAL_OPENAI,
-            model="gpt-test",
+            model="gemini-test",
             base_url=f"http://127.0.0.1:{server.server_port}/v1/responses",
             environ={"OPENAI_API_KEY": "test-only"},
         )
@@ -633,7 +639,7 @@ def test_external_provider_default_transport_uses_real_write_proof(
     finished = next(event for event in events if event["outcome"] == "ATTEMPT_FINISHED")
     assert finished["response_headers_received"] is True
     assert finished["first_byte_received"] is True
-    assert finished["observed_model"] == "gpt-test"
+    assert finished["observed_model"] == "gemini-test"
 
 
 def test_sdk_response_does_not_invent_header_or_first_byte_boundaries(
@@ -761,10 +767,10 @@ def test_repeated_provider_calls_allocate_distinct_logical_attempts(
 
     provider = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_OPENAI,
-        model="gpt-test",
+        model="gemini-test",
         transport=lambda _request: {
             "text": "generated",
-            "model": "gpt-test-observed",
+            "model": "gemini-test-observed",
         },
         environ={"OPENAI_API_KEY": "test-only"},
     )

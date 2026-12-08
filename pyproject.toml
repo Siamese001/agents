@@ -34,7 +34,6 @@ authors = [
 dependencies = [
     "pydantic>=2.0.0",
     "google-antigravity>=0.1.0",
-    "google-genai>=1.0.0",
     "pinecone>=5.0.0",
     "redis>=5.0.0",
     "libcst>=1.1.0",         # MANDATORY: Deterministic AST serialization (Cap 1.4)
@@ -108,7 +107,6 @@ telemetry = [
     # Keeping group for backward compatibility during transition
 ]
 infra = [
-    "anthropic>=0.5.0",
     "litert-lm>=0.1.0",
     "torch>=2.0.0",
     "pdfplumber>=0.10.0",

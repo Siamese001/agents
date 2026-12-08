@@ -273,8 +273,16 @@ def resolve_section_proof_judge_model(
         "gemini_pro": ("google_gemini", "gemini_generate_content_v1beta"),
         "openai_chatgpt": ("openai", "responses"),
     }[provider_key]
-    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.ide_cli_generation import (
+        assert_vendor_family_allowed,
+        model_vendor_family,
+    )
     from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
+
+    # Keyless: the openai_chatgpt slot carries an IDE Gemini pin (Hydrogen); validate the pin
+    # against its own catalog family instead of the retired OpenAI Responses endpoint.
+    if model_vendor_family(model_id) == "google_gemini":
+        provider, endpoint = ("google_gemini", "gemini_generate_content_v1beta")
 
     try:
         assert_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")

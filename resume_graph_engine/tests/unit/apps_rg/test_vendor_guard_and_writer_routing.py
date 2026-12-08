@@ -36,7 +36,8 @@ def test_zero_claude_slugs_in_ssot_profiles_and_exec_writer_routes_carbon_high()
     data = yaml.safe_load(raw_text)
 
     gen_cfg = data["ide_cli_generation"]
-    assert gen_cfg["forbid_vendor_families"] == ["anthropic"]
+    assert gen_cfg["forbid_vendor_families"] == ["anthropic", "openai"]
+    assert gen_cfg["forbid_external_api"] is True
     assert not [m for m in gen_cfg["ide_models"] if m.lower().startswith("claude")]
     assert not [m for m in gen_cfg["quota_backup_models"] if m.lower().startswith("claude")]
     assert not (gen_cfg.get("model_map") or {})
@@ -63,8 +64,9 @@ def test_zero_claude_slugs_in_ssot_profiles_and_exec_writer_routes_carbon_high()
         "insurtech_narrative",
         "ey_narrative",
     ):
-        assert resolve_section_generation_model(narrative_lane, provider_profile="external_openai") == "gpt-5.6-luna"
-        assert resolve_section_generation_effort(narrative_lane, provider_profile="external_openai") == "medium"
+        assert resolve_section_generation_model(narrative_lane) == "gemini-4-neon-high"
+        assert resolve_section_generation_model(narrative_lane, provider_profile="external_openai") == "gemini-4-neon-high"
+        assert resolve_section_generation_effort(narrative_lane, provider_profile="external_openai") == "high"
 
 
 def test_section_call_sites_resolve_high_for_exec_summary_and_medium_for_neon_lanes_without_low_hardcode(

@@ -93,7 +93,7 @@ def assert_production_runtime(
     if not is_test_harness() and not ("pytest" in sys.modules or get_runtime_env_str("PYTEST_CURRENT_TEST")):
         from apps_rg.runtime.env_bootstrap import assert_live_credentials_present
 
-        assert_live_credentials_present(providers=("openai",))
+        assert_live_credentials_present(providers=("ide_cli",))
 
 
 __all__ = [

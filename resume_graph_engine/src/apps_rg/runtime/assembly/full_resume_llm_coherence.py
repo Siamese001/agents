@@ -573,14 +573,11 @@ def run_full_resume_coherence_judges(
                 )
             return _mocked(key, input_hash)
 
-        meta = PROVIDERS[key]
         api_key, env_checked = resolve_x1d_provider_credentials(key, get_runtime_environ())
         if not api_key:
             detail = (
-                f"No non-empty API credential in {env_checked}; "
-                f"(Gemini: GOOGLE_API_KEY, then deprecated GEMINI_API_KEY alias)."
-                if key == "gemini_pro"
-                else f"{meta['env']} environment variable not set"
+                f"Keyless ide_cli judge transport unavailable ({env_checked}); "
+                "run `python -m apps_rg doctor` (headless Antigravity CLI; no API key)."
             )
             out = _make_blocked_output(
                 key,

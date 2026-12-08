@@ -98,16 +98,16 @@ _SECTION_DEFAULT_PROVIDER: Final[dict[str, str]] = {
     "insurtech_bullets": "external_claude",
     "headline": "external_claude",
     "executive_summary": "external_claude",
-    "slalom_narrative": "external_openai",
-    "unify_narrative": "external_openai",
-    "ibm_narrative": "external_openai",
-    "insurtech_narrative": "external_openai",
+    "slalom_narrative": "external_claude",
+    "unify_narrative": "external_claude",
+    "ibm_narrative": "external_claude",
+    "insurtech_narrative": "external_claude",
 }
 
 
 _LEGACY_LANE_PROVIDER: Final[dict[str, str]] = {
     "ey_bullets": "external_claude",
-    "ey_narrative": "external_openai",
+    "ey_narrative": "external_claude",
 }
 
 

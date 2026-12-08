@@ -595,63 +595,63 @@ model_tiers:
 roles:
   # Primary generation roles by section
   generation.slalom_narrative:
-    model: gpt-5.6-luna
-    provider: external_openai
+    model: gemini-4-neon-high
+    provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.openai
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.unify_narrative:
-    model: gpt-5.6-luna
-    provider: external_openai
+    model: gemini-4-neon-high
+    provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.openai
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.ibm_narrative:
-    model: gpt-5.6-luna
-    provider: external_openai
+    model: gemini-4-neon-high
+    provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.openai
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.insurtech_narrative:
-    model: gpt-5.6-luna
-    provider: external_openai
+    model: gemini-4-neon-high
+    provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.openai
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.ey_narrative:
-    model: gpt-5.6-luna
-    provider: external_openai
+    model: gemini-4-neon-high
+    provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.openai
+    owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
     backup_role: null
     params:
-      effort: medium
+      effort: high
       temperature: null
 
   generation.competencies:
@@ -661,7 +661,7 @@ roles:
     proof_eligible: true
     owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
-    backup_role: generation_backup.competencies
+    backup_role: null
     params:
       effort: medium
       temperature: null
@@ -673,7 +673,7 @@ roles:
     proof_eligible: true
     owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
-    backup_role: generation_backup.slalom_bullets
+    backup_role: null
     params:
       effort: medium
       temperature: null
@@ -685,7 +685,7 @@ roles:
     proof_eligible: true
     owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
-    backup_role: generation_backup.unify_bullets
+    backup_role: null
     params:
       effort: medium
       temperature: null
@@ -697,7 +697,7 @@ roles:
     proof_eligible: true
     owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
-    backup_role: generation_backup.ibm_bullets
+    backup_role: null
     params:
       effort: medium
       temperature: null
@@ -709,7 +709,7 @@ roles:
     proof_eligible: true
     owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
-    backup_role: generation_backup.insurtech_bullets
+    backup_role: null
     params:
       effort: medium
       temperature: null
@@ -721,7 +721,7 @@ roles:
     proof_eligible: true
     owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
-    backup_role: generation_backup.ey_bullets
+    backup_role: null
     params:
       effort: medium
       temperature: null
@@ -733,7 +733,7 @@ roles:
     proof_eligible: true
     owner: apps_rg.section_generation.ide_gemini
     review_after: "2026-11-07"
-    backup_role: generation_backup.headline
+    backup_role: null
     params:
       effort: medium
       temperature: null
@@ -744,103 +744,6 @@ roles:
     tier: frontier
     proof_eligible: true
     owner: apps_rg.section_generation.ide_gemini
-    review_after: "2026-11-07"
-    backup_role: generation_backup.executive_summary
-    params:
-      effort: high
-      temperature: null
-
-  # Anthropic limit backup roles
-  generation_backup.competencies:
-    model: gpt-5.6-luna
-    provider: external_openai
-    tier: frontier
-    proof_eligible: true
-    owner: apps_rg.section_generation.openai
-    review_after: "2026-11-07"
-    backup_role: null
-    params:
-      effort: medium
-      temperature: null
-
-  generation_backup.slalom_bullets:
-    model: gpt-5.6-luna
-    provider: external_openai
-    tier: frontier
-    proof_eligible: true
-    owner: apps_rg.section_generation.openai
-    review_after: "2026-11-07"
-    backup_role: null
-    params:
-      effort: medium
-      temperature: null
-
-  generation_backup.unify_bullets:
-    model: gpt-5.6-luna
-    provider: external_openai
-    tier: frontier
-    proof_eligible: true
-    owner: apps_rg.section_generation.openai
-    review_after: "2026-11-07"
-    backup_role: null
-    params:
-      effort: medium
-      temperature: null
-
-  generation_backup.ibm_bullets:
-    model: gpt-5.6-luna
-    provider: external_openai
-    tier: frontier
-    proof_eligible: true
-    owner: apps_rg.section_generation.openai
-    review_after: "2026-11-07"
-    backup_role: null
-    params:
-      effort: medium
-      temperature: null
-
-  generation_backup.insurtech_bullets:
-    model: gpt-5.6-luna
-    provider: external_openai
-    tier: frontier
-    proof_eligible: true
-    owner: apps_rg.section_generation.openai
-    review_after: "2026-11-07"
-    backup_role: null
-    params:
-      effort: medium
-      temperature: null
-
-  generation_backup.ey_bullets:
-    model: gpt-5.6-luna
-    provider: external_openai
-    tier: frontier
-    proof_eligible: true
-    owner: apps_rg.section_generation.openai
-    review_after: "2026-11-07"
-    backup_role: null
-    params:
-      effort: medium
-      temperature: null
-
-  generation_backup.headline:
-    model: gpt-5.6-luna
-    provider: external_openai
-    tier: frontier
-    proof_eligible: true
-    owner: apps_rg.section_generation.openai
-    review_after: "2026-11-07"
-    backup_role: null
-    params:
-      effort: medium
-      temperature: null
-
-  generation_backup.executive_summary:
-    model: gpt-5.6-luna
-    provider: external_openai
-    tier: frontier
-    proof_eligible: true
-    owner: apps_rg.section_generation.openai
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -861,7 +764,7 @@ roles:
       max_output_tokens: 8192
 
   proof_judge.enhanced.openai_chatgpt:
-    model: gpt-5.6-luna
+    model: gemini-4-hydrogen-medium
     provider: openai_chatgpt
     tier: frontier
     proof_eligible: true
@@ -885,7 +788,7 @@ roles:
       max_output_tokens: 4096
 
   proof_judge.standard.openai_chatgpt:
-    model: gpt-5.6-luna
+    model: gemini-4-hydrogen-medium
     provider: openai_chatgpt
     tier: frontier
     proof_eligible: true
@@ -904,17 +807,6 @@ roles:
     proof_eligible: false
     owner: apps_rg.competencies_graph_pool
     review_after: "2026-11-07"
-    backup_role: selector_backup.competencies_graph_pool_selector
-    params:
-      reasoning_effort: low
-
-  selector_backup.competencies_graph_pool_selector:
-    model: gpt-5.6-luna
-    provider: openai_chatgpt
-    tier: frontier
-    proof_eligible: false
-    owner: apps_rg.competencies_graph_pool
-    review_after: "2026-11-07"
     backup_role: null
     params:
       reasoning_effort: low
@@ -923,17 +815,6 @@ roles:
     model: gemini-4-neon-medium
     provider: anthropic_claude
     tier: mid
-    proof_eligible: false
-    owner: apps_rg.employment_bullet_pool
-    review_after: "2026-11-07"
-    backup_role: selector_backup.employment_bullet_pool_selector
-    params:
-      reasoning_effort: low
-
-  selector_backup.employment_bullet_pool_selector:
-    model: gpt-5.6-luna
-    provider: openai_chatgpt
-    tier: frontier
     proof_eligible: false
     owner: apps_rg.employment_bullet_pool
     review_after: "2026-11-07"
@@ -1007,8 +888,8 @@ roles:
       temperature: null
 
   reasoning.l1_post_l2_reviewer:
-    model: gpt-5.6-luna
-    provider: openai_chatgpt
+    model: gemini-4-hydrogen-medium
+    provider: external_claude
     tier: frontier
     proof_eligible: true
     owner: apps_rg.l1_post_l2_reviewer
@@ -1018,13 +899,13 @@ roles:
       effort: low
       reasoning_effort: low
       ide_dual_mode_role: medium_reasoning_roles
-      orthogonal_to_drafter_family: google_gemini
+      orthogonal_to_drafter_family: gemini_neon
       temperature: null
 
   # Research
   apps_research.company_brief:
-    model: gpt-5.6-terra
-    provider: openai
+    model: gemini-4-neon-medium
+    provider: google_gemini
     tier: frontier
     proof_eligible: false
     owner: apps_research.company_brief
@@ -1034,8 +915,8 @@ roles:
       reasoning_effort: medium
 
   apps_research.company_brief_generation:
-    model: gpt-5.6-terra
-    provider: openai
+    model: gemini-4-neon-medium
+    provider: google_gemini
     tier: frontier
     proof_eligible: false
     owner: apps_research.company_brief
@@ -1045,7 +926,7 @@ roles:
       reasoning_effort: medium
 
   apps_research.apps_rg_handoff_judge:
-    model: gemini-4-carbon-high
+    model: gemini-4-carbon-medium
     provider: google_gemini
     tier: frontier
     proof_eligible: false
