@@ -366,7 +366,8 @@
         "skill_ai_platform_commercialization",
         "skill_agentic_platform_productization",
         "skill_operating_model_for_agentic_ai",
-        "skill_svp_it_strategy_innovation"
+        "skill_svp_it_strategy_innovation",
+        "skill_engineering_organization_leadership"
       ],
       "linked_source_fact_ids": [
         "fact_engineering_platform_006"

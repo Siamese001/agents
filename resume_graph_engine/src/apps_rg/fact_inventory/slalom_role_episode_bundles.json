@@ -363,7 +363,8 @@
       "graph_skill_node_ids": [
         "skill_enterprise_workflow_adoption",
         "skill_operating_model_for_agentic_ai",
-        "skill_governed_agentic_systems_architecture"
+        "skill_governed_agentic_systems_architecture",
+        "skill_engineering_organization_leadership"
       ],
       "linked_source_fact_ids": [
         "fact_slalom_006"

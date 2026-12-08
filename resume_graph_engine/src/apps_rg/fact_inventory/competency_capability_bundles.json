@@ -469,7 +469,8 @@
       ],
       "graph_skill_node_ids": [
         "skill_svp_it_strategy_innovation",
-        "skill_commercial_board_level_stakeholder_alignment"
+        "skill_commercial_board_level_stakeholder_alignment",
+        "skill_engineering_organization_leadership"
       ],
       "linked_source_fact_ids": [
         "fact_exec_001"
