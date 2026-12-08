@@ -716,11 +716,19 @@ def _skill_authority(
     skill = row or {}
     source_refs = list(skill.get("fact_id_links") or []) + list(skill.get("source_snippets") or [])
     eligible = bool(row) and skill_row_eligible_for_external_claim(skill)
+    # Employer-lane sections need both the episode and the skill row to admit them (an empty
+    # skill list sets no restriction). Shared sections keep their own gates: skill rows encode
+    # headline eligibility only for one actuarial authoring wave, so enforcing it there would
+    # push off-mandate quant terms into every headline.
+    skill_sections = {str(v) for v in skill.get("allowed_sections") or [] if str(v).strip()}
+    row_admits = (
+        section_id in _SHARED_SECTION_ELIGIBILITY or not skill_sections or section_id in skill_sections
+    )
     return evaluate_pretarget_authority(
         candidate_id=skill_id,
         candidate_type="leaf_skill",
         section_id=section_id,
-        section_allowed=_section_allowed(section_id, bundle.get("section_eligibility")),
+        section_allowed=_section_allowed(section_id, bundle.get("section_eligibility")) and row_admits,
         activation_status=str(skill.get("activation_status") or ""),
         support_level=str(skill.get("support_level") or ""),
         external_claim_policy=str(skill.get("external_claim_policy") or ""),
