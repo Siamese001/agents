@@ -23,8 +23,14 @@ def refresh_root_spine_bundle_after_patch(
     x3_disposition: str = "X3D_ALLOW_FINISH",
     blockers: list[str] | None = None,
     decisive_reason: str | None = None,
+    l2_outcome: Mapping[str, Any] | None = None,
 ) -> None:
-    """Refresh root spine envelope artifacts after surgical lane recovery/patch."""
+    """Refresh root spine envelope artifacts after surgical lane recovery/patch.
+
+    ``l2_outcome`` carries a completed-but-failed patch's real L2 result (``all_lanes_authorized``,
+    ``decisive_status``, ``failure_reason``) so the refreshed receipts report the patch outcome
+    instead of the pre-patch fault. Without it the refresh describes a successful patch.
+    """
     from apps_rg.runtime.contracts.failure_aware_replan import emit_failure_aware_replan
     from apps_rg.runtime.contracts.plan_execution_reconciliation import emit_plan_execution_reconciliation
     from apps_rg.runtime.failure_evidence import atomic_write_json
@@ -52,6 +58,19 @@ def refresh_root_spine_bundle_after_patch(
     route_id = str(witness_payload.get("route_id") or "apps_rg.resume_generation_v1")
     trace_root = str(witness_payload.get("trace_root") or "")
 
+    if isinstance(l2_outcome, Mapping):
+        l2_decisive = str(l2_outcome.get("decisive_status") or "FAIL").strip().upper() or "FAIL"
+        l2_fault = "" if l2_decisive == "PASS" else str(l2_outcome.get("failure_reason") or "patch_run_failed").strip()
+        l2_result = {
+            "all_lanes_authorized": bool(l2_outcome.get("all_lanes_authorized")),
+            "decisive_status": l2_decisive,
+            "final_resume_assembly": "PASS" if l2_decisive == "PASS" else "FAIL",
+        }
+    else:
+        l2_decisive, l2_fault = "PASS", ""
+        l2_result = {"all_lanes_authorized": True, "decisive_status": "PASS", "final_resume_assembly": "PASS"}
+    l2_status = "PASS" if l2_decisive == "PASS" else "FAIL"
+
     witness_payload.update({
         "schema_version": "apps_rg.runtime_execution_witness.v1",
         "run_id": run_id,
@@ -59,7 +78,7 @@ def refresh_root_spine_bundle_after_patch(
         "trace_root": trace_root,
         "route_id": route_id,
         "runtime_mode": "production",
-        "l2": {"executed": True, "status": "PASS", "fault": "", "sub_stages": ["modular_r4", "final_resume_assembly"]},
+        "l2": {"executed": True, "status": l2_status, "fault": l2_fault, "sub_stages": ["modular_r4", "final_resume_assembly"]},
         "x2": {"disposition": "PASS"},
         "x3": {"x3_disposition": x3_disposition},
         "current_run_mutated": False,
@@ -80,9 +99,9 @@ def refresh_root_spine_bundle_after_patch(
     _write_env("runtime_execution_witness.json", witness_payload)
     l2_hash = _write_env("l2_sealed_artifact.json", {
         "run_id": run_id,
-        "status": "PASS",
-        "fault": "",
-        "l2_result": {"all_lanes_authorized": True, "decisive_status": "PASS", "final_resume_assembly": "PASS"},
+        "status": l2_status,
+        "fault": l2_fault,
+        "l2_result": dict(l2_result),
     })
     is_allow = str(x3_disposition or "").strip() == "X3D_ALLOW_FINISH"
     x3_status = "PASS" if is_allow else "FAIL"
@@ -107,7 +126,7 @@ def refresh_root_spine_bundle_after_patch(
         "blockers": effective_blockers,
         "block_reasons": list(effective_blockers),
     }
-    _write_env("terminal_ret_packet.json", {"run_id": run_id, "status": x3_status, "fault": "" if is_allow else effective_decisive_reason, "l2_fault": "", "x3_disposition": x3_disposition}, top_x3)
+    _write_env("terminal_ret_packet.json", {"run_id": run_id, "status": x3_status, "fault": "" if is_allow else effective_decisive_reason, "l2_fault": l2_fault, "x3_disposition": x3_disposition}, top_x3)
     _write_env("exit_review_packet.json", {"run_id": run_id, "status": x3_status, "fault": "" if is_allow else effective_decisive_reason, "packet_kind": "exit_review_packet", "x3_disposition": x3_disposition}, top_x3)
     _write_env("x3_disposition_receipt.json", {"run_id": run_id, "status": x3_status, "fault": "" if is_allow else effective_decisive_reason, "x3_disposition": x3_disposition}, top_x3)
     _write_env("runtime_exhaust_bundle.json", {
@@ -211,7 +230,7 @@ def refresh_root_spine_bundle_after_patch(
                 plan_capsule=l1_capsule,
                 artifact_dir=root,
                 execution_witness=witness_payload,
-                l2_result={"all_lanes_authorized": True, "decisive_status": "PASS", "final_resume_assembly": "PASS"},
+                l2_result=dict(l2_result),
                 terminal_reason="",
             )
             emit_failure_aware_replan(

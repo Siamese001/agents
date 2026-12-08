@@ -225,6 +225,26 @@ def _build_competencies_repair_prompt(
     t_company = str(tc.get("target_company") or "Enterprise").strip()
     jd_excerpt = str(tc.get("jd_text") or "").strip()[:1500]
     briefing_excerpt = str(tc.get("briefing") or "").strip()[:800]
+    from apps_rg.runtime.reasoning.competencies_graph_pool import REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY
+
+    role_bundle_map = tc.get("required_competency_bundle_by_family")
+    required_bundle_ids = list(
+        (role_bundle_map if isinstance(role_bundle_map, dict) and role_bundle_map else REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY).values()
+    )
+    n_required_bundles = len(required_bundle_ids)
+    n_alloc_units = sum(
+        1
+        for cat in current_competencies
+        if isinstance(cat, dict)
+        for term in cat.get("terms") or []
+        if isinstance(term, dict) and str(term.get("allocation_claim_unit_id") or "").strip()
+    )
+    required_bundles_csv = ", ".join(required_bundle_ids)
+    commercial_header_clause = (
+        ', and "Commercial AI Delivery & Business Impact" on ccb_partner_applied_ai_architecture'
+        if "ccb_partner_applied_ai_architecture" in required_bundle_ids
+        else ""
+    )
     facts_summary = _format_allowed_facts_for_prompt(allowed_facts, limit=30)
 
     comps_str = json.dumps(current_competencies, indent=2)
@@ -249,7 +269,7 @@ DIAGNOSTIC FEEDBACK:
 - Suggestions: {json.dumps(suggestions)}
 
 RULES:
-1. PRESERVE ALL 8 CAPABILITY FAMILIES & BUNDLE IDS: Keep ALL 8 required competency_bundle_id categories (NEVER drop from 8 categories down to 7!) in target-relevance order (keep Cloud & Partner Ecosystems / Partner Applied AI Architecture FIRST for partnerships/alliances roles; for non-partner enterprise AI leadership roles, place internal CIO / Head-of-AI / CAIO engineering, AI governance, enterprise AI/knowledge systems, executive IT/AI leadership, reusable AI platforms, evaluation/observability, and cloud/streaming/DevSecOps capabilities FIRST using resume_display_label "Governed Agentic AI Platform Architecture" on ccb_agentic_platforms, "AI Governance, Model Risk & Compliance" ONLY when fact_governance_005 or skill_risk_model_risk is in ALLOWED GROUNDED FACTS else "AI Governance, Enterprise Risk & Compliance" on ccb_runtime_governance, "Enterprise AI, Analytics & Knowledge Systems" on ccb_retrieval_context_engineering, "Executive AI & Engineering Leadership" on ccb_engineering_leadership, "Reusable AI Platforms & Workflow Automation" when no actuarial facts exist else "Actuarial, Quantitative & Risk Analytics" on ccb_platform_productization, "AI Evaluation, Observability & Production Reliability" on ccb_llmops_reliability, "Cloud Architecture, Streaming & High-Performance Compute" ONLY when fact_quant_hpc_* or exp_early_career_* is in ALLOWED GROUNDED FACTS else "Cloud Architecture, Streaming & DevSecOps" on ccb_distributed_systems_engineering, and "Commercial AI Delivery & Business Impact" on ccb_partner_applied_ai_architecture — NEVER emit pre-sales/RevOps/subsystem jargon like 'commercial pilots', 'CRM-harmonized', 'revenue forecasting', 'Executive architecture workshops', 'client portfolio stewardship', 'advisory copilot deployment', 'verifiable receipt', or 'physical data integrity proofs' on internal CIO/CAIO mandates, NEVER repeat 'hybrid-cloud' or 'knowledge graph' twice inside the same category, and ALWAYS surface verified Real-time streaming risk-scoring pipelines, distributed team leadership and talent development, Large-scale regulatory IT transformation leadership, and Audit-traceable AI provenance and automated rollback strictly citing ALLOWED GROUNDED FACTS).
+1. PRESERVE ALL {n_required_bundles} CAPABILITY FAMILIES & BUNDLE IDS: Keep ALL {n_required_bundles} required competency_bundle_id categories ({required_bundles_csv}; NEVER drop one and NEVER add a category for a bundle outside that list) in target-relevance order (keep Cloud & Partner Ecosystems / Partner Applied AI Architecture FIRST for partnerships/alliances roles; for non-partner enterprise AI leadership roles, place internal CIO / Head-of-AI / CAIO engineering, AI governance, enterprise AI/knowledge systems, executive IT/AI leadership, reusable AI platforms, evaluation/observability, and cloud/streaming/DevSecOps capabilities FIRST using resume_display_label "Governed Agentic AI Platform Architecture" on ccb_agentic_platforms, "AI Governance, Model Risk & Compliance" ONLY when fact_governance_005 or skill_risk_model_risk is in ALLOWED GROUNDED FACTS else "AI Governance, Enterprise Risk & Compliance" on ccb_runtime_governance, "Enterprise AI, Analytics & Knowledge Systems" on ccb_retrieval_context_engineering, "Executive AI & Engineering Leadership" on ccb_engineering_leadership, "Reusable AI Platforms & Workflow Automation" when no actuarial facts exist else "Actuarial, Quantitative & Risk Analytics" on ccb_platform_productization, "AI Evaluation, Observability & Production Reliability" on ccb_llmops_reliability, "Cloud Architecture, Streaming & High-Performance Compute" ONLY when fact_quant_hpc_* or exp_early_career_* is in ALLOWED GROUNDED FACTS else "Cloud Architecture, Streaming & DevSecOps" on ccb_distributed_systems_engineering{commercial_header_clause} — NEVER emit pre-sales/RevOps/subsystem jargon like 'commercial pilots', 'CRM-harmonized', 'revenue forecasting', 'Executive architecture workshops', 'client portfolio stewardship', 'advisory copilot deployment', 'verifiable receipt', or 'physical data integrity proofs' on internal CIO/CAIO mandates, NEVER repeat 'hybrid-cloud' or 'knowledge graph' twice inside the same category, and ALWAYS surface verified Real-time streaming risk-scoring pipelines, distributed team leadership and talent development, Large-scale regulatory IT transformation leadership, and Audit-traceable AI provenance and automated rollback strictly citing ALLOWED GROUNDED FACTS).
 2. Each category must have a crisp category label and 3 to 5 specific grounded competency noun phrases, and EVERY competency term MUST be {COMPETENCIES_TERM_MIN_WORDS} to {COMPETENCIES_TERM_MAX_WORDS} words (STRICT HARD MAX: {COMPETENCIES_TERM_MAX_WORDS} words per term — any {COMPETENCIES_TERM_MAX_WORDS + 1}+ word phrase fails x2_competency_term_compact_word_count!).
 3. STRICT <= 3x WORD REPETITION CAP: No em-dashes (—) in labels; use clean colons or commas, NEVER use certification words ({forbidden_cred_str}), NEVER emit repeated word-root tautologies (such as 'Policy-bound bounded'), and STRICTLY enforce <= 3 occurrences of ANY non-stopword content word across ALL ~24 competency terms in the entire table (e.g., do not repeat 'insurance', 'insurer', 'regulatory', 'cloud', 'risk', 'agentic', 'workflow', or 'model' 4+ times across terms!).
 4. ZERO UNVERIFIED ARCHITECTURE BUZZWORDS, ZERO TARGET-BRIEFING LEAKAGE, ZERO EPISODE DESCRIPTIONS, ZERO INTERNAL JARGON:
@@ -260,7 +280,7 @@ RULES:
    - Frame ccb_partner_applied_ai_architecture on non-partner profiles under resume_display_label "Commercial AI Delivery & Business Impact" with verified commercial AI productization, enterprise delivery, operating model and margin expansion, value-modeled AI product lifecycle/ROI, and reusable business-line adoption — NEVER emit 'Joint partner solution architecture and advisory', 'partner advisory', 'licensing expansion', 'hyperscaler alliance', 'monetization', 'co-sell', 'vendor licensing', literal 'P&L', 'blueprint accelerators', or 'reference blueprints'.
 5. Keep categories mutually distinct with ZERO overlap and ZERO internal pipeline/runtime jargon: keep model-risk, operating governance, BCBS 239, insurer security/standards readiness, and regulatory risk strictly in "AI Governance, Model Risk & Compliance" and keep cloud-infrastructure strategy ('Public-versus-private cloud strategy', 'cloud strategy') in "Cloud Architecture, Streaming & High-Performance Compute" (NEVER emit 'Runtime Control Gates' and NEVER place cloud-infrastructure strategy or insurer security/standards readiness in "Executive AI & Engineering Leadership", which stays strictly on scaling ML/AI and data engineering organizations, enterprise AI operating models, executive technology strategy/advisory, and portfolio/operating-model delivery with ZERO 'board-level', ZERO 'board technology vision', and ZERO 'across regulated lines'); NEVER emit opaque internal runtime shorthand such as 'direct durable writes', 'Bounded execution without direct durable writes', 'Bounded L2 execution', literal 'MLOps', 'Production reliability lifecycle for machine learning', 'LLM judge rubric', 'Automated LLM judge rubric quality assurance', 'exit enforcement', 'exit control', 'x1/x2/x3', or 'runtime spine' (use executive plain-English terms like 'Tool-sandboxed agent execution', 'Governed agentic execution boundaries', 'Automated AI evaluation and quality assurance', 'AI CI/CD, observability, and production reliability', and 'Confidence-calibrated human oversight workflows').
 6. Replace generic table-stakes phrases (like 'stakeholder alignment across delivery teams') with concrete executive AI/cloud/risk mechanisms grounded in ALLOWED GROUNDED FACTS.
-7. PRESERVE ALL 8/8 ALLOCATED UNITS: Keep EVERY existing allocation_claim_unit_id (competencies:skill:01..08), source_skill_ids, competency_bundle_id, resume_display_label, and frozen graph binding intact in your output.
+7. PRESERVE ALL {n_alloc_units} ALLOCATED UNITS: Keep EVERY existing allocation_claim_unit_id, source_skill_ids, source_fact_id, competency_bundle_id, resume_display_label, and frozen graph binding intact in your output (you may rephrase a term's text from its own skill wording, never its ids); never add a term without an allocation_claim_unit_id.
 
 OUTPUT FORMAT:
 Return a JSON object:
@@ -930,9 +950,21 @@ def repair_section_with_executive_voice_agent(
                         merged_comps = []
                         break
 
+                    from apps_rg.runtime.sections.competencies_rigor import MAX_ITEMS_PER_CATEGORY
+
+                    orig_term_by_unit = {
+                        str(t.get("allocation_claim_unit_id") or "").strip(): t
+                        for t in orig_terms
+                        if isinstance(t, dict) and str(t.get("allocation_claim_unit_id") or "").strip()
+                    }
                     rebuilt_terms: list[dict[str, Any]] = []
-                    for idx_t, (skill_str, rep_term_dict) in enumerate(parsed_skills[:4]):
-                        template_t = dict(orig_terms[idx_t]) if (matched_identity and idx_t < len(orig_terms)) else {}
+                    for idx_t, (skill_str, rep_term_dict) in enumerate(parsed_skills[:MAX_ITEMS_PER_CATEGORY]):
+                        rep_unit = str((rep_term_dict or {}).get("allocation_claim_unit_id") or "").strip()
+                        if rep_unit and rep_unit in orig_term_by_unit:
+                            # Bind a repaired term to its original unit by id, never by position.
+                            template_t = dict(orig_term_by_unit[rep_unit])
+                        else:
+                            template_t = dict(orig_terms[idx_t]) if (matched_identity and idx_t < len(orig_terms)) else {}
                         template_t["term"] = skill_str
                         template_t["text"] = skill_str
                         rep_t_sids: list[str] = []

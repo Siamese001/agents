@@ -1846,8 +1846,8 @@ def test_wave8b_insurtech_header_fallback_ibm_cloud_mod_synonym_and_competencies
         allowed_fact_ids={"exp_early_career_001", "reb_unify_regulated_enterprise_ai_governance", "fact_governance_005"},
     )
     by_bid = {c["competency_bundle_id"]: c for c in tctx["governed_required_bundle_candidates"]}
-    assert by_bid["ccb_partner_applied_ai_architecture"]["category_label"] == "Commercial AI Delivery & Business Impact"
-    assert all("partner" not in t["text"].lower() for t in by_bid["ccb_partner_applied_ai_architecture"]["terms"])
+    # In-house profile: no "Commercial AI Delivery" repurposing of the partner bundle.
+    assert "ccb_partner_applied_ai_architecture" not in by_bid
     assert "exp_early_career_001" not in by_bid["ccb_retrieval_context_engineering"]["source_fact_ids"]
     assert not (set(by_bid["ccb_retrieval_context_engineering"]["graph_skill_node_ids"]) & HELD_INTERNAL_COMPETENCY_SKILL_IDS)
 
@@ -2032,9 +2032,8 @@ def test_wave10_competencies_semantic_coherence_zero_jargon_and_8_of_8_allocatio
     assert ret_baseline["source_fact_ids"][0] == "skill_graph_aware_relationship_grounding"
     assert "fact_governance_005" not in ret_baseline["source_fact_ids"]
     assert all(not is_held_internal_competency_skill_id(s) for s in ret_baseline["graph_skill_node_ids"])
-    partner_baseline = by_bid["ccb_partner_applied_ai_architecture"]
-    assert partner_baseline["source_fact_ids"][0] == "reb_unify_regulated_enterprise_ai_governance"
-    assert "skill_p2_gtm_joint_vendor_roadmaps" not in partner_baseline["graph_skill_node_ids"]
+    # In-house profile: the partner/applied-AI family is optional, so no partner baseline exists.
+    assert "ccb_partner_applied_ai_architecture" not in by_bid
 
     # 3. Reproduce exact p_14dcd8 misplacements (8/8 allocated units) and verify relocation, display label alignment, and 8/8 parity
     alloc_8 = [
@@ -2899,7 +2898,7 @@ def test_wave13_competencies_x2_vs_judge_v3_catch22_closer() -> None:
         {"target_title": "VP, Head of Artificial Intelligence", "target_company": "Enterprise"},
     )
     assert "<= 3 occurrences" in repair_prompt
-    assert "competencies:skill:01..08" in repair_prompt
+    assert "ALLOCATED UNITS: Keep EVERY existing allocation_claim_unit_id" in repair_prompt
     assert "lakehouse" in repair_prompt and "field adoption" in repair_prompt
 
 

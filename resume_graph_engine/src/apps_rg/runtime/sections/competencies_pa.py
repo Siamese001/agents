@@ -256,16 +256,27 @@ def build_competencies_assembly_input(
     ).strip()
     is_non_partner_profile = bool(target_role_profile) and target_role_profile != "ai_partnerships_gtm"
     alloc_block = ""
+    # Allocated-only mode: every visible term is a bundle-bound allocation unit.
+    allocated_only_mode = any(
+        str(r.get("competency_bundle_id") or "").strip() for r in alloc_rows if isinstance(r, dict)
+    )
     has_actuarial_evidence = any(
         any(tok in str(fid).lower() for tok in ("early_career", "actuar", "greek", "solvency", "deriv"))
         for fid in (runtime_payload.get("allowed_fact_ids") or ())
     )
     if alloc_rows:
+        from apps_rg.runtime.sections.competency_term_slots import allocated_competency_term_table
         from apps_rg.runtime.reasoning.competencies_graph_pool import (
-            REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY,
             is_actuarial_quant_risk_term,
             is_forbidden_partner_root_id,
+            required_competency_bundle_by_family,
         )
+
+        required_bundle_map = required_competency_bundle_by_family(
+            selected_graph_plan if isinstance(selected_graph_plan, dict) else {"target_role_profile": target_role_profile}
+        )
+        n_required = len(required_bundle_map)
+        partner_bundle_required = "ccb_partner_applied_ai_architecture" in required_bundle_map.values()
 
         has_actuarial_alloc = has_actuarial_evidence or any(
             is_actuarial_quant_risk_term(
@@ -284,6 +295,20 @@ def build_competencies_assembly_input(
             or str(fid).strip().lower() == "bul_ibm_001"
             for fid in (runtime_payload.get("allowed_fact_ids") or ())
         )
+        if allocated_only_mode:
+            # Header variants follow the bundle's own allocated units, not evidence elsewhere.
+            _prod_units = [r for r in alloc_rows if isinstance(r, dict) and r.get("competency_bundle_id") == "ccb_platform_productization"]
+            _dist_units = [r for r in alloc_rows if isinstance(r, dict) and r.get("competency_bundle_id") == "ccb_distributed_systems_engineering"]
+            has_actuarial_alloc = bool(_prod_units) and 2 * sum(
+                1
+                for r in _prod_units
+                if is_actuarial_quant_risk_term({"text": sanitize_allocated_skill_concept_hint(str(r.get("skill_id") or ""))}, r)
+            ) > len(_prod_units)
+            has_hpc_evidence = any(
+                str(r.get("fact_id") or "").startswith(("exp_early_career_", "reb_early_career_", "fact_quant_hpc_"))
+                or "stochastic" in str(r.get("skill_id") or "")
+                for r in _dist_units
+            )
         gov_label_target = (
             "AI Governance, Model Risk & Compliance"
             if has_model_risk_evidence
@@ -299,23 +324,27 @@ def build_competencies_assembly_input(
             if has_actuarial_alloc
             else 'ccb_platform_productization="Reusable AI Platforms & Workflow Automation" (reusable enterprise AI platform services, standardized lab-to-production AI delivery lifecycle, and automated regulatory compliance workflows from fact_engineering_platform_004 / fact_engineering_platform_006 / fact_solutions_002 — ZERO "Actuarial" label or actuarial claims when no actuarial facts are in ALLOWED_SOURCE_FACT_IDS, ZERO repeated "commercialization" wording here so it stays distinct from Commercial AI Delivery & Business Impact, and NEVER emit "Privacy-isolated local executive advisory copilots");'
         )
-        required_bundles_csv = ", ".join(REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY.values())
+        required_bundles_csv = ", ".join(required_bundle_map.values())
         forbidden_cred_list = ", ".join(f"'{tok.capitalize()}'" for tok in COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[:-1]) + f", or '{COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS[-1].capitalize()}'"
         non_partner_alloc_clause = (
-            ' For enterprise AI leadership profiles, rebalance all 8 executive "resume_display_label" headers so only 1-2 focus on agentic platforms/governance while showcasing full CIO / Head-of-AI / CAIO breadth grounded strictly in allowed facts: '
+            f' For enterprise AI leadership profiles, rebalance all {n_required} executive "resume_display_label" headers so only 1-2 focus on agentic platforms/governance while showcasing full CIO / Head-of-AI / CAIO breadth grounded strictly in allowed facts: '
             'ccb_agentic_platforms="Governed Agentic AI Platform Architecture", '
             f'ccb_runtime_governance="{gov_label_target}" (three-lines-of-defense enterprise risk accountability, auditable BCBS 239 risk-data aggregation, pre-egress privacy sanitization, and when present in ALLOWED_SOURCE_FACT_IDS confidence-calibrated human-in-the-loop escalation — NEVER claim "Model Risk" in header or terms unless fact_governance_005 or skill_risk_model_risk is in ALLOWED_SOURCE_FACT_IDS), '
             'ccb_llmops_reliability="AI Evaluation, Observability & Production Reliability" (audit-traceable AI provenance and automated rollback controls, production AI quality and release reliability, and automated AI evaluation gates citing ONLY IDs in ALLOWED_SOURCE_FACT_IDS — NEVER emit internal subsystem jargon like "Fail-closed write custody", "Fail-closed transactional integrity", "Verifiable receipt", "Artifact lineage chains", "Physical data integrity proofs", "Cryptographic provenance", "Atomic generational promotion", "Self-healing low-latency", or "Multimodal synthesis"), '
             'ccb_retrieval_context_engineering="Enterprise AI, Analytics & Knowledge Systems" (combine Credit adjudication and default risk analytics with Evidence-grounded AI decision workflows and ONE knowledge-graph grounding term — NEVER repeat "knowledge graph" twice in the same category), '
+            + (
             'ccb_partner_applied_ai_architecture="Commercial AI Delivery & Business Impact" (value-modeled AI product lifecycle and ROI, enterprise modernization and stress-test ROI validation from fact_sales_accounts_002, reusable business-line AI adoption — ZERO literal "P&L", ZERO "Pre-sales", "pre-sales", "commercial pilots", "solution engineering", "CRM-harmonized", "revenue forecasting", "sales forecasting", "Quota-aligned", "quota", or "revenue operations", ZERO "Joint partner solution architecture and advisory", ZERO external vendor "licensing expansion", "hyperscaler alliance", "monetization", "co-sell", or "vendor licensing", ZERO "blueprint accelerators" or "reference blueprints", ZERO "executive buyers" or "demoable platform accelerators"), '
-            f'ccb_distributed_systems_engineering="{cloud_label_target}" (ALWAYS include Real-time streaming risk-scoring pipelines from fact_data_analytics_003 when in ALLOWED_SOURCE_FACT_IDS, Hybrid-cloud DevSecOps and automated release security from reb_ibm_devsecops_release_resilience, and Legacy-system dependency mapping and modernization from fact_engineering_platform_002 — NEVER repeat "hybrid-cloud" twice in the same category, NEVER emit internal linter jargon like "Pre-merge semantic boundary drift detection", "boundary checks", "write-custody gateway", or "subgraph caching", and NEVER claim "High-Performance Compute" in the header unless fact_quant_hpc_* or exp_early_career_* is in ALLOWED_SOURCE_FACT_IDS), '
+            if partner_bundle_required
+            else ""
+            )
+            + f'ccb_distributed_systems_engineering="{cloud_label_target}" (ALWAYS include Real-time streaming risk-scoring pipelines from fact_data_analytics_003 when in ALLOWED_SOURCE_FACT_IDS, Hybrid-cloud DevSecOps and automated release security from reb_ibm_devsecops_release_resilience, and Legacy-system dependency mapping and modernization from fact_engineering_platform_002 — NEVER repeat "hybrid-cloud" twice in the same category, NEVER emit internal linter jargon like "Pre-merge semantic boundary drift detection", "boundary checks", "write-custody gateway", or "subgraph caching", and NEVER claim "High-Performance Compute" in the header unless fact_quant_hpc_* or exp_early_career_* is in ALLOWED_SOURCE_FACT_IDS), '
             'ccb_engineering_leadership="Executive AI & Engineering Leadership" (enterprise AI operating model and governance leadership, large-scale regulatory IT transformation leadership from fact_consulting_001, distributed team leadership and talent development when supported by ALLOWED_SOURCE_FACT_IDS, and when fact_engineering_platform_006 is in ALLOWED_SOURCE_FACT_IDS scaling ML and AI engineering organizations — NEVER emit "copilot deployment", "advisory copilot", "live acoustic", "executive workshops", "Executive architecture workshops", "client portfolio stewardship", "regulatory metadata standards" overlapping BCBS 239, cloud-infrastructure strategy such as "Public-versus-private cloud strategy" or "cloud strategy", or insurer security/standards readiness such as "Insurer security and standards readiness" here; route cloud strategy to ccb_distributed_systems_engineering and security/standards controls to ccb_runtime_governance; ZERO "across regulated lines", ZERO "board-level" or "board technology vision" unless literally in C0 facts), '
             f"{prod_label_clause}"
             if is_non_partner_profile
             else ""
         )
         alloc_lines = [
-            f"\nMANDATORY_ALLOCATED_GRAPH_SKILLS (HARD X2 GATE x2_resume_graph_claim_binding — emit ALL 8 required competency_bundle_id categories [{required_bundles_csv}] and NEVER substitute optional bundles such as ccb_insurance_domain_erm or ccb_decision_intelligence_strategic_reasoning; place EVERY allocated skill row below inside one of those 8 required categories as a 3-{COMPETENCIES_TERM_MAX_WORDS} word plain-English executive capability noun phrase carrying the EXACT \"allocation_claim_unit_id\", \"source_skill_ids\", and \"source_fact_id\" shown below; EVERY term in EVERY category MUST cite ONLY a directly supporting source_fact_id/source_fact_ids from ALLOWED_SOURCE_FACT_IDS above; NEVER invent unverified infrastructure/data-architecture terms absent from C0 facts (such as lakehouse, data mesh, data fabric, or data warehouse) and NEVER emit literal 'MLOps', 'Production reliability lifecycle for machine learning', literal 'P&L', or 'across regulated lines' unless explicitly present in C0 facts; NEVER copy target-company operating vocabulary from JD or briefing (such as field adoption, agent distribution, or advisor copilot) unless explicitly grounded in candidate facts; NEVER write narrative episode descriptions ending in 'engagement', 'initiative', or 'project' — express insurer cloud adoption readiness cleanly as e.g. 'Cloud-native AWS modernization for regulated insurers' or 'Real-time ingestion and streaming underwriting analytics' under ccb_distributed_systems_engineering; NEVER use opaque internal pipeline, runtime, blueprint, or low-level indexing jargon such as 'direct durable writes', 'Bounded execution without direct durable writes', 'Bounded L2 execution', 'LLM judge rubric', 'relationship grounding for knowledge synthesis', 'blueprint accelerators', 'reference blueprints', 'Runtime Control Gates', 'indexing', 'search indexing', 'chunking', 'execution spines', 'authority-ordered prompt context assembly pipelines', 'dense-sparse retrieval with relationship-aware ranking', 'Hybrid semantic and lexical search indexing', 'evaluation packet design', 'exit control', 'exit enforcement', 'x1/x2/x3', or 'C03' (express bounded agentic controls in plain executive English such as 'Tool-sandboxed agent execution' or 'Governed agentic execution boundaries'); NEVER use certification/credential words like {forbidden_cred_list} in term text; NEVER emit generic table-stakes filler like 'stakeholder alignment across delivery teams'; NEVER place InsurTech (*insurtech*) or EY (*ey*, fact_consulting_001) allocated skills or source_fact_ids inside ccb_partner_applied_ai_architecture (route InsurTech/EY cloud adoption or security readiness to ccb_distributed_systems_engineering and ERM/risk governance to ccb_runtime_governance instead);{non_partner_alloc_clause} NEVER place actuarial, derivatives/Greek hedging, or statutory reserving/solvency terms inside ccb_llmops_reliability, ccb_agentic_platforms, ccb_retrieval_context_engineering, or ccb_partner_applied_ai_architecture — group all actuarial, derivatives/Greek hedging, embedded-option liability, and solvency skills together inside ccb_platform_productization with \"resume_display_label\": \"Actuarial, Quantitative & Risk Analytics\" (keeping HPC stochastic capital compute in ccb_distributed_systems_engineering and predictive ML / credit risk adjudication in ccb_retrieval_context_engineering); route BCBS 239, model-risk, operating governance, enterprise risk controls, and insurer security/standards readiness strictly to ccb_runtime_governance and route public-versus-private cloud strategy strictly to ccb_distributed_systems_engineering (NEVER ccb_engineering_leadership); keep ccb_engineering_leadership strictly on scaling ML/AI and data engineering organizations, enterprise AI operating models, C-suite technology strategy/advisory, and portfolio/operating-model delivery with ZERO cloud-infrastructure strategy ('public-versus-private cloud', 'cloud strategy'), ZERO insurer security/standards readiness ('insurer security', 'standards readiness', reb_insurtech_public_vs_private_cloud_strategy, reb_insurtech_insurance_regulatory_cloud_adoption_standards), ZERO 'model-risk' or 'governance' overlap with ccb_runtime_governance, and ZERO 'across regulated lines' (NEVER cite reb_early_career_credentials_quantitative_pedigree); and ensure NO non-stopword repeats >3 times across the entire section):"
+            f"\nMANDATORY_ALLOCATED_GRAPH_SKILLS (HARD X2 GATE x2_resume_graph_claim_binding — emit ALL {n_required} required competency_bundle_id categories [{required_bundles_csv}] and NEVER substitute optional bundles such as ccb_insurance_domain_erm or ccb_decision_intelligence_strategic_reasoning; place EVERY allocated skill row below inside one of those {n_required} required categories as a 3-{COMPETENCIES_TERM_MAX_WORDS} word plain-English executive capability noun phrase carrying the EXACT \"allocation_claim_unit_id\", \"source_skill_ids\", and \"source_fact_id\" shown below; EVERY term in EVERY category MUST cite ONLY a directly supporting source_fact_id/source_fact_ids from ALLOWED_SOURCE_FACT_IDS above; NEVER invent unverified infrastructure/data-architecture terms absent from C0 facts (such as lakehouse, data mesh, data fabric, or data warehouse) and NEVER emit literal 'MLOps', 'Production reliability lifecycle for machine learning', literal 'P&L', or 'across regulated lines' unless explicitly present in C0 facts; NEVER copy target-company operating vocabulary from JD or briefing (such as field adoption, agent distribution, or advisor copilot) unless explicitly grounded in candidate facts; NEVER write narrative episode descriptions ending in 'engagement', 'initiative', or 'project' — express insurer cloud adoption readiness cleanly as e.g. 'Cloud-native AWS modernization for regulated insurers' or 'Real-time ingestion and streaming underwriting analytics' under ccb_distributed_systems_engineering; NEVER use opaque internal pipeline, runtime, blueprint, or low-level indexing jargon such as 'direct durable writes', 'Bounded execution without direct durable writes', 'Bounded L2 execution', 'LLM judge rubric', 'relationship grounding for knowledge synthesis', 'blueprint accelerators', 'reference blueprints', 'Runtime Control Gates', 'indexing', 'search indexing', 'chunking', 'execution spines', 'authority-ordered prompt context assembly pipelines', 'dense-sparse retrieval with relationship-aware ranking', 'Hybrid semantic and lexical search indexing', 'evaluation packet design', 'exit control', 'exit enforcement', 'x1/x2/x3', or 'C03' (express bounded agentic controls in plain executive English such as 'Tool-sandboxed agent execution' or 'Governed agentic execution boundaries'); NEVER use certification/credential words like {forbidden_cred_list} in term text; NEVER emit generic table-stakes filler like 'stakeholder alignment across delivery teams'; NEVER place InsurTech (*insurtech*) or EY (*ey*, fact_consulting_001) allocated skills or source_fact_ids inside ccb_partner_applied_ai_architecture (route InsurTech/EY cloud adoption or security readiness to ccb_distributed_systems_engineering and ERM/risk governance to ccb_runtime_governance instead);{non_partner_alloc_clause} NEVER place actuarial, derivatives/Greek hedging, or statutory reserving/solvency terms inside ccb_llmops_reliability, ccb_agentic_platforms, ccb_retrieval_context_engineering, or ccb_partner_applied_ai_architecture — group all actuarial, derivatives/Greek hedging, embedded-option liability, and solvency skills together inside ccb_platform_productization with \"resume_display_label\": \"Actuarial, Quantitative & Risk Analytics\" (keeping HPC stochastic capital compute in ccb_distributed_systems_engineering and predictive ML / credit risk adjudication in ccb_retrieval_context_engineering); route BCBS 239, model-risk, operating governance, enterprise risk controls, and insurer security/standards readiness strictly to ccb_runtime_governance and route public-versus-private cloud strategy strictly to ccb_distributed_systems_engineering (NEVER ccb_engineering_leadership); keep ccb_engineering_leadership strictly on scaling ML/AI and data engineering organizations, enterprise AI operating models, C-suite technology strategy/advisory, and portfolio/operating-model delivery with ZERO cloud-infrastructure strategy ('public-versus-private cloud', 'cloud strategy'), ZERO insurer security/standards readiness ('insurer security', 'standards readiness', reb_insurtech_public_vs_private_cloud_strategy, reb_insurtech_insurance_regulatory_cloud_adoption_standards), ZERO 'model-risk' or 'governance' overlap with ccb_runtime_governance, and ZERO 'across regulated lines' (NEVER cite reb_early_career_credentials_quantitative_pedigree); and ensure NO non-stopword repeats >3 times across the entire section):"
         ]
         for arow in alloc_rows:
             if not isinstance(arow, dict):
@@ -348,6 +377,8 @@ def build_competencies_assembly_input(
                 alloc_lines.append(
                     f'- allocation_claim_unit_id="{cuid}", source_skill_ids=["{skid}"], source_fact_id="{fid}"{root_suffix} (capability concept: {kw_hint}){guard_suffix}'
                 )
+        if allocated_only_mode:
+            alloc_lines = [alloc_lines[0], allocated_competency_term_table(alloc_rows, list(required_bundle_map.values()))]
         if len(alloc_lines) > 1:
             alloc_block = "\n".join(alloc_lines) + "\n"
 
@@ -406,6 +437,15 @@ def build_competencies_assembly_input(
         "shorter terms are allowed only for resume-grounded technical names, "
         "acronyms, platforms, products, or credentials (for example GraphRAG, AWS, external model); "
         "never emit bare generic skills or commodity phrases without proof overlap.\n"
+        + (
+            "  ALLOCATED-ONLY MODE (overrides the term-count and optional-field rules above): the section is "
+            "EXACTLY the rows of ALLOCATED_TERM_TABLE. Emit one category per competency_bundle_id in that table "
+            "containing exactly its rows; every term MUST carry its row's allocation_claim_unit_id, "
+            "source_skill_ids and source_fact_id; emit NO other terms.\n"
+            if allocated_only_mode
+            else ""
+        )
+        +
         "  - source_fact_ids: non-empty array of bul_* ids backing the category\n"
         "  - competency_bundle_id: required when COMPETENCY_CAPABILITY_EVIDENCE_PACK is present\n"
         "  - capability_family: required bundle capability family\n"

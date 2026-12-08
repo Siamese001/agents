@@ -22,6 +22,7 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     _Slot,
     _constraint_receipt,
     _slot_from_row,
+    uniqueness_scope_for_section,
     _validate_assignment_uniqueness,
     finalize_resume_graph_allocation_plan,
     validate_resume_graph_allocation_plan,
@@ -31,6 +32,15 @@ from apps_rg.runtime.c0.c03_resume_graph_contracts import (
     stable_digest,
 )
 from apps_rg.runtime.c0.c0_fact_anchor import select_disjoint_narrative_candidates
+
+# A competencies section is a capability index: at most this many terms of one category may come
+# from one role-episode root, so one strongly aligned episode cannot crowd out a category. The cap
+# is per category for bundle-bound term slots (a root may still evidence several categories).
+COMPETENCIES_MAX_TERMS_PER_ROOT = 2
+
+
+def _competencies_root_key(slot: _Slot, root_id: str) -> str:
+    return f"{slot.competency_bundle_id}|{root_id}" if slot.competency_bundle_id else root_id
 
 
 def allocate_candidate_sets(
@@ -58,6 +68,9 @@ def allocate_candidate_sets(
     scope = str(allocation_scope or "").strip().upper()
     if scope not in ALLOCATION_SCOPES:
         raise ValueError(f"invalid allocation_scope: {allocation_scope!r}")
+    # The per-category root cap shapes a choice among candidates; a section-only allocation
+    # freezes one selected candidate per slot, so the cap would only make it unsatisfiable.
+    enforce_competencies_root_cap = scope == WHOLE_RESUME_SCOPE
     slots = sorted((_slot_from_row(row) for row in slot_specs), key=lambda slot: slot.slot_id)
     if not slots or len({slot.slot_id for slot in slots}) != len(slots):
         raise ValueError("allocation slots must be non-empty with unique slot_id values")
@@ -65,6 +78,14 @@ def allocate_candidate_sets(
         raise ValueError("graph_digest and policy_digest are required")
     max_fact_reuse = max(1, int(max_fact_reuse))
     max_family_uses = max(1, int(math.ceil(len(slots) * float(max_source_family_share))))
+    slots_per_scope = Counter(uniqueness_scope_for_section(slot.section_id) for slot in slots)
+    max_family_uses_by_scope: dict[str, int] = defaultdict(
+        lambda: max_family_uses,
+        {
+            scope_id: max(1, int(math.ceil(count * float(max_source_family_share))))
+            for scope_id, count in slots_per_scope.items()
+        },
+    )
 
     eligible_by_slot: dict[str, list[dict[str, Any]]] = {}
     predecisions: list[dict[str, Any]] = []
@@ -122,6 +143,7 @@ def allocate_candidate_sets(
     used_section_roots: dict[str, set[str]] = defaultdict(set)
     fact_counts: Counter[str] = Counter()
     family_counts: Counter[str] = Counter()
+    competencies_root_counts: Counter[str] = Counter()
     search_states = 0
     budget_exhausted = False
     from apps_rg.runtime.c0.c0_perf_sync_helpers import compute_distinct_root_sections, slot_priority_tier
@@ -182,17 +204,47 @@ def allocate_candidate_sets(
         fact_key = _fact_reuse_key(row)
         family = str(row["source_family"])
         root_id = str(row["root_id"])
-        if (visible and skill_id in used_skills) or (visible and metric_id and metric_id in used_metrics) or (visible and signature and signature in used_signatures):
+        scope = uniqueness_scope_for_section(slot.section_id)
+        if (visible and f"{scope}|{skill_id}" in used_skills) or (visible and metric_id and metric_id in used_metrics) or (visible and signature and signature in used_signatures):
             return False
         if visible and fp_tokens and any(used_fingerprint_tokens[tok] > 0 for tok in fp_tokens):
             return False
         if slot.section_id in distinct_root_sections and root_id and root_id in used_section_roots[slot.section_id]:
             return False
+        if (
+            enforce_competencies_root_cap
+            and slot.section_id == "competencies"
+            and root_id
+            and competencies_root_counts[_competencies_root_key(slot, root_id)] >= COMPETENCIES_MAX_TERMS_PER_ROOT
+        ):
+            return False
         if slot.section_id == "executive_summary" and root_id in _AWS_MIGRATION_EXEC_SUMMARY_ROOTS and (used_section_roots["executive_summary"] & _AWS_MIGRATION_EXEC_SUMMARY_ROOTS):
             return False
-        if (visible and fact_counts[fact_key] >= max_fact_reuse) or (visible and family_counts[family] >= max_family_uses):
+        if (visible and fact_counts[f"{scope}|{fact_key}"] >= max_fact_reuse) or (
+            visible and family_counts[f"{scope}|{family}"] >= max_family_uses_by_scope[scope]
+        ):
             return False
         return True
+
+    competencies_slots = [slot for slot in slots if slot.section_id == "competencies"]
+
+    def pending_competencies_themes() -> frozenset[str]:
+        """JD themes a still-open competencies slot can cover that no chosen term covers yet."""
+        covered = {
+            str(theme)
+            for slot_id, row in chosen.items()
+            if str(row.get("section_id") or "") == "competencies"
+            for theme in row.get("mandate_theme_ids") or ()
+        }
+        coverable: set[str] = set()
+        for slot in competencies_slots:
+            if slot.slot_id in chosen:
+                continue
+            for row in eligible_by_slot[slot.slot_id]:
+                themes = set(row.get("mandate_theme_ids") or ()) - covered - coverable
+                if themes and _is_row_feasible(row, slot):
+                    coverable |= themes
+        return frozenset(coverable)
 
     def has_feasible_row(slot: _Slot) -> bool:
         return any(_is_row_feasible(row, slot) for row in eligible_by_slot[slot.slot_id])
@@ -243,8 +295,10 @@ def allocate_candidate_sets(
                 for other_rid, other_fps in lane_root_sole_fps.items()
             )
 
+        pending = pending_competencies_themes() if slot.section_id == "competencies" else frozenset()
         rows.sort(
             key=lambda row: (
+                0 if (not pending or pending & set(row.get("mandate_theme_ids") or ())) else 1,
                 1 if (slot.section_id == "headline" and str(row.get("skill_id") or "") in {"skill_risk_three_lines_of_defense", "skill_p2_tech_adoption_derisking"}) else 0,
                 1
                 if (
@@ -283,9 +337,11 @@ def allocate_candidate_sets(
                         and bool(lane_sole_fps)
                     )
                 ) else 1,
-                0 if is_bullet_section else fact_counts[_fact_reuse_key(row)],
+                # Competencies rank on the objective (mandate alignment); per-root caps carry
+                # their diversity instead of fact spreading, which preferred unused off-mandate facts.
+                0 if (is_bullet_section or slot.section_id == "competencies") else fact_counts[f"whole_resume|{_fact_reuse_key(row)}"],
                 *_candidate_sort_key(row),
-                fact_counts[_fact_reuse_key(row)] if is_bullet_section else 0,
+                fact_counts[f"whole_resume|{_fact_reuse_key(row)}"] if is_bullet_section else 0,
             )
         )
         return rows
@@ -317,16 +373,19 @@ def allocate_candidate_sets(
             chosen[slot.slot_id] = row
             if slot.section_id in distinct_root_sections and root_id:
                 used_section_roots[slot.section_id].add(root_id)
+            if slot.section_id == "competencies" and root_id:
+                competencies_root_counts[_competencies_root_key(slot, root_id)] += 1
+            scope = uniqueness_scope_for_section(slot.section_id)
             if visible:
-                used_skills.add(skill_id)
+                used_skills.add(f"{scope}|{skill_id}")
                 if metric_id:
                     used_metrics.add(metric_id)
                 if signature:
                     used_signatures.add(signature)
                 for fp_tok in fp_tokens:
                     used_fingerprint_tokens[fp_tok] += 1
-                fact_counts[fact_key] += 1
-                family_counts[family] += 1
+                fact_counts[f"{scope}|{fact_key}"] += 1
+                family_counts[f"{scope}|{family}"] += 1
             remaining_feasible = all(
                 has_feasible_row(other)
                 for other in unresolved
@@ -336,8 +395,10 @@ def allocate_candidate_sets(
                 return True
             if slot.section_id in distinct_root_sections and root_id:
                 used_section_roots[slot.section_id].discard(root_id)
+            if slot.section_id == "competencies" and root_id:
+                competencies_root_counts[_competencies_root_key(slot, root_id)] -= 1
             if visible:
-                used_skills.remove(skill_id)
+                used_skills.remove(f"{scope}|{skill_id}")
                 if metric_id:
                     used_metrics.remove(metric_id)
                 if signature:
@@ -346,8 +407,8 @@ def allocate_candidate_sets(
                     used_fingerprint_tokens[fp_tok] -= 1
                     if used_fingerprint_tokens[fp_tok] <= 0:
                         del used_fingerprint_tokens[fp_tok]
-                fact_counts[fact_key] -= 1
-                family_counts[family] -= 1
+                fact_counts[f"{scope}|{fact_key}"] -= 1
+                family_counts[f"{scope}|{family}"] -= 1
             del chosen[slot.slot_id]
         return False
 
@@ -459,6 +520,11 @@ def allocate_candidate_sets(
         },
         "hard_constraints": {
             "skill_id_zero_reuse": True,
+            "skill_id_zero_reuse_scopes": {
+                "competencies": "within_section",
+                "all_other_visible_sections": "whole_resume",
+            },
+            "max_source_family_uses_by_scope": dict(sorted(max_family_uses_by_scope.items())),
             "metric_outcome_id_zero_reuse": True,
             "normalized_metric_signature_zero_reuse": True,
             "max_fact_reuse": max_fact_reuse,

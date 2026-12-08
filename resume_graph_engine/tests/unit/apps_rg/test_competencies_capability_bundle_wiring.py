@@ -301,7 +301,11 @@ def test_c0_evidence_pack_has_marker_and_authority_lines():
     assert "archive_usage = provenance_inventory_only" in pack
     assert "jd_usage = targeting_only" in pack
     assert "competency_bundle_id" in pack
-    assert "all eight differentiated families" in pack
+    # In-house SVP Engineering fixture: the partner/applied-AI family is optional, so the
+    # role-adaptive floor is seven families (partner mandates keep all eight).
+    assert "all seven differentiated families" in pack
+    prioritized = pack.split("Candidate capability families to prioritize:")[1].split(". ")[0]
+    assert "partner_applied_ai_architecture" not in prioritized
     assert "every family must remain visibly represented" in pack
     assert "Required capability families to cover (>=8)" not in pack
     assert payload.get("competency_bundle_ids")

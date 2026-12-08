@@ -621,6 +621,7 @@ def _generate_competencies_graph_pool_lane(
             selections=pool.selections,
             merged_parsed=pool.merged_parsed,
             min_score=min_score,
+            required_bundle_by_family=(targeting_context or {}).get("required_competency_bundle_by_family"),
         )
         from apps_rg.runtime.quality.overlap_engine import evaluate_competencies_section_overlap
 

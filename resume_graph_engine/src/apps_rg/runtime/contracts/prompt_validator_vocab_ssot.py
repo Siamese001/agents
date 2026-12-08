@@ -964,6 +964,7 @@ def evaluate_executive_summary_altitude_x2_gates(
 
 
 __all__ = [
+    "COMPETENCY_GROUNDING_FRAME_WORDS",
     "APPROVED_HEADLINE_SENIORITY_PREFIXES",
     "APPROVED_HEADLINE_VALUE_PROP_ANCHORS",
     "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
@@ -1003,3 +1004,13 @@ __all__ = [
     "sanitize_allocated_skill_concept_hint",
     "validate_headline_value_prop_segment1",
 ]
+
+
+# Structural nouns that frame a competency term rather than assert a capability. The competencies
+# grounding gate (validators/competencies_x2.py) does not require lexical evidence for them.
+COMPETENCY_GROUNDING_FRAME_WORDS: frozenset[str] = frozenset({
+    "design", "designs", "architecture", "architectures", "management", "framework",
+    "frameworks", "system", "systems", "strategy", "strategies", "solution", "solutions",
+    "approach", "approaches", "capability", "capabilities", "program", "programs",
+    "based", "driven", "led", "across", "using", "via", "within", "end",
+})

@@ -1,0 +1,64 @@
+# Skill domain -> competency bundle eligibility for allocated competencies term slots.
+#
+# Every visible competency term is an allocated graph unit bound to one required bundle
+# (category). A skill may fill a bundle's slot when the bundle lists it as a member, or when
+# its graph ``domain_id`` maps to the bundle here. Skills in a catch-all or unmapped domain
+# fall back to bundle membership or the bundle's role-episode bindings only.
+#
+# Partner, presales, revenue-ops and commercial domains map ONLY to the partner bundle, so an
+# in-house role (no partner category) never spends a competencies slot on them.
+schema_version: competencies_skill_domain_bundle_map_v1
+catch_all_domains:
+  - domain_senior_role_w8_w11
+domain_bundles:
+  # Governed agentic platform architecture
+  domain_agentic_systems_architecture: [ccb_agentic_platforms]
+  domain_orchestration_managed_workflows: [ccb_agentic_platforms]
+  domain_routing_triage_workflow: [ccb_agentic_platforms]
+  domain_execution_tool_sandbox: [ccb_agentic_platforms, ccb_runtime_governance]
+  domain_agentic_multi_agent_orchestration: [ccb_agentic_platforms]
+  domain_agentic_runtime_routing_dispatch: [ccb_agentic_platforms]
+  domain_agentic_tool_sandbox_controls: [ccb_agentic_platforms, ccb_runtime_governance]
+  # Governance, model risk, controls, human oversight
+  domain_security_governance_compliance: [ccb_runtime_governance]
+  domain_hitl_escalation: [ccb_runtime_governance]
+  domain_agentic_human_override_escalation: [ccb_runtime_governance]
+  domain_agentic_runtime_gate_verdicts: [ccb_runtime_governance, ccb_llmops_reliability]
+  domain_regulatory_governance: [ccb_runtime_governance]
+  domain_regulated_ai_controls: [ccb_runtime_governance]
+  domain_agentic_runtime_governance: [ccb_runtime_governance]
+  domain_enterprise_risk: [ccb_runtime_governance]
+  domain_risk_management: [ccb_runtime_governance, ccb_retrieval_context_engineering]
+  domain_learning_calibration: [ccb_runtime_governance]
+  domain_banking_platform_responsible_ai: [ccb_runtime_governance, ccb_retrieval_context_engineering]
+  # Retrieval, context and knowledge systems
+  domain_context_engineering_grounding: [ccb_retrieval_context_engineering]
+  domain_prompt_assembly_boundaries: [ccb_retrieval_context_engineering]
+  domain_graph_retrieval_evidence: [ccb_retrieval_context_engineering]
+  domain_agentic_context_graph_grounding: [ccb_retrieval_context_engineering]
+  # Evaluation, observability and production reliability
+  domain_runtime_gates_exit: [ccb_llmops_reliability, ccb_runtime_governance]
+  domain_replay_observability_audit: [ccb_llmops_reliability]
+  domain_healing_retry_resilience: [ccb_llmops_reliability]
+  domain_agentic_replay_audit_manifests: [ccb_llmops_reliability]
+  domain_agentic_runtime_proof_lineage: [ccb_llmops_reliability]
+  domain_ai_platform_engineering: [ccb_llmops_reliability]
+  # Cloud, streaming, integration and core-platform modernization
+  domain_interoperability_integration_ecosystem: [ccb_distributed_systems_engineering]
+  domain_insurance_core_modernization: [ccb_distributed_systems_engineering]
+  # Productization, reuse, quantitative analytics
+  domain_productization_enterprise_adoption: [ccb_platform_productization, ccb_engineering_leadership]
+  domain_actuarial_foundation: [ccb_platform_productization]
+  domain_legacy_matrix: [ccb_platform_productization]
+  # Engineering leadership and operating model
+  domain_enterprise_delivery_operating_model: [ccb_engineering_leadership]
+  # Partner / commercial (eligible only when the role requires the partner bundle)
+  domain_partner_gtm: [ccb_partner_applied_ai_architecture]
+  domain_senior_role_w12_partner: [ccb_partner_applied_ai_architecture]
+  domain_partner_gtm_commercialization: [ccb_partner_applied_ai_architecture]
+  domain_gtm_presales_motion: [ccb_partner_applied_ai_architecture]
+  domain_phase2_technical_presales: [ccb_partner_applied_ai_architecture]
+  domain_commercial_expansion: [ccb_partner_applied_ai_architecture]
+  domain_revenue_operations: [ccb_partner_applied_ai_architecture]
+  domain_customer_stakeholder: [ccb_partner_applied_ai_architecture]
+  domain_strategic_finance_saas: [ccb_partner_applied_ai_architecture]

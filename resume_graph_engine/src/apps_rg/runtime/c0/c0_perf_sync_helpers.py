@@ -490,22 +490,41 @@ _ARCHETYPE_ROOT_BOOSTS: dict[str, tuple[tuple[str, ...], dict[str, float]]] = {
 # verified text evidences it, so it can never surface JD-only coverage.
 COMPETENCIES_MANDATE_THEME_EVIDENCE: dict[str, tuple[str, ...]] = {
     "model_explainability": ("explainab", "interpretab", "transparen"),
-    "data_protection_security": ("security", "privacy", "data protection", "pre-egress", "sanitiz"),
+    "data_protection_security": ("security", "privacy", "data protection", "pre-egress", "sanitiz", "encrypt", "pii"),
     "team_development_leadership": ("talent", "coach", "mentor", "hiring", "team scaling", "engineering organization", "practice leadership", "scaling ml"),
 }
 COMPETENCIES_MANDATE_THEME_BOOST = 2.0
+COMPETENCIES_SKILL_SOURCE_FACT_BONUS = 0.5
+
+
+def competencies_mandate_theme_ids(sec_plan: Mapping[str, Any] | None, skill_text: str) -> tuple[str, ...]:
+    """JD-requested themes that a competencies skill's OWN graph wording evidences.
+
+    Callers pass skill-level text only (skill id, label, graph-authored phrases). Parent
+    role-episode prose is excluded so a skill is never credited with a sibling's theme.
+    """
+    reqs = set((sec_plan or {}).get("canonical_jd_requirement_ids") or ())
+    blob = str(skill_text or "").lower().replace("_", " ")
+    return tuple(
+        sorted(
+            theme
+            for theme, vocab in COMPETENCIES_MANDATE_THEME_EVIDENCE.items()
+            if theme in reqs and any(tok in blob for tok in vocab)
+        )
+    )
+
+
+def competencies_skill_text(skill: Mapping[str, Any] | None) -> str:
+    """Skill-level text used for competencies theme evidence (never parent root prose)."""
+    s = skill or {}
+    return " ".join(
+        str(x or "") for x in (s.get("candidate_id"), s.get("skill_label"), s.get("skill_text"))
+    )
 
 
 def competencies_mandate_theme_boost(sec_plan: Mapping[str, Any] | None, candidate_text: str) -> float:
     """Alignment boost for a competencies candidate whose own text evidences a JD-requested theme."""
-    reqs = set((sec_plan or {}).get("canonical_jd_requirement_ids") or ())
-    blob = str(candidate_text or "").lower()
-    hits = sum(
-        1
-        for theme, vocab in COMPETENCIES_MANDATE_THEME_EVIDENCE.items()
-        if theme in reqs and any(tok in blob for tok in vocab)
-    )
-    return COMPETENCIES_MANDATE_THEME_BOOST if hits else 0.0
+    return COMPETENCIES_MANDATE_THEME_BOOST if competencies_mandate_theme_ids(sec_plan, candidate_text) else 0.0
 
 
 def compute_candidate_alignment_and_independence(
@@ -588,16 +607,12 @@ def compute_candidate_alignment_and_independence(
         if hit_count:
             raw_align += hit_count * 0.25
     if sec_id == "competencies":
-        raw_align += competencies_mandate_theme_boost(
-            sec_plan,
-            " ".join(
-                str(x or "")
-                for x in (
-                    root.get("bundle_theme"), root.get("claim_text"), root.get("claim_scope"),
-                    skill.get("candidate_id"), skill.get("skill_label"), skill.get("skill_text"),
-                )
-            ),
-        )
+        raw_align += competencies_mandate_theme_boost(sec_plan, competencies_skill_text(skill))
+        # Prefer citing a fact the skill itself declares as its source, so the visible term
+        # and its cited fact text describe the same capability.
+        skill_fact_refs = {ref for ref in skill_sources if ref.startswith(("fact_", "exp_"))}
+        if skill_fact_refs & set(citation_refs):
+            raw_align += COMPETENCIES_SKILL_SOURCE_FACT_BONUS
     # Preserve real proof differentiation below 1.0 (no >= 0.85 -> 1.0 clamp), while capping
     # HIGH-verified skills at 1.0 for lexicographic tiering and carrying extra corroboration depth into alignment.
     if raw_proof > 1.0:

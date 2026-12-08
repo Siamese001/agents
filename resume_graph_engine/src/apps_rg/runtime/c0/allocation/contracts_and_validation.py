@@ -132,6 +132,8 @@ class _Slot:
     required_root_id: str
     counts_toward_global_uniqueness: bool
     allowed_employer_lanes: tuple[str, ...] = ()
+    # Competencies term slots are bound to one required competency bundle (visible category).
+    competency_bundle_id: str = ""
 
 
 @lru_cache(maxsize=16384)
@@ -169,6 +171,7 @@ def _slot_from_row(row: Mapping[str, Any]) -> _Slot:
             row.get("counts_toward_global_uniqueness", True)
         ),
         allowed_employer_lanes=allowed_lanes,
+        competency_bundle_id=str(row.get("competency_bundle_id") or "").strip(),
     )
 
 
@@ -208,9 +211,23 @@ def _constraint_receipt(
     }
 
 
+# Resource-uniqueness scopes. Competencies is a capability index: its terms are unique within the
+# section but may name a skill an experience bullet or summary also proves. Every other visible
+# section shares one whole-resume scope (skill_id zero reuse across sections).
+COMPETENCIES_UNIQUENESS_SCOPE = "competencies"
+WHOLE_RESUME_UNIQUENESS_SCOPE = "whole_resume"
+
+
+def uniqueness_scope_for_section(section_id: str) -> str:
+    return COMPETENCIES_UNIQUENESS_SCOPE if section_id == "competencies" else WHOLE_RESUME_UNIQUENESS_SCOPE
+
+
 def _validate_assignment_uniqueness(assignments: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     visible = [row for row in assignments if row.get("counts_toward_global_uniqueness") is True]
-    skill_counts = Counter(str(row.get("skill_id") or "") for row in visible)
+    skill_counts = Counter(
+        (uniqueness_scope_for_section(str(row.get("section_id") or "")), str(row.get("skill_id") or ""))
+        for row in visible
+    )
     metric_counts = Counter(
         str(row.get("metric_outcome_id") or "")
         for row in visible
@@ -227,13 +244,14 @@ def _validate_assignment_uniqueness(assignments: Sequence[Mapping[str, Any]]) ->
         for tok in (row.get("metric_fingerprint_tokens") or ())
         if str(tok).strip()
     )
-    repeated_skills = sorted(key for key, count in skill_counts.items() if key and count > 1)
+    repeated_skills = sorted(skill for (_scope, skill), count in skill_counts.items() if skill and count > 1)
     repeated_metrics = sorted(key for key, count in metric_counts.items() if count > 1)
     repeated_signatures = sorted(key for key, count in signature_counts.items() if count > 1)
     repeated_fingerprints = sorted(key for key, count in fingerprint_counts.items() if count > 1)
     return {
         "schema_version": "resume_graph_uniqueness_receipt_v1",
         "visible_assignment_count": len(visible),
+        "skill_uniqueness_scopes": [COMPETENCIES_UNIQUENESS_SCOPE, WHOLE_RESUME_UNIQUENESS_SCOPE],
         "repeated_skill_ids": repeated_skills,
         "repeated_metric_outcome_ids": repeated_metrics,
         "repeated_normalized_metric_signatures": repeated_signatures,

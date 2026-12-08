@@ -70,11 +70,11 @@ def judge_row_passes_4_7_human_bar(row: Mapping[str, Any]) -> bool:
 judge_row_passes_v3_bar = judge_row_passes_4_7_human_bar
 
 
-def format_x2_failure_feedback(failed_gates: Sequence[Mapping[str, Any]]) -> str:
-    return "\n".join(
-        ["Deterministic X2 invariants failed (rewrite from scratch to satisfy all checks):"]
-        + [f"- {g.get('gate_id')}: {g.get('failure_reason')} (required: {g.get('threshold')})" for g in failed_gates]
-    )
+def format_x2_failure_feedback(failed_gates: Sequence[Mapping[str, Any]], *, selected_fact_plan: Mapping[str, Any] | None = None) -> str:
+    obs = [", ".join(map(str, o.get("failure_reasons") or [])) if isinstance(o := g.get("observed_value"), Mapping) else o for g in failed_gates]
+    lines = ["Deterministic X2 invariants failed. Revise the prior draft minimally: fix ONLY these checks and keep every other sentence, figure, and fact unchanged (a full rewrite re-breaks checks that already pass):"] + [f"- {g.get('gate_id')}: {g.get('failure_reason')}" + (f"; observed: {str(o)[:240]}" if o not in (None, "", [], {}, False, 0) else "") + f" (required: {g.get('threshold')})" for g, o in zip(failed_gates, obs)]
+    surfaces = sorted({" ".join(str(a.get("metric_text") or "").split()) for a in (selected_fact_plan or {}).get("allocation_assignments") or [] if isinstance(a, Mapping) and str(a.get("section_id") or "executive_summary") == "executive_summary" and str(a.get("metric_text") or "").strip()})
+    return "\n".join(lines + (["- Every number in a claim must equal a verified figure or its sanctioned one-significant-digit 'N+' floor (105 -> 100+, $25M+ -> $20M+); no other rounding, approximation or unit change. Verified metric surfaces: " + ("; ".join(surfaces) or "only figures stated verbatim in the verified facts")] if any(g.get("gate_id") == "x2_resume_graph_claim_binding" for g in failed_gates) else []))
 
 
 def format_blind_judge_feedback(x1d_rows: Sequence[Mapping[str, Any]]) -> str:
@@ -169,7 +169,7 @@ def run_bounded_v2_generation_and_judge_loop(
         if failed_x2 := [g for g in pre_x2 if not g["pass"]]:
             attempt_history.append({"attempt": attempt, "stage": "x2_failed_fast", "failed_gates": [g["gate_id"] for g in failed_x2]})
             if attempt < MAX_V2_ATTEMPTS and str(provider_name).strip().lower() != "mock" and budget.allows():
-                prior_draft, rejection_feedback = turn.resume_display_text or turn.raw_output, format_x2_failure_feedback(failed_x2)
+                prior_draft, rejection_feedback = turn.resume_display_text or turn.raw_output, format_x2_failure_feedback(failed_x2, selected_fact_plan=selected_fact_plan)
                 continue
             if best_rank is None:
                 last_turn = turn

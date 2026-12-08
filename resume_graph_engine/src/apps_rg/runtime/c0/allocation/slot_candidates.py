@@ -204,15 +204,10 @@ def _default_slot_specs(
     *,
     mandate_route: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    slots: list[dict[str, Any]] = []
-    for index in range(1, 9):
-        slots.append(
-            {
-                "slot_id": f"competencies:skill:{index:02d}",
-                "section_id": "competencies",
-                "metric_required": False,
-            }
-        )
+    from apps_rg.runtime.sections.competency_term_slots import competencies_term_slot_specs
+
+    # One allocated slot per visible competency term, grouped by role-adaptive required bundle.
+    slots: list[dict[str, Any]] = competencies_term_slot_specs(section_plans.get("competencies"))
     exec_plan = section_plans.get("executive_summary") or {}
     route = (
         dict(mandate_route)
@@ -378,8 +373,11 @@ def _candidate_sets_from_section_plans(
     from apps_rg.runtime.c0.c0_perf_sync_helpers import (
         compute_candidate_alignment_and_independence,
         compute_career_band_filter,
+        competencies_mandate_theme_ids,
+        competencies_skill_text,
         diversify_slot_candidates,
     )
+    from apps_rg.runtime.sections.competency_term_slots import competency_bundle_eligible
 
     out: dict[str, list[dict[str, Any]]] = {}
     grouped_by_section = {
@@ -533,6 +531,19 @@ def _candidate_sets_from_section_plans(
                 continue
             if slot.required_root_id and root_id != slot.required_root_id:
                 continue
+            if slot.competency_bundle_id:
+                skills = [
+                    s
+                    for s in skills
+                    if competency_bundle_eligible(
+                        slot.competency_bundle_id,
+                        root_id=root_id,
+                        skill_id=str(s.get("candidate_id") or ""),
+                        skill_text=competencies_skill_text(s),
+                    )
+                ]
+                if not skills:
+                    continue
             metric_options: list[dict[str, Any] | None] = [None]
             if slot.metric_required or slot.metric_outcome_required:
                 metric_options = []
@@ -612,6 +623,16 @@ def _candidate_sets_from_section_plans(
                             "root_claim_scope": str(root.get("claim_scope") or ""),
                             "root_claim_outcome": str(root.get("claim_outcome") or ""),
                         }
+                        if slot.competency_bundle_id:
+                            candidate["competency_bundle_id"] = slot.competency_bundle_id
+                            candidate["skill_text"] = str(skill.get("skill_text") or "")
+                        if slot.section_id == "competencies":
+                            candidate["mandate_theme_ids"] = list(
+                                competencies_mandate_theme_ids(
+                                    section_plans.get(slot.section_id) or {},
+                                    competencies_skill_text(skill),
+                                )
+                            )
                         candidate["candidate_id"] = "alloc-cand:" + stable_digest(candidate)[:24]
                         rows.append(candidate)
         rows.sort(key=_candidate_sort_key)
