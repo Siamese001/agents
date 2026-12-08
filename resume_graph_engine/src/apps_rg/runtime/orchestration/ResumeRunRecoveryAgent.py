@@ -714,6 +714,27 @@ class ResumeRunRecoveryAgent:
                     refresh_root_spine_bundle_after_patch(self.artifact_dir)
                 except Exception:  # guardian: allow-silent-swallow -- best-effort root spine bundle refresh during recovery
                     pass
+            else:
+                # A patch that ran but did not pass must still supersede the pre-patch fault in the
+                # root receipts; otherwise the run reports the first pass's lane fault (e.g.
+                # PHASE1_NO_RUN_DIR for lanes the patch then re-ran successfully).
+                failed_patch = patch_failure_outcome(self.artifact_dir)
+                if failed_patch is not None:
+                    try:
+                        refresh_root_spine_bundle_after_patch(
+                            self.artifact_dir,
+                            x3_disposition=str(prior_x3 or "X3A_DENY_REROUTE"),
+                            blockers=[f"patch_run:{failed_patch['failure_reason']}"],
+                            decisive_reason=(
+                                f"PATCH_RUN_{failed_patch['decisive_status']}: {failed_patch['failure_reason']} "
+                                f"(patched_lanes={','.join(failed_patch['patched_lanes'])}; "
+                                f"all_lanes_authorized={failed_patch['all_lanes_authorized']})"
+                            ),
+                            l2_outcome=failed_patch,
+                        )
+                        details["root_receipts_refreshed_from_failed_patch"] = True
+                    except Exception as exc:  # guardian: allow-broad-exception -- recovery records refresh failure in receipt details
+                        details["failed_patch_refresh_error"] = f"{type(exc).__name__}:{exc}"
             try:
                 emit_core_runtime_authority(self.artifact_dir)
             except Exception:  # guardian: allow-silent-swallow -- best-effort core runtime authority refresh before exit packet
@@ -780,3 +801,23 @@ __all__ = [
     "X3_RECOVERY_RECEIPT_SCHEMA",
     "X3_RECOVERY_RECEIPT_FILENAME",
 ]
+
+
+def patch_failure_outcome(artifact_dir: Path | str) -> dict[str, Any] | None:
+    """Outcome of a patch run that executed but did not pass, from ``patch_run_receipt.json``.
+
+    Returns None when no patch receipt exists or the patch dispatched no lanes.
+    """
+    path = Path(artifact_dir) / "patch_run_receipt.json"
+    try:
+        receipt = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(receipt, dict) or not receipt.get("patched_lanes"):
+        return None
+    return {
+        "patched_lanes": [str(x) for x in receipt.get("patched_lanes") or []],
+        "all_lanes_authorized": bool(receipt.get("all_lanes_authorized")),
+        "decisive_status": str(receipt.get("decisive_status") or "FAIL").strip().upper() or "FAIL",
+        "failure_reason": str(receipt.get("failure_reason") or "patch_run_failed").strip() or "patch_run_failed",
+    }

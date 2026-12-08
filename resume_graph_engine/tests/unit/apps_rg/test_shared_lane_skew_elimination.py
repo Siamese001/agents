@@ -385,7 +385,8 @@ def test_selected_graph_plan_filters_headline_and_competency_prompt_bundles() ->
     assert competency_payload["competency_capability_section_packet"]["selected_graph_evidence_plan_applied"] is True
     assert "ccb_insurance_domain_erm" in filtered_competency_ids
     assert "ccb_agentic_platforms" in filtered_competency_ids
-    assert "ccb_partner_applied_ai_architecture" in filtered_competency_ids
+    # In-house role: the partner/applied-AI family is optional, so neither partner bundle is packed.
+    assert "ccb_partner_applied_ai_architecture" not in filtered_competency_ids
     assert "ccb_partnerships_ecosystem_execution" not in filtered_competency_ids
 
     headline_plan = _build_plan(

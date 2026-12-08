@@ -68,6 +68,9 @@ def allocate_candidate_sets(
     scope = str(allocation_scope or "").strip().upper()
     if scope not in ALLOCATION_SCOPES:
         raise ValueError(f"invalid allocation_scope: {allocation_scope!r}")
+    # The per-category root cap shapes a choice among candidates; a section-only allocation
+    # freezes one selected candidate per slot, so the cap would only make it unsatisfiable.
+    enforce_competencies_root_cap = scope == WHOLE_RESUME_SCOPE
     slots = sorted((_slot_from_row(row) for row in slot_specs), key=lambda slot: slot.slot_id)
     if not slots or len({slot.slot_id for slot in slots}) != len(slots):
         raise ValueError("allocation slots must be non-empty with unique slot_id values")
@@ -209,7 +212,8 @@ def allocate_candidate_sets(
         if slot.section_id in distinct_root_sections and root_id and root_id in used_section_roots[slot.section_id]:
             return False
         if (
-            slot.section_id == "competencies"
+            enforce_competencies_root_cap
+            and slot.section_id == "competencies"
             and root_id
             and competencies_root_counts[_competencies_root_key(slot, root_id)] >= COMPETENCIES_MAX_TERMS_PER_ROOT
         ):
