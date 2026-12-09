@@ -1,20 +1,20 @@
 {
   "schema_version": "2.0.0",
   "project_id": "agents-resume",
-  "corpus_digest": "f0ba50ff6fe28887b9827608ead11092d37cecbe3783b26040f5b9c382ceb50b",
+  "corpus_digest": "e51588a9c0b9bc0175b213423bf85834942fc0b7ec0755c40202e0b48ac8787b",
   "target_human_queries": 50,
   "target_human_passage_labels": 200,
   "total_human_queries": 1,
   "total_human_passage_labels": 38,
-  "on_page_human_passage_labels": 17,
-  "retained_off_page_passage_labels": 21,
+  "on_page_human_passage_labels": 16,
+  "retained_off_page_passage_labels": 22,
   "remaining_queries_to_collect": 49,
   "remaining_passage_labels_to_collect": 162,
-  "remaining_on_page_passage_labels_to_collect": 183,
+  "remaining_on_page_passage_labels_to_collect": 184,
   "migration_stats": {
     "migrated_passages": 38,
-    "reused_on_page": 17,
-    "retained_off_page": 21,
+    "reused_on_page": 16,
+    "retained_off_page": 22,
     "needs_tag_passages": 0,
     "completed_queries": 1,
     "available_prior_fingerprints": 38,
@@ -46,9 +46,9 @@
       },
       "failure_tags": {
         "engagement_episode:fdd84f11beea742a": "Missing Proof",
-        "metric_outcome_story:636bad68da2bad61": "Out-of-Scope Query+Wrong Employer",
-        "metric_outcome_story:45628bf40944827c": "Wrong Employer+Out-of-Scope Query+Keyword Trap",
-        "skill_evidence_cluster:ebaf7ed253b503ae": "Wrong Employer+Out-of-Scope Query"
+        "metric_outcome_story:636bad68da2bad61": "Not in Career Record+Different Work",
+        "metric_outcome_story:45628bf40944827c": "Different Work+Not in Career Record+Keyword Trap",
+        "skill_evidence_cluster:ebaf7ed253b503ae": "Different Work+Not in Career Record"
       },
       "canonical_failure_tags": {
         "engagement_episode:fdd84f11beea742a": "MISSING_PROOF",
@@ -82,9 +82,9 @@
       },
       "failure_tags": {
         "engagement_episode:6136445d1f6cc4bb": "Missing Proof+Missing Scope",
-        "skill_evidence_cluster:b42bf2da6aed114a": "Out-of-Scope Query+Wrong Employer",
-        "skill_evidence_cluster:3feb9a9a44585398": "Wrong Employer+Out-of-Scope Query",
-        "career_epoch_summary:bf1f13a7464bd48b": "Out-of-Scope Query"
+        "skill_evidence_cluster:b42bf2da6aed114a": "Not in Career Record+Different Work",
+        "skill_evidence_cluster:3feb9a9a44585398": "Different Work+Not in Career Record",
+        "career_epoch_summary:bf1f13a7464bd48b": "Not in Career Record"
       },
       "canonical_failure_tags": {
         "engagement_episode:6136445d1f6cc4bb": "MISSING_PROOF+MISSING_SCOPE",
@@ -117,10 +117,10 @@
         "skill_evidence_cluster:b4b243c9e478baa2": "[Claim] Cache-aware fallback routing grounded in approved facts, not free-text targeting. | [Outcomes] local privacy-isolated acoustic capture eliminating cloud audio egress for regulated executive advisory; sub-second live executive advisory copilot and enterprise intelligence portal eliminating post-meeting decision evaporation across active consulting accounts; multi-stage multimodal synthesis pipeline with automated self-healing and pre-egress PII sanitization preserving end-to-end signal fidelity | [Evidence] Domain architecture concept: Cachefallback; Domain architecture concept: Groundedrouting; [Slalom] Architected and deployed a 100% local privacy-isolated acoustic airgap (<200ms zero-drop audio capture and local Metal speech recognition with knowledge-graph lexical priming and speaker attribution) paired with a sub-250ms live executive advisory copilot eliminating post-meeting decision evaporation across a 50-user enterprise account team."
       },
       "failure_tags": {
-        "skill_evidence_cluster:9d5615b93108eb1a": "Other Role/Era+Adjacent Work",
+        "skill_evidence_cluster:9d5615b93108eb1a": "Older or Indirect+Adjacent Work",
         "engagement_episode:66b22d32aa0665d1": "Missing Proof",
-        "metric_outcome_story:cf150812d587b15a": "Wrong Employer+Out-of-Scope Query",
-        "skill_evidence_cluster:b4b243c9e478baa2": "Out-of-Scope Query+Wrong Employer"
+        "metric_outcome_story:cf150812d587b15a": "Different Work+Not in Career Record",
+        "skill_evidence_cluster:b4b243c9e478baa2": "Not in Career Record+Different Work"
       },
       "canonical_failure_tags": {
         "skill_evidence_cluster:9d5615b93108eb1a": "ERA_OR_ROLE_TRANSFER+ADJACENT_SUBTOPIC",
@@ -153,10 +153,10 @@
         "skill_evidence_cluster:06a4613973fdd0da": "[Claim] SaaS metric optimization (ARR, churn, LTV/CAC), enterprise data governance \u2014 driving recurring revenue growth | [Outcomes] $10M in new annual recurring revenue (ARR) generated via Salesforce deal-prioritization analytics and multi-account P&L governance | [Evidence] [IBM] Designed analytics in Salesforce to prioritize high-potential deals, generating $10M in new annual recurring revenue and refining GTM strategies.; [IBM] Expanded client portfolios by 50% through targeted relationship-building and maintained a Salesforce forecast pipeline that drove $10M in net-new revenue."
       },
       "failure_tags": {
-        "engagement_episode:91d3923348221396": "Role/Era Blur+Missing Proof",
-        "skill_evidence_cluster:087262e46a613107": "Wrong Employer+Out-of-Scope Query",
-        "engagement_episode:ba63c12a08a64d64": "Wrong Employer+Out-of-Scope Query",
-        "skill_evidence_cluster:06a4613973fdd0da": "Out-of-Scope Query"
+        "engagement_episode:91d3923348221396": "Unclear Ownership+Missing Proof",
+        "skill_evidence_cluster:087262e46a613107": "Different Work+Not in Career Record",
+        "engagement_episode:ba63c12a08a64d64": "Different Work+Not in Career Record",
+        "skill_evidence_cluster:06a4613973fdd0da": "Not in Career Record"
       },
       "canonical_failure_tags": {
         "engagement_episode:91d3923348221396": "IMPRECISE_BOUNDARY+MISSING_PROOF",
@@ -174,8 +174,8 @@
       "answerable": true,
       "split_role": "grader_calibration_70pct",
       "query_text": "How large an engineering and data organization did the candidate lead across client AI programs at Slalom?",
-      "target_record_id": "engagement_episode:3e9f1221f677d62a",
-      "ground_truth_summary": "[Claim] Led 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility company, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core workstreams with zero red escalations | [Outcomes] 105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations | [Evidence] [Slalom] Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility enterprise, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core outcome-led workstreams with zero red escalations.",
+      "target_record_id": "skill_evidence_cluster:b904eb9f0b486a75",
+      "ground_truth_summary": "[Claim] Engineering organization leadership: directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters and scaled an ML engineering organization from 8 to 28 specialists. | [Outcomes] 105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations; client delivery cycle time compressed through repeatable agentic patterns and feature-velocity benchmarks with zero red escalations; 20% gross margin expansion | [Evidence] [Slalom] Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility enterprise, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core outcome-led workstreams with zero red escalations.; [Unify Consulting] Productized agentic AI primitives into reusable platform services, generating $22M in IP-led revenue, expanding gross margins by 20%, and scaling the ML engineering organization from 8 to 28 specialists.",
       "record_grades": {
         "engagement_episode:3e9f1221f677d62a": 3,
         "metric_outcome_story:f46b3fb93e92049b": 0
@@ -225,7 +225,7 @@
         "metric_outcome_story:522919a71e2f783b": "[Claim] EY graph evidence supports BCBS 239 risk-data domains with lineage, metadata, and aggregation controls. | [Outcomes] BCBS 239 risk-data domains with lineage, metadata, and aggregation controls | [Evidence] [EY / IBM] Directed large-scale regulatory IT transformations and legacy-modernization programs for major financial institutions across risk, compliance, data, cloud, and architecture domains.; [EY] Facilitated post-M&A risk-model consolidation for a $1B asset portfolio, ensuring cohesive compliance controls and unified governance."
       },
       "failure_tags": {
-        "metric_outcome_story:522919a71e2f783b": "Out-of-Scope Query"
+        "metric_outcome_story:522919a71e2f783b": "Not in Career Record"
       },
       "canonical_failure_tags": {
         "metric_outcome_story:522919a71e2f783b": "OUT_OF_SCOPE_QUERY"

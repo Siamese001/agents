@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0.0",
   "surface": "resume_graph_engine",
-  "corpus_digest": "f0ba50ff6fe28887b9827608ead11092d37cecbe3783b26040f5b9c382ceb50b",
+  "corpus_digest": "e51588a9c0b9bc0175b213423bf85834942fc0b7ec0755c40202e0b48ac8787b",
   "partition_strategy": "topic_grouped_zero_family_leakage",
   "topic_assignments": {
     "dev": [
@@ -73,7 +73,6 @@
       "topic_h3_002_early_multi_greek_exotic_hedging",
       "topic_h3_004_academic_and_actuarial_credentials",
       "topic_h3_005_insurtech_monolithic_policy_waves",
-      "topic_h3_007_epoch_agentic_runtime_chronology",
       "topic_h3_010_fsa_life_annuity_health_mastery",
       "topic_h3_013_insurtech_overnight_batch_latency",
       "topic_h3_017_ey_source_target_reconciliation",
@@ -82,7 +81,6 @@
       "topic_h3_027_unify_banking_findings_reduction",
       "topic_h3_029_ibm_cicd_security_gate_uptime",
       "topic_h3_033_ey_exotic_liability_guarantee_review",
-      "topic_h3_036_slalom_service_boundary_zero_drift",
       "topic_h3_038_ey_va_hedge_capital_stress",
       "topic_h3_039_ibm_ccar_basel_lineage_unification",
       "topic_h3_044_ibm_bcbs239_ref_arch_uptime",
@@ -108,7 +106,6 @@
       "topic_h3_r05_unify_eval_gates_telemetry_rollback_story",
       "topic_h3_r06_unify_partner_cosell_reusable_services",
       "topic_h3_r11_slalom_utility_charters_zero_escalations",
-      "topic_h3_r12_unify_ip_led_platform_revenue_story",
       "topic_h3_r13_unify_policy_gated_execution_surface",
       "topic_h3_r15_unify_replayable_runtime_traceability",
       "topic_h3_r17_ey_higher_order_cross_greek_stress",
@@ -160,6 +157,11 @@
       "topic_h3_r63_unify_partner_presales_sa_support",
       "topic_h3_r64_ey_bespoke_delivery_to_reusable_ip",
       "topic_h3_r65_unify_sandbox_side_effect_limits_skill",
+      "topic_h3_n01_agent_handoff_contracts",
+      "topic_h3_n02_graphrag_latency_cache",
+      "topic_h3_n03_reproducible_agent_runs",
+      "topic_h3_n04_three_lines_handoffs",
+      "topic_h3_n05_output_evidence_lineage",
       "topic_neg_05_tsmc_euv_ml",
       "topic_neg_h3_08_boeing_do178c_avionics_rtos",
       "topic_neg_h3_12_delta_sabre_crew_mainframe",
@@ -246,7 +248,6 @@
       "q_h3_002",
       "q_h3_004",
       "q_h3_005",
-      "q_h3_007",
       "q_h3_010",
       "q_h3_013",
       "q_h3_017",
@@ -255,7 +256,6 @@
       "q_h3_027",
       "q_h3_029",
       "q_h3_033",
-      "q_h3_036",
       "q_h3_038",
       "q_h3_039",
       "q_h3_044",
@@ -281,7 +281,6 @@
       "q_h3_r05",
       "q_h3_r06",
       "q_h3_r11",
-      "q_h3_r12",
       "q_h3_r13",
       "q_h3_r15",
       "q_h3_r17",
@@ -333,6 +332,11 @@
       "q_h3_r63",
       "q_h3_r64",
       "q_h3_r65",
+      "q_h3_n01",
+      "q_h3_n02",
+      "q_h3_n03",
+      "q_h3_n04",
+      "q_h3_n05",
       "q_neg_05",
       "q_neg_h3_08",
       "q_neg_h3_12",
@@ -348,9 +352,9 @@
     ]
   },
   "summary": {
-    "total_queries": 165,
+    "total_queries": 167,
     "dev_queries": 30,
     "calibration_queries": 28,
-    "final_holdout_queries": 107
+    "final_holdout_queries": 109
   }
 }

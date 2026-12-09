@@ -81,6 +81,20 @@ def _manifest_sha256(rows: object) -> str:
     return hashlib.sha256(json.dumps(sorted(rows), separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
+# The studio renamed four resume tag labels (same canonical ids). Ledger display tags are mapped back
+# to the names recorded in the Wave 0 snapshot so the pinned manifest and its digest stay unchanged.
+_PINNED_DISPLAY_ALIASES = {
+    "Different Work": "Wrong Employer",
+    "Not in Career Record": "Out-of-Scope Query",
+    "Unclear Ownership": "Role/Era Blur",
+    "Older or Indirect": "Other Role/Era",
+}
+
+
+def _as_pinned_display(tags: str) -> str:
+    return "+".join(_PINNED_DISPLAY_ALIASES.get(t, t) for t in str(tags).split("+")) if tags else ""
+
+
 def _ledger_label_rows(ledger: dict[str, object]) -> list[tuple[str, str, int, str, str, str]]:
     """Every (query_id, record_id, grade, passage_sha256, failure_tags, canonical_failure_tags) across all entries."""
     rows: list[tuple[str, str, int, str, str, str]] = []
@@ -97,7 +111,7 @@ def _ledger_label_rows(ledger: dict[str, object]) -> list[tuple[str, str, int, s
                     str(rid),
                     int(grade),
                     hashlib.sha256(str(ptexts.get(rid, "")).encode("utf-8")).hexdigest(),
-                    str(ftags.get(rid, "")),
+                    _as_pinned_display(str(ftags.get(rid, ""))),
                     str(ctags.get(rid, "")),
                 )
             )
@@ -191,7 +205,7 @@ def _assert_wave0_38_grades_intact(ledger: dict[str, object]) -> None:
         assert rid in ptexts, f"Missing passage_texts[{rid}] under {qid}"
         obs_psha = hashlib.sha256(str(ptexts[rid]).encode("utf-8")).hexdigest()
         assert obs_psha == exp_psha, f"Byte mismatch on passage_texts[({qid}, {rid})]"
-        assert str(ftags.get(rid, "")) == exp_ftag
+        assert _as_pinned_display(str(ftags.get(rid, ""))) == exp_ftag
         assert str(ctags.get(rid, "")) == exp_ctag
 
 
@@ -225,9 +239,9 @@ def test_wave0_38_human_grades_preserved_byte_for_byte_in_resume_ledger() -> Non
             for rid, exp_g in (snap_entry.get("record_grades") or {}).items():
                 assert live_entry["record_grades"][rid] == exp_g
                 assert live_entry["passage_texts"][rid] == snap_entry["passage_texts"][rid]
-                assert (live_entry.get("failure_tags") or {}).get(rid) == (
-                    snap_entry.get("failure_tags") or {}
-                ).get(rid)
+                assert _as_pinned_display((live_entry.get("failure_tags") or {}).get(rid) or "") == (
+                    (snap_entry.get("failure_tags") or {}).get(rid) or ""
+                )
                 assert (live_entry.get("canonical_failure_tags") or {}).get(rid) == (
                     snap_entry.get("canonical_failure_tags") or {}
                 ).get(rid)
