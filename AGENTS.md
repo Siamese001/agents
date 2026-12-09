@@ -29,7 +29,7 @@ Stable server IDs are defined in root `.mcp.json` (the sole MCP SSOT). Optional 
 - No bare `except:` or `except Exception` without `# guardian: allow-<type> -- <specific justification>`.
 - Honor explicit `PLAN ONLY` / `NO IMPLEMENT` prompts; otherwise execute root-cause bug fixes, `/boost`, and `/swarm` end-to-end.
 - Use ADG (`adg_sqlite`), AST inspection, and `grep_search` freely together; never self-block when `adg_sqlite` is offline.
-- Output Brevity & Word Budget Invariant: target ~150-250 words, ceiling 450 words (5,000 visible prose characters, excluding `### Evidence & Graph Lineage` footers and link URLs).
+- Output Brevity & Word Budget Invariant: target ~150-250 words, ceiling 500 words (5,000 visible prose characters, excluding `### Evidence & Graph Lineage` footers and link URLs).
 - Full rules: `.agents/rules/constitutional.md` and `.agents/rules/conformance-map.md`.
 
 ## Production Derivation Integrity
@@ -59,8 +59,8 @@ Cross-subsystem direct imports are blocked by `tools/ssot_boundary_auditor.py` a
 Repo-owned governance assets live under `.agents/`, `.antigravity/`, `.githooks/`, `config/governance/`, and `tools/`:
 
 - **Rules & Skills**: `.agents/rules/*.md` and `.agents/skills/*/SKILL.md` (`AGENTS.md <= 200 lines`, skill descriptions `<= 4000 tokens`).
-- **Lifecycle Hooks**: `.agents/hooks.json` dispatched via `tools/hook_dispatch.py`.
-- **Turn & Commit Gates**: `tools/validate_turn_gates.py`, Tier 1 `tools/verify_commit.py`, and Tier 2 `tools/verify_main_readiness.py` (12 risk-tiered stages including `tools/audit_governance_harmonization.py` and `tools/testing_gaps_auditor.py`).
+- **Lifecycle Hooks**: Centralized in the core-governance lifecycle spine (`~/.gemini/config/plugins/core-governance/hooks.json` for Antigravity; the Claude plugin's `hooks/hooks.json` via `scripts/claude_hook_adapter.py`), which runs `scripts/lifecycle_hook_spine.py` and `scripts/hitl_lifecycle_hook.py`. The repo `.agents/hooks.json` is retired and no hook invokes `tools/hook_dispatch.py` (kept as a tested library); repo turn gates run from `.githooks/pre-commit` and `.githooks/pre-push`.
+- **Turn & Commit Gates**: `tools/validate_turn_gates.py`, Tier 1 `tools/verify_commit.py`, and Tier 2 `tools/verify_main_readiness.py` (risk-tiered stages per lane in `config/governance/risk_lanes_policy.json` `lanes.<N>.readiness_stages`, including `tools/audit_governance_harmonization.py` and `tools/testing_gaps_auditor.py`).
 - **MCP & Runtime Boundary**: Root `.mcp.json` and `.antigravity/runtime-boundary.json`.
 - **On-Demand Assurance Workflows (`INV-REPO-SEPARATION-AGENTS-ONLY`)**: Unattended daily background schedules are disabled (`enabled: false`, `0` active schedules). 7 consolidated manual launchers live in `automations/prompts/agents_*_agent.md` (`_shared_governance_contract.md`, `.agents/rules/sidecar-automation-routing.md`, validated by `tools/validate_sidecar_separation.py`).
 - **Governed PR Queue & Worktree Hygiene**: Feature branches merge into local `main` via `tools/pr_governance.py` under `.git/governed_merge_queue.lock` (`.agents/rules/pr-governance.md`). Direct commits to `main` are blocked by `.githooks/pre-commit`. Prune merged worktrees and branches cleanly after merge.

@@ -52,7 +52,7 @@ All pytest invocations fall into exactly one of two classes:
 
 ## 4. Application-Owned Testing Model (`apps_*`)
 
-App-owned test surfaces (`tests/apps_*/`, `tests/unit/apps_*/`, `tests/_apps_contract/`) protect governed product behavior, not internal implementation details:
+App-owned test surfaces (`tests/unit/apps_*/`, `resume_graph_engine/tests/apps_*/`, `resume_graph_engine/tests/unit/apps_*/`, `resume_graph_engine/tests/integration/apps_rg/`) protect governed product behavior, not internal implementation details:
 - **LAW**: Protects system authority, provenance, non-fabrication, and spine authority.
 - **APP CONTRACT**: Validates CLI behavior, dispatch adapters, artifact schemas, and exit codes.
 - **SPINE BINDING**: Verifies subsystem routes through governed canonical pipelines.

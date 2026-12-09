@@ -51,7 +51,7 @@ When invoked for evaluation, judge validity, or post-runtime learning flywheel a
    - Verify zero golden fixtures in production (`tools/lint_production_purity.py --all`), zero mock stubs in smoke/eval shields (`tools/audit_eval_construct_validity.py --verify-strict --include-e2e-pin`), and zero 6-vector judge/remediation drift (`tools/audit_multi_ssot_judge_gate_drift.py`).
 2. **Closed-Loop Flywheel Cycle (`INV-FLYWHEEL-AUTO-REMEDIATE`)**:
    - Run `tools/run_eval_flywheel_cycle.py --sandbox --emit-next-hitl-question` (`$0.00` marginal API cost) to drain `RunTrace` logs, backfill online grades, consolidate findings into `remediation_queue.sqlite`, check longitudinal drift, and synthesize `ImprovementProposal`s.
-   - Auto-apply verified **Tier A** bounded updates (`confidence_margin > 0.20` and all 7 safety gates in `config/governance/auto_apply_policy.yaml` passing) via `agents/learning/commit_engine.py` with `LP5` canary auto-rollback and `LP0..LP5` Merkle sealing.
+   - Auto-apply verified **Tier A** bounded updates (`confidence_margin > 0.20` and all 7 safety gates evaluated by `agents/learning/policy_router.py` (thresholds in `config/governance/auto_apply_policy.yaml`) passing) via `agents/learning/commit_engine.py` with `LP5` canary auto-rollback and `LP0..LP5` Merkle sealing.
    - Surface **Tier B**, **Tier C**, and close-margin (`<= 0.20`) findings strictly **one at a time** via `ask_question` (`<= 115` char front-loaded confidence options), then execute, pin unmocked regressions, and promote upon approval.
 
 ## 5. Verification Commands

@@ -127,7 +127,9 @@ Each red-team worker executes under strict read-only tools (`read_file`, `run_co
   "objective": "Audit the 7 on-demand assurance agents, flywheel sandbox preflights, readiness gates, and runtime prose/precedent guards for bypass loopholes.",
   "scope_in": [
     "automations/prompts/",
-    "agents/orchestration/services/",
+    "agents/orchestration/engine.py",
+    "agents/_cli_helpers.py",
+    "infrastructure/live_execution.py",
     "agents/context/precedent_bridge.py",
     "tools/verify_main_readiness.py",
     "tools/run_eval_flywheel_cycle.py"

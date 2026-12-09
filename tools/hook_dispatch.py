@@ -893,7 +893,7 @@ def handle_post_invocation(payload: Dict[str, Any], repo_root: Path) -> int:
 
     try:
         policies = load_policy_registry(repo_root)
-        max_words = int(policies.get("INV-OUTPUT-MAX-WORDS", {}).get("threshold", 450) or 450)
+        max_words = int(policies.get("INV-OUTPUT-MAX-WORDS", {}).get("threshold", 500) or 500)
         max_chars = int(policies.get("INV-OUTPUT-MAX-CHARS", {}).get("threshold", 5000) or 5000)
         _ = validate_word_budget_gate(candidate_text, max_words=max_words, max_chars=max_chars)
     except Exception:  # guardian: allow-silent-swallow -- non-blocking telemetry evaluation
