@@ -35,6 +35,19 @@ def _receipt_paths() -> tuple[Path, Path]:
     )
 
 
+def _portable_receipt(value: Any) -> Any:
+    """Strip host paths (interpreter, repo root, home) so the committed receipt is portable."""
+    if isinstance(value, dict):
+        return {k: _portable_receipt(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_portable_receipt(v) for v in value]
+    if not isinstance(value, str):
+        return value
+    out = value.replace(sys.executable, "python").replace(str(ROOT) + os.sep, "")
+    home = str(Path.home())
+    return out.replace(home + os.sep, "~" + os.sep) if home not in ("", os.sep) else out
+
+
 def _run_cmd(argv: list[str]) -> dict[str, Any]:
     proc = subprocess.run(  # guardian: allow-chokepoint-bypass -- offline materialization receipt runs bounded repo scripts only
         argv, cwd=str(ROOT), capture_output=True, text=True, timeout=180
@@ -142,6 +155,7 @@ def run_closeout(*, skip_parity: bool = False) -> dict[str, Any]:
     if not skip_parity:
         receipt["COMMANDS_RUN"].append(parity["section_projection"].get("command_run"))
         receipt["COMMANDS_RUN"].append(parity["w14b_traversal"].get("command_run"))
+    receipt = _portable_receipt(receipt)
 
     out_json, out_md = _receipt_paths()
     out_json.parent.mkdir(parents=True, exist_ok=True)

@@ -517,6 +517,10 @@ def test_ensure_c03_graph_sqlite_rebuilds_stale_materializer_version(sqlite_db: 
 
 def test_run_materialize_cli_smoke_skip_parity(tmp_path: Path) -> None:
     env = os.environ.copy()
+    # Import this checkout's src, not whichever checkout the shared venv installed editable.
+    env["PYTHONPATH"] = os.pathsep.join(
+        p for p in (str(REPO / "src"), env.get("PYTHONPATH", "")) if p
+    )
     env["APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_PATH"] = str(tmp_path / "cli_graph.sqlite")
     env["APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_RECEIPT_DIR"] = str(tmp_path / "receipts")
     env["APPS_RG_C03_GRAPH_SQLITE_CONTEXT_RECEIPT_DIR"] = str(
@@ -542,6 +546,10 @@ def test_run_materialize_cli_smoke_skip_parity(tmp_path: Path) -> None:
     data = json.loads(receipt.read_text(encoding="utf-8"))
     assert data["STATUS"] == "PASS"
     assert data["C03_SQLITE_MATERIALIZER_CODE_VERSION"] == C03_SQLITE_MATERIALIZER_CODE_VERSION
+    for emitted in (receipt, receipt.with_suffix(".md")):
+        text = emitted.read_text(encoding="utf-8")
+        assert str(Path.home()) not in text, f"host home path leaked into {emitted.name}"
+        assert str(REPO) not in text, f"repo root leaked into {emitted.name}"
 
 
 def test_validate_materialized_passes(sqlite_db: Path) -> None:
