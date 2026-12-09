@@ -228,11 +228,11 @@ def test_external_openai_generate_ignores_anthropic_only_payload(monkeypatch) ->
 
     def _transport(request):
         captured.update(request)
-        return {"text": "ok", "model": "gpt-test"}
+        return {"text": "ok", "model": "gemini-test"}
 
     provider = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_OPENAI,
-        model="gpt-test",
+        model="gemini-test",  # OpenAI-family slugs are forbidden vendors (keyless)
         transport=_transport,
     )
     compiled = SimpleNamespace(

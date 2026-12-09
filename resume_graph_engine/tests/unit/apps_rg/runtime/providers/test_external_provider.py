@@ -396,6 +396,10 @@ def test_explicit_section_effort_overrides_native_payload_effort() -> None:
     assert body["output_config"] == {"effort": "high"}
 
 
+# Legacy keyed OpenAI HTTP plumbing only (fail-closed in product config; the unit conftest lifts it).
+_LEGACY_OPENAI_HTTP_MODEL = "gpt-5.6-luna"
+
+
 def test_openai_responses_transport_uses_explicit_section_effort(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
@@ -407,7 +411,7 @@ def test_openai_responses_transport_uses_explicit_section_effort(monkeypatch) ->
             return False
 
         def read(self):
-            return json.dumps({"model": pins.OPENAI_GENERATOR_MODEL, "output_text": "{}"}).encode()
+            return json.dumps({"model": _LEGACY_OPENAI_HTTP_MODEL, "output_text": "{}"}).encode()
 
     def _urlopen(req, timeout):
         captured["body"] = json.loads(req.data.decode("utf-8"))
@@ -416,7 +420,7 @@ def test_openai_responses_transport_uses_explicit_section_effort(monkeypatch) ->
     monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
     provider = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_OPENAI,
-        model=pins.OPENAI_GENERATOR_MODEL,
+        model=_LEGACY_OPENAI_HTTP_MODEL,
         environ={"OPENAI_API_KEY": "test-key"},
     )
 

@@ -629,7 +629,7 @@ def _run_preflight(prog: str, json_out: bool = False) -> int | None:
     try:
         from agents.live_preflight import _is_test_mode, assert_engine_live_preflight
 
-        assert_engine_live_preflight(prog, providers=("openai",))
+        assert_engine_live_preflight(prog, providers=("ide_cli",))
         if not _is_test_mode():
             from apps_rg.runtime.judges.x1d_ide_cli import verify_ide_cli_preflight
 

@@ -62,13 +62,9 @@ def run_ibm_narrative_judge_credentials_preflight(
 
         api_key, consulted = resolve_x1d_provider_credentials(key, environ)
         if not api_key:
-            gemini_hint = (
-                "(Gemini expects GOOGLE_API_KEY; GEMINI_API_KEY is deprecated alias.)"
-                if key == "gemini_pro"
-                else ""
-            )
             detail = (
-                f"No usable API credential after checking {consulted}; {gemini_hint}".strip()
+                f"Keyless ide_cli judge transport unavailable ({consulted}); "
+                "run `python -m apps_rg doctor` (headless Antigravity CLI; no API key)."
             )
             rows[key] = {
                 "provider_key": key,

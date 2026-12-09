@@ -82,8 +82,11 @@ def test_l1_reasoning_roles_resolve_in_registry_and_provider_profiles() -> None:
     assert strategist.role == "reasoning.l1_post_c0_strategist"
     assert reviewer.role == "reasoning.l1_post_l2_reviewer"
 
-    # Cross-family orthogonality between planner/strategist and post-L2 reviewer
-    assert reviewer.provider != planner.provider
+    # Cross-family orthogonality between planner/strategist (Neon) and post-L2 reviewer (Hydrogen):
+    # all three run keyless through the IDE CLI, so orthogonality is by IDE model family.
+    assert "neon" in planner.model and "neon" in strategist.model
+    assert "hydrogen" in reviewer.model
+    assert reviewer.params.get("orthogonal_to_drafter_family") == "gemini_neon"
     assert reviewer.params.get("reasoning_effort") == "low"
 
     repo_root = Path(__file__).resolve().parents[4]

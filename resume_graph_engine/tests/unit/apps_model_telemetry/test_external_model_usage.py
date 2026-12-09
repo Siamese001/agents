@@ -98,7 +98,7 @@ def test_external_provider_writes_usage_to_the_bound_run_ledger(tmp_path: Path) 
     def transport(_request: dict) -> dict:
         return {
             "text": "generated",
-            "model": "gpt-test-actual",
+            "model": "gemini-test-actual",
             "raw_response": {
                 "id": "resp_123",
                 "usage": {
@@ -113,7 +113,7 @@ def test_external_provider_writes_usage_to_the_bound_run_ledger(tmp_path: Path) 
 
     provider = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_OPENAI,
-        model="gpt-test",
+        model="gemini-test",  # OpenAI-family slugs are forbidden vendors (keyless)
         transport=transport,
         environ={"OPENAI_API_KEY": "test-only"},
     )
@@ -128,7 +128,7 @@ def test_external_provider_writes_usage_to_the_bound_run_ledger(tmp_path: Path) 
     assert result.runtime_generation_status == "REAL_LLM"
     event = next(event for event in _events(tmp_path) if event["outcome"] == "SUCCESS")
     assert event["provider"] == "external_openai"
-    assert event["model"] == "gpt-test-actual"
+    assert event["model"] == "gemini-test-actual"
     assert event["run_id"] == "run-token-test"
     assert event["section_id"] == "competencies"
     assert event["prompt_tokens"] == 31

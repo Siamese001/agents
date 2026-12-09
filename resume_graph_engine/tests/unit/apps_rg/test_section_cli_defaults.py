@@ -9,9 +9,15 @@ from apps_rg.runtime.section_cli_defaults import (
 )
 
 
-def test_openai_backed_sections_default_to_external_openai() -> None:
-    for section_id in ("unify_narrative", "ibm_narrative", "insurtech_narrative", "ey_narrative"):
-        assert default_lane_provider_for_section(section_id) == "external_openai", section_id
+def test_narrative_sections_default_to_keyless_ide_profile() -> None:
+    for section_id in (
+        "slalom_narrative",
+        "unify_narrative",
+        "ibm_narrative",
+        "insurtech_narrative",
+        "ey_narrative",
+    ):
+        assert default_lane_provider_for_section(section_id) == "external_claude", section_id
 
 
 def test_claude_backed_sections_default_to_external_claude() -> None:
@@ -33,5 +39,11 @@ def test_default_resolution_source_tracks_section_default() -> None:
     assert source == CLI_PROVIDER_RESOLUTION_DEV_DEFAULT_EXTERNAL_CLAUDE
 
     provider, source = resolve_cli_lane_provider_with_source(None, section_id="unify_narrative")
+    assert provider == "external_claude"
+    assert source == CLI_PROVIDER_RESOLUTION_DEV_DEFAULT_EXTERNAL_CLAUDE
+
+    provider, source = resolve_cli_lane_provider_with_source(
+        "external_openai", section_id="unify_narrative"
+    )
     assert provider == "external_openai"
-    assert source == CLI_PROVIDER_RESOLUTION_DEV_DEFAULT_EXTERNAL_OPENAI
+    assert source != CLI_PROVIDER_RESOLUTION_DEV_DEFAULT_EXTERNAL_OPENAI

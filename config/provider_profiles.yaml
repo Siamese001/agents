@@ -13,10 +13,8 @@ model_pin_ownership:
   receipt_identity_source: observed_provider_response
   role_paths:
     generation: profiles.*.model_by_section
-    generation_backup: profiles.external_openai_generator.anthropic_limit_backup_model_by_section
     proof_judge: judge_models
     selector: selector_models
-    selector_backup: selector_models.*.anthropic_limit_backup
 
 wave10a_policy:
   default_provider: external_claude
@@ -49,10 +47,8 @@ ide_carbon4_routing_policy:
     - employment_bullet_pool_selector
     - repair.executive_voice
     - reasoning.l1_post_l2_reviewer
-  external_api_retained_only_for:
-    - headless_unattended_batch_ci
-    - cross_family_x1d_dual_provider_proof_judging
-  frontier_external_retention_defense: "Headless external narrative generation retains gpt-5.6-luna (medium effort), while IDE execution routes executive_summary through Carbon 4 High and structured section lanes through Neon 4 Medium at $0.00 marginal API cost with full thinking separation and identical deterministic validators."
+  external_api_retained_only_for: []
+  frontier_external_retention_defense: "No external retention: every generator, judge, selector and reviewer runs keyless through the headless Antigravity CLI (executive_summary on Carbon 4 High, role narratives on Neon 4 High, structured lanes on Neon 4 Medium) at $0.00 marginal API cost with full thinking separation; ide_cli_generation.forbid_external_api fails closed on every keyed HTTP path."
   executive_summary_synthesis_calibration:
     prompt_assembler_ref: apps_rg/runtime/sections/executive_summary_pa.py#compile_executive_summary_prompt
     template_ref: apps_rg/prompt_assembly/templates/executive_summary.generate_scratch_v1.yaml
@@ -85,40 +81,9 @@ profiles:
     provider_class: external_api
     pin_owner: apps_rg.section_generation.openai
     pin_review_after: "2027-02-25"
-    # Explicit OpenAI generation pins. No provider-level default model is allowed for
-    # proof-bearing apps_rg lanes.
-    model_by_section:
-      slalom_narrative: gpt-5.6-luna
-      unify_narrative: gpt-5.6-luna
-      ibm_narrative: gpt-5.6-luna
-      insurtech_narrative: gpt-5.6-luna
-      ey_narrative: gpt-5.6-luna
-    # Governed backup pins used only when the explicit Anthropic-limit preflight
-    # is active. They do not change the default/primary provider for these lanes.
-    anthropic_limit_backup_model_by_section:
-      competencies: gpt-5.6-luna
-      slalom_bullets: gpt-5.6-luna
-      unify_bullets: gpt-5.6-luna
-      ibm_bullets: gpt-5.6-luna
-      insurtech_bullets: gpt-5.6-luna
-      ey_bullets: gpt-5.6-luna
-      headline: gpt-5.6-luna
-      executive_summary: gpt-5.6-luna
-    effort_by_section:
-      slalom_narrative: medium
-      unify_narrative: medium
-      ibm_narrative: medium
-      insurtech_narrative: medium
-      ey_narrative: medium
-    anthropic_limit_backup_effort_by_section:
-      competencies: medium
-      slalom_bullets: medium
-      unify_bullets: medium
-      ibm_bullets: medium
-      insurtech_bullets: medium
-      ey_bullets: medium
-      headline: medium
-      executive_summary: high
+    # Keyless: this profile owns no model pins. An explicit --provider external_openai
+    # resolves the lane's IDE pin (generation.<section>) and routes through ide_cli; the
+    # keyed OpenAI HTTP transport fails closed (ide_cli_generation.forbid_external_api).
     endpoint_env_var: APPS_RG_EXTERNAL_OPENAI_BASE_URL
     api_key_env_var: OPENAI_API_KEY
     capabilities:
@@ -133,8 +98,9 @@ profiles:
     provider_class: external_api
     pin_owner: apps_rg.section_generation.ide_gemini
     pin_review_after: "2027-02-25"
-    # Explicit per-section IDE Gemini generation pins (zero Claude slugs permitted).
-    # Only executive_summary uses Carbon 4 High; all other non-narrative sections stay on Neon 4 Medium.
+    # Explicit per-section IDE Gemini generation pins (zero Claude or OpenAI slugs permitted).
+    # executive_summary uses Carbon 4 High; role narratives use Neon 4 High; all other sections
+    # stay on Neon 4 Medium.
     model_by_section:
       competencies: gemini-4-neon-medium
       slalom_bullets: gemini-4-neon-medium
@@ -144,6 +110,11 @@ profiles:
       ey_bullets: gemini-4-neon-medium
       headline: gemini-4-neon-medium
       executive_summary: gemini-4-carbon-high
+      slalom_narrative: gemini-4-neon-high
+      unify_narrative: gemini-4-neon-high
+      ibm_narrative: gemini-4-neon-high
+      insurtech_narrative: gemini-4-neon-high
+      ey_narrative: gemini-4-neon-high
     effort_by_section:
       competencies: medium
       slalom_bullets: medium
@@ -153,6 +124,11 @@ profiles:
       ey_bullets: medium
       headline: medium
       executive_summary: high
+      slalom_narrative: high
+      unify_narrative: high
+      ibm_narrative: high
+      insurtech_narrative: high
+      ey_narrative: high
     endpoint_env_var: APPS_RG_EXTERNAL_CLAUDE_BASE_URL
     api_key_env_var: ANTHROPIC_API_KEY
     capabilities:
@@ -209,10 +185,10 @@ profiles:
 judge_models:
   enhanced:
     gemini_pro: gemini-4-carbon-high
-    openai_chatgpt: gpt-5.6-luna
+    openai_chatgpt: gemini-4-hydrogen-medium
   standard:
     gemini_pro: gemini-4-carbon-medium
-    openai_chatgpt: gpt-5.6-luna
+    openai_chatgpt: gemini-4-hydrogen-medium
 
 # IDE CLI transport: the headless Antigravity CLI (`agy -p`), signed-in session, no API keys.
 # The CLI binary path comes from the environment variable named by cli_env_var (PATH `agy` can be the IDE
@@ -255,8 +231,12 @@ ide_cli_judging:
 ide_cli_generation:
   transport: ide_cli
   cli_env_var: AGY_CLI_BIN
+  # Fail closed: keyed commercial HTTP transports (OpenAI, Anthropic, Gemini API) raise
+  # ProviderGatewayError("FAIL_CLOSED: external API forbidden; use ide_cli").
+  forbid_external_api: true
   forbid_vendor_families:
     - anthropic
+    - openai
   # Generation pins routed through the headless Antigravity CLI; zero Claude slugs permitted.
   ide_models:
     - gemini-4-carbon-high
@@ -275,6 +255,11 @@ ide_cli_generation:
     ibm_bullets: gemini-4-neon-medium
     insurtech_bullets: gemini-4-neon-medium
     ey_bullets: gemini-4-neon-medium
+    slalom_narrative: gemini-4-neon-high
+    unify_narrative: gemini-4-neon-high
+    ibm_narrative: gemini-4-neon-high
+    insurtech_narrative: gemini-4-neon-high
+    ey_narrative: gemini-4-neon-high
   quota_backup_models:
     - gemini-4-neon-high
     - gemini-4-hydrogen-medium
@@ -298,10 +283,6 @@ selector_models:
     # The selector has the same 4096-token governed output room and must leave
     # capacity for its compact JSON selection payload.
     reasoning_effort: low
-    anthropic_limit_backup:
-      provider_key: openai_chatgpt
-      model: gpt-5.6-luna
-      reasoning_effort: low
     role: advisory_selector
     owner: apps_rg.competencies_graph_pool
     review_after: "2026-11-07"
@@ -310,10 +291,6 @@ selector_models:
     provider_key: anthropic_claude
     model: gemini-4-neon-medium
     reasoning_effort: low
-    anthropic_limit_backup:
-      provider_key: openai_chatgpt
-      model: gpt-5.6-luna
-      reasoning_effort: low
     role: advisory_selector
     owner: apps_rg.employment_bullet_pool
     review_after: "2026-11-07"
@@ -337,11 +314,12 @@ reasoning_models:
     review_after: "2026-11-07"
     proof_eligible: true
   reasoning.l1_post_l2_reviewer:
-    provider_key: openai_chatgpt
-    model: gpt-5.6-luna
+    provider_key: external_claude
+    model: gemini-4-hydrogen-medium
     reasoning_effort: low
     ide_dual_mode_role: medium_reasoning_roles
-    orthogonal_to_drafter_family: google_gemini
+    # Hydrogen reviews Neon-drafted output: a different IDE model family from the drafter.
+    orthogonal_to_drafter_family: gemini_neon
     owner: apps_rg.l1_post_l2_reviewer
     review_after: "2026-11-07"
     proof_eligible: true

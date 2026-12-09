@@ -2,7 +2,8 @@
 
 Plan: apps-rg-e2e-gap-remediation-7e2d9c (W1 — fail-loud / exit codes; gaps G1, G2-preflight, G5).
 
-A clean checkout is missing the prerequisites a product run needs (`.env` credentials, a populated
+A clean checkout is missing the prerequisites a product run needs (a signed-in headless Antigravity
+CLI for keyless generation, a populated
 ``fact_vectors`` Chroma collection, a resolvable local BGE-m3 embedding model). Today those gaps only
 surface deep inside C0.2 as an opaque ``REQUIRED_PROOF_ABSENT``. ``doctor`` checks each prerequisite
 up front and reports a named status plus remediation. With ``--strict`` any *required* failure makes
@@ -56,49 +57,51 @@ def _resolve_chroma_path() -> str:
     return (get_runtime_env_str("CHROMA_PERSIST_DIR", "") or "").strip()
 
 
-def _check_generation_provider_key() -> DoctorCheck:
-    """Default apps_rg E2E generation needs Anthropic and OpenAI keys."""
-    required_keys = {
-        "ANTHROPIC_API_KEY": "Anthropic-backed bullets, headline, and executive_summary lanes",
-        "OPENAI_API_KEY": "OpenAI-backed narrative lanes and proof judges",
-    }
-    missing = [var for var in required_keys if not get_runtime_env_str(var, "").strip()]
-    if not missing:
+def _check_ide_cli_generation() -> DoctorCheck:
+    """Keyless generation, judging and selection all run through the headless Antigravity CLI (agy)."""
+    from apps_rg.runtime.providers.ide_cli_generation import (
+        external_api_forbidden,
+        generation_transport,
+        ide_cli_generation_unavailable_reason,
+    )
+    from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
+
+    try:
+        transport = generation_transport()
+    except ProviderGatewayError as exc:
         return DoctorCheck(
-            "generation_provider_key",
-            True,
+            "ide_cli_generation",
+            False,
             REQUIRED,
-            "ANTHROPIC_API_KEY and OPENAI_API_KEY present for default lane matrix",
+            f"generation transport misconfigured: {exc}",
+            "Set ide_cli_generation.transport: ide_cli in apps_rg/config/provider_profiles.yaml "
+            "and unset APPS_RG_GENERATION_TRANSPORT.",
         )
-    detail = "missing required generation key(s): " + ", ".join(
-        f"{var} ({required_keys[var]})" for var in missing
-    )
+    if transport != "ide_cli":
+        return DoctorCheck(
+            "ide_cli_generation",
+            False,
+            REQUIRED,
+            f"generation transport is {transport!r}; apps_rg runs keyless through ide_cli only",
+            "Unset APPS_RG_GENERATION_TRANSPORT (or set it to ide_cli).",
+        )
+    reason = ide_cli_generation_unavailable_reason()
+    if reason:
+        return DoctorCheck(
+            "ide_cli_generation",
+            False,
+            REQUIRED,
+            f"headless Antigravity CLI unavailable: {reason}",
+            "Install the Antigravity IDE (signed in) or point AGY_CLI_BIN at its headless CLI binary. "
+            "No provider API key is needed or used.",
+        )
+    fail_closed = "on" if external_api_forbidden() else "OFF"
     return DoctorCheck(
-        "generation_provider_key",
-        False,
+        "ide_cli_generation",
+        True,
         REQUIRED,
-        detail,
-        "Set ANTHROPIC_API_KEY and OPENAI_API_KEY in .env for the default per-section lane matrix.",
+        f"headless Antigravity CLI ready (transport=ide_cli, external API fail-closed={fail_closed})",
     )
-
-
-def _check_judge_keys() -> list[DoctorCheck]:
-    out: list[DoctorCheck] = []
-    for var, who in (
-        ("GOOGLE_API_KEY", "Gemini X1D proof judges"),
-        ("OPENAI_API_KEY", "OpenAI X1D proof judges"),
-    ):
-        present = bool(get_runtime_env_str(var, "").strip())
-        out.append(
-            DoctorCheck(
-                f"judge_key:{var}",
-                present,
-                RECOMMENDED,
-                f"{var} {'present' if present else 'missing'} ({who})",
-                "" if present else f"Set {var} in .env if you use {who}.",
-            )
-        )
-    return out
 
 
 def _check_chroma_path() -> DoctorCheck:
@@ -266,8 +269,7 @@ def run_doctor(
     checks: list[DoctorCheck] = [
         _check_code_origin(),
         _check_skills_graph_sqlite(),
-        _check_generation_provider_key(),
-        *_check_judge_keys(),
+        _check_ide_cli_generation(),
         _check_chroma_path(),
         _check_embedding_model(),
         _check_fact_vectors(),

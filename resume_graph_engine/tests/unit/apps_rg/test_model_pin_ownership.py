@@ -24,6 +24,7 @@ _MODEL_LITERAL_CONTRACT_TESTS = {
     "tests/unit/apps_research/test_apps_rg_targeting_brief_prompt.py",
     "tests/unit/apps_research/test_model_pin_governance.py",
     "tests/unit/apps_rg/runtime/judges/test_blind_cross_family_ide_judges.py",
+    "tests/unit/apps_rg/runtime/providers/test_keyless_ide_cli_only.py",
     "tests/unit/apps_rg/test_bare_pipeline_modes.py",
     "tests/unit/apps_rg/test_executive_summary_altitude_regression.py",
     "tests/unit/apps_rg/test_executive_summary_v2_engine.py",
@@ -103,20 +104,13 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
     assert competency_selector["effort"] == "low"
     assert competency_selector["owner"] == "apps_rg.competencies_graph_pool"
     assert competency_selector["proof_eligible"] is False
-    competency_selector_backup = by_role[
-        (
-            "apps_rg",
-            "advisory_selector_backup",
-            "anthropic_limit.competencies_graph_pool_selector",
-        )
+    assert competency_selector["endpoint"] == "ide_cli"
+    # Keyless: the keyed Anthropic-limit backup pins (OpenAI HTTP) are retired.
+    assert not [
+        key
+        for key in by_role
+        if key[1] in {"advisory_selector_backup", "generator_backup"}
     ]
-    assert competency_selector_backup["provider_key"] == "openai_chatgpt"
-    assert competency_selector_backup["proof_eligible"] is False
-    competencies_generator_backup = by_role[
-        ("apps_rg", "generator_backup", "anthropic_limit.competencies")
-    ]
-    assert competencies_generator_backup["provider_key"] == "external_openai"
-    assert competencies_generator_backup["proof_eligible"] is False
     assert (
         "apps_research",
         "generator",
@@ -147,14 +141,21 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
     assert all(row["effort"] == "high" for row in gemini_rows)
 
 
-def test_every_active_openai_pin_is_in_the_gpt_56_family() -> None:
-    openai_rows = [
-        row
-        for row in build_active_model_manifest()
-        if row["provider_key"] in {"external_openai", "openai_chatgpt"}
+def test_every_active_apps_rg_pin_is_keyless_ide_cli() -> None:
+    rows = [row for row in build_active_model_manifest() if row["app_id"] == "apps_rg"]
+    assert rows
+    offenders = [
+        (row["role_type"], row["role_id"], row["model"], row["endpoint"])
+        for row in rows
+        if row["endpoint"] != "ide_cli"
+        or str(row["model"]).lower().startswith(("gpt", "claude", "o1", "o3", "o4"))
     ]
-    assert openai_rows
-    assert all(str(row["model"]).startswith("gpt-5.6-") for row in openai_rows)
+    assert offenders == []
+    # The legacy openai_chatgpt judge slot now carries an IDE Hydrogen pin (cross-family to Neon/Carbon).
+    openai_slot_models = {
+        row["model"] for row in rows if row["provider_key"] == "openai_chatgpt"
+    }
+    assert openai_slot_models == {"gemini-4-hydrogen-medium"}
 
 
 def test_shared_catalog_has_capabilities_not_role_aliases() -> None:

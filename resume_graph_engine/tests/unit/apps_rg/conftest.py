@@ -117,6 +117,7 @@ warnings.filterwarnings(
 def _apps_rg_unit_test_harness(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    request: pytest.FixtureRequest,
 ) -> None:
     """Unit tests are not ``python -m apps_rg`` product runs — relax fail-closed shortcuts."""
     monkeypatch.setenv("APPS_RG_TEST_HARNESS", "1")
@@ -124,6 +125,14 @@ def _apps_rg_unit_test_harness(
     # fakes. IDE-transport tests opt in explicitly with monkeypatch.setenv (a test-body setenv wins over this one).
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "external_api")
     monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "external_api")
+    # Product config sets ide_cli_generation.forbid_external_api (keyed HTTP fails closed). Legacy unit
+    # tests still exercise the keyed HTTP plumbing against injected fakes, so they lift that guard here,
+    # in the test harness only (production code has no bypass). Modules that assert the real product
+    # posture set ``KEYLESS_PRODUCT_CONFIG = True`` and keep the fail-closed guard.
+    if not getattr(request.module, "KEYLESS_PRODUCT_CONFIG", False):
+        from apps_rg.runtime.providers import ide_cli_generation as _icg
+
+        monkeypatch.setattr(_icg, "external_api_forbidden", lambda: False)
     monkeypatch.setenv(
         "APPS_RG_C03_GRAPH_SQLITE_CONTEXT_RECEIPT_DIR",
         str(tmp_path / "c03_context_receipts"),

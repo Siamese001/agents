@@ -55,11 +55,9 @@ data/sdks_mcps/
 ## 🚀 Quick Start
 
 ### Environment Setup
-```bash
-export OPENAI_API_KEY="your-openai-key"
-export ANTHROPIC_API_KEY="your-anthropic-key"
-export GOOGLE_CLOUD_PROJECT="your-gcp-project"
-```
+LLM calls are keyless: they run through the headless Antigravity CLI (`agy`) with the
+signed-in IDE session. Do not set provider API keys. Optionally set `AGY_CLI_BIN` to a
+specific headless CLI binary; check readiness with `python -m apps_rg doctor`.
 
 ### Simple Usage
 ```python

@@ -1192,6 +1192,9 @@ def _call_anthropic_pool_selector(
             ensure_ascii=False,
         )
     else:
+        from apps_rg.runtime.providers.ide_cli_generation import assert_external_api_allowed
+
+        assert_external_api_allowed("bullet_pool_selector.anthropic_messages")
         req = urllib.request.Request(
             "https://api.anthropic.com/v1/messages",
             data=json.dumps(payload).encode(),
@@ -1411,8 +1414,12 @@ def _call_openai_pool_selector(
         _write_artifact,
     )
 
-    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.ide_cli_generation import (
+        assert_external_api_allowed,
+        assert_vendor_family_allowed,
+    )
 
+    assert_external_api_allowed("bullet_pool_selector.openai_chat_completions")
     assert_vendor_family_allowed(model, context="bullet_pool_selector")
     timeout_s = pool_selector_timeout_s(default_seconds=timeout_s)
     max_tokens = _resolved_x1d_judge_max_output_tokens(attempt=1)
@@ -2510,7 +2517,9 @@ def run_claude_bullet_pool_selection(
         uses_ide_cli_generation,
     )
 
-    if provider_key == "anthropic_claude" and uses_ide_cli_generation(model=model):
+    # Keyless: any IDE-pinned selector model runs through agy whatever its provider_key label.
+    ide_cli_selector = uses_ide_cli_generation(model=model)
+    if ide_cli_selector:
         cli_reason = ide_cli_generation_unavailable_reason()
         api_key = "" if cli_reason else IDE_CLI_GENERATION_MARKER
     else:
@@ -2534,7 +2543,7 @@ def run_claude_bullet_pool_selection(
             targeting_context=targeting_context,
         )
 
-    if provider_key == "openai_chatgpt":
+    if provider_key == "openai_chatgpt" and not ide_cli_selector:
         judge_out, parsed_sel = _call_openai_pool_selector(
             api_key=api_key,
             prompt=prompt,
@@ -2546,7 +2555,7 @@ def run_claude_bullet_pool_selection(
             timeout_s=selector_timeout_s,
             section_id=section_id,
         )
-    elif provider_key == "anthropic_claude":
+    elif provider_key == "anthropic_claude" or ide_cli_selector:
         judge_out, parsed_sel = _call_anthropic_pool_selector(
             api_key=api_key,
             prompt=prompt,

@@ -139,9 +139,13 @@ def test_anthropic_written_lanes_get_non_anthropic_second_judge(lane):
     "lane",
     ["slalom_narrative", "unify_narrative", "ibm_narrative", "insurtech_narrative"],
 )
-def test_openai_written_lanes_get_non_openai_second_judge(lane):
+def test_narrative_lanes_written_on_neon_get_cross_family_second_judge(lane):
+    """Narratives write on IDE Neon High (keyless); slot two must be a different IDE family."""
     model, maker = ide.second_judge_model(lane)
-    assert maker == "openai" and not model.startswith(("gpt", "o1", "o3"))
+    writer = ide.actual_lane_writer_model(lane) or ide.lane_writer_model(lane)
+    assert maker == "google" and not model.startswith(("gpt", "o1", "o3", "claude"))
+    assert writer == "gemini-4-neon-high"
+    assert not ide._collides_with_writer(model, writer)
 
 
 def test_section_without_configured_writer_defaults_to_anthropic_maker():
@@ -167,7 +171,8 @@ def test_resolution_pins_slot_one_to_argon_and_slot_two_by_maker(ide_on):
     assert not nar_one.blocked and nar_one.model_actual == "gemini-4-carbon-medium"
     assert nar_one.model_source == "yaml_judge_models"
     assert not nar.blocked and nar.model_actual != nar_one.model_actual and nar.model_actual != nar_writer
-    assert "writer_maker=openai" in nar.model_source
+    assert not ide._collides_with_writer(nar.model_actual, nar_writer)
+    assert "writer_maker=google" in nar.model_source
 
 
 def test_resolution_blocks_an_unregistered_second_judge(ide_on, monkeypatch):
@@ -243,13 +248,13 @@ def test_openai_slot_routes_to_ide_cli_too(ide_on, monkeypatch, tmp_path: Path):
     out = x._call_openai(
         ide.IDE_CLI_SESSION_MARKER,
         "JUDGE PROMPT",
-        "gpt-oss-120b-medium",
+        "gemini-4-hydrogen-medium",
         "hash2",
         "openai_chatgpt",
         artifact_base=tmp_path,
         section_id="executive_summary",
     )
-    assert out.evaluator_mode == "MODEL_BACKED" and out.transport == "ide_cli" and out.model_name == "gpt-oss-120b-medium"
+    assert out.evaluator_mode == "MODEL_BACKED" and out.transport == "ide_cli" and out.model_name == "gemini-4-hydrogen-medium"
 
 
 @pytest.mark.parametrize(

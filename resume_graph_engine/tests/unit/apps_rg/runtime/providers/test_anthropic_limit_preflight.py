@@ -13,7 +13,6 @@ from apps_rg.runtime.providers.anthropic_limit_preflight import (
 )
 from apps_rg.runtime.section_cli_defaults import (
     CLI_PROVIDER_RESOLUTION_DEV_DEFAULT_EXTERNAL_CLAUDE,
-    CLI_PROVIDER_RESOLUTION_DEV_DEFAULT_EXTERNAL_OPENAI,
 )
 from apps_rg.runtime.section_model_limits import (
     resolve_section_generation_effort,
@@ -34,21 +33,17 @@ def test_known_anthropic_limit_env_routes_claude_whole_run_lane_to_openai(monkey
     assert source == ANTHROPIC_LIMIT_PREFLIGHT_OPENAI_BACKUP_SOURCE
 
 
-def test_known_anthropic_limit_does_not_relabel_openai_default_lane(monkeypatch) -> None:
+def test_known_anthropic_limit_keeps_narrative_lane_on_its_keyless_ide_pin(monkeypatch) -> None:
+    """Narratives now default to the IDE profile; a limit signal only relabels, never re-pins."""
     monkeypatch.setenv(ANTHROPIC_LIMIT_PREFLIGHT_ENV, "usage limit exceeded")
 
     provider, source = modular._resolve_phase1_lane_provider_for_section("", "unify_narrative")
-    _provider, _source, route = route_whole_run_provider_for_known_anthropic_limit(
-        provider,
-        source,
-        section_id="unify_narrative",
-    )
 
     assert provider == "external_openai"
-    assert source == CLI_PROVIDER_RESOLUTION_DEV_DEFAULT_EXTERNAL_OPENAI
-    assert route.active is True
-    assert route.primary_attempt_skipped is False
-    assert route.evidence["route_applied"] is False
+    assert source == ANTHROPIC_LIMIT_PREFLIGHT_OPENAI_BACKUP_SOURCE
+    assert resolve_section_generation_model("unify_narrative", provider_profile=provider) == (
+        resolve_section_generation_model("unify_narrative")
+    )
 
 
 def test_false_anthropic_limit_env_keeps_claude_default(monkeypatch) -> None:
@@ -83,14 +78,16 @@ def test_known_anthropic_limit_receipt_routes_and_audits_digest(tmp_path, monkey
     assert source == ANTHROPIC_LIMIT_PREFLIGHT_OPENAI_BACKUP_SOURCE
 
 
-def test_known_limit_routes_generator_and_selector_to_complete_backup_identity(
+def test_known_limit_keeps_generator_and_selector_on_keyless_ide_identity(
     monkeypatch,
 ) -> None:
+    """Keyless: the keyed OpenAI backup pins are retired, so a limit signal keeps IDE pins."""
     monkeypatch.setenv(ANTHROPIC_LIMIT_PREFLIGHT_ENV, "credit balance too low")
     config = load_provider_profiles_config()
     openai = config["profiles"]["external_openai_generator"]
     selector = config["selector_models"]["competencies_graph_pool_selector"]
-    backup_selector = selector["anthropic_limit_backup"]
+    assert "anthropic_limit_backup_model_by_section" not in openai
+    assert "anthropic_limit_backup" not in selector
 
     provider, _source = modular._resolve_phase1_lane_provider_for_section(
         "", "competencies"
@@ -99,16 +96,16 @@ def test_known_limit_routes_generator_and_selector_to_complete_backup_identity(
     assert provider == "external_openai"
     assert resolve_section_generation_model(
         "competencies", provider_profile=provider
-    ) == openai["anthropic_limit_backup_model_by_section"]["competencies"]
+    ) == resolve_section_generation_model("competencies")
     assert resolve_section_generation_effort(
         "competencies", provider_profile=provider
-    ) == openai["anthropic_limit_backup_effort_by_section"]["competencies"]
+    ) == resolve_section_generation_effort("competencies")
     selector_provider, selector_model, selector_source = (
         resolve_selector_provider_model("competencies_graph_pool_selector")
     )
-    assert selector_provider == backup_selector["provider_key"]
-    assert selector_model == backup_selector["model"]
-    assert selector_source.endswith("anthropic_limit_backup.model")
+    assert selector_provider == selector["provider_key"]
+    assert selector_model == selector["model"]
+    assert selector_source.endswith("competencies_graph_pool_selector.model")
     assert resolve_selector_reasoning_effort(
         "competencies_graph_pool_selector"
-    ) == backup_selector["reasoning_effort"]
+    ) == selector["reasoning_effort"]

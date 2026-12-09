@@ -250,7 +250,7 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
                         diagnostic=diagnostic,
                         mock_mode=False,
                     )
-                self.assertIn("LIVE_REPAIR_KEY_REQUIRED", str(ctx.exception))
+                self.assertIn("LIVE_REPAIR_IDE_CLI_REQUIRED", str(ctx.exception))
         finally:
             if old_test:
                 os.environ["PYTEST_CURRENT_TEST"] = old_test

@@ -170,14 +170,33 @@ _PLACEHOLDER_SUBSTRINGS = frozenset(
 
 
 def assert_live_credentials_present(
-    providers: Sequence[str] = ("openai",),
+    providers: Sequence[str] = ("ide_cli",),
     environ: Mapping[str, str] | None = None,
 ) -> None:
-    """Validate that real API credentials exist for specified providers without placeholders."""
+    """Validate live readiness: keyless ``ide_cli`` (headless agy) or, legacy only, real API keys.
+
+    ``ide_cli`` / ``agy`` / ``antigravity_ide`` never read a provider key; they require the headless
+    Antigravity CLI. Legacy key providers are kept for callers outside apps_rg routing.
+    """
     env = os.environ if environ is None else environ
     # Ensure bootstrap is executed first
     if env is os.environ:
         bootstrap_apps_rg_env()
+
+    ide_cli_aliases = {"ide_cli", "agy", "antigravity_ide"}
+    ide_requested = [p for p in providers if p.lower().strip() in ide_cli_aliases]
+    if ide_requested:
+        from apps_rg.runtime.providers.ide_cli_generation import (
+            ide_cli_generation_unavailable_reason,
+        )
+
+        reason = ide_cli_generation_unavailable_reason(None if env is os.environ else env)
+        if reason:
+            raise ValueError(
+                "LIVE_EXECUTION_IDE_CLI_UNAVAILABLE: the headless Antigravity CLI (agy) is required for "
+                f"keyless live execution: {reason}. Run `python -m apps_rg doctor`."
+            )
+    providers = [p for p in providers if p.lower().strip() not in ide_cli_aliases]
 
     provider_keys = {
         "openai": ("OPENAI_API_KEY",),
@@ -203,7 +222,7 @@ def assert_live_credentials_present(
             continue
         val_lower = val.lower()
         if any(sub in val_lower for sub in _PLACEHOLDER_SUBSTRINGS):
-            missing_or_invalid.append(f"{p_norm} ({used_key} contains invalid placeholder: {val[:8]}...)")
+            missing_or_invalid.append(f"{p_norm} ({used_key} contains an invalid placeholder value)")
 
     if missing_or_invalid:
         raise ValueError(

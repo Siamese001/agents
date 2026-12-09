@@ -126,13 +126,18 @@ def _audit_pillar_1_provider_pinning_and_effort(
             gaps.append("config/provider_profiles.yaml must enforce environment_model_override_allowed: false")
 
         profiles = profiles_data.get("profiles") or {}
+        gen_cfg = profiles_data.get("ide_cli_generation") or {}
+        keyless = isinstance(gen_cfg, dict) and gen_cfg.get("forbid_external_api") is True
         for prof_key in ("external_openai_generator", "external_claude_generator"):
             prof = profiles.get(prof_key) or {}
             models_by_sec = prof.get("model_by_section") or {}
             efforts_by_sec = prof.get("effort_by_section") or {}
-            if not models_by_sec:
+            # Keyless config: the OpenAI-labelled profile intentionally owns no pins (its keyed HTTP
+            # transport fails closed); every lane is pinned on the IDE generator profile.
+            pins_optional = keyless and prof_key == "external_openai_generator"
+            if not models_by_sec and not pins_optional:
                 gaps.append(f"{prof_key} missing explicit model_by_section pins")
-            if not efforts_by_sec:
+            if not efforts_by_sec and not pins_optional:
                 gaps.append(f"{prof_key} missing explicit effort_by_section bounds")
             raw_review = str(prof.get("pin_review_after") or "").strip()
             if raw_review:
@@ -147,7 +152,14 @@ def _audit_pillar_1_provider_pinning_and_effort(
             for sec, eff in efforts_by_sec.items():
                 pinned_sections_count += 1
                 eff_norm = str(eff).strip().lower()
-                allowed_efforts = {"low", "medium", "high"} if sec == "executive_summary" else {"low", "medium"}
+                # High effort is right-sized only where the pinned model is itself a -high tier
+                # (executive_summary on Carbon High, role narratives on Neon High).
+                high_tier_pin = str(models_by_sec.get(sec) or "").endswith("-high")
+                allowed_efforts = (
+                    {"low", "medium", "high"}
+                    if sec == "executive_summary" or high_tier_pin
+                    else {"low", "medium"}
+                )
                 if eff_norm in allowed_efforts:
                     low_effort_sections_count += 1
                 else:
@@ -267,7 +279,9 @@ def compute_caching_roi_benchmark(repo_root: Path = REPO_ROOT) -> dict[str, Any]
         }
 
     claude_model = str(next(iter(claude_sections.values())))
-    openai_model = str(next(iter(openai_sections.values())))
+    # Keyless profiles may own zero OpenAI-labelled lanes; price the research/briefing replay
+    # against the IDE generator pin in that case instead of failing on an empty mapping.
+    openai_model = str(next(iter(openai_sections.values()), "") or claude_model)
     judge_cfg = ((profiles_data.get("judge_models") or {}).get("standard")) or {}
     gemini_judge_model = str(judge_cfg.get("gemini_pro") or openai_model)
     openai_judge_model = str(judge_cfg.get("openai_chatgpt") or openai_model)
@@ -339,7 +353,7 @@ def compute_caching_roi_benchmark(repo_root: Path = REPO_ROOT) -> dict[str, Any]
 
     # 2. Execute OpenAI pricing across configured OpenAI lanes (1 cold + N-1 prefix-cached)
     openai_uncached_tokens = openai_lanes * per_lane_tokens
-    openai_cached_equiv_tokens = per_lane_tokens
+    openai_cached_equiv_tokens = per_lane_tokens if openai_lanes else 0
     openai_uncached_usd = 0.0
     openai_cached_usd = 0.0
     oa_in_rate = pricing_map[openai_model]["input_cost_per_mtok"]
@@ -504,7 +518,8 @@ def run_eight_pillar_cost_token_audit(repo_root: Path = REPO_ROOT) -> dict[str, 
     claude_sections = ((profiles.get("external_claude_generator") or {}).get("model_by_section")) or {}
     openai_sections = ((profiles.get("external_openai_generator") or {}).get("model_by_section")) or {}
     claude_model = str(next(iter(claude_sections.values()), "claude-sonnet-4-6"))
-    openai_model = str(next(iter(openai_sections.values()), "gpt-5.4-mini"))
+    # Keyless config: no OpenAI-labelled lanes exist, so price probes use the IDE generator pin.
+    openai_model = str(next(iter(openai_sections.values()), "") or claude_model)
 
     p1 = _audit_pillar_1_provider_pinning_and_effort(root, profiles_data, profiles_err, pricing_map)
     p2_gaps, p2_metrics = run_pillar_2_live_probes(root, claude_model=claude_model, openai_model=openai_model)

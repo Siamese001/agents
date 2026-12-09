@@ -104,10 +104,12 @@ def test_cross_family_ide_cli_second_judge_routing(monkeypatch: pytest.MonkeyPat
         slot1 = resolve_section_proof_judge_model(narrative_lane, "gemini_pro")
         slot2 = resolve_section_proof_judge_model(narrative_lane, "openai_chatgpt")
         assert not slot2.blocked
-        assert slot2.model_actual == "gemini-4-neon-medium"
+        # Narratives write on Neon High (keyless), so slot two moves to a different family: Hydrogen.
+        assert slot2.model_actual == "gemini-4-hydrogen-medium"
         assert slot2.reasoning_effort == "medium"
         assert slot2.model_actual != slot1.model_actual
         assert slot2.model_actual != actual_writer
+        assert not _collides_with_writer(slot2.model_actual, actual_writer or "gemini-4-neon-high")
 
 
 def test_real_anthropic_ibm_allocated_metric_overlap_receipt_fails_closed() -> None:

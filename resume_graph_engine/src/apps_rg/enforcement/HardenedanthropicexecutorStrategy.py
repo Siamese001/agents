@@ -9,7 +9,6 @@ Regression suite: ``tests/unit/apps_rg/enforcement/test_hardened_anthropic_execu
 
 from __future__ import annotations
 
-from apps_rg.config.runtime_env import get_runtime_env_str
 import logging
 import os
 import warnings
@@ -41,10 +40,7 @@ class HardenedAnthropicExecutor(HardeningMixin):
         self._setup_client()
 
     def _setup_client(self) -> None:
-        api_key = get_runtime_env_str("ANTHROPIC_API_KEY")
-        if not api_key:
-            logger.warning(
-                "ANTHROPIC_API_KEY not set; anthropic executor has no authenticated client.",
-            )
+        # Retired and keyless: no provider API key is read; all LLM calls run through the
+        # headless Antigravity CLI via apps_rg.runtime.providers.
         # Retired: direct SDK instantiation retired in favor of apps_rg provider gateway
         self._client = None

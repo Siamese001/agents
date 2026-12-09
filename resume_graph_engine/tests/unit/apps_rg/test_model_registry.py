@@ -58,14 +58,17 @@ def test_resolve_shorthand_role_lookup() -> None:
 
     narrative = resolve("ibm_narrative")
     assert narrative.role == "generation.ibm_narrative"
-    assert narrative.model == "gpt-5.6-luna"
+    assert narrative.model == "gemini-4-neon-high"
+    assert narrative.provider == "external_claude"
+    assert narrative.params.get("effort") == "high"
 
 
-def test_resolve_backup_generation_role() -> None:
-    resolved = resolve("generation_backup.executive_summary")
-    assert resolved.model == "gpt-5.6-luna"
-    assert resolved.params.get("effort") == "high"
-    assert resolved.tier == "frontier"
+def test_keyed_backup_generation_roles_are_retired() -> None:
+    with pytest.raises(ModelResolutionError):
+        resolve("generation_backup.executive_summary")
+    with pytest.raises(ModelResolutionError):
+        resolve("selector_backup.competencies_graph_pool_selector")
+    assert resolve("generation.executive_summary").backup_role is None
 
 
 def test_resolve_proof_judge_roles() -> None:
@@ -80,7 +83,7 @@ def test_resolve_proof_judge_roles() -> None:
     assert standard_gemini.proof_eligible is True
 
     enhanced_openai = resolve("proof_judge.enhanced.openai_chatgpt")
-    assert enhanced_openai.model == "gpt-5.6-luna"
+    assert enhanced_openai.model == "gemini-4-hydrogen-medium"
     assert enhanced_openai.params.get("reasoning_effort") == "high"
 
 

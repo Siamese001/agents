@@ -134,7 +134,7 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
         except (ImportError, OSError, ValueError):
             pass
         from agents.live_preflight import assert_engine_live_preflight
-        assert_engine_live_preflight(prog, providers=("openai",), is_demo=bool(getattr(args, "demo", False)), allow_offline=with_offline)
+        assert_engine_live_preflight(prog, providers=("ide_cli",), is_demo=bool(getattr(args, "demo", False)), allow_offline=with_offline)
     except ImportError as err:
         if getattr(args, "json", False):
             print(json.dumps({"status": "FAILED", "error": f"Preflight import failure: {err}"}, indent=2), flush=True)
