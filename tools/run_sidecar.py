@@ -36,6 +36,13 @@ from tools.pr_governance_core.common import (  # noqa: E402
     sanitized_git_env,
     slugify_branch,
 )
+from tools.bounded_execution import failure_tail, run_bounded  # noqa: E402
+from tools.run_drift_gate import DRIFT_CHECK_BUDGETS_S  # noqa: E402
+from tools.verify_main_readiness import READINESS_STAGE_BUDGETS_S  # noqa: E402
+
+# Caps for checks that also run inside a Tier 2 gate come from that gate's table (R-SSOT) instead of being
+# restated here with smaller values that killed the check before the gate's own limit could.
+_CANARY_STAGE = "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate"
 
 bootstrap_shared_venv(_SCRIPT_REPO_HINT)
 
@@ -81,7 +88,7 @@ AGENT_SPECS: dict[str, AgentSpec] = {
                 kind="script",
                 target="tools/ssot_boundary_auditor.py",
                 args=("--repo-root", "{exec_root}", "--include-ratchet-backlog", "--json"),
-                timeout_s=120,
+                timeout_s=DRIFT_CHECK_BUDGETS_S["ssot_boundary_auditor"],
             ),
             CheckSpec(
                 name="cost_token_budget_auditor",
@@ -95,7 +102,7 @@ AGENT_SPECS: dict[str, AgentSpec] = {
                 kind="script",
                 target="tools/storage_worktree_hygiene.py",
                 args=("--repo-root", "{exec_root}", "--json"),
-                timeout_s=120,
+                timeout_s=DRIFT_CHECK_BUDGETS_S["storage_worktree_hygiene"],
             ),
             CheckSpec(
                 name="audit_governance_harmonization",
@@ -399,7 +406,7 @@ AGENT_SPECS: dict[str, AgentSpec] = {
                 kind="script",
                 target="tools/live_canary_release_auditor.py",
                 args=("--repo-root", "{exec_root}", "--preflight-readiness", "--run-release-gate", "--json"),
-                timeout_s=420,
+                timeout_s=READINESS_STAGE_BUDGETS_S[_CANARY_STAGE],
                 classifier="live_canary_release",
             ),
             CheckSpec(
@@ -913,49 +920,41 @@ def _execute_single_check(
         resolved_args = [a.replace("{exec_root}", str(exec_root)) for a in spec.args]
         cmd = [py_bin, "-B", str(script_path), *resolved_args]
 
-    try:
-        proc = subprocess.run(
-            cmd,
-            cwd=str(exec_root),
-            env=dict(env),
-            capture_output=True,
-            text=True,
-            shell=False,
-            timeout=spec.timeout_s,
-            check=False,
-        )
-        dur = round(time.monotonic() - t0, 3)
-        stdout_tail = (proc.stdout or "").strip()[-800:]
-        stderr_tail = (proc.stderr or "").strip()[-400:]
-        return {
-            "name": spec.name,
-            "command": cmd,
-            "exit_code": proc.returncode,
-            "status": "PASS" if proc.returncode == 0 else "FAIL",
-            "duration_s": dur,
-            "detail": stderr_tail or stdout_tail,
-            "payload": _parse_trailing_json(proc.stdout or ""),
-        }
-    except subprocess.TimeoutExpired:
+    # R-GROUP / R-TRIAGE / R-CONTAIN: own process group, SIGUSR1 stack dump then group kill on expiry.
+    res = run_bounded(
+        cmd, timeout_s=spec.timeout_s, label=spec.name, cwd=exec_root, env=dict(env), tail_bytes=8 * 1024 * 1024
+    )
+    if res.timed_out:
         return {
             "name": spec.name,
             "command": cmd,
             "exit_code": 124,
             "status": "BLOCKED",
             "duration_s": round(time.monotonic() - t0, 3),
-            "detail": f"Check timed out after {spec.timeout_s}s",
+            "detail": f"Check timed out after {spec.timeout_s}s\n{failure_tail(res, max_chars=2000)}",
             "payload": None,
         }
-    except OSError as exc:
+    if res.rc == 127 and not res.stdout_tail and "failed to start" in res.stderr_tail:
         return {
             "name": spec.name,
             "command": cmd,
             "exit_code": 1,
             "status": "BLOCKED",
             "duration_s": round(time.monotonic() - t0, 3),
-            "detail": f"Subprocess execution error: {exc}",
+            "detail": f"Subprocess execution error: {res.stderr_tail.strip()}",
             "payload": None,
         }
+    stdout_tail = (res.stdout_tail or "").strip()[-800:]
+    stderr_tail = (res.stderr_tail or "").strip()[-400:]
+    return {
+        "name": spec.name,
+        "command": cmd,
+        "exit_code": res.rc,
+        "status": "PASS" if res.rc == 0 else "FAIL",
+        "duration_s": round(time.monotonic() - t0, 3),
+        "detail": stderr_tail or stdout_tail,
+        "payload": _parse_trailing_json(res.stdout_tail or ""),
+    }
 
 
 def _classify_preflight_result(
