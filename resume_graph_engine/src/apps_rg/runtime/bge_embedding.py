@@ -561,6 +561,9 @@ class BgeResidentRuntime:
 _registry_lock = threading.RLock()
 _runtime_registry: dict[BgeRuntimeKey, BgeResidentRuntime] = {}
 _model_load_count = 0
+# Per-key single-flight locks: the slow model load runs outside `_registry_lock`, so a load abandoned by a
+# caller's timeout (e.g. MPS) cannot block a different key (the CPU fallback) or the registry readers.
+_key_load_locks: dict[BgeRuntimeKey, threading.Lock] = {}
 
 
 def get_bge_runtime(
@@ -577,11 +580,19 @@ def get_bge_runtime(
     )
     with _registry_lock:
         runtime = _runtime_registry.get(key)
-        if runtime is None:
-            model = load_local_bge_model(key)
-            _model_load_count += 1
-            runtime = BgeResidentRuntime(key, model, load_ordinal=_model_load_count)
-            _runtime_registry[key] = runtime
+        key_lock = _key_load_locks.setdefault(key, threading.Lock())
+    if runtime is None:
+        with key_lock:  # one load per key; concurrent callers for the same key wait here, not on the registry
+            with _registry_lock:
+                runtime = _runtime_registry.get(key)
+            if runtime is None:
+                model = load_local_bge_model(key)
+                with _registry_lock:
+                    runtime = _runtime_registry.get(key)
+                    if runtime is None:
+                        _model_load_count += 1
+                        runtime = BgeResidentRuntime(key, model, load_ordinal=_model_load_count)
+                        _runtime_registry[key] = runtime
     if warmup:
         runtime.warmup()
     return runtime

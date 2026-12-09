@@ -8,7 +8,7 @@ and threadpool worker limits) with strict 1024-d BGE-M3 parity enforcement and z
 
 from __future__ import annotations
 
-from concurrent.futures import Future, ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+from concurrent.futures import Future, TimeoutError as FuturesTimeoutError
 import json
 import math
 import os
@@ -17,6 +17,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import time
 from typing import Any, Dict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -33,12 +34,23 @@ from apps_rg.runtime.chroma_precomputed_collection import (
     persistent_chroma_client,
 )
 from apps_rg.runtime.embedding_settings import CANONICAL_BGE_HF_ID, _resolve_local_bge_path
+from tools.bounded_execution import remaining_budget
 
-_EXEC_LOCK = threading.Lock()
-_EXECUTOR: ThreadPoolExecutor | None = None
-_EXECUTOR_WORKERS: int = 0
+_WORKER_SEM_LOCK = threading.Lock()
+_WORKER_SEMAPHORE: threading.BoundedSemaphore | None = None
+_WORKER_LIMIT: int = 0
 _ENCODE_SEM_LOCK = threading.Lock()
 _ENCODE_SEMAPHORE = threading.BoundedSemaphore(2)
+# Seconds kept back from the caller's deadline (AG_DEADLINE_EPOCH) so a timed-out step still returns an MCP
+# isError response before the caller kills this process (R-NEST, R-CONTAIN).
+VECTOR_DB_DEADLINE_MARGIN_S = 5.0
+# Configured per-step caps (env-overridable). Their sum (slot wait, load, CPU-fallback load, encode, search)
+# exceeds the canary's 90s probe; each step is therefore clipped to the remaining deadline at call time.
+VECTOR_DB_STEP_DEFAULTS_S: dict[str, float] = {
+    "VECTOR_DB_ENCODE_QUEUE_WAIT_TIMEOUT": 90.0,
+    "VECTOR_DB_MODEL_LOAD_TIMEOUT": 75.0,
+    "VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT": 15.0,
+}
 
 
 def _resolve_primary_repo_root(start: Path = REPO_ROOT) -> Path:
@@ -83,22 +95,51 @@ def _parse_positive_int(env_key: str, default: int, *, maximum: int = 16) -> int
         return default
 
 
-def _get_executor() -> ThreadPoolExecutor:
-    global _EXECUTOR, _EXECUTOR_WORKERS
+def _worker_semaphore() -> threading.BoundedSemaphore:
+    global _WORKER_SEMAPHORE, _WORKER_LIMIT
     workers = _parse_positive_int("MCP_MAX_THREADPOOL_WORKERS", 2, maximum=8)
-    with _EXEC_LOCK:
-        if _EXECUTOR is None or _EXECUTOR_WORKERS != workers:
-            _EXECUTOR = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="vector_db_mcp")
-            _EXECUTOR_WORKERS = workers
-        return _EXECUTOR
+    with _WORKER_SEM_LOCK:
+        if _WORKER_SEMAPHORE is None or _WORKER_LIMIT != workers:
+            _WORKER_SEMAPHORE = threading.BoundedSemaphore(workers)
+            _WORKER_LIMIT = workers
+        return _WORKER_SEMAPHORE
+
+
+def _step_budget(env_key: str) -> float:
+    """R-NEST: the configured step cap clipped to the caller's remaining deadline minus the response margin."""
+    configured = _parse_positive_float(env_key, VECTOR_DB_STEP_DEFAULTS_S[env_key])
+    budget = remaining_budget(configured, margin_s=VECTOR_DB_DEADLINE_MARGIN_S)
+    if budget <= 0.5:
+        raise TimeoutError(f"{env_key}: caller deadline leaves {budget:.1f}s; step not started")
+    return budget
 
 
 def _run_bounded(fn: Any, timeout_s: float) -> Any:
-    fut: Future[Any] = _get_executor().submit(fn)
+    """Run `fn` on a daemon worker thread (at most MCP_MAX_THREADPOOL_WORKERS at once) for up to `timeout_s`.
+
+    Daemon threads: an abandoned, still-running call can never block interpreter exit after stdin closes,
+    which a ThreadPoolExecutor worker would (its threads are joined at shutdown).
+    """
+    deadline = time.monotonic() + float(timeout_s)
+    sem = _worker_semaphore()
+    if not sem.acquire(timeout=max(0.0, float(timeout_s))):
+        raise TimeoutError(f"Timed out after {timeout_s:.1f}s waiting for a vector_db worker slot")
+    fut: Future[Any] = Future()
+
+    def _target() -> None:
+        try:
+            if fut.set_running_or_notify_cancel():
+                try:
+                    fut.set_result(fn())
+                except BaseException as exc:  # guardian: allow-broad-exception -- relayed to the waiting caller via the future
+                    fut.set_exception(exc)
+        finally:
+            sem.release()
+
+    threading.Thread(target=_target, name="vector_db_mcp", daemon=True).start()
     try:
-        return fut.result(timeout=timeout_s)
+        return fut.result(timeout=max(0.0, deadline - time.monotonic()))
     except FuturesTimeoutError as exc:
-        fut.cancel()
         raise TimeoutError(f"Operation timed out after {timeout_s:.1f}s") from exc
 
 
@@ -270,30 +311,32 @@ def _encode_query_1024d(query_text: str, model_name: str) -> list[float]:
         or os.environ.get("EMBEDDING_DEVICE", "").strip()
         or None
     )
-    load_timeout = _parse_positive_float("VECTOR_DB_MODEL_LOAD_TIMEOUT", 75.0)
-    encode_wait_timeout = _parse_positive_float("VECTOR_DB_ENCODE_QUEUE_WAIT_TIMEOUT", 90.0)
     prewarm = os.environ.get("VECTOR_DB_ENABLE_MODEL_PREWARM", "1").strip() not in ("0", "false", "no")
 
     with _ENCODE_SEM_LOCK:
         sem = _ENCODE_SEMAPHORE
-    acquired = sem.acquire(timeout=encode_wait_timeout)
+    slot_wait = _step_budget("VECTOR_DB_ENCODE_QUEUE_WAIT_TIMEOUT")
+    acquired = sem.acquire(timeout=slot_wait)
     if not acquired:
-        raise TimeoutError(f"Timed out waiting {encode_wait_timeout:.1f}s for BGE encode slot")
+        raise TimeoutError(f"Timed out waiting {slot_wait:.1f}s for BGE encode slot")
     try:
         try:
             runtime = _run_bounded(
                 lambda: get_bge_runtime(model_path=model_path, device=req_device, warmup=prewarm),
-                timeout_s=load_timeout,
+                timeout_s=_step_budget("VECTOR_DB_MODEL_LOAD_TIMEOUT"),
             )
         except (RuntimeError, BgeEmbeddingContractError, TimeoutError, OSError):
             if req_device and req_device != "cpu":
                 runtime = _run_bounded(
                     lambda: get_bge_runtime(model_path=model_path, device="cpu", warmup=prewarm),
-                    timeout_s=load_timeout,
+                    timeout_s=_step_budget("VECTOR_DB_MODEL_LOAD_TIMEOUT"),
                 )
             else:
                 raise
-        vecs = _run_bounded(lambda: runtime.encode([query_text], batch_size=1), timeout_s=encode_wait_timeout)
+        vecs = _run_bounded(
+            lambda: runtime.encode([query_text], batch_size=1),
+            timeout_s=_step_budget("VECTOR_DB_ENCODE_QUEUE_WAIT_TIMEOUT"),
+        )
     finally:
         sem.release()
 
@@ -328,7 +371,7 @@ def _tool_vector_search(arguments: Dict[str, Any]) -> dict[str, Any]:
 
     model_name = os.environ.get("VECTOR_DB_EMBEDDING_MODEL", CANONICAL_BGE_HF_ID).strip() or CANONICAL_BGE_HF_ID
     q_vec = _encode_query_1024d(query_text, model_name)
-    search_timeout = _parse_positive_float("VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT", 15.0)
+    search_timeout = _step_budget("VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT")
     eff_k = min(top_k, col_count)
 
     def _query_chroma() -> dict[str, Any]:
@@ -501,4 +544,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    from tools.bounded_execution import install_stack_dump_handler  # R-TRIAGE: SIGUSR1 dumps all stacks
+
+    install_stack_dump_handler()
     sys.exit(main())
