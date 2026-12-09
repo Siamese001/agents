@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Sequence
@@ -27,44 +28,100 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from tools.bounded_execution import (  # noqa: E402
+    TIMEOUT_RC,
+    BoundedResult,
+    HostGateLease,
+    failure_tail,
+    install_stack_dump_handler,
+    remaining_budget,
+    run_bounded,
+)
+
+# Timeout SSOT for the Tier 2 gate (R-SSOT). Stage budgets are per-stage caps; every caller that bounds the
+# whole gate uses readiness_wall_clock_s() / READINESS_WALL_CLOCK_S (defined after the stage scheduler below),
+# the scheduler's worst case plus a margin, so the outer limit can never undercut the stages it contains.
+READINESS_STAGE_BUDGETS_S: dict[str, int] = {
+    "1. Tier 1 Structural Governance": 180,
+    "2. Architecture & Service Boundaries": 120,
+    "3. Adversarial Purity & Derivation Integrity": 120,
+    "4. Declarative Contracts & Schemas": 30,
+    "5. PR Merge Queue & Trunk Lock Governance": 120,
+    "6. Resume & Outreach Eval Harness & Promotion Gate": 180,
+    "7. Eval Construct Validity & Unmocked E2E Pinning": 300,
+    "9. Governance Harmonization & SSOT Drift Audit": 120,
+    "10. Testing Gaps, Handoff Contracts & Mock Reachability": 180,
+    "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate": 900,
+    "12. Drift Scanners & Planted-Defect Proof": 900,
+    "8. Diff-Scoped Unmocked Domain Eval Shield": 180,
+}
+READINESS_WALL_CLOCK_MARGIN_S = 120
+# Seconds reserved after the last stage for the receipt write and summary (R-NEST margin per stage).
+READINESS_STAGE_MARGIN_S = 15
+# Fallback Tier 1 `verify_commit.py --all` cap used by promoters when no readiness script exists.
+VERIFY_COMMIT_ALL_TIMEOUT_S = 300
+HOST_GATE_LEASE_NAME = "agents-readiness"
+STAGE_OUTPUT_TAIL_CHARS = 6000
+
+
+def run_gate_subprocess(
+    argv: Sequence[str], *, cwd: Path, timeout_s: float, label: str, lease_name: str = HOST_GATE_LEASE_NAME
+) -> BoundedResult:
+    """Run a heavy gate child (readiness, `verify_commit --all`) for a promoter.
+
+    Takes the host-wide lease first (R-LEASE: queue time is never charged to `timeout_s`), then `run_bounded`
+    (R-GROUP, R-TRIAGE, R-CONTAIN), and echoes the child's output tails so the operator still sees the summary.
+    """
+    try:
+        with HostGateLease(lease_name) as lease:
+            if lease.wait_seconds >= 1.0:
+                print(f"[host-gate] '{label}' acquired after {lease.wait_seconds:.1f}s in queue")
+            res = run_bounded(list(argv), timeout_s=timeout_s, label=label, cwd=cwd, tail_bytes=262144)
+    except TimeoutError as exc:
+        print(f"[host-gate] {exc}", file=sys.stderr)
+        return BoundedResult(TIMEOUT_RC, True, 0.0, "", str(exc), label)
+    if res.stdout_tail.strip():
+        print(res.stdout_tail.rstrip())
+    if res.stderr_tail.strip():
+        print(res.stderr_tail.rstrip(), file=sys.stderr)
+    if res.timed_out:
+        print(f"[{label}] timed out after {timeout_s:.0f}s; process group killed (stack dump above).", file=sys.stderr)
+    return res
+
 
 def run_cmd(argv: list[str], cwd: Path, desc: str, timeout: int = 180, dry_run: bool = False) -> tuple[bool, str]:
-    """Run subprocess command with bounded execution."""
+    """Run one stage under `run_bounded`: own process group, nested deadline, stack dump on expiry (rc 124)."""
+    ok, out, meta = _run_stage_cmd(argv, cwd=cwd, desc=desc, timeout=timeout, dry_run=dry_run)
+    _STAGE_META.last = meta  # picked up by _timed_stage on this thread for the stage receipt record
+    return ok, out
+
+
+def _run_stage_cmd(
+    argv: list[str], *, cwd: Path, desc: str, timeout: int, dry_run: bool = False
+) -> tuple[bool, str, dict[str, Any]]:
     print(f"--> [RUNNING] {desc}...")
     if dry_run:
         print(f"    [DRY-RUN PASS] {desc} (0.00s)")
-        return True, "dry-run"
-    start_t = time.time()
+        return True, "dry-run", {}
+    budget = remaining_budget(float(timeout), margin_s=READINESS_STAGE_MARGIN_S)
+    if budget <= 1.0:
+        msg = f"Readiness wall clock exhausted before stage start (stage cap {timeout}s, {budget:.1f}s left)"
+        print(f"    [FAIL] {desc} ({msg})")
+        return False, msg, {"rc": 124, "timed_out": True, "budget_s": round(budget, 1), "duration_s": 0.0}
     sub_env = dict(os.environ)
     sub_env["PYTHONDONTWRITEBYTECODE"] = "1"
-    try:
-        proc = subprocess.run(
-            argv,
-            cwd=cwd,
-            env=sub_env,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            shell=False,
-        )
-        elapsed = time.time() - start_t
-        out = (proc.stdout + "\n" + proc.stderr).strip()
-        if proc.returncode == 0:
-            print(f"    [PASS] {desc} ({elapsed:.2f}s)")
-            return True, out
-        else:
-            print(f"    [FAIL] {desc} ({elapsed:.2f}s, exit code {proc.returncode})")
-            return False, out
-    except subprocess.TimeoutExpired:
-        elapsed = time.time() - start_t
-        msg = f"Command timed out after {timeout}s"
-        print(f"    [FAIL] {desc} ({msg})")
-        return False, msg
-    except Exception as e:  # guardian: allow-broad-exception -- convert unexpected subprocess launch error to stage FAIL
-        elapsed = time.time() - start_t
-        msg = f"Failed to execute command: {e}"
-        print(f"    [FAIL] {desc} ({msg})")
-        return False, msg
+    res = run_bounded(argv, timeout_s=budget, label=desc, cwd=cwd, env=sub_env, tail_bytes=65536)
+    meta = {"rc": res.rc, "timed_out": res.timed_out, "budget_s": round(budget, 1), "duration_s": res.duration_s}
+    if res.ok:
+        print(f"    [PASS] {desc} ({res.duration_s:.2f}s)")
+        return True, (res.stdout_tail + "\n" + res.stderr_tail).strip(), meta
+    tail = failure_tail(res, max_chars=STAGE_OUTPUT_TAIL_CHARS)
+    meta["output_tail"] = tail
+    if res.timed_out:
+        print(f"    [FAIL] {desc} (timed out after {budget:.0f}s; stack dump recorded in receipt)")
+    else:
+        print(f"    [FAIL] {desc} ({res.duration_s:.2f}s, exit code {res.rc})")
+    return False, tail, meta
 
 
 def _resolve_branch_and_sha(repo_root: Path, explicit_branch: str | None) -> tuple[str, str]:
@@ -135,7 +192,7 @@ PARALLEL_STAGE_WORKERS = 4
 # Stages allowed to run concurrently with each other. Anything not listed runs afterwards, one at a time,
 # in stage_defs order (so "8. Diff-Scoped Unmocked Domain Eval Shield" keeps its solo post-pytest slot).
 # Chosen so the long live-canary/release stage (11) overlaps the short linters and audits. Excluded on purpose:
-# pytest stages 2/3/5 (don't stack suites), 6 (writes artifacts/eval_harness/), 12 (spawns its own 5 workers),
+# pytest stages 2/3/5 (don't stack suites), 6 (writes artifacts/eval_harness/), 12 (runs its own check pool),
 # 8 (solo post-pytest). None of the members write shared files: stage 10 only writes with --output, and
 # stage 11 runs the release gate with --no-write.
 PARALLEL_SAFE_STAGES: frozenset[str] = frozenset(
@@ -150,10 +207,42 @@ PARALLEL_SAFE_STAGES: frozenset[str] = frozenset(
 )
 
 
-def _timed_stage(argv: list[str], repo_root: Path, desc: str, timeout_s: int, dry_run: bool) -> tuple[bool, str, str, str]:
+def readiness_worst_case_s(*, fail_fast: bool = False, stage_names: Sequence[str] | None = None) -> int:
+    """Longest wall clock `_run_readiness_stages` can take if every stage runs to its cap.
+
+    Parallel mode: the parallel-safe group is list-scheduled in stage_defs order onto PARALLEL_STAGE_WORKERS
+    threads (ThreadPoolExecutor FIFO), then the remaining stages run one at a time. --fail-fast runs every
+    stage sequentially, so its worst case is the plain sum.
+    """
+    names = list(READINESS_STAGE_BUDGETS_S) if stage_names is None else list(stage_names)
+    caps = [READINESS_STAGE_BUDGETS_S[n] for n in names]
+    if fail_fast:
+        return sum(caps)
+    parallel = [READINESS_STAGE_BUDGETS_S[n] for n in names if n in PARALLEL_SAFE_STAGES]
+    finish = [0] * max(1, min(PARALLEL_STAGE_WORKERS, len(parallel)))
+    for cap in parallel:
+        finish[finish.index(min(finish))] += cap
+    return max(finish) + sum(READINESS_STAGE_BUDGETS_S[n] for n in names if n not in PARALLEL_SAFE_STAGES)
+
+
+def readiness_wall_clock_s(*, fail_fast: bool = False) -> int:
+    """Outer cap for one readiness run in the given scheduling mode (worst case + margin)."""
+    return readiness_worst_case_s(fail_fast=fail_fast) + READINESS_WALL_CLOCK_MARGIN_S
+
+
+# Mode-independent upper bound (the sequential --fail-fast schedule is the longer one).
+READINESS_WALL_CLOCK_S = max(readiness_wall_clock_s(fail_fast=True), readiness_wall_clock_s(fail_fast=False))
+_STAGE_META = threading.local()
+
+
+def _timed_stage(
+    argv: list[str], repo_root: Path, desc: str, timeout_s: int, dry_run: bool
+) -> tuple[bool, str, str, str, dict[str, Any]]:
     started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    _STAGE_META.last = {}
     ok, out = run_cmd(argv, cwd=repo_root, desc=desc, timeout=timeout_s, dry_run=dry_run)
-    return ok, out, started, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    meta = dict(getattr(_STAGE_META, "last", {}) or {})
+    return ok, out, started, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), meta
 
 
 def _run_readiness_stages(
@@ -169,10 +258,13 @@ def _run_readiness_stages(
 
     records: dict[str, dict[str, Any]] = {}
 
-    def _record(name: str, result: tuple[bool, str, str, str]) -> bool:
-        ok, out, started, finished = result
+    def _record(name: str, result: tuple[bool, str, str, str, dict[str, Any]]) -> bool:
+        ok, out, started, finished, meta = result
         categories[name] = (ok, out)
-        records[name] = {"stage_name": name, "status": "PASS" if ok else "FAIL", "started_at_utc": started, "finished_at_utc": finished}
+        records[name] = {
+            "stage_name": name, "status": "PASS" if ok else "FAIL", "started_at_utc": started, "finished_at_utc": finished,
+            **meta,
+        }
         return ok
 
     parallel = [] if fail_fast else [s for s in runnable if s[0] in PARALLEL_SAFE_STAGES]
@@ -275,31 +367,31 @@ def verify_main_readiness(
             "1. Tier 1 Structural Governance",
             tier1_argv,
             "Tier 1 Structural Governance (All 5 Categories)",
-            180,
+            READINESS_STAGE_BUDGETS_S["1. Tier 1 Structural Governance"],
         ),
         (
             "2. Architecture & Service Boundaries",
             [str(python_bin), "-m", "pytest", "tests/unit/test_architecture_wave2_boundaries.py", "--timeout=60", "-q"],
             "Architectural Boundary & Decomposed Services Tests",
-            120,
+            READINESS_STAGE_BUDGETS_S["2. Architecture & Service Boundaries"],
         ),
         (
             "3. Adversarial Purity & Derivation Integrity",
             [str(python_bin), "-m", "pytest", "tests/unit/test_adversarial_governance.py", "--timeout=60", "-q"],
             "Adversarial Quality & Purity Suite (Cases A-F)",
-            120,
+            READINESS_STAGE_BUDGETS_S["3. Adversarial Purity & Derivation Integrity"],
         ),
         (
             "4. Declarative Contracts & Schemas",
             [str(python_bin), "tools/lint_contract_schemas.py", "--all"],
             "Declarative Schema & Contract Validation",
-            30,
+            READINESS_STAGE_BUDGETS_S["4. Declarative Contracts & Schemas"],
         ),
         (
             "5. PR Merge Queue & Trunk Lock Governance",
             [str(python_bin), "-m", "pytest", "tests/test_pr_merge_queue_governance.py", "--timeout=60", "-q"],
             "Governed PR Merge Queue & Trunk Lock Suite",
-            120,
+            READINESS_STAGE_BUDGETS_S["5. PR Merge Queue & Trunk Lock Governance"],
         ),
         (
             "6. Resume & Outreach Eval Harness & Promotion Gate",
@@ -311,25 +403,25 @@ def verify_main_readiness(
                 "artifacts/eval_harness/readiness/final_gate_report.json",
             ],
             "Resume & Outreach Eval Harness & Promotion Gate",
-            180,
+            READINESS_STAGE_BUDGETS_S["6. Resume & Outreach Eval Harness & Promotion Gate"],
         ),
         (
             "7. Eval Construct Validity & Unmocked E2E Pinning",
             [str(python_bin), "tools/audit_eval_construct_validity.py", "--verify-strict", "--include-e2e-pin"],
             "Eval Construct Validity & Unmocked E2E Pinning Gate",
-            300,
+            READINESS_STAGE_BUDGETS_S["7. Eval Construct Validity & Unmocked E2E Pinning"],
         ),
         (
             "9. Governance Harmonization & SSOT Drift Audit",
             [str(python_bin), "tools/audit_governance_harmonization.py", "--strict"],
             "Governance Harmonization & SSOT Drift Audit",
-            120,
+            READINESS_STAGE_BUDGETS_S["9. Governance Harmonization & SSOT Drift Audit"],
         ),
         (
             "10. Testing Gaps, Handoff Contracts & Mock Reachability",
             [str(python_bin), "tools/testing_gaps_auditor.py", "--repo-root", str(repo_root)],
             "Testing Gaps, Handoff Contracts & Mock Reachability Gate",
-            180,
+            READINESS_STAGE_BUDGETS_S["10. Testing Gaps, Handoff Contracts & Mock Reachability"],
         ),
         (
             "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate",
@@ -342,19 +434,19 @@ def verify_main_readiness(
                 "--json",
             ],
             "Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate",
-            900,
+            READINESS_STAGE_BUDGETS_S["11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate"],
         ),
         (
             "12. Drift Scanners & Planted-Defect Proof",
             [str(python_bin), "tools/run_drift_gate.py", "--repo-root", str(repo_root)],
             "Drift Scanners (SSOT, Hardcoding, Eval Counts, Hygiene, Catalog) & Planted-Defect Proof",
-            900,
+            READINESS_STAGE_BUDGETS_S["12. Drift Scanners & Planted-Defect Proof"],
         ),
         (
             "8. Diff-Scoped Unmocked Domain Eval Shield",
             shield_cmd,
             "Diff-Scoped Unmocked Domain Eval Shield (Solo Post-Pytest)",
-            180,
+            READINESS_STAGE_BUDGETS_S["8. Diff-Scoped Unmocked Domain Eval Shield"],
         ),
     ]
 
@@ -470,14 +562,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="Simulate readiness verification")
     args = parser.parse_args(argv)
     repo_root = Path(args.repo_root).resolve()
-    return verify_main_readiness(
-        repo_root,
-        branch=args.branch,
-        fail_fast=args.fail_fast,
-        recheck_failed_only=args.recheck_failed_only,
-        dry_run=args.dry_run,
-        full=args.full,
-    )
+    run_kwargs: dict[str, Any] = {
+        "branch": args.branch,
+        "fail_fast": args.fail_fast,
+        "recheck_failed_only": args.recheck_failed_only,
+        "dry_run": args.dry_run,
+        "full": args.full,
+    }
+    if args.dry_run:
+        return verify_main_readiness(repo_root, **run_kwargs)
+    install_stack_dump_handler()
+    # R-LEASE: serialize with every other heavy gate on this host; inherited when a promoter already holds it.
+    with HostGateLease(HOST_GATE_LEASE_NAME) as lease:
+        if lease.wait_seconds >= 1.0:
+            print(f"[host-gate] acquired after {lease.wait_seconds:.1f}s in queue (not charged to any stage budget)")
+        return verify_main_readiness(repo_root, **run_kwargs)
 
 
 if __name__ == "__main__":

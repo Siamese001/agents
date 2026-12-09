@@ -417,17 +417,28 @@ def cmd_sync(args: argparse.Namespace) -> int:
             readiness_cmd.append("--full")
         if getattr(args, "dry_run", False):
             readiness_cmd.append("--dry-run")
-        readiness_proc = subprocess.run(readiness_cmd, cwd=wt_dir, timeout=600)
-        if readiness_proc.returncode != 0:
+        from tools.verify_main_readiness import readiness_wall_clock_s, run_gate_subprocess
+
+        readiness_res = run_gate_subprocess(
+            readiness_cmd,
+            cwd=wt_dir,
+            timeout_s=readiness_wall_clock_s(fail_fast="--fail-fast" in readiness_cmd),
+            label="post-rebase readiness",
+        )
+        if not readiness_res.ok:
             print("\n❌ Post-rebase readiness qualification failed.")
             return 1
     else:
         # Fallback to Tier 1 commit verification
         verify_commit_script = wt_dir / "tools" / "verify_commit.py"
         if verify_commit_script.exists():
+            from tools.verify_main_readiness import VERIFY_COMMIT_ALL_TIMEOUT_S, run_gate_subprocess
+
             v_cmd = [run_py, str(verify_commit_script), "--all"]
-            v_proc = subprocess.run(v_cmd, cwd=wt_dir, timeout=300)
-            if v_proc.returncode != 0:
+            v_res = run_gate_subprocess(
+                v_cmd, cwd=wt_dir, timeout_s=VERIFY_COMMIT_ALL_TIMEOUT_S, label="post-rebase verify_commit --all"
+            )
+            if not v_res.ok:
                 print("\n❌ Post-rebase Tier 1 verification failed.")
                 return 1
 
