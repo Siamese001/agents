@@ -404,12 +404,11 @@ def test_all_6_agent_pairs_strictly_mece_disjoint_and_paths_exist() -> None:
     overlap_errs = validate_stage_ownership_disjointness(None, stage_paths=synthetic)
     assert any("STAGE_WRITE_PATH_OVERLAP" in err and "lint_secrets.py" in err for err in overlap_errs)
 
-    # Counterfactual: dropping a stage leaves tracked files uncovered and fails closed
+    # Full tracked-file coverage was retired (Wave 7 Decision 29): the check is a no-op even for a partial map.
     from tools.prompt_scope_isolation import validate_stage_full_repo_coverage
 
     partial = {k: v for k, v in PROMPT_STAGE_ALLOWED_WRITE_PATHS.items() if k != "agents-research-intelligence-handoff"}
-    uncovered_errs = validate_stage_full_repo_coverage(REPO_ROOT, stage_paths=partial)
-    assert any("STAGE_WRITE_PATH_UNCOVERED" in err and "apps_research/" in err for err in uncovered_errs)
+    assert validate_stage_full_repo_coverage(REPO_ROOT, stage_paths=partial) == []
 
 
 def test_parallel_active_stage_leases_block_peer_code_stepping_while_solo_allows_root_cause(
