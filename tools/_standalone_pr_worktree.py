@@ -9,7 +9,7 @@ import re
 import subprocess
 from typing import Any, Mapping, Sequence
 
-CORE_GOVERNANCE_LINTERS_SHA256 = "bdf90641c4691a65986dbb1c9c590b433ec47abc881ce22d83eb978e172989c7"
+CORE_GOVERNANCE_LINTERS_SHA256 = "29a35d901a426fe96b66ea04114523955f43485c38df38a80874a7c4c7cb7ae0"
 
 def clean_git_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX")}
@@ -88,19 +88,18 @@ def verify_linear_ancestry(repo_root: Path, branch: str, target_branch: str = "m
     return False, f"Branch '{branch}' is behind '{target_branch}'; rebase required."
 
 def sync_worktree_preserving_local_changes(
-    root: Path, old_oid: str, new_oid: str, *, extra_env: dict[str, str] | None = None
+    root: Path, old_oid: str, new_oid: str, *, extra_env: Mapping[str, str] | None = None
 ) -> tuple[bool, str]:
-    """Advance the primary checkout from `old_oid` to `new_oid` without discarding uncommitted local edits.
+    """Advance the checkout from `old_oid` to `new_oid` without discarding uncommitted local edits.
 
-    Uses a two-way `read-tree -m -u` so only paths changed between the two commits are rewritten.
-    Local modifications to untouched tracked files (e.g. live Studio ledgers) survive; a local edit that
-    collides with an incoming change makes git refuse, and the caller restores the ref.
+    A two-way `read-tree -m -u` rewrites only paths that differ between the two trees, so local edits to
+    untouched tracked files (e.g. live Studio QRELS ledgers) survive. A local edit that collides with an
+    incoming change makes git refuse; the caller then restores the ref.
     """
     proc = run_git_cmd(["read-tree", "-m", "-u", old_oid, new_oid], cwd=root, extra_env=extra_env)
     if proc.returncode != 0:
         return False, proc.stderr.strip() or proc.stdout.strip()
     return True, "synced"
-
 
 def promote_branch_local_merge(
     repo_root: Path,

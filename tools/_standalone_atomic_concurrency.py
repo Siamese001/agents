@@ -1,7 +1,7 @@
 """Auto-synced standalone atomic concurrency & JSONL tail-cache fallback."""
 from __future__ import annotations
 
-CORE_GOVERNANCE_BUNDLE_SHA256 = "21993bcc8a724f0fd3464feb3f49150f77b44af93d138b6de902c97aeb9981cb"
+CORE_GOVERNANCE_BUNDLE_SHA256 = "f0f5c551bea5cc3ead2db73b61cff29df5e7098a6cfb97784f74655399f9f703"
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
@@ -18,6 +18,7 @@ fcntl, msvcrt = _opt_mod("fcntl"), _opt_mod("msvcrt")
 _COUNTER = itertools.count(1)
 _GUARD_LOCK = threading.Lock()
 _INPROC_LOCKS: dict[str, threading.RLock] = {}
+_THREAD_HELD = threading.local()
 _EXIT_CODE_RE = re.compile(r"Command exited with code (\d+)", re.IGNORECASE)
 _BG_START_RE = re.compile(r"Tool is running as a background task with task id:\s*([^\s\n\"'<>]+)", re.IGNORECASE)
 _BG_FINISH_RE = re.compile(r"Task id [\"']?([^\s\n\"'<>]+)[\"']?\s+finished with result:\s*([\s\S]*)", re.IGNORECASE)
@@ -36,9 +37,17 @@ def default_mutex_path(target: Path | str) -> Path:
     return p if p.suffix == ".mutex" else p.with_name(f"{p.name}.mutex")
 
 @contextmanager
-def exclusive_sentinel_lock(sentinel_path: Path | str, *, timeout_sec: float = 30.0, shared: bool = False) -> Iterator[Path]:
-    """Acquire an in-process RLock + POSIX flock on `sentinel_path` without ever unlinking it."""
+def exclusive_sentinel_lock(sentinel_path: Path | str, *, timeout_sec: float = 30.0, shared: bool = False, reentrant: bool = True) -> Iterator[Path]:
+    """Acquire an in-process RLock + POSIX flock on `sentinel_path` without ever unlinking it. Per-thread reentrant (a 2nd fd would self-deadlock)."""
     p = Path(sentinel_path).expanduser().resolve()
+    held = _THREAD_HELD.__dict__.setdefault("held", {})
+    if str(p) in held:
+        if not reentrant:
+            raise BlockingIOError(f"Sentinel lock already held by this thread: {p}")
+        if held[str(p)] and not shared:
+            raise RuntimeError(f"Cannot upgrade shared sentinel lock to exclusive: {p}")
+        yield p
+        return
     p.parent.mkdir(parents=True, exist_ok=True)
     rlock = _get_inproc_rlock(str(p))
     non_blocking = timeout_sec <= 0.0
@@ -67,8 +76,10 @@ def exclusive_sentinel_lock(sentinel_path: Path | str, *, timeout_sec: float = 3
                     raise TimeoutError(f"Timed out after {timeout_sec:.2f}s waiting for flock {p}")
                 time.sleep(min(sleep_s, max(0.001, deadline - time.monotonic())))
                 sleep_s = min(0.025, sleep_s * 1.6)
+        held[str(p)] = shared
         yield p
     finally:
+        held.pop(str(p), None)
         if fd is not None:
             if locked_os:
                 with suppress(OSError):

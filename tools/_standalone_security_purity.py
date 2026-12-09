@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, NamedTuple, Sequence
 
-CORE_GOVERNANCE_LINTERS_SHA256 = "d9999e2ccf95fbe79fd110848c598e892faae78f3247e1adcc47779851433a7e"
+CORE_GOVERNANCE_LINTERS_SHA256 = "51a961c768c1604082f41f21a1d1b70972ad0a3847dbdf9c5d680d8209c9d3ab"
 
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Private Key", re.compile(r"-----BEGIN (?:[A-Z ]+)?PRIVATE KEY-----")),
@@ -28,6 +28,8 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 DEFAULT_SENSITIVE_ENV_VARS: frozenset[str] = frozenset({
     "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GITHUB_TOKEN",
     "GH_TOKEN", "HF_TOKEN", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+    "GROQ_API_KEY", "OPENROUTER_API_KEY", "MISTRAL_API_KEY", "COHERE_API_KEY", "DEEPSEEK_API_KEY",
+    "VOYAGE_API_KEY", "XAI_API_KEY", "VERTEX_API_KEY", "HUGGINGFACEHUB_API_TOKEN",
 })
 DEFAULT_ALLOWED_SSOT_FILES: frozenset[str] = frozenset({
     "storage/credentials.py", "storage/connection.py", "config/credentials.py",

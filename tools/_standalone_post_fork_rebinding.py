@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 from typing import Any, Mapping, Sequence
 
-CORE_GOVERNANCE_LINTERS_SHA256 = "0744f219bfc98f10524202423efe1500c607f16c0245c2cb58e3695f840a7944"
+CORE_GOVERNANCE_LINTERS_SHA256 = "a75c13244dfb303d54ea0ac8f95226875b0f86301073717b0e87d949b42890a4"
 
 def _git(args: Sequence[str], cwd: Path, *, extra_env: Mapping[str, str] | None = None, timeout: float = 30.0) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX")}
@@ -76,7 +76,30 @@ def sync_local_main_from_remote(
     upd = _git(["update-ref", f"refs/heads/{branch}", new_oid, old_oid], cwd=root, extra_env=extra_env)
     if upd.returncode != 0:
         return {"ok": False, "strategy": strategy, "reason": f"update-ref failed: {upd.stderr.strip()}"}
-    _git(["read-tree", "--reset", "-u", "HEAD"], cwd=root)
+    # Two-way read-tree rewrites only paths that differ between old and new, so uncommitted local edits
+    # (e.g. live Studio ledgers) survive; a colliding local edit makes git refuse and the ref is restored.
+    sync = _git(["read-tree", "-m", "-u", old_oid, new_oid], cwd=root)
+    if sync.returncode != 0:
+        rb_env = dict(extra_env)
+        if mint_envelope_fn is not None:
+            rb_env["GOVERNED_MERGE_AUTHORITY_ENVELOPE"] = json.dumps(
+                mint_envelope_fn(
+                    repo_root=root,
+                    ref_name=f"refs/heads/{branch}",
+                    old_oid=new_oid,
+                    new_oid=old_oid,
+                    op="rollback",
+                    mode=mode,
+                ),
+                separators=(",", ":"),
+            )
+        _git(["update-ref", f"refs/heads/{branch}", old_oid, new_oid], cwd=root, extra_env=rb_env)
+        detail = sync.stderr.strip() or sync.stdout.strip()
+        return {
+            "ok": False,
+            "strategy": strategy,
+            "reason": f"local changes conflict with sync; '{branch}' restored to {old_oid[:10]}: {detail}",
+        }
     return {"ok": True, "strategy": strategy, "op": op, "old_oid": old_oid, "new_oid": new_oid}
 
 def rebind_sequential_feature_branches(

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Sequence
 
-CORE_GOVERNANCE_LINTERS_SHA256 = "2beb64ad601651e9f4148399af609874afd179efeae3480ef366d099d9b1378a"
+CORE_GOVERNANCE_LINTERS_SHA256 = "ee0beee54e76073612aa30dc9a60c51df146738834d5cf1daf2c1f88c9eb1a86"
 
 SCORE_BAND_HOTKEYS: dict[int, tuple[str, ...]] = {2: ("q", "w", "e"), 1: ("q", "w", "e", "r"), 0: ("q", "w", "e", "r")}
 
@@ -39,16 +39,16 @@ _RAW_PROJECT_META: dict[str, tuple[str, str, str]] = {
 
 _RAW_PROJECT_TAGS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "agents-resume": (
-        ("Missing Scope", "Right work, misses required scope detail", "INSUFFICIENT_EVIDENCE"),
-        ("Missing Proof", "Right claim, lacks concrete metrics/proof", "INSUFFICIENT_EVIDENCE"),
-        ("Role/Era Blur", "Right skill, unclear role or band boundary", "WRONG_EMPLOYER"),
-        ("Adjacent Work", "Same company, answers different question", "INSUFFICIENT_EVIDENCE"),
-        ("Other Role/Era", "Related skill at different company/era", "WRONG_EMPLOYER"),
-        ("Generic Stub", "Bare skill/role stub without specifics", "BOILERPLATE_STUB"),
+        ("Missing Scope", "Proves part of the requirement, not all of it", "INSUFFICIENT_EVIDENCE"),
+        ("Missing Proof", "Right work, no concrete result or metric", "INSUFFICIENT_EVIDENCE"),
+        ("Unclear Ownership", "Right work, unclear the candidate owned it", "WRONG_EMPLOYER"),
+        ("Adjacent Work", "Same area, proves a different requirement", "INSUFFICIENT_EVIDENCE"),
+        ("Older or Indirect", "Related skill, dated or indirect experience", "WRONG_EMPLOYER"),
+        ("Generic Stub", "Skill name only, no specifics", "BOILERPLATE_STUB"),
         ("Surface Mismatch", "Fits another surface (resume vs outreach)", "SECTION_MISMATCH"),
-        ("Wrong Employer", "Different company, client, or industry", "WRONG_EMPLOYER"),
-        ("Keyword Trap", "Shared words in unrelated engagement", "LEXICAL_CONFOUNDER_TRAP"),
-        ("Out-of-Scope Query", "Prompt absent from career corpus", "INSUFFICIENT_EVIDENCE"),
+        ("Different Work", "Unrelated discipline or problem", "WRONG_EMPLOYER"),
+        ("Keyword Trap", "Shares words with the requirement, different work", "LEXICAL_CONFOUNDER_TRAP"),
+        ("Not in Career Record", "Candidate has no record of this requirement", "INSUFFICIENT_EVIDENCE"),
         ("Policy Restricted", "Held or clearance-ineligible record", "POLICY_RESTRICTED"),
     ),
     "agents-outreach": (
@@ -94,10 +94,10 @@ _RAW_PROJECT_TAGS: dict[str, tuple[tuple[str, str, str], ...]] = {
 
 _RAW_RUBRIC_CARDS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "agents-resume": (
-        ("3", "3 · Direct Answer + Proof", "Directly resolves the prompt with attributable employer scope and concrete metrics or proof."),
-        ("2", "2 · Partial Match (Keys Q · W · E)", "Right engagement or capability with useful proof, missing scope detail, metrics, or role boundary."),
-        ("1", "1 · Background Context (Keys Q · W · E · R)", "Adjacent company work, other role/era skill, bare stub, or wrong surface without answering the prompt."),
-        ("0", "0 · Irrelevant or Trap (Keys Q · W · E · R)", "Wrong employer, shared-word keyword trap, out-of-scope career prompt, or policy-restricted record."),
+        ("3", "3 · Proves It", "Shows the candidate doing what the job requirement asks, with a concrete result. Any employer counts."),
+        ("2", "2 · Partly Proves (Keys Q · W · E)", "Right kind of work, but covers only part of the requirement, lacks a result, or ownership is unclear."),
+        ("1", "1 · Related Only (Keys Q · W · E · R)", "Same area, older or indirect experience, or a bare skill name; does not show the candidate doing this."),
+        ("0", "0 · Unrelated (Keys Q · W · E · R)", "Different work, shared words only, no record of this requirement, or a policy-restricted record."),
     ),
     "agents-outreach": (
         ("3", "3 · Transferable Bottleneck Proof", "Directly proves how the candidate solved this exact type of prospect bottleneck with concrete mechanism and quantified outcome (cross-company transfer expected)."),
@@ -173,7 +173,7 @@ def _build_global_alias_index() -> dict[str, str]:
         "lexical_confounder_trap": "KEYWORD_TRAP", "boilerplate_stub": "STRUCTURAL_STUB", "bare_structural_stub": "STRUCTURAL_STUB",
         "section_mismatch": "RAW_FRAGMENT_OR_SURFACE", "policy_restricted": "GUARDRAIL_OR_INELIGIBLE", "prohibited_causal_leap": "GUARDRAIL_OR_INELIGIBLE",
         "chronology_mismatch": "WRONG_ENTITY_OR_SCOPE", "perspective_misattribution": "IMPRECISE_BOUNDARY", "quarantined_or_ungrounded_source": "MISSING_PROOF",
-        "insufficient_evidence": "MISSING_PROOF", "out of scope query": "OUT_OF_SCOPE_QUERY", "out-of-scope": "OUT_OF_SCOPE_QUERY",
+        "insufficient_evidence": "MISSING_PROOF", "out of scope query": "OUT_OF_SCOPE_QUERY", "out-of-scope": "OUT_OF_SCOPE_QUERY", "wrong employer": "WRONG_ENTITY_OR_SCOPE", "role/era blur": "IMPRECISE_BOUNDARY", "other role/era": "ERA_OR_ROLE_TRANSFER",
     })
     return idx
 
