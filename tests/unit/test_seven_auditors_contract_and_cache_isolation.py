@@ -52,6 +52,23 @@ def test_eval_holdout_surface_ignores_wal_and_chroma_cache_but_flags_empty_datas
     assert any("broken_empty.json: empty benchmark/holdout data file" in v for v in bad_violations)
 
 
+def test_eval_holdout_surface_ignores_atomic_concurrency_mutex_sentinels(tmp_path: Path) -> None:
+    """Zero-byte `.mutex` sentinels beside a ledger are runtime locks, not benchmark data."""
+    qrels_dir = tmp_path / "data" / "qrels"
+    qrels_dir.mkdir(parents=True, exist_ok=True)
+    (qrels_dir / "ledger.v1.json").write_text('{"id": "ok"}\n', encoding="utf-8")
+    (qrels_dir / "ledger.v1.json.mutex").write_bytes(b"")
+
+    count, _, violations = _validate_data_holdout_surface(tmp_path)
+    assert count == 1
+    assert violations == []
+
+    # Negative control: a 0-byte dataset that merely mentions "mutex" in its stem still fails closed.
+    (qrels_dir / "mutex_notes.json").write_bytes(b"")
+    _, _, bad_violations = _validate_data_holdout_surface(tmp_path)
+    assert any("mutex_notes.json: empty benchmark/holdout data file" in v for v in bad_violations)
+
+
 def test_apps_rg_runtime_env_helpers_and_zero_centralization_defects(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

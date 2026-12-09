@@ -197,3 +197,98 @@ def test_zero_leakage_partition_and_cosine_stratification() -> None:
     assert strat["mean_paraphrase_cosine"] > 0.95
     assert strat["mean_cross_topic_cosine"] < 0.05
     assert build_canonical_qrels_rubric_payload()["rubric_id"] == "external_qrels_rubric_v1"
+
+
+def test_wave3_expanded_sealed_holdout_disjointness_and_two_step_lock(tmp_path: Path) -> None:
+    import hashlib
+    import os
+    import sys
+
+    cg_mcp = Path(
+        os.environ.get("CORE_GOVERNANCE_MCP_DIR")
+        or (Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp")
+    )
+    if str(cg_mcp) not in sys.path:
+        sys.path.insert(0, str(cg_mcp))
+
+    from apps_eval.qrels.holdout_query_specs_v3 import (
+        WAVE3_SEALED_HOLDOUT_ANSWERABLE_SPECS,
+        WAVE3_SEALED_HOLDOUT_NEGATIVE_SPECS,
+    )
+    from apps_eval.qrels.weight_calibration import CANONICAL_QRELS_RRF_WEIGHTS
+    from qrels_rigor_engine import (
+        content_jaccard,
+        score_sealed_holdout_in_readonly_subprocess,
+        validate_query_set_rigor,
+    )
+
+    assert len(WAVE3_SEALED_HOLDOUT_ANSWERABLE_SPECS) >= 95
+    assert len(WAVE3_SEALED_HOLDOUT_NEGATIVE_SPECS) >= 8
+    styles = {row[4] for row in WAVE3_SEALED_HOLDOUT_ANSWERABLE_SPECS}
+    assert styles == {"executive", "engineering", "exact_identifier", "shorthand", "multi_hop"}
+
+    qrels_dir = REPO_ROOT / "data" / "qrels"
+    qs_doc = json.loads((qrels_dir / "qrels_query_set.v1.json").read_text(encoding="utf-8"))
+    part_path = qrels_dir / "qrels_partitions.v1.json"
+    part_doc = json.loads(part_path.read_text(encoding="utf-8"))
+    queue_doc = json.loads((qrels_dir / "resume_hitl_qrels_queue.v1.json").read_text(encoding="utf-8"))
+    sealed_path = qrels_dir / "sealed_holdout_qrels.v1.json"
+    lock_path = qrels_dir / "sealed_holdout_lock.v1.json"
+    assert sealed_path.is_file() and lock_path.is_file()
+
+    queries = qs_doc["queries"]
+    rigor = validate_query_set_rigor(queries)
+    assert rigor["status"] == "PASS" and rigor["issues"] == []
+
+    for i in range(len(queries)):
+        for j in range(i + 1, len(queries)):
+            if queries[i]["topic_id"] == queries[j]["topic_id"]:
+                continue
+            assert content_jaccard(queries[i]["query_text"], queries[j]["query_text"]) <= 0.68
+
+    tune_qs = [q for q in queries if q["partition"] != "final_holdout"]
+    hold_qs = [q for q in queries if q["partition"] == "final_holdout"]
+    assert len(hold_qs) >= 122
+    assert sum(1 for q in hold_qs if q["answerable"]) >= 112
+    assert sum(1 for q in hold_qs if not q["answerable"]) >= 10
+
+    tune_topics = {q["topic_id"] for q in tune_qs}
+    hold_topics = {q["topic_id"] for q in hold_qs}
+    tune_targets = {q["target_record_id"] for q in tune_qs if q.get("target_record_id")}
+    hold_targets = {q["target_record_id"] for q in hold_qs if q.get("target_record_id")}
+    assert (tune_topics & hold_topics) == set()
+    assert (tune_targets & hold_targets) == set()
+    assert validate_zero_leakage_partitions(part_doc)["has_leakage"] is False
+
+    hold_qids = {q["query_id"] for q in hold_qs}
+    queued_qids = {q["query_id"] for q in queue_doc}
+    assert (queued_qids & hold_qids) == set()
+
+    sealed_doc = json.loads(sealed_path.read_text(encoding="utf-8"))
+    lock_doc = json.loads(lock_path.read_text(encoding="utf-8"))
+    assert lock_doc["sealed_holdout_sha256"] == hashlib.sha256(sealed_path.read_bytes()).hexdigest()
+    assert lock_doc["calibration_only_dataset_sha256"] == hashlib.sha256(part_path.read_bytes()).hexdigest()
+    assert sealed_doc["holdout_query_count"] == len(hold_qs)
+
+    scored = score_sealed_holdout_in_readonly_subprocess(
+        lock_receipt_path=lock_path,
+        calibration_dataset_path=part_path,
+        sealed_holdout_path=sealed_path,
+        baseline_weights=CANONICAL_QRELS_RRF_WEIGHTS,
+        optimal_weights=CANONICAL_QRELS_RRF_WEIGHTS,
+    )
+    assert scored["holdout_query_count"] == sealed_doc["answerable_count"]
+    assert scored["false_abstains"] == 0
+    assert scored["verified_grader_lock_digest"] == lock_doc["lock_digest"]
+
+    # Negative witness: tampering lock receipt fails closed
+    bad_lock = tmp_path / "tampered_lock.json"
+    bad_lock.write_text(json.dumps({**lock_doc, "grader_sha256": "0" * 64}), encoding="utf-8")
+    with pytest.raises(ValueError, match="TAMPERED_GRADER_LOCK_RECEIPT"):
+        score_sealed_holdout_in_readonly_subprocess(
+            lock_receipt_path=bad_lock,
+            calibration_dataset_path=part_path,
+            sealed_holdout_path=sealed_path,
+            baseline_weights=CANONICAL_QRELS_RRF_WEIGHTS,
+            optimal_weights=CANONICAL_QRELS_RRF_WEIGHTS,
+        )

@@ -298,7 +298,18 @@ def _validate_markdown_and_text_rubrics(repo_root: Path) -> tuple[int, list[str]
 
 
 _RUNTIME_CACHE_DIR_PARTS: frozenset[str] = frozenset({"cache", "triage", "__pycache__", ".pytest_cache", ".ruff_cache"})
-_RUNTIME_BINARY_SIDE_SUFFIXES: tuple[str, ...] = ("-wal", "-shm", "-journal", ".sqlite", ".sqlite3", ".db", ".bin", ".lock")
+# `.mutex` = permanent zero-byte atomic_concurrency sentinels (gitignored, never unlinked), same class as `.lock`.
+_RUNTIME_BINARY_SIDE_SUFFIXES: tuple[str, ...] = (
+    "-wal",
+    "-shm",
+    "-journal",
+    ".sqlite",
+    ".sqlite3",
+    ".db",
+    ".bin",
+    ".lock",
+    ".mutex",
+)
 
 
 def _validate_data_holdout_surface(repo_root: Path) -> tuple[int, dict[str, int], list[str]]:

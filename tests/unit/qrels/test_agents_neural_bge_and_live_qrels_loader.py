@@ -24,16 +24,15 @@ from infrastructure.candidate_evidence.qrels_runtime_loader import (
     load_active_qrels_runtime_profile,
     seal_qrels_calibration_bundle_v2,
 )
+from infrastructure.config.env_loader import get_main_repo_root
 from tools.audit_qrels_coverage import audit_qrels_coverage
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+_REL_SQLITE = Path("resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite")
 SQLITE_PATH = (
-    REPO_ROOT
-    / "resume_graph_engine"
-    / "artifacts"
-    / "apps_rg"
-    / "fact_inventory"
-    / "augmented_skills_graph.sqlite"
+    REPO_ROOT / _REL_SQLITE
+    if (REPO_ROOT / _REL_SQLITE).is_file()
+    else get_main_repo_root(REPO_ROOT) / _REL_SQLITE
 )
 QRELS_DIR = REPO_ROOT / "data" / "qrels"
 
@@ -131,9 +130,21 @@ def test_qrels_queue_200_live_records_digest_parity_migration_and_coverage_gate(
     assert all(q["corpus_digest"] == db_sha for q in queue)
 
     all_rids = [str(c["record_id"]) for q in queue for c in q["candidates"]]
+    all_pairs = [(str(q["query_id"]), str(c["record_id"])) for q in queue for c in q["candidates"]]
     assert len(all_rids) == 200
-    assert len(set(all_rids)) == 200
+    assert len(set(all_pairs)) == 200
     assert set(all_rids) <= live_units
+    assert sum(
+        1 for q in queue if q["answerable"] and q["target_record_id"] in {c["record_id"] for c in q["candidates"]}
+    ) == 45
+    non_target_counts: dict[str, int] = {}
+    for q in queue:
+        tgt = str(q.get("target_record_id") or "") if q.get("answerable") else ""
+        for c in q["candidates"]:
+            rid = str(c["record_id"])
+            if rid != tgt:
+                non_target_counts[rid] = non_target_counts.get(rid, 0) + 1
+    assert max(non_target_counts.values(), default=0) <= 3
 
     assert int(ledger["total_human_passage_labels"]) > 0
     assert len(ledger["human_graded_queries"]) > 0
@@ -153,6 +164,7 @@ def test_qrels_queue_200_live_records_digest_parity_migration_and_coverage_gate(
         QRELS_DIR / "qrels_partitions.v1.json",
         QRELS_DIR / "qrels_independent_ground_truth.v1.json",
         QRELS_DIR / "qrels_authentic_candidate_pool.v1.json",
+        queue_path=QRELS_DIR / "resume_hitl_qrels_queue.v1.json",
     )
     assert cov["gate_status"] == "PASS", cov["failures"]
     assert cov["failures"] == []

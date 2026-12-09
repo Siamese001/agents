@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import sqlite3
 import sys
@@ -23,10 +24,14 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RG_SRC = REPO_ROOT / "resume_graph_engine" / "src"
-CORE_GOV_MCP = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
-for _p in (str(REPO_ROOT), str(RG_SRC), str(CORE_GOV_MCP)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+CORE_GOV_MCP = Path(
+    os.environ.get("CORE_GOVERNANCE_MCP_DIR")
+    or (Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp")
+)
+for _p in (str(RG_SRC), str(REPO_ROOT), str(CORE_GOV_MCP)):
+    if _p in sys.path:
+        sys.path.remove(_p)
+    sys.path.insert(0, _p)
 
 from apps_eval.qrels.qrels_blind_grader import compute_grader_source_sha256  # noqa: E402
 from apps_eval.qrels.trec_pooling import (  # noqa: E402
