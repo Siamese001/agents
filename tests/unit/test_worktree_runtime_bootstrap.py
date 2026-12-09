@@ -14,7 +14,7 @@ from tools.pr_governance_core.worktree import (
 
 
 def _fake_primary(root: Path) -> None:
-    sqlite_rel, chroma_rel, sparse_rel = WORKTREE_RUNTIME_DATA
+    sqlite_rel, chroma_rel, sparse_rel = WORKTREE_RUNTIME_DATA[:3]
     (root / sqlite_rel).parent.mkdir(parents=True)
     (root / sqlite_rel).write_bytes(b"SQLite format 3\x00graph")
     (root / chroma_rel).mkdir(parents=True)
@@ -28,8 +28,8 @@ def test_seed_copies_missing_runtime_data_and_is_idempotent(tmp_path: Path) -> N
     _fake_primary(root)
     wt.mkdir()
 
-    assert seed_worktree_runtime_data(root, wt) == list(WORKTREE_RUNTIME_DATA)
-    sqlite_rel, chroma_rel, _ = WORKTREE_RUNTIME_DATA
+    assert seed_worktree_runtime_data(root, wt) == list(WORKTREE_RUNTIME_DATA[:3])  # fake primary has only these
+    sqlite_rel, chroma_rel, _ = WORKTREE_RUNTIME_DATA[:3]
     assert (wt / sqlite_rel).read_bytes() == (root / sqlite_rel).read_bytes()
     assert (wt / chroma_rel / "chroma.sqlite3").is_file()
     assert not (wt / chroma_rel).is_symlink()  # runtime-written stores must not be shared with main
@@ -108,3 +108,21 @@ def test_cmd_bootstrap_seeds_linked_worktree(tmp_path: Path, capsys) -> None:
     out = capsys.readouterr().out
     assert "source" in out and WORKTREE_ENV_FILE in out
     assert (wt / WORKTREE_RUNTIME_DATA[0]).is_file()
+
+
+def test_qrels_candidate_pools_are_seeded_and_never_tracked() -> None:
+    """The >100 MB QRELS pools are gitignored local data; new worktrees must still receive them."""
+    import subprocess
+    from pathlib import Path
+
+    from tools.pr_governance_core.worktree import WORKTREE_RUNTIME_DATA
+
+    root = Path(__file__).resolve().parents[2]
+    pools = (
+        "data/qrels/qrels_authentic_candidate_pool.v1.json",
+        "data/qrels/resume_qrels_authentic_candidate_pool.v1.json",
+    )
+    for rel in pools:
+        assert rel in WORKTREE_RUNTIME_DATA, rel
+        ignored = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", "--no-index", rel], check=False, timeout=15)
+        assert ignored.returncode == 0, f"{rel} must be gitignored"

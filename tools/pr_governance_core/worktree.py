@@ -97,6 +97,9 @@ WORKTREE_RUNTIME_DATA: tuple[str, ...] = (
     "resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
     "resume_graph_engine/data/cache/chromadb",
     "resume_graph_engine/data/cache/sparse",
+    # QRELS candidate pools are >100 MB, so they are gitignored; QRELS tests and auditors read them.
+    "data/qrels/qrels_authentic_candidate_pool.v1.json",
+    "data/qrels/resume_qrels_authentic_candidate_pool.v1.json",
 )
 WORKTREE_ENV_FILE = ".worktree_env"
 
