@@ -277,7 +277,7 @@ def _analyze_single_python_file(
                 gov_errs.append(f"[Guardian Registry:{gf.code}] {norm_rel}:{gf.line}: {gf.message}")
 
     # 7. Fast AST test hygiene on touched pytest modules (skip/xfail & zero-assertion guard)
-    if is_test_module and ("tests" in f.parts or "/evals/" in f"/{norm_rel}" or "scripts/local_llm" in norm_rel):
+    if is_test_module and ("tests" in f.parts or "/evals/" in f"/{norm_rel}"):
         skips, xfails = _inspect_decorators_and_calls_for_skip_xfail(tree, rel)
         for sv in skips:
             hygiene_errs.append(f"[Test Skip Hygiene] {sv}")

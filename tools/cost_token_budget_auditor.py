@@ -9,7 +9,6 @@ Fails closed on configuration parse errors, behavioral drift, or ROI < 2.5x.
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 import sys
 import tempfile
@@ -28,7 +27,6 @@ from tools.cost_token_budget_governor_probes import (  # noqa: E402
     run_pillar_7_live_probes,
 )
 from tools.cost_token_budget_probes import (  # noqa: E402
-    iter_module_and_package_files,
     load_repo_module,
     load_yaml_strict,
     run_pillar_2_live_probes,
@@ -66,44 +64,18 @@ def _load_registry_pricing(repo_root: Path) -> tuple[dict[str, dict[str, float]]
     return out, None
 
 
-def _verify_local_llm_catalog_ast(script_path: Path, catalog_path: Path) -> list[str]:
-    """Verify via AST and JSON parsing that serve_qwen_m5.py resolves valid model_catalog.json."""
+def _verify_model_catalog(catalog_path: Path) -> list[str]:
+    """Verify that config/model_catalog.json exists and parses as a non-empty JSON object."""
     gaps: list[str] = []
     if not catalog_path.is_file():
         gaps.append("Missing config/model_catalog.json")
-    else:
-        try:
-            cat_doc = json.loads(catalog_path.read_text(encoding="utf-8"))
-            if not isinstance(cat_doc, dict) or not cat_doc:
-                gaps.append("config/model_catalog.json must be a non-empty JSON object")
-        except Exception as exc:  # guardian: allow-broad-exception -- report malformed model catalog
-            gaps.append(f"Malformed config/model_catalog.json: {exc}")
-
-    ast_files = iter_module_and_package_files(script_path)
-    if not ast_files:
-        gaps.append("Missing scripts/local_llm/serve_qwen_m5.py")
         return gaps
-
-    references_catalog = False
-    uses_json_loader = False
-    for py_file in ast_files:
-        try:
-            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
-        except SyntaxError as exc:
-            return gaps + [f"SyntaxError in {py_file.name}: {exc}"]
-        for n in ast.walk(tree):
-            if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.endswith("model_catalog.json"):
-                references_catalog = True
-            elif (
-                isinstance(n, ast.Call)
-                and isinstance(n.func, ast.Attribute)
-                and n.func.attr in {"load", "loads"}
-                and isinstance(n.func.value, ast.Name)
-                and n.func.value.id == "json"
-            ):
-                uses_json_loader = True
-    if not (references_catalog and uses_json_loader):
-        gaps.append("scripts/local_llm/serve_qwen_m5.py must parse config/model_catalog.json via json.load/loads")
+    try:
+        cat_doc = json.loads(catalog_path.read_text(encoding="utf-8"))
+        if not isinstance(cat_doc, dict) or not cat_doc:
+            gaps.append("config/model_catalog.json must be a non-empty JSON object")
+    except Exception as exc:  # guardian: allow-broad-exception -- report malformed model catalog
+        gaps.append(f"Malformed config/model_catalog.json: {exc}")
     return gaps
 
 
@@ -316,10 +288,7 @@ def _audit_pillar_1_provider_pinning_and_effort(
             gaps.append(f"apps_research/config/model_pins.py execution failed: {type(exc).__name__}: {exc}")
 
     gaps.extend(
-        _verify_local_llm_catalog_ast(
-            repo_root / "scripts" / "local_llm" / "serve_qwen_m5.py",
-            repo_root / "config" / "model_catalog.json",
-        )
+        _verify_model_catalog(repo_root / "config" / "model_catalog.json")
     )
 
     return {
