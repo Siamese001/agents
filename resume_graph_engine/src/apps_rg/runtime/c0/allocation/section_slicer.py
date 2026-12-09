@@ -18,6 +18,31 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
 from apps_rg.runtime.c0.c0_fact_anchor import build_fact_anchor
 
 
+# Units the cross-section overlap engine compares with executive-summary sentences.
+_OVERLAP_PEER_SECTION_SUFFIXES = ("_bullets", "_narrative")
+
+
+def overlap_peer_signature_terms(allocation_plan: Mapping[str, Any], *, section_id: str) -> list[str]:
+    """Signature terms the frozen allocation gives bullet/narrative units, minus ``section_id``'s own.
+
+    The summary restates its role episodes and generates in parallel with the bullet lanes, so the
+    allocation's ``sig:`` fingerprint tokens (not generated text) say which terms other sections own;
+    the overlap engine allows each signature term once per resume.
+    """
+    own: set[str] = set()
+    peers: set[str] = set()
+    for row in allocation_plan.get("assignments") or []:
+        if not isinstance(row, Mapping):
+            continue
+        sec = str(row.get("section_id") or "")
+        terms = {str(t)[4:].strip().lower() for t in row.get("metric_fingerprint_tokens") or () if str(t).startswith("sig:")}
+        if sec == section_id:
+            own |= terms
+        elif sec.endswith(_OVERLAP_PEER_SECTION_SUFFIXES):
+            peers |= terms
+    return sorted(t for t in peers - own if t)
+
+
 def slice_section_plan_for_allocation(
     *,
     section_plan: Mapping[str, Any],
@@ -508,4 +533,6 @@ def slice_section_plan_for_allocation(
             "durable_graph_state_mutated": False,
         }
     )
+    if section_id == "executive_summary":
+        out["reserved_signature_terms"] = overlap_peer_signature_terms(allocation_plan, section_id=section_id)
     return finalize_canonical_section_plan(out)
