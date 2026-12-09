@@ -10,17 +10,15 @@ only re-states where existing verified evidence already applies (INV-FACT-GRAPH-
 
 Idempotent. Usage (from the repository root)::
 
-    PYTHONPATH=resume_graph_engine/src python -m apps_rg.fact_inventory.apply_skill_section_eligibility_from_facts_20261208 --dry-run
-    PYTHONPATH=resume_graph_engine/src python -m apps_rg.fact_inventory.apply_skill_section_eligibility_from_facts_20261208
+    python tools/apply_fact_inventory_wave_20261208.py section-eligibility --dry-run
+    python tools/apply_fact_inventory_wave_20261208.py section-eligibility
     PYTHONPATH=resume_graph_engine/src python -m apps_rg.fact_inventory.run_materialize_augmented_skills_graph_sqlite
 """
 from __future__ import annotations
 
-import argparse
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-import sys
 from typing import Any
 
 from apps_rg.fact_inventory.apply_competencies_curation_20261208 import (
@@ -102,10 +100,8 @@ def widen_allowed_sections(ledger: dict[str, Any]) -> list[dict[str, Any]]:
     return changes
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--dry-run", action="store_true", help="Validate and report without writing.")
-    args = parser.parse_args(argv)
+def apply(*, dry_run: bool = False) -> dict[str, Any]:
+    """Apply the wave (or only validate it when ``dry_run``) and return its receipt."""
 
     ledger_path = default_arsenal_ledger_path()
     raw = ledger_path.read_text(encoding="utf-8")
@@ -126,10 +122,9 @@ def main(argv: list[str] | None = None) -> int:
     validate_arsenal_ledger_shape(ledger)
     issues = collect_canonical_graph_issues(ledger)
     if issues:
-        print(f"FAIL: {len(issues)} canonical graph issues", *issues[:20], sep="\n - ")
-        return 1
+        raise ValueError(f"{len(issues)} canonical graph issues: {issues[:20]}")
     ledger_changed = canonical_sha256(ledger) != before_sha
-    if not args.dry_run and ledger_changed:
+    if not dry_run and ledger_changed:
         indent = 2 if raw.startswith("{\n  \"") else 1
         tmp = ledger_path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(ledger, indent=indent, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -138,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     receipt = {
         "wave_id": WAVE_ID,
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "dry_run": args.dry_run,
+        "dry_run": dry_run,
         "status": "PASS",
         "ledger_changed": ledger_changed,
         "skills_widened": len(changes),
@@ -149,12 +144,8 @@ def main(argv: list[str] | None = None) -> int:
         "ledger_sha256_before": before_sha,
         "ledger_sha256_after": canonical_sha256(ledger),
     }
-    if not args.dry_run:
+    if not dry_run:
         RECEIPT.parent.mkdir(parents=True, exist_ok=True)
         RECEIPT.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({k: v for k, v in receipt.items() if k != "changes"}, indent=2))
-    return 0
+    return receipt
 
-
-if __name__ == "__main__":
-    sys.exit(main())

@@ -11,18 +11,16 @@ from the master candidate fact ledger; nothing is synthesized (INV-FACT-GRAPH-NO
 
 Idempotent. Usage (from the repository root)::
 
-    PYTHONPATH=resume_graph_engine/src python -m apps_rg.fact_inventory.apply_competencies_curation_20261208 --dry-run
-    PYTHONPATH=resume_graph_engine/src python -m apps_rg.fact_inventory.apply_competencies_curation_20261208
+    python tools/apply_fact_inventory_wave_20261208.py curation --dry-run
+    python tools/apply_fact_inventory_wave_20261208.py curation
     PYTHONPATH=resume_graph_engine/src python -m apps_rg.fact_inventory.run_materialize_augmented_skills_graph_sqlite
 """
 from __future__ import annotations
 
-import argparse
 from collections import Counter
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-import sys
 from typing import Any
 
 import apps_rg.fact_inventory.c03_graph_edge_semantic_hardening as w2
@@ -212,6 +210,11 @@ def _harden_and_append_edges(ledger: dict[str, Any], edges: list[dict[str, Any]]
 
 def _add_new_skill(ledger: dict[str, Any]) -> dict[str, Any]:
     row = dict(NEW_SKILL_ROW)
+    # Keep sections later waves derived from verified facts, so a re-run never reverts them.
+    existing = next((r for r in ledger["skill_rows"] if r.get("skill_id") == NEW_SKILL_ID), {})
+    row["allowed_sections"] = list(
+        dict.fromkeys([*NEW_SKILL_ROW["allowed_sections"], *(existing.get("allowed_sections") or [])])
+    )
     authority_refs = sorted(NEW_SKILL_FACTS)
     node = {
         "node_id": NEW_SKILL_ID,
@@ -359,10 +362,8 @@ def _attach_to_bundles(*, dry_run: bool) -> list[dict[str, Any]]:
     return out
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--dry-run", action="store_true", help="Validate and report without writing.")
-    args = parser.parse_args(argv)
+def apply(*, dry_run: bool = False) -> dict[str, Any]:
+    """Apply the wave (or only validate it when ``dry_run``) and return its receipt."""
 
     _check_provenance(_verified_fact_texts())
     ledger_path = default_arsenal_ledger_path()
@@ -376,12 +377,11 @@ def main(argv: list[str] | None = None) -> int:
     validate_arsenal_ledger_shape(ledger)
     issues = collect_canonical_graph_issues(ledger)
     if issues:
-        print(f"FAIL: {len(issues)} canonical graph issues", *issues[:20], sep="\n - ")
-        return 1
-    bundles = _attach_to_bundles(dry_run=args.dry_run)
+        raise ValueError(f"{len(issues)} canonical graph issues: {issues[:20]}")
+    bundles = _attach_to_bundles(dry_run=dry_run)
     ledger_changed = canonical_sha256(ledger) != before_sha
 
-    if not args.dry_run and ledger_changed:
+    if not dry_run and ledger_changed:
         indent = 2 if raw.startswith("{\n  \"") else 1
         tmp = ledger_path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(ledger, indent=indent, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -390,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     receipt = {
         "wave_id": WAVE_ID,
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "dry_run": args.dry_run,
+        "dry_run": dry_run,
         "operator_approval": OPERATOR_APPROVAL,
         "status": "PASS",
         "ledger_changed": ledger_changed,
@@ -401,12 +401,8 @@ def main(argv: list[str] | None = None) -> int:
         "ledger_sha256_before": before_sha,
         "ledger_sha256_after": canonical_sha256(ledger),
     }
-    if not args.dry_run:
+    if not dry_run:
         RECEIPT.parent.mkdir(parents=True, exist_ok=True)
         RECEIPT.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(receipt, indent=2))
-    return 0
+    return receipt
 
-
-if __name__ == "__main__":
-    sys.exit(main())
