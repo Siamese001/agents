@@ -45,10 +45,11 @@ _ENCODE_SEMAPHORE = threading.BoundedSemaphore(2)
 # isError response before the caller kills this process (R-NEST, R-CONTAIN).
 VECTOR_DB_DEADLINE_MARGIN_S = 5.0
 # Configured per-step caps (env-overridable). Their sum (slot wait, load, CPU-fallback load, encode, search)
-# exceeds the canary's 90s probe; each step is therefore clipped to the remaining deadline at call time.
+# exceeds the canary's 210s probe; each step is therefore clipped to the remaining deadline at call time.
+# The load cap covers a cold BGE-M3 load on a contended host (65s on MPS at load average ~35, 12/09).
 VECTOR_DB_STEP_DEFAULTS_S: dict[str, float] = {
     "VECTOR_DB_ENCODE_QUEUE_WAIT_TIMEOUT": 90.0,
-    "VECTOR_DB_MODEL_LOAD_TIMEOUT": 75.0,
+    "VECTOR_DB_MODEL_LOAD_TIMEOUT": 150.0,
     "VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT": 15.0,
 }
 
@@ -325,7 +326,12 @@ def _encode_query_1024d(query_text: str, model_name: str) -> list[float]:
                 lambda: get_bge_runtime(model_path=model_path, device=req_device, warmup=prewarm),
                 timeout_s=_step_budget("VECTOR_DB_MODEL_LOAD_TIMEOUT"),
             )
-        except (RuntimeError, BgeEmbeddingContractError, TimeoutError, OSError):
+        except TimeoutError:
+            # A timed-out load means a contended host, not a broken device. The abandoned load keeps running and
+            # registers its runtime for the next call, so a CPU reload would only compete with it for the same
+            # cores and starve the encode and search steps of the remaining deadline. Only device errors fall back.
+            raise
+        except (RuntimeError, BgeEmbeddingContractError, OSError):
             if req_device and req_device != "cpu":
                 runtime = _run_bounded(
                     lambda: get_bge_runtime(model_path=model_path, device="cpu", warmup=prewarm),

@@ -37,6 +37,7 @@ from tools.pr_governance_core.common import (  # noqa: E402
     slugify_branch,
 )
 from tools.bounded_execution import failure_tail, run_bounded  # noqa: E402
+from tools.live_canary_release_auditor import VECTOR_DB_PROBE_TIMEOUT_S  # noqa: E402
 from tools.run_drift_gate import DRIFT_CHECK_BUDGETS_S  # noqa: E402
 from tools.verify_main_readiness import READINESS_STAGE_BUDGETS_S  # noqa: E402
 
@@ -435,7 +436,8 @@ AGENT_SPECS: dict[str, AgentSpec] = {
                     "no:cacheprovider",
                     "--timeout=60",
                 ),
-                timeout_s=240,
+                # The live stdio test carries its own marker (probe budget + 30s); the rest finish well inside 120s.
+                timeout_s=VECTOR_DB_PROBE_TIMEOUT_S + 30 + 120,
             ),
         ),
     ),
