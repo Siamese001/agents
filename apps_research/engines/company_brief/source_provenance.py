@@ -25,6 +25,8 @@ from typing import Iterable, Mapping
 MIN_GROUNDING_OVERLAP = 2
 MIN_GROUNDING_RATIO = 0.4
 STRONG_GROUNDING_OVERLAP = 6
+# Consecutive content words a record must share with the brief (outside the JD) to count as grounding.
+SHARED_PHRASE_WORDS = 3
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+(?:['’][a-z]+)?")
 _RECORD_LINE_RE = re.compile(r"^-\s+(?P<body>.*?)(?:\s+\((?P<url>https?://[^\s()]+)\))?\s*$")
@@ -104,14 +106,24 @@ def _stem(token: str) -> str:
     return token
 
 
-def _content_terms(text: str) -> set[str]:
-    terms: set[str] = set()
+def _content_sequence(text: str) -> list[str]:
+    out: list[str] = []
     for raw in _TOKEN_RE.findall(str(text or "").casefold()):
         token = _stem(raw)
         if len(token) < 3 or token in _STOPWORDS or token.isdigit():
             continue
-        terms.add(token)
-    return terms
+        out.append(token)
+    return out
+
+
+def _content_terms(text: str) -> set[str]:
+    return set(_content_sequence(text))
+
+
+def content_phrases(text: str, *, size: int = SHARED_PHRASE_WORDS) -> set[tuple[str, ...]]:
+    """Runs of ``size`` consecutive content words (stopwords and numbers skipped)."""
+    seq = _content_sequence(text)
+    return {tuple(seq[i : i + size]) for i in range(len(seq) - size + 1)}
 
 
 def parse_evidence_records(findings: Mapping[str, str]) -> list[EvidenceRecord]:
@@ -157,14 +169,18 @@ def _record_distinctive_terms(record: EvidenceRecord, *, excluded_terms: set[str
     return _content_terms(text) - excluded_terms - publisher_terms
 
 
-def brief_grounding_terms(brief_text: str) -> set[str]:
-    """Content terms of the brief, excluding sentences that describe excluded homonyms."""
-    kept = [
+def _brief_claim_text(brief_text: str) -> str:
+    """Brief sentences that make claims, dropping sentences that describe excluded homonyms."""
+    return "\n".join(
         sentence
         for sentence in _SENTENCE_SPLIT_RE.split(str(brief_text or ""))
         if sentence.strip() and not _EXCLUSION_SENTENCE_RE.search(sentence)
-    ]
-    return _content_terms(" ".join(kept))
+    )
+
+
+def brief_grounding_terms(brief_text: str) -> set[str]:
+    """Content terms of the brief, excluding sentences that describe excluded homonyms."""
+    return _content_terms(_brief_claim_text(brief_text))
 
 
 def record_is_grounded(distinctive: set[str], brief_terms: set[str]) -> bool:
@@ -200,13 +216,20 @@ def scope_sources_to_brief(
 
     brief_terms = brief_grounding_terms(brief_text)
     excluded_terms = _content_terms(company_name) | _content_terms(jd_text)
+    # JD vocabulary cannot tell entities apart, so it is removed from term overlap; but a phrase
+    # the brief shares with a record and the JD does not contain is the brief quoting that record.
+    brief_phrases = content_phrases(_brief_claim_text(brief_text)) - content_phrases(jd_text)
+
+    def _grounded(record: EvidenceRecord) -> bool:
+        return bool(content_phrases(record.text) & brief_phrases) or record_is_grounded(
+            _record_distinctive_terms(record, excluded_terms=excluded_terms),
+            brief_terms,
+        )
+
     grounded_by_url: dict[str, bool] = {}
     for record in records:
         if record.text and record.url:
-            grounded = record_is_grounded(
-                _record_distinctive_terms(record, excluded_terms=excluded_terms),
-                brief_terms,
-            )
+            grounded = _grounded(record)
             grounded_by_url[record.url] = grounded_by_url.get(record.url, False) or grounded
 
     kept: list[EvidenceRecord] = []
@@ -215,10 +238,7 @@ def scope_sources_to_brief(
         if record.url and record.url in grounded_by_url:
             grounded = grounded_by_url[record.url]
         elif record.text:
-            grounded = record_is_grounded(
-                _record_distinctive_terms(record, excluded_terms=excluded_terms),
-                brief_terms,
-            )
+            grounded = _grounded(record)
         else:
             grounded = True
         (kept if grounded else excluded).append(record)
@@ -252,6 +272,7 @@ __all__ = [
     "EvidenceRecord",
     "SourceScope",
     "brief_grounding_terms",
+    "content_phrases",
     "parse_evidence_records",
     "record_is_grounded",
     "scope_sources_to_brief",
