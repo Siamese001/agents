@@ -10,6 +10,7 @@ that downstream X2 validators reject.
 from __future__ import annotations
 
 import re
+from typing import Any, Sequence
 
 # ---------------------------------------------------------------------------
 # Headline shared vocabulary (headline_pa, ExecutiveVoiceRepairAgent, headline_x2)
@@ -1014,3 +1015,40 @@ COMPETENCY_GROUNDING_FRAME_WORDS: frozenset[str] = frozenset({
     "approach", "approaches", "capability", "capabilities", "program", "programs",
     "based", "driven", "led", "across", "using", "via", "within", "end",
 })
+
+
+# Signature terms other resume sections own (C0 slice key ``reserved_signature_terms``). The
+# summary prompt and its X2 share this one definition (INV-PROMPT-VALIDATOR-VOCAB-SYMMETRY).
+EXEC_SUMMARY_RESERVED_SIGNATURE_GATE_ID = "x2_exec_summary_no_other_section_signature_term"
+
+
+def reserved_signature_term_hits(text: str, reserved_terms: Sequence[str] | None) -> list[str]:
+    reserved = {str(t).strip().lower() for t in reserved_terms or () if str(t).strip()}
+    return sorted(t for t in reserved if re.search(rf"\b{re.escape(t)}\b", str(text or ""), re.IGNORECASE))
+
+
+def reserved_terms_prompt_block(reserved_terms: Sequence[str] | None) -> str:
+    """Prompt clause naming terms the writer must leave to other sections ("" when none)."""
+    reserved = [str(t) for t in reserved_terms or () if str(t).strip()]
+    if not reserved:
+        return ""
+    return (
+        "\n\n<TERMS_OWNED_BY_OTHER_SECTIONS>\nOther resume sections already state these terms. Do not use them, "
+        "even where a verified fact names them; describe that work generically instead: "
+        + ", ".join(f'"{t}"' for t in reserved) + "\n</TERMS_OWNED_BY_OTHER_SECTIONS>"
+    )
+
+
+def reserved_signature_term_gates(text: str, reserved_terms: Sequence[str] | None) -> list[dict[str, Any]]:
+    """Executive-summary X2 gate rows (empty when no section owns a signature term)."""
+    reserved = sorted({str(t).strip().lower() for t in reserved_terms or () if str(t).strip()})
+    if not reserved:
+        return []
+    hits = reserved_signature_term_hits(text, reserved)
+    return [{
+        "gate_id": EXEC_SUMMARY_RESERVED_SIGNATURE_GATE_ID, "gate_type": "DETERMINISTIC_V2", "pass": not hits,
+        "observed_value": hits or "none", "threshold": f"0 of the signature terms other sections state: {reserved}",
+        "failure_reason": (f"repeats signature term(s) another resume section already states: {hits}; "
+                           "drop them or describe the work generically") if hits else None,
+        "evidence_ref": "l2_output.json",
+    }]

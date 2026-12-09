@@ -172,3 +172,26 @@ def test_leak_block_is_not_retried_through_brief_repair(monkeypatch: pytest.Monk
     assert brief["targeting_brief_disposition"] == "BLOCKED"
     assert JUDGE_VISIBLE_LEAK_STATUS in brief["targeting_brief_block_reason"]
     assert v3_brief_judge.JUDGE_VISIBLE_LEAK_STATUS == JUDGE_VISIBLE_LEAK_STATUS
+
+
+def test_authored_prose_and_quoted_sources_are_not_wrapper_metadata() -> None:
+    """Words such as "Company profile:" are brief prose, not a leaked profile header; a
+    permanent leak block on them stopped the whole run before any resume section."""
+    payload = {
+        "company_name": "Northwind",
+        "targeting_brief_text": "# Northwind briefing\nCompany profile: Northwind lends to small businesses.\n",
+        "sidecar": judge_safe_sidecar(PRIMING_SIDECAR),
+        "verified_external_sources": [{"family": "company_basics", "evidence": "Risk profile: low"}],
+    }
+
+    assert judge_visible_payload_leaks(payload) == []
+
+
+def test_model_identity_in_prose_or_metadata_still_leaks() -> None:
+    prose = {"targeting_brief_text": "Drafted by gemini-4-neon-high for Northwind.\n"}
+    metadata = {"targeting_brief_text": BRIEF_TEXT, "notes": "PROFILE: targeting_brief_handoff"}
+    company_view = {"company_brief_text": "Author family: neon; author_model_family=neon"}
+
+    assert judge_visible_payload_leaks(prose)
+    assert judge_visible_payload_leaks(metadata)
+    assert judge_visible_payload_leaks(company_view, draft_keys=("candidate_draft",))

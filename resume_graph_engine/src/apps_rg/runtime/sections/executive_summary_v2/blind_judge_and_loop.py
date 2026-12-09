@@ -67,9 +67,6 @@ def judge_row_passes_4_7_human_bar(row: Mapping[str, Any]) -> bool:
     return True
 
 
-judge_row_passes_v3_bar = judge_row_passes_4_7_human_bar
-
-
 def format_x2_failure_feedback(failed_gates: Sequence[Mapping[str, Any]], *, selected_fact_plan: Mapping[str, Any] | None = None) -> str:
     obs = [", ".join(map(str, o.get("failure_reasons") or [])) if isinstance(o := g.get("observed_value"), Mapping) else o for g in failed_gates]
     lines = ["Deterministic X2 invariants failed. Revise the prior draft minimally: fix ONLY these checks and keep every other sentence, figure, and fact unchanged (a full rewrite re-breaks checks that already pass):"] + [f"- {g.get('gate_id')}: {g.get('failure_reason')}" + (f"; observed: {str(o)[:240]}" if o not in (None, "", [], {}, False, 0) else "") + f" (required: {g.get('threshold')})" for g, o in zip(failed_gates, obs)]

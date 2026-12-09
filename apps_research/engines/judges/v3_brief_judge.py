@@ -50,10 +50,38 @@ def judge_safe_sidecar(sidecar: Mapping[str, Any] | None) -> dict[str, Any]:
     return {k: v for k, v in dict(sidecar or {}).items() if k in _JUDGE_SAFE_SIDECAR_KEYS}
 
 
-def judge_visible_payload_leaks(payload: Mapping[str, Any]) -> list[str]:
-    """Return blind-protocol leaks (model identities, scoring hints) in a judge payload."""
-    text = json.dumps(payload, ensure_ascii=False, sort_keys=True)
-    return list(get_judge_blind_protocol_v3().scan_judge_visible_leaks(text))
+# Quoted source evidence the judge must read verbatim.
+_JUDGE_EVIDENCE_KEYS: frozenset[str] = frozenset(
+    {"verified_external_sources", "verified_direct_sources", "verified_source_urls"}
+)
+# Leak tokens that never belong in authored prose or quoted sources (author/judge identities).
+_IDENTITY_LEAK_MARKERS: tuple[str, ...] = ("model_family", "model_label", "gemini-", "antigravity-")
+
+
+def judge_visible_payload_leaks(
+    payload: Mapping[str, Any],
+    *,
+    draft_keys: Sequence[str] = TARGETING_BRIEF_DRAFT_KEYS,
+) -> list[str]:
+    """Return blind-protocol leaks (model identities, scoring hints) in a judge payload.
+
+    The protocol scans wrapper metadata; like its own [CANDIDATE DRAFT]/[SOURCE RECORDS]
+    stripping, the authored draft and quoted evidence are content, where words such as
+    "Company profile:" are prose. Content is still checked for author/judge identities.
+    A payload without any draft key is wholly the draft (as the v3 evaluation bundle treats it).
+    """
+    scan = get_judge_blind_protocol_v3().scan_judge_visible_leaks
+    present_drafts = [k for k in draft_keys if k in payload]
+    content_keys = set(present_drafts or payload) | (_JUDGE_EVIDENCE_KEYS & set(payload))
+    metadata = {k: v for k, v in payload.items() if k not in content_keys}
+    content = {k: v for k, v in payload.items() if k in content_keys}
+    leaks = list(scan(json.dumps(metadata, ensure_ascii=False, sort_keys=True))) if metadata else []
+    leaks += [
+        hit
+        for hit in scan(json.dumps(content, ensure_ascii=False, sort_keys=True))
+        if any(marker in hit.lower() for marker in _IDENTITY_LEAK_MARKERS)
+    ]
+    return list(dict.fromkeys(leaks))
 HIGH_EFFORT_RESEARCH_JUDGE_TIMEOUT_S = 480
 
 
@@ -120,7 +148,7 @@ def evaluate_research_brief_v3(
             rubric_sha256=reg.rubric_sha256,
             preflight_receipt=preflight,
         )
-    if judge_visible_payload_leaks(bundle.payload):
+    if judge_visible_payload_leaks(bundle.payload, draft_keys=draft_keys):
         return preflight, build_skipped_v3_scorecard(
             bundle=bundle,
             profile=profile,
@@ -221,7 +249,7 @@ def run_research_brief_ide_cli_judge(
             rubric_sha256=reg.rubric_sha256,
             preflight_receipt=preflight,
         )
-    if judge_visible_payload_leaks(bundle.payload):
+    if judge_visible_payload_leaks(bundle.payload, draft_keys=draft_keys):
         return preflight, build_skipped_v3_scorecard(
             bundle=bundle,
             profile=profile,

@@ -318,3 +318,75 @@ def test_jd_source_does_not_trip_stage_a_preflight_on_authored_text() -> None:
     assert receipt.passed, receipt.failed_gates
     leaked = dict(payload, verified_job_description_source=long_jd)
     assert not run_research_brief_preflight(leaked).passed
+
+
+FINTECH_JD = (
+    "Northwind, a fintech company named a top employer, seeks a Chief Information Officer to lead "
+    "data, security, and engineering for its lending platform."
+)
+FINTECH_BRIEF = (
+    "# Northwind briefing\n"
+    "- Industry recognition: Northwind was named to the 2026 World's Top Fintech Companies list.\n"
+    "- Not to be confused with the Northwind human-rights advocacy group sharing the same name.\n"
+)
+RANKING_URL = "https://wire.example/northwind-world-top-fintech"
+
+
+def test_shared_phrase_outside_jd_grounds_a_record_of_jd_vocabulary() -> None:
+    """A ranking headline whose words are mostly JD vocabulary still supports the brief that
+    quotes it; dropping it left the judge to veto a sourced claim as fabricated."""
+    findings = {
+        "company_basics": "\n\n".join(
+            [
+                _v2_chunk(
+                    "Northwind Named One of Statista's World's Top Fintech Companies 2026",
+                    "Source: Wire Example. (Article published Wed, 22 Jul 2026 07:00:00 GMT.) "
+                    "Northwind Named One of Statista's World's Top Fintech Companies 2026 Wire Example",
+                    RANKING_URL,
+                ),
+                _v2_chunk(
+                    "Home - Northwind, changing the conversation on rights",
+                    "Northwind (non-profit organization). Hard-hitting advocacy to stop human "
+                    "rights abuses, migrant labour exploitation, and federation corruption.",
+                    HOMONYM_URL,
+                ),
+            ]
+        )
+    }
+
+    scope = scope_sources_to_brief(
+        findings, brief_text=FINTECH_BRIEF, company_name="Northwind", jd_text=FINTECH_JD
+    )
+
+    assert RANKING_URL in scope.kept_urls
+    assert HOMONYM_URL in scope.excluded_urls
+    assert any(e.get("url") == RANKING_URL for e in verified_external_sources(scope))
+
+
+def test_phrase_shared_only_through_the_jd_does_not_ground() -> None:
+    echo = _v2_chunk(
+        "Northwind lending platform festival",
+        "Northwind lending platform festival celebrates folk music, pottery, and lanterns.",
+        "https://festival.example/",
+    )
+    appointment = _v2_chunk(
+        "Northwind Appoints Imogen Castellane Chief Revenue Officer",
+        "Northwind Appoints Imogen Castellane Chief Revenue Officer",
+        TARGET_URL,
+    )
+    brief = (
+        "# Northwind briefing\n- Northwind runs a lending platform for small business.\n"
+        "- Imogen Castellane was appointed chief revenue officer.\n"
+    )
+    jd = "Northwind is hiring to scale its lending platform."
+
+    scope = scope_sources_to_brief(
+        {"company_basics": echo, "leadership_and_org": appointment},
+        brief_text=brief,
+        company_name="Northwind",
+        jd_text=jd,
+    )
+
+    assert scope.mode == "brief_grounded"
+    assert "https://festival.example/" in scope.excluded_urls
+    assert TARGET_URL in scope.kept_urls
