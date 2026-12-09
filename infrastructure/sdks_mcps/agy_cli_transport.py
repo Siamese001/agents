@@ -19,6 +19,7 @@ taken from the AGY_CLI_BIN environment variable (or an explicit argument) and ve
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import signal
@@ -31,6 +32,8 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Iterator
+
+from infrastructure.runtime.call_deadline import remaining_call_budget
 
 AGY_CLI_ENV_VAR = "AGY_CLI_BIN"
 DEFAULT_MACOS_AGY_HELPER_PATHS: tuple[str, ...] = (
@@ -67,8 +70,12 @@ def resolve_agy_max_concurrency(explicit: int | None = None) -> int:
 
 
 @contextmanager
-def _acquire_cli_slot(max_concurrency: int | None = None) -> Iterator[float]:
-    """Acquire a concurrency slot dynamically honoring AGY_CLI_MAX_CONCURRENCY; yields queue_wait_seconds."""
+def _acquire_cli_slot(max_concurrency: int | None = None, *, timeout_s: float | None = None) -> Iterator[float]:
+    """Acquire a concurrency slot dynamically honoring AGY_CLI_MAX_CONCURRENCY; yields queue_wait_seconds.
+
+    With `timeout_s`, waiting longer raises `subprocess.TimeoutExpired`, so queue time counts against the
+    caller's budget instead of blocking without limit behind other calls.
+    """
     global _CONCURRENCY_LIMIT, _CLI_CONCURRENCY_SEMAPHORE
     target = resolve_agy_max_concurrency(max_concurrency)
     with _CONCURRENCY_LOCK:
@@ -77,8 +84,10 @@ def _acquire_cli_slot(max_concurrency: int | None = None) -> Iterator[float]:
             _CLI_CONCURRENCY_SEMAPHORE = threading.BoundedSemaphore(target)
         sem = _CLI_CONCURRENCY_SEMAPHORE
     t0 = time.monotonic()
-    sem.acquire()
+    acquired = sem.acquire() if timeout_s is None else sem.acquire(timeout=max(0.0, float(timeout_s)))
     wait_s = round(time.monotonic() - t0, 4)
+    if not acquired:
+        raise subprocess.TimeoutExpired(cmd="agy concurrency slot", timeout=float(timeout_s or 0.0))
     try:
         yield wait_s
     finally:
@@ -413,6 +422,10 @@ def run_agy(
     proc: subprocess.CompletedProcess[str] | None = None
     stray: list[str] = []
     queue_wait_s = 0.0
+    # R-NEST: one deadline covers slot wait, every transient-race retry and each CLI run, and it never outlives
+    # an enclosing call deadline (research boundary, bounded parent process).
+    total_budget_s = remaining_call_budget(float(timeout_s))
+    deadline = time.monotonic() + total_budget_s
     for attempt in range(1, max_attempts + 1):
         with tempfile.TemporaryDirectory(prefix="agy_transport_") as tmp:
             settings = Path(tmp) / "no_tools_settings.json"
@@ -426,9 +439,13 @@ def run_agy(
             if json_schema is not None:
                 argv += ["--json-schema", json.dumps(json_schema)]
             try:
-                with _acquire_cli_slot() as queue_wait_s:
+                slot_wait_budget = deadline - time.monotonic()
+                if slot_wait_budget <= 0:
+                    raise subprocess.TimeoutExpired(argv, timeout_s)
+                with _acquire_cli_slot(timeout_s=slot_wait_budget) as queue_wait_s:
                     if should_cancel is not None and should_cancel():
                         raise AgyCancelledError("agy cancelled by caller before dispatch")
+                    run_timeout = min(timeout_s, max(1, math.ceil(deadline - time.monotonic())))
                     if should_cancel is None:
                         proc = subprocess.run(
                             argv,
@@ -437,16 +454,18 @@ def run_agy(
                             capture_output=True,
                             text=True,
                             encoding="utf-8",
-                            timeout=timeout_s,
+                            timeout=run_timeout,
                             check=False,
                             shell=False,
                         )
                     else:
                         proc = _run_cancellable(
-                            argv, cwd=tmp, env=env, timeout_s=timeout_s, should_cancel=should_cancel
+                            argv, cwd=tmp, env=env, timeout_s=run_timeout, should_cancel=should_cancel
                         )
             except subprocess.TimeoutExpired as exc:
-                raise AgyTransportError(f"agy timed out after {timeout_s}s") from exc
+                raise AgyTransportError(
+                    f"agy timed out after {timeout_s}s (budget {total_budget_s:.0f}s incl. slot wait)"
+                ) from exc
             except OSError as exc:
                 raise AgyTransportError(f"agy failed to start: {exc}") from exc
             stray = [p.name for p in Path(tmp).iterdir() if p.name != settings.name]

@@ -14,6 +14,14 @@ from typing import Sequence
 
 _STOP_TOKENS = frozenset({"of", "the", "and", "for", "in", "at", "to"})
 
+# Research timeout nesting SSOT (R-NEST). The apps_research IDE gateway bounds one keyless CLI call; the
+# outreach research boundary bounds the whole delegated research call, so it must exceed the gateway call
+# plus a margin. It was 30s against a 180s gateway: the outer timeout fired first, abandoned the running
+# CLI call and retried it, stacking parallel 180s calls.
+RESEARCH_GATEWAY_TIMEOUT_S: float = 180.0
+RESEARCH_BOUNDARY_MARGIN_S: float = 20.0
+RESEARCH_BOUNDARY_TIMEOUT_S: float = RESEARCH_GATEWAY_TIMEOUT_S + RESEARCH_BOUNDARY_MARGIN_S
+
 
 @dataclass(frozen=True)
 class EvidenceItem:

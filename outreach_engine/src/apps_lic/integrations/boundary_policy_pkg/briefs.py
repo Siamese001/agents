@@ -14,7 +14,10 @@ from apps_lic.domain.validators import (
     OUTREACH_BRIEF_MIN_SENTENCE_CHARS,
     OUTREACH_BRIEF_SNIPPET_MAX_CHARS,
 )
-from infrastructure.types.research_handoff_contracts import normalize_company_role_tokens
+from infrastructure.types.research_handoff_contracts import (
+    RESEARCH_BOUNDARY_TIMEOUT_S,
+    normalize_company_role_tokens,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -25,7 +28,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent.parent.parent
 class ResearchBoundaryPolicy:
     """Configurable cost, timeout, and retry policy at the research boundary."""
 
-    timeout_seconds: float = 30.0
+    timeout_seconds: float = RESEARCH_BOUNDARY_TIMEOUT_S
     max_retries: int = 2
     cost_limit_usd: float = 1.0  # Max allowable cumulative spend in USD
     cost_per_call_usd: float = 0.05  # Estimated/metered cost per live provider invocation
