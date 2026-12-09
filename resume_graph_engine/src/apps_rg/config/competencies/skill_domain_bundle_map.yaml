@@ -10,6 +10,12 @@
 schema_version: competencies_skill_domain_bundle_map_v1
 catch_all_domains:
   - domain_senior_role_w8_w11
+# Domains whose skills fit only when the JD itself carries one of these mandate domain signals
+# (resolve_mandate_route detected_domain_signals families). Actuarial and insurance-liability
+# skills are off-mandate for, e.g., a lending or agentic-platform role.
+domain_required_signals:
+  domain_actuarial_foundation: [insurance, healthcare_payer, quant_hpc]
+  domain_legacy_matrix: [insurance, healthcare_payer, quant_hpc]
 domain_bundles:
   # Governed agentic platform architecture
   domain_agentic_systems_architecture: [ccb_agentic_platforms]

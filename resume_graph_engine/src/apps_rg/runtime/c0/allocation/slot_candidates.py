@@ -377,7 +377,7 @@ def _candidate_sets_from_section_plans(
         competencies_skill_text,
         diversify_slot_candidates,
     )
-    from apps_rg.runtime.sections.competency_term_slots import competency_bundle_eligible
+    from apps_rg.runtime.sections.competency_term_slots import competency_bundle_eligible, mandate_signal_families
 
     out: dict[str, list[dict[str, Any]]] = {}
     grouped_by_section = {
@@ -540,6 +540,7 @@ def _candidate_sets_from_section_plans(
                         root_id=root_id,
                         skill_id=str(s.get("candidate_id") or ""),
                         skill_text=competencies_skill_text(s),
+                        mandate_signals=mandate_signal_families(route),
                     )
                 ]
                 if not skills:

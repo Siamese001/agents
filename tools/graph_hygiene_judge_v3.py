@@ -94,6 +94,22 @@ _TEMPLATE_BOILERPLATE_PREFIXES = (
 JudgeCallFn = Callable[[str, str, dict[str, Any], str], AgyResult]
 
 
+_SEALED_ENVELOPE_OPEN = '<sealed_blind_evaluation_envelope order="draft_before_source">\n'
+_SEALED_ENVELOPE_CLOSE = "\n</sealed_blind_evaluation_envelope>"
+
+
+def _verbatim_corpus(base_prompt: str, payload: Mapping[str, Any]) -> str:
+    """Text a judge's ``evidence_span`` must be a substring of: the sealed envelope exactly as
+    ``build_v3_evaluation_bundle`` rendered it into the prompt (insertion-ordered, wrapper keys
+    included), plus the sorted payload so spans quoted from sorted renderings still verify.
+    Rubric and task instructions stay outside the corpus, so they can never serve as evidence.
+    """
+    envelope = ""
+    if _SEALED_ENVELOPE_OPEN in base_prompt:
+        envelope = base_prompt.split(_SEALED_ENVELOPE_OPEN, 1)[1].split(_SEALED_ENVELOPE_CLOSE, 1)[0]
+    return "\n".join((envelope, json.dumps(payload, ensure_ascii=False, sort_keys=True)))
+
+
 def _utc_now_iso() -> str:
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -503,7 +519,7 @@ def evaluate_hygiene_item_v3(
     )
     prompt = base_prompt + triage_instruction
     schema = _triage_response_schema(profile)
-    corpus = json.dumps(bundle.payload, ensure_ascii=False, sort_keys=True)
+    corpus = _verbatim_corpus(base_prompt, bundle.payload)
 
     if call_fn is None:
         ok, reason = ide_cli_ready(allow_default_app_bundle=True)
@@ -687,7 +703,7 @@ def evaluate_hygiene_promotion_jury_v3(
     )
     prompt = base_prompt + promo_instruction
     schema = build_v3_response_schema(profile)
-    corpus = json.dumps(bundle.payload, ensure_ascii=False, sort_keys=True)
+    corpus = _verbatim_corpus(base_prompt, bundle.payload)
 
     if call_fn is None:
         ok, reason = ide_cli_ready(allow_default_app_bundle=True)
@@ -700,6 +716,7 @@ def evaluate_hygiene_promotion_jury_v3(
             )
             fail_receipt = {
                 **failed.to_dict(),
+                "blocked_reason": failed.status,
                 "status": "FAIL",
                 "verdict": "FAIL",
                 "passed": False,
@@ -802,14 +819,37 @@ def evaluate_hygiene_promotion_jury_v3(
             [pins["second_primary"], *pins["second_backups"]],
             exclude_fams=[DEFAULT_AUTHOR_FAMILY, primary_fam_expected],
         )
-        card_1, dict_1 = f1.result()
-        card_2, dict_2 = f2.result()
-
-    if card_2.judge_model_family == card_1.judge_model_family:
-        card_2, dict_2 = _run_jury_member(
-            [pins["second_primary"], *pins["second_backups"]],
-            exclude_fams=[DEFAULT_AUTHOR_FAMILY, card_1.judge_model_family],
-        )
+        try:
+            card_1, dict_1 = f1.result()
+            card_2, dict_2 = f2.result()
+            if card_2.judge_model_family == card_1.judge_model_family:
+                card_2, dict_2 = _run_jury_member(
+                    [pins["second_primary"], *pins["second_backups"]],
+                    exclude_fams=[DEFAULT_AUTHOR_FAMILY, card_1.judge_model_family],
+                )
+        except (AgyTransportError, JudgeV3SchemaError, JudgeV3ProvenanceError, ValueError) as exc:
+            # The ledger is already mutated when this gate runs; an unusable jury verdict must
+            # still seal a FAIL receipt rather than abort the apply without one.
+            failed = build_skipped_v3_scorecard(
+                bundle=bundle,
+                profile=profile,
+                rubric_sha256=reg.rubric_sha256,
+                reason=f"BLOCKED_JURY_VERDICT_UNUSABLE:{type(exc).__name__}:{exc}",
+            )
+            fail_receipt = {
+                **failed.to_dict(),
+                "blocked_reason": failed.status,
+                "status": "FAIL",
+                "verdict": "FAIL",
+                "passed": False,
+                "judge_model_families": [],
+                "distinct_families": 0,
+                "artifact_path": str(target_artifact),
+                "receipt_path": str(target_receipt),
+                "evaluated_at_utc": _utc_now_iso(),
+            }
+            _atomic_write_json(target_receipt, fail_receipt)
+            return fail_receipt
 
     cards = [card_1, card_2]
     card_dicts = [dict_1, dict_2]
