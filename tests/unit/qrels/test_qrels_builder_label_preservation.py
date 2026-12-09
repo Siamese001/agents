@@ -20,9 +20,10 @@ from tools.audit_qrels_coverage import audit_qrels_coverage
 REPO_ROOT = Path(__file__).resolve().parents[3]
 QRELS_DIR = REPO_ROOT / "data" / "qrels"
 WAVE0_SNAPSHOT_SHA256 = "6a950c2a8496fc8bcd01580a74c0dbec9d91ab415311d4cb95662f23e201c0b0"
-WAVE0_SNAPSHOT_PATH = Path(
-    "/Users/amitayer/.gemini/antigravity/brain/798d7670-5f98-4fb4-8a94-0b056a3ba3f7"
-    "/scratch/ledger_snapshot/resume_qrels_human_label_ledger.v1.json"
+WAVE0_SNAPSHOT_PATH = (
+    Path.home()
+    / ".gemini/antigravity/brain/798d7670-5f98-4fb4-8a94-0b056a3ba3f7"
+    / "scratch/ledger_snapshot/resume_qrels_human_label_ledger.v1.json"
 )
 
 # Byte-exact manifest of all 38 (query_id, record_id, grade, passage_sha256, failure_tags, canonical_failure_tags)
