@@ -1,0 +1,83 @@
+{
+  "wave": "Wave 1B",
+  "title": "agents timeout nesting: readiness, drift gate, canary, release gate and research call chains",
+  "status": "COMPLETE",
+  "executed_at": "2026-12-09T04:35:00-05:00",
+  "workspace": "<REPO_ROOT>/.worktrees/fix_timeout_nesting",
+  "branch": "fix/timeout-nesting",
+  "base_commit": "c64f45fda5",
+  "inputs": {
+    "code_under_test_head_sha": "fb0994f6e2afff196293b8a5b599139023f5d310",
+    "core_governance_commit": "73b4da1fbf3ea374ac2b7b37459fdeb7e416fbd1",
+    "tools/_standalone_bounded_execution.py_sha256": "e8d4c9663204f79faaaf778b71964acb76694260913b26270595db2ce60c0586",
+    "tools/_standalone_atomic_concurrency.py_sha256": "77a33516c80064364beff2ea8d4951c62362f1f2bebcb62e7b86d4fb9dc1ba38",
+    "injected_vector_db_delay": "sitecustomize.py sleep(600) prepended to the vector_db_server child PYTHONPATH (scratchpad shim, sha256 43f51f973db7b627d99f55ec1c91ea2f76ffa81c6a2105ad4c7794d344b6f278); probe cap 90s",
+    "lease_holder_label": "wave1B-holder (45s hold, core-governance HostGateLease)"
+  },
+  "verification_commands": [
+    "<REPO_ROOT>/.venv/bin/python -m pytest tests/governance/test_timeout_nesting_invariants.py -q --timeout=180 -p no:cacheprovider",
+    "<REPO_ROOT>/.venv/bin/python tools/run_drift_gate.py --repo-root <WORKTREE> --json",
+    "<scratchpad>/lease_holder.py 45 & then <REPO_ROOT>/.venv/bin/python tools/run_drift_gate.py --repo-root <WORKTREE> --json",
+    "<scratchpad>/canary_slow_vdb_driver.py <WORKTREE> (run_live_canary_release_audit offline, run_release_gate=True, under HostGateLease 'wave1B-verify-canary')",
+    "pgrep -fl 'vector_db_server|run_drift_gate|ssot_boundary_auditor|validate_eval_rubrics|storage_worktree_hygiene|render_automation_catalog|lease_holder|verify_graph_explorer_gate|verify_release_gate|live_canary_release_auditor'"
+  ],
+  "results": {
+    "invariant_tests": "12 passed in 19.14s",
+    "drift_gate_alone": {
+      "rc": 0,
+      "status": "PASS",
+      "wall_seconds": 24,
+      "host_gate": {"inherited": false, "wait_seconds": 0.006},
+      "check_seconds": {
+        "automation catalog single-source parity": 0.118,
+        "SSOT boundaries, hardcoding & config sprawl": 23.506,
+        "eval rubrics & holdout data counts": 6.556,
+        "storage, bytecode & ephemeral sprawl hygiene": 2.439,
+        "planted-defect proof (scanners must catch seeded bugs)": 1.369
+      }
+    },
+    "drift_gate_under_held_lease": {
+      "rc": 0,
+      "status": "PASS",
+      "wall_seconds": 66,
+      "queue_message": "[host-gate] 'agents-drift-gate' queued at position 1 behind PID 77308 ('wave1B-holder' ...)",
+      "host_gate": {"inherited": false, "wait_seconds": 44.403},
+      "check_budgets_seconds_after_wait": [60.0, 240.0, 180.0, 180.0, 240.0],
+      "check_seconds": {
+        "automation catalog single-source parity": 0.094,
+        "SSOT boundaries, hardcoding & config sprawl": 21.292,
+        "eval rubrics & holdout data counts": 5.593,
+        "storage, bytecode & ephemeral sprawl hygiene": 1.956,
+        "planted-defect proof (scanners must catch seeded bugs)": 1.364
+      },
+      "lease_meta_after_run": {"name": "agents-drift-gate", "state": "released", "acquired_at": "2026-12-09T09:27:35Z", "released_at": "2026-12-09T09:27:57Z"}
+    },
+    "canary_with_slow_vector_db": {
+      "status": "FAIL (expected: injected fault)",
+      "total_pillars": 4,
+      "passing_pillars": 3,
+      "pillar_1_vector_db_mcp_stdio": {
+        "passed": false,
+        "timed_out": true,
+        "returncode": 124,
+        "duration_seconds": 91.505,
+        "gaps": [
+          "vector_db_server.py timed out after 92s (rc 124); process group killed, stack tail recorded",
+          "vector_db_server.py returned 0 JSON-RPC responses (expected 6)"
+        ],
+        "failure_tail_head": "Current thread 0x... (most recent call first): File \".../slow_vdb_shim/sitecustomize.py\", line 5 in <module>"
+      },
+      "pillar_2_graph_explorer_and_portal": {"passed": true},
+      "pillar_3_keyless_agy_transport_and_canary": {"passed": true, "mode": "OFFLINE_EXPLICIT"},
+      "pillar_4_sequential_release_gate": {"passed": true, "executed": true, "returncode": 0, "duration_seconds": 76.022},
+      "driver_wall_seconds": 191.5
+    },
+    "orphan_check": "pgrep found only PID 58152 (tools/mcp/vector_db_server.py, cwd = primary checkout, running 11h before this wave: the IDE MCP server), no process started by this wave survived"
+  },
+  "artifacts": {
+    "<scratchpad>/drift_alone.json": "e45dfa008bf84339f38e6ab9eadc85c7a1b81c25fd6954d1626438f4974f3dcb",
+    "<scratchpad>/drift_leased.json": "7794009234d2a7b68a568db2dfa5665b4a5d5e24dc0ddbb36ad6062a433f55b1",
+    "<scratchpad>/canary_slow_vdb.json": "5adc6aab6f206d7431f168c05d438c291e7a6d9d1dc228a8656a96b4a529af12"
+  },
+  "terminal_outcome": "PASS"
+}
