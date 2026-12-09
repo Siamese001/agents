@@ -2,6 +2,15 @@
 set -eu
 STATE="${1:-}"
 [ "$STATE" = "prepared" ] || exit 0
+UPDATES="$(cat)"
+# Fast path (no Python): only main/master and tags are protected, mirroring is_protected_ref()
+# in tools/_standalone_dsse_merge_authority.py. Feature-branch, HEAD and rebase updates exit here.
+printf '%s\n' "$UPDATES" | grep -Eq ' refs/heads/(main|master)$| refs/tags/' || exit 0
+COMMON_DIR="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+# Enforcement is opt-in per clone via the sentinel; without it the gate would return dsse_not_enforced.
+if [ -n "$COMMON_DIR" ] && [ ! -f "$COMMON_DIR/governed_dsse_enforced" ]; then
+    exit 0
+fi
 ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 PY="$ROOT_DIR/.venv/bin/python"
 [ -x "$PY" ] || PY="$HOME/.local/share/agy-mcp/.venv/bin/python"
@@ -9,6 +18,8 @@ PY="$ROOT_DIR/.venv/bin/python"
 GATE="$ROOT_DIR/tools/_standalone_dsse_merge_authority.py"
 [ -f "$GATE" ] || GATE="$HOME/.gemini/config/plugins/core-governance/mcp/dsse_and_merge_authority.py"
 if [ -f "$GATE" ]; then
-    exec "$PY" "$GATE" --reference-transaction "$STATE" "$ROOT_DIR"
+    printf '%s\n' "$UPDATES" | "$PY" "$GATE" --reference-transaction "$STATE" "$ROOT_DIR"
+    exit $?
 fi
-exit 0
+echo "[reference-transaction] FAIL CLOSED: DSSE merge-authority gate missing while enforcement is on." >&2
+exit 2

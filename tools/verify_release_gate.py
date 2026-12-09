@@ -105,7 +105,27 @@ def _resolve_pytest(repo_root: Path) -> str:
     return "pytest"
 
 
+TIER1_VERIFIED_HEAD_ENV = "AGENTS_TIER1_VERIFIED_HEAD"
+
+
+def _tier1_covered_by_readiness(repo_root: Path) -> bool:
+    """True when verify_main_readiness stage 1 owns Tier 1 for this exact HEAD (avoids a second full-repo scan)."""
+    claimed = os.environ.get(TIER1_VERIFIED_HEAD_ENV, "").strip()
+    if not claimed:
+        return False
+    proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo_root, capture_output=True, text=True, check=False, timeout=10)
+    return proc.returncode == 0 and proc.stdout.strip() == claimed
+
+
 def run_tier1_precommit(repo_root: Path) -> CheckResult:
+    if _tier1_covered_by_readiness(repo_root):
+        return CheckResult(
+            check_name="Tier 1 Pre-Commit Quality Gate",
+            status="PASSED",
+            duration_seconds=0.0,
+            details="Delegated to verify_main_readiness stage 1 for the same HEAD; readiness fails if that stage fails.",
+            violations=[],
+        )
     python_cmd = _resolve_python(repo_root)
     code, stdout, stderr, dur = run_command_buffered(
         [python_cmd, "tools/verify_commit.py"],

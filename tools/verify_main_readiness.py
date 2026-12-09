@@ -130,6 +130,66 @@ def _verify_stage_target_exists(argv: list[str] | None, repo_root: Path) -> tupl
     return True, ""
 
 
+PARALLEL_STAGE_WORKERS = 4
+
+# Stages allowed to run concurrently with each other. Anything not listed runs afterwards, one at a time,
+# in stage_defs order (so "8. Diff-Scoped Unmocked Domain Eval Shield" keeps its solo post-pytest slot).
+# Chosen so the long live-canary/release stage (11) overlaps the short linters and audits. Excluded on purpose:
+# pytest stages 2/3/5 (don't stack suites), 6 (writes artifacts/eval_harness/), 12 (spawns its own 5 workers),
+# 8 (solo post-pytest). None of the members write shared files: stage 10 only writes with --output, and
+# stage 11 runs the release gate with --no-write.
+PARALLEL_SAFE_STAGES: frozenset[str] = frozenset(
+    {
+        "1. Tier 1 Structural Governance",
+        "4. Declarative Contracts & Schemas",
+        "7. Eval Construct Validity & Unmocked E2E Pinning",
+        "9. Governance Harmonization & SSOT Drift Audit",
+        "10. Testing Gaps, Handoff Contracts & Mock Reachability",
+        "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate",
+    }
+)
+
+
+def _timed_stage(argv: list[str], repo_root: Path, desc: str, timeout_s: int, dry_run: bool) -> tuple[bool, str, str, str]:
+    started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    ok, out = run_cmd(argv, cwd=repo_root, desc=desc, timeout=timeout_s, dry_run=dry_run)
+    return ok, out, started, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _run_readiness_stages(
+    runnable: list[tuple[str, list[str], str, int]],
+    repo_root: Path,
+    categories: dict[str, tuple[bool, str]],
+    *,
+    fail_fast: bool,
+    dry_run: bool,
+) -> dict[str, dict[str, Any]]:
+    """Run parallel-safe stages concurrently, then the rest sequentially; fail_fast keeps strict ordering."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    records: dict[str, dict[str, Any]] = {}
+
+    def _record(name: str, result: tuple[bool, str, str, str]) -> bool:
+        ok, out, started, finished = result
+        categories[name] = (ok, out)
+        records[name] = {"stage_name": name, "status": "PASS" if ok else "FAIL", "started_at_utc": started, "finished_at_utc": finished}
+        return ok
+
+    parallel = [] if fail_fast else [s for s in runnable if s[0] in PARALLEL_SAFE_STAGES]
+    if parallel:
+        with ThreadPoolExecutor(max_workers=min(PARALLEL_STAGE_WORKERS, len(parallel))) as pool:
+            futures = {name: pool.submit(_timed_stage, argv, repo_root, desc, t, dry_run) for name, argv, desc, t in parallel}
+            for name, fut in futures.items():
+                _record(name, fut.result())
+    for name, argv, desc, timeout_s in runnable:
+        if name in records:
+            continue
+        if not _record(name, _timed_stage(argv, repo_root, desc, timeout_s, dry_run)) and fail_fast:
+            print("    [FAIL-FAST] Halting readiness run on first stage failure.")
+            break
+    return records
+
+
 def verify_main_readiness(
     repo_root: Path,
     branch: str | None = None,
@@ -199,10 +259,21 @@ def verify_main_readiness(
     if full or effective_lane >= 2 or not changed_paths:
         shield_cmd.append("--all")
 
+    # Stage 1 checks the branch diff (as pre-push does); main's own tree was verified when it was merged.
+    tier1_files = [p for p in changed_paths if (repo_root / p).is_file()]
+    tier1_argv = (
+        [str(python_bin), "tools/verify_commit.py", "--files", *tier1_files, "--shard-fast"]
+        if tier1_files and not full
+        else [str(python_bin), "tools/verify_commit.py", "--all"]
+    )
+    # Stage 11's release gate would re-run verify_commit; bind its skip to this HEAD so stage 1 stays the owner.
+    if head_sha and (required_stage_set is None or "1. Tier 1 Structural Governance" in required_stage_set):
+        os.environ["AGENTS_TIER1_VERIFIED_HEAD"] = head_sha
+
     stage_defs: list[tuple[str, list[str] | None, str, int]] = [
         (
             "1. Tier 1 Structural Governance",
-            [str(python_bin), "tools/verify_commit.py", "--all"],
+            tier1_argv,
             "Tier 1 Structural Governance (All 5 Categories)",
             180,
         ),
@@ -287,22 +358,21 @@ def verify_main_readiness(
         ),
     ]
 
+    runnable: list[tuple[str, list[str], str, int]] = []
+    early_records: dict[str, dict[str, Any]] = {}
+    halted = False
     for stage_name, argv, desc, timeout_s in stage_defs:
         now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         if required_stage_set is not None and stage_name not in required_stage_set:
             print(f"--> [LANE_EXEMPT] {desc} (Lane {effective_lane} exemption)")
             categories[stage_name] = (True, f"Exempt under Lane {effective_lane}")
-            stage_records.append(
-                {"stage_name": stage_name, "status": "LANE_EXEMPT", "started_at_utc": now_iso, "finished_at_utc": now_iso}
-            )
+            early_records[stage_name] = {"stage_name": stage_name, "status": "LANE_EXEMPT", "started_at_utc": now_iso, "finished_at_utc": now_iso}
             continue
 
         if stage_name in prior_passed:
             print(f"--> [REUSED_PASS] {desc} (skipped via --recheck-failed-only)")
             categories[stage_name] = (True, "Reused prior PASS stage receipt")
-            stage_records.append(
-                {"stage_name": stage_name, "status": "REUSED_PASS", "started_at_utc": now_iso, "finished_at_utc": now_iso}
-            )
+            early_records[stage_name] = {"stage_name": stage_name, "status": "REUSED_PASS", "started_at_utc": now_iso, "finished_at_utc": now_iso}
             continue
 
         target_ok, target_err = _verify_stage_target_exists(argv, repo_root)
@@ -310,29 +380,18 @@ def verify_main_readiness(
             err_msg = target_err or "Mandatory readiness stage command missing"
             print(f"    [FAIL] {desc} ({err_msg})")
             categories[stage_name] = (False, err_msg)
-            stage_records.append(
-                {"stage_name": stage_name, "status": "FAIL", "started_at_utc": now_iso, "finished_at_utc": now_iso}
-            )
+            early_records[stage_name] = {"stage_name": stage_name, "status": "FAIL", "started_at_utc": now_iso, "finished_at_utc": now_iso}
             if fail_fast:
                 print("    [FAIL-FAST] Halting readiness run on first stage failure.")
+                halted = True
                 break
             continue
+        runnable.append((stage_name, argv, desc, timeout_s))
 
-        started_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        ok, out = run_cmd(argv, cwd=repo_root, desc=desc, timeout=timeout_s, dry_run=dry_run)
-        finished_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        categories[stage_name] = (ok, out)
-        stage_records.append(
-            {
-                "stage_name": stage_name,
-                "status": "PASS" if ok else "FAIL",
-                "started_at_utc": started_iso,
-                "finished_at_utc": finished_iso,
-            }
-        )
-        if not ok and fail_fast:
-            print("    [FAIL-FAST] Halting readiness run on first stage failure.")
-            break
+    run_records = {} if halted else _run_readiness_stages(runnable, repo_root, categories, fail_fast=fail_fast, dry_run=dry_run)
+    stage_records.extend(
+        rec for name, *_ in stage_defs if (rec := early_records.get(name) or run_records.get(name)) is not None
+    )
 
     all_passed = all(passed for passed, _ in categories.values()) and len(categories) == len(stage_defs)
 
