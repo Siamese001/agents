@@ -168,7 +168,15 @@ def _collect_repository_files(repo_root: Path) -> tuple[list[Path], list[Path], 
         if rel_root == "docs/archive" or rel_root.startswith("docs/archive/"):
             dirs.clear()
             continue
-        dirs[:] = [d for d in dirs if d not in EXEMPT_DIR_NAMES and not (rel_root == "docs" and d == "archive")]
+        # A child holding its own `.git` file or dir is a nested checkout (e.g. desktop-session worktrees under
+        # .claude/worktrees/), not part of this tree; scanning it lets other sessions' work block this repo's gates.
+        dirs[:] = [
+            d
+            for d in dirs
+            if d not in EXEMPT_DIR_NAMES
+            and not (rel_root == "docs" and d == "archive")
+            and not os.path.exists(os.path.join(root, d, ".git"))
+        ]
         for f in files:
             full_p = Path(root) / f
             suffix = full_p.suffix.lower()
