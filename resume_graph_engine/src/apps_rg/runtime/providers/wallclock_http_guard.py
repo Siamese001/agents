@@ -528,14 +528,22 @@ def resolve_section_run_timeout_s(override: float | None = None) -> float:
 
 
 def resolve_judge_total_budget_s(override: float | None = None) -> float:
-    """Resolve cumulative retry + backoff wall-clock ceiling for one judge evaluation."""
+    """Resolve cumulative retry + backoff wall-clock ceiling for one judge evaluation.
+
+    Inside a bounded section lane the ceiling is clipped to the lane's remaining budget (R-NEST), so a judge
+    started late in a lane cannot plan retries past the lane deadline that will cancel it anyway.
+    """
     if override is not None and float(override) > 0:
         return float(override)
-    return _env_or_ssot_seconds(
+    base = _env_or_ssot_seconds(
         "APPS_RG_JUDGE_TOTAL_BUDGET_SECONDS",
         "judge_http.total_budget_seconds",
         150.0,  # ssot: exempt(HARDCODED_TIMEOUT)
     )
+    rem = remaining_lane_budget_s()
+    if rem is not None and rem > 0:
+        return min(base, max(5.0, rem))
+    return base
 
 
 from tools.unified_agent_architecture import AntigravityCancelledError
