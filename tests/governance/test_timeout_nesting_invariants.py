@@ -176,7 +176,7 @@ def test_vector_db_inner_steps_never_outlive_the_canary_probe(monkeypatch: pytes
         + 2 * srv.VECTOR_DB_STEP_DEFAULTS_S["VECTOR_DB_MODEL_LOAD_TIMEOUT"]
         + srv.VECTOR_DB_STEP_DEFAULTS_S["VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT"]
     )
-    assert configured_sum > canary.VECTOR_DB_PROBE_TIMEOUT_S  # the original 345 vs 90 inversion, now clipped
+    assert configured_sum > canary.VECTOR_DB_PROBE_TIMEOUT_S  # still inverted (495 vs 210), so every step is clipped
     clock = _FakeClock()
     monkeypatch.setattr(bounded_mod, "time", clock)
     outer = canary.VECTOR_DB_PROBE_TIMEOUT_S
@@ -197,6 +197,96 @@ def test_vector_db_inner_steps_never_outlive_the_canary_probe(monkeypatch: pytes
     assert srv.VECTOR_DB_DEADLINE_MARGIN_S < outer
 
 
+# Cold-start imports of torch, sentence-transformers and chromadb before the first step can start (15s measured at
+# load average ~35 on 12/09; 1s on an idle host).
+VECTOR_DB_COLD_IMPORT_RESERVE_S = 15.0
+
+
+def test_vector_db_probe_holds_a_full_model_load_and_the_search_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A model load that runs to its full cap must still leave the search its full cap (12/09 starvation)."""
+    import tools.live_canary_release_auditor as canary
+    import tools.mcp.vector_db_server as srv
+
+    caps = srv.VECTOR_DB_STEP_DEFAULTS_S
+    assert (
+        VECTOR_DB_COLD_IMPORT_RESERVE_S
+        + caps["VECTOR_DB_MODEL_LOAD_TIMEOUT"]
+        + caps["VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT"]
+        + srv.VECTOR_DB_DEADLINE_MARGIN_S
+        <= canary.VECTOR_DB_PROBE_TIMEOUT_S
+    )
+    clock = _FakeClock()
+    monkeypatch.setattr(bounded_mod, "time", clock)
+    monkeypatch.setenv(DEADLINE_ENV, f"{clock.now + canary.VECTOR_DB_PROBE_TIMEOUT_S:.3f}")
+    for key in caps:
+        monkeypatch.delenv(key, raising=False)
+    clock.now += VECTOR_DB_COLD_IMPORT_RESERVE_S
+    load = srv._step_budget("VECTOR_DB_MODEL_LOAD_TIMEOUT")
+    assert load == caps["VECTOR_DB_MODEL_LOAD_TIMEOUT"]  # the load is not clipped on the healthy cold path
+    clock.now += load
+    assert srv._step_budget("VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT") >= caps["VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT"] - 1e-6
+
+
+def test_mcp_config_feeds_the_canary_the_server_load_cap_inside_the_ide_tool_timeout() -> None:
+    """The canary builds the server env from .mcp.json, so a stale override there silently re-tightens the load cap."""
+    import json
+
+    import tools.mcp.vector_db_server as srv
+
+    cfg = json.loads((REPO_ROOT / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["vector_db"]
+    for key, default in srv.VECTOR_DB_STEP_DEFAULTS_S.items():
+        assert float(cfg["env"][key]) == default, f".mcp.json {key} drifted from VECTOR_DB_STEP_DEFAULTS_S"
+    assert (
+        srv.VECTOR_DB_STEP_DEFAULTS_S["VECTOR_DB_MODEL_LOAD_TIMEOUT"]
+        + srv.VECTOR_DB_STEP_DEFAULTS_S["VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT"]
+        < cfg["tool_timeout_sec"]
+    )
+
+
+@pytest.mark.timeout(30)
+@pytest.mark.parametrize(
+    ("failure", "expect_cpu_reload"),
+    [("timeout", False), ("device_error", True)],
+)
+def test_cpu_fallback_reloads_only_after_a_device_error_not_a_slow_load(
+    failure: str, expect_cpu_reload: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A timed-out MPS load is still running; a CPU reload beside it only burns the deadline the search needs."""
+    import tools.mcp.vector_db_server as srv
+
+    release = threading.Event()
+    devices: list[str | None] = []
+
+    class _Runtime:
+        def encode(self, texts: list[str], batch_size: int = 1) -> list[list[float]]:
+            return [[0.0] * srv.EXPECTED_BGE_DIMENSION for _ in texts]
+
+    def fake_get_bge_runtime(*, model_path: str, device: str | None = None, warmup: bool = True) -> _Runtime:
+        devices.append(device)
+        if device == "mps":
+            if failure == "timeout":
+                release.wait(10)  # outlives the 0.6s load cap, like a cold load on a contended host
+            else:
+                raise RuntimeError("MPS backend out of memory")
+        return _Runtime()
+
+    monkeypatch.delenv(DEADLINE_ENV, raising=False)
+    monkeypatch.setenv("VECTOR_DB_DEVICE", "mps")
+    monkeypatch.setenv("VECTOR_DB_MODEL_LOAD_TIMEOUT", "0.6")
+    monkeypatch.setattr(srv, "_resolve_bge_model_dir", lambda _name: ("/models/bge-m3", True, "test"))
+    monkeypatch.setattr(srv, "get_bge_runtime", fake_get_bge_runtime)
+    try:
+        if expect_cpu_reload:
+            assert len(srv._encode_query_1024d("q", "BAAI/bge-m3")) == srv.EXPECTED_BGE_DIMENSION
+            assert devices == ["mps", "cpu"]
+        else:
+            with pytest.raises(TimeoutError):
+                srv._encode_query_1024d("q", "BAAI/bge-m3")
+            assert devices == ["mps"]
+    finally:
+        release.set()
+
+
 def test_canary_release_gate_cap_covers_release_inner_sum_and_nests_under_stage_11(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -212,6 +302,10 @@ def test_canary_release_gate_cap_covers_release_inner_sum_and_nests_under_stage_
     for cap in (canary.VECTOR_DB_PROBE_TIMEOUT_S, canary.GRAPH_EXPLORER_GATE_TIMEOUT_S,
                 canary.LIVE_AGY_CANARY_BUDGET_S, canary.RELEASE_GATE_PROBE_TIMEOUT_S):
         assert canary._bounded_cap(cap) <= stage - canary.CANARY_REPORT_MARGIN_S
+    # The pillars run in sequence and the release gate takes what is left, so the fixed pillar caps must leave it a
+    # floor well above its measured run (76s on 12/09) when every earlier pillar runs to its cap.
+    fixed = canary.VECTOR_DB_PROBE_TIMEOUT_S + canary.GRAPH_EXPLORER_GATE_TIMEOUT_S + canary.LIVE_AGY_CANARY_BUDGET_S
+    assert stage - fixed - canary.CANARY_REPORT_MARGIN_S >= 400
 
 
 # ---------------------------------------------------------------- release gate: per-test < subprocess cap

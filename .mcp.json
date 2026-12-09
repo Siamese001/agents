@@ -41,7 +41,7 @@
       "args": ["-u", "tools/mcp/vector_db_server.py"],
       "required": false,
       "startup_timeout_sec": 15,
-      "tool_timeout_sec": 120,
+      "tool_timeout_sec": 180,
       "env": {
         "PYTHONPATH": ".",
         "VECTOR_DB_CHROMA_PATH": "resume_graph_engine/data/cache/chromadb",
@@ -50,7 +50,7 @@
         "EMBEDDING_DEVICE": "mps",
         "VECTOR_DB_ALLOW_MODEL_DOWNLOAD": "0",
         "VECTOR_DB_ENABLE_MODEL_PREWARM": "1",
-        "VECTOR_DB_MODEL_LOAD_TIMEOUT": "75",
+        "VECTOR_DB_MODEL_LOAD_TIMEOUT": "150",
         "HF_HUB_OFFLINE": "1",
         "VECTOR_DB_ENCODE_QUEUE_WAIT_TIMEOUT": "90",
         "VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT": "15",

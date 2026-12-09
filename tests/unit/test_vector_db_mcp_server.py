@@ -7,11 +7,14 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 import chromadb
 from chromadb.config import Settings
 import pytest
 
+from tools.bounded_execution import DEADLINE_ENV
+from tools.live_canary_release_auditor import VECTOR_DB_PROBE_TIMEOUT_S
 from tools.mcp.vector_db_server import handle_mcp_request
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -33,8 +36,12 @@ def _load_mcp_vector_env() -> dict[str, str]:
     return env
 
 
+# R-NEST: the live stdio run gets the canary's probe budget as an inherited deadline, so a cold BGE-M3 load on a
+# contended host is clipped inside the server (isError) instead of the subprocess being killed first.
+@pytest.mark.timeout(VECTOR_DB_PROBE_TIMEOUT_S + 30)
 def test_vector_db_mcp_stdio_live_stats_collections_and_1024d_search() -> None:
     env = _load_mcp_vector_env()
+    env[DEADLINE_ENV] = f"{time.time() + VECTOR_DB_PROBE_TIMEOUT_S:.3f}"
     ndjson = "\n".join(
         [
             json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
@@ -67,7 +74,7 @@ def test_vector_db_mcp_stdio_live_stats_collections_and_1024d_search() -> None:
         capture_output=True,
         text=True,
         shell=False,
-        timeout=90,
+        timeout=VECTOR_DB_PROBE_TIMEOUT_S + 10,
         cwd=str(REPO_ROOT),
         env=env,
     )

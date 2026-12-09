@@ -40,7 +40,9 @@ from tools.verify_release_gate import release_gate_inner_sum_s  # noqa: E402
 
 # Timeout SSOT for the canary (R-SSOT, R-NEST). Every bounded call is min(cap, inherited deadline - margin), and a
 # timeout becomes a pillar gap with a stack tail (R-CONTAIN) instead of an uncaught TimeoutExpired.
-VECTOR_DB_PROBE_TIMEOUT_S = 90
+# Cold start under host contention: ~15s of imports plus a 65s BGE-M3 load at load average ~35 (12/09). The probe
+# must hold the server's full model-load cap plus the search step, or a slow load starves the search.
+VECTOR_DB_PROBE_TIMEOUT_S = 210
 GRAPH_EXPLORER_GATE_TIMEOUT_S = 60
 LIVE_AGY_CANARY_BUDGET_S = 180
 RELEASE_GATE_TIMEOUT_MARGIN_S = 60
