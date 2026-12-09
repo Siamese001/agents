@@ -11,19 +11,19 @@
   ],
   "COMMANDS_RUN": [
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python /Users/amitayer/Git/agents/.claude/worktrees/inspiring-chaum-33bf50/resume_graph_engine/src/apps_rg/fact_inventory/run_w4_w14_multilane_section_projection.py",
+      "command": "python src/apps_rg/fact_inventory/run_w4_w14_multilane_section_projection.py",
       "exit_code": 0,
       "stdout_tail": "",
       "stderr_tail": ""
     },
     {
-      "command": "/Users/amitayer/Git/agents/.venv/bin/python /Users/amitayer/Git/agents/.claude/worktrees/inspiring-chaum-33bf50/resume_graph_engine/src/apps_rg/fact_inventory/run_w14_senior_role_offline_traversal.py",
+      "command": "python src/apps_rg/fact_inventory/run_w14_senior_role_offline_traversal.py",
       "exit_code": 0,
       "stdout_tail": "",
       "stderr_tail": ""
     }
   ],
-  "SQLITE_DB_PATH": "/Users/amitayer/Git/agents/.claude/worktrees/inspiring-chaum-33bf50/resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
+  "SQLITE_DB_PATH": "artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
   "TABLES_CREATED": [
     "graph_nodes",
     "graph_nodes_fts",
@@ -61,7 +61,7 @@
   "VALIDATION_RESULTS": {
     "status": "PASS",
     "issues": [],
-    "sqlite_db_path": "/Users/amitayer/Git/agents/.claude/worktrees/inspiring-chaum-33bf50/resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
+    "sqlite_db_path": "artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
     "graph_version": "master_skills_arsenal_graph_v1",
     "graph_hash": "bec132953b3d86fd9d5a71c475fbc23317b9e1950431932b00f3dc2077816e7e",
     "c03_sqlite_materializer_code_version": "c03_sqlite_materializer.v20260718.lossless_types_signatures_full_digest",
@@ -96,11 +96,11 @@
   ],
   "NEXT_RECOMMENDED_WAVE": "wire_c03_sqlite_context_into_section_prompt_assembly_read_only",
   "materialization_summary": {
-    "sqlite_db_path": "/Users/amitayer/Git/agents/.claude/worktrees/inspiring-chaum-33bf50/resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
+    "sqlite_db_path": "artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite",
     "graph_version": "master_skills_arsenal_graph_v1",
     "graph_hash": "bec132953b3d86fd9d5a71c475fbc23317b9e1950431932b00f3dc2077816e7e",
     "materialized_at": "2026-12-08T16:20:54Z",
-    "materialized_from": "/Users/amitayer/Git/agents/.claude/worktrees/inspiring-chaum-33bf50/resume_graph_engine/src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json",
+    "materialized_from": "src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json",
     "c03_sqlite_materializer_code_version": "c03_sqlite_materializer.v20260718.lossless_types_signatures_full_digest",
     "node_count_json": 366,
     "edge_count_json": 2738,
