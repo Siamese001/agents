@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, NamedTuple, Sequence
 
-CORE_GOVERNANCE_LINTERS_SHA256 = "8db2ad4319fd739a69b9eec41b2f4babdb7e1b28f968e48f072d2958efa0daff"
+CORE_GOVERNANCE_LINTERS_SHA256 = "d9999e2ccf95fbe79fd110848c598e892faae78f3247e1adcc47779851433a7e"
 
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Private Key", re.compile(r"-----BEGIN (?:[A-Z ]+)?PRIVATE KEY-----")),

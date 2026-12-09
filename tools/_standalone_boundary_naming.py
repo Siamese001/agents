@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 from typing import Any, NamedTuple, Sequence
 
-CORE_GOVERNANCE_LINTERS_SHA256 = "8db2ad4319fd739a69b9eec41b2f4babdb7e1b28f968e48f072d2958efa0daff"
+CORE_GOVERNANCE_LINTERS_SHA256 = "d9999e2ccf95fbe79fd110848c598e892faae78f3247e1adcc47779851433a7e"
 
 PROHIBITED_PATH_MODEL_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?i)\bgpt[0-9_\-a-z]*\b"),
