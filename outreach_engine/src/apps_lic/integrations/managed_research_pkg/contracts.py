@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from apps_lic.integrations.apps_research_bridge import ResearchResult
+from infrastructure.types.research_handoff_contracts import RESEARCH_BOUNDARY_TIMEOUT_S
 
 
 class ResearchFailureReason(str, Enum):
@@ -43,7 +44,7 @@ class RequestForOutreachBriefing:
     require_evidence: bool = False
     force_fresh: bool = False
     allow_static_brief_opt_in: bool = False
-    timeout_seconds: float = 30.0
+    timeout_seconds: float = RESEARCH_BOUNDARY_TIMEOUT_S
     max_retries: int = 2
     cost_limit_usd: float | None = None
 

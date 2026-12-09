@@ -19,6 +19,8 @@ from apps_research.config.model_pins import (
     apps_rg_handoff_judge_pin,
     company_brief_generation_pin,
 )
+from infrastructure.runtime.call_deadline import remaining_call_budget
+from infrastructure.types.research_handoff_contracts import RESEARCH_GATEWAY_TIMEOUT_S
 from infrastructure.sdks_mcps.agy_cli_transport import (
     AgyQuotaExhaustedError,
     AgyTransportError,
@@ -33,8 +35,9 @@ from infrastructure.sdks_mcps.agy_cli_transport import (
 GATEWAY_ID: Final[str] = "apps_research.provider_gateway_v1"
 PROVIDER_RECEIPT_SCHEMA: Final[str] = "apps_research.provider_attempt_validation.v1"
 USAGE_EVENT_SCHEMA: Final[str] = "apps.external_model_usage_event.v1"
-DEFAULT_IDE_CLI_TIMEOUT_S: Final[float] = 180.0
+DEFAULT_IDE_CLI_TIMEOUT_S: Final[float] = RESEARCH_GATEWAY_TIMEOUT_S
 _MAX_IDE_CLI_TIMEOUT_S: Final[float] = 300.0
+_DEADLINE_MARGIN_S: Final[float] = 2.0
 _REDACTED: Final[str] = "[REDACTED]"
 _SECRET_KEY_TOKENS: Final[tuple[str, ...]] = (
     "api_key",
@@ -418,10 +421,12 @@ def _invoke_ide_cli(
             f"Requested expected_model={expected_model!r} violates pin model={pin.model!r}"
         )
 
-    bounded_timeout = min(
+    configured_timeout = min(
         max(float(timeout_s if timeout_s is not None else DEFAULT_IDE_CLI_TIMEOUT_S), 1.0),
         _MAX_IDE_CLI_TIMEOUT_S,
     )
+    # R-NEST: never outlive the caller's deadline (research boundary or bounded subprocess parent).
+    bounded_timeout = max(1.0, remaining_call_budget(configured_timeout, margin_s=_DEADLINE_MARGIN_S))
     request_digest = _sha256_text(prompt_text)
     attempt_id = f"attempt-{uuid.uuid4().hex[:10]}"
 

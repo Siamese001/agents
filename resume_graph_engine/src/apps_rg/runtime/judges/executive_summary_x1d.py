@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from apps_rg.config.runtime_env import get_runtime_env_str, get_runtime_environ
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -301,6 +302,13 @@ def classify_judge_family_orthogonality(judges: list[Mapping[str, Any]] | tuple[
     return "single_or_unknown"
 
 
+def _bounded_judge_result(key: str, fut: Any, wait_until: float, input_hash: str) -> JudgeOutput:
+    try:
+        return fut.result(timeout=max(0.0, wait_until - time.monotonic()))
+    except FuturesTimeoutError:
+        return _make_blocked_output(key, input_hash, "BLOCKED_PROVIDER_UNAVAILABLE", "BLOCKED_TIMEOUT", f"Judge {key} exceeded its bounded panel wait")
+
+
 def run_llm_judges(*, resume_display_text: str, claim_ledger: list[dict[str, Any]], judge_keys: list[str], mode: str = "blocked_if_unavailable", artifact_base: Path | None = None, judge_packet: dict[str, Any] | None = None, judge_packet_ref: str | None = None, compiled_prompt: str | None = None, section_id: str = "executive_summary") -> list[JudgeOutput]:
     from apps_rg.runtime.judges.executive_summary_judge_packet import judge_contract_hash as _exec_contract, judge_packet_hash as _exec_h, render_judge_prompt_from_packet as _exec_r
     from apps_rg.runtime.judges.grade_only_judge_packet import judge_packet_hash as _gen_h, render_judge_prompt_from_packet as _gen_r
@@ -335,6 +343,9 @@ def run_llm_judges(*, resume_display_text: str, claim_ledger: list[dict[str, Any
         return _invoke_judge_with_bounded_retries(lambda att: caller(api_key, prompt, res.model_actual, input_hash, key, artifact_base=artifact_base, model_requested=res.model_requested, attempt=att, section_id=sid), provider_key=key, section_id=sid)
 
     if mode != "mocked" and len(judge_keys) > 1:
+        # R-CONTAIN: if both the retry budget and the HTTP wall-clock guard fail, that judge is BLOCKED_TIMEOUT, not a hang.
+        wait_until = time.monotonic() + 2.0 * resolve_judge_total_budget_s() + 30.0
         with DaemonWorkerPool(max_workers=len(judge_keys), thread_name_prefix="apps-rg-v3-judge") as pool:
-            return [f.result() for f in [pool.submit(_eval_one, k) for k in judge_keys]]
+            futures = [(k, pool.submit(_eval_one, k)) for k in judge_keys]
+            return [_bounded_judge_result(k, f, wait_until, input_hash) for k, f in futures]
     return [_eval_one(k) for k in judge_keys]

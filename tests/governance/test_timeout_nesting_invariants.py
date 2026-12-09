@@ -1,0 +1,356 @@
+"""Timeout nesting invariants for the agents gates and call chains (R-NEST, R-CONTAIN, R-SSOT).
+
+Every declared chain must satisfy `inner + margin < outer`, or the inner limit must be derived from the
+remaining outer budget at call time. These tests read the live timeout tables, so a future edit that
+re-introduces an inversion (readiness 600 vs 3,330, vector_db 90 vs 345, release per-test 180 vs 120,
+research 30 vs 180) fails here instead of surfacing as a bare "timed out after Ns" under load.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import sys
+import threading
+import time
+from typing import Any
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools import _standalone_bounded_execution as bounded_mod  # noqa: E402
+from tools.bounded_execution import DEADLINE_ENV  # noqa: E402
+
+CANARY_STAGE = "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate"
+DRIFT_STAGE = "12. Drift Scanners & Planted-Defect Proof"
+
+
+class _FakeClock:
+    """Deterministic wall clock for `remaining_budget` (patched onto the standalone module's `time`)."""
+
+    def __init__(self, start: float = 1_000_000.0) -> None:
+        self.now = start
+
+    def time(self) -> float:
+        return self.now
+
+    def monotonic(self) -> float:
+        return self.now
+
+
+# ---------------------------------------------------------------- readiness: outer wall clock >= stage sum
+
+
+def test_readiness_wall_clock_covers_every_schedule_and_promoters_use_it() -> None:
+    from tools.pr_governance_core.lifecycle import DEFAULT_READINESS_WALL_CLOCK_SECONDS
+    from tools.verify_main_readiness import (
+        READINESS_STAGE_BUDGETS_S,
+        READINESS_WALL_CLOCK_MARGIN_S,
+        READINESS_WALL_CLOCK_S,
+        readiness_wall_clock_s,
+        readiness_worst_case_s,
+    )
+
+    stage_sum = sum(READINESS_STAGE_BUDGETS_S.values())
+    assert readiness_worst_case_s(fail_fast=True) == stage_sum  # --fail-fast runs every stage in sequence
+    assert readiness_worst_case_s(fail_fast=False) <= stage_sum
+    for mode in (True, False):
+        assert readiness_wall_clock_s(fail_fast=mode) == readiness_worst_case_s(fail_fast=mode) + READINESS_WALL_CLOCK_MARGIN_S
+        assert READINESS_WALL_CLOCK_S >= readiness_wall_clock_s(fail_fast=mode)
+    assert DEFAULT_READINESS_WALL_CLOCK_SECONDS == READINESS_WALL_CLOCK_S
+    for rel in ("tools/pr_governance_core/sync.py", "tools/rebase_orchestrator.py", "tools/pr_governance_core/lifecycle.py"):
+        src = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        assert "readiness_wall_clock_s(" in src, f"{rel} must size the readiness child from the scheduler model"
+        assert "run_gate_subprocess" in src, f"{rel} must take the host lease and run readiness bounded"
+        assert "timeout=600" not in src and "= 2700" not in src, f"{rel} restates a readiness wall clock"
+
+
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize("fail_fast", [False, True])
+def test_readiness_worst_case_model_matches_the_real_stage_scheduler(
+    fail_fast: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Drive `_run_readiness_stages` with every stage sleeping its full cap (scaled) and compare to the model."""
+    import tools.verify_main_readiness as vmr
+
+    scale = 0.002  # real seconds per budget second
+    caps = dict(vmr.READINESS_STAGE_BUDGETS_S)
+
+    def run_cmd(argv: list[str], cwd: Path, desc: str, timeout: int = 180, dry_run: bool = False) -> tuple[bool, str]:
+        time.sleep(caps[desc] * scale)
+        return True, "ok"
+
+    monkeypatch.setattr(vmr, "run_cmd", run_cmd)
+    runnable = [(name, ["x"], name, cap) for name, cap in caps.items()]
+    t0 = time.monotonic()
+    vmr._run_readiness_stages(runnable, tmp_path, {}, fail_fast=fail_fast, dry_run=False)
+    measured = (time.monotonic() - t0) / scale
+    model = vmr.readiness_worst_case_s(fail_fast=fail_fast)
+    assert measured >= 0.9 * model, f"model {model}s is looser than the scheduler ({measured:.0f}s)"
+    assert measured <= 1.15 * model + vmr.READINESS_WALL_CLOCK_MARGIN_S, f"scheduler took {measured:.0f}s > model {model}s"
+    assert measured <= vmr.readiness_wall_clock_s(fail_fast=fail_fast) * 1.15
+
+
+def test_readiness_stage_table_matches_executed_stage_order(tmp_path: Path) -> None:
+    import json
+
+    from tools.verify_main_readiness import READINESS_STAGE_BUDGETS_S, verify_main_readiness
+
+    rc = verify_main_readiness(REPO_ROOT, branch="test/timeout-nesting-stage-table", dry_run=True, full=True)
+    preview = REPO_ROOT / "reports" / "readiness" / "local_main_readiness_test_timeout_nesting_stage_table_dry_run_preview.json"
+    try:
+        assert rc == 0
+        names = [s["stage_name"] for s in json.loads(preview.read_text(encoding="utf-8"))["stages"]]
+    finally:
+        preview.unlink(missing_ok=True)
+    assert names == list(READINESS_STAGE_BUDGETS_S)
+
+
+def test_readiness_stage_is_clipped_to_inherited_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tools.verify_main_readiness as vmr
+
+    clock = _FakeClock()
+    monkeypatch.setattr(bounded_mod, "time", clock)
+    monkeypatch.setenv(DEADLINE_ENV, f"{clock.now + 100:.3f}")
+    seen: dict[str, float] = {}
+
+    def fake_run_bounded(argv: list[str], *, timeout_s: float, **_kw: Any) -> Any:
+        seen["timeout_s"] = timeout_s
+        return bounded_mod.BoundedResult(0, False, 0.1, "ok", "", "stage")
+
+    monkeypatch.setattr(vmr, "run_bounded", fake_run_bounded)
+    ok, _out, meta = vmr._run_stage_cmd(["true"], cwd=REPO_ROOT, desc="stage", timeout=900)
+    assert ok
+    assert seen["timeout_s"] == pytest.approx(100 - vmr.READINESS_STAGE_MARGIN_S)
+    monkeypatch.setenv(DEADLINE_ENV, f"{clock.now + 5:.3f}")
+    ok, out, meta = vmr._run_stage_cmd(["true"], cwd=REPO_ROOT, desc="stage", timeout=900)
+    assert not ok and meta["timed_out"] and "exhausted" in out
+
+
+# ---------------------------------------------------------------- drift gate: inner caps < stage
+
+
+def test_drift_inner_caps_and_worst_case_schedule_fit_inside_stage_12() -> None:
+    from tools.run_drift_gate import (
+        DRIFT_CHECK_BUDGETS_S,
+        DRIFT_GATE_MAX_WORKERS,
+        DRIFT_GATE_REPORT_MARGIN_S,
+        drift_checks,
+        worst_case_makespan_s,
+    )
+    from tools.verify_main_readiness import READINESS_STAGE_BUDGETS_S
+
+    stage = READINESS_STAGE_BUDGETS_S[DRIFT_STAGE]
+    caps = [c[2] for c in drift_checks(REPO_ROOT, sys.executable)]
+    assert caps == list(DRIFT_CHECK_BUDGETS_S.values())
+    assert DRIFT_GATE_MAX_WORKERS == 2
+    assert all(cap + DRIFT_GATE_REPORT_MARGIN_S < stage for cap in caps)
+    assert worst_case_makespan_s(caps, DRIFT_GATE_MAX_WORKERS) + DRIFT_GATE_REPORT_MARGIN_S < stage
+    # The caps were not raised by this repair (they only failed under host overload).
+    assert DRIFT_CHECK_BUDGETS_S["ssot_boundary_auditor"] == 240
+    assert DRIFT_CHECK_BUDGETS_S["validate_eval_rubrics"] == 180
+
+
+def test_sidecar_reuses_gate_tables_instead_of_smaller_restatements() -> None:
+    from tools.run_drift_gate import DRIFT_CHECK_BUDGETS_S
+    from tools.run_sidecar import AGENT_SPECS
+    from tools.verify_main_readiness import READINESS_STAGE_BUDGETS_S
+
+    by_name = {c.name: c.timeout_s for spec in AGENT_SPECS.values() for c in spec.checks}
+    assert by_name["ssot_boundary_auditor"] == DRIFT_CHECK_BUDGETS_S["ssot_boundary_auditor"]
+    assert by_name["storage_worktree_hygiene"] == DRIFT_CHECK_BUDGETS_S["storage_worktree_hygiene"]
+    assert by_name["live_canary_release_auditor"] == READINESS_STAGE_BUDGETS_S[CANARY_STAGE]
+
+
+# ---------------------------------------------------------------- canary: vector_db inner sum < outer
+
+
+def test_vector_db_inner_steps_never_outlive_the_canary_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tools.live_canary_release_auditor as canary
+    import tools.mcp.vector_db_server as srv
+
+    configured_sum = (
+        2 * srv.VECTOR_DB_STEP_DEFAULTS_S["VECTOR_DB_ENCODE_QUEUE_WAIT_TIMEOUT"]
+        + 2 * srv.VECTOR_DB_STEP_DEFAULTS_S["VECTOR_DB_MODEL_LOAD_TIMEOUT"]
+        + srv.VECTOR_DB_STEP_DEFAULTS_S["VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT"]
+    )
+    assert configured_sum > canary.VECTOR_DB_PROBE_TIMEOUT_S  # the original 345 vs 90 inversion, now clipped
+    clock = _FakeClock()
+    monkeypatch.setattr(bounded_mod, "time", clock)
+    outer = canary.VECTOR_DB_PROBE_TIMEOUT_S
+    monkeypatch.setenv(DEADLINE_ENV, f"{clock.now + outer:.3f}")
+    for key in srv.VECTOR_DB_STEP_DEFAULTS_S:
+        monkeypatch.delenv(key, raising=False)
+    consumed = 0.0
+    steps = ["VECTOR_DB_ENCODE_QUEUE_WAIT_TIMEOUT", "VECTOR_DB_MODEL_LOAD_TIMEOUT", "VECTOR_DB_MODEL_LOAD_TIMEOUT",
+             "VECTOR_DB_ENCODE_QUEUE_WAIT_TIMEOUT", "VECTOR_DB_SEARCH_PER_COLLECTION_TIMEOUT"]
+    for key in steps:
+        try:
+            budget = srv._step_budget(key)
+        except TimeoutError:
+            break  # the server answers isError instead of starting a step it cannot finish
+        consumed += budget
+        clock.now += budget  # worst case: every step runs to its full clipped budget
+    assert consumed <= outer - srv.VECTOR_DB_DEADLINE_MARGIN_S
+    assert srv.VECTOR_DB_DEADLINE_MARGIN_S < outer
+
+
+def test_canary_release_gate_cap_covers_release_inner_sum_and_nests_under_stage_11(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import tools.live_canary_release_auditor as canary
+    from tools.verify_main_readiness import READINESS_STAGE_BUDGETS_S
+    from tools.verify_release_gate import release_gate_inner_sum_s
+
+    assert canary.RELEASE_GATE_PROBE_TIMEOUT_S == release_gate_inner_sum_s() + canary.RELEASE_GATE_TIMEOUT_MARGIN_S
+    clock = _FakeClock()
+    monkeypatch.setattr(bounded_mod, "time", clock)
+    stage = READINESS_STAGE_BUDGETS_S[CANARY_STAGE]
+    monkeypatch.setenv(DEADLINE_ENV, f"{clock.now + stage:.3f}")
+    for cap in (canary.VECTOR_DB_PROBE_TIMEOUT_S, canary.GRAPH_EXPLORER_GATE_TIMEOUT_S,
+                canary.LIVE_AGY_CANARY_BUDGET_S, canary.RELEASE_GATE_PROBE_TIMEOUT_S):
+        assert canary._bounded_cap(cap) <= stage - canary.CANARY_REPORT_MARGIN_S
+
+
+# ---------------------------------------------------------------- release gate: per-test < subprocess cap
+
+
+def test_release_gate_per_test_limit_is_below_every_pytest_subprocess_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tools.verify_release_gate as rg
+
+    calls: list[tuple[list[str], int]] = []
+
+    def fake_run(cmd: list[str], cwd: Path, timeout: int = 180) -> tuple[int, str, str, float]:
+        calls.append((list(cmd), timeout))
+        return 0, "", "", 0.0
+
+    monkeypatch.setattr(rg, "run_command_buffered", fake_run)
+    rg.run_antipattern_wave_suites(REPO_ROOT)
+    assert len(calls) == len(rg.WAVE_TEST_FILES)
+    for cmd, cap in calls:
+        assert f"--timeout={rg.RELEASE_GATE_PER_TEST_TIMEOUT_S}" in cmd
+        assert rg.RELEASE_GATE_PER_TEST_TIMEOUT_S < cap
+    assert rg.RELEASE_GATE_PER_TEST_TIMEOUT_S < rg.RELEASE_GATE_BUDGETS_S["full_unit_suite"]
+
+
+def test_release_gate_tier1_delegation_runs_bounded_under_readiness_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Readiness sets AGENTS_TIER1_VERIFIED_HEAD; the release gate's HEAD check must run (bounded), not crash."""
+    import subprocess
+
+    import tools.verify_release_gate as rg
+
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True, timeout=10)
+    monkeypatch.setenv(rg.TIER1_VERIFIED_HEAD_ENV, head.stdout.strip())
+    res = rg.run_tier1_precommit(REPO_ROOT)
+    assert res.status == "PASSED" and res.duration_seconds == 0.0 and "Delegated" in res.details
+    monkeypatch.setenv(rg.TIER1_VERIFIED_HEAD_ENV, "0" * 40)
+    assert rg._tier1_covered_by_readiness(REPO_ROOT) is False
+
+
+# ---------------------------------------------------------------- research chain: gateway < outer
+
+
+def test_research_boundary_outlives_gateway_and_never_retries_a_timeout() -> None:
+    from apps_lic.integrations.boundary_policy_pkg.briefs import ResearchBoundaryPolicy
+    from apps_lic.integrations.boundary_policy_pkg.execution import execute_bounded_live_research
+    from apps_lic.integrations.managed_research_pkg.contracts import RequestForOutreachBriefing
+    from apps_research.integrations.ide_cli_research_gateway import DEFAULT_IDE_CLI_TIMEOUT_S
+    from infrastructure.runtime.call_deadline import remaining_call_budget
+    from infrastructure.types.research_handoff_contracts import (
+        RESEARCH_BOUNDARY_TIMEOUT_S,
+        RESEARCH_GATEWAY_TIMEOUT_S,
+    )
+
+    assert DEFAULT_IDE_CLI_TIMEOUT_S == RESEARCH_GATEWAY_TIMEOUT_S
+    assert RESEARCH_GATEWAY_TIMEOUT_S < RESEARCH_BOUNDARY_TIMEOUT_S
+    assert ResearchBoundaryPolicy().timeout_seconds == RESEARCH_BOUNDARY_TIMEOUT_S
+    req = RequestForOutreachBriefing(request_id="r", run_id="r", trace_id="t", company_name="C", job_title="J")
+    assert req.timeout_seconds == RESEARCH_BOUNDARY_TIMEOUT_S
+
+    # The gateway, running on the boundary's worker thread, sees the boundary deadline (R-NEST).
+    seen = execute_bounded_live_research(
+        invoke_fn=lambda: remaining_call_budget(10_000.0), timeout_seconds=2.0, max_retries=0
+    )
+    assert 0.0 < seen <= 2.0
+
+    calls = {"n": 0}
+    release = threading.Event()
+
+    def hanging() -> str:
+        calls["n"] += 1
+        release.wait(timeout=2.0)
+        return "late"
+
+    with pytest.raises(TimeoutError, match="apps_research timed out"):
+        execute_bounded_live_research(invoke_fn=hanging, timeout_seconds=0.05, max_retries=2)
+    release.set()
+    assert calls["n"] == 1, "a timed-out research call must not be retried on top of the still-running one"
+
+
+# ---------------------------------------------------------------- agy transport: slot wait is bounded
+
+
+def test_agy_slot_wait_is_bounded_and_charged_to_the_call_budget() -> None:
+    import subprocess
+
+    from infrastructure.sdks_mcps import agy_cli_transport as tr
+
+    with tr._acquire_cli_slot(max_concurrency=1):
+        t0 = time.monotonic()
+        with pytest.raises(subprocess.TimeoutExpired):
+            with tr._acquire_cli_slot(max_concurrency=1, timeout_s=0.2):
+                pass
+        assert time.monotonic() - t0 < 2.0
+    with tr._acquire_cli_slot():  # the next default-limit acquire restores the configured concurrency
+        pass
+
+
+# ---------------------------------------------------------------- canary containment (runtime)
+
+
+def _slow_server_env(tmp_path: Path, delay_s: float) -> dict[str, str]:
+    shim = tmp_path / "slow_vector_db_shim"
+    shim.mkdir()
+    (shim / "sitecustomize.py").write_text(
+        "import faulthandler, signal, time\n"
+        "faulthandler.register(signal.SIGUSR1, all_threads=True)\n"
+        f"time.sleep({delay_s})\n",
+        encoding="utf-8",
+    )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = f"{shim}:{REPO_ROOT}"
+    return env
+
+
+@pytest.mark.timeout(120)
+def test_slow_vector_db_server_becomes_a_recorded_gap_with_stack_tail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import tools.live_canary_release_auditor as canary
+
+    monkeypatch.setattr(canary, "VECTOR_DB_PROBE_TIMEOUT_S", 15)
+    monkeypatch.setattr(canary, "CANARY_REPORT_MARGIN_S", 0)
+    res = canary._probe_vector_db_mcp_stdio(REPO_ROOT, env_override=_slow_server_env(tmp_path, 600))
+    assert res["passed"] is False
+    assert res["timed_out"] is True and res["returncode"] == 124
+    assert any("timed out" in g for g in res["gaps"])
+    assert "sitecustomize.py" in res["failure_tail"] and "thread 0x" in res["failure_tail"].lower()
+
+
+def test_one_crashed_pillar_does_not_lose_the_other_pillars(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tools.live_canary_release_auditor as canary
+
+    def boom(_root: Path) -> dict[str, Any]:
+        raise RuntimeError("simulated pillar crash")
+
+    ok = {"passed": True, "gaps": []}
+    monkeypatch.setattr(canary, "_probe_vector_db_mcp_stdio", boom)
+    monkeypatch.setattr(canary, "_probe_graph_explorer_and_portal", lambda _r: dict(ok))
+    monkeypatch.setattr(canary, "_probe_keyless_agy_transport_readiness", lambda _r, **_k: dict(ok))
+    monkeypatch.setattr(canary, "_probe_sequential_release_gate", lambda _r, **_k: dict(ok))
+    report = canary.run_live_canary_release_audit(REPO_ROOT, live_canary=False, offline=True)
+    assert report["total_pillars"] == 4 and report["passing_pillars"] == 3
+    assert report["pillars"]["pillar_1_vector_db_mcp_stdio"]["crashed"] is True
+    assert report["status"] == "FAIL"

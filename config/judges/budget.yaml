@@ -1,3 +1,9 @@
+# NON-AUTHORITATIVE FOR TIMEOUTS: no runtime code reads wall-clock or timeout limits from this file.
+# Timeout SSOT tables: tools/verify_main_readiness.py (READINESS_STAGE_BUDGETS_S), tools/run_drift_gate.py
+# (DRIFT_CHECK_BUDGETS_S), tools/live_canary_release_auditor.py, tools/verify_release_gate.py
+# (RELEASE_GATE_BUDGETS_S), infrastructure/types/research_handoff_contracts.py (research chain) and
+# config/provider_profiles.yaml runtime_limits (apps_rg judge and section dispatch budgets).
+#
 # Per-judge inference budget for LLM-as-Judge (hardening plan ENH5.2).
 #
 # Each judge tracks its own spend per eval run. The consensus

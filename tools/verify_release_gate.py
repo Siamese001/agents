@@ -16,7 +16,6 @@ import hashlib
 import json
 import os
 import stat
-import subprocess
 import sys
 import tempfile
 import time
@@ -24,6 +23,19 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
+
+# Timeout SSOT for the release gate (R-SSOT). Each subprocess cap is clipped to the caller's inherited deadline
+# minus RELEASE_GATE_MARGIN_S (R-NEST), and pytest children get a per-test limit below their subprocess cap so a
+# hung test fails inside pytest (with its own traceback) instead of being killed with the whole suite.
+RELEASE_GATE_BUDGETS_S: dict[str, int] = {
+    "git_metadata": 10,
+    "tier1_precommit": 120,
+    "architecture_linter": 60,
+    "wave_suite": 120,
+    "full_unit_suite": 180,
+}
+RELEASE_GATE_PER_TEST_TIMEOUT_S = 60
+RELEASE_GATE_MARGIN_S = 5
 
 WAVE_TEST_FILES = [
     "tests/unit/test_antipattern_wave1_packaging_ssot.py",
@@ -33,6 +45,14 @@ WAVE_TEST_FILES = [
     "tests/unit/test_antipattern_wave5_monolith_decomposition.py",
     "tests/unit/test_antipattern_wave6_governance_convergence.py",
 ]
+
+
+def release_gate_inner_sum_s(*, n_wave_suites: int | None = None, full_suite: bool = False) -> int:
+    """Worst-case wall clock of `execute_release_gate` if every bounded subprocess runs to its cap."""
+    b = RELEASE_GATE_BUDGETS_S
+    n = len(WAVE_TEST_FILES) if n_wave_suites is None else int(n_wave_suites)
+    total = 2 * b["git_metadata"] + b["tier1_precommit"] + b["architecture_linter"] + n * b["wave_suite"]
+    return total + (b["full_unit_suite"] if full_suite else 0)
 
 
 @dataclass
@@ -45,36 +65,35 @@ class CheckResult:
 
 
 def run_command_buffered(cmd: list[str], cwd: Path, timeout: int = 180) -> tuple[int, str, str, float]:
+    """Run one gate step under `run_bounded`; on expiry return rc 124 with the stack-dump tail as stderr."""
+    from tools.bounded_execution import failure_tail, remaining_budget, run_bounded
+
     start = time.perf_counter()
     env = dict(os.environ)
     existing_pythonpath = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = f"outreach_engine/src:resume_graph_engine/src:.{':' + existing_pythonpath if existing_pythonpath else ''}"
-    try:
-        res = subprocess.run(
-            cmd,
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-            env=env,
-        )
-        elapsed = time.perf_counter() - start
-        return res.returncode, res.stdout, res.stderr, elapsed
-    except subprocess.TimeoutExpired:
-        elapsed = time.perf_counter() - start
-        return 124, "", f"Command timed out after {timeout}s", elapsed
-    except Exception as e:
-        elapsed = time.perf_counter() - start
-        return 1, "", str(e), elapsed
+    budget = remaining_budget(float(timeout), margin_s=RELEASE_GATE_MARGIN_S)
+    if budget <= 1.0:
+        msg = f"Skipped: caller deadline exhausted ({budget:.1f}s left of the {timeout}s cap)"
+        return 124, "", msg, time.perf_counter() - start
+    is_git = bool(cmd) and Path(str(cmd[0])).name == "git"
+    res = run_bounded(
+        cmd, timeout_s=budget, label=" ".join(str(c) for c in cmd[:3]), cwd=cwd, env=env,
+        tail_bytes=4 * 1024 * 1024, stack_dump=not is_git,
+    )
+    elapsed = time.perf_counter() - start
+    if res.timed_out:
+        return 124, res.stdout_tail, failure_tail(res, max_chars=6000), elapsed
+    return res.rc, res.stdout_tail, res.stderr_tail, elapsed
 
 
 def get_git_metadata(repo_root: Path) -> dict[str, str]:
     meta: dict[str, str] = {}
     try:
-        rc, out, _, _ = run_command_buffered(["git", "rev-parse", "HEAD"], repo_root, 10)
+        git_cap = RELEASE_GATE_BUDGETS_S["git_metadata"]
+        rc, out, _, _ = run_command_buffered(["git", "rev-parse", "HEAD"], repo_root, git_cap)
         meta["commit_sha"] = out.strip() if rc == 0 else "UNKNOWN"
-        rc, out, _, _ = run_command_buffered(["git", "rev-parse", "--abbrev-ref", "HEAD"], repo_root, 10)
+        rc, out, _, _ = run_command_buffered(["git", "rev-parse", "--abbrev-ref", "HEAD"], repo_root, git_cap)
         meta["branch"] = out.strip() if rc == 0 else "UNKNOWN"
     except Exception:
         meta["commit_sha"] = "UNKNOWN"
@@ -113,8 +132,8 @@ def _tier1_covered_by_readiness(repo_root: Path) -> bool:
     claimed = os.environ.get(TIER1_VERIFIED_HEAD_ENV, "").strip()
     if not claimed:
         return False
-    proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo_root, capture_output=True, text=True, check=False, timeout=10)
-    return proc.returncode == 0 and proc.stdout.strip() == claimed
+    rc, out, _err, _dur = run_command_buffered(["git", "rev-parse", "HEAD"], repo_root, RELEASE_GATE_BUDGETS_S["git_metadata"])
+    return rc == 0 and out.strip() == claimed
 
 
 def run_tier1_precommit(repo_root: Path) -> CheckResult:
@@ -130,7 +149,7 @@ def run_tier1_precommit(repo_root: Path) -> CheckResult:
     code, stdout, stderr, dur = run_command_buffered(
         [python_cmd, "tools/verify_commit.py"],
         cwd=repo_root,
-        timeout=120,
+        timeout=RELEASE_GATE_BUDGETS_S["tier1_precommit"],
     )
     violations = []
     if code != 0:
@@ -149,7 +168,7 @@ def run_architecture_boundary_linter(repo_root: Path) -> CheckResult:
     code, stdout, stderr, dur = run_command_buffered(
         [python_cmd, "tools/lint_architecture_boundaries.py", "--json"],
         cwd=repo_root,
-        timeout=60,
+        timeout=RELEASE_GATE_BUDGETS_S["architecture_linter"],
     )
     violations = []
     if code != 0:
@@ -190,9 +209,9 @@ def run_antipattern_wave_suites(repo_root: Path, target_suites: list[str] | None
             continue
 
         code, stdout, stderr, dur = run_command_buffered(
-            [pytest_cmd, "-q", str(w_path)],
+            [pytest_cmd, "-q", str(w_path), f"--timeout={RELEASE_GATE_PER_TEST_TIMEOUT_S}"],
             cwd=repo_root,
-            timeout=120,
+            timeout=RELEASE_GATE_BUDGETS_S["wave_suite"],
         )
         violations = []
         if code != 0:
@@ -434,9 +453,9 @@ def execute_release_gate(
         pytest_bin = repo_root / ".venv" / "bin" / "pytest"
         pytest_cmd = str(pytest_bin) if pytest_bin.exists() else "pytest"
         code, stdout, stderr, dur = run_command_buffered(
-            [pytest_cmd, "-q", "tests/unit/"],
+            [pytest_cmd, "-q", "tests/unit/", f"--timeout={RELEASE_GATE_PER_TEST_TIMEOUT_S}"],
             cwd=repo_root,
-            timeout=180,
+            timeout=RELEASE_GATE_BUDGETS_S["full_unit_suite"],
         )
         checks.append(
             CheckResult(
@@ -542,4 +561,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    _SCRIPT_REPO_ROOT = str(Path(__file__).resolve().parents[1])
+    if not sys.path or sys.path[0] != _SCRIPT_REPO_ROOT:
+        sys.path.insert(0, _SCRIPT_REPO_ROOT)
+    from tools.bounded_execution import install_stack_dump_handler  # R-TRIAGE: SIGUSR1 dumps all stacks
+
+    install_stack_dump_handler()
     sys.exit(main())

@@ -13,6 +13,8 @@ from apps_lic.integrations.boundary_policy_pkg.briefs import (
     _extract_priorities_from_text,
     _normalize_role,
 )
+from infrastructure.runtime.call_deadline import call_deadline
+from infrastructure.types.research_handoff_contracts import RESEARCH_BOUNDARY_MARGIN_S
 
 _log = logging.getLogger(__name__)
 
@@ -178,8 +180,21 @@ def execute_bounded_live_research(
     cumulative_cost_usd: float = 0.0,
     on_attempt_fn: Callable[[int], None] | None = None,
 ) -> Any:
-    """Execute live research invocation with bounded timeouts and retries."""
+    """Execute live research invocation with bounded timeouts and retries.
+
+    Transient failures retry up to `max_retries`; a timeout never retries, because the timed-out call is still
+    running on its thread and a retry would stack a second provider call on top of it. The call runs under a
+    `call_deadline` (carried into the worker thread via `contextvars.copy_context`), so the gateway sizes its
+    own CLI timeout from what is left instead of outliving this boundary (R-NEST).
+    """
+    import contextvars
     from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+
+    inner_seconds = max(0.0, float(timeout_seconds) - min(RESEARCH_BOUNDARY_MARGIN_S, float(timeout_seconds) / 10.0))
+
+    def _invoke_within_deadline() -> Any:
+        with call_deadline(inner_seconds):
+            return invoke_fn()
 
     current_cost = float(cumulative_cost_usd)
     last_exc: Exception | None = None
@@ -199,7 +214,7 @@ def execute_bounded_live_research(
         current_cost += cost_per_call_usd
 
         executor = ThreadPoolExecutor(max_workers=1)
-        future = executor.submit(invoke_fn)
+        future = executor.submit(contextvars.copy_context().run, _invoke_within_deadline)
         try:
             res = future.result(timeout=timeout_seconds)
             executor.shutdown(wait=False)
@@ -207,7 +222,8 @@ def execute_bounded_live_research(
         except FuturesTimeoutError:
             executor.shutdown(wait=False, cancel_futures=True)
             last_exc = TimeoutError(f"apps_research timed out after {timeout_seconds}s (attempt {attempt + 1})")
-            _log.warning("apps_research timeout on attempt %d: %s", attempt + 1, last_exc)
+            _log.warning("apps_research timeout on attempt %d (not retried): %s", attempt + 1, last_exc)
+            break
         except Exception as exc:  # noqa: BLE001
             executor.shutdown(wait=False)
             last_exc = exc

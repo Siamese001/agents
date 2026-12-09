@@ -277,3 +277,35 @@ def test_pr_governance_and_validate_eval_rubrics_suppress_bytecode_and_triage_co
     assert not (sandbox / "tools" / "__pycache__").exists()
 
 
+
+
+def _git_ok(args: list[str], cwd: Path) -> None:
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, timeout=30)
+
+
+def test_claude_app_session_worktree_branch_is_not_merged_drift_but_feature_worktree_is(tmp_path: Path) -> None:
+    """A clean live Claude-app session worktree (zero-commit branch at main) is not drift; a merged feature worktree is."""
+    sandbox = _init_sandbox(tmp_path)
+    for key, val in (("user.email", "test@example.com"), ("user.name", "Hygiene Tester"), ("commit.gpgsign", "false")):
+        _git_ok(["config", key, val], sandbox)
+    (sandbox / "README.md").write_text("# sandbox\n", encoding="utf-8")
+    _git_ok(["add", "README.md"], sandbox)
+    _git_ok(["commit", "-m", "chore: init"], sandbox)
+
+    session_wt = sandbox / ".claude" / "worktrees" / "x"
+    session_wt.parent.mkdir(parents=True)
+    _git_ok(["worktree", "add", "-b", "claude/session-x", str(session_wt), "main"], sandbox)
+
+    feature_wt = sandbox / ".worktrees" / "y"
+    feature_wt.parent.mkdir(parents=True)
+    _git_ok(["worktree", "add", "-b", "feat/y", str(feature_wt), "main"], sandbox)
+    (feature_wt / "feature.txt").write_text("done\n", encoding="utf-8")
+    _git_ok(["add", "feature.txt"], feature_wt)
+    _git_ok(["commit", "-m", "feat: y"], feature_wt)
+    _git_ok(["merge", "--no-ff", "-m", "merge feat/y", "feat/y"], sandbox)
+
+    report = run_six_pillar_hygiene_audit(repo_root=sandbox, sidecars_root=DEFAULT_SIDECARS_ROOT, remediate=False)
+    assert "claude/session-x" not in report["merged_branches"]
+    assert "claude/session-x" in report["active_worktree_branches"]
+    assert "feat/y" in report["merged_branches"], "a forgotten merged feature worktree must still be flagged"
+    assert report["pillar_status"]["pillar_1_worktree_branch_drift"] == "FINDINGS"

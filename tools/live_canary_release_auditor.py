@@ -19,6 +19,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 from typing import Any, Sequence
 import urllib.error
 import urllib.request
@@ -26,6 +27,36 @@ import urllib.request
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(DEFAULT_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(DEFAULT_REPO_ROOT))
+
+from tools.bounded_execution import (  # noqa: E402
+    BoundedResult,
+    HostGateLease,
+    failure_tail,
+    install_stack_dump_handler,
+    remaining_budget,
+    run_bounded,
+)
+from tools.verify_release_gate import release_gate_inner_sum_s  # noqa: E402
+
+# Timeout SSOT for the canary (R-SSOT, R-NEST). Every bounded call is min(cap, inherited deadline - margin), and a
+# timeout becomes a pillar gap with a stack tail (R-CONTAIN) instead of an uncaught TimeoutExpired.
+VECTOR_DB_PROBE_TIMEOUT_S = 90
+GRAPH_EXPLORER_GATE_TIMEOUT_S = 60
+LIVE_AGY_CANARY_BUDGET_S = 180
+RELEASE_GATE_TIMEOUT_MARGIN_S = 60
+RELEASE_GATE_PROBE_TIMEOUT_S = release_gate_inner_sum_s() + RELEASE_GATE_TIMEOUT_MARGIN_S
+CANARY_REPORT_MARGIN_S = 10
+FAILURE_TAIL_CHARS = 4000
+HOST_GATE_LEASE_NAME = "agents-live-canary"
+
+
+def _bounded_cap(cap_s: float) -> float:
+    """R-NEST: a child gets its cap, clipped to the inherited deadline minus the time this report still needs."""
+    return remaining_budget(float(cap_s), margin_s=CANARY_REPORT_MARGIN_S)
+
+
+def _timeout_gap(label: str, res: BoundedResult) -> str:
+    return f"{label} timed out after {res.duration_s:.0f}s (rc {res.rc}); process group killed, stack tail recorded"
 
 
 def _resolve_primary_repo_root(repo_root: Path) -> Path:
@@ -111,20 +142,24 @@ def _probe_vector_db_mcp_stdio(repo_root: Path, *, env_override: dict[str, str] 
         ]
     ) + "\n"
 
-    proc = subprocess.run(
+    res = run_bounded(
         [sys.executable, "-u", str(srv)],
-        input=requests_ndjson,
-        capture_output=True,
-        text=True,
-        shell=False,
-        timeout=90,
-        cwd=str(repo_root),
+        timeout_s=_bounded_cap(VECTOR_DB_PROBE_TIMEOUT_S),
+        label="vector_db_server.py MCP stdio probe",
+        cwd=repo_root,
         env=env,
+        input_text=requests_ndjson,
+        tail_bytes=1024 * 1024,
     )
-    if proc.returncode != 0:
-        gaps.append(f"vector_db_server.py exited {proc.returncode}: {proc.stderr.strip()[:240]}")
+    stack_tail = ""
+    if res.timed_out:
+        gaps.append(_timeout_gap("vector_db_server.py", res))
+        stack_tail = failure_tail(res, max_chars=FAILURE_TAIL_CHARS)
+    elif res.rc != 0:
+        gaps.append(f"vector_db_server.py exited {res.rc}: {res.stderr_tail.strip()[:240]}")
+        stack_tail = failure_tail(res, max_chars=FAILURE_TAIL_CHARS)
 
-    lines = [ln.strip() for ln in (proc.stdout or "").splitlines() if ln.strip()]
+    lines = [ln.strip() for ln in (res.stdout_tail or "").splitlines() if ln.strip()]
     stats_summary: dict[str, Any] = {}
     search_hits = 0
     if len(lines) != 6:
@@ -196,6 +231,10 @@ def _probe_vector_db_mcp_stdio(repo_root: Path, *, env_override: dict[str, str] 
         "responses_verified": len(lines),
         "vector_stats": stats_summary,
         "search_hits_verified": search_hits,
+        "returncode": res.rc,
+        "timed_out": res.timed_out,
+        "duration_seconds": res.duration_s,
+        "failure_tail": stack_tail,
     }
 
 
@@ -358,40 +397,47 @@ def _probe_graph_explorer_and_portal(repo_root: Path, *, active_port: int = 8081
             port_verified = len(live_gaps) == 0
 
     # Run both default (core-governance plugin when installed) and standalone quality gates
-    proc_plugin = subprocess.run(
+    failure_tails: dict[str, str] = {}
+    proc_plugin = run_bounded(
         [sys.executable, str(gate_script)],
-        capture_output=True,
-        text=True,
-        shell=False,
-        timeout=60,
-        cwd=str(repo_root),
+        timeout_s=_bounded_cap(GRAPH_EXPLORER_GATE_TIMEOUT_S),
+        label="verify_graph_explorer_gate.py (plugin)",
+        cwd=repo_root,
+        tail_bytes=1024 * 1024,
     )
-    plugin_passed = proc_plugin.returncode == 0
+    plugin_passed = proc_plugin.ok
+    if proc_plugin.timed_out:
+        gaps.append(_timeout_gap("verify_graph_explorer_gate.py (plugin)", proc_plugin))
+    elif not plugin_passed:
+        gaps.append(
+            f"verify_graph_explorer_gate.py (plugin) failed (rc={proc_plugin.rc}): "
+            f"{(proc_plugin.stderr_tail or proc_plugin.stdout_tail)[:240]}"
+        )
     if not plugin_passed:
-        gaps.append(
-            f"verify_graph_explorer_gate.py (plugin) failed (rc={proc_plugin.returncode}): "
-            f"{(proc_plugin.stderr or proc_plugin.stdout)[:240]}"
-        )
+        failure_tails["plugin"] = failure_tail(proc_plugin, max_chars=FAILURE_TAIL_CHARS)
 
-    proc_standalone = subprocess.run(
+    proc_standalone = run_bounded(
         [sys.executable, str(gate_script), "--standalone"],
-        capture_output=True,
-        text=True,
-        shell=False,
-        timeout=60,
-        cwd=str(repo_root),
+        timeout_s=_bounded_cap(GRAPH_EXPLORER_GATE_TIMEOUT_S),
+        label="verify_graph_explorer_gate.py --standalone",
+        cwd=repo_root,
+        tail_bytes=1024 * 1024,
     )
-    standalone_passed = proc_standalone.returncode == 0
-    if not standalone_passed:
+    standalone_passed = proc_standalone.ok
+    if proc_standalone.timed_out:
+        gaps.append(_timeout_gap("verify_graph_explorer_gate.py --standalone", proc_standalone))
+    elif not standalone_passed:
         gaps.append(
-            f"verify_graph_explorer_gate.py --standalone failed (rc={proc_standalone.returncode}): "
-            f"{(proc_standalone.stderr or proc_standalone.stdout)[:240]}"
+            f"verify_graph_explorer_gate.py --standalone failed (rc={proc_standalone.rc}): "
+            f"{(proc_standalone.stderr_tail or proc_standalone.stdout_tail)[:240]}"
         )
+    if not standalone_passed:
+        failure_tails["standalone"] = failure_tail(proc_standalone, max_chars=FAILURE_TAIL_CHARS)
 
     if plugin_passed and standalone_passed:
         try:
-            p_doc = json.loads(proc_plugin.stdout)
-            s_doc = json.loads(proc_standalone.stdout)
+            p_doc = json.loads(proc_plugin.stdout_tail)
+            s_doc = json.loads(proc_standalone.stdout_tail)
             if (p_doc.get("vm_metrics") or {}).get("counts") != (s_doc.get("vm_metrics") or {}).get("counts"):
                 gaps.append("Plugin vs standalone Graph Explorer VM hop counts diverged")
         except json.JSONDecodeError as exc:
@@ -416,6 +462,7 @@ def _probe_graph_explorer_and_portal(repo_root: Path, *, active_port: int = 8081
         "plugin_gate_passed": plugin_passed,
         "standalone_gate_passed": standalone_passed,
         "exported_html_present": html_present,
+        "failure_tails": failure_tails,
     }
 
 
@@ -507,7 +554,15 @@ def _probe_keyless_agy_transport_readiness(
                 if candidates and not active_candidates:
                     gaps.append(f"All approved live canary candidates are in quota cooldown: {candidates}")
                 last_quota_err: str | None = None
+                canary_deadline = time.monotonic() + _bounded_cap(LIVE_AGY_CANARY_BUDGET_S)
                 for candidate_model in active_candidates:
+                    candidate_budget = int(canary_deadline - time.monotonic())
+                    if candidate_budget < 5:
+                        gaps.append(
+                            f"Live keyless agy canary budget ({LIVE_AGY_CANARY_BUDGET_S}s) exhausted before "
+                            f"candidate {candidate_model!r}"
+                        )
+                        break
                     try:
                         res = run_agy(
                             'Return strictly valid JSON: {"canary": "ok"}.',
@@ -518,7 +573,7 @@ def _probe_keyless_agy_transport_readiness(
                                 "properties": {"canary": {"type": "string", "enum": ["ok"]}},
                                 "additionalProperties": False,
                             },
-                            timeout_s=180,
+                            timeout_s=candidate_budget,
                             agy_bin=agy_bin,
                         )
                     except AgyQuotaExhaustedError as exc:
@@ -554,6 +609,8 @@ def _probe_keyless_agy_transport_readiness(
                 else:
                     if active_candidates and last_quota_err:
                         gaps.append(f"Live keyless agy canary quota-exhausted across candidates: {last_quota_err}")
+                if last_quota_err and not live_probe_result.get("executed") and not any("quota" in g for g in gaps):
+                    gaps.append(f"Live keyless agy canary quota-exhausted before budget ran out: {last_quota_err}")
             except Exception as exc:  # guardian: allow-broad-exception -- surface live canary failure cleanly in audit report
                 gaps.append(f"Live keyless agy canary failed: {type(exc).__name__}: {exc}")
 
@@ -573,24 +630,28 @@ def _probe_sequential_release_gate(repo_root: Path, *, run_release_gate: bool = 
     if not run_release_gate:
         return {"passed": True, "gaps": [], "executed": False, "gate_script_present": True}
 
-    proc = subprocess.run(
+    proc = run_bounded(
         [sys.executable, str(gate_script), "--root", str(repo_root), "--no-write", "--json"],
-        capture_output=True,
-        text=True,
-        shell=False,
-        timeout=300,
-        cwd=str(repo_root),
+        timeout_s=_bounded_cap(RELEASE_GATE_PROBE_TIMEOUT_S),
+        label="verify_release_gate.py --no-write",
+        cwd=repo_root,
+        tail_bytes=4 * 1024 * 1024,
     )
     gaps: list[str] = []
     checks_total = 0
     receipt_digest = ""
-    if proc.returncode != 0:
+    stack_tail = ""
+    if proc.timed_out:
+        gaps.append(_timeout_gap("verify_release_gate.py --no-write", proc))
+        stack_tail = failure_tail(proc, max_chars=FAILURE_TAIL_CHARS)
+    elif proc.rc != 0:
         gaps.append(
-            f"verify_release_gate.py --no-write failed (rc={proc.returncode}): {(proc.stderr or proc.stdout)[-400:]}"
+            f"verify_release_gate.py --no-write failed (rc={proc.rc}): {(proc.stderr_tail or proc.stdout_tail)[-400:]}"
         )
+        stack_tail = failure_tail(proc, max_chars=FAILURE_TAIL_CHARS)
     else:
         try:
-            payload = json.loads(proc.stdout)
+            payload = json.loads(proc.stdout_tail)
             checks_total = len(payload.get("checks") or [])
             receipt_digest = str(payload.get("receipt_digest") or "")
             if not payload.get("all_passed") or payload.get("status") != "PASSED":
@@ -606,10 +667,21 @@ def _probe_sequential_release_gate(repo_root: Path, *, run_release_gate: bool = 
         "passed": len(gaps) == 0,
         "gaps": gaps,
         "executed": True,
-        "returncode": proc.returncode,
+        "returncode": proc.rc,
+        "timed_out": proc.timed_out,
+        "duration_seconds": proc.duration_s,
         "checks_verified": checks_total,
         "receipt_digest": receipt_digest,
+        "failure_tail": stack_tail,
     }
+
+
+def _contained_pillar(name: str, probe: Any) -> dict[str, Any]:
+    """R-CONTAIN: one pillar's crash becomes that pillar's gap; the other pillars still run and report."""
+    try:
+        return probe()
+    except Exception as exc:  # guardian: allow-broad-exception -- a crashed probe is recorded as its own pillar gap
+        return {"passed": False, "gaps": [f"{name} probe crashed: {type(exc).__name__}: {exc}"], "crashed": True}
 
 
 def run_live_canary_release_audit(
@@ -623,16 +695,26 @@ def run_live_canary_release_audit(
     root = Path(repo_root or DEFAULT_REPO_ROOT).resolve()
     effective_live = bool(live_canary and not offline)
     pillars = {
-        "pillar_1_vector_db_mcp_stdio": _probe_vector_db_mcp_stdio(root),
-        "pillar_2_graph_explorer_and_portal": _probe_graph_explorer_and_portal(root),
-        "pillar_3_keyless_agy_transport_and_canary": _probe_keyless_agy_transport_readiness(
-            root,
-            live_canary=effective_live,
-            offline=not effective_live,
+        "pillar_1_vector_db_mcp_stdio": _contained_pillar(
+            "pillar_1_vector_db_mcp_stdio", lambda: _probe_vector_db_mcp_stdio(root)
         ),
-        "pillar_4_sequential_release_gate": _probe_sequential_release_gate(
-            root,
-            run_release_gate=run_release_gate,
+        "pillar_2_graph_explorer_and_portal": _contained_pillar(
+            "pillar_2_graph_explorer_and_portal", lambda: _probe_graph_explorer_and_portal(root)
+        ),
+        "pillar_3_keyless_agy_transport_and_canary": _contained_pillar(
+            "pillar_3_keyless_agy_transport_and_canary",
+            lambda: _probe_keyless_agy_transport_readiness(
+                root,
+                live_canary=effective_live,
+                offline=not effective_live,
+            ),
+        ),
+        "pillar_4_sequential_release_gate": _contained_pillar(
+            "pillar_4_sequential_release_gate",
+            lambda: _probe_sequential_release_gate(
+                root,
+                run_release_gate=run_release_gate,
+            ),
         ),
     }
     all_gaps = [g for p in pillars.values() for g in p.get("gaps", [])]
@@ -698,4 +780,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    install_stack_dump_handler()
+    # R-LEASE at the script entry point (inherited under the readiness gate); in-process callers of main() skip it.
+    with HostGateLease(HOST_GATE_LEASE_NAME):
+        _rc = main()
+    raise SystemExit(_rc)

@@ -6,11 +6,14 @@ import json
 from pathlib import Path
 
 from tools.pr_governance_core.lifecycle import DEFAULT_READINESS_WALL_CLOCK_SECONDS
-from tools.verify_main_readiness import verify_main_readiness
+from tools.verify_main_readiness import READINESS_STAGE_BUDGETS_S, READINESS_WALL_CLOCK_S, verify_main_readiness
 
 
 def test_wave2_agents_readiness_wall_clock_and_solo_stage8_order(tmp_path: Path) -> None:
-    assert DEFAULT_READINESS_WALL_CLOCK_SECONDS == 2700
+    # Pin reversal (timeout nesting repair): the promoter wall clock is derived from the stage table and must
+    # cover every stage; the former 2700s literal undercut the 3330s stage sum, so the outer kill fired first.
+    assert DEFAULT_READINESS_WALL_CLOCK_SECONDS == READINESS_WALL_CLOCK_S
+    assert DEFAULT_READINESS_WALL_CLOCK_SECONDS >= sum(READINESS_STAGE_BUDGETS_S.values())
 
     repo = Path(__file__).resolve().parents[2]
     rc = verify_main_readiness(repo, branch="feat/wave2-agents-long-run-timeouts", dry_run=True, full=True)

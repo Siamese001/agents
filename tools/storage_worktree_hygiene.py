@@ -539,6 +539,27 @@ def _scan_and_prune_zombie_chat_shells(
     return orphans
 
 
+CLAUDE_APP_WORKTREES_REL = Path(".claude") / "worktrees"
+
+
+def is_claude_app_session_worktree(wt_path: Path, primary_root: Path) -> bool:
+    """True for worktrees under `<primary repo>/.claude/worktrees/`, which the Claude app creates and removes.
+
+    A Claude desktop session starts its worktree on a fresh branch at main, so the branch reads as merged
+    from birth while the session is live and clean. pr_governance teardown does not own these worktrees,
+    so their branches are not drift findings. Feature worktrees under `.worktrees/` stay unprotected.
+    """
+    app_root = primary_root / CLAUDE_APP_WORKTREES_REL
+    for base in {app_root, app_root.resolve()}:
+        try:
+            rel = wt_path.resolve().relative_to(base)
+        except ValueError:
+            continue
+        if rel.parts:
+            return True
+    return False
+
+
 def run_six_pillar_hygiene_audit(
     *,
     repo_root: Path = REPO_ROOT,
@@ -562,7 +583,12 @@ def run_six_pillar_hygiene_audit(
         for wt in worktrees
         if wt.get("branch")
         and isinstance(wt.get("path"), Path)
-        and (wt["path"].resolve() == root or has_active_sidecar_lease(wt["path"]) or not is_worktree_clean(wt["path"]))
+        and (
+            wt["path"].resolve() == root
+            or has_active_sidecar_lease(wt["path"])
+            or not is_worktree_clean(wt["path"])
+            or is_claude_app_session_worktree(wt["path"], primary)
+        )
     }
 
     merged_branches = sorted(b for b in get_merged_branches(root, target_ref="main") if b not in protected_active_branches)
@@ -777,4 +803,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    from tools.bounded_execution import install_stack_dump_handler  # R-TRIAGE: SIGUSR1 dumps all stacks
+
+    install_stack_dump_handler()
     sys.exit(main())

@@ -18,6 +18,35 @@ with contextlib.suppress(ImportError):
     reap_bootstrap_pycache(__file__)
 
 
+def pytest_configure(config: object) -> None:
+    """R-TRIAGE: make SIGUSR1 (sent by `run_bounded` on expiry) dump every thread stack to the real stderr.
+
+    Global fd capture is already active here, so the handler gets a dup of the uncaptured stderr; a dump
+    written into pytest's capture file would be lost when the parent kills the process group.
+    """
+    with contextlib.suppress(Exception):
+        import faulthandler
+        import os
+        import signal
+
+        sig = getattr(signal, "SIGUSR1", None)
+        if sig is None:
+            return
+        capman = config.pluginmanager.getplugin("capturemanager")  # type: ignore[attr-defined]
+        if capman is not None:
+            capman.suspend_global_capture(in_=False)
+        try:
+            real_err = os.fdopen(os.dup(2), "w", buffering=1)
+        finally:
+            if capman is not None:
+                capman.resume_global_capture()
+        _STACK_DUMP_STREAMS.append(real_err)  # faulthandler needs the file object kept alive
+        faulthandler.register(sig, file=real_err, all_threads=True, chain=False)
+
+
+_STACK_DUMP_STREAMS: list[object] = []
+
+
 def pytest_sessionfinish(session: object, exitstatus: int) -> None:
     """Ensure pytest assertion-rewritten root conftest bytecode does not pollute repo root."""
     with contextlib.suppress(ImportError):

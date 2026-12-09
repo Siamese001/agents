@@ -133,16 +133,32 @@ def rebase_branch_serialized(
 
 def _run_readiness_qualification(branch: str, work_dir: Path) -> bool:
     """Runs readiness qualification checks."""
+    from tools.verify_main_readiness import (
+        readiness_wall_clock_s,
+        VERIFY_COMMIT_ALL_TIMEOUT_S,
+        run_gate_subprocess,
+    )
+
     py = sys.executable
     readiness_script = work_dir / "tools" / "verify_main_readiness.py"
     if readiness_script.exists():
-        proc = subprocess.run([py, str(readiness_script), "--repo-root", str(work_dir)], cwd=work_dir, timeout=600)
-        return proc.returncode == 0
+        res = run_gate_subprocess(
+            [py, str(readiness_script), "--repo-root", str(work_dir)],
+            cwd=work_dir,
+            timeout_s=readiness_wall_clock_s(fail_fast=False),
+            label=f"readiness qualification ({branch})",
+        )
+        return res.ok
 
     verify_commit = work_dir / "tools" / "verify_commit.py"
     if verify_commit.exists():
-        proc = subprocess.run([py, str(verify_commit), "--all"], cwd=work_dir, timeout=300)
-        return proc.returncode == 0
+        res = run_gate_subprocess(
+            [py, str(verify_commit), "--all"],
+            cwd=work_dir,
+            timeout_s=VERIFY_COMMIT_ALL_TIMEOUT_S,
+            label=f"verify_commit --all ({branch})",
+        )
+        return res.ok
 
     return True
 

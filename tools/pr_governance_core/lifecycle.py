@@ -35,6 +35,12 @@ from .worktree import (
     provision_isolated_worktree,
     resolve_branch_worktree,
 )
+from tools.verify_main_readiness import (
+    READINESS_WALL_CLOCK_S,
+    VERIFY_COMMIT_ALL_TIMEOUT_S,
+    readiness_wall_clock_s,
+    run_gate_subprocess,
+)
 
 
 _SKILLS_GRAPH_SSOT_PREFIXES = (
@@ -258,7 +264,10 @@ def verify_checker_lock_human_approval(
     )
 
 
-DEFAULT_READINESS_WALL_CLOCK_SECONDS = 2700
+# Whole-gate upper bound for the readiness child, derived from the stage table and scheduler so it can never
+# undercut the stages it contains (it was 2700 while the stages summed to 3330, so the outer kill fired first and
+# lost the output). Calls use readiness_wall_clock_s() for their scheduling mode, which is at most this value.
+DEFAULT_READINESS_WALL_CLOCK_SECONDS = READINESS_WALL_CLOCK_S
 
 
 def _check_merge_prerequisites(branch: str, repo_root: Optional[Path] = None) -> int:
@@ -357,8 +366,10 @@ def cmd_review(args: argparse.Namespace) -> int:
             r_cmd.append("--recheck-failed-only")
         if getattr(args, "full", False):
             r_cmd.append("--full")
-        proc = subprocess.run(r_cmd, cwd=wt_dir, timeout=DEFAULT_READINESS_WALL_CLOCK_SECONDS)
-        if proc.returncode != 0:
+        r_res = run_gate_subprocess(
+            r_cmd, cwd=wt_dir, timeout_s=readiness_wall_clock_s(fail_fast="--fail-fast" in r_cmd), label="pre-merge readiness"
+        )
+        if not r_res.ok:
             print("❌ Readiness verification failed.")
             return 1
         print("✅ Readiness verification passed.")
@@ -366,8 +377,13 @@ def cmd_review(args: argparse.Namespace) -> int:
         verify_commit_script = wt_dir / "tools" / "verify_commit.py"
         if verify_commit_script.exists():
             print("\nExecuting Tier 1 structural verification...")
-            proc = subprocess.run([py, str(verify_commit_script), "--all"], cwd=wt_dir, timeout=900)
-            if proc.returncode != 0:
+            v_res = run_gate_subprocess(
+                [py, str(verify_commit_script), "--all"],
+                cwd=wt_dir,
+                timeout_s=VERIFY_COMMIT_ALL_TIMEOUT_S,
+                label="pre-merge verify_commit --all",
+            )
+            if not v_res.ok:
                 print("❌ Tier 1 structural verification failed.")
                 return 1
             print("✅ Tier 1 structural verification passed.")
