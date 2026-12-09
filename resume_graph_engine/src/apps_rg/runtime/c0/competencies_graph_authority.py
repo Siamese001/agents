@@ -23,6 +23,20 @@ _ACRONYM_LEAD_TOKENS: frozenset[str] = frozenset({
 })
 
 
+def _leads_with_proper_name(text: str, first: str, rest: str) -> bool:
+    """Whether the lead word is part of a proper name ("Watson Studio", "Basel") rather than a
+    capitalized common word: the next word is also a capitalized word, or the fact corpus learns
+    the lead word as a capitalized signature term."""
+    nxt = rest.split(" ", 1)[0] if rest else ""
+    if len(nxt) > 1 and nxt[0].isupper() and nxt[1:].islower():
+        return True
+    from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon
+
+    lead = first.split("-", 1)[0].lower()
+    lexicon = RareTermLexicon.from_default_fact_inventory()
+    return any(sig.split()[0] == lead for sig in lexicon.extract_signature_terms(text))
+
+
 def normalize_competency_surface_term(phrase: str) -> str:
     """Normalize non-acronym leading capital words in mid-line competency terms."""
     text = " ".join(str(phrase or "").split()).strip()
@@ -31,6 +45,8 @@ def normalize_competency_surface_term(phrase: str) -> str:
     parts = text.split(" ", 1)
     first, rest = parts[0], (parts[1] if len(parts) > 1 else "")
     if first in _ACRONYM_LEAD_TOKENS or first.startswith(("AWS", "AI-", "IBM", "SOC2", "IAM", "KMS", "PII", "BCBS", "GTM", "FSA")):
+        return text
+    if _leads_with_proper_name(text, first, rest):
         return text
     if len(first) > 1 and first[0].isupper() and first[1:].islower():
         first = first[0].lower() + first[1:]

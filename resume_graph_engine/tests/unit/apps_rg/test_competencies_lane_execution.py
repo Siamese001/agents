@@ -358,3 +358,17 @@ def test_competencies_allocation_surface_eliminates_raw_skill_slugs() -> None:
         assert "agentic graph aware relationship grounding enterprise" not in phrase
         assert "GraphRAG retrieval side-effect bounded action design" not in phrase
 
+
+
+def test_normalize_competency_surface_term_keeps_proper_name_leads() -> None:
+    """Product names and named regulations were rendered as 'watson Studio' / 'basel'."""
+    assert (
+        normalize_competency_surface_term("Watson Studio fraud and anti-money-laundering analytics")
+        == "Watson Studio fraud and anti-money-laundering analytics"
+    )
+    assert (
+        normalize_competency_surface_term("Basel and CCAR banking IT modernization")
+        == "Basel and CCAR banking IT modernization"
+    )
+    # A capitalized common word followed by an acronym is still mid-line text.
+    assert normalize_competency_surface_term("Governed AI platforms") == "governed AI platforms"

@@ -8,7 +8,7 @@
 - **GRAPH_HASH**: `bec132953b3d86fd…`
 - **NODE_COUNT**: 843 | **EDGE_COUNT**: 5731
 - **C0.3 integration**: SQLITE_CONTEXT_AVAILABLE
-- **C0.3 receipt**: [c03_graph_sqlite_context_20261208_162135_847358.json](artifacts/apps_rg/runtime_proofs/c03_graph_sqlite_context/c03_graph_sqlite_context_20261208_162135_847358.json)
+- **C0.3 receipt**: [c03_graph_sqlite_context_20261209_203039_693485.json](artifacts/apps_rg/runtime_proofs/c03_graph_sqlite_context/c03_graph_sqlite_context_20261209_203039_693485.json)
 - **Section projection parity**: PASS
 - **W14b traversal parity**: PASS
 - **broad_skills_ledger**: non_authority
