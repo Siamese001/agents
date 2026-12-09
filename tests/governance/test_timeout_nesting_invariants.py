@@ -43,22 +43,54 @@ class _FakeClock:
 # ---------------------------------------------------------------- readiness: outer wall clock >= stage sum
 
 
-def test_readiness_wall_clock_covers_every_stage_and_promoters_import_it() -> None:
+def test_readiness_wall_clock_covers_every_schedule_and_promoters_use_it() -> None:
     from tools.pr_governance_core.lifecycle import DEFAULT_READINESS_WALL_CLOCK_SECONDS
     from tools.verify_main_readiness import (
         READINESS_STAGE_BUDGETS_S,
         READINESS_WALL_CLOCK_MARGIN_S,
         READINESS_WALL_CLOCK_S,
+        readiness_wall_clock_s,
+        readiness_worst_case_s,
     )
 
     stage_sum = sum(READINESS_STAGE_BUDGETS_S.values())
-    assert READINESS_WALL_CLOCK_S >= stage_sum + READINESS_WALL_CLOCK_MARGIN_S
+    assert readiness_worst_case_s(fail_fast=True) == stage_sum  # --fail-fast runs every stage in sequence
+    assert readiness_worst_case_s(fail_fast=False) <= stage_sum
+    for mode in (True, False):
+        assert readiness_wall_clock_s(fail_fast=mode) == readiness_worst_case_s(fail_fast=mode) + READINESS_WALL_CLOCK_MARGIN_S
+        assert READINESS_WALL_CLOCK_S >= readiness_wall_clock_s(fail_fast=mode)
     assert DEFAULT_READINESS_WALL_CLOCK_SECONDS == READINESS_WALL_CLOCK_S
     for rel in ("tools/pr_governance_core/sync.py", "tools/rebase_orchestrator.py", "tools/pr_governance_core/lifecycle.py"):
         src = (REPO_ROOT / rel).read_text(encoding="utf-8")
-        assert "READINESS_WALL_CLOCK_S" in src or "DEFAULT_READINESS_WALL_CLOCK_SECONDS" in src, rel
+        assert "readiness_wall_clock_s(" in src, f"{rel} must size the readiness child from the scheduler model"
         assert "run_gate_subprocess" in src, f"{rel} must take the host lease and run readiness bounded"
         assert "timeout=600" not in src and "= 2700" not in src, f"{rel} restates a readiness wall clock"
+
+
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize("fail_fast", [False, True])
+def test_readiness_worst_case_model_matches_the_real_stage_scheduler(
+    fail_fast: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Drive `_run_readiness_stages` with every stage sleeping its full cap (scaled) and compare to the model."""
+    import tools.verify_main_readiness as vmr
+
+    scale = 0.002  # real seconds per budget second
+    caps = dict(vmr.READINESS_STAGE_BUDGETS_S)
+
+    def run_cmd(argv: list[str], cwd: Path, desc: str, timeout: int = 180, dry_run: bool = False) -> tuple[bool, str]:
+        time.sleep(caps[desc] * scale)
+        return True, "ok"
+
+    monkeypatch.setattr(vmr, "run_cmd", run_cmd)
+    runnable = [(name, ["x"], name, cap) for name, cap in caps.items()]
+    t0 = time.monotonic()
+    vmr._run_readiness_stages(runnable, tmp_path, {}, fail_fast=fail_fast, dry_run=False)
+    measured = (time.monotonic() - t0) / scale
+    model = vmr.readiness_worst_case_s(fail_fast=fail_fast)
+    assert measured >= 0.9 * model, f"model {model}s is looser than the scheduler ({measured:.0f}s)"
+    assert measured <= 1.15 * model + vmr.READINESS_WALL_CLOCK_MARGIN_S, f"scheduler took {measured:.0f}s > model {model}s"
+    assert measured <= vmr.readiness_wall_clock_s(fail_fast=fail_fast) * 1.15
 
 
 def test_readiness_stage_table_matches_executed_stage_order(tmp_path: Path) -> None:
@@ -201,6 +233,20 @@ def test_release_gate_per_test_limit_is_below_every_pytest_subprocess_cap(monkey
         assert f"--timeout={rg.RELEASE_GATE_PER_TEST_TIMEOUT_S}" in cmd
         assert rg.RELEASE_GATE_PER_TEST_TIMEOUT_S < cap
     assert rg.RELEASE_GATE_PER_TEST_TIMEOUT_S < rg.RELEASE_GATE_BUDGETS_S["full_unit_suite"]
+
+
+def test_release_gate_tier1_delegation_runs_bounded_under_readiness_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Readiness sets AGENTS_TIER1_VERIFIED_HEAD; the release gate's HEAD check must run (bounded), not crash."""
+    import subprocess
+
+    import tools.verify_release_gate as rg
+
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True, timeout=10)
+    monkeypatch.setenv(rg.TIER1_VERIFIED_HEAD_ENV, head.stdout.strip())
+    res = rg.run_tier1_precommit(REPO_ROOT)
+    assert res.status == "PASSED" and res.duration_seconds == 0.0 and "Delegated" in res.details
+    monkeypatch.setenv(rg.TIER1_VERIFIED_HEAD_ENV, "0" * 40)
+    assert rg._tier1_covered_by_readiness(REPO_ROOT) is False
 
 
 # ---------------------------------------------------------------- research chain: gateway < outer

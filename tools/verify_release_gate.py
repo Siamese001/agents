@@ -132,8 +132,8 @@ def _tier1_covered_by_readiness(repo_root: Path) -> bool:
     claimed = os.environ.get(TIER1_VERIFIED_HEAD_ENV, "").strip()
     if not claimed:
         return False
-    proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo_root, capture_output=True, text=True, check=False, timeout=10)
-    return proc.returncode == 0 and proc.stdout.strip() == claimed
+    rc, out, _err, _dur = run_command_buffered(["git", "rev-parse", "HEAD"], repo_root, RELEASE_GATE_BUDGETS_S["git_metadata"])
+    return rc == 0 and out.strip() == claimed
 
 
 def run_tier1_precommit(repo_root: Path) -> CheckResult:
