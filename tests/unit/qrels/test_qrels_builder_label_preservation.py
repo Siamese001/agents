@@ -6,6 +6,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 from ops_scripts.build_qrels_benchmark import (
     _count_ledger_labels,
     _load_prior_human_sources,
@@ -65,6 +67,77 @@ WAVE0_38_HUMAN_GRADES: tuple[tuple[str, str, int, str, str, str], ...] = (
     ('q_t2_01', 'metric_outcome_story:f046e8a14df157d0', 1, 'dd677d52b1be624ecb00466e5c5296ef1c073acbf1139ebef267889d901c891f', 'Generic Stub', 'STRUCTURAL_STUB'),
     ('q_t2_11', 'engagement_episode:83fb8872b56b61c1', 2, 'eadc1a63cd5436d4dc663fba8858d053120555bbd07e1651122180c367ffd8ea', 'Missing Proof', 'MISSING_PROOF'),
 )
+
+
+# sha256 of canonical JSON (sorted, compact) of WAVE0_38_HUMAN_GRADES. Recomputed on 12/09/2026 from the live
+# primary-checkout Studio ledgers (both files byte-identical, SHA256 == WAVE0_SNAPSHOT_SHA256): pins the manifest
+# above to the exact 38 human labels the operator graded, so the manifest itself cannot drift silently.
+WAVE0_38_MANIFEST_SHA256 = "8a2cd3e2f1a933977b93d0e8f6c1aea75513c8430e1d6d0881137b4c919c95a7"
+HUMAN_LABEL_LEDGERS = ("qrels_human_label_ledger.v1.json", "resume_qrels_human_label_ledger.v1.json")
+
+
+def _manifest_sha256(rows: object) -> str:
+    return hashlib.sha256(json.dumps(sorted(rows), separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def _ledger_label_rows(ledger: dict[str, object]) -> list[tuple[str, str, int, str, str, str]]:
+    """Every (query_id, record_id, grade, passage_sha256, failure_tags, canonical_failure_tags) across all entries."""
+    rows: list[tuple[str, str, int, str, str, str]] = []
+    for entry in ledger.get("human_graded_queries") or []:
+        if not isinstance(entry, dict):
+            continue
+        ptexts = entry.get("passage_texts") or {}
+        ftags = entry.get("failure_tags") or {}
+        ctags = entry.get("canonical_failure_tags") or {}
+        for rid, grade in (entry.get("record_grades") or {}).items():
+            rows.append(
+                (
+                    str(entry["query_id"]),
+                    str(rid),
+                    int(grade),
+                    hashlib.sha256(str(ptexts.get(rid, "")).encode("utf-8")).hexdigest(),
+                    str(ftags.get(rid, "")),
+                    str(ctags.get(rid, "")),
+                )
+            )
+    return rows
+
+
+def _human_label_loss(ledger: dict[str, object]) -> tuple[list[tuple[str, ...]], list[tuple[str, str]]]:
+    """Return (pinned labels missing from ledger, (query_id, record_id) pairs carrying conflicting grades)."""
+    rows = _ledger_label_rows(ledger)
+    missing = sorted(set(WAVE0_38_HUMAN_GRADES) - set(rows))
+    grades_by_pair: dict[tuple[str, str], set[int]] = {}
+    for qid, rid, grade, *_ in rows:
+        grades_by_pair.setdefault((qid, rid), set()).add(grade)
+    conflicts = sorted(pair for pair, grades in grades_by_pair.items() if len(grades) > 1)
+    return missing, conflicts
+
+
+def test_wave0_manifest_digest_pins_live_studio_labels() -> None:
+    assert len({(qid, rid) for qid, rid, *_ in WAVE0_38_HUMAN_GRADES}) == 38
+    assert _manifest_sha256(WAVE0_38_HUMAN_GRADES) == WAVE0_38_MANIFEST_SHA256
+
+
+@pytest.mark.parametrize("ledger_name", HUMAN_LABEL_LEDGERS)
+def test_zero_human_label_loss_vs_pinned_live_snapshot(ledger_name: str) -> None:
+    ledger = json.loads((QRELS_DIR / ledger_name).read_text(encoding="utf-8"))
+    missing, conflicts = _human_label_loss(ledger)
+    assert missing == [], f"{ledger_name} lost {len(missing)} pinned human labels: {missing}"
+    assert conflicts == [], f"{ledger_name} has conflicting grades for {conflicts}"
+    _assert_wave0_38_grades_intact(ledger)
+
+    # Negative controls: a dropped label and a flipped grade must both be detected.
+    dropped = json.loads(json.dumps(ledger))
+    qid, rid, grade, *_ = WAVE0_38_HUMAN_GRADES[0]
+    victim = next(e for e in dropped["human_graded_queries"] if e["query_id"] == qid and rid in e["record_grades"])
+    del victim["record_grades"][rid]
+    assert (qid, rid) in {(m[0], m[1]) for m in _human_label_loss(dropped)[0]}
+
+    flipped = json.loads(json.dumps(ledger))
+    target = next(e for e in flipped["human_graded_queries"] if e["query_id"] == qid and rid in e["record_grades"])
+    flipped["human_graded_queries"].append({**target, "record_grades": {rid: (grade + 1) % 4}})
+    assert (qid, rid) in _human_label_loss(flipped)[1]
 
 
 def _write(path: Path, obj: object) -> None:
