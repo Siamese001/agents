@@ -411,10 +411,13 @@ def _build_all_query_specs(catalog: Mapping[str, Mapping[str, Any]]) -> list[dic
     topic_anchor: dict[str, str] = {}
     used_anchors: set[str] = set()
     specs: list[dict[str, Any]] = []
+    # Sealed holdout targets are reserved first so a tuning query whose preferred record left the
+    # graph can never be re-anchored onto a holdout answer (holdout leakage).
+    sealed_targets = {str(spec[5]) for spec in WAVE3_SEALED_HOLDOUT_ANSWERABLE_SPECS}
 
     for qid, tid, part, surf, tier, style, pref_uid, qtxt in _CORPUS_FIRST_SPECS:
         if tid not in topic_anchor:
-            resolved_uid = _resolve_live_anchor_unit_id(pref_uid, qtxt, catalog, used_anchors)
+            resolved_uid = _resolve_live_anchor_unit_id(pref_uid, qtxt, catalog, used_anchors | sealed_targets)
             topic_anchor[tid] = resolved_uid
             used_anchors.add(resolved_uid)
         live_uid = topic_anchor[tid]
