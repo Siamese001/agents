@@ -13,7 +13,7 @@ import sys
 from typing import Any, Sequence
 import zipfile
 
-CORE_GOVERNANCE_LINTERS_SHA256 = "9d686ac6409931320fb3fdb02b66cdcb6ab0ef6ee0a98e29bd824ce525efafaf"
+CORE_GOVERNANCE_LINTERS_SHA256 = "bcdf0d665b553d82ef31feadf265bea34fc959dd99ff760d04a0d5e6de3aa93c"
 
 ZERO_SHA = "0" * 40
 _UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
@@ -175,6 +175,36 @@ def _git(repo: Path, *args: str, binary: bool = False) -> subprocess.CompletedPr
         timeout=60,
     )
 
+def _read_commit_blobs(repo: Path, sha: str, rels: Sequence[str]) -> dict[str, bytes | None]:
+    """Read every `<sha>:<rel>` blob through one `git cat-file --batch` process (None = unreadable)."""
+    out: dict[str, bytes | None] = {rel: None for rel in rels}
+    batchable = [rel for rel in rels if "\n" not in rel]  # batch protocol is newline-delimited
+    if batchable:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), "cat-file", "--batch"],
+            input="".join(f"{sha}:{rel}\n" for rel in batchable).encode("utf-8", errors="surrogateescape"),
+            capture_output=True,
+            check=False,
+            timeout=60,
+        )
+        buf, pos = proc.stdout, 0
+        for rel in batchable if proc.returncode == 0 else ():
+            eol = buf.find(b"\n", pos)
+            if eol < 0:
+                break
+            header = buf[pos:eol].split()
+            pos = eol + 1
+            if len(header) != 3 or not header[2].isdigit():
+                continue  # "<spec> missing" / "ambiguous" -> stays None
+            size = int(header[2])
+            out[rel] = buf[pos:pos + size]
+            pos += size + 1
+    for rel in rels:
+        if out[rel] is None and "\n" in rel:
+            blob = _git(repo, "cat-file", "-p", f"{sha}:{rel}", binary=True)
+            out[rel] = blob.stdout if blob.returncode == 0 else None
+    return out
+
 def _load_repo_allowlist(repo: Path) -> tuple[frozenset[str], frozenset[str]]:
     cfg = repo / "config" / "governance" / "egress_allowlist.json"
     if not cfg.is_file():
@@ -242,18 +272,17 @@ def scan_commit_shas(
         if fl.returncode != 0:
             findings.append(f"DIFF_TREE_FAILED:{sha[:10]}")
             continue
-        for b_rel in fl.stdout.split(b"\x00"):
-            if not b_rel:
-                continue
-            rel = b_rel.decode("utf-8", errors="surrogateescape")
-            blob = _git(repo, "cat-file", "-p", f"{sha}:{rel}", binary=True)
-            if blob.returncode != 0:
+        rels = [b.decode("utf-8", errors="surrogateescape") for b in fl.stdout.split(b"\x00") if b]
+        blobs = _read_commit_blobs(repo, sha, rels)
+        for rel in rels:
+            raw_blob = blobs[rel]
+            if raw_blob is None:
                 findings.append(f"UNREADABLE_BLOB:{sha[:10]}:{rel}")
                 continue
             findings.extend(
                 scan_file_bytes(
                     rel,
-                    blob.stdout,
+                    raw_blob,
                     allow_paths=allow_paths,
                     check_host_paths=check_host_paths,
                     allow_token_hashes=allow_hashes,
@@ -266,6 +295,8 @@ def resolve_commits_for_range(repo: Path, local_sha: str, remote_sha: str) -> li
         return []
     if not remote_sha or remote_sha == ZERO_SHA:
         proc = _git(repo, "rev-list", local_sha, "--not", "--remotes")
+        # Empty here can still mean "new to THIS remote" (e.g. first push of private history to a public
+        # remote), so keep the full-history fallback: it is the fail-closed path for new-remote pushes.
         if proc.returncode != 0 or not proc.stdout.strip():
             proc = _git(repo, "rev-list", local_sha)
     else:
