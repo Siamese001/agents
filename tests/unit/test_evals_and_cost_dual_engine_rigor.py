@@ -120,3 +120,17 @@ def test_check_git_ignored_holdout_files_catches_untracked_ignored_jsonl(tmp_pat
     errs = _check_git_ignored_holdout_files(tmp_path)
     assert any("untracked_holdout.jsonl: holdout/benchmark data file is git-ignored" in e for e in errs)
 
+
+
+def test_ignored_qrels_candidate_pools_are_exempt_but_other_ignored_data_is_not(tmp_path: Path) -> None:
+    """The two >100 MB derived QRELS pools are local-only on purpose; any other ignored data still fails."""
+    subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True, timeout=10)
+    (tmp_path / ".gitignore").write_text("data/qrels/*_pool.v1.json\ndata/qrels/*.ignored.json\n", encoding="utf-8")
+    qrels = tmp_path / "data" / "qrels"
+    qrels.mkdir(parents=True)
+    for name in ("qrels_authentic_candidate_pool.v1.json", "resume_qrels_authentic_candidate_pool.v1.json"):
+        (qrels / name).write_text("{}\n", encoding="utf-8")
+    (qrels / "holdout.ignored.json").write_text("{}\n", encoding="utf-8")
+
+    errs = _check_git_ignored_holdout_files(tmp_path)
+    assert errs == ["data/qrels/holdout.ignored.json: holdout/benchmark data file is git-ignored and untracked"], errs
