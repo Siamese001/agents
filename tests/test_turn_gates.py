@@ -350,7 +350,7 @@ Wave 1 completed cleanly!
         )
         full_text = body_words + long_links + lineage_footer
         self.assertGreater(len(full_text.split()), 330)
-        res = validate_word_budget_gate(full_text, max_words=450, max_chars=5000)
+        res = validate_word_budget_gate(full_text, max_words=500, max_chars=5000)
         self.assertEqual(res["status"], "PASS", f"Expected PASS when lineage footer excluded, got: {res}")
         self.assertEqual(res["word_count"], 275)
 

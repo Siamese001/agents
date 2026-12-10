@@ -1,6 +1,6 @@
 ---
 name: agents-governance-hygiene
-description: Consolidated 6-pillar storage, worktree, SQLite WAL hygiene, and SSOT architectural boundary governance for the Agents repository.
+description: Consolidated 8-pillar cost, caching and SSOT architectural boundary governance plus 6-pillar storage, worktree, and SQLite WAL hygiene for the Agents repository.
 ---
 
 # Agents Architecture, Storage & Tokenomics Governance (On-Demand)

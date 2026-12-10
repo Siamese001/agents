@@ -5,12 +5,14 @@ description: "Governed hybrid post-runtime flywheel remediation: automatic Tier 
 
 # Flywheel Hybrid Auto-Apply & Atomic HITL Remediation (`INV-FLYWHEEL-AUTO-REMEDIATE`, `INV-CENTRALIZED-EVAL-FLYWHEEL`)
 
-Governs post-runtime learning commits and defect remediation across `agents` (`config/governance/auto_apply_policy.yaml`, `config/governance/policy_registry.yaml`, and centralized `core-governance` `eval_flywheel_policy_v1.json` with `0` SSOT violations).
+Governs post-runtime learning commits and defect remediation across `agents` (`config/governance/auto_apply_policy.yaml`, `config/governance/policy_registry.yaml`, and centralized `~/.gemini/config/plugins/loop-eval-flywheel/config/eval_flywheel_policy_v1.json` with `0` SSOT violations).
+
+`loop-eval-flywheel` owns the remediation queue and Eval Flywheel Studio; this rule only adds the `agents` repo mechanics below (Tier A auto-apply plus repo-side Tier B/C dispatch).
 
 ## 1. Hybrid 3-Tier Remediation Policy
 
 1. **Tier A Auto-Apply (`TIER_A_AUTO_APPLY`)**:
-   - Bounded configuration updates (`bounded_threshold`, `routing_weight`, `repair_hint`, `trajectory_exemplar`, `regression_case_pin` within allowlisted targets) apply automatically without interrupting the operator **only** when all 7 safety gates in `agents/learning/policy_router.py` pass and calibrated confidence margin strictly exceeds `20%` (`> 0.20`).
+   - Bounded configuration updates (`bounded_threshold`, `routing_weight`, `repair_hint`, `trajectory_exemplar`, `regression_case_pin` within allowlisted targets) apply automatically without interrupting the operator **only** when all 7 safety gates evaluated by `agents/learning/policy_router.py` (thresholds in `config/governance/auto_apply_policy.yaml`) pass and calibrated confidence margin strictly exceeds `20%` (`> 0.20`).
    - Every Tier A commit executes atomically via `agents/learning/commit_engine.py` with CAS pre-checks, `LP5` canary evaluation, exact pre-apply SHA-256 rollback protection, 7-day post-rollback anti-oscillation locks, and `LP0..LP5` Merkle sealing.
    - Tier A `repair_hint` and threshold updates carry diagnostic critique guidance only: they must never inject literal prose prefixes/suffixes (`INV-NO-POST-LLM-PROSE-MUTATORS`), mutate candidate fact inventories (`INV-FACT-GRAPH-NO-AGENT-SYNTHESIS`), or lower centralized Judge v3 profile pass floors (`0.80` Standard / `0.85` High-Stakes plus 100% critical-check vetoes).
 
