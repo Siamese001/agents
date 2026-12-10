@@ -13,7 +13,8 @@ from pathlib import Path
 
 from tools import _standalone_egress_gate as eg
 
-LEAK = "snapshot = '/Users/someone/.gemini/brain/x.json'\n"
+# Built at runtime so this file never contains a literal host home path (the pre-push gate scans it too).
+LEAK = "snapshot = '" + "/".join(("", "Users", "someone", ".gemini", "brain", "x.json")) + "'\n"
 
 
 def _git(root: Path, *args: str) -> str:
