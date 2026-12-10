@@ -1,21 +1,21 @@
 {
   "schema_version": "2.0.0",
   "surface": "resume_graph_engine",
-  "corpus_digest": "e51588a9c0b9bc0175b213423bf85834942fc0b7ec0755c40202e0b48ac8787b",
-  "total_queries": 167,
-  "answerable_count": 150,
+  "corpus_digest": "7b246dddc6fa49921b077c58da609816829551b033e5e2455d692a08c9d0f2a2",
+  "total_queries": 171,
+  "answerable_count": 154,
   "unanswerable_count": 17,
   "stratification_audit": {
     "tier_counts": {
       "tier1_paraphrase_cluster": 3,
-      "tier2_cross_domain_orthogonal": 116,
-      "tier3_adversarial_hard_negative": 31,
+      "tier2_cross_domain_orthogonal": 121,
+      "tier3_adversarial_hard_negative": 30,
       "tier4_near_domain_unanswerable": 17
     },
     "paraphrase_pairs_checked": 3,
     "mean_paraphrase_cosine": 0.5694,
-    "orthogonal_pairs_checked": 13530,
-    "mean_cross_topic_cosine": 0.415,
+    "orthogonal_pairs_checked": 14196,
+    "mean_cross_topic_cosine": 0.4171,
     "max_cross_topic_cosine": 0.8775
   },
   "queries": [
@@ -253,7 +253,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:00bc222059e91f7a",
+      "target_record_id": "metric_outcome_story:d7cf218569738023",
       "ground_truth_summary": "[Claim] Graph evidence supports full citation accuracy, provenance coverage, and abstention precision across governed enterprise agent traces and knowledge-graph outputs. | [Outcomes] full citation accuracy, provenance coverage, and abstention precision across governed enterprise agent traces and knowledge-graph outputs | [Evidence] [Slalom] Designed and implemented outcome-based agentic evaluation harnesses, deterministic fail-closed validation meshes, and OpenTelemetry execution lineage achieving 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage across regulated enterprise workflows.",
       "query_text": "Which Slalom outcome demonstrates verified source attribution and clean refusal precision in governed enterprise AI?"
     },
@@ -407,7 +407,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:51a38b0f1e532fb6",
+      "target_record_id": "metric_outcome_story:f5e11fe891f0e86d",
       "ground_truth_summary": "[Claim] Graph evidence supports local privacy-isolated acoustic capture eliminating cloud audio egress for regulated executive advisory. | [Outcomes] local privacy-isolated acoustic capture eliminating cloud audio egress for regulated executive advisory | [Evidence] [Slalom] Architected and deployed a 100% local privacy-isolated acoustic airgap (<200ms zero-drop audio capture and local Metal speech recognition with knowledge-graph lexical priming and speaker attribution) paired with a sub-250ms live executive advisory copilot eliminating post-meeting decision evaporation across a 50-user enterprise account team.; [Slalom] Engineered a production 3-stage multimodal synthesis pipeline (forensic speaker-attributed transcript, executive brief, canonical signal projection) with pre-egress PII/credential sanitization and a 3-tier deterministic self-healing mesh achieving 0% silent signal loss across executive decision briefings.",
       "query_text": "Privacy-first voice capture that keeps sensitive executive audio off the cloud"
     },
@@ -421,8 +421,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "skill_evidence_cluster:79091b752b25d8c6",
-      "ground_truth_summary": "[Claim] LLM judge packet design with grade-only rubrics and allowed_fact_packet. | [Outcomes] 99% policy-gate auditability and full abstention precision via confidence-calibrated Bayesian human-in-the-loop (HITL) escalation; multi-role strategic decision intelligence engine producing audit-backed executive recommendations across complex enterprise portfolios; independent cross-provider LLM judge panels with closed-loop rubric calibration eliminating ungrounded claims before executive release | [Evidence] Domain architecture concept: Gradeonlyjudge; Domain architecture concept: Judgepacket; Production implementation evidence: Resume Graph Executive Summary Judge Packet (apps_rg/runtime/judges/executive_summary_judge_packet.py)",
+      "target_record_id": "metric_outcome_story:6d2c7109edb4b913",
+      "ground_truth_summary": "[Claim] Graph evidence supports independent cross-provider LLM judge panels with closed-loop rubric calibration eliminating ungrounded claims before executive release. | [Outcomes] independent cross-provider LLM judge panels with closed-loop rubric calibration eliminating ungrounded claims before executive release | [Evidence] [Slalom] Built a 7-wave, 18-role strategic decision intelligence engine across 6 cognitive modalities with independent cross-provider LLM judge panels and confidence-calibrated Bayesian human-in-the-loop (HITL) escalation (20% ambiguity margin, 65% floor), cutting executive review bottlenecks while maintaining 99% policy-gate auditability and 100% abstention precision.",
       "query_text": "Independent LLM judges that catch unsupported claims before AI output reaches executives"
     },
     {
@@ -435,7 +435,7 @@
       "tier": "tier3_adversarial_hard_negative",
       "phrasing_type": "engineering",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:45628bf40944827c",
+      "target_record_id": "metric_outcome_story:3ff942ed166ff634",
       "ground_truth_summary": "[Claim] Graph evidence supports 100% deterministic gate mesh conformance across safety-critical agentic workflows and fail-closed release-readiness gates. | [Outcomes] 100% deterministic gate mesh conformance across safety-critical agentic workflows and fail-closed release-readiness gates | [Evidence] [Slalom] Designed and implemented outcome-based agentic evaluation harnesses, deterministic fail-closed validation meshes, and OpenTelemetry execution lineage achieving 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage across regulated enterprise workflows.",
       "query_text": "Fail-closed release gates that keep safety-critical AI agent workflows deterministic"
     },
@@ -449,7 +449,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "exact_identifier",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:817dc263a19d2e87",
+      "target_record_id": "metric_outcome_story:bbd1bf352bc9a996",
       "ground_truth_summary": "[Claim] Graph evidence supports reusable multi-workflow agentic charter patterns backed by Volume-x-Price labor efficiency and NAV break-even business cases. | [Outcomes] reusable multi-workflow agentic charter patterns backed by Volume-x-Price labor efficiency and NAV break-even business cases | [Evidence] [Slalom] Commercialized an enterprise AI Product Delivery Lifecycle (AI-PDLC) operating model and value-modeled charter framework (Volume-x-Price labor efficiency and NAV break-even modeling) across 33 AI and analytics charters, expanding a $25M+ multi-SOW portfolio ($6.77M quarterly AI engineering SOW) and shipping production GCP regulatory compliance and Documentum classification workflows.",
       "query_text": "Business cases for reusable agentic AI patterns based on labor savings and break-even"
     },
@@ -603,7 +603,7 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:6232af33fe069a64",
+      "target_record_id": "metric_outcome_story:5899483c46290f3a",
       "ground_truth_summary": "[Claim] Graph evidence supports multi-role strategic decision intelligence engine producing audit-backed executive recommendations across complex enterprise portfolios. | [Outcomes] multi-role strategic decision intelligence engine producing audit-backed executive recommendations across complex enterprise portfolios | [Evidence] [Slalom] Built a 7-wave, 18-role strategic decision intelligence engine across 6 cognitive modalities with independent cross-provider LLM judge panels and confidence-calibrated Bayesian human-in-the-loop (HITL) escalation (20% ambiguity margin, 65% floor), cutting executive review bottlenecks while maintaining 99% policy-gate auditability and 100% abstention precision.",
       "query_text": "Multi-agent decision support that produces audited recommendations for executives"
     },
@@ -631,8 +631,8 @@
       "tier": "tier2_cross_domain_orthogonal",
       "phrasing_type": "executive",
       "answerable": true,
-      "target_record_id": "metric_outcome_story:f347355107938df8",
-      "ground_truth_summary": "[Claim] Graph evidence supports multi-million-dollar quarterly AI engineering delivery SOW expansion commercialized from reusable AI-PDLC charter blueprints. | [Outcomes] multi-million-dollar quarterly AI engineering delivery SOW expansion commercialized from reusable AI-PDLC charter blueprints | [Evidence] [Slalom] Commercialized an enterprise AI Product Delivery Lifecycle (AI-PDLC) operating model and value-modeled charter framework (Volume-x-Price labor efficiency and NAV break-even modeling) across 33 AI and analytics charters, expanding a $25M+ multi-SOW portfolio ($6.77M quarterly AI engineering SOW) and shipping production GCP regulatory compliance and Documentum classification workflows.",
+      "target_record_id": "skill_evidence_cluster:b42bf2da6aed114a",
+      "ground_truth_summary": "[Claim] Enterprise workflow adoption with auditability and stakeholder alignment. | [Outcomes] 105 software engineers and data leaders directed across multi-charter enterprise AI delivery and multi-SOW utility portfolio with zero red escalations; client delivery cycle time compressed through repeatable agentic patterns and feature-velocity benchmarks with zero red escalations; CFO-aligned enterprise adoption motions tied to reusable AI platform commercialization | [Evidence] Domain architecture concept: Enterpriseadoption; Domain architecture concept: Operatingmodel; [Slalom] Directed 105 software engineers and data leaders across 33 enterprise AI and analytics charters (29 active across 6 outcome-led pods and 26 embedded co-delivery charters) for a Fortune 200 energy and utility enterprise, stewarding $25M+ in cumulative SOW portfolio value and sustaining 11 core outcome-led workstreams with zero red escalations.",
       "query_text": "Reusable AI delivery playbooks that expand consulting statements of work"
     },
     {
@@ -944,20 +944,6 @@
       "query_text": "InsurTech Cloud Solutions legacy Oracle and SQL Server database replatforming onto AWS architecture"
     },
     {
-      "query_id": "q_h3_027",
-      "topic_id": "topic_h3_027_unify_banking_findings_reduction",
-      "topic_family": "topic_h3_027_unify_banking_findings_reduction",
-      "partition": "final_holdout",
-      "surface": "resume_graph_engine",
-      "target_section": "executive_summary",
-      "tier": "tier3_adversarial_hard_negative",
-      "phrasing_type": "executive",
-      "answerable": true,
-      "target_record_id": "metric_outcome_story:6b32b9bb06fdb983",
-      "ground_truth_summary": "[Claim] Steered enterprise AI rollout for regulated banking clients, establishing data usage controls and compliance checkpoints that lowered regulatory findings by 35%. | [Outcomes] 35% reduction in regulatory findings across banking AI rollouts | [Evidence] [Unify Consulting] Architected GraphRAG / retrieval-augmented agentic systems and applies them to insurance use cases - underwriting copilots, claims triage, and policy/coverage Q&A - grounding LLM outputs in governed, auditable enterprise knowledge.; [Unify Consulting] Deployed LLM-based document intelligence to automate compliance reviews and accelerate regulatory submissions by 40%.; [Unify Consulting] Established executive AI governance councils and model-explainability/data-security standards to reinforce stakeholder trust and compliance in automated financial decisions.",
-      "query_text": "How did Unify Consulting steer enterprise AI rollouts for regulated banking clients with data-usage controls that reduced regulatory findings?"
-    },
-    {
       "query_id": "q_h3_029",
       "topic_id": "topic_h3_029_ibm_cicd_security_gate_uptime",
       "topic_family": "topic_h3_029_ibm_cicd_security_gate_uptime",
@@ -1028,20 +1014,6 @@
       "query_text": "IBM BCBS 239 regulated cloud reference architectures financial-services production uptime"
     },
     {
-      "query_id": "q_h3_046",
-      "topic_id": "topic_h3_046_slalom_decision_evaporation_portal",
-      "topic_family": "topic_h3_046_slalom_decision_evaporation_portal",
-      "partition": "final_holdout",
-      "surface": "resume_graph_engine",
-      "target_section": "executive_summary",
-      "tier": "tier2_cross_domain_orthogonal",
-      "phrasing_type": "executive",
-      "answerable": true,
-      "target_record_id": "metric_outcome_story:f046e8a14df157d0",
-      "ground_truth_summary": "[Claim] Graph evidence supports sub-second live executive advisory copilot and enterprise intelligence portal eliminating post-meeting decision evaporation across active consulting accounts. | [Outcomes] sub-second live executive advisory copilot and enterprise intelligence portal eliminating post-meeting decision evaporation across active consulting accounts | [Evidence] [Slalom] Architected and deployed a 100% local privacy-isolated acoustic airgap (<200ms zero-drop audio capture and local Metal speech recognition with knowledge-graph lexical priming and speaker attribution) paired with a sub-250ms live executive advisory copilot eliminating post-meeting decision evaporation across a 50-user enterprise account team.; [Slalom] Engineered a production 3-stage multimodal synthesis pipeline (forensic speaker-attributed transcript, executive brief, canonical signal projection) with pre-egress PII/credential sanitization and a 3-tier deterministic self-healing mesh achieving 0% silent signal loss across executive decision briefings.",
-      "query_text": "How did Slalom's live executive advisory copilot and enterprise intelligence portal eliminate post-meeting decision evaporation across consulting accounts?"
-    },
-    {
       "query_id": "q_h3_051",
       "topic_id": "topic_h3_051_slalom_scada_outage_deflection",
       "topic_family": "topic_h3_051_slalom_scada_outage_deflection",
@@ -1082,20 +1054,6 @@
       "target_record_id": "metric_outcome_story:a019364c32320f09",
       "ground_truth_summary": "[Claim] Containerized HPC risk modernization compressed CCAR and derivative stress-test cycles from weeks to hours. | [Outcomes] CCAR and derivative stress-test cycles compressed from weeks to hours across containerized HPC risk workflows | [Evidence] [IBM] Re-architected monolithic risk analytics with containerized microservices and HPC, trimming calculation or stress-testing cycles by 40% and enabling real-time stress testing.; [IBM] Unified data latency governance processes across three business units, enabling standardized risk metrics and more consistent CCAR compliance.",
       "query_text": "How did containerized HPC risk modernization compress CCAR and derivative stress-test cycles from weeks to hours at IBM?"
-    },
-    {
-      "query_id": "q_h3_067",
-      "topic_id": "topic_h3_067_slalom_multimodal_pii_self_healing",
-      "topic_family": "topic_h3_067_slalom_multimodal_pii_self_healing",
-      "partition": "final_holdout",
-      "surface": "resume_graph_engine",
-      "target_section": "executive_summary",
-      "tier": "tier2_cross_domain_orthogonal",
-      "phrasing_type": "engineering",
-      "answerable": true,
-      "target_record_id": "metric_outcome_story:302e4f97c855b164",
-      "ground_truth_summary": "[Claim] Graph evidence supports multi-stage multimodal synthesis pipeline with automated self-healing and pre-egress PII sanitization preserving end-to-end signal fidelity. | [Outcomes] multi-stage multimodal synthesis pipeline with automated self-healing and pre-egress PII sanitization preserving end-to-end signal fidelity | [Evidence] [Slalom] Architected and deployed a 100% local privacy-isolated acoustic airgap (<200ms zero-drop audio capture and local Metal speech recognition with knowledge-graph lexical priming and speaker attribution) paired with a sub-250ms live executive advisory copilot eliminating post-meeting decision evaporation across a 50-user enterprise account team.; [Slalom] Engineered a production 3-stage multimodal synthesis pipeline (forensic speaker-attributed transcript, executive brief, canonical signal projection) with pre-egress PII/credential sanitization and a 3-tier deterministic self-healing mesh achieving 0% silent signal loss across executive decision briefings.",
-      "query_text": "How did Slalom preserve end-to-end signal fidelity in its multi-stage multimodal synthesis pipeline using automated self-healing and pre-egress PII sanitization?"
     },
     {
       "query_id": "q_h3_072",
@@ -2064,20 +2022,6 @@
       "query_text": "Define handoff contracts between planning, acting and checking agents"
     },
     {
-      "query_id": "q_h3_n02",
-      "topic_id": "topic_h3_n02_graphrag_latency_cache",
-      "topic_family": "topic_h3_n02_graphrag_latency_cache",
-      "partition": "final_holdout",
-      "surface": "resume_graph_engine",
-      "target_section": "executive_summary",
-      "tier": "tier2_cross_domain_orthogonal",
-      "phrasing_type": "engineering",
-      "answerable": true,
-      "target_record_id": "metric_outcome_story:2ec57121c72b47d8",
-      "ground_truth_summary": "[Claim] Graph evidence supports cryptographic subgraph caching and prompt-prefix alignment delivering sub-second multi-hop GraphRAG retrieval and lower inference cost across enterprise workloads. | [Outcomes] cryptographic subgraph caching and prompt-prefix alignment delivering sub-second multi-hop GraphRAG retrieval and lower inference cost across enterprise workloads | [Evidence] [Slalom] Architected a zero-raw-SQL fail-closed write-custody gateway enforcing 5-check physical disk integrity verification before atomic generational promotion with automated rollback, achieving zero silent data corruption and 0% orphan-node drift across regulated enterprise knowledge stores.; [Slalom] Designed a production bi-temporal enterprise knowledge graph (3,500+ governed entities, 576 workstreams) coupling hybrid dense-vector and lexical GraphRAG retrieval across 11 release qualification gates with cryptographic subgraph caching and prompt-prefix alignment, achieving 100% provenance coverage, 100% citation accuracy, and 100% currentness accuracy.",
-      "query_text": "Cut graph retrieval latency and inference cost with smart caching"
-    },
-    {
       "query_id": "q_h3_n03",
       "topic_id": "topic_h3_n03_reproducible_agent_runs",
       "topic_family": "topic_h3_n03_reproducible_agent_runs",
@@ -2118,6 +2062,118 @@
       "target_record_id": "metric_outcome_story:59bcaaf9bc101bf5",
       "ground_truth_summary": "[Claim] Unify graph evidence supports runtime proof-bundle lineage surface tying agent outputs to graph evidence. | [Outcomes] runtime proof-bundle lineage surface tying agent outputs to graph evidence | [Evidence] [Unify Consulting] Designed and operationalized a governed agentic AI platform for regulated enterprise workflows, improving control-plane delivery, validation discipline, and audit-ready execution.",
       "query_text": "Trace each AI-generated answer back to its supporting evidence"
+    },
+    {
+      "query_id": "q_h3_n06",
+      "topic_id": "topic_h3_n06_bank_ai_data_controls",
+      "topic_family": "topic_h3_n06_bank_ai_data_controls",
+      "partition": "final_holdout",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "metric_outcome_story:2420932aeb62283a",
+      "ground_truth_summary": "[Claim] Steered enterprise AI rollout for regulated banking clients, establishing data usage controls and compliance checkpoints that lowered regulatory findings by 35%. | [Outcomes] 35% reduction in regulatory findings across banking AI rollouts | [Evidence] [Unify Consulting] Architected GraphRAG / retrieval-augmented agentic systems and applies them to insurance use cases - underwriting copilots, claims triage, and policy/coverage Q&A - grounding LLM outputs in governed, auditable enterprise knowledge.; [Unify Consulting] Deployed LLM-based document intelligence to automate compliance reviews and accelerate regulatory submissions by 40%.; [Unify Consulting] Established executive AI governance councils and model-explainability/data-security standards to reinforce stakeholder trust and compliance in automated financial decisions.",
+      "query_text": "Set data usage controls and compliance checkpoints for AI at regulated banks"
+    },
+    {
+      "query_id": "q_h3_n07",
+      "topic_id": "topic_h3_n07_document_ai_compliance",
+      "topic_family": "topic_h3_n07_document_ai_compliance",
+      "partition": "final_holdout",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "metric_outcome_story:39933f532d0b9612",
+      "ground_truth_summary": "[Claim] Automated compliance reviews using LLM document intelligence, accelerating regulatory submissions by 40% while improving audit readiness. | [Outcomes] 40% faster regulatory compliance submissions via LLM document intelligence | [Evidence] [Unify Consulting] Architected GraphRAG / retrieval-augmented agentic systems and applies them to insurance use cases - underwriting copilots, claims triage, and policy/coverage Q&A - grounding LLM outputs in governed, auditable enterprise knowledge.; [Unify Consulting] Deployed LLM-based document intelligence to automate compliance reviews and accelerate regulatory submissions by 40%.; [Unify Consulting] Established executive AI governance councils and model-explainability/data-security standards to reinforce stakeholder trust and compliance in automated financial decisions.",
+      "query_text": "Automate regulatory compliance reviews with document AI"
+    },
+    {
+      "query_id": "q_h3_n08",
+      "topic_id": "topic_h3_n08_dataset_release_integrity",
+      "topic_family": "topic_h3_n08_dataset_release_integrity",
+      "partition": "final_holdout",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "metric_outcome_story:4bb3c5d748daee33",
+      "ground_truth_summary": "[Claim] Graph evidence supports fail-closed write-custody gateway enforcing automated physical integrity verification and atomic dataset promotion with zero silent data corruption. | [Outcomes] fail-closed write-custody gateway enforcing automated physical integrity verification and atomic dataset promotion with zero silent data corruption | [Evidence] [Slalom] Architected a zero-raw-SQL fail-closed write-custody gateway enforcing 5-check physical disk integrity verification before atomic generational promotion with automated rollback, achieving zero silent data corruption and 0% orphan-node drift across regulated enterprise knowledge stores.; [Slalom] Designed a production bi-temporal enterprise knowledge graph (3,500+ governed entities, 576 workstreams) coupling hybrid dense-vector and lexical GraphRAG retrieval across 11 release qualification gates with cryptographic subgraph caching and prompt-prefix alignment, achieving 100% provenance coverage, 100% citation accuracy, and 100% currentness accuracy.",
+      "query_text": "Guard dataset releases with integrity checks and atomic promotion"
+    },
+    {
+      "query_id": "q_h3_n09",
+      "topic_id": "topic_h3_n09_audit_control_reconciliation",
+      "topic_family": "topic_h3_n09_audit_control_reconciliation",
+      "partition": "final_holdout",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "metric_outcome_story:668ef49c7c26a3d9",
+      "ground_truth_summary": "[Claim] EY graph evidence supports audit-control workflows automated with lineage-backed reconciliation controls. | [Outcomes] audit-control workflows automated with lineage-backed reconciliation controls | [Evidence] [EY] Defined documentation standards and centralized data catalogs that expedited audits by 20%.; [Ernst & Young] Architected three-lines-of-defense risk-governance operating models aligning first-line operations, second-line risk and compliance, and third-line audit across global financial institutions.; [Ernst & Young] Implemented BCBS 239-aligned risk-data aggregation with centralized lineage, cataloging, and metadata standards enabling consistent, auditable risk metrics across business units.",
+      "query_text": "Automate audit controls using lineage-based reconciliation"
+    },
+    {
+      "query_id": "q_h3_n10",
+      "topic_id": "topic_h3_n10_execution_lineage_no_loss",
+      "topic_family": "topic_h3_n10_execution_lineage_no_loss",
+      "partition": "final_holdout",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "metric_outcome_story:978694efca22a232",
+      "ground_truth_summary": "[Claim] Graph evidence supports audit-grade execution lineage assurance with zero silent signal loss and zero orphan-node drift across regulated enterprise AI deployments. | [Outcomes] audit-grade execution lineage assurance with zero silent signal loss and zero orphan-node drift across regulated enterprise AI deployments | [Evidence] [Slalom] Designed and implemented outcome-based agentic evaluation harnesses, deterministic fail-closed validation meshes, and OpenTelemetry execution lineage achieving 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% provenance coverage across regulated enterprise workflows.",
+      "query_text": "Keep complete execution lineage for regulated AI with no lost signals"
+    },
+    {
+      "query_id": "q_h3_n11",
+      "topic_id": "topic_h3_n11_platform_margin_growth",
+      "topic_family": "topic_h3_n11_platform_margin_growth",
+      "partition": "final_holdout",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "metric_outcome_story:491fe487e4a4d311",
+      "ground_truth_summary": "[Claim] Commercial platform operating model expanded gross margin by 20%. | [Outcomes] 20% gross margin expansion | [Evidence] [Unify Consulting] Productized agentic AI primitives into reusable platform services, generating $22M in IP-led revenue, expanding gross margins by 20%, and scaling the ML engineering organization from 8 to 28 specialists.",
+      "query_text": "Grow gross margin through a productized platform operating model"
+    },
+    {
+      "query_id": "q_h3_n12",
+      "topic_id": "topic_h3_n12_predictive_audit_risk",
+      "topic_family": "topic_h3_n12_predictive_audit_risk",
+      "partition": "final_holdout",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "metric_outcome_story:53074f48a777272c",
+      "ground_truth_summary": "[Claim] EY graph evidence supports predictive risk analytics use cases implemented across audit and regulatory workflows. | [Outcomes] predictive risk analytics use cases implemented across audit and regulatory workflows | [Evidence] [EY] Defined documentation standards and centralized data catalogs that expedited audits by 20%.; [Ernst & Young] Architected three-lines-of-defense risk-governance operating models aligning first-line operations, second-line risk and compliance, and third-line audit across global financial institutions.; [Ernst & Young] Implemented BCBS 239-aligned risk-data aggregation with centralized lineage, cataloging, and metadata standards enabling consistent, auditable risk metrics across business units.",
+      "query_text": "Apply predictive risk analytics to audit and regulatory work"
+    },
+    {
+      "query_id": "q_h3_n13",
+      "topic_id": "topic_h3_n13_production_ai_reliability",
+      "topic_family": "topic_h3_n13_production_ai_reliability",
+      "partition": "final_holdout",
+      "surface": "resume_graph_engine",
+      "target_section": "executive_summary",
+      "tier": "tier2_cross_domain_orthogonal",
+      "phrasing_type": "engineering",
+      "answerable": true,
+      "target_record_id": "engagement_episode:6136445d1f6cc4bb",
+      "ground_truth_summary": "[Claim] Engineered runtime reliability governance, automated evaluation harnesses, OpenTelemetry observability, and deterministic rollback controls | [Outcomes] automated evaluation gates, telemetry, and rollback controls for runtime reliability; audit-grade runtime observability coverage for regulated AI workflows | [Evidence] [Unify Consulting] Strengthened retrieval quality, context assembly, evaluation gates, telemetry instrumentation, rollback controls, and AI CI/CD standards to make AI behavior more traceable, supportable, and repeatable.",
+      "query_text": "Run production AI with evaluation harnesses, tracing and safe rollback"
     },
     {
       "query_id": "q_neg_01",

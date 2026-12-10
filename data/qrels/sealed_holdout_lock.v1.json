@@ -1,15 +1,15 @@
 {
   "schema": "urn:core-governance:qrels-grader-lock-receipt:1.0.0",
-  "locked_at_utc": "2026-12-09T20:10:14Z",
-  "corpus_digest": "e51588a9c0b9bc0175b213423bf85834942fc0b7ec0755c40202e0b48ac8787b",
+  "locked_at_utc": "2026-12-10T05:25:57Z",
+  "corpus_digest": "7b246dddc6fa49921b077c58da609816829551b033e5e2455d692a08c9d0f2a2",
   "grader_sha256": "6e1ec03b65d3ccc5eade6285dfce142c4a00e2bb992ef81f92b6d5c71dcfff1e",
   "calibration_dataset_relpath": "data/qrels/qrels_partitions.v1.json",
-  "calibration_only_dataset_sha256": "00192cc8337a7b14936602f47be077c2de64e08d5ed49459794435961e753790",
+  "calibration_only_dataset_sha256": "cc9e9263923d1d74ae61ab09d292f89bec99e5535ae7315b13ade8ef7fd0d466",
   "calibration_query_count": 97,
   "sealed_holdout_relpath": "data/qrels/sealed_holdout_qrels.v1.json",
-  "sealed_holdout_sha256": "fb3507a78970c53596886cf8ccab6e53f57d08ea16e0bb0555732ff19c4da0f0",
-  "sealed_holdout_query_count": 188,
-  "sealed_holdout_answerable_count": 168,
+  "sealed_holdout_sha256": "cc737639b5409455913d72bf773be0ded15f01f5208168738b4d6cffe7ed7642",
+  "sealed_holdout_query_count": 189,
+  "sealed_holdout_answerable_count": 169,
   "sealed_holdout_unanswerable_count": 20,
-  "lock_digest": "7fadf8ef6ab53e7b9bde8a28a2aecec78a9f4bc7e6c2971a20b13f61b80dbdad"
+  "lock_digest": "3b4ae1ee9987d7239fe43e1f94cc185d9dcbfb1229192fe541b582c6f8475a16"
 }

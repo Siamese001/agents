@@ -1,22 +1,22 @@
 {
   "schema_version": "2.0.0",
   "project_id": "agents-resume",
-  "corpus_digest": "e51588a9c0b9bc0175b213423bf85834942fc0b7ec0755c40202e0b48ac8787b",
+  "corpus_digest": "7b246dddc6fa49921b077c58da609816829551b033e5e2455d692a08c9d0f2a2",
   "target_human_queries": 50,
   "target_human_passage_labels": 200,
-  "total_human_queries": 1,
+  "total_human_queries": 0,
   "total_human_passage_labels": 38,
-  "on_page_human_passage_labels": 16,
-  "retained_off_page_passage_labels": 22,
-  "remaining_queries_to_collect": 49,
+  "on_page_human_passage_labels": 14,
+  "retained_off_page_passage_labels": 24,
+  "remaining_queries_to_collect": 50,
   "remaining_passage_labels_to_collect": 162,
-  "remaining_on_page_passage_labels_to_collect": 184,
+  "remaining_on_page_passage_labels_to_collect": 186,
   "migration_stats": {
     "migrated_passages": 38,
-    "reused_on_page": 16,
-    "retained_off_page": 22,
+    "reused_on_page": 14,
+    "retained_off_page": 24,
     "needs_tag_passages": 0,
-    "completed_queries": 1,
+    "completed_queries": 0,
     "available_prior_fingerprints": 38,
     "retained_off_surface": 0
   },
@@ -66,8 +66,8 @@
       "answerable": true,
       "split_role": "grader_calibration_70pct",
       "query_text": "How did Unify engineer runtime reliability governance and deterministic rollback controls for enterprise AI services?",
-      "target_record_id": "engagement_episode:6136445d1f6cc4bb",
-      "ground_truth_summary": "[Claim] Engineered runtime reliability governance, automated evaluation harnesses, OpenTelemetry observability, and deterministic rollback controls | [Outcomes] automated evaluation gates, telemetry, and rollback controls for runtime reliability; audit-grade runtime observability coverage for regulated AI workflows | [Evidence] [Unify Consulting] Strengthened retrieval quality, context assembly, evaluation gates, telemetry instrumentation, rollback controls, and AI CI/CD standards to make AI behavior more traceable, supportable, and repeatable.",
+      "target_record_id": "engagement_episode:51776055a60034f4",
+      "ground_truth_summary": "[Claim] Architected distributed cloud and data execution infrastructure integrating high-availability services and governed enterprise data pipelines | [Outcomes] cloud data/runtime integration patterns across Databricks, vector services, and API gateways; high-availability distributed service patterns for enterprise AI platforms | [Evidence] [Unify Consulting] Architected cloud-native microservices across AWS and Databricks Lakehouse, integrating enterprise data pipelines, vector services, API gateways, identity controls, and highly available execution layers.",
       "record_grades": {
         "engagement_episode:6136445d1f6cc4bb": 2,
         "skill_evidence_cluster:b42bf2da6aed114a": 0,
@@ -244,25 +244,25 @@
       "ground_truth_summary": "[Claim] Co-architected joint hyperscaler reference solutions and cloud-native AI deployment blueprints with strategic platform partners | [Outcomes] joint cloud and AI vendor solution roadmaps and GSI partner enablement motions; executive pre-sales architecture advisory translating AI/data/cloud roadmaps into measurable ROI | [Evidence] [Multiple] Forged relationships with cloud and AI vendors, combining market influence with solution roadmaps and joint go-to-market strategies to accelerate enterprise adoption of advanced analytics and platform services.; [Multiple] Translated complex AI, data, and cloud architecture into executive value propositions and measurable ROI for senior stakeholders.; [Unify Consulting] Built a global AI channel program from inception, co-developing analytics frameworks with strategic partners, bundling consulting packages with LLM-driven compliance analysis, and using co-marketing campaigns to generate $3M in partner-derived revenue.",
       "record_grades": {
         "skill_evidence_cluster:308835b126f47ba8": 2,
-        "skill_evidence_cluster:e108ee4198cb565e": 2,
         "engagement_episode:7583e11adfcf7654": 3,
-        "skill_evidence_cluster:98b7ab323b6b0a8e": 1
+        "skill_evidence_cluster:98b7ab323b6b0a8e": 1,
+        "skill_evidence_cluster:e108ee4198cb565e": 2
       },
       "passage_texts": {
         "skill_evidence_cluster:308835b126f47ba8": "[Claim] Forged co-selling frameworks with SIs and ISVs | [Outcomes] 30% upsell increase via cloud and streaming vendor co-sell bundling; joint partner co-sell motions packaged around reusable AI platform services; $3M in partner-derived revenue from global AI channel program and strategic partner analytics frameworks | [Evidence] [IBM / Unify Consulting] Established strategic alliances with leading data providers, combining co-sell arrangements and subscription-based offerings to drive new financial-services revenue streams.",
-        "skill_evidence_cluster:e108ee4198cb565e": "[Claim] Structured multi-year hyperscaler alliances generating $15M in incremental revenue through co-sell motions aligned to platform modernization and AI growth. | [Evidence] Locked resume achievement bullet evidence: Ibm 005.",
         "engagement_episode:7583e11adfcf7654": "[Claim] Co-architected joint hyperscaler reference solutions and cloud-native AI deployment blueprints with strategic platform partners | [Outcomes] joint cloud and AI vendor solution roadmaps and GSI partner enablement motions; executive pre-sales architecture advisory translating AI/data/cloud roadmaps into measurable ROI | [Evidence] [Multiple] Forged relationships with cloud and AI vendors, combining market influence with solution roadmaps and joint go-to-market strategies to accelerate enterprise adoption of advanced analytics and platform services.; [Multiple] Translated complex AI, data, and cloud architecture into executive value propositions and measurable ROI for senior stakeholders.; [Unify Consulting] Built a global AI channel program from inception, co-developing analytics frameworks with strategic partners, bundling consulting packages with LLM-driven compliance analysis, and using co-marketing campaigns to generate $3M in partner-derived revenue.",
-        "skill_evidence_cluster:98b7ab323b6b0a8e": "[Claim] Industry Solutions archive: reference architectures and regulated modernization patterns (complements skill_p2_tech_reference_architecture). | [Evidence] [IBM / EY / Unify Consulting] Developed industry-specific AI, analytics, and cloud modernization solutions across financial-services risk, compliance, fraud, and regulatory use cases."
+        "skill_evidence_cluster:98b7ab323b6b0a8e": "[Claim] Industry Solutions archive: reference architectures and regulated modernization patterns (complements skill_p2_tech_reference_architecture). | [Evidence] [IBM / EY / Unify Consulting] Developed industry-specific AI, analytics, and cloud modernization solutions across financial-services risk, compliance, fraud, and regulatory use cases.",
+        "skill_evidence_cluster:e108ee4198cb565e": "[Claim] Structured multi-year hyperscaler alliances generating $15M in incremental revenue through co-sell motions aligned to platform modernization and AI growth. | [Evidence] Locked resume achievement bullet evidence: Ibm 005."
       },
       "failure_tags": {
         "skill_evidence_cluster:308835b126f47ba8": "Missing Scope",
-        "skill_evidence_cluster:e108ee4198cb565e": "Missing Scope",
-        "skill_evidence_cluster:98b7ab323b6b0a8e": "Generic Stub"
+        "skill_evidence_cluster:98b7ab323b6b0a8e": "Generic Stub",
+        "skill_evidence_cluster:e108ee4198cb565e": "Missing Scope"
       },
       "canonical_failure_tags": {
         "skill_evidence_cluster:308835b126f47ba8": "MISSING_SCOPE",
-        "skill_evidence_cluster:e108ee4198cb565e": "MISSING_SCOPE",
-        "skill_evidence_cluster:98b7ab323b6b0a8e": "STRUCTURAL_STUB"
+        "skill_evidence_cluster:98b7ab323b6b0a8e": "STRUCTURAL_STUB",
+        "skill_evidence_cluster:e108ee4198cb565e": "MISSING_SCOPE"
       }
     },
     {
