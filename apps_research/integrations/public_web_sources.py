@@ -5,6 +5,7 @@ retrieval across open, structured public web sources:
   * Google News RSS (fresh announcements, leadership, deployments, partnerships, regulation)
   * Wikipedia Search & Extracts API (authoritative company overview, history, scale)
   * Wikidata Entity Lookup + SSRF-safe Official Company Website fetch (primary-source grounding)
+  * Official company newsroom articles (sitemap + same-host article pages, robots.txt honoured)
   * DuckDuckGo Instant Answer JSON API (entity abstract and official links)
   * SEC EDGAR Full-Text Search API (official 10-K/10-Q/8-K filings for public companies)
   * Hacker News Algolia Search API (technology, platform, engineering, and AI ecosystem signals)
@@ -27,6 +28,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import urllib.robotparser
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -48,6 +50,7 @@ DEFAULT_PUBLIC_WEB_FEEDS: tuple[str, ...] = (
     "google_news_rss",
     "wikipedia",
     "wikidata_official_site",
+    "official_newsroom",
     "ddg_instant",
     "sec_edgar",
     "hn_algolia",
@@ -79,7 +82,7 @@ _QUERY_INTENT_BOUNDARY_RE = re.compile(
     r"regulatory|compliance|legal|filings?|litigation|risk|"
     r"news|2024|2025|2026|latest|announcements?|funding|valuation|acquisition|launch|"
     r"competitors?|alternatives?|market\s+positioning|"
-    r"sales|commercial|motion|revenue|partner[\-\s]*led|co[\-\s]*sell|channel|partnerships?|alliances?|"
+    r"sales|commercial|motion|revenue|partners|executive\s+team|leadership|partner[\-\s]*led|co[\-\s]*sell|channel|partnerships?|alliances?|"
     r"executive\s+team|ceo|cto|leadership|board|"
     r"job\s+openings?|roles?|hiring|engineering|security|trust|product|strategy|gtm|applied\s+ai|"
     r"ai\s+technology|innovation|cloud\s+ecosystem|customer\s+deployment"
@@ -598,6 +601,170 @@ def fetch_wikidata_official_site(
     return hits
 
 
+_NEWSROOM_SEGMENTS = ("/news/", "/newsroom/", "/press/", "/blog/")
+_MAX_SITEMAP_BYTES = 3_000_000
+_MAX_ARTICLE_BYTES = 2_000_000
+_MAX_ARTICLE_CHARS = 3000
+_MAX_ARTICLES = 4
+_SLUG_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "partner": ("partner", "alliance", "network"),
+    "ecosystem": ("partner", "alliance", "marketplace"),
+    "leader": ("appoint", "joins", "naming", "chief", "managing"),
+    "executive": ("appoint", "joins", "naming", "chief", "managing"),
+    "enterprise": ("enterprise",),
+    "adoption": ("enterprise", "customers", "partner"),
+    "commercial": ("enterprise", "services", "marketplace"),
+    "strateg": ("enterprise", "expan", "partner"),
+    "news": ("announc", "launch", "partner", "appoint"),
+}
+_PUBLISHED_DATE_RE = re.compile(
+    r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2}, \d{4}\b"
+)
+_TITLED_PERSON_RE = re.compile(r"\b(?:Head of|Chief|Vice President|Managing Director|President of|Global Lead)\b")
+
+
+def _same_site(url: str, site: str) -> bool:
+    def host(value: str) -> str:
+        return (urllib.parse.urlparse(value).hostname or "").lower().removeprefix("www.")
+
+    return bool(host(url)) and host(url) == host(site)
+
+
+def _fetch_site_text(url: str, *, timeout: float, max_bytes: int) -> str:
+    safe_url = validate_public_http_url(url, resolve_dns=True)
+    raw = _http_get_bytes(safe_url, timeout=timeout, max_bytes=max_bytes)
+    return raw.decode("utf-8", errors="ignore")
+
+
+def _newsroom_index(site: str, *, timeout: float) -> list[tuple[str, str]]:
+    """(url, lastmod) of newsroom articles in the site's sitemap that robots.txt allows."""
+    root = "{0.scheme}://{0.netloc}".format(urllib.parse.urlparse(site))
+    cached_ok, cached_val = _cache_get("newsroom_index", root)
+    if cached_ok:
+        return list(cached_val)
+    robots = urllib.robotparser.RobotFileParser()
+    try:
+        robots_text = _fetch_site_text(f"{root}/robots.txt", timeout=timeout, max_bytes=200_000)
+    except (ValueError, RuntimeError, PublicWebTransportError) as exc:
+        _log.debug("[official_newsroom] no robots.txt, skipping %s: %s", root, exc)
+        return []
+    robots.parse(robots_text.splitlines())
+    pending = [u for u in (robots.site_maps() or []) if _same_site(u, site)] or [f"{root}/sitemap.xml"]
+    entries: list[tuple[str, str]] = []
+    fetched = 0
+    while pending and fetched < 4:
+        sitemap_url = pending.pop(0)
+        fetched += 1
+        xml_text = _fetch_site_text(sitemap_url, timeout=timeout, max_bytes=_MAX_SITEMAP_BYTES)
+        for block in re.findall(r"<(?:url|sitemap)>(.*?)</(?:url|sitemap)>", xml_text, re.DOTALL):
+            loc = re.search(r"<loc>\s*(.*?)\s*</loc>", block, re.DOTALL)
+            if not loc:
+                continue
+            url = html_lib.unescape(loc.group(1))
+            if not _same_site(url, site):
+                continue
+            if url.endswith(".xml"):
+                if re.search(r"news|press|blog|post", url, re.IGNORECASE):
+                    pending.append(url)
+                continue
+            if any(seg in url for seg in _NEWSROOM_SEGMENTS) and robots.can_fetch(_DEFAULT_USER_AGENT, url):
+                modified = re.search(r"<lastmod>\s*(.*?)\s*</lastmod>", block, re.DOTALL)
+                entries.append((url, modified.group(1) if modified else ""))
+    _cache_set("newsroom_index", root, entries)
+    return entries
+
+
+def _rank_newsroom_urls(sub_query: str, entries: list[tuple[str, str]]) -> list[str]:
+    query = sub_query.lower()
+    wanted = {stem for key, stems in _SLUG_SYNONYMS.items() if key in query for stem in stems}
+    scored: list[tuple[int, str, str]] = []
+    for url, modified in entries:
+        slug = url.rstrip("/").rsplit("/", 1)[-1].lower()
+        score = sum(1 for stem in wanted if stem in slug)
+        if score:
+            scored.append((score, modified, url))
+    scored.sort(reverse=True)
+    return [url for _, _, url in scored[:_MAX_ARTICLES]]
+
+
+def _extract_article(raw_html: str) -> tuple[str, str, str]:
+    """(headline, published date, body) with whole paragraphs only, named-leader paragraphs kept."""
+    soup = BeautifulSoup(raw_html, "html.parser")
+    for tag in soup(["script", "style", "noscript", "svg", "iframe", "nav", "footer"]):
+        tag.decompose()
+    heading = soup.find("h1")
+    headline = _clean_text(heading.get_text(" ", strip=True) if heading else "", max_chars=200)
+    body = soup.find("article") or soup.find("main") or soup
+    meta = soup.find("meta", attrs={"property": "article:published_time"})
+    published = str(meta.get("content") or "")[:10] if meta else ""
+    if not published:
+        match = _PUBLISHED_DATE_RE.search(body.get_text(" ", strip=True))
+        published = match.group(0) if match else ""
+    for card in body.find_all("a"):
+        # Link cards to other stories are not part of this article.
+        if len(card.get_text(" ", strip=True)) >= 40 and card.find(["p", "h2", "h3", "h4", "div", "span"]):
+            card.decompose()
+    kept: list[str] = []
+    used = 0
+    leaders = 0
+    for element in body.find_all(["p", "li"]):
+        text = _WS_RE.sub(" ", element.get_text(" ", strip=True)).strip()
+        if len(text) < 60 or text in kept:
+            continue
+        linked = sum(len(a.get_text(" ", strip=True)) for a in element.find_all("a"))
+        if linked > len(text) * 0.6:
+            continue
+        names_leader = bool(_TITLED_PERSON_RE.search(text))
+        if used + len(text) <= _MAX_ARTICLE_CHARS:
+            kept.append(text)
+            used += len(text)
+        elif names_leader and leaders < 2:
+            kept.append(text)
+            leaders += 1
+    return headline, published, " ".join(kept)
+
+
+def fetch_official_newsroom(
+    sub_query: str,
+    *,
+    timeout: float = 15.0,
+) -> list[RawWebHit]:
+    """Full text of the entity's own newsroom articles that match the query topic."""
+    sites = fetch_wikidata_official_site(sub_query, timeout=timeout)
+    if not sites:
+        return []
+    site = validate_public_http_url(sites[0].url, resolve_dns=True)
+    hits: list[RawWebHit] = []
+    for url in _rank_newsroom_urls(sub_query, _newsroom_index(site, timeout=timeout)):
+        cached_ok, cached_val = _cache_get("newsroom_article", url)
+        if cached_ok:
+            article = cached_val[0]
+        else:
+            try:
+                article = _extract_article(
+                    _fetch_site_text(url, timeout=timeout, max_bytes=_MAX_ARTICLE_BYTES)
+                )
+            except (ValueError, RuntimeError, PublicWebTransportError) as exc:
+                _log.debug("[official_newsroom] Skipping article %r: %s", url, exc)
+                continue
+            _cache_set("newsroom_article", url, [article])
+        headline, published, body = article
+        if not headline or not body:
+            continue
+        host = (urllib.parse.urlparse(url).hostname or "").removeprefix("www.")
+        dated = f", {published}" if published else ""
+        hits.append(
+            RawWebHit(
+                url=url,
+                title=f"{headline} ({host}{dated})",
+                snippet=body,
+                score=round(0.97 - len(hits) * 0.01, 4),
+                engines=("official_newsroom",),
+            )
+        )
+    return hits
+
+
 def fetch_ddg_instant(
     sub_query: str,
     *,
@@ -775,7 +942,13 @@ def select_feeds_for_query(
     lower_tokens = {tok.lower() for tok in _WORD_TOKEN_RE.findall(sub_query)}
     selected: list[str] = []
     for feed in allowed:
-        if feed in {"google_news_rss", "wikipedia", "wikidata_official_site", "ddg_instant"}:
+        if feed in {
+            "google_news_rss",
+            "wikipedia",
+            "wikidata_official_site",
+            "official_newsroom",
+            "ddg_instant",
+        }:
             selected.append(feed)
         elif feed == "sec_edgar" and (lower_tokens & _SEC_TRIGGER_TERMS):
             selected.append(feed)
@@ -800,6 +973,7 @@ def retrieve_direct_public_web(
         "google_news_rss": lambda: fetch_google_news_rss(sub_query, top_k=max(6, top_k), timeout=timeout),
         "wikipedia": lambda: fetch_wikipedia_docs(sub_query, top_k=3, timeout=timeout),
         "wikidata_official_site": lambda: fetch_wikidata_official_site(sub_query, timeout=timeout),
+        "official_newsroom": lambda: fetch_official_newsroom(sub_query, timeout=timeout),
         "ddg_instant": lambda: fetch_ddg_instant(sub_query, top_k=2, timeout=timeout),
         "sec_edgar": lambda: fetch_sec_edgar(sub_query, top_k=3, timeout=timeout),
         "hn_algolia": lambda: fetch_hn_algolia(sub_query, top_k=3, timeout=timeout),
@@ -868,6 +1042,7 @@ __all__ = [
     "fetch_ddg_instant",
     "fetch_google_news_rss",
     "fetch_hn_algolia",
+    "fetch_official_newsroom",
     "fetch_sec_edgar",
     "fetch_wikidata_official_site",
     "fetch_wikipedia_docs",

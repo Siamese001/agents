@@ -128,6 +128,8 @@ class _CompanyBriefTargetingBriefMixin:
             research_notes=research_notes,
         )
         brief_for_seal = normalized
+        # Attribution is demanded whenever retrieval returned links a reader could follow.
+        has_source_links = "http" in research_notes
         budget_repair: dict[str, Any] = {
             "applied": False,
             "strategy": "preserve_whole_bullets_per_section",
@@ -139,6 +141,8 @@ class _CompanyBriefTargetingBriefMixin:
             company_name=company_name,
             jd_text=jd_text,
             profile="apps_rg",
+            research_notes=research_notes,
+            require_sources=has_source_links,
         )
         if not sealed.is_sealed:
             scrubbed = self._drop_jd_restatement_bullets(brief_for_seal, sealed.violations)
@@ -149,6 +153,8 @@ class _CompanyBriefTargetingBriefMixin:
                     company_name=company_name,
                     jd_text=jd_text,
                     profile="apps_rg",
+                    research_notes=research_notes,
+                    require_sources=has_source_links,
                 )
         if not sealed.is_sealed:
             fitted = fit_targeting_brief_to_budget(
@@ -168,6 +174,8 @@ class _CompanyBriefTargetingBriefMixin:
                     company_name=company_name,
                     jd_text=jd_text,
                     profile="apps_rg",
+                    research_notes=research_notes,
+                    require_sources=has_source_links,
                 )
         if not sealed.is_sealed:
             repaired = self._repair_apps_rg_targeting_brief_markdown(
@@ -198,6 +206,8 @@ class _CompanyBriefTargetingBriefMixin:
                     company_name=company_name,
                     jd_text=jd_text,
                     profile="apps_rg",
+                    research_notes=research_notes,
+                    require_sources=has_source_links,
                 )
                 if not sealed.is_sealed:
                     scrubbed = self._drop_jd_restatement_bullets(
@@ -210,6 +220,8 @@ class _CompanyBriefTargetingBriefMixin:
                             company_name=company_name,
                             jd_text=jd_text,
                             profile="apps_rg",
+                            research_notes=research_notes,
+                            require_sources=has_source_links,
                         )
         if not sealed.is_sealed:
             violations = ",".join(sealed.violations) if sealed.violations else "none"
@@ -317,9 +329,10 @@ class _CompanyBriefTargetingBriefMixin:
             "strictly in the retrieved Research notes below (remove or replace any ungrounded claim); "
             "write in crisp, self-contained executive English clear to a cold reader; "
             "do not restate JD responsibilities or copy any 4-word JD phrase; keep bullets one "
-            "level deep; wrap every line to 240 characters or less; remove citations, links, "
-            "placeholders, and code fences; do not name specific executives unless the exact "
-            "person name appears in the research notes; "
+            "level deep; wrap every line to 240 characters or less; keep every \"[n]\" source marker "
+            "matched to a \"## Sources\" entry of the form \"- [n] publisher, date: title. URL\" whose URL "
+            "appears in the research notes; no links elsewhere, no placeholders or code fences; "
+            "do not name specific executives unless the exact person name appears in the research notes; "
             f"{anti_ai_style_rule()} "
             "Output markdown only.\n\n"
             f"JD (context only):\n{jd_text}\n\n"
@@ -377,7 +390,7 @@ class _CompanyBriefTargetingBriefMixin:
         kept_lines: list[str] = []
         for raw_line in str(markdown or "").splitlines():
             line = raw_line.rstrip()
-            if cls._MARKDOWN_HEADER_RE.match(line):
+            if cls._MARKDOWN_HEADER_RE.match(line) or re.match(r"^- \[\d+\] .*https?://", line):
                 kept_lines.append(raw_line)
                 continue
             if not cls._UNSUPPORTED_LEADERSHIP_ROLE_RE.search(line):

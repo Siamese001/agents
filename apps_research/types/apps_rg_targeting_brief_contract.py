@@ -85,13 +85,17 @@ _CODE_FENCE_RE = re.compile(r"```")
 _LINK_RE = re.compile(r"https?://|\]\(", re.IGNORECASE)
 _HTML_ENTITY_RE = re.compile(r"&#?\w+;")
 _BRACKET_PLACEHOLDER_RE = re.compile(r"\[[A-Z][A-Z0-9 _/]{2,}\]")
-_CITATION_RE = re.compile(r"\[\d+\]|\(\s*(?:source|src|ref)[:\s]", re.IGNORECASE)
+_CITATION_RE = re.compile(r"\(\s*(?:source|src|ref)[:\s]", re.IGNORECASE)
 _SOURCE_NOTE_RE = re.compile(r"^\s*(?:source[s]?|citation[s]?|references?)\s*[:\-]", re.IGNORECASE)
 _SUB_BULLET_RE = re.compile(r"^\s+[-*]\s")
 _TABLE_PIPE_RE = re.compile(r"\|")
 _BULLET_RE = re.compile(r"^- ")
 _HEADER_RE = re.compile(r"^(?:#{1,3}\s+.+|===\s*.+?\s*===)$")
 _TITLE_LINE_RE = re.compile(r"\bbrief(?:ing)?\b", re.IGNORECASE)
+# Source attribution: claims carry "[n]" markers and the Sources section lists "- [n] publisher, date: title. URL".
+_SOURCES_HEADER_RE = re.compile(r"^(?:#{1,3}\s*|===\s*)sources(?:\s*===)?$", re.IGNORECASE)
+_SOURCE_ENTRY_RE = re.compile(r"^- \[(\d{1,2})\] \S.*?\s(https?://\S+)$")
+_SOURCE_MARKER_RE = re.compile(r"\[(\d{1,2})\]")
 
 _SIGNAL_TERMS = (
     "strategy",
@@ -118,19 +122,22 @@ _SIGNAL_TERMS = (
     "positioning",
     "jd complement",
     "role complement",
+    "emphasis",
+    "job description",
 )
 
+# Each entry is (heading, accepted older headings...); briefs sealed before the plain-English rename stay valid.
 _APPS_RG_REQUIRED_SECTIONS = (
-    "jd complement",
-    "company dna & operating model",
-    "company strategy & operating pressure",
-    "leadership & stakeholder map",
-    "ai, data, platform, architecture signals",
-    "partnership / ecosystem motion",
-    "recent events & urgency",
-    "apps_rg positioning themes",
-    "apps_lic outreach angles",
-    "do not use as proof",
+    ("beyond the job description", "jd complement"),
+    ("company dna & operating model",),
+    ("company strategy & operating pressure",),
+    ("leadership & stakeholder map",),
+    ("ai, data, platform, architecture signals",),
+    ("partnership / ecosystem motion",),
+    ("recent events & urgency",),
+    ("resume emphasis themes", "apps_rg positioning themes"),
+    ("outreach angles",),
+    ("do not use as proof",),
 )
 
 # Source-family aliases are intentionally conservative. Generic role_context no
@@ -314,10 +321,17 @@ def _normalize_brief_lines(body: str, *, cfg: BriefingProfile) -> str:
     lines = (body or "").strip().splitlines()
     normalized: list[str] = []
     previous_was_bullet = False
+    in_sources = False
 
     for raw in lines:
         stripped = raw.rstrip()
         line = stripped.strip()
+        if _HEADER_RE.match(line):
+            in_sources = bool(_SOURCES_HEADER_RE.match(line))
+        elif in_sources and line:
+            normalized.append(line)
+            previous_was_bullet = False
+            continue
         if not line:
             normalized.append("")
             previous_was_bullet = False
@@ -408,7 +422,7 @@ def fit_targeting_brief_to_budget(
             section_id += 1
             index += 1
             continue
-        if lines[index].startswith("- "):
+        if lines[index].startswith("- ") and not _SOURCE_ENTRY_RE.match(lines[index].rstrip()):
             end = index + 1
             while end < len(lines) and lines[end][:1].isspace() and lines[end].strip():
                 end += 1
@@ -462,8 +476,14 @@ def validate_targeting_brief_text(
     *,
     jd_text: str = "",
     profile: str = DEFAULT_BRIEFING_PROFILE,
+    research_notes: str = "",
+    require_sources: bool = False,
 ) -> TargetingBriefValidation:
-    """Validate a briefing artifact for profile-specific downstream use."""
+    """Validate a briefing artifact for profile-specific downstream use.
+
+    Links are allowed only as Sources entries. With ``research_notes`` every source URL must occur in them;
+    with ``require_sources`` the brief must carry at least one marked, listed source.
+    """
 
     cfg = _resolve_profile(profile)
     violations: list[str] = []
@@ -491,7 +511,24 @@ def validate_targeting_brief_text(
     if stripped.startswith("{") or stripped.startswith("["):
         violations.append("json_literal_present")
 
-    lines = body.splitlines()
+    lines = []
+    source_ids: set[str] = set()
+    source_urls: list[str] = []
+    in_sources = False
+    for raw in body.splitlines():
+        stripped_line = raw.strip()
+        if _HEADER_RE.match(stripped_line):
+            in_sources = bool(_SOURCES_HEADER_RE.match(stripped_line))
+        elif in_sources and stripped_line:
+            entry = _SOURCE_ENTRY_RE.match(stripped_line)
+            if entry:
+                source_ids.add(entry.group(1))
+                source_urls.append(entry.group(2))
+            else:
+                violations.append("malformed_source_entry")
+            continue
+        lines.append(raw)
+    prose = "\n".join(lines)
     bullet_lines: list[str] = []
     section_headers: list[str] = []
     metadata_line_idx = -1
@@ -561,7 +598,15 @@ def validate_targeting_brief_text(
     if section_headers and not any(term in header_blob for term in _SIGNAL_TERMS):
         violations.append("no_additive_signal_sections")
 
-    if _LINK_RE.search(body):
+    markers = set(_SOURCE_MARKER_RE.findall(prose))
+    if markers - source_ids:
+        violations.append("undefined_source_marker")
+    if research_notes and any(url not in research_notes for url in source_urls):
+        violations.append("source_url_not_in_research")
+    if require_sources and not (markers & source_ids):
+        violations.append("source_attribution_missing")
+
+    if _LINK_RE.search(prose):
         violations.append("link_present")
     if _CITATION_RE.search(body):
         violations.append("citation_present")
@@ -644,8 +689,9 @@ def assess_targeting_brief_semantics(
     headers = _section_headers(body)
     header_blob = " ".join(headers)
     required_sections = tuple(_APPS_RG_REQUIRED_SECTIONS)
-    required_present = tuple(section for section in required_sections if section in header_blob)
-    missing_sections = tuple(section for section in required_sections if section not in header_blob)
+    found = {names[0]: any(name in header_blob for name in names) for names in required_sections}
+    required_present = tuple(section for section, present in found.items() if present)
+    missing_sections = tuple(section for section, present in found.items() if not present)
 
     source_families = _research_families(research_notes)
     if source_family_keys:
@@ -788,6 +834,8 @@ def seal_targeting_brief(
     jd_text: str = "",
     profile: str = DEFAULT_BRIEFING_PROFILE,
     metadata: dict[str, Any] | None = None,
+    research_notes: str = "",
+    require_sources: bool = False,
 ) -> AppsRgTargetingBrief:
     """Validate and seal a candidate briefing, or return a non-sealed artifact."""
 
@@ -801,7 +849,13 @@ def seal_targeting_brief(
             block_reason="empty_company_brief_text",
             metadata=dict(metadata or {}),
         )
-    result = validate_targeting_brief_text(body, jd_text=jd_text, profile=cfg.profile_id)
+    result = validate_targeting_brief_text(
+        body,
+        jd_text=jd_text,
+        profile=cfg.profile_id,
+        research_notes=research_notes,
+        require_sources=require_sources,
+    )
     # A brief is sealed only for the company it names: a brief written for another company (or a
     # frozen brief reused under the wrong job) never seals for this one.
     company_violations = () if brief_names_target_company(body, company_name) else ("target_company_not_named",)

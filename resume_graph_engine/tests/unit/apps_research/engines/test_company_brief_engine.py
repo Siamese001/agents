@@ -35,6 +35,7 @@ from apps_research.engines.company_brief_engine import (  # noqa: E402
     CompanyBriefUnavailableError,
 )
 from apps_research.integrations.search_retrieval import RetrievedDoc  # noqa: E402
+from resume_graph_engine.tests.support.attributed_brief import attribute_stub_brief
 
 
 _FULL_SYNTHESIS_JSON = json.dumps(
@@ -151,7 +152,7 @@ def _patch_company_brief_gateways(
             model_requested=model,
             model_reported=generation_pin.model,
             status="SUCCESS",
-            response=payload,
+            response=attribute_stub_brief(payload, prompt),
             structured_output=None,
             usage={"input_tokens": 120, "output_tokens": 80},
             session_id="resp-company-brief-test",

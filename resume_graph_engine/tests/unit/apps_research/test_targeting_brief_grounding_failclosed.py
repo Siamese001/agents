@@ -36,6 +36,7 @@ from apps_research.prompt_assembly.apps_rg_targeting_brief import (
 )
 from apps_research.reasoning.ResearchHopOrchestrator import ResearchHopOrchestrator
 from apps_research.types.research_types import ResearchRequest
+from resume_graph_engine.tests.support.attributed_brief import attribute_stub_brief
 from apps_rg.runtime.apps_runtime_compat import GraderError, JudgeResponse
 
 _TARGETING_JD_CONTEXT = {
@@ -147,7 +148,7 @@ def _install_openai_stub(
             model_requested=model,
             model_reported=_GENERATION_PIN.model,
             status="SUCCESS",
-            response=content,
+            response=attribute_stub_brief(content, prompt),
             structured_output=None,
             usage={"input_tokens": 20, "output_tokens": 30},
             session_id="resp-claude-cli-1",

@@ -42,7 +42,7 @@ slot_bodies:
     JD body is for identification and metadata — do not restate JD responsibilities as bullets.
     Keep every bullet short enough to stay under the 240-char contract line cap.
     If a draft sentence sounds like the JD, rewrite it as company context instead of echoing the role description.
-    No preamble, citations, links, or self-check in the final output.
+    No preamble or self-check in the final output; attribute sources only as the operator prompt describes.
   I0: |
     See apps_research/config/prompts/apps_rg_targeting_brief_v1.md for the full
     operator prompt (TASK, HARD RULES, REQUIRED FORMAT). Render with:
