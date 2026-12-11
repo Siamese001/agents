@@ -106,7 +106,9 @@ def bootstrap_apps_rg_env(
 ) -> AppsRgEnvBootstrapResult:
     """Load the ``.env`` / ``env_agents`` SSOT for process-env provider checks.
 
-    Resolution order: ``$APPS_RG_DOTENV`` → ``<repo_root>/.env`` → ``<repo_root>/env_agents`` → ``~/env/.env``.
+    Resolution order: ``$APPS_RG_DOTENV`` → ``<repo_root>/.env`` → ``<repo_root>/env_agents`` →
+    shared ``~/.config/ai_env/common.env`` (else ``~/env/common.env``, else ``~/env/.env``).
+    Every later file loads with ``override=False``, so the shared file only fills missing keys.
     ``override=False`` preserves already-exported shell credentials, matching the
     historical CLI behavior while making that behavior available outside
     ``python -m apps_rg``.
@@ -120,8 +122,13 @@ def bootstrap_apps_rg_env(
     source = "none"
     loaded = False
     existed = False
+    repo_candidates_done = False
     for src, candidate in _candidate_dotenv_paths(root):
         if not candidate.is_file():
+            continue
+        # After an explicit override (or override=True) only the shared home SSOT still
+        # loads, as a no-override fallback for keys none of the earlier files set.
+        if repo_candidates_done and src != "home_ssot":
             continue
         try:
             from dotenv import load_dotenv
@@ -141,7 +148,7 @@ def bootstrap_apps_rg_env(
         elif cand_loaded:
             loaded = True
         if src == "env_override" or override:
-            break
+            repo_candidates_done = True
 
     ca_bundle = os.environ.get("REQUESTS_CA_BUNDLE") or os.environ.get("CURL_CA_BUNDLE") or os.environ.get("SSL_CERT_FILE")
     if not ca_bundle:

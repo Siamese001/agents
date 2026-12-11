@@ -63,24 +63,40 @@ def _manual_parse_env_file(path: Path, override: bool = False) -> bool:
         return False
 
 
+#: Shared workstation secrets file (one copy of GITHUB_TOKEN / HF_TOKEN for every repo).
+#: Kept as module constants for parity with DIE ``config/credentials.py``; resolution is
+#: re-derived from ``Path.home()`` at call time so a changed ``HOME`` is honored.
 CENTRAL_SSOT_FILE = Path.home() / ".config" / "ai_env" / "common.env"
 FALLBACK_SSOT_FILE = Path.home() / "env" / "common.env"
 
 
-def load_agent_environment(repo_root: Path | None = None, override: bool = False) -> None:
-    """Load central workstation SSOT and repo-specific env_agents into os.environ."""
-    # 1. Load central workstation SSOT first (shared baseline)
-    central_path = CENTRAL_SSOT_FILE if CENTRAL_SSOT_FILE.is_file() else (FALLBACK_SSOT_FILE if FALLBACK_SSOT_FILE.is_file() else None)
-    if central_path:
-        if load_dotenv is not None:
-            try:
-                load_dotenv(central_path, override=False)
-            except (OSError, UnicodeDecodeError, ValueError):
-                _manual_parse_env_file(central_path, override=False)
-        else:
-            _manual_parse_env_file(central_path, override=False)
+def resolve_shared_env_file() -> Path | None:
+    """Return the shared workstation env file (``~/.config/ai_env/common.env``, else ``~/env/common.env``)."""
+    home = Path.home()
+    for candidate in (home / ".config" / "ai_env" / "common.env", home / "env" / "common.env"):
+        if candidate.is_file():
+            return candidate
+    return None
 
-    # 2. Load repo-specific env_agents (including primary repo root when inside a linked worktree)
+
+def _load_env_file(path: Path, override: bool) -> None:
+    if load_dotenv is not None:
+        try:
+            load_dotenv(path, override=override)
+            return
+        except (OSError, UnicodeDecodeError, ValueError):
+            pass
+    _manual_parse_env_file(path, override=override)
+
+
+def load_agent_environment(repo_root: Path | None = None, override: bool = False) -> None:
+    """Load repo-specific ``env_agents`` / ``.env``, then the shared workstation file as fallback.
+
+    Precedence (highest first): process env (unless ``override``), repo ``env_agents`` / ``.env``,
+    then the shared ``common.env``. The shared file always loads with ``override=False`` so it only
+    fills keys nobody else set.
+    """
+    # 1. Load repo-specific env_agents (including primary repo root when inside a linked worktree)
     from infrastructure.config.env_loader import get_main_repo_root
 
     root = (repo_root or Path.cwd()).resolve()
@@ -103,14 +119,13 @@ def load_agent_environment(repo_root: Path | None = None, override: bool = False
 
     for candidate in candidate_files:
         if candidate.is_file():
-            if load_dotenv is not None:
-                try:
-                    load_dotenv(candidate, override=override)
-                except (OSError, UnicodeDecodeError, ValueError):
-                    _manual_parse_env_file(candidate, override=override)
-            else:
-                _manual_parse_env_file(candidate, override=override)
+            _load_env_file(candidate, override=override)
             break
+
+    # 2. Shared workstation SSOT last, never overriding repo or process values.
+    shared_path = resolve_shared_env_file()
+    if shared_path is not None:
+        _load_env_file(shared_path, override=False)
 
 
 def _clean_key(value: str | None) -> str | None:
