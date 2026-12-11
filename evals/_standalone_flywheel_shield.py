@@ -1,6 +1,6 @@
 """Auto-synced standalone diff-scoped evaluation shield fallback (all 4 shield primitives)."""
 from __future__ import annotations
-CORE_GOVERNANCE_BUNDLE_SHA256 = "9e28ef175c3e0f41d9f9d173a2ef13980cb029df2b10411c4abe4dcebfa81e66"
+CORE_GOVERNANCE_BUNDLE_SHA256 = "5029fd3988235185e627ab806a011612e3782a13285b4716c8ec15364acaeae2"
 from evals._standalone_flywheel_core import SHIELD_SLA_SECONDS
 
 from collections.abc import Callable, Mapping, Sequence
