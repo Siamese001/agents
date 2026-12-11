@@ -111,3 +111,47 @@ def test_x1d_credential_resolver_does_not_bootstrap_injected_env(monkeypatch) ->
 
     assert key == ""
     assert consulted == ["OPENAI_API_KEY"]
+
+
+def _shared_sandbox(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
+    home = tmp_path / "home"
+    shared = home / ".config" / "ai_env" / "common.env"
+    shared.parent.mkdir(parents=True)
+    shared.write_text("GITHUB_TOKEN=shared-gh\nHF_TOKEN=shared-hf\n", encoding="utf-8")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr("apps_rg.runtime.worktree_path_resolution.trusted_checkout_roots", lambda root: [])
+    monkeypatch.setattr(env_bootstrap, "_BOOTSTRAPPED_STATE", {})
+    monkeypatch.delenv(APPS_RG_DOTENV_ENV_VAR, raising=False)
+    for key in ("GITHUB_TOKEN", "HF_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+    return shared, repo
+
+
+def test_shared_common_env_fills_tokens_missing_from_env_agents(tmp_path: Path, monkeypatch) -> None:
+    """Tokens only in the shared common.env resolve; repo env_agents wins on conflict."""
+    shared, repo = _shared_sandbox(tmp_path, monkeypatch)
+    (repo / "env_agents").write_text("GITHUB_TOKEN=repo-gh\n", encoding="utf-8")
+
+    assert env_bootstrap.canonical_home_dotenv() == shared
+    result = bootstrap_apps_rg_env(repo_root=repo)
+
+    assert result.dotenv_source == "repo_root_agents"
+    assert os.environ["GITHUB_TOKEN"] == "repo-gh"
+    assert os.environ["HF_TOKEN"] == "shared-hf"
+
+
+def test_shared_common_env_still_loads_after_explicit_override(tmp_path: Path, monkeypatch) -> None:
+    """$APPS_RG_DOTENV stops repo candidates but the shared file still fills missing keys."""
+    _shared, repo = _shared_sandbox(tmp_path, monkeypatch)
+    explicit = tmp_path / "explicit.env"
+    explicit.write_text("GITHUB_TOKEN=explicit-gh\n", encoding="utf-8")
+    (repo / "env_agents").write_text("HF_TOKEN=repo-hf\n", encoding="utf-8")
+    monkeypatch.setenv(APPS_RG_DOTENV_ENV_VAR, str(explicit))
+
+    result = bootstrap_apps_rg_env(repo_root=repo)
+
+    assert result.dotenv_source == "env_override"
+    assert os.environ["GITHUB_TOKEN"] == "explicit-gh"
+    assert os.environ["HF_TOKEN"] == "shared-hf"  # repo env_agents skipped, shared fallback used
