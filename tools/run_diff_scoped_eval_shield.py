@@ -3,7 +3,7 @@
 
 Selects affected domains from changed git paths using pinned-fix watch prefixes plus
 2-hop reverse dependency expansion, verifies the runtime environment is unmocked,
-enforces a <10.0s per-domain SLA, and supports counterfactual --inject-fault checks.
+enforces a per-domain CPU-time SLA (with a wall-clock hang backstop), and supports counterfactual --inject-fault checks.
 """
 
 from __future__ import annotations
@@ -66,7 +66,10 @@ from tools.eval_shield_core.domain_eval_checks import (
     verify_unmocked_runtime_environment,
 )
 
+# The SLA is CPU time (this process plus reaped children), so a busy host does not fail a healthy
+# domain. Wall clock is only a hang backstop, derived from the same policy number.
 PER_DOMAIN_SLA_SECONDS: float = SHIELD_SLA_SECONDS
+WALL_BACKSTOP_SLA_MULTIPLE: float = 9.0
 
 ALL_SHIELD_TRIGGER_PREFIXES: tuple[str, ...] = (
     "apps_eval/suites/",
@@ -121,6 +124,12 @@ def select_domains_for_paths(
     return [d for d in DOMAIN_RUNNERS if d in selected]
 
 
+def _cpu_seconds() -> float:
+    """CPU seconds used by this process (all threads) and by its finished child processes."""
+    times = os.times()
+    return time.process_time() + times.children_user + times.children_system
+
+
 def run_eval_shield(
     repo_root: Path,
     *,
@@ -171,15 +180,21 @@ def run_eval_shield(
     results: list[dict[str, Any]] = []
     slow_domains: list[str] = []
     for domain in domains:
-        t0 = time.time()
+        t0, cpu0 = time.monotonic(), _cpu_seconds()
         res = DOMAIN_RUNNERS[domain](root, inject_fault=(inject_fault == domain))
-        elapsed = round(time.time() - t0, 3)
+        cpu = round(_cpu_seconds() - cpu0, 3)
+        elapsed = round(time.monotonic() - t0, 3)
         res["elapsed_seconds"] = elapsed
-        if elapsed > per_domain_sla_seconds:
+        res["cpu_seconds"] = cpu
+        breaches = []
+        if cpu > per_domain_sla_seconds:
+            breaches.append(f"per_domain_sla_exceeded:cpu {cpu}s>{per_domain_sla_seconds}s")
+        wall_backstop = per_domain_sla_seconds * WALL_BACKSTOP_SLA_MULTIPLE
+        if elapsed > wall_backstop:
+            breaches.append(f"per_domain_wall_backstop_exceeded:{elapsed}s>{wall_backstop}s")
+        if breaches:
             slow_domains.append(domain)
-            res.setdefault("failures", []).append(
-                f"per_domain_sla_exceeded:{elapsed}s>{per_domain_sla_seconds}s"
-            )
+            res.setdefault("failures", []).extend(breaches)
             res["status"] = "FAIL"
         results.append(res)
 
@@ -229,7 +244,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"domains={report['domains_run']} elapsed={report.get('elapsed_seconds', 0)}s"
         )
         for r in report.get("results", []):
-            print(f"  - {r['domain']}: {r['status']} ({r.get('checks_run', 0)} checks, {r.get('elapsed_seconds', 0)}s)")
+            print(f"  - {r['domain']}: {r['status']} ({r.get('checks_run', 0)} checks, {r.get('elapsed_seconds', 0)}s wall, {r.get('cpu_seconds', 0)}s cpu)")
             for f in r.get("failures", []):
                 print(f"      FAIL: {f}")
     return 0 if report["status"] == "PASS" else 1

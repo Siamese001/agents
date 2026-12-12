@@ -248,7 +248,7 @@ def test_planted_self_approved_two_sided_checker_diff_blocks_merge(tmp_path: Pat
             operator_action="APPROVED",
             margin=0.9,
             calibrated_confidence=0.99,
-            context_summary="Human operator approved merge after reviewing checker lock",
+            context_summary="Human operator approved merge of feat/two-sided after reviewing checker lock",
         )
         ok_human, msg_human = verify_checker_lock_human_approval(repo, "feat/two-sided", hitl_db_path=db_path)
         assert ok_human is True

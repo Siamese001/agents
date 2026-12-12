@@ -276,7 +276,7 @@ def apply_route_signing_posture(repo_root: Path | str | None = None) -> str | No
     """
     if not os.environ.get("APPS_RG_ROUTE_HMAC_SECRET"):
         if os.environ.get("APPS_RG_ROUTE_SIGNING_POSTURE") == "ephemeral_dev":
-            import fcntl
+            import contextlib
             import json
             import secrets
             import tempfile
@@ -298,44 +298,46 @@ def apply_route_signing_posture(repo_root: Path | str | None = None) -> str | No
             loaded_key_id = ""
             try:
                 key_file.parent.mkdir(parents=True, exist_ok=True)
-                with open(lock_file, "a+", encoding="utf-8") as lfh:
-                    fcntl.flock(lfh.fileno(), fcntl.LOCK_EX)
-                    try:
-                        if key_file.is_file():
-                            try:
-                                raw = json.loads(key_file.read_text(encoding="utf-8"))
-                                if isinstance(raw, dict):
-                                    loaded_secret = str(raw.get("secret") or "").strip()
-                                    loaded_key_id = str(raw.get("key_id") or "").strip()
-                            except (OSError, ValueError, TypeError):
-                                loaded_secret = ""
-                                loaded_key_id = ""
-                        secret = loaded_secret or secrets.token_hex(32)
-                        key_id = loaded_key_id or f"session-key-{secrets.token_hex(8)}"
-                        if not key_file.is_file() or secret != loaded_secret or key_id != loaded_key_id:
-                            payload = (
-                                json.dumps(
-                                    {
-                                        "schema_version": "apps_rg.ephemeral_dev_route_hmac.v1",
-                                        "key_id": key_id,
-                                        "secret": secret,
-                                    },
-                                    indent=2,
-                                )
-                                + "\n"
+                try:
+                    from tools.atomic_concurrency import exclusive_sentinel_lock
+
+                    key_lock = exclusive_sentinel_lock(lock_file, timeout_sec=86_400.0)
+                except ImportError:  # installed without the repo tools: the os.replace below stays atomic
+                    key_lock = contextlib.nullcontext()
+                with key_lock:
+                    if key_file.is_file():
+                        try:
+                            raw = json.loads(key_file.read_text(encoding="utf-8"))
+                            if isinstance(raw, dict):
+                                loaded_secret = str(raw.get("secret") or "").strip()
+                                loaded_key_id = str(raw.get("key_id") or "").strip()
+                        except (OSError, ValueError, TypeError):
+                            loaded_secret = ""
+                            loaded_key_id = ""
+                    secret = loaded_secret or secrets.token_hex(32)
+                    key_id = loaded_key_id or f"session-key-{secrets.token_hex(8)}"
+                    if not key_file.is_file() or secret != loaded_secret or key_id != loaded_key_id:
+                        payload = (
+                            json.dumps(
+                                {
+                                    "schema_version": "apps_rg.ephemeral_dev_route_hmac.v1",
+                                    "key_id": key_id,
+                                    "secret": secret,
+                                },
+                                indent=2,
                             )
-                            fd, tmp_p = tempfile.mkstemp(prefix=".hmac_", suffix=".tmp", dir=str(key_file.parent))
-                            try:
-                                with os.fdopen(fd, "w", encoding="utf-8") as tfh:
-                                    tfh.write(payload)
-                                os.chmod(tmp_p, 0o600)
-                                os.replace(tmp_p, key_file)
-                            except Exception:
-                                if os.path.exists(tmp_p):
-                                    os.unlink(tmp_p)
-                                raise
-                    finally:
-                        fcntl.flock(lfh.fileno(), fcntl.LOCK_UN)
+                            + "\n"
+                        )
+                        fd, tmp_p = tempfile.mkstemp(prefix=".hmac_", suffix=".tmp", dir=str(key_file.parent))
+                        try:
+                            with os.fdopen(fd, "w", encoding="utf-8") as tfh:
+                                tfh.write(payload)
+                            os.chmod(tmp_p, 0o600)
+                            os.replace(tmp_p, key_file)
+                        except Exception:
+                            if os.path.exists(tmp_p):
+                                os.unlink(tmp_p)
+                            raise
             except OSError:
                 secret = loaded_secret or secrets.token_hex(32)
                 key_id = loaded_key_id or f"session-key-{secrets.token_hex(8)}"

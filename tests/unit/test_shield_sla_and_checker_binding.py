@@ -1,0 +1,190 @@
+"""Shield SLA tolerates host load; the checker-lock approval is bound to the merged branch."""
+from __future__ import annotations
+
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+import tools.run_diff_scoped_eval_shield as shield
+from tools.pr_governance_core.lifecycle import verify_checker_lock_human_approval
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BRANCH = "feat/two-sided"
+
+
+def _run_fake_domain(monkeypatch: pytest.MonkeyPatch, work, sla: float) -> dict:
+    def runner(_root: Path, *, inject_fault: bool = False) -> dict:
+        work()
+        return {"domain": "fake", "status": "PASS", "checks_run": 1, "failures": []}
+
+    monkeypatch.setattr(shield, "DOMAIN_RUNNERS", {"fake": runner})
+    # Other suites leave mocks in protected modules; that guard has its own tests.
+    monkeypatch.setattr(shield, "verify_unmocked_runtime_environment", lambda: (True, ""))
+    return shield.run_eval_shield(REPO_ROOT, paths=["README.md"], run_all=True, per_domain_sla_seconds=sla)
+
+
+def _burn(seconds: float):
+    def work() -> None:
+        end = time.process_time() + seconds
+        while time.process_time() < end:
+            pass
+
+    return work
+
+
+def test_wall_time_spent_waiting_does_not_breach_the_sla(monkeypatch: pytest.MonkeyPatch) -> None:
+    report = _run_fake_domain(monkeypatch, lambda: time.sleep(0.6), sla=0.3)
+    assert report["status"] == "PASS", report
+    assert report["results"][0]["cpu_seconds"] < 0.3 < report["results"][0]["elapsed_seconds"]
+
+
+def test_cpu_time_over_the_sla_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    report = _run_fake_domain(monkeypatch, _burn(0.5), sla=0.3)
+    assert report["slow_domains"] == ["fake"]
+    assert "per_domain_sla_exceeded" in report["results"][0]["failures"][0]
+
+
+def test_child_process_cpu_counts_toward_the_sla(monkeypatch: pytest.MonkeyPatch) -> None:
+    code = "import time\nend = time.process_time() + 0.8\nwhile time.process_time() < end: pass"
+    report = _run_fake_domain(
+        monkeypatch, lambda: subprocess.run([sys.executable, "-c", code], check=True, timeout=60), sla=0.4
+    )
+    assert report["slow_domains"] == ["fake"]
+
+
+def test_hang_beyond_the_wall_backstop_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(shield, "WALL_BACKSTOP_SLA_MULTIPLE", 2.0, raising=False)
+    report = _run_fake_domain(monkeypatch, lambda: time.sleep(0.6), sla=0.2)
+    assert "per_domain_wall_backstop_exceeded" in report["results"][0]["failures"][0]
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, timeout=30
+    ).stdout.strip()
+
+
+@pytest.fixture()
+def repo(tmp_path: Path) -> Path:
+    root = (tmp_path / "gov_repo").resolve()
+    policy = root / "config" / "governance" / "risk_lanes_policy.json"
+    policy.parent.mkdir(parents=True)
+    shutil.copy(REPO_ROOT / "config" / "governance" / "risk_lanes_policy.json", policy)
+    subprocess.run(["git", "init", "-b", "main", str(root)], check=True, capture_output=True, timeout=30)
+    _git(root, "config", "user.name", "Test")
+    _git(root, "config", "user.email", "test@example.com")
+    _git(root, "config", "commit.gpgsign", "false")
+    _git(root, "add", ".")
+    _git(root, "commit", "-m", "chore: init")
+    _git(root, "checkout", "-b", BRANCH)
+    for rel in ("tools/ssot_hardcoding_scanner.py", "agents/consumer.py"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text("X = 1\n", encoding="utf-8")
+    _git(root, "add", "tools", "agents")
+    _git(root, "commit", "-m", "feat: two-sided edit")
+    return root
+
+
+def _record(
+    db: Path,
+    repo: Path,
+    question: str,
+    answer: str,
+    *,
+    recorded_at: str = "2099-01-01T00:00:00Z",
+    branch: str = "main",
+    tree_sha: str = "",
+    repo_root: str = "",
+) -> None:
+    """A row shaped like the core-governance AskUserQuestion hook writes it."""
+    labels = ["(Recommended) Merge it now. Confidence: HIGH (80%)", "Hold it. Confidence: LOW (20%)"]
+    response = {
+        "questions": [{"question": question, "options": [{"label": x, "description": ""} for x in labels]}],
+        "answers": {question: answer},
+    }
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS central_hitl_decisions (decision_id, repo_root, category, operator_id,"
+            " operator_class, operator_action, prompt, selected_option, recorded_at, branch, tree_sha)"
+        )
+        conn.execute(
+            "INSERT INTO central_hitl_decisions VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (f"dec_{recorded_at}", repo_root or str(repo), "pr_merge_authorization", "human_operator",
+             "human_operator", "APPROVED", question, str(response), recorded_at, branch, tree_sha),
+        )
+    conn.close()
+
+
+YES = "(Recommended) Merge it now. Confidence: HIGH (80%)"
+NO = "Hold it. Confidence: LOW (20%)"
+ASK = f"Merge {BRANCH} into main?"
+
+
+def _check(repo: Path, db: Path) -> tuple[bool, str]:
+    return verify_checker_lock_human_approval(repo, BRANCH, hitl_db_path=db)
+
+
+def test_approval_naming_the_branch_passes(repo: Path, tmp_path: Path) -> None:
+    _record(tmp_path / "h.sqlite", repo, ASK, YES)
+    ok, message = _check(repo, tmp_path / "h.sqlite")
+    assert ok is True, message
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["Merge feat/other-work into main?", f"Merge {BRANCH}-v2 into main?", "Merge the two polish fixes into main?"],
+)
+def test_approval_for_something_else_is_rejected(repo: Path, tmp_path: Path, question: str) -> None:
+    _record(tmp_path / "h.sqlite", repo, question, YES)
+    ok, message = _check(repo, tmp_path / "h.sqlite")
+    assert ok is False
+    assert "CHECKER_LOCK_HUMAN_APPROVAL_REQUIRED" in message
+
+
+def test_another_repo_with_the_same_branch_name_is_rejected(repo: Path, tmp_path: Path) -> None:
+    _record(tmp_path / "h.sqlite", repo, ASK, YES, repo_root="/somewhere/else")
+    assert _check(repo, tmp_path / "h.sqlite")[0] is False
+
+
+def test_newer_hold_answer_overrides_an_older_approval(repo: Path, tmp_path: Path) -> None:
+    db = tmp_path / "h.sqlite"
+    _record(db, repo, ASK, YES)
+    _record(db, repo, ASK, NO, recorded_at="2099-01-02T00:00:00Z")
+    ok, message = _check(repo, db)
+    assert ok is False and "declined" in message
+
+
+def test_approval_older_than_the_branch_head_is_stale(repo: Path, tmp_path: Path) -> None:
+    _record(tmp_path / "h.sqlite", repo, ASK, YES, recorded_at="2000-01-01T00:00:00Z")
+    ok, message = _check(repo, tmp_path / "h.sqlite")
+    assert ok is False and "older than the newest commit" in message
+
+
+def test_record_taken_on_the_branch_is_bound_to_its_tree(repo: Path, tmp_path: Path) -> None:
+    good, bad = tmp_path / "good.sqlite", tmp_path / "bad.sqlite"
+    question = "Merge this work into main?"
+    _record(good, repo, question, YES, branch=BRANCH, tree_sha=_git(repo, "rev-parse", "HEAD^{tree}"))
+    _record(bad, repo, question, YES, branch=BRANCH, tree_sha="0" * 40)
+    assert _check(repo, good)[0] is True
+    assert _check(repo, bad)[0] is False
+
+
+def test_legacy_ledger_approval_for_another_branch_is_rejected(repo: Path, tmp_path: Path) -> None:
+    from tools.hitl_governance import HITLDecisionStore
+
+    db = tmp_path / "legacy.sqlite"
+    store = HITLDecisionStore(db_path=db)
+    try:
+        store.record_decision(
+            decision_id="dec_other", task_id="t", category="pr_merge_authorization", options=["approve"],
+            selected_option="approve", operator_action="APPROVED", margin=0.9, calibrated_confidence=0.99,
+            context_summary="Human operator approved merge of feat/other-work",
+        )
+    finally:
+        store.close()
+    assert _check(repo, db)[0] is False

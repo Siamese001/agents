@@ -9,7 +9,6 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import errno
-import fcntl
 import json
 import logging
 import os
@@ -19,6 +18,8 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional
+
+from tools.atomic_concurrency import exclusive_sentinel_lock
 
 logger = logging.getLogger("tools.pr_governance_core.merge_lock")
 
@@ -163,7 +164,7 @@ class GovernedMergeQueueLock:
         self.lock_file = self.git_common_dir / LOCK_FILE_NAME
         self.meta_file = self.git_common_dir / META_FILE_NAME
 
-        self._fd: Optional[int] = None
+        self._lock_cm: Any = None
         self._acquired: bool = False
         self._hb_stop: Optional[Any] = None
         self._hb_thread: Optional[Any] = None
@@ -259,22 +260,21 @@ class GovernedMergeQueueLock:
 
     def _try_flock_acquire(self) -> bool:
         """Single non-blocking attempt to acquire the lock file."""
+        # reentrant=False: a second holder must contend; same-branch reentry is counted in _ACTIVE_LOCKS.
+        lock_cm = exclusive_sentinel_lock(self.lock_file, timeout_sec=0.0, reentrant=False)
         try:
-            fd = os.open(str(self.lock_file), os.O_CREAT | os.O_RDWR, 0o644)
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            self._fd = fd
-            self._acquired = True
-            _ACTIVE_LOCKS[self.git_common_dir.resolve()] = (self.branch, 1)
-            self._write_meta()
-            self._start_heartbeat_thread()
-            logger.info(f"Governed merge queue lock acquired for '{self.branch}' (PID {os.getpid()}).")
-            return True
-        except (OSError, IOError) as err:
-            if err.errno not in (errno.EACCES, errno.EAGAIN):
-                raise MergeQueueError(f"Failed to open/lock {self.lock_file}: {err}") from err
-            with contextlib.suppress(Exception):
-                os.close(fd)
+            lock_cm.__enter__()
+        except BlockingIOError:
             return False
+        except OSError as err:
+            raise MergeQueueError(f"Failed to open/lock {self.lock_file}: {err}") from err
+        self._lock_cm = lock_cm
+        self._acquired = True
+        _ACTIVE_LOCKS[self.git_common_dir.resolve()] = (self.branch, 1)
+        self._write_meta()
+        self._start_heartbeat_thread()
+        logger.info(f"Governed merge queue lock acquired for '{self.branch}' (PID {os.getpid()}).")
+        return True
 
     def _resolve_candidate_diff_files(self) -> list[str]:
         """Resolves changed files for the candidate branch relative to main."""
@@ -430,20 +430,16 @@ class GovernedMergeQueueLock:
 
             unregister_fifo_waiter(self.git_common_dir, self.branch, os.getpid())
 
-        if self._fd is not None:
-            with contextlib.suppress(Exception):
-                fcntl.flock(self._fd, fcntl.LOCK_UN)
-            with contextlib.suppress(Exception):
-                os.close(self._fd)
-            self._fd = None
-
         with contextlib.suppress(Exception):
             if self.meta_file.exists():
                 self.meta_file.unlink()
 
-        with contextlib.suppress(Exception):
-            if self.lock_file.exists():
-                self.lock_file.unlink()
+        # The sentinel file is left in place: unlinking it on release lets a waiter and a newcomer
+        # lock two different inodes. Only the explicit stale/force break removes it.
+        if self._lock_cm is not None:
+            lock_cm, self._lock_cm = self._lock_cm, None
+            with contextlib.suppress(Exception):
+                lock_cm.__exit__(None, None, None)
 
         self._acquired = False
         logger.info(f"Governed merge queue lock released for '{self.branch}'.")

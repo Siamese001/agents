@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
+from tools.atomic_concurrency import exclusive_sentinel_lock
+
 from .common import (
     CONVENTIONAL_BRANCH_RE, GENERATED_ARTIFACT_PATTERNS, ROOT,
     kill_ghost_processes, run_git, sanitized_git_env, slugify_branch,
@@ -45,23 +47,19 @@ class WorktreeDirtyResult:
 
 @contextlib.contextmanager
 def worktree_provisioning_lock(timeout_seconds: float = 120.0, root: Path = ROOT) -> Iterator[Path]:
-    """Acquires an advisory provisioning lock powered by filelock.FileLock."""
-    from filelock import FileLock, Timeout
-
+    """Acquires the advisory provisioning lock (per-thread reentrant)."""
     lock_file = root / ".worktrees" / ".provisioning.lock"
-    lock_file.parent.mkdir(parents=True, exist_ok=True)
-    flock = FileLock(str(lock_file), timeout=timeout_seconds)
+    lock = exclusive_sentinel_lock(lock_file, timeout_sec=timeout_seconds)
     try:
-        flock.acquire(timeout=timeout_seconds, poll_interval=0.05)
-    except Timeout as exc:
+        lock.__enter__()
+    except (TimeoutError, BlockingIOError) as exc:
         raise TimeoutError(
             f"Could not acquire worktree provisioning lock within {timeout_seconds}s at {lock_file}"
         ) from exc
     try:
         yield lock_file
     finally:
-        with contextlib.suppress(Exception):
-            flock.release()
+        lock.__exit__(None, None, None)
 
 
 def link_worktree_dependencies(root: Path, worktree_dir: Path) -> list[str]:
