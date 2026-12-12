@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
-import fcntl
 import json
 import logging
 import os
@@ -19,6 +18,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from tools.atomic_concurrency import exclusive_sentinel_lock
 from tools.pr_governance_core.merge_lock import (
     LOCK_FILE_NAME,
     META_FILE_NAME,
@@ -73,28 +73,8 @@ class QueueItem:
 
 @contextlib.contextmanager
 def _waiters_file_lock(common_dir: Path, timeout_sec: float = 30.0):
-    common_dir.mkdir(parents=True, exist_ok=True)
-    lock_p = common_dir / f"{QUEUE_FILE_NAME}.lock"
-    fd = os.open(str(lock_p), os.O_CREAT | os.O_RDWR, 0o644)
-    deadline = time.monotonic() + timeout_sec
-    acquired = False
-    try:
-        while True:
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                acquired = True
-                break
-            except (BlockingIOError, OSError):
-                if time.monotonic() >= deadline:
-                    raise TimeoutError(f"Timed out waiting {timeout_sec}s for waiters file lock at {lock_p}")
-                time.sleep(0.05)
+    with exclusive_sentinel_lock(common_dir / f"{QUEUE_FILE_NAME}.lock", timeout_sec=timeout_sec):
         yield
-    finally:
-        if acquired:
-            with contextlib.suppress(Exception):
-                fcntl.flock(fd, fcntl.LOCK_UN)
-        with contextlib.suppress(Exception):
-            os.close(fd)
 
 
 def _read_waiters(common_dir: Path) -> list[QueueItem]:

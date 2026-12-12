@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import subprocess
@@ -11,6 +10,11 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
+
+from tools.atomic_concurrency import exclusive_sentinel_lock
+
+# Registry writers block until the holder finishes; the bound only stops an infinite hang.
+_REGISTRY_LOCK_WAIT_SECONDS = 86_400.0
 
 ALWAYS_ALLOWED_EPHEMERAL_PREFIXES: tuple[str, ...] = (
     "plans/",
@@ -514,12 +518,8 @@ def _stage_lease_registry_lock(gov_dir: Path) -> Iterator[Path]:
     gov_dir.mkdir(parents=True, exist_ok=True)
     lock_path = gov_dir / ACTIVE_STAGE_LEASES_LOCK_FILENAME
     registry_path = gov_dir / ACTIVE_STAGE_LEASES_FILENAME
-    with open(lock_path, "a+", encoding="utf-8") as handle:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-        try:
-            yield registry_path
-        finally:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    with exclusive_sentinel_lock(lock_path, timeout_sec=_REGISTRY_LOCK_WAIT_SECONDS):
+        yield registry_path
 
 
 def _load_active_stage_leases(registry_path: Path, now_ts: float) -> list[dict[str, Any]]:
@@ -698,12 +698,8 @@ def _scope_registry_lock(gov_dir: Path) -> Iterator[Path]:
     gov_dir.mkdir(parents=True, exist_ok=True)
     lock_path = gov_dir / "active_subagent_scopes.lock"
     registry_path = gov_dir / "active_subagent_scopes.json"
-    with open(lock_path, "a+", encoding="utf-8") as handle:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-        try:
-            yield registry_path
-        finally:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    with exclusive_sentinel_lock(lock_path, timeout_sec=_REGISTRY_LOCK_WAIT_SECONDS):
+        yield registry_path
 
 
 def _is_pid_alive(pid: int) -> bool:

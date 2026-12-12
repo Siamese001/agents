@@ -27,7 +27,8 @@ from .common import (
     slugify_branch,
 )
 from .inspection import get_feature_branches
-from .merge_lock import GovernedMergeQueueLock
+from .merge_approval import find_branch_merge_approval
+from .merge_lock import GovernedMergeQueueLock, resolve_git_common_dir
 from .worktree import (
     _find_worktree_dir,
     _remove_worktree_files,
@@ -205,62 +206,31 @@ def verify_checker_lock_human_approval(
     if not lane_info.get("requires_human_approval"):
         return True, "human_approval_not_required"
 
-    import sqlite3
-
     candidate_dbs: list[Path] = []
     if hitl_db_path is not None:
         candidate_dbs.append(Path(hitl_db_path))
     else:
-        candidate_dbs.extend(
-            [
-                repo_root / "artifacts" / "governance" / "hitl_decisions.sqlite",
-                repo_root / ".local_data" / "global_hitl_decisions.sqlite",
-                Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / ".local_data" / "global_hitl_decisions.sqlite",
-            ]
+        common = resolve_git_common_dir(repo_root)
+        roots = [repo_root] + ([common.parent] if common.name == ".git" else [])
+        for root in roots:
+            candidate_dbs.append(root / "artifacts" / "governance" / "hitl_decisions.sqlite")
+            candidate_dbs.append(root / ".local_data" / "global_hitl_decisions.sqlite")
+        candidate_dbs.append(
+            Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / ".local_data" / "global_hitl_decisions.sqlite"
         )
 
-    synthetic_markers = (
-        "autonomous_gate",
-        "proceed_autonomously",
-        "autonomous policy supervisor",
-        "stop_hook_auto_proceed",
-        "unauthorized autonomous approval",
-    )
-
-    for db_file in candidate_dbs:
-        if not db_file.is_file():
-            continue
-        try:
-            conn = sqlite3.connect(f"file:{db_file.as_posix()}?mode=ro", uri=True, timeout=5.0)
-            conn.row_factory = sqlite3.Row
-            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
-            rows: list[sqlite3.Row] = []
-            if "hitl_decisions" in tables:
-                cols = {r[1] for r in conn.execute("PRAGMA table_info(hitl_decisions)").fetchall()}
-                order_col = "created_at" if "created_at" in cols else "rowid"
-                rows = conn.execute(
-                    f"SELECT * FROM hitl_decisions WHERE category IN ('pr_merge_authorization', 'merge_approval', 'pr_merge') "
-                    f"ORDER BY {order_col} DESC LIMIT 5"
-                ).fetchall()
-            conn.close()
-            for r in rows:
-                rdict = dict(r)
-                action = str(rdict.get("operator_action") or "").strip().upper()
-                op_class = str(rdict.get("operator_class") or "human_operator").strip().lower()
-                blob = " ".join(
-                    str(rdict.get(k) or "") for k in ("operator_id", "operator_class", "operator_action", "context_summary", "selected_option")
-                ).lower()
-                if any(m in blob for m in synthetic_markers):
-                    continue
-                if op_class == "human_operator" and action in {"APPROVED", "HUMAN_SELECTED", "ANSWERED"}:
-                    return True, f"verified_human_operator_approval:{rdict.get('decision_id', 'ok')}"
-        except sqlite3.Error:
-            continue
+    try:
+        approved, detail = find_branch_merge_approval(repo_root, branch, candidate_dbs)
+    except Exception as exc:  # guardian: allow-broad-exception -- fail closed if git or the ledger lookup fails
+        approved, detail = False, f"approval lookup failed: {exc}"
+    if approved:
+        return True, f"verified_human_operator_approval:{detail}"
 
     return (
         False,
         "CHECKER_LOCK_HUMAN_APPROVAL_REQUIRED: branch modifies locked scanner/checker files or contains a "
-        "two-sided author/checker diff; explicit human approval via ask_question is required before merge.",
+        f"two-sided author/checker diff, and {detail}. Ask for approval via ask_question with the branch name "
+        f"'{branch}' in the question, after the last commit, before merge.",
     )
 
 
