@@ -39,7 +39,7 @@ HARD RULES
   the JD or verified evidence requires it.
 - Only block when VERIFIED RESEARCH NOTES contain zero verified facts for the matching target entity (never block solely because unrelated homonym entities also appear alongside verified facts for the target company). If the company cannot be verified, output exactly: BLOCKED: COMPANY_NOT_IDENTIFIABLE
 - Ground every claim strictly in the VERIFIED RESEARCH NOTES provided below (do not invoke search or web tools).
-- Use plain ASCII hyphens/commas/colons instead of em-dashes or en-dashes, and avoid AI filler buzzwords (holistic, pivotal, foster, seamless, cutting-edge, synergy, paradigm, delve, tapestry, multifaceted, underscore, moreover, furthermore).
+- {{anti_ai_style_rule}}
 - Use only verified company, financial, leadership, M&A, AI, platform, or peer facts.
 - Do not invent leaders, revenue, ratios, segment mix, vendors, M&A, or AI programs.
 - If unverifiable, omit it. Do not emit placeholders or "TBD" bullets.

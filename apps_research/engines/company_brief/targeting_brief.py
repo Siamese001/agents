@@ -294,6 +294,8 @@ class _CompanyBriefTargetingBriefMixin:
         extra_guidance: str = "",
     ) -> str:
         """Bounded second-pass repair for contract-invalid or Judge-v3-failed targeting drafts."""
+        from apps_eval.graders.judge.preflight_lint import anti_ai_style_rule
+
         violation_text = ", ".join(violations[:8]) if violations else "contract_validation_failed"
         guidance_block = (
             f"\nJudge v3 Remediation Guidance (MUST fix every cited check):\n{extra_guidance.strip()}\n"
@@ -315,7 +317,9 @@ class _CompanyBriefTargetingBriefMixin:
             "do not restate JD responsibilities or copy any 4-word JD phrase; keep bullets one "
             "level deep; wrap every line to 240 characters or less; remove citations, links, "
             "placeholders, and code fences; do not name specific executives unless the exact "
-            "person name appears in the research notes; output markdown only.\n\n"
+            "person name appears in the research notes; "
+            f"{anti_ai_style_rule()} "
+            "Output markdown only.\n\n"
             f"JD (context only):\n{jd_text}\n\n"
             f"Research notes:\n{research_notes}\n\n"
             f"Draft to repair:\n{draft_markdown}\n"
