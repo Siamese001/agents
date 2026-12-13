@@ -215,6 +215,29 @@ def _persona_role(persona: AudiencePersona | None) -> str:
     return _RECRUITER_ROLE if persona == AudiencePersona.EXECUTIVE_RECRUITER else _EXECUTIVE_ROLE
 
 
+# Role placeholders the mission loaders use when no person is named; they must never be greeted by name.
+_PLACEHOLDER_NAME_TOKENS = frozenset(
+    {"executive", "hiring", "leader", "talent", "lead", "partner", "stakeholder", "team", "recruiter", "manager"}
+)
+
+
+def salutation_for(recipient_name: str | None) -> str:
+    """Return a peer greeting: first name only for a real person ("Hi Charles,"), else a plain "Hi,".
+
+    A full-name greeting ("Hi Charles Morris,") reads as mail-merge filler, so the drafter is told to use
+    the first name; role placeholders such as "Executive Hiring Leader" get no name at all.
+    """
+    tokens = [t for t in str(recipient_name or "").replace(",", " ").split() if t]
+    if not tokens or any(t.lower().strip(".") in _PLACEHOLDER_NAME_TOKENS for t in tokens):
+        return "Hi,"
+    return f"Hi {tokens[0]},"
+
+
+def opportunity_briefing_evidence(opportunity: TargetOpportunity) -> tuple[str, bool]:
+    """The opportunity context the drafter is given (verified briefing only); judges see the same text."""
+    return _briefing_for_prompt(opportunity)
+
+
 def _briefing_for_prompt(opportunity: TargetOpportunity) -> tuple[str, bool]:
     sealed = getattr(opportunity, "sealed_resolution", None) or {}
     is_verified = bool(sealed.get("is_verified", True))
@@ -302,13 +325,14 @@ class HostCliOutreachDrafter:
                 else "subject is a short, specific line (no clickbait)."
             )
         )
-        greeting = f"Hi {opportunity.recipient_name}," if str(opportunity.recipient_name or "").strip() else "Hi,"
+        greeting = salutation_for(opportunity.recipient_name)
         i0_parts = [
             self._compiler.default_slot_body("I0"),
             "TOUCH CONTRACT:",
             f"- {_TOUCH_BRIEFS.get(int(touch_number), _TOUCH_BRIEFS[3])}",
             f"- Channel: {channel.value}; body at most {ceiling} characters; {subject_rule}",
-            f"- Start the body with '{greeting}' and end it with a question mark. No signature, no sign-off.",
+            f"- Start the body with '{greeting}' (first name only, never the full name) and end it with a "
+            "question mark. No signature, no sign-off.",
             f"- Audience persona: {persona_val}. Peer-to-peer tone; never subordinate, salesy, or flattering.",
             "- Use only the [fact_id:...] facts in C0 and list every fact you use in cited_fact_ids. "
             "Do not add employers, titles, metrics, or company facts that are not in C0 or the verified briefing.",

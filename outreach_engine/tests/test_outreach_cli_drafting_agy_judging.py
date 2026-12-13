@@ -153,8 +153,10 @@ def test_profiles_route_drafting_to_cli_and_every_judge_to_agy() -> None:
     for role in ("rubric_judge_panel", "x1d_proof_judge_primary", "x1d_proof_judge_secondary", "handoff_judge"):
         pin = OutreachModelRegistry.get_model_pin(role)
         assert pin.transport == "ide_cli" and pin.provider_family == "google", role
+    for role in ("rubric_judge_panel", "x1d_proof_judge_primary"):
+        assert OutreachModelRegistry.get_model_pin(role).model == "gemini-4-carbon-high", role
     primary, secondary, p_backups, s_backups = lic_ide.resolve_lic_ide_judge_slots("anthropic")
-    assert primary == "gemini-4-carbon-medium" and secondary == "gemini-4-hydrogen-medium"
+    assert primary == "gemini-4-carbon-high" and secondary == "gemini-4-hydrogen-medium"
     assert all(m.startswith("gemini-") for m in [*p_backups, *s_backups])
     with pytest.raises(lic_ide.LicIdeCliJudgeConfigError):
         lic_ide.resolve_lic_ide_judge_slots("openai")
@@ -295,8 +297,8 @@ def test_panel_judge_runs_on_agy_with_the_real_drafter_family(fake_cli: Path, mo
 
     def fake_panel(**kwargs: Any) -> lic_ide.LicIdeCliJudgeResult:
         seen.update(kwargs)
-        lic_ide.assert_agy_judge_models(["gemini-4-carbon-medium"], drafter_family=kwargs["drafter_family"])
-        return lic_ide.LicIdeCliJudgeResult("rubric_panel", "gemini-4-carbon-medium", "gemini-4-carbon-medium", "google", passed=True, score=0.9, normalized_unit_score=0.9)
+        lic_ide.assert_agy_judge_models(["gemini-4-carbon-high"], drafter_family=kwargs["drafter_family"])
+        return lic_ide.LicIdeCliJudgeResult("rubric_panel", "gemini-4-carbon-high", "gemini-4-carbon-high", "google", passed=True, score=0.9, normalized_unit_score=0.9)
 
     monkeypatch.setattr(lic_ide, "call_outreach_panel_ide_cli_judge", fake_panel)
     panel = ExecutiveOutreachJudgePanel()
@@ -331,7 +333,7 @@ def test_x1d_quorum_on_agy_reports_anthropic_writer_vs_google_judges(monkeypatch
         allocated_fact_ids_by_touch={1: ["fact_cli_1"]}, drafter_model_id="claude-sonnet-5-5", drafter_family="anthropic",
     )
     report = evaluate_x1d_judge_quorum(packet, transport="ide_cli", agy_bin="/fake/agy")
-    assert models == ["gemini-4-carbon-medium", "gemini-4-hydrogen-medium"]
+    assert models == ["gemini-4-carbon-high", "gemini-4-hydrogen-medium"]
     assert report.drafter_family == "anthropic" and report.drafter_judge_orthogonal is True
     assert {v.provider_family for v in report.votes} == {"google"}
     openai = evaluate_x1d_judge_quorum(packet, drafter_family="openai", drafter_model_id="gpt-5.6-luna", transport="ide_cli", agy_bin="/fake/agy")
@@ -359,3 +361,142 @@ def test_production_preflight_fails_closed_without_the_cli(monkeypatch: pytest.M
     with pytest.raises(hcd.LicDraftingUnavailable, match="DRAFTING_CLI_UNAVAILABLE"):
         hcd.require_drafting_cli_ready()
     assert hcd.require_drafting_cli_ready(offline_smoke=True) == "offline_template"
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Charles Morris", "Hi Charles,"),
+        ("Jordan", "Hi Jordan,"),
+        ("Executive Hiring Leader", "Hi,"),
+        ("Talent Lead", "Hi,"),
+        ("", "Hi,"),
+        (None, "Hi,"),
+    ],
+)
+def test_salutation_uses_first_name_and_skips_role_placeholders(name: Any, expected: str) -> None:
+    assert hcd.salutation_for(name) == expected
+
+
+def test_drafting_prompt_greets_by_first_name_not_full_name(fake_cli: Path) -> None:
+    import dataclasses
+
+    opp = dataclasses.replace(_opportunity(), recipient_name="Charles Morris")
+    compiled, _allowed = hcd.HostCliOutreachDrafter().build_prompt(
+        candidate=_candidate(), opportunity=opp, channel=ChannelType.LINKEDIN_INMAIL,
+        persona=AudiencePersona.EXECUTIVE_CONTACT, touch_number=1,
+    )
+    text = json.dumps(compiled, default=str) if not isinstance(compiled, str) else compiled
+    assert "Start the body with 'Hi Charles,'" in text
+    assert "Hi Charles Morris" not in text
+
+
+def _capture_panel_prompt(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    seen: dict[str, Any] = {}
+
+    def fake_failover(**kwargs: Any) -> lic_ide.LicIdeCliJudgeResult:
+        seen.update(kwargs)
+        return lic_ide.LicIdeCliJudgeResult("rubric_panel", "gemini-4-carbon-high", "gemini-4-carbon-high", "google", passed=True, score=0.9, normalized_unit_score=0.9)
+
+    monkeypatch.setattr(lic_ide, "_run_with_failover", fake_failover)
+    return seen
+
+
+def test_panel_judge_sees_the_verified_briefing_the_drafter_saw(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = _capture_panel_prompt(monkeypatch)
+    lic_ide.call_outreach_panel_ide_cli_judge(
+        subject="s", body="Hi Jordan,\n\nBody?", channel="linkedin_inmail", recipient_class="hiring_manager",
+        verified_facts=["fact_cli_1: Cut incidents by 38%"], company_name="Northwind Bank",
+        opportunity_context="Sealed briefing:\nNorthwind runs care centers on AWS Connect.",
+    )
+    envelope = json.loads(seen["prompt"].split("<sealed_blind_evaluation_envelope", 1)[1].split(">", 1)[1].rsplit("</sealed_blind_evaluation_envelope>", 1)[0])
+    evidence = envelope["source_evidence_after_draft"]
+    assert "AWS Connect" in evidence["opportunity_context"]
+    assert evidence["verified_facts"] == ["fact_cli_1: Cut incidents by 38%"]
+    assert seen["primary_model"] == "gemini-4-carbon-high"
+
+
+def test_panel_evaluator_passes_briefing_only_when_verified(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, Any] = {}
+
+    def fake_panel(**kwargs: Any) -> lic_ide.LicIdeCliJudgeResult:
+        seen.update(kwargs)
+        return lic_ide.LicIdeCliJudgeResult("rubric_panel", "gemini-4-carbon-high", "gemini-4-carbon-high", "google", passed=True, score=0.9, normalized_unit_score=0.9)
+
+    monkeypatch.setattr(lic_ide, "call_outreach_panel_ide_cli_judge", fake_panel)
+    from apps_lic.domain.models import OutreachMessageDraft
+
+    draft = OutreachMessageDraft(
+        draft_id="d1", channel=ChannelType.LINKEDIN_INMAIL, subject="Platform reliability perspective",
+        body="Hi Jordan,\n\nIn my recent work I cut production incident volume by 38% across 40 services.\n\nWould a short exchange on how you are approaching this be useful?",
+        grounded_facts_used=["fact_cli_1"], metadata={"drafting_provenance": {"drafter_family": "anthropic"}},
+    )
+    panel = ExecutiveOutreachJudgePanel()
+    verified = _opportunity()
+    out = panel.evaluate_ide_cli(draft, _candidate(), verified)
+    if out["status"] == "STAGE_A_BLOCKED":
+        pytest.fail(f"fixture draft should clear the deterministic gate: {out['deterministic_violations']}")
+    assert "core banking estate" in seen["opportunity_context"]
+    import dataclasses
+
+    unverified = dataclasses.replace(_opportunity(), sealed_resolution={"is_verified": False, "resolution_source": "HERMETIC_FALLBACK"})
+    seen.clear()
+    panel.evaluate_ide_cli(draft, _candidate(), unverified)
+    assert "core banking estate" not in seen["opportunity_context"]
+    assert "Briefing verified: no" in seen["opportunity_context"]
+
+
+def test_run_directory_persists_the_raw_agy_judge_verdict(fake_cli: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The agy Judge v3 verdict must be inspectable from the run directory, not only from live tracing."""
+    from apps_lic.__main__ import main as apps_lic_main
+
+    clear_agy_quota_cooldowns()
+    monkeypatch.setenv("APPS_LIC_JUDGE_TRANSPORT", "ide_cli")
+    monkeypatch.setattr(lic_ide, "ide_cli_ready", lambda b=None: (True, ""))
+    check_ids = [c.id for c in lic_ide._single_draft_v3_profile().checks]
+    prompts: list[str] = []
+
+    def fake_run_agy(prompt: str, *, model: str, json_schema=None, effort=None, timeout_s=240, agy_bin=None) -> AgyResult:
+        prompts.append(prompt)
+        payload = {"cold_read_takeaway": "Grounded peer note.",
+                   "checks": {k: {"verdict": "YES", "evidence_span": ""} for k in check_ids}, "failure_tags": []}
+        return AgyResult(model_requested=model, model_reported=model, status="SUCCESS", response=json.dumps(payload),
+                         structured_output=payload, usage={"total_tokens": 420}, duration_seconds=1.0, conversation_id="conv_panel_1")
+
+    monkeypatch.setattr(lic_ide, "run_agy", fake_run_agy)
+    run_dir = tmp_path / "run"
+    apps_lic_main(["run", "--demo", "--artifact-dir", str(run_dir), "--json"])
+    if not prompts:
+        pytest.fail("the agy panel judge never ran (draft blocked before Stage B?)")
+    report = json.loads((run_dir / "evaluation_report.json").read_text(encoding="utf-8"))
+    assert report["llm_judge_executed"] is True and report["evaluator_kind"] == "llm_judge"
+    raw = report["ide_cli_judge"]["ide_cli_judge"]
+    assert raw["model_reported"] == "gemini-4-carbon-high" and raw["conversation_id"] == "conv_panel_1"
+    assert set(raw["checks"]) == set(check_ids)
+    receipt = json.loads((run_dir / "run_receipt.json").read_text(encoding="utf-8"))
+    judging = receipt["judging"]
+    assert judging["llm_judge_executed"] is True and judging["transport"] == raw["transport"]
+    assert judging["model_reported"] == "gemini-4-carbon-high" and judging["checks"] == {k: "YES" for k in check_ids}
+    draft = json.loads((run_dir / "outreach_draft.json").read_text(encoding="utf-8"))
+    assert draft["judging"]["conversation_id"] == "conv_panel_1"
+    validation = json.loads((run_dir / "validation_report.json").read_text(encoding="utf-8"))
+    assert validation["ide_cli_judge"]["llm_judge_executed"] is True
+
+
+def test_failed_agy_verdict_blocks_the_persisted_rubric_report() -> None:
+    from apps_lic.judges.evaluator import EvaluationReport
+    from apps_lic.pipeline.orchestrator_pkg.draft_and_validation import apply_ide_cli_judge_to_report, summarize_ide_cli_judge
+
+    payload = {"passed": False, "status": "BLOCKED", "llm_judge_executed": True, "normalized_unit_score": 0.4,
+               "ide_cli_judge": {"transport": "ide_cli", "model_reported": "gemini-4-carbon-high",
+                                 "checks": {"non_generic_peer_voice": {"verdict": "NO"}},
+                                 "violations": ["non_generic_peer_voice [AI_FILLER_VOICE]: Hi Charles Morris,"]}}
+    report = EvaluationReport(passed=True)
+    out = apply_ide_cli_judge_to_report(report, payload)
+    assert out["passed"] is False and out["status"] == "BLOCKED" and out["evaluator_kind"] == "llm_judge"
+    assert out["ide_cli_judge"] == payload and report.passed is False
+    assert "AI_FILLER_VOICE" in " ".join(report.feedback)
+    assert summarize_ide_cli_judge(payload)["checks"] == {"non_generic_peer_voice": "NO"}
+    assert summarize_ide_cli_judge(None) == {"llm_judge_executed": False, "status": "NOT_RUN"}
+    untouched = apply_ide_cli_judge_to_report(EvaluationReport(passed=True), None)
+    assert untouched["evaluator_kind"] == "deterministic_gate" and "ide_cli_judge" not in untouched

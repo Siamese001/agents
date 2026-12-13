@@ -347,6 +347,9 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
             from apps_lic.runtime.model_registry import OutreachModelRegistry
 
             drafter_family = OutreachModelRegistry.get_model_pin("executive_outreach_generator").provider_family
+        from apps_lic.runtime.providers.host_cli_drafting import opportunity_briefing_evidence
+
+        briefing_text, _briefing_verified = opportunity_briefing_evidence(opportunity)
         cli_res = call_outreach_panel_ide_cli_judge(
             subject=draft.subject,
             body=draft.body,
@@ -354,6 +357,7 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
             recipient_class=str(getattr(opportunity.recipient_class, "value", opportunity.recipient_class)),
             verified_facts=fact_summaries,
             company_name=opportunity.company_name,
+            opportunity_context=briefing_text,
             rubric=self._active_rubric,
             pass_threshold=self.get_min_composite_score(0.80),
             drafter_family=drafter_family,

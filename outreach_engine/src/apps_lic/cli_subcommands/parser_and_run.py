@@ -286,11 +286,15 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
             [draft.metadata.get("drafting_provenance")]
             + [t.draft.metadata.get("drafting_provenance") for t in sequence.touches]
         )
+        from apps_lic.pipeline.orchestrator_pkg.draft_and_validation import summarize_ide_cli_judge
+
+        judging_receipt = summarize_ide_cli_judge(draft.metadata.get("ide_cli_judge"))
         receipt_payload = {
             "run_id": run_id, "status": overall_status, "overall_passed": overall_passed,
             "all_touches_passed": all_touches_passed, "sealed": overall_passed,
             "execution_mode": "OFFLINE_SMOKE" if with_offline else "REAL_LLM",
             "drafting": drafting_receipt,
+            "judging": judging_receipt,
             "stage_latencies_ms": stage_latencies_ms, "timestamp": time.time(),
         }
         (artifact_dir / "run_receipt.json").write_text(json.dumps(receipt_payload, indent=2) + "\n", encoding="utf-8")
@@ -372,6 +376,7 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
             "resolution_source": draft.research_metadata.get("resolution_source", "none"),
             "stage_latencies_ms": stage_latencies_ms, "total_latency_ms": lat_total_ms,
             "drafting": {k: v for k, v in drafting_receipt.items() if k != "touches"},
+            "judging": judging_receipt,
             "draft": {
                 "channel": channel.value, "subject": draft.subject,
                 "body": draft.body if val.passed else "", "character_count": draft.character_count,
@@ -411,6 +416,11 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
         print(f"Subject: {draft.subject} [BLOCKED - NOT SEALED]\n" + "-" * 60 + "\n[Draft unsealed due to policy/judge violation]")
     print("=" * 60)
     print(f"Drafted By: {', '.join(drafting_receipt['drafting_model_labels']) or 'offline template (not model-drafted)'} [{drafting_receipt['transport']}]")
+    if judging_receipt.get("llm_judge_executed"):
+        print(f"Judged By: {judging_receipt.get('model_reported')} [{judging_receipt.get('transport')}] "
+              f"score={judging_receipt.get('normalized_unit_score')} status={judging_receipt.get('status')}")
+    else:
+        print(f"Judged By: deterministic gate only (LLM judge {judging_receipt.get('status') or 'NOT_RUN'})")
     print(f"Template Used: {draft.metadata.get('template_id', 'default')}\nCharacter Count: {draft.character_count}\nResearch Resolution: {draft.research_metadata.get('resolution_source', 'none')}")
     print(f"Stage Latencies: Resolution: {lat_res_ms}ms | Draft: {lat_draft_ms}ms | Validation: {lat_val_ms}ms | Evaluation: {lat_eval_ms}ms | Campaign: {lat_camp_ms}ms | Total: {lat_total_ms}ms")
     print(f"Authoritative Verdict: {val.status}\nValidation Status: {'PASSED' if val.is_valid else 'FAILED'}")

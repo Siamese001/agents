@@ -43,15 +43,15 @@ def test_model_registry_role_lookups() -> None:
     # Research lanes are documented as apps_research agy lanes; every judge runs on agy.
     assert OutreachModelRegistry.get_model_for_role("company_brief_generation") == "gemini-4-neon-medium"
     assert OutreachModelRegistry.get_model_for_role("handoff_judge") == "gemini-4-carbon-medium"
-    assert OutreachModelRegistry.get_model_for_role("rubric_judge_panel") == "gemini-4-carbon-medium"
+    assert OutreachModelRegistry.get_model_for_role("rubric_judge_panel") == "gemini-4-carbon-high"
     assert OutreachModelRegistry.is_advisory_only_role("rubric_judge_panel") is True
     assert OutreachModelRegistry.is_proof_eligible_role("rubric_judge_panel") is False
 
     p_judge, s_judge = OutreachModelRegistry.get_x1d_proof_judge_pins()
-    assert p_judge.model == "gemini-4-carbon-medium"
+    assert p_judge.model == "gemini-4-carbon-high"
     assert p_judge.transport == "ide_cli"
     assert p_judge.proof_eligible is True
-    assert p_judge.reasoning_effort == "low"
+    assert p_judge.reasoning_effort == "high"
     assert p_judge.thinking_budget_tokens == 1024
     assert s_judge.model == "gemini-4-hydrogen-medium"
     assert s_judge.transport == "ide_cli"

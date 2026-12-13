@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import uuid
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, List, Mapping, Optional
 
 from apps_lic.domain.models import (
     AudiencePersona,
@@ -41,6 +41,45 @@ from apps_lic.runtime.providers.host_cli_drafting import offline_template_proven
 from apps_lic.runtime.run_bundle_index import execute_canonical_10_stage_spine
 from apps_lic.runtime.spine_contracts import CANONICAL_SPINE_STAGE_ORDER
 from apps_lic.runtime.whole_run_exit import evaluate_whole_run_exit
+
+
+def summarize_ide_cli_judge(payload: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Compact, receipt-ready record of the agy Judge v3 verdict (raw payload stays in evaluation_report.json)."""
+    if not isinstance(payload, Mapping):
+        return {"llm_judge_executed": False, "status": "NOT_RUN"}
+    sub = payload.get("ide_cli_judge") if isinstance(payload.get("ide_cli_judge"), Mapping) else {}
+    return {
+        "llm_judge_executed": bool(payload.get("llm_judge_executed")),
+        "status": str(payload.get("status") or ""),
+        "passed": bool(payload.get("passed")),
+        "normalized_unit_score": payload.get("normalized_unit_score"),
+        "transport": sub.get("transport"),
+        "model_requested": sub.get("model_requested"),
+        "model_reported": sub.get("model_reported"),
+        "provider_family": sub.get("provider_family"),
+        "conversation_id": sub.get("conversation_id"),
+        "checks": {k: (v.get("verdict") if isinstance(v, Mapping) else v) for k, v in dict(sub.get("checks") or {}).items()},
+        "violations": list(sub.get("violations") or payload.get("deterministic_violations") or []),
+        "quota_failover_attempts": list(sub.get("quota_failover_attempts") or []),
+    }
+
+
+def apply_ide_cli_judge_to_report(report: EvaluationReport, payload: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Fold the agy verdict into the rubric report so it is persisted, never overwritten by the deterministic pass."""
+    if isinstance(payload, Mapping):
+        report.llm_judge_executed = bool(payload.get("llm_judge_executed"))
+        if report.llm_judge_executed:
+            report.evaluator_kind = "llm_judge"
+            report.normalized_unit_score = payload.get("normalized_unit_score")
+        if not bool(payload.get("passed", False)):
+            report.passed = False
+            report.judge_passed = False
+            report.status = "BLOCKED"
+            report.feedback = [*report.feedback, *summarize_ide_cli_judge(payload)["violations"]]
+    out = report.to_dict()
+    if isinstance(payload, Mapping):
+        out["ide_cli_judge"] = dict(payload)
+    return out
 
 
 class OutreachDraftAndValidationBase:
@@ -241,6 +280,7 @@ class OutreachDraftAndValidationBase:
                 "grounded_facts_used": draft.grounded_facts_used,
                 "research_metadata": draft.research_metadata,
                 "drafting_provenance": drafting_provenance,
+                "judging": summarize_ide_cli_judge(draft.metadata.get("ide_cli_judge")),
             }
             (a_dir / "outreach_draft.json").write_text(json.dumps(draft_dict, indent=2) + "\n", encoding="utf-8")
 
@@ -265,6 +305,7 @@ class OutreachDraftAndValidationBase:
                 "warnings": verdict.warnings,
                 "failure_reasons": verdict.failure_reasons,
                 "scores": verdict.scores,
+                "ide_cli_judge": draft.metadata.get("ide_cli_judge"),
             }
             (a_dir / "validation_report.json").write_text(json.dumps(val_dict, indent=2) + "\n", encoding="utf-8")
 
@@ -436,12 +477,13 @@ class OutreachDraftAndValidationBase:
     ) -> EvaluationReport:
         """Evaluates draft against the canonical rubric judges."""
         report = self.judge.evaluate(draft, candidate, opportunity)
+        # The agy Judge v3 verdict computed by evaluate_authoritative_draft lives on the draft; carry it into
+        # this report so the raw judge result survives in the run directory instead of being overwritten.
+        report_dict = apply_ide_cli_judge_to_report(report, (draft.metadata or {}).get("ide_cli_judge"))
         if artifact_dir is not None:
             a_dir = Path(artifact_dir)
             a_dir.mkdir(parents=True, exist_ok=True)
-            (a_dir / "evaluation_report.json").write_text(
-                json.dumps(report.to_dict(), indent=2) + "\n", encoding="utf-8"
-            )
+            (a_dir / "evaluation_report.json").write_text(json.dumps(report_dict, indent=2) + "\n", encoding="utf-8")
         return report
 
     def evaluate_authoritative_draft(
@@ -475,9 +517,7 @@ class OutreachDraftAndValidationBase:
         if artifact_dir is not None:
             a_dir = Path(artifact_dir)
             a_dir.mkdir(parents=True, exist_ok=True)
-            report_dict = self.judge.report_from_verdict(verdict).to_dict()
-            if ide_cli_payload is not None:
-                report_dict["ide_cli_judge"] = ide_cli_payload
+            report_dict = apply_ide_cli_judge_to_report(self.judge.report_from_verdict(verdict), ide_cli_payload)
             (a_dir / "evaluation_report.json").write_text(
                 json.dumps(report_dict, indent=2) + "\n",
                 encoding="utf-8",
@@ -485,4 +525,4 @@ class OutreachDraftAndValidationBase:
         return verdict
 
 
-__all__ = ["OutreachDraftAndValidationBase"]
+__all__ = ["OutreachDraftAndValidationBase", "apply_ide_cli_judge_to_report", "summarize_ide_cli_judge"]

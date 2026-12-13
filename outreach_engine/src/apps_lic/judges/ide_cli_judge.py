@@ -344,7 +344,7 @@ def call_outreach_x1d_ide_cli_judge(*, packet_dict: Mapping[str, Any], rubric: M
     return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, primary_model=target, backup_models=backups, forbidden_bases={_slug_base(target), peer_base}, slot=slot, pass_threshold=pass_threshold, drafter_family=drafter_family, agy_bin=agy_bin, environ=environ)
 
 
-def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, recipient_class: str, verified_facts: Sequence[str], company_name: str, rubric: Mapping[str, Any] | None = None, pass_threshold: float = 0.80, drafter_family: str = "anthropic", agy_bin: str | os.PathLike[str] | None = None, environ: Mapping[str, str] | None = None, config_path: Path | str | None = None) -> LicIdeCliJudgeResult:
+def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, recipient_class: str, verified_facts: Sequence[str], company_name: str, opportunity_context: str = "", rubric: Mapping[str, Any] | None = None, pass_threshold: float = 0.80, drafter_family: str = "anthropic", agy_bin: str | os.PathLike[str] | None = None, environ: Mapping[str, str] | None = None, config_path: Path | str | None = None) -> LicIdeCliJudgeResult:
     _ = rubric
     cfg = _judging_cfg(config_path)
     target = str(cfg.get("rubric_panel_judge_model") or "").strip()
@@ -355,6 +355,12 @@ def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, 
     prof = _single_draft_v3_profile()
     draft_obj = {"channel": channel, "recipient_class": recipient_class, "company_name": company_name, "subject": subject, "body": body}
     draft_json = json.dumps(draft_obj, ensure_ascii=False)
-    envelope_json = json.dumps({"candidate_draft_first": draft_obj, "source_evidence_after_draft": {"verified_facts": list(verified_facts)}}, ensure_ascii=False)
+    # The judge sees the same source evidence the drafter was given: verified candidate facts plus the
+    # opportunity context (the sealed briefing only when it is verified), so briefing-grounded company
+    # context is not mistaken for an unsupported extrapolation.
+    source_evidence: dict[str, Any] = {"verified_facts": list(verified_facts)}
+    if str(opportunity_context or "").strip():
+        source_evidence["opportunity_context"] = str(opportunity_context).strip()
+    envelope_json = json.dumps({"candidate_draft_first": draft_obj, "source_evidence_after_draft": source_evidence}, ensure_ascii=False)
     prompt = f"{render_v3_judge_visible_rubric(prof)}\n\n<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n{envelope_json}\n</sealed_blind_evaluation_envelope>\n"
     return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, primary_model=target, backup_models=backups, forbidden_bases={_slug_base(target)}, slot="rubric_panel", pass_threshold=pass_threshold, drafter_family=drafter_family, agy_bin=agy_bin, environ=environ)

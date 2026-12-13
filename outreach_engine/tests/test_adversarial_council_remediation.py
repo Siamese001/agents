@@ -138,6 +138,7 @@ def test_remediation_defect5_model_registry_backup_model_and_approved_list():
     approved = OutreachModelRegistry.list_approved_models()
     assert approved == {
         "claude-sonnet-5-5",
+        "gemini-4-carbon-high",
         "gemini-4-carbon-medium",
         "gemini-4-hydrogen-medium",
         "gemini-4-neon-medium",

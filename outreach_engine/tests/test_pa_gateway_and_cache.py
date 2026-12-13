@@ -205,21 +205,21 @@ def test_provider_gateway_model_pins_and_judge_orthogonality() -> None:
 
     # Advisory rubric panel on agy (advisory_only=True, proof_eligible=False)
     selector_pin = gateway.resolve_lane_pin("rubric_judge_panel")
-    assert selector_pin.model == "gemini-4-carbon-medium"
+    assert selector_pin.model == "gemini-4-carbon-high"
     assert selector_pin.provider_family == "google"
     assert selector_pin.advisory_only is True
     assert selector_pin.proof_eligible is False
-    assert selector_pin.reasoning_effort == "low"
+    assert selector_pin.reasoning_effort == "high"
     assert selector_pin.thinking_budget_tokens == 1024
 
     # Dual X1D proof judges on agy (proof_eligible=True, effort=low)
     judge_primary = gateway.resolve_lane_pin("x1d_proof_judge_primary")
-    assert judge_primary.model == "gemini-4-carbon-medium"
+    assert judge_primary.model == "gemini-4-carbon-high"
     assert judge_primary.provider == "google"
     assert judge_primary.transport == "ide_cli"
     assert judge_primary.proof_eligible is True
     assert judge_primary.advisory_only is False
-    assert judge_primary.reasoning_effort == "low"
+    assert judge_primary.reasoning_effort == "high"
 
     judge_secondary = gateway.resolve_lane_pin("x1d_proof_judge_secondary")
     assert judge_secondary.model == "gemini-4-hydrogen-medium"

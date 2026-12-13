@@ -51,7 +51,7 @@ cli_drafting:
 ide_cli_judging:
   transport: ide_cli
   cli_env_var: AGY_CLI_BIN
-  primary_judge_model: gemini-4-carbon-medium
+  primary_judge_model: gemini-4-carbon-high
   # Only Claude (anthropic) drafts; any other writer maker has no judge slot and fails closed.
   second_judge_by_writer_maker:
     anthropic: gemini-4-hydrogen-medium
@@ -62,7 +62,7 @@ ide_cli_judging:
     anthropic:
       - gemini-4-neon-medium
       - gemini-3.8-flash-medium
-  rubric_panel_judge_model: gemini-4-carbon-medium
+  rubric_panel_judge_model: gemini-4-carbon-high
   rubric_panel_quota_backups:
     - gemini-4-neon-medium
     - gemini-4-hydrogen-medium
@@ -106,23 +106,23 @@ profiles:
     provider: google
     provider_class: ide_cli
     transport: ide_cli
-    model: gemini-4-carbon-medium
-    reasoning_effort: low
+    model: gemini-4-carbon-high
+    reasoning_effort: high
     thinking_budget_tokens: 1024
     max_output_tokens: 2048
     advisory_only: true
     proof_eligible: false
     pin_owner: outreach_engine.judges.panel
     pin_review_after: "2027-02-25"
-    description: "Multi-lens executive outreach rubric judge on the local agy CLI (Carbon medium)"
+    description: "Multi-lens executive outreach rubric judge on the local agy CLI (Carbon high)"
 
   x1d_proof_judge_primary:
     profile_id: outreach_engine::provider::x1d_proof_judge_primary::v2
     provider: google
     provider_class: ide_cli
     transport: ide_cli
-    model: gemini-4-carbon-medium
-    reasoning_effort: low
+    model: gemini-4-carbon-high
+    reasoning_effort: high
     thinking_budget_tokens: 1024
     max_output_tokens: 4096
     advisory_only: false
