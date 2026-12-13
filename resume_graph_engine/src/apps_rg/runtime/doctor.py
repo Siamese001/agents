@@ -103,7 +103,8 @@ def _check_ide_cli_generation() -> DoctorCheck:
             REQUIRED,
             f"headless Claude CLI unavailable for drafting: {reason}",
             "Install Claude Code, sign in with your Claude subscription (`claude` then /login), and put it on "
-            "PATH or point CLAUDE_CLI_BIN at it. No provider API key is needed or used.",
+            "PATH, point CLAUDE_CLI_BIN at it, or install the Claude desktop app (its bundled build is used). "
+            "No provider API key is needed or used.",
         )
     fail_closed = "on" if external_api_forbidden() else "OFF"
     return DoctorCheck(

@@ -249,3 +249,36 @@ def test_protect_high_attempt1_not_chopped_to_140s_and_top_no_tools_banner(ide_g
     sys_prompt = str(yaml.safe_load(tpl_path.read_text(encoding="utf-8")).get("system_prompt") or "")
     assert "read_file" in sys_prompt[:300]
     assert "disabled" in sys_prompt[:300].lower()
+
+
+def test_cli_drafting_preflight_falls_back_to_desktop_app_bundle(monkeypatch):
+    """With no CLAUDE_CLI_BIN and no `claude` on PATH, drafting resolves the Claude desktop app's bundled CLI."""
+    assert icg.cli_drafting_desktop_bundle_allowed() is True
+    seen: list[dict] = []
+
+    def fake_ready(claude_bin=None, *, allow_desktop_bundle=False):
+        seen.append({"claude_bin": claude_bin, "allow_desktop_bundle": allow_desktop_bundle})
+        return (True, "") if allow_desktop_bundle else (False, "Claude Code CLI not found")
+
+    monkeypatch.setattr(icg._cli_drafting, "claude_cli_ready", fake_ready)
+    assert icg.cli_drafting_unavailable_reason({}) == ""
+    assert seen == [{"claude_bin": None, "allow_desktop_bundle": True}]
+
+
+def test_cli_drafting_run_passes_desktop_bundle_permission(monkeypatch):
+    """The drafting call itself carries the same desktop-bundle permission as the preflight."""
+    calls: list[dict] = []
+
+    def fake_run_claude(prompt, **kwargs):
+        calls.append(kwargs)
+        raise icg._cli_drafting.ClaudeCliError("stop after capturing kwargs")
+
+    monkeypatch.setattr(icg._cli_drafting, "run_claude", fake_run_claude)
+    monkeypatch.setattr(icg, "cli_drafting_unavailable_reason", lambda environ=None, claude_bin=None: "")
+    with pytest.raises(ProviderGatewayError):
+        icg.call_cli_drafting_generation(
+            request={"prompt": "Draft the summary."},
+            body={"model": "claude-sonnet-5-5", "messages": [{"role": "user", "content": "Draft the summary."}]},
+            environ={},
+        )
+    assert calls and calls[0]["allow_desktop_bundle"] is True

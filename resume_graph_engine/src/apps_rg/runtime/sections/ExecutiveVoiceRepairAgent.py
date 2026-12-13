@@ -470,6 +470,7 @@ def _call_llm_repair(
 
     from apps_rg.runtime.providers.ide_cli_generation import (
         _resolved_claude_bin,
+        cli_drafting_desktop_bundle_allowed,
         cli_drafting_unavailable_reason,
         uses_cli_drafting,
     )
@@ -488,6 +489,7 @@ def _call_llm_repair(
             system_prompt="Return ONLY valid JSON with no markdown fences and no commentary.",
             timeout_s=REPAIR_CLI_TIMEOUT_S,
             claude_bin=_resolved_claude_bin(environ),
+            allow_desktop_bundle=cli_drafting_desktop_bundle_allowed(),
         )
         return _parse_ide_cli_json_response(cli_res)
     except Exception:  # guardian: allow-broad-exception -- optional voice repair returns None on CLI or parse failure

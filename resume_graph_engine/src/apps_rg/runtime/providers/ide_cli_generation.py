@@ -377,13 +377,20 @@ def _resolved_claude_bin(environ: Mapping[str, str] | None = None, claude_bin: s
     return val or None
 
 
+def cli_drafting_desktop_bundle_allowed() -> bool:
+    """True when drafting may fall back to the Claude Code build bundled with the Claude desktop app."""
+    return bool(_generation_cfg().get("allow_desktop_bundle", False))
+
+
 def cli_drafting_unavailable_reason(
     environ: Mapping[str, str] | None = None,
     *,
     claude_bin: str | None = None,
 ) -> str:
     """Empty string when a genuine Claude Code CLI is configured for drafting; otherwise the reason."""
-    ok, why = _cli_drafting.claude_cli_ready(_resolved_claude_bin(environ, claude_bin))
+    ok, why = _cli_drafting.claude_cli_ready(
+        _resolved_claude_bin(environ, claude_bin), allow_desktop_bundle=cli_drafting_desktop_bundle_allowed()
+    )
     return "" if ok else why
 
 
@@ -742,6 +749,7 @@ def call_cli_drafting_generation(
             system_prompt=system_prompt,
             timeout_s=effective_timeout,
             claude_bin=resolved_bin,
+            allow_desktop_bundle=cli_drafting_desktop_bundle_allowed(),
         )
     except (_cli_drafting.ClaudeCliError, UnapprovedDraftingModelError) as exc:
         raise ProviderGatewayError(f"Claude CLI drafting failed: {exc}") from exc
@@ -1058,5 +1066,6 @@ __all__ = [
     "resolve_ide_cli_generation_slug",
     "resolve_ide_cli_section_timeout_s",
     "uses_cli_drafting",
+    "cli_drafting_desktop_bundle_allowed",
     "uses_ide_cli_generation",
 ]
