@@ -15,6 +15,7 @@
 - Whole-run caches stay separate from per-section C0 semantic payloads.
 - Shared lanes such as `executive_summary`, `headline`, and `competencies` may only claim from their section-specific verified evidence plan.
 - Global structural changes must generalize across the multi-JD benchmark (`INV-MULTI-JD-NO-WHIPLASH`), never overfit to one company.
+- Claude drafts, agy judges (`INV-CLAUDE-CLI-DRAFTING-AGY-JUDGING`): every section draft and voice repair goes through the `claude_cli` transport (`runtime/providers/ide_cli_generation.py` -> `infrastructure/sdks_mcps/host_cli_drafting_transport.py`) with an approved Claude model (Sonnet 5.5 default, Opus 5.5 for `executive_summary`). Judges, the bullet-pool selector, and the voice auditor run only on agy (Slot 1 `gemini-4-carbon-high`, Slot 2 `gemini-4-hydrogen-medium`). No provider key is read and no commercial API is called (`FAIL_CLOSED_NO_COMMERCIAL_LLM`); `python -m apps_rg doctor` checks both CLIs.
 
 ## Working rules
 
