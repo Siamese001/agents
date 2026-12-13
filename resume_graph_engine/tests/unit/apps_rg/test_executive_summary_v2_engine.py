@@ -349,12 +349,17 @@ def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
         uniq_fids = list(dict.fromkeys(alloc_fids))
         ibm_fids = [f for f in uniq_fids if "ibm" in f][:5]
         platform_fids = [f for f in uniq_fids if "platform" in f or "commercialization" in f][:5]
-        s2_text = (
-            "Led cloud modernization and executive architecture alignments sustaining 99.9% production uptime "
-            "and repeatable delivery across global financial institutions. "
-            if ibm_fids
-            else "Productized core agentic AI platform capabilities into repeatable commercial delivery, scaling the engineering organization from 8 to 28 across enterprise mandates. "
-        )
+        # The stub writer only states numbers the allocated fact carries: the team-scaling metric belongs
+        # to the commercialization episode, while a mandate-aligned agentic-platform episode is metric-free.
+        if ibm_fids:
+            s2_text = (
+                "Led cloud modernization and executive architecture alignments sustaining 99.9% production uptime "
+                "and repeatable delivery across global financial institutions. "
+            )
+        elif any("commercialization" in f for f in platform_fids):
+            s2_text = "Productized core agentic AI platform capabilities into repeatable commercial delivery, scaling the engineering organization from 8 to 28 across enterprise mandates. "
+        else:
+            s2_text = "Architected and owned the agentic AI platform control plane with deterministic routing, GraphRAG grounding, and sandboxed tool execution for regulated enterprise workflows. "
         s_lines = _split(
             "Enterprise AI and platform engineering executive directing 105 software engineers and data leaders "
             "across regulated enterprise programs by standardizing governed delivery. "
