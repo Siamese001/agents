@@ -48,8 +48,8 @@ def test_yaml_standard_covers_code_profile_providers():
 
 
 def test_resolver_sources_enhanced_gemini_from_yaml_when_env_absent(monkeypatch):
-    # Under external_api (unit default), resolver sources directly from judge_models;
-    # under ide_cli, executive_summary routes Slot 1 orthogonally off Carbon to Neon High.
+    # Under external_api (unit default) and ide_cli alike, Slot 1 sources directly from judge_models:
+    # the executive summary is drafted by Claude, so Carbon High has no agy writer family to avoid.
     from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_judge_model
 
     res = resolve_section_proof_judge_model("executive_summary", "gemini_pro", environ={})
@@ -59,8 +59,8 @@ def test_resolver_sources_enhanced_gemini_from_yaml_when_env_absent(monkeypatch)
 
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")
     exec_res = resolve_section_proof_judge_model("executive_summary", "gemini_pro", environ={})
-    assert exec_res.model_actual == "gemini-4-neon-high"
-    assert exec_res.model_source == "yaml_ide_cli_judging.first_judge_by_writer_family:carbon"
+    assert exec_res.model_actual == "gemini-4-carbon-high"
+    assert exec_res.model_source == "yaml_judge_models"
     assert not exec_res.blocked
 
     nar_res = resolve_section_proof_judge_model("unify_narrative", "gemini_pro", environ={})

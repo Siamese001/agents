@@ -31,6 +31,8 @@ def test_list_roles_and_models_non_empty() -> None:
     assert "gpt-5.6-luna" in models
     assert "gemini-4-neon-medium" in models
     assert "gemini-4-carbon-high" in models
+    assert "claude-sonnet-5-5" in models
+    assert "claude-opus-5-5" in models
     assert "gemini-4-hydrogen-medium" in models
     assert "gemini-3.8-flash" in models
     assert "BAAI/bge-m3" in models
@@ -40,25 +42,27 @@ def test_resolve_generation_roles() -> None:
     resolved = resolve("generation.slalom_bullets")
     assert isinstance(resolved, ResolvedModel)
     assert resolved.role == "generation.slalom_bullets"
-    assert resolved.model == "gemini-4-neon-medium"
+    assert resolved.model == "claude-sonnet-5-5"
     assert resolved.provider == "external_claude"
-    assert resolved.snapshot_id == "gemini-4-neon-medium"
+    assert resolved.snapshot_id == "claude-sonnet-5-5"
     assert resolved.tier == "frontier"
     assert resolved.proof_eligible is True
     assert resolved.params.get("effort") == "medium"
-    assert resolved.tokenizer_family == "gemini_tokenizer"
-    assert resolved.pricing["input_cost_per_mtok"] > 0
-    assert resolved.pricing["output_cost_per_mtok"] > 0
+    assert resolved.tokenizer_family == "claude_bpe"
+    # Keyless subscription drafting through the headless Claude CLI: no per-token API spend.
+    assert resolved.pricing["input_cost_per_mtok"] == 0
+    assert resolved.pricing["output_cost_per_mtok"] == 0
+    assert resolve("generation.executive_summary").model == "claude-opus-5-5"
 
 
 def test_resolve_shorthand_role_lookup() -> None:
     resolved = resolve("slalom_bullets")
     assert resolved.role == "generation.slalom_bullets"
-    assert resolved.model == "gemini-4-neon-medium"
+    assert resolved.model == "claude-sonnet-5-5"
 
     narrative = resolve("ibm_narrative")
     assert narrative.role == "generation.ibm_narrative"
-    assert narrative.model == "gemini-4-neon-high"
+    assert narrative.model == "claude-sonnet-5-5"
     assert narrative.provider == "external_claude"
     assert narrative.params.get("effort") == "high"
 
@@ -78,8 +82,8 @@ def test_resolve_proof_judge_roles() -> None:
     assert enhanced_gemini.proof_eligible is True
 
     standard_gemini = resolve("proof_judge.standard.gemini_pro")
-    assert standard_gemini.model == "gemini-4-carbon-medium"
-    assert standard_gemini.params.get("thinking_level") == "medium"
+    assert standard_gemini.model == "gemini-4-carbon-high"
+    assert standard_gemini.params.get("thinking_level") == "high"
     assert standard_gemini.proof_eligible is True
 
     enhanced_openai = resolve("proof_judge.enhanced.openai_chatgpt")

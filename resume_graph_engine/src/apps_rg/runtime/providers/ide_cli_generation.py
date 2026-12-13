@@ -1,10 +1,19 @@
-"""IDE CLI generation transport for governed Gemini IDE section writers and selectors: keyless, model-pinned, fail-closed.
+"""Keyless CLI generation transports for apps_rg: section drafting and agy reasoning roles, model-pinned, fail-closed.
 
 Selected by ``ide_cli_generation.transport`` in ``provider_profiles.yaml`` (env ``APPS_RG_GENERATION_TRANSPORT`` overrides).
-When selected and the requested model is listed in ``ide_cli_generation.ide_models``, ``ExternalProvider`` invokes the
-headless Antigravity CLI (``agy -p``) with API-key env vars stripped, session-only deny-all tool permissions, and
-strict ``init.model == requested_model`` verification. Forbidden vendor families (Anthropic/Claude) or transport errors
-raise ``ProviderGatewayError`` so ``ExternalProvider.generate`` returns ``runtime_generation_status="BLOCKED"``.
+
+Operator policy (12/13/2026): Claude models draft, agy models judge.
+
+- ``claude_cli`` (product default): every section draft is written by an approved Claude model
+  (``ide_cli_generation.drafting_models``, checked against ``drafting_model_ssot``) through the operator's
+  signed-in headless Claude Code CLI (``infrastructure.sdks_mcps.host_cli_drafting_transport.run_claude``):
+  provider keys stripped from the child env, no tools, no MCP servers, no session persistence. Non-drafting
+  reasoning roles whose pins are listed in ``ide_models`` still run on the headless Antigravity CLI.
+- ``ide_cli``: legacy all-agy generation (``agy -p``) for the ``ide_models`` pins.
+
+No path calls a keyed commercial HTTP API. Unapproved models, a missing CLI, forbidden vendor families or
+transport errors raise ``ProviderGatewayError`` so ``ExternalProvider.generate`` returns
+``runtime_generation_status="BLOCKED"``.
 """
 from __future__ import annotations
 
@@ -30,6 +39,13 @@ from apps_rg.runtime.providers.agy_cli_transport import (
     run_agy,
 )
 from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
+from infrastructure.sdks_mcps import host_cli_drafting_transport as _cli_drafting
+from infrastructure.sdks_mcps.drafting_model_ssot import (
+    CommercialLLMEgressBlocked,
+    UnapprovedDraftingModelError,
+    approved_drafting_model_label,
+    block_commercial_llm,
+)
 
 IDE_CLI_GENERATION_MARKER = "ide-cli-session"
 GENERATION_TRANSPORT_ENV = "APPS_RG_GENERATION_TRANSPORT"
@@ -40,7 +56,34 @@ IDE_CLI_TIMEOUT_MIN_S = 30.0
 IDE_CLI_TIMEOUT_MAX_S = 600.0
 IDE_CLI_HIGH_TIMEOUT_MAX_S = 840.0
 _DEFAULT_EXTERNAL_REQUEST_TIMEOUT_S = 180.0
-_TRANSPORTS = frozenset({"external_api", "ide_cli"})
+CLI_DRAFTING_TRANSPORT = _cli_drafting.TRANSPORT_ID
+_TRANSPORTS = frozenset({"external_api", "ide_cli", CLI_DRAFTING_TRANSPORT})
+_KEYLESS_CLI_TRANSPORTS = frozenset({"ide_cli", CLI_DRAFTING_TRANSPORT})
+_DRAFTING_EFFORTS = frozenset({"low", "medium", "high", "xhigh", "max"})
+_DRAFTING_EFFORT_RANK = {"low": 1, "medium": 2, "high": 3, "xhigh": 4, "max": 5}
+
+
+def _drafting_effort_floor(section_id: str | None) -> str | None:
+    """The section's configured drafting effort (``effort_by_section``); a CLI call never runs below it."""
+    if not section_id:
+        return None
+    from apps_rg.runtime.section_model_limits import SectionModelSSOTError, resolve_section_generation_effort
+
+    try:
+        floor = str(resolve_section_generation_effort(section_id) or "").strip().lower()
+    except (SectionModelSSOTError, KeyError, ValueError):
+        return None
+    return floor if floor in _DRAFTING_EFFORTS else None
+
+
+def _resolved_drafting_effort(requested: str | None, section_id: str | None) -> str | None:
+    effort = requested if requested in _DRAFTING_EFFORTS else None
+    floor = _drafting_effort_floor(section_id)
+    if floor and (effort is None or _DRAFTING_EFFORT_RANK[effort] < _DRAFTING_EFFORT_RANK[floor]):
+        return floor
+    return effort
+#: Vendor families every agy call (judges, selectors, reasoning reviewers) refuses when the config is silent.
+_DEFAULT_AGY_FORBIDDEN_FAMILIES = ("anthropic", "openai")
 
 
 @lru_cache(maxsize=4)
@@ -85,14 +128,35 @@ def ide_cli_generation_models() -> tuple[str, ...]:
     return tuple(str(item).strip() for item in raw if str(item).strip())
 
 
+def _family_list(raw: Any, default: tuple[str, ...]) -> tuple[str, ...]:
+    if not isinstance(raw, list):
+        return default
+    return tuple(str(item).strip().lower() for item in raw if str(item).strip())
+
+
 def forbidden_vendor_families() -> tuple[str, ...]:
+    """Vendor families forbidden for section drafting (``ide_cli_generation.forbid_vendor_families``)."""
     cfg = _generation_cfg()
     if "forbid_vendor_families" in cfg:
-        raw = cfg.get("forbid_vendor_families") or []
-        if not isinstance(raw, list):
-            return ("anthropic",)
-        return tuple(str(item).strip().lower() for item in raw if str(item).strip())
-    return ("anthropic",)
+        return _family_list(cfg.get("forbid_vendor_families"), ("openai",))
+    return ("openai",)
+
+
+def _judging_cfg() -> dict[str, Any]:
+    path = get_provider_profiles_path()
+    data = _profiles_cached(str(path), path.stat().st_mtime_ns)
+    cfg = data.get("ide_cli_judging") or {}
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def agy_forbidden_vendor_families() -> tuple[str, ...]:
+    """Vendor families no agy call may use: judges, selectors and reasoning reviewers stay non-Claude.
+
+    Read from ``ide_cli_judging.forbid_vendor_families``; Anthropic and OpenAI are always included
+    (fail closed even when the config is silent or malformed).
+    """
+    families = _family_list(_judging_cfg().get("forbid_vendor_families"), _DEFAULT_AGY_FORBIDDEN_FAMILIES)
+    return tuple(dict.fromkeys(families + _DEFAULT_AGY_FORBIDDEN_FAMILIES))
 
 
 EXTERNAL_API_FORBIDDEN_MESSAGE = "FAIL_CLOSED: external API forbidden; use ide_cli"
@@ -153,17 +217,34 @@ def model_vendor_family(model: str | None) -> str:
     return ""
 
 
-def assert_vendor_family_allowed(model: str | None, *, context: str = "") -> None:
+def _assert_family_not_in(model: str | None, forbidden: set[str], *, context: str) -> None:
     slug = str(model or "").strip()
     if not slug:
         return
     family = model_vendor_family(slug)
-    forbidden = set(forbidden_vendor_families())
     if family and family in forbidden:
         where = f" ({context})" if context else ""
         raise ProviderGatewayError(
             f"Blocked forbidden vendor family {family!r} for model {slug!r}{where}"
         )
+
+
+def assert_vendor_family_allowed(model: str | None, *, context: str = "") -> None:
+    """Fail closed when a drafting model belongs to a forbidden vendor family."""
+    _assert_family_not_in(model, set(forbidden_vendor_families()), context=context)
+
+
+def assert_agy_vendor_family_allowed(model: str | None, *, context: str = "") -> None:
+    """Fail closed when an agy judge, selector or reviewer model is Claude or OpenAI."""
+    _assert_family_not_in(model, set(agy_forbidden_vendor_families()), context=context)
+
+
+def block_keyed_llm(context: str) -> None:
+    """Fail closed for any keyed commercial HTTP path (``FAIL_CLOSED_NO_COMMERCIAL_LLM``)."""
+    try:
+        block_commercial_llm(context)
+    except CommercialLLMEgressBlocked as exc:
+        raise ProviderGatewayError(f"{EXTERNAL_API_FORBIDDEN_MESSAGE}: {exc}") from exc
 
 
 def high_reasoning_roles() -> frozenset[str]:
@@ -207,16 +288,62 @@ def _strip_outer_json_fence(text: str) -> str:
     return cleaned
 
 
+def cli_drafting_models() -> tuple[str, ...]:
+    """Approved Claude drafting pins served by the headless Claude CLI (``ide_cli_generation.drafting_models``).
+
+    A configured pin that is not on the operator's approved drafting list is dropped here, so it can
+    never be routed to the Claude CLI (and fails closed downstream as an unknown pin).
+    """
+    raw = _generation_cfg().get("drafting_models") or []
+    if not isinstance(raw, list):
+        return ()
+    out: list[str] = []
+    for item in raw:
+        slug = str(item).strip()
+        if not slug:
+            continue
+        try:
+            approved_drafting_model_label(slug)
+        except UnapprovedDraftingModelError:
+            continue
+        out.append(slug)
+    return tuple(out)
+
+
+def is_cli_drafting_model(model: str | None) -> bool:
+    return str(model or "").strip() in cli_drafting_models()
+
+
+def uses_cli_drafting(
+    environ: Mapping[str, str] | None = None,
+    *,
+    model: str | None = None,
+) -> bool:
+    """True when ``model`` is drafted through the headless Claude CLI under the active transport."""
+    if generation_transport(environ) != CLI_DRAFTING_TRANSPORT:
+        return False
+    return model is None or is_cli_drafting_model(model)
+
+
 def uses_ide_cli_generation(
     environ: Mapping[str, str] | None = None,
     *,
     model: str | None = None,
 ) -> bool:
-    if generation_transport(environ) != "ide_cli":
+    """True when generation is keyless CLI generation (Claude CLI drafting or agy).
+
+    This stays the single "keyless CLI generation is active" predicate: the frozen single-draft bullet
+    pool path and its deterministic selector passthrough depend on it.
+    """
+    transport = generation_transport(environ)
+    if transport not in _KEYLESS_CLI_TRANSPORTS:
         return False
     if model is None:
         return True
-    return str(model).strip() in ide_cli_generation_models()
+    slug = str(model).strip()
+    if slug in ide_cli_generation_models():
+        return True
+    return transport == CLI_DRAFTING_TRANSPORT and is_cli_drafting_model(slug)
 
 
 def _resolved_agy_bin(environ: Mapping[str, str] | None = None, agy_bin: str | None = None) -> str | None:
@@ -237,12 +364,38 @@ def _resolved_agy_bin(environ: Mapping[str, str] | None = None, agy_bin: str | N
     return None
 
 
+def _resolved_claude_bin(environ: Mapping[str, str] | None = None, claude_bin: str | None = None) -> str | None:
+    from apps_rg.runtime.env_bootstrap import get_env_str
+
+    if claude_bin:
+        return str(claude_bin)
+    var = str(_generation_cfg().get("drafting_cli_env_var") or _cli_drafting.CLAUDE_CLI_ENV_VAR)
+    if environ is not None and var in environ:
+        val = str(environ.get(var) or "").strip()
+        return val or None
+    val = str(get_env_str(var) or "").strip()
+    return val or None
+
+
+def cli_drafting_unavailable_reason(
+    environ: Mapping[str, str] | None = None,
+    *,
+    claude_bin: str | None = None,
+) -> str:
+    """Empty string when a genuine Claude Code CLI is configured for drafting; otherwise the reason."""
+    ok, why = _cli_drafting.claude_cli_ready(_resolved_claude_bin(environ, claude_bin))
+    return "" if ok else why
+
+
 def ide_cli_generation_unavailable_reason(
     environ: Mapping[str, str] | None = None,
     *,
     agy_bin: str | None = None,
 ) -> str:
-    """Empty string when the headless CLI is configured and genuine; otherwise the reason."""
+    """Empty string when the headless agy CLI is configured and genuine; otherwise the reason.
+
+    Claude drafting pins are checked by :func:`cli_drafting_unavailable_reason` instead.
+    """
     ok, why = ide_cli_ready(_resolved_agy_bin(environ, agy_bin))
     return "" if ok else why
 
@@ -308,13 +461,14 @@ def _normalize_usage(raw_usage: Mapping[str, Any]) -> dict[str, Any]:
     out_tok = int(raw_usage.get("output_tokens") or 0)
     total_tok = int(raw_usage.get("total_tokens") or (in_tok + out_tok))
     cache_read = int(raw_usage.get("cache_read_tokens") or raw_usage.get("cache_read_input_tokens") or 0)
+    cache_write = int(raw_usage.get("cache_creation_input_tokens") or 0)
     thinking_tok = int(raw_usage.get("thinking_tokens") or 0)
     return {
         "input_tokens": in_tok,
         "output_tokens": out_tok,
         "total_tokens": total_tok,
         "thinking_tokens": thinking_tok,
-        "cache_creation_input_tokens": 0,
+        "cache_creation_input_tokens": cache_write,
         "cache_read_input_tokens": cache_read,
     }
 
@@ -461,15 +615,213 @@ def ide_cli_generation_quota_backups(section_id: str | None = None) -> tuple[str
         if isinstance(sec_raw, list):
             for item in sec_raw:
                 s = str(item).strip()
-                if s and s not in ordered and model_vendor_family(s) not in forbidden_vendor_families():
+                if s and s not in ordered and model_vendor_family(s) not in agy_forbidden_vendor_families():
                     ordered.append(s)
     raw = cfg.get("quota_backup_models") or []
     if isinstance(raw, list):
         for item in raw:
             s = str(item).strip()
-            if s and s not in ordered and model_vendor_family(s) not in forbidden_vendor_families():
+            if s and s not in ordered and model_vendor_family(s) not in agy_forbidden_vendor_families():
                 ordered.append(s)
     return tuple(ordered)
+
+
+def _request_section_id(request: Mapping[str, Any]) -> str:
+    attempt_ctx = request.get("_provider_attempt_context") if isinstance(request.get("_provider_attempt_context"), Mapping) else {}
+    cache_seed = request.get("anthropic_cache_receipt_seed") if isinstance(request.get("anthropic_cache_receipt_seed"), Mapping) else {}
+    return str(
+        request.get("section_id")
+        or attempt_ctx.get("section_id")
+        or cache_seed.get("section_id")
+        or ""
+    ).strip()
+
+
+def build_cli_drafting_prompt(
+    *,
+    system: Any,
+    messages: Any,
+    fallback_prompt: str = "",
+) -> tuple[str, str]:
+    """Split a provider request into ``(system_prompt, user_prompt)`` for the headless Claude CLI.
+
+    The section's own system instructions replace the CLI's default agent system prompt, so the drafter
+    sees only the governed prompt contract; the conversation goes on stdin.
+    """
+    sys_text = _flatten_content(system)
+    turns: list[str] = []
+    if isinstance(messages, list):
+        for msg in messages:
+            if not isinstance(msg, Mapping):
+                continue
+            role = str(msg.get("role") or "user").strip().lower()
+            body_text = _flatten_content(msg.get("content"))
+            if not body_text:
+                continue
+            if role == "system":
+                sys_text = f"{sys_text}\n\n{body_text}".strip() if sys_text else body_text
+                continue
+            turns.append(body_text if role == "user" else f"[{role.upper()}]\n{body_text}")
+    if not turns and fallback_prompt.strip():
+        turns.append(fallback_prompt.strip())
+    if not turns and sys_text and sys_text != "Return compact JSON only.":
+        turns.append("Return the requested output now.")
+    if not turns:
+        raise ProviderGatewayError("CLI drafting received an empty prompt")
+    directive = (
+        "Return ONLY the requested output (raw JSON if JSON was requested, with no markdown code fences "
+        "and no commentary)."
+    )
+    system_prompt = f"{sys_text}\n\n{directive}" if sys_text else directive
+    return system_prompt, "\n\n".join(turns)
+
+
+def call_cli_drafting_generation(
+    *,
+    request: Mapping[str, Any],
+    body: Mapping[str, Any],
+    environ: Mapping[str, str] | None = None,
+    timeout_s: float | None = None,
+    evidence: Any = None,
+    claude_bin: str | None = None,
+) -> dict[str, Any]:
+    """Draft one section with an approved Claude model via the headless, keyless Claude CLI.
+
+    Returns the same transport dict shape as the agy path, plus provenance: ``transport="claude_cli"``,
+    ``drafting_model_label``, ``model_reported`` (what the CLI says ran) and the CLI ``session_id``.
+    An unapproved model or a missing CLI raises ``ProviderGatewayError`` before any subprocess runs.
+    """
+    requested_model = str(body.get("model") or request.get("model") or "").strip()
+    if not requested_model:
+        raise ProviderGatewayError("CLI drafting requires a non-empty model slug")
+    try:
+        label = approved_drafting_model_label(requested_model)
+    except UnapprovedDraftingModelError as exc:
+        raise ProviderGatewayError(str(exc)) from exc
+    if not is_cli_drafting_model(requested_model):
+        raise ProviderGatewayError(
+            f"model {requested_model!r} is not listed in ide_cli_generation.drafting_models"
+        )
+    assert_vendor_family_allowed(requested_model, context="cli_drafting.requested_model")
+    section_id = _request_section_id(request)
+    expected_map = expected_models_by_section()
+    expected_model = (expected_map.get(section_id) if section_id else "") or requested_model
+    effort = _resolved_drafting_effort(str(request.get("reasoning_effort") or "").strip().lower(), section_id)
+    system_prompt, prompt = build_cli_drafting_prompt(
+        system=body.get("system"),
+        messages=body.get("messages"),
+        fallback_prompt=str(request.get("prompt") or ""),
+    )
+    resolved_bin = _resolved_claude_bin(environ, claude_bin)
+    reason = cli_drafting_unavailable_reason(environ, claude_bin=resolved_bin)
+    if reason:
+        raise ProviderGatewayError(f"Claude CLI drafting unavailable: {reason}")
+    effective_timeout = _resolved_timeout_s(timeout_s, environ)
+
+    progress = request.get("progress_sink")
+    progress = progress if isinstance(progress, dict) else None
+    started_wall = datetime.now(timezone.utc).isoformat()
+    t0 = time.monotonic()
+    if progress is not None:
+        progress.update(
+            {
+                "started_at": started_wall,
+                "first_byte_after_s": None,
+                "last_progress_after_s": None,
+                "chunk_count": 0,
+                "raw_output_chars": 0,
+                "completed": False,
+                "transport": CLI_DRAFTING_TRANSPORT,
+            }
+        )
+    try:
+        res = _cli_drafting.run_claude(
+            prompt,
+            model=requested_model,
+            effort=effort,
+            system_prompt=system_prompt,
+            timeout_s=effective_timeout,
+            claude_bin=resolved_bin,
+        )
+    except (_cli_drafting.ClaudeCliError, UnapprovedDraftingModelError) as exc:
+        raise ProviderGatewayError(f"Claude CLI drafting failed: {exc}") from exc
+
+    completed_after_s = round(time.monotonic() - t0, 4)
+    text = _strip_outer_json_fence(str(res.response or ""))
+    usage = _normalize_usage(res.usage)
+    session_id = str(res.session_id or "")
+    if evidence is not None:
+        if hasattr(evidence, "mark_first_byte") and not getattr(evidence, "first_byte_received", False):
+            evidence.mark_first_byte()
+        if hasattr(evidence, "mark_sdk_response"):
+            evidence.mark_sdk_response(observed_model=res.model_reported, provider_response_id=session_id)
+        elif hasattr(evidence, "finish"):
+            evidence.finish(observed_model=res.model_reported, provider_response_id=session_id)
+    degraded_writer = bool(expected_model and requested_model != expected_model)
+    degraded_writer_reason = (
+        f"writer_override: expected={expected_model}, requested={requested_model}" if degraded_writer else None
+    )
+    provenance = {
+        "transport": CLI_DRAFTING_TRANSPORT,
+        "drafting_model_label": res.drafting_model_label or label,
+        "model_requested": requested_model,
+        "model_reported": res.model_reported,
+        "session_id": res.session_id,
+    }
+    timing = {
+        "started_at": started_wall,
+        "first_byte_after_s": completed_after_s,
+        "last_progress_after_s": completed_after_s,
+        "completed_after_s": completed_after_s,
+        "chunk_count": 1,
+        "read_iterations": 1,
+        "raw_output_chars": len(text),
+        "stream": False,
+        "transport": CLI_DRAFTING_TRANSPORT,
+        "cli_duration_seconds": res.duration_seconds,
+        "queue_wait_seconds": res.queue_wait_seconds,
+    }
+    if progress is not None:
+        progress.update(
+            {
+                "first_byte_after_s": completed_after_s,
+                "last_progress_after_s": completed_after_s,
+                "completed_after_s": completed_after_s,
+                "chunk_count": 1,
+                "raw_output_chars": len(text),
+                "completed": True,
+            }
+        )
+    return {
+        "text": text,
+        # The approved pin that ran (verified against the CLI-reported model by run_claude).
+        "model": requested_model,
+        "expected_model": expected_model,
+        "degraded_writer": degraded_writer,
+        "degraded_writer_reason": degraded_writer_reason,
+        "reasoning_effort": effort,
+        "section_id": section_id or None,
+        "conversation_id": res.session_id,
+        "usage": usage,
+        "transport_timing": timing,
+        **provenance,
+        "raw_response": {
+            "id": res.session_id,
+            "conversation_id": res.session_id,
+            **provenance,
+            "model": requested_model,
+            "expected_model": expected_model,
+            "degraded_writer": degraded_writer,
+            "degraded_writer_reason": degraded_writer_reason,
+            "reasoning_effort": effort,
+            "usage": usage,
+            "stop_reason": "end_turn",
+            "stop_details": None,
+            "stream": False,
+            "transport_timing": timing,
+            "content": [{"type": "text", "text": text}],
+        },
+    }
 
 
 def call_ide_cli_generation(
@@ -482,22 +834,28 @@ def call_ide_cli_generation(
     agy_bin: str | None = None,
     downgrade_high_effort: bool = False,
 ) -> dict[str, Any]:
-    """Execute one generation request via `agy -p` and return the ExternalProvider transport dict."""
+    """Execute one keyless CLI generation request and return the ExternalProvider transport dict.
+
+    Approved Claude drafting pins go to the headless Claude CLI (``call_cli_drafting_generation``);
+    agy reasoning pins go to ``agy -p``. Under ``claude_cli`` a drafting section never reaches agy.
+    """
     requested_model = str(body.get("model") or request.get("model") or "").strip()
     if not requested_model:
         raise ProviderGatewayError("IDE CLI generation requires a non-empty model slug")
-    assert_vendor_family_allowed(requested_model, context="requested_model")
-    primary_base = resolve_ide_cli_generation_slug(requested_model)
-    assert_vendor_family_allowed(primary_base, context="resolved_slug")
-    attempt_ctx = request.get("_provider_attempt_context") if isinstance(request.get("_provider_attempt_context"), Mapping) else {}
-    cache_seed = request.get("anthropic_cache_receipt_seed") if isinstance(request.get("anthropic_cache_receipt_seed"), Mapping) else {}
-    section_id = str(
-        request.get("section_id")
-        or attempt_ctx.get("section_id")
-        or cache_seed.get("section_id")
-        or ""
-    ).strip()
+    if uses_cli_drafting(environ, model=requested_model):
+        return call_cli_drafting_generation(
+            request=request, body=body, environ=environ, timeout_s=timeout_s, evidence=evidence
+        )
+    section_id = _request_section_id(request)
     expected_map = expected_models_by_section()
+    if generation_transport(environ) == CLI_DRAFTING_TRANSPORT and section_id and section_id in expected_map:
+        raise ProviderGatewayError(
+            f"section {section_id!r} must be drafted by an approved Claude model on the Claude CLI; "
+            f"{requested_model!r} would draft on agy"
+        )
+    assert_agy_vendor_family_allowed(requested_model, context="requested_model")
+    primary_base = resolve_ide_cli_generation_slug(requested_model)
+    assert_agy_vendor_family_allowed(primary_base, context="resolved_slug")
     expected_model = expected_map.get(section_id) if section_id else ""
     if not expected_model:
         expected_model = primary_base
@@ -520,7 +878,7 @@ def call_ide_cli_generation(
     for b_base in ide_cli_generation_quota_backups(section_id or None):
         if b_base not in approved_models:
             continue
-        assert_vendor_family_allowed(b_base, context="quota_backup_model")
+        assert_agy_vendor_family_allowed(b_base, context="quota_backup_model")
         b_slug, b_eff = _step_generation_slug_for_effort(
             b_base,
             effort,
@@ -585,7 +943,7 @@ def call_ide_cli_generation(
         raise ProviderGatewayError(f"IDE CLI generation failed: {last_exc}") from last_exc
 
     observed_model = str(res.model_reported or "").strip()
-    assert_vendor_family_allowed(observed_model, context="observed_model")
+    assert_agy_vendor_family_allowed(observed_model, context="observed_model")
     degraded_writer = bool(expected_model and observed_model and observed_model != expected_model)
     degraded_writer_reason = (
         f"quota_fallback: expected={expected_model}, observed={observed_model}, cli_slug={cli_slug}"
@@ -668,6 +1026,7 @@ def call_ide_cli_generation(
 
 
 __all__ = [
+    "CLI_DRAFTING_TRANSPORT",
     "COMMERCIAL_LLM_HOSTS",
     "EXTERNAL_API_FORBIDDEN_MESSAGE",
     "GENERATION_TIMEOUT_ENV",
@@ -675,9 +1034,16 @@ __all__ = [
     "IDE_CLI_GENERATION_MARKER",
     "assert_external_api_allowed",
     "assert_url_not_forbidden_commercial_llm",
+    "agy_forbidden_vendor_families",
+    "assert_agy_vendor_family_allowed",
     "assert_vendor_family_allowed",
+    "block_keyed_llm",
+    "build_cli_drafting_prompt",
     "build_ide_cli_generation_prompt",
+    "call_cli_drafting_generation",
     "call_ide_cli_generation",
+    "cli_drafting_models",
+    "cli_drafting_unavailable_reason",
     "expected_models_by_section",
     "external_api_forbidden",
     "forbidden_vendor_families",
@@ -686,9 +1052,11 @@ __all__ = [
     "ide_cli_generation_models",
     "ide_cli_generation_quota_backups",
     "ide_cli_generation_unavailable_reason",
+    "is_cli_drafting_model",
     "is_high_reasoning_ide_cli_request",
     "model_vendor_family",
     "resolve_ide_cli_generation_slug",
     "resolve_ide_cli_section_timeout_s",
+    "uses_cli_drafting",
     "uses_ide_cli_generation",
 ]

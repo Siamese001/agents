@@ -1,4 +1,10 @@
-"""External API provider implementation for apps_rg Wave 10A."""
+"""Section generation provider for apps_rg: keyless CLI transports only.
+
+Operator policy (12/13/2026): Claude models draft through the signed-in headless Claude CLI, agy models
+judge. ``ExternalProvider`` keeps its historical name and profile labels, but its default transport is
+keyless CLI generation (``ide_cli_generation.call_ide_cli_generation``); every keyed commercial HTTP path
+fails closed with ``FAIL_CLOSED_NO_COMMERCIAL_LLM`` and no provider key is ever read.
+"""
 from __future__ import annotations
 
 from apps_rg.config.runtime_env import get_runtime_env_str, get_runtime_environ
@@ -13,7 +19,6 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any, Mapping
 from urllib.error import HTTPError
-from urllib.parse import urlparse
 
 from apps_rg.runtime.env_bootstrap import bootstrap_process_env_if_needed
 from apps_rg.runtime.model_capabilities import try_model_capabilities
@@ -23,16 +28,13 @@ from apps_rg.runtime.providers.provider_attempt_spans import (
 )
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_model_telemetry.execution_evidence import (
-    provider_attempt, urlopen_with_transport_evidence,
+    provider_attempt,
 )
 from apps_model_telemetry.external_model_usage import (
     allocate_provider_logical_attempt, append_external_model_usage, current_external_model_usage_context,
 )
 ExternalTransport = Callable[[dict[str, Any]], dict[str, Any]]
 
-DEFAULT_ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages"
-DEFAULT_OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses"
-_STDLIB_URLOPEN = urllib.request.urlopen
 
 
 def urlopen_provider_request(request: urllib.request.Request, *, timeout: float) -> Any:
@@ -48,37 +50,6 @@ def urlopen_provider_request(request: urllib.request.Request, *, timeout: float)
     return urlopen_with_wallclock_cap(request, timeout=timeout, opener=urllib.request.urlopen)
 
 
-def _urlopen_with_attempt_evidence(
-    request: urllib.request.Request,
-    *,
-    timeout: float,
-    evidence: Any,
-) -> Any:
-    """Use the instrumented product transport while preserving injected tests."""
-    from apps_rg.runtime.providers.ide_cli_generation import (
-        assert_url_not_forbidden_commercial_llm,
-    )
-
-    assert_url_not_forbidden_commercial_llm(
-        str(getattr(request, "full_url", "") or ""), context="provider_http_transport"
-    )
-    current = urllib.request.urlopen
-    if current is not _STDLIB_URLOPEN:
-        return current(request, timeout=timeout)
-    return urlopen_with_transport_evidence(
-        request,
-        timeout=timeout,
-        evidence=evidence,
-    )
-
-
-def _openai_model_omits_temperature(model: Any) -> bool:
-    capabilities = try_model_capabilities(str(model or ""))
-    return bool(
-        capabilities
-        and capabilities.provider == "openai"
-        and capabilities.temperature_parameter == "omit"
-    )
 DEFAULT_EXTERNAL_PROVIDER_TIMEOUT_SECONDS = 180.0
 ANTHROPIC_SYSTEM_ONLY_USER_PROMPT = "Return the requested JSON object now."
 # Shared upper safety bound for ANY external section provider wall-clock budget.
@@ -264,16 +235,6 @@ def _contains_anthropic_cache_control(value: Any) -> bool:
     return False
 
 
-def _is_direct_anthropic_messages_endpoint(url: Any) -> bool:
-    """Whether ``url`` is Anthropic's native HTTPS Messages endpoint."""
-    parsed = urlparse(str(url or "").strip())
-    return (
-        parsed.scheme.lower() == "https"
-        and str(parsed.hostname or "").lower() == "api.anthropic.com"
-        and parsed.path.rstrip("/") == "/v1/messages"
-    )
-
-
 def _anthropic_body_from_native_request(request: dict[str, Any], provider_model: str) -> dict[str, Any]:
     native = request.get("anthropic_payload")
     if not isinstance(native, Mapping):
@@ -334,38 +295,35 @@ class ExternalProvider:
                 "resolve the section pin before constructing the provider."
             )
         self.model = str(model).strip()
-        self.api_key_env_var = api_key_env_var or (
-            "ANTHROPIC_API_KEY"
-            if provider_profile == ProviderProfile.EXTERNAL_CLAUDE
-            else "OPENAI_API_KEY"
-        )
+        # Accepted for call-site compatibility only: no provider key is ever read.
+        _ = api_key_env_var
         self.base_url = base_url or ""
         self.transport = transport
         self._supports_anthropic_prompt_caching = supports_anthropic_prompt_caching
 
     def _default_transport(self, request: dict[str, Any]) -> dict[str, Any]:
-        """Route every IDE-pinned model through ``agy`` whatever the provider profile label.
+        """Route every pin through a keyless CLI whatever the provider profile label.
 
-        Only a model outside ``ide_cli_generation.ide_models`` reaches a keyed HTTP transport, and
-        those transports fail closed while ``forbid_external_api`` is set.
+        Approved Claude drafting pins go to the headless Claude CLI and agy reasoning pins to ``agy``.
+        Any other model would need a keyed commercial HTTP API, which fails closed.
         """
-        from apps_rg.runtime.providers.ide_cli_generation import uses_ide_cli_generation
+        from apps_rg.runtime.providers.ide_cli_generation import block_keyed_llm, uses_ide_cli_generation
 
         target_model = str(request.get("model") or self.model)
-        if uses_ide_cli_generation(self.environ, model=target_model):
-            if self.provider_profile == ProviderProfile.EXTERNAL_CLAUDE:
-                return self._anthropic_messages_transport(request)
+        if not uses_ide_cli_generation(self.environ, model=target_model):
+            block_keyed_llm(f"{self.provider_profile.value} keyed HTTP transport for model {target_model!r}")
+        native_payload = request.get("anthropic_payload")
+        if isinstance(native_payload, Mapping):
+            body = _anthropic_body_from_native_request(request, self.model)
+        else:
             system, messages = _anthropic_system_and_messages(request)
-            body: dict[str, Any] = {
+            body = {
                 "model": target_model,
                 "max_tokens": int(request.get("max_tokens") or 900),
                 "system": system,
                 "messages": messages,
             }
-            return self._ide_cli_transport(request, body)
-        if self.provider_profile == ProviderProfile.EXTERNAL_CLAUDE:
-            return self._anthropic_messages_transport(request)
-        return self._openai_responses_transport(request)
+        return self._ide_cli_transport(request, body)
 
     def _native_anthropic_prompt_cache_capability(
         self,
@@ -386,16 +344,15 @@ class ExternalProvider:
             )
         if self.transport is not None:
             return False, "custom_transport_not_confirmed"
-        from apps_rg.runtime.providers.ide_cli_generation import uses_ide_cli_generation
+        # Keyless CLI transports take a flattened prompt: native cache directives never cross them.
+        from apps_rg.runtime.providers.ide_cli_generation import uses_cli_drafting, uses_ide_cli_generation
 
-        if uses_ide_cli_generation(self.environ, model=str(request.get("model") or self.model)):
+        model = str(request.get("model") or self.model)
+        if uses_cli_drafting(self.environ, model=model):
+            return False, "claude_cli_transport"
+        if uses_ide_cli_generation(self.environ, model=model):
             return False, "ide_cli_transport"
-        endpoint = str(
-            request.get("base_url") or self.base_url or DEFAULT_ANTHROPIC_MESSAGES_URL
-        )
-        if _is_direct_anthropic_messages_endpoint(endpoint):
-            return True, "direct_anthropic_messages_api"
-        return False, "non_anthropic_messages_endpoint"
+        return False, "no_keyless_transport"
 
     def _transport_attempt_evidence(
         self, request: Mapping[str, Any], *, transport_attempt: int
@@ -417,7 +374,7 @@ class ExternalProvider:
         )
 
     def _ide_cli_transport(self, request: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
-        """Keyless generation through the headless Antigravity CLI (``agy -p``)."""
+        """Keyless generation: headless Claude CLI for drafting pins, headless agy for reasoning pins."""
         from apps_rg.runtime.providers.ide_cli_generation import (
             assert_vendor_family_allowed,
             call_ide_cli_generation,
@@ -476,340 +433,6 @@ class ExternalProvider:
                 raise
         assert last_exc is not None
         raise last_exc
-
-    def _anthropic_messages_transport(self, request: dict[str, Any]) -> dict[str, Any]:
-        # STREAM the Messages API (SSE). Non-streaming holds the connection idle for the whole
-        # server-side generation (~30s for a multi-thousand-token output); in the long-lived run
-        # process that idle connection is dropped and the read hangs until timeout, while a tiny
-        # output (no idle) and a fresh process both succeed. Streaming keeps tokens flowing, so the
-        # connection never idles and the read returns normally. (Diagnosed 2026-06-16: in-process
-        # probe — non-stream 2800-tok hangs; identical stream=True returns in ~34s/79 chunks.)
-        native_payload = request.get("anthropic_payload")
-        if isinstance(native_payload, Mapping):
-            body = _anthropic_body_from_native_request(request, self.model)
-        else:
-            system, messages = _anthropic_system_and_messages(request)
-            body = {
-                "model": str(request.get("model") or self.model),
-                "max_tokens": int(request.get("max_tokens") or 900),
-                "temperature": float(request.get("temperature") or 0.0),
-                "system": system,
-                "messages": messages,
-                "stream": True,
-            }
-        apply_anthropic_temperature_capability(body)
-        apply_anthropic_adaptive_thinking_config(
-            body,
-            self.environ,
-            effort=request.get("reasoning_effort"),
-        )
-        from apps_rg.runtime.providers.ide_cli_generation import (
-            assert_external_api_allowed,
-            assert_vendor_family_allowed,
-            uses_ide_cli_generation,
-        )
-
-        target_model = str(body.get("model") or self.model)
-        assert_vendor_family_allowed(target_model, context="_anthropic_messages_transport")
-        if uses_ide_cli_generation(self.environ, model=target_model):
-            return self._ide_cli_transport(request, body)
-
-        assert_external_api_allowed("anthropic_messages_transport")
-        url = str(request.get("base_url") or self.base_url or DEFAULT_ANTHROPIC_MESSAGES_URL)
-        headers = {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "x-api-key": str(self.environ.get(self.api_key_env_var) or ""),
-            "anthropic-version": "2023-06-01",
-        }
-        data = json.dumps(body, separators=(",", ":")).encode("utf-8")
-        # Keep one provider response alive for almost the full governed wall budget.  Replaying a
-        # request after response headers or a first byte can duplicate billable remote work and,
-        # for slower reasoning models, an 18-second socket timeout repeatedly discarded healthy
-        # HTTP 200 streams before their first text delta.
-        wall_budget = resolve_external_section_timeout_s(request.get("timeout_seconds"))
-        internal_budget = max(1.0, wall_budget - min(5.0, wall_budget * 0.1))
-        per_read = float(
-            self.environ.get("APPS_RG_STREAM_READ_TIMEOUT_S") or internal_budget
-        )
-        per_read = max(1.0, min(per_read, internal_budget))
-        attempts_override = str(self.environ.get("APPS_RG_STREAM_ATTEMPTS") or "").strip()
-        if attempts_override:
-            _attempts = max(1, min(int(attempts_override), 2))
-        else:
-            _attempts = 2
-        # W2 transport-progress instrumentation: a slow-but-active streamed response must be
-        # observable as PROGRESSING, not indistinguishable from a stall. ``progress_sink`` (an
-        # optional dict the caller owns) is mutated IN PLACE as chunks arrive, so even when the
-        # wall-clock wrapper abandons this thread on timeout the caller can still read how far the
-        # stream got (last_progress_at / chars received). All times: monotonic deltas from t0.
-        progress = request.get("progress_sink")
-        progress = progress if isinstance(progress, dict) else None
-        started_wall = datetime.now(timezone.utc).isoformat()
-        t0 = time.monotonic()
-        deadline = t0 + internal_budget
-        if progress is not None:
-            progress.update(
-                {
-                    "started_at": started_wall,
-                    "first_byte_after_s": None,
-                    "last_progress_after_s": None,
-                    "chunk_count": 0,
-                    "raw_output_chars": 0,
-                    "completed": False,
-                }
-            )
-        text_parts: list[str] = []
-        resolved_model = str(body["model"])
-        usage: dict[str, Any] = {}
-        stop_reason: str | None = None
-        stop_details: dict[str, Any] | None = None
-        first_byte_after_s: float | None = None
-        chunk_count = 0
-        last_progress_after_s: float | None = None
-        attempt_state = request.get("_provider_attempt_state")
-        attempt_state = attempt_state if isinstance(attempt_state, dict) else {}
-        for _attempt in range(_attempts):
-            text_parts = []
-            resolved_model = str(body["model"])
-            usage = {}
-            stop_reason = None
-            stop_details = None
-            chunk_count = 0
-            first_byte_after_s = None
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError("Anthropic stream exhausted its internal wall budget")
-            try:
-                with self._transport_attempt_evidence(
-                    request, transport_attempt=_attempt + 1
-                ) as evidence:
-                    attempt_state["last_transport_attempt"] = _attempt + 1
-                    attempt_state.setdefault("attempt_ids", []).append(evidence.attempt_id)
-                    evidence.mark_local_dispatch_started()
-                    http_req = urllib.request.Request(
-                        url, data=data, headers=headers, method="POST"
-                    )
-                    try:
-                        response_context = _urlopen_with_attempt_evidence(
-                            http_req,
-                            timeout=min(per_read, remaining),
-                            evidence=evidence,
-                        )
-                    except HTTPError as exc:
-                        evidence.mark_response_headers(status_code=int(exc.code))
-                        evidence.failure_phase = "HTTP_RESPONSE"
-                        raise
-                    with response_context as resp:
-                        response_headers = getattr(resp, "headers", None)
-                        response_id = ""
-                        if response_headers is not None:
-                            response_id = str(
-                                response_headers.get("request-id")
-                                or response_headers.get("x-request-id")
-                                or ""
-                            )
-                        evidence.mark_response_headers(
-                            status_code=getattr(resp, "status", None),
-                            provider_response_id=response_id,
-                        )
-                        for raw_line in resp:
-                            if not evidence.first_byte_received:
-                                evidence.mark_first_byte()
-                            line = raw_line.decode("utf-8", errors="replace").strip()
-                            if not line.startswith("data:"):
-                                continue
-                            payload = line[5:].strip()
-                            if not payload or payload == "[DONE]":
-                                continue
-                            try:
-                                event = json.loads(payload)
-                            except json.JSONDecodeError:
-                                continue
-                            now_after = time.monotonic() - t0
-                            if first_byte_after_s is None:
-                                first_byte_after_s = now_after
-                                if progress is not None:
-                                    progress["first_byte_after_s"] = round(now_after, 4)
-                            chunk_count += 1
-                            last_progress_after_s = now_after
-                            etype = event.get("type")
-                            if etype == "message_start":
-                                msg = event.get("message") or {}
-                                resolved_model = str(msg.get("model") or resolved_model)
-                                if isinstance(msg.get("usage"), dict):
-                                    usage.update(msg["usage"])
-                            elif etype == "content_block_delta":
-                                delta = event.get("delta") or {}
-                                if delta.get("type") == "text_delta":
-                                    text_parts.append(str(delta.get("text") or ""))
-                            elif etype == "message_delta":
-                                delta = event.get("delta") or {}
-                                if isinstance(delta, dict):
-                                    stop_reason = (
-                                        str(delta.get("stop_reason") or "") or stop_reason
-                                    )
-                                    raw_stop_details = delta.get("stop_details")
-                                    if isinstance(raw_stop_details, dict):
-                                        stop_details = dict(raw_stop_details)
-                                if isinstance(event.get("usage"), dict):
-                                    usage.update(event["usage"])
-                            elif etype == "message_stop":
-                                break
-                            elif etype == "error":
-                                err = event.get("error") or {}
-                                raise ProviderGatewayError(
-                                    "anthropic stream error: "
-                                    f"{err.get('type')}: {err.get('message')}"
-                                )
-                            if progress is not None:
-                                progress["chunk_count"] = chunk_count
-                                progress["last_progress_after_s"] = round(now_after, 4)
-                                progress["raw_output_chars"] = sum(len(p) for p in text_parts)
-                    evidence.finish(observed_model=resolved_model)
-            except HTTPError:
-                raise
-            except (
-                TimeoutError,
-                OSError,
-                json.JSONDecodeError,
-                ValueError,
-                TypeError,
-                RuntimeError,
-                LookupError,
-                AttributeError,
-                KeyError,
-                ConnectionError,
-                ProviderGatewayError,
-            ):
-                response_started = bool(
-                    evidence.response_headers_received or evidence.first_byte_received
-                )
-                remaining = deadline - time.monotonic()
-                if not response_started and _attempt + 1 < _attempts and remaining > 0:
-                    time.sleep(min(0.25 * (2 ** _attempt), 2.0, remaining))
-                    continue
-                raise
-            break
-        text = "".join(text_parts).strip()
-        completed_after_s = time.monotonic() - t0
-        timing = {
-            "started_at": started_wall,
-            "first_byte_after_s": round(first_byte_after_s, 4) if first_byte_after_s is not None else None,
-            "last_progress_after_s": (
-                round(last_progress_after_s, 4) if last_progress_after_s is not None else None
-            ),
-            "completed_after_s": round(completed_after_s, 4),
-            "chunk_count": chunk_count,
-            "read_iterations": chunk_count,
-            "raw_output_chars": len(text),
-            "stream": True,
-        }
-        if progress is not None:
-            progress.update(
-                {
-                    "completed": True,
-                    "completed_after_s": round(completed_after_s, 4),
-                    "chunk_count": chunk_count,
-                    "raw_output_chars": len(text),
-                }
-            )
-        return {
-            "text": text,
-            "model": resolved_model,
-            "transport_timing": timing,
-            "raw_response": {
-                "model": resolved_model,
-                "usage": usage,
-                "stop_reason": stop_reason,
-                "stop_details": stop_details,
-                "stream": True,
-                "transport_timing": timing,
-                "content": [{"type": "text", "text": text}],
-            },
-        }
-
-    def _openai_responses_transport(self, request: dict[str, Any]) -> dict[str, Any]:
-        from apps_rg.runtime.providers.ide_cli_generation import assert_external_api_allowed
-
-        assert_external_api_allowed("openai_responses_transport")
-        prompt = str(request.get("prompt") or "")
-        timeout_seconds = resolve_external_section_timeout_s(request.get("timeout_seconds"))
-        body = {
-            "model": str(request.get("model") or self.model),
-            "input": prompt,
-            "max_output_tokens": int(request.get("max_tokens") or 900),
-        }
-        reasoning_effort = str(request.get("reasoning_effort") or "").strip().lower()
-        if reasoning_effort:
-            body["reasoning"] = {"effort": reasoning_effort}
-        if not _openai_model_omits_temperature(body["model"]):
-            body["temperature"] = float(request.get("temperature") or 0.0)
-        url = str(request.get("base_url") or self.base_url or DEFAULT_OPENAI_RESPONSES_URL)
-        attempt_state = request.get("_provider_attempt_state")
-        attempt_state = attempt_state if isinstance(attempt_state, dict) else {}
-        with self._transport_attempt_evidence(request, transport_attempt=1) as evidence:
-            attempt_state["last_transport_attempt"] = 1
-            attempt_state.setdefault("attempt_ids", []).append(evidence.attempt_id)
-            evidence.mark_local_dispatch_started()
-            http_req = urllib.request.Request(
-                url,
-                data=json.dumps(body, separators=(",", ":")).encode("utf-8"),
-                headers={
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
-                    "Authorization": f"Bearer {self.environ.get(self.api_key_env_var) or ''}",
-                },
-                method="POST",
-            )
-            try:
-                response_context = _urlopen_with_attempt_evidence(
-                    http_req,
-                    timeout=timeout_seconds,
-                    evidence=evidence,
-                )
-            except HTTPError as exc:
-                evidence.mark_response_headers(status_code=int(exc.code))
-                evidence.failure_phase = "HTTP_RESPONSE"
-                raise
-            with response_context as resp:
-                response_headers = getattr(resp, "headers", None)
-                response_id = ""
-                if response_headers is not None:
-                    response_id = str(
-                        response_headers.get("x-request-id")
-                        or response_headers.get("request-id")
-                        or ""
-                    )
-                evidence.mark_response_headers(
-                    status_code=getattr(resp, "status", None),
-                    provider_response_id=response_id,
-                )
-                raw_body = resp.read()
-                if raw_body:
-                    evidence.mark_first_byte()
-                data = json.loads(raw_body.decode("utf-8"))
-            evidence.finish(
-                observed_model=str(data.get("model") or body["model"]),
-                provider_response_id=str(
-                    data.get("id") or data.get("response_id") or response_id
-                ),
-            )
-        text = str(data.get("output_text") or "")
-        if not text:
-            parts: list[str] = []
-            for item in data.get("output") or []:
-                if not isinstance(item, dict):
-                    continue
-                for block in item.get("content") or []:
-                    if isinstance(block, dict) and block.get("type") in {"output_text", "text"}:
-                        parts.append(str(block.get("text") or ""))
-            text = "\n".join(p for p in parts if p).strip()
-        return {
-            "text": text,
-            "model": data.get("model") or body["model"],
-            "raw_response": data,
-        }
 
     def _transport_with_wall_clock_timeout(
         self,
@@ -991,15 +614,18 @@ class ExternalProvider:
             or ""
         ).strip()
         from apps_rg.runtime.providers.ide_cli_generation import (
+            CLI_DRAFTING_TRANSPORT,
             EXTERNAL_API_FORBIDDEN_MESSAGE,
             assert_vendor_family_allowed,
+            cli_drafting_unavailable_reason,
             expected_models_by_section,
-            external_api_forbidden,
             ide_cli_generation_unavailable_reason,
             is_high_reasoning_ide_cli_request,
             resolve_ide_cli_section_timeout_s,
+            uses_cli_drafting,
             uses_ide_cli_generation,
         )
+        from infrastructure.sdks_mcps.drafting_model_ssot import FAIL_CLOSED_NO_COMMERCIAL_LLM
 
         use_ide_cli = self.transport is None and uses_ide_cli_generation(
             self.environ, model=self.model
@@ -1090,9 +716,15 @@ class ExternalProvider:
             )
 
         if use_ide_cli:
-            cli_reason = ide_cli_generation_unavailable_reason(self.environ)
+            drafting_on_cli = uses_cli_drafting(self.environ, model=self.model)
+            cli_reason = (
+                cli_drafting_unavailable_reason(self.environ)
+                if drafting_on_cli
+                else ide_cli_generation_unavailable_reason(self.environ)
+            )
             if cli_reason:
-                error = f"IDE CLI generation session unavailable: {cli_reason}"
+                cli_name = "Claude CLI drafting" if drafting_on_cli else "IDE CLI generation"
+                error = f"{cli_name} session unavailable: {cli_reason}"
                 return ProviderResult(
                     provider_requested=self.provider_profile.value,
                     provider_attempted=False,
@@ -1104,7 +736,7 @@ class ExternalProvider:
                     provider_response=_provider_response_with_attempt(
                         {
                             "provider_profile": self.provider_profile.value,
-                            "transport": "ide_cli",
+                            "transport": CLI_DRAFTING_TRANSPORT if drafting_on_cli else "ide_cli",
                             "anthropic_cache_receipt_seed": native_cache_seed,
                         },
                         provider_attempted=False,
@@ -1113,33 +745,12 @@ class ExternalProvider:
                         exact_provider_error=error,
                     ),
                 )
-        elif self.transport is None and external_api_forbidden():
+        elif self.transport is None:
             error = (
-                f"{EXTERNAL_API_FORBIDDEN_MESSAGE} (model {self.model!r} is not an "
-                "ide_cli_generation.ide_models pin)"
+                f"{EXTERNAL_API_FORBIDDEN_MESSAGE}: {FAIL_CLOSED_NO_COMMERCIAL_LLM} (model {self.model!r} is "
+                "neither an approved Claude drafting pin nor an agy ide_models pin; no keyed API is called)"
             )
             _record_usage(outcome="FAIL_CLOSED_EXTERNAL_API", provider_status="BLOCKED")
-            return ProviderResult(
-                provider_requested=self.provider_profile.value,
-                provider_attempted=False,
-                provider_available=False,
-                exact_provider_error=error,
-                runtime_generation_status="BLOCKED",
-                model=self.model,
-                raw_model_output="",
-                provider_response=_provider_response_with_attempt(
-                    {
-                        "provider_profile": self.provider_profile.value,
-                        "anthropic_cache_receipt_seed": native_cache_seed,
-                    },
-                    provider_attempted=False,
-                    provider_available=False,
-                    runtime_generation_status="BLOCKED",
-                    exact_provider_error=error,
-                ),
-            )
-        elif not str(self.environ.get(self.api_key_env_var) or "").strip():
-            error = f"External provider credential unavailable: {self.api_key_env_var}"
             return ProviderResult(
                 provider_requested=self.provider_profile.value,
                 provider_attempted=False,

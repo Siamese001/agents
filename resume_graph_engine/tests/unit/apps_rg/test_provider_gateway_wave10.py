@@ -46,54 +46,56 @@ def _prompt() -> SimpleNamespace:
 def test_provider_profiles_config_uses_external_claude_default() -> None:
     data = load_provider_profiles_config()
     assert data["wave10a_policy"]["default_provider"] == "external_claude"
-    assert data["wave10a_policy"]["external_default_status"] == "ide_gemini_default_for_apps_rg_e2e"
+    assert data["wave10a_policy"]["external_default_status"] == "claude_cli_drafting_agy_judging_for_apps_rg_e2e"
     profiles = data["profiles"]
     assert "default_model" not in profiles["external_openai_generator"]
-    # Keyless: the external_openai profile owns no pins (narratives moved to IDE Neon High).
+    # Keyless: the external_openai profile owns no pins (every section drafts on the Claude CLI).
     assert "model_by_section" not in profiles["external_openai_generator"]
     assert profiles["external_openai_generator"]["default"] is False
     assert profiles["external_claude_generator"]["default"] is True
     assert "default_model" not in profiles["external_claude_generator"]
     assert profiles["external_claude_generator"]["model_by_section"] == {
-        "competencies": "gemini-4-neon-medium",
-        "slalom_bullets": "gemini-4-neon-medium",
-        "unify_bullets": "gemini-4-neon-medium",
-        "ibm_bullets": "gemini-4-neon-medium",
-        "insurtech_bullets": "gemini-4-neon-medium",
-        "ey_bullets": "gemini-4-neon-medium",
-        "headline": "gemini-4-neon-medium",
-        "executive_summary": "gemini-4-carbon-high",
-        "slalom_narrative": "gemini-4-neon-high",
-        "unify_narrative": "gemini-4-neon-high",
-        "ibm_narrative": "gemini-4-neon-high",
-        "insurtech_narrative": "gemini-4-neon-high",
-        "ey_narrative": "gemini-4-neon-high",
+        "competencies": "claude-sonnet-5-5",
+        "slalom_bullets": "claude-sonnet-5-5",
+        "unify_bullets": "claude-sonnet-5-5",
+        "ibm_bullets": "claude-sonnet-5-5",
+        "insurtech_bullets": "claude-sonnet-5-5",
+        "ey_bullets": "claude-sonnet-5-5",
+        "headline": "claude-sonnet-5-5",
+        "executive_summary": "claude-opus-5-5",
+        "slalom_narrative": "claude-sonnet-5-5",
+        "unify_narrative": "claude-sonnet-5-5",
+        "ibm_narrative": "claude-sonnet-5-5",
+        "insurtech_narrative": "claude-sonnet-5-5",
+        "ey_narrative": "claude-sonnet-5-5",
     }
+    assert profiles["external_claude_generator"]["api_key_env_var"] is None
+    assert profiles["external_openai_generator"]["api_key_env_var"] is None
     assert "local_retired_provider_generator" not in profiles
 
 
 def test_external_claude_competencies_pin_is_sonnet() -> None:
     assert external_claude_generation_model(section_id="competencies") == DEFAULT_EXTERNAL_CLAUDE_MODEL
-    assert DEFAULT_EXTERNAL_CLAUDE_MODEL == "gemini-4-neon-medium"
+    assert DEFAULT_EXTERNAL_CLAUDE_MODEL == "claude-sonnet-5-5"
     assert "haiku" not in DEFAULT_EXTERNAL_CLAUDE_MODEL
 
 
-def test_external_openai_narrative_pin_is_keyless_neon_high() -> None:
+def test_external_openai_narrative_pin_is_keyless_claude_sonnet() -> None:
     assert external_openai_generation_model(section_id="unify_narrative") == DEFAULT_EXTERNAL_OPENAI_MODEL
-    assert DEFAULT_EXTERNAL_OPENAI_MODEL == "gemini-4-neon-high"
+    assert DEFAULT_EXTERNAL_OPENAI_MODEL == "claude-sonnet-5-5"
 
 
 def test_competencies_primary_model_survives_anthropic_limit_signal(monkeypatch) -> None:
-    assert resolve_section_generation_model("competencies") == "gemini-4-neon-medium"
-    assert external_openai_generation_model(section_id="competencies") == "gemini-4-neon-medium"
+    assert resolve_section_generation_model("competencies") == "claude-sonnet-5-5"
+    assert external_openai_generation_model(section_id="competencies") == "claude-sonnet-5-5"
     with pytest.raises(SectionModelSSOTError):
         external_openai_generation_model(section_id="unknown_section")
     monkeypatch.setenv(
         "APPS_RG_ANTHROPIC_LIMIT_PREFLIGHT",
         "credit balance too low",
     )
-    # No keyed OpenAI backup exists any more: the limit signal keeps the IDE pin.
-    assert external_openai_generation_model(section_id="competencies") == "gemini-4-neon-medium"
+    # No keyed OpenAI backup exists any more: the limit signal keeps the Claude CLI drafting pin.
+    assert external_openai_generation_model(section_id="competencies") == "claude-sonnet-5-5"
 
 
 def test_section_request_uses_external_claude_section_pin() -> None:
@@ -200,17 +202,17 @@ def test_provider_gateway_blocks_unregistered_profile() -> None:
         gateway.generate(ProviderProfile.EXTERNAL_OPENAI, _prompt(), token_budget=10)
 
 
-def test_external_provider_fail_closed_without_credentials(monkeypatch) -> None:
+def test_external_provider_fail_closed_for_non_keyless_pin(monkeypatch) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     provider = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_OPENAI,
-        model=DEFAULT_EXTERNAL_OPENAI_MODEL,
+        model="gpt-5.6-luna",
         environ={},
     )
     result = provider.generate(_prompt(), token_budget=100)
     assert result.runtime_generation_status == "BLOCKED"
     assert result.provider_attempted is False
-    assert "OPENAI_API_KEY" in str(result.exact_provider_error)
+    assert "OPENAI_API_KEY" not in str(result.exact_provider_error)
 
 
 def test_external_provider_bootstraps_process_env_before_credential_gate(monkeypatch) -> None:
@@ -262,40 +264,14 @@ def test_external_provider_uses_injected_transport(monkeypatch) -> None:
     assert result.provider_requested == "external_openai"
 
 
-def test_openai_responses_transport_omits_temperature_for_catalog_model(monkeypatch) -> None:
-    captured: dict[str, object] = {}
-
-    class _Response:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-        def read(self):
-            return json.dumps({"output_text": "{\"ok\":true}", "model": "gpt-catalog"}).encode("utf-8")
-
-    def _urlopen(req, timeout):
-        captured["timeout"] = timeout
-        captured["body"] = json.loads(req.data.decode("utf-8"))
-        return _Response()
-
-    monkeypatch.setattr(external_provider_module.urllib.request, "urlopen", _urlopen)
-    # Legacy keyed HTTP plumbing (fail-closed in product config; the unit conftest lifts the guard).
-    legacy_openai_model = "gpt-5.6-luna"
+def test_keyed_openai_responses_transport_is_removed() -> None:
     provider = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_OPENAI,
-        model=legacy_openai_model,
+        model="gpt-5.6-luna",
         environ={"OPENAI_API_KEY": "test"},
     )
-
-    response = provider._openai_responses_transport(
-        {"prompt": "Return JSON", "max_tokens": 20, "temperature": 0.4, "timeout_seconds": 5}
-    )
-
-    assert response["text"] == "{\"ok\":true}"
-    assert captured["body"]["model"] == legacy_openai_model
-    assert "temperature" not in captured["body"]
+    assert not hasattr(provider, "_openai_responses_transport")
+    assert not hasattr(provider, "_anthropic_messages_transport")
 
 
 def test_section_provider_call_threads_payload_timeout_to_gateway(monkeypatch) -> None:

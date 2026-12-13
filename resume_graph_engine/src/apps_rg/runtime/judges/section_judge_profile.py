@@ -108,7 +108,7 @@ def _resolve_ide_cli_judge(
 ) -> "SectionJudgeModelResolution":
     """Resolve a proof judge for the IDE CLI transport (slot one: judge_models/override; slot two: by writer maker)."""
     from apps_rg.runtime.judges.x1d_ide_cli import IdeCliJudgeConfigError, first_judge_model, second_judge_model
-    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.ide_cli_generation import assert_agy_vendor_family_allowed
     from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 
     def _blocked(model_id: str, source: str, reason: str, effort: str | None = None) -> "SectionJudgeModelResolution":
@@ -148,7 +148,7 @@ def _resolve_ide_cli_judge(
     elif model_id.endswith("-medium") or "argon-medium" in model_id:
         effort = "medium"
     try:
-        assert_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
+        assert_agy_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
     except ProviderGatewayError as exc:
         return _blocked(model_id, source, str(exc), effort)
     try:
@@ -274,7 +274,7 @@ def resolve_section_proof_judge_model(
         "openai_chatgpt": ("openai", "responses"),
     }[provider_key]
     from apps_rg.runtime.providers.ide_cli_generation import (
-        assert_vendor_family_allowed,
+        assert_agy_vendor_family_allowed,
         model_vendor_family,
     )
     from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
@@ -285,7 +285,7 @@ def resolve_section_proof_judge_model(
         provider, endpoint = ("google_gemini", "gemini_generate_content_v1beta")
 
     try:
-        assert_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
+        assert_agy_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
         assert_model_request_capabilities(
             model_id,
             provider=provider,

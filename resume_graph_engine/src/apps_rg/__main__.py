@@ -632,8 +632,19 @@ def _run_preflight(prog: str, json_out: bool = False) -> int | None:
         assert_engine_live_preflight(prog, providers=("ide_cli",))
         if not _is_test_mode():
             from apps_rg.runtime.judges.x1d_ide_cli import verify_ide_cli_preflight
+            from apps_rg.runtime.providers.ide_cli_generation import (
+                cli_drafting_unavailable_reason,
+                uses_cli_drafting,
+            )
 
-            _LAST_IDE_CLI_PREFLIGHT_RECEIPT = verify_ide_cli_preflight(snapshot_process_env())
+            env = snapshot_process_env()
+            receipt = dict(verify_ide_cli_preflight(env))
+            if uses_cli_drafting(env):
+                reason = cli_drafting_unavailable_reason(env)
+                if reason:
+                    raise RuntimeError(f"Claude CLI drafting preflight failed: {reason}")
+                receipt["cli_drafting_ready"] = True
+            _LAST_IDE_CLI_PREFLIGHT_RECEIPT = receipt
         return None
     except ImportError as err:
         if json_out:

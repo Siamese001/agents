@@ -268,7 +268,12 @@ def test_bullet_judge_llm_rewrite_reverts_when_rejudge_does_not_improve(
 def test_executive_voice_repair_agent_structured_competencies_preserves_source_fact_ids(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-live-key")
+    # Live repair needs the keyless Claude CLI drafter, not a provider key.
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
+    monkeypatch.setattr(
+        "apps_rg.runtime.providers.ide_cli_generation.cli_drafting_unavailable_reason",
+        lambda environ=None, claude_bin=None: "",
+    )
     comps = [
         {
             "category": f"Cat {i}",
@@ -718,7 +723,12 @@ def test_competencies_x1d_embeds_fact_packet_briefing_and_writes_packet(
 def test_evra_competencies_6_to_8_and_headline_prefixes_with_fact_prompts(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-live-key")
+    # Live repair needs the keyless Claude CLI drafter, not a provider key.
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
+    monkeypatch.setattr(
+        "apps_rg.runtime.providers.ide_cli_generation.cli_drafting_unavailable_reason",
+        lambda environ=None, claude_bin=None: "",
+    )
     captured_prompts: list[str] = []
 
     comps_6 = [
@@ -3493,7 +3503,12 @@ def test_headline_voice_repair_ignores_pipe_separators_and_recovery_uses_low_eff
     from apps_rg.runtime.orchestration.ResumeRunRecoveryAgent import ResumeRunRecoveryAgent
     from apps_rg.runtime.sections import ExecutiveVoiceRepairAgent as evra
 
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-live")
+    # Live repair needs the keyless Claude CLI drafter, not a provider key.
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
+    monkeypatch.setattr(
+        "apps_rg.runtime.providers.ide_cli_generation.cli_drafting_unavailable_reason",
+        lambda environ=None, claude_bin=None: "",
+    )
     monkeypatch.setattr(
         evra,
         "_call_llm_repair",

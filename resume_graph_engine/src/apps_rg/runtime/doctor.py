@@ -2,8 +2,8 @@
 
 Plan: apps-rg-e2e-gap-remediation-7e2d9c (W1 — fail-loud / exit codes; gaps G1, G2-preflight, G5).
 
-A clean checkout is missing the prerequisites a product run needs (a signed-in headless Antigravity
-CLI for keyless generation, a populated
+A clean checkout is missing the prerequisites a product run needs (a signed-in headless Claude CLI for
+keyless drafting, a signed-in headless Antigravity CLI for keyless judging, a populated
 ``fact_vectors`` Chroma collection, a resolvable local BGE-m3 embedding model). Today those gaps only
 surface deep inside C0.2 as an opaque ``REQUIRED_PROOF_ABSENT``. ``doctor`` checks each prerequisite
 up front and reports a named status plus remediation. With ``--strict`` any *required* failure makes
@@ -58,11 +58,13 @@ def _resolve_chroma_path() -> str:
 
 
 def _check_ide_cli_generation() -> DoctorCheck:
-    """Keyless generation, judging and selection all run through the headless Antigravity CLI (agy)."""
+    """Drafting runs on an approved Claude model through the signed-in, keyless headless Claude CLI."""
     from apps_rg.runtime.providers.ide_cli_generation import (
+        CLI_DRAFTING_TRANSPORT,
+        cli_drafting_models,
+        cli_drafting_unavailable_reason,
         external_api_forbidden,
         generation_transport,
-        ide_cli_generation_unavailable_reason,
     )
     from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 
@@ -74,34 +76,60 @@ def _check_ide_cli_generation() -> DoctorCheck:
             False,
             REQUIRED,
             f"generation transport misconfigured: {exc}",
-            "Set ide_cli_generation.transport: ide_cli in apps_rg/config/provider_profiles.yaml "
+            f"Set ide_cli_generation.transport: {CLI_DRAFTING_TRANSPORT} in apps_rg/config/provider_profiles.yaml "
             "and unset APPS_RG_GENERATION_TRANSPORT.",
         )
-    if transport != "ide_cli":
+    if transport != CLI_DRAFTING_TRANSPORT:
         return DoctorCheck(
             "ide_cli_generation",
             False,
             REQUIRED,
-            f"generation transport is {transport!r}; apps_rg runs keyless through ide_cli only",
-            "Unset APPS_RG_GENERATION_TRANSPORT (or set it to ide_cli).",
+            f"generation transport is {transport!r}; apps_rg drafts keyless through {CLI_DRAFTING_TRANSPORT} only",
+            f"Unset APPS_RG_GENERATION_TRANSPORT (or set it to {CLI_DRAFTING_TRANSPORT}).",
         )
-    reason = ide_cli_generation_unavailable_reason()
+    if not cli_drafting_models():
+        return DoctorCheck(
+            "ide_cli_generation",
+            False,
+            REQUIRED,
+            "ide_cli_generation.drafting_models lists no approved Claude drafting model",
+            "Pin Claude Sonnet 5.5 / Opus 5.5 / Haiku 4.5 ids in ide_cli_generation.drafting_models.",
+        )
+    reason = cli_drafting_unavailable_reason()
     if reason:
         return DoctorCheck(
             "ide_cli_generation",
             False,
             REQUIRED,
-            f"headless Antigravity CLI unavailable: {reason}",
-            "Install the Antigravity IDE (signed in) or point AGY_CLI_BIN at its headless CLI binary. "
-            "No provider API key is needed or used.",
+            f"headless Claude CLI unavailable for drafting: {reason}",
+            "Install Claude Code, sign in with your Claude subscription (`claude` then /login), and put it on "
+            "PATH or point CLAUDE_CLI_BIN at it. No provider API key is needed or used.",
         )
     fail_closed = "on" if external_api_forbidden() else "OFF"
     return DoctorCheck(
         "ide_cli_generation",
         True,
         REQUIRED,
-        f"headless Antigravity CLI ready (transport=ide_cli, external API fail-closed={fail_closed})",
+        f"headless Claude CLI ready for drafting (transport={CLI_DRAFTING_TRANSPORT}, "
+        f"external API fail-closed={fail_closed})",
     )
+
+
+def _check_ide_cli_judging() -> DoctorCheck:
+    """Judges, selectors and reasoning reviewers run keyless on the headless Antigravity CLI (agy)."""
+    from apps_rg.runtime.providers.ide_cli_generation import ide_cli_generation_unavailable_reason
+
+    reason = ide_cli_generation_unavailable_reason()
+    if reason:
+        return DoctorCheck(
+            "ide_cli_judging",
+            False,
+            REQUIRED,
+            f"headless Antigravity CLI unavailable for judging: {reason}",
+            "Install the Antigravity IDE (signed in) or point AGY_CLI_BIN at its headless CLI binary. "
+            "No provider API key is needed or used.",
+        )
+    return DoctorCheck("ide_cli_judging", True, REQUIRED, "headless Antigravity CLI ready for judging")
 
 
 def _check_chroma_path() -> DoctorCheck:
@@ -270,6 +298,7 @@ def run_doctor(
         _check_code_origin(),
         _check_skills_graph_sqlite(),
         _check_ide_cli_generation(),
+        _check_ide_cli_judging(),
         _check_chroma_path(),
         _check_embedding_model(),
         _check_fact_vectors(),

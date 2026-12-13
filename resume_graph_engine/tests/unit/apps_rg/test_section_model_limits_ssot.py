@@ -57,16 +57,16 @@ def test_explicit_claude_section_pins() -> None:
         assert (
             sml.resolve_section_generation_model(section_id)
             == _yaml_claude_section_model(section_id)
-            == "gemini-4-neon-medium"
+            == "claude-sonnet-5-5"
         )
     assert (
         sml.resolve_section_generation_model("executive_summary")
         == _yaml_claude_section_model("executive_summary")
-        == "gemini-4-carbon-high"
+        == "claude-opus-5-5"
     )
 
 
-def test_narrative_sections_pin_keyless_neon_high() -> None:
+def test_narrative_sections_pin_keyless_claude_sonnet() -> None:
     assert "model_by_section" not in _yaml_data()["profiles"]["external_openai_generator"]
     for section_id in (
         "slalom_narrative",
@@ -78,10 +78,10 @@ def test_narrative_sections_pin_keyless_neon_high() -> None:
         assert (
             sml.resolve_section_generation_model(section_id)
             == _yaml_claude_section_model(section_id)
-            == "gemini-4-neon-high"
+            == "claude-sonnet-5-5"
         )
-        # The external_openai label owns no pins: it resolves the lane's keyless IDE pin.
-        assert sml.external_openai_generation_model(section_id=section_id) == "gemini-4-neon-high"
+        # The external_openai label owns no pins: it resolves the lane's keyless Claude CLI pin.
+        assert sml.external_openai_generation_model(section_id=section_id) == "claude-sonnet-5-5"
         assert (
             sml.resolve_section_generation_effort(
                 section_id, provider_profile="external_openai"
@@ -105,7 +105,7 @@ def test_missing_section_id_fails_closed() -> None:
 
 def test_env_override_is_ignored_for_explicit_section() -> None:
     env = {"APPS_RG_EXTERNAL_CLAUDE_MODEL": "claude-zzz-9"}
-    assert sml.resolve_section_generation_model("competencies", env) == "gemini-4-neon-medium"
+    assert sml.resolve_section_generation_model("competencies", env) == "claude-sonnet-5-5"
 
 
 def test_openai_model_source_reports_only_configured_section() -> None:

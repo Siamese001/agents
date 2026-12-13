@@ -14,6 +14,10 @@ from apps_rg.runtime.model_capabilities import ModelCapabilityError, assert_mode
 from apps_rg.runtime.section_judge_policy import REQUIRED_JUDGE_PROVIDER_KEYS
 
 from apps_rg.config_root import get_model_catalog_path, get_provider_profiles_path
+from infrastructure.sdks_mcps.drafting_model_ssot import (
+    UnapprovedDraftingModelError,
+    approved_drafting_model_label,
+)
 
 PROVIDER_PROFILES_PATH = get_provider_profiles_path()
 MODEL_CATALOG_PATH = get_model_catalog_path()
@@ -30,19 +34,45 @@ _PROVIDER_BY_KEY = {
 }
 
 
-def _generator_endpoint(
-    provider_key: str, model: str, use_ide_cli: bool, ide_models: set[str]
-) -> str:
-    """Endpoint a generator pin actually reaches: ide_cli for every IDE-pinned model.
+_KEYLESS_CLI_TRANSPORTS = frozenset({"ide_cli", "claude_cli"})
+_DEFAULT_AGY_FORBIDDEN_FAMILIES = frozenset({"anthropic", "openai"})
+_GENERATOR_ROLE_TYPES = frozenset({"generator", "generator_backup"})
 
-    ``ExternalProvider._default_transport`` routes any ``ide_models`` pin through ``agy`` whatever
-    the provider profile label; only non-IDE pins reach a (fail-closed) keyed HTTP transport.
+
+def _generator_endpoint(
+    provider_key: str,
+    model: str,
+    use_ide_cli: bool,
+    ide_models: set[str],
+    drafting_models: set[str] | None = None,
+) -> str:
+    """Endpoint a generator pin actually reaches.
+
+    ``ExternalProvider._default_transport`` routes approved Claude drafting pins through the headless
+    Claude CLI (``claude_cli``) and ``ide_models`` pins through ``agy`` (``ide_cli``) whatever the
+    provider profile label; any other pin would need a keyed HTTP transport, which fails closed.
     """
+    if use_ide_cli and drafting_models and model in drafting_models:
+        return "claude_cli"
     if use_ide_cli and model in ide_models:
         return "ide_cli"
     if provider_key == "external_claude":
         return "anthropic_messages"
     return "responses"
+
+
+def _transport_pins(profiles: dict[str, Any]) -> tuple[str, set[str], set[str]]:
+    gen_cfg = profiles.get("ide_cli_generation") or {}
+    if not isinstance(gen_cfg, dict):
+        return "", set(), set()
+    transport = str(gen_cfg.get("transport") or "").strip().lower()
+    ide_models = {str(m).strip() for m in (gen_cfg.get("ide_models") or []) if str(m).strip()}
+    drafting = (
+        {str(m).strip() for m in (gen_cfg.get("drafting_models") or []) if str(m).strip()}
+        if transport == "claude_cli"
+        else set()
+    )
+    return transport, ide_models, drafting
 
 
 @dataclass(frozen=True)
@@ -63,13 +93,8 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
     """Inventory requested model pins without becoming a routing authority."""
     profiles, _catalog = _load_sources()
     rows: list[dict[str, Any]] = []
-    gen_cfg = profiles.get("ide_cli_generation") or {}
-    use_ide_cli = isinstance(gen_cfg, dict) and str(gen_cfg.get("transport") or "").strip().lower() == "ide_cli"
-    ide_models = {
-        str(m).strip()
-        for m in (gen_cfg.get("ide_models") or [])
-        if str(m).strip()
-    } if isinstance(gen_cfg, dict) else set()
+    transport, ide_models, drafting_models = _transport_pins(profiles)
+    use_ide_cli = transport in _KEYLESS_CLI_TRANSPORTS
 
     for profile_key, profile in (profiles.get("profiles") or {}).items():
         if not isinstance(profile, dict):
@@ -82,7 +107,7 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
         provider_key = str(profile.get("provider_profile") or "")
         for section_id, model in model_by_section.items():
             model_str = str(model)
-            endpoint = _generator_endpoint(provider_key, model_str, use_ide_cli, ide_models)
+            endpoint = _generator_endpoint(provider_key, model_str, use_ide_cli, ide_models, drafting_models)
             rows.append(
                 {
                     "app_id": "apps_rg",
@@ -116,7 +141,9 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                     "provider_key": provider_key,
                     "model": str(model),
                     "effort": str(backup_efforts.get(section_id) or ""),
-                    "endpoint": _generator_endpoint(provider_key, str(model), use_ide_cli, ide_models),
+                    "endpoint": _generator_endpoint(
+                        provider_key, str(model), use_ide_cli, ide_models, drafting_models
+                    ),
                     "structured_output_required": True,
                     "owner": str(profile.get("pin_owner") or ""),
                     "review_after": str(profile.get("pin_review_after") or ""),
@@ -326,6 +353,7 @@ def audit_model_pin_ownership() -> tuple[ModelPinOwnershipViolation, ...]:
             )
 
     manifest = build_active_model_manifest()
+    gen_transport, _ide_models, _drafting_models = _transport_pins(profiles)
     capability_models = catalog.get("models") or {}
     seen_roles: set[tuple[str, str, str]] = set()
     for row in manifest:
@@ -364,6 +392,8 @@ def audit_model_pin_ownership() -> tuple[ModelPinOwnershipViolation, ...]:
         expected_provider = _PROVIDER_BY_KEY.get(str(row.get("provider_key") or ""))
         if row.get("endpoint") == "ide_cli":
             expected_provider = "google_gemini"
+        elif row.get("endpoint") == "claude_cli":
+            expected_provider = "anthropic"
         if expected_provider and capability.get("provider") != expected_provider:
             violations.append(
                 ModelPinOwnershipViolation(
@@ -372,11 +402,23 @@ def audit_model_pin_ownership() -> tuple[ModelPinOwnershipViolation, ...]:
                 )
             )
         gen_cfg = profiles.get("ide_cli_generation") or {}
-        forbid_families = {
-            str(item).strip().lower()
-            for item in ((gen_cfg.get("forbid_vendor_families") if isinstance(gen_cfg, dict) else None) or [])
-            if str(item).strip()
-        }
+        judge_cfg_row = profiles.get("ide_cli_judging") or {}
+        is_generator_row = row.get("role_type") in _GENERATOR_ROLE_TYPES
+        if is_generator_row:
+            forbid_families = {
+                str(item).strip().lower()
+                for item in ((gen_cfg.get("forbid_vendor_families") if isinstance(gen_cfg, dict) else None) or [])
+                if str(item).strip()
+            }
+        else:
+            # Judges, selectors and reviewers run on agy: never Claude or OpenAI, whatever the config says.
+            forbid_families = set(_DEFAULT_AGY_FORBIDDEN_FAMILIES) | {
+                str(item).strip().lower()
+                for item in (
+                    (judge_cfg_row.get("forbid_vendor_families") if isinstance(judge_cfg_row, dict) else None) or []
+                )
+                if str(item).strip()
+            }
         model_low = model.lower()
         model_family = str(capability.get("provider") or "").lower()
         if model_low.startswith("claude"):
@@ -390,6 +432,19 @@ def audit_model_pin_ownership() -> tuple[ModelPinOwnershipViolation, ...]:
                     f"{identity!r}: forbidden {model_family} model {model!r}",
                 )
             )
+        if row.get("app_id") == "apps_rg" and is_generator_row and gen_transport == "claude_cli":
+            if row.get("endpoint") != "claude_cli":
+                violations.append(
+                    ModelPinOwnershipViolation(
+                        "drafting_not_on_claude_cli",
+                        f"{identity!r}: drafting pin {model!r} is not an ide_cli_generation.drafting_models "
+                        "pin, so it would not draft on the headless Claude CLI",
+                    )
+                )
+            try:
+                approved_drafting_model_label(model)
+            except UnapprovedDraftingModelError as exc:
+                violations.append(ModelPinOwnershipViolation("unapproved_drafting_model", f"{identity!r}: {exc}"))
         effort = str(row.get("effort") or "")
         try:
             resolved_capability = assert_model_request_capabilities(

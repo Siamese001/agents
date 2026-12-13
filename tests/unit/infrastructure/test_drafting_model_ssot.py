@@ -286,10 +286,7 @@ _SSOT_DENYLIST = "infrastructure/sdks_mcps/drafting_model_ssot.py"
 #: Engine call sites that still read provider keys. Each later wave removes its entries; this
 #: ratchet fails when a listed file is cleaned (drop it here) or a new reader appears.
 _REMAINING_ENGINE_KEY_READERS = {
-    # Wave 2 (apps_rg host-chat drafting): keyed drafting transports.
-    "resume_graph_engine/src/apps_rg/runtime/bindings/l2_envelope_adapter.py",
-    "resume_graph_engine/src/apps_rg/runtime/providers/external_provider.py",
-    "resume_graph_engine/src/apps_rg/runtime/sections/ExecutiveVoiceRepairAgent.py",
+    # Wave 2 (apps_rg Claude CLI drafting) removed the keyed drafting transports.
     # Wave 3 (apps_rg agy-only judge routing): keyed judge credential maps.
     "resume_graph_engine/src/apps_rg/runtime/judges/bullet_pool_claude_selector.py",
     "resume_graph_engine/src/apps_rg/runtime/judges/executive_summary_x1d.py",

@@ -56,11 +56,14 @@ def _fake_agy_gen(monkeypatch, *, response_text=None, error=None, effort_sink=No
     return calls
 
 
-def test_product_config_selects_ide_cli_for_sonnet_pins_and_keeps_luna_on_external(monkeypatch):
+def test_product_config_selects_claude_cli_for_drafting_pins_and_agy_for_reasoning_pins(monkeypatch):
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
-    assert icg.generation_transport() == "ide_cli"
+    assert icg.generation_transport() == "claude_cli"
+    assert icg.uses_ide_cli_generation(model="claude-sonnet-5-5") is True
+    assert icg.uses_ide_cli_generation(model="claude-opus-5-5") is True
+    assert icg.uses_cli_drafting(model="claude-sonnet-5-5") is True
     assert icg.uses_ide_cli_generation(model="gemini-4-carbon-high") is True
-    assert icg.uses_ide_cli_generation(model="gemini-4-neon-medium") is True
+    assert icg.uses_cli_drafting(model="gemini-4-carbon-high") is False
     assert icg.uses_ide_cli_generation(model="claude-sonnet-5-5-high") is False
     assert icg.uses_ide_cli_generation(model="gpt-5.6-luna") is False
 
@@ -96,7 +99,9 @@ def test_successful_ide_cli_generation_returns_keyed_response_shape_and_real_usa
     assert res.provider_attempted is True and res.provider_available is True
     assert res.exact_provider_error is None
     assert res.model == expected_slug
-    assert res.provider_response.get("degraded_writer") is False
+    # The executive summary is pinned to the Claude drafter, so an explicit agy draft is stamped degraded.
+    assert res.provider_response.get("expected_model") == "claude-opus-5-5"
+    assert res.provider_response.get("degraded_writer") is True
     parsed = json.loads(res.raw_model_output)
     assert parsed["executive_summary_sentences"][0]["source_fact_ids"] == ["bul_1"]
 
@@ -184,7 +189,7 @@ def test_forbidden_claude_slug_blocks_before_cli(ide_gen_env, monkeypatch):
     res = prov.generate(SimpleNamespace(user_instruction="Write summary"), token_budget=900, timeout_seconds=60)
     assert res.runtime_generation_status == "BLOCKED"
     assert res.provider_attempted is False
-    assert "forbidden vendor family" in (res.exact_provider_error or "").lower()
+    assert "fail_closed_no_commercial_llm" in (res.exact_provider_error or "").lower()
     assert calls == []
 
 
