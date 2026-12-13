@@ -249,13 +249,17 @@ def scope_sources_to_brief(
 
 
 def verified_external_sources(scope: SourceScope, *, limit: int = 30) -> list[dict[str, str]]:
-    """Judge-facing evidence entries for kept records, deduplicated by URL or text."""
+    """Judge-facing evidence entries for kept records, deduplicated by (URL, text).
+
+    Distinct claims that cite the same page (common for a company's own site)
+    each reach the judge; only exact duplicates collapse.
+    """
     out: list[dict[str, str]] = []
-    seen: set[str] = set()
+    seen: set[tuple[str, str]] = set()
     for record in scope.kept:
         if not record.text:
             continue
-        key = record.url or record.text
+        key = (record.url, record.text)
         if key in seen:
             continue
         seen.add(key)

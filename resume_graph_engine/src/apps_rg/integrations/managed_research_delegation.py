@@ -41,6 +41,7 @@ class RequestForResumeBriefing:
     job_description_ref: str = ""
     job_description_text: str = ""
     allow_static_brief_opt_in: bool = False
+    operator_briefing_text: str = ""
 
 
 @dataclass(frozen=True)
@@ -188,6 +189,10 @@ def dispatch_resume_research_briefing(
         }
         if "allow_static_brief_opt_in" in inspect.signature(bridge.fetch).parameters:
             fetch_kwargs["allow_static_brief_opt_in"] = request.allow_static_brief_opt_in
+        if request.operator_briefing_text and (
+            "operator_briefing_text" in inspect.signature(bridge.fetch).parameters
+        ):
+            fetch_kwargs["operator_briefing_text"] = request.operator_briefing_text
         research_result = bridge.fetch(**fetch_kwargs)
     except Exception as exc:  # noqa: BLE001
         return ResearchDispatchFailure(

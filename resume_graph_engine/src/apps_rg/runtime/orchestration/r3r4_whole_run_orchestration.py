@@ -347,6 +347,7 @@ def _run_r3r4_research_hop(
     target_role: str,
     job_description_ref: str = "",
     job_description_text: str = "",
+    operator_briefing_text: str = "",
 ) -> tuple[bool, str, str]:
     import importlib
 
@@ -368,6 +369,7 @@ def _run_r3r4_research_hop(
         tenant_id=str(getattr(validated_request, "tenant_id", "") or "default"),
         job_description_ref=job_description_ref,
         job_description_text=job_description_text,
+        operator_briefing_text=operator_briefing_text,
     )
     artifact_root = Path(artifact_dir).resolve()
     artifact_runs_root = (artifact_root / "apps_research" / "runs").resolve()
@@ -1583,6 +1585,7 @@ def run_whole_run_with_route_governance(
             target_role=target_role,
             job_description_ref=str(job_description_ref or jd or "").strip(),
             job_description_text=job_description_text,
+            operator_briefing_text=_read_optional_brief(manual_brief),
         )
         research_ran = True
         if not ok:
