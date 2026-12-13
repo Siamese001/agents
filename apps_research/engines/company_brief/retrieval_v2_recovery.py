@@ -211,8 +211,14 @@ def _v2_build_receipt(
     family_receipts: list[dict[str, Any]],
     adaptive_revision: dict[str, Any],
     adaptive_execution: list[dict[str, Any]],
+    operator_briefing_fallback: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Assemble digest-sealed apps_research V2 retrieval receipt."""
+    """Assemble digest-sealed apps_research V2 retrieval receipt.
+
+    ``grounded_family_count`` counts public-web retrieval only. Families filled
+    from a cited operator briefing are reported separately so the receipt never
+    presents operator-supplied evidence as retrieved evidence.
+    """
     grounded_family_count = sum(
         1
         for row in family_receipts
@@ -239,6 +245,12 @@ def _v2_build_receipt(
             ),
         },
     }
+    if operator_briefing_fallback is not None:
+        receipt["operator_briefing_fallback"] = operator_briefing_fallback
+        operator_family_count = len(operator_briefing_fallback.get("families_filled") or [])
+        receipt["summary"]["operator_briefing_family_count"] = operator_family_count
+        if not grounded_family_count and operator_family_count:
+            receipt["summary"]["status"] = "OPERATOR_BRIEFING_FALLBACK"
     digest_payload = json.dumps(
         receipt,
         ensure_ascii=False,

@@ -271,6 +271,7 @@ class AppsResearchBridge:
         job_description_ref: str = "",
         job_description_text: str = "",
         allow_static_brief_opt_in: bool = False,
+        operator_briefing_text: str = "",
     ) -> ResearchResult:
         t_start = time.time() * 1000.0
         bridge_trace_id = f"bridge:{self._bridge_id}:{trace_id}"
@@ -302,6 +303,7 @@ class AppsResearchBridge:
                 tenant_id=tenant_id,
                 job_description_ref=job_description_ref,
                 job_description_text=job_description_text,
+                operator_briefing_text=operator_briefing_text,
             )
         except Exception as exc:  # noqa: BLE001
             if allow_static_brief_opt_in:
@@ -385,6 +387,7 @@ class AppsResearchBridge:
         tenant_id: str = "default",
         job_description_ref: str = "",
         job_description_text: str = "",
+        operator_briefing_text: str = "",
     ) -> Any:
         from apps_research.integrations.governed_research_run import GovernedResearchRun
         from apps_research.integrations.search_retrieval import active_search_provider
@@ -437,6 +440,9 @@ class AppsResearchBridge:
                 "jd_text": jd_text,
                 "jd_ref": job_description_ref,
                 "_retrieval_receipt_path": retrieval_receipt_path,
+                # Cited operator briefing: used by apps_research only when
+                # public-web retrieval grounds zero families.
+                "operator_briefing_text": str(operator_briefing_text or "").strip(),
                 # JD relevance context only — never used to identify the company.
                 "jd_context": jd_payload,
             },

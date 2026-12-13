@@ -287,6 +287,28 @@ class _CompanyBriefRetrievalV2Mixin:
             receipts_by_family=receipts_by_family,
             fetch_fn=_fetch,
         )
+        operator_briefing_receipt: dict[str, Any] | None = None
+        if not any((blob or "").strip() for blob in findings.values()):
+            operator_briefing = str((jd_context or {}).get("operator_briefing_text") or "").strip()
+            if operator_briefing:
+                from apps_research.engines.company_brief.operator_briefing import (  # noqa: PLC0415
+                    OPERATOR_BRIEFING_STATUS,
+                    operator_briefing_findings,
+                )
+
+                added, operator_briefing_receipt = operator_briefing_findings(
+                    operator_briefing,
+                    families=[plan.family for plan in plans],
+                    existing_findings=findings,
+                )
+                findings.update(added)
+                for row in family_receipts:
+                    if row.get("family") in added:
+                        row["retrieval_attempt_status"] = OPERATOR_BRIEFING_STATUS
+                        row["grounded_character_count"] = len(added[row["family"]])
+                        row["finding_digest"] = (
+                            "sha256:" + hashlib.sha256(added[row["family"]].encode("utf-8")).hexdigest()
+                        )
         receipt = _v2_build_receipt(
             topic=topic,
             resolved_depth_profile=resolved_depth_profile,
@@ -296,6 +318,7 @@ class _CompanyBriefRetrievalV2Mixin:
             family_receipts=family_receipts,
             adaptive_revision=adaptive_revision,
             adaptive_execution=adaptive_execution,
+            operator_briefing_fallback=operator_briefing_receipt,
         )
         if retrieval_receipt_path is not None:
             self._write_retrieval_receipt(retrieval_receipt_path, receipt)

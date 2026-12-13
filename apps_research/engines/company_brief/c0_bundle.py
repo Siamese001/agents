@@ -91,7 +91,11 @@ class _CompanyBriefC0BundleMixin:
                         else (1 if has_direct_jd_support else 0)
                     ),
                     "support_kind": (
-                        "retrieved_web"
+                        (
+                            "operator_briefing_cited"
+                            if blob.lstrip().startswith("- Operator briefing:")
+                            else "retrieved_web"
+                        )
                         if has_content
                         else ("direct_jd_document" if has_direct_jd_support else "missing")
                     ),
