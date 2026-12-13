@@ -5668,3 +5668,34 @@ def test_mandate_route_keeps_affirmed_partner_motion() -> None:
     affirmed = "The company runs a hyperscaler marketplace co-sell motion with two GSI partners.\n"
     cleaned = strip_negated_non_central_clauses(affirmed).lower()
     assert "co-sell" in cleaned and "marketplace" in cleaned and "gsi" in cleaned
+
+
+def test_mandate_route_drops_partner_motion_named_after_any_denial_cue() -> None:
+    """Research writers word the same disclaimer differently each run; every denial cue drops the clause tail."""
+    from apps_rg.runtime.c0.mandate_routing_engine import resolve_mandate_route, strip_negated_non_central_clauses
+
+    phrasings = (
+        "The ecosystem motion is community-led and integration-driven rather than built on formal GSI or "
+        "hyperscaler co-sell channels.",
+        "Growth comes from founder networks instead of hyperscaler marketplace or GSI co-sell programs.",
+        "The company has no formal GSI, reseller, or co-sell partner program.",
+        "It is not yet built on hyperscaler marketplace or co-sell channels.",
+    )
+    for sentence in phrasings:
+        cleaned = strip_negated_non_central_clauses(sentence).lower()
+        for denied in ("co-sell", "hyperscaler", "marketplace", "gsi", "reseller"):
+            assert denied not in cleaned, (denied, sentence)
+
+    kept = strip_negated_non_central_clauses(
+        "The company does not just ship chatbots but runs multi-agent orchestration in production; "
+        "it partners through a hyperscaler marketplace co-sell motion."
+    ).lower()
+    assert "multi-agent orchestration" in kept
+    assert "hyperscaler marketplace co-sell" in kept
+
+    route = resolve_mandate_route(
+        target_role="Chief AI Officer",
+        jd_text="Own the agentic AI platform: multi-agent orchestration, LLM evaluation, and the control plane.",
+        briefing_text=phrasings[0] + "\n- Agent marketplace product with one-click agents.\n",
+    )
+    assert route.selector_profile == "svp_agentic_engineering"

@@ -576,15 +576,34 @@ _NEGATED_NON_CENTRAL_CLAUSE_RE = re.compile(
     r"|rather\s+than\s+(?:a\s+|an\s+|external\s+)?(?:b2b|external|partner|co[\s\-]?sell|channel|vendor)"
     r"|ahead\s+of\s+(?:external|partner|co[\s\-]?sell|channel|commercial\s+alliances?)"
     r"|outside\s+(?:the\s+)?(?:core|primary)\s+(?:business\s+)?model"
-    # Disclaimers of a motion the company does not run ("does not rely on traditional GSI co-sell or
-    # hyperscaler marketplace channels", "does not disclose a formal reseller program"): the named motion
-    # is denied, so its keywords must not count as mandate signals.
-    r"|(?:does|do|did)\s+not\s+(?:currently\s+|yet\s+)?(?:rely\s+on|depend\s+on|disclose|participate\s+in|sell\s+through)"
-    r"|(?:doesn['’]t|don['’]t|didn['’]t)\s+(?:currently\s+|yet\s+)?(?:rely\s+on|depend\s+on|disclose|participate\s+in|sell\s+through)"
-    r"|(?:has|have)\s+no\s+(?:formal|disclosed|announced|public)"
-    r"|no\s+(?:formal|disclosed|announced|public)\s+(?:gsi|reseller|partner|partnership|channel|co[\s\-]?sell|marketplace|alliance)"
     r")\b"
 )
+
+
+# A denial cue negates everything after it up to the end of its clause: "community-led rather than built on
+# formal GSI or hyperscaler co-sell channels", "does not rely on traditional GSI co-sell", "no formal partner
+# program". Research writers phrase these disclaimers differently every run, so the motion named after the
+# cue is dropped (the text before it, and any later clause after ';' or 'but', still counts as a mandate signal).
+_DENIAL_TAIL_CUE_RE = re.compile(
+    r"(?i)\b(?:"
+    r"rather\s+than|instead\s+of|as\s+opposed\s+to"
+    r"|(?:does|do|did)\s+not|(?:doesn|don|didn)['’]t"
+    r"|(?:has|have)\s+no|no\s+(?:formal|disclosed|announced|public|established)"
+    r"|not\s+(?:yet\s+)?(?:built|based|reliant|dependent|focused)\s+on"
+    r"|without\s+(?:a\s+|any\s+)?(?:formal|traditional|external)"
+    r")\b"
+)
+_CLAUSE_END_RE = re.compile(r";|\bbut\b", re.IGNORECASE)
+
+
+def _drop_denied_tail(sentence: str) -> str:
+    """Cut each clause at its first denial cue; clauses are separated by ';' or 'but'."""
+    parts = _CLAUSE_END_RE.split(sentence)
+    kept = []
+    for part in parts:
+        cue = _DENIAL_TAIL_CUE_RE.search(part)
+        kept.append(part[: cue.start()].rstrip(" ,") if cue else part)
+    return "; ".join(p for p in kept if p.strip())
 
 
 _MARKDOWN_HEADING_LINE_RE = re.compile(r"^\s*#{1,6}\s+")
@@ -605,7 +624,10 @@ def strip_negated_non_central_clauses(text: str) -> str:
         if skip_section:
             continue
         sentences = re.split(r"(?<=[.!?])\s+", line)
-        line_kept = [s for s in sentences if s and not _NEGATED_NON_CENTRAL_CLAUSE_RE.search(s)]
+        line_kept = [
+            _drop_denied_tail(s) for s in sentences if s and not _NEGATED_NON_CENTRAL_CLAUSE_RE.search(s)
+        ]
+        line_kept = [s for s in line_kept if s.strip()]
         if line_kept:
             kept.append(" ".join(line_kept))
     return "\n".join(kept)
