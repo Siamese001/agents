@@ -34,8 +34,10 @@ _FAMILY_KEYWORDS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("regulatory_and_legal", ("regulat", "legal", "compliance", "privacy", "gdpr")),
     ("leadership_and_org", ("leadership", "founder", "team", "org", "people")),
     ("competitive_landscape", ("competit", "landscape", "market position", "alternative")),
-    ("recent_news_and_signals", ("news", "signal", "funding", "event", "recent")),
-    ("adoption_motion", ("adoption", "customer", "pricing", "go-to-market", "gtm")),
+    ("financials_and_growth", ("financ", "funding", "growth", "investor", "valuation")),
+    ("commercial_motion", ("commercial", "pricing", "revenue", "business model", "monetiz")),
+    ("recent_news_and_signals", ("news", "signal", "event", "recent")),
+    ("adoption_motion", ("adoption", "customer", "go-to-market", "gtm")),
     ("tech_stack_and_tools", ("tech", "stack", "product", "platform", "architecture", "tool")),
     ("company_basics", ("basic", "overview", "about", "company", "profile")),
 )

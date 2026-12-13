@@ -104,3 +104,13 @@ def test_v2_still_fails_closed_with_uncited_briefing(offline_v2: None) -> None:
             depth="shallow",
             jd_context={"company_name": "NewCo", "operator_briefing_text": "NewCo is great."},
         )
+
+
+def test_commercial_and_financial_headings_map_to_their_families() -> None:
+    briefing = (
+        "## Pricing and business model\n- $99 per user. Source: https://newco.example/pricing\n"
+        "## Funding and growth\n- Round closes Q1. Source: https://newco.example/jobs\n"
+    )
+    fams = [*_FAMILIES, "commercial_motion", "financials_and_growth"]
+    added, _ = operator_briefing_findings(briefing, families=fams, existing_findings={})
+    assert set(added) == {"commercial_motion", "financials_and_growth"}
