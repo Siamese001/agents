@@ -5626,3 +5626,45 @@ def test_wave23_all_bullet_lanes_gerund_rhythm_parity(tmp_path: Path) -> None:
 
 
 
+
+
+def test_mandate_route_ignores_partner_keywords_in_denial_disclaimers() -> None:
+    """A briefing that says the company does NOT run GSI co-sell or hyperscaler marketplace channels must not
+    tip an agentic AI platform mandate into the partner GTM route (partner keywords sit only in the denial)."""
+    from apps_rg.runtime.c0.mandate_routing_engine import (
+        resolve_mandate_route,
+        strip_negated_non_central_clauses,
+    )
+
+    disclaimers = (
+        "## Partnership / Ecosystem Motion\n"
+        "The company does not rely on traditional GSI co-sell or hyperscaler marketplace channels today; "
+        "its ecosystem motion is founder-community led.\n"
+        "It does not disclose a formal GSI, reseller, or cloud marketplace co-sell program.\n"
+        "There is no formal partner program yet.\n"
+        "- Builds a multi-agent orchestration control plane with LLM routing.\n"
+    )
+    cleaned = strip_negated_non_central_clauses(disclaimers).lower()
+    for denied in ("co-sell", "hyperscaler", "marketplace", "gsi", "reseller", "partner program"):
+        assert denied not in cleaned, denied
+    assert "multi-agent orchestration control plane" in cleaned
+
+    route = resolve_mandate_route(
+        target_role="Chief AI Officer",
+        jd_text=(
+            "Own the agentic AI platform: multi-agent orchestration, LLM evaluation, and the control plane "
+            "that runs agents in production."
+        ),
+        briefing_text=disclaimers,
+    )
+    assert route.selector_profile == "svp_agentic_engineering"
+    assert not any(sig.startswith("partnerships_gtm:") for sig in route.detected_domain_signals)
+
+
+def test_mandate_route_keeps_affirmed_partner_motion() -> None:
+    """Only denials are stripped: an affirmed co-sell / marketplace motion still counts as partner signal."""
+    from apps_rg.runtime.c0.mandate_routing_engine import strip_negated_non_central_clauses
+
+    affirmed = "The company runs a hyperscaler marketplace co-sell motion with two GSI partners.\n"
+    cleaned = strip_negated_non_central_clauses(affirmed).lower()
+    assert "co-sell" in cleaned and "marketplace" in cleaned and "gsi" in cleaned

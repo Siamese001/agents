@@ -576,6 +576,13 @@ _NEGATED_NON_CENTRAL_CLAUSE_RE = re.compile(
     r"|rather\s+than\s+(?:a\s+|an\s+|external\s+)?(?:b2b|external|partner|co[\s\-]?sell|channel|vendor)"
     r"|ahead\s+of\s+(?:external|partner|co[\s\-]?sell|channel|commercial\s+alliances?)"
     r"|outside\s+(?:the\s+)?(?:core|primary)\s+(?:business\s+)?model"
+    # Disclaimers of a motion the company does not run ("does not rely on traditional GSI co-sell or
+    # hyperscaler marketplace channels", "does not disclose a formal reseller program"): the named motion
+    # is denied, so its keywords must not count as mandate signals.
+    r"|(?:does|do|did)\s+not\s+(?:currently\s+|yet\s+)?(?:rely\s+on|depend\s+on|disclose|participate\s+in|sell\s+through)"
+    r"|(?:doesn['’]t|don['’]t|didn['’]t)\s+(?:currently\s+|yet\s+)?(?:rely\s+on|depend\s+on|disclose|participate\s+in|sell\s+through)"
+    r"|(?:has|have)\s+no\s+(?:formal|disclosed|announced|public)"
+    r"|no\s+(?:formal|disclosed|announced|public)\s+(?:gsi|reseller|partner|partnership|channel|co[\s\-]?sell|marketplace|alliance)"
     r")\b"
 )
 
