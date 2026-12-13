@@ -23,6 +23,7 @@ from apps_rg.runtime.local_provider import (
     ProviderProfile,
     ProviderRequest,
 )
+from infrastructure.sdks_mcps.drafting_model_ssot import CommercialLLMEgressBlocked
 from infrastructure.live_execution import (
     LiveExecutionError,
     require_live_pipeline,
@@ -51,23 +52,21 @@ def test_full_resume_llm_coherence_blocks_mocked_in_production():
             )
 
 
-def test_e2e_preflight_validates_env_agents_credentials():
-    """Verify perform_live_preflight validates required live keys and returns fingerprints."""
+def test_e2e_preflight_blocks_commercial_providers():
+    """Verify perform_live_preflight never resolves commercial keys (FAIL_CLOSED_NO_COMMERCIAL_LLM)."""
     env = {
         "OPENAI_API_KEY": "live-sample-openai-credential-99999",
         "ANTHROPIC_API_KEY": "live-sample-anthropic-credential-88888",
         "GOOGLE_API_KEY": "live-sample-google-credential-77777",
     }
     with mock.patch.dict(os.environ, env):
-        fingerprints = perform_live_preflight(providers=("openai", "anthropic", "google"))
-        assert len(fingerprints) == 3
-        assert fingerprints["openai"]
-        assert fingerprints["anthropic"]
-        assert fingerprints["google"]
+        for provider in ("openai", "anthropic", "google"):
+            with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
+                perform_live_preflight(providers=(provider,))
 
-    # Verify fail-closed when a key is a rejected placeholder value
+    # Placeholder values fail closed the same way (no key value is ever inspected).
     with mock.patch.dict(os.environ, {"OPENAI_API_KEY": "placeholder"}, clear=True):
-        with pytest.raises(LiveExecutionError, match="Missing live API key"):
+        with pytest.raises(CommercialLLMEgressBlocked):
             perform_live_preflight(providers=("openai",))
 
 

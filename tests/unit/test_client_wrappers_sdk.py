@@ -10,6 +10,7 @@ import pytest
 from infrastructure.device.device_manager import resolve_litert_backend
 from infrastructure.live_execution import api_key, require_live_pipeline
 from infrastructure.sdks_mcps import client_wrappers
+from infrastructure.sdks_mcps.drafting_model_ssot import CommercialLLMEgressBlocked
 from infrastructure.sdks_mcps.client_wrappers import (
     LiteRTBackend,
     ServiceTier,
@@ -21,11 +22,15 @@ from infrastructure.sdks_mcps.client_wrappers import (
 )
 
 
-def test_gemini_api_key_precedence_and_no_commercial_factories() -> None:
-    """Verify GEMINI_API_KEY takes precedence over GOOGLE_API_KEY and paid SDK factories are retired."""
+def test_commercial_provider_keys_fail_closed_and_no_commercial_factories() -> None:
+    """Verify Gemini/Google keys are never resolved (fail closed) and paid SDK factories are retired."""
     env = {"GEMINI_API_KEY": "primary-gemini-key", "GOOGLE_API_KEY": "secondary-google-key"}
-    assert api_key("gemini", environ=env) == "primary-gemini-key"
-    assert api_key("google", environ=env) == "primary-gemini-key"
+    for provider in ("gemini", "google"):
+        with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
+            api_key(provider, environ=env)
+
+    # No env key is ever resolved into an Antigravity agent config.
+    assert create_antigravity_agent_config(environ=env).api_key is None
 
     for retired in (
         "create_openai_client",
@@ -52,9 +57,9 @@ def test_vertex_standard_express_and_priority_service_tier_configs() -> None:
     assert std_cfg.endpoint is not None
     assert std_cfg.endpoint.options.service_tier == ServiceTier.PRIORITY
 
-    exp_cfg = create_antigravity_agent_config(vertex=True, api_key="vertex-express-key")
-    assert exp_cfg.vertex is True
-    assert exp_cfg.api_key == "vertex-express-key"
+    # A commercial (Vertex Express) key is never accepted: the config fails closed.
+    with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
+        create_antigravity_agent_config(vertex=True, api_key="vertex-express-key")
 
 
 def test_keyless_local_agent_configs_and_live_pipeline(monkeypatch: pytest.MonkeyPatch) -> None:

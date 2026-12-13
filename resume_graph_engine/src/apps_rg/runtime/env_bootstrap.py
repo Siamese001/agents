@@ -17,6 +17,9 @@ worktree, ``.env`` is resolved in this order (first existing file wins):
    app-neutral: one credentials file serves every worktree and branch.
 
 ``override=False`` preserves already-exported shell credentials in all cases.
+
+Commercial LLM provider keys (``COMMERCIAL_LLM_KEY_NAMES``) are never loaded from any file: apps_rg
+never calls a commercial LLM API (drafting runs in the host Claude chat, judging on the local agy CLI).
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from pathlib import Path
 from typing import Iterator, Mapping, Sequence
 
 from apps_rg.runtime.runtime_proof_layout import find_repo_root
+from infrastructure.sdks_mcps.drafting_model_ssot import block_commercial_llm, is_commercial_llm_key
 
 #: Env var naming an explicit ``.env`` SSOT path (highest precedence).
 APPS_RG_DOTENV_ENV_VAR = "APPS_RG_DOTENV"
@@ -87,13 +91,34 @@ def _manual_load_env(path: Path, override: bool = False) -> bool:
                 continue
             k, v = line.split("=", 1)
             k = k.strip()
+            if not k or is_commercial_llm_key(k):
+                continue  # commercial provider keys are never loaded into the process
             v = v.strip().strip("'\"")
-            if k and (override or k not in os.environ):
+            if override or k not in os.environ:
                 os.environ[k] = v
                 loaded_any = True
         return loaded_any
     except (OSError, UnicodeDecodeError, ValueError):
         return False
+
+
+def _load_env_file_without_commercial_keys(path: Path, override: bool) -> tuple[bool, str]:
+    """Load one env file, skipping commercial provider keys. Returns ``(loaded_any, source_suffix)``."""
+    try:
+        from dotenv import dotenv_values
+    except ImportError:
+        loaded = _manual_load_env(path, override=override)
+        return loaded, (":manual_fallback" if loaded else ":dotenv_import_unavailable")
+    try:
+        values = dotenv_values(dotenv_path=path)
+    except (OSError, UnicodeDecodeError, ValueError):
+        return _manual_load_env(path, override=override), ""
+    allowed = {k: v for k, v in values.items() if k and v is not None and not is_commercial_llm_key(k)}
+    for k, v in allowed.items():
+        if override or k not in os.environ:
+            os.environ[k] = v
+    # Mirrors python-dotenv load_dotenv(): True when the file supplied any (non-commercial) values.
+    return bool(allowed), ""
 
 
 _BOOTSTRAPPED_STATE: dict[str, AppsRgEnvBootstrapResult] = {}
@@ -130,16 +155,10 @@ def bootstrap_apps_rg_env(
         # loads, as a no-override fallback for keys none of the earlier files set.
         if repo_candidates_done and src != "home_ssot":
             continue
-        try:
-            from dotenv import load_dotenv
-        except ImportError:
-            cand_loaded = _manual_load_env(candidate, override=(override if not existed else False))
-            cand_source = f"{src}:manual_fallback" if cand_loaded else f"{src}:dotenv_import_unavailable"
-        else:
-            cand_loaded = bool(load_dotenv(dotenv_path=candidate, override=(override if not existed else False)))
-            if not cand_loaded:
-                cand_loaded = _manual_load_env(candidate, override=(override if not existed else False))
-            cand_source = src
+        cand_loaded, suffix = _load_env_file_without_commercial_keys(
+            candidate, override=(override if not existed else False)
+        )
+        cand_source = f"{src}{suffix}"
         if not existed:
             chosen_path = candidate
             source = cand_source
@@ -171,28 +190,27 @@ def bootstrap_apps_rg_env(
     return result
 
 
-_PLACEHOLDER_SUBSTRINGS = frozenset(
-    {"placeholder", "dummy", "replace_me", "sk-local-dev-key", "none", "null", "test_key"}
-)
-
-
 def assert_live_credentials_present(
     providers: Sequence[str] = ("ide_cli",),
     environ: Mapping[str, str] | None = None,
 ) -> None:
-    """Validate live readiness: keyless ``ide_cli`` (headless agy) or, legacy only, real API keys.
+    """Validate keyless live readiness: the headless Antigravity CLI (agy) only.
 
-    ``ide_cli`` / ``agy`` / ``antigravity_ide`` never read a provider key; they require the headless
-    Antigravity CLI. Legacy key providers are kept for callers outside apps_rg routing.
+    ``ide_cli`` / ``agy`` / ``antigravity_ide`` never read a provider key. Any other provider would
+    need a commercial LLM key, so it fails closed with ``CommercialLLMEgressBlocked``
+    (``FAIL_CLOSED_NO_COMMERCIAL_LLM``) before any env lookup.
     """
+    ide_cli_aliases = {"ide_cli", "agy", "antigravity_ide"}
+    keyed = [p for p in providers if p.lower().strip() not in ide_cli_aliases]
+    if keyed:
+        block_commercial_llm(f"assert_live_credentials_present(providers={sorted(keyed)!r})")
+
     env = os.environ if environ is None else environ
     # Ensure bootstrap is executed first
     if env is os.environ:
         bootstrap_apps_rg_env()
 
-    ide_cli_aliases = {"ide_cli", "agy", "antigravity_ide"}
-    ide_requested = [p for p in providers if p.lower().strip() in ide_cli_aliases]
-    if ide_requested:
+    if providers:
         from apps_rg.runtime.providers.ide_cli_generation import (
             ide_cli_generation_unavailable_reason,
         )
@@ -203,40 +221,6 @@ def assert_live_credentials_present(
                 "LIVE_EXECUTION_IDE_CLI_UNAVAILABLE: the headless Antigravity CLI (agy) is required for "
                 f"keyless live execution: {reason}. Run `python -m apps_rg doctor`."
             )
-    providers = [p for p in providers if p.lower().strip() not in ide_cli_aliases]
-
-    provider_keys = {
-        "openai": ("OPENAI_API_KEY",),
-        "anthropic": ("ANTHROPIC_API_KEY",),
-        "gemini": ("GOOGLE_API_KEY", "GEMINI_API_KEY"),
-        "google": ("GOOGLE_API_KEY", "GEMINI_API_KEY"),
-    }
-
-    missing_or_invalid: list[str] = []
-    for p in providers:
-        p_norm = p.lower().strip()
-        candidate_keys = provider_keys.get(p_norm, (f"{p_norm.upper()}_API_KEY",))
-        val = None
-        used_key = ""
-        for ck in candidate_keys:
-            candidate_val = env.get(ck, "").strip()
-            if candidate_val:
-                val = candidate_val
-                used_key = ck
-                break
-        if not val:
-            missing_or_invalid.append(f"{p_norm} (checked {', '.join(candidate_keys)}: missing or empty)")
-            continue
-        val_lower = val.lower()
-        if any(sub in val_lower for sub in _PLACEHOLDER_SUBSTRINGS):
-            missing_or_invalid.append(f"{p_norm} ({used_key} contains an invalid placeholder value)")
-
-    if missing_or_invalid:
-        raise ValueError(
-            "LIVE_EXECUTION_CREDENTIAL_ERROR: Real API credentials required for live execution; "
-            + "; ".join(missing_or_invalid)
-            + ". Ensure env_agents or .env is populated with authorized keys."
-        )
 
 
 def bootstrap_process_env_if_needed(environ: object) -> AppsRgEnvBootstrapResult | None:

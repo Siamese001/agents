@@ -16,6 +16,7 @@ judge, and embedding entry points as an additional explicit tripwire.
 from __future__ import annotations
 
 from apps_rg.config.runtime_env import get_runtime_env_str, get_runtime_environ
+from infrastructure.sdks_mcps.drafting_model_ssot import COMMERCIAL_LLM_KEY_NAMES
 import hashlib
 import importlib.abc
 import json
@@ -38,19 +39,13 @@ GUARDED_REPLAY_RECEIPT_SCHEMA = "apps_rg.post_runtime_zero_provider_replay.v1"
 
 NO_PROVIDER_ENV = "APPS_RG_POST_RUNTIME_NO_PROVIDER"
 
-_CREDENTIAL_KEYS = frozenset(
+# Commercial LLM provider keys come from the shared SSOT denylist; the rest are replay-specific
+# secrets and non-LLM-provider credentials that must also be absent while the guard is active.
+_CREDENTIAL_KEYS = COMMERCIAL_LLM_KEY_NAMES | frozenset(
     {
-        "ANTHROPIC_API_KEY",
         "APPS_RG_ROUTE_HMAC_SECRET",
-        "AZURE_OPENAI_API_KEY",
-        "COHERE_API_KEY",
-        "GEMINI_API_KEY",
-        "GOOGLE_API_KEY",
-        "GROQ_API_KEY",
         "HF_TOKEN",
         "HUGGING_FACE_HUB_TOKEN",
-        "MISTRAL_API_KEY",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
-        "OPENAI_API_KEY",
         "OPENROUTER_API_KEY",
         "TOGETHER_API_KEY",
         "AWS_ACCESS_KEY_ID",

@@ -13,6 +13,7 @@ from agents.live_preflight import (
     perform_live_preflight,
 )
 from infrastructure.live_execution import LiveExecutionError
+from infrastructure.sdks_mcps.drafting_model_ssot import CommercialLLMEgressBlocked
 
 
 def test_perform_live_preflight_rejects_mock_flag():
@@ -23,19 +24,18 @@ def test_perform_live_preflight_rejects_mock_flag():
 
 
 def test_perform_live_preflight_rejects_missing_key():
-    """Verify live preflight fails closed when required provider key is missing."""
+    """Verify live preflight fails closed for a commercial provider when no key is set."""
     with mock.patch.dict(os.environ, {"OPENAI_API_KEY": ""}, clear=True):
-        with pytest.raises(LiveExecutionError, match="Missing live API key"):
+        with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
             perform_live_preflight(providers=("openai",))
 
 
-def test_perform_live_preflight_succeeds_with_keys():
-    """Verify live preflight returns safe key fingerprints when keys exist."""
+def test_perform_live_preflight_blocks_commercial_provider_even_with_key():
+    """Verify live preflight never resolves a commercial key, even when one is exported."""
     openai_key = "live-sample-openai-credential-54321"
     with mock.patch.dict(os.environ, {"OPENAI_API_KEY": openai_key, "APPS_RG_L2_FORCE_STUB": ""}):
-        fingerprints = perform_live_preflight(providers=("openai",))
-        assert "openai" in fingerprints
-        assert len(fingerprints["openai"]) == 16
+        with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
+            perform_live_preflight(providers=("openai",))
 
 
 def test_assert_engine_live_preflight_in_production():

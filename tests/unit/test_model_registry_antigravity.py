@@ -44,6 +44,7 @@ from infrastructure.live_execution import (
     require_live_pipeline,
 )
 from infrastructure.sdks_mcps import client_wrappers
+from infrastructure.sdks_mcps.drafting_model_ssot import CommercialLLMEgressBlocked
 from infrastructure.sdks_mcps.client_wrappers import (
     create_local_openai_client,
 )
@@ -88,17 +89,17 @@ def test_provider_gateway_allows_stubs_in_stub_only_mode(monkeypatch: pytest.Mon
 # -----------------------------------------------------------------------------
 
 def test_api_key_fails_closed_when_keys_missing() -> None:
-    """Verify that calling live providers without an API key strictly raises LiveExecutionError."""
+    """Verify that commercial live providers always fail closed (no key is ever read)."""
     clean_env: dict[str, str] = {}
     for provider in ("openai", "anthropic", "gemini", "google"):
-        with pytest.raises(LiveExecutionError, match="LIVE_CREDENTIAL_ERROR"):
+        with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
             api_key(provider, environ=clean_env)
 
 
 def test_api_key_rejects_placeholder_and_dummy_keys() -> None:
-    """Verify that placeholder/dummy keys are rejected and never treated as valid credentials."""
+    """Verify that placeholder/dummy keys are never treated as valid credentials (fail closed)."""
     for bad_key in ("", "dummy", "fake", "test-key", "placeholder", "sk-local-dev-key", "null"):
-        with pytest.raises(LiveExecutionError, match="LIVE_CREDENTIAL_ERROR"):
+        with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
             api_key("openai", environ={"OPENAI_API_KEY": bad_key})
 
 
@@ -112,7 +113,7 @@ def test_client_wrappers_fail_closed_without_credentials(monkeypatch: pytest.Mon
         assert not hasattr(client_wrappers, retired)
 
     for provider in ("openai", "anthropic", "gemini", "google"):
-        with pytest.raises(LiveExecutionError, match="LIVE_CREDENTIAL_ERROR"):
+        with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
             api_key(provider)
 
     with pytest.raises(LiveExecutionError, match="IDE_CLI_UNAVAILABLE"):

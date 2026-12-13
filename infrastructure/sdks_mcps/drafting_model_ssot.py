@@ -1,0 +1,244 @@
+"""Approved host-drafting models and the no-commercial-LLM guard (shared SSOT).
+
+Operator policy (12/13/2026, mirrors the DIE 12/11/2026 policy) for ``resume_graph_engine``
+(``apps_rg``) and ``outreach_engine`` (``apps_lic``):
+
+1. Never call a commercial LLM API and never read a provider key. Every former keyed path calls
+   :func:`block_commercial_llm`, which raises :class:`CommercialLLMEgressBlocked` with the
+   ``FAIL_CLOSED_NO_COMMERCIAL_LLM`` code.
+2. Drafting happens in the operator's host Claude chat (a Claude Code session), and only with an
+   approved model: Claude Haiku 4.5, Sonnet 5.5 or Opus 5.5. Any other model (Fable, Gemini, an
+   unapproved Claude version, unknown or missing) fails closed with
+   :class:`UnapprovedDraftingModelError` (code ``UNAPPROVED_DRAFTING_MODEL``).
+3. Judging runs only on the local, keyless headless agy CLI
+   (``infrastructure.sdks_mcps.agy_cli_transport``).
+
+The module is stdlib only and deterministic: it never touches the network and never reads an
+environment variable. ``COMMERCIAL_LLM_KEY_NAMES`` is the single denylist of provider key names;
+other modules derive from it instead of spelling key names themselves.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import NoReturn
+
+__all__ = [
+    "APPROVED_CLAUDE_DRAFTING_MODELS",
+    "APPROVED_DRAFTING_MODEL_LABELS",
+    "COMMERCIAL_LLM_KEY_NAMES",
+    "CommercialLLMEgressBlocked",
+    "FAIL_CLOSED_NO_COMMERCIAL_LLM",
+    "HOST_DRAFTING_HANDOFF",
+    "UNAPPROVED_DRAFTING_MODEL",
+    "UnapprovedDraftingModelError",
+    "approved_drafting_model_label",
+    "block_commercial_llm",
+    "is_commercial_llm_key",
+    "resolve_host_drafting_model",
+    "strip_commercial_llm_keys",
+]
+
+# ---------------------------------------------------------------------------
+# No-commercial-LLM guard
+# ---------------------------------------------------------------------------
+
+#: Provider key names this repository must never read, load, forward or require.
+COMMERCIAL_LLM_KEY_NAMES: frozenset[str] = frozenset(
+    {
+        "OPENAI_API_KEY",
+        "AZURE_OPENAI_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "VERTEX_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "XAI_API_KEY",
+        "MISTRAL_API_KEY",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        "COHERE_API_KEY",
+        "GROQ_API_KEY",
+    }
+)
+
+FAIL_CLOSED_NO_COMMERCIAL_LLM = "FAIL_CLOSED_NO_COMMERCIAL_LLM"
+HOST_DRAFTING_HANDOFF = (
+    "Draft in the host Claude chat instead (--host-drafts DIR); judging runs only on the local agy CLI."
+)
+
+
+class CommercialLLMEgressBlocked(ValueError, RuntimeError):
+    """Raised when code would call a commercial LLM API or read a provider key.
+
+    Subclasses both ``ValueError`` and ``RuntimeError`` so legacy callers that caught either
+    credential error type still fail closed instead of crashing on an unexpected type.
+    """
+
+    code = FAIL_CLOSED_NO_COMMERCIAL_LLM
+
+    def __init__(self, operation: str) -> None:
+        self.operation = str(operation)
+        super().__init__(
+            f"{FAIL_CLOSED_NO_COMMERCIAL_LLM}: {self.operation} would call a commercial LLM API or read "
+            f"a provider key, which this engine never does. {HOST_DRAFTING_HANDOFF}"
+        )
+
+
+def block_commercial_llm(operation: str) -> NoReturn:
+    """Fail closed for a code path that would call a commercial LLM API or read a provider key."""
+    raise CommercialLLMEgressBlocked(operation)
+
+
+def is_commercial_llm_key(name: object) -> bool:
+    """Return True when ``name`` is a commercial provider key name (case and whitespace insensitive)."""
+    if not isinstance(name, str):
+        return False
+    return name.strip().upper() in COMMERCIAL_LLM_KEY_NAMES
+
+
+def strip_commercial_llm_keys(mapping: object) -> dict[str, str]:
+    """Return a copy of an env-style mapping with every commercial provider key removed.
+
+    Only the key names are inspected; the values of provider keys are never read.
+    """
+    items = getattr(mapping, "items", None)
+    if items is None:
+        return {}
+    return {k: v for k, v in items() if not is_commercial_llm_key(k)}
+
+
+# ---------------------------------------------------------------------------
+# Approved host-drafting models
+# ---------------------------------------------------------------------------
+
+UNAPPROVED_DRAFTING_MODEL = "UNAPPROVED_DRAFTING_MODEL"
+
+#: (family, version) pairs the operator approved for host-chat drafting.
+APPROVED_CLAUDE_DRAFTING_MODELS: frozenset[tuple[str, str]] = frozenset(
+    {("Haiku", "4.5"), ("Sonnet", "5.5"), ("Opus", "5.5")}
+)
+
+#: Display labels of the approved models, sorted for stable messages.
+APPROVED_DRAFTING_MODEL_LABELS: tuple[str, ...] = tuple(
+    sorted(f"Claude {family} {version}" for family, version in APPROVED_CLAUDE_DRAFTING_MODELS)
+)
+
+# "Claude Opus 5.5" style engine label.
+_ANTHROPIC_ENGINE_LABEL_RE = re.compile(r"^Claude (Opus|Sonnet|Haiku) (\d+\.\d+)$")
+# "claude-opus-5-5", "claude-haiku-4-5-20251001", "claude-opus-5-5[1m]" style model ids.
+_ANTHROPIC_MODEL_ID_RE = re.compile(
+    r"^claude-(opus|sonnet|haiku)-(\d+)-(\d+)(?:-\d{8})?(?:\[[^\]]*\])?$",
+    re.IGNORECASE,
+)
+# Claude Code writes this placeholder model on locally synthesized assistant entries (not a model).
+_SYNTHETIC_MODEL_MARKER = "<synthetic>"
+
+
+class UnapprovedDraftingModelError(RuntimeError):
+    """Raised when the host drafting model is missing, unknown or not on the approved list."""
+
+    code = UNAPPROVED_DRAFTING_MODEL
+
+    def __init__(self, detail: str, *, observed: str | None = None) -> None:
+        self.detail = str(detail)
+        self.observed = observed
+        super().__init__(
+            f"{UNAPPROVED_DRAFTING_MODEL}: {self.detail}. Drafting is allowed only in the host Claude chat "
+            f"with one of: {', '.join(APPROVED_DRAFTING_MODEL_LABELS)}."
+        )
+
+
+def _family_version(text: str) -> tuple[str, str] | None:
+    label = _ANTHROPIC_ENGINE_LABEL_RE.match(text)
+    if label:
+        return label.group(1), label.group(2)
+    model_id = _ANTHROPIC_MODEL_ID_RE.match(text)
+    if model_id:
+        return model_id.group(1).capitalize(), f"{int(model_id.group(2))}.{int(model_id.group(3))}"
+    return None
+
+
+def approved_drafting_model_label(text: object) -> str:
+    """Normalize an engine label or Anthropic model id to its approved label (``"Claude Opus 5.5"``).
+
+    Raises :class:`UnapprovedDraftingModelError` for anything that is not an approved model.
+    """
+    raw = text.strip() if isinstance(text, str) else ""
+    if not raw:
+        raise UnapprovedDraftingModelError("no drafting model was reported", observed=None)
+    parsed = _family_version(raw)
+    if parsed is None:
+        raise UnapprovedDraftingModelError(f"drafting model {raw!r} is not a recognized Claude model", observed=raw)
+    if parsed not in APPROVED_CLAUDE_DRAFTING_MODELS:
+        family, version = parsed
+        raise UnapprovedDraftingModelError(
+            f"drafting model {raw!r} (Claude {family} {version}) is not approved", observed=raw
+        )
+    family, version = parsed
+    return f"Claude {family} {version}"
+
+
+def _latest_transcript_model(path: Path) -> str:
+    """Return the model of the most recent main-chat assistant entry in a Claude Code JSONL transcript."""
+    try:
+        content = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise UnapprovedDraftingModelError(
+            f"host chat transcript {str(path)!r} is unreadable ({type(exc).__name__})"
+        ) from exc
+    latest = ""
+    for line in content.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(entry, dict) or entry.get("isSidechain") is True:
+            continue
+        message = entry.get("message")
+        if not isinstance(message, dict):
+            continue
+        if entry.get("type") != "assistant" and message.get("role") != "assistant":
+            continue
+        model = message.get("model")
+        if isinstance(model, str) and model.strip() and model.strip() != _SYNTHETIC_MODEL_MARKER:
+            latest = model.strip()
+    if not latest:
+        raise UnapprovedDraftingModelError(
+            f"host chat transcript {str(path)!r} has no assistant model entry", observed=None
+        )
+    return latest
+
+
+def resolve_host_drafting_model(transcript_hint: Path | str | None) -> str:
+    """Return the approved label of the host Claude chat's drafting model.
+
+    ``transcript_hint`` is either the host Claude Code session transcript (JSONL, as a ``Path`` or
+    a path string to an existing file), in which case the most recent main-chat assistant entry's
+    ``message.model`` wins, or a plain engine label / model id string. Sidechain (subagent) entries
+    and ``<synthetic>`` placeholders are ignored. Missing, unreadable, empty or unapproved input
+    raises :class:`UnapprovedDraftingModelError`.
+    """
+    if transcript_hint is None:
+        raise UnapprovedDraftingModelError("no host chat transcript or model was provided")
+    if isinstance(transcript_hint, Path):
+        if not transcript_hint.is_file():
+            raise UnapprovedDraftingModelError(f"host chat transcript {str(transcript_hint)!r} does not exist")
+        return approved_drafting_model_label(_latest_transcript_model(transcript_hint))
+    if not isinstance(transcript_hint, str) or not transcript_hint.strip():
+        raise UnapprovedDraftingModelError("no host chat transcript or model was provided")
+    hint = transcript_hint.strip()
+    if _family_version(hint) is not None:
+        return approved_drafting_model_label(hint)
+    candidate = Path(hint).expanduser()
+    try:
+        is_file = candidate.is_file()
+    except (OSError, ValueError):
+        is_file = False
+    if is_file:
+        return approved_drafting_model_label(_latest_transcript_model(candidate))
+    if "/" in hint or hint.endswith(".jsonl"):
+        raise UnapprovedDraftingModelError(f"host chat transcript {hint!r} does not exist", observed=hint)
+    return approved_drafting_model_label(hint)
