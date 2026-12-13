@@ -197,16 +197,6 @@ class OutreachDraftAndValidationBase:
             persona = audience_persona
 
         context = self.compiler.assemble_context(candidate, opp, channel, audience_persona=persona)
-        drafted = self.sequence_planner.draft_with_model(
-            candidate=candidate, opportunity=opp, channel=channel, persona=persona, touch_number=1, attempt=0,
-        )
-        if drafted is not None:
-            subject, body, fact_ids = drafted.subject, drafted.body, list(drafted.fact_ids)
-            drafting_provenance = drafted.provenance
-        else:
-            subject, body, fact_ids = self.compiler.render_draft_message(candidate, opp, channel, audience_persona=persona)
-            drafting_provenance = offline_template_provenance(1)
-
         signature = ""
         if channel in (ChannelType.LINKEDIN_INMAIL, ChannelType.EMAIL):
             signature = (
@@ -224,27 +214,54 @@ class OutreachDraftAndValidationBase:
         if upgraded_from is not None:
             res_meta["channel_upgraded_from"] = upgraded_from
 
-        draft = OutreachMessageDraft(
-            draft_id=f"draft_{uuid.uuid4().hex[:8]}",
-            channel=channel,
-            subject=subject,
-            body=body,
-            signature_block=signature,
-            audience_persona=persona,
-            grounded_facts_used=fact_ids,
-            research_metadata=res_meta,
-            metadata={
-                "context_keys": list(context.keys()),
-                "template_id": context.get("template_id") if drafted is None else "model_drafted",
-                "audience_persona": persona.value,
-                "drafting_provenance": drafting_provenance,
-            },
-        )
-
         from apps_lic.domain.repair import DeterministicDraftRepairer
-        DeterministicDraftRepairer.repair_draft(draft, channel=channel)
 
-        verdict = self.evaluate_authoritative_draft(draft, candidate, opp, artifact_dir=a_dir)
+        # Bounded redraft loop: a failed deterministic gate or a failed agy Judge v3 verdict is fed back to the
+        # model drafter as diagnostic critique (no post-LLM prose edits); the offline template never retries.
+        max_redrafts = int(getattr(self.sequence_planner, "MAX_TOUCH_RETRIES", 2))
+        feedback: list[str] = []
+        attempt_log: list[dict[str, Any]] = []
+        attempt = 0
+        while True:
+            drafted = self.sequence_planner.draft_with_model(
+                candidate=candidate, opportunity=opp, channel=channel, persona=persona, touch_number=1, attempt=attempt,
+                feedback=tuple(feedback),
+            )
+            if drafted is not None:
+                subject, body, fact_ids = drafted.subject, drafted.body, list(drafted.fact_ids)
+                drafting_provenance = drafted.provenance
+            else:
+                subject, body, fact_ids = self.compiler.render_draft_message(candidate, opp, channel, audience_persona=persona)
+                drafting_provenance = offline_template_provenance(1, attempt=attempt)
+
+            draft = OutreachMessageDraft(
+                draft_id=f"draft_{uuid.uuid4().hex[:8]}",
+                channel=channel,
+                subject=subject,
+                body=body,
+                signature_block=signature,
+                audience_persona=persona,
+                grounded_facts_used=fact_ids,
+                research_metadata=res_meta,
+                metadata={
+                    "context_keys": list(context.keys()),
+                    "template_id": context.get("template_id") if drafted is None else "model_drafted",
+                    "audience_persona": persona.value,
+                    "drafting_provenance": drafting_provenance,
+                },
+            )
+
+            DeterministicDraftRepairer.repair_draft(draft, channel=channel)
+
+            verdict = self.evaluate_authoritative_draft(draft, candidate, opp, artifact_dir=a_dir)
+            attempt_log.append({"attempt": attempt, "status": verdict.status, "violations": list(verdict.violations)})
+            if verdict.passed or drafted is None or attempt >= max_redrafts:
+                break
+            feedback = list(dict.fromkeys(
+                str(item) for item in (*verdict.violations, *verdict.failure_reasons) if str(item).strip()
+            ))
+            attempt += 1
+        draft.metadata["redraft_attempts"] = attempt_log
         exit_decision = evaluate_whole_run_exit(
             run_id=draft.draft_id,
             mission_id=opp.opportunity_id,
@@ -281,6 +298,7 @@ class OutreachDraftAndValidationBase:
                 "research_metadata": draft.research_metadata,
                 "drafting_provenance": drafting_provenance,
                 "judging": summarize_ide_cli_judge(draft.metadata.get("ide_cli_judge")),
+                "redraft_attempts": draft.metadata.get("redraft_attempts", []),
             }
             (a_dir / "outreach_draft.json").write_text(json.dumps(draft_dict, indent=2) + "\n", encoding="utf-8")
 

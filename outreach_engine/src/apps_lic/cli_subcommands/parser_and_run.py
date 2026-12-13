@@ -289,6 +289,7 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
         from apps_lic.pipeline.orchestrator_pkg.draft_and_validation import summarize_ide_cli_judge
 
         judging_receipt = summarize_ide_cli_judge(draft.metadata.get("ide_cli_judge"))
+        judging_receipt["redraft_attempts"] = list(draft.metadata.get("redraft_attempts") or [])
         receipt_payload = {
             "run_id": run_id, "status": overall_status, "overall_passed": overall_passed,
             "all_touches_passed": all_touches_passed, "sealed": overall_passed,

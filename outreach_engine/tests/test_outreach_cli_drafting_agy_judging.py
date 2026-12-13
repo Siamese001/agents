@@ -500,3 +500,43 @@ def test_failed_agy_verdict_blocks_the_persisted_rubric_report() -> None:
     assert summarize_ide_cli_judge(None) == {"llm_judge_executed": False, "status": "NOT_RUN"}
     untouched = apply_ide_cli_judge_to_report(EvaluationReport(passed=True), None)
     assert untouched["evaluator_kind"] == "deterministic_gate" and "ide_cli_judge" not in untouched
+
+
+def test_failed_agy_verdict_feeds_back_into_a_bounded_redraft(fake_cli: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A failed agy Judge v3 verdict is sent back to the drafter as critique, within the touch retry cap."""
+    from apps_lic.pipeline.orchestrator import OutreachOrchestrator
+
+    clear_agy_quota_cooldowns()
+    monkeypatch.setenv("APPS_LIC_JUDGE_TRANSPORT", "ide_cli")
+    monkeypatch.setattr(lic_ide, "ide_cli_ready", lambda b=None: (True, ""))
+    check_ids = [c.id for c in lic_ide._single_draft_v3_profile().checks]
+    judge_calls: list[str] = []
+
+    def fake_run_agy(prompt: str, *, model: str, json_schema=None, effort=None, timeout_s=240, agy_bin=None) -> AgyResult:
+        grounding = "NO" if not judge_calls else "YES"
+        judge_calls.append(grounding)
+        checks = {k: {"verdict": "YES", "evidence_span": ""} for k in check_ids}
+        checks["verified_candidate_grounding"] = {"verdict": grounding, "evidence_span": "" if grounding == "YES" else "Hi Jordan,"}
+        payload = {"cold_read_takeaway": "Peer note.", "checks": checks,
+                   "failure_tags": [] if grounding == "YES" else ["HALLUCINATED_FACT"]}
+        return AgyResult(model_requested=model, model_reported=model, status="SUCCESS", response=json.dumps(payload),
+                         structured_output=payload, usage={"total_tokens": 420}, duration_seconds=1.0, conversation_id=f"conv_{grounding}")
+
+    monkeypatch.setattr(lic_ide, "run_agy", fake_run_agy)
+    orch = OutreachOrchestrator()
+    import dataclasses
+
+    # The fixture drafter quotes fact_cli_1, so anchor the verified priority to it (keeps Lens 3 satisfied).
+    opp = dataclasses.replace(_opportunity(), strategic_priorities=["production incident volume"])
+    draft, verdict = orch.generate_single_draft(_candidate(), opp, ChannelType.LINKEDIN_INMAIL,
+                                                auto_research=False, artifact_dir=tmp_path / "run")
+    attempts = draft.metadata["redraft_attempts"]
+    if attempts[0]["status"] != "BLOCKED" or not any("HALLUCINATED_FACT" in v or "verified_candidate_grounding" in v for v in attempts[0]["violations"]):
+        pytest.fail(f"first attempt should be blocked by the agy grounding check: {attempts}")
+    assert verdict.passed is True and len(attempts) == 2 and attempts[1]["status"] == "PASSED", (judge_calls, attempts, verdict.failure_reasons, draft.metadata.get("ide_cli_judge"))
+    prompts = [c["prompt"] for c in _calls(fake_cli)]
+    assert "PREVIOUS ATTEMPT FAILED THESE CHECKS" not in prompts[0]
+    assert any("PREVIOUS ATTEMPT FAILED THESE CHECKS" in p and "verified_candidate_grounding" in p for p in prompts[1:])
+    assert draft.metadata["drafting_provenance"]["attempt"] == 1
+    saved = json.loads((tmp_path / "run" / "outreach_draft.json").read_text(encoding="utf-8"))
+    assert [a["status"] for a in saved["redraft_attempts"]] == ["BLOCKED", "PASSED"]
