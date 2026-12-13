@@ -127,9 +127,9 @@ def test_apps_rg_cli_bootstraps_env_before_production_runtime_guard() -> None:
     )
 
 
-def test_x1d_credential_resolver_bootstraps_process_env(monkeypatch) -> None:
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+def test_x1d_credential_resolver_bootstraps_process_env_but_never_reads_a_key(monkeypatch) -> None:
+    """Judges are keyless: the resolver bootstraps the env, then returns no credential off agy."""
+    monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "external_api")
     calls = {"count": 0}
 
     def _bootstrap(environ) -> None:
@@ -142,17 +142,21 @@ def test_x1d_credential_resolver_bootstraps_process_env(monkeypatch) -> None:
     key, consulted = x1d.resolve_x1d_provider_credentials("gemini_pro", os.environ)
 
     assert calls["count"] == 1
-    assert key == "dotenv-google"
-    assert consulted == ["GOOGLE_API_KEY"]
-
-
-def test_x1d_credential_resolver_does_not_bootstrap_injected_env(monkeypatch) -> None:
-    monkeypatch.setenv("OPENAI_API_KEY", "process-openai")
-
-    key, consulted = x1d.resolve_x1d_provider_credentials("openai_chatgpt", {})
-
     assert key == ""
-    assert consulted == ["OPENAI_API_KEY"]
+    assert consulted and consulted[0].startswith("FAIL_CLOSED_NO_COMMERCIAL_LLM")
+    assert "dotenv-google" not in " ".join(consulted)
+
+
+def test_x1d_credential_resolver_returns_agy_session_marker_under_ide_cli(monkeypatch) -> None:
+    from apps_rg.runtime.judges import x1d_ide_cli
+
+    monkeypatch.setenv("OPENAI_API_KEY", "process-openai")
+    monkeypatch.setattr(x1d_ide_cli, "ide_cli_unavailable_reason", lambda environ=None: "")
+
+    key, consulted = x1d.resolve_x1d_provider_credentials("openai_chatgpt", {"APPS_RG_JUDGE_TRANSPORT": "ide_cli"})
+
+    assert key == x1d_ide_cli.IDE_CLI_SESSION_MARKER
+    assert consulted == ["ide_cli"]
 
 
 def _shared_sandbox(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:

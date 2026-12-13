@@ -1,4 +1,8 @@
-"""Section-tier proof judge model resolution (apps_rg only)."""
+"""Section-tier proof judge model resolution (apps_rg only).
+
+Judges resolve only to agy models: Slot 1 from judge_models (Gemini 4 Carbon High), Slot 2 by writer
+maker (Hydrogen for Claude-drafted sections). Anthropic and OpenAI families are refused.
+"""
 
 from __future__ import annotations
 

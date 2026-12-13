@@ -31,6 +31,7 @@ from apps_rg.runtime.judges.v3_section_judge import (
     render_section_v3_rubric,
 )
 from apps_rg.runtime.judges.x1d_ide_cli import IDE_CLI_SESSION_MARKER, call_ide_cli_judge
+from infrastructure.sdks_mcps.drafting_model_ssot import FAIL_CLOSED_NO_COMMERCIAL_LLM
 from apps_rg.runtime.model_capabilities import try_model_capabilities
 from apps_rg.runtime.providers.wallclock_http_guard import (
     DaemonWorkerPool,
@@ -51,9 +52,11 @@ JUDGE_COMPACT_OUTPUT = JUDGE_SCORE_SCHEMA
 RUBRIC = render_section_v3_rubric("executive_summary")
 JUDGE_USER_PROMPT_RUBRIC = RUBRIC
 
+# Judge slots are labels only: both run keyless on the headless agy CLI (Slot 1 Carbon, Slot 2 Hydrogen).
+# No provider key is named or read here (policy 12/13/2026: Claude drafts, agy judges).
 PROVIDERS = {
-    "gemini_pro": {"provider_name": "Gemini 4 Argon", "env": "GOOGLE_API_KEY", "env_fallbacks": ("GEMINI_API_KEY",)},
-    "openai_chatgpt": {"provider_name": "OpenAI ChatGPT", "env": "OPENAI_API_KEY"},
+    "gemini_pro": {"provider_name": "Gemini 4 Argon", "transport": "ide_cli"},
+    "openai_chatgpt": {"provider_name": "OpenAI ChatGPT", "transport": "ide_cli"},
 }
 _ARTIFACT_ALIASES = {"gemini_pro": "gemini", "openai_chatgpt": "openai"}
 
@@ -136,15 +139,8 @@ def resolve_x1d_provider_credentials(provider_key: str, environ: Mapping[str, st
     if uses_ide_cli_judges(environ):
         reason = ide_cli_unavailable_reason(environ)
         return ("" if reason else IDE_CLI_SESSION_MARKER), [reason or "ide_cli"]
-    consulted: list[str] = []
-    for name in (str(meta.get("env") or ""), *[str(x) for x in (meta.get("env_fallbacks") or ())]):
-        if not name or name in consulted:
-            continue
-        consulted.append(name)
-        val = str(environ.get(name) or "").strip()
-        if val and not any(p in val.lower() for p in ("placeholder", "dummy", "replace_me", "sk-local-dev-key")):
-            return val, consulted
-    return "", consulted
+    # Keyed judge HTTP is retired: judges run only on agy, so no credential is ever read.
+    return "", [f"{FAIL_CLOSED_NO_COMMERCIAL_LLM}: judges run only on the keyless agy CLI (ide_cli)"]
 
 
 def _extract_json_from_text(text: str) -> dict[str, Any] | None:

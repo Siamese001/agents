@@ -1,4 +1,10 @@
-"""Keyless IDE CLI Transport for Clean-Slate Judge v3 (`<= 260L`)."""
+"""Keyless IDE CLI Transport for Clean-Slate Judge v3 (`<= 260L`).
+
+Policy (12/13/2026): Claude models draft on the headless Claude CLI; every judge runs here on the
+headless agy CLI and may never be an Anthropic or OpenAI model (assert_agy_vendor_family_allowed).
+A Claude-drafted section gets Gemini 4 Carbon High in Slot 1 and a Hydrogen model in Slot 2
+(second_judge_by_writer_maker.anthropic). No provider key is read.
+"""
 from __future__ import annotations
 
 from functools import lru_cache
