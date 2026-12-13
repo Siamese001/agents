@@ -241,7 +241,11 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
         try:
             import sys
             from unittest import mock
-            with mock.patch.dict(sys.modules):
+            with mock.patch.dict(sys.modules), mock.patch(
+                # No CLAUDE_CLI_BIN and no desktop-app bundle: the host must look CLI-less.
+                "apps_rg.runtime.providers.ide_cli_generation.cli_drafting_desktop_bundle_allowed",
+                return_value=False,
+            ), mock.patch("shutil.which", return_value=None):
                 sys.modules.pop("pytest", None)
                 with self.assertRaises(RuntimeError) as ctx:
                     repair_section_with_executive_voice_agent(

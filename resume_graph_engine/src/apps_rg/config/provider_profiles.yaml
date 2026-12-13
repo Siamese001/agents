@@ -238,7 +238,7 @@ ide_cli_judging:
       - gemini-3.8-flash-high
 
 # Generation transport. claude_cli: every section draft runs on an approved Claude model through the
-# operator's signed-in headless Claude Code CLI (`claude -p`, binary from drafting_cli_env_var or PATH):
+# operator's signed-in headless Claude Code CLI (`claude -p`, binary from drafting_cli_env_var, PATH, or the desktop app bundle):
 # provider keys stripped from the child env, no tools, no MCP servers, no session persistence, bounded
 # timeout. ide_models are agy pins for non-drafting reasoning roles only; a drafting section never
 # reaches agy under claude_cli.
@@ -246,6 +246,9 @@ ide_cli_generation:
   transport: claude_cli
   cli_env_var: AGY_CLI_BIN
   drafting_cli_env_var: CLAUDE_CLI_BIN
+  # With neither CLAUDE_CLI_BIN nor `claude` on PATH, fall back to the Claude Code build bundled with
+  # the Claude desktop app (macOS), as outreach_engine cli_drafting does.
+  allow_desktop_bundle: true
   # Fail closed: keyed commercial HTTP transports (OpenAI, Anthropic, Gemini API) raise
   # ProviderGatewayError("FAIL_CLOSED: external API forbidden; use ide_cli").
   forbid_external_api: true
