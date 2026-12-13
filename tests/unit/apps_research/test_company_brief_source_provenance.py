@@ -390,3 +390,21 @@ def test_phrase_shared_only_through_the_jd_does_not_ground() -> None:
     assert scope.mode == "brief_grounded"
     assert "https://festival.example/" in scope.excluded_urls
     assert TARGET_URL in scope.kept_urls
+
+
+def test_verified_external_sources_keeps_distinct_claims_sharing_one_url() -> None:
+    from apps_research.engines.company_brief.source_provenance import (
+        EvidenceRecord,
+        SourceScope,
+        verified_external_sources,
+    )
+
+    url = "https://newco.example/product"
+    records = [
+        EvidenceRecord("tech_stack_and_tools", "Agents need human approval", url),
+        EvidenceRecord("tech_stack_and_tools", "Hosted on Azure in the EU", url),
+        EvidenceRecord("tech_stack_and_tools", "Hosted on Azure in the EU", url),
+    ]
+    scope = SourceScope(mode="brief_grounded", kept=records)
+    entries = verified_external_sources(scope)
+    assert [e["evidence"] for e in entries] == ["Agents need human approval", "Hosted on Azure in the EU"]
