@@ -38,6 +38,14 @@ from apps_rg.runtime.c0.c0_fact_anchor import select_disjoint_narrative_candidat
 # is per category for bundle-bound term slots (a root may still evidence several categories).
 COMPETENCIES_MAX_TERMS_PER_ROOT = 2
 
+# A mandate-alignment-first slot (an executive-summary claim slot on a single-track-dominant mandate,
+# flagged by slot_candidates._executive_summary_slot_specs) that does not require a metric is anchored
+# by mandate fit first. The quantified-metric preference may only reorder candidates whose target
+# alignment is within this fraction of the best feasible alignment for the slot; a weakly aligned
+# episode that happens to carry a number must not displace the mandate's strongest episode (e.g. an
+# agentic-platform root on an agentic-AI mandate losing to an off-mandate quantified root).
+EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR = 0.8
+
 
 def _competencies_root_key(slot: _Slot, root_id: str) -> str:
     return f"{slot.competency_bundle_id}|{root_id}" if slot.competency_bundle_id else root_id
@@ -296,6 +304,18 @@ def allocate_candidate_sets(
             )
 
         pending = pending_competencies_themes() if slot.section_id == "competencies" else frozenset()
+        mandate_alignment_floor = (
+            EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR
+            * max((float(r.get("target_alignment_score") or 0.0) for r in rows), default=0.0)
+            if slot.mandate_alignment_first and not slot.metric_required
+            else None
+        )
+
+        def _below_mandate_floor(r: Mapping[str, Any]) -> int:
+            if mandate_alignment_floor is None or mandate_alignment_floor <= 0.0:
+                return 0
+            return 1 if float(r.get("target_alignment_score") or 0.0) < mandate_alignment_floor else 0
+
         rows.sort(
             key=lambda row: (
                 0 if (not pending or pending & set(row.get("mandate_theme_ids") or ())) else 1,
@@ -316,6 +336,7 @@ def allocate_candidate_sets(
                     and _collides_with_other_root_sole_fp(row)
                 )
                 else 0,
+                _below_mandate_floor(row),
                 0 if (
                     not (
                         is_metric_preferred_section

@@ -62,6 +62,21 @@ _TRACK1_CANDIDATES_BY_PROFILE: dict[str, tuple[str, ...]] = {
     "svp_agentic_engineering": ("early_career",),
 }
 
+# A mandate whose single strongest career track carries at least this share of the route's
+# track weight is single-track-dominant: its executive-summary claim slots anchor on mandate
+# alignment before quantified-metric availability (multi-track mandates keep metric-first order).
+EXEC_SUMMARY_DOMINANT_TRACK_MIN_WEIGHT = 0.5
+
+
+def _mandate_is_single_track_dominant(route: Mapping[str, Any]) -> bool:
+    weights = [
+        float(v)
+        for v in dict(route.get("track_weights") or {}).values()
+        if isinstance(v, (int, float)) and not isinstance(v, bool)
+    ]
+    total = sum(w for w in weights if w > 0.0)
+    return bool(total > 0.0 and max(weights) / total >= EXEC_SUMMARY_DOMINANT_TRACK_MIN_WEIGHT)
+
 
 def _executive_summary_slot_specs(
     exec_plan: Mapping[str, Any],
@@ -174,6 +189,7 @@ def _executive_summary_slot_specs(
         (claim2_lane, ()),
         ("", claim3_lanes) if len(claim3_lanes) > 1 else (claim3_lanes[0], ()),
     )
+    mandate_alignment_first = _mandate_is_single_track_dominant(route)
     exec_slots: list[dict[str, Any]] = []
     for index, (employer_lane, allowed_lanes) in enumerate(exec_claim_specs, start=1):
         has_metric = _exec_lane_has_metric(employer_lane) if employer_lane else any(_exec_lane_has_metric(l) for l in allowed_lanes)
@@ -185,6 +201,8 @@ def _executive_summary_slot_specs(
         }
         if allowed_lanes:
             exec_slot["allowed_employer_lanes"] = allowed_lanes
+        if mandate_alignment_first and not exec_slot["metric_required"]:
+            exec_slot["mandate_alignment_first"] = True
         exec_slots.append(exec_slot)
     if available_t1:
         exec_slots.append(

@@ -134,6 +134,9 @@ class _Slot:
     allowed_employer_lanes: tuple[str, ...] = ()
     # Competencies term slots are bound to one required competency bundle (visible category).
     competency_bundle_id: str = ""
+    # Executive-summary claim slots on a single-track-dominant mandate rank candidates by mandate
+    # alignment before the quantified-metric preference (see solver EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR).
+    mandate_alignment_first: bool = False
 
 
 @lru_cache(maxsize=16384)
@@ -172,6 +175,7 @@ def _slot_from_row(row: Mapping[str, Any]) -> _Slot:
         ),
         allowed_employer_lanes=allowed_lanes,
         competency_bundle_id=str(row.get("competency_bundle_id") or "").strip(),
+        mandate_alignment_first=bool(row.get("mandate_alignment_first")),
     )
 
 
