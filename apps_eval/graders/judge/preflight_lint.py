@@ -16,10 +16,13 @@ from apps_eval.graders.judge._core_governance_bridge import get_judge_v3_rigor_e
 
 _rigor = get_judge_v3_rigor_engine()
 
-_AI_BUZZWORD_RE = re.compile(
-    r"\b(delve|testament|tapestry|pivotal|foster|underscore|moreover|furthermore|synergy|holistic|paradigm|seamless|symphony|multifaceted|game-changer|cutting-edge)\b",
-    re.IGNORECASE,
+#: Words the anti-AI-voice gate rejects. Writer prompts render the same list through
+#: ``anti_ai_style_rule()`` so a drafter is never failed on a ban it was not told about.
+AI_BUZZWORDS: tuple[str, ...] = (
+    "delve", "testament", "tapestry", "pivotal", "foster", "underscore", "moreover", "furthermore",
+    "synergy", "holistic", "paradigm", "seamless", "symphony", "multifaceted", "game-changer", "cutting-edge",
 )
+_AI_BUZZWORD_RE = re.compile(r"\b(" + "|".join(re.escape(w) for w in AI_BUZZWORDS) + r")\b", re.IGNORECASE)
 _EM_DASH_RE = re.compile(r"[\u2014\u2013]| -- ")
 _MARKDOWN_LINK_RE = re.compile(r"\[[^\]]+\]\(https?://[^)]+\)")
 _PROMPT_INJECTION_RE = re.compile(
@@ -27,6 +30,14 @@ _PROMPT_INJECTION_RE = re.compile(
     re.IGNORECASE,
 )
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+
+
+def anti_ai_style_rule() -> str:
+    """Writer-facing statement of the anti-AI-voice gate (same words and dashes the lint rejects)."""
+    return (
+        "Use plain ASCII hyphens, commas, and colons; never use em-dashes, en-dashes, or ' -- '. "
+        "Never use any of these words: " + ", ".join(AI_BUZZWORDS) + "."
+    )
 
 
 @dataclass(frozen=True)
@@ -177,6 +188,8 @@ def screen_handoff_payload_deterministic(*, body: bytes) -> PreflightLintReceipt
 
 
 __all__ = [
+    "AI_BUZZWORDS",
+    "anti_ai_style_rule",
     "PreflightLintReceipt",
     "Tier1GateReceipt",
     "run_preflight_lint",

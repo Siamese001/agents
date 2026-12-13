@@ -96,3 +96,43 @@ def test_gemini_synthesize_plain_places_static_system_prompt_prefix_first(monkey
     assert captured_messages[1]["role"] == "user"
     assert captured_messages[1]["content"] == "Dynamic user research payload"
 
+
+
+def test_targeting_prompt_states_every_word_and_dash_the_brief_judge_lint_rejects() -> None:
+    """Prompt-validator symmetry: the writer is told every banned word the Stage A preflight rejects."""
+    from apps_eval.graders.judge.preflight_lint import AI_BUZZWORDS, run_preflight_lint
+
+    out = build_targeting_brief_prompt(jd_text="Chief AI Officer", research_notes="- note", target_entity="Acme")
+    assert "{{anti_ai_style_rule}}" not in out
+    for word in AI_BUZZWORDS:
+        assert word in out, word
+    assert "em-dashes" in out
+    for word in AI_BUZZWORDS:
+        receipt = run_preflight_lint(f"The team will {word} results.", enforce_anti_ai_filter=True)
+        assert "anti_ai_buzzword_violation" in receipt.failed_gates, word
+
+
+def test_targeting_repair_prompt_states_the_same_style_bans() -> None:
+    """The bounded Judge v3 repair prompt carries the same banned words as the first-pass prompt."""
+    from apps_eval.graders.judge.preflight_lint import AI_BUZZWORDS
+    from apps_research.engines.company_brief.targeting_brief import _CompanyBriefTargetingBriefMixin
+
+    captured: list[str] = []
+
+    class _Writer(_CompanyBriefTargetingBriefMixin):
+        def _call_llm_plain_markdown(self, prompt: str) -> str:
+            captured.append(prompt)
+            return "# Repaired"
+
+    out = _Writer()._repair_apps_rg_targeting_brief_markdown(
+        company_name="Acme",
+        draft_markdown="# Draft",
+        jd_text="Chief AI Officer",
+        research_notes="- note",
+        gate_verdict="PASS",
+        gate_reason="judge_v3_repair",
+        violations=("judge_v3_failed",),
+    )
+    assert out == "# Repaired"
+    for word in AI_BUZZWORDS:
+        assert word in captured[0], word

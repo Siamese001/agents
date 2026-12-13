@@ -6,6 +6,7 @@ import functools
 import os
 from pathlib import Path
 
+from apps_eval.graders.judge.preflight_lint import anti_ai_style_rule
 from apps_research.prompt_assembly.consumer_briefs import (
     build_consumer_brief_prompt,
     consumer_brief_prompt_path,
@@ -55,6 +56,7 @@ def build_targeting_brief_prompt(
         .replace("{{research_notes}}", str(research_notes or "").strip() or "(no research notes)")
         .replace("{{target_entity}}", str(target_entity or "").strip() or "TBD")
         .replace("{{output_profile}}", str(output_profile or "apps_rg").strip() or "apps_rg")
+        .replace("{{anti_ai_style_rule}}", anti_ai_style_rule())
     )
 
 
