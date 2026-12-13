@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from typing import List, Optional
+from typing import Any, List, Optional, Sequence
 
 from apps_lic.domain.models import (
     AudiencePersona,
@@ -41,16 +41,43 @@ from apps_lic.runtime.spine_contracts import (
     SpineStageId,
     SpineStageStatus,
 )
+from apps_lic.runtime.providers.host_cli_drafting import (
+    OFFLINE_TEMPLATE_TRANSPORT,
+    DraftedTouch,
+    HostCliOutreachDrafter,
+    offline_template_provenance,
+    resolve_lic_drafting_transport,
+    summarize_drafting_provenance,
+)
 from apps_lic.runtime.stage_ledger import OutreachStageLedgerBuilder
 from apps_lic.runtime.whole_run_exit import evaluate_whole_run_exit
 
 
+def _verdict_feedback(verdict: AuthoritativeVerdict | None) -> list[str]:
+    """Failure reasons and violations from the last verdict, fed back to the drafter on regeneration."""
+    if verdict is None:
+        return []
+    out: list[str] = []
+    for item in [*(verdict.failure_reasons or ()), *(verdict.violations or ())]:
+        s = str(item).strip()
+        if s and s not in out:
+            out.append(s)
+    return out
+
+
 class TouchSequencePlanner:
-    """Plans multi-touch outreach sequences unified onto the canonical 10-stage spine."""
+    """Plans multi-touch outreach sequences unified onto the canonical 10-stage spine.
+
+    Touches are drafted by an approved Claude model through the keyless headless CLI
+    (``HostCliOutreachDrafter``); the deterministic composer below runs only in the explicit
+    offline mode and its drafts are labelled ``offline_template``.
+    """
 
     MAX_TOUCH_RETRIES: int = 2
 
-    def __init__(self) -> None:
+    def __init__(self, *, offline_smoke: bool = False, drafter: HostCliOutreachDrafter | None = None) -> None:
+        self.offline_smoke = bool(offline_smoke)
+        self._drafter = drafter
         self._spam_validator = SpamTriggerValidator()
         self._length_validator = ChannelLengthValidator()
         self._question_validator = QuestionEndingValidator()
@@ -62,6 +89,37 @@ class TouchSequencePlanner:
         self._judge_panel = ExecutiveOutreachJudgePanel()
         self._compiler = PromptCompiler()
 
+    def drafting_transport(self) -> str:
+        """``claude_cli`` (model-drafted) or ``offline_template`` (explicit offline mode / pytest only)."""
+        return resolve_lic_drafting_transport(offline_smoke=self.offline_smoke)
+
+    def draft_with_model(
+        self,
+        *,
+        candidate: CandidateProfile,
+        opportunity: TargetOpportunity,
+        channel: ChannelType,
+        persona: AudiencePersona,
+        touch_number: int,
+        attempt: int,
+        prior_subject: str = "",
+        feedback: Sequence[str] = (),
+    ) -> DraftedTouch | None:
+        if self.drafting_transport() == OFFLINE_TEMPLATE_TRANSPORT:
+            return None
+        if self._drafter is None:
+            self._drafter = HostCliOutreachDrafter()
+        return self._drafter.draft_touch(
+            candidate=candidate,
+            opportunity=opportunity,
+            channel=channel,
+            persona=persona,
+            touch_number=touch_number,
+            prior_subject=prior_subject,
+            feedback=feedback,
+            attempt=attempt,
+        )
+
     def _generate_touch_1(
         self,
         candidate: CandidateProfile,
@@ -71,14 +129,22 @@ class TouchSequencePlanner:
         day_offset: int,
         sequence_id: str,
         attempt: int = 0,
+        feedback: Sequence[str] = (),
     ) -> TouchPoint:
+        drafted = self.draft_with_model(
+            candidate=candidate, opportunity=opportunity, channel=effective_primary, persona=persona,
+            touch_number=1, attempt=attempt, feedback=feedback,
+        )
+        provenance: dict[str, Any] = drafted.provenance if drafted else offline_template_provenance(1, attempt=attempt)
         grounded_facts = candidate.grounded_facts
         primary_fact = (
             grounded_facts[0].statement
             if grounded_facts
             else "driving enterprise platform and engineering transformations"
         )
-        if persona == AudiencePersona.EXECUTIVE_RECRUITER and effective_primary != ChannelType.LINKEDIN_CONNECTION:
+        if drafted is not None:
+            t1_subject, t1_body, facts_used = drafted.subject, drafted.body, list(drafted.fact_ids)
+        elif persona == AudiencePersona.EXECUTIVE_RECRUITER and effective_primary != ChannelType.LINKEDIN_CONNECTION:
             t1_body = (
                 f"Hi {opportunity.recipient_name},\n\n"
                 f"Targeting {candidate.target_title} leadership opportunities at {opportunity.company_name}.\n"
@@ -109,7 +175,7 @@ class TouchSequencePlanner:
             grounded_facts_used=facts_used,
             research_metadata={"research_digest": opportunity.research_digest},
             audience_persona=persona,
-            metadata={"attempt": attempt},
+            metadata={"attempt": attempt, "drafting_provenance": provenance},
         )
         return TouchPoint(
             touch_number=1,
@@ -128,29 +194,38 @@ class TouchSequencePlanner:
         sequence_id: str,
         t1_subject: str = "",
         attempt: int = 0,
+        feedback: Sequence[str] = (),
     ) -> TouchPoint:
+        clean_t1 = re.sub(r"^(?:Re:\s*)+", "", t1_subject or "", flags=re.IGNORECASE).strip()
+        subj = f"Re: {clean_t1}" if clean_t1 else f"Re: {opportunity.company_name} / {opportunity.role_title} perspective"
+        drafted = self.draft_with_model(
+            candidate=candidate, opportunity=opportunity, channel=ChannelType.FOLLOW_UP, persona=persona,
+            touch_number=2, attempt=attempt, prior_subject=subj[4:], feedback=feedback,
+        )
+        provenance: dict[str, Any] = drafted.provenance if drafted else offline_template_provenance(2, attempt=attempt)
         grounded_facts = candidate.grounded_facts
-        if len(grounded_facts) > 1:
+        if drafted is not None:
+            t2_body, facts_used = drafted.body, list(drafted.fact_ids)
+        elif len(grounded_facts) > 1:
             fact_idx = min(1 + attempt, len(grounded_facts) - 1) if attempt > 0 else 1
             fact_obj = grounded_facts[fact_idx]
             secondary_fact, facts_used = fact_obj.statement, [fact_obj.fact_id]
         else:
             secondary_fact, facts_used = "driving measurable operational transformations", []
 
-        if opportunity.relationship_distance == RelationshipDistance.FORMER_COLLEAGUE:
-            lead_in = f"Recalled our shared work and thought of {opportunity.company_name} given our recent results {secondary_fact}."
-        elif opportunity.relationship_distance == RelationshipDistance.WARM_REFERRAL:
-            lead_in = f"Given our mutual network and {opportunity.company_name}'s priorities, thought of our recent results {secondary_fact}."
-        else:
-            lead_in = f"Thought of {opportunity.company_name} given our recent results {secondary_fact}."
+        if drafted is None:
+            if opportunity.relationship_distance == RelationshipDistance.FORMER_COLLEAGUE:
+                lead_in = f"Recalled our shared work and thought of {opportunity.company_name} given our recent results {secondary_fact}."
+            elif opportunity.relationship_distance == RelationshipDistance.WARM_REFERRAL:
+                lead_in = f"Given our mutual network and {opportunity.company_name}'s priorities, thought of our recent results {secondary_fact}."
+            else:
+                lead_in = f"Thought of {opportunity.company_name} given our recent results {secondary_fact}."
 
-        t2_body = (
-            f"Hi {opportunity.recipient_name},\n\n"
-            f"Following up briefly on my note. {lead_in}\n\n"
-            f"Open to a 10-minute introductory conversation?"
-        )
-        clean_t1 = re.sub(r"^(?:Re:\s*)+", "", t1_subject or "", flags=re.IGNORECASE).strip()
-        subj = f"Re: {clean_t1}" if clean_t1 else f"Re: {opportunity.company_name} / {opportunity.role_title} perspective"
+            t2_body = (
+                f"Hi {opportunity.recipient_name},\n\n"
+                f"Following up briefly on my note. {lead_in}\n\n"
+                f"Open to a 10-minute introductory conversation?"
+            )
         t2_draft = OutreachMessageDraft(
             draft_id=f"{sequence_id}_t2",
             channel=ChannelType.FOLLOW_UP,
@@ -159,7 +234,7 @@ class TouchSequencePlanner:
             grounded_facts_used=facts_used,
             research_metadata={"research_digest": opportunity.research_digest},
             audience_persona=persona,
-            metadata={"attempt": attempt},
+            metadata={"attempt": attempt, "drafting_provenance": provenance},
         )
         return TouchPoint(
             touch_number=2,
@@ -177,25 +252,36 @@ class TouchSequencePlanner:
         day_offset: int,
         sequence_id: str,
         attempt: int = 0,
+        feedback: Sequence[str] = (),
     ) -> TouchPoint:
-        if opportunity.relationship_distance == RelationshipDistance.FORMER_COLLEAGUE:
-            mid = f"I know how busy things get. If timing is not right at {opportunity.company_name}, no problem at all."
-        else:
-            mid = f"I realize priorities shift quickly. If now is not the right time for {opportunity.company_name}, no worries at all."
-        t3_body = (
-            f"Hi {opportunity.recipient_name},\n\n"
-            f"{mid}\n\n"
-            f"Would it be helpful to reconnect next quarter instead?"
+        drafted = self.draft_with_model(
+            candidate=candidate, opportunity=opportunity, channel=ChannelType.FOLLOW_UP, persona=persona,
+            touch_number=3, attempt=attempt, feedback=feedback,
         )
+        if drafted is not None:
+            t3_subject = drafted.subject or f"Checking in: {opportunity.company_name}"
+            t3_body, t3_facts, provenance = drafted.body, list(drafted.fact_ids), drafted.provenance
+        else:
+            if opportunity.relationship_distance == RelationshipDistance.FORMER_COLLEAGUE:
+                mid = f"I know how busy things get. If timing is not right at {opportunity.company_name}, no problem at all."
+            else:
+                mid = f"I realize priorities shift quickly. If now is not the right time for {opportunity.company_name}, no worries at all."
+            t3_body = (
+                f"Hi {opportunity.recipient_name},\n\n"
+                f"{mid}\n\n"
+                f"Would it be helpful to reconnect next quarter instead?"
+            )
+            t3_subject, t3_facts = f"Checking in: {opportunity.company_name}", []
+            provenance = offline_template_provenance(3, attempt=attempt)
         t3_draft = OutreachMessageDraft(
             draft_id=f"{sequence_id}_t3",
             channel=ChannelType.FOLLOW_UP,
-            subject=f"Checking in: {opportunity.company_name}",
+            subject=t3_subject,
             body=t3_body,
-            grounded_facts_used=[],
+            grounded_facts_used=t3_facts,
             research_metadata={"research_digest": opportunity.research_digest},
             audience_persona=persona,
-            metadata={"attempt": attempt},
+            metadata={"attempt": attempt, "drafting_provenance": provenance},
         )
         return TouchPoint(
             touch_number=3,
@@ -270,17 +356,20 @@ class TouchSequencePlanner:
             current_touch, current_verdict = touch, verdict
 
             for attempt in range(1, self.MAX_TOUCH_RETRIES + 1):
+                feedback = _verdict_feedback(current_verdict)
                 if touch_num == 1:
                     new_touch = self._generate_touch_1(
-                        candidate, opportunity, effective_primary, persona, day_offsets[0], sequence_id, attempt=attempt
+                        candidate, opportunity, effective_primary, persona, day_offsets[0], sequence_id, attempt=attempt,
+                        feedback=feedback,
                     )
                 elif touch_num == 2:
                     new_touch = self._generate_touch_2(
-                        candidate, opportunity, persona, day_offsets[1], sequence_id, t1_subject=t1.draft.subject, attempt=attempt
+                        candidate, opportunity, persona, day_offsets[1], sequence_id, t1_subject=t1.draft.subject, attempt=attempt,
+                        feedback=feedback,
                     )
                 else:
                     new_touch = self._generate_touch_3(
-                        candidate, opportunity, persona, day_offsets[2], sequence_id, attempt=attempt
+                        candidate, opportunity, persona, day_offsets[2], sequence_id, attempt=attempt, feedback=feedback,
                     )
                 current_verdict = self._evaluate_and_repair_touch(new_touch, candidate, opportunity)
                 current_touch = new_touch
@@ -308,18 +397,26 @@ class TouchSequencePlanner:
         )
         tournament_summary["requires_human_signoff"] = False
 
+        drafting_summary = summarize_drafting_provenance(
+            [t.draft.metadata.get("drafting_provenance") for t in final_touches]
+        )
+        run_mode = ExecutionMode.OFFLINE_SMOKE if self.offline_smoke else ExecutionMode.REAL_LLM
+        drafter_families = {
+            str(p.get("drafter_family")) for p in drafting_summary["touches"] if p.get("model_drafted") and p.get("drafter_family")
+        }
         exit_decision = evaluate_whole_run_exit(
             run_id=sequence_id,
             mission_id=opportunity.opportunity_id,
-            execution_mode=ExecutionMode.REAL_LLM,
+            execution_mode=run_mode,
             x2_passed=all_passed,
             quorum_passed=all_passed,
             pct_certificates_count=len(candidate.verified_facts),
+            drafter_family=(sorted(drafter_families)[0] if len(drafter_families) == 1 else None),
         )
         ledger_builder = OutreachStageLedgerBuilder(
             run_id=sequence_id,
             mission_id=opportunity.opportunity_id,
-            execution_mode=ExecutionMode.REAL_LLM,
+            execution_mode=run_mode,
         )
         ledger_builder.record_remaining_canonical_stages(
             stage_statuses={
@@ -346,6 +443,7 @@ class TouchSequencePlanner:
                 "x3_disposition": exit_decision.x3_disposition.value,
                 "canonical_spine_stages": [s.value for s in CANONICAL_SPINE_STAGE_ORDER],
                 "stage_ledger": ledger_builder.to_dict(),
+                "drafting": drafting_summary,
             },
         )
 
@@ -376,18 +474,21 @@ class TouchSequencePlanner:
             verdict = self._evaluate_and_repair_touch(current_touch, candidate, opportunity)
 
             for attempt in range(1, retries + 1):
+                feedback = _verdict_feedback(verdict)
                 if touch_number == 1:
                     new_touch = self._generate_touch_1(
-                        candidate, opportunity, channel, persona, day_offset, sequence.sequence_id, attempt=attempt
+                        candidate, opportunity, channel, persona, day_offset, sequence.sequence_id, attempt=attempt,
+                        feedback=feedback,
                     )
                 elif touch_number == 2:
                     t1_subj = sequence.touches[0].draft.subject if sequence.touches else ""
                     new_touch = self._generate_touch_2(
-                        candidate, opportunity, persona, day_offset, sequence.sequence_id, t1_subject=t1_subj, attempt=attempt
+                        candidate, opportunity, persona, day_offset, sequence.sequence_id, t1_subject=t1_subj, attempt=attempt,
+                        feedback=feedback,
                     )
                 else:
                     new_touch = self._generate_touch_3(
-                        candidate, opportunity, persona, day_offset, sequence.sequence_id, attempt=attempt
+                        candidate, opportunity, persona, day_offset, sequence.sequence_id, attempt=attempt, feedback=feedback,
                     )
                 verdict = self._evaluate_and_repair_touch(new_touch, candidate, opportunity)
                 current_touch = new_touch
@@ -416,6 +517,9 @@ class TouchSequencePlanner:
         meta = dict(sequence.metadata or {})
         meta["unnecessary_synthesis_count"] = 0
         meta.setdefault("regenerated_touches", []).append(touch_number)
+        meta["drafting"] = summarize_drafting_provenance(
+            [t.draft.metadata.get("drafting_provenance") for t in updated_touches]
+        )
 
         return TouchSequence(
             sequence_id=sequence.sequence_id,

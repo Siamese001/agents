@@ -44,7 +44,7 @@ def run_canonical_apps_lic_spine(
     try:
         artifact_path = Path(artifact_dir)
         artifact_path.mkdir(parents=True, exist_ok=True)
-        orchestrator = OutreachOrchestrator()
+        orchestrator = OutreachOrchestrator(offline_smoke=bool(raw_ingress.get("offline_smoke", False)))
 
         lead = (
             raw_ingress.get("lead_profile")

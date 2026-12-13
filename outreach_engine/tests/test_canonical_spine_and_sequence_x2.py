@@ -365,7 +365,8 @@ def test_canonical_10_stage_spine_schemas_and_x3_dispositions(tmp_path: Path) ->
     manifest_validator.validate(smoke_bundle.terminal_manifest)
     receipt_validator.validate(smoke_bundle.completion_receipt)
 
-    fallback_pin = OutreachModelRegistry.get_model_pin("executive_outreach_generator")
+    # No keyed backup drafter exists any more (policy 12/13/2026); an off-policy OpenAI writer still escalates.
+    assert OutreachModelRegistry.get_model_pin("executive_outreach_generator").backup_model == ""
     fallback_decision = evaluate_whole_run_exit(
         run_id="run_fallback_001",
         mission_id="mission_fallback_001",
@@ -374,7 +375,7 @@ def test_canonical_10_stage_spine_schemas_and_x3_dispositions(tmp_path: Path) ->
         quorum_passed=True,
         used_fallback=True,
         drafter_family="openai",
-        model_id=fallback_pin.backup_model,
+        model_id="gpt-5.6-luna",
         pct_certificates_count=2,
     )
     assert fallback_decision.x3_disposition == X3Disposition.X3B_ESCALATE_HITL and not fallback_decision.allow_finish

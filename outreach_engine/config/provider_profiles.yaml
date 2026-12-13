@@ -1,6 +1,6 @@
 provider_profile_registry_id: outreach_engine::provider_profiles::v1
 app_id: outreach_engine
-version: "1.2.0"
+version: "2.0.0"
 status: active
 
 # outreach_engine model and provider routing SSOT.
@@ -25,25 +25,36 @@ ide_carbon4_routing_policy:
     - x1d_proof_judge_primary
     - x1d_proof_judge_secondary
     - handoff_judge
-  external_api_retained_only_for:
-    - headless_unattended_batch_ci
-    - cross_family_x1d_dual_provider_proof_judging
+  # Operator policy 12/13/2026: no commercial API anywhere. Nothing retains a keyed path.
+  external_api_retained_only_for: []
   quality_preservation_gates:
     - QuestionEndingValidator
     - ExecutiveOutreachJudgePanel
     - sanitize_briefing_content
 
+# Operator policy 12/13/2026: Claude models draft, agy models judge, no commercial API.
+# Drafts are written by an approved Claude model (Haiku 4.5, Sonnet 5.5, Opus 5.5) through the
+# operator's signed-in Claude Code CLI run headlessly (keyless, infrastructure/sdks_mcps/
+# host_cli_drafting_transport.py). The deterministic template composer runs ONLY for
+# --offline-smoke (and pytest without a configured CLI) and is labelled offline, never model-drafted.
+# Env override: APPS_LIC_DRAFTING_TRANSPORT=claude_cli|offline_template.
+cli_drafting:
+  transport: claude_cli
+  cli_env_var: CLAUDE_CLI_BIN
+  timeout_s: 600
+  allow_desktop_bundle: true
+  forbid_external_api: true
+
 # Keyless headless Antigravity IDE CLI transport for Outreach proof and rubric judges.
-# Env override: APPS_LIC_JUDGE_TRANSPORT=ide_cli|deterministic|external_api.
+# Env override: APPS_LIC_JUDGE_TRANSPORT=ide_cli|deterministic (external_api fails closed: no commercial API).
 # Every live IDE judge call runs deny-all-tools and fails closed to BLOCKED with zero synthetic fallback.
 ide_cli_judging:
   transport: ide_cli
   cli_env_var: AGY_CLI_BIN
   primary_judge_model: gemini-4-carbon-medium
+  # Only Claude (anthropic) drafts; any other writer maker has no judge slot and fails closed.
   second_judge_by_writer_maker:
     anthropic: gemini-4-hydrogen-medium
-    openai: gemini-4-neon-medium
-    google: gemini-4-hydrogen-medium
   quota_backup_primary_judge:
     - gemini-4-neon-medium
     - gemini-3.8-flash-high
@@ -51,11 +62,6 @@ ide_cli_judging:
     anthropic:
       - gemini-4-neon-medium
       - gemini-3.8-flash-medium
-    openai:
-      - gemini-4-hydrogen-medium
-      - gemini-3.8-flash-medium
-    google:
-      - gemini-4-neon-medium
   rubric_panel_judge_model: gemini-4-carbon-medium
   rubric_panel_quota_backups:
     - gemini-4-neon-medium
@@ -66,114 +72,110 @@ ide_cli_judging:
 
 profiles:
   executive_outreach_generator:
-    profile_id: outreach_engine::provider::executive_outreach_generator::v2
+    profile_id: outreach_engine::provider::executive_outreach_generator::v3
     provider: anthropic
-    provider_class: external_api
-    model: claude-sonnet-5-5-high
-    backup_provider: openai
-    backup_model: gpt-5.6-luna
-    reasoning_effort: low
+    provider_class: host_cli
+    transport: claude_cli
+    model: claude-sonnet-5-5
+    reasoning_effort: medium
     thinking_budget_tokens: 2048
     max_output_tokens: 4096
     advisory_only: false
     proof_eligible: false
-    ide_internal_tier: carbon4_high
     pin_owner: outreach_engine.generator.executive
     pin_review_after: "2027-02-25"
-    description: "Peer-to-peer executive outreach draft synthesis with cross-family backup"
+    description: "Peer-to-peer executive outreach drafts by Claude Sonnet 5.5 via the keyless headless Claude CLI (no backup lane)"
 
   recruiter_outreach_generator:
-    profile_id: outreach_engine::provider::recruiter_outreach_generator::v2
+    profile_id: outreach_engine::provider::recruiter_outreach_generator::v3
     provider: anthropic
-    provider_class: external_api
-    model: claude-sonnet-5-5-high
-    backup_provider: openai
-    backup_model: gpt-5.6-luna
-    reasoning_effort: low
+    provider_class: host_cli
+    transport: claude_cli
+    model: claude-sonnet-5-5
+    reasoning_effort: medium
     thinking_budget_tokens: 2048
     max_output_tokens: 4096
     advisory_only: false
     proof_eligible: false
-    ide_internal_tier: carbon4_high
     pin_owner: outreach_engine.generator.recruiter
     pin_review_after: "2027-02-25"
-    description: "Scannable executive recruiter outreach synthesis with cross-family backup"
+    description: "Scannable executive recruiter outreach drafts by Claude Sonnet 5.5 via the keyless headless Claude CLI (no backup lane)"
 
   rubric_judge_panel:
-    profile_id: outreach_engine::provider::rubric_judge_panel::v1
-    provider: anthropic
-    provider_class: external_api
-    model: claude-sonnet-5-5-medium
-    backup_provider: google
-    backup_model: gemini-3.8-flash
+    profile_id: outreach_engine::provider::rubric_judge_panel::v2
+    provider: google
+    provider_class: ide_cli
+    transport: ide_cli
+    model: gemini-4-carbon-medium
     reasoning_effort: low
     thinking_budget_tokens: 1024
     max_output_tokens: 2048
     advisory_only: true
     proof_eligible: false
-    ide_internal_tier: carbon4_medium
     pin_owner: outreach_engine.judges.panel
     pin_review_after: "2027-02-25"
-    description: "Multi-lens executive outreach rubric evaluator right-sized to Sonnet 5.5 (Medium)"
+    description: "Multi-lens executive outreach rubric judge on the local agy CLI (Carbon medium)"
 
   x1d_proof_judge_primary:
-    profile_id: outreach_engine::provider::x1d_proof_judge_primary::v1
-    provider: google_gemini
-    provider_class: external_api
-    model: gemini-3.8-flash
+    profile_id: outreach_engine::provider::x1d_proof_judge_primary::v2
+    provider: google
+    provider_class: ide_cli
+    transport: ide_cli
+    model: gemini-4-carbon-medium
     reasoning_effort: low
     thinking_budget_tokens: 1024
     max_output_tokens: 4096
     advisory_only: false
     proof_eligible: true
     orthogonal_to_drafter_family: anthropic
-    ide_internal_tier: carbon4_medium
     pin_owner: outreach_engine.judges.x1d_primary
     pin_review_after: "2027-02-25"
-    description: "Primary cross-family X1D proof judge (Gemini 3.8 Flash at low effort)"
+    description: "Primary cross-family X1D proof judge on the local agy CLI (Carbon medium)"
 
   x1d_proof_judge_secondary:
-    profile_id: outreach_engine::provider::x1d_proof_judge_secondary::v1
-    provider: openai
-    provider_class: external_api
-    model: gpt-5.6-luna
+    profile_id: outreach_engine::provider::x1d_proof_judge_secondary::v2
+    provider: google
+    provider_class: ide_cli
+    transport: ide_cli
+    model: gemini-4-hydrogen-medium
     reasoning_effort: low
     thinking_budget_tokens: 1024
     max_output_tokens: 4096
     advisory_only: false
     proof_eligible: true
     orthogonal_to_drafter_family: anthropic
-    ide_internal_tier: carbon4_medium
     pin_owner: outreach_engine.judges.x1d_secondary
     pin_review_after: "2027-02-25"
-    description: "Secondary cross-family X1D proof judge (GPT-5.6 Luna at low effort)"
+    description: "Secondary cross-family X1D proof judge on the local agy CLI (Hydrogen medium, second judge for an anthropic writer)"
 
   company_brief_generation:
-    profile_id: outreach_engine::provider::company_brief_generation::v1
-    provider: openai
-    provider_class: external_api
-    model: gpt-5.6-terra
+    profile_id: outreach_engine::provider::company_brief_generation::v2
+    provider: google
+    provider_class: ide_cli
+    transport: ide_cli
+    model: gemini-4-neon-medium
     reasoning_effort: low
     thinking_budget_tokens: 2048
     max_output_tokens: 4096
     advisory_only: false
     proof_eligible: false
-    ide_internal_tier: carbon4_high
+    executed_by: apps_research
     pin_owner: outreach_engine.research.generation
     pin_review_after: "2027-02-25"
-    description: "Company intelligence targeting brief generation"
+    description: "Documentation only: company briefs run in apps_research on agy (apps_research/config/model_pins.py)"
 
   handoff_judge:
-    profile_id: outreach_engine::provider::handoff_judge::v1
+    profile_id: outreach_engine::provider::handoff_judge::v2
     provider: google
-    provider_class: external_api
-    model: gemini-3.8-flash
+    provider_class: ide_cli
+    transport: ide_cli
+    model: gemini-4-carbon-medium
     reasoning_effort: low
     thinking_budget_tokens: 1024
     max_output_tokens: 2048
     advisory_only: false
     proof_eligible: true
-    ide_internal_tier: carbon4_medium
+    executed_by: apps_research
     pin_owner: outreach_engine.research.judge
     pin_review_after: "2027-02-25"
-    description: "Research handoff semantic gate judge"
+    description: "Documentation only: the research handoff judge runs in apps_research on agy (apps_research/config/model_pins.py)"

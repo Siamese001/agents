@@ -275,7 +275,9 @@ def evaluate_x1d_judge_quorum(packet: GradeOnlyJudgePacket | Mapping[str, Any] |
     norm_drafter_family = OutreachModelRegistry.normalize_provider_family(resolved_packet.drafter_family or resolved_packet.drafter_model_id)
     primary_orthogonal = OutreachModelRegistry.verify_cross_family_orthogonality(norm_drafter_family, primary_pin)
     secondary_orthogonal = OutreachModelRegistry.verify_cross_family_orthogonality(norm_drafter_family, secondary_pin) and not resolved_packet.used_fallback and norm_drafter_family != secondary_pin.provider_family
-    self_grading_blocked = bool(resolved_packet.used_fallback or norm_drafter_family == secondary_pin.provider_family or not primary_orthogonal or not secondary_orthogonal)
+    # Only an approved Claude drafter (anthropic family) may be judged; any other writer escalates to HITL.
+    unapproved_drafter = norm_drafter_family != "anthropic"
+    self_grading_blocked = bool(resolved_packet.used_fallback or unapproved_drafter or norm_drafter_family == secondary_pin.provider_family or not primary_orthogonal or not secondary_orthogonal)
     drafter_judge_orthogonal = bool(primary_orthogonal and secondary_orthogonal and not self_grading_blocked)
     reasons, violations = [], _stage_a_packet_violations(resolved_packet)
 

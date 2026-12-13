@@ -296,11 +296,13 @@ class OutreachProviderGateway:
         primary_faulted = _should_fault_inject_primary(fault_token, pin)
         raw_result: dict[str, Any] | str | None = None
 
+        primary_error: Exception | None = None
         if not primary_faulted and self._transport_fn is not None:
             try:
                 raw_result = self._transport_fn(req, pin, active_provider, active_model)
-            except Exception as exc:
+            except Exception as exc:  # guardian: allow-broad-exception -- any primary transport fault routes to the governed failover or fail-closed branch below
                 primary_faulted = True
+                primary_error = exc
                 fallback_reason = f"primary_transport_error:{type(exc).__name__}"
 
         if primary_faulted:
@@ -309,9 +311,10 @@ class OutreachProviderGateway:
                     f"Both primary ({pin.model}) and backup ({pin.backup_model}) faulted for lane '{pin.role}'"
                 )
             if not pin.backup_model:
+                cause = f": {type(primary_error).__name__}: {primary_error}" if primary_error is not None else ""
                 raise OutreachProviderGatewayError(
-                    f"Primary model '{pin.model}' faulted on lane '{pin.role}' and no backup_model is configured"
-                )
+                    f"Primary model '{pin.model}' faulted on lane '{pin.role}' and no backup_model is configured{cause}"
+                ) from primary_error
             active_provider = pin.backup_provider or OutreachModelRegistry.normalize_provider_family(pin.backup_model)
             active_model = pin.backup_model
             used_fallback = True

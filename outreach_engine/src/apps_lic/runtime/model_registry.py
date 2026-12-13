@@ -9,6 +9,10 @@ from typing import Any, Dict, Optional
 import yaml
 
 from infrastructure.config.env_loader import get_env_str
+from infrastructure.sdks_mcps.drafting_model_ssot import CommercialLLMEgressBlocked
+
+#: Transports and provider classes that would reach a keyed commercial API (never allowed).
+_KEYED_LANE_MARKERS = frozenset({"external_api", "api", "http_api"})
 
 
 class OutreachModelRegistryError(RuntimeError):
@@ -44,6 +48,8 @@ class OutreachModelPin:
     advisory_only: bool = False
     proof_eligible: bool = False
     orthogonal_to_drafter_family: str = ""
+    transport: str = ""
+    provider_class: str = ""
 
     @property
     def provider_family(self) -> str:
@@ -149,6 +155,10 @@ class OutreachModelRegistry:
                 f"Role '{role}' is not registered in outreach model registry SSOT."
             )
 
+        transport = str(entry.get("transport", "")).strip().lower()
+        provider_class = str(entry.get("provider_class", "")).strip().lower()
+        if transport in _KEYED_LANE_MARKERS or provider_class in _KEYED_LANE_MARKERS:
+            raise CommercialLLMEgressBlocked(f"outreach_engine role {canonical_role!r} keyed lane ({provider_class or transport})")
         default_thinking = 1024 if ("judge" in canonical_role or "panel" in canonical_role) else 2048
         return OutreachModelPin(
             role=canonical_role,
@@ -163,6 +173,8 @@ class OutreachModelRegistry:
             advisory_only=bool(entry.get("advisory_only", False)),
             proof_eligible=bool(entry.get("proof_eligible", False)),
             orthogonal_to_drafter_family=str(entry.get("orthogonal_to_drafter_family", "")).strip(),
+            transport=transport,
+            provider_class=provider_class,
         )
 
     @classmethod

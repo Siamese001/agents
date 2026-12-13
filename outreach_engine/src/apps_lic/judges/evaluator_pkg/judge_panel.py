@@ -341,6 +341,12 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
             f"{f.fact_id}: {getattr(f, 'statement', getattr(f, 'claim_text', getattr(f, 'text', '')))}"
             for f in candidate.verified_facts
         ]
+        prov = (draft.metadata or {}).get("drafting_provenance") or {}
+        drafter_family = str(prov.get("drafter_family") or "").strip() if isinstance(prov, dict) else ""
+        if not drafter_family:
+            from apps_lic.runtime.model_registry import OutreachModelRegistry
+
+            drafter_family = OutreachModelRegistry.get_model_pin("executive_outreach_generator").provider_family
         cli_res = call_outreach_panel_ide_cli_judge(
             subject=draft.subject,
             body=draft.body,
@@ -350,6 +356,7 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
             company_name=opportunity.company_name,
             rubric=self._active_rubric,
             pass_threshold=self.get_min_composite_score(0.80),
+            drafter_family=drafter_family,
             agy_bin=agy_bin,
         )
         combined_passed = bool(cli_res.passed and not cli_res.provider_blocked)

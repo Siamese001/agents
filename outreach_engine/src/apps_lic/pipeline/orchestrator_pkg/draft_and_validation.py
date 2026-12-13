@@ -37,6 +37,7 @@ from apps_lic.pipeline.compiler import (
     get_recruiter_signature_block,
 )
 from apps_lic.pipeline.touch_sequence import TouchSequencePlanner
+from apps_lic.runtime.providers.host_cli_drafting import offline_template_provenance
 from apps_lic.runtime.run_bundle_index import execute_canonical_10_stage_spine
 from apps_lic.runtime.spine_contracts import CANONICAL_SPINE_STAGE_ORDER
 from apps_lic.runtime.whole_run_exit import evaluate_whole_run_exit
@@ -48,7 +49,7 @@ class OutreachDraftAndValidationBase:
     def __init__(self, *, offline_smoke: bool = False) -> None:
         self.offline_smoke = bool(offline_smoke)
         self.compiler = PromptCompiler()
-        self.sequence_planner = TouchSequencePlanner()
+        self.sequence_planner = TouchSequencePlanner(offline_smoke=self.offline_smoke)
         self.spam_validator = SpamTriggerValidator()
         self.length_validator = ChannelLengthValidator()
         self.question_validator = QuestionEndingValidator()
@@ -157,7 +158,15 @@ class OutreachDraftAndValidationBase:
             persona = audience_persona
 
         context = self.compiler.assemble_context(candidate, opp, channel, audience_persona=persona)
-        subject, body, fact_ids = self.compiler.render_draft_message(candidate, opp, channel, audience_persona=persona)
+        drafted = self.sequence_planner.draft_with_model(
+            candidate=candidate, opportunity=opp, channel=channel, persona=persona, touch_number=1, attempt=0,
+        )
+        if drafted is not None:
+            subject, body, fact_ids = drafted.subject, drafted.body, list(drafted.fact_ids)
+            drafting_provenance = drafted.provenance
+        else:
+            subject, body, fact_ids = self.compiler.render_draft_message(candidate, opp, channel, audience_persona=persona)
+            drafting_provenance = offline_template_provenance(1)
 
         signature = ""
         if channel in (ChannelType.LINKEDIN_INMAIL, ChannelType.EMAIL):
@@ -187,8 +196,9 @@ class OutreachDraftAndValidationBase:
             research_metadata=res_meta,
             metadata={
                 "context_keys": list(context.keys()),
-                "template_id": context.get("template_id"),
+                "template_id": context.get("template_id") if drafted is None else "model_drafted",
                 "audience_persona": persona.value,
+                "drafting_provenance": drafting_provenance,
             },
         )
 
@@ -199,6 +209,8 @@ class OutreachDraftAndValidationBase:
         exit_decision = evaluate_whole_run_exit(
             run_id=draft.draft_id,
             mission_id=opp.opportunity_id,
+            execution_mode="OFFLINE_SMOKE" if self.offline_smoke else "REAL_LLM",
+            drafter_family=str(drafting_provenance.get("drafter_family") or "") or None,
             x2_passed=bool(verdict.hard_gate_passed),
             quorum_passed=bool(verdict.passed),
             pct_certificates_count=len(draft.grounded_facts_used),
@@ -228,6 +240,7 @@ class OutreachDraftAndValidationBase:
                 "character_count": draft.character_count,
                 "grounded_facts_used": draft.grounded_facts_used,
                 "research_metadata": draft.research_metadata,
+                "drafting_provenance": drafting_provenance,
             }
             (a_dir / "outreach_draft.json").write_text(json.dumps(draft_dict, indent=2) + "\n", encoding="utf-8")
 
