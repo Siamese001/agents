@@ -1,12 +1,11 @@
 """apps_rg-local X1D judge preflight and proof policy (no apps_rg imports).
 
 Aligns CI proof configuration with ``REQUIRED_JUDGE_PROVIDER_KEYS`` in section judge policy and with
-``run_llm_judges`` credential checks in ``executive_summary_x1d`` (same primary ``*_API_KEY`` env
-names — no silent substitution of providers).
+the ``run_llm_judges`` transport check in ``executive_summary_x1d`` (keyless agy session marker; no
+provider key is named or read, and no silent substitution of providers).
 
-Generation uses Claude-family providers; proof X1D judges are cross-provider external LLM providers
-(Gemini/OpenAI by default) and are not interchangeable with the generation provider unless explicitly
-added by override.
+Generation drafts with approved Claude models on the headless Claude CLI; proof X1D judges run only on
+the headless agy CLI (Slot 1 Carbon, Slot 2 Hydrogen) and are never Anthropic or OpenAI models.
 """
 
 from __future__ import annotations
@@ -44,10 +43,11 @@ def _env_nonempty(keys: tuple[str, ...], environ: Mapping[str, str]) -> bool:
 
 
 def _primary_env_for_runtime(provider_key: str) -> str | None:
+    """The judge slot's keyless transport label (``ide_cli``); judges never read a provider key."""
     meta = X1D_RUN_LLM_PROVIDERS.get(provider_key)
     if not meta:
         return None
-    return str(meta.get("env") or "")
+    return str(meta.get("transport") or "")
 
 
 def provider_has_credentials(provider_key: str, environ: Mapping[str, str] | None = None) -> bool:
@@ -67,8 +67,8 @@ def preflight_x1d_judge_policy(
     """Return judge policy summary for proof harness and whole-run Exit.
 
     ``quorum_satisfied`` means: configured list includes every required provider key **and**
-    each required provider has the same credential env populated that ``run_llm_judges`` checks
-    (``PROVIDERS[provider_key].env``). This does not guarantee runtime MODEL_BACKED_PASS (rate
+    each required slot resolves the keyless agy session that ``run_llm_judges`` checks
+    (``resolve_x1d_provider_credentials``). This does not guarantee runtime MODEL_BACKED_PASS (rate
     limits, soft fails, etc.).
     """
     env = dict(get_runtime_environ() if environ is None else environ)

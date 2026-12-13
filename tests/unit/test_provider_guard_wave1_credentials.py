@@ -11,34 +11,34 @@ from infrastructure.live_execution import (
     reject_mock_environment,
     require_live_pipeline,
 )
+from infrastructure.sdks_mcps.drafting_model_ssot import CommercialLLMEgressBlocked
 from infrastructure.sdks_mcps.client_wrappers import (
     create_local_openai_client,
     create_local_openai_sync_client,
 )
 
 
-def test_api_key_resolution_success():
-    """Verify api_key successfully resolves configured providers."""
-    openai_key = "live-sample-openai-credential-12345"
-    ant_key = "live-sample-anthropic-credential-12345"
-    goog_key = "live-sample-google-credential-12345"
+def test_api_key_blocks_commercial_providers():
+    """Verify api_key never resolves a commercial provider key, even when one is configured."""
     mock_env = {
-        "OPENAI_API_KEY": openai_key,
-        "ANTHROPIC_API_KEY": ant_key,
-        "GOOGLE_API_KEY": goog_key,
+        "OPENAI_API_KEY": "live-sample-openai-credential-12345",
+        "ANTHROPIC_API_KEY": "live-sample-anthropic-credential-12345",
+        "GOOGLE_API_KEY": "live-sample-google-credential-12345",
     }
-    assert api_key("openai", environ=mock_env) == openai_key
-    assert api_key("anthropic", environ=mock_env) == ant_key
-    assert api_key("gemini", environ=mock_env) == goog_key
-    assert api_key("google", environ=mock_env) == goog_key
+    for provider in ("openai", "anthropic", "gemini", "google"):
+        with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
+            api_key(provider, environ=mock_env)
+    with pytest.raises(CommercialLLMEgressBlocked):
+        require_live_pipeline(["openai"], environ=mock_env)
 
 
-def test_api_key_rejects_placeholders():
-    """Verify api_key rejects placeholders, dummy values, and local dev keys."""
+def test_api_key_keyless_local_providers():
+    """Verify local providers stay keyless and placeholder commercial keys still fail closed."""
+    assert api_key("litert") == "keyless-local"
+    assert api_key("local_openai") == "keyless-local"
     for placeholder in ("", "dummy", "fake", "placeholder", "sk-local-dev-key", "null", "none"):
-        mock_env = {"OPENAI_API_KEY": placeholder}
-        with pytest.raises(LiveExecutionError):
-            api_key("openai", environ=mock_env)
+        with pytest.raises(CommercialLLMEgressBlocked):
+            api_key("openai", environ={"OPENAI_API_KEY": placeholder})
 
 
 def test_reject_mock_environment():

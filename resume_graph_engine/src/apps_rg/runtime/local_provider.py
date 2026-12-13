@@ -56,7 +56,6 @@ class ProviderProfile:
     profile_id: str
     provider_kind: ProviderKind
     model_id: str | None = None
-    api_key_env_var: str = ""
     vendor: str = ""
     capabilities: tuple[str, ...] = field(default_factory=tuple)
     sandbox_safe: bool = True

@@ -21,7 +21,6 @@ from tests.helpers import apps_rg_model_pins as pins
 
 import pytest
 
-from apps_rg.runtime.providers import external_provider as ep
 from apps_rg.runtime.providers.external_provider import (
     DEFAULT_EXTERNAL_PROVIDER_TIMEOUT_SECONDS,
     ExternalProvider,
@@ -113,45 +112,43 @@ def test_competencies_sc_output_budget_env_is_bounded(monkeypatch):
 # --------------------------------------------------------------------------------------------------
 # W2 — transport timing metadata + last-progress on timeout
 # --------------------------------------------------------------------------------------------------
-class _FakeSSEResponse:
-    def __init__(self, lines):
-        self._lines = lines
+def test_w2_cli_drafting_transport_records_timing_and_progress(monkeypatch):
+    from apps_rg.runtime.providers import ide_cli_generation as icg
+    from infrastructure.sdks_mcps.host_cli_drafting_transport import ClaudeResult
 
-    def __enter__(self):
-        return iter(self._lines)
+    def _fake_claude(prompt, *, model, effort=None, system_prompt=None, timeout_s=600, claude_bin=None, **_kw):
+        return ClaudeResult(
+            model_requested=model,
+            model_reported=model,
+            drafting_model_label="Claude Sonnet 5.5",
+            status="SUCCESS",
+            response='{"competencies":[]}',
+            structured_output=None,
+            usage={"input_tokens": 5, "output_tokens": 7},
+            duration_seconds=0.5,
+            session_id="sess-comp-1",
+        )
 
-    def __exit__(self, *exc):
-        return False
-
-
-def test_w2_stream_transport_records_timing_and_progress(monkeypatch):
-    lines = [
-        b'data: {"type":"message_start","message":{"model":"claude-x","usage":{"input_tokens":5}}}\n',
-        b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"{\\"competencies\\":[]}"}}\n',
-        b'data: {"type":"message_delta","usage":{"output_tokens":7}}\n',
-        b'data: {"type":"message_stop"}\n',
-    ]
-    monkeypatch.setattr(ep.urllib.request, "urlopen", lambda req, timeout=None: _FakeSSEResponse(lines))
-
-    prov = ExternalProvider(
-        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model=pins.CLAUDE_GENERATOR_MODEL,
-        environ={"ANTHROPIC_API_KEY": "k"},
-    )
+    monkeypatch.setattr(icg, "cli_drafting_unavailable_reason", lambda environ=None, claude_bin=None: "")
+    monkeypatch.setattr(icg._cli_drafting, "run_claude", _fake_claude)
+    model = pins.CLAUDE_GENERATOR_MODEL
     sink: dict = {}
-    out = prov._anthropic_messages_transport(
-        {"prompt": "hi", "model": "m", "max_tokens": 50, "temperature": 0.0, "progress_sink": sink}
+    out = icg.call_cli_drafting_generation(
+        request={"model": model, "section_id": "competencies", "max_tokens": 50, "progress_sink": sink},
+        body={"model": model, "messages": [{"role": "user", "content": "hi"}]},
+        environ={"APPS_RG_GENERATION_TRANSPORT": "claude_cli", "CLAUDE_CLI_BIN": "/fake/claude"},
     )
     timing = out["transport_timing"]
-    assert timing["chunk_count"] == 4
-    assert timing["read_iterations"] == 4
+    assert timing["chunk_count"] == 1
+    assert timing["read_iterations"] == 1
     assert timing["raw_output_chars"] > 0
     assert timing["first_byte_after_s"] is not None
     assert timing["completed_after_s"] is not None
+    assert timing["transport"] == "claude_cli"
     # The caller-owned sink is populated in place so a timeout could read it.
     assert sink["completed"] is True
     assert sink["raw_output_chars"] > 0
-    assert sink["chunk_count"] == 4
+    assert sink["chunk_count"] == 1
 
 
 def test_w2_generate_success_returns_real_llm_and_surfaces_timing():
@@ -303,12 +300,17 @@ def test_w3_competencies_selector_uses_extended_timeout_and_schema_safe_effort_d
 
     monkeypatch.delenv("APPS_RG_POOL_SELECTOR_TIMEOUT_SECONDS", raising=False)
     monkeypatch.delenv("APPS_RG_EXTERNAL_PROVIDER_TIMEOUT_MAX_SECONDS", raising=False)
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-anthropic-key")
+    # Selectors run keyless on agy: product transport plus a ready agy session, no provider key.
+    monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
+    monkeypatch.setattr(
+        "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
+        lambda environ=None, agy_bin=None: "",
+    )
     monkeypatch.setattr(sel, "bootstrap_apps_rg_env", lambda: None)
     monkeypatch.setattr(
         sel,
         "resolve_selector_provider_model",
-        lambda _role: ("anthropic_claude", "claude-test", "test-model-source"),
+        lambda _role: ("anthropic_claude", "gemini-4-neon-medium", "test-model-source"),
     )
 
     def fake_anthropic_selector(**kwargs):

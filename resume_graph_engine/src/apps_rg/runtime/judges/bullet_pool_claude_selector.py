@@ -66,9 +66,11 @@ from apps_rg.runtime.reasoning.bullet_pool_sync_helpers import (
     select_from_bullet_pool_with_claude,
 )
 
+# Selector provider keys are routing labels only: every selector pin runs keyless on the headless agy
+# CLI. No provider key is named or read (policy 12/13/2026: Claude drafts, agy judges and selects).
 _SELECTOR_PROVIDERS: dict[str, dict[str, str]] = {
-    "openai_chatgpt": {"env": "OPENAI_API_KEY"},
-    "anthropic_claude": {"env": "ANTHROPIC_API_KEY"},
+    "openai_chatgpt": {"transport": "ide_cli"},
+    "anthropic_claude": {"transport": "ide_cli"},
 }
 
 
@@ -1008,9 +1010,9 @@ def _call_anthropic_pool_selector(
         _write_artifact,
     )
 
-    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.ide_cli_generation import assert_agy_vendor_family_allowed
 
-    assert_vendor_family_allowed(model, context="bullet_pool_selector")
+    assert_agy_vendor_family_allowed(model, context="bullet_pool_selector")
     timeout_s = pool_selector_timeout_s(default_seconds=timeout_s)
     max_tokens = _resolved_x1d_judge_max_output_tokens(attempt=1)
     selector_system_prompt = POOL_SELECTOR_SYSTEM_PROMPT
@@ -1169,7 +1171,7 @@ def _call_anthropic_pool_selector(
                 model_name=model,
             )
             return blocked, None
-        assert_vendor_family_allowed(cli_res.model_reported, context="bullet_pool_selector.observed")
+        assert_agy_vendor_family_allowed(cli_res.model_reported, context="bullet_pool_selector.observed")
         raw_response = json.dumps(
             {
                 "id": cli_res.conversation_id,
@@ -1416,11 +1418,11 @@ def _call_openai_pool_selector(
 
     from apps_rg.runtime.providers.ide_cli_generation import (
         assert_external_api_allowed,
-        assert_vendor_family_allowed,
+        assert_agy_vendor_family_allowed,
     )
 
     assert_external_api_allowed("bullet_pool_selector.openai_chat_completions")
-    assert_vendor_family_allowed(model, context="bullet_pool_selector")
+    assert_agy_vendor_family_allowed(model, context="bullet_pool_selector")
     timeout_s = pool_selector_timeout_s(default_seconds=timeout_s)
     max_tokens = _resolved_x1d_judge_max_output_tokens(attempt=1)
     payload: dict[str, Any] = {
@@ -2508,22 +2510,24 @@ def run_claude_bullet_pool_selection(
             targeting_context=targeting_context,
         )
 
-    meta = _SELECTOR_PROVIDERS.get(provider_key) or {}
     bootstrap_apps_rg_env()
-    from apps_rg.runtime.env_bootstrap import get_env_str
     from apps_rg.runtime.providers.ide_cli_generation import (
         IDE_CLI_GENERATION_MARKER,
         ide_cli_generation_unavailable_reason,
+        uses_cli_drafting,
         uses_ide_cli_generation,
     )
+    from infrastructure.sdks_mcps.drafting_model_ssot import FAIL_CLOSED_NO_COMMERCIAL_LLM
 
     # Keyless: any IDE-pinned selector model runs through agy whatever its provider_key label.
-    ide_cli_selector = uses_ide_cli_generation(model=model)
+    # A pin outside the agy ide_models never reads a provider key: it fails closed below.
+    ide_cli_selector = uses_ide_cli_generation(model=model) and not uses_cli_drafting(model=model)
     if ide_cli_selector:
         cli_reason = ide_cli_generation_unavailable_reason()
         api_key = "" if cli_reason else IDE_CLI_GENERATION_MARKER
     else:
-        api_key = get_env_str(str(meta.get("env") or ""), "").strip()
+        cli_reason = f"{FAIL_CLOSED_NO_COMMERCIAL_LLM}: selector pin {model!r} is not an agy ide_models pin"
+        api_key = ""
     if not api_key:
         if competencies_selector:
             provider_label = (
@@ -2534,7 +2538,8 @@ def run_claude_bullet_pool_selection(
                 else provider_key
             )
             raise PoolSelectorUnavailableError(
-                f"competencies selector unavailable: missing {provider_label} credentials"
+                f"competencies selector unavailable: missing {provider_label} credentials "
+                f"(keyless agy session: {cli_reason or 'unavailable'})"
             )
         return _fallback_first_complete_path(
             valid_paths,

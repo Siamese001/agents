@@ -5,58 +5,100 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import pytest
+
 from apps_rg.runtime.env_bootstrap import (
     APPS_RG_DOTENV_ENV_VAR,
     bootstrap_apps_rg_env,
 )
 import apps_rg.runtime.env_bootstrap as env_bootstrap
 import apps_rg.runtime.judges.executive_summary_x1d as x1d
+from infrastructure.sdks_mcps.drafting_model_ssot import CommercialLLMEgressBlocked
+
+
+def _isolate_env(monkeypatch, *keys: str) -> None:
+    """Unset ``keys`` and restore their original state at teardown (bootstrap writes os.environ directly)."""
+    for key in keys:
+        monkeypatch.setenv(key, "isolate")
+        monkeypatch.delenv(key)
 
 
 def test_bootstrap_apps_rg_env_loads_explicit_repo_dotenv(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv(APPS_RG_DOTENV_ENV_VAR, raising=False)
     (tmp_path / ".env").write_text(
-        "OPENAI_API_KEY=dotenv-openai\n"
-        "ANTHROPIC_API_KEY=dotenv-anthropic\n",
+        "APPS_RG_SAMPLE_SETTING=dotenv-setting\n"
+        "HF_TOKEN=dotenv-hf\n",
         encoding="utf-8",
     )
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    _isolate_env(monkeypatch, "APPS_RG_SAMPLE_SETTING", "HF_TOKEN")
 
     result = bootstrap_apps_rg_env(repo_root=tmp_path)
 
     assert result.dotenv_path_existed is True
     assert result.dotenv_loaded is True
     assert result.dotenv_source == "repo_root"
-    assert os.environ["OPENAI_API_KEY"] == "dotenv-openai"
-    assert os.environ["ANTHROPIC_API_KEY"] == "dotenv-anthropic"
+    assert os.environ["APPS_RG_SAMPLE_SETTING"] == "dotenv-setting"
+    assert os.environ["HF_TOKEN"] == "dotenv-hf"
+
+
+def test_bootstrap_never_loads_commercial_llm_keys(tmp_path: Path, monkeypatch) -> None:
+    """Commercial provider keys in a .env file are skipped; other settings still load."""
+    monkeypatch.delenv(APPS_RG_DOTENV_ENV_VAR, raising=False)
+    monkeypatch.setattr(env_bootstrap, "_BOOTSTRAPPED_STATE", {})
+    (tmp_path / ".env").write_text(
+        "OPENAI_API_KEY=dotenv-openai\n"
+        "ANTHROPIC_API_KEY=dotenv-anthropic\n"
+        "GEMINI_API_KEY=dotenv-gemini\n"
+        "APPS_RG_SAMPLE_SETTING=dotenv-setting\n",
+        encoding="utf-8",
+    )
+    _isolate_env(monkeypatch, "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "APPS_RG_SAMPLE_SETTING")
+
+    result = bootstrap_apps_rg_env(repo_root=tmp_path)
+
+    assert result.dotenv_loaded is True
+    assert os.environ["APPS_RG_SAMPLE_SETTING"] == "dotenv-setting"
+    for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"):
+        assert key not in os.environ
+
+    # The no-dotenv manual fallback parser skips them too.
+    assert env_bootstrap._manual_load_env(tmp_path / ".env", override=True) is True
+    for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"):
+        assert key not in os.environ
+
+
+def test_assert_live_credentials_present_blocks_commercial_providers() -> None:
+    """Only the keyless agy CLI is a live provider; keyed providers fail closed before any env read."""
+    for provider in ("openai", "anthropic", "gemini", "google"):
+        with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
+            env_bootstrap.assert_live_credentials_present(providers=(provider,), environ={})
 
 
 def test_bootstrap_apps_rg_env_preserves_shell_exports(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv(APPS_RG_DOTENV_ENV_VAR, raising=False)
-    (tmp_path / ".env").write_text("OPENAI_API_KEY=dotenv-openai\n", encoding="utf-8")
-    monkeypatch.setenv("OPENAI_API_KEY", "shell-openai")
+    (tmp_path / ".env").write_text("APPS_RG_SAMPLE_SETTING=dotenv-setting\n", encoding="utf-8")
+    monkeypatch.setenv("APPS_RG_SAMPLE_SETTING", "shell-setting")
 
     bootstrap_apps_rg_env(repo_root=tmp_path)
 
-    assert os.environ["OPENAI_API_KEY"] == "shell-openai"
+    assert os.environ["APPS_RG_SAMPLE_SETTING"] == "shell-setting"
 
 
 def test_apps_rg_dotenv_override_wins_over_repo_root(tmp_path: Path, monkeypatch) -> None:
     """$APPS_RG_DOTENV (the cross-worktree SSOT) takes precedence over a worktree-local .env."""
     repo = tmp_path / "worktree"
     repo.mkdir()
-    (repo / ".env").write_text("ANTHROPIC_API_KEY=repo-local\n", encoding="utf-8")
+    (repo / ".env").write_text("APPS_RG_SAMPLE_SETTING=repo-local\n", encoding="utf-8")
     ssot = tmp_path / "ssot.env"
-    ssot.write_text("ANTHROPIC_API_KEY=ssot-anthropic\n", encoding="utf-8")
+    ssot.write_text("APPS_RG_SAMPLE_SETTING=ssot-setting\n", encoding="utf-8")
     monkeypatch.setenv(APPS_RG_DOTENV_ENV_VAR, str(ssot))
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    _isolate_env(monkeypatch, "APPS_RG_SAMPLE_SETTING")
 
     result = bootstrap_apps_rg_env(repo_root=repo)
 
     assert result.dotenv_source == "env_override"
     assert result.dotenv_path == str(ssot)
-    assert os.environ["ANTHROPIC_API_KEY"] == "ssot-anthropic"
+    assert os.environ["APPS_RG_SAMPLE_SETTING"] == "ssot-setting"
 
 
 def test_bootstrap_falls_back_to_home_ssot_when_worktree_blank(tmp_path: Path, monkeypatch) -> None:
@@ -65,15 +107,15 @@ def test_bootstrap_falls_back_to_home_ssot_when_worktree_blank(tmp_path: Path, m
     repo.mkdir()  # no .env materialized (mirrors `git worktree add`)
     home_ssot = tmp_path / "home" / "env" / ".env"
     home_ssot.parent.mkdir(parents=True)
-    home_ssot.write_text("ANTHROPIC_API_KEY=home-ssot\n", encoding="utf-8")
+    home_ssot.write_text("APPS_RG_SAMPLE_SETTING=home-ssot\n", encoding="utf-8")
     monkeypatch.delenv(APPS_RG_DOTENV_ENV_VAR, raising=False)
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    _isolate_env(monkeypatch, "APPS_RG_SAMPLE_SETTING")
     monkeypatch.setattr(env_bootstrap, "canonical_home_dotenv", lambda: home_ssot)
 
     result = bootstrap_apps_rg_env(repo_root=repo)
 
     assert result.dotenv_source == "home_ssot"
-    assert os.environ["ANTHROPIC_API_KEY"] == "home-ssot"
+    assert os.environ["APPS_RG_SAMPLE_SETTING"] == "home-ssot"
 
 
 def test_apps_rg_cli_bootstraps_env_before_production_runtime_guard() -> None:
@@ -85,9 +127,9 @@ def test_apps_rg_cli_bootstraps_env_before_production_runtime_guard() -> None:
     )
 
 
-def test_x1d_credential_resolver_bootstraps_process_env(monkeypatch) -> None:
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+def test_x1d_credential_resolver_bootstraps_process_env_but_never_reads_a_key(monkeypatch) -> None:
+    """Judges are keyless: the resolver bootstraps the env, then returns no credential off agy."""
+    monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "external_api")
     calls = {"count": 0}
 
     def _bootstrap(environ) -> None:
@@ -100,17 +142,21 @@ def test_x1d_credential_resolver_bootstraps_process_env(monkeypatch) -> None:
     key, consulted = x1d.resolve_x1d_provider_credentials("gemini_pro", os.environ)
 
     assert calls["count"] == 1
-    assert key == "dotenv-google"
-    assert consulted == ["GOOGLE_API_KEY"]
-
-
-def test_x1d_credential_resolver_does_not_bootstrap_injected_env(monkeypatch) -> None:
-    monkeypatch.setenv("OPENAI_API_KEY", "process-openai")
-
-    key, consulted = x1d.resolve_x1d_provider_credentials("openai_chatgpt", {})
-
     assert key == ""
-    assert consulted == ["OPENAI_API_KEY"]
+    assert consulted and consulted[0].startswith("FAIL_CLOSED_NO_COMMERCIAL_LLM")
+    assert "dotenv-google" not in " ".join(consulted)
+
+
+def test_x1d_credential_resolver_returns_agy_session_marker_under_ide_cli(monkeypatch) -> None:
+    from apps_rg.runtime.judges import x1d_ide_cli
+
+    monkeypatch.setenv("OPENAI_API_KEY", "process-openai")
+    monkeypatch.setattr(x1d_ide_cli, "ide_cli_unavailable_reason", lambda environ=None: "")
+
+    key, consulted = x1d.resolve_x1d_provider_credentials("openai_chatgpt", {"APPS_RG_JUDGE_TRANSPORT": "ide_cli"})
+
+    assert key == x1d_ide_cli.IDE_CLI_SESSION_MARKER
+    assert consulted == ["ide_cli"]
 
 
 def _shared_sandbox(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:

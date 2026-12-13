@@ -132,17 +132,22 @@ def test_remediation_defect4_resolver_bounded_cache_and_eviction():
 
 
 def test_remediation_defect5_model_registry_backup_model_and_approved_list():
-    """Defect 5: OutreachModelRegistry must include backup models in approved models and validate them."""
+    """Defect 5: approved models come only from registered lanes; no keyed backup lane survives (policy 12/13/2026)."""
     OutreachModelRegistry.clear_cache()
 
     approved = OutreachModelRegistry.list_approved_models()
-    assert "gpt-5.6-luna" in approved
-    assert "claude-sonnet-5-5-high" in approved
-    assert "claude-sonnet-5-5-medium" in approved
-    assert "gemini-3.8-flash" in approved  # Backup model
+    assert approved == {
+        "claude-sonnet-5-5",
+        "gemini-4-carbon-high",
+        "gemini-4-carbon-medium",
+        "gemini-4-hydrogen-medium",
+        "gemini-4-neon-medium",
+    }
+    assert not any(m.startswith("gpt-") for m in approved)
 
-    assert OutreachModelRegistry.validate_model("gemini-3.8-flash") is True
-    assert OutreachModelRegistry.validate_model("gpt-5.6-terra") is True
+    assert OutreachModelRegistry.validate_model("gemini-4-hydrogen-medium") is True
+    assert OutreachModelRegistry.validate_model("gpt-5.6-terra") is False
+    assert OutreachModelRegistry.validate_model("gpt-5.6-luna") is False
     assert OutreachModelRegistry.validate_model("unapproved_speculative_model_v9") is False
 
     assert OutreachModelRegistry.is_env_override_allowed() is False

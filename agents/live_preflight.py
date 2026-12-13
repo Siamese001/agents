@@ -11,6 +11,7 @@ from infrastructure.live_execution import (
     load_agent_environment,
     require_live_pipeline,
 )
+from infrastructure.sdks_mcps.drafting_model_ssot import CommercialLLMEgressBlocked
 
 DEFAULT_LIVE_PROVIDERS: tuple[str, ...] = ("ide_cli",)
 
@@ -41,7 +42,8 @@ def assert_engine_live_preflight(
     """Validate live posture for CLI command invocation.
 
     In test environments (active pytest runner), validation is bypassed.
-    In production environments, any mock flag or missing IDE CLI readiness raises LiveExecutionError.
+    In production environments, any mock flag or missing IDE CLI readiness raises LiveExecutionError,
+    and any commercial LLM provider raises CommercialLLMEgressBlocked (FAIL_CLOSED_NO_COMMERCIAL_LLM).
     """
     if _is_test_mode():
         return {}
@@ -51,6 +53,6 @@ def assert_engine_live_preflight(
         providers = DEFAULT_LIVE_PROVIDERS
     try:
         return perform_live_preflight(providers=providers)
-    except LiveExecutionError as exc:
+    except (LiveExecutionError, CommercialLLMEgressBlocked) as exc:
         sys.stderr.write(f"\n[FATAL] Live Execution Preflight Failed for '{engine}':\n  {exc}\n\n")
         raise

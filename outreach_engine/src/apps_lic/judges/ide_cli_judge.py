@@ -26,6 +26,7 @@ from apps_eval.graders.judge.v3_evaluator import (
 )
 from apps_eval.graders.judge.v3_registry import JudgeProfileV3, JudgeRubricRegistryV3, render_v3_judge_visible_rubric
 from apps_lic.runtime.model_registry import OutreachModelRegistry
+from infrastructure.sdks_mcps.drafting_model_ssot import CommercialLLMEgressBlocked
 from infrastructure.sdks_mcps.agy_cli_transport import (
     AGY_CLI_ENV_VAR,
     AgyTransportError,
@@ -39,7 +40,9 @@ from infrastructure.sdks_mcps.agy_cli_transport import (
 LIC_JUDGE_TRANSPORT_ENV = "APPS_LIC_JUDGE_TRANSPORT"
 LIC_JUDGE_TIMEOUT_ENV = "APPS_LIC_IDE_CLI_JUDGE_TIMEOUT_S"
 DEFAULT_LIC_JUDGE_TIMEOUT_S = 240
-_VALID_TRANSPORTS = frozenset({"ide_cli", "deterministic", "external_api"})
+_VALID_TRANSPORTS = frozenset({"ide_cli", "deterministic"})
+#: Every Outreach judge runs on the local agy CLI; agy serves only the Google model family here.
+AGY_JUDGE_FAMILY = "google"
 
 
 class LicIdeCliJudgeConfigError(RuntimeError):
@@ -144,6 +147,8 @@ def resolve_lic_judge_transport(
                 val = str(_judging_cfg(None).get("transport") or "deterministic").strip().lower()
             else:
                 val = "deterministic"
+    if val == "external_api":
+        raise CommercialLLMEgressBlocked("apps_lic judge transport external_api")
     if val not in _VALID_TRANSPORTS:
         raise LicIdeCliJudgeConfigError(f"Unknown Outreach judge transport {val!r}; expected {sorted(_VALID_TRANSPORTS)}")
     return val
@@ -168,7 +173,22 @@ def resolve_lic_ide_judge_slots(
     p_backups = [str(m).strip() for m in (cfg.get("quota_backup_primary_judge") or []) if str(m).strip()]
     s_map = cfg.get("quota_backup_second_judge_by_writer_maker") or {}
     s_backups = [str(m).strip() for m in ((s_map.get(maker) if isinstance(s_map, Mapping) else []) or []) if str(m).strip()]
+    assert_agy_judge_models([primary, secondary, *p_backups, *s_backups], drafter_family=maker)
     return primary, secondary, p_backups, s_backups
+
+
+def assert_agy_judge_models(models: Sequence[str], *, drafter_family: str = "anthropic") -> None:
+    """Fail closed unless every judge slug is an agy (Google-family) model orthogonal to the drafter."""
+    maker = OutreachModelRegistry.normalize_provider_family(drafter_family or "anthropic")
+    for slug in models:
+        fam = OutreachModelRegistry.normalize_provider_family(slug)
+        if fam != AGY_JUDGE_FAMILY:
+            raise LicIdeCliJudgeConfigError(
+                f"Outreach judge {slug!r} resolves to family {fam!r}; every judge must run on the local agy CLI "
+                f"({AGY_JUDGE_FAMILY} family), never a Claude or commercial model."
+            )
+        if fam == maker:
+            raise LicIdeCliJudgeConfigError(f"Outreach judge {slug!r} shares the drafter family {maker!r}.")
 
 
 def _score_v3_payload(
@@ -324,16 +344,23 @@ def call_outreach_x1d_ide_cli_judge(*, packet_dict: Mapping[str, Any], rubric: M
     return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, primary_model=target, backup_models=backups, forbidden_bases={_slug_base(target), peer_base}, slot=slot, pass_threshold=pass_threshold, drafter_family=drafter_family, agy_bin=agy_bin, environ=environ)
 
 
-def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, recipient_class: str, verified_facts: Sequence[str], company_name: str, rubric: Mapping[str, Any] | None = None, pass_threshold: float = 0.80, drafter_family: str = "anthropic", agy_bin: str | os.PathLike[str] | None = None, environ: Mapping[str, str] | None = None, config_path: Path | str | None = None) -> LicIdeCliJudgeResult:
+def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, recipient_class: str, verified_facts: Sequence[str], company_name: str, opportunity_context: str = "", rubric: Mapping[str, Any] | None = None, pass_threshold: float = 0.80, drafter_family: str = "anthropic", agy_bin: str | os.PathLike[str] | None = None, environ: Mapping[str, str] | None = None, config_path: Path | str | None = None) -> LicIdeCliJudgeResult:
     _ = rubric
     cfg = _judging_cfg(config_path)
     target = str(cfg.get("rubric_panel_judge_model") or "").strip()
     if not target:
         raise LicIdeCliJudgeConfigError("ide_cli_judging.rubric_panel_judge_model missing.")
     backups = [str(m).strip() for m in (cfg.get("rubric_panel_quota_backups") or []) if str(m).strip()]
+    assert_agy_judge_models([target, *backups], drafter_family=drafter_family)
     prof = _single_draft_v3_profile()
     draft_obj = {"channel": channel, "recipient_class": recipient_class, "company_name": company_name, "subject": subject, "body": body}
     draft_json = json.dumps(draft_obj, ensure_ascii=False)
-    envelope_json = json.dumps({"candidate_draft_first": draft_obj, "source_evidence_after_draft": {"verified_facts": list(verified_facts)}}, ensure_ascii=False)
+    # The judge sees the same source evidence the drafter was given: verified candidate facts plus the
+    # opportunity context (the sealed briefing only when it is verified), so briefing-grounded company
+    # context is not mistaken for an unsupported extrapolation.
+    source_evidence: dict[str, Any] = {"verified_facts": list(verified_facts)}
+    if str(opportunity_context or "").strip():
+        source_evidence["opportunity_context"] = str(opportunity_context).strip()
+    envelope_json = json.dumps({"candidate_draft_first": draft_obj, "source_evidence_after_draft": source_evidence}, ensure_ascii=False)
     prompt = f"{render_v3_judge_visible_rubric(prof)}\n\n<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n{envelope_json}\n</sealed_blind_evaluation_envelope>\n"
     return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, primary_model=target, backup_models=backups, forbidden_bases={_slug_base(target)}, slot="rubric_panel", pass_threshold=pass_threshold, drafter_family=drafter_family, agy_bin=agy_bin, environ=environ)

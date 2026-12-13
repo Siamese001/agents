@@ -215,6 +215,52 @@ models:
     hf_revision: null
     artifact_sha256: null
 
+  claude-sonnet-5-5:
+    provider: anthropic
+    snapshot_id: claude-sonnet-5-5
+    status: active
+    deprecated_on: null
+    retire_after: null
+    replacement: null
+    capabilities:
+      - text_generation
+      - structured_json_generation
+    context_window: 200000
+    tokenizer_family: claude_bpe
+    pricing:
+      input_cost_per_mtok: 0.00
+      output_cost_per_mtok: 0.00
+      cached_input_cost_per_mtok: 0.00
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-12-13"
+      effective_date: "2026-12-13"
+      source: claude_cli_subscription_keyless
+    hf_revision: null
+    artifact_sha256: null
+
+  claude-opus-5-5:
+    provider: anthropic
+    snapshot_id: claude-opus-5-5
+    status: active
+    deprecated_on: null
+    retire_after: null
+    replacement: null
+    capabilities:
+      - text_generation
+      - structured_json_generation
+    context_window: 200000
+    tokenizer_family: claude_bpe
+    pricing:
+      input_cost_per_mtok: 0.00
+      output_cost_per_mtok: 0.00
+      cached_input_cost_per_mtok: 0.00
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-12-13"
+      effective_date: "2026-12-13"
+      source: claude_cli_subscription_keyless
+    hf_revision: null
+    artifact_sha256: null
+
   gemini-3.8-flash:
     provider: google_gemini
     snapshot_id: gemini-3.8-flash
@@ -595,11 +641,11 @@ model_tiers:
 roles:
   # Primary generation roles by section
   generation.slalom_narrative:
-    model: gemini-4-neon-high
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -607,11 +653,11 @@ roles:
       temperature: null
 
   generation.unify_narrative:
-    model: gemini-4-neon-high
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -619,11 +665,11 @@ roles:
       temperature: null
 
   generation.ibm_narrative:
-    model: gemini-4-neon-high
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -631,11 +677,11 @@ roles:
       temperature: null
 
   generation.insurtech_narrative:
-    model: gemini-4-neon-high
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -643,11 +689,11 @@ roles:
       temperature: null
 
   generation.ey_narrative:
-    model: gemini-4-neon-high
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -655,11 +701,11 @@ roles:
       temperature: null
 
   generation.competencies:
-    model: gemini-4-neon-medium
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -667,11 +713,11 @@ roles:
       temperature: null
 
   generation.slalom_bullets:
-    model: gemini-4-neon-medium
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -679,11 +725,11 @@ roles:
       temperature: null
 
   generation.unify_bullets:
-    model: gemini-4-neon-medium
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -691,11 +737,11 @@ roles:
       temperature: null
 
   generation.ibm_bullets:
-    model: gemini-4-neon-medium
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -703,11 +749,11 @@ roles:
       temperature: null
 
   generation.insurtech_bullets:
-    model: gemini-4-neon-medium
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -715,11 +761,11 @@ roles:
       temperature: null
 
   generation.ey_bullets:
-    model: gemini-4-neon-medium
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -727,11 +773,11 @@ roles:
       temperature: null
 
   generation.headline:
-    model: gemini-4-neon-medium
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -739,11 +785,11 @@ roles:
       temperature: null
 
   generation.executive_summary:
-    model: gemini-4-carbon-high
+    model: claude-opus-5-5
     provider: external_claude
     tier: frontier
     proof_eligible: true
-    owner: apps_rg.section_generation.ide_gemini
+    owner: apps_rg.section_generation.claude_cli
     review_after: "2026-11-07"
     backup_role: null
     params:
@@ -776,7 +822,7 @@ roles:
       max_output_tokens: 8192
 
   proof_judge.standard.gemini_pro:
-    model: gemini-4-carbon-medium
+    model: gemini-4-carbon-high
     provider: gemini_pro
     tier: mid
     proof_eligible: true
@@ -784,7 +830,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      thinking_level: medium
+      thinking_level: high
       max_output_tokens: 4096
 
   proof_judge.standard.openai_chatgpt:
@@ -835,7 +881,7 @@ roles:
 
   # Voice repair and thesis alignment
   repair.executive_voice:
-    model: gemini-4-neon-medium
+    model: claude-sonnet-5-5
     provider: external_claude
     tier: mid
     proof_eligible: false

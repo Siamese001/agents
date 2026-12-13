@@ -128,10 +128,13 @@ def test_api_keys_in_environment_are_ignored_under_ide_transport(ide_on):
     ],
 )
 def test_anthropic_written_lanes_get_non_anthropic_second_judge(lane):
+    """Claude drafts these lanes on the Claude CLI; Slot 2 is a Hydrogen agy judge."""
     model, maker = ide.second_judge_model(lane)
     writer = ide.actual_lane_writer_model(lane) or ide.lane_writer_model(lane)
-    assert maker == "google"
-    assert not model.startswith("claude")
+    assert writer.startswith("claude-")
+    assert maker == "anthropic"
+    assert not model.startswith(("claude", "gpt"))
+    assert ide._ide_family_token(model) == "hydrogen"
     assert not ide._collides_with_writer(model, writer)
 
 
@@ -139,12 +142,13 @@ def test_anthropic_written_lanes_get_non_anthropic_second_judge(lane):
     "lane",
     ["slalom_narrative", "unify_narrative", "ibm_narrative", "insurtech_narrative"],
 )
-def test_narrative_lanes_written_on_neon_get_cross_family_second_judge(lane):
-    """Narratives write on IDE Neon High (keyless); slot two must be a different IDE family."""
+def test_narrative_lanes_written_by_claude_get_agy_second_judge(lane):
+    """Narratives draft on Claude Sonnet 5.5 (headless Claude CLI); slot two is an agy Hydrogen judge."""
     model, maker = ide.second_judge_model(lane)
     writer = ide.actual_lane_writer_model(lane) or ide.lane_writer_model(lane)
-    assert maker == "google" and not model.startswith(("gpt", "o1", "o3", "claude"))
-    assert writer == "gemini-4-neon-high"
+    assert maker == "anthropic" and not model.startswith(("gpt", "o1", "o3", "claude"))
+    assert writer == "claude-sonnet-5-5"
+    assert ide._ide_family_token(model) == "hydrogen"
     assert not ide._collides_with_writer(model, writer)
 
 
@@ -153,26 +157,26 @@ def test_section_without_configured_writer_defaults_to_anthropic_maker():
     assert maker == "anthropic" and not model.startswith("claude")
 
 
-def test_resolution_pins_slot_one_to_argon_and_slot_two_by_maker(ide_on):
-    from apps_rg.runtime.providers.ide_cli_generation import resolve_ide_cli_generation_slug
-
+def test_resolution_pins_slot_one_to_carbon_high_and_slot_two_by_maker(ide_on):
     one = resolve_section_proof_judge_model("executive_summary", "gemini_pro")
     two = resolve_section_proof_judge_model("executive_summary", "openai_chatgpt")
-    exec_writer = resolve_ide_cli_generation_slug(ide.lane_writer_model("executive_summary") or "")
-    assert not one.blocked and one.model_actual == "gemini-4-neon-high"
-    assert one.model_source == "yaml_ide_cli_judging.first_judge_by_writer_family:carbon"
+    exec_writer = ide.lane_writer_model("executive_summary") or ""
+    assert exec_writer == "claude-opus-5-5"
+    assert not one.blocked and one.model_actual == "gemini-4-carbon-high"
+    assert one.model_source == "yaml_judge_models"
     assert not ide._collides_with_writer(one.model_actual, exec_writer)
     assert not two.blocked and two.model_actual == "gemini-4-hydrogen-medium"
     assert two.model_actual != one.model_actual and not ide._collides_with_writer(two.model_actual, exec_writer)
-    assert "writer_maker=google" in two.model_source
+    assert "writer_maker=anthropic" in two.model_source
     nar_one = resolve_section_proof_judge_model("unify_narrative", "gemini_pro")
     nar = resolve_section_proof_judge_model("unify_narrative", "openai_chatgpt")
-    nar_writer = resolve_ide_cli_generation_slug(ide.lane_writer_model("unify_narrative") or "")
-    assert not nar_one.blocked and nar_one.model_actual == "gemini-4-carbon-medium"
+    nar_writer = ide.lane_writer_model("unify_narrative") or ""
+    assert nar_writer == "claude-sonnet-5-5"
+    assert not nar_one.blocked and nar_one.model_actual == "gemini-4-carbon-high"
     assert nar_one.model_source == "yaml_judge_models"
     assert not nar.blocked and nar.model_actual != nar_one.model_actual and nar.model_actual != nar_writer
     assert not ide._collides_with_writer(nar.model_actual, nar_writer)
-    assert "writer_maker=google" in nar.model_source
+    assert "writer_maker=anthropic" in nar.model_source
 
 
 def test_resolution_blocks_an_unregistered_second_judge(ide_on, monkeypatch):

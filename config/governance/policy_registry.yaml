@@ -4,7 +4,7 @@
 # and lifecycle invariants across the Antigravity Agents repository.
 
 version: "1.1.0"
-updated_at: "2026-11-01T11:30:00Z"
+updated_at: "2026-12-13T00:00:00Z"
 description: "Single Source of Truth for repository governance thresholds, budgets, and invariant enforcers."
 
 policies:
@@ -332,6 +332,15 @@ policies:
     description: "Prompt assembly producers, voice-repair prompts, and deterministic X2 validators in apps_rg must import shared vocabulary constants from prompt_validator_vocab_ssot.py with zero regex-mismatch or credential-token concept-hint leakage."
     enforcer: "tools/lint_prompt_validator_vocab_symmetry.py"
     rule_reference: ".agents/rules/resume-graph-engine.md"
+
+  - id: "INV-CLAUDE-CLI-DRAFTING-AGY-JUDGING"
+    title: "Approved Claude Drafting via Keyless Headless CLI, agy-Only Judging, Zero Commercial LLM Egress"
+    category: "ai_sdlc"
+    threshold: 0
+    unit: "unapproved_drafter_or_commercial_egress_or_claude_openai_judge_violations"
+    description: "apps_rg and apps_lic drafts are written only by an approved Claude model (drafting_model_ssot.APPROVED_CLAUDE_DRAFTING_MODELS: Haiku 4.5, Sonnet 5.5, Opus 5.5) through the keyless headless Claude CLI (host_cli_drafting_transport.run_claude, model checked before launch and against the reported model, else UNAPPROVED_DRAFTING_MODEL). Provider keys are never read and no commercial LLM API is called over HTTP (block_commercial_llm -> FAIL_CLOSED_NO_COMMERCIAL_LLM). Judges, selectors, and auditors run only on agy: Claude-drafted work is judged by Gemini 4 Carbon first (apps_rg Slot 1 gemini-4-carbon-high) with an agy Hydrogen second judge, agy-only quota backups, and no Claude or OpenAI judge. Tests: tests/unit/infrastructure/test_drafting_model_ssot.py, tests/unit/infrastructure/test_host_cli_drafting_transport.py, resume_graph_engine/tests/unit/apps_rg/runtime/judges/test_cli_writer_agy_judge_routing.py, outreach_engine/tests/test_outreach_cli_drafting_agy_judging.py."
+    enforcer: "infrastructure/sdks_mcps/drafting_model_ssot.py"
+    rule_reference: ".agents/rules/provider-resilience-and-healing.md"
 
   - id: "INV-ZERO-DRIFT-CROSS-REPO-PARITY"
     title: "Centralized 5-Way Workspace/IDE & 4-Way Policy/Studio Zero-Drift Parity"

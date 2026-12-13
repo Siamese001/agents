@@ -1,4 +1,9 @@
-"""Canonical SDK wrapper factories for Antigravity SDK, OpenAI, Anthropic, Vertex, and Gemini."""
+"""Canonical keyless SDK wrapper factories (Antigravity agent configs, LiteRT, local OpenAI-compatible servers).
+
+Commercial provider keys are never read: an Antigravity agent config never resolves a Gemini or
+Google key from the environment, and an explicit commercial ``api_key`` fails closed through
+``block_commercial_llm``.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from infrastructure.live_execution import LiveExecutionError
+from infrastructure.sdks_mcps.drafting_model_ssot import block_commercial_llm
 
 __all__ = [
     "create_local_openai_client",
@@ -118,11 +124,15 @@ def create_antigravity_agent_config(
     workspaces: list[str] | None = None,
     environ: dict[str, str] | None = None,
 ) -> LocalAgentConfig:
-    """Create a LocalAgentConfig supporting Gemini API, Vertex Standard (ADC), Vertex Express, and Priority Tier."""
-    resolved_key = api_key
-    if not vertex and not resolved_key:
-        env = os.environ if environ is None else environ
-        resolved_key = env.get("GEMINI_API_KEY") or env.get("GOOGLE_API_KEY")
+    """Create a keyless LocalAgentConfig (Vertex ADC flags and Priority Tier supported; no provider key).
+
+    No provider key is read from ``environ`` or the process env (``environ`` is accepted for signature
+    compatibility only). Passing a commercial ``api_key`` fails closed with
+    ``CommercialLLMEgressBlocked``.
+    """
+    del environ
+    if api_key:
+        block_commercial_llm("create_antigravity_agent_config(api_key=...)")
     endpoint = (
         GeminiAPIEndpoint(options=GeminiModelOptions(service_tier=ServiceTier.PRIORITY))
         if priority_tier
@@ -130,7 +140,7 @@ def create_antigravity_agent_config(
     )
     return LocalAgentConfig(
         model=model,
-        api_key=resolved_key,
+        api_key=None,
         vertex=vertex,
         project=project,
         location=location,

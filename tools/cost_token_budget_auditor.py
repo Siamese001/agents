@@ -107,6 +107,33 @@ def _verify_local_llm_catalog_ast(script_path: Path, catalog_path: Path) -> list
     return gaps
 
 
+def _is_cli_drafting_model(model_id: str) -> bool:
+    """True for an approved Claude drafting model (keyless subscription CLI lane, policy 12/13/2026)."""
+    from infrastructure.sdks_mcps.drafting_model_ssot import (
+        UnapprovedDraftingModelError,
+        approved_drafting_model_label,
+    )
+
+    try:
+        approved_drafting_model_label(str(model_id or ""))
+    except UnapprovedDraftingModelError:
+        return False
+    return True
+
+
+def _first_metered_model(candidates: Sequence[str], pricing_map: dict[str, dict[str, float]], default: str) -> str:
+    """First candidate with a non-zero metered input price.
+
+    Keyless CLI drafting lanes are registered at $0 (subscription, no per-token spend), so the
+    spend-governor pricing probes replay their token volumes against the first metered pin instead.
+    """
+    for cand in candidates:
+        spec = pricing_map.get(str(cand or "").strip())
+        if spec and float(spec.get("input_cost_per_mtok") or 0.0) > 0.0:
+            return str(cand).strip()
+    return default
+
+
 def _audit_pillar_1_provider_pinning_and_effort(
     repo_root: Path,
     profiles_data: dict[str, Any],
@@ -128,6 +155,7 @@ def _audit_pillar_1_provider_pinning_and_effort(
         profiles = profiles_data.get("profiles") or {}
         gen_cfg = profiles_data.get("ide_cli_generation") or {}
         keyless = isinstance(gen_cfg, dict) and gen_cfg.get("forbid_external_api") is True
+        cli_drafting = keyless and str(gen_cfg.get("transport") or "").strip().lower() == "claude_cli"
         for prof_key in ("external_openai_generator", "external_claude_generator"):
             prof = profiles.get(prof_key) or {}
             models_by_sec = prof.get("model_by_section") or {}
@@ -155,9 +183,12 @@ def _audit_pillar_1_provider_pinning_and_effort(
                 # High effort is right-sized only where the pinned model is itself a -high tier
                 # (executive_summary on Carbon High, role narratives on Neon High).
                 high_tier_pin = str(models_by_sec.get(sec) or "").endswith("-high")
+                # Keyless Claude CLI drafting passes effort separately (--effort) on an approved
+                # Claude model id, so a non-suffixed approved pin may carry high effort.
+                cli_effort_pin = cli_drafting and _is_cli_drafting_model(str(models_by_sec.get(sec) or ""))
                 allowed_efforts = (
                     {"low", "medium", "high"}
-                    if sec == "executive_summary" or high_tier_pin
+                    if sec == "executive_summary" or high_tier_pin or cli_effort_pin
                     else {"low", "medium"}
                 )
                 if eff_norm in allowed_efforts:
@@ -180,19 +211,33 @@ def _audit_pillar_1_provider_pinning_and_effort(
     if outreach_err or not outreach_profiles:
         gaps.append(outreach_err or "Missing outreach_engine/config/provider_profiles.yaml")
     else:
+        from infrastructure.sdks_mcps.drafting_model_ssot import (
+            UnapprovedDraftingModelError,
+            approved_drafting_model_label,
+        )
+
+        # Operator policy 12/13/2026: Claude drafts through the keyless subscription CLI (no per-token
+        # API spend, so no pricing pin), and every judge runs on the local agy CLI.
+        outreach_judge_roles = ("rubric_judge_panel", "x1d_proof_judge_primary", "x1d_proof_judge_secondary", "handoff_judge")
         for role_name, role_cfg in (outreach_profiles.get("profiles") or {}).items():
             if not isinstance(role_cfg, dict):
                 continue
             rmodel = str(role_cfg.get("model") or "").strip()
-            if not rmodel or (pricing_map and rmodel not in pricing_map):
+            rtransport = str(role_cfg.get("transport") or "").strip().lower()
+            if str(role_cfg.get("provider_class") or "").strip().lower() == "external_api" or rtransport == "external_api":
+                gaps.append(f"outreach_engine.{role_name} uses a keyed commercial API lane (forbidden)")
+            if role_cfg.get("backup_model") or role_cfg.get("backup_provider"):
+                gaps.append(f"outreach_engine.{role_name} declares a backup lane (no keyed backups allowed)")
+            if rtransport == "claude_cli":
+                try:
+                    approved_drafting_model_label(rmodel)
+                except UnapprovedDraftingModelError:
+                    gaps.append(f"outreach_engine.{role_name} drafts with unapproved model '{rmodel}'")
+            elif not rmodel or (pricing_map and rmodel not in pricing_map):
                 gaps.append(f"outreach_engine.{role_name} pins unpriced or legacy model '{rmodel}'")
-            if role_name == "rubric_judge_panel" and rmodel not in (
-                "claude-haiku-5-5",
-                "claude-haiku-4-5-20251001",
-                "claude-sonnet-5-5-medium",
-            ):
+            if role_name in outreach_judge_roles and (rtransport != "ide_cli" or not rmodel.lower().startswith("gemini-")):
                 gaps.append(
-                    f"outreach_engine.rubric_judge_panel should be right-sized to 'claude-sonnet-5-5-medium' or 'claude-haiku-5-5', got '{rmodel}'"
+                    f"outreach_engine.{role_name} must be an agy judge (transport ide_cli, gemini-* slug), got '{rmodel}' on '{rtransport or 'unset'}'"
                 )
             raw_or_rev = str(role_cfg.get("pin_review_after") or "").strip()
             if raw_or_rev:
@@ -206,13 +251,17 @@ def _audit_pillar_1_provider_pinning_and_effort(
     if not reg_err and isinstance(reg_data, dict):
         roles_map = reg_data.get("roles") or {}
         voice_repair = roles_map.get("repair.executive_voice") or {}
-        if str(voice_repair.get("model") or "") not in (
+        voice_model = str(voice_repair.get("model") or "")
+        # The voice-repair drafter is an approved Claude model on the keyless CLI (its auditor stays agy);
+        # a right-sized agy medium model remains acceptable.
+        if voice_model not in (
             "gemini-4-neon-medium",
             "gemini-4-carbon-medium",
             "gemini-3.8-flash-medium",
-        ):
+        ) and not _is_cli_drafting_model(voice_model):
             gaps.append(
-                "roles.repair.executive_voice must be right-sized to gemini-4-neon-medium, gemini-4-carbon-medium, or gemini-3.8-flash-medium"
+                "roles.repair.executive_voice must be an approved Claude CLI drafting model or right-sized to "
+                "gemini-4-neon-medium, gemini-4-carbon-medium, or gemini-3.8-flash-medium"
             )
         std_oa = ((roles_map.get("proof_judge.standard.openai_chatgpt") or {}).get("params") or {})
         if str(std_oa.get("reasoning_effort") or "") not in ("low", "medium", "high"):
@@ -558,7 +607,11 @@ def run_eight_pillar_cost_token_audit(repo_root: Path = REPO_ROOT) -> dict[str, 
         "status": "PASS" if not p6_gaps else "ACTION_REQUIRED",
         "gaps": p6_gaps,
     }
-    p7_gaps = run_pillar_7_live_probes(root, profiles_data, priced_model=openai_model)
+    gen_ide_models = list(((profiles_data or {}).get("ide_cli_generation") or {}).get("ide_models") or []) if isinstance(profiles_data, dict) else []
+    metered_model = _first_metered_model(
+        [*openai_sections.values(), *claude_sections.values(), *gen_ide_models], pricing_map, openai_model
+    )
+    p7_gaps = run_pillar_7_live_probes(root, profiles_data, priced_model=metered_model)
     gov_cfg = ((profiles_data.get("runtime_limits") or {}).get("model_token_governor")) or {}
     p7 = {
         "pillar": "7_spend_governor_and_system_learning",

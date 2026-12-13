@@ -218,6 +218,33 @@ def _validate_judge_rubrics_and_profiles(repo_root: Path) -> list[str]:
                     if str(mid).lower() not in approved:
                         violations.append(f"config/provider_profiles.yaml::judge_models.{tier}.{prov}: unapproved '{mid}'")
 
+    outreach_prof = repo_root / "outreach_engine" / "config" / "provider_profiles.yaml"
+    if outreach_prof.is_file():
+        from infrastructure.sdks_mcps.drafting_model_ssot import (
+            UnapprovedDraftingModelError,
+            approved_drafting_model_label,
+        )
+
+        odoc = yaml.safe_load(outreach_prof.read_text(encoding="utf-8")) or {}
+        for kname, kcfg in (odoc.get("profiles") or {}).items() if isinstance(odoc.get("profiles"), dict) else ():
+            if not isinstance(kcfg, dict):
+                continue
+            omodel = str(kcfg.get("model") or "").strip()
+            otransport = str(kcfg.get("transport") or "").strip().lower()
+            if otransport == "claude_cli":
+                try:
+                    approved_drafting_model_label(omodel)
+                except UnapprovedDraftingModelError:
+                    violations.append(f"outreach_engine/config/provider_profiles.yaml::{kname}: unapproved drafting model '{omodel}'")
+            elif "judge" in kname and not (otransport == "ide_cli" and omodel.lower().startswith("gemini-")):
+                violations.append(f"outreach_engine/config/provider_profiles.yaml::{kname}: judge must run on agy (ide_cli, gemini-*), got '{omodel}'")
+        for jslug in [
+            str((odoc.get("ide_cli_judging") or {}).get(k) or "")
+            for k in ("primary_judge_model", "rubric_panel_judge_model")
+        ] + [str(v) for v in ((odoc.get("ide_cli_judging") or {}).get("second_judge_by_writer_maker") or {}).values()]:
+            if jslug and not jslug.lower().startswith("gemini-"):
+                violations.append(f"outreach_engine/config/provider_profiles.yaml::ide_cli_judging: non-agy judge '{jslug}'")
+
     for rel_p, top_key in (
         ("outreach_engine/config/provider_profiles.yaml", "profiles"),
         ("apps_research/config/domain_contract/provider_profile.company_brief.v1.yaml", "approved_model_lanes"),

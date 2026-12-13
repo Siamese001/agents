@@ -28,28 +28,25 @@ from infrastructure.live_execution import (
     reject_mock_environment,
     require_live_pipeline,
 )
+from infrastructure.sdks_mcps.drafting_model_ssot import CommercialLLMEgressBlocked
 
 
 class TestWave1UnifiedCredentials:
     """Test Wave 1: Centralized credential resolution and mock environment detection."""
 
-    def test_live_keys_load_successfully(self):
-        openai_key = "live-sample-openai-credential-12345"
-        ant_key = "live-sample-anthropic-credential-54321"
-        goog_key = "live-sample-google-credential-67890"
+    def test_commercial_keys_are_never_resolved(self):
         env = {
-            "OPENAI_API_KEY": openai_key,
-            "ANTHROPIC_API_KEY": ant_key,
-            "GOOGLE_API_KEY": goog_key,
+            "OPENAI_API_KEY": "live-sample-openai-credential-12345",
+            "ANTHROPIC_API_KEY": "live-sample-anthropic-credential-54321",
+            "GOOGLE_API_KEY": "live-sample-google-credential-67890",
         }
-        assert api_key("openai", environ=env) == openai_key
-        assert api_key("anthropic", environ=env) == ant_key
-        assert api_key("google", environ=env) == goog_key
-        assert api_key("gemini", environ=env) == goog_key
+        for provider in ("openai", "anthropic", "google", "gemini"):
+            with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
+                api_key(provider, environ=env)
 
-    def test_rejects_placeholder_credentials(self):
+    def test_placeholder_credentials_also_fail_closed(self):
         for dummy in ("", "dummy", "fake", "placeholder", "sk-local-dev-key", "none", "null"):
-            with pytest.raises(LiveExecutionError):
+            with pytest.raises(CommercialLLMEgressBlocked):
                 api_key("openai", environ={"OPENAI_API_KEY": dummy})
 
     def test_rejects_mock_flags(self):
@@ -118,13 +115,13 @@ class TestWave4OutreachEngineEnforcement:
 class TestWave5UnifiedCLIPreflight:
     """Test Wave 5: Unified CLI preflight validation across all platforms."""
 
-    def test_preflight_validates_pipeline(self):
+    def test_preflight_blocks_commercial_providers(self):
         env = {
             "OPENAI_API_KEY": "live-sample-openai-credential-99999",
             "ANTHROPIC_API_KEY": "live-sample-anthropic-credential-88888",
             "GOOGLE_API_KEY": "live-sample-google-credential-77777",
         }
         with mock.patch.dict(os.environ, env):
-            fps = perform_live_preflight(providers=("openai", "anthropic", "google"))
-            assert len(fps) == 3
-            assert all(len(v) == 16 for v in fps.values())
+            for provider in ("openai", "anthropic", "google"):
+                with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
+                    perform_live_preflight(providers=(provider,))

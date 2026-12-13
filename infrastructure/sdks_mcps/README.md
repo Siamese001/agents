@@ -55,9 +55,22 @@ data/sdks_mcps/
 ## 🚀 Quick Start
 
 ### Environment Setup
-LLM calls are keyless: they run through the headless Antigravity CLI (`agy`) with the
-signed-in IDE session. Do not set provider API keys. Optionally set `AGY_CLI_BIN` to a
-specific headless CLI binary; check readiness with `python -m apps_rg doctor`.
+LLM calls are keyless and split by role (`INV-CLAUDE-CLI-DRAFTING-AGY-JUDGING`):
+
+- **Drafting**: `host_cli_drafting_transport.run_claude` calls the signed-in Claude Code CLI
+  headlessly (`claude -p`, no tools, no MCP servers, no session persistence, bounded timeout).
+  Only approved models from `drafting_model_ssot.APPROVED_CLAUDE_DRAFTING_MODELS` (Claude Haiku 4.5,
+  Sonnet 5.5, Opus 5.5) may draft; the model is checked before launch and against the model the CLI
+  reports, else `UNAPPROVED_DRAFTING_MODEL`. Set `CLAUDE_CLI_BIN` to pick a specific binary.
+- **Judging**: `agy_cli_transport.py` runs the headless Antigravity CLI (`agy`) with the signed-in IDE
+  session. Claude-drafted work is judged by Gemini 4 Carbon first and an agy second judge; never a
+  Claude or OpenAI judge. Set `AGY_CLI_BIN` to pick a specific binary.
+- **No commercial egress**: provider keys are never read or set and no commercial LLM API is called
+  over HTTP. `drafting_model_ssot.block_commercial_llm` raises `CommercialLLMEgressBlocked`
+  (`FAIL_CLOSED_NO_COMMERCIAL_LLM`) and `strip_commercial_llm_keys` cleans every CLI child environment.
+  The keyed client wrappers described below are reference material only and fail closed.
+
+Check readiness of both CLIs with `python -m apps_rg doctor`.
 
 ### Simple Usage
 ```python
@@ -213,7 +226,7 @@ python data/sdks_mcps/examples/end_to_end_demo.py
 ## 📝 Usage Guidelines
 
 ### **DO:**
-- ✅ Use environment variables for API keys
+- ✅ Use the keyless CLI transports (`claude -p` drafting, `agy` judging); never set provider API keys
 - ✅ Implement retry logic with exponential backoff
 - ✅ Monitor token usage and costs
 - ✅ Enable prompt caching for repeated patterns

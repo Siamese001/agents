@@ -1,8 +1,9 @@
-"""Unified live execution policy and credential enforcement engine.
+"""Unified live execution policy and keyless readiness engine.
 
-Central authority for ensuring real API credentials (from env_agents / .env)
-are loaded and enforced for live execution, strictly rejecting placeholders,
-mock modes, and local dummy endpoints.
+Central authority for live-execution posture: loads repo / shared env files (never commercial
+provider keys), rejects mock and stub modes, and verifies keyless readiness (headless agy CLI or
+explicit local servers). Commercial LLM providers are never resolved: any keyed provider fails
+closed through ``infrastructure.sdks_mcps.drafting_model_ssot.block_commercial_llm``.
 """
 
 from __future__ import annotations
@@ -13,32 +14,26 @@ from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
 try:
-    from dotenv import load_dotenv
+    from dotenv import dotenv_values
 except ImportError:
-    load_dotenv = None
+    dotenv_values = None
 
 
 class LiveExecutionError(RuntimeError):
     """Raised when production execution violates live execution requirements."""
 
 
-PLACEHOLDER_VALUES = frozenset({
-    "",
-    "dummy",
-    "fake",
-    "test",
-    "test-key",
-    "test_key",
-    "local",
-    "sk-local-dev-key",
-    "changeme",
-    "replace_me",
-    "placeholder",
-    "none",
-    "null",
-    "your-api-key",
-    "<your_api_key>",
-})
+# Imported after LiveExecutionError: importing the sdks_mcps package loads client_wrappers, which
+# imports LiveExecutionError back from this module.
+from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: E402
+    block_commercial_llm,
+    is_commercial_llm_key,
+)
+
+
+KEYLESS_LOCAL_PROVIDERS = frozenset(
+    {"litert", "local_litert", "local_openai", "local", "litertagentconfig", "localopenaiagentconfig"}
+)
 
 
 def _manual_parse_env_file(path: Path, override: bool = False) -> bool:
@@ -54,8 +49,10 @@ def _manual_parse_env_file(path: Path, override: bool = False) -> bool:
                 continue
             k, v = line.split("=", 1)
             k = k.strip()
+            if not k or is_commercial_llm_key(k):
+                continue  # commercial provider keys are never loaded into the process
             v = v.strip().strip("'\"")
-            if k and (override or k not in os.environ):
+            if override or k not in os.environ:
                 os.environ[k] = v
                 loaded_any = True
         return loaded_any
@@ -80,12 +77,19 @@ def resolve_shared_env_file() -> Path | None:
 
 
 def _load_env_file(path: Path, override: bool) -> None:
-    if load_dotenv is not None:
+    """Load one env file into ``os.environ``, skipping every commercial provider key name."""
+    if dotenv_values is not None:
         try:
-            load_dotenv(path, override=override)
-            return
+            values = dotenv_values(path)
         except (OSError, UnicodeDecodeError, ValueError):
-            pass
+            values = None
+        if values is not None:
+            for k, v in values.items():
+                if not k or v is None or is_commercial_llm_key(k):
+                    continue
+                if override or k not in os.environ:
+                    os.environ[k] = v
+            return
     _manual_parse_env_file(path, override=override)
 
 
@@ -128,42 +132,18 @@ def load_agent_environment(repo_root: Path | None = None, override: bool = False
         _load_env_file(shared_path, override=False)
 
 
-def _clean_key(value: str | None) -> str | None:
-    if value is None:
-        return None
-    cleaned = value.strip()
-    if cleaned.lower() in PLACEHOLDER_VALUES or any(p in cleaned.lower() for p in ("placeholder", "sk-local-dev-key")):
-        return None
-    return cleaned
-
-
 def api_key(provider: str, environ: Mapping[str, str] | None = None) -> str:
+    """Return the keyless marker for local providers; fail closed for every commercial provider.
+
+    No provider key is ever read: keyed providers (openai, anthropic, gemini, google, ...) raise
+    ``CommercialLLMEgressBlocked`` (``FAIL_CLOSED_NO_COMMERCIAL_LLM``). ``environ`` is accepted for
+    signature compatibility and is never consulted.
+    """
+    del environ
     p_norm = provider.lower().strip()
-    if p_norm in {"litert", "local_litert", "local_openai", "local", "litertagentconfig", "localopenaiagentconfig"}:
+    if p_norm in KEYLESS_LOCAL_PROVIDERS:
         return "keyless-local"
-    env = os.environ if environ is None else environ
-    if p_norm not in {"anthropic", "google", "gemini", "openai"} and env is os.environ and not env.get("OPENAI_API_KEY") and not env.get("ANTHROPIC_API_KEY"):
-        load_agent_environment()
-        env = os.environ
-    aliases = {
-        "openai": ("OPENAI_API_KEY",),
-        "anthropic": ("ANTHROPIC_API_KEY",),
-        "google": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
-        "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
-    }
-    try:
-        names = aliases[p_norm]
-    except KeyError:
-        names = (f"{p_norm.upper()}_API_KEY",)
-
-    for name in names:
-        val = _clean_key(env.get(name))
-        if val:
-            return val
-
-    raise LiveExecutionError(
-        f"LIVE_CREDENTIAL_ERROR: Missing live API key for provider '{provider}'. Expected non-placeholder value in {names}."
-    )
+    block_commercial_llm(f"api_key({provider!r})")
 
 
 def key_fingerprint(key: str) -> str:
@@ -203,14 +183,17 @@ def require_live_pipeline(
     *,
     allow_keyless_local: bool = True,
 ) -> dict[str, str]:
-    """Ensure mock environment is clean and all requested providers have live readiness (keyless IDE CLI or explicit keys).
+    """Ensure mock environment is clean and all requested providers have keyless live readiness.
+
+    Supported: the headless agy CLI (``ide_cli`` / ``agy`` / ``antigravity_ide``) and explicit local
+    servers. Any commercial provider fails closed with ``CommercialLLMEgressBlocked``.
 
     Returns:
         Mapping of provider_name -> key_or_cli_fingerprint
     """
     reject_mock_environment(environ=environ)
     fingerprints: dict[str, str] = {}
-    keyless_providers = {"litert", "local_litert", "local_openai", "local", "litertagentconfig", "localopenaiagentconfig"}
+    keyless_providers = KEYLESS_LOCAL_PROVIDERS
     ide_cli_providers = {"ide_cli", "agy", "antigravity_ide"}
     env = os.environ if environ is None else environ
     for p in sorted(set(providers)):

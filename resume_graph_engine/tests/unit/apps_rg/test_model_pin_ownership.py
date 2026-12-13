@@ -24,6 +24,8 @@ _MODEL_LITERAL_CONTRACT_TESTS = {
     "tests/unit/apps_research/test_apps_rg_targeting_brief_prompt.py",
     "tests/unit/apps_research/test_model_pin_governance.py",
     "tests/unit/apps_rg/runtime/judges/test_blind_cross_family_ide_judges.py",
+    "tests/unit/apps_rg/runtime/judges/test_cli_writer_agy_judge_routing.py",
+    "tests/unit/apps_rg/runtime/providers/test_cli_drafting_generation.py",
     "tests/unit/apps_rg/runtime/providers/test_keyless_ide_cli_only.py",
     "tests/unit/apps_rg/test_bare_pipeline_modes.py",
     "tests/unit/apps_rg/test_executive_summary_altitude_regression.py",
@@ -136,19 +138,31 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
     }
     by_gem_role = {row["role_id"]: row["model"] for row in gemini_rows}
     assert by_gem_role["enhanced.gemini_pro"] == "gemini-4-carbon-high"
-    assert by_gem_role["standard.gemini_pro"] == "gemini-4-carbon-medium"
+    # Claude drafts every section, so Slot 1 is Carbon High on both tiers (no agy writer family to avoid).
+    assert by_gem_role["standard.gemini_pro"] == "gemini-4-carbon-high"
     assert by_gem_role["apps_rg_handoff_judge"] == "gemini-4-carbon-medium"
     assert all(row["effort"] == "high" for row in gemini_rows)
 
 
-def test_every_active_apps_rg_pin_is_keyless_ide_cli() -> None:
+def test_every_active_apps_rg_pin_is_keyless_cli() -> None:
+    """Generators draft on the headless Claude CLI with an approved Claude pin; every other role is agy."""
+    from infrastructure.sdks_mcps.drafting_model_ssot import approved_drafting_model_label
+
     rows = [row for row in build_active_model_manifest() if row["app_id"] == "apps_rg"]
     assert rows
+    generators = [row for row in rows if row["role_type"] == "generator"]
+    assert len(generators) == 13
+    for row in generators:
+        assert row["endpoint"] == "claude_cli", row
+        assert approved_drafting_model_label(row["model"]).startswith("Claude "), row
     offenders = [
         (row["role_type"], row["role_id"], row["model"], row["endpoint"])
         for row in rows
-        if row["endpoint"] != "ide_cli"
-        or str(row["model"]).lower().startswith(("gpt", "claude", "o1", "o3", "o4"))
+        if row["role_type"] != "generator"
+        and (
+            row["endpoint"] != "ide_cli"
+            or str(row["model"]).lower().startswith(("gpt", "claude", "o1", "o3", "o4"))
+        )
     ]
     assert offenders == []
     # The legacy openai_chatgpt judge slot now carries an IDE Hydrogen pin (cross-family to Neon/Carbon).

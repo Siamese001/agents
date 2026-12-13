@@ -288,6 +288,10 @@ class OutreachPromptCompiler:
         slots_cfg = self.load_registry().get("slots") or {}
         return str((slots_cfg.get(slot_id) or {}).get("default_body") or "").strip()
 
+    def default_slot_body(self, slot_id: str) -> str:
+        """Public accessor for a registry slot's governed default body (used by the drafting seam)."""
+        return self._default_slot_body(slot_id)
+
     def compile(
         self,
         slots: Sequence[PromptSlotSpec] | Mapping[str, str | PromptSlotSpec] | None = None,

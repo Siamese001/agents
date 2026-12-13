@@ -23,12 +23,6 @@ def _compiled_prompt() -> SimpleNamespace:
     )
 
 
-def _anthropic_message_start() -> bytes:
-    return (
-        f'data: {{"type":"message_start","message":{{"model":"{pins.CLAUDE_GENERATOR_MODEL}"}}}}\n'
-    ).encode()
-
-
 def test_prompt_text_prefers_prompt_blocks() -> None:
     assert subject._prompt_text(_compiled_prompt()) == (
         "system: System guard.\nuser: Write one bullet."
@@ -53,15 +47,12 @@ def test_coerce_timeout_seconds_uses_default_for_invalid_values() -> None:
     assert subject._coerce_timeout_seconds(-1) == subject.DEFAULT_EXTERNAL_PROVIDER_TIMEOUT_SECONDS
 
 
-def test_external_provider_blocks_without_credentials_and_does_not_call_transport() -> None:
-    def _transport(_request):
-        raise AssertionError("transport should not be called without credentials")
-
+def test_external_provider_blocks_keyed_default_transport_without_reading_keys() -> None:
+    """A pin outside the keyless CLI transports fails closed; no provider key is read or required."""
     provider = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_OPENAI,
         model=pins.RESEARCH_GENERATOR_MODEL,
-        transport=_transport,
-        environ={},
+        environ={"OPENAI_API_KEY": "must-not-be-read-secret"},
     )
 
     result = provider.generate(_compiled_prompt(), token_budget=50)
@@ -69,7 +60,8 @@ def test_external_provider_blocks_without_credentials_and_does_not_call_transpor
     assert result.runtime_generation_status == "BLOCKED"
     assert result.provider_attempted is False
     assert result.provider_available is False
-    assert "OPENAI_API_KEY" in str(result.exact_provider_error)
+    assert "FAIL_CLOSED_NO_COMMERCIAL_LLM" in str(result.exact_provider_error)
+    assert "must-not-be-read-secret" not in str(result.exact_provider_error)
     assert result.provider_response is not None
     assert result.provider_response["attempt_started_at_utc"]
     assert result.provider_response["attempt_completed_at_utc"]
@@ -213,19 +205,6 @@ def test_explicitly_cache_capable_anthropic_adapter_receives_native_payload() ->
     }
 
 
-def test_direct_anthropic_messages_endpoint_supports_native_cache_directives() -> None:
-    provider = ExternalProvider(
-        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model=pins.CLAUDE_GENERATOR_MODEL,
-        environ={"ANTHROPIC_API_KEY": "test-key"},
-    )
-
-    assert provider._native_anthropic_prompt_cache_capability({}) == (
-        True,
-        "direct_anthropic_messages_api",
-    )
-
-
 def test_external_provider_threads_section_effort_to_request_and_receipt() -> None:
     captured: dict[str, object] = {}
 
@@ -291,96 +270,6 @@ def test_external_provider_json_errors_fail_closed() -> None:
     assert "JSONDecodeError" in str(result.exact_provider_error)
 
 
-def test_anthropic_messages_transport_omits_temperature_for_sonnet5(monkeypatch) -> None:
-    from apps_rg.runtime.providers import ide_cli_generation as icg
-
-    captured: dict[str, object] = {}
-
-    class _StreamResponse:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-        def __iter__(self):
-            return iter(
-                [
-                    b'data: {"type":"message_start","message":{"model":"claude-sonnet-5"}}\n',
-                    b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"{}"}}\n',
-                    b'data: {"type":"message_stop"}\n',
-                ]
-            )
-
-    def _urlopen(req, timeout):
-        captured["timeout"] = timeout
-        captured["body"] = json.loads(req.data.decode("utf-8"))
-        return _StreamResponse()
-
-    monkeypatch.setattr(icg, "forbidden_vendor_families", lambda: ())
-    monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
-    provider = ExternalProvider(
-        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model="claude-sonnet-5",
-        environ={"ANTHROPIC_API_KEY": "test-key"},
-    )
-
-    response = provider._anthropic_messages_transport(
-        {"prompt": "Return JSON", "max_tokens": 20, "temperature": 0.4}
-    )
-
-    assert response["text"] == "{}"
-    assert captured["body"]["model"] == "claude-sonnet-5"
-    assert "temperature" not in captured["body"]
-    assert captured["body"]["thinking"] == {"type": "adaptive", "display": "omitted"}
-    assert captured["body"]["output_config"] == {"effort": "low"}
-
-
-def test_anthropic_messages_transport_uses_explicit_section_effort(monkeypatch) -> None:
-    from apps_rg.runtime.providers import ide_cli_generation as icg
-
-    captured: dict[str, object] = {}
-
-    class _StreamResponse:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-        def __iter__(self):
-            return iter(
-                [
-                    b'data: {"type":"message_start","message":{"model":"claude-sonnet-5"}}\n',
-                    b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"{}"}}\n',
-                    b'data: {"type":"message_stop"}\n',
-                ]
-            )
-
-    def _urlopen(req, timeout):
-        captured["body"] = json.loads(req.data.decode("utf-8"))
-        return _StreamResponse()
-
-    monkeypatch.setattr(icg, "forbidden_vendor_families", lambda: ())
-    monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
-    provider = ExternalProvider(
-        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model="claude-sonnet-5",
-        environ={"ANTHROPIC_API_KEY": "test-key", "APPS_RG_ANTHROPIC_EFFORT": "low"},
-    )
-
-    provider._anthropic_messages_transport(
-        {
-            "prompt": "Return JSON",
-            "max_tokens": 20,
-            "temperature": 0.4,
-            "reasoning_effort": "high",
-        }
-    )
-
-    assert captured["body"]["output_config"] == {"effort": "high"}
-
-
 def test_explicit_section_effort_overrides_native_payload_effort() -> None:
     body = {
         "model": "claude-sonnet-5",
@@ -398,80 +287,6 @@ def test_explicit_section_effort_overrides_native_payload_effort() -> None:
 
 # Legacy keyed OpenAI HTTP plumbing only (fail-closed in product config; the unit conftest lifts it).
 _LEGACY_OPENAI_HTTP_MODEL = "gpt-5.6-luna"
-
-
-def test_openai_responses_transport_uses_explicit_section_effort(monkeypatch) -> None:
-    captured: dict[str, object] = {}
-
-    class _Response:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-        def read(self):
-            return json.dumps({"model": _LEGACY_OPENAI_HTTP_MODEL, "output_text": "{}"}).encode()
-
-    def _urlopen(req, timeout):
-        captured["body"] = json.loads(req.data.decode("utf-8"))
-        return _Response()
-
-    monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
-    provider = ExternalProvider(
-        provider_profile=ProviderProfile.EXTERNAL_OPENAI,
-        model=_LEGACY_OPENAI_HTTP_MODEL,
-        environ={"OPENAI_API_KEY": "test-key"},
-    )
-
-    provider._openai_responses_transport(
-        {"prompt": "Return JSON", "max_tokens": 20, "reasoning_effort": "medium"}
-    )
-
-    assert captured["body"]["reasoning"] == {"effort": "medium"}
-    assert "temperature" not in captured["body"]
-
-
-def test_anthropic_messages_transport_keeps_temperature_for_sonnet4(monkeypatch) -> None:
-    captured: dict[str, object] = {}
-
-    class _StreamResponse:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-        def __iter__(self):
-            return iter(
-                [
-                    b'data: {"type":"message_start","message":{"model":"claude-sonnet-4-6"}}\n',
-                    b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"{}"}}\n',
-                    b'data: {"type":"message_stop"}\n',
-                ]
-            )
-
-    def _urlopen(req, timeout):
-        captured["body"] = json.loads(req.data.decode("utf-8"))
-        return _StreamResponse()
-
-    from apps_rg.runtime.providers import ide_cli_generation as icg
-
-    monkeypatch.setattr(icg, "forbidden_vendor_families", lambda: ())
-    monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
-    provider = ExternalProvider(
-        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model="claude-sonnet-4-6",
-        environ={"ANTHROPIC_API_KEY": "test-key"},
-    )
-
-    provider._anthropic_messages_transport(
-        {"prompt": "Return JSON", "max_tokens": 20, "temperature": 0.4}
-    )
-
-    assert captured["body"]["temperature"] == 0.4
-    assert "thinking" not in captured["body"]
-    assert "output_config" not in captured["body"]
 
 
 def test_external_provider_empty_text_fails_closed_with_stop_details() -> None:
@@ -502,190 +317,6 @@ def test_external_provider_empty_text_fails_closed_with_stop_details() -> None:
     assert "External provider returned empty text" in str(result.exact_provider_error)
     assert "stop_reason=max_tokens" in str(result.exact_provider_error)
     assert "thinking_tokens" in str(result.exact_provider_error)
-
-
-def test_anthropic_messages_transport_preserves_system_and_user_messages(monkeypatch) -> None:
-    captured: dict[str, object] = {}
-
-    class _StreamResponse:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-        def __iter__(self):
-            return iter(
-                [
-                    _anthropic_message_start(),
-                    b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"{}"}}\n',
-                    b'data: {"type":"message_stop"}\n',
-                ]
-            )
-
-    def _urlopen(req, timeout):
-        captured["body"] = json.loads(req.data.decode("utf-8"))
-        return _StreamResponse()
-
-    monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
-    provider = ExternalProvider(
-        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model=pins.CLAUDE_GENERATOR_MODEL,
-        environ={"ANTHROPIC_API_KEY": "test-key"},
-    )
-
-    provider._anthropic_messages_transport(
-        {
-            "prompt": "fallback prompt",
-            "max_tokens": 20,
-            "temperature": 0.4,
-            "messages": [
-                {"role": "system", "content": "Return compact JSON only."},
-                {"role": "user", "content": "Build competencies JSON."},
-            ],
-        }
-    )
-
-    assert captured["body"]["system"] == "Return compact JSON only."
-    assert captured["body"]["messages"] == [
-        {"role": "user", "content": "Build competencies JSON."}
-    ]
-
-
-def test_anthropic_messages_transport_does_not_duplicate_system_only_prompt(monkeypatch) -> None:
-    captured: dict[str, object] = {}
-
-    class _StreamResponse:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-        def __iter__(self):
-            return iter(
-                [
-                    _anthropic_message_start(),
-                    b'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"{}"}}\n',
-                    b'data: {"type":"message_stop"}\n',
-                ]
-            )
-
-    def _urlopen(req, timeout):
-        captured["body"] = json.loads(req.data.decode("utf-8"))
-        return _StreamResponse()
-
-    monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
-    provider = ExternalProvider(
-        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model=pins.CLAUDE_GENERATOR_MODEL,
-        environ={"ANTHROPIC_API_KEY": "test-key"},
-    )
-
-    provider._anthropic_messages_transport(
-        {
-            "prompt": "system: System guard.",
-            "max_tokens": 20,
-            "temperature": 0.4,
-            "messages": [{"role": "system", "content": "System guard."}],
-        }
-    )
-
-    assert captured["body"]["system"] == "System guard."
-    assert captured["body"]["messages"] == [
-        {"role": "user", "content": subject.ANTHROPIC_SYSTEM_ONLY_USER_PROMPT}
-    ]
-    assert captured["body"]["messages"][0]["content"] != "system: System guard."
-
-
-def test_anthropic_stream_default_uses_one_long_lived_wall_budget(monkeypatch) -> None:
-    calls = {"count": 0}
-
-    def _urlopen(req, timeout):
-        calls["count"] += 1
-        assert timeout <= 235.0
-        assert timeout > 234.0
-        raise TimeoutError("read timed out")
-
-    monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
-    monkeypatch.setattr(subject.time, "sleep", lambda *_args, **_kwargs: None)
-    monkeypatch.delenv("APPS_RG_STREAM_READ_TIMEOUT_S", raising=False)
-    monkeypatch.delenv("APPS_RG_STREAM_ATTEMPTS", raising=False)
-    provider = ExternalProvider(
-        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model=pins.CLAUDE_GENERATOR_MODEL,
-        environ={"ANTHROPIC_API_KEY": "test-key"},
-    )
-
-    with pytest.raises(TimeoutError):
-        provider._anthropic_messages_transport(
-            {"prompt": "Return JSON", "max_tokens": 20, "temperature": 0.4, "timeout_seconds": 240}
-        )
-
-    assert calls["count"] == 2
-
-
-def test_anthropic_stream_never_replays_after_response_started(monkeypatch) -> None:
-    calls = {"count": 0}
-
-    class _StartedThenStalled:
-        headers = {"request-id": "req-started"}
-        status = 200
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-        def __iter__(self):
-            yield _anthropic_message_start()
-            raise TimeoutError("read body timed out")
-
-    def _urlopen(req, timeout):
-        calls["count"] += 1
-        return _StartedThenStalled()
-
-    monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
-    monkeypatch.setenv("APPS_RG_STREAM_READ_TIMEOUT_S", "5")
-    monkeypatch.setenv("APPS_RG_STREAM_ATTEMPTS", "3")
-    provider = ExternalProvider(
-        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model=pins.CLAUDE_GENERATOR_MODEL,
-        environ={"ANTHROPIC_API_KEY": "test-key"},
-    )
-
-    with pytest.raises(TimeoutError):
-        provider._anthropic_messages_transport(
-            {"prompt": "Return JSON", "max_tokens": 20, "temperature": 0.4}
-        )
-
-    assert calls["count"] == 1
-
-
-def test_anthropic_stream_attempt_override_is_hard_capped_at_two(monkeypatch) -> None:
-    calls = {"count": 0}
-
-    def _urlopen(_request, timeout):
-        assert timeout > 0
-        calls["count"] += 1
-        raise OSError("pre-response transport failure")
-
-    monkeypatch.setattr(subject.urllib.request, "urlopen", _urlopen)
-    monkeypatch.setattr(subject.time, "sleep", lambda *_args, **_kwargs: None)
-    monkeypatch.setenv("APPS_RG_STREAM_ATTEMPTS", "99")
-    provider = ExternalProvider(
-        provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model=pins.CLAUDE_GENERATOR_MODEL,
-        environ={"ANTHROPIC_API_KEY": "test-key"},
-    )
-
-    with pytest.raises(OSError, match="pre-response transport failure"):
-        provider._anthropic_messages_transport(
-            {"prompt": "Return JSON", "max_tokens": 20, "temperature": 0.4}
-        )
-
-    assert calls["count"] == 2
 
 
 def test_external_provider_requires_explicit_model() -> None:

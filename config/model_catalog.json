@@ -118,6 +118,42 @@
         "anthropic_messages": "max_tokens"
       }
     },
+    "claude-sonnet-5-5": {
+      "provider": "anthropic",
+      "capability_class": "text_generation",
+      "endpoints": [
+        "claude_cli"
+      ],
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "temperature_parameter": "omit",
+      "structured_output": true,
+      "proof_eligible": false,
+      "max_output_tokens_parameters": {}
+    },
+    "claude-opus-5-5": {
+      "provider": "anthropic",
+      "capability_class": "text_generation",
+      "endpoints": [
+        "claude_cli"
+      ],
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "temperature_parameter": "omit",
+      "structured_output": true,
+      "proof_eligible": false,
+      "max_output_tokens_parameters": {}
+    },
     "gemini-3.6-flash": {
       "provider": "google_gemini",
       "capability_class": "text_generation_and_judging",

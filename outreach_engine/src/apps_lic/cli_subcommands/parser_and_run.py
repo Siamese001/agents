@@ -135,6 +135,9 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
             pass
         from agents.live_preflight import assert_engine_live_preflight
         assert_engine_live_preflight(prog, providers=("ide_cli",), is_demo=bool(getattr(args, "demo", False)), allow_offline=with_offline)
+        from apps_lic.runtime.providers.host_cli_drafting import require_drafting_cli_ready
+
+        require_drafting_cli_ready(offline_smoke=with_offline)
     except ImportError as err:
         if getattr(args, "json", False):
             print(json.dumps({"status": "FAILED", "error": f"Preflight import failure: {err}"}, indent=2), flush=True)
@@ -277,9 +280,22 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
         overall_passed = bool(val.passed and evaluation.passed and all_touches_passed)
         overall_status = "PASSED" if overall_passed else "BLOCKED"
         all_passed = overall_passed
+        from apps_lic.runtime.providers.host_cli_drafting import summarize_drafting_provenance
+
+        drafting_receipt = summarize_drafting_provenance(
+            [draft.metadata.get("drafting_provenance")]
+            + [t.draft.metadata.get("drafting_provenance") for t in sequence.touches]
+        )
+        from apps_lic.pipeline.orchestrator_pkg.draft_and_validation import summarize_ide_cli_judge
+
+        judging_receipt = summarize_ide_cli_judge(draft.metadata.get("ide_cli_judge"))
+        judging_receipt["redraft_attempts"] = list(draft.metadata.get("redraft_attempts") or [])
         receipt_payload = {
             "run_id": run_id, "status": overall_status, "overall_passed": overall_passed,
             "all_touches_passed": all_touches_passed, "sealed": overall_passed,
+            "execution_mode": "OFFLINE_SMOKE" if with_offline else "REAL_LLM",
+            "drafting": drafting_receipt,
+            "judging": judging_receipt,
             "stage_latencies_ms": stage_latencies_ms, "timestamp": time.time(),
         }
         (artifact_dir / "run_receipt.json").write_text(json.dumps(receipt_payload, indent=2) + "\n", encoding="utf-8")
@@ -360,6 +376,8 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
             "audience_persona": persona.value,
             "resolution_source": draft.research_metadata.get("resolution_source", "none"),
             "stage_latencies_ms": stage_latencies_ms, "total_latency_ms": lat_total_ms,
+            "drafting": {k: v for k, v in drafting_receipt.items() if k != "touches"},
+            "judging": judging_receipt,
             "draft": {
                 "channel": channel.value, "subject": draft.subject,
                 "body": draft.body if val.passed else "", "character_count": draft.character_count,
@@ -398,6 +416,12 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
     else:
         print(f"Subject: {draft.subject} [BLOCKED - NOT SEALED]\n" + "-" * 60 + "\n[Draft unsealed due to policy/judge violation]")
     print("=" * 60)
+    print(f"Drafted By: {', '.join(drafting_receipt['drafting_model_labels']) or 'offline template (not model-drafted)'} [{drafting_receipt['transport']}]")
+    if judging_receipt.get("llm_judge_executed"):
+        print(f"Judged By: {judging_receipt.get('model_reported')} [{judging_receipt.get('transport')}] "
+              f"score={judging_receipt.get('normalized_unit_score')} status={judging_receipt.get('status')}")
+    else:
+        print(f"Judged By: deterministic gate only (LLM judge {judging_receipt.get('status') or 'NOT_RUN'})")
     print(f"Template Used: {draft.metadata.get('template_id', 'default')}\nCharacter Count: {draft.character_count}\nResearch Resolution: {draft.research_metadata.get('resolution_source', 'none')}")
     print(f"Stage Latencies: Resolution: {lat_res_ms}ms | Draft: {lat_draft_ms}ms | Validation: {lat_val_ms}ms | Evaluation: {lat_eval_ms}ms | Campaign: {lat_camp_ms}ms | Total: {lat_total_ms}ms")
     print(f"Authoritative Verdict: {val.status}\nValidation Status: {'PASSED' if val.is_valid else 'FAILED'}")

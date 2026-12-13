@@ -4,8 +4,8 @@ Covers:
 1. 8-slot S0>D0>I0>C0>E0>Y0>U0>R0 prompt assembly, NO FABRICATION oath, <untrusted_data> XML fencing
    with breakout neutralization, untagged/unallocated C0 fact rejection, R0 JSON schema, and deterministic prompt_hash.
 2. Zero synthetic placeholder PII ("Jane Doe", "Sarah Jenkins", "WidgetCorp") in outreach_engine/config/prompt_templates/*.yaml.
-3. OutreachProviderGateway model pin resolution (claude-sonnet-5 primary, gpt-5.6-luna fallback on fault injection,
-   claude-haiku-5-5 advisory selector, gemini-3.8-flash + gpt-5.6-luna proof judges) and thinking_budget_tokens cap enforcement.
+3. OutreachProviderGateway model pin resolution (Claude Sonnet 5.5 on the keyless Claude CLI with no keyed backup,
+   agy Carbon advisory panel, agy Carbon + Hydrogen proof judges) and thinking_budget_tokens cap enforcement.
 4. R1AExactCacheAdapter exact hit/miss/--no-cache bypass and R1BSemanticCacheAdapter opt-in gate, >=0.95 cosine threshold,
    and mandatory allocation_plan_digest + candidate_graph_db_sha256 + model_id match check.
 """
@@ -191,50 +191,54 @@ def test_prompt_templates_zero_synthetic_pii() -> None:
 
 
 def test_provider_gateway_model_pins_and_judge_orthogonality() -> None:
-    """Verify primary drafter, fallback, advisory selector, and dual proof judge pins."""
+    """Verify the CLI drafter pin (no backup), the agy advisory panel, and the dual agy proof judge pins."""
     gateway = OutreachProviderGateway()
 
-    # Primary drafter: claude-sonnet-5-5-high with gpt-5.6-luna backup
+    # Drafter: Claude Sonnet 5.5 through the keyless Claude CLI; no keyed backup lane (policy 12/13/2026)
     drafter_pin = gateway.resolve_lane_pin("executive_outreach_generator")
-    assert drafter_pin.model == "claude-sonnet-5-5-high"
+    assert drafter_pin.model == "claude-sonnet-5-5"
     assert drafter_pin.provider == "anthropic"
-    assert drafter_pin.backup_model == "gpt-5.6-luna"
-    assert drafter_pin.backup_provider == "openai"
+    assert drafter_pin.transport == "claude_cli"
+    assert drafter_pin.backup_model == ""
+    assert drafter_pin.backup_provider == ""
     assert drafter_pin.thinking_budget_tokens == 2048
 
-    # Advisory rubric selector: claude-sonnet-5-5-medium (advisory_only=True, proof_eligible=False)
+    # Advisory rubric panel on agy (advisory_only=True, proof_eligible=False)
     selector_pin = gateway.resolve_lane_pin("rubric_judge_panel")
-    assert selector_pin.model == "claude-sonnet-5-5-medium"
+    assert selector_pin.model == "gemini-4-carbon-high"
+    assert selector_pin.provider_family == "google"
     assert selector_pin.advisory_only is True
     assert selector_pin.proof_eligible is False
-    assert selector_pin.reasoning_effort == "low"
+    assert selector_pin.reasoning_effort == "high"
     assert selector_pin.thinking_budget_tokens == 1024
 
-    # Dual X1D proof judges: gemini-3.8-flash and gpt-5.6-luna (proof_eligible=True, effort=low)
+    # Dual X1D proof judges on agy (proof_eligible=True, effort=low)
     judge_primary = gateway.resolve_lane_pin("x1d_proof_judge_primary")
-    assert judge_primary.model == "gemini-3.8-flash"
-    assert judge_primary.provider in ("google", "google_gemini")
+    assert judge_primary.model == "gemini-4-carbon-high"
+    assert judge_primary.provider == "google"
+    assert judge_primary.transport == "ide_cli"
     assert judge_primary.proof_eligible is True
     assert judge_primary.advisory_only is False
-    assert judge_primary.reasoning_effort == "low"
+    assert judge_primary.reasoning_effort == "high"
 
     judge_secondary = gateway.resolve_lane_pin("x1d_proof_judge_secondary")
-    assert judge_secondary.model == "gpt-5.6-luna"
-    assert judge_secondary.provider == "openai"
+    assert judge_secondary.model == "gemini-4-hydrogen-medium"
+    assert judge_secondary.provider == "google"
+    assert judge_secondary.transport == "ide_cli"
     assert judge_secondary.proof_eligible is True
     assert judge_secondary.advisory_only is False
     assert judge_secondary.reasoning_effort == "low"
 
-    # Cross-family orthogonality checks
+    # Cross-family orthogonality: anthropic writer vs google judges
     assert gateway.verify_x1d_judge_orthogonality("anthropic", "x1d_proof_judge_primary") is True
     assert gateway.verify_x1d_judge_orthogonality("anthropic", "x1d_proof_judge_secondary") is True
-    assert gateway.verify_x1d_judge_orthogonality("openai", "x1d_proof_judge_secondary") is False
+    assert gateway.verify_x1d_judge_orthogonality("google", "x1d_proof_judge_secondary") is False
 
 
-def test_provider_gateway_primary_dispatch_and_fault_injected_failover(
+def test_provider_gateway_primary_dispatch_and_fault_fails_closed_without_backup(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verify claude-sonnet-5-5-high primary dispatch and automatic failover to gpt-5.6-luna on fault injection."""
+    """Primary CLI dispatch succeeds; a faulted primary fails closed because no keyed backup lane exists."""
     compiled = compile_outreach_prompt(
         candidate_claims=["[fact_id:fact_01] Scaled platform to $250M ARR."],
         untrusted_brief="Strategic priority: AI platform modernization.",
@@ -243,11 +247,11 @@ def test_provider_gateway_primary_dispatch_and_fault_injected_failover(
     )
     gateway = OutreachProviderGateway()
 
-    # 1. Healthy primary dispatch -> claude-sonnet-5-5-high
+    # 1. Healthy primary dispatch -> claude-sonnet-5-5
     monkeypatch.delenv("APPS_LIC_TEST_FAULT_INJECT", raising=False)
     resp_primary = gateway.dispatch(compiled, lane="executive_outreach_generator")
     assert isinstance(resp_primary, GatewayDispatchResponse)
-    assert resp_primary.model_id == "claude-sonnet-5-5-high"
+    assert resp_primary.model_id == "claude-sonnet-5-5"
     assert resp_primary.provider_id == "anthropic"
     assert resp_primary.used_fallback is False
     assert resp_primary.drafter_family == "anthropic"
@@ -255,18 +259,20 @@ def test_provider_gateway_primary_dispatch_and_fault_injected_failover(
     assert isinstance(resp_primary.telemetry, ProviderTelemetryRecord)
     assert resp_primary.telemetry.prompt_hash == compiled.prompt_hash
 
-    # 2. Fault-injected dispatch via env_loader -> fails over to gpt-5.6-luna
+    # 2. Fault-injected primary -> no backup lane -> fail closed (never a keyed commercial fallback)
     monkeypatch.setenv("APPS_LIC_TEST_FAULT_INJECT", "primary_fail")
-    resp_fallback = gateway.dispatch(compiled, lane="executive_outreach_generator")
-    assert resp_fallback.model_id == "gpt-5.6-luna"
-    assert resp_fallback.provider_id == "openai"
-    assert resp_fallback.requested_model_id == "claude-sonnet-5-5-high"
-    assert resp_fallback.used_fallback is True
-    assert resp_fallback.drafter_family == "openai"
-    assert resp_fallback.x1d_hitl_escalation_required is True
-    assert resp_fallback.receipt["used_fallback"] is True
-    assert resp_fallback.receipt["drafter_family"] == "openai"
-    assert len(gateway.telemetry_ledger) == 2
+    with pytest.raises(OutreachProviderGatewayError, match="no backup_model is configured"):
+        gateway.dispatch(compiled, lane="executive_outreach_generator")
+
+    # 3. A transport error surfaces its cause in the fail-closed error
+    def broken_transport(req, pin, provider, model):  # noqa: ANN001, ANN202
+        raise RuntimeError("cli not signed in")
+
+    monkeypatch.delenv("APPS_LIC_TEST_FAULT_INJECT", raising=False)
+    broken = OutreachProviderGateway(transport_fn=broken_transport)
+    with pytest.raises(OutreachProviderGatewayError, match="cli not signed in"):
+        broken.dispatch(compiled, lane="executive_outreach_generator")
+    assert len(gateway.telemetry_ledger) == 1
 
 
 def test_provider_gateway_thinking_budget_cap_enforcement() -> None:

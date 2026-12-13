@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Fail-closed model provenance, effort floor, and writer-judge orthogonality auditor."""
+"""Fail-closed model provenance, effort floor, and writer-judge orthogonality auditor.
+
+Policy (12/13/2026): approved Claude models draft through the headless Claude CLI
+(``ide_cli_generation.drafting_models``); every judge and selector runs on agy and may never be an
+Anthropic or OpenAI model (``ide_cli_judging.forbid_vendor_families``).
+"""
 
 from __future__ import annotations
 
@@ -12,6 +17,14 @@ from typing import Any, Mapping
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: E402
+    UnapprovedDraftingModelError,
+    approved_drafting_model_label,
+)
+
 DEFAULT_PROFILES_PATH = REPO_ROOT / "config" / "provider_profiles.yaml"
 
 _EFFORT_RANK = {
@@ -23,6 +36,31 @@ _EFFORT_RANK = {
 }
 _IDE_FAMILY_TOKENS = ("carbon", "neon", "hydrogen")
 _EFFORT_SUFFIXES = ("-xhigh", "-high", "-medium", "-low", "-max")
+# Judges and selectors run on agy only; these families are always forbidden for them.
+_JUDGE_FORBIDDEN_FAMILIES = frozenset({"anthropic", "openai"})
+
+
+def _drafting_label(model: str | None) -> str:
+    """Approved drafting label (``"Claude Sonnet 5.5"``) for a Claude id, or ``""`` when unapproved."""
+    try:
+        return approved_drafting_model_label(str(model or ""))
+    except UnapprovedDraftingModelError:
+        return ""
+
+
+def _same_model(model_a: str | None, model_b: str | None) -> bool:
+    """Exact match, or two ids of the same approved Claude drafting model (dated CLI ids included)."""
+    a, b = str(model_a or "").strip(), str(model_b or "").strip()
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    label_a = _drafting_label(a)
+    return bool(label_a) and label_a == _drafting_label(b)
+
+
+def _in_models(model: str | None, models: set[str] | frozenset[str]) -> bool:
+    return any(_same_model(model, m) for m in models)
 
 
 def _slug_base(model: str | None) -> str:
@@ -101,6 +139,16 @@ def _load_ssot(profiles_path: Path) -> dict[str, Any]:
         forbid = {str(x).strip().lower() for x in forbid_raw if str(x).strip()}
     else:
         forbid = {"anthropic"}
+    drafting_models = frozenset(
+        str(x).strip()
+        for x in ((gen_cfg.get("drafting_models") if isinstance(gen_cfg, Mapping) else None) or [])
+        if str(x).strip() and _drafting_label(x)
+    )
+    judging_cfg = raw.get("ide_cli_judging") or {}
+    judge_forbid_raw = judging_cfg.get("forbid_vendor_families") if isinstance(judging_cfg, Mapping) else None
+    judge_forbid = set(_JUDGE_FORBIDDEN_FAMILIES)
+    if isinstance(judge_forbid_raw, list):
+        judge_forbid |= {str(x).strip().lower() for x in judge_forbid_raw if str(x).strip()}
     global_backups = [
         str(x).strip()
         for x in ((gen_cfg.get("quota_backup_models") if isinstance(gen_cfg, Mapping) else None) or [])
@@ -116,6 +164,8 @@ def _load_ssot(profiles_path: Path) -> dict[str, Any]:
         "expected_models": expected_models,
         "expected_efforts": expected_efforts,
         "forbid_vendor_families": forbid,
+        "judge_forbid_vendor_families": judge_forbid,
+        "drafting_models": drafting_models,
         "global_backups": global_backups,
         "section_backups": section_backups,
     }
@@ -151,12 +201,16 @@ def _check_forbidden_model(
     field: str,
     section_id: str,
     violations: list[dict[str, Any]],
+    drafting_models: frozenset[str] = frozenset(),
 ) -> None:
+    """Flag a forbidden family; a Claude id passes only as an approved drafting pin (``drafting_models``)."""
     slug = str(model_val or "").strip()
     if not slug:
         return
     fam = _vendor_family(slug)
-    if fam in forbid or slug.lower().startswith("claude"):
+    is_claude = slug.lower().startswith("claude") or fam == "anthropic"
+    approved_drafter = is_claude and _in_models(slug, drafting_models)
+    if not approved_drafter and (fam in forbid or is_claude):
         violations.append(
             {
                 "code": "FORBIDDEN_VENDOR_MODEL",
@@ -174,6 +228,9 @@ def _allowed_models_for_section(section_id: str, ssot: Mapping[str, Any]) -> tup
     allowed: set[str] = set()
     if expected:
         allowed.add(expected)
+    if expected and _drafting_label(expected):
+        # Claude CLI drafting has no agy quota fallback: only the pinned drafting model is allowed.
+        return expected, allowed
     for b in (ssot["section_backups"] or {}).get(section_id, ()):
         allowed.add(b)
     if expected and not expected.lower().startswith(("gpt", "o1", "o3", "o4")):
@@ -227,6 +284,8 @@ def audit_run_provenance(
         raise FileNotFoundError(f"Run directory does not exist: {root}")
     ssot = _load_ssot(Path(profiles_path).resolve())
     forbid: set[str] = ssot["forbid_vendor_families"]
+    judge_forbid: set[str] = ssot["judge_forbid_vendor_families"]
+    drafting_models: frozenset[str] = ssot["drafting_models"]
     known_sections = frozenset(ssot["expected_models"]) | frozenset(ssot["expected_efforts"])
 
     violations: list[dict[str, Any]] = []
@@ -246,9 +305,17 @@ def audit_run_provenance(
             continue
         sid = _infer_section_id(req_path, data, known_sections)
         req_model = data.get("model") or (data.get("payload") or {}).get("model") if isinstance(data.get("payload"), Mapping) else data.get("model")
-        _check_forbidden_model(req_model, forbid=forbid, rel=rel, field="model", section_id=sid, violations=violations)
+        _check_forbidden_model(
+            req_model,
+            forbid=forbid,
+            rel=rel,
+            field="model",
+            section_id=sid,
+            violations=violations,
+            drafting_models=drafting_models,
+        )
         expected_model, _allowed = _allowed_models_for_section(sid, ssot)
-        if expected_model and req_model and str(req_model).strip() != expected_model:
+        if expected_model and req_model and not _same_model(req_model, expected_model):
             violations.append(
                 {
                     "code": "REQUESTED_MODEL_MISMATCH",
@@ -298,14 +365,22 @@ def audit_run_provenance(
             ("raw_response.model_requested", rr.get("model_requested")),
             ("raw_response.cli_slug", rr.get("cli_slug")),
         ):
-            _check_forbidden_model(val, forbid=forbid, rel=rel, field=field_name, section_id=sid, violations=violations)
+            _check_forbidden_model(
+                val,
+                forbid=forbid,
+                rel=rel,
+                field=field_name,
+                section_id=sid,
+                violations=violations,
+                drafting_models=drafting_models,
+            )
 
         observed, eff_norm, degraded, degraded_reason = _observed_models_from_response(data)
         if observed:
             lane_observed_writer[sid] = observed
         expected_model, allowed_models = _allowed_models_for_section(sid, ssot)
         if expected_model and observed:
-            if observed not in allowed_models:
+            if not _in_models(observed, allowed_models):
                 violations.append(
                     {
                         "code": "UNEXPECTED_OBSERVED_MODEL",
@@ -317,7 +392,7 @@ def audit_run_provenance(
                         "detail": f"Observed model {observed!r} outside allowed set {sorted(allowed_models)} for {sid}",
                     }
                 )
-            elif observed != expected_model or degraded:
+            elif not _same_model(observed, expected_model) or degraded:
                 rec = {
                     "section_id": sid,
                     "file": rel,
@@ -378,11 +453,12 @@ def audit_run_provenance(
                     field=field_name,
                     section_id=sid,
                     violations=violations,
+                    drafting_models=drafting_models,
                 )
             obs = str(row.get("observed_model") or "").strip()
             if obs:
                 expected_model, allowed_models = _allowed_models_for_section(sid, ssot)
-                if expected_model and obs not in allowed_models:
+                if expected_model and not _in_models(obs, allowed_models):
                     violations.append(
                         {
                             "code": "UNEXPECTED_OBSERVED_MODEL",
@@ -419,7 +495,9 @@ def audit_run_provenance(
             continue
         sid = _infer_section_id(sel_path, data, known_sections)
         for field_name in ("model_name", "model_requested", "model_actual"):
-            _check_forbidden_model(data.get(field_name), forbid=forbid, rel=rel, field=field_name, section_id=sid, violations=violations)
+            _check_forbidden_model(
+                data.get(field_name), forbid=judge_forbid, rel=rel, field=field_name, section_id=sid, violations=violations
+            )
 
     for judge_path in sorted(root.rglob("x1d_llm_judge_outputs.json")):
         scanned_files += 1
@@ -441,7 +519,7 @@ def audit_run_provenance(
             for field_name in ("model_name", "model_requested", "model_actual", "original_model", "fallback_model"):
                 _check_forbidden_model(
                     j.get(field_name),
-                    forbid=forbid,
+                    forbid=judge_forbid,
                     rel=f"{rel}:judges[{idx}]",
                     field=field_name,
                     section_id=sid,

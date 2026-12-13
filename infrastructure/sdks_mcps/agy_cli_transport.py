@@ -6,7 +6,8 @@ Why: the google-antigravity Python SDK requires a Gemini API key, so IDE-account
 reached from Python. The headless CLI uses the signed-in Antigravity session instead.
 
 Guarantees enforced here (each one is checked, not assumed):
-  * API-key env vars are removed from the child environment, so the call cannot silently use a key.
+  * Every commercial provider key (``COMMERCIAL_LLM_KEY_NAMES``) is removed from the child environment,
+    so the call cannot silently use a key; this module never reads a key value.
   * Tools are denied for the session via a session-only --settings file (deny beats allow); the
     call runs in an empty temp directory; any tool call in the result stream fails the call.
   * The model the CLI reports in its `init` event must equal the requested model.
@@ -34,6 +35,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from infrastructure.runtime.call_deadline import remaining_call_budget
+from infrastructure.sdks_mcps.drafting_model_ssot import COMMERCIAL_LLM_KEY_NAMES
 
 AGY_CLI_ENV_VAR = "AGY_CLI_BIN"
 DEFAULT_MACOS_AGY_HELPER_PATHS: tuple[str, ...] = (
@@ -94,7 +96,8 @@ def _acquire_cli_slot(max_concurrency: int | None = None, *, timeout_s: float | 
         sem.release()
 
 
-KEY_ENV_VARS = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY")
+#: Provider key names stripped from every agy child environment (derived from the shared SSOT denylist).
+KEY_ENV_VARS: tuple[str, ...] = tuple(sorted(COMMERCIAL_LLM_KEY_NAMES))
 MAX_PROMPT_CHARS = 400_000  # well under macOS ARG_MAX (1 MiB); the prompt is passed as an argv element
 NO_TOOLS_SETTINGS: dict[str, Any] = {
     "toolPermission": "request-review",

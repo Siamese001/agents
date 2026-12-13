@@ -18,7 +18,7 @@ model_pin_ownership:
 
 wave10a_policy:
   default_provider: external_claude
-  external_default_status: ide_gemini_default_for_apps_rg_e2e
+  external_default_status: claude_cli_drafting_agy_judging_for_apps_rg_e2e
 
 ide_carbon4_routing_policy:
   interactive_ide_enabled: true
@@ -48,7 +48,7 @@ ide_carbon4_routing_policy:
     - repair.executive_voice
     - reasoning.l1_post_l2_reviewer
   external_api_retained_only_for: []
-  frontier_external_retention_defense: "No external retention: every generator, judge, selector and reviewer runs keyless through the headless Antigravity CLI (executive_summary on Carbon 4 High, role narratives on Neon 4 High, structured lanes on Neon 4 Medium) at $0.00 marginal API cost with full thinking separation; ide_cli_generation.forbid_external_api fails closed on every keyed HTTP path."
+  frontier_external_retention_defense: "No external retention: every section is drafted by an approved Claude model through the operator's signed-in headless Claude CLI (executive_summary on Claude Opus 5.5, every other section on Claude Sonnet 5.5), and every judge, selector and reviewer runs on the headless Antigravity CLI; both are keyless subprocesses at $0.00 marginal API cost, and ide_cli_generation.forbid_external_api fails closed on every keyed HTTP path."
   executive_summary_synthesis_calibration:
     prompt_assembler_ref: apps_rg/runtime/sections/executive_summary_pa.py#compile_executive_summary_prompt
     template_ref: apps_rg/prompt_assembly/templates/executive_summary.generate_scratch_v1.yaml
@@ -82,10 +82,10 @@ profiles:
     pin_owner: apps_rg.section_generation.openai
     pin_review_after: "2027-02-25"
     # Keyless: this profile owns no model pins. An explicit --provider external_openai
-    # resolves the lane's IDE pin (generation.<section>) and routes through ide_cli; the
-    # keyed OpenAI HTTP transport fails closed (ide_cli_generation.forbid_external_api).
+    # resolves the lane's drafting pin (generation.<section>) and routes through the keyless
+    # CLI; no keyed OpenAI HTTP transport exists (FAIL_CLOSED_NO_COMMERCIAL_LLM).
     endpoint_env_var: APPS_RG_EXTERNAL_OPENAI_BASE_URL
-    api_key_env_var: OPENAI_API_KEY
+    api_key_env_var: null
     capabilities:
       - text_generation
       - structured_json_generation
@@ -96,25 +96,26 @@ profiles:
     profile_id: apps_rg::provider::external_claude_generator::v1
     provider_profile: external_claude
     provider_class: external_api
-    pin_owner: apps_rg.section_generation.ide_gemini
+    pin_owner: apps_rg.section_generation.claude_cli
     pin_review_after: "2027-02-25"
-    # Explicit per-section IDE Gemini generation pins (zero Claude or OpenAI slugs permitted).
-    # executive_summary uses Carbon 4 High; role narratives use Neon 4 High; all other sections
-    # stay on Neon 4 Medium.
+    # Explicit per-section Claude drafting pins served by the headless Claude CLI (approved
+    # drafting models only: Claude Haiku 4.5, Sonnet 5.5, Opus 5.5; zero Gemini or OpenAI drafters).
+    # executive_summary drafts on Claude Opus 5.5; every other section on Claude Sonnet 5.5.
+    # Reasoning effort per section is preserved through the CLI --effort flag (effort_by_section).
     model_by_section:
-      competencies: gemini-4-neon-medium
-      slalom_bullets: gemini-4-neon-medium
-      unify_bullets: gemini-4-neon-medium
-      ibm_bullets: gemini-4-neon-medium
-      insurtech_bullets: gemini-4-neon-medium
-      ey_bullets: gemini-4-neon-medium
-      headline: gemini-4-neon-medium
-      executive_summary: gemini-4-carbon-high
-      slalom_narrative: gemini-4-neon-high
-      unify_narrative: gemini-4-neon-high
-      ibm_narrative: gemini-4-neon-high
-      insurtech_narrative: gemini-4-neon-high
-      ey_narrative: gemini-4-neon-high
+      competencies: claude-sonnet-5-5
+      slalom_bullets: claude-sonnet-5-5
+      unify_bullets: claude-sonnet-5-5
+      ibm_bullets: claude-sonnet-5-5
+      insurtech_bullets: claude-sonnet-5-5
+      ey_bullets: claude-sonnet-5-5
+      headline: claude-sonnet-5-5
+      executive_summary: claude-opus-5-5
+      slalom_narrative: claude-sonnet-5-5
+      unify_narrative: claude-sonnet-5-5
+      ibm_narrative: claude-sonnet-5-5
+      insurtech_narrative: claude-sonnet-5-5
+      ey_narrative: claude-sonnet-5-5
     effort_by_section:
       competencies: medium
       slalom_bullets: medium
@@ -130,7 +131,7 @@ profiles:
       insurtech_narrative: high
       ey_narrative: high
     endpoint_env_var: APPS_RG_EXTERNAL_CLAUDE_BASE_URL
-    api_key_env_var: ANTHROPIC_API_KEY
+    api_key_env_var: null
     capabilities:
       - text_generation
       - structured_json_generation
@@ -187,20 +188,28 @@ judge_models:
     gemini_pro: gemini-4-carbon-high
     openai_chatgpt: gemini-4-hydrogen-medium
   standard:
-    gemini_pro: gemini-4-carbon-medium
+    gemini_pro: gemini-4-carbon-high
     openai_chatgpt: gemini-4-hydrogen-medium
 
-# IDE CLI transport: the headless Antigravity CLI (`agy -p`), signed-in session, no API keys.
+# Judging transport: the headless Antigravity CLI (`agy -p`), signed-in session, no API keys.
 # The CLI binary path comes from the environment variable named by cli_env_var (PATH `agy` can be the IDE
 # launcher). Every call is deny-all-tools and fails closed to BLOCKED; there is no canned or synthetic fallback.
-# transport: external_api (keyed HTTP) | ide_cli. Env overrides: APPS_RG_JUDGE_TRANSPORT / APPS_RG_GENERATION_TRANSPORT.
+# transport: external_api (fails closed, no keyed HTTP) | ide_cli. Env overrides: APPS_RG_JUDGE_TRANSPORT /
+# APPS_RG_GENERATION_TRANSPORT.
+# Operator policy (12/13/2026): Claude drafts, agy judges. A section drafted by Claude (writer maker
+# anthropic) is judged by Gemini 4 Carbon High in Slot 1 (judge_models.*.gemini_pro) and Gemini 4 Hydrogen
+# in Slot 2 (second_judge_by_writer_maker.anthropic); no judge, selector or reviewer may be a Claude or
+# OpenAI model (forbid_vendor_families, enforced on every agy call), and quota backups stay on agy families.
 ide_cli_judging:
   transport: ide_cli
   cli_env_var: AGY_CLI_BIN
   timeout_seconds: 420
   coherence_timeout_seconds: 480
-  # Slot one uses judge_models unless the section's writer shares that IDE family (for example,
-  # executive_summary writes on Carbon and therefore routes Slot 1 to Neon High and Slot 2 to Hydrogen Medium).
+  forbid_vendor_families:
+    - anthropic
+    - openai
+  # Slot one uses judge_models unless the section's writer shares that IDE family (a Gemini Carbon
+  # writer would route Slot 1 to Neon); Claude writers never collide with an agy judge family.
   first_judge_by_writer_family:
     carbon:
       enhanced: gemini-4-neon-high
@@ -228,16 +237,26 @@ ide_cli_judging:
       - gemini-4-neon-medium
       - gemini-3.8-flash-high
 
+# Generation transport. claude_cli: every section draft runs on an approved Claude model through the
+# operator's signed-in headless Claude Code CLI (`claude -p`, binary from drafting_cli_env_var or PATH):
+# provider keys stripped from the child env, no tools, no MCP servers, no session persistence, bounded
+# timeout. ide_models are agy pins for non-drafting reasoning roles only; a drafting section never
+# reaches agy under claude_cli.
 ide_cli_generation:
-  transport: ide_cli
+  transport: claude_cli
   cli_env_var: AGY_CLI_BIN
+  drafting_cli_env_var: CLAUDE_CLI_BIN
   # Fail closed: keyed commercial HTTP transports (OpenAI, Anthropic, Gemini API) raise
   # ProviderGatewayError("FAIL_CLOSED: external API forbidden; use ide_cli").
   forbid_external_api: true
+  # Drafting vendor guard: Claude drafts (anthropic allowed); OpenAI never drafts.
   forbid_vendor_families:
-    - anthropic
     - openai
-  # Generation pins routed through the headless Antigravity CLI; zero Claude slugs permitted.
+  # Approved Claude drafting pins (drafting_model_ssot.APPROVED_CLAUDE_DRAFTING_MODELS).
+  drafting_models:
+    - claude-opus-5-5
+    - claude-sonnet-5-5
+  # agy pins for non-drafting reasoning roles (reasoning_models, selectors); zero Claude slugs permitted.
   ide_models:
     - gemini-4-carbon-high
     - gemini-4-carbon-medium
@@ -247,27 +266,24 @@ ide_cli_generation:
     - gemini-4-hydrogen-medium
   model_map: null
   expected_models_by_section:
-    executive_summary: gemini-4-carbon-high
-    headline: gemini-4-neon-medium
-    competencies: gemini-4-neon-medium
-    slalom_bullets: gemini-4-neon-medium
-    unify_bullets: gemini-4-neon-medium
-    ibm_bullets: gemini-4-neon-medium
-    insurtech_bullets: gemini-4-neon-medium
-    ey_bullets: gemini-4-neon-medium
-    slalom_narrative: gemini-4-neon-high
-    unify_narrative: gemini-4-neon-high
-    ibm_narrative: gemini-4-neon-high
-    insurtech_narrative: gemini-4-neon-high
-    ey_narrative: gemini-4-neon-high
+    executive_summary: claude-opus-5-5
+    headline: claude-sonnet-5-5
+    competencies: claude-sonnet-5-5
+    slalom_bullets: claude-sonnet-5-5
+    unify_bullets: claude-sonnet-5-5
+    ibm_bullets: claude-sonnet-5-5
+    insurtech_bullets: claude-sonnet-5-5
+    ey_bullets: claude-sonnet-5-5
+    slalom_narrative: claude-sonnet-5-5
+    unify_narrative: claude-sonnet-5-5
+    ibm_narrative: claude-sonnet-5-5
+    insurtech_narrative: claude-sonnet-5-5
+    ey_narrative: claude-sonnet-5-5
+  # agy quota backups for the agy reasoning roles only (Claude drafting has no agy or keyed fallback).
   quota_backup_models:
     - gemini-4-neon-high
     - gemini-4-hydrogen-medium
     - gemini-3.8-flash-medium
-  quota_backup_models_by_section:
-    executive_summary:
-      - gemini-4-carbon-medium
-      - gemini-4-neon-high
 
 judge_model_governance:
   owner: apps_rg.section_proof_judges

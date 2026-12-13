@@ -8,9 +8,7 @@ section rewrites while preserving verified C0 fact grounding and format contract
 from __future__ import annotations
 
 from apps_rg.config.runtime_env import get_runtime_env_str, get_runtime_environ
-import hashlib
 import json
-import os
 import re
 import sys
 from dataclasses import asdict, dataclass, field
@@ -426,174 +424,73 @@ def _parse_ide_cli_json_response(cli_res: Any) -> dict[str, Any] | None:
     return None
 
 
+REPAIR_CLI_TIMEOUT_S = 120
+
+
 def _call_llm_repair(
     section_id: str,
     prompt: str,
     model: str = DEFAULT_REPAIR_MODEL,
 ) -> dict[str, Any] | None:
-    """Call Claude (drafter) or cross-family OpenAI (auditor) model for repair pass via standard transport."""
-    from apps_rg.runtime.providers.ide_cli_generation import (
-        ide_cli_generation_unavailable_reason,
-        resolve_ide_cli_generation_slug,
-        uses_ide_cli_generation,
-    )
+    """Run one bounded repair pass: Claude drafts via the headless Claude CLI, agy audits.
 
-    is_openai_auditor = str(model).startswith("gpt-") or model == DEFAULT_AUDITOR_MODEL
-    if is_openai_auditor:
+    The drafter is an approved Claude model on the operator's signed-in, keyless Claude CLI; the
+    cross-family factual auditor (``DEFAULT_AUDITOR_MODEL``) runs on the headless agy CLI with the
+    section's Slot 2 judge. There is no keyed HTTP fallback: an unavailable CLI or an unparsable
+    answer returns ``None`` and the caller keeps the original section.
+    """
+    is_auditor = model == DEFAULT_AUDITOR_MODEL
+    if is_auditor:
         from apps_rg.runtime.judges.x1d_ide_cli import (
             ide_cli_unavailable_reason,
             second_judge_model,
             uses_ide_cli_judges,
         )
 
-        if uses_ide_cli_judges(get_runtime_environ()) and not ide_cli_unavailable_reason(get_runtime_environ()):
-            try:
-                from apps_rg.runtime.providers.agy_cli_transport import run_agy
-                from apps_rg.runtime.providers.ide_cli_generation import _resolved_agy_bin
-
-                drafter_ide_slug = resolve_ide_cli_generation_slug(DEFAULT_REPAIR_MODEL)
-                auditor_ide_slug, _ = second_judge_model(section_id)
-                if auditor_ide_slug == drafter_ide_slug:
-                    auditor_ide_slug, _ = second_judge_model("executive_summary")
-                cli_res = run_agy(
-                    f"{prompt}\n\nReturn ONLY valid JSON with no markdown fences and no tool calls.",
-                    model=auditor_ide_slug,
-                    timeout_s=120,
-                    agy_bin=_resolved_agy_bin(),
-                )
-                return _parse_ide_cli_json_response(cli_res)
-            except Exception:  # guardian: allow-broad-exception -- optional voice repair auditor returns None on CLI or parse failure
-                return None
-    if not is_openai_auditor and uses_ide_cli_generation(get_runtime_environ(), model=model):
-        if ide_cli_generation_unavailable_reason(get_runtime_environ()):
+        if not uses_ide_cli_judges(get_runtime_environ()) or ide_cli_unavailable_reason(get_runtime_environ()):
             return None
         try:
-            from apps_rg.runtime.model_capabilities import try_model_capabilities
-            from apps_rg.runtime.providers.agy_cli_transport import (
-                AgyTransportError,
-                is_agy_model_quota_cooled_down,
-                is_agy_quota_error,
-                mark_agy_model_quota_exhausted,
-                run_agy,
-            )
+            from apps_rg.runtime.providers.agy_cli_transport import run_agy
             from apps_rg.runtime.providers.ide_cli_generation import (
                 _resolved_agy_bin,
-                ide_cli_generation_quota_backups,
+                assert_agy_vendor_family_allowed,
             )
 
-            def _prep_rep_slug(pin_s: str) -> tuple[str, str | None]:
-                c = try_model_capabilities(pin_s)
-                if c is not None and "low" in (c.reasoning_efforts or ()):
-                    return (f"{pin_s[:-7]}-low" if pin_s.endswith("-medium") else pin_s, "low")
-                return pin_s, None
-
-            rep_cands: list[tuple[str, str | None]] = [_prep_rep_slug(resolve_ide_cli_generation_slug(model))]
-            for b_pin in ide_cli_generation_quota_backups():
-                b_slug, b_eff = _prep_rep_slug(b_pin)
-                if all(x[0] != b_slug for x in rep_cands):
-                    rep_cands.append((b_slug, b_eff))
-            ordered_rep = [x for x in rep_cands if not is_agy_model_quota_cooled_down(x[0])] + [
-                x for x in rep_cands if is_agy_model_quota_cooled_down(x[0])
-            ]
-            resolved_rep_bin = _resolved_agy_bin()
-            for idx_r, (cand_s, cand_e) in enumerate(ordered_rep):
-                try:
-                    cli_res = run_agy(
-                        f"{prompt}\n\nReturn ONLY valid JSON with no markdown fences and no tool calls.",
-                        model=cand_s,
-                        effort=cand_e,
-                        timeout_s=120,
-                        agy_bin=resolved_rep_bin,
-                    )
-                    return _parse_ide_cli_json_response(cli_res)
-                except AgyTransportError as exc_r:
-                    if is_agy_quota_error(exc_r) and idx_r + 1 < len(ordered_rep):
-                        mark_agy_model_quota_exhausted(cand_s, str(exc_r))
-                        continue
-                    return None
-        except Exception:  # guardian: allow-broad-exception -- optional voice repair returns None on CLI or parse failure
+            auditor_ide_slug, _ = second_judge_model(section_id)
+            assert_agy_vendor_family_allowed(auditor_ide_slug, context="executive_voice_repair.auditor")
+            cli_res = run_agy(
+                f"{prompt}\n\nReturn ONLY valid JSON with no markdown fences and no tool calls.",
+                model=auditor_ide_slug,
+                timeout_s=REPAIR_CLI_TIMEOUT_S,
+                agy_bin=_resolved_agy_bin(),
+            )
+            return _parse_ide_cli_json_response(cli_res)
+        except Exception:  # guardian: allow-broad-exception -- optional voice repair auditor returns None on CLI or parse failure
             return None
-    from apps_rg.runtime.providers.ide_cli_generation import assert_external_api_allowed
 
-    assert_external_api_allowed(
-        "executive_voice_repair.openai_chat_completions"
-        if is_openai_auditor
-        else "executive_voice_repair.anthropic_messages"
+    from apps_rg.runtime.providers.ide_cli_generation import (
+        _resolved_claude_bin,
+        cli_drafting_unavailable_reason,
+        uses_cli_drafting,
     )
-    api_key = (
-        get_runtime_env_str("OPENAI_API_KEY")
-        if is_openai_auditor
-        else get_runtime_env_str("ANTHROPIC_API_KEY")
-    )
-    if not api_key:
+
+    environ = get_runtime_environ()
+    if not uses_cli_drafting(environ, model=model) or cli_drafting_unavailable_reason(environ):
         return None
-
     try:
-        import hashlib, urllib.request
-        from apps_rg.runtime.model_registry import resolve
-        from apps_rg.runtime.model_token_governor import reserve_apps_rg_model_tokens
+        from infrastructure.sdks_mcps.host_cli_drafting_transport import run_claude
 
-        resolved = resolve("proof_judge.standard.openai_chatgpt" if is_openai_auditor else "repair.executive_voice")
-        max_tokens = int(resolved.params.get("max_tokens", 512 if is_openai_auditor else 1024))
-        reservation = reserve_apps_rg_model_tokens(
-            artifact_dir=None,
-            provider="openai_chatgpt" if is_openai_auditor else "external_claude",
+        effort = str(resolve("repair.executive_voice").params.get("effort") or "").strip().lower() or None
+        cli_res = run_claude(
+            prompt,
             model=model,
-            request_digest=hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
-            prompt_text=prompt,
-            max_output_tokens=max_tokens,
-            stage="repair",
-            section_id=section_id,
+            effort=effort,
+            system_prompt="Return ONLY valid JSON with no markdown fences and no commentary.",
+            timeout_s=REPAIR_CLI_TIMEOUT_S,
+            claude_bin=_resolved_claude_bin(environ),
         )
-        if not reservation.allowed:
-            return None
-
-        if is_openai_auditor:
-            headers = {"Authorization": f"Bearer {api_key}", "content-type": "application/json"}
-            body = {
-                "model": model,
-                "max_completion_tokens": max_tokens,
-                "reasoning_effort": "low",
-                "messages": [{"role": "user", "content": prompt}],
-            }
-            req = urllib.request.Request(
-                "https://api.openai.com/v1/chat/completions",
-                data=json.dumps(body).encode("utf-8"),
-                headers=headers,
-                method="POST",
-            )
-        else:
-            headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
-            body = {"model": model, "max_tokens": max_tokens, "temperature": 0.2, "messages": [{"role": "user", "content": prompt}]}
-            req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
-
-        def _repair_http_timeout() -> int:
-            try:
-                from apps_rg.runtime.section_model_limits import runtime_limit_int
-
-                return runtime_limit_int("bare_pipeline.http_timeout_seconds")
-            except Exception:
-                return 30  # ssot: exempt(HARDCODED_TIMEOUT)
-
-        from apps_rg.runtime.providers.external_provider import urlopen_provider_request
-
-        with urlopen_provider_request(req, timeout=_repair_http_timeout()) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            choices = data.get("choices")
-            if isinstance(choices, list) and choices:
-                msg = choices[0].get("message") if isinstance(choices[0], dict) else {}
-                raw_text = str((msg or {}).get("content") or "").strip()
-            else:
-                content_blocks = data.get("content", [])
-                raw_text = "".join(
-                    b.get("text", "") for b in content_blocks if isinstance(b, dict) and b.get("type") == "text"
-                ).strip()
-            clean = raw_text
-            if clean.startswith("```"):
-                clean = re.sub(r"^```(?:json)?\s*", "", clean)
-                clean = re.sub(r"\s*```$", "", clean)
-            return json.loads(clean)
-    except Exception:  # guardian: allow-broad-exception -- optional voice repair returns None on transport or parse failure so caller falls back safely
+        return _parse_ide_cli_json_response(cli_res)
+    except Exception:  # guardian: allow-broad-exception -- optional voice repair returns None on CLI or parse failure
         return None
 
 
@@ -665,27 +562,23 @@ def repair_section_with_executive_voice_agent(
         comps = candidate_data.get("competencies") or []
         original_snippet = f"{len(comps)} categories"
 
-    from apps_rg.runtime.env_bootstrap import get_env_str, is_pytest_or_test_harness_env
+    from apps_rg.runtime.env_bootstrap import is_pytest_or_test_harness_env
     from apps_rg.runtime.providers.ide_cli_generation import (
-        external_api_forbidden,
-        ide_cli_generation_unavailable_reason,
-        uses_ide_cli_generation,
+        cli_drafting_unavailable_reason,
+        uses_cli_drafting,
     )
 
     is_test = is_pytest_or_test_harness_env() or ("pytest" in sys.modules)
-    is_ide_cli_ready = uses_ide_cli_generation(model=DEFAULT_REPAIR_MODEL) and not ide_cli_generation_unavailable_reason()
-    is_live_key_present = is_ide_cli_ready or (
-        not external_api_forbidden() and bool(get_env_str("ANTHROPIC_API_KEY"))
-    )
+    is_cli_ready = uses_cli_drafting(model=DEFAULT_REPAIR_MODEL) and not cli_drafting_unavailable_reason()
 
-    if not mock_mode and not is_live_key_present and not is_test:
+    if not mock_mode and not is_cli_ready and not is_test:
         raise RuntimeError(
-            f"LIVE_REPAIR_IDE_CLI_REQUIRED: the headless Antigravity CLI (agy) is unavailable for "
+            f"LIVE_REPAIR_CLI_REQUIRED: the headless Claude CLI drafter is unavailable for "
             f"ExecutiveVoiceRepairAgent on '{sec}'; run `python -m apps_rg doctor` and fix ide_cli_generation. "
             "No provider API key is used. Silent mock degradation is strictly forbidden in production runtime."
         )
 
-    if mock_mode or (not is_live_key_present and is_test):
+    if mock_mode or (not is_cli_ready and is_test):
         updated_data, ok, mech = _mock_repair(sec, candidate_data, diagnostic)
         repaired_snippet = ""
         if sec == "executive_summary":

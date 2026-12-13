@@ -109,7 +109,7 @@ def test_no_shared_file_is_a_noop(sandbox: tuple[Path, Path]) -> None:
 
 def test_manual_parser_path_without_dotenv(sandbox: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
     home, repo = sandbox
-    monkeypatch.setattr(live_execution, "load_dotenv", None)
+    monkeypatch.setattr(live_execution, "dotenv_values", None)
     _write(home / ".config" / "ai_env" / "common.env", "GITHUB_TOKEN=shared-gh\nHF_TOKEN=shared-hf\n")
     _write(repo / "env_agents", "GITHUB_TOKEN=repo-gh\n")
 

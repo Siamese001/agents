@@ -1,4 +1,10 @@
-"""Keyless IDE CLI Transport for Clean-Slate Judge v3 (`<= 260L`)."""
+"""Keyless IDE CLI Transport for Clean-Slate Judge v3 (`<= 260L`).
+
+Policy (12/13/2026): Claude models draft on the headless Claude CLI; every judge runs here on the
+headless agy CLI and may never be an Anthropic or OpenAI model (assert_agy_vendor_family_allowed).
+A Claude-drafted section gets Gemini 4 Carbon High in Slot 1 and a Hydrogen model in Slot 2
+(second_judge_by_writer_maker.anthropic). No provider key is read.
+"""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -103,7 +109,7 @@ def actual_lane_writer_model(section_id: str, environ: Mapping[str, str] | None 
     if isinstance(gen_cfg, Mapping):
         gen_override = str(env.get(GENERATION_TRANSPORT_ENV) or "").strip().lower()
         gen_transport = gen_override or str(gen_cfg.get("transport") or "external_api").strip().lower()
-        if gen_transport == "ide_cli":
+        if gen_transport in {"ide_cli", "claude_cli"}:
             model_map = gen_cfg.get("model_map") or {}
             if isinstance(model_map, Mapping) and raw_writer in model_map:
                 return str(model_map[raw_writer])
@@ -139,7 +145,7 @@ def _collides_with_writer(judge_slug: str | None, writer_slug: str | None) -> bo
 
 
 def first_judge_model(section_id: str, tier_label: str) -> tuple[str, str]:
-    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.ide_cli_generation import assert_agy_vendor_family_allowed
     from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 
     jm = _profiles().get("judge_models") or {}
@@ -148,7 +154,7 @@ def first_judge_model(section_id: str, tier_label: str) -> tuple[str, str]:
     if not default_model:
         raise IdeCliJudgeConfigError(f"Missing judge_models.{tier_label}.gemini_pro")
     try:
-        assert_vendor_family_allowed(default_model, context=f"judge_models.{tier_label}.gemini_pro")
+        assert_agy_vendor_family_allowed(default_model, context=f"judge_models.{tier_label}.gemini_pro")
     except ProviderGatewayError as exc:
         raise IdeCliJudgeConfigError(str(exc)) from exc
 
@@ -169,7 +175,7 @@ def first_judge_model(section_id: str, tier_label: str) -> tuple[str, str]:
                 f"Slot 1 override {override_slug!r} still collides with writer {writer!r} ({section_id})"
             )
         try:
-            assert_vendor_family_allowed(override_slug, context=f"first_judge_by_writer_family.{writer_family}.{tier_label}")
+            assert_agy_vendor_family_allowed(override_slug, context=f"first_judge_by_writer_family.{writer_family}.{tier_label}")
         except ProviderGatewayError as exc:
             raise IdeCliJudgeConfigError(str(exc)) from exc
         return override_slug, f"yaml_ide_cli_judging.first_judge_by_writer_family:{writer_family}"
@@ -177,7 +183,7 @@ def first_judge_model(section_id: str, tier_label: str) -> tuple[str, str]:
 
 
 def second_judge_model(section_id: str) -> tuple[str, str]:
-    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.ide_cli_generation import assert_agy_vendor_family_allowed
     from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 
     writer = lane_writer_model(section_id)
@@ -207,7 +213,7 @@ def second_judge_model(section_id: str) -> tuple[str, str]:
             f"Slot 2 judge {model_str!r} shares model base with Slot 1 judge {slot1_pin!r} ({section_id})"
         )
     try:
-        assert_vendor_family_allowed(model_str, context=f"second_judge_by_writer_maker:{section_id}")
+        assert_agy_vendor_family_allowed(model_str, context=f"second_judge_by_writer_maker:{section_id}")
     except ProviderGatewayError as exc:
         raise IdeCliJudgeConfigError(str(exc)) from exc
     return model_str, maker
@@ -252,7 +258,7 @@ def _step_judge_pin_for_effort(pin_model: str, norm_effort: str | None) -> tuple
 def _governed_judge_quota_backups(section_id: str, provider_key: str, primary_pin: str) -> list[str]:
     from apps_rg.runtime.model_capabilities import try_model_capabilities
     from apps_rg.runtime.providers.ide_cli_generation import (
-        forbidden_vendor_families,
+        agy_forbidden_vendor_families,
         model_vendor_family,
         resolve_ide_cli_generation_slug,
     )
@@ -284,7 +290,7 @@ def _governed_judge_quota_backups(section_id: str, provider_key: str, primary_pi
         decl_maker = maker_of(writer_pin) if writer_pin else DEFAULT_WRITER_MAKER
         bmap = cfg.get("quota_backup_second_judge_by_writer_maker") or {}
         raw_backups = list((bmap.get(decl_maker) or [])) + [m for m in (bmap.get(eff_maker) or []) if m not in (bmap.get(decl_maker) or [])]
-    forbidden_vendors = set(forbidden_vendor_families())
+    forbidden_vendors = set(agy_forbidden_vendor_families())
     valid: list[str] = []
     for item in raw_backups:
         b_pin = str(item or "").strip()
@@ -306,12 +312,12 @@ def _governed_judge_quota_backups(section_id: str, provider_key: str, primary_pi
 def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key: str, artifact_base: Path | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, reasoning_effort: str | None = None, attempt: int = 1, section_id: str | None = None, response_schema: dict[str, Any] | None = None, agy_bin: str | None = None) -> JudgeOutput:
     """Execute one Judge v3 atomic binary evaluation via `agy -p` (fail-closed BLOCKED on error)."""
     from apps_rg.runtime.judges import executive_summary_x1d as x
-    from apps_rg.runtime.providers.ide_cli_generation import assert_vendor_family_allowed
+    from apps_rg.runtime.providers.ide_cli_generation import assert_agy_vendor_family_allowed
     from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 
     sid = section_id or "executive_summary"
     try:
-        assert_vendor_family_allowed(model, context=f"judge_requested:{sid}:{provider_key}")
+        assert_agy_vendor_family_allowed(model, context=f"judge_requested:{sid}:{provider_key}")
     except ProviderGatewayError as exc:
         blocked = x._make_blocked_output(provider_key, input_hash, "BLOCKED_FORBIDDEN_VENDOR", "BLOCKED_FORBIDDEN_VENDOR", str(exc), model_name=model)
         blocked.transport = "ide_cli"
@@ -358,7 +364,7 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
         blocked.transport = "ide_cli"
         return blocked
     try:
-        assert_vendor_family_allowed(res.model_reported, context=f"judge_observed:{sid}:{provider_key}")
+        assert_agy_vendor_family_allowed(res.model_reported, context=f"judge_observed:{sid}:{provider_key}")
     except ProviderGatewayError as exc:
         blocked = x._make_blocked_output(provider_key, input_hash, "BLOCKED_FORBIDDEN_VENDOR", "BLOCKED_FORBIDDEN_VENDOR", str(exc), model_name=res.model_reported)
         blocked.transport = "ide_cli"

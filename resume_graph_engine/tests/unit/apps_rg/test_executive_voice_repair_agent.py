@@ -236,7 +236,7 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
         candidate = {"resume_display_text": "Bad text."}
         diagnostic = {"repair_needed": True}
         old_test = os.environ.pop("PYTEST_CURRENT_TEST", None)
-        old_key = os.environ.pop("ANTHROPIC_API_KEY", None)
+        old_bin = os.environ.pop("CLAUDE_CLI_BIN", None)
         old_harness = os.environ.pop("APPS_RG_TEST_HARNESS", None)
         try:
             import sys
@@ -250,12 +250,12 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
                         diagnostic=diagnostic,
                         mock_mode=False,
                     )
-                self.assertIn("LIVE_REPAIR_IDE_CLI_REQUIRED", str(ctx.exception))
+                self.assertIn("LIVE_REPAIR_CLI_REQUIRED", str(ctx.exception))
         finally:
             if old_test:
                 os.environ["PYTEST_CURRENT_TEST"] = old_test
-            if old_key:
-                os.environ["ANTHROPIC_API_KEY"] = old_key
+            if old_bin:
+                os.environ["CLAUDE_CLI_BIN"] = old_bin
             if old_harness:
                 os.environ["APPS_RG_TEST_HARNESS"] = old_harness
 
@@ -282,7 +282,10 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
                 return {"repaired_text": four_sentences}
             return {"disposition": "PASS", "violated_facts": [], "repair_hint": ""}
 
-        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-test-live"}), mock.patch(
+        with mock.patch.dict(os.environ, {"APPS_RG_GENERATION_TRANSPORT": "claude_cli"}), mock.patch(
+            "apps_rg.runtime.providers.ide_cli_generation.cli_drafting_unavailable_reason",
+            return_value="",
+        ), mock.patch(
             "apps_rg.runtime.sections.ExecutiveVoiceRepairAgent._call_llm_repair",
             side_effect=_fake_llm,
         ):
@@ -302,53 +305,48 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
         self.assertEqual(calls[1][0], DEFAULT_AUDITOR_MODEL)
         self.assertIn('"disposition": "PASS" | "FAIL"', calls[1][1])
 
-    def test_call_llm_repair_routes_openai_auditor_to_chat_completions_with_low_reasoning_effort(self) -> None:
-        import json
+    def test_call_llm_repair_drafts_on_claude_cli_and_audits_on_agy_without_keys(self) -> None:
+        from types import SimpleNamespace
         from unittest import mock
+        from apps_rg.runtime.judges.x1d_ide_cli import second_judge_model
         from apps_rg.runtime.sections.ExecutiveVoiceRepairAgent import (
             DEFAULT_AUDITOR_MODEL,
+            DEFAULT_REPAIR_MODEL,
             _call_llm_repair,
         )
 
-        captured_reqs: list[object] = []
+        agy_calls: list[str] = []
+        claude_calls: list[dict[str, object]] = []
 
-        class _FakeHTTPResp:
-            def __enter__(self):
-                return self
+        def _fake_agy(prompt, *, model, json_schema=None, effort=None, timeout_s=600, agy_bin=None):
+            agy_calls.append(model)
+            return SimpleNamespace(structured_output=None, response='{"disposition": "PASS", "violated_facts": []}')
 
-            def __exit__(self, *args):
-                return False
+        def _fake_claude(prompt, *, model, effort=None, system_prompt=None, timeout_s=600, claude_bin=None, **_kw):
+            claude_calls.append({"model": model, "effort": effort})
+            return SimpleNamespace(structured_output=None, response='{"repaired_text": "New draft."}')
 
-            def read(self) -> bytes:
-                return json.dumps(
-                    {
-                        "choices": [
-                            {
-                                "message": {
-                                    "content": '{"disposition": "PASS", "violated_facts": [], "repair_hint": ""}'
-                                }
-                            }
-                        ]
-                    }
-                ).encode("utf-8")
+        def _must_not_open(*_a, **_k):
+            raise AssertionError("no keyed HTTP call may happen")
 
-        def _fake_urlopen(req, timeout=30):
-            captured_reqs.append(req)
-            return _FakeHTTPResp()
+        with mock.patch.dict(
+            os.environ, {"APPS_RG_GENERATION_TRANSPORT": "claude_cli", "APPS_RG_JUDGE_TRANSPORT": "ide_cli"}
+        ), mock.patch("apps_rg.runtime.providers.agy_cli_transport.run_agy", side_effect=_fake_agy), mock.patch(
+            "infrastructure.sdks_mcps.host_cli_drafting_transport.run_claude", side_effect=_fake_claude
+        ), mock.patch(
+            "apps_rg.runtime.judges.x1d_ide_cli.ide_cli_unavailable_reason", return_value=""
+        ), mock.patch(
+            "apps_rg.runtime.providers.ide_cli_generation.cli_drafting_unavailable_reason", return_value=""
+        ), mock.patch("urllib.request.urlopen", side_effect=_must_not_open):
+            audit = _call_llm_repair("executive_summary", "Audit draft", model=DEFAULT_AUDITOR_MODEL)
+            draft = _call_llm_repair("executive_summary", "Repair draft", model=DEFAULT_REPAIR_MODEL)
 
-        with mock.patch.dict(os.environ, {"OPENAI_API_KEY": "sk-openai-test"}), mock.patch(
-            "apps_rg.runtime.providers.external_provider.urlopen_provider_request",
-            side_effect=_fake_urlopen,
-        ):
-            res = _call_llm_repair("executive_summary", "Audit draft", model=DEFAULT_AUDITOR_MODEL)
-
-        self.assertEqual(res, {"disposition": "PASS", "violated_facts": [], "repair_hint": ""})
-        self.assertEqual(len(captured_reqs), 1)
-        req = captured_reqs[0]
-        self.assertEqual(req.full_url, "https://api.openai.com/v1/chat/completions")
-        body = json.loads(req.data.decode("utf-8"))
-        self.assertEqual(body["model"], DEFAULT_AUDITOR_MODEL)
-        self.assertEqual(body["reasoning_effort"], "low")
+        self.assertEqual(audit, {"disposition": "PASS", "violated_facts": []})
+        self.assertEqual(agy_calls, [second_judge_model("executive_summary")[0]])
+        self.assertFalse(agy_calls[0].startswith(("claude", "gpt")))
+        self.assertEqual(draft, {"repaired_text": "New draft."})
+        self.assertEqual(claude_calls, [{"model": DEFAULT_REPAIR_MODEL, "effort": "medium"}])
+        self.assertTrue(DEFAULT_REPAIR_MODEL.startswith("claude-"))
 
 
 if __name__ == "__main__":

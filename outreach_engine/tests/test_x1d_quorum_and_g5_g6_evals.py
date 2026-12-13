@@ -257,8 +257,11 @@ def test_x1d_dual_cross_family_quorum_pass_and_openai_fallback_anti_self_grading
     assert pass_report.spread <= 0.20
     assert pass_report.self_grading_blocked is False
     assert pass_report.recommended_x3_disposition == "X3D_ALLOW_FINISH"
-    assert {v.model_id for v in pass_report.votes} == {"gemini-3.8-flash", "gpt-5.6-luna"}
-    assert all(v.reasoning_effort == "low" and v.proof_eligible for v in pass_report.votes)
+    # Both proof judges run on the local agy CLI (Google family), orthogonal to the Claude writer.
+    assert {v.model_id for v in pass_report.votes} == {"gemini-4-carbon-high", "gemini-4-hydrogen-medium"}
+    assert {v.provider_family for v in pass_report.votes} == {"google"}
+    assert {v.model_id: v.reasoning_effort for v in pass_report.votes} == {"gemini-4-carbon-high": "high", "gemini-4-hydrogen-medium": "low"}
+    assert all(v.proof_eligible for v in pass_report.votes)
 
     quorum_file = write_whole_sequence_judge_quorum(pass_report, tmp_path)
     assert quorum_file.is_file()
