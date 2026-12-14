@@ -14,11 +14,10 @@ import os
 import warnings
 from typing import Any
 
-from dotenv import load_dotenv
-
 from apps_rg.runtime.core_mixins import HardeningMixin
+from apps_rg.runtime.env_bootstrap import bootstrap_apps_rg_env
 
-load_dotenv()
+bootstrap_apps_rg_env()
 
 logger = logging.getLogger(__name__)
 

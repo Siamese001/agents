@@ -35,12 +35,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-try:
-    from dotenv import load_dotenv
+from apps_rg.runtime.env_bootstrap import bootstrap_apps_rg_env
 
-    load_dotenv()
-except ImportError:  # guardian: allow-silent-swallow -- P2 burndown: fail-soft optional boundary
-    pass
+bootstrap_apps_rg_env()
 
 from apps_rg.runtime.competencies_proof_boundary import merge_jd_alignment
 from apps_rg.runtime.dispatch.competencies_pa import compile_competencies_prompt

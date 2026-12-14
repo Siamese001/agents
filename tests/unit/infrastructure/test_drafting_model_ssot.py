@@ -237,30 +237,30 @@ def test_agent_config_never_resolves_env_keys() -> None:
 
 def test_load_agent_environment_skips_commercial_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home = tmp_path / "home"
-    home.mkdir()
     repo = tmp_path / "repo"
     (repo / ".git").mkdir(parents=True)
     monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setattr("infrastructure.config.env_loader.get_main_repo_root", lambda root=None: repo.resolve())
     keys = ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "WAVE1_SAMPLE_SETTING")
     for key in keys:
         monkeypatch.setenv(key, "isolate")
         monkeypatch.delenv(key)
-    (repo / "env_agents").write_text(
-        "OPENAI_API_KEY=repo-openai\nWAVE1_SAMPLE_SETTING=repo-setting\n", encoding="utf-8"
-    )
     shared = home / ".config" / "ai_env" / "common.env"
     shared.parent.mkdir(parents=True)
-    shared.write_text("ANTHROPIC_API_KEY=shared-anthropic\nGOOGLE_API_KEY=shared-google\n", encoding="utf-8")
+    shared.write_text(
+        "OPENAI_API_KEY=shared-openai\nANTHROPIC_API_KEY=shared-anthropic\n"
+        "GOOGLE_API_KEY=shared-google\nWAVE1_SAMPLE_SETTING=shared-setting\n",
+        encoding="utf-8",
+    )
 
     live_execution.load_agent_environment(repo_root=repo)
-    assert os.environ["WAVE1_SAMPLE_SETTING"] == "repo-setting"
+    assert os.environ["WAVE1_SAMPLE_SETTING"] == "shared-setting"
     for key in keys[:3]:
         assert key not in os.environ
 
     # The fallback parser (no python-dotenv) skips them as well.
-    assert live_execution._manual_parse_env_file(repo / "env_agents", override=True) is True
-    assert "OPENAI_API_KEY" not in os.environ
+    assert live_execution._manual_parse_env_file(shared, override=True) is True
+    for key in keys[:3]:
+        assert key not in os.environ
 
 
 # ---------------------------------------------------------------------------

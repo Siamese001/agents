@@ -1,6 +1,6 @@
 """Unified live execution policy and keyless readiness engine.
 
-Central authority for live-execution posture: loads repo / shared env files (never commercial
+Central authority for live-execution posture: loads the shared ``common.env`` (never commercial
 provider keys), rejects mock and stub modes, and verifies keyless readiness (headless agy CLI or
 explicit local servers). Commercial LLM providers are never resolved: any keyed provider fails
 closed through ``infrastructure.sdks_mcps.drafting_model_ssot.block_commercial_llm``.
@@ -37,7 +37,7 @@ KEYLESS_LOCAL_PROVIDERS = frozenset(
 
 
 def _manual_parse_env_file(path: Path, override: bool = False) -> bool:
-    """Fallback parser for .env / env_agents files when python-dotenv is absent."""
+    """Fallback parser for the shared ``common.env`` when python-dotenv is absent."""
     if not path.is_file():
         return False
     try:
@@ -94,42 +94,16 @@ def _load_env_file(path: Path, override: bool) -> None:
 
 
 def load_agent_environment(repo_root: Path | None = None, override: bool = False) -> None:
-    """Load repo-specific ``env_agents`` / ``.env``, then the shared workstation file as fallback.
+    """Load the shared workstation env file (``common.env``), the only env file this repo reads.
 
-    Precedence (highest first): process env (unless ``override``), repo ``env_agents`` / ``.env``,
-    then the shared ``common.env``. The shared file always loads with ``override=False`` so it only
-    fills keys nobody else set.
+    Repo-local ``.env`` / ``env_agents`` files are retired: every setting lives in
+    ``~/.config/ai_env/common.env`` (else ``~/env/common.env``). The process env wins unless
+    ``override``. ``repo_root`` is accepted for call-site compatibility and is not consulted.
     """
-    # 1. Load repo-specific env_agents (including primary repo root when inside a linked worktree)
-    from infrastructure.config.env_loader import get_main_repo_root
-
-    root = (repo_root or Path.cwd()).resolve()
-    candidate_dirs = [root]
-    main_root = get_main_repo_root(root)
-    if main_root not in candidate_dirs:
-        candidate_dirs.append(main_root)
-    cur = root
-    while cur != cur.parent:
-        cur = cur.parent
-        if cur not in candidate_dirs:
-            candidate_dirs.append(cur)
-        if (cur / ".git").is_dir() or (cur / "env_agents").is_file():
-            break
-
-    candidate_files = []
-    for d in candidate_dirs:
-        candidate_files.append(d / "env_agents")
-        candidate_files.append(d / ".env")
-
-    for candidate in candidate_files:
-        if candidate.is_file():
-            _load_env_file(candidate, override=override)
-            break
-
-    # 2. Shared workstation SSOT last, never overriding repo or process values.
+    del repo_root
     shared_path = resolve_shared_env_file()
     if shared_path is not None:
-        _load_env_file(shared_path, override=False)
+        _load_env_file(shared_path, override=override)
 
 
 def api_key(provider: str, environ: Mapping[str, str] | None = None) -> str:

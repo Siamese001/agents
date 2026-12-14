@@ -164,16 +164,16 @@ def preflight_x1d_judge_policy(
         )
     if repo_dotenv_path_existed and not repo_dotenv_loaded:
         remediation_parts.append(
-            "Repo .env exists but python-dotenv failed to import — install python-dotenv or export AGY_CLI_BIN in the shell."
+            "The shared common.env exists but loaded nothing — install python-dotenv or export AGY_CLI_BIN in the shell."
         )
     elif repo_dotenv_path_existed and repo_dotenv_loaded:
         remediation_parts.append(
-            "Repo-root .env was loaded into the harness env (override=False) before preflight so it matches dispatch load_dotenv()."
+            "The shared common.env was loaded into the harness env (override=False) before preflight so it matches dispatch bootstrap."
         )
     elif not repo_dotenv_path_existed:
         remediation_parts.append(
-            "No repo-root .env file found — judges run keyless through the headless Antigravity CLI; "
-            "sign in to the Antigravity IDE or set AGY_CLI_BIN (optionally in .env at the repository root)."
+            "No shared common.env found — judges run keyless through the headless Antigravity CLI; "
+            "sign in to the Antigravity IDE or set AGY_CLI_BIN (optionally in ~/.config/ai_env/common.env)."
         )
 
     remediation_hint = " ".join(remediation_parts)
@@ -198,7 +198,7 @@ def preflight_x1d_judge_policy(
         "repo_dotenv_loaded": bool(repo_dotenv_loaded),
         "resolver_sources_checked": [
             "executive_summary_x1d.resolve_x1d_provider_credentials",
-            "apps_rg.runtime.dispatch.* load_dotenv() parity via canonical apps_rg repo .env bootstrap",
+            "apps_rg.runtime.dispatch.* parity via canonical apps_rg common.env bootstrap",
         ],
         "configured_judges": configured,
         "required_judges": required,
