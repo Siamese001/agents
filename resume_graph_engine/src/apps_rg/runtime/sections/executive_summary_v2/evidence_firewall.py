@@ -11,7 +11,7 @@ from typing import Any
 
 from apps_rg.repository_layout import repository_root as resolve_repository_root
 from apps_rg.runtime.c0.c03_allowlist_coherence import assert_pre_l2_allowlist_coherence, build_exec_summary_allowlist_receipt, filter_c03_evidence_to_allowed_pool
-from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
+from apps_rg.runtime.c0.resume_graph_claim_binding import allocated_metric_ids_for_section, required_allocation_fact_bindings
 from apps_rg.runtime.c0.section_proof_loader import apply_proof_pool_to_usage_ledger, load_section_proof_for_lane
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import strip_executive_summary_aws_cert_text
 from apps_rg.runtime.ingress.executive_summary_targeting_ingress import prepare_executive_summary_targeting_ingress
@@ -77,11 +77,12 @@ def _load_metric_node_index() -> dict[str, dict[str, Any]]:
     return out
 
 
+
 def verify_and_compact_fact_slice(
     selected_fact_plan: dict[str, Any], allowed_fact_ids: set[str], base_resume: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], frozenset[str], str]:
     """Enforce provenance + section_eligibility on allocated facts and extract verified allowlists."""
-    metric_index = _load_metric_node_index()
+    metric_index, allocated_metric_ids = _load_metric_node_index(), allocated_metric_ids_for_section(selected_fact_plan, section_id=LANE_KEY)
     compact_rows: list[dict[str, Any]] = []
     corpus_parts: list[str] = [strip_executive_summary_aws_cert_text(json.dumps(base_resume.get("facts") or {}, ensure_ascii=False))]
     alloc_num_parts: list[str] = []
@@ -95,7 +96,7 @@ def verify_and_compact_fact_slice(
         verified_metrics: list[str] = []
         verified_metric_ids: list[str] = []
         explicit_mids = [str(m).strip() for m in (fact.get("metric_outcome_ids") or fact.get("selected_metric_ids") or []) if str(m).strip()]
-        auto_mids = [gid for gid in (str(g).strip() for g in (fact.get("allowed_graph_evidence_ids") or [])) if gid.startswith("metric_") and gid not in explicit_mids and (mn := metric_index.get(gid)) and mn.get("approved") is True and str(mn.get("support_level") or "").strip().lower() not in _BLOCKED_SUPPORT and (not (el := [str(s).strip() for s in (mn.get("section_eligibility") or []) if str(s).strip()]) or LANE_KEY in el)]
+        auto_mids = [gid for gid in (str(g).strip() for g in (fact.get("allowed_graph_evidence_ids") or [])) if gid.startswith("metric_") and gid not in explicit_mids and (allocated_metric_ids is None or gid in allocated_metric_ids) and (mn := metric_index.get(gid)) and mn.get("approved") is True and str(mn.get("support_level") or "").strip().lower() not in _BLOCKED_SUPPORT and (not (el := [str(s).strip() for s in (mn.get("section_eligibility") or []) if str(s).strip()]) or LANE_KEY in el)]
         for mid in [*explicit_mids, *auto_mids]:
             mnode = metric_index.get(mid)
             if mnode is not None:

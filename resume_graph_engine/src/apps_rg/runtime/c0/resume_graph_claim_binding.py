@@ -630,6 +630,31 @@ def required_allocation_fact_bindings(
     return sorted(rows, key=lambda item: item["claim_unit_id"])
 
 
+
+def allocated_metric_ids_for_section(
+    selected_fact_plan: Mapping[str, Any] | None,
+    *,
+    section_id: str,
+) -> set[str] | None:
+    """Metric ids a whole-resume allocation gave one section, or None when the plan carries no such allocation.
+
+    Under a whole-resume allocation each metric belongs to one section. A role-episode bundle still lists all
+    of its approved metrics in its graph evidence ids, so a lane that hydrates every listed metric offers its
+    writer figures allocated to (and written into) another section, which the cross-section overlap check then
+    refuses as a repeated figure in the assembled resume.
+    """
+    plan = dict(selected_fact_plan or {})
+    if plan.get("global_uniqueness_claimed") is not True:
+        return None
+    ids = {str(m).strip() for m in (plan.get("selected_metrics") or []) if str(m).strip()}
+    ids.update(
+        str(row.get("metric_outcome_id") or "").strip()
+        for row in (plan.get("allocation_assignments") or plan.get("assignments") or [])
+        if isinstance(row, Mapping) and str(row.get("section_id") or "") == str(section_id) and str(row.get("metric_outcome_id") or "").strip()
+    )
+    return ids
+
+
 def build_pre_x2_resume_graph_claim_binding_gate(
     *,
     section_id: str,
@@ -1042,6 +1067,7 @@ def bind_final_claims_to_resume_graph_allocation(
 
 
 __all__ = [
+    "allocated_metric_ids_for_section",
     "GRAPH_CLAIM_BINDINGS_ARTIFACT",
     "GRAPH_CLAIM_BINDING_CONTRACT_SCHEMA",
     "GRAPH_CLAIM_BINDING_GATE_ID",
