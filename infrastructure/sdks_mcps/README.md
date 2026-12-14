@@ -65,6 +65,16 @@ LLM calls are keyless and split by role (`INV-CLAUDE-CLI-DRAFTING-AGY-JUDGING`):
 - **Judging**: `agy_cli_transport.py` runs the headless Antigravity CLI (`agy`) with the signed-in IDE
   session. Claude-drafted work is judged by Gemini 4 Carbon first and an agy second judge; never a
   Claude or OpenAI judge. Set `AGY_CLI_BIN` to pick a specific binary.
+- **Host binaries (macOS)**: `agy` lives at `/Applications/Gemini.app/Contents/Helpers/agy`. The
+  signed-in Claude Code CLI ships inside the desktop app, today at
+  `~/Library/Application Support/Claude/claude-code/2.1.345/e2e7c90ab5e3/claude.app/Contents/MacOS/claude`;
+  that versioned path changes on every app update, and the resolver falls back to `PATH` and then the
+  newest desktop bundle. Sign it in once with `"$CLAUDE_CLI_BIN" auth login` (separate from the app login).
+
+  ```bash
+  export AGY_CLI_BIN=/Applications/Gemini.app/Contents/Helpers/agy
+  export CLAUDE_CLI_BIN="$HOME/Library/Application Support/Claude/claude-code/2.1.345/e2e7c90ab5e3/claude.app/Contents/MacOS/claude"
+  ```
 - **No commercial egress**: provider keys are never read or set and no commercial LLM API is called
   over HTTP. `drafting_model_ssot.block_commercial_llm` raises `CommercialLLMEgressBlocked`
   (`FAIL_CLOSED_NO_COMMERCIAL_LLM`) and `strip_commercial_llm_keys` cleans every CLI child environment.
