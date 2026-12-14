@@ -21,7 +21,9 @@ from apps_rg.runtime.providers.agy_cli_transport import AgyResult
 from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 from infrastructure.sdks_mcps.drafting_model_ssot import approved_drafting_model_label
 
-SLOT_ONE = "gemini-4-carbon-high"
+# Slot 1 by judge tier: Carbon Medium for standard sections (operator decision 12/14/2026), Carbon High for the
+# enhanced tier (executive summary, coherence review).
+SLOT_ONE_BY_TIER = {"enhanced": "gemini-4-carbon-high", "standard": "gemini-4-carbon-medium"}
 _NON_JUDGE_FAMILIES = {"anthropic", "openai"}
 
 
@@ -65,10 +67,10 @@ def test_every_drafting_section_has_an_approved_claude_writer() -> None:
 
 
 @pytest.mark.parametrize("section_id", _drafting_sections())
-def test_claude_writer_gets_carbon_high_then_hydrogen(section_id: str) -> None:
+def test_claude_writer_gets_carbon_then_hydrogen(section_id: str) -> None:
     slot_one, source = ide.first_judge_model(section_id, _tier(section_id))
     slot_two, maker = ide.second_judge_model(section_id)
-    assert slot_one == SLOT_ONE and source == "yaml_judge_models"
+    assert slot_one == SLOT_ONE_BY_TIER[_tier(section_id)] and source == "yaml_judge_models"
     assert maker == "anthropic"
     assert ide._ide_family_token(slot_two) == "hydrogen"
     assert ide._slug_base(slot_one) != ide._slug_base(slot_two)
@@ -80,7 +82,7 @@ def test_claude_writer_gets_carbon_high_then_hydrogen(section_id: str) -> None:
 def test_judge_profile_resolution_and_quota_backups_stay_on_agy(agy_judges, section_id: str) -> None:
     one = resolve_section_proof_judge_model(section_id, "gemini_pro")
     two = resolve_section_proof_judge_model(section_id, "openai_chatgpt")
-    assert not one.blocked and one.model_actual == SLOT_ONE
+    assert not one.blocked and one.model_actual == SLOT_ONE_BY_TIER[_tier(section_id)]
     assert not two.blocked and ide._ide_family_token(two.model_actual) == "hydrogen"
     assert "writer_maker=anthropic" in two.model_source
     for provider_key, primary in (("gemini_pro", one.model_actual), ("openai_chatgpt", two.model_actual)):
@@ -93,7 +95,7 @@ def test_judge_profile_resolution_and_quota_backups_stay_on_agy(agy_judges, sect
 
 def test_no_configured_judge_pin_is_claude_or_openai(agy_judges) -> None:
     pins = ide.pinned_ide_models_for_preflight({"APPS_RG_JUDGE_TRANSPORT": "ide_cli"})["judges"]
-    assert SLOT_ONE in pins
+    assert set(SLOT_ONE_BY_TIER.values()) <= set(pins)
     assert all(icg.model_vendor_family(p) not in _NON_JUDGE_FAMILIES for p in pins)
     assert set(icg.agy_forbidden_vendor_families()) >= _NON_JUDGE_FAMILIES
 
@@ -123,7 +125,7 @@ def test_claude_judge_request_is_blocked_before_agy_runs(agy_judges, monkeypatch
     assert out.provider_blocked and out.provider_status == "BLOCKED_FORBIDDEN_VENDOR"
 
 
-def test_slot_one_call_runs_carbon_high_on_agy(agy_judges, monkeypatch, tmp_path: Path) -> None:
+def test_enhanced_slot_one_call_runs_carbon_high_on_agy(agy_judges, monkeypatch, tmp_path: Path) -> None:
     calls: list[str] = []
     verdict = {
         "score_scale": "0_to_5",
@@ -161,5 +163,5 @@ def test_slot_one_call_runs_carbon_high_on_agy(agy_judges, monkeypatch, tmp_path
         thinking_level="high",
         section_id="executive_summary",
     )
-    assert calls == [SLOT_ONE]
-    assert out.transport == "ide_cli" and not out.provider_blocked and out.model_name == SLOT_ONE
+    assert calls == [SLOT_ONE_BY_TIER["enhanced"]]
+    assert out.transport == "ide_cli" and not out.provider_blocked and out.model_name == SLOT_ONE_BY_TIER["enhanced"]

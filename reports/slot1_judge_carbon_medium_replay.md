@@ -132,7 +132,9 @@ reached its weekly limit.
   failed in the Carbon High run `55726ca13dd1` (`unify_narrative`, 4,275 tokens). Narrative drafts in recent runs used
   2,491 to 4,368 tokens, close to the ceiling. This is a drafting budget problem, separate from the judge choice.
 
-**Result:** the run confirms the standard-tier switch. Changing the committed pin is the operator's decision.
+**Result:** the run confirms the standard-tier switch. The operator approved it on 12/14/2026: standard-tier
+`judge_models.standard.gemini_pro` is now `gemini-4-carbon-medium` (both `provider_profiles.yaml` copies and the
+model registry). The enhanced tier stays on `gemini-4-carbon-high`.
 
 ## Unverified items
 
