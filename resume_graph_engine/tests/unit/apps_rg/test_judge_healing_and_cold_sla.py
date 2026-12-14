@@ -4030,3 +4030,86 @@ def test_preflight_checks_every_agy_account_and_stops_when_none_can_judge(
     rows = ide_j.agy_account_allowance_for_preflight(["gemini-4-carbon-high"], binary=bins[0])
     assert [(r["account"], r["remaining"]["gemini"]) for r in rows] == [(bins[0], 0.0), (bins[1], 0.77)]
     shared_t.clear_agy_account_state()
+
+
+def test_bullet_rewrite_gets_one_follow_up_turn_when_its_revision_breaks_a_deterministic_check(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The IBM rewrite fixed the judged defects but its revised bul_ibm_001 ran to 337 characters (cap 320),
+    so the whole revision was discarded. The writer now hears the broken check once and repairs it."""
+    from apps_rg.runtime.section_repair_ledger import init_ledger
+
+    init_ledger(tmp_path, section_id="ibm_bullets", run_id="run-bul-4")
+    turns: list[list[dict[str, str]]] = []
+    long_text = "Led " + "governed platform modernization " * 12
+    replies = [
+        json.dumps({"bullets": [{"bullet_id": "bul_ibm_001", "bullet_text": long_text}]}),
+        json.dumps({"bullets": [{"bullet_id": "bul_ibm_001", "bullet_text": "Led governed platform modernization."}]}),
+    ]
+
+    def _fake_call(_provider: str, payload: dict[str, Any], **_k: Any) -> ProviderResult:
+        turns.append(payload["messages"])
+        return ProviderResult(
+            provider_requested="external_claude",
+            provider_attempted=True,
+            provider_available=True,
+            exact_provider_error=None,
+            runtime_generation_status="REAL_LLM",
+            model="claude-sonnet-5-5",
+            raw_model_output=replies[len(turns) - 1],
+            provider_response={},
+        )
+
+    monkeypatch.setattr("apps_rg.runtime.providers.section_provider_call.call_section_model_provider", _fake_call)
+
+    def _rebuild(doc: dict[str, Any]) -> LaneRebuildState:
+        return LaneRebuildState(
+            parsed=doc,
+            bullets=list(doc.get("bullets") or []),
+            claim_ledger=[],
+            coverage={},
+            parsed_for_x2=doc,
+            canon_doc={},
+            usage_doc={},
+            display_text="",
+            parse_status="OK",
+        )
+
+    def _x2(st: LaneRebuildState, _x1d: Any) -> list[dict[str, Any]]:
+        text = st.bullets[0]["bullet_text"]
+        ok = len(text) <= 320
+        return [{"gate_id": "x2_ibm_bullet_no_paragraph_block", "pass": ok, "failure_reason": None if ok else f"Paragraph blocks: bul_ibm_001:{len(text)}"}]
+
+    res, raw_after = run_bullet_judge_llm_rewrite(
+        artifact_dir=tmp_path,
+        section_id="ibm_bullets",
+        run_id="run-bul-4",
+        provider_name="external_claude",
+        provider_payload={"model": "claude-sonnet-5-5"},
+        base_messages=[{"role": "user", "content": "Write bullets"}],
+        prior_raw_output=json.dumps({"bullets": [{"bullet_id": "bul_ibm_001", "bullet_text": "Moved workloads."}]}),
+        required_bullet_ids=("bul_ibm_001",),
+        parsed={"bullets": []},
+        bullets=[{"bullet_id": "bul_ibm_001", "bullet_text": "Moved workloads."}],
+        claim_ledger=[],
+        parsed_for_x2={},
+        x1d=[{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 0.2, "findings": ["HALLUCINATED_FACT: moved workloads"]}],
+        x2=[{"gate_id": "g1", "pass": True}],
+        usage_doc={},
+        canon_doc={},
+        runtime_generation_status="REAL_LLM",
+        judge_mode="blocked_if_unavailable",
+        parse_json_fn=lambda s: (json.loads(s), ""),
+        post_chain=lambda d: d,
+        rebuild_state=_rebuild,
+        run_x2=_x2,
+        run_judges=lambda _st, _keys: [{"judge_id": "j1", "provider_key": "gemini_pro", "pass": True, "score": 0.9, "findings": []}],
+        write_usage_ledger=lambda _st: None,
+        write_lane_artifacts=lambda _st, _x2: None,
+    )
+    assert len(turns) == 2
+    assert "320 characters" in turns[0][-1]["content"]
+    assert "Paragraph blocks: bul_ibm_001" in turns[1][-1]["content"]
+    assert res.fired is True and res.receipt.get("followup_accepted") is True
+    assert res.bullets[0]["bullet_text"] == "Led governed platform modernization."
+    assert "governed platform modernization." in raw_after

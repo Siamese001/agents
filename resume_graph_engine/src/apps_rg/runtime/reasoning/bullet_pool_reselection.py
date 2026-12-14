@@ -925,6 +925,20 @@ def compact_rewrite_anchor(prior_raw_output: str) -> str:
     return json.dumps(draft, ensure_ascii=False, separators=(",", ":"))
 
 
+def _bullet_line_limits() -> str:
+    """The per-bullet line limits the deterministic gates enforce, stated for a revision turn."""
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+        BULLET_MAX_CHARS,
+        BULLET_MAX_GERUNDS,
+        BULLET_MIN_WORDS,
+    )
+
+    return (
+        f"Every bullet stays one sentence of at least {BULLET_MIN_WORDS} words and at most {BULLET_MAX_CHARS} "
+        f"characters, with at most {BULLET_MAX_GERUNDS} -ing verbs."
+    )
+
+
 def dropped_slot_pool_rejections(
     artifact_dir: Path, required_bullet_ids: tuple[str, ...], bullets: list[dict[str, Any]]
 ) -> list[str]:
@@ -1045,7 +1059,7 @@ def run_bullet_judge_llm_rewrite(
                 "revise the bullets the review names or quotes so each named defect is gone, and keep every "
                 "other bullet exactly as drafted. Use ONLY each slot's assigned ALLOWED_SOURCE_FACT_IDS and "
                 "verified slot metrics, keeping pairwise within-section cosine <= 0.35 and zero generic "
-                "consulting phrases. Return one compact JSON object only."
+                f"consulting phrases. {_bullet_line_limits()} Return one compact JSON object only."
             ),
         },
     ]
@@ -1074,6 +1088,46 @@ def run_bullet_judge_llm_rewrite(
             cand_state = rebuild_state(cand_parsed)
             write_usage_ledger(cand_state)
             cand_x2 = run_x2(cand_state, x1d)
+            broken = [g for g in cand_x2 if not g.get("pass", True)]
+            if broken:
+                # One follow-up turn: the revision fixed what the review named but broke a deterministic check
+                # (a revised bullet ran long, say). Name exactly what broke and let the writer repair it.
+                fu_critique = "; ".join(
+                    f"{g.get('gate_id')}: {str(g.get('failure_reason') or g.get('observed_value'))[:240]}" for g in broken
+                )[:1200]
+                fu_msgs = [
+                    *rewrite_msgs,
+                    {"role": "assistant", "content": compact_rewrite_anchor(cand_raw)},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"X2_REVISION: your revision fails these deterministic checks: [{fu_critique}]. Fix only "
+                            "the bullets these checks name, keep every other bullet exactly as in your revision, and "
+                            f"return all {len(required_bullet_ids)} required bullet slots. {_bullet_line_limits()} "
+                            "Return one compact JSON object only."
+                        ),
+                    },
+                ]
+                rw_receipt["followup_critique"] = fu_critique
+                fu_res = call_section_model_provider(
+                    str(provider_name),
+                    tag_reasoning_lane({**provider_payload, "messages": fu_msgs}, section_id),
+                    artifact_dir=artifact_dir,
+                    run_id=str(run_id),
+                )
+                fu_in = parse_json_fn(str(fu_res.raw_model_output or ""))[0] if fu_res.runtime_generation_status == "REAL_LLM" else None
+                if isinstance(fu_in, dict):
+                    fu_state = rebuild_state(post_chain(fu_in) or fu_in)
+                    write_usage_ledger(fu_state)
+                    fu_x2 = run_x2(fu_state, x1d)
+                    rw_receipt["followup_x2_failed"] = [
+                        str(g.get("gate_id")) for g in fu_x2 if not g.get("pass", True)
+                    ]
+                    if not rw_receipt["followup_x2_failed"]:
+                        cand_raw, cand_state, cand_x2 = str(fu_res.raw_model_output or ""), fu_state, fu_x2
+                        rw_receipt["followup_accepted"] = True
+                else:
+                    rw_receipt["followup_x2_failed"] = [f"followup_not_parsed:{fu_res.runtime_generation_status}"]
             if not [g for g in cand_x2 if not g.get("pass", True)]:
                 policy = get_section_judge_policy(section_id)
                 req_keys = [
