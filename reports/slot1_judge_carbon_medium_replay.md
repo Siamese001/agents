@@ -9,6 +9,9 @@ On 14 stored slot-1 judge prompts (8 stored PASS, 6 stored FAIL, all 11 sections
 same pass/fail verdict as `gemini-4-carbon-high` every time (14/14), in a median of 67 s against 172 s.
 **Recommendation: switch slot 1 to Carbon Medium for the standard tier, after one confirming full run.** The cost is a
 slightly different strictness profile on individual checks (below), not a change in which sections pass.
+The confirming full run (`full_resume_94b19fbb9bb4`, last section below) passed all 11 sections and the coherence
+review, with standard-tier judge calls at a median of 44.5 s. It ended BLOCKED because one Claude draft was over its
+token budget, which has nothing to do with the judge.
 
 ## Method
 
@@ -99,6 +102,37 @@ more. Slot 2 (Hydrogen Medium, median 18 to 32 s) still finishes first, so slot 
 - **Before keeping the switch:** run one full resume with slot 1 on Carbon Medium, and compare its section
   pass/fail, rewrite counts and coherence verdict with run 9726f2147fcf. Keep High for the enhanced tier until that
   run confirms.
+
+## Confirming full run (12/14/2026)
+
+Run `full_resume_94b19fbb9bb4` (22:18 to 22:38 UTC, 1,154.5 s) used the same JD and briefing as `9726f2147fcf`.
+Standard-tier slot 1 was set to `gemini-4-carbon-medium` locally for this run only. The executive summary and the
+coherence review stayed on Carbon High. The setting was reverted afterwards and never committed. An earlier attempt
+(`full_resume_793d1334198f`) did no drafting: the headless Claude CLI was still signed in to an account that had
+reached its weekly limit.
+
+| | Baseline `9726f2147fcf` (High) | Confirming `94b19fbb9bb4` (Medium) |
+|---|---|---|
+| Sections X3_ALLOW | 6 of 11 (2 blocked, 2 not attempted) | 11 of 11 |
+| Slot-1 verdicts | 1 FAIL (unify_bullets 0.55) | 10/10 PASS (competencies 0.80, slalom_bullets 0.85, rest 1.0) |
+| Slot 1 and slot 2 disagree | 1 section | 0 sections |
+| Standard-tier slot-1 calls | 11, median 178 s, total 2,034 s | 10, median 44.5 s, max 113 s, total 590 s |
+| Rewrites (extra judge calls) | unify_bullets 1, competencies 2 | none in standard tier; executive_summary judged twice |
+| Coherence review | not run | PASS (Carbon High and Hydrogen Medium) |
+
+- **Verdicts:** no standard-tier section needed a rewrite, and slot 2 agreed with slot 1 on every section. The drafts
+  differ from the baseline's, so this shows the panel working end to end, not verdict agreement on the same text.
+  The replay above is the agreement evidence.
+- **Time:** all 10 standard-tier sections finished by 6 min 24 s. The executive summary finished at 12 min 22 s: Opus
+  drafting plus two Carbon High judge calls (283 s, 216 s). It is now the slowest part of every run, so further
+  wall-clock savings depend on the enhanced tier.
+- **Why the run is BLOCKED (not a judge result):** the `ibm_narrative` draft (Claude Sonnet 5.5) emitted 4,368 tokens
+  against its 4,096-token L2 handoff budget. That set `token_budget_pass=false`, failed the L2 handoff and spine
+  checks, and turned the run into a structural block (`X3A_DENY_REROUTE`, `product_authorized=false`). The same check
+  failed in the Carbon High run `55726ca13dd1` (`unify_narrative`, 4,275 tokens). Narrative drafts in recent runs used
+  2,491 to 4,368 tokens, close to the ceiling. This is a drafting budget problem, separate from the judge choice.
+
+**Result:** the run confirms the standard-tier switch. Changing the committed pin is the operator's decision.
 
 ## Unverified items
 
