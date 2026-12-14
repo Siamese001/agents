@@ -1,0 +1,1376 @@
+{
+ "schema": "apps_rg.slot1_judge_replay_receipts.v1",
+ "study_date": "12/14/2026",
+ "transport": "infrastructure.sdks_mcps.agy_cli_transport.run_agy (account pool, sequential, deny-all tools)",
+ "prompt_identity": "each replayed prompt was rebuilt from the stored judge packet with the current renderer and its sha256 equals the stored request's prompt_sha256",
+ "verdict_projection": "executive_summary_x1d._finish_judge_text_parse (same parse, veto and threshold logic the engine applies); re-projection of 53 stored raws equals the stored verdicts 53/53",
+ "summary": {
+  "candidates": 14,
+  "pass_fail_agree": 14,
+  "stored_pass": 8,
+  "stored_fail": 6,
+  "checks_compared": 62,
+  "check_disagreements": 3,
+  "critical_check_disagreements": 1,
+  "score_deltas": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   -0.3,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.2,
+   0.2,
+   0.0
+  ],
+  "exact_score_match": 11,
+  "mean_abs_delta": 0.05,
+  "stored_high_median_s": 172.25,
+  "replay_med_median_s": 67.10499999999999,
+  "stored_high_sum_s": 2633.7,
+  "replay_med_sum_s": 1025.1,
+  "replay_med_max_s": 180.19,
+  "ratio_med_over_stored_median": 0.327,
+  "think_ratio_median": 0.287,
+  "controls": [
+   {
+    "section": "headline",
+    "stored_high_s": 127.7,
+    "seq_high_s": 100.77,
+    "seq_med_s": 27.25,
+    "high_rerun_pass_same": true,
+    "high_rerun_score": [
+     1.0,
+     1.0
+    ],
+    "high_rerun_check_dis": []
+   },
+   {
+    "section": "ibm_bullets",
+    "stored_high_s": 282.8,
+    "seq_high_s": 219.15,
+    "seq_med_s": 180.19,
+    "high_rerun_pass_same": true,
+    "high_rerun_score": [
+     0.7,
+     0.7
+    ],
+    "high_rerun_check_dis": []
+   }
+  ]
+ },
+ "stored_run_baselines": {
+  "full_resume_9726f2147fcf": {
+   "slot1_calls": 12,
+   "slot1_answered": 12,
+   "slot1_median_s": 186.03449999999998,
+   "slot1_max_s": 291.792,
+   "slot1_sum_s": 2326.019,
+   "slot1_models": [
+    "gemini-4-carbon-high"
+   ],
+   "slot2_calls": 12,
+   "slot2_median_s": 24.893500000000003,
+   "slot2_models": [
+    "gemini-4-hydrogen-medium",
+    "gemini-4-neon-medium"
+   ],
+   "paired_steps": 12,
+   "slot1_slower_share": 1.0,
+   "step_excess_s_sum": 1994.389
+  },
+  "full_resume_538bee8fe25b": {
+   "slot1_calls": 24,
+   "slot1_answered": 22,
+   "slot1_median_s": 175.148,
+   "slot1_max_s": 253.197,
+   "slot1_sum_s": 3875.68,
+   "slot1_models": [
+    "gemini-4-carbon-high"
+   ],
+   "slot2_calls": 24,
+   "slot2_median_s": 21.064,
+   "slot2_models": [
+    "gemini-4-hydrogen-medium"
+   ],
+   "paired_steps": 22,
+   "slot1_slower_share": 1.0,
+   "step_excess_s_sum": 3415.296
+  },
+  "full_resume_1b3bcbc334c7": {
+   "slot1_calls": 32,
+   "slot1_answered": 28,
+   "slot1_median_s": 198.5035,
+   "slot1_max_s": 410.329,
+   "slot1_sum_s": 5546.076,
+   "slot1_models": [
+    "gemini-4-carbon-high"
+   ],
+   "slot2_calls": 32,
+   "slot2_median_s": 18.137,
+   "slot2_models": [
+    "gemini-4-hydrogen-medium"
+   ],
+   "paired_steps": 28,
+   "slot1_slower_share": 1.0,
+   "step_excess_s_sum": 4997.207
+  },
+  "full_resume_fe5a1d7457d1": {
+   "slot1_calls": 14,
+   "slot1_answered": 14,
+   "slot1_median_s": 125.60849999999999,
+   "slot1_max_s": 217.638,
+   "slot1_sum_s": 1959.223,
+   "slot1_models": [
+    "gemini-4-carbon-high"
+   ],
+   "slot2_calls": 14,
+   "slot2_median_s": 20.715,
+   "slot2_models": [
+    "gemini-4-hydrogen-medium"
+   ],
+   "paired_steps": 14,
+   "slot1_slower_share": 1.0,
+   "step_excess_s_sum": 1668.616
+  },
+  "full_resume_55726ca13dd1": {
+   "slot1_calls": 20,
+   "slot1_answered": 19,
+   "slot1_median_s": 173.376,
+   "slot1_max_s": 358.037,
+   "slot1_sum_s": 3335.844,
+   "slot1_models": [
+    "gemini-4-carbon-high"
+   ],
+   "slot2_calls": 20,
+   "slot2_median_s": 31.7365,
+   "slot2_models": [
+    "gemini-4-hydrogen-medium"
+   ],
+   "paired_steps": 19,
+   "slot1_slower_share": 1.0,
+   "step_excess_s_sum": 2751.611
+  },
+  "full_resume_6ddf0476b173": {
+   "slot1_calls": 20,
+   "slot1_answered": 20,
+   "slot1_median_s": 57.8335,
+   "slot1_max_s": 169.659,
+   "slot1_sum_s": 1418.257,
+   "slot1_models": [
+    "gemini-4-carbon-medium",
+    "gemini-4-neon-high"
+   ],
+   "slot2_calls": 20,
+   "slot2_median_s": 17.086,
+   "slot2_models": [
+    "gemini-4-hydrogen-medium"
+   ],
+   "paired_steps": 20,
+   "slot1_slower_share": 1.0,
+   "step_excess_s_sum": 1059.514
+  }
+ },
+ "calls": [
+  {
+   "call_id": "med:9726f2147fcf:headline",
+   "role": "candidate",
+   "section": "headline",
+   "run": "9726f2147fcf",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 127.7,
+   "replay_wall_s": 27.25,
+   "cli_duration_s": 16.686292,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 13014,
+   "replay_think": 1423,
+   "stored_in": 43316,
+   "replay_in": 40583,
+   "stored_pass": true,
+   "replay_pass": true,
+   "stored_score": 1.0,
+   "replay_score": 1.0,
+   "stored_failed": [],
+   "replay_failed": [],
+   "check_disagreements": [],
+   "n_checks": 4,
+   "stored_findings": [],
+   "replay_findings": [],
+   "conversation_id": "1a2afa08-734b-4645-b0ea-3cd556115397",
+   "started_utc": "2026-12-14T20:34:56.535990+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "6a7e73b790a48acbec15fc73ceafa1528ba40cf0db11decc367a062c0670998b",
+   "input_hash": "a8a1ffecc15a2190",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/headline/headline_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/headline/x1d_gemini_provider_request_20261214_134113_831.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/headline/x1d_gemini_provider_response_raw_20261214_134321_578.json",
+   "usage": {
+    "input_tokens": 40583,
+    "output_tokens": 1598,
+    "thinking_tokens": 1423,
+    "cache_read_tokens": 0,
+    "total_tokens": 42181
+   },
+   "replay_structured_output": {
+    "checks": {
+     "natural_executive_clarity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "no_target_as_experience": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "source_fact_grounding": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "target_mandate_alignment": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Yes. The headline pairs credible executive transformation leadership with three distinct, production-grounded technical pillars (agentic platforms, Bayesian human-in-the-loop decision governance, and GraphRAG knowledge architecture) that match SteerSuite's hands-on Chief AI Officer mandate without inflating prior titles or stuffing buzzwords.",
+    "failure_tags": []
+   }
+  },
+  {
+   "call_id": "med:538bee8fe25b:competencies",
+   "role": "candidate",
+   "section": "competencies",
+   "run": "538bee8fe25b",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 166.7,
+   "replay_wall_s": 116.93,
+   "cli_duration_s": 113.542264,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 19799,
+   "replay_think": 12626,
+   "stored_in": 26301,
+   "replay_in": 48718,
+   "stored_pass": false,
+   "replay_pass": false,
+   "stored_score": 0.6,
+   "replay_score": 0.6,
+   "stored_failed": [
+    "non_redundant_category_clarity",
+    "target_role_relevance"
+   ],
+   "replay_failed": [
+    "non_redundant_category_clarity",
+    "target_role_relevance"
+   ],
+   "check_disagreements": [],
+   "n_checks": 4,
+   "stored_findings": [
+    "target_role_relevance [OMITTED_CONSTRAINT]: Cloud-native architecture for regulated financial services, Regulatory IT transformation for banks and insurers",
+    "non_redundant_category_clarity [OPAQUE_SHORTHAND]: AI Evaluation, Observability & Production Reliability: Fail-closed semantics: unknown never passes, Gate verdict contracts for agent release control, Runtime gate mesh design and semantics",
+    "dimension_failed:target_role_relevance",
+    "dimension_major_severity:target_role_relevance"
+   ],
+   "replay_findings": [
+    "target_role_relevance [OMITTED_CONSTRAINT]: Cloud-native architecture for regulated financial services, Regulatory IT transformation for banks and insurers",
+    "non_redundant_category_clarity [OPAQUE_SHORTHAND]: AI Evaluation, Observability & Production Reliability: Fail-closed semantics: unknown never passes, Gate verdict contracts for agent release control, Runtime gate mesh design and semantics",
+    "dimension_failed:target_role_relevance",
+    "dimension_major_severity:target_role_relevance"
+   ],
+   "conversation_id": "42e4f993-bb26-4b2a-904a-f7a6ea3d141b",
+   "started_utc": "2026-12-14T20:35:23.808395+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "d1e7522429b4e358e1e83bfa351fb88540347302afadd81dcbbb45a99cb39253",
+   "input_hash": "0f8601c84b21f171",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/modular_r4/sections/competencies/real/p_63ab61/competencies_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/lanes/competencies/x1d_gemini_provider_request_20261214_013605_820.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/lanes/competencies/x1d_gemini_provider_response_raw_20261214_013852_483.json",
+   "usage": {
+    "input_tokens": 48718,
+    "output_tokens": 12935,
+    "thinking_tokens": 12626,
+    "cache_read_tokens": 0,
+    "total_tokens": 61653
+   },
+   "replay_structured_output": {
+    "checks": {
+     "competency_source_support": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "no_unverified_domain_stretch": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "non_redundant_category_clarity": {
+      "evidence_span": "AI Evaluation, Observability & Production Reliability: Fail-closed semantics: unknown never passes, Gate verdict contracts for agent release control, Runtime gate mesh design and semantics",
+      "verdict": "NO"
+     },
+     "target_role_relevance": {
+      "evidence_span": "Cloud-native architecture for regulated financial services, Regulatory IT transformation for banks and insurers",
+      "verdict": "NO"
+     }
+    },
+    "cold_read_takeaway": "No. While every listed item traces to verified source evidence without unverified regulatory or technical stretch, the grid falls short on executive clarity and target-role prioritization. Categories such as AI Evaluation, Observability & Production Reliability and AI Governance, Model Risk & Compliance pad broad headers with three repetitive internal gate or human-escalation mechanics each (including opaque rule syntax like 'Fail-closed semantics: unknown never passes'), while omitting verified packet capabilities central to SteerSuite's Chief AI Officer mandate (such as agent tool sandbox and egress controls, data-usage security controls, and evaluation judges) and retaining banking and insurer IT transformation framing.",
+    "failure_tags": [
+     "OPAQUE_COLD_READER_CLARITY",
+     "OPAQUE_SHORTHAND"
+    ]
+   }
+  },
+  {
+   "call_id": "med:9726f2147fcf:executive_summary",
+   "role": "candidate",
+   "section": "executive_summary",
+   "run": "9726f2147fcf",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 291.8,
+   "replay_wall_s": 78.66,
+   "cli_duration_s": 75.601973,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 30368,
+   "replay_think": 7646,
+   "stored_in": 35560,
+   "replay_in": 35228,
+   "stored_pass": true,
+   "replay_pass": true,
+   "stored_score": 1.0,
+   "replay_score": 1.0,
+   "stored_failed": [],
+   "replay_failed": [],
+   "check_disagreements": [],
+   "n_checks": 6,
+   "stored_findings": [],
+   "replay_findings": [],
+   "conversation_id": "0c68f1c1-97d8-4bdb-80af-6b13bc1b8102",
+   "started_utc": "2026-12-14T20:37:20.754310+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "9ee740a2664a1e4c741b8db03c588497d95f3274ee21211b8f0c74a037a30b6f",
+   "input_hash": "93e77e09aa181971",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/executive_summary/judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/executive_summary/x1d_gemini_provider_request_20261214_134156_396.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/executive_summary/x1d_gemini_provider_response_raw_20261214_134648_188.json",
+   "usage": {
+    "input_tokens": 35228,
+    "output_tokens": 8091,
+    "thinking_tokens": 7646,
+    "cache_read_tokens": 0,
+    "total_tokens": 43319
+   },
+   "replay_structured_output": {
+    "checks": {
+     "authentic_human_voice": {
+      "evidence_span": "make autonomous AI agents do dependable, auditable work at enterprise scale.",
+      "verdict": "YES"
+     },
+     "distinct_mechanism_to_outcome": {
+      "evidence_span": "converting bespoke agent work into repeatable, policy-gated enterprise IP.",
+      "verdict": "YES"
+     },
+     "executive_altitude_and_scope": {
+      "evidence_span": "Architected and owned a multi-layer agentic AI platform with deterministic routing policy, grounded retrieval, verified agent handoffs, and sandboxed tool execution, converting bespoke agent work into repeatable, policy-gated enterprise IP.",
+      "verdict": "YES"
+     },
+     "mandate_fit_without_clutter": {
+      "evidence_span": "Combines agentic platform architecture, regulated model-risk governance, and quantitative rigor to make autonomous AI agents do dependable, auditable work at enterprise scale.",
+      "verdict": "YES"
+     },
+     "proof_boundary_integrity": {
+      "evidence_span": "Grounds model-risk governance in stochastic capital and high-performance valuation modeling, and has established banking AI controls that cut regulatory findings 35% and accelerated compliance submissions 40% through LLM document intelligence.",
+      "verdict": "YES"
+     },
+     "verified_claim_entailment": {
+      "evidence_span": "Directed 105 software engineers and data leaders for a Fortune 200 energy and utility company through accountable outcome pods and embedded co-delivery teams and held 11 core workstreams to zero red escalations.",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Yes. A skeptical hiring committee would immediately interview this candidate because they pair direct ownership of a production multi-agent control plane (deterministic routing, grounded retrieval, sandboxed execution, and productizing bespoke builds into repeatable IP) with quantified regulated AI compliance outcomes (35% fewer findings, 40% faster submissions) and proven delivery leadership across 105 engineers and co-delivery teams—probing mainly for current hands-on coding cadence at early-startup scale.",
+    "failure_tags": []
+   }
+  },
+  {
+   "call_id": "med:9726f2147fcf:slalom_bullets",
+   "role": "candidate",
+   "section": "slalom_bullets",
+   "run": "9726f2147fcf",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 111.2,
+   "replay_wall_s": 50.37,
+   "cli_duration_s": 46.808652,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 10865,
+   "replay_think": 4253,
+   "stored_in": 39282,
+   "replay_in": 38375,
+   "stored_pass": true,
+   "replay_pass": true,
+   "stored_score": 1.0,
+   "replay_score": 1.0,
+   "stored_failed": [],
+   "replay_failed": [],
+   "check_disagreements": [],
+   "n_checks": 5,
+   "stored_findings": [],
+   "replay_findings": [],
+   "conversation_id": "4e79bae5-0ae3-4c70-8581-54f84b340d99",
+   "started_utc": "2026-12-14T20:38:39.438487+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "65017b75577a0f4c65787c0295282a01b07d6ce0fac07233818c1b801fdfb777",
+   "input_hash": "19548ed6ca71b755",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/slalom_bullets/slalom_bullets_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/slalom_bullets/x1d_gemini_provider_request_20261214_134105_642.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/slalom_bullets/x1d_gemini_provider_response_raw_20261214_134256_873.json",
+   "usage": {
+    "input_tokens": 38375,
+    "output_tokens": 4488,
+    "thinking_tokens": 4253,
+    "cache_read_tokens": 0,
+    "total_tokens": 42863
+   },
+   "replay_structured_output": {
+    "checks": {
+     "crisp_active_bullet_voice": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "cross_bullet_outcome_diversity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "cross_employer_scope_purity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "episode_fact_grounding": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "mandate_relevant_selection": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Yes. All four Slalom bullets pair specific agentic architecture mechanisms (governed tool servers and fail-closed SDLC gates, A2A multi-agent client orchestration, cross-provider LLM judge panels with Bayesian HITL escalation, and bi-temporal hybrid GraphRAG) with distinct, non-overlapping operational and commercial outcomes strictly grounded in the allowed Slalom episode facts and directly aligned to SteerSuite's Chief AI Officer agent-control-plane mandate without target-company fabrication.",
+    "failure_tags": []
+   }
+  },
+  {
+   "call_id": "med:9726f2147fcf:unify_bullets",
+   "role": "candidate",
+   "section": "unify_bullets",
+   "run": "9726f2147fcf",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 177.8,
+   "replay_wall_s": 118.28,
+   "cli_duration_s": 115.294808,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 18294,
+   "replay_think": 11973,
+   "stored_in": 34011,
+   "replay_in": 31646,
+   "stored_pass": false,
+   "replay_pass": false,
+   "stored_score": 0.55,
+   "replay_score": 0.55,
+   "stored_failed": [
+    "crisp_active_bullet_voice",
+    "episode_fact_grounding"
+   ],
+   "replay_failed": [
+    "crisp_active_bullet_voice",
+    "episode_fact_grounding"
+   ],
+   "check_disagreements": [],
+   "n_checks": 5,
+   "stored_findings": [
+    "episode_fact_grounding [HALLUCINATED_FACT]: by pioneering consumption-based SaaS licensing for AI products",
+    "crisp_active_bullet_voice [AI_FILLER_VOICE]: Enabled resilient, high-availability enterprise AI execution across multi-cloud and regulated data estates through cloud data/runtime integration patterns across Databricks, vector services, and API gateways with parallel decision workflows.",
+    "dimension_failed:episode_fact_grounding",
+    "dimension_major_severity:episode_fact_grounding",
+    "section_judge_veto_code:episode_fact_grounding:HALLUCINATED_FACT"
+   ],
+   "replay_findings": [
+    "episode_fact_grounding [HALLUCINATED_FACT]: pioneering consumption-based SaaS licensing for AI products",
+    "crisp_active_bullet_voice [AI_FILLER_VOICE]: Enabled resilient, high-availability enterprise AI execution across multi-cloud and regulated data estates through cloud data/runtime integration patterns across Databricks, vector services, and API gateways with parallel decision workflows.",
+    "dimension_failed:episode_fact_grounding",
+    "dimension_major_severity:episode_fact_grounding",
+    "section_judge_veto_code:episode_fact_grounding:HALLUCINATED_FACT"
+   ],
+   "conversation_id": "9071a3db-d4ed-41c7-83a2-85cb7c28fbc2",
+   "started_utc": "2026-12-14T20:39:29.819197+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "8664724cc522edcd0c68ae431eb58558a6a053d68fef03b3c74e533a66479ef1",
+   "input_hash": "357e2eedbea09643",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/modular_r4/sections/unify_bullets/real/p_19743d/unify_bullets_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/unify_bullets/x1d_gemini_provider_request_20261214_134857_813.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/unify_bullets/x1d_gemini_provider_response_raw_20261214_135155_602.json",
+   "usage": {
+    "input_tokens": 31646,
+    "output_tokens": 12377,
+    "thinking_tokens": 11973,
+    "cache_read_tokens": 0,
+    "total_tokens": 44023
+   },
+   "replay_structured_output": {
+    "checks": {
+     "crisp_active_bullet_voice": {
+      "evidence_span": "Enabled resilient, high-availability enterprise AI execution across multi-cloud and regulated data estates through cloud data/runtime integration patterns across Databricks, vector services, and API gateways with parallel decision workflows.",
+      "verdict": "NO"
+     },
+     "cross_bullet_outcome_diversity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "cross_employer_scope_purity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "episode_fact_grounding": {
+      "evidence_span": "pioneering consumption-based SaaS licensing for AI products",
+      "verdict": "NO"
+     },
+     "mandate_relevant_selection": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Mostly, but with two defects: the six bullets stay strictly within the Unify episode and span six distinct outcomes relevant to SteerSuite's governed agent platform and services-to-SaaS mandate (runtime regression controls, six-month to three-week lifecycle compression, multi-cloud data execution, pre-merge dependency governance, $22M IP productization with 8-to-28 team scale, and 93% SaaS renewal retention), yet bullet 6 inflates operating via consumption-based licensing into 'pioneering consumption-based SaaS licensing for AI products,' and bullets 1, 3, and 4 splice raw graph metric labels into indirect, repetitive boilerplate (such as opening bullet 3 with 'Enabled' and 'cloud data/runtime integration patterns' while dropping concrete fact anchors like 120+ service dependencies, 18 violation patterns, and $5M ACV).",
+    "failure_tags": [
+     "UNSUPPORTED_EXTRAPOLATION",
+     "AI_FILLER_VOICE",
+     "OPAQUE_SHORTHAND"
+    ]
+   }
+  },
+  {
+   "call_id": "med:9726f2147fcf:ibm_bullets",
+   "role": "candidate",
+   "section": "ibm_bullets",
+   "run": "9726f2147fcf",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 282.8,
+   "replay_wall_s": 180.19,
+   "cli_duration_s": 171.829807,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 30702,
+   "replay_think": 18043,
+   "stored_in": 38627,
+   "replay_in": 16147,
+   "stored_pass": false,
+   "replay_pass": false,
+   "stored_score": 0.7,
+   "replay_score": 0.4,
+   "stored_failed": [
+    "crisp_active_bullet_voice",
+    "cross_bullet_outcome_diversity"
+   ],
+   "replay_failed": [
+    "crisp_active_bullet_voice",
+    "cross_bullet_outcome_diversity",
+    "episode_fact_grounding"
+   ],
+   "check_disagreements": [
+    {
+     "check": "episode_fact_grounding",
+     "critical": true,
+     "stored_pass": true,
+     "replay_pass": false
+    }
+   ],
+   "n_checks": 5,
+   "stored_findings": [
+    "crisp_active_bullet_voice [AI_FILLER_VOICE]: that converted C-suite buyer requirements into AWS reference architecture roadmaps, with C-suite architecture and ROI alignments driving $10M in net-new revenue.",
+    "cross_bullet_outcome_diversity [UNACTIONABLE_TAKEAWAY]: Owned quota-aligned solution leadership across enterprise pursuits in banking and insurance, pairing sales forecasting frameworks and CRM data with ROI demonstrations on HPC simulations for stress testing to align solution quality, enterprise-wide adoption, and executive buying criteria."
+   ],
+   "replay_findings": [
+    "episode_fact_grounding [HALLUCINATED_FACT]: pairing sales forecasting frameworks and CRM data with ROI demonstrations on HPC simulations for stress testing to align solution quality, enterprise-wide adoption, and executive buying criteria",
+    "crisp_active_bullet_voice [AI_FILLER_VOICE]: that converted C-suite buyer requirements into AWS reference architecture roadmaps, with C-suite architecture and ROI alignments driving $10M in net-new revenue.",
+    "cross_bullet_outcome_diversity [UNACTIONABLE_TAKEAWAY]: to align solution quality, enterprise-wide adoption, and executive buying criteria.",
+    "dimension_failed:episode_fact_grounding",
+    "dimension_major_severity:episode_fact_grounding",
+    "section_judge_veto_code:episode_fact_grounding:HALLUCINATED_FACT"
+   ],
+   "conversation_id": "eafd364c-bf09-4896-8482-9c98030fa257",
+   "started_utc": "2026-12-14T20:41:28.132126+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "2224189de5765ae2b5e6ae33aa0e50e181d1b627e556ea75468f80e1db055266",
+   "input_hash": "34508c702e8d05ed",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/ibm_bullets/ibm_bullets_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/ibm_bullets/x1d_gemini_provider_request_20261214_134208_670.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/ibm_bullets/x1d_gemini_provider_response_raw_20261214_134651_470.json",
+   "usage": {
+    "input_tokens": 16147,
+    "output_tokens": 18452,
+    "thinking_tokens": 18043,
+    "cache_read_tokens": 22478,
+    "total_tokens": 34599
+   },
+   "replay_structured_output": {
+    "checks": {
+     "crisp_active_bullet_voice": {
+      "evidence_span": "that converted C-suite buyer requirements into AWS reference architecture roadmaps, with C-suite architecture and ROI alignments driving $10M in net-new revenue.",
+      "verdict": "NO"
+     },
+     "cross_bullet_outcome_diversity": {
+      "evidence_span": "to align solution quality, enterprise-wide adoption, and executive buying criteria.",
+      "verdict": "NO"
+     },
+     "cross_employer_scope_purity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "episode_fact_grounding": {
+      "evidence_span": "pairing sales forecasting frameworks and CRM data with ROI demonstrations on HPC simulations for stress testing to align solution quality, enterprise-wide adoption, and executive buying criteria",
+      "verdict": "NO"
+     },
+     "mandate_relevant_selection": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Not fully. While all five bullets stay within the IBM episode and surface transferable data modeling, NLP/ML compliance, DevSecOps security, and cloud architecture themes, only three bullets prove concrete, distinct outcomes ($1B portfolio consolidation, 100% CI/CD security scanning with 99.9% uptime, and $10M net-new revenue). Bullet 2 trails off on static governance features without a realized outcome, Bullet 4 lacks a concrete result while duplicating Bullet 5's executive ROI alignment theme and synthesizing an ungrounded CRM/forecasting-plus-HPC mechanism that inflates adoption confidence into enterprise-wide adoption, and Bullet 5 mechanically stitches its metric clause onto repetitive C-suite architecture phrasing alongside mid-sentence tense shifts in Bullets 2 and 3.",
+    "failure_tags": [
+     "UNSUPPORTED_EXTRAPOLATION",
+     "AI_FILLER_VOICE",
+     "STYLE_OR_TRANSITION_DRIFT"
+    ]
+   }
+  },
+  {
+   "call_id": "med:9726f2147fcf:insurtech_bullets",
+   "role": "candidate",
+   "section": "insurtech_bullets",
+   "run": "9726f2147fcf",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 129.4,
+   "replay_wall_s": 40.74,
+   "cli_duration_s": 36.634657,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 13220,
+   "replay_think": 3586,
+   "stored_in": 34488,
+   "replay_in": 11442,
+   "stored_pass": true,
+   "replay_pass": true,
+   "stored_score": 1.0,
+   "replay_score": 1.0,
+   "stored_failed": [],
+   "replay_failed": [],
+   "check_disagreements": [],
+   "n_checks": 5,
+   "stored_findings": [],
+   "replay_findings": [],
+   "conversation_id": "3ba407ef-33c6-4084-82a0-102441685426",
+   "started_utc": "2026-12-14T20:44:28.355075+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "3b8b6b238dddd3a3d62a497333cd8e9a6ea53ca0f242b3c9bdaff12d5f515afc",
+   "input_hash": "afd3fa4c9c1fbd0a",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/insurtech_bullets/insurtech_bullets_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/insurtech_bullets/x1d_gemini_provider_request_20261214_134115_829.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/insurtech_bullets/x1d_gemini_provider_response_raw_20261214_134325_261.json",
+   "usage": {
+    "input_tokens": 11442,
+    "output_tokens": 3816,
+    "thinking_tokens": 3586,
+    "cache_read_tokens": 22478,
+    "total_tokens": 15258
+   },
+   "replay_structured_output": {
+    "checks": {
+     "crisp_active_bullet_voice": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "cross_bullet_outcome_diversity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "cross_employer_scope_purity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "episode_fact_grounding": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "mandate_relevant_selection": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Yes. Both bullets stay strictly within the 2014 to 2017 InsurTech Cloud Solutions episode and pair concrete AWS engineering mechanisms with distinct business outcomes: real-time ingestion and governed underwriting BI driving 52% commercial underwriting turnaround compression across Multi-AZ AWS architectures, and founder-led relational database migration to AWS converting 5 of 8 regional P&C carrier architecture assessments into paid modernization programs (62% conversion rate).",
+    "failure_tags": []
+   }
+  },
+  {
+   "call_id": "med:538bee8fe25b:slalom_narrative",
+   "role": "candidate",
+   "section": "slalom_narrative",
+   "run": "538bee8fe25b",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 222.3,
+   "replay_wall_s": 90.94,
+   "cli_duration_s": 88.257918,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 25002,
+   "replay_think": 8636,
+   "stored_in": 32632,
+   "replay_in": 31703,
+   "stored_pass": false,
+   "replay_pass": false,
+   "stored_score": 0.45,
+   "replay_score": 0.45,
+   "stored_failed": [
+    "narrative_episode_grounding",
+    "remit_and_mandate_framing"
+   ],
+   "replay_failed": [
+    "narrative_episode_grounding",
+    "remit_and_mandate_framing"
+   ],
+   "check_disagreements": [],
+   "n_checks": 4,
+   "stored_findings": [
+    "narrative_episode_grounding [HALLUCINATED_FACT]: Directed statement-of-work client engagements that took regulated enterprise AI workloads into production, supported by reusable accelerators and Google Cloud, Anthropic, and OpenAI partnership co-innovation.",
+    "remit_and_mandate_framing [OMITTED_CONSTRAINT]: Directed statement-of-work client engagements that took regulated enterprise AI workloads into production, supported by reusable accelerators and Google Cloud, Anthropic, and OpenAI partnership co-innovation.",
+    "dimension_failed:narrative_episode_grounding",
+    "dimension_major_severity:narrative_episode_grounding",
+    "section_judge_veto_code:narrative_episode_grounding:HALLUCINATED_FACT"
+   ],
+   "replay_findings": [
+    "narrative_episode_grounding [HALLUCINATED_FACT]: Directed statement-of-work client engagements that took regulated enterprise AI workloads into production, supported by reusable accelerators and Google Cloud, Anthropic, and OpenAI partnership co-innovation.",
+    "remit_and_mandate_framing [OMITTED_CONSTRAINT]: Directed statement-of-work client engagements",
+    "dimension_failed:narrative_episode_grounding",
+    "dimension_major_severity:narrative_episode_grounding",
+    "section_judge_veto_code:narrative_episode_grounding:HALLUCINATED_FACT"
+   ],
+   "conversation_id": "dee4c8f5-fbee-4ddb-bd46-be0f4e8bdc1b",
+   "started_utc": "2026-12-14T20:45:09.114487+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "0530705b5fe59b1e3cf7f564db1fb8ce7638091c937d7c1e95a951440bafbef1",
+   "input_hash": "daa5858223041846",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/modular_r4/sections/slalom_narrative/real/p_7163ea/slalom_narrative_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/lanes/slalom_narrative/x1d_gemini_provider_request_20261214_014149_704.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/lanes/slalom_narrative/x1d_gemini_provider_response_raw_20261214_014532_038.json",
+   "usage": {
+    "input_tokens": 31703,
+    "output_tokens": 8895,
+    "thinking_tokens": 8636,
+    "cache_read_tokens": 0,
+    "total_tokens": 40598
+   },
+   "replay_structured_output": {
+    "checks": {
+     "episode_boundary_isolation": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "narrative_episode_grounding": {
+      "evidence_span": "Directed statement-of-work client engagements that took regulated enterprise AI workloads into production, supported by reusable accelerators and Google Cloud, Anthropic, and OpenAI partnership co-innovation.",
+      "verdict": "NO"
+     },
+     "natural_narrative_flow": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "remit_and_mandate_framing": {
+      "evidence_span": "Directed statement-of-work client engagements",
+      "verdict": "NO"
+     }
+    },
+    "cold_read_takeaway": "No. While the sentence avoids duplicating granular bullet metrics, framing the entire Senior Director remit around directing statement-of-work client engagements narrows the candidate into a consulting delivery manager profile for a hands-on Chief AI Officer target, fails to establish umbrella context for the platform architecture and governed agentic runtime work across the episode facts and companion bullets, and extrapolates beyond the single visual-asset SOW attested in the allowed fact packet.",
+    "failure_tags": [
+     "UNSUPPORTED_EXTRAPOLATION",
+     "OMITTED_CONSTRAINT"
+    ]
+   }
+  },
+  {
+   "call_id": "med:1b3bcbc334c7:unify_narrative",
+   "role": "candidate",
+   "section": "unify_narrative",
+   "run": "1b3bcbc334c7",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 247.3,
+   "replay_wall_s": 69.85,
+   "cli_duration_s": 61.822163,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 27504,
+   "replay_think": 5457,
+   "stored_in": 7760,
+   "replay_in": 30165,
+   "stored_pass": false,
+   "replay_pass": false,
+   "stored_score": 0.65,
+   "replay_score": 0.65,
+   "stored_failed": [
+    "narrative_episode_grounding"
+   ],
+   "replay_failed": [
+    "narrative_episode_grounding"
+   ],
+   "check_disagreements": [],
+   "n_checks": 4,
+   "stored_findings": [
+    "narrative_episode_grounding [HALLUCINATED_FACT]: for regulated financial-services clients",
+    "dimension_failed:narrative_episode_grounding",
+    "dimension_major_severity:narrative_episode_grounding",
+    "section_judge_veto_code:narrative_episode_grounding:HALLUCINATED_FACT"
+   ],
+   "replay_findings": [
+    "narrative_episode_grounding [HALLUCINATED_FACT]: for regulated financial-services clients",
+    "dimension_failed:narrative_episode_grounding",
+    "dimension_major_severity:narrative_episode_grounding",
+    "section_judge_veto_code:narrative_episode_grounding:HALLUCINATED_FACT"
+   ],
+   "conversation_id": "43fe740e-3a02-4cd1-9e0a-49eaa11cf1b9",
+   "started_utc": "2026-12-14T20:46:40.089711+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "f1dcc9184ae2b357e65d44c83560af2ad9378508130647088cb94e8beaa3264a",
+   "input_hash": "83e8107f3de713b7",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_1b3bcbc334c7/modular_r4/sections/unify_narrative/real/p_ec4788/unify_narrative_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_1b3bcbc334c7/lanes/unify_narrative/x1d_gemini_provider_request_20261214_000641_585.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_1b3bcbc334c7/lanes/unify_narrative/x1d_gemini_provider_response_raw_20261214_001048_924.json",
+   "usage": {
+    "input_tokens": 30165,
+    "output_tokens": 5664,
+    "thinking_tokens": 5457,
+    "cache_read_tokens": 0,
+    "total_tokens": 35829
+   },
+   "replay_structured_output": {
+    "checks": {
+     "episode_boundary_isolation": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "narrative_episode_grounding": {
+      "evidence_span": "for regulated financial-services clients",
+      "verdict": "NO"
+     },
+     "natural_narrative_flow": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "remit_and_mandate_framing": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "The narrative establishes clear executive scope and mandate for a Chief AI Officer target without duplicating granular bullet metrics, but it overreaches the episode proof packet by claiming regulated financial-services clients (the facts only support regulated enterprise workflows and CFO-aligned finance leadership adoption) and asserting the Unify Consulting SVP Engineering title without explicit text in the allowed fact packet.",
+    "failure_tags": [
+     "HALLUCINATED_FACT",
+     "UNSUPPORTED_EXTRAPOLATION"
+    ]
+   }
+  },
+  {
+   "call_id": "med:538bee8fe25b:ibm_narrative",
+   "role": "candidate",
+   "section": "ibm_narrative",
+   "run": "538bee8fe25b",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 146.2,
+   "replay_wall_s": 49.45,
+   "cli_duration_s": 46.370633,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 15720,
+   "replay_think": 4380,
+   "stored_in": 12417,
+   "replay_in": 34834,
+   "stored_pass": true,
+   "replay_pass": true,
+   "stored_score": 1.0,
+   "replay_score": 1.0,
+   "stored_failed": [],
+   "replay_failed": [],
+   "check_disagreements": [],
+   "n_checks": 4,
+   "stored_findings": [],
+   "replay_findings": [],
+   "conversation_id": "f3004768-686d-4de5-87f2-08ba54276330",
+   "started_utc": "2026-12-14T20:47:49.982550+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "5bea2b2e15ff52f2a5996a0acb82f1ea9dff83e9c43b58806438cfcc901ea767",
+   "input_hash": "6a333d19cf022848",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/modular_r4/sections/ibm_narrative/real/p_d14fd2/ibm_narrative_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/lanes/ibm_narrative/x1d_gemini_provider_request_20261214_014611_071.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/lanes/ibm_narrative/x1d_gemini_provider_response_raw_20261214_014837_247.json",
+   "usage": {
+    "input_tokens": 34834,
+    "output_tokens": 4563,
+    "thinking_tokens": 4380,
+    "cache_read_tokens": 0,
+    "total_tokens": 39397
+   },
+   "replay_structured_output": {
+    "checks": {
+     "episode_boundary_isolation": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "narrative_episode_grounding": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "natural_narrative_flow": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "remit_and_mandate_framing": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Yes. The one-sentence narrative establishes a clear IBM umbrella mandate across AWS cloud modernization, governed data foundations, and auditable ML decision support for regulated banking and insurance clients—directly relevant to SteerSuite's Chief AI Officer governance and architecture remit—while leaving specific commercial, portfolio, uptime, and model-performance metrics to the companion bullets.",
+    "failure_tags": []
+   }
+  },
+  {
+   "call_id": "med:9726f2147fcf:insurtech_narrative",
+   "role": "candidate",
+   "section": "insurtech_narrative",
+   "run": "9726f2147fcf",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 161.2,
+   "replay_wall_s": 30.91,
+   "cli_duration_s": 27.776324,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 16846,
+   "replay_think": 2578,
+   "stored_in": 29795,
+   "replay_in": 7055,
+   "stored_pass": true,
+   "replay_pass": true,
+   "stored_score": 1.0,
+   "replay_score": 1.0,
+   "stored_failed": [],
+   "replay_failed": [],
+   "check_disagreements": [],
+   "n_checks": 4,
+   "stored_findings": [],
+   "replay_findings": [],
+   "conversation_id": "1e1066fa-1ea6-4f9d-b429-a43ef38eea7f",
+   "started_utc": "2026-12-14T20:48:39.467292+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "5ac89e037be0fb7cef26abdbac9871b0dc273c79bc2793aaa745af0a37356d7e",
+   "input_hash": "295d99838983108c",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/insurtech_narrative/insurtech_narrative_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/insurtech_narrative/x1d_gemini_provider_request_20261214_134346_845.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/insurtech_narrative/x1d_gemini_provider_response_raw_20261214_134628_066.json",
+   "usage": {
+    "input_tokens": 7055,
+    "output_tokens": 2767,
+    "thinking_tokens": 2578,
+    "cache_read_tokens": 22405,
+    "total_tokens": 9822
+   },
+   "replay_structured_output": {
+    "checks": {
+     "episode_boundary_isolation": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "narrative_episode_grounding": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "natural_narrative_flow": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "remit_and_mandate_framing": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Yes. The single-sentence narrative clearly establishes co-founder scope and regulated cloud-control mandate (framing AWS shared responsibility around insurer-owned controls and resolving data-security and standards readiness concerns for carriers) relevant to SteerSuite's founder-led governance and compliance posture, without duplicating the database re-hosting, underwriting analytics, or quantitative metrics covered in the companion bullets.",
+    "failure_tags": []
+   }
+  },
+  {
+   "call_id": "med:9726f2147fcf:competencies",
+   "role": "candidate",
+   "section": "competencies",
+   "run": "9726f2147fcf",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 255.6,
+   "replay_wall_s": 76.08,
+   "cli_duration_s": 73.517545,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 27765,
+   "replay_think": 8212,
+   "stored_in": 27205,
+   "replay_in": 27205,
+   "stored_pass": true,
+   "replay_pass": true,
+   "stored_score": 0.8,
+   "replay_score": 1.0,
+   "stored_failed": [
+    "non_redundant_category_clarity"
+   ],
+   "replay_failed": [],
+   "check_disagreements": [
+    {
+     "check": "non_redundant_category_clarity",
+     "critical": false,
+     "stored_pass": false,
+     "replay_pass": true
+    }
+   ],
+   "n_checks": 4,
+   "stored_findings": [
+    "non_redundant_category_clarity [OPAQUE_SHORTHAND]: Cloud Architecture, Streaming & DevSecOps: cloud-native architecture and platform engineering, automated release pipelines and code scanning, DevSecOps scanning for containerized workloads"
+   ],
+   "replay_findings": [],
+   "conversation_id": "1de30dd7-c142-438d-ad99-2508ee33934a",
+   "started_utc": "2026-12-14T20:49:10.399644+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "43c889600c1e58052daf882d42836808f2b707b9905f945acd677f5bc95581c6",
+   "input_hash": "721506c076d6b6e2",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/modular_r4/sections/competencies/real/p_0e4d9e/competencies_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/competencies/x1d_gemini_provider_request_20261214_135353_627.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/competencies/x1d_gemini_provider_response_raw_20261214_135809_228.json",
+   "usage": {
+    "input_tokens": 27205,
+    "output_tokens": 8403,
+    "thinking_tokens": 8212,
+    "cache_read_tokens": 22409,
+    "total_tokens": 35608
+   },
+   "replay_structured_output": {
+    "checks": {
+     "competency_source_support": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "no_unverified_domain_stretch": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "non_redundant_category_clarity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "target_role_relevance": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Yes. The competency grid presents verified, CAIO-level capabilities—prioritizing governed agentic control-plane architecture, human-in-the-loop approval and sandboxed runtime controls, GraphRAG grounding, repeatable platform productization, and fail-closed LLM evaluation—directly aligned to SteerSuite's mandate without leaking unverified JD compliance frameworks or padding with junior tool lists.",
+    "failure_tags": []
+   }
+  },
+  {
+   "call_id": "med:538bee8fe25b:unify_narrative",
+   "role": "candidate",
+   "section": "unify_narrative",
+   "run": "538bee8fe25b",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 222.7,
+   "replay_wall_s": 64.36,
+   "cli_duration_s": 61.248692,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 21731,
+   "replay_think": 7139,
+   "stored_in": 14293,
+   "replay_in": 14306,
+   "stored_pass": true,
+   "replay_pass": true,
+   "stored_score": 0.8,
+   "replay_score": 1.0,
+   "stored_failed": [
+    "natural_narrative_flow"
+   ],
+   "replay_failed": [],
+   "check_disagreements": [
+    {
+     "check": "natural_narrative_flow",
+     "critical": false,
+     "stored_pass": false,
+     "replay_pass": true
+    }
+   ],
+   "n_checks": 4,
+   "stored_findings": [
+    "natural_narrative_flow [AI_FILLER_VOICE]: Directed Unify Consulting's SVP Engineering charter across governed agentic AI platform roadmap, runtime architecture, engineering organization growth, and commercial stewardship"
+   ],
+   "replay_findings": [],
+   "conversation_id": "a9ec0f02-7a47-4af5-84d0-b94c8780bb64",
+   "started_utc": "2026-12-14T20:50:26.501189+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "115c0bcf0cdfa5ef8d89ca6819b139f0b5ff8d8bf5e59ab572a8ac00ad15e2cf",
+   "input_hash": "d3912b4894ca4377",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/lanes/unify_narrative/unify_narrative_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/lanes/unify_narrative/x1d_gemini_provider_request_20261214_012832_740.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_538bee8fe25b/lanes/unify_narrative/x1d_gemini_provider_response_raw_20261214_013215_466.json",
+   "usage": {
+    "input_tokens": 14306,
+    "output_tokens": 7307,
+    "thinking_tokens": 7139,
+    "cache_read_tokens": 22401,
+    "total_tokens": 21613
+   },
+   "replay_structured_output": {
+    "checks": {
+     "episode_boundary_isolation": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "narrative_episode_grounding": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "natural_narrative_flow": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "remit_and_mandate_framing": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Yes. In one concise sentence, the narrative establishes the SVP Engineering charter at Unify Consulting across governed agentic AI platform roadmap, runtime architecture, engineering org growth, and commercial stewardship for regulated financial-services clients without duplicating the specific delivery mechanisms or metrics in the companion bullets.",
+    "failure_tags": []
+   }
+  },
+  {
+   "call_id": "med:55726ca13dd1:headline",
+   "role": "candidate",
+   "section": "headline",
+   "run": "55726ca13dd1",
+   "model": "gemini-4-carbon-medium",
+   "stored_wall_s": 91.0,
+   "replay_wall_s": 31.11,
+   "cli_duration_s": 27.190027,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 9463,
+   "replay_think": 2623,
+   "stored_in": 19969,
+   "replay_in": 19975,
+   "stored_pass": false,
+   "replay_pass": false,
+   "stored_score": 0.8,
+   "replay_score": 0.8,
+   "stored_failed": [
+    "target_mandate_alignment"
+   ],
+   "replay_failed": [
+    "target_mandate_alignment"
+   ],
+   "check_disagreements": [],
+   "n_checks": 4,
+   "stored_findings": [
+    "target_mandate_alignment [OMITTED_CONSTRAINT]: Hyperscaler Reference Architecture | Regulated Banking Systems",
+    "dimension_failed:target_mandate_alignment",
+    "dimension_major_severity:target_mandate_alignment"
+   ],
+   "replay_findings": [
+    "target_mandate_alignment [OMITTED_CONSTRAINT]: Reusable Accelerator Commercialization | Hyperscaler Reference Architecture | Regulated Banking Systems",
+    "dimension_failed:target_mandate_alignment",
+    "dimension_major_severity:target_mandate_alignment"
+   ],
+   "conversation_id": "972b96e9-9ef8-4552-a3ff-d4e2529bdcf0",
+   "started_utc": "2026-12-14T20:51:30.877865+00:00",
+   "timeout_s": 420,
+   "prompt_sha256": "1aeb5e2efc518e78940d2380f75726df04c8d2e207be605088cda3cbd4dda188",
+   "input_hash": "84cb93b01bbb4234",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_55726ca13dd1/modular_r4/sections/headline/real/p_86cf74/headline_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_55726ca13dd1/lanes/headline/x1d_gemini_provider_request_20261213_213257_332.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_55726ca13dd1/lanes/headline/x1d_gemini_provider_response_raw_20261213_213428_341.json",
+   "usage": {
+    "input_tokens": 19975,
+    "output_tokens": 2822,
+    "thinking_tokens": 2623,
+    "cache_read_tokens": 22401,
+    "total_tokens": 22797
+   },
+   "replay_structured_output": {
+    "checks": {
+     "natural_executive_clarity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "no_target_as_experience": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "source_fact_grounding": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "target_mandate_alignment": {
+      "evidence_span": "Reusable Accelerator Commercialization | Hyperscaler Reference Architecture | Regulated Banking Systems",
+      "verdict": "NO"
+     }
+    },
+    "cold_read_takeaway": "While grounded in verified facts and free of title inflation or buzzword stuffing, the headline mispositions the candidate for SteerSuite's Chief AI Officer role as a hyperscaler alliance and banking modernization executive, omitting mandate-critical verified strengths in production agentic architecture, multi-agent orchestration, tool integration, evaluation, and AI governance.",
+    "failure_tags": [
+     "OMITTED_CONSTRAINT"
+    ]
+   }
+  },
+  {
+   "call_id": "high:9726f2147fcf:headline",
+   "role": "control",
+   "section": "headline",
+   "run": "9726f2147fcf",
+   "model": "gemini-4-carbon-high",
+   "stored_wall_s": 127.7,
+   "replay_wall_s": 100.77,
+   "cli_duration_s": 92.242959,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 13014,
+   "replay_think": 10601,
+   "stored_in": 43316,
+   "replay_in": 18167,
+   "stored_pass": true,
+   "replay_pass": true,
+   "stored_score": 1.0,
+   "replay_score": 1.0,
+   "stored_failed": [],
+   "replay_failed": [],
+   "check_disagreements": [],
+   "n_checks": 4,
+   "stored_findings": [],
+   "replay_findings": [],
+   "conversation_id": "abfbe085-4e83-44ad-ba10-bfe5c285f805",
+   "started_utc": "2026-12-14T20:52:02.004019+00:00",
+   "timeout_s": 480,
+   "prompt_sha256": "6a7e73b790a48acbec15fc73ceafa1528ba40cf0db11decc367a062c0670998b",
+   "input_hash": "a8a1ffecc15a2190",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/headline/headline_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/headline/x1d_gemini_provider_request_20261214_134113_831.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/headline/x1d_gemini_provider_response_raw_20261214_134321_578.json",
+   "usage": {
+    "input_tokens": 18167,
+    "output_tokens": 10806,
+    "thinking_tokens": 10601,
+    "cache_read_tokens": 22409,
+    "total_tokens": 28973
+   },
+   "replay_structured_output": {
+    "checks": {
+     "natural_executive_clarity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "no_target_as_experience": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "source_fact_grounding": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "target_mandate_alignment": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Yes. The headline establishes credible executive and architectural positioning for SteerSuite's Chief AI Officer mandate without inflating prior Senior Director or SVP Engineering titles into an unheld C-suite title. Its four distinct pillars connect enterprise AI leadership with verified hands-on execution across agentic software platforms, Bayesian decision governance, and GraphRAG knowledge architecture, aligning directly with reliable human-in-the-loop agent orchestration and regulated AI compliance without keyword repetition or buzzword stuffing.",
+    "failure_tags": []
+   }
+  },
+  {
+   "call_id": "high:9726f2147fcf:ibm_bullets",
+   "role": "control",
+   "section": "ibm_bullets",
+   "run": "9726f2147fcf",
+   "model": "gemini-4-carbon-high",
+   "stored_wall_s": 282.8,
+   "replay_wall_s": 219.15,
+   "cli_duration_s": 216.173168,
+   "queue_wait_s": 0.0,
+   "account": "/Applications/Gemini.app/Contents/Helpers/agy",
+   "stored_think": 30702,
+   "replay_think": 23719,
+   "stored_in": 38627,
+   "replay_in": 16147,
+   "stored_pass": false,
+   "replay_pass": false,
+   "stored_score": 0.7,
+   "replay_score": 0.7,
+   "stored_failed": [
+    "crisp_active_bullet_voice",
+    "cross_bullet_outcome_diversity"
+   ],
+   "replay_failed": [
+    "crisp_active_bullet_voice",
+    "cross_bullet_outcome_diversity"
+   ],
+   "check_disagreements": [],
+   "n_checks": 5,
+   "stored_findings": [
+    "crisp_active_bullet_voice [AI_FILLER_VOICE]: that converted C-suite buyer requirements into AWS reference architecture roadmaps, with C-suite architecture and ROI alignments driving $10M in net-new revenue.",
+    "cross_bullet_outcome_diversity [UNACTIONABLE_TAKEAWAY]: Owned quota-aligned solution leadership across enterprise pursuits in banking and insurance, pairing sales forecasting frameworks and CRM data with ROI demonstrations on HPC simulations for stress testing to align solution quality, enterprise-wide adoption, and executive buying criteria."
+   ],
+   "replay_findings": [
+    "crisp_active_bullet_voice [AI_FILLER_VOICE]: that converted C-suite buyer requirements into AWS reference architecture roadmaps, with C-suite architecture and ROI alignments driving $10M in net-new revenue.",
+    "cross_bullet_outcome_diversity [UNACTIONABLE_TAKEAWAY]: pairing sales forecasting frameworks and CRM data with ROI demonstrations on HPC simulations for stress testing to align solution quality, enterprise-wide adoption, and executive buying criteria."
+   ],
+   "conversation_id": "3a080c40-67ed-44b3-bea4-81602188970e",
+   "started_utc": "2026-12-14T20:53:42.791329+00:00",
+   "timeout_s": 480,
+   "prompt_sha256": "2224189de5765ae2b5e6ae33aa0e50e181d1b627e556ea75468f80e1db055266",
+   "input_hash": "34508c702e8d05ed",
+   "judge_packet": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/ibm_bullets/ibm_bullets_judge_packet.json",
+   "stored_request": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/ibm_bullets/x1d_gemini_provider_request_20261214_134208_670.json",
+   "stored_response": "<repo-root>/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_9726f2147fcf/lanes/ibm_bullets/x1d_gemini_provider_response_raw_20261214_134651_470.json",
+   "usage": {
+    "input_tokens": 16147,
+    "output_tokens": 24145,
+    "thinking_tokens": 23719,
+    "cache_read_tokens": 22481,
+    "total_tokens": 40292
+   },
+   "replay_structured_output": {
+    "checks": {
+     "crisp_active_bullet_voice": {
+      "evidence_span": "that converted C-suite buyer requirements into AWS reference architecture roadmaps, with C-suite architecture and ROI alignments driving $10M in net-new revenue.",
+      "verdict": "NO"
+     },
+     "cross_bullet_outcome_diversity": {
+      "evidence_span": "pairing sales forecasting frameworks and CRM data with ROI demonstrations on HPC simulations for stress testing to align solution quality, enterprise-wide adoption, and executive buying criteria.",
+      "verdict": "NO"
+     },
+     "cross_employer_scope_purity": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "episode_fact_grounding": {
+      "evidence_span": "",
+      "verdict": "YES"
+     },
+     "mandate_relevant_selection": {
+      "evidence_span": "",
+      "verdict": "YES"
+     }
+    },
+    "cold_read_takeaway": "Partially: all five bullets stay strictly within the IBM episode using verified facts and emphasize transferable enterprise AI, governance, DevSecOps, and solution-architecture proof relevant to the SteerSuite CAIO mandate without target-company fabrication, and three bullets (bul_ibm_001, bul_ibm_003, bul_ibm_005) pair concrete mechanisms with distinct business outcomes ($1B portfolio consolidation, 100% CI/CD security scanning with 99.9% uptime, and $10M net-new revenue). However, bul_ibm_002 trails off on a governance feature clause without stating a realized outcome, bul_ibm_004 ends on an intent infinitive around aligning ROI and executive buying criteria that overlaps with bul_ibm_005 rather than proving a distinct result, and robotic metric-slot stitching plus present-tense drift weaken prose quality.",
+    "failure_tags": [
+     "AI_FILLER_VOICE",
+     "STYLE_OR_TRANSITION_DRIFT",
+     "CLONED_UNDIFFERENTIATED_VIEWS"
+    ]
+   }
+  }
+ ]
+}
