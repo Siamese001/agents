@@ -92,7 +92,7 @@ def test_w3_metric_bucket_reordering_hold_scoping_and_actuarial_quality_floor() 
     assert section_allows_hold_metric_scrub("insurtech_bullets") is False
 
     assert extract_exact_metric_value_unit("<250ms Live Copilot latency") == ("250", "LATENCY_MS")
-    assert extract_exact_metric_value_unit("Migrated 14TB Oracle/SQL Server databases") == ("14", "DATA_VOLUME")
+    assert extract_exact_metric_value_unit("Migrated 14TB Oracle/SQL Server databases") == ("14", "DATA_VOLUME_TB")
 
     actuarial_bullet = (
         "Optimized Solvency II and AG43 capital reserves across regulated insurers by 12% "

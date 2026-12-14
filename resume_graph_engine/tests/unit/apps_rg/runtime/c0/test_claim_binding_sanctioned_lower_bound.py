@@ -16,7 +16,7 @@ _ASSIGNMENTS = [
         "root_id": "reb_scale_root",
         "skill_id": "skill_scale",
         "fact_id": "fact_scale_001",
-        "root_claim_scope": "stewarding $25M+ in cumulative SOW portfolio value across delivery pods",
+        "root_claim_scope": "stewarding $25M+ in cumulative SOW portfolio value across delivery pods of 105 engineers",
         "metric_outcome_id": "",
         "metric_value": "",
         "metric_unit": "",
