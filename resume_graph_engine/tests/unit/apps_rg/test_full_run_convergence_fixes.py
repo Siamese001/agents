@@ -1920,8 +1920,9 @@ def test_wave9_insurtech_narrative_forbids_governed_decisioning_and_anchors_vent
         / "insurtech_narrative_v1.yaml"
     ).read_text(encoding="utf-8")
     assert "governed decisioning" in spec_text
-    assert "Co-Founder & VP of" in spec_text
-    assert "cloud\n  workload economics" in spec_text or "cloud workload economics" in spec_text
+    # The charter comes from ROLE_HEADER and the allocated facts, never from claims written into the spec.
+    assert "ROLE_HEADER venture and platform" in spec_text
+    assert "NYDFS/NAIC" not in spec_text
 
     prompt = _compiled_prompt(
         _ROLE_LANES["insurtech_narrative"],
@@ -1946,8 +1947,8 @@ def test_wave9_insurtech_narrative_forbids_governed_decisioning_and_anchors_vent
     )
     assert "governed decisioning" in prompt
     assert "Co-Founder & VP of Engineering" in prompt
-    assert "cloud workload economics" in prompt
-    assert "NYDFS/NAIC" in prompt
+    assert "Built insurer AWS modernization business cases around workload economics." in prompt
+    assert "NYDFS/NAIC" not in prompt
 
 
 def test_wave10_competencies_semantic_coherence_zero_jargon_and_8_of_8_allocation_parity() -> None:
