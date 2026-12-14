@@ -40,9 +40,11 @@ def test_anthropic_direct_sdk_is_retired(executor_source: str):
     assert "anthropic.Anthropic(api_key=" not in executor_source
 
 
-def test_dotenv_load_is_called_at_module_level(executor_source: str):
-    assert "from dotenv import load_dotenv" in executor_source
-    assert re.search(r"^load_dotenv\(\)", executor_source, re.MULTILINE)
+def test_env_bootstrap_is_called_at_module_level(executor_source: str):
+    """The shared common.env loads through the canonical bootstrap, never a bare ``load_dotenv()``."""
+    assert "from apps_rg.runtime.env_bootstrap import bootstrap_apps_rg_env" in executor_source
+    assert re.search(r"^bootstrap_apps_rg_env\(\)", executor_source, re.MULTILINE)
+    assert "load_dotenv" not in executor_source
 
 
 def test_setup_client_is_keyless(executor_source: str):
@@ -91,7 +93,7 @@ def test_executor_instantiates_with_retirement_warning(monkeypatch):
 def test_executor_without_api_key_keeps_client_none(monkeypatch, caplog):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr(
-        "apps_rg.enforcement.HardenedanthropicexecutorStrategy.load_dotenv",
+        "apps_rg.runtime.env_bootstrap.bootstrap_apps_rg_env",
         lambda *a, **kw: None,
     )
 

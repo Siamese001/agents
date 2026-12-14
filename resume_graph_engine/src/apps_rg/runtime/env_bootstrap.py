@@ -1,22 +1,19 @@
 """Canonical apps_rg environment bootstrap.
 
-Loads the ``.env`` SSOT into the current Python process before any provider
+Loads the shared workstation env file into the current Python process before any provider
 readiness or credential preflight reads ``os.environ``.
 
-Worktree resilience (multi-worktree SSOT)
------------------------------------------
-``git worktree add`` only materializes *tracked* files, and ``.env`` is
-gitignored — so a fresh worktree has no repo-root ``.env`` and every provider
-call fails closed on missing credentials. To make one SSOT serve every
-worktree, ``.env`` is resolved in this order (first existing file wins):
+Single env file
+---------------
+The repo reads exactly one env file, resolved in this order (first existing file wins):
 
 1. ``$APPS_RG_DOTENV`` — explicit operator override (a single absolute path).
-2. ``<repo_root>/.env`` — back-compat / intentional per-worktree override.
-3. ``~/env/.env`` — canonical relocated SSOT outside any repo (survives
-   worktree reaps, re-clones, and the primary checkout moving). Deliberately
-   app-neutral: one credentials file serves every worktree and branch.
+2. ``~/.config/ai_env/common.env`` — the shared workstation SSOT (else ``~/env/common.env``).
 
-``override=False`` preserves already-exported shell credentials in all cases.
+Repo-local ``.env`` / ``env_agents`` files are retired: they are not materialized in worktrees
+and duplicated the shared file. After an explicit override the shared file still loads with
+``override=False`` so it only fills keys the override left unset. ``override=False`` preserves
+already-exported shell values in all cases.
 
 Commercial LLM provider keys (``COMMERCIAL_LLM_KEY_NAMES``) are never loaded from any file: apps_rg
 never calls a commercial LLM API (drafting runs in the host Claude chat, judging on the local agy CLI).
@@ -38,14 +35,17 @@ APPS_RG_DOTENV_ENV_VAR = "APPS_RG_DOTENV"
 
 
 def canonical_home_dotenv() -> Path:
-    """Repo-independent SSOT default: ~/.config/ai_env/common.env or ~/env/common.env."""
+    """The shared SSOT: ``~/.config/ai_env/common.env``, else ``~/env/common.env``.
+
+    Returns the central path when neither exists, so callers report where the file belongs.
+    """
     central = Path.home() / ".config" / "ai_env" / "common.env"
     if central.is_file():
         return central
     fallback = Path.home() / "env" / "common.env"
     if fallback.is_file():
         return fallback
-    return Path.home() / "env" / ".env"
+    return central
 
 
 @dataclass(frozen=True)
@@ -54,32 +54,22 @@ class AppsRgEnvBootstrapResult:
     dotenv_path: str
     dotenv_path_existed: bool
     dotenv_loaded: bool
-    #: Which candidate supplied the file: ``env_override`` | ``repo_root`` | ``home_ssot`` | ``none``.
+    #: Which candidate supplied the file: ``env_override`` | ``home_ssot`` | ``none``.
     dotenv_source: str = "none"
 
 
-def _candidate_dotenv_paths(root: Path) -> list[tuple[str, Path]]:
-    from apps_rg.runtime.worktree_path_resolution import trusted_checkout_roots
-
+def _candidate_dotenv_paths() -> list[tuple[str, Path]]:
+    """``$APPS_RG_DOTENV`` (when set), then the shared ``common.env``. No repo-local file is read."""
     candidates: list[tuple[str, Path]] = []
     override = os.environ.get(APPS_RG_DOTENV_ENV_VAR, "").strip()
     if override:
         candidates.append(("env_override", Path(override).expanduser()))
-    candidates.append(("repo_root", root / ".env"))
-    candidates.append(("repo_root_agents", root / "env_agents"))
-    root_resolved = root.resolve()
-    for troot in trusted_checkout_roots(root):
-        if troot != root_resolved:
-            candidates.append(("shared_checkout_dotenv", troot / ".env"))
-            candidates.append(("shared_checkout_agents", troot / "env_agents"))
-    # Also check parent directory if in a worktree or subpackage
-    candidates.append(("parent_agents", root.parent / "env_agents"))
     candidates.append(("home_ssot", canonical_home_dotenv()))
     return candidates
 
 
 def _manual_load_env(path: Path, override: bool = False) -> bool:
-    """Fallback parser for .env / env_agents files when python-dotenv is not present."""
+    """Fallback parser for the shared ``common.env`` when python-dotenv is not present."""
     if not path.is_file():
         return False
     try:
@@ -129,11 +119,11 @@ def bootstrap_apps_rg_env(
     repo_root: Path | None = None,
     override: bool = False,
 ) -> AppsRgEnvBootstrapResult:
-    """Load the ``.env`` / ``env_agents`` SSOT for process-env provider checks.
+    """Load the shared ``common.env`` SSOT for process-env provider checks.
 
-    Resolution order: ``$APPS_RG_DOTENV`` → ``<repo_root>/.env`` → ``<repo_root>/env_agents`` →
-    shared ``~/.config/ai_env/common.env`` (else ``~/env/common.env``, else ``~/env/.env``).
-    Every later file loads with ``override=False``, so the shared file only fills missing keys.
+    Resolution order: ``$APPS_RG_DOTENV`` → shared ``~/.config/ai_env/common.env`` (else
+    ``~/env/common.env``). After an override the shared file loads with ``override=False``, so it
+    only fills missing keys. ``repo_root`` keys the per-process cache; no repo-local file is read.
     ``override=False`` preserves already-exported shell credentials, matching the
     historical CLI behavior while making that behavior available outside
     ``python -m apps_rg``.
@@ -143,17 +133,12 @@ def bootstrap_apps_rg_env(
     if not override and cache_key in _BOOTSTRAPPED_STATE:
         return _BOOTSTRAPPED_STATE[cache_key]
 
-    chosen_path = root / ".env"
+    chosen_path = canonical_home_dotenv()
     source = "none"
     loaded = False
     existed = False
-    repo_candidates_done = False
-    for src, candidate in _candidate_dotenv_paths(root):
+    for src, candidate in _candidate_dotenv_paths():
         if not candidate.is_file():
-            continue
-        # After an explicit override (or override=True) only the shared home SSOT still
-        # loads, as a no-override fallback for keys none of the earlier files set.
-        if repo_candidates_done and src != "home_ssot":
             continue
         cand_loaded, suffix = _load_env_file_without_commercial_keys(
             candidate, override=(override if not existed else False)
@@ -166,8 +151,6 @@ def bootstrap_apps_rg_env(
             loaded = cand_loaded
         elif cand_loaded:
             loaded = True
-        if src == "env_override" or override:
-            repo_candidates_done = True
 
     ca_bundle = os.environ.get("REQUESTS_CA_BUNDLE") or os.environ.get("CURL_CA_BUNDLE") or os.environ.get("SSL_CERT_FILE")
     if not ca_bundle:

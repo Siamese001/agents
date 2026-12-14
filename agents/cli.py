@@ -34,7 +34,7 @@ for p in (_REPO_ROOT, _RG_SRC, _OE_SRC):
         sys.path.insert(0, str(p))
 
 
-# Bootstrap environment from env_agents / .env SSOT
+# Bootstrap environment from the shared common.env SSOT
 try:
     from apps_rg.runtime.env_bootstrap import apply_route_signing_posture, bootstrap_apps_rg_env
     bootstrap_apps_rg_env(repo_root=_REPO_ROOT)
