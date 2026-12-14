@@ -3875,3 +3875,120 @@ def test_bullet_rewrite_restates_the_draft_without_the_lane_owned_fact_plan(
     assert "keep every other bullet exactly as drafted" in revision
     # A blocked rewrite now records why, instead of only the status word.
     assert res.receipt["provider_error"] == "INPUT_ATTEMPT_CAP_EXCEEDED"
+
+
+def test_judge_failover_skips_a_backup_agy_no_longer_offers_and_reports_the_quota_block(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """With every live pin in quota cooldown, the never-tried backup was a model agy no longer offers.
+    Its 'invalid model selection' ended the failover, and the block read as a config error instead of quota."""
+    from apps_rg.runtime.judges import x1d_ide_cli as ide_j
+    from apps_rg.runtime.providers import agy_cli_transport as agy_t
+
+    agy_t.clear_agy_quota_cooldowns()
+    primary, _ = ide_j.second_judge_model("unify_bullets")
+    backups = ide_j._governed_judge_quota_backups("unify_bullets", "openai_chatgpt", primary)
+    assert backups, "test needs at least one governed backup"
+    retired = backups[-1]
+    for live in [primary, *backups[:-1]]:
+        agy_t.mark_agy_model_quota_exhausted(ide_j._step_judge_pin_for_effort(live, "low")[0], "Resets in 24h1m6s.")
+    seen: list[str] = []
+
+    def _fake_run(prompt: str, *, model: str, **_kw: Any) -> agy_t.AgyResult:
+        seen.append(model)
+        if model.startswith(retired.rsplit("-", 1)[0]):
+            raise agy_t.AgyTransportError(
+                f'agy exit=1, result=ERROR: error: invalid model selection (--model "{model}"): '
+                f"model {model} is not recognized as a known model or custom model in settings"
+            )
+        raise agy_t.AgyQuotaExhaustedError("agy exit=3: RESOURCE_EXHAUSTED (code 429): Individual quota reached.")
+
+    monkeypatch.setattr(ide_j, "run_agy", _fake_run)
+    out = ide_j.call_ide_cli_judge(
+        prompt="Grade unify_bullets",
+        model=primary,
+        input_hash="hretired",
+        provider_key="openai_chatgpt",
+        artifact_base=tmp_path,
+        reasoning_effort="low",
+        section_id="unify_bullets",
+    )
+    agy_t.clear_agy_quota_cooldowns()
+    assert len(seen) >= 2, "failover stopped at the retired backup"
+    assert out.provider_status == "BLOCKED_RATE_LIMIT"
+    assert "RESOURCE_EXHAUSTED" in str(out.exact_provider_error)
+
+
+def test_bullet_rewrite_critique_names_why_a_dropped_slot_failed_the_pool(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Both drafts of one slot failed the pool's density screen, so the merge had 5 of 6 bullets and the
+    rewrite heard only 'must output exactly 6 bullets'; its new bullet failed the same screen."""
+    from apps_rg.runtime.reasoning.bullet_pool_reselection import dropped_slot_pool_rejections
+    from apps_rg.runtime.section_repair_ledger import init_ledger
+
+    (tmp_path / "bullet_pool_candidate_validity.json").write_text(
+        json.dumps(
+            {
+                "paths": [
+                    {"path_index": 0, "rejections": [{"bullet_id": "bul_unify_004", "failure_reason": "bul_unify_004: missing=['specific_action']"}]},
+                    {"path_index": 1, "rejections": [{"bullet_id": "bul_unify_004", "failure_reason": "bul_unify_004: missing=['business_or_delivery_outcome']"}]},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    kept = [{"bullet_id": f"bul_unify_00{i}", "bullet_text": "x"} for i in (1, 2, 3, 5, 6)]
+    required = tuple(f"bul_unify_00{i}" for i in range(1, 7))
+    lines = dropped_slot_pool_rejections(tmp_path, required, kept)
+    assert len(lines) == 1
+    assert "specific_action" in lines[0] and "business_or_delivery_outcome" in lines[0]
+    assert dropped_slot_pool_rejections(tmp_path, required, [*kept, {"bullet_id": "bul_unify_004"}]) == []
+
+    init_ledger(tmp_path, section_id="unify_bullets", run_id="run-bul-3")
+    sent: dict[str, Any] = {}
+
+    def _fake_call(_provider: str, payload: dict[str, Any], **_k: Any) -> ProviderResult:
+        sent["messages"] = payload["messages"]
+        return ProviderResult(
+            provider_requested="external_claude",
+            provider_attempted=True,
+            provider_available=False,
+            exact_provider_error="stop",
+            runtime_generation_status="BLOCKED",
+            model="claude-sonnet-5-5",
+            raw_model_output="",
+            provider_response={},
+        )
+
+    monkeypatch.setattr("apps_rg.runtime.providers.section_provider_call.call_section_model_provider", _fake_call)
+    run_bullet_judge_llm_rewrite(
+        artifact_dir=tmp_path,
+        section_id="unify_bullets",
+        run_id="run-bul-3",
+        provider_name="external_claude",
+        provider_payload={"model": "claude-sonnet-5-5"},
+        base_messages=[{"role": "user", "content": "Write bullets"}],
+        prior_raw_output=json.dumps({"bullets": kept}),
+        required_bullet_ids=required,
+        parsed={"bullets": kept},
+        bullets=kept,
+        claim_ledger=[],
+        parsed_for_x2={},
+        x1d=[],
+        x2=[{"gate_id": "x2_unify_bullet_count_6", "pass": False, "failure_reason": "Must output exactly 6 bullets."}],
+        usage_doc={},
+        canon_doc={},
+        runtime_generation_status="REAL_LLM",
+        judge_mode="blocked_if_unavailable",
+        parse_json_fn=lambda s: (json.loads(s), ""),
+        post_chain=lambda d: d,
+        rebuild_state=lambda d: None,  # type: ignore[arg-type,return-value]
+        run_x2=lambda _st, _x1d: [],
+        run_judges=lambda _st, _keys: [],
+        write_usage_ledger=lambda _st: None,
+        write_lane_artifacts=lambda _st, _x2: None,
+    )
+    revision = sent["messages"][-1]["content"]
+    assert "bul_unify_004 was dropped from every draft" in revision
+    assert revision.index("bul_unify_004 was dropped") < revision.index("Must output exactly 6 bullets")

@@ -925,6 +925,35 @@ def compact_rewrite_anchor(prior_raw_output: str) -> str:
     return json.dumps(draft, ensure_ascii=False, separators=(",", ":"))
 
 
+def dropped_slot_pool_rejections(
+    artifact_dir: Path, required_bullet_ids: tuple[str, ...], bullets: list[dict[str, Any]]
+) -> list[str]:
+    """Why each required slot missing from the draft was dropped from the pool, one line per slot.
+
+    The pool's per-path validity screen removes a slot's drafts before the merge; the merged draft
+    then only fails aggregate gates (bullet count, ledger coverage), which tell a rewrite nothing
+    about what the missing slot's bullet needs.
+    """
+    present = {str(b.get("bullet_id") or "") for b in bullets if isinstance(b, dict)}
+    missing = [bid for bid in required_bullet_ids if bid not in present]
+    if not missing:
+        return []
+    try:
+        doc = json.loads((Path(artifact_dir) / "bullet_pool_candidate_validity.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    reasons: dict[str, list[str]] = {}
+    for path in doc.get("paths") or [] if isinstance(doc, dict) else []:
+        for rej in (path or {}).get("rejections") or []:
+            bid = str((rej or {}).get("bullet_id") or "")
+            text = str((rej or {}).get("failure_reason") or (rej or {}).get("reason") or "").strip()
+            if bid in missing and text and text not in reasons.setdefault(bid, []):
+                reasons[bid].append(text)
+    return [
+        f"{bid} was dropped from every draft: {' | '.join(reasons[bid])[:300]}" for bid in missing if reasons.get(bid)
+    ]
+
+
 def run_bullet_judge_llm_rewrite(
     *,
     artifact_dir: Path,
@@ -1001,7 +1030,8 @@ def run_bullet_judge_llm_rewrite(
         for j in proof_failing_rows
         for f in (j.get("findings") or [])
     ]
-    critique = "; ".join((x2_msgs + x1d_msgs)[:6]) or (
+    slot_msgs = dropped_slot_pool_rejections(artifact_dir, tuple(required_bullet_ids), list(bullets or []))
+    critique = "; ".join((slot_msgs + x2_msgs + x1d_msgs)[:6]) or (
         f"Tighten action-to-mechanism-to-outcome specificity grounded strictly in assigned {section_id} slot facts."
     )
     rewrite_msgs = [
@@ -1184,6 +1214,7 @@ __all__ = [
     "apply_reselection",
     "build_reselection_plan",
     "compact_rewrite_anchor",
+    "dropped_slot_pool_rejections",
     "load_pool_alternates",
     "run_bullet_judge_llm_rewrite",
     "run_bullet_judge_reselection",

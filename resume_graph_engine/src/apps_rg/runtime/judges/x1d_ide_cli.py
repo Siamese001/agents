@@ -10,6 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 import hashlib
 import json
+import re
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Mapping
@@ -309,6 +310,9 @@ def _governed_judge_quota_backups(section_id: str, provider_key: str, primary_pi
     return valid
 
 
+_AGY_UNKNOWN_MODEL_RE = re.compile(r"invalid model selection|not recognized as a known model", re.IGNORECASE)
+
+
 def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key: str, artifact_base: Path | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, reasoning_effort: str | None = None, attempt: int = 1, section_id: str | None = None, response_schema: dict[str, Any] | None = None, agy_bin: str | None = None) -> JudgeOutput:
     """Execute one Judge v3 atomic binary evaluation via `agy -p` (fail-closed BLOCKED on error)."""
     from apps_rg.runtime.judges import executive_summary_x1d as x
@@ -339,7 +343,7 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
     x._write_artifact(req_path, {"transport": "ide_cli", "provider_key": provider_key, "section_id": sid, "resolved_model": cli_model, "model_requested": model_requested or model, "reasoning_effort": active_effort, "attempt": attempt, "input_hash": input_hash, "prompt_sha256": hashlib.sha256(full_prompt.encode("utf-8")).hexdigest(), "blind_to_deterministic_gates": True, "api_key_used": False})
     from apps_rg.runtime.env_bootstrap import snapshot_process_env
     effective_bin = _resolve_cli_bin_path(snapshot_process_env(), agy_bin) or None
-    res, last_exc = None, None
+    res, last_exc, quota_exc = None, None, None
     for idx_c, (cand_slug, cand_eff, _) in enumerate(ordered):
         try:
             res = run_agy(
@@ -353,10 +357,20 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
             break
         except AgyTransportError as exc:
             last_exc = exc
-            if is_agy_quota_error(exc) and idx_c + 1 < len(ordered):
-                mark_agy_model_quota_exhausted(cand_slug, str(exc))
+            has_next = idx_c + 1 < len(ordered)
+            if is_agy_quota_error(exc):
+                quota_exc = exc
+                if has_next:
+                    mark_agy_model_quota_exhausted(cand_slug, str(exc))
+                    continue
+                break
+            # A backup the installed agy no longer offers is skipped, not fatal: the next candidate
+            # (even one in quota cooldown) still gets its call, and the block reports the real cause.
+            if has_next and _AGY_UNKNOWN_MODEL_RE.search(str(exc)):
                 continue
             break
+    if res is None and quota_exc is not None and last_exc is not quota_exc and _AGY_UNKNOWN_MODEL_RE.search(str(last_exc)):
+        last_exc = quota_exc
     if res is None:
         err_low = str(last_exc or "").lower()
         b_status = "BLOCKED_RATE_LIMIT" if (last_exc and is_agy_quota_error(last_exc)) else ("BLOCKED_TIMEOUT" if "timed out" in err_low else "BLOCKED_PROVIDER_UNAVAILABLE")
