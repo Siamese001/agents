@@ -74,6 +74,75 @@ def compact_candidate_output_for_judge(candidate_output: dict[str, Any]) -> dict
     return compact
 
 
+_EPISODE_SKILL_PHRASE_LIMIT = 6  # role episode packets keep the first six phrases per bound skill for the writer
+
+
+def attach_episode_evidence(
+    allowed_fact_packet: dict[str, Any] | list[dict[str, Any]] | None,
+    *,
+    repo_root: Path | None = None,
+) -> dict[str, Any] | list[dict[str, Any]] | None:
+    """Give judges the same episode evidence the writer was bound to.
+
+    The bullet and narrative writers compose each slot from its role episode bundle: the bound
+    skills' verbatim allowed phrases, the executive and architecture scope signals and the
+    operating context, and are told that this is the grading anchor. Judge fact rows carried
+    only the bundle and skill IDs, so a writer that stayed inside its bound phrases (say
+    "CRM data" from a bound sales-forecasting skill) was graded as inventing facts. Each fact
+    row that names a role episode bundle now carries that bundle's evidence under
+    ``episode_evidence``; rows without a bundle are unchanged.
+    """
+    rows = (
+        allowed_fact_packet
+        if isinstance(allowed_fact_packet, list)
+        else (allowed_fact_packet or {}).get("facts") if isinstance(allowed_fact_packet, dict) else None
+    )
+    if not isinstance(rows, list) or not any(
+        isinstance(r, dict) and r.get("role_episode_bundle_id") for r in rows
+    ):
+        return allowed_fact_packet
+    from apps_rg.runtime.sections.role_episode_bundle_registry import find_role_episode_bundle
+
+    skill_rows: dict[str, dict[str, Any]] | None = None
+    evidence_by_bundle: dict[str, dict[str, Any] | None] = {}
+    enriched: list[Any] = []
+    for row in rows:
+        bid = str(row.get("role_episode_bundle_id") or "").strip() if isinstance(row, dict) else ""
+        if not bid:
+            enriched.append(row)
+            continue
+        if bid not in evidence_by_bundle:
+            bundle = find_role_episode_bundle(bid)
+            if bundle is None:
+                evidence_by_bundle[bid] = None
+            else:
+                if skill_rows is None:
+                    from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+
+                    graph = load_augmented_skills_graph(repo_root=repo_root) if repo_root else load_augmented_skills_graph()
+                    skill_rows = {
+                        str(r.get("skill_id")): r for r in graph.get("skill_rows") or [] if isinstance(r, dict)
+                    }
+                phrases = {
+                    str(sid): list(skill_rows[str(sid)].get("allowed_phrases") or [])[:_EPISODE_SKILL_PHRASE_LIMIT]
+                    for sid in bundle.get("graph_skill_node_ids") or []
+                    if str(sid) in skill_rows and skill_rows[str(sid)].get("allowed_phrases")
+                }
+                ev = {
+                    "note": "Graph-verified evidence of this employer episode; the writer was bound to it.",
+                    "bound_skill_phrases": phrases,
+                    "executive_scope_signals": list(bundle.get("executive_scope_signals") or []),
+                    "architecture_scope_signals": list(bundle.get("architecture_scope_signals") or []),
+                    "operating_context": bundle.get("operating_context") or "",
+                }
+                evidence_by_bundle[bid] = {k: v for k, v in ev.items() if v}
+        ev = evidence_by_bundle[bid]
+        enriched.append({**row, "episode_evidence": ev} if ev else row)
+    if isinstance(allowed_fact_packet, list):
+        return enriched
+    return {**allowed_fact_packet, "facts": enriched}
+
+
 def ensure_panel_gate_summary(
     deterministic_gate_summary: dict[str, Any] | None,
     *,
@@ -172,7 +241,7 @@ def build_grade_only_judge_packet(
         "candidate_output": compact_candidate_output_for_judge(candidate_output),
         "claim_ledger": list(claim_ledger or []),
         "source_fact_ids": list(source_fact_ids or []),
-        "allowed_fact_packet": allowed_fact_packet,
+        "allowed_fact_packet": attach_episode_evidence(allowed_fact_packet),
         "targeting_context": {
             "target_title": targeting.get("target_title", ""),
             "target_company": targeting.get("target_company", ""),
@@ -246,6 +315,7 @@ def render_judge_prompt_from_packet(packet: dict[str, Any]) -> str:
 __all__ = [
     "GRADE_ONLY_INSTRUCTION",
     "JUDGE_PACKET_VERSION",
+    "attach_episode_evidence",
     "REQUIRED_JUDGE_OUTPUT_SCHEMA",
     "_PRE_X2_PENDING_GATE_KEY",
     "build_grade_only_judge_packet",
