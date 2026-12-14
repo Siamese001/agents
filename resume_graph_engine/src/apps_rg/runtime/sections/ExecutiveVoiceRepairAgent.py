@@ -201,10 +201,14 @@ RULES:
 8. Ground all terms in the ALLOWED GROUNDED FACTS above and executive engineering leadership.
 
 OUTPUT FORMAT:
-Return a JSON object:
+Return a JSON object. self_check reports YOUR repaired headline exactly as written (count every
+whitespace-separated word across all four segments, pipes excluded); a deterministic check compares it
+with the text:
 {{
   "repaired_headline": "Enterprise AI Transformation Leader | ... | ... | ...",
-  "rationale": "Explanation of fixes"
+  "rationale": "Explanation of fixes",
+  "self_check": {{"word_count": 0, "segment_count": 4, "separator_count": 3, "word_count_in_range": true,
+    "fixed_prefix": true, "no_metrics": true, "no_employer_names": true, "no_company_names": true}}
 }}
 """
     return prompt
@@ -686,6 +690,9 @@ def repair_section_with_executive_voice_agent(
                 and HEADLINE_WORD_MIN <= wc <= HEADLINE_WORD_MAX
             ):
                 updated_data["headline_line"] = hl
+                # The repaired headline's own self-report; the draft's self_check described other text.
+                if isinstance(resp.get("self_check"), dict):
+                    updated_data["self_check"] = dict(resp["self_check"])
                 ok = True
 
     elif sec == "competencies":

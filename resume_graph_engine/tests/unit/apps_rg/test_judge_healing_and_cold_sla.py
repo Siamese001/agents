@@ -4113,3 +4113,93 @@ def test_bullet_rewrite_gets_one_follow_up_turn_when_its_revision_breaks_a_deter
     assert res.fired is True and res.receipt.get("followup_accepted") is True
     assert res.bullets[0]["bullet_text"] == "Led governed platform modernization."
     assert "governed platform modernization." in raw_after
+
+
+def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The last run's voice repair swapped a 13-word headline for a 12-word one but left the draft's
+    self_check (word_count 13) in place, so X2's self-check consistency gate blocked the headline."""
+    from apps_rg.runtime.claim_ledger.headline_claim_ledger import build_headline_text_claim_coverage
+    from apps_rg.runtime.sections import ExecutiveVoiceRepairAgent as evra
+    from apps_rg.runtime.sections.headline_lane import (
+        HEADLINE_WORD_MAX,
+        HEADLINE_WORD_MIN,
+        _coerce_segment_claim_ledger_rows,
+        build_headline_canonical_claim_ledger_v2,
+        evaluate_headline_literal_grounding,
+        has_valid_headline_prefix,
+        headline_resume_native_clarity_report,
+        headline_word_count,
+        normalize_headline_claim_ledger,
+        recite_canonical_segments_to_bundle_facts,
+        repair_headline_segment_citations_for_grounding,
+    )
+    from apps_rg.runtime.sections.lane_perf_sync_helpers import execute_headline_judges_with_final_display_gate
+
+    cand_hl = "Enterprise AI Transformation Leader | Governed Cloud Architecture | Enterprise Risk Controls | Regulated Scale"
+    repair_sc = {"word_count": headline_word_count(cand_hl), "segment_count": 4, "separator_count": 3}
+    prompts: list[str] = []
+
+    def _fake_llm(_sec: str, prompt: str, **_kw: Any) -> dict[str, Any]:
+        prompts.append(prompt)
+        return {"repaired_headline": cand_hl, "rationale": "x", "self_check": repair_sc}
+
+    monkeypatch.setattr(evra, "_call_llm_repair", _fake_llm)
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
+    monkeypatch.setattr(
+        "apps_rg.runtime.providers.ide_cli_generation.cli_drafting_unavailable_reason",
+        lambda environ=None, claude_bin=None: "",
+    )
+    upd, rec = evra.repair_section_with_executive_voice_agent(
+        section_id="headline",
+        candidate_data={"headline_line": "Enterprise AI Platform Leader | Old | Old2 | Old3"},
+        diagnostic={"repair_needed": True, "findings": ["Improve headline"]},
+        mock_mode=False,
+    )
+    assert rec.repair_succeeded is True and upd["self_check"] == repair_sc
+    assert '"self_check"' in prompts[0]
+
+    orig_hl = "Enterprise AI Platform Leader | Governed Agentic Platforms | Distributed Cloud Infrastructure | Regulated Delivery Excellence"
+    orig_ledger = _coerce_segment_claim_ledger_rows(orig_hl, ["bul_unify_001"])
+    stale_sc = {"word_count": headline_word_count(orig_hl), "segment_count": 4, "separator_count": 3}
+    monkeypatch.setattr(
+        evra,
+        "repair_section_with_executive_voice_agent",
+        lambda **_kw: ({"headline_line": cand_hl, "claim_ledger": orig_ledger, "self_check": repair_sc}, SimpleNamespace(repair_succeeded=True)),
+    )
+    scores = iter([0.6, 1.0])
+
+    def _judges(**_kw: Any) -> list[JudgeOutput]:
+        sc = next(scores)
+        return [
+            JudgeOutput(
+                judge_id="j1", provider_name="Gemini", provider_key="gemini_pro", evaluator_mode="MODEL_BACKED",
+                provider_status="MODEL_BACKED_PASS" if sc >= 0.8 else "MODEL_BACKED_FAIL", model_name="m",
+                provider_available=True, provider_blocked=False, exact_provider_error=None, score=sc,
+                normalized_score=sc, threshold=0.8, normalized_threshold=0.8, pass_=sc >= 0.8,
+                findings=[] if sc >= 0.8 else ["Needs polish"],
+            )
+        ]
+
+    parsed = {"headline_line": orig_hl, "claim_ledger": orig_ledger, "self_check": stale_sc}
+    parsed_for_x2 = {"headline_line": orig_hl, "self_check": stale_sc}
+    final_hl, *_rest = execute_headline_judges_with_final_display_gate(
+        headline_line=orig_hl, parsed=parsed, parsed_for_x2=parsed_for_x2, claim_ledger=orig_ledger,
+        canon_doc={}, coverage={}, allowed_fact_ids={"bul_unify_001"}, proof_pool_metadata=None,
+        runtime_payload={
+            "selected_fact_plan": {"facts": [{"fact_id": "bul_unify_001", "claim_text": "Governed agentic platforms, distributed cloud infrastructure, enterprise risk controls, and regulated scale delivery."}]},
+            "jd_text": "Lead AI", "briefing": "Brief",
+        },
+        judge_keys=["gemini_pro"], companion_context="", judge_mode="mocked", judge_allowed_mock=True,
+        artifact_dir=tmp_path, allowed_fact_packet=[], target_title="SVP", target_company="Acme",
+        word_min=HEADLINE_WORD_MIN, word_max=HEADLINE_WORD_MAX, word_count_fn=headline_word_count,
+        has_valid_prefix_fn=has_valid_headline_prefix, clarity_report_fn=headline_resume_native_clarity_report,
+        evaluate_grounding_fn=evaluate_headline_literal_grounding, coerce_segment_ledger_fn=_coerce_segment_claim_ledger_rows,
+        recite_bundle_fn=recite_canonical_segments_to_bundle_facts, repair_grounding_fn=repair_headline_segment_citations_for_grounding,
+        normalize_ledger_fn=normalize_headline_claim_ledger, build_canon_fn=build_headline_canonical_claim_ledger_v2,
+        build_coverage_fn=build_headline_text_claim_coverage, run_judges_fn=_judges,
+        write_json_fn=lambda p, d: p.write_text(json.dumps(d), encoding="utf-8"),
+    )
+    assert final_hl == cand_hl
+    assert parsed_for_x2["self_check"] == repair_sc and parsed["self_check"] == repair_sc
