@@ -42,6 +42,8 @@ from apps_rg.runtime.spine.section_x3_finalize import finalize_section_lane_x3
 from apps_rg.runtime.validators.companion_bullet_finalization import UPSTREAM_NOT_FINALIZED_RUNTIME_STATUS, companion_blocks_narrative_llm
 from apps_rg.runtime.validators.executive_summary_x2 import build_sentence_claim_coverage
 from apps_rg.runtime.validators.ibm_narrative_x2 import run_ibm_narrative_x2_gates
+from apps_rg.runtime.validators.narrative_quality_x2 import narrative_rewrite_floor_statement
+from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_CHARS, NARRATIVE_MAX_WORDS
 from apps_rg.runtime.validators.proof_pool_source_fact_validation import write_x2_source_fact_pool_receipt
 from apps_rg.runtime.validators.unify_narrative_x2 import run_unify_narrative_x2_gates
 from .blind_judge_and_loop import apply_ibm_narrative_judge_feedback_rewrite, run_unify_narrative_v2_healing_loop
@@ -192,7 +194,10 @@ def _finalize_unify_narrative_v2(ctx: dict[str, Any]) -> dict[str, Any]:
     if accepted and isinstance(parsed, dict):
         provider_result_data["raw_model_output"] = raw_output or ""
         write_json(artifact_dir / "provider_response.json", provider_result_data)
-        narrative, claim_ledger, canon_doc, coverage, parsed_for_x2, raw_output_for_x2, l2_output = _sync(parsed, raw_output, "")
+    if isinstance(parsed, dict):
+        # Rewrite candidates sync their own artifacts while they are checked; re-syncing what the loop returned
+        # keeps the display text and receipts on the narrative that X2 and X3 verify, even after a rejection.
+        narrative, claim_ledger, canon_doc, coverage, parsed_for_x2, raw_output_for_x2, l2_output = _sync(parsed, raw_output, "" if accepted else parse_error)
     write_json(artifact_dir / "x1d_llm_judge_outputs.json", {"judges": x1d})
     write_json(artifact_dir / "prompt_selection_trace.json", attach_reasoning_to_prompt_trace({"runtime_path": ctx.get("trace_runtime_path") or "apps_rg.runtime.sections.unify_narrative_lane", "prompt_id": spec.prompt_id, "provider": args.provider, "temperature": temperature, "section_prompt_adapter": True, "apps_rg_prompt_template_ref": section_compiled.apps_rg_prompt_template_ref, "compiler_template_id": section_compiled.artifact.template_id}, provider=args.provider, lane_key="unify_narrative", provider_result_data=provider_result_data))
     write_json(artifact_dir / "x3_disposition.json", {"x3_code": "PENDING", "status": "pending"})
@@ -256,30 +261,56 @@ def _finalize_ibm_narrative_v2(ctx: dict[str, Any]) -> dict[str, Any]:
         write_json(artifact_dir / "section_input_usage_ledger.json", apply_proof_pool_to_usage_ledger(u_doc, pool))
         px2: dict[str, Any] = {**(cur_p or {}), "text_claim_coverage": c_cov}
         return c_narr, c_led, c_doc, c_cov, u_doc, px2, (json.dumps(px2, ensure_ascii=False, separators=(",", ":")) if "```" in cur_raw else cur_raw)
+    def _ibm_det_x2_failures(c_narr: str, c_led: list[dict[str, Any]], c_px2: dict[str, Any], c_cov: dict[str, Any], c_raw_x2: str) -> list[dict[str, Any]]:
+        gates = [g.to_dict() for g in run_ibm_narrative_x2_gates(narrative_sentence=c_narr, parsed_output=c_px2, claim_ledger=c_led, jd_text=args.jd_text, runtime_generation_status=runtime_generation_status, companion_bullet_texts=companion_text or None, companion_bullets_status=str(companion_context.get("status") or "UNKNOWN"), companion_bullets_reason=str(companion_context.get("reason") or ""), companion_aware=not test_only_mock_prov, candidate_name=candidate_name, provider_requested=args.provider, provider_attempted=args.provider, model_name=model_name, raw_output=c_raw_x2, x1d_judges=[], allowed_fact_ids=allowed_ids_list, test_only_mock_provider=test_only_mock_prov, artifacts_dir=artifact_dir, text_claim_coverage=c_cov, srfs_source_fact_slice_gate_active=srfs_slice_x2_active, proof_pool_metadata=pp_x2, proof_pool_ref=str(pool.proof_pool_ref or ""), proof_pool_digest=str(pool.proof_pool_digest or ""))]
+        failed_ids = set(pre_judge_failed_gate_ids(gates))
+        return [g for g in gates if str(g.get("gate_id") or "") in failed_ids]
     def _run_ibm_det_x2(c_narr: str, c_led: list[dict[str, Any]], c_px2: dict[str, Any], c_cov: dict[str, Any], c_raw_x2: str) -> list[str]:
-        return pre_judge_failed_gate_ids([g.to_dict() for g in run_ibm_narrative_x2_gates(narrative_sentence=c_narr, parsed_output=c_px2, claim_ledger=c_led, jd_text=args.jd_text, runtime_generation_status=runtime_generation_status, companion_bullet_texts=companion_text or None, companion_bullets_status=str(companion_context.get("status") or "UNKNOWN"), companion_bullets_reason=str(companion_context.get("reason") or ""), companion_aware=not test_only_mock_prov, candidate_name=candidate_name, provider_requested=args.provider, provider_attempted=args.provider, model_name=model_name, raw_output=c_raw_x2, x1d_judges=[], allowed_fact_ids=allowed_ids_list, test_only_mock_provider=test_only_mock_prov, artifacts_dir=artifact_dir, text_claim_coverage=c_cov, srfs_source_fact_slice_gate_active=srfs_slice_x2_active, proof_pool_metadata=pp_x2, proof_pool_ref=str(pool.proof_pool_ref or ""), proof_pool_digest=str(pool.proof_pool_digest or ""))])
+        return [str(g.get("gate_id") or "") for g in _ibm_det_x2_failures(c_narr, c_led, c_px2, c_cov, c_raw_x2)]
+    def _gate_reasons(fails: list[dict[str, Any]]) -> str:
+        return "; ".join(f"{g.get('gate_id')}: {str(g.get('failure_reason') or 'failed')[:400]}" for g in fails[:8])
     narrative, claim_ledger, canon_doc, coverage, usage_doc, parsed_for_x2, raw_output_for_x2 = _sync_ibm(parsed, raw_output)
-    pre_x2_failed = _run_ibm_det_x2(narrative, claim_ledger, parsed_for_x2, coverage, raw_output_for_x2)
+    pre_x2_fails = _ibm_det_x2_failures(narrative, claim_ledger, parsed_for_x2, coverage, raw_output_for_x2)
+    pre_x2_failed = [str(g.get("gate_id") or "") for g in pre_x2_fails]
     judge_mode, rewrite_accepted = ("mocked" if judge_allowed_mock else "blocked_if_unavailable"), False
     if pre_x2_failed and runtime_generation_status == "REAL_LLM" and not judge_allowed_mock and not preflight_blocked and isinstance(parsed, dict):
         usage_path = artifact_dir / "section_input_usage_ledger.json"
         usage_snap = usage_path.read_bytes() if usage_path.is_file() else None
+        draft_raw, draft_parsed = raw_output, parsed
         cos_diag = cosine_echo_diagnostic_summary(narrative, companion_bullets_as_list(companion_text))
-        pre_msgs = [*messages, {"role": "assistant", "content": raw_output}, {"role": "user", "content": f"DETERMINISTIC_X2_REVISION: the draft failed section invariants: [{', '.join(pre_x2_failed[:8])}]. Companion echo diagnostic: {cos_diag}. Rewrite narrative_sentence and claim_ledger from scratch in one crisp executive sentence at IBM synthesizing 2 to 4 concrete delivered technical capabilities attested in the companion IBM bullets using ', establishing' clause structure, cite ONLY literal bul_ibm_001..bul_ibm_005 IDs (max 2 per clause row), and keep pairwise content cosine <= 0.35 with each companion bullet. Return one JSON object only."}]
-        pre_res = generate_section(tag_reasoning_lane({**provider_payload, "messages": pre_msgs, "max_tokens": 4000}, "ibm_narrative"), artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
-        if pre_res.runtime_generation_status == "REAL_LLM":
-            cand_in, _ = parse_narrative_model_json(str(pre_res.raw_model_output or ""))
+        floors = narrative_rewrite_floor_statement(max_words=NARRATIVE_MAX_WORDS, max_chars=NARRATIVE_MAX_CHARS)
+        pre_msgs = [*messages, {"role": "assistant", "content": raw_output}, {"role": "user", "content": f"DETERMINISTIC_X2_REVISION: the draft failed section invariants: [{_gate_reasons(pre_x2_fails)}]. Companion echo diagnostic: {cos_diag}. Rewrite narrative_sentence and claim_ledger from scratch in one crisp executive sentence at IBM synthesizing 2 to 4 concrete delivered technical capabilities attested in the companion IBM bullets using ', establishing' clause structure, cite ONLY literal bul_ibm_001..bul_ibm_005 IDs (max 2 per clause row), and keep pairwise content cosine <= 0.35 with each companion bullet. Return one JSON object only. {floors}"}]
+        pre_receipt: dict[str, Any] = {"attempted": True, "accepted": False, "initial_failed_gates": list(pre_x2_failed), "turns": []}
+        # One rewrite turn plus one follow-up naming any invariant the rewrite itself broke.
+        for turn in range(2):
+            pre_res = generate_section(tag_reasoning_lane({**provider_payload, "messages": pre_msgs, "max_tokens": 4000}, "ibm_narrative"), artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
+            cand_raw = str(pre_res.raw_model_output or "")
+            if pre_res.runtime_generation_status != "REAL_LLM":
+                pre_receipt["turns"].append({"turn": turn + 1, "runtime_generation_status": pre_res.runtime_generation_status})
+                break
+            cand_in, _ = parse_narrative_model_json(cand_raw)
             cand_p = normalize_ibm_narrative_parsed(cand_in, runtime_payload, companion_text, allow_echo_repair=False) if cand_in else None
-            if isinstance(cand_p, dict):
-                c_narr, c_led, c_doc, c_cov, c_use, c_px2, c_raw_x2 = _sync_ibm(cand_p, str(pre_res.raw_model_output or ""))
-                if not _run_ibm_det_x2(c_narr, c_led, c_px2, c_cov, c_raw_x2):
-                    raw_output, parsed, narrative, claim_ledger, canon_doc, coverage, usage_doc, parsed_for_x2, raw_output_for_x2 = str(pre_res.raw_model_output or ""), cand_p, c_narr, c_led, c_doc, c_cov, c_use, c_px2, c_raw_x2
-                    pre_x2_failed, rewrite_accepted = [], True
-                    record_repair(artifact_dir, kind=KIND_REGEN_LLM, operation="ibm_narrative_x2_prejudge_rewrite", reason="pre_x2_failed", replaced_l2=True)
-                    cur_led = load_ledger(artifact_dir) or {}
-                    set_authoritative_attempt(artifact_dir, 1 + sum(1 for r in (cur_led.get("repairs") or []) if r.get("kind") == KIND_REGEN_LLM and r.get("replaced_l2")), reason="ibm_narrative_x2_prejudge_rewrite")
-                elif usage_snap is not None:
-                    usage_path.write_bytes(usage_snap)
+            if not isinstance(cand_p, dict):
+                pre_receipt["turns"].append({"turn": turn + 1, "parse_failed": True})
+                break
+            c_narr, c_led, c_doc, c_cov, c_use, c_px2, c_raw_x2 = _sync_ibm(cand_p, cand_raw)
+            cand_fails = _ibm_det_x2_failures(c_narr, c_led, c_px2, c_cov, c_raw_x2)
+            pre_receipt["turns"].append({"turn": turn + 1, "narrative_sentence": c_narr, "failed_gates": [str(g.get("gate_id") or "") for g in cand_fails]})
+            if not cand_fails:
+                raw_output, parsed, narrative, claim_ledger, canon_doc, coverage, usage_doc, parsed_for_x2, raw_output_for_x2 = cand_raw, cand_p, c_narr, c_led, c_doc, c_cov, c_use, c_px2, c_raw_x2
+                pre_x2_fails, pre_x2_failed, rewrite_accepted = [], [], True
+                pre_receipt["accepted"] = True
+                record_repair(artifact_dir, kind=KIND_REGEN_LLM, operation="ibm_narrative_x2_prejudge_rewrite", reason="pre_x2_failed", replaced_l2=True)
+                cur_led = load_ledger(artifact_dir) or {}
+                set_authoritative_attempt(artifact_dir, 1 + sum(1 for r in (cur_led.get("repairs") or []) if r.get("kind") == KIND_REGEN_LLM and r.get("replaced_l2")), reason="ibm_narrative_x2_prejudge_rewrite")
+                break
+            pre_msgs = [*pre_msgs, {"role": "assistant", "content": cand_raw}, {"role": "user", "content": f"X2_REVISION: your rewrite broke these section invariants: [{_gate_reasons(cand_fails)}]. Fix only those and keep everything the rewrite already got right. {floors} Return one JSON object only."}]
+        if not rewrite_accepted:
+            # A rejected rewrite leaves the lane artifacts describing the draft that is verified and displayed.
+            narrative, claim_ledger, canon_doc, coverage, usage_doc, parsed_for_x2, raw_output_for_x2 = _sync_ibm(draft_parsed, draft_raw)
+            if usage_snap is not None:
+                usage_path.write_bytes(usage_snap)
+        write_json(artifact_dir / "ibm_narrative_prejudge_rewrite_receipt.json", pre_receipt)
     ibm_fact_packet = build_judge_allowed_fact_packet(facts=list((runtime_payload.get("selected_fact_plan") or {}).get("facts") or []), allowed_fact_ids=allowed_fact_ids, role_header=emp_header, repo_root=repo_root)
     ibm_targeting = {"target_title": str(runtime_payload.get("target_title") or ""), "target_company": str(runtime_payload.get("target_company") or ""), "jd_text": str(runtime_payload.get("jd_text") or ""), "briefing": str(runtime_payload.get("briefing") or ""), "targeting_only": True}
     default_ibm_j = tuple(get_section_judge_policy("ibm_narrative").required_judge_providers) or ("gemini_pro", "openai_chatgpt")
@@ -290,8 +321,9 @@ def _finalize_ibm_narrative_v2(ctx: dict[str, Any]) -> dict[str, Any]:
     else:
         x1d = [j.to_dict() for j in run_ibm_narrative_judges(narrative_sentence=narrative, claim_ledger=claim_ledger, judge_keys=judge_keys, companion_bullets_context=companion_text, mode=judge_mode, artifact_base=artifact_dir, allowed_fact_packet=ibm_fact_packet, targeting_context=ibm_targeting)]
         raw_output, parsed, x1d, j_accepted = apply_ibm_narrative_judge_feedback_rewrite(messages=messages, provider_payload=provider_payload, raw_output=raw_output, parsed=parsed, x1d=x1d, runtime_payload=runtime_payload, artifact_dir=artifact_dir, runtime_generation_status=runtime_generation_status, companion_text=companion_text, judge_keys=judge_keys, judge_mode=judge_mode, allowed_fact_packet=ibm_fact_packet, targeting_context=ibm_targeting, x2_check_fn=lambda cp, cr: _run_ibm_det_x2(*_sync_ibm(cp, cr)[:2], _sync_ibm(cp, cr)[5], _sync_ibm(cp, cr)[3], _sync_ibm(cp, cr)[6]))
-        if j_accepted and isinstance(parsed, dict):
-            rewrite_accepted = True
+        rewrite_accepted = rewrite_accepted or bool(j_accepted)
+        if isinstance(parsed, dict):
+            # A rejected judge-feedback candidate synced its artifacts while X2 checked it; re-sync the kept narrative.
             narrative, claim_ledger, canon_doc, coverage, usage_doc, parsed_for_x2, raw_output_for_x2 = _sync_ibm(parsed, raw_output)
     if rewrite_accepted:
         provider_result_data["raw_model_output"] = raw_output or ""

@@ -156,6 +156,24 @@ def check_narrative_technical_specificity(
     )
 
 
+def narrative_rewrite_floor_statement(*, max_words: int | None = None, max_chars: int | None = None) -> str:
+    """The deterministic floors every narrative rewrite must keep, read from the vocabularies the gates check.
+
+    A rewrite prompt that names only the gates the draft failed lets the model fix those and break one the
+    draft passed (a rewrite that drops every authority scope word fails the seniority floor). Stating the
+    floors from the same sets the gates read keeps the prompt and the gates from drifting apart.
+    """
+    parts = [
+        f"open with one strong ownership verb ({', '.join(sorted(NARRATIVE_STRONG_VERBS))}), never a weak opener ({', '.join(sorted(NARRATIVE_WEAK_VERBS))})",
+        f"name at least one authority scope word ({', '.join(sorted(NARRATIVE_AUTHORITY_SIGNALS))})",
+        f"name at least one concrete mechanism or technology word ({', '.join(sorted(MECHANISM_VOCAB))})",
+        f"use none of these phrases ({'; '.join(sorted(NARRATIVE_CONSULTING_PHRASES))})",
+    ]
+    if max_words is not None and max_chars is not None:
+        parts.append(f"stay within {max_words} words and {max_chars} characters")
+    return "The rewrite must still clear every deterministic floor: " + "; ".join(parts) + "."
+
+
 def check_narrative_not_bullet_recap(
     narrative_text: str, bullet_texts: list[str], *, max_shared_ngrams: int = BULLET_RECAP_MAX_SHARED_NGRAMS, warn_only: bool = True,
 ) -> NarrativeQualityResult:
@@ -486,5 +504,5 @@ __all__ = [
     "check_narrative_no_consulting_language", "check_narrative_not_bullet_recap",
     "check_narrative_seniority_floor", "check_narrative_technical_specificity",
     "check_narrative_upstream_graph_proof_bundle", "check_within_section_bullet_cosine_similarity",
-    "compute_text_cosine_similarity", "repair_narrative_bullet_echo_from_graph",
+    "compute_text_cosine_similarity", "narrative_rewrite_floor_statement", "repair_narrative_bullet_echo_from_graph",
 ]
