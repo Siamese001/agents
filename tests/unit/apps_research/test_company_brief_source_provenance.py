@@ -408,3 +408,30 @@ def test_verified_external_sources_keeps_distinct_claims_sharing_one_url() -> No
     scope = SourceScope(mode="brief_grounded", kept=records)
     entries = verified_external_sources(scope)
     assert [e["evidence"] for e in entries] == ["Agents need human approval", "Hosted on Azure in the EU"]
+
+
+def test_operator_briefing_lines_always_reach_the_judge_while_homonyms_still_leave() -> None:
+    """A brief paraphrased the operator's cited services line too loosely for term overlap, so scoping
+    dropped that line as off-entity and the judge failed the brief for a claim it never saw."""
+    from apps_research.engines.company_brief.operator_briefing import operator_briefing_findings
+
+    briefing = (
+        "## Pricing and business model\n"
+        "- Northwind offers AI transformation services (assessment, advisory, planning, implementation) "
+        "via retainers and custom AI development. Source: https://northwind.example/company\n"
+    )
+    added, _receipt = operator_briefing_findings(
+        briefing, families=["commercial_motion"], existing_findings={"commercial_motion": ""}
+    )
+    findings = {**_findings(), **added}
+    brief = BRIEF_TEXT + "Northwind runs an AI transformation advisory and custom-development practice.\n"
+
+    # As in the live job description, the role text itself speaks of AI transformation and development,
+    # so only two of the line's distinctive terms overlap the paraphrase.
+    jd = JD_TEXT + " You will drive AI transformation and product development."
+    scope = scope_sources_to_brief(findings, brief_text=brief, company_name="Northwind", jd_text=jd)
+
+    assert "https://northwind.example/company" in scope.kept_urls
+    assert set(scope.excluded_urls) == {HOMONYM_URL, HOMONYM_URL_2}
+    evidence = [e["evidence"] for e in verified_external_sources(scope)]
+    assert any("AI transformation services" in e for e in evidence)
