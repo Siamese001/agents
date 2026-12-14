@@ -8,10 +8,9 @@ purpose: >
   Built, Modernized, Drove) and NEVER start with a title fragment, 'Led', or
   robotic AI filler like 'Operationalized'. Use only source_fact_ids from the
   active proof pool; targeting context is targeting_only and jd_used_as_proof
-  must remain false. Anchor the narrative in the verified Co-Founder & VP of
-  Engineering venture and platform charter from the InsurTech facts (cloud
-  workload economics, AWS shared-responsibility control ownership, and
-  NYDFS/NAIC regulatory readiness) without echoing the 3 companion bullets
+  must remain false. Anchor the narrative in the ROLE_HEADER venture and platform
+  charter and the scope the allowed InsurTech facts state (name only programs,
+  controls, and regulators those facts mention) without echoing the 3 companion bullets
   (policy-administration migration waves, SOC 2/KMS/Guidewire execution details,
   or bullet phrasing). NEVER inject ungrounded JD buzzwords such as
   'governed decisioning'.

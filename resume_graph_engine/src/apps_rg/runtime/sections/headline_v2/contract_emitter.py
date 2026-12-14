@@ -31,7 +31,7 @@ from apps_rg.runtime.sections.lane_perf_sync_helpers import execute_headline_jud
 from apps_rg.runtime.sections.prompt_trace_reasoning import attach_reasoning_to_prompt_trace
 from apps_rg.runtime.sections.resume_employment_bullets import collect_employment_bullets
 from apps_rg.runtime.sections.section_generation import build_section_request, merge_transport_context, tag_reasoning_lane
-from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
+from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS, HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
 from apps_rg.runtime.sections.upstream_evidence_block import wire_spine_c0_fec_or_block
 from apps_rg.runtime.shadow.headline_l6 import build_l6_shadow_package, emit_headline_l6_shadow_learning_outputs
 from apps_rg.runtime.shadow.l6_handoff_packet import repo_rel
@@ -158,11 +158,13 @@ def run_headline_v2(args: SimpleNamespace, *, artifact_dir_override: Path | None
                 raw_output = json.dumps(parsed, sort_keys=True, separators=(",", ":"))
             hl = str(parsed.get("headline_line", "")).strip()
             wc = headline_word_count(hl)
-            if hl.count(" | ") != 3 or not has_valid_headline_prefix(hl) or not (HEADLINE_WORD_MIN <= wc <= HEADLINE_WORD_MAX):
+            # Same shape the final X2 gates enforce (pipes, prefix, word range, character cap), so a draft
+            # that would fail x2_headline_executive_length is revised here instead of after the judges.
+            if hl.count(" | ") != 3 or not has_valid_headline_prefix(hl) or not (HEADLINE_WORD_MIN <= wc <= HEADLINE_WORD_MAX) or len(hl) > HEADLINE_MAX_CHARS:
                 repair_call_made = True
-                raw_output, parsed, rsnap = retry_headline_word_and_pipe(messages, provider_payload, raw_output, parsed, runtime_payload, allowed_fact_ids, f"word_count={wc} or pipe_format invalid", companion_nonempty=companion_nonempty, employer_names_lower=employer_names, artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
+                raw_output, parsed, rsnap = retry_headline_word_and_pipe(messages, provider_payload, raw_output, parsed, runtime_payload, allowed_fact_ids, f"word_count={wc} (allowed {HEADLINE_WORD_MIN}-{HEADLINE_WORD_MAX}), characters={len(hl)} (max {HEADLINE_MAX_CHARS}), or pipe_format invalid", companion_nonempty=companion_nonempty, employer_names_lower=employer_names, artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
                 if rsnap is not None:
-                    record_regen_llm(artifact_dir, operation="headline_format_repair", reason=f"word_count={wc} or pipe_format invalid", replaced_l2=True)
+                    record_regen_llm(artifact_dir, operation="headline_format_repair", reason=f"word_count={wc}, characters={len(hl)} or pipe_format invalid", replaced_l2=True)
                     parsed_raw_pre_normalize, fmt_accepted = rsnap, True
                 if parsed is not None:
                     raw_output = json.dumps(parsed, sort_keys=True, separators=(",", ":"))

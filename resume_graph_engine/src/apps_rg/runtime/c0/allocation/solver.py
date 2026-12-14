@@ -155,6 +155,7 @@ def allocate_candidate_sets(
     search_states = 0
     budget_exhausted = False
     from apps_rg.runtime.c0.c0_perf_sync_helpers import compute_distinct_root_sections, slot_priority_tier
+    from apps_rg.runtime.sections.competency_term_slots import competency_row_mechanism_label, competency_terms_restate_one_mechanism
     from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
     distinct_root_sections = compute_distinct_root_sections(slots, eligible_by_slot)
     bullet_slot_counts_by_lane: Counter[str] = Counter(
@@ -235,6 +236,23 @@ def allocate_candidate_sets(
         return True
 
     competencies_slots = [slot for slot in slots if slot.section_id == "competencies"]
+    competencies_bundle_slot_counts: Counter[str] = Counter(
+        slot.competency_bundle_id for slot in competencies_slots if slot.competency_bundle_id
+    )
+
+    def _completes_one_mechanism_category(row: Mapping[str, Any], slot: _Slot) -> int:
+        """1 when this row would fill a category's last slot with a third restatement of one mechanism.
+
+        A preference, not a constraint: such a row is still taken when nothing else fits.
+        """
+        bundle_id = slot.competency_bundle_id
+        if slot.section_id != "competencies" or not bundle_id:
+            return 0
+        peers = [chosen[other.slot_id] for other in competencies_slots if other.competency_bundle_id == bundle_id and other.slot_id in chosen]
+        if len(peers) + 1 != competencies_bundle_slot_counts[bundle_id]:
+            return 0
+        labels = [competency_row_mechanism_label(peer) for peer in peers] + [competency_row_mechanism_label(row)]
+        return 1 if competency_terms_restate_one_mechanism(labels) else 0
 
     def pending_competencies_themes() -> frozenset[str]:
         """JD themes a still-open competencies slot can cover that no chosen term covers yet."""
@@ -319,6 +337,7 @@ def allocate_candidate_sets(
         rows.sort(
             key=lambda row: (
                 0 if (not pending or pending & set(row.get("mandate_theme_ids") or ())) else 1,
+                _completes_one_mechanism_category(row, slot),
                 1 if (slot.section_id == "headline" and str(row.get("skill_id") or "") in {"skill_risk_three_lines_of_defense", "skill_p2_tech_adoption_derisking"}) else 0,
                 1
                 if (

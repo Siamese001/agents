@@ -472,9 +472,8 @@ def run_role_episode_generation_stage(
                 )
                 slalom_extra = (
                     " For slalom_narrative, synthesize the verified Slalom role charter in ONE natural, active executive sentence "
-                    "(e.g., owning enterprise AI Product Delivery Lifecycle operating models, regulated compliance and decision-intelligence "
-                    "workflow delivery, reusable AI platform assets, and statement-of-work client execution across regulated enterprise "
-                    "engagements — NEVER repeat or mention 'Senior Director' from ROLE_HEADER, NEVER claim unattested 'data/analytics', "
+                    "(name only the programs, client types, and operating models the allowed Slalom facts state "
+                    "— NEVER repeat or mention 'Senior Director' from ROLE_HEADER, NEVER claim unattested 'data/analytics', "
                     "'data and analytics', or 'multidisciplinary' scope absent from the Slalom fact packet, NEVER use synthetic 'remit' "
                     "or 'stewardship' phrasing, NEVER repeat companion bullet numbers, and NEVER claim firm-wide Slalom ownership), "
                     "and STRICTLY BAN vague boilerplate ('an AI transformation "
