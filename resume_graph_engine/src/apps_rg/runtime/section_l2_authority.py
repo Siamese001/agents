@@ -131,9 +131,13 @@ def _bundled_reasoning_tokens(usage_map: Mapping[str, Any], emitted: int) -> int
         for detail_key in ("output_tokens_details", "completion_tokens_details"):
             details = usage_map.get(detail_key)
             if isinstance(details, Mapping):
-                raw_reasoning = details.get("reasoning_tokens")
-                if _is_nonneg_int(raw_reasoning) and raw_reasoning > 0:
-                    thinking = raw_reasoning
+                # OpenAI Responses name it reasoning_tokens; the Claude CLI names it thinking_tokens.
+                for reasoning_key in ("reasoning_tokens", "thinking_tokens"):
+                    raw_reasoning = details.get(reasoning_key)
+                    if _is_nonneg_int(raw_reasoning) and raw_reasoning > 0:
+                        thinking = raw_reasoning
+                        break
+                if thinking is not None:
                     break
     if thinking is None or thinking > emitted:
         return 0

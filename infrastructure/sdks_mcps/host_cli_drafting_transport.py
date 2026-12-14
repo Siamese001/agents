@@ -213,6 +213,27 @@ def _reported_models(payload: dict[str, Any]) -> list[str]:
     return []
 
 
+def _bundled_thinking_tokens(payload: dict[str, Any], usage: dict[str, Any], reported_model: str) -> int | None:
+    """Return the hidden thinking tokens the Claude CLI counts inside ``usage.output_tokens``.
+
+    The CLI reports them as ``usage.output_tokens_details.thinking_tokens`` (and per model as
+    ``modelUsage.<model>.thinkingTokens``), never as a top-level ``thinking_tokens`` key, so consumers
+    that read the top-level key would treat every thinking token as visible draft output.
+    """
+    details = usage.get("output_tokens_details")
+    if isinstance(details, dict):
+        value = details.get("thinking_tokens")
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+            return value
+    model_usage = payload.get("modelUsage")
+    per_model = model_usage.get(reported_model) if isinstance(model_usage, dict) else None
+    if isinstance(per_model, dict):
+        value = per_model.get("thinkingTokens")
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+            return value
+    return None
+
+
 def _matches_requested(requested: str, reported: str) -> bool:
     try:
         return approved_drafting_model_label(reported) == approved_drafting_model_label(requested)
@@ -310,6 +331,12 @@ def run_claude(
     total = sum(v for k, v in usage.items() if k.endswith("_tokens") and isinstance(v, (int, float)))
     if total <= 0:
         raise ClaudeCliError("no real token usage in the Claude CLI result (missing receipt)")
+    if "thinking_tokens" not in usage:
+        # Surface the thinking bundled in output_tokens under the key every usage consumer reads, matching the
+        # agy convention (output_tokens includes thinking_tokens), so output budgets count only visible text.
+        thinking = _bundled_thinking_tokens(payload, usage, matching[0])
+        if thinking is not None:
+            usage["thinking_tokens"] = thinking
     session_id = str(payload.get("session_id") or "").strip() or None
     duration_ms = payload.get("duration_ms")
     return ClaudeResult(

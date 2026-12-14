@@ -131,6 +131,10 @@ reached its weekly limit.
   checks, and turned the run into a structural block (`X3A_DENY_REROUTE`, `product_authorized=false`). The same check
   failed in the Carbon High run `55726ca13dd1` (`unify_narrative`, 4,275 tokens). Narrative drafts in recent runs used
   2,491 to 4,368 tokens, close to the ceiling. This is a drafting budget problem, separate from the judge choice.
+  Root cause, fixed afterwards on this branch: the Claude CLI counts hidden thinking inside `output_tokens` and
+  reports it only as `output_tokens_details.thinking_tokens`. The receipt never named it, so the visible-output
+  check counted thinking as draft text. A live re-draft of the same `ibm_narrative` prompt used 4,177 output
+  tokens, of which 2,825 were thinking; the corrected check counts 1,352 visible tokens and passes.
 
 **Result:** the run confirms the standard-tier switch. The operator approved it on 12/14/2026: standard-tier
 `judge_models.standard.gemini_pro` is now `gemini-4-carbon-medium` (both `provider_profiles.yaml` copies and the
