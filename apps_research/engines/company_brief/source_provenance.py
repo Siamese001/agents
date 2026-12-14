@@ -22,6 +22,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping
 
+from apps_research.engines.company_brief.operator_briefing import OPERATOR_BRIEFING_CLAIM_PREFIX
+
 MIN_GROUNDING_OVERLAP = 2
 MIN_GROUNDING_RATIO = 0.4
 STRONG_GROUNDING_OVERLAP = 6
@@ -221,6 +223,11 @@ def scope_sources_to_brief(
     brief_phrases = content_phrases(_brief_claim_text(brief_text)) - content_phrases(jd_text)
 
     def _grounded(record: EvidenceRecord) -> bool:
+        # Scoping drops records about a different entity that shares the name. An operator briefing
+        # line is the operator's cited claim about the target company itself, so it is never
+        # off-entity: the brief may paraphrase it, and the judge must see what it paraphrased.
+        if record.text.lstrip("-*• ").startswith(OPERATOR_BRIEFING_CLAIM_PREFIX):
+            return True
         return bool(content_phrases(record.text) & brief_phrases) or record_is_grounded(
             _record_distinctive_terms(record, excluded_terms=excluded_terms),
             brief_terms,

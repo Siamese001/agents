@@ -10,6 +10,8 @@ from __future__ import annotations
 from functools import lru_cache
 import hashlib
 import json
+import re
+import time
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Mapping
@@ -19,7 +21,7 @@ from apps_rg.runtime.judges.v3_section_judge import V3_JUDGE_SYSTEM_PROMPT, buil
 from apps_rg.runtime.providers.agy_cli_transport import (
     AGY_CLI_ENV_VAR, AgyTransportError, DEFAULT_MACOS_AGY_HELPER_PATHS, ide_cli_ready,
     is_agy_model_quota_cooled_down, is_agy_quota_error, list_agy_models,
-    mark_agy_model_quota_exhausted, run_agy,
+    mark_agy_model_quota_exhausted, resolve_agy_bin, run_agy,
 )
 import yaml
 
@@ -309,6 +311,9 @@ def _governed_judge_quota_backups(section_id: str, provider_key: str, primary_pi
     return valid
 
 
+_AGY_UNKNOWN_MODEL_RE = re.compile(r"invalid model selection|not recognized as a known model", re.IGNORECASE)
+
+
 def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key: str, artifact_base: Path | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, reasoning_effort: str | None = None, attempt: int = 1, section_id: str | None = None, response_schema: dict[str, Any] | None = None, agy_bin: str | None = None) -> JudgeOutput:
     """Execute one Judge v3 atomic binary evaluation via `agy -p` (fail-closed BLOCKED on error)."""
     from apps_rg.runtime.judges import executive_summary_x1d as x
@@ -339,7 +344,7 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
     x._write_artifact(req_path, {"transport": "ide_cli", "provider_key": provider_key, "section_id": sid, "resolved_model": cli_model, "model_requested": model_requested or model, "reasoning_effort": active_effort, "attempt": attempt, "input_hash": input_hash, "prompt_sha256": hashlib.sha256(full_prompt.encode("utf-8")).hexdigest(), "blind_to_deterministic_gates": True, "api_key_used": False})
     from apps_rg.runtime.env_bootstrap import snapshot_process_env
     effective_bin = _resolve_cli_bin_path(snapshot_process_env(), agy_bin) or None
-    res, last_exc = None, None
+    res, last_exc, quota_exc = None, None, None
     for idx_c, (cand_slug, cand_eff, _) in enumerate(ordered):
         try:
             res = run_agy(
@@ -353,10 +358,20 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
             break
         except AgyTransportError as exc:
             last_exc = exc
-            if is_agy_quota_error(exc) and idx_c + 1 < len(ordered):
-                mark_agy_model_quota_exhausted(cand_slug, str(exc))
+            has_next = idx_c + 1 < len(ordered)
+            if is_agy_quota_error(exc):
+                quota_exc = exc
+                if has_next:
+                    mark_agy_model_quota_exhausted(cand_slug, str(exc))
+                    continue
+                break
+            # A backup the installed agy no longer offers is skipped, not fatal: the next candidate
+            # (even one in quota cooldown) still gets its call, and the block reports the real cause.
+            if has_next and _AGY_UNKNOWN_MODEL_RE.search(str(exc)):
                 continue
             break
+    if res is None and quota_exc is not None and last_exc is not quota_exc and _AGY_UNKNOWN_MODEL_RE.search(str(last_exc)):
+        last_exc = quota_exc
     if res is None:
         err_low = str(last_exc or "").lower()
         b_status = "BLOCKED_RATE_LIMIT" if (last_exc and is_agy_quota_error(last_exc)) else ("BLOCKED_TIMEOUT" if "timed out" in err_low else "BLOCKED_PROVIDER_UNAVAILABLE")
@@ -426,4 +441,42 @@ def verify_ide_cli_preflight(environ: Mapping[str, str] | None = None, *, agy_bi
     missing = [p for p in required if p not in set(available)]
     if missing:
         raise IdeCliJudgeConfigError(f"IDE CLI preflight: pinned models {missing} missing from `agy models`")
-    return {"ide_cli_active": True, "cli_env_var": var, "cli_bin": resolved_bin, "pinned_models": pins_by_role, "verified_models": required, "available_count": len(available)}
+    try:
+        usage_bin = resolve_agy_bin(resolved_bin or None)
+    except AgyTransportError:
+        usage_bin = ""
+    accounts = agy_account_allowance_for_preflight(required, binary=usage_bin)
+    return {"ide_cli_active": True, "cli_env_var": var, "cli_bin": resolved_bin, "pinned_models": pins_by_role, "verified_models": required, "available_count": len(available), "agy_accounts": accounts}
+
+
+def agy_account_allowance_for_preflight(pinned_models: list[str], *, binary: str) -> list[dict[str, Any]]:
+    """Check every signed-in agy account's remaining allowance for the pinned models' quota groups.
+
+    Fails the preflight when every account's usage was read and none has allowance left for a group the
+    judges need, instead of letting a whole run spend its drafting budget on judges that cannot answer.
+    Receipts name the agy build that holds each sign-in and its remaining fraction, never an email.
+    """
+    from apps_rg.runtime.providers.agy_cli_transport import agy_quota_group, check_agy_account_usage, discover_agy_accounts
+
+    groups = sorted({agy_quota_group(m) for m in pinned_models if m})
+    rows: list[dict[str, Any]] = []
+    for account in discover_agy_accounts(binary or None):
+        usage = check_agy_account_usage(account, max_age_s=0.0)
+        rows.append(
+            {
+                "account": account.label,
+                "usage_read": bool(usage),
+                "remaining": {g: (usage.get(g) or {}).get("remaining") for g in groups},
+                "reset_at": {g: (usage.get(g) or {}).get("reset_at") for g in groups},
+            }
+        )
+    if rows and all(r["usage_read"] for r in rows):
+        for g in groups:
+            if all(float(r["remaining"].get(g) or 0.0) <= 0.0 for r in rows):
+                resets = [r["reset_at"].get(g) for r in rows if r["reset_at"].get(g)]
+                when = time.strftime("%Y-%m-%d %H:%M %Z", time.localtime(min(resets))) if resets else "unknown"
+                raise IdeCliJudgeConfigError(
+                    f"IDE CLI preflight: all {len(rows)} signed-in agy accounts are out of {g} judge quota "
+                    f"(earliest reset {when}); sign in another account or wait for the reset"
+                )
+    return rows

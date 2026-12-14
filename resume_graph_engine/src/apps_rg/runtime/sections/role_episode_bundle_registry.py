@@ -58,6 +58,21 @@ def get_role_episode_bundle_by_id(path: Path, bundle_id: str) -> dict[str, Any] 
     return None
 
 
+ROLE_EPISODE_BUNDLE_DIR: Path = Path(__file__).resolve().parents[2] / "fact_inventory"
+
+
+def find_role_episode_bundle(bundle_id: str, *, bundle_dir: Path | None = None) -> dict[str, Any] | None:
+    """Return one role episode bundle by ID from any employer's bundle graph."""
+    target = str(bundle_id or "").strip()
+    if not target:
+        return None
+    for path in sorted(Path(bundle_dir or ROLE_EPISODE_BUNDLE_DIR).glob("*_role_episode_bundles.json")):
+        found = get_role_episode_bundle_by_id(path, target)
+        if found is not None:
+            return found
+    return None
+
+
 def get_role_episode_bundles_for_section(path: Path, section_id: str) -> list[dict[str, Any]]:
     """Return bundles eligible for a section."""
     section = str(section_id or "").strip()

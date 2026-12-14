@@ -24,6 +24,8 @@ from typing import Any, Dict, Iterable, List, Tuple
 
 OPERATOR_BRIEFING_SUPPORT_KIND = "operator_briefing_cited"
 OPERATOR_BRIEFING_STATUS = "OPERATOR_BRIEFING_FALLBACK"
+# Marks each evidence line taken from the operator briefing; source scoping keys on it.
+OPERATOR_BRIEFING_CLAIM_PREFIX = "Operator briefing:"
 
 _URL_RE = re.compile(r"https?://[^\s)\]>,;]+")
 _HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s+(?P<title>.+?)\s*#*\s*$")
@@ -105,7 +107,7 @@ def operator_briefing_findings(
         primary = urls[0].rstrip(".")
         cited_urls.extend(u.rstrip(".") for u in urls)
         per_family.setdefault(current_family, []).append(
-            f"- Operator briefing: {claim} ({primary})\n{primary}"
+            f"- {OPERATOR_BRIEFING_CLAIM_PREFIX} {claim} ({primary})\n{primary}"
         )
 
     added: Dict[str, str] = {}
@@ -129,6 +131,7 @@ def operator_briefing_findings(
 
 
 __all__ = [
+    "OPERATOR_BRIEFING_CLAIM_PREFIX",
     "OPERATOR_BRIEFING_STATUS",
     "OPERATOR_BRIEFING_SUPPORT_KIND",
     "operator_briefing_findings",

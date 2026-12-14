@@ -906,6 +906,68 @@ def run_bullet_judge_reselection(
     )
 
 
+# Lane-owned fields the lane rebuilds from authoritative inputs after every parse (normalizers
+# refill ``selected_fact_plan`` from the runtime payload). They are not the writer's draft, and the
+# authoritative plan can run to megabytes, so the revision turn restates the draft without them.
+_LANE_OWNED_DRAFT_FIELDS = ("selected_fact_plan", "text_claim_coverage")
+
+
+def compact_rewrite_anchor(prior_raw_output: str) -> str:
+    """The prior draft as the revision turn's assistant message: the writer's own fields only."""
+    text = str(prior_raw_output or "")
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return text
+    if not isinstance(doc, dict):
+        return text
+    draft = {key: value for key, value in doc.items() if key not in _LANE_OWNED_DRAFT_FIELDS}
+    return json.dumps(draft, ensure_ascii=False, separators=(",", ":"))
+
+
+def _bullet_line_limits() -> str:
+    """The per-bullet line limits the deterministic gates enforce, stated for a revision turn."""
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+        BULLET_MAX_CHARS,
+        BULLET_MAX_GERUNDS,
+        BULLET_MIN_WORDS,
+    )
+
+    return (
+        f"Every bullet stays one sentence of at least {BULLET_MIN_WORDS} words and at most {BULLET_MAX_CHARS} "
+        f"characters, with at most {BULLET_MAX_GERUNDS} -ing verbs."
+    )
+
+
+def dropped_slot_pool_rejections(
+    artifact_dir: Path, required_bullet_ids: tuple[str, ...], bullets: list[dict[str, Any]]
+) -> list[str]:
+    """Why each required slot missing from the draft was dropped from the pool, one line per slot.
+
+    The pool's per-path validity screen removes a slot's drafts before the merge; the merged draft
+    then only fails aggregate gates (bullet count, ledger coverage), which tell a rewrite nothing
+    about what the missing slot's bullet needs.
+    """
+    present = {str(b.get("bullet_id") or "") for b in bullets if isinstance(b, dict)}
+    missing = [bid for bid in required_bullet_ids if bid not in present]
+    if not missing:
+        return []
+    try:
+        doc = json.loads((Path(artifact_dir) / "bullet_pool_candidate_validity.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    reasons: dict[str, list[str]] = {}
+    for path in doc.get("paths") or [] if isinstance(doc, dict) else []:
+        for rej in (path or {}).get("rejections") or []:
+            bid = str((rej or {}).get("bullet_id") or "")
+            text = str((rej or {}).get("failure_reason") or (rej or {}).get("reason") or "").strip()
+            if bid in missing and text and text not in reasons.setdefault(bid, []):
+                reasons[bid].append(text)
+    return [
+        f"{bid} was dropped from every draft: {' | '.join(reasons[bid])[:300]}" for bid in missing if reasons.get(bid)
+    ]
+
+
 def run_bullet_judge_llm_rewrite(
     *,
     artifact_dir: Path,
@@ -982,19 +1044,22 @@ def run_bullet_judge_llm_rewrite(
         for j in proof_failing_rows
         for f in (j.get("findings") or [])
     ]
-    critique = "; ".join((x2_msgs + x1d_msgs)[:6]) or (
+    slot_msgs = dropped_slot_pool_rejections(artifact_dir, tuple(required_bullet_ids), list(bullets or []))
+    critique = "; ".join((slot_msgs + x2_msgs + x1d_msgs)[:6]) or (
         f"Tighten action-to-mechanism-to-outcome specificity grounded strictly in assigned {section_id} slot facts."
     )
     rewrite_msgs = [
         *list(base_messages),
-        {"role": "assistant", "content": str(prior_raw_output or "")},
+        {"role": "assistant", "content": compact_rewrite_anchor(prior_raw_output)},
         {
             "role": "user",
             "content": (
                 f"X1D_JUDGE_REVISION: validation/judge review rejected the {section_id} draft: [{critique}]. "
-                f"Rewrite all {len(required_bullet_ids)} required bullet slots ({', '.join(required_bullet_ids)}) "
-                "using ONLY their assigned ALLOWED_SOURCE_FACT_IDS and verified slot metrics, keeping pairwise "
-                "within-section cosine <= 0.35 and zero generic consulting phrases. Return one compact JSON object only."
+                f"Return all {len(required_bullet_ids)} required bullet slots ({', '.join(required_bullet_ids)}): "
+                "revise the bullets the review names or quotes so each named defect is gone, and keep every "
+                "other bullet exactly as drafted. Use ONLY each slot's assigned ALLOWED_SOURCE_FACT_IDS and "
+                "verified slot metrics, keeping pairwise within-section cosine <= 0.35 and zero generic "
+                f"consulting phrases. {_bullet_line_limits()} Return one compact JSON object only."
             ),
         },
     ]
@@ -1023,6 +1088,46 @@ def run_bullet_judge_llm_rewrite(
             cand_state = rebuild_state(cand_parsed)
             write_usage_ledger(cand_state)
             cand_x2 = run_x2(cand_state, x1d)
+            broken = [g for g in cand_x2 if not g.get("pass", True)]
+            if broken:
+                # One follow-up turn: the revision fixed what the review named but broke a deterministic check
+                # (a revised bullet ran long, say). Name exactly what broke and let the writer repair it.
+                fu_critique = "; ".join(
+                    f"{g.get('gate_id')}: {str(g.get('failure_reason') or g.get('observed_value'))[:240]}" for g in broken
+                )[:1200]
+                fu_msgs = [
+                    *rewrite_msgs,
+                    {"role": "assistant", "content": compact_rewrite_anchor(cand_raw)},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"X2_REVISION: your revision fails these deterministic checks: [{fu_critique}]. Fix only "
+                            "the bullets these checks name, keep every other bullet exactly as in your revision, and "
+                            f"return all {len(required_bullet_ids)} required bullet slots. {_bullet_line_limits()} "
+                            "Return one compact JSON object only."
+                        ),
+                    },
+                ]
+                rw_receipt["followup_critique"] = fu_critique
+                fu_res = call_section_model_provider(
+                    str(provider_name),
+                    tag_reasoning_lane({**provider_payload, "messages": fu_msgs}, section_id),
+                    artifact_dir=artifact_dir,
+                    run_id=str(run_id),
+                )
+                fu_in = parse_json_fn(str(fu_res.raw_model_output or ""))[0] if fu_res.runtime_generation_status == "REAL_LLM" else None
+                if isinstance(fu_in, dict):
+                    fu_state = rebuild_state(post_chain(fu_in) or fu_in)
+                    write_usage_ledger(fu_state)
+                    fu_x2 = run_x2(fu_state, x1d)
+                    rw_receipt["followup_x2_failed"] = [
+                        str(g.get("gate_id")) for g in fu_x2 if not g.get("pass", True)
+                    ]
+                    if not rw_receipt["followup_x2_failed"]:
+                        cand_raw, cand_state, cand_x2 = str(fu_res.raw_model_output or ""), fu_state, fu_x2
+                        rw_receipt["followup_accepted"] = True
+                else:
+                    rw_receipt["followup_x2_failed"] = [f"followup_not_parsed:{fu_res.runtime_generation_status}"]
             if not [g for g in cand_x2 if not g.get("pass", True)]:
                 policy = get_section_judge_policy(section_id)
                 req_keys = [
@@ -1104,10 +1209,16 @@ def run_bullet_judge_llm_rewrite(
             else:
                 _restore_bytes(usage_ledger_path, usage_snapshot)
                 rw_receipt["rejected_reason"] = "x2_failed_after_rewrite"
+                rw_receipt["x2_failed_after_rewrite"] = [
+                    f"{g.get('gate_id')}: {str(g.get('failure_reason') or g.get('observed_value'))[:300]}"
+                    for g in cand_x2
+                    if not g.get("pass", True)
+                ]
         else:
             rw_receipt["rejected_reason"] = "parse_failed"
     else:
         rw_receipt["rejected_reason"] = f"provider_not_real_llm:{rw_res.runtime_generation_status}"
+        rw_receipt["provider_error"] = str(rw_res.exact_provider_error or "")[:500]
     _write_json(receipt_path, rw_receipt)
     return (
         ReselectionResult(
@@ -1156,6 +1267,8 @@ __all__ = [
     "TRIGGER_ARM_SOFT_FAIL",
     "apply_reselection",
     "build_reselection_plan",
+    "compact_rewrite_anchor",
+    "dropped_slot_pool_rejections",
     "load_pool_alternates",
     "run_bullet_judge_llm_rewrite",
     "run_bullet_judge_reselection",

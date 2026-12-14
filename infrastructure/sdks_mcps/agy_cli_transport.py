@@ -174,6 +174,202 @@ def clear_agy_quota_cooldowns() -> None:
         _QUOTA_COOLDOWN_UNTIL.clear()
 
 
+# ---------------------------------------------------------------------------------------------------
+# Signed-in account pool. Each installed agy CLI build keeps its own sign-in (the Gemini.app helper reads
+# its CLI keychain token, the auto-updated ~/.gemini/bin/agy reads the unified desktop sign-in), and quota
+# is per account and per model group (the Gemini models share one weekly limit, the Claude/GPT models
+# another). By default every call checks all of them and runs on the one with the most allowance left for
+# the model's group, moving to the next on a quota error. No credential file is read here.
+# ---------------------------------------------------------------------------------------------------
+AGY_ACCOUNT_BINS_ENV_VAR = "AGY_ACCOUNT_BINS"
+AGY_USAGE_CACHE_TTL_S = 300.0
+_ACCOUNT_LOCK = threading.Lock()
+_ACCOUNT_EXHAUSTED_UNTIL: dict[tuple[str, str], float] = {}
+_ACCOUNT_USAGE_CACHE: dict[str, tuple[float, dict[str, dict[str, float | None]]]] = {}
+
+
+@dataclass(frozen=True)
+class AgyAccount:
+    """One agy CLI build and the sign-in it carries."""
+
+    binary: str
+    label: str
+
+
+def default_agy_account_bins() -> tuple[str, ...]:
+    """Where agy builds with their own sign-in are installed (override with AGY_ACCOUNT_BINS)."""
+    return (str(Path.home() / ".gemini" / "bin" / "agy"), *DEFAULT_MACOS_AGY_HELPER_PATHS)
+
+
+def _account_label(path: str) -> str:
+    home = str(Path.home())
+    return "~" + path[len(home):] if path.startswith(home + os.sep) else path
+
+
+def discover_agy_accounts(primary_bin: str | os.PathLike[str] | None = None) -> list[AgyAccount]:
+    """The primary agy binary plus every other installed, genuine agy build (each its own sign-in)."""
+    raw_env = os.environ.get(AGY_ACCOUNT_BINS_ENV_VAR)
+    extras = [p for p in raw_env.split(os.pathsep) if p.strip()] if raw_env is not None else list(default_agy_account_bins())
+    accounts: list[AgyAccount] = []
+    seen: set[str] = set()
+    if primary_bin:
+        primary = str(primary_bin)
+        accounts.append(AgyAccount(binary=primary, label=_account_label(primary)))
+        seen.add(os.path.realpath(primary))
+    for cand in extras:
+        path = str(Path(cand).expanduser())
+        real = os.path.realpath(path)
+        if real in seen or not Path(path).is_file() or not os.access(path, os.X_OK):
+            continue
+        if _ready_cached(path):
+            continue  # not the headless agy CLI
+        seen.add(real)
+        accounts.append(AgyAccount(binary=path, label=_account_label(path)))
+    return accounts
+
+
+def agy_quota_group(model: str) -> str:
+    """The quota group a model draws from, keyed like agy's usage bucket ids (``gemini``, ``3p``)."""
+    return "3p" if str(model or "").strip().lower().startswith(("claude", "gpt")) else "gemini"
+
+
+def _parse_reset_epoch(raw: Any) -> float | None:
+    from datetime import datetime
+
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def parse_agy_usage(stdout: str) -> dict[str, dict[str, float | None]]:
+    """``agy usage --json`` as {group: {"remaining": fraction, "reset_at": epoch}}; empty when unreadable."""
+    try:
+        doc = json.loads(stdout)
+    except ValueError:
+        return {}
+    groups = (((doc or {}).get("command") or {}).get("data") or {}).get("groups") if isinstance(doc, dict) else None
+    out: dict[str, dict[str, float | None]] = {}
+    for group in groups or []:
+        for bucket in (group or {}).get("buckets") or []:
+            if not isinstance(bucket, dict) or bucket.get("disabled"):
+                continue
+            key = str(bucket.get("id") or "").split("-", 1)[0]
+            frac = bucket.get("remaining_fraction")
+            if not key or not isinstance(frac, (int, float)):
+                continue
+            cur = out.setdefault(key, {"remaining": 1.0, "reset_at": None})
+            if float(frac) <= float(cur["remaining"] or 0.0):
+                cur["remaining"] = float(frac)
+                cur["reset_at"] = _parse_reset_epoch(bucket.get("reset_time"))
+    return out
+
+
+def check_agy_account_usage(
+    account: AgyAccount, *, timeout_s: int = 30, max_age_s: float = AGY_USAGE_CACHE_TTL_S
+) -> dict[str, dict[str, float | None]]:
+    """Remaining allowance per quota group for one account (cached for ``max_age_s``)."""
+    now = time.time()
+    with _ACCOUNT_LOCK:
+        cached = _ACCOUNT_USAGE_CACHE.get(account.binary)
+    if cached and now - cached[0] < max_age_s:
+        return cached[1]
+    env = {k: v for k, v in os.environ.items() if k not in KEY_ENV_VARS}
+    try:
+        proc = subprocess.run(
+            [account.binary, "usage", "--json"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=env,
+            timeout=timeout_s,
+            check=False,
+            shell=False,
+        )
+        usage = parse_agy_usage(proc.stdout) if proc.returncode == 0 else {}
+    except (subprocess.TimeoutExpired, OSError):
+        usage = {}
+    with _ACCOUNT_LOCK:
+        _ACCOUNT_USAGE_CACHE[account.binary] = (time.time(), usage)
+    return usage
+
+
+def mark_agy_account_quota_exhausted(binary: str, group: str, detail: str = "") -> float:
+    """Skip ``binary``'s account for ``group`` until its stated reset (no cap: a weekly limit means days)."""
+    m = _QUOTA_RESET_RE.search(str(detail or ""))
+    wait_s = 600.0
+    if m and any(m.groups()):
+        wait_s = max(60.0, float(int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0)))
+    with _ACCOUNT_LOCK:
+        key = (binary, group)
+        _ACCOUNT_EXHAUSTED_UNTIL[key] = max(_ACCOUNT_EXHAUSTED_UNTIL.get(key, 0.0), time.time() + wait_s)
+        _ACCOUNT_USAGE_CACHE.pop(binary, None)
+    return wait_s
+
+
+def _account_exhausted(binary: str, group: str) -> bool:
+    with _ACCOUNT_LOCK:
+        until = _ACCOUNT_EXHAUSTED_UNTIL.get((binary, group))
+        if until is not None and time.time() >= until:
+            _ACCOUNT_EXHAUSTED_UNTIL.pop((binary, group), None)
+            return False
+        return until is not None
+
+
+def clear_agy_account_state() -> None:
+    """Reset account exhaustion marks and cached usage (primarily for unit tests)."""
+    with _ACCOUNT_LOCK:
+        _ACCOUNT_EXHAUSTED_UNTIL.clear()
+        _ACCOUNT_USAGE_CACHE.clear()
+
+
+def _usage_fingerprint(usage: dict[str, dict[str, float | None]]) -> tuple[Any, ...] | None:
+    """Two builds signed in to the same account report the same reset instants; None when that is unknown."""
+    marks = tuple(sorted((g, round(float(v["reset_at"]))) for g, v in usage.items() if v.get("reset_at")))
+    return marks or None
+
+
+def agy_accounts_for_model(model: str, *, binary: str) -> list[AgyAccount]:
+    """Accounts able to serve ``model`` now, most allowance left first.
+
+    With one account the primary binary is used unchanged. With several, every account's usage is
+    checked; an account at 0% with a future reset is skipped until that reset, and a second build on the
+    same account (same reset instants) is not counted twice.
+    """
+    accounts = discover_agy_accounts(binary)
+    if len(accounts) <= 1:
+        return accounts
+    group = agy_quota_group(model)
+    ranked: list[tuple[float, int, AgyAccount]] = []
+    fingerprints: set[tuple[Any, ...]] = set()
+    for idx, account in enumerate(accounts):
+        if _account_exhausted(account.binary, group):
+            continue
+        usage = check_agy_account_usage(account)
+        fp = _usage_fingerprint(usage)
+        if fp is not None:
+            if fp in fingerprints:
+                continue
+            fingerprints.add(fp)
+        info = usage.get(group)
+        if info is None:
+            ranked.append((0.5, idx, account))  # usage unreadable: still a candidate, after known allowance
+            continue
+        remaining = float(info.get("remaining") or 0.0)
+        reset_at = info.get("reset_at")
+        if remaining <= 0.0:
+            if reset_at is not None and reset_at > time.time():
+                with _ACCOUNT_LOCK:
+                    _ACCOUNT_EXHAUSTED_UNTIL[(account.binary, group)] = float(reset_at)
+            continue
+        ranked.append((remaining, idx, account))
+    ranked.sort(key=lambda r: (-r[0], r[1]))
+    return [r[2] for r in ranked]
+
+
 @dataclass(frozen=True)
 class AgyResult:
     model_requested: str
@@ -185,6 +381,7 @@ class AgyResult:
     duration_seconds: float | None = None
     conversation_id: str | None = None
     queue_wait_seconds: float = 0.0
+    account_label: str = ""
 
 
 def _verify_banner(path: str) -> None:
@@ -418,6 +615,56 @@ def run_agy(
     if len(prompt) > MAX_PROMPT_CHARS:
         raise AgyTransportError(f"prompt too large for argv transport: {len(prompt)} chars")
     binary = (_resolver or resolve_agy_bin)(agy_bin)
+    # R-NEST: one deadline covers slot wait, every transient-race retry, each account and each CLI run, and it
+    # never outlives an enclosing call deadline (research boundary, bounded parent process).
+    total_budget_s = remaining_call_budget(float(timeout_s))
+    deadline = time.monotonic() + total_budget_s
+    group = agy_quota_group(model)
+    accounts = agy_accounts_for_model(model, binary=binary)
+    if not accounts:
+        raise AgyQuotaExhaustedError(
+            f"RESOURCE_EXHAUSTED: every signed-in agy account is out of {group} quota "
+            f"({len(discover_agy_accounts(binary))} accounts checked)"
+        )
+    last_quota: AgyQuotaExhaustedError | None = None
+    for idx, account in enumerate(accounts):
+        try:
+            return _run_agy_on_account(
+                prompt,
+                model=model,
+                json_schema=json_schema,
+                effort=effort,
+                timeout_s=timeout_s,
+                account=account,
+                should_cancel=should_cancel,
+                deadline=deadline,
+                total_budget_s=total_budget_s,
+            )
+        except AgyQuotaExhaustedError as exc:
+            last_quota = exc
+            if idx + 1 < len(accounts):
+                mark_agy_account_quota_exhausted(account.binary, group, str(exc))
+                continue
+            mark_agy_model_quota_exhausted(model, str(exc))
+            raise
+    assert last_quota is not None
+    raise last_quota
+
+
+def _run_agy_on_account(
+    prompt: str,
+    *,
+    model: str,
+    json_schema: dict[str, Any] | None,
+    effort: str | None,
+    timeout_s: int,
+    account: AgyAccount,
+    should_cancel: Callable[[], bool] | None,
+    deadline: float,
+    total_budget_s: float,
+) -> AgyResult:
+    """One `agy -p` call on one signed-in account; quota errors are raised for the caller to rotate on."""
+    binary = account.binary
     env = {k: v for k, v in os.environ.items() if k not in KEY_ENV_VARS}
     max_attempts = 3
     parsed: dict[str, Any] = {}
@@ -425,15 +672,21 @@ def run_agy(
     proc: subprocess.CompletedProcess[str] | None = None
     stray: list[str] = []
     queue_wait_s = 0.0
-    # R-NEST: one deadline covers slot wait, every transient-race retry and each CLI run, and it never outlives
-    # an enclosing call deadline (research boundary, bounded parent process).
-    total_budget_s = remaining_call_budget(float(timeout_s))
-    deadline = time.monotonic() + total_budget_s
     for attempt in range(1, max_attempts + 1):
         with tempfile.TemporaryDirectory(prefix="agy_transport_") as tmp:
             settings = Path(tmp) / "no_tools_settings.json"
             settings.write_text(json.dumps(NO_TOOLS_SETTINGS), encoding="utf-8")
-            argv = [binary, "-p", prompt, "--model", model, "--output-format", "stream-json", "--settings", str(settings)]
+            argv = [
+                binary,
+                "-p",
+                prompt,
+                "--model",
+                model,
+                "--output-format",
+                "stream-json",
+                "--settings",
+                str(settings),
+            ]
             norm_effort = str(effort or "").strip().lower()
             if norm_effort in {"low", "medium", "high", "xhigh", "max"} and not model.endswith(
                 ("-low", "-medium", "-high", "-xhigh", "-max")
@@ -488,14 +741,12 @@ def run_agy(
             f"{proc.stderr.strip()[:300]}"
         )
         if is_agy_quota_error(err_msg) or is_agy_quota_error(proc.stderr):
-            mark_agy_model_quota_exhausted(model, proc.stderr or err_msg)
-            raise AgyQuotaExhaustedError(err_msg)
+            raise AgyQuotaExhaustedError(f"{err_msg} {proc.stderr.strip()[300:600]}".strip())
         raise AgyTransportError(err_msg)
     if res.get("status") != "SUCCESS":
         err_msg = f"agy status={res.get('status')}: {str(res.get('error'))[:300]}"
         if is_agy_quota_error(err_msg) or is_agy_quota_error(proc.stderr):
-            mark_agy_model_quota_exhausted(model, f"{err_msg} {proc.stderr}")
-            raise AgyQuotaExhaustedError(err_msg)
+            raise AgyQuotaExhaustedError(f"{err_msg} {proc.stderr.strip()[:300]}".strip())
         raise AgyTransportError(err_msg)
     if parsed["tool_calls"]:
         raise AgyTransportError(f"tool calls attempted despite deny-all settings: {parsed['tool_calls']}")
@@ -518,10 +769,21 @@ def run_agy(
         duration_seconds=res.get("duration_seconds"),
         conversation_id=str(res.get("conversation_id")),
         queue_wait_seconds=queue_wait_s,
+        account_label=account.label,
     )
 
 
 __all__ = [
+    "AGY_ACCOUNT_BINS_ENV_VAR",
+    "AgyAccount",
+    "default_agy_account_bins",
+    "agy_accounts_for_model",
+    "agy_quota_group",
+    "check_agy_account_usage",
+    "clear_agy_account_state",
+    "discover_agy_accounts",
+    "mark_agy_account_quota_exhausted",
+    "parse_agy_usage",
     "AGY_CLI_ENV_VAR",
     "AGY_MAX_CONCURRENCY_ENV_VAR",
     "AgyCancelledError",

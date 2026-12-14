@@ -3806,3 +3806,400 @@ def test_competencies_partnership_bundle_order_and_compact_repair_prompt() -> No
 
 
 
+
+
+def test_bullet_rewrite_restates_the_draft_without_the_lane_owned_fact_plan(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The lane's normalized draft carries the authoritative selected_fact_plan (megabytes in a full run).
+    Sending it back as the revision turn blew the per-attempt input cap, so the rewrite never ran."""
+    from apps_rg.runtime.section_repair_ledger import init_ledger
+
+    init_ledger(tmp_path, section_id="unify_bullets", run_id="run-bul-2")
+    sent: dict[str, Any] = {}
+
+    def _fake_call(_provider: str, payload: dict[str, Any], **_k: Any) -> ProviderResult:
+        sent["messages"] = payload["messages"]
+        return ProviderResult(
+            provider_requested="external_claude",
+            provider_attempted=True,
+            provider_available=False,
+            exact_provider_error="INPUT_ATTEMPT_CAP_EXCEEDED",
+            runtime_generation_status="BLOCKED",
+            model="claude-sonnet-5-5",
+            raw_model_output="",
+            provider_response={},
+        )
+
+    monkeypatch.setattr("apps_rg.runtime.providers.section_provider_call.call_section_model_provider", _fake_call)
+    huge_plan = {"facts": [{"fact_id": f"f{i}", "claim_text": "x" * 500} for i in range(2000)]}
+    prior = json.dumps(
+        {
+            "bullets": [{"bullet_id": "bul_unify_001", "bullet_text": "Built runtime gates."}],
+            "claim_ledger": [{"claim_text": "Built runtime gates.", "source_fact_ids": ["bul_unify_001"]}],
+            "selected_fact_plan": huge_plan,
+        }
+    )
+    res, _raw = run_bullet_judge_llm_rewrite(
+        artifact_dir=tmp_path,
+        section_id="unify_bullets",
+        run_id="run-bul-2",
+        provider_name="external_claude",
+        provider_payload={"model": "claude-sonnet-5-5"},
+        base_messages=[{"role": "user", "content": "Write bullets"}],
+        prior_raw_output=prior,
+        required_bullet_ids=("bul_unify_001",),
+        parsed={"bullets": []},
+        bullets=[],
+        claim_ledger=[],
+        parsed_for_x2={},
+        x1d=[{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 0.55, "findings": ["HALLUCINATED_FACT: pioneering"]}],
+        x2=[{"gate_id": "g1", "pass": True}],
+        usage_doc={},
+        canon_doc={},
+        runtime_generation_status="REAL_LLM",
+        judge_mode="blocked_if_unavailable",
+        parse_json_fn=lambda s: (json.loads(s), ""),
+        post_chain=lambda d: d,
+        rebuild_state=lambda d: None,  # type: ignore[arg-type,return-value]
+        run_x2=lambda _st, _x1d: [],
+        run_judges=lambda _st, _keys: [],
+        write_usage_ledger=lambda _st: None,
+        write_lane_artifacts=lambda _st, _x2: None,
+    )
+    anchor = json.loads(sent["messages"][1]["content"])
+    assert "selected_fact_plan" not in anchor
+    assert anchor["bullets"][0]["bullet_text"] == "Built runtime gates."
+    assert len(sent["messages"][1]["content"]) < 1000
+    revision = sent["messages"][2]["content"]
+    assert "keep every other bullet exactly as drafted" in revision
+    # A blocked rewrite now records why, instead of only the status word.
+    assert res.receipt["provider_error"] == "INPUT_ATTEMPT_CAP_EXCEEDED"
+
+
+def test_judge_failover_skips_a_backup_agy_no_longer_offers_and_reports_the_quota_block(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """With every live pin in quota cooldown, the never-tried backup was a model agy no longer offers.
+    Its 'invalid model selection' ended the failover, and the block read as a config error instead of quota."""
+    from apps_rg.runtime.judges import x1d_ide_cli as ide_j
+    from apps_rg.runtime.providers import agy_cli_transport as agy_t
+
+    agy_t.clear_agy_quota_cooldowns()
+    primary, _ = ide_j.second_judge_model("unify_bullets")
+    backups = ide_j._governed_judge_quota_backups("unify_bullets", "openai_chatgpt", primary)
+    assert backups, "test needs at least one governed backup"
+    retired = backups[-1]
+    for live in [primary, *backups[:-1]]:
+        agy_t.mark_agy_model_quota_exhausted(ide_j._step_judge_pin_for_effort(live, "low")[0], "Resets in 24h1m6s.")
+    seen: list[str] = []
+
+    def _fake_run(prompt: str, *, model: str, **_kw: Any) -> agy_t.AgyResult:
+        seen.append(model)
+        if model.startswith(retired.rsplit("-", 1)[0]):
+            raise agy_t.AgyTransportError(
+                f'agy exit=1, result=ERROR: error: invalid model selection (--model "{model}"): '
+                f"model {model} is not recognized as a known model or custom model in settings"
+            )
+        raise agy_t.AgyQuotaExhaustedError("agy exit=3: RESOURCE_EXHAUSTED (code 429): Individual quota reached.")
+
+    monkeypatch.setattr(ide_j, "run_agy", _fake_run)
+    out = ide_j.call_ide_cli_judge(
+        prompt="Grade unify_bullets",
+        model=primary,
+        input_hash="hretired",
+        provider_key="openai_chatgpt",
+        artifact_base=tmp_path,
+        reasoning_effort="low",
+        section_id="unify_bullets",
+    )
+    agy_t.clear_agy_quota_cooldowns()
+    assert len(seen) >= 2, "failover stopped at the retired backup"
+    assert out.provider_status == "BLOCKED_RATE_LIMIT"
+    assert "RESOURCE_EXHAUSTED" in str(out.exact_provider_error)
+
+
+def test_bullet_rewrite_critique_names_why_a_dropped_slot_failed_the_pool(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Both drafts of one slot failed the pool's density screen, so the merge had 5 of 6 bullets and the
+    rewrite heard only 'must output exactly 6 bullets'; its new bullet failed the same screen."""
+    from apps_rg.runtime.reasoning.bullet_pool_reselection import dropped_slot_pool_rejections
+    from apps_rg.runtime.section_repair_ledger import init_ledger
+
+    (tmp_path / "bullet_pool_candidate_validity.json").write_text(
+        json.dumps(
+            {
+                "paths": [
+                    {"path_index": 0, "rejections": [{"bullet_id": "bul_unify_004", "failure_reason": "bul_unify_004: missing=['specific_action']"}]},
+                    {"path_index": 1, "rejections": [{"bullet_id": "bul_unify_004", "failure_reason": "bul_unify_004: missing=['business_or_delivery_outcome']"}]},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    kept = [{"bullet_id": f"bul_unify_00{i}", "bullet_text": "x"} for i in (1, 2, 3, 5, 6)]
+    required = tuple(f"bul_unify_00{i}" for i in range(1, 7))
+    lines = dropped_slot_pool_rejections(tmp_path, required, kept)
+    assert len(lines) == 1
+    assert "specific_action" in lines[0] and "business_or_delivery_outcome" in lines[0]
+    assert dropped_slot_pool_rejections(tmp_path, required, [*kept, {"bullet_id": "bul_unify_004"}]) == []
+
+    init_ledger(tmp_path, section_id="unify_bullets", run_id="run-bul-3")
+    sent: dict[str, Any] = {}
+
+    def _fake_call(_provider: str, payload: dict[str, Any], **_k: Any) -> ProviderResult:
+        sent["messages"] = payload["messages"]
+        return ProviderResult(
+            provider_requested="external_claude",
+            provider_attempted=True,
+            provider_available=False,
+            exact_provider_error="stop",
+            runtime_generation_status="BLOCKED",
+            model="claude-sonnet-5-5",
+            raw_model_output="",
+            provider_response={},
+        )
+
+    monkeypatch.setattr("apps_rg.runtime.providers.section_provider_call.call_section_model_provider", _fake_call)
+    run_bullet_judge_llm_rewrite(
+        artifact_dir=tmp_path,
+        section_id="unify_bullets",
+        run_id="run-bul-3",
+        provider_name="external_claude",
+        provider_payload={"model": "claude-sonnet-5-5"},
+        base_messages=[{"role": "user", "content": "Write bullets"}],
+        prior_raw_output=json.dumps({"bullets": kept}),
+        required_bullet_ids=required,
+        parsed={"bullets": kept},
+        bullets=kept,
+        claim_ledger=[],
+        parsed_for_x2={},
+        x1d=[],
+        x2=[{"gate_id": "x2_unify_bullet_count_6", "pass": False, "failure_reason": "Must output exactly 6 bullets."}],
+        usage_doc={},
+        canon_doc={},
+        runtime_generation_status="REAL_LLM",
+        judge_mode="blocked_if_unavailable",
+        parse_json_fn=lambda s: (json.loads(s), ""),
+        post_chain=lambda d: d,
+        rebuild_state=lambda d: None,  # type: ignore[arg-type,return-value]
+        run_x2=lambda _st, _x1d: [],
+        run_judges=lambda _st, _keys: [],
+        write_usage_ledger=lambda _st: None,
+        write_lane_artifacts=lambda _st, _x2: None,
+    )
+    revision = sent["messages"][-1]["content"]
+    assert "bul_unify_004 was dropped from every draft" in revision
+    assert revision.index("bul_unify_004 was dropped") < revision.index("Must output exactly 6 bullets")
+
+
+def test_preflight_checks_every_agy_account_and_stops_when_none_can_judge(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A run started with the only account in use at 0% Gemini allowance drafted for 20 minutes and then
+    blocked on every judge; the preflight now checks every signed-in agy build first."""
+    import subprocess as sp
+
+    from apps_rg.runtime.judges import x1d_ide_cli as ide_j
+    from infrastructure.sdks_mcps import agy_cli_transport as shared_t
+
+    shared_t.clear_agy_account_state()
+    bins = []
+    for name in ("app", "updater"):
+        p = tmp_path / name / "agy"
+        p.parent.mkdir()
+        p.write_text("#!/bin/sh\n", encoding="utf-8")
+        p.chmod(0o755)
+        bins.append(str(p))
+    monkeypatch.setenv(shared_t.AGY_ACCOUNT_BINS_ENV_VAR, bins[1])
+    monkeypatch.setattr(shared_t, "_ready_cached", lambda path: "")
+    remaining = {bins[0]: 0.0, bins[1]: 0.0}
+    resets = {bins[0]: "2099-01-01T00:00:00Z", bins[1]: "2099-02-01T00:00:00Z"}
+
+    def fake_run(argv, **kw):
+        doc = {"command": {"data": {"groups": [{"buckets": [
+            {"id": "gemini-weekly", "remaining_fraction": remaining[argv[0]], "reset_time": resets[argv[0]]}
+        ]}]}}}
+        return sp.CompletedProcess(argv, 0, json.dumps(doc), "")
+
+    monkeypatch.setattr(shared_t.subprocess, "run", fake_run)
+    with pytest.raises(ide_j.IdeCliJudgeConfigError, match="all 2 signed-in agy accounts are out of gemini"):
+        ide_j.agy_account_allowance_for_preflight(["gemini-4-carbon-high"], binary=bins[0])
+    remaining[bins[1]] = 0.77
+    rows = ide_j.agy_account_allowance_for_preflight(["gemini-4-carbon-high"], binary=bins[0])
+    assert [(r["account"], r["remaining"]["gemini"]) for r in rows] == [(bins[0], 0.0), (bins[1], 0.77)]
+    shared_t.clear_agy_account_state()
+
+
+def test_bullet_rewrite_gets_one_follow_up_turn_when_its_revision_breaks_a_deterministic_check(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The IBM rewrite fixed the judged defects but its revised bul_ibm_001 ran to 337 characters (cap 320),
+    so the whole revision was discarded. The writer now hears the broken check once and repairs it."""
+    from apps_rg.runtime.section_repair_ledger import init_ledger
+
+    init_ledger(tmp_path, section_id="ibm_bullets", run_id="run-bul-4")
+    turns: list[list[dict[str, str]]] = []
+    long_text = "Led " + "governed platform modernization " * 12
+    replies = [
+        json.dumps({"bullets": [{"bullet_id": "bul_ibm_001", "bullet_text": long_text}]}),
+        json.dumps({"bullets": [{"bullet_id": "bul_ibm_001", "bullet_text": "Led governed platform modernization."}]}),
+    ]
+
+    def _fake_call(_provider: str, payload: dict[str, Any], **_k: Any) -> ProviderResult:
+        turns.append(payload["messages"])
+        return ProviderResult(
+            provider_requested="external_claude",
+            provider_attempted=True,
+            provider_available=True,
+            exact_provider_error=None,
+            runtime_generation_status="REAL_LLM",
+            model="claude-sonnet-5-5",
+            raw_model_output=replies[len(turns) - 1],
+            provider_response={},
+        )
+
+    monkeypatch.setattr("apps_rg.runtime.providers.section_provider_call.call_section_model_provider", _fake_call)
+
+    def _rebuild(doc: dict[str, Any]) -> LaneRebuildState:
+        return LaneRebuildState(
+            parsed=doc,
+            bullets=list(doc.get("bullets") or []),
+            claim_ledger=[],
+            coverage={},
+            parsed_for_x2=doc,
+            canon_doc={},
+            usage_doc={},
+            display_text="",
+            parse_status="OK",
+        )
+
+    def _x2(st: LaneRebuildState, _x1d: Any) -> list[dict[str, Any]]:
+        text = st.bullets[0]["bullet_text"]
+        ok = len(text) <= 320
+        return [{"gate_id": "x2_ibm_bullet_no_paragraph_block", "pass": ok, "failure_reason": None if ok else f"Paragraph blocks: bul_ibm_001:{len(text)}"}]
+
+    res, raw_after = run_bullet_judge_llm_rewrite(
+        artifact_dir=tmp_path,
+        section_id="ibm_bullets",
+        run_id="run-bul-4",
+        provider_name="external_claude",
+        provider_payload={"model": "claude-sonnet-5-5"},
+        base_messages=[{"role": "user", "content": "Write bullets"}],
+        prior_raw_output=json.dumps({"bullets": [{"bullet_id": "bul_ibm_001", "bullet_text": "Moved workloads."}]}),
+        required_bullet_ids=("bul_ibm_001",),
+        parsed={"bullets": []},
+        bullets=[{"bullet_id": "bul_ibm_001", "bullet_text": "Moved workloads."}],
+        claim_ledger=[],
+        parsed_for_x2={},
+        x1d=[{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 0.2, "findings": ["HALLUCINATED_FACT: moved workloads"]}],
+        x2=[{"gate_id": "g1", "pass": True}],
+        usage_doc={},
+        canon_doc={},
+        runtime_generation_status="REAL_LLM",
+        judge_mode="blocked_if_unavailable",
+        parse_json_fn=lambda s: (json.loads(s), ""),
+        post_chain=lambda d: d,
+        rebuild_state=_rebuild,
+        run_x2=_x2,
+        run_judges=lambda _st, _keys: [{"judge_id": "j1", "provider_key": "gemini_pro", "pass": True, "score": 0.9, "findings": []}],
+        write_usage_ledger=lambda _st: None,
+        write_lane_artifacts=lambda _st, _x2: None,
+    )
+    assert len(turns) == 2
+    assert "320 characters" in turns[0][-1]["content"]
+    assert "Paragraph blocks: bul_ibm_001" in turns[1][-1]["content"]
+    assert res.fired is True and res.receipt.get("followup_accepted") is True
+    assert res.bullets[0]["bullet_text"] == "Led governed platform modernization."
+    assert "governed platform modernization." in raw_after
+
+
+def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The last run's voice repair swapped a 13-word headline for a 12-word one but left the draft's
+    self_check (word_count 13) in place, so X2's self-check consistency gate blocked the headline."""
+    from apps_rg.runtime.claim_ledger.headline_claim_ledger import build_headline_text_claim_coverage
+    from apps_rg.runtime.sections import ExecutiveVoiceRepairAgent as evra
+    from apps_rg.runtime.sections.headline_lane import (
+        HEADLINE_WORD_MAX,
+        HEADLINE_WORD_MIN,
+        _coerce_segment_claim_ledger_rows,
+        build_headline_canonical_claim_ledger_v2,
+        evaluate_headline_literal_grounding,
+        has_valid_headline_prefix,
+        headline_resume_native_clarity_report,
+        headline_word_count,
+        normalize_headline_claim_ledger,
+        recite_canonical_segments_to_bundle_facts,
+        repair_headline_segment_citations_for_grounding,
+    )
+    from apps_rg.runtime.sections.lane_perf_sync_helpers import execute_headline_judges_with_final_display_gate
+
+    cand_hl = "Enterprise AI Transformation Leader | Governed Cloud Architecture | Enterprise Risk Controls | Regulated Scale"
+    repair_sc = {"word_count": headline_word_count(cand_hl), "segment_count": 4, "separator_count": 3}
+    prompts: list[str] = []
+
+    def _fake_llm(_sec: str, prompt: str, **_kw: Any) -> dict[str, Any]:
+        prompts.append(prompt)
+        return {"repaired_headline": cand_hl, "rationale": "x", "self_check": repair_sc}
+
+    monkeypatch.setattr(evra, "_call_llm_repair", _fake_llm)
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
+    monkeypatch.setattr(
+        "apps_rg.runtime.providers.ide_cli_generation.cli_drafting_unavailable_reason",
+        lambda environ=None, claude_bin=None: "",
+    )
+    upd, rec = evra.repair_section_with_executive_voice_agent(
+        section_id="headline",
+        candidate_data={"headline_line": "Enterprise AI Platform Leader | Old | Old2 | Old3"},
+        diagnostic={"repair_needed": True, "findings": ["Improve headline"]},
+        mock_mode=False,
+    )
+    assert rec.repair_succeeded is True and upd["self_check"] == repair_sc
+    assert '"self_check"' in prompts[0]
+
+    orig_hl = "Enterprise AI Platform Leader | Governed Agentic Platforms | Distributed Cloud Infrastructure | Regulated Delivery Excellence"
+    orig_ledger = _coerce_segment_claim_ledger_rows(orig_hl, ["bul_unify_001"])
+    stale_sc = {"word_count": headline_word_count(orig_hl), "segment_count": 4, "separator_count": 3}
+    monkeypatch.setattr(
+        evra,
+        "repair_section_with_executive_voice_agent",
+        lambda **_kw: ({"headline_line": cand_hl, "claim_ledger": orig_ledger, "self_check": repair_sc}, SimpleNamespace(repair_succeeded=True)),
+    )
+    scores = iter([0.6, 1.0])
+
+    def _judges(**_kw: Any) -> list[JudgeOutput]:
+        sc = next(scores)
+        return [
+            JudgeOutput(
+                judge_id="j1", provider_name="Gemini", provider_key="gemini_pro", evaluator_mode="MODEL_BACKED",
+                provider_status="MODEL_BACKED_PASS" if sc >= 0.8 else "MODEL_BACKED_FAIL", model_name="m",
+                provider_available=True, provider_blocked=False, exact_provider_error=None, score=sc,
+                normalized_score=sc, threshold=0.8, normalized_threshold=0.8, pass_=sc >= 0.8,
+                findings=[] if sc >= 0.8 else ["Needs polish"],
+            )
+        ]
+
+    parsed = {"headline_line": orig_hl, "claim_ledger": orig_ledger, "self_check": stale_sc}
+    parsed_for_x2 = {"headline_line": orig_hl, "self_check": stale_sc}
+    final_hl, *_rest = execute_headline_judges_with_final_display_gate(
+        headline_line=orig_hl, parsed=parsed, parsed_for_x2=parsed_for_x2, claim_ledger=orig_ledger,
+        canon_doc={}, coverage={}, allowed_fact_ids={"bul_unify_001"}, proof_pool_metadata=None,
+        runtime_payload={
+            "selected_fact_plan": {"facts": [{"fact_id": "bul_unify_001", "claim_text": "Governed agentic platforms, distributed cloud infrastructure, enterprise risk controls, and regulated scale delivery."}]},
+            "jd_text": "Lead AI", "briefing": "Brief",
+        },
+        judge_keys=["gemini_pro"], companion_context="", judge_mode="mocked", judge_allowed_mock=True,
+        artifact_dir=tmp_path, allowed_fact_packet=[], target_title="SVP", target_company="Acme",
+        word_min=HEADLINE_WORD_MIN, word_max=HEADLINE_WORD_MAX, word_count_fn=headline_word_count,
+        has_valid_prefix_fn=has_valid_headline_prefix, clarity_report_fn=headline_resume_native_clarity_report,
+        evaluate_grounding_fn=evaluate_headline_literal_grounding, coerce_segment_ledger_fn=_coerce_segment_claim_ledger_rows,
+        recite_bundle_fn=recite_canonical_segments_to_bundle_facts, repair_grounding_fn=repair_headline_segment_citations_for_grounding,
+        normalize_ledger_fn=normalize_headline_claim_ledger, build_canon_fn=build_headline_canonical_claim_ledger_v2,
+        build_coverage_fn=build_headline_text_claim_coverage, run_judges_fn=_judges,
+        write_json_fn=lambda p, d: p.write_text(json.dumps(d), encoding="utf-8"),
+    )
+    assert final_hl == cand_hl
+    assert parsed_for_x2["self_check"] == repair_sc and parsed["self_check"] == repair_sc

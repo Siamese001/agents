@@ -92,6 +92,28 @@ IBM_BULLET_MECHANISM_VOCAB: dict[str, list[str]] = {
     "bul_ibm_005": ["hyperscaler alliances", "co-sell", "technical discovery", "solution mapping"],
 }
 
+def ibm_slot_mechanism_vocab(plan_facts: list[dict[str, Any]] | None) -> dict[str, list[str]]:
+    """Per-slot mechanism vocabulary for the specificity gates, aligned with this run's allocation.
+
+    The writer's evidence pack lists each slot's ``mechanism_vocab`` from the role-episode bundle
+    the allocation bound to that slot; a frozen allocation can bind any bundle to any slot, so the
+    static per-slot table alone can reject a bullet that names exactly the mechanism it was given.
+    """
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import _mechanism_vocab_from_bundle, get_bundle_by_id
+
+    vocab = {slot: list(terms) for slot, terms in IBM_BULLET_MECHANISM_VOCAB.items()}
+    for fact in plan_facts or []:
+        if not isinstance(fact, dict):
+            continue
+        slot = str(fact.get("fact_id") or "").strip()
+        bundle_id = str(fact.get("role_episode_bundle_id") or "").strip()
+        bundle = get_bundle_by_id(bundle_id) if slot.startswith("bul_ibm_") and bundle_id else None
+        if bundle:
+            merged = vocab.setdefault(slot, [])
+            merged.extend(term for term in _mechanism_vocab_from_bundle(bundle) if term not in merged)
+    return vocab
+
+
 # Legacy locked metrics retired — HOLD/DO_NOT_PROMOTE base-resume tokens must not drive C0.
 # Metric claims bind only to allowed_metric_outcome_ids from role episode bundles.
 IBM_BULLET_LOCKED_METRICS: dict[str, str] = {}
@@ -339,6 +361,7 @@ __all__ = [
     "GRAPH_BULLET_EVIDENCE_PACK_MARKER",
     "IBM_BULLET_LOCKED_METRICS",
     "IBM_BULLET_MECHANISM_VOCAB",
+    "ibm_slot_mechanism_vocab",
     "IBM_BULLET_SLOT_DOMAIN",
     "IBM_BULLET_SLOT_IDS",
     "IBM_BULLET_SLOT_SKILL_MAP",

@@ -449,7 +449,14 @@ def execute_headline_judges_with_final_display_gate(
                 if str(fid) in allowed_fact_ids
             ]
             cand_ledger = coerce_segment_ledger_fn(cand_hl, all_ids, repaired_data.get("claim_ledger") or claim_ledger)
-            cand_parsed = {**(parsed or {}), "headline_line": cand_hl, "claim_ledger": cand_ledger}
+            # A replaced headline carries the repair's own self_check; the draft's described different text.
+            cand_self_check = repaired_data.get("self_check") if isinstance(repaired_data.get("self_check"), dict) else None
+            cand_parsed = {
+                **(parsed or {}),
+                "headline_line": cand_hl,
+                "claim_ledger": cand_ledger,
+                "self_check": cand_self_check,
+            }
             bundles = proof_pool_metadata.get("headline_positioning_bundles") if isinstance(proof_pool_metadata, dict) else None
             if isinstance(bundles, list) and cand_ledger:
                 recited, b_rec = recite_bundle_fn(
@@ -517,6 +524,8 @@ def execute_headline_judges_with_final_display_gate(
                     if isinstance(parsed, dict):
                         parsed["headline_line"] = headline_line
                         parsed["claim_ledger"] = claim_ledger
+                        parsed["self_check"] = cand_self_check
+                    parsed_for_x2["self_check"] = cand_self_check
                     norm_rows = normalize_ledger_fn(claim_ledger)
                     canon_doc = build_canon_fn(norm_rows, parse_status="OK", invalid_reason=None)
                     coverage = build_coverage_fn(headline_line, claim_ledger, allowed_fact_ids)
