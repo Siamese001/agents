@@ -16,6 +16,8 @@ catch_all_domains:
 domain_required_signals:
   domain_actuarial_foundation: [insurance, healthcare_payer, quant_hpc]
   domain_legacy_matrix: [insurance, healthcare_payer, quant_hpc]
+  # Bank fraud/AML and banking-platform AI skills fit only regulated financial-services mandates.
+  domain_banking_platform_responsible_ai: [banking_mrm, insurance]
 domain_bundles:
   # Governed agentic platform architecture
   domain_agentic_systems_architecture: [ccb_agentic_platforms]

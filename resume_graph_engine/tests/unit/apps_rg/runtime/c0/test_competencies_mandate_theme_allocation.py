@@ -517,3 +517,64 @@ def test_competencies_do_not_inherit_archetype_root_boosts() -> None:
 
     assert align("competencies", boosted_root) == align("competencies", plain_root)
     assert align("executive_summary", boosted_root) > align("executive_summary", plain_root)
+
+
+def test_generic_security_wording_is_not_data_protection_evidence() -> None:
+    """Fraud-analytics "operational security" and DevSecOps "pipeline security" are not the JD's data-protection theme."""
+    assert competencies_mandate_theme_ids(_REQS, "skill_watson_studio_fraud_aml | fraud and AML analytics operational security") == ()
+    assert competencies_mandate_theme_ids(_REQS, "skill_ibm_devsecops_pipeline_security | DevSecOps Pipeline Security") == ()
+    assert competencies_mandate_theme_ids(_REQS, "pre-egress privacy sanitization") == ("data_protection_security",)
+    assert competencies_mandate_theme_ids(_REQS, "information security controls") == ("data_protection_security",)
+
+
+def test_banking_platform_skills_need_a_financial_services_mandate_signal() -> None:
+    from apps_rg.runtime.sections.competency_term_slots import mandate_signal_families
+
+    agentic = mandate_signal_families({"detected_domain_signals": ["agentic_platform:4", "partnerships_gtm:1"]})
+    lender = mandate_signal_families({"detected_domain_signals": ["banking_mrm:6"]})
+    kw = dict(root_id="reb_ibm_nlp_ml_decision_support", skill_id="skill_watson_studio_fraud_aml")
+    assert not competency_bundle_eligible("ccb_retrieval_context_engineering", mandate_signals=agentic, **kw)
+    assert competency_bundle_eligible("ccb_retrieval_context_engineering", mandate_signals=lender, **kw)
+
+
+def test_competencies_rank_inside_a_category_by_the_mandate_track_weights() -> None:
+    from apps_rg.runtime.c0.c0_perf_sync_helpers import (
+        COMPETENCIES_TRACK_FACTOR_FLOOR,
+        competencies_track_factor,
+    )
+
+    plan = {
+        "section_id": "competencies",
+        "mandate_route": {
+            "track_weights": {
+                "track_genai_agentic": 0.6,
+                "track_data_tech_cloud_ml": 0.3,
+                "track_actuarial_risk_derivatives": 0.0,
+            }
+        },
+    }
+    assert competencies_track_factor(plan, "skill_agentic_control_plane_design") == 1.0  # TRACK_GENAI_AGENTIC
+    assert competencies_track_factor(plan, "skill_sr_cloud_data_platform_engineering") == 0.75  # data/cloud, half weight
+    assert (
+        competencies_track_factor(plan, "skill_sr_regulated_financial_institutions_fluency")  # actuarial track
+        == COMPETENCIES_TRACK_FACTOR_FLOOR
+    )
+    # Tracks the mandate does not weigh, unknown skills, and plans without a route stay neutral.
+    assert competencies_track_factor(plan, "skill_watson_studio_fraud_aml") == 1.0  # TRACK_BANKING_PLATFORM_AI
+    assert competencies_track_factor(plan, "skill_does_not_exist") == 1.0
+    assert competencies_track_factor({"section_id": "competencies"}, "skill_sr_cloud_data_platform_engineering") == 1.0
+
+    def _score(skill_id: str) -> float:
+        _, align, _ = compute_candidate_alignment_and_independence(
+            root={"root_id": "reb_x", "target_alignment_score": 2.0},
+            skill={"candidate_id": skill_id, "target_alignment_score": 2.0},
+            metric=None,
+            root_weight=1.0,
+            citation_refs=["fact_x"],
+            skill_sources=["fact_y"],
+            sec_plan=plan,
+        )
+        return align
+
+    assert _score("skill_agentic_control_plane_design") > _score("skill_sr_cloud_data_platform_engineering")
+    assert _score("skill_sr_cloud_data_platform_engineering") > _score("skill_sr_regulated_financial_institutions_fluency")

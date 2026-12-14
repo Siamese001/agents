@@ -490,10 +490,34 @@ _ARCHETYPE_ROOT_BOOSTS: dict[str, tuple[tuple[str, ...], dict[str, float]]] = {
 # verified text evidences it, so it can never surface JD-only coverage.
 COMPETENCIES_MANDATE_THEME_EVIDENCE: dict[str, tuple[str, ...]] = {
     "model_explainability": ("explainab", "interpretab", "transparen"),
-    "data_protection_security": ("security", "privacy", "data protection", "pre-egress", "sanitiz", "encrypt", "pii"),
+    # Qualified phrases only: a bare "security" also matched "operational security" in fraud analytics
+    # and "pipeline security" in DevSecOps tooling, which are not the data-protection theme a JD asks for.
+    "data_protection_security": ("data security", "information security", "privacy", "data protection", "pre-egress", "sanitiz", "encrypt", "pii"),
     "team_development_leadership": ("talent", "coach", "mentor", "hiring", "team scaling", "engineering organization", "practice leadership", "scaling ml"),
 }
 COMPETENCIES_MANDATE_THEME_BOOST = 2.0
+# Competencies terms are ranked inside their category; the mandate's career-track weights scale each
+# skill so a category is filled from the tracks the role actually asks for. A skill on the mandate's
+# heaviest track keeps its score, a zero-weight track keeps COMPETENCIES_TRACK_FACTOR_FLOOR of it, and
+# tracks the mandate does not weigh at all stay neutral.
+COMPETENCIES_TRACK_FACTOR_FLOOR = 0.5
+
+
+def competencies_track_factor(sec_plan: Mapping[str, Any] | None, skill_id: str) -> float:
+    """Multiplier from the mandate route's track weight for the skill's career track (1.0 if unknown)."""
+    from apps_rg.runtime.sections.competency_term_slots import skill_career_track_id
+
+    route = (sec_plan or {}).get("mandate_route")
+    weights = route.get("track_weights") if isinstance(route, Mapping) else None
+    if not isinstance(weights, Mapping) or not weights:
+        return 1.0
+    norm = {str(k).strip().lower(): float(v or 0.0) for k, v in weights.items()}
+    top = max(norm.values(), default=0.0)
+    track = skill_career_track_id(skill_id).strip().lower()
+    if top <= 0.0 or not track or track not in norm:
+        return 1.0
+    share = max(0.0, min(1.0, norm[track] / top))
+    return round(COMPETENCIES_TRACK_FACTOR_FLOOR + (1.0 - COMPETENCIES_TRACK_FACTOR_FLOOR) * share, 6)
 COMPETENCIES_SKILL_SOURCE_FACT_BONUS = 0.5
 
 
@@ -624,6 +648,8 @@ def compute_candidate_alignment_and_independence(
         proof_score = 1.0
     else:
         proof_score = round(max(0.0, raw_proof), 6)
+    if sec_id == "competencies":
+        raw_align *= competencies_track_factor(sec_plan, str(skill.get("candidate_id") or skill.get("skill_id") or ""))
     align_score = round(raw_align * root_weight, 6)
     indep_score = (
         1.0

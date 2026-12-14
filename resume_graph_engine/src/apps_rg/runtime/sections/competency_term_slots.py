@@ -80,6 +80,22 @@ def _skill_domains() -> dict[str, str]:
     }
 
 
+@lru_cache(maxsize=1)
+def _skill_career_tracks() -> dict[str, str]:
+    from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+
+    return {
+        str(row.get("skill_id") or ""): str(row.get("career_track_id") or "")
+        for row in load_augmented_skills_graph().get("skill_rows") or []
+        if isinstance(row, dict) and row.get("skill_id")
+    }
+
+
+def skill_career_track_id(skill_id: str) -> str:
+    """Graph career track of a skill (e.g. TRACK_GENAI_AGENTIC); empty when unknown."""
+    return _skill_career_tracks().get(str(skill_id or "").strip(), "")
+
+
 @lru_cache(maxsize=64)
 def _bundle_members_and_roots(bundle_id: str) -> tuple[frozenset[str], frozenset[str]]:
     from apps_rg.runtime.sections.competency_capability_registry import get_bundle_by_id
