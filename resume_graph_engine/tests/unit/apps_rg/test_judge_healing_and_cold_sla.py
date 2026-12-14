@@ -3992,3 +3992,41 @@ def test_bullet_rewrite_critique_names_why_a_dropped_slot_failed_the_pool(
     revision = sent["messages"][-1]["content"]
     assert "bul_unify_004 was dropped from every draft" in revision
     assert revision.index("bul_unify_004 was dropped") < revision.index("Must output exactly 6 bullets")
+
+
+def test_preflight_checks_every_agy_account_and_stops_when_none_can_judge(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A run started with the only account in use at 0% Gemini allowance drafted for 20 minutes and then
+    blocked on every judge; the preflight now checks every signed-in agy build first."""
+    import subprocess as sp
+
+    from apps_rg.runtime.judges import x1d_ide_cli as ide_j
+    from infrastructure.sdks_mcps import agy_cli_transport as shared_t
+
+    shared_t.clear_agy_account_state()
+    bins = []
+    for name in ("app", "updater"):
+        p = tmp_path / name / "agy"
+        p.parent.mkdir()
+        p.write_text("#!/bin/sh\n", encoding="utf-8")
+        p.chmod(0o755)
+        bins.append(str(p))
+    monkeypatch.setenv(shared_t.AGY_ACCOUNT_BINS_ENV_VAR, bins[1])
+    monkeypatch.setattr(shared_t, "_ready_cached", lambda path: "")
+    remaining = {bins[0]: 0.0, bins[1]: 0.0}
+    resets = {bins[0]: "2099-01-01T00:00:00Z", bins[1]: "2099-02-01T00:00:00Z"}
+
+    def fake_run(argv, **kw):
+        doc = {"command": {"data": {"groups": [{"buckets": [
+            {"id": "gemini-weekly", "remaining_fraction": remaining[argv[0]], "reset_time": resets[argv[0]]}
+        ]}]}}}
+        return sp.CompletedProcess(argv, 0, json.dumps(doc), "")
+
+    monkeypatch.setattr(shared_t.subprocess, "run", fake_run)
+    with pytest.raises(ide_j.IdeCliJudgeConfigError, match="all 2 signed-in agy accounts are out of gemini"):
+        ide_j.agy_account_allowance_for_preflight(["gemini-4-carbon-high"], binary=bins[0])
+    remaining[bins[1]] = 0.77
+    rows = ide_j.agy_account_allowance_for_preflight(["gemini-4-carbon-high"], binary=bins[0])
+    assert [(r["account"], r["remaining"]["gemini"]) for r in rows] == [(bins[0], 0.0), (bins[1], 0.77)]
+    shared_t.clear_agy_account_state()

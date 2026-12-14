@@ -6,6 +6,8 @@ import contextlib
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.dont_write_bytecode = True
 
 _REPO_ROOT = Path(__file__).resolve().parent
@@ -45,6 +47,13 @@ def pytest_configure(config: object) -> None:
 
 
 _STACK_DUMP_STREAMS: list[object] = []
+
+
+@pytest.fixture(autouse=True)
+def _no_host_agy_account_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep tests off the agy builds installed on this machine: the agy account pool holds only the binary
+    a test resolves itself (tests of the pool set AGY_ACCOUNT_BINS to their own fake builds)."""
+    monkeypatch.setenv("AGY_ACCOUNT_BINS", "")
 
 
 def pytest_sessionfinish(session: object, exitstatus: int) -> None:
