@@ -405,6 +405,10 @@ def select_disjoint_narrative_candidates(
         derived = dict(source)
         if alt_pool:
             alt = alt_pool[(index - 1) % len(alt_pool)]
+            # The row now points at a different role episode: drop the source bullet's prose so the fact
+            # anchor (and the raw_chunk judges read as evidence) is rebuilt from the alternative root.
+            for stale_key in ("raw_chunk", "fact_anchor", "claim_text"):
+                derived.pop(stale_key, None)
             derived.update({
                 "root_id": alt["root_id"],
                 "fact_id": alt["fact_id"],
@@ -736,7 +740,12 @@ def _build_hydrated_fact_row(
         window = str(emp.get("time_window") or "").strip()
         if not window and (emp.get("start_date") or emp.get("end_date")):
             window = f"{emp.get('start_date') or ''} to {emp.get('end_date') or 'present'}".strip()
-        summary = str(emp.get("summary") or emp.get("role_summary") or emp.get("narrative") or "").strip()
+        summary = _join_unique_prose(
+            [
+                emp.get("summary") or emp.get("role_summary") or emp.get("narrative") or emp.get("role_narrative"),
+                emp.get("mandate_line"),
+            ]
+        )
         header_desc = " ".join(p for p in (title, f"at {employer}" if employer else "", f"({window})" if window else "") if p).strip()
         claim_text = summary or header_desc or fid
         raw_chunk = _join_unique_prose([header_desc, summary])
@@ -763,6 +772,46 @@ def _build_hydrated_fact_row(
         }
 
     return None
+
+
+def build_judge_allowed_fact_packet(
+    *,
+    facts: Sequence[Mapping[str, Any]],
+    allowed_fact_ids: Sequence[str] | set[str],
+    role_header: Mapping[str, Any] | None = None,
+    repo_root: Path | None = None,
+) -> dict[str, Any]:
+    """Judge-side evidence packet carrying everything the writer prompt was allowed to use.
+
+    The writer sees the role header (employer, title, dates, verified role narrative) and may cite any
+    allowed fact ID; a judge that sees fewer of those rows flags grounded claims as hallucinated. Rows
+    are compacted, every allowed ID without a row is hydrated from the verified corpora, and the role
+    header is attached as-is.
+    """
+    compact = [
+        {
+            "fact_id": f.get("fact_id"),
+            "role_episode_bundle_id": f.get("role_episode_bundle_id"),
+            "claim_text": f.get("claim_text"),
+            "domain": f.get("domain"),
+            "allowed_graph_evidence_ids": f.get("allowed_graph_evidence_ids"),
+            "raw_chunk": str(f.get("raw_chunk") or ""),
+        }
+        for f in facts
+        if isinstance(f, Mapping)
+    ]
+    ids = sorted({str(x).strip() for x in allowed_fact_ids if str(x).strip()})
+    packet: dict[str, Any] = {
+        "allowed_fact_ids": ids,
+        "facts": hydrate_judge_allowed_fact_packet_rows(
+            existing_facts=compact, target_ids=ids, repo_root=repo_root, compact_schema=True
+        ),
+    }
+    if isinstance(role_header, Mapping):
+        header = {k: v for k, v in role_header.items() if v not in (None, "")}
+        if header:
+            packet["role_header"] = header
+    return packet
 
 
 def hydrate_judge_allowed_fact_packet_rows(

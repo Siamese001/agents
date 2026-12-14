@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse, json, os, sys
 from pathlib import Path
 from typing import Any
+from apps_rg.runtime.c0.c0_fact_anchor import build_judge_allowed_fact_packet, hydrate_judge_allowed_fact_packet_rows
 from apps_rg.runtime.c0.resume_graph_claim_binding import merge_resume_graph_claim_binding_fields
 from apps_rg.runtime.c0.section_proof_loader import apply_proof_pool_to_usage_ledger, load_section_proof_for_lane
 from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import build_canonical_claim_ledger_v2_payload, classify_ledger_parse_state, normalize_exec_summary_claim_ledger
@@ -180,10 +181,14 @@ def _finalize_unify_narrative_v2(ctx: dict[str, Any]) -> dict[str, Any]:
         if bid and bid not in seen_fids and bid in allowed_fact_ids:
             seen_fids.add(bid)
             m_reb = str(slot_map.get(bid) or "").strip() if isinstance(slot_map, dict) else ""
-            compact_facts.append({"fact_id": bid, "role_episode_bundle_id": m_reb or None, "claim_text": comp_by_bid.get(bid) or str(c_row.get("claim_text") or ""), "domain": c_row.get("domain") or "Unify Consulting finalized companion bullet", "allowed_graph_evidence_ids": [bid, *([m_reb] if m_reb else [])], "raw_chunk": str(c_row.get("claim_text") or "")})
+            # A finalized companion bullet is backed by its slot's role-episode bundle, not by the base-resume
+            # bullet that happens to share its ID, so the judge reads that bundle's verified prose as evidence.
+            m_rows = hydrate_judge_allowed_fact_packet_rows(existing_facts=[], target_ids=[m_reb], repo_root=repo_root, compact_schema=True) if m_reb else []
+            m_raw = str(m_rows[0].get("raw_chunk") or "") if m_rows else ""
+            compact_facts.append({"fact_id": bid, "role_episode_bundle_id": m_reb or None, "claim_text": comp_by_bid.get(bid) or str(c_row.get("claim_text") or ""), "domain": c_row.get("domain") or "Unify Consulting finalized companion bullet", "allowed_graph_evidence_ids": [bid, *([m_reb] if m_reb else [])], "raw_chunk": m_raw or str(c_row.get("claim_text") or "")})
     def _pre_x2(cand_p: dict[str, Any], cand_px2: dict[str, Any]) -> list[dict[str, Any]]:
         return [g.to_dict() for g in run_unify_narrative_x2_gates(narrative_sentence=str(cand_p.get("narrative_sentence") or "").strip(), parsed_output=cand_px2, claim_ledger=list(cand_p.get("claim_ledger") or []), jd_text=runtime_payload["jd_text"], briefing_text=str(runtime_payload.get("briefing") or ""), runtime_generation_status=runtime_generation_status, companion_bullet_texts=companion_text or None, companion_bullets_status=str(companion_context.get("status") or "UNKNOWN"), companion_bullets_reason=str(companion_context.get("reason") or ""), candidate_name=candidate_name, provider_requested=args.provider, provider_attempted=args.provider, model_name=model_name, raw_output=json.dumps(cand_px2, ensure_ascii=False, separators=(",", ":")), x1d_judges=[], allowed_fact_ids=allowed_fact_ids, artifacts_dir=artifact_dir, srfs_source_fact_slice_gate_active=srfs_slice_x2_active, proof_pool_metadata=pp_x2, proof_pool_ref=str(pool.proof_pool_ref or ""), proof_pool_digest=str(pool.proof_pool_digest or ""))]
-    raw_output, parsed, x1d, accepted = run_unify_narrative_v2_healing_loop(messages=messages, provider_payload=provider_payload, provider_name=str(args.provider), raw_output=raw_output, parsed=parsed, runtime_payload=runtime_payload, artifact_dir=artifact_dir, runtime_generation_status=runtime_generation_status, companion_text=companion_text, judge_keys=judge_keys, judge_mode=judge_mode, allowed_fact_packet={"allowed_fact_ids": sorted(str(x) for x in allowed_fact_ids), "facts": compact_facts}, targeting_context={"target_title": str(runtime_payload.get("target_title") or ""), "target_company": str(runtime_payload.get("target_company") or ""), "jd_text": str(runtime_payload.get("jd_text") or ""), "briefing": str(runtime_payload.get("briefing") or ""), "targeting_only": True}, run_x2_fn=_pre_x2, sync_artifacts_fn=lambda cp, cr: _sync(cp, cr, "")[4] or cp)
+    raw_output, parsed, x1d, accepted = run_unify_narrative_v2_healing_loop(messages=messages, provider_payload=provider_payload, provider_name=str(args.provider), raw_output=raw_output, parsed=parsed, runtime_payload=runtime_payload, artifact_dir=artifact_dir, runtime_generation_status=runtime_generation_status, companion_text=companion_text, judge_keys=judge_keys, judge_mode=judge_mode, allowed_fact_packet=build_judge_allowed_fact_packet(facts=compact_facts, allowed_fact_ids=allowed_fact_ids, role_header=emp_header, repo_root=repo_root), targeting_context={"target_title": str(runtime_payload.get("target_title") or ""), "target_company": str(runtime_payload.get("target_company") or ""), "jd_text": str(runtime_payload.get("jd_text") or ""), "briefing": str(runtime_payload.get("briefing") or ""), "targeting_only": True}, run_x2_fn=_pre_x2, sync_artifacts_fn=lambda cp, cr: _sync(cp, cr, "")[4] or cp)
     if accepted and isinstance(parsed, dict):
         provider_result_data["raw_model_output"] = raw_output or ""
         write_json(artifact_dir / "provider_response.json", provider_result_data)
@@ -275,7 +280,7 @@ def _finalize_ibm_narrative_v2(ctx: dict[str, Any]) -> dict[str, Any]:
                     set_authoritative_attempt(artifact_dir, 1 + sum(1 for r in (cur_led.get("repairs") or []) if r.get("kind") == KIND_REGEN_LLM and r.get("replaced_l2")), reason="ibm_narrative_x2_prejudge_rewrite")
                 elif usage_snap is not None:
                     usage_path.write_bytes(usage_snap)
-    ibm_fact_packet = {"allowed_fact_ids": sorted(str(x) for x in allowed_fact_ids), "facts": [{"fact_id": f.get("fact_id"), "role_episode_bundle_id": f.get("role_episode_bundle_id"), "claim_text": f.get("claim_text"), "domain": f.get("domain"), "allowed_graph_evidence_ids": f.get("allowed_graph_evidence_ids"), "raw_chunk": str(f.get("raw_chunk") or "")} for f in ((runtime_payload.get("selected_fact_plan") or {}).get("facts") or []) if isinstance(f, dict)]}
+    ibm_fact_packet = build_judge_allowed_fact_packet(facts=list((runtime_payload.get("selected_fact_plan") or {}).get("facts") or []), allowed_fact_ids=allowed_fact_ids, role_header=emp_header, repo_root=repo_root)
     ibm_targeting = {"target_title": str(runtime_payload.get("target_title") or ""), "target_company": str(runtime_payload.get("target_company") or ""), "jd_text": str(runtime_payload.get("jd_text") or ""), "briefing": str(runtime_payload.get("briefing") or ""), "targeting_only": True}
     default_ibm_j = tuple(get_section_judge_policy("ibm_narrative").required_judge_providers) or ("gemini_pro", "openai_chatgpt")
     if preflight_blocked and not judge_allowed_mock:
