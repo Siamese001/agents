@@ -5699,3 +5699,86 @@ def test_mandate_route_drops_partner_motion_named_after_any_denial_cue() -> None
         briefing_text=phrasings[0] + "\n- Agent marketplace product with one-click agents.\n",
     )
     assert route.selector_profile == "svp_agentic_engineering"
+
+
+def test_narrative_judge_packet_carries_role_header_and_every_allowed_fact() -> None:
+    """Narrative judges see the same evidence the writer saw: role header plus a row for every allowed fact ID."""
+    from apps_rg.runtime.c0.c0_fact_anchor import build_judge_allowed_fact_packet
+
+    header = {
+        "employer": "Unify Consulting",
+        "title": "SVP Engineering, Agentic AI Platforms",
+        "start_date": "2023-02",
+        "end_date": "2026-06",
+        "fact_id": "exp_unify_001",
+        "location": None,
+    }
+    packet = build_judge_allowed_fact_packet(
+        facts=[
+            {
+                "fact_id": "reb_unify_hyperscaler_joint_solution_architecture",
+                "claim_text": "Co-architected joint reference solutions.",
+                "raw_chunk": "Co-architected joint reference solutions and deployment blueprints.",
+                "extra_field": "dropped",
+            }
+        ],
+        allowed_fact_ids={"reb_unify_hyperscaler_joint_solution_architecture", "exp_unify_001"},
+        role_header=header,
+        repo_root=REPO_ROOT / "resume_graph_engine",
+    )
+    assert packet["role_header"]["employer"] == "Unify Consulting"
+    assert packet["role_header"]["title"] == "SVP Engineering, Agentic AI Platforms"
+    assert "location" not in packet["role_header"]
+    rows = {r["fact_id"]: r for r in packet["facts"]}
+    assert "extra_field" not in rows["reb_unify_hyperscaler_joint_solution_architecture"]
+    employment = rows["exp_unify_001"]["raw_chunk"]
+    assert "SVP Engineering, Agentic AI Platforms at Unify Consulting" in employment
+    # The verified role narrative and mandate line reach the judge, so role-scope claims are checkable.
+    assert "financial institutions" in employment
+    assert "Mandate:" in employment
+
+
+def test_derived_narrative_row_rebuilds_evidence_from_its_own_root() -> None:
+    """A narrative row moved to an alternative role episode must not keep the source bullet's prose as evidence."""
+    from apps_rg.runtime.c0.c0_fact_anchor import select_disjoint_narrative_candidates
+
+    stale = (
+        "Architected a production bi-temporal enterprise knowledge graph with hybrid semantic lexical GraphRAG "
+        "retrieval across governed entities and workstreams for executive decision support."
+    )
+    upstream = [
+        {
+            "section_id": "slalom_bullets",
+            "candidate_id": "c1",
+            "claim_unit_id": "slalom_bullets:01",
+            "root_id": "reb_slalom_knowledge_graph",
+            "fact_id": "fact_slalom_kg",
+            "raw_chunk": stale,
+            "fact_anchor": {"resolved_raw_chunk": stale},
+            "claim_text": stale,
+        }
+    ]
+    alt_root = "reb_slalom_agentic_client_delivery"
+    plans = {
+        "slalom_narrative": {
+            "target_role_profile": "svp_agentic_engineering",
+            "canonical_jd_requirement_ids": [],
+            "mandate_route": {},
+            "graph_candidate_decision_ledger": [
+                {"candidate_type": "role_episode_root", "root_id": alt_root, "candidate_id": alt_root, "authority_pass": True, "ranking_score": 1.0},
+                {"candidate_type": "source_fact", "root_id": alt_root, "candidate_id": "fact_slalom_001", "authority_pass": True},
+                {"candidate_type": "leaf_skill", "root_id": alt_root, "candidate_id": "skill_x", "skill_label": "multi-agent orchestration", "authority_pass": True},
+            ],
+        }
+    }
+    rows = select_disjoint_narrative_candidates(
+        narrative_section="slalom_narrative",
+        bullet_section="slalom_bullets",
+        upstream_bullet_assignments=upstream,
+        all_assignments=upstream,
+        section_plans=plans,
+    )
+    assert rows and rows[0]["root_id"] == alt_root
+    assert "knowledge graph" not in rows[0]["raw_chunk"]
+    assert "fragmented AI pilots into governed production" in rows[0]["raw_chunk"]
+    assert rows[0]["fact_anchor"]["resolved_raw_chunk"] == rows[0]["raw_chunk"]
