@@ -218,6 +218,9 @@ def evaluate_final_headline_pre_judge_contract(
     prefix_ok = bool(hl) and bool(has_valid_prefix_fn(hl))
     wc = int(word_count_fn(hl)) if hl else 0
     wc_ok = word_min <= wc <= word_max
+    from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS
+
+    chars_ok = len(hl) <= HEADLINE_MAX_CHARS
     clarity = clarity_report_fn(hl) if hl else {"pass": False, "opaque_segments": [], "semantic_overlap_issues": ["empty_headline"]}
     pairwise_overlaps: list[str] = []
     if pipe_ok:
@@ -273,6 +276,8 @@ def evaluate_final_headline_pre_judge_contract(
         issues.append("invalid_executive_prefix")
     if not wc_ok:
         issues.append(f"word_count_out_of_range:{wc}")
+    if not chars_ok:
+        issues.append(f"character_count_over_max:{len(hl)}")
     if not clarity_ok:
         for op in clarity.get("opaque_segments") or []:
             issues.append(f"opaque_segment:{op}")

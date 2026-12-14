@@ -7,7 +7,7 @@ from apps_rg.runtime.claim_ledger.headline_claim_ledger import _headline_positio
 from apps_rg.runtime.section_repair_ledger import KIND_REGEN_LLM, load_ledger, record_repair
 from apps_rg.runtime.sections.lane_perf_sync_helpers import extract_all_headline_graph_allocations, format_headline_clarity_reason
 from apps_rg.runtime.sections.section_generation import generate_section, tag_reasoning_lane
-from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
+from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS, HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
 from apps_rg.runtime.validators.headline_positioning_x2 import GOVERNANCE_SIGNAL_FAMILIES, PLATFORM_RUNTIME_SIGNAL_FAMILIES, POSITIONING_FAMILY_FLOOR, governance_signal_families_matched, headline_positioning_consumption_active, narrowing_labels_found, platform_or_runtime_signal_families_matched, positioning_families_matched
 from apps_rg.runtime.validators.headline_quality_x2 import POSITIONING_FAMILIES
 from apps_rg.runtime.validators.headline_x2 import evaluate_headline_literal_grounding, has_valid_headline_prefix, headline_executive_abstraction_report, headline_word_count, repair_headline_segment_citations_for_grounding
@@ -56,7 +56,7 @@ def retry_headline_word_and_pipe(messages: list[dict[str, str]], provider_payloa
     snapshot_raw_jd_alignment(new_p)
     new_p = normalize_parsed_output(new_p, runtime_payload, allowed_fact_ids, str(new_p.get("headline_line", "")).strip(), companion_nonempty=companion_nonempty, employer_names_lower=employer_names_lower, allow_prose_mutation=False) or parsed
     final_hl = str(new_p.get("headline_line") or "").strip()
-    if final_hl.count(" | ") != 3 or not has_valid_headline_prefix(final_hl) or not (HEADLINE_WORD_MIN <= headline_word_count(final_hl) <= HEADLINE_WORD_MAX):
+    if final_hl.count(" | ") != 3 or not has_valid_headline_prefix(final_hl) or not (HEADLINE_WORD_MIN <= headline_word_count(final_hl) <= HEADLINE_WORD_MAX) or len(final_hl) > HEADLINE_MAX_CHARS:
         return raw_output, parsed, None
     new_p["change_log"] = [*list(parsed.get("change_log") or []), *list(new_p.get("change_log") or []), {"operation": "headline_format_repair", "reason": reason}]
     return json.dumps(new_p, sort_keys=True, separators=(",", ":")), new_p, raw_snap
@@ -123,7 +123,7 @@ def retry_headline_content_signal(
     snapshot_raw_jd_alignment(new_p)
     new_p = normalize_parsed_output(new_p, runtime_payload, allowed_fact_ids, str(new_p.get("headline_line", "")).strip(), companion_nonempty=companion_nonempty, employer_names_lower=employer_names_lower, allow_prose_mutation=False) or parsed
     final_hl = str(new_p.get("headline_line") or "").strip()
-    if _headline_positioning_segments(final_hl) is None or not (HEADLINE_WORD_MIN <= headline_word_count(final_hl) <= HEADLINE_WORD_MAX):
+    if _headline_positioning_segments(final_hl) is None or not (HEADLINE_WORD_MIN <= headline_word_count(final_hl) <= HEADLINE_WORD_MAX) or len(final_hl) > HEADLINE_MAX_CHARS:
         return res.raw_model_output, new_p, raw_snap, "shape_invalid", prov_res
     graph_active = headline_graph_content_contract_active(new_p, runtime_payload, allowed_fact_ids)
     final_abs: dict[str, Any] = {"segments_missing_executive_abstraction": []}

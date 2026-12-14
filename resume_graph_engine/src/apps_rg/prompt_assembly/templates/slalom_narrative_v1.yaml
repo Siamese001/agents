@@ -9,10 +9,9 @@ purpose: >
   ('Senior Director ...'), 'Led', robotic AI filler ('Operationalized'), or
   practice-leadership-only filler. Use only source_fact_ids from the active proof
   pool; targeting context is targeting_only and jd_used_as_proof must remain false.
-  Frame value-outcome-oriented enterprise AI Product Delivery Lifecycle (AI-PDLC)
-  operating-model ownership, regulated compliance and document-intelligence workflow
-  delivery, and statement-of-work portfolio execution for regulated enterprise
-  clients while leaving granular technical mechanics (such as multi-agent
+  Frame the value-outcome-oriented executive scope that the allowed Slalom facts
+  state (name only programs, client types, and operating models those facts mention)
+  while leaving granular technical mechanics (such as multi-agent
   orchestration, validation meshes, GraphRAG, and human-in-the-loop review) and
   numeric metrics to companion bullets. NEVER mention, repeat, or expand the
   "Senior Director" title anywhere in narrative_sentence (for example, NEVER write
@@ -37,11 +36,10 @@ methodology_contract:
   finalized_bullets_are_primary_synthesis_context: true
   proof_authority: active_proof_pool_and_claim_ledger_only
   thesis_rule: >
-    Write one natural, flowing executive sentence describing the Slalom enterprise AI
-    Product Delivery Lifecycle operating-model ownership, regulated compliance and
-    decision-intelligence workflow delivery, reusable AI platform assets, and
-    statement-of-work client execution strictly grounded in the allowed Slalom facts
-    without duplicating companion bullet metrics. NEVER echo the ROLE_HEADER job title,
+    Write one natural, flowing executive sentence describing the Slalom role's executive
+    scope strictly from ROLE_HEADER and the allowed Slalom facts: name only the scope,
+    client types, programs, and operating models those facts state, never one no allowed
+    fact mentions, and do not duplicate companion bullet metrics. NEVER echo the ROLE_HEADER job title,
     NEVER use synthetic "remit" or "stewardship" phrasing, NEVER emit a comma-stacked
     keyword dump, and NEVER use unexpanded acronyms ("SOW", "HITL"); never settle for
     vague consulting boilerplate ('an AI transformation charter', 'demanding operating

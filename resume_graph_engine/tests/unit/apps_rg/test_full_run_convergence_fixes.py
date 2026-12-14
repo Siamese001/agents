@@ -5782,3 +5782,60 @@ def test_derived_narrative_row_rebuilds_evidence_from_its_own_root() -> None:
     assert "knowledge graph" not in rows[0]["raw_chunk"]
     assert "fragmented AI pilots into governed production" in rows[0]["raw_chunk"]
     assert rows[0]["fact_anchor"]["resolved_raw_chunk"] == rows[0]["raw_chunk"]
+
+
+def test_role_narrative_prompts_name_only_scope_the_allowed_facts_state() -> None:
+    """Narrative prompts must not hard-code employer claims the allocated facts may not contain.
+
+    A run whose Slalom packet held no AI-PDLC or compliance-workflow bundle still got "Owned the AI product
+    delivery lifecycle operating model ... regulated compliance and decision-intelligence workflows" because the
+    prompt dictated that content; the judge vetoed it as a hallucinated fact.
+    """
+    import yaml
+
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt
+
+    payload = {
+        "slalom_header": {"title": "Senior Director", "employer": "Slalom", "start_date": "2026-06", "end_date": "present"},
+        "insurtech_header": {"title": "Co-Founder & VP of Engineering", "employer": "InsurTech Cloud Solutions", "start_date": "2014-04", "end_date": "2017-03"},
+        "selected_fact_plan": {"facts": [{"fact_id": "reb_x", "claim_text": "Directed partnership co-innovation."}]},
+        "allowed_fact_ids": ["reb_x"],
+        "companion_bullet_texts": "- bul_x_001: Built a governed platform.",
+    }
+    dictated = ("Product Delivery Lifecycle", "decision-intelligence workflow", "NYDFS/NAIC", "statement-of-work client execution")
+    for lane in ("slalom_narrative", "insurtech_narrative"):
+        prompt = _compiled_prompt(_ROLE_LANES[lane], payload)
+        assert not [p for p in dictated if p in prompt], lane
+        assert "never name an operating model, workflow type, regulator, or engagement form that no allowed bundle mentions" in prompt
+    templates = REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "prompt_assembly" / "templates"
+    for name in ("slalom_narrative_v1.yaml", "insurtech_narrative_v1.yaml"):
+        text = yaml.dump(yaml.safe_load((templates / name).read_text(encoding="utf-8")))
+        assert not [p for p in dictated if p in text], name
+
+
+def test_headline_character_cap_is_checked_before_the_judges() -> None:
+    """The pre-judge contract enforces the same 140-character cap as x2_headline_executive_length."""
+    from apps_rg.runtime.sections.lane_perf_sync_helpers import evaluate_final_headline_pre_judge_contract
+    from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS
+
+    def _gate(line: str) -> dict:
+        return evaluate_final_headline_pre_judge_contract(
+            headline_line=line,
+            parsed_output={},
+            claim_ledger=[{"claim_text": "seg", "source_fact_ids": ["f1"]}],
+            allowed_fact_ids={"f1"},
+            proof_pool_metadata=None,
+            fallback_facts=None,
+            word_min=1,
+            word_max=40,
+            word_count_fn=lambda s: len(s.split()),
+            has_valid_prefix_fn=lambda s: True,
+            clarity_report_fn=lambda s: {"pass": True, "opaque_segments": [], "semantic_overlap_issues": []},
+            evaluate_grounding_fn=lambda **_: (True, {}, ""),
+        )
+
+    long_line = "Enterprise AI Transformation Leader | Modular Agentic Architecture | Decision Intelligence Governance | Repeatable Platform Commercialization"
+    assert len(long_line) == HEADLINE_MAX_CHARS + 1
+    assert f"character_count_over_max:{len(long_line)}" in _gate(long_line)["issues"]
+    assert not [i for i in _gate(long_line[:-1])["issues"] if i.startswith("character_count")]
