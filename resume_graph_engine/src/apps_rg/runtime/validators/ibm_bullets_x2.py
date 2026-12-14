@@ -349,7 +349,7 @@ def run_ibm_bullets_x2_gates(
         "; ".join(r.failure_reason for r in ngram_e0_violations if r.failure_reason) or None,
     )
 
-    from apps_rg.runtime.sections.ibm_bullets_graph_evidence import IBM_BULLET_MECHANISM_VOCAB
+    from apps_rg.runtime.sections.ibm_bullets_graph_evidence import ibm_slot_mechanism_vocab
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
         BULLET_MAX_GERUNDS,
         check_experience_bullet_evidence_density,
@@ -357,8 +357,9 @@ def run_ibm_bullets_x2_gates(
         run_bullet_quality_floor_gates,
     )
 
+    slot_vocab = ibm_slot_mechanism_vocab(plan_facts_for_anchors)
     sen_pass, sen_results, tech_pass, tech_results, cons_pass, cons_results = run_bullet_quality_floor_gates(
-        bullets, section_id="ibm_bullets", mechanism_vocab_by_slot=IBM_BULLET_MECHANISM_VOCAB
+        bullets, section_id="ibm_bullets", mechanism_vocab_by_slot=slot_vocab
     )
     sen_failures = [r.failure_reason for r in sen_results if r.failure_reason]
     add(
@@ -408,7 +409,7 @@ def run_ibm_bullets_x2_gates(
         check_experience_bullet_evidence_density(
             str(bullet.get("bullet_id") or ""),
             str(bullet.get("bullet_text") or ""),
-            mechanism_vocab=IBM_BULLET_MECHANISM_VOCAB.get(str(bullet.get("bullet_id") or "")),
+            mechanism_vocab=slot_vocab.get(str(bullet.get("bullet_id") or "")),
         )
         for bullet in bullets
         if isinstance(bullet, dict) and str(bullet.get("bullet_id") or "").startswith("bul_ibm_")

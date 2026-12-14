@@ -454,3 +454,26 @@ class TestForbiddenMetricsScan:
 
         hits = scan_forbidden_metrics_in_text("Delivered $15M in incremental revenue with 40% gain.")
         assert any("15" in h or "40" in h for h in hits)
+
+
+def test_ibm_specificity_vocab_follows_the_bundle_allocated_to_each_slot() -> None:
+    """A frozen allocation bound the revenue-target bundle to bul_ibm_004, whose static vocab is about data
+    engineering; the bullet named the mechanism its own evidence pack listed and still failed the floor."""
+    from apps_rg.runtime.sections.ibm_bullets_graph_evidence import IBM_BULLET_MECHANISM_VOCAB, ibm_slot_mechanism_vocab
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import _mechanism_vocab_from_bundle, get_bundle_by_id
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_bullet_technical_specificity_floor
+
+    text = (
+        "Owned quota-aligned solution leadership across enterprise pursuits for priority banking and insurance "
+        "accounts, tying sales target execution to executive buying criteria and adoption confidence."
+    )
+    static = IBM_BULLET_MECHANISM_VOCAB["bul_ibm_004"]
+    assert not check_bullet_technical_specificity_floor("bul_ibm_004", text, mechanism_vocab=static).passed
+    vocab = ibm_slot_mechanism_vocab(
+        [{"fact_id": "bul_ibm_004", "role_episode_bundle_id": "reb_ibm_revenue_sales_target_execution"}]
+    )
+    bundle_terms = _mechanism_vocab_from_bundle(get_bundle_by_id("reb_ibm_revenue_sales_target_execution"))
+    assert set(static) | set(bundle_terms) == set(vocab["bul_ibm_004"])
+    assert check_bullet_technical_specificity_floor("bul_ibm_004", text, mechanism_vocab=vocab["bul_ibm_004"]).passed
+    # Slots without an allocated bundle keep the static table.
+    assert vocab["bul_ibm_001"] == IBM_BULLET_MECHANISM_VOCAB["bul_ibm_001"]

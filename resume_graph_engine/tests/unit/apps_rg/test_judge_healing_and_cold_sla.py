@@ -3806,3 +3806,72 @@ def test_competencies_partnership_bundle_order_and_compact_repair_prompt() -> No
 
 
 
+
+
+def test_bullet_rewrite_restates_the_draft_without_the_lane_owned_fact_plan(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The lane's normalized draft carries the authoritative selected_fact_plan (megabytes in a full run).
+    Sending it back as the revision turn blew the per-attempt input cap, so the rewrite never ran."""
+    from apps_rg.runtime.section_repair_ledger import init_ledger
+
+    init_ledger(tmp_path, section_id="unify_bullets", run_id="run-bul-2")
+    sent: dict[str, Any] = {}
+
+    def _fake_call(_provider: str, payload: dict[str, Any], **_k: Any) -> ProviderResult:
+        sent["messages"] = payload["messages"]
+        return ProviderResult(
+            provider_requested="external_claude",
+            provider_attempted=True,
+            provider_available=False,
+            exact_provider_error="INPUT_ATTEMPT_CAP_EXCEEDED",
+            runtime_generation_status="BLOCKED",
+            model="claude-sonnet-5-5",
+            raw_model_output="",
+            provider_response={},
+        )
+
+    monkeypatch.setattr("apps_rg.runtime.providers.section_provider_call.call_section_model_provider", _fake_call)
+    huge_plan = {"facts": [{"fact_id": f"f{i}", "claim_text": "x" * 500} for i in range(2000)]}
+    prior = json.dumps(
+        {
+            "bullets": [{"bullet_id": "bul_unify_001", "bullet_text": "Built runtime gates."}],
+            "claim_ledger": [{"claim_text": "Built runtime gates.", "source_fact_ids": ["bul_unify_001"]}],
+            "selected_fact_plan": huge_plan,
+        }
+    )
+    res, _raw = run_bullet_judge_llm_rewrite(
+        artifact_dir=tmp_path,
+        section_id="unify_bullets",
+        run_id="run-bul-2",
+        provider_name="external_claude",
+        provider_payload={"model": "claude-sonnet-5-5"},
+        base_messages=[{"role": "user", "content": "Write bullets"}],
+        prior_raw_output=prior,
+        required_bullet_ids=("bul_unify_001",),
+        parsed={"bullets": []},
+        bullets=[],
+        claim_ledger=[],
+        parsed_for_x2={},
+        x1d=[{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 0.55, "findings": ["HALLUCINATED_FACT: pioneering"]}],
+        x2=[{"gate_id": "g1", "pass": True}],
+        usage_doc={},
+        canon_doc={},
+        runtime_generation_status="REAL_LLM",
+        judge_mode="blocked_if_unavailable",
+        parse_json_fn=lambda s: (json.loads(s), ""),
+        post_chain=lambda d: d,
+        rebuild_state=lambda d: None,  # type: ignore[arg-type,return-value]
+        run_x2=lambda _st, _x1d: [],
+        run_judges=lambda _st, _keys: [],
+        write_usage_ledger=lambda _st: None,
+        write_lane_artifacts=lambda _st, _x2: None,
+    )
+    anchor = json.loads(sent["messages"][1]["content"])
+    assert "selected_fact_plan" not in anchor
+    assert anchor["bullets"][0]["bullet_text"] == "Built runtime gates."
+    assert len(sent["messages"][1]["content"]) < 1000
+    revision = sent["messages"][2]["content"]
+    assert "keep every other bullet exactly as drafted" in revision
+    # A blocked rewrite now records why, instead of only the status word.
+    assert res.receipt["provider_error"] == "INPUT_ATTEMPT_CAP_EXCEEDED"

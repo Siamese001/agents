@@ -906,6 +906,25 @@ def run_bullet_judge_reselection(
     )
 
 
+# Lane-owned fields the lane rebuilds from authoritative inputs after every parse (normalizers
+# refill ``selected_fact_plan`` from the runtime payload). They are not the writer's draft, and the
+# authoritative plan can run to megabytes, so the revision turn restates the draft without them.
+_LANE_OWNED_DRAFT_FIELDS = ("selected_fact_plan", "text_claim_coverage")
+
+
+def compact_rewrite_anchor(prior_raw_output: str) -> str:
+    """The prior draft as the revision turn's assistant message: the writer's own fields only."""
+    text = str(prior_raw_output or "")
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return text
+    if not isinstance(doc, dict):
+        return text
+    draft = {key: value for key, value in doc.items() if key not in _LANE_OWNED_DRAFT_FIELDS}
+    return json.dumps(draft, ensure_ascii=False, separators=(",", ":"))
+
+
 def run_bullet_judge_llm_rewrite(
     *,
     artifact_dir: Path,
@@ -987,14 +1006,16 @@ def run_bullet_judge_llm_rewrite(
     )
     rewrite_msgs = [
         *list(base_messages),
-        {"role": "assistant", "content": str(prior_raw_output or "")},
+        {"role": "assistant", "content": compact_rewrite_anchor(prior_raw_output)},
         {
             "role": "user",
             "content": (
                 f"X1D_JUDGE_REVISION: validation/judge review rejected the {section_id} draft: [{critique}]. "
-                f"Rewrite all {len(required_bullet_ids)} required bullet slots ({', '.join(required_bullet_ids)}) "
-                "using ONLY their assigned ALLOWED_SOURCE_FACT_IDS and verified slot metrics, keeping pairwise "
-                "within-section cosine <= 0.35 and zero generic consulting phrases. Return one compact JSON object only."
+                f"Return all {len(required_bullet_ids)} required bullet slots ({', '.join(required_bullet_ids)}): "
+                "revise the bullets the review names or quotes so each named defect is gone, and keep every "
+                "other bullet exactly as drafted. Use ONLY each slot's assigned ALLOWED_SOURCE_FACT_IDS and "
+                "verified slot metrics, keeping pairwise within-section cosine <= 0.35 and zero generic "
+                "consulting phrases. Return one compact JSON object only."
             ),
         },
     ]
@@ -1104,10 +1125,16 @@ def run_bullet_judge_llm_rewrite(
             else:
                 _restore_bytes(usage_ledger_path, usage_snapshot)
                 rw_receipt["rejected_reason"] = "x2_failed_after_rewrite"
+                rw_receipt["x2_failed_after_rewrite"] = [
+                    f"{g.get('gate_id')}: {str(g.get('failure_reason') or g.get('observed_value'))[:300]}"
+                    for g in cand_x2
+                    if not g.get("pass", True)
+                ]
         else:
             rw_receipt["rejected_reason"] = "parse_failed"
     else:
         rw_receipt["rejected_reason"] = f"provider_not_real_llm:{rw_res.runtime_generation_status}"
+        rw_receipt["provider_error"] = str(rw_res.exact_provider_error or "")[:500]
     _write_json(receipt_path, rw_receipt)
     return (
         ReselectionResult(
@@ -1156,6 +1183,7 @@ __all__ = [
     "TRIGGER_ARM_SOFT_FAIL",
     "apply_reselection",
     "build_reselection_plan",
+    "compact_rewrite_anchor",
     "load_pool_alternates",
     "run_bullet_judge_llm_rewrite",
     "run_bullet_judge_reselection",
