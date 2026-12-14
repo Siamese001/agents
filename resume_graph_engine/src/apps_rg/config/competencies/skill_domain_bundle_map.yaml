@@ -18,6 +18,11 @@ domain_required_signals:
   domain_legacy_matrix: [insurance, healthcare_payer, quant_hpc]
   # Bank fraud/AML and banking-platform AI skills fit only regulated financial-services mandates.
   domain_banking_platform_responsible_ai: [banking_mrm, insurance]
+# The same gate keyed by graph pillar, for skills of a gated capability area that sit in a
+# catch-all domain (e.g. Basel/CCAR "regulated financial institutions" fluency under the senior
+# role graph): their pillar, not their domain, says which mandates they fit.
+pillar_required_signals:
+  pillar_banking_platform_responsible_ai: [banking_mrm, insurance]
 domain_bundles:
   # Governed agentic platform architecture
   domain_agentic_systems_architecture: [ccb_agentic_platforms]

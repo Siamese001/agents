@@ -48,18 +48,29 @@ def competencies_term_slot_specs(section_plan: Mapping[str, Any] | None) -> list
 
 
 @lru_cache(maxsize=1)
+def _domain_map_doc() -> dict[str, Any]:
+    return yaml.safe_load(_DOMAIN_MAP_PATH.read_text(encoding="utf-8")) or {}
+
+
+def _required_signals(doc: Mapping[str, Any], key: str) -> dict[str, frozenset[str]]:
+    return {str(name): frozenset(str(s) for s in signals or []) for name, signals in (doc.get(key) or {}).items()}
+
+
+@lru_cache(maxsize=1)
 def _domain_bundle_map() -> tuple[dict[str, frozenset[str]], frozenset[str], dict[str, frozenset[str]]]:
     """(domain_id -> eligible bundles, catch-all domains, domain_id -> required mandate signals)."""
-    doc = yaml.safe_load(_DOMAIN_MAP_PATH.read_text(encoding="utf-8")) or {}
+    doc = _domain_map_doc()
     mapping = {
         str(domain): frozenset(str(b) for b in bundles or [])
         for domain, bundles in (doc.get("domain_bundles") or {}).items()
     }
-    required = {
-        str(domain): frozenset(str(s) for s in signals or [])
-        for domain, signals in (doc.get("domain_required_signals") or {}).items()
-    }
-    return mapping, frozenset(str(d) for d in doc.get("catch_all_domains") or []), required
+    return mapping, frozenset(str(d) for d in doc.get("catch_all_domains") or []), _required_signals(doc, "domain_required_signals")
+
+
+@lru_cache(maxsize=1)
+def _pillar_required_signals() -> dict[str, frozenset[str]]:
+    """pillar -> required mandate signals, for gated capability areas whose skills sit in any domain."""
+    return _required_signals(_domain_map_doc(), "pillar_required_signals")
 
 
 def mandate_signal_families(mandate_route: Mapping[str, Any] | None) -> frozenset[str] | None:
@@ -75,6 +86,17 @@ def _skill_domains() -> dict[str, str]:
 
     return {
         str(row.get("skill_id") or ""): str(row.get("domain_id") or "")
+        for row in load_augmented_skills_graph().get("skill_rows") or []
+        if isinstance(row, dict) and row.get("skill_id")
+    }
+
+
+@lru_cache(maxsize=1)
+def _skill_pillars() -> dict[str, str]:
+    from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+
+    return {
+        str(row.get("skill_id") or ""): str(row.get("pillar") or "")
         for row in load_augmented_skills_graph().get("skill_rows") or []
         if isinstance(row, dict) and row.get("skill_id")
     }
@@ -142,6 +164,10 @@ def competency_bundle_eligible(
     if mandate_signals is not None and domain in required_signals and not (required_signals[domain] & mandate_signals):
         # The JD carries none of the mandate domains this skill's domain belongs to.
         return False
+    pillar_required = _pillar_required_signals().get(_skill_pillars().get(sid, ""))
+    if mandate_signals is not None and pillar_required is not None and not (pillar_required & mandate_signals):
+        # Same gate for a gated capability pillar whose skill sits in a catch-all domain.
+        return False
     if sid in members:
         positive = True
     elif domain in domain_map:
@@ -160,6 +186,73 @@ def competency_bundle_eligible(
     if bundle_id == "ccb_engineering_leadership" and is_engineering_leadership_misrouted_cloud_security_term(term, assignment)[0]:
         return False
     return True
+
+
+# Words that name a category's form or field rather than the mechanism a term describes; two terms
+# sharing only these are not restatements of one another.
+_GENERIC_TERM_WORDS = frozenset(
+    {
+        "agent", "agentic", "agents", "architecture", "based", "control", "controls", "delivery", "design",
+        "engineering", "enterprise", "governance", "governed", "leadership", "management", "model", "models",
+        "operating", "platform", "platforms", "production", "regulated", "scale", "strategy", "system", "systems",
+        "with", "workflow", "workflows", "across", "from", "into", "through",
+    }
+)
+
+
+def _mechanism_stems(label: str) -> frozenset[str]:
+    import re
+
+    words = re.findall(r"[a-z0-9]+", str(label or "").lower())
+    return frozenset(
+        w[:-1] if len(w) > 4 and w.endswith("s") else w
+        for w in words
+        if len(w) >= 4 and w not in _GENERIC_TERM_WORDS
+    )
+
+
+@lru_cache(maxsize=1)
+def _skill_capabilities() -> dict[str, str]:
+    from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+
+    return {
+        str(row.get("skill_id") or ""): str(row.get("capability") or row.get("subpillar") or "")
+        for row in load_augmented_skills_graph().get("skill_rows") or []
+        if isinstance(row, dict) and row.get("skill_id")
+    }
+
+
+def competency_row_mechanism_label(row: Mapping[str, Any]) -> str:
+    """The wording a competencies candidate row states: its label, its skill text's first clause, or graph capability."""
+    skill_id = str(row.get("skill_id") or "").strip()
+    for text in (
+        str(row.get("skill_label") or ""),
+        str(row.get("skill_text") or "").split("|", 1)[0],
+        _skill_capabilities().get(skill_id, ""),
+    ):
+        if text.strip():
+            return text.strip()
+    return skill_id.removeprefix("skill_")
+
+
+def competency_terms_restate_one_mechanism(labels: list[str]) -> bool:
+    """Whether a full category's terms (3+) all chain together through shared mechanism words.
+
+    "Human override and escalation paths" / "Confidence based escalation" / "Human review freeze
+    and resume" link through 'escalation' and 'human' into one cluster: the category spends every
+    slot on one narrow mechanism. Terms linked only by generic field words do not count.
+    """
+    stems = [_mechanism_stems(label) for label in labels]
+    if len(stems) < COMPETENCY_TERMS_PER_CATEGORY or not all(stems):
+        return False
+    reached, frontier = {0}, [0]
+    while frontier:
+        i = frontier.pop()
+        for j in range(len(stems)):
+            if j not in reached and stems[i] & stems[j]:
+                reached.add(j)
+                frontier.append(j)
+    return len(reached) == len(stems)
 
 
 def allocated_competency_term_table(
@@ -182,7 +275,11 @@ def allocated_competency_term_table(
         "this table overrides any placement guidance above). For each competency_bundle_id below emit ONE category "
         "containing exactly its rows. Phrase each row as one 3-7 word executive capability noun phrase built ONLY "
         "from that row's skill wording and its cited fact; do not add scope, scale, tools or domains the wording "
-        "does not state; vary wording so no non-stopword repeats more than 3 times across the section; never add "
+        "does not state; you may drop an industry or client qualifier the wording carries (e.g. 'for regulated "
+        "financial services clients') when JD_TEXT does not name that industry; render internal state, rule or "
+        "component names (ALL-CAPS states, CamelCase names, 'X is never Y' rules) as the plain capability they "
+        "deliver, never as a quoted rule or slogan; "
+        "vary wording so no non-stopword repeats more than 3 times across the section; never add "
         "a term that is not a row below and never move a row to another category:",
     ]
     for bundle_id in order:
@@ -198,6 +295,8 @@ def allocated_competency_term_table(
 
 
 __all__ = [
+    "competency_row_mechanism_label",
+    "competency_terms_restate_one_mechanism",
     "allocated_competency_term_table",
     "COMPETENCIES_SLOT_PREFIX",
     "COMPETENCY_TERMS_PER_CATEGORY",

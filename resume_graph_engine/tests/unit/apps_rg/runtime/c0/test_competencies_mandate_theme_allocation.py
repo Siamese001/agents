@@ -578,3 +578,75 @@ def test_competencies_rank_inside_a_category_by_the_mandate_track_weights() -> N
 
     assert _score("skill_agentic_control_plane_design") > _score("skill_sr_cloud_data_platform_engineering")
     assert _score("skill_sr_cloud_data_platform_engineering") > _score("skill_sr_regulated_financial_institutions_fluency")
+
+
+def test_banking_pillar_skill_in_a_catch_all_domain_needs_a_financial_services_signal() -> None:
+    """Basel/CCAR fluency sits in the catch-all senior-role domain but in the banking pillar, so the
+    banking mandate gate applies to it through its pillar."""
+    kwargs = {
+        "root_id": "reb_ibm_aws_modernization_architecture",
+        "skill_id": "skill_sr_regulated_financial_institutions_fluency",
+    }
+    assert not competency_bundle_eligible(
+        "ccb_distributed_systems_engineering", mandate_signals=frozenset({"agentic_platform", "partnerships_gtm"}), **kwargs
+    )
+    assert competency_bundle_eligible("ccb_distributed_systems_engineering", mandate_signals=frozenset({"banking_mrm"}), **kwargs)
+    assert competency_bundle_eligible("ccb_distributed_systems_engineering", mandate_signals=None, **kwargs)
+
+
+def test_one_mechanism_category_detection() -> None:
+    from apps_rg.runtime.sections.competency_term_slots import competency_terms_restate_one_mechanism
+
+    assert competency_terms_restate_one_mechanism(
+        ["human override and escalation paths for governed agentic workflows", "Confidence based escalation", "Human review freeze and resume"]
+    )
+    assert competency_terms_restate_one_mechanism(
+        ["Fail closed gate semantics", "runtime gate verdict contracts for agent execution release control", "Runtime gate mesh design"]
+    )
+    # Shared field words (agentic, platform, design) do not make terms restatements of one another.
+    assert not competency_terms_restate_one_mechanism(
+        ["Agentic control plane design", "Managed workflow orchestration", "Agentic platform productization"]
+    )
+    assert not competency_terms_restate_one_mechanism(["Model Risk", "Confidence based escalation", "Credit Risk and Adjudication"])
+    assert not competency_terms_restate_one_mechanism(["Confidence based escalation", "HITL escalation architecture"])
+
+
+def test_category_last_slot_prefers_a_term_outside_the_one_mechanism() -> None:
+    """With three escalation variants ranked highest, the category's third slot takes a different capability."""
+    labels = {
+        "skill_override_escalation": "Human override and escalation paths",
+        "skill_confidence_escalation": "Confidence based escalation",
+        "skill_review_freeze": "Human review freeze and resume",
+        "skill_audit_lineage": "Audit lineage manifests",
+    }
+    aligns = {"skill_override_escalation": 9.0, "skill_confidence_escalation": 8.5, "skill_review_freeze": 8.0, "skill_audit_lineage": 2.0}
+    slots, candidates = [], {}
+    for i in range(1, 4):
+        sid = f"competencies:skill:{i:02d}"
+        slots.append(_bound(sid, "ccb_gov"))
+        candidates[sid] = [
+            {
+                **_cand(sid, "competencies", skill, root_id=f"reb_{skill}", fact_id=f"fact_{skill}", align=aligns[skill]),
+                "competency_bundle_id": "ccb_gov",
+                "skill_label": label,
+            }
+            for skill, label in labels.items()
+        ]
+    chosen = set(_allocate(slots, candidates).values())
+    assert "skill_audit_lineage" in chosen
+    assert len(chosen & {"skill_override_escalation", "skill_confidence_escalation", "skill_review_freeze"}) == 2
+
+    # Only a preference: with no other capability the category still fills.
+    for sid in candidates:
+        candidates[sid] = [row for row in candidates[sid] if row["skill_id"] != "skill_audit_lineage"]
+    assert len(_allocate(slots, candidates)) == 3
+
+
+def test_term_table_lets_the_writer_drop_off_mandate_industry_and_internal_rule_names() -> None:
+    from apps_rg.runtime.sections.competency_term_slots import allocated_competency_term_table
+
+    table = allocated_competency_term_table(
+        [{"competency_bundle_id": "ccb_x", "claim_unit_id": "competencies:skill:01", "skill_id": "s", "fact_id": "f", "skill_text": "w"}]
+    )
+    assert "drop an industry or client qualifier" in table
+    assert "as the plain capability they deliver" in table
