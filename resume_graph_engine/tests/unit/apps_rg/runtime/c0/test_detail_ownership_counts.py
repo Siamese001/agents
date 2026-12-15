@@ -5,7 +5,8 @@ Slalom bullet said "into governed production across 11 core workstreams"; both c
 failed ``zero_cross_section_metric_echo``. A bare count with a noun phrase was not a detail, so no
 ownership rule saw it. Two mentions are the same count when the number and the plural head noun
 match; years, durations, numbers the number-unit extractor owns, and numbers named by the word
-before them ("SOC 2", "Fortune 200") are not counts.
+before them ("SOC 2", "Fortune 200") are not counts. A count the summary's own allocated root
+states belongs to the summary, and a role section whose evidence names it leaves it out.
 """
 from __future__ import annotations
 
@@ -15,7 +16,8 @@ import pytest
 
 from apps_rg.runtime.c0.allocation.detail_ownership import DETAIL_OWNERSHIP_KEY, decide_detail_ownership
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
-    EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID,
+    RESERVED_DETAIL_INSTEAD,
+    ROLE_SECTION_RESERVED_DETAIL_GATE_ID,
     reserved_detail_gates,
     reserved_details_prompt_block,
 )
@@ -60,25 +62,66 @@ def test_the_run_7ef6_pair_is_one_detail_in_both_sections() -> None:
     assert _counts(_SLALOM_7EF6) == {"count:11 workstreams": "11 core workstreams"}
 
 
-def test_the_role_section_owns_a_count_both_evidences_name_and_the_summary_gate_names_it() -> None:
+def test_the_summary_owns_a_count_its_own_allocated_root_states_and_the_role_section_is_told() -> None:
+    """Run 304bc3cfe5fd: told to drop its own "11 core workstreams", the summary invented a scope."""
     decided = decide_detail_ownership(_PLAN_7EF6)
-    (reserved,) = [r for r in decided["executive_summary"]["reserved_details"] if r["key"].startswith("count:")]
-    assert reserved == {
-        "key": "count:11 workstreams",
-        "context": [],
-        "label": "11 core workstreams",
-        "owner_section_id": "slalom_bullets",
-        "rule": "named_by_both_allocated_to_neither",
-    }
-    assert decided["slalom_bullets"]["reserved_details"] == []
+    assert not [r for r in decided["executive_summary"]["reserved_details"] if r["key"].startswith("count:")]
+    assert decided["slalom_bullets"]["reserved_details"] == [
+        {
+            "key": "count:11 workstreams",
+            "context": [],
+            "label": "11 core workstreams",
+            "owner_section_id": "executive_summary",
+            "rule": "allocated_to_summary",
+        }
+    ]
 
     summary_plan = {DETAIL_OWNERSHIP_KEY: decided["executive_summary"]}
-    gate = reserved_detail_gates(_SUMMARY_7EF6, summary_plan)[0]
-    assert gate["gate_id"] == EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID and gate["pass"] is False
-    assert '"11 core workstreams"' in gate["failure_reason"]
-    assert '"11 core workstreams"' in reserved_details_prompt_block(summary_plan)
-    rewritten = "Led 100+ software engineers and data leaders through outcome-led pods with zero red escalations."
-    assert reserved_detail_gates(rewritten, summary_plan)[0]["pass"] is True
+    assert all(g["pass"] for g in reserved_detail_gates(_SUMMARY_7EF6, summary_plan))
+    role_plan = {DETAIL_OWNERSHIP_KEY: decided["slalom_bullets"]}
+    gate = reserved_detail_gates(_SLALOM_7EF6, role_plan)[0]
+    assert gate["gate_id"] == ROLE_SECTION_RESERVED_DETAIL_GATE_ID and gate["pass"] is False
+    assert '"11 core workstreams"' in gate["failure_reason"] and RESERVED_DETAIL_INSTEAD in gate["failure_reason"]
+    block = reserved_details_prompt_block(role_plan)
+    assert '"11 core workstreams"' in block and RESERVED_DETAIL_INSTEAD in block
+    rewritten = _SLALOM_7EF6.replace(" across 11 core workstreams", "")
+    assert reserved_detail_gates(rewritten, role_plan)[0]["pass"] is True
+
+
+def test_the_selector_drops_a_role_candidate_stating_the_summary_owned_count() -> None:
+    from apps_rg.runtime.judges.bullet_pool_claude_selector import _selector_valid_bullet_paths
+    from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
+    from apps_rg.runtime.reasoning.employment_bullet_pool import build_employment_targeting_context
+
+    role_plan = {DETAIL_OWNERSHIP_KEY: decide_detail_ownership(_PLAN_7EF6)["slalom_bullets"]}
+    context = build_employment_targeting_context(
+        {"selected_fact_plan": role_plan, "allowed_fact_ids": ["bul_slalom_002"], "jd_text": "", "briefing": ""},
+        section_lane="slalom_bullets",
+    )
+    path = SelfConsistencyPath(
+        path_index=0, temperature=0.7, runtime_generation_status="REAL_LLM", raw_output="{}",
+        parsed={"bullets": [{"bullet_id": "bul_slalom_002", "bullet_text": _SLALOM_7EF6, "source_fact_ids": ["bul_slalom_002"]}], "claim_ledger": []},
+        parse_error="", provider_result=None,
+    )
+    kept, receipt = _selector_valid_bullet_paths([path], required_bullet_ids=("bul_slalom_002",), targeting_context=context)
+    assert kept[0].parsed is None
+    assert receipt["paths"][0]["rejections"][0]["details"] == ['"11 core workstreams"']
+
+
+def test_a_count_only_a_derived_summary_row_names_stays_with_the_role_section() -> None:
+    plan = {
+        "assignments": [
+            {**_PLAN_7EF6["assignments"][0], "counts_toward_global_uniqueness": False},
+            _PLAN_7EF6["assignments"][1],
+        ]
+    }
+    decided = decide_detail_ownership(plan)
+    (reserved,) = [r for r in decided["executive_summary"]["reserved_details"] if r["key"].startswith("count:")]
+    assert (reserved["owner_section_id"], reserved["rule"]) == ("slalom_bullets", "named_by_both_allocated_to_neither")
+    summary_plan = {DETAIL_OWNERSHIP_KEY: decided["executive_summary"]}
+    block = reserved_details_prompt_block(summary_plan)
+    assert RESERVED_DETAIL_INSTEAD in block and "generically" not in block
+    assert reserved_detail_gates(_SUMMARY_7EF6, summary_plan)[0]["pass"] is False
 
 
 @pytest.mark.parametrize(

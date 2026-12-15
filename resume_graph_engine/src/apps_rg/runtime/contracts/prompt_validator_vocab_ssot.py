@@ -1080,6 +1080,13 @@ ROLE_SECTION_RESERVED_DETAIL_GATE_ID = "x2_role_section_no_summary_owned_detail"
 LOCKED_COPY_NGRAM_SIZE = 3
 LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE = 0.15
 LOCKED_COPY_MIN_SHARED_NGRAMS = 3
+# What a writer does instead of stating a detail another section owns. Run 304bc3cfe5fd: told to
+# "describe that work generically", the summary replaced "11 core workstreams" with a scope no
+# fact states ("its enterprise AI and analytics portfolio") and failed claim entailment.
+RESERVED_DETAIL_INSTEAD = (
+    "Instead, keep the rest of that fact as the evidence states it and leave the detail out; do not "
+    "replace it with another number, count, scope, or name that no verified fact states."
+)
 # Head nouns that make a counted phrase a duration ("15 years"), not a counted detail.
 DETAIL_COUNT_DURATION_HEADS: frozenset[str] = frozenset({
     "seconds", "minutes", "hours", "days", "weeks", "months", "quarters", "years", "decades",
@@ -1110,15 +1117,15 @@ def reserved_details_prompt_block(section_plan: Any) -> str:
         return (
             "\n\n<DETAILS_OWNED_BY_EXECUTIVE_SUMMARY>\nThe executive summary already states these details "
             "(a percentage is reserved only in the context shown). Do not state them in this section, even "
-            f"where a verified fact names them; describe that work without them: {shown}\n"
+            f"where a verified fact names them: {shown}\n{RESERVED_DETAIL_INSTEAD}\n"
             "</DETAILS_OWNED_BY_EXECUTIVE_SUMMARY>"
         )
     lines = ["\n\n<DETAILS_OWNED_BY_OTHER_SECTIONS>"]
     if details:
         lines.append(
             "Other resume sections already state these details (a percentage is reserved only in the "
-            "context shown). Do not use them, even where a verified fact names them; describe that work "
-            f"generically instead: {shown}"
+            f"context shown). Do not use them, even where a verified fact names them: {shown}\n"
+            f"{RESERVED_DETAIL_INSTEAD}"
         )
     if sentences:
         lines.append(
@@ -1174,7 +1181,7 @@ def reserved_detail_gates(text: str | Sequence[str], section_plan: Any) -> list[
                f"{LOCKED_COPY_NGRAM_SIZE}-word phrases (and >= {LOCKED_COPY_MIN_SHARED_NGRAMS} of them) "
                "with locked resume text" if is_summary and sentences else "")
         ),
-        "failure_reason": "; ".join(problems) + "; drop them or describe the work in new words" if problems else None,
+        "failure_reason": "; ".join(problems) + f". {RESERVED_DETAIL_INSTEAD}" if problems else None,
         "evidence_ref": "l2_output.json",
     }]
 

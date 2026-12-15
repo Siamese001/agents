@@ -12,7 +12,12 @@ zero outcome in two sections. Ownership between the summary and each role sectio
    section's; the summary must not state it;
 4. allocated to both sides -> reserved for neither (the allocation itself conflicts).
 
-Allocated details come from rows that count toward global uniqueness. Derived narrative rows
+Allocated details come from rows that count toward global uniqueness: their fingerprint tokens,
+plus, for the summary, the counted noun phrases its own rows' prose states ("11 core
+workstreams"). Counts are not in the fingerprint, and the summary writes its scale sentence from
+its own root, so it owns those counts and a role section whose evidence names one is told to
+leave it out (its X2 gate and the bullet selector filter then apply). Run 304bc3cfe5fd shows the
+other choice failing: told to drop its own count, the summary invented a scope. Derived narrative rows
 mirror their companion bullets' facts (every derived token is allocated to a counting row on the
 archived plans), so they add their prose to the section's evidence but own no detail.
 
@@ -97,6 +102,8 @@ def _collect(allocation_plan: Mapping[str, Any]) -> dict[str, _SectionDetails]:
             _add(bucket.evidence, extract_details(text))
         if row.get("counts_toward_global_uniqueness", True) is not False:
             _add(bucket.allocated, details_for_fingerprint(row.get("metric_fingerprint_tokens") or (), texts))
+            if section_id == SUMMARY_SECTION_ID:  # counts the summary's own allocated root states
+                _add(bucket.allocated, [d for text in texts for d in extract_details(text) if d.kind == "count"])
     return out
 
 
