@@ -241,6 +241,95 @@ HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS: tuple[str, ...] = (
     "Regulated",
 )
 
+# Headline pillars (segments X, Y, Z). The writer prompt, every bounded headline rewrite prompt, the
+# pre-judge clarity check and the literal-grounding gate share this one definition, and it is worded to
+# match what the headline judges ask of a pillar: that it aligns with the target role's mandate and
+# leadership altitude, and that it reads as a crisp executive capability instead of opaque jargon.
+#
+# A cited fact describes how a system was built. Its capability theme (the fact row's ``domain``) says
+# what that work proves the candidate can lead. The pillar names the latter, so the gate accepts a
+# pillar grounded in either field and the writer is shown both.
+HEADLINE_PILLAR_MIN_WORDS: int = 2
+HEADLINE_PILLAR_MAX_WORDS: int = 3
+HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS: tuple[str, ...] = ("claim_text", "domain")
+# The generic words the writer is shown. Each is in headline_x2's grounding stoplist (a unit test pins
+# the subset), so the prompt never promises grounding credit the gate withholds.
+HEADLINE_PILLAR_GENERIC_WORDS_SHOWN: tuple[str, ...] = (
+    "ai", "ml", "platform", "platforms", "infrastructure", "systems", "architecture", "engineering",
+    "leadership", "strategy", "governance", "governed", "agentic", "agent", "enterprise", "scale",
+    "runtime", "data", "delivery", "production", "operations", "transformation", "innovation",
+    "orchestration", "controls", "integration", "deployment", "adoption", "automation", "modernization",
+)
+HEADLINE_PILLAR_NAMING_RULE: str = (
+    "each of X, Y, Z names one capability area the candidate can lead, in words that a hiring executive "
+    "who has never seen the candidate's systems understands on a cold read and that the target role's "
+    "mandate would recognise as one of its own; it names the capability, never the mechanism that "
+    "delivered it, and it keeps the kind of work the fact proves (built, operated, governed or "
+    "commercialised), never recasting hands-on work as an advisory framing of it"
+)
+# A pillar made only of generic capability words ("Agent Orchestration") is grounded when at least this
+# many of its words appear in the cited evidence. Without this the gate could only pass a pillar that
+# carried a specific noun lifted from the fact, which is how mechanism names reached the headline.
+HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS: int = 2
+# Frame words shape a pillar but name no capability, so their presence in the evidence proves nothing.
+HEADLINE_PILLAR_FRAME_WORDS: tuple[str, ...] = (
+    "ai", "ml", "platform", "platforms", "system", "systems", "architecture", "infrastructure",
+    "enterprise", "engineering", "leadership", "strategy", "scale", "data", "production", "operations",
+)
+HEADLINE_PILLAR_GROUNDING_RULE: str = (
+    "each of X, Y, Z is worded from its cited fact's claim text, capability theme or bound skills: when "
+    "it carries non-generic words, at least one and at least half of them appear there; when it is made "
+    f"only of generic capability words, at least {HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS} of its "
+    f"words other than frame words ({', '.join(HEADLINE_PILLAR_FRAME_WORDS)}) appear there"
+)
+
+
+def headline_pillar_word_range_rule() -> str:
+    return (
+        f"each of X, Y, Z is {HEADLINE_PILLAR_MIN_WORDS} to {HEADLINE_PILLAR_MAX_WORDS} words; a longer "
+        "pillar is sent back before judging"
+    )
+
+
+def headline_pillar_revision_rule() -> str:
+    """One-line pillar rule appended to every bounded headline rewrite instruction."""
+    return (
+        f"PILLAR RULE: {HEADLINE_PILLAR_NAMING_RULE}; {headline_pillar_word_range_rule()}; "
+        f"{HEADLINE_PILLAR_GROUNDING_RULE}. When a pillar must be shortened or regrounded, rename the "
+        "capability at the same altitude and keep the word that ties it to the target role's mandate."
+    )
+
+
+def headline_pillar_contract_block() -> str:
+    """Writer-prompt block that defines a headline pillar (rendered into I0 by headline_pa)."""
+    return (
+        "\n<pillar_contract>\n"
+        f"WHAT A PILLAR IS: {HEADLINE_PILLAR_NAMING_RULE}.\n"
+        "The headline judges read the line cold, with the job description beside it, and ask two things "
+        "of X, Y, Z: do the pillars align directly with the target role's mandate and leadership "
+        "altitude, and do they read as crisp executive capabilities instead of opaque jargon. Write to "
+        "those two questions.\n"
+        "- A cited fact's claim text describes how a system was built: its components, counts, design "
+        "patterns, algorithms and internal control names. Those words are evidence and stay in the fact. "
+        "The fact's capability theme and bound skills say what the work proves the candidate can lead; "
+        "the pillar states that. When the claim text shows the candidate built or operated something, "
+        "the pillar names the thing built or operated at capability level; a theme phrase that only "
+        "frames the work (how an organisation changes, a model for operating) is context, never the pillar.\n"
+        "- For each cited fact, decide which requirement of the target mandate it answers (TARGET_TITLE "
+        "and JD_TEXT say what the role must own; they are targeting only, never proof), then name the "
+        "capability area in the plain words a reader of that job description would use for it.\n"
+        "- Cold-read check before emitting: a reader who knows only the job description must understand "
+        "every pillar without the fact beside it and be able to say which mandate requirement it "
+        "answers. A pillar that needs its fact to be understood, or that would be read as an internal "
+        "tool, component or method, is renamed at capability level.\n"
+        f"- Length: {headline_pillar_word_range_rule()}.\n"
+        f"- Grounding: {HEADLINE_PILLAR_GROUNDING_RULE}. Generic capability words: "
+        f"{', '.join(HEADLINE_PILLAR_GENERIC_WORDS_SHOWN)}. If the cited evidence has no capability-level word for the theme "
+        "you want, pick a theme the evidence does support; never invent positioning.\n"
+        "</pillar_contract>"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Competencies shared vocabulary (competencies_pa, ExecutiveVoiceRepairAgent, competencies_x2)
 # ---------------------------------------------------------------------------
@@ -1029,6 +1118,14 @@ __all__ = [
     "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
     "HEADLINE_EXECUTIVE_ABSTRACTION_RE",
     "HEADLINE_FORBIDDEN_PLUMBING_LABELS",
+    "HEADLINE_PILLAR_FRAME_WORDS",
+    "HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS",
+    "HEADLINE_PILLAR_GENERIC_WORDS_SHOWN",
+    "HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS",
+    "HEADLINE_PILLAR_GROUNDING_RULE",
+    "HEADLINE_PILLAR_MAX_WORDS",
+    "HEADLINE_PILLAR_MIN_WORDS",
+    "HEADLINE_PILLAR_NAMING_RULE",
     "HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS",
     "HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS",
     "INFLATED_HEADLINE_JOB_TITLE_RE",
@@ -1046,6 +1143,9 @@ __all__ = [
     "find_executive_summary_zero_tolerance_tokens",
     "find_unsupported_exec_summary_quantifiers",
     "floor_1sig",
+    "headline_pillar_contract_block",
+    "headline_pillar_revision_rule",
+    "headline_pillar_word_range_rule",
     "strip_executive_summary_aws_cert_text",
     "sanitize_allocated_skill_concept_hint",
     "validate_headline_value_prop_segment1",

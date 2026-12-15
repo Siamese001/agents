@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 from apps_rg.runtime.c0.resume_graph_claim_binding import build_pre_x2_resume_graph_claim_binding_gate
 from apps_rg.runtime.claim_ledger.headline_claim_ledger import _headline_positioning_segments
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import HEADLINE_PILLAR_MAX_WORDS
 from apps_rg.runtime.section_repair_ledger import infer_product_quality_with_repair_ledger
 from apps_rg.runtime.sections.section_x2_gate_outputs import write_section_x2_gate_outputs
 from apps_rg.runtime.validators.headline_quality_x2 import POSITIONING_FAMILIES
@@ -20,7 +21,7 @@ def headline_resume_native_clarity_report(headline_line: str) -> dict[str, Any]:
         normalized = " ".join(segment.lower().split())
         wc = len(normalized.split())
         matched = [p for p in familiar_phrases if f" {p} " in f" {normalized} "]
-        seg_pass = (wc <= 3 or bool(matched)) and not (normalized.endswith(" enterprise") and wc >= 3 and not normalized.startswith("enterprise "))
+        seg_pass = (wc <= HEADLINE_PILLAR_MAX_WORDS or bool(matched)) and not (normalized.endswith(" enterprise") and wc >= 3 and not normalized.startswith("enterprise "))
         if not seg_pass:
             opaque.append(segment)
         observations.append({"segment": segment, "word_count": wc, "familiar_positioning_phrases": matched, "pass": seg_pass})

@@ -21,6 +21,9 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     APPROVED_HEADLINE_SENIORITY_PREFIXES,
     HEADLINE_EXECUTIVE_ABSTRACTION_RE,
+    HEADLINE_PILLAR_FRAME_WORDS,
+    HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS,
+    HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS,
     INFLATED_HEADLINE_JOB_TITLE_RE,
     validate_headline_value_prop_segment1,
 )
@@ -282,6 +285,9 @@ def headline_segment_theme_overlap_issues(segments: list[str]) -> list[str]:
     return issues
 
 
+_HEADLINE_PILLAR_FRAME_WORDS: frozenset[str] = frozenset(HEADLINE_PILLAR_FRAME_WORDS)
+
+
 def _semantic_stoplist_grounding_support(segment: str, evidence_texts: list[str]) -> dict[str, Any]:
     """Ground all-stoplist executive phrases against cited graph skill/fact concepts."""
     raw_tokens = {
@@ -292,16 +298,26 @@ def _semantic_stoplist_grounding_support(segment: str, evidence_texts: list[str]
     evidence_tokens: set[str] = set()
     for text in evidence_texts:
         evidence_tokens.update(re.findall(r"[A-Za-z][A-Za-z\-]{3,}", str(text or "").lower()))
+    # Hyphenated evidence ("multi-agent") also supports its parts, and a plural supports its singular.
+    for tok in list(evidence_tokens):
+        evidence_tokens.update(part for part in tok.split("-") if len(part) >= 4)
+    evidence_tokens.update(
+        tok[:-1] for tok in list(evidence_tokens) if len(tok) > 4 and tok.endswith("s") and not tok.endswith(("ss", "us", "is"))
+    )
     supported: dict[str, list[str]] = {}
     for token in sorted(raw_tokens):
-        group = _HEADLINE_SEMANTIC_GROUNDING_GROUPS.get(token)
-        if not group:
-            continue
-        hits = sorted(group & evidence_tokens)
+        # A capability name such as "Agent Orchestration" is made of words the lexical floor treats
+        # as generic. Its own words appearing in the cited evidence ground it as directly as a
+        # concept-group match does (HEADLINE_PILLAR_GROUNDING_RULE).
+        forms = {token, *(part for part in token.split("-") if len(part) >= 4)}
+        forms.update(form[:-1] for form in list(forms) if len(form) > 4 and form.endswith("s") and not form.endswith(("ss", "us", "is")))
+        hits = sorted((_HEADLINE_SEMANTIC_GROUNDING_GROUPS.get(token) or frozenset()) & evidence_tokens)
+        if not forms & _HEADLINE_PILLAR_FRAME_WORDS:
+            hits = sorted(set(hits) | (forms & evidence_tokens))
         if hits:
             supported[token] = hits
     return {
-        "semantic_grounding_pass": len(supported) >= 2,
+        "semantic_grounding_pass": len(supported) >= HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS,
         "supported_semantic_tokens": supported,
         "raw_segment_tokens": sorted(raw_tokens),
     }
@@ -343,7 +359,13 @@ def _extract_plan_fact_text_map(
         fid = str(f.get("fact_id") or "").strip()
         if not fid:
             continue
-        text = str(f.get("claim_text") or "").strip()
+        # A pillar names the capability a fact proves, so it may ground in the fact's claim text or
+        # in its verified capability theme: the same fields the writer's pillar contract names.
+        text = " ".join(
+            part
+            for part in (str(f.get(field) or "").strip() for field in HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS)
+            if part
+        )
         skill_nodes = f.get("graph_skill_node_ids") or f.get("allowed_graph_evidence_ids") or []
         extra_skills = [
             _skill_id_to_grounding_text(str(s))
@@ -696,6 +718,13 @@ def check_headline_xyz_literal_grounding(
             # Registered phrase but its canonical linked facts are not cited / not in pool:
             # fall through to the lexical floor so the gate fails honestly.
         seg_tokens = _tokenize_for_grounding(seg_clean)
+        # The tokenizer adds a plural's singular next to it. Count such a word once (by its
+        # singular), or one ungrounded plural outvotes a grounded word in the majority rule.
+        seg_tokens = {
+            tok
+            for tok in seg_tokens
+            if not (len(tok) > 4 and tok.endswith("s") and not tok.endswith(("ss", "us", "is")) and tok[:-1] in seg_tokens)
+        }
         if not fids:
             per_segment.append({
                 "segment": seg_clean,

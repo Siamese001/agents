@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 from apps_rg.runtime.claim_ledger.headline_claim_ledger import _headline_positioning_segments
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import HEADLINE_PILLAR_GROUNDING_RULE, headline_pillar_revision_rule, headline_pillar_word_range_rule
 from apps_rg.runtime.section_repair_ledger import KIND_REGEN_LLM, load_ledger, record_repair
 from apps_rg.runtime.sections.lane_perf_sync_helpers import extract_all_headline_graph_allocations, format_headline_clarity_reason
 from apps_rg.runtime.sections.section_generation import generate_section, tag_reasoning_lane
@@ -45,7 +46,7 @@ def retry_provider_for_parse(messages: list[dict[str, str]], provider_payload: d
     return res.raw_model_output, new_p, new_err
 
 def retry_headline_word_and_pipe(messages: list[dict[str, str]], provider_payload: dict[str, Any], raw_output: str, parsed: dict[str, Any], runtime_payload: dict[str, Any], allowed_fact_ids: set[str], reason: str, *, companion_nonempty: bool, employer_names_lower: list[str], artifact_dir: Path | None = None, run_id: str = "") -> tuple[str, dict[str, Any], dict[str, Any] | None]:
-    prompt = f"DETERMINISTIC_REVISION: {reason}. headline_line must open with a capability-first executive value proposition in Segment 1 (such as 'Enterprise AI Transformation Leader | ', 'Regulated Agentic AI Architect | ', or 'Production AI Platform Leader | ' — NEVER an employer/inflated job title like SVP Engineering, Senior Vice President, VP, Chief AI Officer, or CTO), contain exactly three ' | ' separators (four segments, 2-5 words per segment), be 10 to 14 total words, each X/Y/Z segment must include or terminate in an approved executive abstraction noun (Platform, Architecture, Systems, Governance, Ecosystem, Commercialization, Infrastructure, Controls), preserve >=2 positioning families, and contain no employer names, target company names, metrics, or first person."
+    prompt = f"DETERMINISTIC_REVISION: {reason}. headline_line must open with a capability-first executive value proposition in Segment 1 (such as 'Enterprise AI Transformation Leader | ', 'Regulated Agentic AI Architect | ', or 'Production AI Platform Leader | ' — NEVER an employer/inflated job title like SVP Engineering, Senior Vice President, VP, Chief AI Officer, or CTO), contain exactly three ' | ' separators (four segments, 2-5 words in Segment 1), be 10 to 14 total words, each X/Y/Z segment must include or terminate in an approved executive abstraction noun (Platform, Architecture, Systems, Governance, Ecosystem, Commercialization, Infrastructure, Controls), preserve >=2 positioning families, and contain no employer names, target company names, metrics, or first person. {headline_pillar_revision_rule()}"
     res = _call_headline_generate_section(tag_reasoning_lane({**provider_payload, "messages": [*messages, {"role": "assistant", "content": _compact_headline_repair_anchor(parsed, fallback_raw=raw_output)}, {"role": "user", "content": prompt}], "max_tokens": HEADLINE_MAX_OUTPUT_TOKENS, "anthropic_workload_kind": "REPAIR"}, LANE_KEY), artifact_dir=artifact_dir, run_id=run_id)
     if res.runtime_generation_status != "REAL_LLM":
         return raw_output, parsed, None
@@ -92,13 +93,14 @@ def _content_signal_emphasis(trigger_arm: str, families_matched_pre: list[str], 
     if "executive_abstraction" in arms:
         parts.append(f"CONTENT_SIGNAL_REVISION (x2_headline_executive_abstraction_floor): segment(s) {list(missing_abstraction_pre or [])} lack an executive operating abstraction (platform, architecture, governance, ecosystem, commercialization, regulated systems, partner, enterprise, runtime, infrastructure, productization, controls, co-sell).")
     if "literal_grounding" in arms:
-        parts.append(f"CONTENT_SIGNAL_REVISION (x2_headline_xyz_literal_grounding): {str(grounding_failure_pre or 'one or more segments are not grounded')}. Keep >=1 non-generic content noun and >=50% non-generic nouns literally in the cited fact claim_text.")
+        parts.append(f"CONTENT_SIGNAL_REVISION (x2_headline_xyz_literal_grounding): {str(grounding_failure_pre or 'one or more segments are not grounded')}. Grounding rule: {HEADLINE_PILLAR_GROUNDING_RULE}.")
     if "resume_native_clarity" in arms:
-        parts.append(f"CONTENT_SIGNAL_REVISION (headline_pre_x1d_resume_native_clarity): opaque={list((clarity_report_pre or {}).get('opaque_segments') or [])}; overlap={list((clarity_report_pre or {}).get('semantic_overlap_issues') or [])}. Use 3-4 words per segment (10-13 total words) without repeating runtime/governance/policy/controls across segments.")
+        parts.append(f"CONTENT_SIGNAL_REVISION (headline_pre_x1d_resume_native_clarity): opaque={list((clarity_report_pre or {}).get('opaque_segments') or [])}; overlap={list((clarity_report_pre or {}).get('semantic_overlap_issues') or [])}. Length rule: {headline_pillar_word_range_rule()}; do not repeat runtime/governance/policy/controls across segments.")
     if "graph_claim_binding" in arms:
         all_txt = f" All mandatory 1-to-1 headline allocations: {json.dumps(list(all_graph_allocations), ensure_ascii=False, sort_keys=True)}." if all_graph_allocations else ""
         parts.append(f"CONTENT_SIGNAL_REVISION (x2_resume_graph_claim_binding): Unbound allocation authority: {json.dumps(list(graph_binding_context_pre or []), ensure_ascii=False, sort_keys=True)}.{all_txt}")
-    parts.append("Keep every other constraint (capability-first value-proposition Segment 1 with zero inflated job titles like SVP/VP/CTO, exactly three ' | ' separators, 10 to 14 total words, 2 to 5 words per segment, no metrics, no employer or target company names, no first person). Rebind claim_ledger rows per segment, recompute self_check, and return one compact JSON object only.")
+    parts.append(headline_pillar_revision_rule())
+    parts.append("Keep every other constraint (capability-first value-proposition Segment 1 with zero inflated job titles like SVP/VP/CTO, exactly three ' | ' separators, 10 to 14 total words, 2 to 5 words in Segment 1, no metrics, no employer or target company names, no first person). Rebind claim_ledger rows per segment, recompute self_check, and return one compact JSON object only.")
     return " ".join(parts)
 
 def retry_headline_content_signal(

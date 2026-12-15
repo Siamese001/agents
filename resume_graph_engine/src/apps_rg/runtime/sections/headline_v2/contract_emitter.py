@@ -26,7 +26,7 @@ from apps_rg.runtime.section_runtime_exhaust_lane_integration import finalize_se
 from apps_rg.runtime.sections.companion_lane_context import build_resume_support_blob, load_companion_context
 from apps_rg.runtime.sections.graph_evidence_contract import merge_graph_evidence_reporting_into_dict
 from apps_rg.runtime.sections.headline_fact_id_resolution import headline_fact_namespace_metric_fields
-from apps_rg.runtime.sections.headline_pa import compile_headline_prompt
+from apps_rg.runtime.sections.headline_pa import compile_headline_prompt, format_headline_fact_lines
 from apps_rg.runtime.sections.lane_perf_sync_helpers import execute_headline_judges_with_final_display_gate
 from apps_rg.runtime.sections.prompt_trace_reasoning import attach_reasoning_to_prompt_trace
 from apps_rg.runtime.sections.resume_employment_bullets import collect_employment_bullets
@@ -105,7 +105,7 @@ def run_headline_v2(args: SimpleNamespace, *, artifact_dir_override: Path | None
     from apps_rg.runtime.sections import upstream_evidence_block as _ueb
     if (blocked := _ueb.wire_spine_c0_fec_or_block(repo_root=repo_root, artifact_dir=artifact_dir, section_id="headline", front_spine=front_spine, pool=pool, runtime_payload=runtime_payload, provider=str(args.provider), temperature=float(args.temperature), max_tokens=HEADLINE_MAX_OUTPUT_TOKENS, output_filename="headline_output.txt")) is not None:
         return blocked
-    fact_lines = "\n".join(f"- {row['fact_id']}: {row['claim_text']}" + (f" | tech: {', '.join(row['technologies'])}" if row.get("technologies") else "") for row in bullet_rows)
+    fact_lines = format_headline_fact_lines(bullet_rows)
     input_payload_hash = sha16(json.dumps(runtime_payload, sort_keys=True))
     section_compiled = _hl_override("compile_headline_prompt", compile_headline_prompt)(runtime_payload, companion_context=companion_context, fact_lines=fact_lines, forbidden_employer_lines=employer_blob, run_id=runtime_payload["run_id"])
     messages = section_compiled.artifact.messages

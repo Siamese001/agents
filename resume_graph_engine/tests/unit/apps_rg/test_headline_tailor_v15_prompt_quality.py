@@ -42,9 +42,9 @@ def _extract_many_shot_headlines(txt: str) -> list[str]:
     return [ln.strip() for ln in block.splitlines() if ln.strip().count(" | ") == 3]
 
 
-def test_template_version_is_1_6() -> None:
+def test_template_version_is_1_7() -> None:
     raw = yaml.safe_load(TEMPLATE_PATH.read_text(encoding="utf-8"))
-    assert raw.get("version") == "1.6"
+    assert raw.get("version") == "1.7"
 
 
 def test_many_shot_examples_word_counts_and_banned_patterns() -> None:
