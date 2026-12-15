@@ -822,7 +822,7 @@ roles:
       max_output_tokens: 8192
 
   proof_judge.standard.gemini_pro:
-    model: gemini-4-carbon-high
+    model: gemini-4-carbon-medium
     provider: gemini_pro
     tier: mid
     proof_eligible: true
@@ -830,7 +830,7 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      thinking_level: high
+      thinking_level: medium
       max_output_tokens: 4096
 
   proof_judge.standard.openai_chatgpt:

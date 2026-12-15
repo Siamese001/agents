@@ -157,7 +157,7 @@ def test_section_without_configured_writer_defaults_to_anthropic_maker():
     assert maker == "anthropic" and not model.startswith("claude")
 
 
-def test_resolution_pins_slot_one_to_carbon_high_and_slot_two_by_maker(ide_on):
+def test_resolution_pins_slot_one_by_tier_and_slot_two_by_maker(ide_on):
     one = resolve_section_proof_judge_model("executive_summary", "gemini_pro")
     two = resolve_section_proof_judge_model("executive_summary", "openai_chatgpt")
     exec_writer = ide.lane_writer_model("executive_summary") or ""
@@ -172,7 +172,8 @@ def test_resolution_pins_slot_one_to_carbon_high_and_slot_two_by_maker(ide_on):
     nar = resolve_section_proof_judge_model("unify_narrative", "openai_chatgpt")
     nar_writer = ide.lane_writer_model("unify_narrative") or ""
     assert nar_writer == "claude-sonnet-5-5"
-    assert not nar_one.blocked and nar_one.model_actual == "gemini-4-carbon-high"
+    # Standard-tier sections use Carbon Medium in Slot 1 (operator decision 12/14/2026).
+    assert not nar_one.blocked and nar_one.model_actual == "gemini-4-carbon-medium"
     assert nar_one.model_source == "yaml_judge_models"
     assert not nar.blocked and nar.model_actual != nar_one.model_actual and nar.model_actual != nar_writer
     assert not ide._collides_with_writer(nar.model_actual, nar_writer)

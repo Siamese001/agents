@@ -138,8 +138,9 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
     }
     by_gem_role = {row["role_id"]: row["model"] for row in gemini_rows}
     assert by_gem_role["enhanced.gemini_pro"] == "gemini-4-carbon-high"
-    # Claude drafts every section, so Slot 1 is Carbon High on both tiers (no agy writer family to avoid).
-    assert by_gem_role["standard.gemini_pro"] == "gemini-4-carbon-high"
+    # Claude drafts every section, so no agy writer family is avoided: Slot 1 is Carbon High on the enhanced tier
+    # and Carbon Medium on the standard tier (operator decision 12/14/2026).
+    assert by_gem_role["standard.gemini_pro"] == "gemini-4-carbon-medium"
     assert by_gem_role["apps_rg_handoff_judge"] == "gemini-4-carbon-medium"
     assert all(row["effort"] == "high" for row in gemini_rows)
 

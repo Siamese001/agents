@@ -188,7 +188,7 @@ judge_models:
     gemini_pro: gemini-4-carbon-high
     openai_chatgpt: gemini-4-hydrogen-medium
   standard:
-    gemini_pro: gemini-4-carbon-high
+    gemini_pro: gemini-4-carbon-medium
     openai_chatgpt: gemini-4-hydrogen-medium
 
 # Judging transport: the headless Antigravity CLI (`agy -p`), signed-in session, no API keys.
@@ -197,7 +197,9 @@ judge_models:
 # transport: external_api (fails closed, no keyed HTTP) | ide_cli. Env overrides: APPS_RG_JUDGE_TRANSPORT /
 # APPS_RG_GENERATION_TRANSPORT.
 # Operator policy (12/13/2026): Claude drafts, agy judges. A section drafted by Claude (writer maker
-# anthropic) is judged by Gemini 4 Carbon High in Slot 1 (judge_models.*.gemini_pro) and Gemini 4 Hydrogen
+# anthropic) is judged in Slot 1 (judge_models.*.gemini_pro) by Gemini 4 Carbon Medium on the standard tier
+# (operator decision 12/14/2026, reports/slot1_judge_carbon_medium_replay.md) and Carbon High on the
+# enhanced tier (executive summary, coherence review), and by Gemini 4 Hydrogen
 # in Slot 2 (second_judge_by_writer_maker.anthropic); no judge, selector or reviewer may be a Claude or
 # OpenAI model (forbid_vendor_families, enforced on every agy call), and quota backups stay on agy families.
 ide_cli_judging:

@@ -935,3 +935,27 @@ def test_section_l2_token_usage_subtracts_bundled_thinking_tokens() -> None:
     }
     assert _token_usage(separate_thinking_payload) == (620, True)
 
+
+def test_claude_cli_drafting_thinking_does_not_count_against_the_visible_output_budget() -> None:
+    """12/14/2026 run full_resume_94b19fbb9bb4: an ibm_narrative draft of about 600 visible tokens failed its
+    4,096-token handoff budget because the Claude CLI's 4,368 output tokens included hidden thinking."""
+    from apps_rg.runtime.providers.ide_cli_generation import _normalize_usage
+    from apps_rg.runtime.section_l2_authority import _token_usage
+
+    cli_usage = {
+        "input_tokens": 2,
+        "output_tokens": 4368,
+        "output_tokens_details": {"thinking_tokens": 3750},
+        "cache_creation_input_tokens": 38940,
+        "cache_read_input_tokens": 0,
+    }
+    # Raw CLI shape: the nested thinking count is recognized directly.
+    assert _token_usage({"usage": cli_usage}) == (618, True)
+    # Shape after the drafting transport names the thinking count and apps_rg normalizes the receipt.
+    transport_usage = {**cli_usage, "thinking_tokens": 3750}
+    normalized = _normalize_usage(transport_usage)
+    assert normalized["thinking_tokens"] == 3750
+    payload = {"provider_response": {"transport_response": {"usage": normalized}}}
+    visible, observed = _token_usage(payload)
+    assert observed and visible == 618 and visible <= 4096
+

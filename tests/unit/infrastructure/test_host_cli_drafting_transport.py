@@ -39,6 +39,14 @@ _FAKE = textwrap.dedent(
                "result": "DRAFT:" + prompt, "session_id": "sess-1", "duration_ms": 1200,
                "usage": {{"input_tokens": 10, "output_tokens": 5}},
                "modelUsage": ({{}} if mode == "no_usage" else {{reported: {{"inputTokens": 10}}}})}}
+    thinking = int(os.environ.get("FAKE_CLAUDE_THINKING", "0"))
+    if thinking:
+        # The real CLI bundles thinking inside output_tokens and reports it only as nested details.
+        payload["usage"]["output_tokens"] += thinking
+        if mode == "model_usage_thinking":
+            payload["modelUsage"][reported]["thinkingTokens"] = thinking
+        else:
+            payload["usage"]["output_tokens_details"] = {{"thinking_tokens": thinking}}
     if "--json-schema" in args:
         payload["structured_output"] = {{"ok": True}}
     print(json.dumps(payload))
@@ -137,3 +145,21 @@ def test_transport_module_reads_no_provider_key() -> None:
     assert not any(name in source for name in COMMERCIAL_LLM_KEY_NAMES)
     assert "--bare" not in source.replace('"--bare" is never used', "").replace("``--bare`` is never used", "")
     assert os.path.basename(cct.__file__) == "host_cli_drafting_transport.py"
+
+
+@pytest.mark.parametrize("mode", ["ok", "model_usage_thinking"])
+def test_run_claude_surfaces_bundled_thinking_tokens(
+    fake_claude: Path, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    """The CLI counts hidden thinking inside output_tokens; the receipt must name it so output budgets
+    count only visible draft text (the 12/14/2026 ibm_narrative block counted 4,368 tokens, mostly thinking)."""
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", mode)
+    monkeypatch.setenv("FAKE_CLAUDE_THINKING", "3700")
+    result = cct.run_claude("Write the narrative.", model="claude-sonnet-5-5", effort="high", timeout_s=30)
+    assert result.usage["output_tokens"] == 3705
+    assert result.usage["thinking_tokens"] == 3700
+
+
+def test_run_claude_leaves_thinking_unset_when_the_cli_reports_none(fake_claude: Path) -> None:
+    result = cct.run_claude("Write the summary.", model="claude-sonnet-5-5", timeout_s=30)
+    assert "thinking_tokens" not in result.usage

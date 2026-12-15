@@ -304,15 +304,16 @@ def test_google_judge_tier_yaml_ssot_ignores_env() -> None:
     assert enhanced.model_actual == _yaml_judge_model("enhanced", "gemini_pro")
     assert enhanced.model_source == "yaml_judge_models"
     assert enhanced.reasoning_effort == "high"
-    # Slot 1 is Gemini 4 Carbon High on both tiers, so its effort is high everywhere.
+    # Slot 1 is Carbon High on the enhanced tier and Carbon Medium on the standard tier (operator decision
+    # 12/14/2026); the effort follows the pinned slug.
     standard = resolve_section_proof_judge_model("headline", "gemini_pro", env)
     assert standard.model_actual == _yaml_judge_model("standard", "gemini_pro")
     assert standard.model_source == "yaml_judge_models"
-    assert standard.reasoning_effort == "high"
+    assert standard.reasoning_effort == "medium"
     bullet = resolve_section_proof_judge_model("ibm_bullets", "gemini_pro", env)
     assert bullet.model_actual == _yaml_judge_model("standard", "gemini_pro")
     assert bullet.model_source == "yaml_judge_models"
-    assert bullet.reasoning_effort == "high"
+    assert bullet.reasoning_effort == "medium"
 
 
 def test_grade_only_judge_packet_shape() -> None:
@@ -365,7 +366,7 @@ def test_competencies_policy_requires_llm_judge_for_proof() -> None:
     assert "anthropic_claude" not in p.required_judge_providers
     gemini = resolve_section_proof_judge_model("competencies", "gemini_pro", {})
     assert gemini.model_actual == _yaml_judge_model("standard", "gemini_pro")
-    assert gemini.reasoning_effort == "high"
+    assert gemini.reasoning_effort == "medium"
     assert gemini.proof_eligible_judge is True
     openai = resolve_section_proof_judge_model("competencies", "openai_chatgpt", {})
     assert openai.model_actual == _yaml_judge_model("standard", "openai_chatgpt")

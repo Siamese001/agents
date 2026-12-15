@@ -82,8 +82,8 @@ def test_resolve_proof_judge_roles() -> None:
     assert enhanced_gemini.proof_eligible is True
 
     standard_gemini = resolve("proof_judge.standard.gemini_pro")
-    assert standard_gemini.model == "gemini-4-carbon-high"
-    assert standard_gemini.params.get("thinking_level") == "high"
+    assert standard_gemini.model == "gemini-4-carbon-medium"
+    assert standard_gemini.params.get("thinking_level") == "medium"
     assert standard_gemini.proof_eligible is True
 
     enhanced_openai = resolve("proof_judge.enhanced.openai_chatgpt")
