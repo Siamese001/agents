@@ -184,7 +184,7 @@ def test_section_detail_ownership_covers_summary_and_role_sections_only() -> Non
     assert section_detail_ownership(_PLAN, section_id="headline") is None
     assert section_detail_ownership(_PLAN, section_id="ey_bullets", locked_lines=()) == {"section_id": "ey_bullets", "reserved_details": []}
     summary = section_detail_ownership(_PLAN, section_id="executive_summary", locked_lines=())
-    assert summary == decide_detail_ownership(_PLAN)["executive_summary"]
+    assert summary == {**decide_detail_ownership(_PLAN)["executive_summary"], "locked_copy_status": "given"}
 
 
 @pytest.mark.parametrize("section_id", ["executive_summary", "slalom_bullets", "unify_bullets"])
@@ -230,4 +230,6 @@ def test_slicer_emits_detail_ownership_for_summary_and_role_slices() -> None:
             assert DETAIL_OWNERSHIP_KEY not in sliced
             continue
         expected = decided.get(section_id) or {"section_id": section_id, "reserved_details": []}
+        if section_id == "executive_summary":
+            expected = {**expected, "locked_copy_status": "loaded"}
         assert sliced[DETAIL_OWNERSHIP_KEY] == expected

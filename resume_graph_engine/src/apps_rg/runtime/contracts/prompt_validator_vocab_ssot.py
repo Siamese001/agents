@@ -1072,11 +1072,14 @@ DETAIL_OWNERSHIP_SLICE_KEY = "detail_ownership"
 EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID = "x2_exec_summary_no_other_section_detail"
 ROLE_SECTION_RESERVED_DETAIL_GATE_ID = "x2_role_section_no_summary_owned_detail"
 # A summary sentence restates locked text when this share of its word 3-grams appears in the
-# locked sentences it was given. Archived runs: every sentence rewording the locked early-career
-# bullet scored 0.26 to 0.35; brief mentions inside longer sentences scored at most 0.08; all
-# other summary sentences 0.0.
+# locked sentences it was given AND it shares at least this many distinct 3-grams with them.
+# Archived runs: every sentence rewording the locked early-career bullet scored 0.235 to 0.35 and
+# shared 4 to 7 distinct 3-grams; brief mentions inside longer sentences scored at most 0.08 (2
+# shared); all other summary sentences 0.0. The count floor keeps a short sentence that shares
+# one generic phrase ("enterprise AI platforms") from failing on share alone.
 LOCKED_COPY_NGRAM_SIZE = 3
 LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE = 0.15
+LOCKED_COPY_MIN_SHARED_NGRAMS = 3
 
 
 def _detail_ownership_payload(section_plan: Any) -> tuple[bool, list[Any], list[str]]:
@@ -1133,6 +1136,8 @@ def _locked_copy_restatements(text: str | Sequence[str], sentences: Sequence[str
     for unit in prose_units(text):
         if compute_max_ngram_overlap_multi_reference(unit, sentences, n=n) < LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE:
             continue
+        if len(extract_word_ngrams(unit, n=n) & locked_ngrams) < LOCKED_COPY_MIN_SHARED_NGRAMS:
+            continue
         tokens = tokenize_text(unit)
         covered = [False] * len(tokens)
         for i in range(len(tokens) - n + 1):
@@ -1161,9 +1166,30 @@ def reserved_detail_gates(text: str | Sequence[str], section_plan: Any) -> list[
         "gate_type": "DETERMINISTIC_V2", "pass": not problems, "observed_value": [*hits, *echoes] or "none",
         "threshold": (
             f"0 of the details {owner} owns: {[d.display() for d in details]}"
-            + (f"; every sentence shares < {LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE} of its "
-               f"{LOCKED_COPY_NGRAM_SIZE}-word phrases with locked resume text" if is_summary and sentences else "")
+            + (f"; no sentence shares >= {LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE} of its "
+               f"{LOCKED_COPY_NGRAM_SIZE}-word phrases (and >= {LOCKED_COPY_MIN_SHARED_NGRAMS} of them) "
+               "with locked resume text" if is_summary and sentences else "")
         ),
         "failure_reason": "; ".join(problems) + "; drop them or describe the work in new words" if problems else None,
         "evidence_ref": "l2_output.json",
     }]
+
+
+RESERVED_DETAIL_GATE_IDS = (EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID, ROLE_SECTION_RESERVED_DETAIL_GATE_ID)
+
+
+def reserved_detail_rewrite_note(gates: Sequence[Any]) -> str:
+    """The failed detail-ownership gate's reason for a rewrite prompt ("" when it passed or is absent).
+
+    Rewrite prompts that list failed gate ids only would not tell the writer which detail to drop.
+    """
+    from collections.abc import Mapping
+
+    return "".join(
+        f" {g.get('gate_id')}: {g.get('failure_reason')}."
+        for g in gates
+        if isinstance(g, Mapping)
+        and g.get("gate_id") in RESERVED_DETAIL_GATE_IDS
+        and not g.get("pass")
+        and g.get("failure_reason")
+    )

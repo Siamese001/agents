@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from typing import Any, Callable
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_rewrite_note
 from apps_rg.runtime.judges.ibm_narrative_x1d import run_ibm_narrative_judges
 from apps_rg.runtime.judges.unify_narrative_x1d import JUDGE_RUBRIC_VERSION as UNIFY_NARRATIVE_RUBRIC_VERSION, run_unify_narrative_judges
 from apps_rg.runtime.providers.section_provider_call import call_section_model_provider
@@ -77,14 +78,15 @@ def run_unify_narrative_v2_healing_loop(
     usage_snap = usage_path.read_bytes() if usage_path.is_file() else None
     from apps_rg.runtime.env_bootstrap import get_env_bool
 
-    pre_failed = pre_judge_failed_gate_ids(run_x2_fn(cur_parsed, sync_artifacts_fn(cur_parsed, cur_raw)))
+    pre_gates = run_x2_fn(cur_parsed, sync_artifacts_fn(cur_parsed, cur_raw))
+    pre_failed = pre_judge_failed_gate_ids(pre_gates)
     healing_on = get_env_bool("APPS_RG_UNIFY_NARRATIVE_IN_LANE_HEALING", default=True)
     comp_list = companion_bullets_as_list(companion_text)
     pre_receipt: dict[str, Any] = {"attempted": False, "accepted": False, "initial_failed_gates": list(pre_failed)}
     if pre_failed and healing_on and judge_mode != "mocked":
         pre_receipt["attempted"] = True
         cur_narr = str(cur_parsed.get("narrative_sentence") or "").strip()
-        pre_prompt = f"DETERMINISTIC_X2_REVISION: Draft failed unify_narrative gates: {pre_failed}.\nCurrent narrative_sentence: {cur_narr!r}\nCompanion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, comp_list)}\nRewrite narrative_sentence as ONE crisp executive sentence (28-52 words, <=355 chars, zero digits/$/%) at Unify Consulting using a strong ownership verb and concrete mechanism vocabulary (agentic AI, GraphRAG, runtime governance) without repeating companion bullet phrases (cosine <= 0.35) or mentioning IBM/Slalom/InsurTech/EY. Cite ONLY allowed Unify source_fact_ids in claim_ledger. {narrative_rewrite_floor_statement()} Return one JSON object only."
+        pre_prompt = f"DETERMINISTIC_X2_REVISION: Draft failed unify_narrative gates: {pre_failed}.{reserved_detail_rewrite_note(pre_gates)}\nCurrent narrative_sentence: {cur_narr!r}\nCompanion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, comp_list)}\nRewrite narrative_sentence as ONE crisp executive sentence (28-52 words, <=355 chars, zero digits/$/%) at Unify Consulting using a strong ownership verb and concrete mechanism vocabulary (agentic AI, GraphRAG, runtime governance) without repeating companion bullet phrases (cosine <= 0.35) or mentioning IBM/Slalom/InsurTech/EY. Cite ONLY allowed Unify source_fact_ids in claim_ledger. {narrative_rewrite_floor_statement()} Return one JSON object only."
         rw_payload = {**provider_payload, "messages": [*messages, {"role": "assistant", "content": cur_raw}, {"role": "user", "content": pre_prompt}], "max_tokens": max(int(provider_payload.get("max_tokens") or 4000), 4000)}
         rw_res = call_section_model_provider(provider_name, tag_reasoning_lane(rw_payload, "unify_narrative"), artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
         if rw_res.runtime_generation_status == "REAL_LLM" and rw_res.raw_model_output:

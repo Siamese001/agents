@@ -359,6 +359,12 @@ def build_employment_targeting_context(
         for f in (sfp.get("facts") or [])
         if isinstance(f, dict) and str(f.get("fact_id") or "") and isinstance(f.get("fact_anchor"), dict)
     }
+    # The details this lane must leave to the executive summary: the selector drops candidates
+    # that state one, with the same gate the lane's X2 runs (never shown to the selector model).
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import DETAIL_OWNERSHIP_SLICE_KEY
+
+    if isinstance(sfp, dict) and isinstance(sfp.get(DETAIL_OWNERSHIP_SLICE_KEY), dict):
+        ctx[DETAIL_OWNERSHIP_SLICE_KEY] = sfp[DETAIL_OWNERSHIP_SLICE_KEY]
     return ctx
 
 

@@ -26,6 +26,7 @@ X2 checks for restatement. Every writer and its X2 read the result from the C0 s
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -36,6 +37,8 @@ from apps_rg.runtime.quality.resume_details import (
     extract_details,
     names_detail,
 )
+
+_LOG = logging.getLogger(__name__)
 
 DETAIL_OWNERSHIP_KEY = "detail_ownership"
 SUMMARY_SECTION_ID = "executive_summary"
@@ -198,12 +201,27 @@ def section_detail_ownership(
     section_id: str,
     locked_lines: Sequence[str] | None = None,
 ) -> dict[str, Any] | None:
-    """The ``detail_ownership`` slice payload for ``section_id`` (None outside summary/role lanes)."""
+    """The ``detail_ownership`` slice payload for ``section_id`` (None outside summary/role lanes).
+
+    The summary's payload records ``locked_copy_status``. When the locked resume text cannot be
+    loaded the summary still gets its role-section ownership, without the locked-copy checks, and
+    the status names the reason instead of failing the allocation.
+    """
     if not _is_ownership_section(section_id):
         return None
-    lines = locked_copy_lines() if locked_lines is None and section_id == SUMMARY_SECTION_ID else (locked_lines or ())
+    lines: Sequence[str] = locked_lines or ()
+    status = "given"
+    if locked_lines is None and section_id == SUMMARY_SECTION_ID:
+        try:
+            lines, status = locked_copy_lines(), "loaded"
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            lines, status = (), f"unavailable: {type(exc).__name__}: {exc}"
+            _LOG.warning("detail ownership: locked resume text not loaded (%s)", status)
     decided = decide_detail_ownership(allocation_plan, locked_lines=lines)
-    return decided.get(section_id) or {"section_id": section_id, "reserved_details": []}
+    payload = decided.get(section_id) or {"section_id": section_id, "reserved_details": []}
+    if section_id == SUMMARY_SECTION_ID:
+        payload = {**payload, "locked_copy_status": status}
+    return payload
 
 
 __all__ = [

@@ -10,6 +10,7 @@ from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import (
     build_canonical_claim_ledger_v2_payload,
     normalize_exec_summary_claim_ledger,
 )
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import RESERVED_DETAIL_GATE_IDS
 from apps_rg.runtime.exit.executive_summary_x3 import aggregate_x3
 from apps_rg.runtime.providers import ProviderGatewayError
 from apps_rg.runtime.providers.provider_contract import ProviderResult
@@ -52,6 +53,32 @@ from .proof_selection import _ordered_ids_from_bullets, _proof_authorized_narrat
 from .prompt_compiler import _blocked_provider_result
 from .x2_gates import _judge_rows, run_role_episode_x2_gates
 
+
+
+REWRITE_CRITIQUE_MAX_MESSAGES = 6
+
+
+def rewrite_critique(x2: list[dict[str, Any]], x1d: list[dict[str, Any]]) -> str:
+    """The rewrite prompt's critique: failed X2 gates, then judge findings, capped.
+
+    The detail-ownership gate leads so the cap never cuts the detail it names.
+    """
+    x2_fail_msgs = [
+        f"{g.get('gate_id')}: {g.get('failure_reason') or g.get('observed_value')}"
+        for g in sorted(x2, key=lambda g: g.get("gate_id") not in RESERVED_DETAIL_GATE_IDS)
+        if not g.get("pass")
+    ]
+    x1d_fail_msgs: list[str] = []
+    for j in x1d:
+        if j.get("advisory_only") or bool(j.get("pass", True)):
+            continue
+        rat = str(j.get("rationale") or "").strip()
+        if rat:
+            x1d_fail_msgs.append(f"{j.get('provider_key')}(score={j.get('score')}) rationale: {rat[:320]}")
+        for f in (j.get("findings") or []):
+            x1d_fail_msgs.append(f"{j.get('provider_key')}(score={j.get('score')}): {f}")
+    messages = (x2_fail_msgs + x1d_fail_msgs)[:REWRITE_CRITIQUE_MAX_MESSAGES]
+    return "; ".join(messages) or "Ground every claim strictly in ALLOWED_SOURCE_FACT_IDS."
 
 def run_role_episode_generation_stage(
     args: Any,
@@ -431,21 +458,7 @@ def run_role_episode_generation_stage(
         cur_x2 = x2
         cur_x1d = x1d
         for _rw_attempt in range(2):
-            x2_fail_msgs = [
-                f"{g.get('gate_id')}: {g.get('failure_reason') or g.get('observed_value')}"
-                for g in cur_x2
-                if not g.get("pass")
-            ]
-            x1d_fail_msgs: list[str] = []
-            for j in cur_x1d:
-                if j.get("advisory_only") or bool(j.get("pass", True)):
-                    continue
-                rat = str(j.get("rationale") or "").strip()
-                if rat:
-                    x1d_fail_msgs.append(f"{j.get('provider_key')}(score={j.get('score')}) rationale: {rat[:320]}")
-                for f in (j.get("findings") or []):
-                    x1d_fail_msgs.append(f"{j.get('provider_key')}(score={j.get('score')}): {f}")
-            critique = "; ".join((x2_fail_msgs + x1d_fail_msgs)[:6]) or "Ground every claim strictly in ALLOWED_SOURCE_FACT_IDS."
+            critique = rewrite_critique(cur_x2, cur_x1d)
             rw_receipt["critique"] = critique
             rw_receipt["attempts_used"] = _rw_attempt + 1
             if cfg.is_bullet_lane:

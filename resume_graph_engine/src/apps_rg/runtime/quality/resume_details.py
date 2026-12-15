@@ -59,7 +59,12 @@ class ResumeDetail:
         return self.kind == "num" and self.key.endswith("%")
 
     def same_detail(self, other: ResumeDetail) -> bool:
-        """Same key; a percentage also needs colliding local contexts (empty context collides)."""
+        """Same key; a percentage also needs colliding local contexts (empty context collides).
+
+        Exactly the overlap engine's comparison, direction words included: on the archived runs
+        the summary's "compliance submissions 40% faster" and a role bullet's "40% faster
+        regulatory compliance submissions" share only "faster", and that is a real echo.
+        """
         if self.key != other.key:
             return False
         if self.is_percentage:
@@ -138,7 +143,8 @@ def details_for_fingerprint(tokens: Iterable[Any], texts: Sequence[str]) -> list
     """Allocated details for fingerprint tokens; the first text that states one supplies its context."""
     stated = [d for text in texts for d in extract_details(text)]
     out: list[ResumeDetail] = []
-    for raw in tokens or ():
+    # A malformed plan row (a bare string, a number, a mapping) carries no fingerprint tokens.
+    for raw in tokens if isinstance(tokens, (list, tuple, set, frozenset)) else ():
         key = str(raw or "").strip()
         if key.split(":", 1)[0] not in DETAIL_KINDS or ":" not in key:
             continue
