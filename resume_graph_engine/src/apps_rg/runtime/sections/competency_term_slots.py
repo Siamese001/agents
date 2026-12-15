@@ -14,6 +14,12 @@ from typing import Any, Mapping
 
 import yaml
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    COMPETENCIES_TERM_MAX_WORDS,
+    COMPETENCIES_TERM_MIN_WORDS,
+    COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+    COMPETENCY_TERM_EVIDENCE_RULE,
+)
 from apps_rg.runtime.sections.competencies_rigor import MIN_ITEMS_PER_CATEGORY
 
 COMPETENCY_TERMS_PER_CATEGORY = MIN_ITEMS_PER_CATEGORY
@@ -255,15 +261,26 @@ def competency_terms_restate_one_mechanism(labels: list[str]) -> bool:
     return len(reached) == len(stems)
 
 
+def competency_unit_skill_wording(row: Mapping[str, Any]) -> str:
+    """The allocated skill's own graph wording, as the writer table and rewrite prompts show it."""
+    return " ".join(str(row.get("skill_text") or row.get("skill_label") or "").split())[:240]
+
+
 def allocated_competency_term_table(
     allocation_rows: list[Mapping[str, Any]],
     bundle_order: list[str] | None = None,
+    evidence_text_by_id: Mapping[str, str] | None = None,
 ) -> str:
     """Prompt table for allocated-only competencies: one block per bundle, one row per term.
 
-    Each row carries the exact unit, skill and fact ids plus the skill's own graph wording, the
-    only vocabulary the phrase may draw on. The table overrides any free placement guidance.
+    Each row carries the exact unit, skill and fact ids, the skill's own graph wording and, when
+    ``evidence_text_by_id`` (``competencies_cited_evidence_text_by_id``) is given, the row's verified
+    root-claim text. Evidence renders only when ``competency_unit_evidence_text`` finds it inside the
+    grounding gate's own evidence for that row's skill and fact ids, so the table never shows text
+    the gate would not score (fail closed). The table overrides any free placement guidance.
     """
+    from apps_rg.runtime.validators.competencies_x2 import competency_unit_evidence_text
+
     by_bundle: dict[str, list[Mapping[str, Any]]] = {}
     for row in allocation_rows:
         if isinstance(row, Mapping) and str(row.get("competency_bundle_id") or "").strip():
@@ -273,28 +290,273 @@ def allocated_competency_term_table(
     lines = [
         f"ALLOCATED_TERM_TABLE (the competencies section is EXACTLY these {total} terms in {len(order)} categories; "
         "this table overrides any placement guidance above). For each competency_bundle_id below emit ONE category "
-        "containing exactly its rows. Phrase each row as one 3-7 word executive capability noun phrase built ONLY "
-        "from that row's skill wording and its cited fact; do not add scope, scale, tools or domains the wording "
-        "does not state; you may drop an industry or client qualifier the wording carries (e.g. 'for regulated "
-        "financial services clients') when JD_TEXT does not name that industry; render internal state, rule or "
-        "component names (ALL-CAPS states, CamelCase names, 'X is never Y' rules) as the plain capability they "
-        "deliver, never as a quoted rule or slogan; "
-        "vary wording so no non-stopword repeats more than 3 times across the section; never add "
-        "a term that is not a row below and never move a row to another category:",
+        f"containing exactly its rows. Phrase each row as one {COMPETENCIES_TERM_MIN_WORDS}-{COMPETENCIES_TERM_MAX_WORDS} "
+        f"word executive capability noun phrase: {COMPETENCY_TERM_EVIDENCE_RULE}. Where a row shows verified evidence, "
+        "prefer the evidence's resume-level wording over the skill's internal component names; do not add scope, "
+        "scale, tools or domains the wording does not state; you may drop an industry or client qualifier the "
+        "wording carries (e.g. 'for regulated financial services clients') when JD_TEXT does not name that "
+        "industry; render internal state, rule or component names (ALL-CAPS states, CamelCase names, 'X is never "
+        "Y' rules) as the plain capability they deliver, never as a quoted rule or slogan; "
+        f"vary wording so no non-stopword repeats more than {COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the "
+        "section; never add a term that is not a row below and never move a row to another category:",
     ]
     for bundle_id in order:
         lines.append(f"  competency_bundle_id={bundle_id}:")
         for row in sorted(by_bundle[bundle_id], key=lambda r: str(r.get("claim_unit_id") or "")):
-            wording = " ".join(str(row.get("skill_text") or row.get("skill_label") or "").split())[:240]
+            evidence = (
+                competency_unit_evidence_text(row, evidence_text_by_id) if evidence_text_by_id else ""
+            )
             lines.append(
                 f'    - allocation_claim_unit_id="{row.get("claim_unit_id")}", '
                 f'source_skill_ids=["{row.get("skill_id")}"], source_fact_id="{row.get("fact_id")}", '
-                f'skill wording: "{wording}"'
+                f'skill wording: "{competency_unit_skill_wording(row)}"'
+                + (f', verified evidence: "{evidence}"' if evidence else "")
             )
     return "\n".join(lines)
 
 
+# --- Bounded Skills rewrite -------------------------------------------------------------------
+# The pre-judge X2 rewrite and the judge-guided voice repair reword only the allocated units that
+# fail; every other unit is frozen verbatim. The model returns reworded text per unit id and the
+# section is composed from frozen units plus returned text, so ids, categories and the allocation
+# contract cannot drift (no regex edit of model prose anywhere on this path).
+
+COMPETENCY_UNIT_REWRITE_SCHEMA = "competencies_unit_rewrite_request_v1"
+_MAX_REASONS_PER_UNIT = 6
+
+
+def _unit_id(raw_t: Any) -> str:
+    return str(raw_t.get("allocation_claim_unit_id") or "").strip() if isinstance(raw_t, Mapping) else ""
+
+
+def _term_text(raw_t: Any) -> str:
+    from apps_rg.runtime.sections.competencies_term_phrase import term_phrase
+
+    return term_phrase(raw_t)
+
+
+def competency_missing_allocation_units(
+    competencies: list[dict[str, Any]],
+    allocation_rows: list[Mapping[str, Any]],
+) -> list[str]:
+    """Bundle-bound allocation units that have no term in the section, in unit-id order."""
+    present = {_unit_id(t) for c in competencies or [] if isinstance(c, dict) for t in c.get("terms") or []}
+    return sorted(
+        {
+            str(r.get("claim_unit_id") or "").strip()
+            for r in allocation_rows or []
+            if isinstance(r, Mapping)
+            and str(r.get("competency_bundle_id") or "").strip()
+            and str(r.get("claim_unit_id") or "").strip()
+            and str(r.get("claim_unit_id") or "").strip() not in present
+        }
+    )
+
+
+def competency_units_named_in_text(
+    competencies: list[dict[str, Any]],
+    texts: list[Any],
+) -> dict[str, list[str]]:
+    """Allocated units whose current wording a judge finding quotes, with the findings that quote it.
+
+    Matching is case- and punctuation-insensitive containment of the whole term on word
+    boundaries; judges quote terms verbatim inside their findings.
+    """
+
+    def _norm(value: Any) -> str:
+        return " ".join("".join(ch if ch.isalnum() else " " for ch in str(value or "").lower()).split())
+
+    normed = [(str(t), f" {_norm(t)} ") for t in texts or [] if _norm(t)]
+    named: dict[str, list[str]] = {}
+    for cat in competencies or []:
+        if not isinstance(cat, dict):
+            continue
+        for raw_t in cat.get("terms") or []:
+            uid = _unit_id(raw_t)
+            phrase = _norm(_term_text(raw_t))
+            if not uid or len(phrase.split()) < 2:
+                continue
+            hits = [orig[:280] for orig, low in normed if f" {phrase} " in low]
+            if hits:
+                named.setdefault(uid, []).extend(hits[:2])
+    return named
+
+
+def competency_unit_rewrite_request(
+    competencies: list[dict[str, Any]],
+    *,
+    allocation_rows: list[Mapping[str, Any]],
+    unit_reasons: Mapping[str, list[str]],
+    evidence_text_by_id: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Bounded Skills rewrite request: the units to reword with their evidence; every other unit frozen.
+
+    A unit listed in ``unit_reasons`` is sent with its current wording, why it fails, its skill
+    wording and its verified evidence (``competency_unit_evidence_text``: the text the writer table
+    shows, always contained in the grounding gate's evidence for that unit). A listed allocation unit
+    with no term in the section is sent with empty wording so the model can phrase it. Every other
+    unit is frozen: shown read-only and kept verbatim by ``compose_competencies_from_unit_rewrites``.
+    ``word_budgets`` gives, for each word over the repetition limit, how many more uses the reworded
+    terms may spend once the frozen terms' uses are counted.
+    """
+    from apps_rg.runtime.sections.competencies_rigor import competency_content_word_counts, competency_overloaded_words
+    from apps_rg.runtime.validators.competencies_x2 import (
+        competency_unit_evidence_text,
+        keyword_stuffing_overloaded_words,
+        keyword_stuffing_word_counts,
+    )
+
+    row_by_uid = {
+        str(r.get("claim_unit_id") or "").strip(): r
+        for r in allocation_rows or []
+        if isinstance(r, Mapping) and str(r.get("claim_unit_id") or "").strip()
+    }
+
+    def _entry(uid: str, bundle_id: str, current: str, raw_t: Mapping[str, Any] | None) -> dict[str, Any]:
+        row = row_by_uid.get(uid)
+        skill_ids = [str(s) for s in ((raw_t or {}).get("source_skill_ids") or []) if str(s).strip()]
+        fact_id = str((raw_t or {}).get("source_fact_id") or "").strip()
+        if row is not None:
+            skill_ids = skill_ids or [str(row.get("skill_id") or "")]
+            fact_id = fact_id or str(row.get("fact_id") or "")
+        return {
+            "allocation_claim_unit_id": uid,
+            "competency_bundle_id": bundle_id,
+            "current_term": current,
+            "failing_reasons": [str(r) for r in unit_reasons.get(uid) or []][:_MAX_REASONS_PER_UNIT],
+            "skill_wording": competency_unit_skill_wording(row) if row is not None else "",
+            "verified_evidence": (
+                competency_unit_evidence_text(row, evidence_text_by_id)
+                if row is not None and evidence_text_by_id
+                else ""
+            ),
+            "source_skill_ids": skill_ids,
+            "source_fact_id": fact_id,
+        }
+
+    frozen: list[dict[str, Any]] = []
+    to_reword: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for cat in competencies or []:
+        if not isinstance(cat, dict):
+            continue
+        bundle_id = str(cat.get("competency_bundle_id") or "").strip()
+        for raw_t in cat.get("terms") or []:
+            uid = _unit_id(raw_t)
+            if not uid or uid in seen:
+                continue
+            seen.add(uid)
+            phrase = _term_text(raw_t)
+            if uid in unit_reasons:
+                to_reword.append(_entry(uid, bundle_id, phrase, raw_t))
+            else:
+                frozen.append({"allocation_claim_unit_id": uid, "competency_bundle_id": bundle_id, "term": phrase})
+    for uid in sorted(set(unit_reasons) - seen):
+        row = row_by_uid.get(uid)
+        if row is not None and str(row.get("competency_bundle_id") or "").strip():
+            to_reword.append(_entry(uid, str(row.get("competency_bundle_id") or "").strip(), "", None))
+
+    frozen_grid = [{"terms": [{"text": u["term"]} for u in frozen]}]
+    frozen_content = competency_content_word_counts(frozen_grid)
+    frozen_stuffing = keyword_stuffing_word_counts(frozen_grid)
+    over = {w for w, _ in competency_overloaded_words(competencies)} | {
+        w for w, _ in keyword_stuffing_overloaded_words(competencies)
+    }
+    word_budgets = {
+        w: max(0, COMPETENCY_MAX_CONTENT_WORD_REPEAT - max(frozen_content.get(w, 0), frozen_stuffing.get(w, 0)))
+        for w in sorted(over)
+    }
+    return {
+        "schema_version": COMPETENCY_UNIT_REWRITE_SCHEMA,
+        "term_word_range": [COMPETENCIES_TERM_MIN_WORDS, COMPETENCIES_TERM_MAX_WORDS],
+        "max_word_repeat": COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+        "frozen_units": frozen,
+        "units_to_reword": to_reword,
+        "word_budgets": word_budgets,
+    }
+
+
+def compose_competencies_from_unit_rewrites(
+    competencies: list[dict[str, Any]],
+    request: Mapping[str, Any],
+    reworded_terms: Any,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Frozen units verbatim plus the model's text for the units it was asked to reword.
+
+    Only entries whose ``allocation_claim_unit_id`` the request sent are applied (first entry per
+    unit wins); the text replaces that unit's wording and nothing else (ids, category, order and
+    every other unit are kept). A sent unit that had no term is added to its bundle's category,
+    bound to the allocation's ids; with no such category it is skipped. Returns the composed
+    section and the unit ids whose text changed.
+    """
+    import copy
+
+    sent = {
+        str(u.get("allocation_claim_unit_id") or "").strip(): u
+        for u in request.get("units_to_reword") or []
+        if isinstance(u, Mapping) and str(u.get("allocation_claim_unit_id") or "").strip()
+    }
+    texts: dict[str, str] = {}
+    for entry in reworded_terms if isinstance(reworded_terms, list) else []:
+        if not isinstance(entry, Mapping):
+            continue
+        uid = str(entry.get("allocation_claim_unit_id") or "").strip()
+        text = " ".join(str(entry.get("term") or entry.get("text") or "").split())
+        if uid in sent and text and uid not in texts:
+            texts[uid] = text
+    composed = copy.deepcopy([c for c in competencies or [] if isinstance(c, dict)])
+    applied: list[str] = []
+    placed: set[str] = set()
+    for cat in composed:
+        terms = cat.get("terms") or []
+        for raw_t in terms:
+            uid = _unit_id(raw_t)
+            if uid in texts and uid not in placed:
+                placed.add(uid)
+                if _term_text(raw_t) != texts[uid]:
+                    raw_t["term"] = texts[uid]
+                    raw_t["text"] = texts[uid]
+                    if "phrase" in raw_t:
+                        raw_t["phrase"] = texts[uid]
+                    applied.append(uid)
+    for uid, text in texts.items():
+        if uid in placed:
+            continue
+        unit = sent[uid]
+        home = next(
+            (c for c in composed if str(c.get("competency_bundle_id") or "").strip() == str(unit.get("competency_bundle_id") or "").strip()),
+            None,
+        )
+        fact_id = str(unit.get("source_fact_id") or "").strip()
+        if home is None or not fact_id:
+            continue
+        home.setdefault("terms", []).append(
+            {
+                "term": text,
+                "text": text,
+                "allocation_claim_unit_id": uid,
+                "source_skill_ids": [str(s) for s in unit.get("source_skill_ids") or [] if str(s).strip()],
+                "source_fact_id": fact_id,
+                "source_fact_ids": [fact_id],
+            }
+        )
+        if isinstance(home.get("source_fact_ids"), list) and fact_id not in home["source_fact_ids"]:
+            home["source_fact_ids"].append(fact_id)
+        placed.add(uid)
+        applied.append(uid)
+    for cat in composed:
+        if isinstance(cat.get("skills"), list):
+            cat["skills"] = [_term_text(t) if isinstance(t, Mapping) else str(t) for t in cat.get("terms") or []]
+    return composed, applied
+
+
 __all__ = [
+    "COMPETENCY_UNIT_REWRITE_SCHEMA",
+    "compose_competencies_from_unit_rewrites",
+    "competency_missing_allocation_units",
+    "competency_unit_rewrite_request",
+    "competency_unit_skill_wording",
+    "competency_units_named_in_text",
     "competency_row_mechanism_label",
     "competency_terms_restate_one_mechanism",
     "allocated_competency_term_table",

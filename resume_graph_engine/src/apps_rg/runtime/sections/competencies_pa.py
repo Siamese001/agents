@@ -265,8 +265,12 @@ def build_competencies_assembly_input(
         for fid in (runtime_payload.get("allowed_fact_ids") or ())
     )
     if alloc_rows:
-        from apps_rg.runtime.sections.competency_term_slots import allocated_competency_term_table
+        from apps_rg.runtime.sections.competency_term_slots import (
+            allocated_competency_term_table,
+            competency_unit_skill_wording,
+        )
         from apps_rg.runtime.reasoning.competencies_graph_pool import (
+            category_units_evidence_model_risk,
             is_actuarial_quant_risk_term,
             is_forbidden_partner_root_id,
             required_competency_bundle_by_family,
@@ -299,6 +303,16 @@ def build_competencies_assembly_input(
             # Header variants follow the bundle's own allocated units, not evidence elsewhere.
             _prod_units = [r for r in alloc_rows if isinstance(r, dict) and r.get("competency_bundle_id") == "ccb_platform_productization"]
             _dist_units = [r for r in alloc_rows if isinstance(r, dict) and r.get("competency_bundle_id") == "ccb_distributed_systems_engineering"]
+            _gov_units = [r for r in alloc_rows if isinstance(r, dict) and r.get("competency_bundle_id") == "ccb_runtime_governance"]
+            # Same rule the post-generation label alignment applies to the governance category's terms.
+            has_model_risk_evidence = category_units_evidence_model_risk(
+                {
+                    "text": competency_unit_skill_wording(r),
+                    "source_fact_id": str(r.get("fact_id") or ""),
+                    "source_skill_ids": [str(r.get("skill_id") or "")],
+                }
+                for r in _gov_units
+            )
             has_actuarial_alloc = bool(_prod_units) and 2 * sum(
                 1
                 for r in _prod_units
@@ -378,7 +392,22 @@ def build_competencies_assembly_input(
                     f'- allocation_claim_unit_id="{cuid}", source_skill_ids=["{skid}"], source_fact_id="{fid}"{root_suffix} (capability concept: {kw_hint}){guard_suffix}'
                 )
         if allocated_only_mode:
-            alloc_lines = [alloc_lines[0], allocated_competency_term_table(alloc_rows, list(required_bundle_map.values()))]
+            from apps_rg.runtime.validators.competencies_x2 import competencies_cited_evidence_text_by_id
+
+            # The grounding gate scores terms against runtime_payload["proof_pool_metadata"] (its
+            # decision ledger); the writer table shows evidence only where that same map holds it.
+            alloc_lines = [
+                alloc_lines[0],
+                allocated_competency_term_table(
+                    alloc_rows,
+                    list(required_bundle_map.values()),
+                    evidence_text_by_id=competencies_cited_evidence_text_by_id(
+                        runtime_payload.get("proof_pool_metadata")
+                        if isinstance(runtime_payload.get("proof_pool_metadata"), dict)
+                        else None
+                    ),
+                ),
+            ]
         if len(alloc_lines) > 1:
             alloc_block = "\n".join(alloc_lines) + "\n"
 

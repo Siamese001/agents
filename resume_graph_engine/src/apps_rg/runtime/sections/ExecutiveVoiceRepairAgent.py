@@ -20,6 +20,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS,
     COMPETENCIES_TERM_MAX_WORDS,
     COMPETENCIES_TERM_MIN_WORDS,
+    COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+    COMPETENCY_TERM_EVIDENCE_RULE,
     HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS,
     HEADLINE_FORBIDDEN_PLUMBING_LABELS,
     HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS,
@@ -241,6 +243,7 @@ def _build_competencies_repair_prompt(
         for term in cat.get("terms") or []
         if isinstance(term, dict) and str(term.get("allocation_claim_unit_id") or "").strip()
     )
+    n_terms = sum(len(cat.get("terms") or []) for cat in current_competencies if isinstance(cat, dict))
     required_bundles_csv = ", ".join(required_bundle_ids)
     commercial_header_clause = (
         ', and "Commercial AI Delivery & Business Impact" on ccb_partner_applied_ai_architecture'
@@ -271,18 +274,18 @@ DIAGNOSTIC FEEDBACK:
 - Suggestions: {json.dumps(suggestions)}
 
 RULES:
-1. PRESERVE ALL {n_required_bundles} CAPABILITY FAMILIES & BUNDLE IDS: Keep ALL {n_required_bundles} required competency_bundle_id categories ({required_bundles_csv}; NEVER drop one and NEVER add a category for a bundle outside that list) in target-relevance order (keep Cloud & Partner Ecosystems / Partner Applied AI Architecture FIRST for partnerships/alliances roles; for non-partner enterprise AI leadership roles, place internal CIO / Head-of-AI / CAIO engineering, AI governance, enterprise AI/knowledge systems, executive IT/AI leadership, reusable AI platforms, evaluation/observability, and cloud/streaming/DevSecOps capabilities FIRST using resume_display_label "Governed Agentic AI Platform Architecture" on ccb_agentic_platforms, "AI Governance, Model Risk & Compliance" ONLY when fact_governance_005 or skill_risk_model_risk is in ALLOWED GROUNDED FACTS else "AI Governance, Enterprise Risk & Compliance" on ccb_runtime_governance, "Enterprise AI, Analytics & Knowledge Systems" on ccb_retrieval_context_engineering, "Executive AI & Engineering Leadership" on ccb_engineering_leadership, "Reusable AI Platforms & Workflow Automation" when no actuarial facts exist else "Actuarial, Quantitative & Risk Analytics" on ccb_platform_productization, "AI Evaluation, Observability & Production Reliability" on ccb_llmops_reliability, "Cloud Architecture, Streaming & High-Performance Compute" ONLY when fact_quant_hpc_* or exp_early_career_* is in ALLOWED GROUNDED FACTS else "Cloud Architecture, Streaming & DevSecOps" on ccb_distributed_systems_engineering{commercial_header_clause} — NEVER emit pre-sales/RevOps/subsystem jargon like 'commercial pilots', 'CRM-harmonized', 'revenue forecasting', 'Executive architecture workshops', 'client portfolio stewardship', 'advisory copilot deployment', 'verifiable receipt', or 'physical data integrity proofs' on internal CIO/CAIO mandates, NEVER repeat 'hybrid-cloud' or 'knowledge graph' twice inside the same category, and ALWAYS surface verified Real-time streaming risk-scoring pipelines, distributed team leadership and talent development, Large-scale regulatory IT transformation leadership, and Audit-traceable AI provenance and automated rollback strictly citing ALLOWED GROUNDED FACTS).
+1. PRESERVE ALL {n_required_bundles} CAPABILITY FAMILIES & BUNDLE IDS: Keep ALL {n_required_bundles} required competency_bundle_id categories ({required_bundles_csv}; NEVER drop one and NEVER add a category for a bundle outside that list) in target-relevance order (keep Cloud & Partner Ecosystems / Partner Applied AI Architecture FIRST for partnerships/alliances roles; for non-partner enterprise AI leadership roles, place internal CIO / Head-of-AI / CAIO engineering, AI governance, enterprise AI/knowledge systems, executive IT/AI leadership, reusable AI platforms, evaluation/observability, and cloud/streaming/DevSecOps capabilities FIRST using resume_display_label "Governed Agentic AI Platform Architecture" on ccb_agentic_platforms, "AI Governance, Model Risk & Compliance" ONLY when that category's own terms name model risk or model explainability else "AI Governance, Enterprise Risk & Compliance" on ccb_runtime_governance, "Enterprise AI, Analytics & Knowledge Systems" on ccb_retrieval_context_engineering, "Executive AI & Engineering Leadership" on ccb_engineering_leadership, "Reusable AI Platforms & Workflow Automation" when no actuarial facts exist else "Actuarial, Quantitative & Risk Analytics" on ccb_platform_productization, "AI Evaluation, Observability & Production Reliability" on ccb_llmops_reliability, "Cloud Architecture, Streaming & High-Performance Compute" ONLY when that category's own terms name high-performance or stochastic compute else "Cloud Architecture, Streaming & DevSecOps" on ccb_distributed_systems_engineering{commercial_header_clause} — NEVER emit pre-sales/RevOps/subsystem jargon like 'commercial pilots', 'CRM-harmonized', 'revenue forecasting', 'Executive architecture workshops', 'client portfolio stewardship', 'advisory copilot deployment', 'verifiable receipt', or 'physical data integrity proofs' on internal CIO/CAIO mandates, and NEVER repeat 'hybrid-cloud' or 'knowledge graph' twice inside the same category).
 2. Each category must have a crisp category label and 3 to 5 specific grounded competency noun phrases, and EVERY competency term MUST be {COMPETENCIES_TERM_MIN_WORDS} to {COMPETENCIES_TERM_MAX_WORDS} words (STRICT HARD MAX: {COMPETENCIES_TERM_MAX_WORDS} words per term — any {COMPETENCIES_TERM_MAX_WORDS + 1}+ word phrase fails x2_competency_term_compact_word_count!).
-3. STRICT <= 3x WORD REPETITION CAP: No em-dashes (—) in labels; use clean colons or commas, NEVER use certification words ({forbidden_cred_str}), NEVER emit repeated word-root tautologies (such as 'Policy-bound bounded'), and STRICTLY enforce <= 3 occurrences of ANY non-stopword content word across ALL ~24 competency terms in the entire table (e.g., do not repeat 'insurance', 'insurer', 'regulatory', 'cloud', 'risk', 'agentic', 'workflow', or 'model' 4+ times across terms!).
+3. STRICT <= {COMPETENCY_MAX_CONTENT_WORD_REPEAT}x WORD REPETITION CAP: No em-dashes (—) in labels; use clean colons or commas, NEVER use certification words ({forbidden_cred_str}), NEVER emit repeated word-root tautologies (such as 'Policy-bound bounded'), and STRICTLY enforce <= {COMPETENCY_MAX_CONTENT_WORD_REPEAT} occurrences of ANY non-stopword content word across ALL {n_terms} competency terms in the entire table (e.g., do not repeat 'insurance', 'insurer', 'regulatory', 'cloud', 'risk', 'agentic', 'workflow', or 'model' {COMPETENCY_MAX_CONTENT_WORD_REPEAT + 1}+ times across terms!).
 4. ZERO UNVERIFIED ARCHITECTURE BUZZWORDS, ZERO TARGET-BRIEFING LEAKAGE, ZERO EPISODE DESCRIPTIONS, ZERO INTERNAL JARGON:
    - NEVER invent unverified infrastructure/data-architecture terms, unverified header tokens, or regulatory-authority claims absent from ALLOWED GROUNDED FACTS (such as 'Data Science', 'board-level', 'board technology vision', 'lakehouse', 'data mesh', 'data fabric', 'data warehouse', 'supervisory governance', 'regulatory supervision', literal 'MLOps', 'Production reliability lifecycle for machine learning', literal 'P&L', or 'across regulated lines').
    - NEVER copy target-company operating vocabulary from the JD or briefing (such as 'field adoption', 'agent distribution', 'advisor copilot', or 'field force') into candidate competency claims unless explicitly grounded in ALLOWED GROUNDED FACTS.
    - Express EVERY term as a crisp executive capability noun phrase (3-7 words), NEVER a narrative episode description (NEVER end a term with 'engagement', 'initiative', or 'project' — e.g., express insurer cloud adoption cleanly as 'Cloud-native AWS modernization for regulated insurers' or 'Real-time ingestion and streaming underwriting analytics' under ccb_distributed_systems_engineering).
-   - Frame ccb_retrieval_context_engineering under resume_display_label "Enterprise AI, Analytics & Knowledge Systems" with verified predictive ML / credit-risk analytics ('Credit adjudication and default risk analytics' cited to skill_credit_adjudication_default_risk) paired with executive knowledge-grounded AI decision workflows (e.g., 'Enterprise knowledge graph and AI grounding', 'Evidence-grounded AI decision workflows') and NEVER emit 'Data Science', 'prompt assembly', 'relationship grounding for knowledge synthesis', 'indexing', 'search indexing', 'Hybrid semantic and lexical search indexing', or 'chunking'.
+   - Frame ccb_retrieval_context_engineering under resume_display_label "Enterprise AI, Analytics & Knowledge Systems" and NEVER emit 'Data Science', 'prompt assembly', 'relationship grounding for knowledge synthesis', 'indexing', 'search indexing', 'Hybrid semantic and lexical search indexing', or 'chunking'.
    - Frame ccb_partner_applied_ai_architecture on non-partner profiles under resume_display_label "Commercial AI Delivery & Business Impact" with verified commercial AI productization, enterprise delivery, operating model and margin expansion, value-modeled AI product lifecycle/ROI, and reusable business-line adoption — NEVER emit 'Joint partner solution architecture and advisory', 'partner advisory', 'licensing expansion', 'hyperscaler alliance', 'monetization', 'co-sell', 'vendor licensing', literal 'P&L', 'blueprint accelerators', or 'reference blueprints'.
 5. Keep categories mutually distinct with ZERO overlap and ZERO internal pipeline/runtime jargon: keep model-risk, operating governance, BCBS 239, insurer security/standards readiness, and regulatory risk strictly in "AI Governance, Model Risk & Compliance" and keep cloud-infrastructure strategy ('Public-versus-private cloud strategy', 'cloud strategy') in "Cloud Architecture, Streaming & High-Performance Compute" (NEVER emit 'Runtime Control Gates' and NEVER place cloud-infrastructure strategy or insurer security/standards readiness in "Executive AI & Engineering Leadership", which stays strictly on scaling ML/AI and data engineering organizations, enterprise AI operating models, executive technology strategy/advisory, and portfolio/operating-model delivery with ZERO 'board-level', ZERO 'board technology vision', and ZERO 'across regulated lines'); NEVER emit opaque internal runtime shorthand such as 'direct durable writes', 'Bounded execution without direct durable writes', 'Bounded L2 execution', literal 'MLOps', 'Production reliability lifecycle for machine learning', 'LLM judge rubric', 'Automated LLM judge rubric quality assurance', 'exit enforcement', 'exit control', 'x1/x2/x3', or 'runtime spine' (use executive plain-English terms like 'Tool-sandboxed agent execution', 'Governed agentic execution boundaries', 'Automated AI evaluation and quality assurance', 'AI CI/CD, observability, and production reliability', and 'Confidence-calibrated human oversight workflows').
 6. Replace generic table-stakes phrases (like 'stakeholder alignment across delivery teams') with concrete executive AI/cloud/risk mechanisms grounded in ALLOWED GROUNDED FACTS.
-7. PRESERVE ALL {n_alloc_units} ALLOCATED UNITS: Keep EVERY existing allocation_claim_unit_id, source_skill_ids, source_fact_id, competency_bundle_id, resume_display_label, and frozen graph binding intact in your output (you may rephrase a term's text from its own skill wording, never its ids); never add a term without an allocation_claim_unit_id.
+7. PRESERVE ALL {n_alloc_units} ALLOCATED UNITS: Keep EVERY existing allocation_claim_unit_id, source_skill_ids, source_fact_id, competency_bundle_id, resume_display_label, and frozen graph binding intact in your output (you may reword a term's text from the verified evidence shown, never its ids); never add a term without an allocation_claim_unit_id.
 
 OUTPUT FORMAT:
 Return a JSON object:
@@ -292,9 +295,7 @@ Return a JSON object:
       "category_label": "Agentic Control Plane & Orchestration",
       "competency_bundle_id": "ccb_agentic_platforms",
       "terms": [
-        {{"term": "Multi-agent orchestration control planes", "source_fact_id": "fact_engineering_platform_001", "source_fact_ids": ["fact_engineering_platform_001"], "allocation_claim_unit_id": "competencies:skill:01"}},
-        {{"term": "Deterministic agentic workflow routing", "source_fact_id": "fact_slalom_007", "source_fact_ids": ["fact_slalom_007"]}},
-        {{"term": "Sandboxed agent tool execution", "source_fact_id": "fact_slalom_009", "source_fact_ids": ["fact_slalom_009"]}}
+        {{"term": "<{COMPETENCIES_TERM_MIN_WORDS}-{COMPETENCIES_TERM_MAX_WORDS} word capability noun phrase>", "source_fact_id": "<the term's existing source_fact_id>", "source_fact_ids": ["<the term's existing source_fact_id>"], "allocation_claim_unit_id": "<the term's existing allocation_claim_unit_id, when it has one>"}}
       ]
     }}
   ],
@@ -302,6 +303,146 @@ Return a JSON object:
 }}
 """
     return prompt
+
+
+def _build_competency_unit_rewrite_prompt(
+    request: dict[str, Any],
+    diagnostic: dict[str, Any],
+    targeting_context: dict[str, Any] | None,
+) -> str:
+    """Bounded Skills rewrite: only the failing allocated units, each with the evidence it may use.
+
+    ``request`` comes from ``competency_unit_rewrite_request``. Frozen units are shown read-only so
+    the model can avoid repeating their words; it returns text for the listed units only.
+    """
+    tc = dict(targeting_context or {})
+    t_role = str(tc.get("target_title") or tc.get("target_role") or "Executive").strip()
+    t_company = str(tc.get("target_company") or "Enterprise").strip()
+    jd_excerpt = str(tc.get("jd_text") or "").strip()[:1500]
+    findings = [str(f) for f in diagnostic.get("findings") or []][:12]
+    suggestions = [str(s) for s in diagnostic.get("remediation_suggestions") or []][:6]
+    forbidden_cred_str = ", ".join(f"'{tok.capitalize()}'" for tok in COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS)
+    frozen_lines = [
+        f'- {u.get("allocation_claim_unit_id")} ({u.get("competency_bundle_id")}): "{u.get("term")}"'
+        for u in request.get("frozen_units") or []
+        if isinstance(u, dict)
+    ]
+    reword_blocks: list[str] = []
+    for u in request.get("units_to_reword") or []:
+        if not isinstance(u, dict):
+            continue
+        current = str(u.get("current_term") or "")
+        block = [
+            f'- allocation_claim_unit_id="{u.get("allocation_claim_unit_id")}", competency_bundle_id="{u.get("competency_bundle_id")}"',
+            f'  current term: "{current}"' if current else "  current term: (none yet; the section has no term for this unit)",
+            "  fails: " + ("; ".join(str(r) for r in u.get("failing_reasons") or []) or "see DIAGNOSTIC FEEDBACK"),
+            f'  skill wording: "{u.get("skill_wording") or ""}"',
+        ]
+        if str(u.get("verified_evidence") or "").strip():
+            block.append(f'  verified evidence: "{u.get("verified_evidence")}"')
+        reword_blocks.append("\n".join(block))
+    budgets = request.get("word_budgets") or {}
+    budget_lines = [
+        f"- '{w}': at most {n} more use(s) across all reworded terms" for w, n in sorted(budgets.items())
+    ]
+    n_reword = len(reword_blocks)
+    return f"""You are an elite executive resume editor. Reword ONLY the {n_reword} Core Competencies terms listed under TERMS_TO_REWORD; every other term is frozen and stays exactly as written.
+
+TARGETING CONTEXT ONLY (NOT PROOF; use for relevance, never as candidate experience):
+- Target Role: {t_role}
+- Target Company: {t_company}
+- JD Excerpt: {jd_excerpt or "(none)"}
+
+FROZEN TERMS (read-only: they pass every check; never return them):
+{chr(10).join(frozen_lines) if frozen_lines else "(none)"}
+
+TERMS_TO_REWORD:
+{chr(10).join(reword_blocks)}
+
+WORD BUDGETS (words the section already repeats too often, after counting the frozen terms):
+{chr(10).join(budget_lines) if budget_lines else "(none)"}
+
+DIAGNOSTIC FEEDBACK:
+- Findings: {json.dumps(findings)}
+- Suggestions: {json.dumps(suggestions)}
+
+RULES:
+1. {COMPETENCY_TERM_EVIDENCE_RULE}: reword from the verified evidence shown for that unit (its skill wording and, where present, its verified evidence); add no scope, scale, tools, domains, industries, employers or metrics they do not state.
+2. Each term is ONE {COMPETENCIES_TERM_MIN_WORDS} to {COMPETENCIES_TERM_MAX_WORDS} word executive capability noun phrase: no sentence, no leading article, no trailing period, no bullet marker, no em dash, no first person, no credential names ({forbidden_cred_str}), and no restated experience bullet.
+3. Render internal state, rule or component names (ALL-CAPS states, CamelCase names, 'X is never Y' rules) as the plain capability they deliver.
+4. No non-stopword may appear more than {COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the whole section, frozen terms included: stay within WORD BUDGETS and do not reuse a frozen term's wording.
+5. Keep every allocation_claim_unit_id exactly as given and return exactly one entry per unit in TERMS_TO_REWORD, nothing else.
+
+OUTPUT FORMAT:
+Return a JSON object:
+{{
+  "reworded_terms": [
+    {{"allocation_claim_unit_id": "<a unit id from TERMS_TO_REWORD>", "term": "<{COMPETENCIES_TERM_MIN_WORDS}-{COMPETENCIES_TERM_MAX_WORDS} word capability noun phrase>"}}
+  ],
+  "rationale": "What changed for each unit"
+}}
+"""
+
+
+def _repair_competency_units(
+    *,
+    candidate_data: dict[str, Any],
+    diagnostic: dict[str, Any],
+    request: dict[str, Any],
+    targeting_context: dict[str, Any] | None,
+    use_mock: bool,
+    original_snippet: str,
+    artifact_dir: Path | None,
+) -> tuple[dict[str, Any], ExecutiveVoiceRepairReceipt]:
+    """Bounded Skills rewrite: the drafter rewords the failing units; the section is composed by unit id.
+
+    Frozen units keep their text verbatim. With no live drafter (mock or test harness) nothing is
+    reworded and the repair reports failure, so the caller keeps its section.
+    """
+    from apps_rg.runtime.sections.competency_term_slots import compose_competencies_from_unit_rewrites
+
+    comps_in = [c for c in candidate_data.get("competencies") or [] if isinstance(c, dict)]
+    n_sent = len(request.get("units_to_reword") or [])
+    n_frozen = len(request.get("frozen_units") or [])
+    updated_data = dict(candidate_data)
+    applied: list[str] = []
+    if not n_sent:
+        mech = "none"
+        notes = "bounded unit rewrite: no unit to reword"
+    elif use_mock:
+        mech = "none"
+        notes = f"bounded unit rewrite: no live drafter, {n_sent} unit(s) left unchanged"
+    else:
+        prompt = _build_competency_unit_rewrite_prompt(request, diagnostic, targeting_context)
+        resp = _call_llm_repair("competencies", prompt, model=DEFAULT_REPAIR_MODEL)
+        composed, applied = compose_competencies_from_unit_rewrites(
+            comps_in,
+            request,
+            resp.get("reworded_terms") if isinstance(resp, dict) else None,
+        )
+        mech = "llm_unit_rewrite" if applied else "llm_unit_rewrite_unresolved"
+        if applied:
+            updated_data["competencies"] = composed
+        notes = f"bounded unit rewrite: {len(applied)}/{n_sent} sent unit(s) reworded, {n_frozen} frozen"
+    receipt = ExecutiveVoiceRepairReceipt(
+        section_id="competencies",
+        repair_attempted=True,
+        repair_succeeded=bool(applied),
+        repair_mechanism=mech,
+        diagnostic_summary=diagnostic,
+        repaired_fields=("competencies",),
+        original_snippet=original_snippet,
+        repaired_snippet=", ".join(applied)[:200],
+        notes=notes,
+    )
+    from apps_rg.runtime.providers.wallclock_http_guard import is_lane_or_dir_cancelled
+
+    if artifact_dir and not is_lane_or_dir_cancelled(artifact_dir):
+        try:
+            (artifact_dir / "x1_repair_receipt.json").write_text(json.dumps(receipt.to_dict(), indent=2), encoding="utf-8")
+        except OSError:
+            pass
+    return updated_data, receipt
 
 
 def _mock_repair(
@@ -582,6 +723,18 @@ def repair_section_with_executive_voice_agent(
             f"LIVE_REPAIR_CLI_REQUIRED: the headless Claude CLI drafter is unavailable for "
             f"ExecutiveVoiceRepairAgent on '{sec}'; run `python -m apps_rg doctor` and fix ide_cli_generation. "
             "No provider API key is used. Silent mock degradation is strictly forbidden in production runtime."
+        )
+
+    unit_request = diagnostic.get("competency_unit_rewrite") if sec == "competencies" else None
+    if isinstance(unit_request, dict):
+        return _repair_competency_units(
+            candidate_data=candidate_data,
+            diagnostic=diagnostic,
+            request=unit_request,
+            targeting_context=targeting_context,
+            use_mock=bool(mock_mode or (not is_cli_ready and is_test)),
+            original_snippet=original_snippet,
+            artifact_dir=artifact_dir,
         )
 
     if mock_mode or (not is_cli_ready and is_test):

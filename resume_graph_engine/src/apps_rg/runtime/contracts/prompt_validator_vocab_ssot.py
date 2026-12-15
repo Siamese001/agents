@@ -254,6 +254,18 @@ COMPETENCIES_TERM_MAX_WORDS: int = 7
 COMPETENCY_REPETITION_STOPWORDS: frozenset[str] = frozenset(_COMMON_LEXICAL_STOPWORDS)
 COMPETENCY_MAX_CONTENT_WORD_REPEAT: int = 3
 
+# Skills term grounding (X2 gate x2_competency_term_grounded_in_cited_evidence). The gate, the writer's
+# allocated term table and both bounded rewrite prompts share one rule: a term's content word counts as
+# supported when its first COMPETENCY_GROUNDING_PREFIX_LEN letters match a word of the term's own cited
+# skill and fact evidence, and a term fails when MORE than COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE of
+# its content words are unsupported.
+COMPETENCY_GROUNDING_PREFIX_LEN: int = 5
+COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE: float = 0.5
+COMPETENCY_TERM_EVIDENCE_RULE: str = (
+    "each term names the capability its row's skill delivers, worded only from that row's skill wording "
+    "or its verified evidence text"
+)
+
 COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS: tuple[str, ...] = (
     "fundamentals",
     "accreditation",
@@ -978,8 +990,11 @@ __all__ = [
     "APPROVED_HEADLINE_VALUE_PROP_ANCHORS",
     "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
     "COMPETENCIES_TERM_MAX_WORDS",
+    "COMPETENCY_GROUNDING_PREFIX_LEN",
     "COMPETENCY_MAX_CONTENT_WORD_REPEAT",
+    "COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE",
     "COMPETENCY_REPETITION_STOPWORDS",
+    "COMPETENCY_TERM_EVIDENCE_RULE",
     "COMPETENCIES_TERM_MIN_WORDS",
     "EXEC_SUMMARY_DISALLOWED_CREDENTIAL_IDS",
     "EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS",

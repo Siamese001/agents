@@ -363,6 +363,7 @@ def _competencies_shape() -> SectionProductShape:
         proof_gate_ids=(
             "x2_competency_companion_context_not_proof",
             "x2_competencies_term_support_ids_present",
+            "x2_competency_term_grounded_in_cited_evidence",
             "x2_claim_ledger_claim_text_non_empty",
             "x2_gate_rows_are_internally_consistent",
         ),

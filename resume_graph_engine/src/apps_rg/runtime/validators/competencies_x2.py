@@ -5,10 +5,13 @@ import json
 import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable, Mapping
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_GROUNDING_FRAME_WORDS as _GROUNDING_FRAME_WORDS,
+    COMPETENCY_GROUNDING_PREFIX_LEN,
+    COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+    COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE,
 )
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.validators.competencies_proof_markers import scan_mock_fixture_markers
@@ -369,12 +372,11 @@ def term_supports_resume_or_graph(
 
 
 _GROUNDING_TOKEN_RE = re.compile(r"[a-z0-9]+")
-_GROUNDING_PREFIX_LEN = 5
-# A term fails when MORE than this share of its content words is absent from its own cited
-# evidence. Calibrated on prior multi-JD runs: allocated claim terms almost never exceed it, while
-# terms paraphrased from authored vocabulary anchors (e.g. stretching a routing skill into
-# "multi-agent orchestration") routinely do.
-MAX_UNSUPPORTED_TERM_TOKEN_SHARE = 0.5
+# Prefix length and unsupported-word share come from the SSOT, which the writer table and both
+# bounded rewrite prompts read too. A term fails when MORE than the share of its content words is
+# absent from its own cited evidence. Calibrated on prior multi-JD runs: allocated claim terms
+# almost never exceed it, while terms paraphrased from authored vocabulary anchors (e.g. stretching
+# a routing skill into "multi-agent orchestration") routinely do.
 
 
 def competencies_cited_evidence_text_by_id(proof_pool_metadata: dict[str, Any] | None) -> dict[str, str]:
@@ -464,7 +466,7 @@ def unsupported_term_tokens(phrase: str, cited_text: str) -> list[str]:
     counts as supported, so a spelled-out acronym is not mistaken for an unsupported claim.
     """
     evidence_tokens = set(_GROUNDING_TOKEN_RE.findall(cited_text.lower().replace("_", " ")))
-    evidence_prefixes = {tok[:_GROUNDING_PREFIX_LEN] for tok in evidence_tokens}
+    evidence_prefixes = {tok[:COMPETENCY_GROUNDING_PREFIX_LEN] for tok in evidence_tokens}
     expanded: set[str] = set()
     for compound in _HYPHEN_COMPOUND_RE.findall(str(phrase or "").lower()):
         parts = compound.split("-")
@@ -473,8 +475,26 @@ def unsupported_term_tokens(phrase: str, cited_text: str) -> list[str]:
     return [
         tok
         for tok in _grounding_tokens(phrase)
-        if tok not in expanded and tok[:_GROUNDING_PREFIX_LEN] not in evidence_prefixes
+        if tok not in expanded and tok[:COMPETENCY_GROUNDING_PREFIX_LEN] not in evidence_prefixes
     ]
+
+
+def _cited_evidence_ids(ids: Iterable[Any]) -> list[str]:
+    return [str(x).split("_metric_")[0].strip() for x in ids if str(x).strip()]
+
+
+def _term_grounding_failure(raw_t: dict[str, Any], text_by_id: Mapping[str, str]) -> dict[str, Any] | None:
+    """The grounding gate's verdict for one term: a failure row, or None when the term passes."""
+    phrase = _term_phrase(raw_t)
+    cited = _cited_evidence_ids(list(raw_t.get("source_skill_ids") or []) + list(raw_t.get("source_fact_ids") or []))
+    cited_text = " ".join(text_by_id.get(cid, "") for cid in cited)
+    content = _grounding_tokens(phrase)
+    if not phrase or not content or not cited_text.strip():
+        return None
+    missing = unsupported_term_tokens(phrase, cited_text)
+    if len(missing) > COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE * len(content):
+        return {"term": phrase, "unsupported_tokens": missing, "cited_ids": cited}
+    return None
 
 
 def check_competency_terms_grounded_in_cited_evidence(
@@ -484,8 +504,8 @@ def check_competency_terms_grounded_in_cited_evidence(
     """Each visible term must be worded from the evidence it cites, not merely cite allowlisted IDs.
 
     ``term_supports_resume_or_graph`` proves the IDs are allowed; this proves the phrase is what
-    those IDs say. A term fails when more than ``MAX_UNSUPPORTED_TERM_TOKEN_SHARE`` of its content
-    words appear nowhere in the wording of its own cited skills and facts.
+    those IDs say. A term fails when more than ``COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE`` of
+    its content words appear nowhere in the wording of its own cited skills and facts.
     """
     text_by_id = competencies_cited_evidence_text_by_id(proof_pool_metadata)
     if not text_by_id:
@@ -497,23 +517,30 @@ def check_competency_terms_grounded_in_cited_evidence(
         for raw_t in cat.get("terms") or []:
             if not isinstance(raw_t, dict):
                 continue
-            phrase = _term_phrase(raw_t)
-            cited = [
-                str(x).split("_metric_")[0].strip()
-                for x in list(raw_t.get("source_skill_ids") or []) + list(raw_t.get("source_fact_ids") or [])
-                if str(x).strip()
-            ]
-            cited_text = " ".join(text_by_id.get(cid, "") for cid in cited)
-            content = _grounding_tokens(phrase)
-            if not phrase or not content or not cited_text.strip():
-                continue
-            missing = unsupported_term_tokens(phrase, cited_text)
-            if len(missing) > MAX_UNSUPPORTED_TERM_TOKEN_SHARE * len(content):
-                failures.append({"term": phrase, "unsupported_tokens": missing, "cited_ids": cited})
+            failure = _term_grounding_failure(raw_t, text_by_id)
+            if failure is not None:
+                failures.append(failure)
     if failures:
         first = failures[0]
         return False, f"term not worded from its cited evidence: {first['term'][:60]!r} unsupported={first['unsupported_tokens']}", failures
     return True, None, []
+
+
+def competency_unit_evidence_text(row: Mapping[str, Any], text_by_id: Mapping[str, str]) -> str:
+    """Verified root-claim text for one allocated unit, only when the grounding gate scores it.
+
+    Returns the row's ``root_claim_text`` when that exact text (whitespace-normalized, on word
+    boundaries) is contained in the gate's own evidence for the row's skill and fact ids
+    (``competencies_cited_evidence_text_by_id``), and "" otherwise. Writer and rewrite prompts
+    render only this text, so the evidence a prompt shows is a subset of the evidence
+    x2_competency_term_grounded_in_cited_evidence scores the unit's term against (fail closed).
+    """
+    claim = " ".join(str(row.get("root_claim_text") or "").split())
+    if not claim:
+        return ""
+    cited = _cited_evidence_ids([row.get("skill_id"), row.get("fact_id")])
+    gate_text = " ".join(" ".join(str(text_by_id.get(cid) or "").split()) for cid in cited)
+    return claim if f" {claim} " in f" {gate_text} " else ""
 
 
 def check_competencies_all_terms_allocated(
@@ -658,6 +685,65 @@ def _bullet_restatement(term: str, bullet_lower: list[str]) -> bool:
     return False
 
 
+def _sentence_like_term(term: str) -> bool:
+    """x2_no_full_sentences per-term predicate: sentence punctuation, 10+ words, or an article opener."""
+    tl = term.strip()
+    if re.search(r"[.!?]\s", tl) or (tl.endswith(".") and len(tl) > 1):
+        return True
+    if len(tl.split()) > 9:
+        return True
+    return bool(re.match(r"^(the|a|an)\s+\w+", tl, re.I))
+
+
+def _bullet_marker_term(term: str) -> bool:
+    """x2_no_bullet_format per-term predicate."""
+    return term.strip().startswith(("-", "*", "•", "·"))
+
+
+def _jd_only_phrase(term: str, jd_text: str, proof_blob_lower: str) -> str | None:
+    """x2_no_jd_only_skills per-term predicate: the JD phrase the term lifts without C0 support."""
+    copied, phrase = has_jd_phrase_copy(term, jd_text, max_words=3)
+    if copied and phrase and phrase not in proof_blob_lower:
+        return phrase
+    return None
+
+
+def _briefing_only_phrase(term: str, briefing: str, jd_text: str, proof_blob_lower: str) -> str | None:
+    """x2_no_briefing_only_skills per-term predicate: the briefing/target phrase lifted without C0 support."""
+    if briefing:
+        copied, phrase = has_jd_phrase_copy(term, briefing, max_words=3)
+        if copied and phrase and phrase not in proof_blob_lower:
+            return phrase
+    t_low = term.lower()
+    br_and_jd_low = f"{briefing} {jd_text}".lower()
+    for leak_phrase in _TARGET_OPERATING_LEAK_PHRASES:
+        if leak_phrase in t_low and leak_phrase in br_and_jd_low and leak_phrase not in proof_blob_lower:
+            return leak_phrase
+    return None
+
+
+def keyword_stuffing_words(term: str) -> list[str]:
+    """The words of one term that x2_no_keyword_stuffing counts (3+ letters, not a stopword)."""
+    return [w for w in re.findall(r"[a-z]{3,}", str(term or "").lower()) if w not in _STOPWORDS]
+
+
+def keyword_stuffing_word_counts(competencies: list[dict[str, Any]]) -> dict[str, int]:
+    freq: dict[str, int] = {}
+    for t in _flatten_terms(competencies if isinstance(competencies, list) else []):
+        for w in keyword_stuffing_words(t):
+            freq[w] = freq.get(w, 0) + 1
+    return freq
+
+
+def keyword_stuffing_overloaded_words(competencies: list[dict[str, Any]]) -> list[tuple[str, int]]:
+    """Words over the x2_no_keyword_stuffing limit, most repeated first (what a repair must cut)."""
+    freq = keyword_stuffing_word_counts(competencies)
+    return sorted(
+        ((w, n) for w, n in freq.items() if n > COMPETENCY_MAX_CONTENT_WORD_REPEAT),
+        key=lambda kv: (-kv[1], kv[0]),
+    )
+
+
 def _tool_unsupported(term: str, resume_blob: str) -> str | None:
     low = term.lower()
     for tok in _FORBIDDEN_SYNTHETIC_VENDOR_TOKENS:
@@ -733,6 +819,188 @@ def find_bullet_restatement_term(
         if _bullet_restatement(t, bullet_texts_lower):
             return t
     return None
+
+
+# X2 gates whose table verdict is one predicate per visible term (evaluated with the term's own
+# category as context): the table passes such a gate exactly when every term passes it. A unit
+# "passes every per-term gate" when its own term passes them all; the bounded Skills rewrite freezes
+# exactly those units. The credential gates' category-label part is category-level, not per term.
+COMPETENCY_PER_TERM_GATE_IDS: tuple[str, ...] = (
+    "x2_competencies_no_reserved_certification_category",
+    "x2_competencies_no_credential_relisting",
+    "x2_competencies_no_low_rigor_two_word_items",
+    "x2_competencies_no_metrics_as_skills_without_capability_context",
+    "x2_competencies_no_fragment_or_one_word_terms",
+    "x2_competencies_no_all_generic_skill_phrase",
+    "x2_competency_term_compact_word_count",
+    "x2_no_full_sentences",
+    "x2_no_bullet_format",
+    "x2_competency_term_supported",
+    "x2_competency_term_grounded_in_cited_evidence",
+    "x2_no_jd_only_skills",
+    "x2_competency_jd_mirroring_within_limit",
+    "x2_no_briefing_only_skills",
+    "x2_no_bullet_outcome_restatement",
+    "x2_no_unsupported_tools_frameworks_models",
+    "x2_competencies_no_opaque_internal_shorthand",
+    "x2_competencies_engineering_leadership_routing",
+)
+# Grid-wide repetition gates: a unit is charged with one when its term carries a word over the limit.
+COMPETENCY_REPETITION_GATE_IDS: tuple[str, ...] = (
+    "x2_competencies_keyword_repetition_limit",
+    "x2_no_keyword_stuffing",
+)
+# Pairwise duplicate gates: the later term of a duplicate or containing pair is charged.
+COMPETENCY_DUPLICATE_GATE_IDS: tuple[str, ...] = (
+    "x2_duplicate_variants_collapsed",
+    "x2_competency_duplicate_variant_absent",
+)
+
+
+def competency_unit_gate_failures(
+    competencies: list[dict[str, Any]],
+    *,
+    proof_pool_metadata: dict[str, Any] | None,
+    resume_support_blob: str = "",
+    c0_proof_blob: str | None = None,
+    jd_text: str = "",
+    briefing_text: str = "",
+    bullet_texts_lower: list[str] | None = None,
+    allowed_fact_ids: set[str] | None = None,
+    evidence_text_by_id: Mapping[str, str] | None = None,
+) -> dict[str, list[dict[str, str]]]:
+    """Per allocated unit, the X2 gates its own visible term fails; units that pass every gate are absent.
+
+    Takes the same inputs as ``run_competencies_x2_gates``. Each per-term gate
+    (``COMPETENCY_PER_TERM_GATE_IDS``) runs the same predicate X2 applies to every term, on this
+    unit's term with its category's context. Grid-wide gates are charged to the units that cause
+    them: the repetition gates (``COMPETENCY_REPETITION_GATE_IDS``) to every term carrying a word
+    over the limit, the duplicate-variant gates to the later term of a duplicate pair. Rows are
+    ``{"gate_id", "detail"}``; ``x2_competency_term_supported`` runs only when ``allowed_fact_ids``
+    is given. ``evidence_text_by_id`` reuses a precomputed ``competencies_cited_evidence_text_by_id``.
+    """
+    from apps_rg.runtime.sections.competencies_certification_contract import is_credential_competency_term
+    from apps_rg.runtime.sections.competencies_rigor import (
+        check_competencies_no_all_generic_skill_phrase,
+        check_competencies_no_fragment_or_one_word_terms,
+        check_competencies_no_low_rigor_two_word_items,
+        check_competencies_no_metrics_as_skills_without_capability_context,
+        competency_content_words,
+        competency_overloaded_words,
+    )
+
+    cats = [c for c in competencies or [] if isinstance(c, dict)]
+    text_by_id = (
+        evidence_text_by_id
+        if evidence_text_by_id is not None
+        else competencies_cited_evidence_text_by_id(proof_pool_metadata)
+    )
+    blob = (c0_proof_blob if c0_proof_blob is not None else resume_support_blob or "").lower()
+    briefing = str(briefing_text or "").strip()
+    jd = str(jd_text or "")
+    bullets = list(bullet_texts_lower or [])
+    skill_allow = {
+        str(sid).strip()
+        for sid in ((proof_pool_metadata or {}).get("c03_selected_skill_ids") or [])
+        if str(sid).strip()
+    }
+    over_content = dict(competency_overloaded_words(cats))
+    over_stuffing = dict(keyword_stuffing_overloaded_words(cats))
+    probe_checks = (
+        ("x2_competencies_no_low_rigor_two_word_items", check_competencies_no_low_rigor_two_word_items),
+        (
+            "x2_competencies_no_metrics_as_skills_without_capability_context",
+            check_competencies_no_metrics_as_skills_without_capability_context,
+        ),
+        ("x2_competencies_no_fragment_or_one_word_terms", check_competencies_no_fragment_or_one_word_terms),
+        ("x2_competencies_no_all_generic_skill_phrase", check_competencies_no_all_generic_skill_phrase),
+        ("x2_competencies_engineering_leadership_routing", check_engineering_leadership_category_routing),
+    )
+    out: dict[str, list[dict[str, str]]] = {}
+    seen_lower: list[str] = []
+    for cat in cats:
+        context = {k: v for k, v in cat.items() if k != "terms"}
+        for raw_t in cat.get("terms") or []:
+            phrase = _term_phrase(raw_t)
+            if not phrase:
+                continue
+            low = phrase.lower().strip()
+            dup_of = next(
+                (a for a in seen_lower if a == low or (len(a) >= 10 and len(low) >= 10 and (a in low or low in a))),
+                None,
+            )
+            seen_lower.append(low)
+            uid = str(raw_t.get("allocation_claim_unit_id") or "").strip() if isinstance(raw_t, dict) else ""
+            if not uid:
+                continue
+            rows: list[dict[str, str]] = []
+
+            def fail(gate_id: str, detail: str) -> None:
+                rows.append({"gate_id": gate_id, "detail": detail})
+
+            if is_credential_competency_term(phrase):
+                for gate_id in ("x2_competencies_no_reserved_certification_category", "x2_competencies_no_credential_relisting"):
+                    fail(gate_id, "names a credential; credentials belong to the certifications section")
+            probe = [{**context, "terms": [raw_t]}]
+            for gate_id, check in probe_checks:
+                ok, why = check(probe)
+                if not ok:
+                    fail(gate_id, str(why or "fails"))
+            pid = str(raw_t.get("source_fact_id") or "").split("_metric_")[0]
+            ok_w, why_w = _term_compact_phrase_ok(phrase, primary_fact_id=pid, proof_blob_lower=blob)
+            if not ok_w:
+                fail("x2_competency_term_compact_word_count", f"{why_w} ({len(phrase.split())} words)")
+            if _sentence_like_term(phrase):
+                fail("x2_no_full_sentences", "reads as a sentence, not a noun phrase")
+            if _bullet_marker_term(phrase):
+                fail("x2_no_bullet_format", "starts with a bullet marker")
+            if allowed_fact_ids is not None and not term_supports_resume_or_graph(
+                raw_t,
+                allowed_fact_ids=allowed_fact_ids,
+                allowed_skill_ids=skill_allow,
+                resume_support_blob_lower=blob,
+            ):
+                fail("x2_competency_term_supported", "its cited ids do not support it")
+            grounding = _term_grounding_failure(raw_t, text_by_id)
+            if grounding is not None:
+                fail(
+                    "x2_competency_term_grounded_in_cited_evidence",
+                    f"words not in its own evidence: {grounding['unsupported_tokens']}",
+                )
+            jd_hit = _jd_only_phrase(phrase, jd, blob)
+            if jd_hit:
+                for gate_id in ("x2_no_jd_only_skills", "x2_competency_jd_mirroring_within_limit"):
+                    fail(gate_id, f"lifts the job-description phrase {jd_hit!r}, which no verified fact states")
+            if briefing or jd:
+                br_hit = _briefing_only_phrase(phrase, briefing, jd, blob)
+                if br_hit:
+                    fail("x2_no_briefing_only_skills", f"lifts the target phrase {br_hit!r}, which no verified fact states")
+            if _bullet_restatement(phrase, bullets):
+                fail("x2_no_bullet_outcome_restatement", "restates an experience bullet")
+            tool_hit = _tool_unsupported(phrase, blob)
+            if tool_hit:
+                fail("x2_no_unsupported_tools_frameworks_models", f"names {tool_hit!r}, which no verified fact states")
+            shorthand_hit = find_opaque_internal_shorthand(phrase)
+            if shorthand_hit:
+                fail("x2_competencies_no_opaque_internal_shorthand", f"internal shorthand {shorthand_hit!r}")
+            if dup_of is not None:
+                for gate_id in ("x2_duplicate_variants_collapsed", "x2_competency_duplicate_variant_absent"):
+                    fail(gate_id, f"duplicates or contains the earlier term {dup_of!r}")
+            for word in dict.fromkeys(competency_content_words(phrase)):
+                if word in over_content:
+                    fail(
+                        "x2_competencies_keyword_repetition_limit",
+                        f"repeats {word!r} ({over_content[word]}x in the section, max {COMPETENCY_MAX_CONTENT_WORD_REPEAT}x)",
+                    )
+            for word in dict.fromkeys(keyword_stuffing_words(phrase)):
+                if word in over_stuffing:
+                    fail(
+                        "x2_no_keyword_stuffing",
+                        f"repeats {word!r} ({over_stuffing[word]}x in the section, max {COMPETENCY_MAX_CONTENT_WORD_REPEAT}x)",
+                    )
+            if rows:
+                out[uid] = rows
+    return out
 
 
 def run_competencies_x2_gates(
@@ -1042,16 +1310,7 @@ def run_competencies_x2_gates(
     sentence_like = False
     reason_sn = None
     for t in _flatten_terms(competencies):
-        tl = t.strip()
-        if re.search(r"[.!?]\s", tl) or (tl.endswith(".") and len(tl) > 1):
-            sentence_like = True
-            reason_sn = t
-            break
-        if len(tl.split()) > 9:
-            sentence_like = True
-            reason_sn = t
-            break
-        if re.match(r"^(the|a|an)\s+\w+", tl, re.I):
+        if _sentence_like_term(t):
             sentence_like = True
             reason_sn = t
             break
@@ -1065,8 +1324,7 @@ def run_competencies_x2_gates(
 
     bullet_fmt_bad = None
     for t in _flatten_terms(competencies):
-        s = t.strip()
-        if s.startswith(("-", "*", "•", "·")):
+        if _bullet_marker_term(t):
             bullet_fmt_bad = t
             break
     add(
@@ -1207,17 +1465,17 @@ def run_competencies_x2_gates(
         "x2_competency_term_grounded_in_cited_evidence",
         grounded_ok,
         grounded_failures or "ok",
-        f"unsupported_content_token_share<={MAX_UNSUPPORTED_TERM_TOKEN_SHARE}_vs_own_cited_skill_and_fact_text",
+        f"unsupported_content_token_share<={COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE}_vs_own_cited_skill_and_fact_text",
         None if grounded_ok else grounded_reason,
     )
 
     jd_only = False
     jd_hit = None
     for t in _flatten_terms(competencies):
-        copied, phrase = has_jd_phrase_copy(t, jd_text, max_words=3)
-        if copied and phrase and phrase not in proof_blob:
+        jd_phrase = _jd_only_phrase(t, jd_text, proof_blob)
+        if jd_phrase:
             jd_only = True
-            jd_hit = phrase
+            jd_hit = jd_phrase
             break
     add(
         "x2_no_jd_only_skills",
@@ -1237,22 +1495,12 @@ def run_competencies_x2_gates(
     briefing_only = False
     br_hit = None
     br = str(briefing_text or "").strip()
-    br_and_jd_low = f"{br} {jd_text}".lower()
     if br or jd_text:
         for t in _flatten_terms(competencies):
-            if br:
-                copied, phrase = has_jd_phrase_copy(t, br, max_words=3)
-                if copied and phrase and phrase not in proof_blob:
-                    briefing_only = True
-                    br_hit = phrase
-                    break
-            t_low = t.lower()
-            for leak_phrase in _TARGET_OPERATING_LEAK_PHRASES:
-                if leak_phrase in t_low and leak_phrase in br_and_jd_low and leak_phrase not in proof_blob:
-                    briefing_only = True
-                    br_hit = leak_phrase
-                    break
-            if briefing_only:
+            leak_hit = _briefing_only_phrase(t, br, jd_text, proof_blob)
+            if leak_hit:
+                briefing_only = True
+                br_hit = leak_hit
                 break
     add(
         "x2_no_briefing_only_skills",
@@ -1359,22 +1607,18 @@ def run_competencies_x2_gates(
         None if lead_route_ok else lead_route_reason,
     )
 
-    words: list[str] = []
-    for t in _flatten_terms(competencies):
-        for w in re.findall(r"[a-z]{3,}", t.lower()):
-            if w not in _STOPWORDS:
-                words.append(w)
-    freq: dict[str, int] = {}
-    for w in words:
-        freq[w] = freq.get(w, 0) + 1
+    freq = keyword_stuffing_word_counts(competencies)
     over = max(freq.values()) if freq else 0
-    stuffing_ok = over <= 3
+    stuffing_ok = over <= COMPETENCY_MAX_CONTENT_WORD_REPEAT
     add(
         "x2_no_keyword_stuffing",
         stuffing_ok,
         over,
-        "<=3 repeat non-stopword",
-        None if stuffing_ok else "Keyword repetition across terms.",
+        f"<={COMPETENCY_MAX_CONTENT_WORD_REPEAT} repeat non-stopword",
+        None
+        if stuffing_ok
+        else "Keyword repetition across terms: "
+        + ", ".join(f"{w}({n}x)" for w, n in keyword_stuffing_overloaded_words(competencies)),
     )
 
     serialized = json.dumps(parsed_output or {}, sort_keys=True)
@@ -1726,11 +1970,21 @@ def run_competencies_x2_gates(
 
 
 __all__ = [
+    "COMPETENCY_DUPLICATE_GATE_IDS",
+    "COMPETENCY_PER_TERM_GATE_IDS",
+    "COMPETENCY_REPETITION_GATE_IDS",
     "check_canonical_competency_terms",
+    "check_competency_terms_grounded_in_cited_evidence",
     "check_engineering_leadership_category_routing",
     "check_structured_term_primary_facts",
+    "competencies_cited_evidence_text_by_id",
     "competencies_x2_gate_rows_internally_consistent",
+    "competency_unit_evidence_text",
+    "competency_unit_gate_failures",
     "find_bullet_restatement_term",
+    "keyword_stuffing_overloaded_words",
+    "keyword_stuffing_word_counts",
+    "keyword_stuffing_words",
     "find_opaque_internal_shorthand",
     "resolve_competencies_provider_transport_x2",
     "run_competencies_x2_gates",
