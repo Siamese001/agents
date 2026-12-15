@@ -65,6 +65,7 @@ from apps_rg.runtime.sections.competencies_lane_defaults import (
     TARGET_TITLE_DEFAULT,
 )
 from apps_rg.runtime.section_cli_defaults import COMPETENCIES_DEFAULT_X1D_JUDGES
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import COMPETENCY_MAX_CONTENT_WORD_REPEAT
 from apps_rg.runtime.sections.competencies_term_phrase import term_phrase
 from apps_rg.runtime.sections.lane_artifact_io import sha16, write_json
 from apps_rg.runtime.sections.lane_base_resume import load_base_resume
@@ -610,54 +611,11 @@ def coerce_structured_competencies_resume_support(
         cat["terms"] = new_terms
 
 
-_KEYWORD_STUFFING_STOPWORDS = frozenset(
-    {
-        "and",
-        "or",
-        "the",
-        "a",
-        "an",
-        "of",
-        "for",
-        "to",
-        "in",
-        "on",
-        "with",
-        "via",
-        "per",
-        "by",
-        "at",
-        "from",
-        "into",
-        "across",
-        "over",
-        "under",
-        "between",
-        "within",
-        "without",
-        "using",
-        "based",
-        "enterprise",
-        "systems",
-        "engineering",
-        "delivery",
-        "quality",
-        "data",
-        "ai",
-        "ml",
-        "execution",
-        "operations",
-        "management",
-    }
-)
-
-
 def _competency_term_content_words(phrase: str) -> list[str]:
-    return [
-        w
-        for w in re.findall(r"[a-z]{3,}", phrase.lower())
-        if w not in _KEYWORD_STUFFING_STOPWORDS
-    ]
+    """Words the final X2 keyword limit counts (one shared counter: competencies_rigor)."""
+    from apps_rg.runtime.sections.competencies_rigor import competency_content_words
+
+    return competency_content_words(phrase)
 
 
 def reduce_competency_keyword_stuffing(
@@ -702,14 +660,14 @@ def reduce_competency_keyword_stuffing(
 
     while True:
         freq = _global_word_freq()
-        if not freq or max(freq.values()) <= 3:
+        if not freq or max(freq.values()) <= COMPETENCY_MAX_CONTENT_WORD_REPEAT:
             break
         overloaded = [
             token
             for token, count in sorted(
                 freq.items(), key=lambda item: (-item[1], item[0])
             )
-            if count > 3
+            if count > COMPETENCY_MAX_CONTENT_WORD_REPEAT
         ]
         # Do not let an irreducible frozen-allocation token mask another
         # overloaded token that still has a removable bundle anchor.

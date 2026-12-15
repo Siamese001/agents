@@ -930,7 +930,7 @@ def run_competencies_x2_gates(
         None if richness_ok else richness_reason,
     )
 
-    repeat_ok, repeat_reason = check_competencies_keyword_repetition_limit(competencies, max_token_repeat=3)
+    repeat_ok, repeat_reason = check_competencies_keyword_repetition_limit(competencies)
     add(
         "x2_competencies_keyword_repetition_limit",
         repeat_ok,

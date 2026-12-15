@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from typing import Any, Sequence
 
+from infrastructure.types.metric_lexical_primitives import COMMON_LEXICAL_STOPWORDS as _COMMON_LEXICAL_STOPWORDS
+
 # ---------------------------------------------------------------------------
 # Headline shared vocabulary (headline_pa, ExecutiveVoiceRepairAgent, headline_x2)
 # ---------------------------------------------------------------------------
@@ -245,6 +247,12 @@ HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS: tuple[str, ...] = (
 
 COMPETENCIES_TERM_MIN_WORDS: int = 3
 COMPETENCIES_TERM_MAX_WORDS: int = 7
+
+# Skills keyword-repetition limit. The X2 gate and every repair prompt that cites it count the same
+# words: a content word may appear at most COMPETENCY_MAX_CONTENT_WORD_REPEAT times across the grid, and
+# function words never count, so "with" in six terms is ordinary English, not keyword stuffing.
+COMPETENCY_REPETITION_STOPWORDS: frozenset[str] = frozenset(_COMMON_LEXICAL_STOPWORDS)
+COMPETENCY_MAX_CONTENT_WORD_REPEAT: int = 3
 
 COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS: tuple[str, ...] = (
     "fundamentals",
@@ -970,6 +978,8 @@ __all__ = [
     "APPROVED_HEADLINE_VALUE_PROP_ANCHORS",
     "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
     "COMPETENCIES_TERM_MAX_WORDS",
+    "COMPETENCY_MAX_CONTENT_WORD_REPEAT",
+    "COMPETENCY_REPETITION_STOPWORDS",
     "COMPETENCIES_TERM_MIN_WORDS",
     "EXEC_SUMMARY_DISALLOWED_CREDENTIAL_IDS",
     "EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS",

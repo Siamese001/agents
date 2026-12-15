@@ -14,6 +14,11 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.runtime.c0.c03_resume_graph_contracts import stable_digest
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    COMPETENCIES_TERM_MAX_WORDS,
+    COMPETENCIES_TERM_MIN_WORDS,
+    COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+)
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.section_judge_policy import get_section_judge_policy
 
@@ -1520,7 +1525,7 @@ def run_competencies_lane_execution(
         and not live_preflight_blocked
         and isinstance(parsed, dict)
     ):
-        from apps_rg.runtime.validators.competencies_x2 import _STOPWORDS as _COMP_X2_STOPWORDS
+        from apps_rg.runtime.sections.competencies_rigor import competency_overloaded_words
         from apps_rg.runtime.c0.competencies_graph_authority import allocated_only_competencies_plan
 
         _comp_allocated_only = allocated_only_competencies_plan(
@@ -1549,7 +1554,6 @@ def run_competencies_lane_execution(
                             if isinstance(row, dict)
                         )
                     )
-            freq: dict[str, int] = {}
             alloc_protected: list[str] = []
             for cat in cur_comps_list:
                 if not isinstance(cat, dict):
@@ -1558,12 +1562,16 @@ def run_competencies_lane_execution(
                     phrase = str(raw_t.get("term") or raw_t.get("text") or "") if isinstance(raw_t, dict) else str(raw_t)
                     if isinstance(raw_t, dict) and str(raw_t.get("allocation_claim_unit_id") or "").strip():
                         alloc_protected.append(phrase)
-                    for w in re.findall(r"[a-z]{3,}", phrase.lower()):
-                        if w not in _COMP_X2_STOPWORDS:
-                            freq[w] = freq.get(w, 0) + 1
-            overloaded = [f"{w}({cnt}x, max 3x)" for w, cnt in sorted(freq.items(), key=lambda kv: (-kv[1], kv[0])) if cnt > 3]
+            # Name exactly the words x2_competencies_keyword_repetition_limit counts (shared helper).
+            overloaded = [
+                f"{w}({cnt}x, max {COMPETENCY_MAX_CONTENT_WORD_REPEAT}x)"
+                for w, cnt in competency_overloaded_words(cur_comps_list)
+            ]
             if overloaded:
-                details.append("OVERLOADED_WORDS_ACROSS_ALL_CATEGORIES_MUST_BE_AT_MOST_3X: " + ", ".join(overloaded[:10]))
+                details.append(
+                    f"OVERLOADED_WORDS_ACROSS_ALL_CATEGORIES_MUST_BE_AT_MOST_{COMPETENCY_MAX_CONTENT_WORD_REPEAT}X: "
+                    + ", ".join(overloaded[:10])
+                )
             _plan_alloc = (pp_meta.get("selected_graph_evidence_plan") or {}) if isinstance(pp_meta, dict) else {}
             _alloc_rows = list(_plan_alloc.get("allocation_assignments") or []) if isinstance(_plan_alloc, dict) else []
             _rec_doc = {}
@@ -1611,13 +1619,14 @@ def run_competencies_lane_execution(
                     "remediation_suggestions": [
                         (
                             "Keep every category and every allocated unit (ids unchanged, no added or removed terms); "
-                            "rephrase unit text from its own skill wording so NO non-stopword appears >3 times across the "
-                            "entire table and no term restates a bullet."
+                            "rephrase unit text from its own skill wording so NO non-stopword appears "
+                            f">{COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the entire table and no term restates a bullet."
                         )
                         if _comp_allocated_only
                         else (
-                            "Keep all 8 categories (3 to 5 concise 5-to-7-word noun phrases each), preserve allocated terms verbatim, "
-                            "replace repeated words on non-allocated terms so NO non-stopword appears >3 times across the entire table, "
+                            f"Keep all {len(cur_cand_comps)} categories (3 to 5 concise 5-to-7-word noun phrases each), "
+                            "preserve allocated terms verbatim, replace repeated words on non-allocated terms so NO "
+                            f"non-stopword appears >{COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the entire table, "
                             "and rewrite any bullet-restatement phrase into a concise capability noun phrase grounded in allowed facts."
                         )
                     ],
@@ -1836,7 +1845,7 @@ def run_competencies_lane_execution(
                     usage_ledger_path.write_bytes(usage_snap)
                 voice_receipt["rejected_reason"] = "x2_failed_after_repair"
                 if _v_rw_idx == 0:
-                    # Keep the intact 8-category baseline if repair accidentally dropped categories.
+                    # Keep the intact baseline if repair accidentally dropped categories.
                     if len(c_comps) >= len(competencies):
                         cur_v_comps = c_comps
                         cur_v_ledger = c_ledger
@@ -1848,35 +1857,35 @@ def run_competencies_lane_execution(
                         for g in cand_x2
                         if not g.get("pass") and not str(g.get("gate_id") or "").startswith("x2_x1d_")
                     ]
-                    from apps_rg.runtime.validators.competencies_x2 import _STOPWORDS as _POST_COMP_X2_STOPWORDS
+                    from apps_rg.runtime.sections.competencies_rigor import competency_overloaded_words
 
-                    post_freq: dict[str, int] = {}
-                    for _pc in c_comps:
-                        if not isinstance(_pc, dict):
-                            continue
-                        for _pt in _pc.get("terms") or []:
-                            _p_txt = str(_pt.get("term") or _pt.get("text") or "") if isinstance(_pt, dict) else str(_pt)
-                            for _pw in re.findall(r"[a-z]{3,}", _p_txt.lower()):
-                                if _pw not in _POST_COMP_X2_STOPWORDS:
-                                    post_freq[_pw] = post_freq.get(_pw, 0) + 1
                     post_overloaded = [
-                        f"{w}({cnt}x, max 3x)"
-                        for w, cnt in sorted(post_freq.items(), key=lambda kv: (-kv[1], kv[0]))
-                        if cnt > 3
+                        f"{w}({cnt}x, max {COMPETENCY_MAX_CONTENT_WORD_REPEAT}x)"
+                        for w, cnt in competency_overloaded_words(c_comps)
                     ]
                     if post_overloaded:
                         x2_details.append(
-                            "OVERLOADED_WORDS_ACROSS_ALL_CATEGORIES_MUST_BE_AT_MOST_3X: "
+                            f"OVERLOADED_WORDS_ACROSS_ALL_CATEGORIES_MUST_BE_AT_MOST_{COMPETENCY_MAX_CONTENT_WORD_REPEAT}X: "
                             + ", ".join(post_overloaded[:10])
                         )
+                    _v_cats = [c for c in cur_v_comps if isinstance(c, dict)]
+                    _v_terms = [t for c in _v_cats for t in (c.get("terms") or [])]
+                    _v_units = sum(
+                        1
+                        for t in _v_terms
+                        if isinstance(t, dict) and str(t.get("allocation_claim_unit_id") or "").strip()
+                    )
                     cur_v_diag = {
                         **comp_diag,
                         "findings": list(comp_diag.get("findings") or []) + x2_details,
                         "remediation_suggestions": list(comp_diag.get("remediation_suggestions") or [])
                         + [
-                            "Preserve ALL 8 competency_bundle_id categories and all 8/8 allocation_claim_unit_id units, "
-                            "shorten every term strictly to 3 to 7 words (NEVER 8+ words), "
-                            "and enforce <=3x occurrences of any non-stopword content word across all ~24 terms."
+                            f"Preserve ALL {len(_v_cats)} competency_bundle_id categories and all "
+                            f"{_v_units}/{_v_units} allocation_claim_unit_id units, "
+                            f"shorten every term strictly to {COMPETENCIES_TERM_MIN_WORDS} to {COMPETENCIES_TERM_MAX_WORDS} words "
+                            f"(NEVER {COMPETENCIES_TERM_MAX_WORDS + 1}+ words), "
+                            f"and enforce <={COMPETENCY_MAX_CONTENT_WORD_REPEAT}x occurrences of any non-stopword content word "
+                            f"across all {len(_v_terms)} terms."
                         ],
                     }
             write_json(artifact_dir / "competencies_voice_repair_receipt.json", voice_receipt)

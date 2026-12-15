@@ -8,6 +8,10 @@ from apps_rg.runtime.sections.competencies_certification_contract import (
     check_competencies_no_reserved_certification_category,
     is_credential_competency_term,
 )
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+    COMPETENCY_REPETITION_STOPWORDS,
+)
 from apps_rg.runtime.sections.competencies_term_phrase import term_phrase
 
 MIN_CATEGORY_COUNT = 6
@@ -426,18 +430,49 @@ def check_competencies_no_fragment_or_one_word_terms(
     return True, None
 
 
+def competency_content_words(phrase: str) -> list[str]:
+    """The words of one Skills term that the repetition limit governs.
+
+    Function words (COMPETENCY_REPETITION_STOPWORDS), generic skill scraps and tokens under four
+    letters never count. The X2 gate, the repair prompts that cite it, and the deterministic
+    term reducer all read words through this one function.
+    """
+    return [
+        w
+        for w in _tokenize_phrase(phrase)
+        if w not in GENERIC_SKILL_WORDS and w not in COMPETENCY_REPETITION_STOPWORDS and len(w) >= 4
+    ]
+
+
+def competency_content_word_counts(competencies: list[dict[str, Any]]) -> dict[str, int]:
+    """Counts of the governed words across the whole grid, in first-seen order."""
+    freq: dict[str, int] = {}
+    for _, ph in _flatten_phrases(competencies):
+        for w in competency_content_words(ph):
+            freq[w] = freq.get(w, 0) + 1
+    return freq
+
+
+def competency_overloaded_words(
+    competencies: list[dict[str, Any]],
+    *,
+    max_token_repeat: int = COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+) -> list[tuple[str, int]]:
+    """Content words over the repetition limit, most repeated first (what a repair must cut)."""
+    freq = competency_content_word_counts(competencies)
+    return sorted(
+        ((w, n) for w, n in freq.items() if n > max_token_repeat),
+        key=lambda kv: (-kv[1], kv[0]),
+    )
+
+
 def check_competencies_keyword_repetition_limit(
     competencies: list[dict[str, Any]],
     *,
-    max_token_repeat: int = 3,
+    max_token_repeat: int = COMPETENCY_MAX_CONTENT_WORD_REPEAT,
 ) -> tuple[bool, str | None]:
-    """Stricter than legacy x2_no_keyword_stuffing (was <=5)."""
-    freq: dict[str, int] = {}
-    for _, ph in _flatten_phrases(competencies):
-        for w in _tokenize_phrase(ph):
-            if w in GENERIC_SKILL_WORDS or len(w) < 4:
-                continue
-            freq[w] = freq.get(w, 0) + 1
+    """Stricter than legacy x2_no_keyword_stuffing (was <=5); counts content words only."""
+    freq = competency_content_word_counts(competencies)
     if not freq:
         return True, None
     worst = max(freq.items(), key=lambda kv: kv[1])
@@ -465,6 +500,9 @@ __all__ = [
     "check_competencies_no_all_generic_skill_phrase",
     "check_competencies_visible_terms_svp_agentic_richness",
     "check_competencies_keyword_repetition_limit",
+    "competency_content_word_counts",
+    "competency_content_words",
+    "competency_overloaded_words",
     "check_competencies_role_alignment_terms",
     "check_competencies_term_support_ids_present",
 ]
