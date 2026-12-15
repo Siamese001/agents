@@ -5808,7 +5808,8 @@ def test_role_narrative_prompts_name_only_scope_the_allowed_facts_state() -> Non
     for lane in ("slalom_narrative", "insurtech_narrative"):
         prompt = _compiled_prompt(_ROLE_LANES[lane], payload)
         assert not [p for p in dictated if p in prompt], lane
-        assert "never name an operating model, workflow type, regulator, or engagement form that no allowed bundle mentions" in prompt
+        assert "never name an operating model, workflow type, regulator, or engagement form that none of them mentions" in prompt
+        assert "that ROLE_HEADER, ROLE_EPISODE_CONTEXT, or an allowed fact states" in prompt
     templates = REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "prompt_assembly" / "templates"
     for name in ("slalom_narrative_v1.yaml", "insurtech_narrative_v1.yaml"):
         text = yaml.dump(yaml.safe_load((templates / name).read_text(encoding="utf-8")))
