@@ -109,7 +109,7 @@ def evaluate_blind_dual_judges(
         allowed_fact_ids=allowed_fact_ids, target_title=target_title, target_company=target_company, jd_text=jd_text,
         briefing_text=briefing_text, parsed_output=turn.parsed_output,
         graph_targeting_capsule=capsule if isinstance(capsule, dict) else None,
-        proof_pool_metadata=proof_pool_metadata, repo_root=APPS_RG_SRC_ROOT,
+        proof_pool_metadata=proof_pool_metadata, repo_root=APPS_RG_SRC_ROOT, selected_fact_plan=selected_fact_plan,
     )
     write_executive_summary_judge_packet(artifact_dir / ("judge_packet.json" if attempt == 1 else f"judge_packet_attempt_{attempt}.json"), packet)
     write_executive_summary_judge_packet(artifact_dir / "executive_summary_judge_packet.json", packet)

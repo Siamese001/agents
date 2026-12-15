@@ -97,6 +97,7 @@ def build_executive_summary_judge_packet(
     jd_text: str = "",
     briefing_text: str = "",
     headline: str = "",
+    selected_fact_plan: Mapping[str, Any] | None = None,
     **_extra: Any,
 ) -> dict[str, Any]:
     """Construct blind Executive Summary judge packet (strips deterministic gate priming from rendered prompt)."""
@@ -155,11 +156,19 @@ def build_executive_summary_judge_packet(
     if t_role or t_jd:
         from apps_rg.runtime.c0.mandate_routing_engine import resolve_mandate_route
 
+        from apps_rg.runtime.sections.executive_summary_allocated_claims import (
+            summary_claim_career_tracks,
+            summary_spans_three_eras,
+        )
+
         _route = resolve_mandate_route(target_role=t_role, jd_text=t_jd, briefing_text=resolved_brief)
         differentiators = {
             "mandate_profile": _route.selector_profile,
             "canonical_projection_role": _route.canonical_projection_role,
-            "required_three_era_coverage": True,
+            # The summary is judged on the eras its allocated claims really span: a summary whose
+            # optional fourth claim was dropped is not asked for a sentence it has no claim for.
+            "required_three_era_coverage": summary_spans_three_eras(selected_fact_plan),
+            "allocated_claim_career_tracks": summary_claim_career_tracks(selected_fact_plan),
             "credential_elevation_ids": list(_route.credential_elevation_ids),
             "requires_commercial_pairing": _route.requires_commercial_pairing,
             "track_weights": dict(_route.track_weights),

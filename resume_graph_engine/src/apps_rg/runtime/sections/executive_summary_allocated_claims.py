@@ -1,0 +1,100 @@
+"""The executive-summary claims the C0.3 allocation slice really carries.
+
+The summary has three required claims and an optional fourth one that the allocator fills only when
+it covers a JD requirement the others leave open (``jd_requirement_coverage.JD_REQUIREMENT_GAP_FILL_RULE``).
+The writer prompt and the judge packet read the claim count, the claim that carries an elevated
+credential, and the career eras the claims span from here, so neither assumes a fourth claim.
+"""
+from __future__ import annotations
+
+import json
+from typing import Any, Mapping, Sequence
+
+from apps_rg.runtime.c0.allocation.jd_requirement_coverage import credential_ids_named_by_row
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import filter_executive_summary_credential_elevation_ids
+
+SUMMARY_SECTION_ID = "executive_summary"
+
+# Employer lane -> career track (era). Mirrors the graph's employment_in_career_track edges
+# (fact_inventory/skills_graph/topology_hierarchy.build_employment_hierarchy_edges); a test keeps
+# the two in step.
+EMPLOYER_LANE_CAREER_TRACK: dict[str, str] = {
+    "early_career": "track_actuarial_risk_derivatives",
+    "ey": "track_actuarial_risk_derivatives",
+    "insurtech": "track_data_tech_cloud_ml",
+    "ibm": "track_data_tech_cloud_ml",
+    "unify": "track_genai_agentic",
+    "slalom": "track_genai_agentic",
+}
+CAREER_TRACKS: frozenset[str] = frozenset(EMPLOYER_LANE_CAREER_TRACK.values())
+
+
+def summary_assignments(selected_fact_plan: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """The summary's allocated claims, in claim order."""
+    plan = selected_fact_plan if isinstance(selected_fact_plan, Mapping) else {}
+    rows = [
+        dict(row)
+        for row in (plan.get("allocation_assignments") or plan.get("assignments") or [])
+        if isinstance(row, Mapping)
+        and str(row.get("section_id") or "") == SUMMARY_SECTION_ID
+        and row.get("counts_toward_global_uniqueness") is not False
+    ]
+    return sorted(rows, key=lambda row: str(row.get("claim_unit_id") or ""))
+
+
+def summary_claim_career_tracks(selected_fact_plan: Mapping[str, Any] | None) -> list[str]:
+    """Career tracks (eras) the summary's allocated claims come from."""
+    return sorted(
+        {
+            EMPLOYER_LANE_CAREER_TRACK[lane]
+            for row in summary_assignments(selected_fact_plan)
+            if (lane := str(row.get("employer_lane") or "")) in EMPLOYER_LANE_CAREER_TRACK
+        }
+    )
+
+
+def summary_spans_three_eras(selected_fact_plan: Mapping[str, Any] | None) -> bool:
+    """True only when the allocated claims come from every career track."""
+    return set(summary_claim_career_tracks(selected_fact_plan)) >= CAREER_TRACKS
+
+
+def credential_claim(
+    selected_fact_plan: Mapping[str, Any] | None, credential_elevation_ids: Sequence[str]
+) -> dict[str, Any] | None:
+    """The first allocated claim whose own evidence names an elevated credential, if any."""
+    credential_ids = list(filter_executive_summary_credential_elevation_ids(credential_elevation_ids))
+    if not credential_ids:
+        return None
+    for row in summary_assignments(selected_fact_plan):
+        named = credential_ids_named_by_row(row, credential_ids)
+        if named:
+            return {
+                "claim_unit_id": str(row.get("claim_unit_id") or ""),
+                "fact_id": str(row.get("root_id") or row.get("fact_id") or ""),
+                "credential_ids": named,
+            }
+    return None
+
+
+def allocated_claim_prompt_fields(
+    selected_fact_plan: Mapping[str, Any] | None,
+    credential_elevation_ids: Sequence[str],
+    required_bindings: Sequence[Mapping[str, Any]],
+) -> dict[str, str]:
+    """Template fields that tell the writer how many claims it has and which carries the credential."""
+    count = len(summary_assignments(selected_fact_plan)) or len(required_bindings)
+    return {
+        "allocated_claim_count": str(count),
+        "credential_claim_json": json.dumps(credential_claim(selected_fact_plan, credential_elevation_ids), ensure_ascii=False),
+    }
+
+
+__all__ = [
+    "CAREER_TRACKS",
+    "EMPLOYER_LANE_CAREER_TRACK",
+    "allocated_claim_prompt_fields",
+    "credential_claim",
+    "summary_assignments",
+    "summary_claim_career_tracks",
+    "summary_spans_three_eras",
+]
