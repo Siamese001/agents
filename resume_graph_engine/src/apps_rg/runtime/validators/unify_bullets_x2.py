@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.validators.executive_summary_x2 import (
     ALLOWED_MODELS,
     EM_DASH,
@@ -604,6 +605,9 @@ def run_unify_bullets_x2_gates(
                 else None
             ),
         )
+    bullet_texts = [str(b.get("bullet_text") or "") for b in bullets or [] if isinstance(b, dict)]
+    for row in reserved_detail_gates(bullet_texts, (runtime_payload or {}).get("selected_fact_plan")):
+        add(row["gate_id"], row["pass"], row["observed_value"], row["threshold"], row["failure_reason"])
     return gates
 
 

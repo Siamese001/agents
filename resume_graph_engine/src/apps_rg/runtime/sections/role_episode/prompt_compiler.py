@@ -5,6 +5,7 @@ import json
 from types import SimpleNamespace
 from typing import Any, Mapping
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     FINAL_BULLET_COUNT,
@@ -149,6 +150,7 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
     focus_block = f"<RECOVERY_DIAGNOSTIC_FOCUS>\n{focus}\n</RECOVERY_DIAGNOSTIC_FOCUS>" if focus else ""
     from apps_rg.runtime.reasoning.CareerThesisAlignmentAgent import format_career_thesis_u0_block
     thesis_block = format_career_thesis_u0_block(runtime_payload, section_id=cfg.section_id)
+    ownership_block = reserved_details_prompt_block(runtime_payload.get("selected_fact_plan")).strip()
     if evidence_block:
         from apps_rg.runtime.sections.executive_summary_pa import format_jd_targeting_block
         jd_block = format_jd_targeting_block(
@@ -188,9 +190,9 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             "source_fact_ids while keeping pairwise cosine similarity against each companion bullet <= 0.35. "
             "targeting_only=true; jd_used_as_proof=false."
         )
-        return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", header_block, role_methodology, instruction, jd_block, evidence_block, companion_block, shape, "Allowed facts (claim proof — source_fact_ids must cite only these):", *fact_lines] if b])
+        return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", header_block, role_methodology, instruction, jd_block, evidence_block, companion_block, ownership_block, shape, "Allowed facts (claim proof — source_fact_ids must cite only these):", *fact_lines] if b])
 
-    return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", header_block, role_methodology, "Use only source_fact_ids from the allowed facts below. Do not use JD or briefing as claim proof.", companion_block, shape, "Allowed facts:", *fact_lines] if b])
+    return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", header_block, role_methodology, "Use only source_fact_ids from the allowed facts below. Do not use JD or briefing as claim proof.", companion_block, ownership_block, shape, "Allowed facts:", *fact_lines] if b])
 
 
 def _prompt_object(prompt_text: str, *, run_id: str, prompt_hash: str) -> SimpleNamespace:

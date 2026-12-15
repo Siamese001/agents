@@ -9,6 +9,7 @@ from typing import Any
 from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInput
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.sections.executive_summary_pa import (
     _ordered_allowed_source_fact_ids,
@@ -202,6 +203,7 @@ def _legacy_i0(
         "outcome already plainly stated in that bullet. "
         "SKILL_PHRASE_CAPSULE is lexical guidance only — supplements bound_skills, not proof. "
         "Upstream for unify_position_narrative — bullets only."
+        + reserved_details_prompt_block(runtime_payload.get("selected_fact_plan"))
     )
 
 

@@ -14,6 +14,7 @@ from apps_rg.runtime.assembly.l2_snapshot_projection import (
     omitted_l2_projection_paths,
     project_l2_output_for_final_resume,
 )
+from apps_rg.runtime.locked_copy.locked_copy_manifest import LOCKED_EMBEDDED_ORDER_IDS
 from apps_rg.runtime.spine.section_x3_finalize import FINAL_MATERIALIZED_ACCEPTANCE_CONTRACT
 
 CANONICAL_ASSEMBLED_SECTION_ORDER: tuple[str, ...] = (
@@ -23,12 +24,6 @@ CANONICAL_ASSEMBLED_SECTION_ORDER: tuple[str, ...] = (
     "ibm_narrative", "ibm_bullets",
     "insurtech_narrative", "insurtech_bullets",
     "early_career", "education", "certifications",
-)
-
-LOCKED_EMBEDDED_ORDER_IDS: tuple[str, ...] = (
-    "early_career",
-    "education",
-    "certifications",
 )
 
 LOCKED_INVARIANT_IDS: tuple[str, ...] = ("company_names", "titles", "locations", "dates")

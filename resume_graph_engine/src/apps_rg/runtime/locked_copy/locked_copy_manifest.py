@@ -23,6 +23,14 @@ LOCKED_SECTION_IDS: tuple[str, ...] = (
     "dates",
 )
 
+# Locked blocks the final resume embeds verbatim between generated sections (assembly order).
+# The executive summary slice reads the same set to avoid restating locked text.
+LOCKED_EMBEDDED_ORDER_IDS: tuple[str, ...] = (
+    "early_career",
+    "education",
+    "certifications",
+)
+
 
 def find_repo_root(start: Path | None = None) -> Path:
     return repository_root(start or Path(__file__))

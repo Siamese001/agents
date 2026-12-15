@@ -6,6 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     FINAL_BULLET_COUNT,
     employment_pool_x1d_judge_rows,
@@ -372,6 +373,7 @@ def _x2_gates(
         gates.append(_x2_gate("x2_overlap_engine", n_ov.passed, n_ov.diagnostic_summary(section_id=cfg.section_id) if not n_ov.passed else "", n_ov.to_dict()))
         if companion_text_for_x2:
             gates.append(_x2_gate(f"x2_{cfg.section_id}_narrative_bullet_cosine_similarity", n_ov.passed, n_ov.diagnostic_summary(section_id=cfg.section_id) if not n_ov.passed else "", {"max_pairwise_content_cosine": n_ov.max_narrative_to_bullet_idf_cosine}))
+    gates.extend(reserved_detail_gates(display_text, selected_plan_obj))
     return gates
 
 

@@ -1062,38 +1062,108 @@ COMPETENCY_GROUNDING_FRAME_WORDS: frozenset[str] = frozenset({
 })
 
 
-# Signature terms other resume sections own (C0 slice key ``reserved_signature_terms``). The
-# summary prompt and its X2 share this one definition (INV-PROMPT-VALIDATOR-VOCAB-SYMMETRY).
-EXEC_SUMMARY_RESERVED_SIGNATURE_GATE_ID = "x2_exec_summary_no_other_section_signature_term"
+# Cross-section detail ownership (C0 slice key ``detail_ownership``, decided once from the frozen
+# allocation by ``c0/allocation/detail_ownership.py``). Each direction has one prompt block and one
+# X2 gate, defined here so the writer and its validator share them
+# (INV-PROMPT-VALIDATOR-VOCAB-SYMMETRY): the executive summary must not state a detail another
+# section owns nor restate locked resume text; a role section must not state a detail the summary
+# owns. A detail is a signature term, a figure (percentages with their context), or a zero outcome.
+DETAIL_OWNERSHIP_SLICE_KEY = "detail_ownership"
+EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID = "x2_exec_summary_no_other_section_detail"
+ROLE_SECTION_RESERVED_DETAIL_GATE_ID = "x2_role_section_no_summary_owned_detail"
+# A summary sentence restates locked text when this share of its word 3-grams appears in the
+# locked sentences it was given. Archived runs: every sentence rewording the locked early-career
+# bullet scored 0.26 to 0.35; brief mentions inside longer sentences scored at most 0.08; all
+# other summary sentences 0.0.
+LOCKED_COPY_NGRAM_SIZE = 3
+LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE = 0.15
 
 
-def reserved_signature_term_hits(text: str, reserved_terms: Sequence[str] | None) -> list[str]:
-    reserved = {str(t).strip().lower() for t in reserved_terms or () if str(t).strip()}
-    return sorted(t for t in reserved if re.search(rf"\b{re.escape(t)}\b", str(text or ""), re.IGNORECASE))
+def _detail_ownership_payload(section_plan: Any) -> tuple[bool, list[Any], list[str]]:
+    """(is executive summary, reserved details, locked sentences) from a C0 section slice."""
+    from collections.abc import Mapping
+
+    payload = section_plan.get(DETAIL_OWNERSHIP_SLICE_KEY) if isinstance(section_plan, Mapping) else None
+    if not isinstance(payload, Mapping):
+        return False, [], []
+    from apps_rg.runtime.quality.resume_details import ResumeDetail
+
+    details = [d for raw in payload.get("reserved_details") or () if (d := ResumeDetail.from_mapping(raw)) is not None]
+    sentences = [s for raw in payload.get("locked_copy_sentences") or () if (s := " ".join(str(raw).split()))]
+    return str(payload.get("section_id") or "") == "executive_summary", details, sentences
 
 
-def reserved_terms_prompt_block(reserved_terms: Sequence[str] | None) -> str:
-    """Prompt clause naming terms the writer must leave to other sections ("" when none)."""
-    reserved = [str(t) for t in reserved_terms or () if str(t).strip()]
-    if not reserved:
+def reserved_details_prompt_block(section_plan: Any) -> str:
+    """Prompt block naming the details this writer must leave to their owners ("" when none)."""
+    is_summary, details, sentences = _detail_ownership_payload(section_plan)
+    if not details and not (is_summary and sentences):
         return ""
-    return (
-        "\n\n<TERMS_OWNED_BY_OTHER_SECTIONS>\nOther resume sections already state these terms. Do not use them, "
-        "even where a verified fact names them; describe that work generically instead: "
-        + ", ".join(f'"{t}"' for t in reserved) + "\n</TERMS_OWNED_BY_OTHER_SECTIONS>"
-    )
+    shown = ", ".join(f'"{d.display()}"' for d in details)
+    if not is_summary:
+        return (
+            "\n\n<DETAILS_OWNED_BY_EXECUTIVE_SUMMARY>\nThe executive summary already states these details "
+            "(a percentage is reserved only in the context shown). Do not state them in this section, even "
+            f"where a verified fact names them; describe that work without them: {shown}\n"
+            "</DETAILS_OWNED_BY_EXECUTIVE_SUMMARY>"
+        )
+    lines = ["\n\n<DETAILS_OWNED_BY_OTHER_SECTIONS>"]
+    if details:
+        lines.append(
+            "Other resume sections already state these details (a percentage is reserved only in the "
+            "context shown). Do not use them, even where a verified fact names them; describe that work "
+            f"generically instead: {shown}"
+        )
+    if sentences:
+        lines.append(
+            "Another resume section prints these sentences word for word. Do not reuse their wording "
+            "or details; if the summary draws on that background, say it in a few new words:"
+        )
+        lines.extend(f"- {s}" for s in sentences)
+    return "\n".join([*lines, "</DETAILS_OWNED_BY_OTHER_SECTIONS>"])
 
 
-def reserved_signature_term_gates(text: str, reserved_terms: Sequence[str] | None) -> list[dict[str, Any]]:
-    """Executive-summary X2 gate rows (empty when no section owns a signature term)."""
-    reserved = sorted({str(t).strip().lower() for t in reserved_terms or () if str(t).strip()})
-    if not reserved:
+def _locked_copy_restatements(text: str | Sequence[str], sentences: Sequence[str]) -> list[str]:
+    from apps_rg.runtime.quality.resume_details import prose_units
+    from apps_rg.runtime.quality.text_units import extract_word_ngrams, tokenize_text
+    from apps_rg.runtime.validators.bullet_ngram_overlap_x2 import compute_max_ngram_overlap_multi_reference
+
+    n = LOCKED_COPY_NGRAM_SIZE
+    locked_ngrams = extract_word_ngrams(" ".join(sentences), n=n)
+    found: list[str] = []
+    for unit in prose_units(text):
+        if compute_max_ngram_overlap_multi_reference(unit, sentences, n=n) < LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE:
+            continue
+        tokens = tokenize_text(unit)
+        covered = [False] * len(tokens)
+        for i in range(len(tokens) - n + 1):
+            if tuple(tokens[i : i + n]) in locked_ngrams:
+                covered[i : i + n] = [True] * n
+        runs = " ".join(tok if hit else "|" for tok, hit in zip(tokens, covered)).split("|")
+        found.extend(f'"{phrase.strip()}"' for phrase in runs if phrase.strip() and f'"{phrase.strip()}"' not in found)
+    return found
+
+
+def reserved_detail_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[str, Any]]:
+    """The writer's detail-ownership X2 gate row (empty when nothing is reserved for it)."""
+    is_summary, details, sentences = _detail_ownership_payload(section_plan)
+    if not details and not (is_summary and sentences):
         return []
-    hits = reserved_signature_term_hits(text, reserved)
+    from apps_rg.runtime.quality.resume_details import stated_reserved_details
+
+    hits = [f'"{d.display()}"' for d in stated_reserved_details(text, details)]
+    echoes = _locked_copy_restatements(text, sentences) if is_summary else []
+    owner = "another resume section" if is_summary else "the executive summary"
+    problems = ([f"states detail(s) {owner} owns: {', '.join(hits)}"] if hits else []) + (
+        [f"restates locked resume wording: {', '.join(echoes)}"] if echoes else []
+    )
     return [{
-        "gate_id": EXEC_SUMMARY_RESERVED_SIGNATURE_GATE_ID, "gate_type": "DETERMINISTIC_V2", "pass": not hits,
-        "observed_value": hits or "none", "threshold": f"0 of the signature terms other sections state: {reserved}",
-        "failure_reason": (f"repeats signature term(s) another resume section already states: {hits}; "
-                           "drop them or describe the work generically") if hits else None,
+        "gate_id": EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID if is_summary else ROLE_SECTION_RESERVED_DETAIL_GATE_ID,
+        "gate_type": "DETERMINISTIC_V2", "pass": not problems, "observed_value": [*hits, *echoes] or "none",
+        "threshold": (
+            f"0 of the details {owner} owns: {[d.display() for d in details]}"
+            + (f"; every sentence shares < {LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE} of its "
+               f"{LOCKED_COPY_NGRAM_SIZE}-word phrases with locked resume text" if is_summary and sentences else "")
+        ),
+        "failure_reason": "; ".join(problems) + "; drop them or describe the work in new words" if problems else None,
         "evidence_ref": "l2_output.json",
     }]
