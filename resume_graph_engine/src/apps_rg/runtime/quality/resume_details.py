@@ -1,8 +1,10 @@
 """Cross-section resume details: one definition shared by allocation ownership, prompts, and X2.
 
 A detail is something the whole-resume overlap check and the coherence judges treat as an echo
-when two sections state it: a rare signature term (``sig:``), a number+unit figure (``num:``), or
-an absolute zero outcome (``zero:``). Keys match the allocation's ``metric_fingerprint_tokens``.
+when two sections state it: a rare signature term (``sig:``), a number+unit figure (``num:``), an
+absolute zero outcome (``zero:``), or a counted noun phrase (``count:``, "11 core workstreams").
+The first three keys match the allocation's ``metric_fingerprint_tokens``; counts are not in the
+fingerprint, so a count is never allocated and only the shared-evidence ownership rules apply.
 Percentages also carry the local metric context the overlap engine reads, so "20% (cycle time)"
 and "20% (adoption)" stay different details, exactly as ``_percentage_contexts_collide`` decides.
 """
@@ -15,6 +17,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import DETAIL_COUNT_DURATION_HEADS
 from apps_rg.runtime.quality.overlap_engine import (
     _SENT_SPLIT_RE,
     _percentage_contexts_collide,
@@ -23,13 +26,68 @@ from apps_rg.runtime.quality.overlap_engine import (
 from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon, extract_zero_outcomes
 from apps_rg.runtime.quality.text_units import (
     _NUMBER_UNIT_RE,
+    ENGLISH_GRAMMAR_STOPWORDS,
     content_stem,
     extract_number_unit_contexts,
     normalize_number_unit,
     tokenize_text,
 )
 
-DETAIL_KINDS: tuple[str, ...] = ("sig", "num", "zero")
+DETAIL_KINDS: tuple[str, ...] = ("sig", "num", "zero", "count")
+
+# A counted noun phrase: an integer or "N+" then up to two modifiers and a plural head noun
+# ("11 core workstreams", "100+ software engineers"). Two mentions are the same detail when the
+# number and the head noun match, so "5 of 8 assessments" and "8 telemetry surfaces" differ.
+# Not a count: a number the number-unit extractor owns ($, %, x, 1,000+ seats), a year, a
+# duration, a number below 2, or a number named by the word before it: an acronym ("SOC 2") or a
+# capitalized word inside a sentence ("Fortune 200").
+_COUNT_RE = re.compile(r"(?<![\w$.,/-])(\d{1,6})(\+?)(?=\s)")
+_COUNT_WORD_RE = re.compile(r"\s+([A-Za-z][A-Za-z&-]*)")
+_COUNT_MAX_WORDS = 3
+
+
+def _plural_noun(word: str) -> bool:
+    w = word.lower()
+    return len(w) >= 4 and w.endswith("s") and not w.endswith(("ss", "us", "is")) and w not in ENGLISH_GRAMMAR_STOPWORDS
+
+
+def extract_counts(text: str) -> list[tuple[str, str]]:
+    """(``count:`` key, surface label) for each counted noun phrase, in order."""
+    body = str(text or "")
+    owned = [m.span() for m in _NUMBER_UNIT_RE.finditer(body)]
+    out: list[tuple[str, str]] = []
+    for match in _COUNT_RE.finditer(body):
+        start, end = match.span()
+        number, plus = match.group(1), match.group(2)
+        if any(a < end and start < b for a, b in owned):
+            continue
+        if not plus and len(number) == 4 and 1900 <= int(number) <= 2099:
+            continue
+        before = body[:start].rstrip()
+        prev = re.search(r"([A-Za-z][\w&-]*)$", before)
+        if int(number) < 2:
+            continue
+        if prev and (
+            (prev.group(1).isupper() and len(prev.group(1)) >= 2)
+            or (prev.group(1)[0].isupper() and re.search(r"(?:^|[.!?:;\u2022])\s*$", before[: prev.start()]) is None)
+        ):
+            continue
+        words: list[str] = []
+        pos = end
+        while len(words) < _COUNT_MAX_WORDS and (word := _COUNT_WORD_RE.match(body, pos)):
+            if word.group(1).lower() in ENGLISH_GRAMMAR_STOPWORDS:
+                break
+            words.append(word.group(1))
+            pos = word.end()
+        head_at = next((i for i, w in enumerate(words) if _plural_noun(w)), None)
+        if head_at is not None and head_at + 1 < len(words) and _plural_noun(words[head_at + 1]):
+            head_at += 1  # "sales engineers": the head is the second plural
+        if head_at is None or words[head_at].lower() in DETAIL_COUNT_DURATION_HEADS:
+            continue
+        key = f"count:{int(number)} {words[head_at].lower()}"
+        if all(k != key for k, _ in out):
+            out.append((key, " ".join([f"{number}{plus}", *words[: head_at + 1]])))
+    return out
 
 
 @lru_cache(maxsize=1)
@@ -136,6 +194,7 @@ def extract_details(text: str) -> list[ResumeDetail]:
         label = f"{shown} ({_context_words(body, context)})" if figure.endswith("%") and context else shown
         out.append(ResumeDetail(key=f"num:{figure}", context=tuple(context), label=label))
     out.extend(ResumeDetail(key=f"zero:{outcome}", label=f"zero {outcome}") for outcome in extract_zero_outcomes(body))
+    out.extend(ResumeDetail(key=key, label=label) for key, label in extract_counts(body))
     return out
 
 
@@ -176,6 +235,8 @@ def stated_reserved_details(text: str | Sequence[str], reserved: Iterable[Resume
                 for unit in units
                 for figure, context in extract_number_unit_contexts(unit)
             )
+        elif detail.kind == "count":
+            hit = any(key == detail.key for unit in units for key, _ in extract_counts(unit))
         else:
             hit = any(f"zero:{outcome}" == detail.key for unit in units for outcome in extract_zero_outcomes(unit))
         if hit and detail not in found:
@@ -188,6 +249,7 @@ __all__ = [
     "ResumeDetail",
     "detail_lexicon",
     "details_for_fingerprint",
+    "extract_counts",
     "extract_details",
     "names_detail",
     "prose_units",

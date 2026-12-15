@@ -1080,6 +1080,10 @@ ROLE_SECTION_RESERVED_DETAIL_GATE_ID = "x2_role_section_no_summary_owned_detail"
 LOCKED_COPY_NGRAM_SIZE = 3
 LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE = 0.15
 LOCKED_COPY_MIN_SHARED_NGRAMS = 3
+# Head nouns that make a counted phrase a duration ("15 years"), not a counted detail.
+DETAIL_COUNT_DURATION_HEADS: frozenset[str] = frozenset({
+    "seconds", "minutes", "hours", "days", "weeks", "months", "quarters", "years", "decades",
+})
 
 
 def _detail_ownership_payload(section_plan: Any) -> tuple[bool, list[Any], list[str]]:
