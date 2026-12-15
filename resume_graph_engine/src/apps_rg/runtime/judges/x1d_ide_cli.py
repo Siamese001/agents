@@ -2,8 +2,8 @@
 
 Policy (12/13/2026): Claude models draft on the headless Claude CLI; every judge runs here on the
 headless agy CLI and may never be an Anthropic or OpenAI model (assert_agy_vendor_family_allowed).
-A Claude-drafted section gets Gemini 4 Carbon High in Slot 1 and a Hydrogen model in Slot 2
-(second_judge_by_writer_maker.anthropic). No provider key is read.
+A Claude-drafted section gets Gemini 4 Carbon in Slot 1 (High on the enhanced judge tier, Medium on the
+standard tier) and a Hydrogen model in Slot 2 (second_judge_by_writer_maker.anthropic). No provider key is read.
 """
 from __future__ import annotations
 
@@ -205,9 +205,10 @@ def second_judge_model(section_id: str) -> tuple[str, str]:
         raise IdeCliJudgeConfigError(
             f"Slot 2 judge {model_str!r} collides with writer {writer_effective or writer!r} ({section_id})"
         )
-    tier_key = "enhanced" if section_id == "executive_summary" else "standard"
+    from apps_rg.runtime.judges.section_judge_profile import judge_tier_label
+
     try:
-        slot1_pin, _ = first_judge_model(section_id, tier_key)
+        slot1_pin, _ = first_judge_model(section_id, judge_tier_label(section_id))
     except IdeCliJudgeConfigError:
         slot1_pin = ""
     if slot1_pin and _slug_base(model_str) == _slug_base(slot1_pin):
@@ -272,7 +273,9 @@ def _governed_judge_quota_backups(section_id: str, provider_key: str, primary_pi
     forbidden_bases = {_slug_base(primary_pin)}
     if writer_slug:
         forbidden_bases.add(_slug_base(writer_slug))
-    tier_key = "enhanced" if section_id == "executive_summary" else "standard"
+    from apps_rg.runtime.judges.section_judge_profile import judge_tier_label
+
+    tier_key = judge_tier_label(section_id)
     if provider_key == "gemini_pro":
         try:
             slot2_pin, _ = second_judge_model(section_id)

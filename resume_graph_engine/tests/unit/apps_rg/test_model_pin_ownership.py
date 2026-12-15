@@ -136,13 +136,22 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
         "standard.gemini_pro",
         "apps_rg_handoff_judge",
     }
-    by_gem_role = {row["role_id"]: row["model"] for row in gemini_rows}
-    assert by_gem_role["enhanced.gemini_pro"] == "gemini-4-carbon-high"
+    by_gem_role = {row["role_id"]: (row["model"], row["effort"]) for row in gemini_rows}
     # Claude drafts every section, so no agy writer family is avoided: Slot 1 is Carbon High on the enhanced tier
-    # and Carbon Medium on the standard tier (operator decision 12/14/2026).
-    assert by_gem_role["standard.gemini_pro"] == "gemini-4-carbon-medium"
-    assert by_gem_role["apps_rg_handoff_judge"] == "gemini-4-carbon-medium"
-    assert all(row["effort"] == "high" for row in gemini_rows)
+    # and Carbon Medium on the standard tier (operator decision 12/14/2026). An agy judge runs at the effort its
+    # slug carries, and the manifest reports that effort rather than a provider-wide default.
+    assert by_gem_role["enhanced.gemini_pro"] == ("gemini-4-carbon-high", "high")
+    assert by_gem_role["standard.gemini_pro"] == ("gemini-4-carbon-medium", "medium")
+    assert by_gem_role["apps_rg_handoff_judge"][0] == "gemini-4-carbon-medium"
+    slot_two = {
+        row["role_id"]: (row["model"], row["effort"])
+        for row in manifest
+        if row.get("app_id") == "apps_rg" and row["role_id"] in {"enhanced.openai_chatgpt", "standard.openai_chatgpt"}
+    }
+    assert slot_two == {
+        "enhanced.openai_chatgpt": ("gemini-4-hydrogen-medium", "medium"),
+        "standard.openai_chatgpt": ("gemini-4-hydrogen-medium", "medium"),
+    }
 
 
 def test_every_active_apps_rg_pin_is_keyless_cli() -> None:

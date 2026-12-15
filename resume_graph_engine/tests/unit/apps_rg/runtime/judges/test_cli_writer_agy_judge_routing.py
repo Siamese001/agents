@@ -46,7 +46,15 @@ def _judged_sections() -> list[str]:
 
 
 def _tier(section_id: str) -> str:
-    return "enhanced" if section_id == "executive_summary" else "standard"
+    from apps_rg.runtime.judges.section_judge_profile import judge_tier_label
+
+    return judge_tier_label(section_id)
+
+
+def test_judge_tier_follows_section_policy() -> None:
+    """Only executive_summary and the final whole-resume review are enhanced-tier judges."""
+    assert {sid for sid in _judged_sections() if _tier(sid) == "enhanced"} == {"executive_summary"}
+    assert _tier("full_resume_coherence") == _tier("final_aggregate_resume") == "enhanced"
 
 
 @pytest.fixture
@@ -83,6 +91,7 @@ def test_judge_profile_resolution_and_quota_backups_stay_on_agy(agy_judges, sect
     one = resolve_section_proof_judge_model(section_id, "gemini_pro")
     two = resolve_section_proof_judge_model(section_id, "openai_chatgpt")
     assert not one.blocked and one.model_actual == SLOT_ONE_BY_TIER[_tier(section_id)]
+    assert one.reasoning_effort == ("high" if _tier(section_id) == "enhanced" else "medium")
     assert not two.blocked and ide._ide_family_token(two.model_actual) == "hydrogen"
     assert "writer_maker=anthropic" in two.model_source
     for provider_key, primary in (("gemini_pro", one.model_actual), ("openai_chatgpt", two.model_actual)):
@@ -91,6 +100,14 @@ def test_judge_profile_resolution_and_quota_backups_stay_on_agy(agy_judges, sect
         for pin in backups:
             assert icg.model_vendor_family(pin) not in _NON_JUDGE_FAMILIES
             assert pin.startswith("gemini-")
+
+
+def test_final_coherence_slot_one_backups_follow_the_enhanced_tier(agy_judges) -> None:
+    """The whole-resume review is an enhanced-tier judge, so its Slot 1 quota backups match executive_summary's."""
+    primary = SLOT_ONE_BY_TIER["enhanced"]
+    coherence = ide._governed_judge_quota_backups("full_resume_coherence", "gemini_pro", primary)
+    assert coherence == ide._governed_judge_quota_backups("executive_summary", "gemini_pro", primary)
+    assert coherence != ide._governed_judge_quota_backups("headline", "gemini_pro", SLOT_ONE_BY_TIER["standard"])
 
 
 def test_no_configured_judge_pin_is_claude_or_openai(agy_judges) -> None:
