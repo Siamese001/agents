@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from apps_rg.runtime.c0.allocation.jd_requirement_coverage import credential_ids_named_by_row
 from apps_rg.runtime.c0.allocation.slot_candidates import (
     _executive_summary_slot_specs,
     _mandate_is_single_track_dominant,
@@ -154,8 +155,18 @@ def test_agentic_caio_jd_anchors_executive_summary_on_agentic_platform_root() ->
     rows = _exec_rows(plan)
     assert rows["executive_summary:claim:03"]["root_id"] == "reb_unify_agentic_platform_architecture"
     assert rows["executive_summary:claim:03"]["root_id"] != "reb_ibm_nlp_ml_decision_support"
-    # Three-era weaving (X1D hard gate) is preserved: the Track-1 foundation slot stays in place.
-    assert rows["executive_summary:claim:04"]["employer_lane"] in {"early_career", "ey", "insurtech"}
+    # Claim 4 is JD-driven, not a Track-1 preset: it is filled only from an employer lane and role
+    # episode that claims 1 to 3 leave unused, or dropped with its reason recorded. This mandate
+    # names no actuarial credential, so claim 4 is never a credential claim here.
+    (decision,) = plan["optional_slot_decisions"]
+    assert decision["reason"] != "covers_uncovered_credential"
+    required = [rows[f"executive_summary:claim:{i:02d}"] for i in range(1, 4)]
+    if decision["decision"] == "filled":
+        gap = rows["executive_summary:claim:04"]
+        assert gap["employer_lane"] not in {row["employer_lane"] for row in required}
+        assert gap["root_id"] not in {row["root_id"] for row in required}
+    else:
+        assert "executive_summary:claim:04" not in rows
 
 
 def test_multi_track_jd_executive_summary_anchors_are_unchanged() -> None:
@@ -171,10 +182,15 @@ def test_multi_track_jd_executive_summary_anchors_are_unchanged() -> None:
         bundle["section_plans"]["executive_summary"], mandate_route=plan["mandate_route"]
     )
     assert not any(spec.get("mandate_alignment_first") for spec in exec_specs)
-    # Pinned pre-fix anchors for the multi-track bank mandate (byte-identical whole-resume plan).
-    assert {slot: row["root_id"] for slot, row in _exec_rows(plan).items()} == {
+    # Pinned pre-fix anchors of the required claims for the multi-track bank mandate.
+    rows = _exec_rows(plan)
+    assert {slot: row["root_id"] for slot, row in rows.items() if slot != "executive_summary:claim:04"} == {
         "executive_summary:claim:01": "reb_unify_regulated_enterprise_ai_governance",
         "executive_summary:claim:02": "reb_slalom_engineering_practice_leadership",
         "executive_summary:claim:03": "reb_ibm_nlp_ml_decision_support",
-        "executive_summary:claim:04": "reb_early_career_credentials_quantitative_pedigree",
     }
+    # Derivatives stress testing elevates the actuarial credential, so claim 4 is a claim whose own
+    # evidence names it (the X2 credential gate then needs the summary to surface it).
+    (decision,) = plan["optional_slot_decisions"]
+    assert decision["reason"] == "covers_uncovered_credential"
+    assert credential_ids_named_by_row(rows["executive_summary:claim:04"], ["cert_fsa_001"]) == ["cert_fsa_001"]

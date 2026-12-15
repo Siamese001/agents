@@ -6,6 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     FINAL_BULLET_COUNT,
     employment_pool_x1d_judge_rows,
@@ -19,10 +20,19 @@ from apps_rg.runtime.sections.section_product_shape_ssot import (
     product_shape_gate_ids_for_lane,
 )
 from apps_rg.runtime.validators.bullet_line_discipline_x2 import check_bullet_single_thought
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_FIGURE_STACKING_GATE_SUFFIX,
+    BULLET_REPEATED_OUTCOME_GATE_SUFFIX,
+    NARRATIVE_SEGMENT_QUALIFIER_GATE_SUFFIX,
+    narrative_unsupported_segment_qualifiers,
+)
 from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
     BULLET_MAX_GERUNDS,
     check_experience_bullet_evidence_density,
     count_participial_gerunds,
+    figure_stacking_failure_reason,
+    figure_stacking_gate_rows,
+    repeated_outcome_failure_reason,
 )
 from apps_rg.runtime.validators.narrative_mechanical_x2 import check_narrative_exactly_one_sentence
 from apps_rg.runtime.quality.overlap_engine import (
@@ -151,6 +161,23 @@ def _display_text_is_proof_authorized(
         "display_text_authority": authority,
         "rows": rows,
     }
+
+
+def narrative_descriptor_evidence_text(l2: dict[str, Any], cfg: RoleEpisodeLaneConfig) -> str:
+    """Everything a role narrative may draw an employer or client descriptor from: the role
+    header and the full text of each allowed plan fact (the same text the judges are shown)."""
+    header = l2.get(cfg.header_key) if isinstance(l2.get(cfg.header_key), dict) else {}
+    parts = [str(header.get(key) or "") for key in ("employer", "title", "location")]
+    for fact in _facts_from_plan(l2.get("selected_fact_plan") or {}):
+        anchor = fact.get("fact_anchor") if isinstance(fact.get("fact_anchor"), dict) else {}
+        parts.extend(
+            str(value or "")
+            for value in (
+                fact.get("claim_text"), fact.get("raw_chunk"), anchor.get("resolved_raw_chunk"),
+                fact.get("domain"), fact.get("metric_raw"),
+            )
+        )
+    return " ".join(p for p in parts if p)
 
 
 def _has_first_person(text: str) -> bool:
@@ -325,6 +352,23 @@ def _x2_gates(
                 gerund_violations,
             )
         )
+        stacking_violations, repeated_outcomes = figure_stacking_gate_rows(bullets)
+        gates.append(
+            _x2_gate(
+                f"x2_{cfg.section_id}_{BULLET_FIGURE_STACKING_GATE_SUFFIX}",
+                not stacking_violations,
+                figure_stacking_failure_reason(stacking_violations),
+                stacking_violations,
+            )
+        )
+        gates.append(
+            _x2_gate(
+                f"x2_{cfg.section_id}_{BULLET_REPEATED_OUTCOME_GATE_SUFFIX}",
+                not repeated_outcomes,
+                repeated_outcome_failure_reason(repeated_outcomes),
+                repeated_outcomes,
+            )
+        )
     else:
         sent = str(l2.get("narrative_sentence") or "").strip()
         sent_ok, sent_count, _sent_reason = check_narrative_exactly_one_sentence(sent)
@@ -367,11 +411,24 @@ def _x2_gates(
                 ),
             ]
         )
+        unsupported_qualifiers = narrative_unsupported_segment_qualifiers(
+            sent, narrative_descriptor_evidence_text(l2, cfg)
+        )
+        gates.append(
+            _x2_gate(
+                f"x2_{cfg.section_id}_{NARRATIVE_SEGMENT_QUALIFIER_GATE_SUFFIX}",
+                not unsupported_qualifiers,
+                f"narrative uses a size or tier qualifier that neither the role header nor an allowed fact states: "
+                f"{unsupported_qualifiers}; remove it or use the evidence's own wording",
+                unsupported_qualifiers,
+            )
+        )
         companion_text_for_x2 = str(l2.get("companion_bullet_texts") or "").strip()
         n_ov = evaluate_narrative_section_overlap(sent, companion_text_for_x2, section_id=cfg.section_id)
         gates.append(_x2_gate("x2_overlap_engine", n_ov.passed, n_ov.diagnostic_summary(section_id=cfg.section_id) if not n_ov.passed else "", n_ov.to_dict()))
         if companion_text_for_x2:
             gates.append(_x2_gate(f"x2_{cfg.section_id}_narrative_bullet_cosine_similarity", n_ov.passed, n_ov.diagnostic_summary(section_id=cfg.section_id) if not n_ov.passed else "", {"max_pairwise_content_cosine": n_ov.max_narrative_to_bullet_idf_cosine}))
+    gates.extend(reserved_detail_gates(display_text, selected_plan_obj))
     return gates
 
 

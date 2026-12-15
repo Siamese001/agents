@@ -69,7 +69,8 @@ SECTION_CONSTRAINTS: dict[str, dict[str, int]] = {
         "max_chars_per_sentence": EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE,
         "max_words": EXEC_SUMMARY_MAX_WORDS,
         "max_words_per_sentence": EXEC_SUMMARY_MAX_WORDS_PER_SENTENCE,
-        # W0-C invariant: x2_claim_ledger_row_count_matches_sentence_count -> one row per sentence (3-4).
+        # W0-C invariant: x2_claim_ledger_row_count_matches_sentence_count -> one row per sentence (EXEC_SUMMARY_MIN_SENTENCES to EXEC_SUMMARY_MAX_SENTENCES, today 4-5; the
+        # gate id x2_v2_sentence_band_3_to_4 keeps its historical name because receipts and profiles key on it).
         "claim_ledger_rows": EXEC_SUMMARY_MAX_SENTENCES,
     },
     "headline": {
@@ -363,6 +364,7 @@ def _competencies_shape() -> SectionProductShape:
         proof_gate_ids=(
             "x2_competency_companion_context_not_proof",
             "x2_competencies_term_support_ids_present",
+            "x2_competency_term_grounded_in_cited_evidence",
             "x2_claim_ledger_claim_text_non_empty",
             "x2_gate_rows_are_internally_consistent",
         ),

@@ -18,7 +18,6 @@ except ImportError:  # pragma: no cover -- pure-Python fallback preserved when n
 from apps_rg.runtime.bge_multi_head import (
     BGE_DENSE_DIM,
     decode_colbert_int8,
-    is_bge_backbone_warm,
     project_text_multi_head,
 )
 from apps_rg.runtime.graph_skill_hybrid_retrieval import (
@@ -549,7 +548,9 @@ class QuadGraphHybridRetriever:
             query_text, weights, rrf_k, eff_bundle
         )
 
-        run_neural = bool(use_live_bge or is_bge_backbone_warm())
+        # The caller decides whether the neural heads run; a backbone some earlier step happened to
+        # load must not change the ranking, or the same query ranks differently per process history.
+        run_neural = bool(use_live_bge)
         q_head = project_text_multi_head(query_text, use_live_bge=True) if run_neural else None
         cap = max(union_limit, len(authority_ids))
         dense_pairs = (

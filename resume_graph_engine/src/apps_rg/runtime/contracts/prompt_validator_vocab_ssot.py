@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from typing import Any, Sequence
 
+from infrastructure.types.metric_lexical_primitives import COMMON_LEXICAL_STOPWORDS as _COMMON_LEXICAL_STOPWORDS
+
 # ---------------------------------------------------------------------------
 # Headline shared vocabulary (headline_pa, ExecutiveVoiceRepairAgent, headline_x2)
 # ---------------------------------------------------------------------------
@@ -245,6 +247,42 @@ HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS: tuple[str, ...] = (
 
 COMPETENCIES_TERM_MIN_WORDS: int = 3
 COMPETENCIES_TERM_MAX_WORDS: int = 7
+
+# Skills keyword-repetition limit. The X2 gate and every repair prompt that cites it count the same
+# words: a content word may appear at most COMPETENCY_MAX_CONTENT_WORD_REPEAT times across the grid, and
+# function words never count, so "with" in six terms is ordinary English, not keyword stuffing.
+COMPETENCY_REPETITION_STOPWORDS: frozenset[str] = frozenset(_COMMON_LEXICAL_STOPWORDS)
+COMPETENCY_MAX_CONTENT_WORD_REPEAT: int = 3
+
+# Skills term grounding (X2 gate x2_competency_term_grounded_in_cited_evidence). The gate, the writer's
+# allocated term table and both bounded rewrite prompts share one rule: a term's content word counts as
+# supported when its first COMPETENCY_GROUNDING_PREFIX_LEN letters match a word of the term's own cited
+# skill and fact evidence, and a term fails when MORE than COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE of
+# its content words are unsupported.
+COMPETENCY_GROUNDING_PREFIX_LEN: int = 5
+COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE: float = 0.5
+COMPETENCY_TERM_EVIDENCE_RULE: str = (
+    "each term names the capability its row's skill delivers, worded only from that row's skill wording "
+    "or its verified evidence text"
+)
+
+# Skills rare signature terms (X2 gate x2_overlap_engine). The overlap engine counts each rare signature
+# term (a corpus-rare proper name or code such as a named platform, product, standard or regulation) and
+# fails when one appears in more terms than the overlap policy's
+# max_signature_term_occurrences_per_resume (config/quality/overlap_policy.yaml). Sibling rows often show
+# the same evidence, so the writer table and the bounded rewrite prompt state the same rule with the
+# policy's cap.
+COMPETENCY_SIGNATURE_TERM_RULE_TEMPLATE: str = (
+    "a rare signature term (a named platform, product, vendor, standard or regulation, such as a "
+    "capitalized name or code in the evidence) may appear in at most {cap} term(s) across the whole "
+    "section, even when several rows show the same evidence"
+)
+
+
+def competency_signature_term_rule(cap: int) -> str:
+    """The one-rare-signature-term rule, with the overlap policy's per-section cap."""
+    return COMPETENCY_SIGNATURE_TERM_RULE_TEMPLATE.format(cap=int(cap))
+
 
 COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS: tuple[str, ...] = (
     "fundamentals",
@@ -970,7 +1008,14 @@ __all__ = [
     "APPROVED_HEADLINE_VALUE_PROP_ANCHORS",
     "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
     "COMPETENCIES_TERM_MAX_WORDS",
+    "COMPETENCY_GROUNDING_PREFIX_LEN",
+    "COMPETENCY_MAX_CONTENT_WORD_REPEAT",
+    "COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE",
+    "COMPETENCY_REPETITION_STOPWORDS",
+    "COMPETENCY_SIGNATURE_TERM_RULE_TEMPLATE",
+    "COMPETENCY_TERM_EVIDENCE_RULE",
     "COMPETENCIES_TERM_MIN_WORDS",
+    "competency_signature_term_rule",
     "EXEC_SUMMARY_DISALLOWED_CREDENTIAL_IDS",
     "EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS",
     "EXECUTIVE_SUMMARY_AWS_CERT_LABELS",
@@ -1017,38 +1062,300 @@ COMPETENCY_GROUNDING_FRAME_WORDS: frozenset[str] = frozenset({
 })
 
 
-# Signature terms other resume sections own (C0 slice key ``reserved_signature_terms``). The
-# summary prompt and its X2 share this one definition (INV-PROMPT-VALIDATOR-VOCAB-SYMMETRY).
-EXEC_SUMMARY_RESERVED_SIGNATURE_GATE_ID = "x2_exec_summary_no_other_section_signature_term"
+# Cross-section detail ownership (C0 slice key ``detail_ownership``, decided once from the frozen
+# allocation by ``c0/allocation/detail_ownership.py``). Each direction has one prompt block and one
+# X2 gate, defined here so the writer and its validator share them
+# (INV-PROMPT-VALIDATOR-VOCAB-SYMMETRY): the executive summary must not state a detail another
+# section owns nor restate locked resume text; a role section must not state a detail the summary
+# owns. A detail is a signature term, a figure (percentages with their context), or a zero outcome.
+DETAIL_OWNERSHIP_SLICE_KEY = "detail_ownership"
+EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID = "x2_exec_summary_no_other_section_detail"
+ROLE_SECTION_RESERVED_DETAIL_GATE_ID = "x2_role_section_no_summary_owned_detail"
+# A summary sentence restates locked text when this share of its word 3-grams appears in the
+# locked sentences it was given AND it shares at least this many distinct 3-grams with them.
+# Archived runs: every sentence rewording the locked early-career bullet scored 0.235 to 0.35 and
+# shared 4 to 7 distinct 3-grams; brief mentions inside longer sentences scored at most 0.08 (2
+# shared); all other summary sentences 0.0. The count floor keeps a short sentence that shares
+# one generic phrase ("enterprise AI platforms") from failing on share alone.
+LOCKED_COPY_NGRAM_SIZE = 3
+LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE = 0.15
+LOCKED_COPY_MIN_SHARED_NGRAMS = 3
+# What a writer does instead of stating a detail another section owns. Run 304bc3cfe5fd: told to
+# "describe that work generically", the summary replaced "11 core workstreams" with a scope no
+# fact states ("its enterprise AI and analytics portfolio") and failed claim entailment.
+RESERVED_DETAIL_INSTEAD = (
+    "Instead, keep the rest of that fact as the evidence states it and leave the detail out; do not "
+    "replace it with another number, count, scope, or name that no verified fact states."
+)
+# Head nouns that make a counted phrase a duration ("15 years"), not a counted detail.
+DETAIL_COUNT_DURATION_HEADS: frozenset[str] = frozenset({
+    "seconds", "minutes", "hours", "days", "weeks", "months", "quarters", "years", "decades",
+})
 
 
-def reserved_signature_term_hits(text: str, reserved_terms: Sequence[str] | None) -> list[str]:
-    reserved = {str(t).strip().lower() for t in reserved_terms or () if str(t).strip()}
-    return sorted(t for t in reserved if re.search(rf"\b{re.escape(t)}\b", str(text or ""), re.IGNORECASE))
+def _detail_ownership_payload(section_plan: Any) -> tuple[bool, list[Any], list[str]]:
+    """(is executive summary, reserved details, locked sentences) from a C0 section slice."""
+    from collections.abc import Mapping
+
+    payload = section_plan.get(DETAIL_OWNERSHIP_SLICE_KEY) if isinstance(section_plan, Mapping) else None
+    if not isinstance(payload, Mapping):
+        return False, [], []
+    from apps_rg.runtime.quality.resume_details import ResumeDetail
+
+    details = [d for raw in payload.get("reserved_details") or () if (d := ResumeDetail.from_mapping(raw)) is not None]
+    sentences = [s for raw in payload.get("locked_copy_sentences") or () if (s := " ".join(str(raw).split()))]
+    return str(payload.get("section_id") or "") == "executive_summary", details, sentences
 
 
-def reserved_terms_prompt_block(reserved_terms: Sequence[str] | None) -> str:
-    """Prompt clause naming terms the writer must leave to other sections ("" when none)."""
-    reserved = [str(t) for t in reserved_terms or () if str(t).strip()]
-    if not reserved:
+def reserved_details_prompt_block(section_plan: Any) -> str:
+    """Prompt block naming the details this writer must leave to their owners ("" when none)."""
+    is_summary, details, sentences = _detail_ownership_payload(section_plan)
+    if not details and not (is_summary and sentences):
         return ""
-    return (
-        "\n\n<TERMS_OWNED_BY_OTHER_SECTIONS>\nOther resume sections already state these terms. Do not use them, "
-        "even where a verified fact names them; describe that work generically instead: "
-        + ", ".join(f'"{t}"' for t in reserved) + "\n</TERMS_OWNED_BY_OTHER_SECTIONS>"
+    shown = ", ".join(f'"{d.display()}"' for d in details)
+    if not is_summary:
+        return (
+            "\n\n<DETAILS_OWNED_BY_EXECUTIVE_SUMMARY>\nThe executive summary already states these details "
+            "(a percentage is reserved only in the context shown). Do not state them in this section, even "
+            f"where a verified fact names them: {shown}\n{RESERVED_DETAIL_INSTEAD}\n"
+            "</DETAILS_OWNED_BY_EXECUTIVE_SUMMARY>"
+        )
+    lines = ["\n\n<DETAILS_OWNED_BY_OTHER_SECTIONS>"]
+    if details:
+        lines.append(
+            "Other resume sections already state these details (a percentage is reserved only in the "
+            f"context shown). Do not use them, even where a verified fact names them: {shown}\n"
+            f"{RESERVED_DETAIL_INSTEAD}"
+        )
+    if sentences:
+        lines.append(
+            "Another resume section prints these sentences word for word. Do not reuse their wording "
+            "or details; if the summary draws on that background, say it in a few new words:"
+        )
+        lines.extend(f"- {s}" for s in sentences)
+    return "\n".join([*lines, "</DETAILS_OWNED_BY_OTHER_SECTIONS>"])
+
+
+def _locked_copy_restatements(text: str | Sequence[str], sentences: Sequence[str]) -> list[str]:
+    from apps_rg.runtime.quality.resume_details import prose_units
+    from apps_rg.runtime.quality.text_units import extract_word_ngrams, tokenize_text
+    from apps_rg.runtime.validators.bullet_ngram_overlap_x2 import compute_max_ngram_overlap_multi_reference
+
+    n = LOCKED_COPY_NGRAM_SIZE
+    locked_ngrams = extract_word_ngrams(" ".join(sentences), n=n)
+    found: list[str] = []
+    for unit in prose_units(text):
+        if compute_max_ngram_overlap_multi_reference(unit, sentences, n=n) < LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE:
+            continue
+        if len(extract_word_ngrams(unit, n=n) & locked_ngrams) < LOCKED_COPY_MIN_SHARED_NGRAMS:
+            continue
+        tokens = tokenize_text(unit)
+        covered = [False] * len(tokens)
+        for i in range(len(tokens) - n + 1):
+            if tuple(tokens[i : i + n]) in locked_ngrams:
+                covered[i : i + n] = [True] * n
+        runs = " ".join(tok if hit else "|" for tok, hit in zip(tokens, covered)).split("|")
+        found.extend(f'"{phrase.strip()}"' for phrase in runs if phrase.strip() and f'"{phrase.strip()}"' not in found)
+    return found
+
+
+def reserved_detail_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[str, Any]]:
+    """The writer's detail-ownership X2 gate row (empty when nothing is reserved for it)."""
+    is_summary, details, sentences = _detail_ownership_payload(section_plan)
+    if not details and not (is_summary and sentences):
+        return []
+    from apps_rg.runtime.quality.resume_details import stated_reserved_details
+
+    hits = [f'"{d.display()}"' for d in stated_reserved_details(text, details)]
+    echoes = _locked_copy_restatements(text, sentences) if is_summary else []
+    owner = "another resume section" if is_summary else "the executive summary"
+    problems = ([f"states detail(s) {owner} owns: {', '.join(hits)}"] if hits else []) + (
+        [f"restates locked resume wording: {', '.join(echoes)}"] if echoes else []
+    )
+    return [{
+        "gate_id": EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID if is_summary else ROLE_SECTION_RESERVED_DETAIL_GATE_ID,
+        "gate_type": "DETERMINISTIC_V2", "pass": not problems, "observed_value": [*hits, *echoes] or "none",
+        "threshold": (
+            f"0 of the details {owner} owns: {[d.display() for d in details]}"
+            + (f"; no sentence shares >= {LOCKED_COPY_MAX_SENTENCE_NGRAM_SHARE} of its "
+               f"{LOCKED_COPY_NGRAM_SIZE}-word phrases (and >= {LOCKED_COPY_MIN_SHARED_NGRAMS} of them) "
+               "with locked resume text" if is_summary and sentences else "")
+        ),
+        "failure_reason": "; ".join(problems) + f". {RESERVED_DETAIL_INSTEAD}" if problems else None,
+        "evidence_ref": "l2_output.json",
+    }]
+
+
+RESERVED_DETAIL_GATE_IDS = (EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID, ROLE_SECTION_RESERVED_DETAIL_GATE_ID)
+
+
+def reserved_detail_rewrite_note(gates: Sequence[Any]) -> str:
+    """The failed detail-ownership gate's reason for a rewrite prompt ("" when it passed or is absent).
+
+    Rewrite prompts that list failed gate ids only would not tell the writer which detail to drop.
+    """
+    from collections.abc import Mapping
+
+    return "".join(
+        f" {g.get('gate_id')}: {g.get('failure_reason')}."
+        for g in gates
+        if isinstance(g, Mapping)
+        and g.get("gate_id") in RESERVED_DETAIL_GATE_IDS
+        and not g.get("pass")
+        and g.get("failure_reason")
     )
 
 
-def reserved_signature_term_gates(text: str, reserved_terms: Sequence[str] | None) -> list[dict[str, Any]]:
-    """Executive-summary X2 gate rows (empty when no section owns a signature term)."""
-    reserved = sorted({str(t).strip().lower() for t in reserved_terms or () if str(t).strip()})
-    if not reserved:
-        return []
-    hits = reserved_signature_term_hits(text, reserved)
-    return [{
-        "gate_id": EXEC_SUMMARY_RESERVED_SIGNATURE_GATE_ID, "gate_type": "DETERMINISTIC_V2", "pass": not hits,
-        "observed_value": hits or "none", "threshold": f"0 of the signature terms other sections state: {reserved}",
-        "failure_reason": (f"repeats signature term(s) another resume section already states: {hits}; "
-                           "drop them or describe the work generically") if hits else None,
-        "evidence_ref": "l2_output.json",
-    }]
+# ---------------------------------------------------------------------------
+# Experience-bullet figure stacking (role-episode, Unify and IBM bullet prompts,
+# the bullet rewrite turn, and validators/bullet_quality_floor_x2.py)
+# ---------------------------------------------------------------------------
+# Limits derived from the archived bullet corpus (501 bullets with judge verdicts): no bullet the
+# judges passed cleanly repeats one figure more than twice or stacks more than three absolute
+# outcomes, and every bullet beyond either limit was failed for voice or outcome diversity.
+BULLET_MAX_SAME_FIGURE_REPEATS: int = 2
+BULLET_MAX_ABSOLUTE_OUTCOMES: int = 3
+BULLET_MAX_BULLETS_PER_QUANTIFIED_OUTCOME: int = 1
+
+# Words that state an absolute outcome without a digit ("zero drift", "full precision").
+BULLET_ZERO_OUTCOME_WORDS: tuple[str, ...] = ("zero",)
+BULLET_FULL_OUTCOME_WORDS: tuple[str, ...] = ("full",)
+
+BULLET_FIGURE_STACKING_GATE_SUFFIX = "bullet_figure_stacking_ceiling"
+BULLET_REPEATED_OUTCOME_GATE_SUFFIX = "block_repeated_quantified_outcome"
+
+
+def bullet_figure_stacking_prompt_rule() -> str:
+    """The figure-stacking rule a bullet writer is told; the X2 gates enforce the same numbers."""
+    zero = "' or '".join(BULLET_ZERO_OUTCOME_WORDS)
+    full = "' or '".join(BULLET_FULL_OUTCOME_WORDS)
+    return (
+        "FIGURE STACKING CAP: one bullet states at most "
+        f"{BULLET_MAX_ABSOLUTE_OUTCOMES} absolute outcomes in total, counting every percentage and every "
+        f"'{zero} <outcome>' phrase, and never writes the same figure more than "
+        f"{BULLET_MAX_SAME_FIGURE_REPEATS} times (never a run such as 'N% a, N% b, N% c, and N% d'). "
+        "When a fact, graph_business_outcome, or metric_text lists more than that, keep the allocated "
+        "metric_text and the outcomes that matter most to the target role, state a shared figure once for "
+        "the group it covers, and leave the rest out. "
+        "Across the bullets of this section each quantified outcome is claimed by "
+        f"{BULLET_MAX_BULLETS_PER_QUANTIFIED_OUTCOME} bullet only: do not restate in a second bullet an outcome "
+        f"another bullet already quantifies, whether as a percentage, a '{zero} ...' phrase, or a '{full} ...' phrase."
+    )
+
+
+# ---------------------------------------------------------------------------
+# Role-narrative employer and client descriptors (role-episode narrative prompt, its rewrite
+# turn, and the narrative X2 gate)
+# ---------------------------------------------------------------------------
+# Generic size and tier qualifiers for a client or employer segment. A narrative may use one only
+# when the role header or an allowed fact states it. No employer- or candidate-specific entry.
+NARRATIVE_SEGMENT_QUALIFIERS: tuple[str, ...] = (
+    "middle-market", "middle market", "mid-market", "midmarket", "mid-size", "mid-sized", "midsize",
+    "midsized", "small-business", "small business", "small and medium", "smb", "sme",
+    "large-cap", "mid-cap", "small-cap", "fortune 50", "fortune 100", "fortune 200", "fortune 500",
+    "fortune 1000", "global 2000", "tier-1", "tier 1", "tier-2", "tier 2", "top-tier", "blue-chip",
+)
+# The qualifiers the prompt names as examples (each one is in the gate's list above).
+NARRATIVE_SEGMENT_QUALIFIER_PROMPT_EXAMPLES: tuple[str, ...] = ("mid-size", "small-business", "fortune 500", "tier-1")
+NARRATIVE_SEGMENT_QUALIFIER_GATE_SUFFIX = "segment_qualifier_grounded"
+
+
+def narrative_descriptor_grounding_prompt_rule() -> str:
+    """How a role narrative may describe the employer and its clients."""
+    examples = "', '".join(NARRATIVE_SEGMENT_QUALIFIER_PROMPT_EXAMPLES)
+    return (
+        "EMPLOYER AND CLIENT DESCRIPTORS: say what kind of organization the employer was, who its clients "
+        "were, and which segment they belonged to only in words that ROLE_HEADER, ROLE_EPISODE_CONTEXT, or an "
+        "allowed fact states. The skill phrases in GRAPH_SKILL_EVIDENCE are ranking vocabulary, never a source "
+        "for those descriptors. Do not add a business-model noun for the employer, a client type, or a size or "
+        f"tier qualifier (such as '{examples}') that none of those three sources states; when they give no "
+        "descriptor, name the work itself and leave the employer and its clients undescribed."
+    )
+
+
+def narrative_unsupported_segment_qualifiers(narrative: str, evidence_text: str) -> list[str]:
+    """Segment qualifiers the narrative uses that its evidence text never states."""
+    def _norm(text: str) -> str:
+        return re.sub(r"\s+", " ", str(text or "").lower())
+
+    narr, evidence = _norm(narrative), _norm(evidence_text)
+    hits: list[str] = []
+    for term in NARRATIVE_SEGMENT_QUALIFIERS:
+        pattern = rf"(?<![\w-]){re.escape(term)}(?![\w-])"
+        if re.search(pattern, narr) and not re.search(pattern, evidence):
+            hits.append(term)
+    return hits
+
+
+_JUDGE_FINDING_SPAN_RE = re.compile(r"^(?P<check>[a-z0-9_]+) \[(?P<tag>[A-Z0-9_]+)\]: (?P<span>.+)$", re.DOTALL)
+_SPAN_WORD_RE = re.compile(r"[A-Za-z][A-Za-z']+")
+_SPAN_FUNCTION_WORDS: frozenset[str] = frozenset({
+    "that", "this", "with", "from", "into", "across", "over", "under", "through", "while", "which",
+    "their", "them", "then", "than", "were", "was", "have", "been", "and", "for", "the", "its",
+})
+
+
+def judge_quoted_failure_spans(x1d_rows: Sequence[Any]) -> list[dict[str, Any]]:
+    """Every span a failing judge quoted from the draft, with its check id, tag, and judge.
+
+    Reads the ``<check_id> [<TAG>]: <span>`` findings the v3 judge parser emits. ``unsupported``
+    marks spans the judge tied to a hallucinated-fact check.
+    """
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for row in x1d_rows or ():
+        if not isinstance(row, dict) or row.get("advisory_only") or row.get("pass"):
+            continue
+        unsupported = {str(s).strip() for s in (row.get("unsupported_claims") or []) if str(s).strip()}
+        for finding in row.get("findings") or []:
+            match = _JUDGE_FINDING_SPAN_RE.match(str(finding).strip())
+            if not match:
+                continue
+            check, span = match.group("check"), match.group("span").strip()
+            if (check, span) in seen:
+                continue
+            seen.add((check, span))
+            out.append({
+                "check_id": check, "failure_tag": match.group("tag"), "span": span,
+                "judge": str(row.get("provider_key") or row.get("provider_name") or "judge"),
+                "unsupported": span in unsupported or match.group("tag") == "HALLUCINATED_FACT",
+            })
+    return out
+
+
+def span_words_absent_from_evidence(span: str, evidence_text: str) -> list[str]:
+    """Content words of a quoted span that the evidence text does not contain (6-letter stem match)."""
+    stems = {w.lower()[:6] for w in _SPAN_WORD_RE.findall(str(evidence_text or ""))}
+    absent: list[str] = []
+    for word in _SPAN_WORD_RE.findall(str(span or "")):
+        low = word.lower()
+        if len(low) < 4 or low in _SPAN_FUNCTION_WORDS or low[:6] in stems or low in absent:
+            continue
+        absent.append(low)
+    return absent
+
+
+def judge_quoted_span_rewrite_block(x1d_rows: Sequence[Any], *, evidence_text: str = "") -> str:
+    """Rewrite-turn block quoting each failing judge span verbatim ("" when no judge quoted one).
+
+    For a span tied to a grounding check it also names the span's words that the writer's
+    evidence does not contain, and forbids swapping in another unsupported descriptor.
+    """
+    spans = judge_quoted_failure_spans(x1d_rows)
+    if not spans:
+        return ""
+    lines = ["JUDGE_QUOTED_SPANS (verbatim from your prior draft; each one failed the named check):"]
+    for row in spans:
+        line = f'- {row["check_id"]} [{row["failure_tag"]}] ({row["judge"]}): "{row["span"]}"'
+        if row["unsupported"] and evidence_text:
+            absent = span_words_absent_from_evidence(row["span"], evidence_text)
+            if absent:
+                line += f" | words in this span that your evidence does not contain: {', '.join(absent)}"
+        lines.append(line)
+    if any(row["unsupported"] for row in spans):
+        lines.append(
+            "GROUNDING REPAIR: the allowed evidence does not support the quoted wording. Remove the unsupported "
+            "words and do not replace them with a different descriptor of the employer, its clients, their "
+            "segment, or the engagement that the evidence also lacks. " + narrative_descriptor_grounding_prompt_rule()
+        )
+    return "\n".join(lines)

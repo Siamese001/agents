@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.validators.executive_summary_x2 import (
     EM_DASH,
     FIRST_PERSON_PATTERN,
@@ -1204,6 +1205,9 @@ def run_ibm_narrative_x2_gates(
         e0_narr_r.failure_reason,
     )
 
+    section_plan = (proof_pool_metadata or {}).get("selected_graph_evidence_plan")
+    for row in reserved_detail_gates(narrative_sentence or "", section_plan):
+        add(row["gate_id"], row["pass"], row["observed_value"], row["threshold"], row["failure_reason"])
     return gates
 
 

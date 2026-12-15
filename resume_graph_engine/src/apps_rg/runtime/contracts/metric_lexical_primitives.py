@@ -76,15 +76,17 @@ METRIC_EQUIVALENTS: Final[dict[str, str]] = {
     "dollar": "usd",
 }
 
+# A whole number, never the tail of one: "1,200ms" reads as 1200, not 200.
+_EXACT_NUMBER = r"(?<![\d.,])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
 EXACT_METRIC_PATTERNS: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
-    (re.compile(r"(?:\$|\busd\s*)(\d+(?:\.\d+)?)\s*(m|million|b|billion|k)?\b", re.I), "USD"),
-    (re.compile(r"\b(\d+(?:\.\d+)?)\s*(%|percent\b|percentage\b)", re.I), "PERCENT"),
-    (re.compile(r"(?:<\s*)?(\d+(?:\.\d+)?)\s*(ms|milliseconds?)\b", re.I), "LATENCY_MS"),
-    (re.compile(r"\b(\d+(?:\.\d+)?)\s*(tb|gb)\b", re.I), "DATA_VOLUME"),
-    (re.compile(r"\b(\d+(?:\.\d+)?)\s*(x|times)\b", re.I), "MULTIPLIER"),
+    (re.compile(r"(?:\$|\busd\s*)" + _EXACT_NUMBER + r"\s*(m|million|b|billion|k)?\b", re.I), "USD"),
+    (re.compile(r"\b" + _EXACT_NUMBER + r"\s*(%|percent\b|percentage\b)", re.I), "PERCENT"),
+    (re.compile(r"(?:<\s*)?" + _EXACT_NUMBER + r"\s*(ms|milliseconds?)\b", re.I), "LATENCY_MS"),
+    (re.compile(r"\b" + _EXACT_NUMBER + r"\s*(tb|gb)\b", re.I), "DATA_VOLUME"),
+    (re.compile(r"\b" + _EXACT_NUMBER + r"\s*(x|times)\b", re.I), "MULTIPLIER"),
     (
         re.compile(
-            r"\b(\d+(?:\.\d+)?)\+?\s*(countries|clients|customers|partners|teams|"
+            r"\b" + _EXACT_NUMBER + r"\+?\s*(countries|clients|customers|partners|teams|"
             r"workflows|platforms|products|programs|markets|regions|applications|systems|"
             r"controls|records|databases|workloads|carriers|engineers|leaders)\b",
             re.I,
@@ -171,22 +173,41 @@ def normalize_metric_signature(value: str) -> str:
     return " ".join(tokens)
 
 
+def _exact_metric_pair(match: re.Match[str], base_unit: str) -> tuple[str, str]:
+    number = str(match.group(1)).replace(",", "")
+    suffix = str(match.group(2) or "").casefold() if match.lastindex and match.lastindex >= 2 else ""
+    if base_unit == "USD" and suffix:
+        scale = {"m": "M", "million": "M", "k": "K"}.get(suffix, "B")
+        return number, f"USD_{scale}"
+    if base_unit in {"COUNT", "DATA_VOLUME"} and suffix:
+        return number, f"{base_unit}_{suffix.upper()}"
+    return number, base_unit
+
+
 def extract_exact_metric_value_unit(value: str) -> tuple[str, str]:
     """Extract an explicit outcome value/unit; standards such as SOC 2 are not metrics."""
     text = str(value or "").strip()
     for pattern, base_unit in EXACT_METRIC_PATTERNS:
         match = pattern.search(text)
-        if not match:
-            continue
-        number = str(match.group(1))
-        suffix = str(match.group(2) or "").casefold() if match.lastindex and match.lastindex >= 2 else ""
-        if base_unit == "USD" and suffix:
-            scale = "M" if suffix in {"m", "million"} else "B"
-            return number, f"USD_{scale}"
-        if base_unit == "COUNT" and suffix:
-            return number, "COUNT_" + suffix.upper()
-        return number, base_unit
+        if match:
+            return _exact_metric_pair(match, base_unit)
     return "", ""
+
+
+def extract_exact_metric_value_units(value: str) -> frozenset[tuple[str, str]]:
+    """Every explicit outcome value/unit pair in ``value``, by the same patterns as
+    :func:`extract_exact_metric_value_unit`.
+
+    Validators that compare rendered metrics against verified source text must
+    read both sides with this one recognizer, so a metric the verified text
+    carries ("sub-250ms") is never missed on one side and seen on the other.
+    """
+    text = str(value or "").strip()
+    return frozenset(
+        _exact_metric_pair(match, base_unit)
+        for pattern, base_unit in EXACT_METRIC_PATTERNS
+        for match in pattern.finditer(text)
+    )
 
 
 def one_significant_digit_lower_bound(value: str) -> str:
@@ -212,9 +233,13 @@ def renders_sanctioned_lower_bound(text: str, rendered_value: str, verified_valu
     rendered = str(rendered_value or "").replace(",", "").strip()
     if not rendered or rendered != one_significant_digit_lower_bound(verified_value):
         return False
-    shown = re.escape(str(rendered_value).strip())
+    shown = re.escape(rendered)
     return bool(
-        re.search(rf"(?<![\d.,]){shown}\s*(?:k|m|mm|million|b|bn|billion)?\s*\+", str(text or ""), re.IGNORECASE)
+        re.search(
+            rf"(?<![\d.]){shown}\s*(?:k|m|mm|million|b|bn|billion)?\s*\+",
+            str(text or "").replace(",", ""),
+            re.IGNORECASE,
+        )
     )
 
 
@@ -482,7 +507,8 @@ __all__ = [
     "VISIBLE_METRIC_RE", "WORD_RE", "WORD_TOKEN_RE",
     "build_fact_anchor_lexical_tokens", "canonicalize_unify_gate_metric_text",
     "citation_repair_tokens", "extract_content_word_stems", "extract_entailment_numeric_tokens",
-    "extract_exact_metric_value_unit", "extract_normalized_dollars", "extract_numeric_tokens",
+    "extract_exact_metric_value_unit", "extract_exact_metric_value_units", "extract_normalized_dollars",
+    "extract_numeric_tokens",
     "is_quantified_metric_outcome_text", "one_significant_digit_lower_bound", "renders_sanctioned_lower_bound",
     "metric_surface_tokens", "metric_token_visible_in_text", "narrative_ledger_tokens",
     "normalize_dollar_token", "normalize_metric_signature", "normalize_numeric_token",

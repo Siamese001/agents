@@ -11,12 +11,13 @@ from typing import Any
 
 from apps_rg.repository_layout import repository_root as resolve_repository_root
 from apps_rg.runtime.c0.c03_allowlist_coherence import assert_pre_l2_allowlist_coherence, build_exec_summary_allowlist_receipt, filter_c03_evidence_to_allowed_pool
-from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
+from apps_rg.runtime.c0.resume_graph_claim_binding import allocated_metric_ids_for_section
 from apps_rg.runtime.c0.section_proof_loader import apply_proof_pool_to_usage_ledger, load_section_proof_for_lane
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import strip_executive_summary_aws_cert_text
 from apps_rg.runtime.ingress.executive_summary_targeting_ingress import prepare_executive_summary_targeting_ingress
 from apps_rg.runtime.runtime_proof_layout import prepare_runtime_proof_run_dir
 from apps_rg.runtime.section_cli_defaults import coalesce_lane_provider_resolution_source
+from apps_rg.runtime.sections.executive_summary_allocated_claims import required_claim_rows_first
 from apps_rg.runtime.sections.graph_evidence_contract import build_graph_evidence_runtime_payload
 from apps_rg.runtime.sections.resume_employment_bullets import collect_employment_bullets
 
@@ -77,11 +78,12 @@ def _load_metric_node_index() -> dict[str, dict[str, Any]]:
     return out
 
 
+
 def verify_and_compact_fact_slice(
     selected_fact_plan: dict[str, Any], allowed_fact_ids: set[str], base_resume: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], frozenset[str], str]:
     """Enforce provenance + section_eligibility on allocated facts and extract verified allowlists."""
-    metric_index = _load_metric_node_index()
+    metric_index, allocated_metric_ids = _load_metric_node_index(), allocated_metric_ids_for_section(selected_fact_plan, section_id=LANE_KEY)
     compact_rows: list[dict[str, Any]] = []
     corpus_parts: list[str] = [strip_executive_summary_aws_cert_text(json.dumps(base_resume.get("facts") or {}, ensure_ascii=False))]
     alloc_num_parts: list[str] = []
@@ -95,7 +97,7 @@ def verify_and_compact_fact_slice(
         verified_metrics: list[str] = []
         verified_metric_ids: list[str] = []
         explicit_mids = [str(m).strip() for m in (fact.get("metric_outcome_ids") or fact.get("selected_metric_ids") or []) if str(m).strip()]
-        auto_mids = [gid for gid in (str(g).strip() for g in (fact.get("allowed_graph_evidence_ids") or [])) if gid.startswith("metric_") and gid not in explicit_mids and (mn := metric_index.get(gid)) and mn.get("approved") is True and str(mn.get("support_level") or "").strip().lower() not in _BLOCKED_SUPPORT and (not (el := [str(s).strip() for s in (mn.get("section_eligibility") or []) if str(s).strip()]) or LANE_KEY in el)]
+        auto_mids = [gid for gid in (str(g).strip() for g in (fact.get("allowed_graph_evidence_ids") or [])) if gid.startswith("metric_") and gid not in explicit_mids and (allocated_metric_ids is None or gid in allocated_metric_ids) and (mn := metric_index.get(gid)) and mn.get("approved") is True and str(mn.get("support_level") or "").strip().lower() not in _BLOCKED_SUPPORT and (not (el := [str(s).strip() for s in (mn.get("section_eligibility") or []) if str(s).strip()]) or LANE_KEY in el)]
         for mid in [*explicit_mids, *auto_mids]:
             mnode = metric_index.get(mid)
             if mnode is not None:
@@ -125,11 +127,7 @@ def verify_and_compact_fact_slice(
         alloc_num_parts.extend([claim_text, *verified_metrics])
     corpus_lower = " \n ".join(corpus_parts).lower()
     nums = {n for match in _NUMERIC_RE.findall(" \n ".join(alloc_num_parts).lower()) for cleaned in (re.sub(r"\s+", "", match.strip().lower()).rstrip("+"),) if cleaned for n in (cleaned, cleaned.lstrip("$"))}
-    req_order = {r["fact_id"]: idx for idx, r in enumerate(required_allocation_fact_bindings(selected_fact_plan, section_id=LANE_KEY))}
-    req_rows = sorted([r for r in compact_rows if r["fact_id"] in req_order or any(c in req_order for c in r["citable_ids"])], key=lambda r: min([req_order.get(c, 999) for c in [r["fact_id"], *r["citable_ids"]]]))
-    req_seen = {id(r) for r in req_rows}
-    prioritized = (req_rows + [r for r in compact_rows if id(r) not in req_seen])[: max(6, len(req_rows))]
-    return prioritized, frozenset(nums), corpus_lower
+    return required_claim_rows_first(compact_rows, selected_fact_plan), frozenset(nums), corpus_lower
 
 
 def load_verified_executive_summary_context(

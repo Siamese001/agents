@@ -406,8 +406,9 @@ def select_disjoint_narrative_candidates(
         if alt_pool:
             alt = alt_pool[(index - 1) % len(alt_pool)]
             # The row now points at a different role episode: drop the source bullet's prose so the fact
-            # anchor (and the raw_chunk judges read as evidence) is rebuilt from the alternative root.
-            for stale_key in ("raw_chunk", "fact_anchor", "claim_text"):
+            # anchor (and the raw_chunk judges read as evidence) is rebuilt from the alternative root, and
+            # the source skill's retrieval relevance, which does not describe the alternative skill.
+            for stale_key in ("raw_chunk", "fact_anchor", "claim_text", "embedding_similarity"):
                 derived.pop(stale_key, None)
             derived.update({
                 "root_id": alt["root_id"],

@@ -11,8 +11,10 @@ from __future__ import annotations
 from typing import Any
 
 from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInput
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_figure_stacking_prompt_rule
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
     BULLETS_R0,
@@ -114,6 +116,7 @@ def _legacy_i0(
         "Keep at most 2 participial '-ing' words per bullet (never stack 3+ '-ing' words such as "
         "'offering ... packaging ... streaming' or 'orchestrating ... cutting ... achieving ...'; "
         "use finite verbs, noun compounds, or 'that/which <verb>' and 'to <verb>' clauses instead). "
+        f"{bullet_figure_stacking_prompt_rule()} "
         "Regulatory lineage (Basel/CCAR) belongs to the EY phase — NOT the IBM story. "
         "NOT the Unify agentic-platform story either.\n"
         "Forbidden Unify/runtime vocab: agentic runtime, agentic AI, GraphRAG, multi-agent orchestration, "
@@ -128,6 +131,7 @@ def _legacy_i0(
         "fact_ids_used[], and metric_outcome_ids[] when has_metric=true.\n"
         "self_check: bullets_composed_from_role_episode_bundles=true, "
         "no_verbatim_base_resume_copy=true, no_archive_prose_copy=true."
+        + reserved_details_prompt_block(runtime_payload.get("selected_fact_plan"))
     )
 
 

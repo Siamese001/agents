@@ -483,19 +483,6 @@ _ARCHETYPE_ROOT_BOOSTS: dict[str, tuple[tuple[str, ...], dict[str, float]]] = {
 }
 
 
-# JD mandate theme (canonical requirement id) -> evidence vocabulary in a candidate's own root/skill
-# text. Competencies previously ranked purely by proof and per-root boosts, so verified capabilities
-# a JD explicitly asked for (explainability, data protection, team development) lost slots to niche
-# high-proof skills. The boost only applies when the JD asks for the theme AND the candidate's own
-# verified text evidences it, so it can never surface JD-only coverage.
-COMPETENCIES_MANDATE_THEME_EVIDENCE: dict[str, tuple[str, ...]] = {
-    "model_explainability": ("explainab", "interpretab", "transparen"),
-    # Qualified phrases only: a bare "security" also matched "operational security" in fraud analytics
-    # and "pipeline security" in DevSecOps tooling, which are not the data-protection theme a JD asks for.
-    "data_protection_security": ("data security", "information security", "privacy", "data protection", "pre-egress", "sanitiz", "encrypt", "pii"),
-    "team_development_leadership": ("talent", "coach", "mentor", "hiring", "team scaling", "engineering organization", "practice leadership", "scaling ml"),
-}
-COMPETENCIES_MANDATE_THEME_BOOST = 2.0
 # Competencies terms are ranked inside their category; the mandate's career-track weights scale each
 # skill so a category is filled from the tracks the role actually asks for. A skill on the mandate's
 # heaviest track keeps its score, a zero-weight track keeps COMPETENCIES_TRACK_FACTOR_FLOOR of it, and
@@ -521,34 +508,12 @@ def competencies_track_factor(sec_plan: Mapping[str, Any] | None, skill_id: str)
 COMPETENCIES_SKILL_SOURCE_FACT_BONUS = 0.5
 
 
-def competencies_mandate_theme_ids(sec_plan: Mapping[str, Any] | None, skill_text: str) -> tuple[str, ...]:
-    """JD-requested themes that a competencies skill's OWN graph wording evidences.
-
-    Callers pass skill-level text only (skill id, label, graph-authored phrases). Parent
-    role-episode prose is excluded so a skill is never credited with a sibling's theme.
-    """
-    reqs = set((sec_plan or {}).get("canonical_jd_requirement_ids") or ())
-    blob = str(skill_text or "").lower().replace("_", " ")
-    return tuple(
-        sorted(
-            theme
-            for theme, vocab in COMPETENCIES_MANDATE_THEME_EVIDENCE.items()
-            if theme in reqs and any(tok in blob for tok in vocab)
-        )
-    )
-
-
 def competencies_skill_text(skill: Mapping[str, Any] | None) -> str:
-    """Skill-level text used for competencies theme evidence (never parent root prose)."""
+    """Skill-level text used for competencies bundle eligibility (never parent root prose)."""
     s = skill or {}
     return " ".join(
         str(x or "") for x in (s.get("candidate_id"), s.get("skill_label"), s.get("skill_text"))
     )
-
-
-def competencies_mandate_theme_boost(sec_plan: Mapping[str, Any] | None, candidate_text: str) -> float:
-    """Alignment boost for a competencies candidate whose own text evidences a JD-requested theme."""
-    return COMPETENCIES_MANDATE_THEME_BOOST if competencies_mandate_theme_ids(sec_plan, candidate_text) else 0.0
 
 
 def compute_candidate_alignment_and_independence(
@@ -601,8 +566,8 @@ def compute_candidate_alignment_and_independence(
         sec_reqs = set((sec_plan or {}).get("canonical_jd_requirement_ids") or ())
         mandate_route = (sec_plan or {}).get("mandate_route") if isinstance((sec_plan or {}).get("mandate_route"), Mapping) else {}
         is_fde = bool(mandate_route.get("fde_context")) or ("forward_deployed_execution" in sec_reqs)
-        # Competencies is bundle-bound and ranked by mandate themes; per-archetype root boosts (tuned
-        # for narrative sections) would let favored episodes crowd a category with off-mandate skills.
+        # Competencies is bundle-bound and ranked by JD requirement coverage; per-archetype root boosts
+        # (tuned for narrative sections) would let favored episodes crowd a category with off-mandate skills.
         if sec_id == "competencies":
             triggers = ()
         elif active_arch == "ai_ml_platform" and is_fde:
@@ -635,7 +600,6 @@ def compute_candidate_alignment_and_independence(
         if hit_count:
             raw_align += hit_count * 0.25
     if sec_id == "competencies":
-        raw_align += competencies_mandate_theme_boost(sec_plan, competencies_skill_text(skill))
         # Prefer citing a fact the skill itself declares as its source, so the visible term
         # and its cited fact text describe the same capability.
         skill_fact_refs = {ref for ref in skill_sources if ref.startswith(("fact_", "exp_"))}
@@ -662,7 +626,7 @@ def compute_candidate_alignment_and_independence(
 def diversify_slot_candidates(rows: list[dict[str, Any]], *, required_root_id: str, section_id: str) -> list[dict[str, Any]]:
     if required_root_id or len(rows) <= 32:
         return rows
-    cap = 2 if section_id == "competencies" else (6 if section_id in {"ibm_bullets", "ey_bullets"} else 3)
+    cap = 6 if section_id in {"ibm_bullets", "ey_bullets"} else 3
     kept_indices: list[int] = []
     seen_skills_by_root: dict[str, set[str]] = {}
     seen_metrics_by_root: dict[str, set[str]] = {}

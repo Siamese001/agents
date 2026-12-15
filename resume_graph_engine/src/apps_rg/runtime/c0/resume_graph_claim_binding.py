@@ -18,7 +18,10 @@ from apps_rg.runtime.c0.c03_resume_graph_contracts import (
     stable_digest,
 )
 from apps_rg.runtime.c0.resume_graph_allocation import extract_exact_metric_value_unit
-from apps_rg.runtime.contracts.metric_lexical_primitives import renders_sanctioned_lower_bound
+from apps_rg.runtime.contracts.metric_lexical_primitives import (
+    extract_exact_metric_value_units,
+    renders_sanctioned_lower_bound,
+)
 
 GRAPH_CLAIM_BINDINGS_ARTIFACT = "graph_claim_bindings.json"
 GRAPH_CLAIM_BINDING_CONTRACT_SCHEMA = "resume_graph_claim_binding_contract_v1"
@@ -400,34 +403,30 @@ def _binding_for_claim(
     if not text:
         return None, ["visible_claim_text_missing"]
     metric_surfaces = _VISIBLE_METRIC_RE.findall(text)
-    allocated_surfaces = [
-        s
-        for a in assignments
-        for s in _VISIBLE_METRIC_RE.findall(
-            " ".join(
-                str(part or "")
-                for part in (
-                    a.get("skill_label"),
-                    a.get("metric_text"),
-                    a.get("root_claim_text"),
-                    a.get("root_claim_outcome"),
-                    a.get("root_claim_scope"),
-                    (a.get("fact_anchor") or {}).get("resolved_raw_chunk")
-                    if isinstance(a.get("fact_anchor"), Mapping)
-                    else "",
-                )
+    allocated_texts = [
+        " ".join(
+            str(part or "")
+            for part in (
+                a.get("skill_label"),
+                a.get("metric_text"),
+                a.get("root_claim_text"),
+                a.get("root_claim_outcome"),
+                a.get("root_claim_scope"),
+                (a.get("fact_anchor") or {}).get("resolved_raw_chunk")
+                if isinstance(a.get("fact_anchor"), Mapping)
+                else "",
             )
         )
+        for a in assignments
     ]
-    distinct_rendered_pairs = {
-        pair
-        for s in metric_surfaces
-        if any(pair := extract_exact_metric_value_unit(s))
-    }
+    allocated_surfaces = [s for t in allocated_texts for s in _VISIBLE_METRIC_RE.findall(t)]
+    # The rendered claim and its allocated verified text are read with the same
+    # exact-metric recognizer, every pattern and every match: a verified
+    # "sub-250ms" binds, and an unverified figure placed after a verified one is
+    # still checked.
+    distinct_rendered_pairs = set(extract_exact_metric_value_units(text))
     allocated_pairs = {
-        pair
-        for s in allocated_surfaces
-        if any(pair := extract_exact_metric_value_unit(s))
+        pair for t in allocated_texts for pair in extract_exact_metric_value_units(t)
     } | {
         (str(a.get("metric_value") or ""), str(a.get("metric_unit") or ""))
         for a in assignments
@@ -440,8 +439,6 @@ def _binding_for_claim(
     elif len(metric_surfaces) > max(1, len(allocated_surfaces)):
         failures.append("multiple_rendered_metrics_in_one_claim")
     metric_value, metric_unit = extract_exact_metric_value_unit(text)
-    if metric_value or metric_unit:
-        distinct_rendered_pairs.add((metric_value, metric_unit))
     metric_assignments = [
         assignment
         for assignment in assignments
@@ -631,6 +628,31 @@ def required_allocation_fact_bindings(
             seen.add(cuid)
             rows.append({"claim_unit_id": cuid, "fact_id": fid})
     return sorted(rows, key=lambda item: item["claim_unit_id"])
+
+
+
+def allocated_metric_ids_for_section(
+    selected_fact_plan: Mapping[str, Any] | None,
+    *,
+    section_id: str,
+) -> set[str] | None:
+    """Metric ids a whole-resume allocation gave one section, or None when the plan carries no such allocation.
+
+    Under a whole-resume allocation each metric belongs to one section. A role-episode bundle still lists all
+    of its approved metrics in its graph evidence ids, so a lane that hydrates every listed metric offers its
+    writer figures allocated to (and written into) another section, which the cross-section overlap check then
+    refuses as a repeated figure in the assembled resume.
+    """
+    plan = dict(selected_fact_plan or {})
+    if plan.get("global_uniqueness_claimed") is not True:
+        return None
+    ids = {str(m).strip() for m in (plan.get("selected_metrics") or []) if str(m).strip()}
+    ids.update(
+        str(row.get("metric_outcome_id") or "").strip()
+        for row in (plan.get("allocation_assignments") or plan.get("assignments") or [])
+        if isinstance(row, Mapping) and str(row.get("section_id") or "") == str(section_id) and str(row.get("metric_outcome_id") or "").strip()
+    )
+    return ids
 
 
 def build_pre_x2_resume_graph_claim_binding_gate(
@@ -1045,6 +1067,7 @@ def bind_final_claims_to_resume_graph_allocation(
 
 
 __all__ = [
+    "allocated_metric_ids_for_section",
     "GRAPH_CLAIM_BINDINGS_ARTIFACT",
     "GRAPH_CLAIM_BINDING_CONTRACT_SCHEMA",
     "GRAPH_CLAIM_BINDING_GATE_ID",

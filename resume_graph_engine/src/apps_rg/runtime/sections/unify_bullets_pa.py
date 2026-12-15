@@ -7,8 +7,10 @@ from __future__ import annotations
 from typing import Any
 
 from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInput
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_figure_stacking_prompt_rule
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.sections.executive_summary_pa import (
     _ordered_allowed_source_fact_ids,
@@ -184,7 +186,8 @@ def _legacy_i0(
         "every bullet with a ', <gerund>ing ...' participial tail). "
         "Keep at most 2 participial '-ing' words per bullet (never stack 3+ '-ing' words such as "
         "'orchestrating ... cutting ... achieving ...' or repeated '-ing' modifiers like 'streaming ... bundling ... streaming'; "
-        "use finite verbs, noun compounds, or 'that/which <verb>' and 'to <verb>' clauses instead). Dense mechanism "
+        "use finite verbs, noun compounds, or 'that/which <verb>' and 'to <verb>' clauses instead). "
+        f"{bullet_figure_stacking_prompt_rule()} Dense mechanism "
         "inventory is allowed in at most one bullet (no comma-stack of routing/orchestration/gating/"
         "traces across bullets). CROSS-SECTION DIFFERENTIATION: Slalom owns bi-temporal knowledge-graph "
         "and 'GraphRAG' retrieval; NEVER emit the term 'GraphRAG' in Unify bullets (even if a graph skill ID "
@@ -202,6 +205,7 @@ def _legacy_i0(
         "outcome already plainly stated in that bullet. "
         "SKILL_PHRASE_CAPSULE is lexical guidance only — supplements bound_skills, not proof. "
         "Upstream for unify_position_narrative — bullets only."
+        + reserved_details_prompt_block(runtime_payload.get("selected_fact_plan"))
     )
 
 

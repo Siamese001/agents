@@ -7,6 +7,7 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.section_proof.section_input_usage_ledger import (
     _is_forbidden_proof_source_fact_id,
     source_fact_base_id,
@@ -730,4 +731,7 @@ def run_unify_narrative_x2_gates(
         ):
             add(er.gate_id, er.passed, er.observed_value, er.threshold, er.failure_reason)
 
+    section_plan = (proof_pool_metadata or {}).get("selected_graph_evidence_plan")
+    for row in reserved_detail_gates(narrative_sentence or "", section_plan):
+        add(row["gate_id"], row["pass"], row["observed_value"], row["threshold"], row["failure_reason"])
     return gates

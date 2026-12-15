@@ -24,6 +24,10 @@ from apps_rg.runtime.providers.anthropic_prompt_cache import (
     anthropic_prompt_cache_telemetry_enabled,
     build_cache_receipt_from_usage,
 )
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    DETAIL_OWNERSHIP_SLICE_KEY,
+    reserved_detail_gates,
+)
 from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
 from apps_rg.runtime.judges.employment_bullet_judge_rubric import pool_selector_scoring_instruction
 from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
@@ -376,19 +380,30 @@ def _selector_valid_bullet_paths(
     required_bullet_ids: tuple[str, ...],
     targeting_context: dict[str, Any] | None,
 ) -> tuple[list[SelfConsistencyPath], dict[str, Any]]:
-    """Return selector-visible paths after deterministic source/FEC eligibility filtering."""
+    """Return selector-visible paths after deterministic source/FEC eligibility filtering.
+
+    A candidate that states a detail the executive summary owns is dropped too, by the same gate
+    the lane's X2 runs: X2 would fail it, and an X2 failure blocks the lane (reselection does not
+    fire on one), so it must never be selected. That check applies even when the source checks
+    are off.
+    """
     allowed_fact_ids = _allowed_fact_ids_from_context(targeting_context)
     strict = _selector_requires_valid_candidates(
         slot_kind="bullets",
         targeting_context=targeting_context,
     )
+    ownership_plan = {
+        DETAIL_OWNERSHIP_SLICE_KEY: (targeting_context or {}).get(DETAIL_OWNERSHIP_SLICE_KEY),
+    }
+    checks_reserved = bool(reserved_detail_gates("", ownership_plan))
     receipt: dict[str, Any] = {
         "strict": strict,
+        "reserved_detail_check": checks_reserved,
         "allowed_fact_id_count": len(allowed_fact_ids),
         "required_bullet_ids": list(required_bullet_ids),
         "paths": [],
     }
-    if not strict:
+    if not strict and not checks_reserved:
         return paths, receipt
 
     required = set(required_bullet_ids)
@@ -415,6 +430,20 @@ def _selector_valid_bullet_paths(
                 path_row["rejections"].append({"reason": "bullet_not_object"})
                 continue
             bid = str(bullet.get("bullet_id") or "").strip()
+            reserved_gate = reserved_detail_gates(str(bullet.get("bullet_text") or ""), ownership_plan)
+            if reserved_gate and not reserved_gate[0]["pass"]:
+                path_row["rejections"].append(
+                    {
+                        "bullet_id": bid,
+                        "reason": "states_summary_owned_detail",
+                        "gate_id": reserved_gate[0]["gate_id"],
+                        "details": reserved_gate[0]["observed_value"],
+                    }
+                )
+                continue
+            if not strict:
+                eligible_bullets.append(dict(bullet))
+                continue
             if bid not in required:
                 path_row["rejections"].append(
                     {"bullet_id": bid, "reason": "bullet_id_not_required"}
@@ -457,10 +486,11 @@ def _selector_valid_bullet_paths(
         if eligible_bullets:
             next_parsed = dict(parsed)
             next_parsed["bullets"] = eligible_bullets
-            next_parsed["claim_ledger"] = _filter_claim_ledger_for_allowed_sources(
-                parsed.get("claim_ledger"),
-                allowed_fact_ids,
-            )
+            if strict:
+                next_parsed["claim_ledger"] = _filter_claim_ledger_for_allowed_sources(
+                    parsed.get("claim_ledger"),
+                    allowed_fact_ids,
+                )
         filtered_paths.append(replace(path, parsed=next_parsed))
         receipt["paths"].append(path_row)
 
@@ -838,7 +868,8 @@ def _selection_prompt(
         )
     ctx = ""
     if targeting_context:
-        ctx = f"\nTargeting context (emphasis only, not proof): {json.dumps(targeting_context, ensure_ascii=False)[:1200]}\n"
+        shown_context = {k: v for k, v in targeting_context.items() if k != DETAIL_OWNERSHIP_SLICE_KEY}
+        ctx = f"\nTargeting context (emphasis only, not proof): {json.dumps(shown_context, ensure_ascii=False)[:1200]}\n"
     return (
         f"{task}\n{ctx}\n"
         "Return JSON only.\n"
@@ -1816,6 +1847,7 @@ def _bullet_passes_line_discipline(bullet: dict[str, Any] | None) -> bool:
     )
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
         BULLET_MAX_GERUNDS,
+        check_bullet_figure_stacking,
         check_bullet_seniority_floor,
         check_bullet_technical_specificity_floor,
         count_participial_gerunds,
@@ -1832,6 +1864,7 @@ def _bullet_passes_line_discipline(bullet: dict[str, Any] | None) -> bool:
         and check_bullet_seniority_floor(bid, text).passed
         and check_bullet_technical_specificity_floor(bid, text).passed
         and len(count_participial_gerunds(text)) <= BULLET_MAX_GERUNDS
+        and check_bullet_figure_stacking(bid, text).passed
     )
 
 
@@ -2212,9 +2245,9 @@ def run_claude_bullet_pool_selection(
         valid_paths = [p for p in valid_paths if p.parsed is not None]
         if artifact_dir is not None:
             _append_entailment_receipt_round(artifact_dir, entailment_receipt)
-        if not valid_paths and _selector_requires_valid_candidates(
-            slot_kind=slot_kind,
-            targeting_context=targeting_context,
+        if not valid_paths and (
+            _selector_requires_valid_candidates(slot_kind=slot_kind, targeting_context=targeting_context)
+            or bool((validity_receipt or {}).get("reserved_detail_check"))
         ):
             if competencies_selector:
                 raise PoolSelectorUnavailableError(

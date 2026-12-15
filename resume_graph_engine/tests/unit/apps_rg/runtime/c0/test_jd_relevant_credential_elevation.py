@@ -98,3 +98,52 @@ def test_lending_executive_summary_plan_drops_credential_root_and_elevation() ->
     assert plan["credential_elevation_ids"] == []
     assert "insurance_core_modernization" not in plan["canonical_jd_requirement_ids"]
     assert "reb_early_career_credentials_quantitative_pedigree" not in plan["selected_nodes"]
+
+
+# A fixture JD that names an actuarial credential: the mandate route elevates it, so the summary's
+# optional fourth claim must carry it (the X2 credential gate requires the summary to surface it).
+_ACTUARIAL_ROLE = "Chief AI Officer"
+_ACTUARIAL_JD = (
+    "Lead enterprise AI strategy for a life and annuity carrier.\n"
+    "- Fellow of the Society of Actuaries (FSA) or equivalent actuarial credential preferred.\n"
+    "- Own AI governance and model risk controls for pricing and reserving models.\n"
+    "- Build agentic AI platforms for underwriting and policy servicing teams.\n"
+)
+_GAP_SLOT = "executive_summary:claim:04"
+
+
+def _summary_gap_decision(role: str, jd: str, briefing: str = "") -> tuple[dict, dict]:
+    from apps_rg.runtime.c0.resume_graph_allocation import (
+        build_whole_resume_graph_allocation,
+        validate_resume_graph_allocation_plan,
+    )
+
+    bundle = build_whole_resume_graph_allocation(repo_root=REPO, target_role=role, jd_text=jd, briefing_text=briefing)
+    plan = bundle["allocation_plan"]
+    assert validate_resume_graph_allocation_plan(plan) == []
+    assert plan["budget_receipt"]["pass"] is True
+    (decision,) = plan["optional_slot_decisions"]
+    assert decision["slot_id"] == _GAP_SLOT
+    return plan, decision
+
+
+def test_a_jd_naming_an_actuarial_credential_puts_it_in_the_summary_gap_claim() -> None:
+    from apps_rg.runtime.c0.allocation.jd_requirement_coverage import credential_ids_named_by_row
+
+    plan, decision = _summary_gap_decision(_ACTUARIAL_ROLE, _ACTUARIAL_JD)
+    by_slot = {row["claim_unit_id"]: row for row in plan["assignments"]}
+    assert decision["decision"] == "filled" and decision["reason"] == "covers_uncovered_credential"
+    assert "cert_fsa_001" in decision["covered_uncovered_credential_ids"]
+    # The credential the JD asks for wins even though no alignment floor is applied to it.
+    assert decision["alignment_floor_applied"] is False
+    gap = by_slot[_GAP_SLOT]
+    # The claim's own evidence names the credential, so the summary can ground it for the X2 gate,
+    # and it comes from a role episode the required claims do not use.
+    assert credential_ids_named_by_row(gap, ["cert_fsa_001"]) == ["cert_fsa_001"]
+    assert gap["root_id"] not in {by_slot[f"executive_summary:claim:{i:02d}"]["root_id"] for i in range(1, 4)}
+
+
+def test_a_jd_without_an_actuarial_requirement_gets_no_credential_gap_claim() -> None:
+    _plan, decision = _summary_gap_decision(_LENDING_ROLE, _LENDING_JD, _LENDING_BRIEFING)
+    assert decision["elevated_credential_ids"] == []
+    assert decision["reason"] != "covers_uncovered_credential"

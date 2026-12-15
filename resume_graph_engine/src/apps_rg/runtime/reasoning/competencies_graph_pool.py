@@ -1953,6 +1953,27 @@ def is_engineering_leadership_misrouted_cloud_security_term(
     return False, ""
 
 
+# Evidence ids and term wording that back the "Model Risk" governance header variant.
+_MODEL_RISK_EVIDENCE_IDS: Final[frozenset[str]] = frozenset({"fact_governance_005", "skill_risk_model_risk", "bul_ibm_002"})
+_MODEL_RISK_TEXT_MARKERS: Final[tuple[str, ...]] = ("model risk", "model-risk", "model explainability", "model-explainability")
+
+
+def category_units_evidence_model_risk(terms: Any) -> bool:
+    """True when a category's own terms name model risk / model explainability or cite model-risk evidence."""
+    for term in terms:
+        text = str(term.get("text") or term.get("term") or "").lower()
+        if any(marker in text for marker in _MODEL_RISK_TEXT_MARKERS):
+            return True
+        cited = [
+            str(term.get("source_fact_id") or ""),
+            *(str(f) for f in term.get("source_fact_ids") or []),
+            *(str(s) for s in term.get("source_skill_ids") or []),
+        ]
+        if any(c.strip().lower() in _MODEL_RISK_EVIDENCE_IDS for c in cited):
+            return True
+    return False
+
+
 def category_supports_model_risk_header(
     categories: list[dict[str, Any]],
     *,
@@ -1961,6 +1982,17 @@ def category_supports_model_risk_header(
     fact_rows_blob: str = "",
 ) -> bool:
     """Return True only when explicit model-risk or model-explainability evidence backs the header."""
+    all_terms = [t for c in categories or () if isinstance(c, dict) for t in c.get("terms") or () if isinstance(t, dict)]
+    if all_terms and all(str(t.get("allocation_claim_unit_id") or "").strip() for t in all_terms):
+        # Allocated-only section: the header must describe the governance category's own units, not
+        # model-risk evidence that is merely allowed elsewhere in the run.
+        return category_units_evidence_model_risk(
+            t
+            for c in categories or ()
+            if isinstance(c, dict) and str(c.get("competency_bundle_id") or "").strip() == "ccb_runtime_governance"
+            for t in c.get("terms") or ()
+            if isinstance(t, dict)
+        )
     if str(target_role_profile or "").strip() == "insurance_agentic_ai" and not fact_rows_blob:
         return True
     ids = {str(x).strip().lower() for x in (allowed_ids or set()) if str(x).strip()}
@@ -1980,7 +2012,7 @@ def category_supports_model_risk_header(
                 t_low = str(t.get("text") or t.get("term") or "").lower()
                 if "model risk" in t_low or "model-risk" in t_low or "model explainability" in t_low:
                     return True
-    if any(tok in ids for tok in ("fact_governance_005", "skill_risk_model_risk", "bul_ibm_002")):
+    if ids & _MODEL_RISK_EVIDENCE_IDS:
         return True
     if fact_rows_blob:
         blob_low = fact_rows_blob.lower()

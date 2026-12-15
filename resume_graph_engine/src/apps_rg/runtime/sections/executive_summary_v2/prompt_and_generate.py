@@ -10,12 +10,13 @@ from typing import Any, Mapping, Sequence
 import yaml
 
 from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import filter_executive_summary_credential_elevation_ids, reserved_terms_prompt_block
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import filter_executive_summary_credential_elevation_ids, reserved_details_prompt_block
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.section_model_limits import external_openai_generation_model, resolve_section_generation_model
 from apps_rg.runtime.sections.executive_summary_context_limits import resolve_scratch_max_output_tokens
 from apps_rg.runtime.sections.section_generation import build_section_request, generate_section, tag_reasoning_lane
 
+from apps_rg.runtime.sections.executive_summary_allocated_claims import allocated_claim_prompt_fields
 from .evidence_firewall import APPS_RG_SRC_ROOT, LANE_KEY, sha16
 
 TEMPLATE_PATH = APPS_RG_SRC_ROOT / "apps_rg" / "prompt_assembly" / "templates" / "executive_summary_v2.yaml"
@@ -77,11 +78,11 @@ def build_v2_prompt_messages(
         credential_elevation_ids_json=json.dumps(list(filter_executive_summary_credential_elevation_ids(credential_elevation_ids)), ensure_ascii=False),
         jd_excerpt=" ".join(str(jd_text or "").split())[:900],
         briefing_excerpt=" ".join(str(briefing_text or "").split())[:500] or "None provided.",
-        required_allocation_fact_ids_json=json.dumps(req_alloc, ensure_ascii=False),
+        required_allocation_fact_ids_json=json.dumps(req_alloc, ensure_ascii=False), **allocated_claim_prompt_fields(selected_fact_plan, credential_elevation_ids, req_alloc),
         allowed_fact_ids_json=json.dumps(citable_ids, ensure_ascii=False),
         verified_facts_json=json.dumps(list(compact_verified_facts), ensure_ascii=False, separators=(",", ":")),
     )
-    user_body += reserved_terms_prompt_block((selected_fact_plan or {}).get("reserved_signature_terms"))
+    user_body += reserved_details_prompt_block(selected_fact_plan)
     if focus := str(diagnostic_focus or "").strip():
         user_body = f"<RECOVERY_DIAGNOSTIC_FOCUS>\n{focus}\n</RECOVERY_DIAGNOSTIC_FOCUS>\n\n" + user_body
     if prior_draft and rejection_feedback:

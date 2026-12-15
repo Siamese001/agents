@@ -20,6 +20,11 @@ from apps_rg.runtime.contracts.metric_lexical_primitives import (
     is_quantified_metric_outcome_text,
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_FULL_OUTCOME_WORDS,
+    BULLET_MAX_ABSOLUTE_OUTCOMES,
+    BULLET_MAX_BULLETS_PER_QUANTIFIED_OUTCOME,
+    BULLET_MAX_SAME_FIGURE_REPEATS,
+    BULLET_ZERO_OUTCOME_WORDS,
     EXPERIENCE_STRONG_ACTION_VERBS,
     EXPERIENCE_WEAK_ACTION_VERBS,
 )
@@ -491,6 +496,137 @@ def check_bullet_word_floor_and_gerund_rhythm(
     )
 
 
+# ---------------------------------------------------------------------------
+# Figure stacking: how many absolute outcomes one bullet may stack, and how often
+# one quantified outcome may recur across the bullets of a block
+# ---------------------------------------------------------------------------
+
+_FIGURE_TOKEN_RE = re.compile(r"(?<![\w.])(\$?\d+(?:[.,]\d+)*\s?(?:%|[KMB]\b)?\+?)")
+_PERCENT_FIGURE_RE = re.compile(r"(?<![\w.])\d+(?:\.\d+)?\s?%")
+_ZERO_OUTCOME_RE = re.compile(
+    r"\b(?:" + "|".join(re.escape(w) for w in BULLET_ZERO_OUTCOME_WORDS) + r")\s+[a-z][\w-]*",
+    re.IGNORECASE,
+)
+_QUANTIFIED_OUTCOME_RE = re.compile(
+    r"(?<![\w.])(?:\d+(?:\.\d+)?\s?%|"
+    + "|".join(re.escape(w) for w in (*BULLET_ZERO_OUTCOME_WORDS, *BULLET_FULL_OUTCOME_WORDS))
+    + r")\s+(?=((?:[A-Za-z][\w-]*)(?:\s+[A-Za-z][\w-]*){0,3}))",
+    re.IGNORECASE,
+)
+_OUTCOME_PHRASE_STOPWORDS: frozenset[str] = frozenset({
+    "and", "with", "across", "for", "while", "via", "in", "of", "to", "on", "by", "that", "which",
+    "under", "through", "from", "into", "at", "the", "a", "an", "or", "over", "per", "as", "within",
+    "against",
+})
+
+
+def bullet_figure_stack(bullet_text: str) -> dict[str, Any]:
+    """Count the figures one bullet stacks: repeats of one figure, percentages, and zero outcomes."""
+    text = str(bullet_text or "")
+    figures = [re.sub(r"\s", "", m.group(1)).lower() for m in _FIGURE_TOKEN_RE.finditer(text)]
+    counts: dict[str, int] = {}
+    for fig in figures:
+        counts[fig] = counts.get(fig, 0) + 1
+    repeated = {fig: n for fig, n in counts.items() if n > BULLET_MAX_SAME_FIGURE_REPEATS}
+    percents = [re.sub(r"\s", "", m.group(0)) for m in _PERCENT_FIGURE_RE.finditer(text)]
+    zeros = [re.sub(r"\s+", " ", m.group(0)).lower() for m in _ZERO_OUTCOME_RE.finditer(text)]
+    return {
+        "repeated_figures": repeated,
+        "percent_figures": percents,
+        "zero_outcomes": zeros,
+        "absolute_outcome_count": len(percents) + len(zeros),
+    }
+
+
+def check_bullet_figure_stacking(bullet_id: str, bullet_text: str) -> QualityFloorResult:
+    """One bullet repeats no figure more than twice and stacks at most three absolute outcomes."""
+    stack = bullet_figure_stack(bullet_text)
+    failures: list[str] = []
+    for fig, n in sorted(stack["repeated_figures"].items()):
+        failures.append(
+            f"figure '{fig}' written {n} times (max {BULLET_MAX_SAME_FIGURE_REPEATS}); state it once for "
+            "the outcomes it covers"
+        )
+    if stack["absolute_outcome_count"] > BULLET_MAX_ABSOLUTE_OUTCOMES:
+        failures.append(
+            f"{stack['absolute_outcome_count']} absolute outcomes stacked "
+            f"(percentages {stack['percent_figures']} + zero outcomes {stack['zero_outcomes']}; "
+            f"max {BULLET_MAX_ABSOLUTE_OUTCOMES}); keep the allocated metric and the strongest outcomes"
+        )
+    passed = not failures
+    return QualityFloorResult(
+        gate_id="x2_bullet_figure_stacking_ceiling",
+        passed=passed,
+        bullet_id=bullet_id,
+        score=1 if passed else 0,
+        signals=[
+            f"absolute_outcomes:{stack['absolute_outcome_count']}",
+            f"repeated_figures:{sorted(stack['repeated_figures'])}",
+        ],
+        failure_reason=f"{bullet_id}: {'; '.join(failures)}" if failures else None,
+    )
+
+
+def quantified_outcome_keys(bullet_text: str) -> list[str]:
+    """The outcomes a bullet quantifies: the last two words of each phrase after a percentage,
+    a zero word, or a full word ('100% abstention precision' and 'full abstention precision'
+    both give 'abstention precision')."""
+    keys: list[str] = []
+    for match in _QUANTIFIED_OUTCOME_RE.finditer(str(bullet_text or "")):
+        words: list[str] = []
+        for word in match.group(1).split():
+            if word.lower() in _OUTCOME_PHRASE_STOPWORDS:
+                break
+            words.append(word.lower())
+        if words:
+            key = " ".join(words[-2:])
+            if key not in keys:
+                keys.append(key)
+    return keys
+
+
+def find_block_repeated_quantified_outcomes(bullets: list[Any]) -> list[dict[str, Any]]:
+    """Quantified outcomes that more than one bullet of the same block claims."""
+    owners: dict[str, list[str]] = {}
+    for idx, bullet in enumerate(bullets, start=1):
+        if isinstance(bullet, dict):
+            bid, text = str(bullet.get("bullet_id") or f"B{idx}"), str(bullet.get("bullet_text") or "")
+        else:
+            bid, text = f"B{idx}", str(bullet or "")
+        for key in quantified_outcome_keys(text):
+            owners.setdefault(key, []).append(bid)
+    return [
+        {"outcome": key, "bullet_ids": ids}
+        for key, ids in owners.items()
+        if len(ids) > BULLET_MAX_BULLETS_PER_QUANTIFIED_OUTCOME
+    ]
+
+
+def figure_stacking_gate_rows(bullets: list[Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(per-bullet stacking violations, block repeated-outcome violations) for one bullet block."""
+    stacking: list[dict[str, Any]] = []
+    for idx, bullet in enumerate(bullets, start=1):
+        if not isinstance(bullet, dict):
+            continue
+        bid = str(bullet.get("bullet_id") or f"B{idx}")
+        result = check_bullet_figure_stacking(bid, str(bullet.get("bullet_text") or ""))
+        if not result.passed:
+            stacking.append({"bullet_id": bid, "failure_reason": result.failure_reason})
+    return stacking, find_block_repeated_quantified_outcomes(bullets)
+
+
+def figure_stacking_failure_reason(stacking: list[dict[str, Any]]) -> str:
+    return "bullet stacks too many figures: " + " | ".join(str(v["failure_reason"]) for v in stacking)
+
+
+def repeated_outcome_failure_reason(repeated: list[dict[str, Any]]) -> str:
+    return (
+        "the same quantified outcome is claimed by more than one bullet: "
+        + "; ".join(f"'{v['outcome']}' in {v['bullet_ids']}" for v in repeated)
+        + "; keep each outcome in one bullet and give the other bullet a different result"
+    )
+
+
 def run_bullet_quality_floor_gates(
     bullets: list[dict[str, Any]],
     *,
@@ -550,6 +686,13 @@ __all__ = [
     "STRONG_ACTION_VERBS",
     "WEAK_ACTION_VERBS",
     "QualityFloorResult",
+    "bullet_figure_stack",
+    "check_bullet_figure_stacking",
+    "figure_stacking_failure_reason",
+    "figure_stacking_gate_rows",
+    "find_block_repeated_quantified_outcomes",
+    "quantified_outcome_keys",
+    "repeated_outcome_failure_reason",
     "check_bullet_no_generic_consulting_substitution",
     "check_bullet_no_internal_plumbing_or_stutter",
     "check_bullet_seniority_floor",

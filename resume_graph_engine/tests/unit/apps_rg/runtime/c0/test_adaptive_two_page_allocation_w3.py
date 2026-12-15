@@ -92,12 +92,18 @@ def test_bank_caio_mrm_and_healthcare_payer_cdao_dynamic_sizing_and_credentials(
     bank_counts = _bullet_counts(bank_plan)
     assert bank_counts["ey_bullets"] >= 2
     assert bank_counts["early_career_bullets"] >= 2
-    bank_exec_lanes = {
+    # The summary's fourth claim is JD-driven, not an EY / early-career preset: this mandate names no
+    # actuarial credential, so claim 4 is filled only from a lane the required claims leave unused,
+    # or dropped with its reason recorded.
+    bank_required_lanes = {
         row["employer_lane"]
         for row in bank_plan["assignments"]
-        if row["section_id"] == "executive_summary"
+        if row["section_id"] == "executive_summary" and row["claim_unit_id"] != "executive_summary:claim:04"
     }
-    assert bank_exec_lanes & {"ey", "early_career"}
+    (bank_gap,) = bank_plan["optional_slot_decisions"]
+    assert bank_gap["reason"] != "covers_uncovered_credential"
+    if bank_gap["decision"] == "filled":
+        assert bank_gap["employer_lane"] not in bank_required_lanes
 
     payer_bundle = build_whole_resume_graph_allocation(
         repo_root=repo,

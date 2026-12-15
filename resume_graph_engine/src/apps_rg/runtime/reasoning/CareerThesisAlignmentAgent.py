@@ -580,8 +580,12 @@ def execute_career_thesis_alignment(
     jd_requirements: Sequence[str | Mapping[str, Any]] | None = None,
     c0_evidence_items: Sequence[str | Mapping[str, Any]] | None = None,
     job_description_text: str = "",
+    mandate_route: Mapping[str, Any] | None = None,
 ) -> CareerThesisAlignmentPlan:
-    """Convenience entrypoint to execute career thesis alignment and persist receipt."""
+    """Convenience entrypoint to execute career thesis alignment and persist receipt.
+
+    Pass the allocation's ``mandate_route`` so the thesis reads the route the run already resolved.
+    """
     agent = CareerThesisAlignmentAgent()
     plan = agent.synthesize(
         target_company=target_company,
@@ -590,6 +594,7 @@ def execute_career_thesis_alignment(
         jd_requirements=jd_requirements,
         c0_evidence_items=c0_evidence_items,
         job_description_text=job_description_text,
+        mandate_route=mandate_route,
     )
     out_dir = Path(artifact_dir)
     plan.persist(out_dir)

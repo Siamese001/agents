@@ -137,6 +137,13 @@ class _Slot:
     # Executive-summary claim slots on a single-track-dominant mandate rank candidates by mandate
     # alignment before the quantified-metric preference (see solver EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR).
     mandate_alignment_first: bool = False
+    # An optional slot is resolved after every required slot and is dropped when no candidate
+    # satisfies its fill rule, so it never displaces a required slot's pick (see
+    # jd_requirement_coverage.JD_REQUIREMENT_GAP_FILL_RULE).
+    optional: bool = False
+    fill_rule: str = ""
+    # Elevated credentials a gap-fill slot treats as requirements of its section.
+    gap_fill_credential_ids: tuple[str, ...] = ()
 
 
 @lru_cache(maxsize=16384)
@@ -176,6 +183,9 @@ def _slot_from_row(row: Mapping[str, Any]) -> _Slot:
         allowed_employer_lanes=allowed_lanes,
         competency_bundle_id=str(row.get("competency_bundle_id") or "").strip(),
         mandate_alignment_first=bool(row.get("mandate_alignment_first")),
+        optional=bool(row.get("optional")),
+        fill_rule=str(row.get("fill_rule") or "").strip(),
+        gap_fill_credential_ids=tuple(_strings(row.get("gap_fill_credential_ids"))),
     )
 
 

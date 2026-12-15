@@ -10,6 +10,11 @@ from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import (
     build_canonical_claim_ledger_v2_payload,
     normalize_exec_summary_claim_ledger,
 )
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import RESERVED_DETAIL_GATE_IDS
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    bullet_figure_stacking_prompt_rule,
+    judge_quoted_span_rewrite_block,
+)
 from apps_rg.runtime.exit.executive_summary_x3 import aggregate_x3
 from apps_rg.runtime.providers import ProviderGatewayError
 from apps_rg.runtime.providers.provider_contract import ProviderResult
@@ -49,9 +54,35 @@ from .narrative_binding import (
     _parsed_claim_ledger_source_ids_for_narrative,
 )
 from .proof_selection import _ordered_ids_from_bullets, _proof_authorized_narrative_from_selection
-from .prompt_compiler import _blocked_provider_result
-from .x2_gates import _judge_rows, run_role_episode_x2_gates
+from .prompt_compiler import _blocked_provider_result, _role_episode_context_block
+from .x2_gates import _judge_rows, narrative_descriptor_evidence_text, run_role_episode_x2_gates
 
+
+
+REWRITE_CRITIQUE_MAX_MESSAGES = 6
+
+
+def rewrite_critique(x2: list[dict[str, Any]], x1d: list[dict[str, Any]]) -> str:
+    """The rewrite prompt's critique: failed X2 gates, then judge findings, capped.
+
+    The detail-ownership gate leads so the cap never cuts the detail it names.
+    """
+    x2_fail_msgs = [
+        f"{g.get('gate_id')}: {g.get('failure_reason') or g.get('observed_value')}"
+        for g in sorted(x2, key=lambda g: g.get("gate_id") not in RESERVED_DETAIL_GATE_IDS)
+        if not g.get("pass")
+    ]
+    x1d_fail_msgs: list[str] = []
+    for j in x1d:
+        if j.get("advisory_only") or bool(j.get("pass", True)):
+            continue
+        rat = str(j.get("rationale") or "").strip()
+        if rat:
+            x1d_fail_msgs.append(f"{j.get('provider_key')}(score={j.get('score')}) rationale: {rat[:320]}")
+        for f in (j.get("findings") or []):
+            x1d_fail_msgs.append(f"{j.get('provider_key')}(score={j.get('score')}): {f}")
+    messages = (x2_fail_msgs + x1d_fail_msgs)[:REWRITE_CRITIQUE_MAX_MESSAGES]
+    return "; ".join(messages) or "Ground every claim strictly in ALLOWED_SOURCE_FACT_IDS."
 
 def run_role_episode_generation_stage(
     args: Any,
@@ -431,28 +462,16 @@ def run_role_episode_generation_stage(
         cur_x2 = x2
         cur_x1d = x1d
         for _rw_attempt in range(2):
-            x2_fail_msgs = [
-                f"{g.get('gate_id')}: {g.get('failure_reason') or g.get('observed_value')}"
-                for g in cur_x2
-                if not g.get("pass")
-            ]
-            x1d_fail_msgs: list[str] = []
-            for j in cur_x1d:
-                if j.get("advisory_only") or bool(j.get("pass", True)):
-                    continue
-                rat = str(j.get("rationale") or "").strip()
-                if rat:
-                    x1d_fail_msgs.append(f"{j.get('provider_key')}(score={j.get('score')}) rationale: {rat[:320]}")
-                for f in (j.get("findings") or []):
-                    x1d_fail_msgs.append(f"{j.get('provider_key')}(score={j.get('score')}): {f}")
-            critique = "; ".join((x2_fail_msgs + x1d_fail_msgs)[:6]) or "Ground every claim strictly in ALLOWED_SOURCE_FACT_IDS."
+            critique = rewrite_critique(cur_x2, cur_x1d)
             rw_receipt["critique"] = critique
             rw_receipt["attempts_used"] = _rw_attempt + 1
             if cfg.is_bullet_lane:
                 shape_note = (
                     f"Rewrite all required bullets ({', '.join(REQUIRED_BULLET_IDS.get(sid, ()))}) as distinct proof-bearing achievements "
-                    "citing only ALLOWED_SOURCE_FACT_IDS with within-section pairwise cosine <= 0.35 and zero targeting-only buzzwords."
+                    "citing only ALLOWED_SOURCE_FACT_IDS with within-section pairwise cosine <= 0.35 and zero targeting-only buzzwords. "
+                    f"{bullet_figure_stacking_prompt_rule()}"
                 )
+                span_evidence = ""
             else:
                 comp_blob = " ".join(companion_text) if isinstance(companion_text, list) else str(companion_text or "")
                 narr_cur = str(l2.get("narrative_sentence") or cur_draft_raw)
@@ -488,15 +507,24 @@ def run_role_episode_generation_stage(
                     "'complex technology programs', 'novel systems', 'durable client value', or 'reducing barriers', zero stacked "
                     "participial tails, zero 'frontier AI' / 'partner-led deployments' / target-company employment claims, zero "
                     "companion bullet metric replay, pairwise cosine <= 0.30 against companion bullets) "
-                    "that directly frames the role's distinct executive remit and operating scope from ROLE_HEADER and ALLOWED_SOURCE_FACT_IDS "
+                    "that directly frames the role's distinct executive remit and operating scope from ROLE_HEADER, ROLE_EPISODE_CONTEXT, and ALLOWED_SOURCE_FACT_IDS "
                     f"while leaving granular delivery mechanics to the companion bullets.{slalom_extra}{overlap_hint}"
                 )
+                span_evidence = " ".join(
+                    [narrative_descriptor_evidence_text(l2, cfg), _role_episode_context_block(runtime_payload)]
+                )
+            # Every span a failing judge quoted goes to the writer verbatim and in full: the
+            # critique above caps its message count and trims rationales, which dropped spans.
+            span_block = judge_quoted_span_rewrite_block(cur_x1d, evidence_text=span_evidence)
+            rw_receipt["judge_quoted_spans"] = span_block
             rewrite_msgs = [
                 *messages,
                 {"role": "assistant", "content": cur_draft_raw},
                 {
                     "role": "user",
-                    "content": f"IN_LANE_REVISION (attempt {_rw_attempt + 1}): prior draft failed validation/judge review: [{critique}]. {shape_note} Return one compact JSON object only.",
+                    "content": f"IN_LANE_REVISION (attempt {_rw_attempt + 1}): prior draft failed validation/judge review: [{critique}]. "
+                    + (f"\n{span_block}\n" if span_block else "")
+                    + f"{shape_note} Return one compact JSON object only.",
                 },
             ]
             rw_res = call_section_model_provider(

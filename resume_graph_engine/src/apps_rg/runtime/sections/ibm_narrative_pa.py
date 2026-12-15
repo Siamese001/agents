@@ -18,6 +18,7 @@ import yaml
 
 from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInput
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_WORDS
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
@@ -418,7 +419,8 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
         "bul_ibm_* facts and the C0 IBM role-episode bundles.\n\n"
         f"{layers}"
     )
-    return mechanical.strip()
+    ownership = reserved_details_prompt_block((runtime_payload.get("proof_pool_metadata") or {}).get("selected_graph_evidence_plan"))
+    return mechanical.strip() + ownership
 
 
 def _is_partner_alliance_target(runtime_payload: dict[str, Any] | None) -> bool:

@@ -652,12 +652,34 @@ def resolve_mandate_route(
     briefing_text: str = "",
     taxonomy: Mapping[str, Any] | None = None,
 ) -> MandateRouteDecision:
-    """Deterministically resolve unified mandate routing across all layers."""
-    jd_clean = _read_if_file_path(jd_text)
-    brief_clean = strip_negated_non_central_clauses(_read_if_file_path(briefing_text))
-    role_clean = str(target_role or "").strip()
-    blob = f"{role_clean}\n{jd_clean}\n{brief_clean}"
+    """Deterministically resolve unified mandate routing across all layers.
 
+    The target role and the job description state what the employer is hiring for, so they alone
+    decide the route. A briefing describes the employer, and its wording changes between research
+    runs, so it is read only when the role and job description carry no routing signal at all
+    (no domain keyword and no profile branch matched); it then fills in the otherwise empty decision.
+    Every caller therefore resolves the same route for one role and job description whatever
+    briefing text it happens to hold.
+    """
+    jd_clean = _read_if_file_path(jd_text)
+    role_clean = str(target_role or "").strip()
+    decision, has_routing_signal = _route_from_signal_text(
+        role_clean=role_clean, jd_clean=jd_clean, blob=f"{role_clean}\n{jd_clean}"
+    )
+    if has_routing_signal:
+        return decision
+    brief_clean = strip_negated_non_central_clauses(_read_if_file_path(briefing_text))
+    if not brief_clean.strip():
+        return decision
+    return _route_from_signal_text(
+        role_clean=role_clean, jd_clean=jd_clean, blob=f"{role_clean}\n{jd_clean}\n{brief_clean}"
+    )[0]
+
+
+def _route_from_signal_text(
+    *, role_clean: str, jd_clean: str, blob: str
+) -> tuple[MandateRouteDecision, bool]:
+    """Route from one signal text; the flag says whether that text carried any routing signal."""
     ins_hits = count_word_signals(blob, _INSURANCE_SIGNALS)
     bank_hits = count_word_signals(blob, _BANKING_MODEL_RISK_SIGNALS)
     health_hits = count_word_signals(blob, _HEALTHCARE_PAYER_SIGNALS)
@@ -738,6 +760,7 @@ def resolve_mandate_route(
         and ("no agentic" in blob.lower() or "no partner" in blob.lower())
     )
 
+    profile_branch_matched = True
     if single_track_quant_only:
         proj = "QUANT_TRADING"
         tax_id = "QUANT_TRADING_HPC"
@@ -820,7 +843,7 @@ def resolve_mandate_route(
         sel_prof = "svp_agentic_engineering"
         rationale = "SVP Engineering / CTO agentic AI platform and cloud engineering mandate."
     else:
-        # Check taxonomy fallback if provided or load canonical taxonomy.
+        profile_branch_matched = False
         proj = "THREE_PHASE_GENERALIST" if (ins_hits + bank_hits + quant_hits > 0 and partner_hits > 0 and agentic_hits > 0) else "CHIEF_AI_OFFICER"
         tax_id = "EXECUTIVE_LEADERSHIP"
         sel_prof = "balanced_enterprise_ai"
@@ -874,7 +897,7 @@ def resolve_mandate_route(
         jd_relevant_credential_elevation_ids(creds, canonical_requirement_ids(f"{role_clean}\n{jd_clean}"))
     )
 
-    return MandateRouteDecision(
+    decision = MandateRouteDecision(
         canonical_projection_role=proj,
         taxonomy_role_family=tax_id,
         selector_profile=sel_prof,
@@ -887,6 +910,7 @@ def resolve_mandate_route(
         detected_domain_signals=tuple(detected),
         mandate_rationale=rationale,
     )
+    return decision, profile_branch_matched or bool(detected)
 
 
 class MandateRoutingEngine:

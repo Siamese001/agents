@@ -360,6 +360,7 @@ class SectionGenerationService:
             target_role=tr or str(input_package.target_role or ""),
             c0_evidence_items=resume_graph_bundle["allocation_plan"].get("assignments", []),
             job_description_text=effective_jd_text,
+            mandate_route=resume_graph_bundle["allocation_plan"].get("mandate_route"),
         )
         career_thesis_plan_path = str((alloc_out_dir / CAREER_THESIS_ALIGNMENT_FILENAME).resolve())
         resume_graph_allocation_refs["career_thesis_alignment_plan"] = career_thesis_plan_path

@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 
 from apps_research.config.model_pins import active_model_manifest as research_model_manifest
+from apps_rg.runtime.judges.section_judge_profile import slug_reasoning_effort
 from apps_rg.runtime.model_capabilities import ModelCapabilityError, assert_model_request_capabilities
 from apps_rg.runtime.section_judge_policy import REQUIRED_JUDGE_PROVIDER_KEYS
 
@@ -168,6 +169,7 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
         if not isinstance(tier_models, dict):
             continue
         for provider_key, model in tier_models.items():
+            on_ide_cli = use_ide_judges and str(model) in ide_models
             rows.append(
                 {
                     "app_id": "apps_rg",
@@ -175,10 +177,14 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                     "role_id": f"{tier}.{provider_key}",
                     "provider_key": str(provider_key),
                     "model": str(model),
-                    "effort": judge_effort_by_provider.get(str(provider_key), ""),
+                    # An agy judge runs at the effort its slug carries, as section_judge_profile resolves it.
+                    "effort": (
+                        slug_reasoning_effort(str(model)) if on_ide_cli else None
+                    )
+                    or judge_effort_by_provider.get(str(provider_key), ""),
                     "endpoint": (
                         "ide_cli"
-                        if use_ide_judges and str(model) in ide_models
+                        if on_ide_cli
                         else "responses"
                         if provider_key == "openai_chatgpt"
                         else "gemini_generate_content_v1beta"

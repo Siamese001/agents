@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.validators.executive_summary_x2 import (
     EM_DASH,
     FIRST_PERSON_PATTERN,
@@ -350,10 +351,19 @@ def run_ibm_bullets_x2_gates(
     )
 
     from apps_rg.runtime.sections.ibm_bullets_graph_evidence import ibm_slot_mechanism_vocab
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        BULLET_FIGURE_STACKING_GATE_SUFFIX,
+        BULLET_MAX_ABSOLUTE_OUTCOMES,
+        BULLET_MAX_SAME_FIGURE_REPEATS,
+        BULLET_REPEATED_OUTCOME_GATE_SUFFIX,
+    )
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
         BULLET_MAX_GERUNDS,
         check_experience_bullet_evidence_density,
         count_participial_gerunds,
+        figure_stacking_failure_reason,
+        figure_stacking_gate_rows,
+        repeated_outcome_failure_reason,
         run_bullet_quality_floor_gates,
     )
 
@@ -404,6 +414,21 @@ def run_ibm_bullets_x2_gates(
             if gerund_violations_i
             else None
         ),
+    )
+    stacking_violations, repeated_outcomes = figure_stacking_gate_rows(bullets)
+    add(
+        f"x2_ibm_bullets_{BULLET_FIGURE_STACKING_GATE_SUFFIX}",
+        not stacking_violations,
+        stacking_violations or "all_within_ceiling",
+        f"<= {BULLET_MAX_SAME_FIGURE_REPEATS} repeats of one figure and <= {BULLET_MAX_ABSOLUTE_OUTCOMES} absolute outcomes per bullet",
+        figure_stacking_failure_reason(stacking_violations) if stacking_violations else None,
+    )
+    add(
+        f"x2_ibm_bullets_{BULLET_REPEATED_OUTCOME_GATE_SUFFIX}",
+        not repeated_outcomes,
+        repeated_outcomes or "all_distinct",
+        "each quantified outcome claimed by one bullet of the block",
+        repeated_outcome_failure_reason(repeated_outcomes) if repeated_outcomes else None,
     )
     evidence_density_results = [
         check_experience_bullet_evidence_density(
@@ -543,6 +568,9 @@ def run_ibm_bullets_x2_gates(
         {"max_pairwise_cosine": 0.34},
         None if ibm_ov.passed else ibm_ov.diagnostic_summary(section_id="ibm_bullets"),
     )
+    bullet_texts = [str(b.get("bullet_text") or "") for b in bullets or [] if isinstance(b, dict)]
+    for row in reserved_detail_gates(bullet_texts, (runtime_payload or {}).get("selected_fact_plan")):
+        add(row["gate_id"], row["pass"], row["observed_value"], row["threshold"], row["failure_reason"])
 
     append_section_input_usage_x2_gates(
         gates,

@@ -1,7 +1,8 @@
 """Section-tier proof judge model resolution (apps_rg only).
 
-Judges resolve only to agy models: Slot 1 from judge_models (Gemini 4 Carbon High), Slot 2 by writer
-maker (Hydrogen for Claude-drafted sections). Anthropic and OpenAI families are refused.
+Judges resolve only to agy models: Slot 1 from judge_models per tier (Gemini 4 Carbon High on the enhanced
+tier, Carbon Medium on the standard tier), Slot 2 by writer maker (Hydrogen for Claude-drafted sections).
+Anthropic and OpenAI families are refused.
 """
 
 from __future__ import annotations
@@ -54,6 +55,24 @@ def _yaml_judge_models() -> dict:
 
 def _tier_yaml_label(tier: JudgeTier) -> str:
     return "enhanced" if tier == JudgeTier.ENHANCED_REASONING else "standard"
+
+
+def judge_tier_label(section_id: str) -> str:
+    """The ``judge_models`` tier a section's judges resolve from (``standard`` for a section with no policy)."""
+    try:
+        return _tier_yaml_label(get_section_judge_policy(section_id).judge_tier)
+    except KeyError:
+        return "standard"
+
+
+def slug_reasoning_effort(model_id: str) -> str | None:
+    """Effort an agy judge slug carries in its suffix (``-high``/``-medium``); None when the slug has none."""
+    if model_id.endswith("-high") or "argon-high" in model_id:
+        return "high"
+    if model_id.endswith("-medium") or "argon-medium" in model_id:
+        return "medium"
+    return None
+
 
 def openai_chat_completions_eligible(model_id: str) -> bool:
     """Return exact catalog eligibility for the OpenAI Chat Completions endpoint."""
@@ -146,11 +165,7 @@ def _resolve_ide_cli_judge(
             return _blocked("", "yaml_ide_cli_judging", str(exc))
         source = f"yaml_ide_cli_judging:writer_maker={maker}"
 
-    effort: str | None = None
-    if model_id.endswith("-high") or "argon-high" in model_id:
-        effort = "high"
-    elif model_id.endswith("-medium") or "argon-medium" in model_id:
-        effort = "medium"
+    effort: str | None = slug_reasoning_effort(model_id)
     try:
         assert_agy_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
     except ProviderGatewayError as exc:
@@ -258,15 +273,11 @@ def resolve_section_proof_judge_model(
 
     reasoning_effort: str | None = None
     if provider_key == "gemini_pro":
-        if model_id.endswith("-medium") or "argon-medium" in model_id:
-            reasoning_effort = "medium"
-        elif model_id.endswith("-high") or "argon-high" in model_id:
-            reasoning_effort = "high"
-        else:
-            reasoning_effort = (
-                runtime_limit_str("judge.gemini_proof_thinking_level")
-                or policy.judge_runtime_profile.gemini_thinking_level
-            )
+        reasoning_effort = (
+            slug_reasoning_effort(model_id)
+            or runtime_limit_str("judge.gemini_proof_thinking_level")
+            or policy.judge_runtime_profile.gemini_thinking_level
+        )
     elif provider_key == "openai_chatgpt":
         reasoning_effort = (
             runtime_limit_str("judge.openai_proof_reasoning_effort")
