@@ -342,8 +342,11 @@ def test_slot_candidates_excludes_internal_runtime_plumbing_from_executive_summa
         )
         claim01 = next(r for r in exec_rows if r["claim_unit_id"] == "executive_summary:claim:01")
         assert claim01["root_id"] != "reb_slalom_governed_runtime_scaling"
-        assert ("reb_early_career_credentials_quantitative_pedigree" in exec_roots) is expects_credential_root, (
-            f"{role}: credential root presence must follow JD relevance ({exec_roots})"
+        # A credential claim follows JD relevance: the summary's JD-driven fourth claim carries the
+        # elevated actuarial credential only when the JD asks for it.
+        (gap_decision,) = bundle["allocation_plan"]["optional_slot_decisions"]
+        assert (gap_decision["reason"] == "covers_uncovered_credential") is expects_credential_root, (
+            f"{role}: credential claim presence must follow JD relevance ({exec_roots}, {gap_decision['reason']})"
         )
 
 

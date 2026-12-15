@@ -524,10 +524,12 @@ def test_whole_resume_shared_lanes_consume_sealed_source_plans_before_retrieval(
     ]
     exec_roots = {row["root_id"] for row in exec_rows}
     exec_lanes = {row["employer_lane"] for row in exec_rows}
-    # Three-era top-section weaving guarantees 4 distinct executive summary roots spanning Track 3, Track 2, and Track 1.
-    assert len(exec_roots) == 4
+    # The required claims span the partner mandate's lanes on distinct roots; the optional fourth
+    # claim is JD-driven (filled from an unused lane and root, or dropped with its reason recorded).
+    (gap_decision,) = bundle["allocation_plan"]["optional_slot_decisions"]
+    assert len(exec_rows) == (4 if gap_decision["decision"] == "filled" else 3)
+    assert len(exec_roots) == len(exec_rows)
     assert {"slalom", "unify", "ibm"}.issubset(exec_lanes)
-    assert exec_lanes & {"early_career", "ey", "insurtech"}
 
     for section_id in ("executive_summary", "headline"):
         pool = resolve_section_proof_pool(

@@ -284,7 +284,13 @@ def test_wave1_allocator_strips_partner_signals_caps_ibm_and_allocates_scale_and
     }
     exec_roots = {r["root_id"] for r in exec_by_slot.values()}
     assert "reb_slalom_engineering_practice_leadership" in exec_roots
-    assert "reb_early_career_credentials_quantitative_pedigree" in exec_roots
+    # The elevated FSA is carried by the summary's JD-driven fourth claim: a claim whose own evidence
+    # names the credential (any early-career episode that does), not a pinned credentials root.
+    from apps_rg.runtime.c0.allocation.jd_requirement_coverage import credential_ids_named_by_row
+
+    (gap_decision,) = plan["optional_slot_decisions"]
+    assert gap_decision["reason"] == "covers_uncovered_credential"
+    assert credential_ids_named_by_row(exec_by_slot["executive_summary:claim:04"], ["cert_fsa_001"]) == ["cert_fsa_001"]
 
 
 def test_wave3_judge_v3_rubric_high_stakes_packet_context_and_orthogonality() -> None:

@@ -1,6 +1,7 @@
 """apps-test-model: LAW. JD relevance for C0.3 allocation: retrieval relevance reaches skills, the
-embedding model runs when the settings say so (and fails closed when they require it), and the
-competencies terms spread across the JD's own requirement lines.
+embedding model runs when the settings say so (and fails closed when they require it), the
+competencies terms spread across the JD's own requirement lines, and the executive summary's
+optional fourth claim fills a requirement gap or is dropped.
 """
 from __future__ import annotations
 
@@ -24,16 +25,17 @@ from apps_rg.runtime.c0.allocation.jd_relevance import (
 )
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import (
     COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR,
+    JD_REQUIREMENT_GAP_FILL_RULE,
     JD_REQUIREMENT_SOLVER_PREFERENCE,
     JdRequirementLine,
-    annotate_competencies_rows,
+    annotate_requirement_rows,
     assign_requirement_coverage,
     extract_jd_requirement_lines,
     record_requirement_coverage_picks,
     requirement_coverage_receipt,
 )
 from apps_rg.runtime.c0.allocation.slot_candidates import rank_candidate_pools
-from apps_rg.runtime.c0.allocation.solver import allocate_candidate_sets
+from apps_rg.runtime.c0.allocation.solver import EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR, allocate_candidate_sets
 
 _TAG = "bge_m3_v2:test-model"
 
@@ -175,7 +177,7 @@ def test_coverage_does_not_depend_on_skill_order() -> None:
     assert one.skill_relevance == two.skill_relevance
 
 
-def test_annotation_is_per_skill_and_competencies_only() -> None:
+def test_annotation_is_per_skill_and_per_section() -> None:
     lines = _lines("orchestration")
     coverage = assign_requirement_coverage(
         lines, [_vec(1.0, 0.0)], {"skill_a": _vec(1.0, 0.0), "skill_b": _vec(0.0, 1.0)}, match_floor=0.5, coverage_margin=0.02
@@ -184,8 +186,8 @@ def test_annotation_is_per_skill_and_competencies_only() -> None:
         "competencies:skill:01": [{"skill_id": "skill_a", "root_id": "reb_x"}, {"skill_id": "skill_b", "root_id": "reb_x"}],
         "headline:skill:01": [{"skill_id": "skill_a", "root_id": "reb_x"}],
     }
-    out = annotate_competencies_rows(
-        rows, {"competencies:skill:01": "competencies", "headline:skill:01": "headline"}, coverage
+    out = annotate_requirement_rows(
+        rows, {"competencies:skill:01": "competencies", "headline:skill:01": "headline"}, coverage, section_id="competencies"
     )
     by_skill = {row["skill_id"]: row for row in out["competencies:skill:01"]}
     # Two skills under one role-episode root keep their own coverage: nothing leaks through the root.
@@ -636,3 +638,225 @@ def test_competencies_pools_are_not_trimmed_before_coverage_ranking() -> None:
     ranked = rank_candidate_pools({"competencies:skill:01": rows, "headline:skill:01": rows}, specs)
     assert len(ranked["competencies:skill:01"]) == 40
     assert len(ranked["headline:skill:01"]) < 40
+
+
+# --- The executive summary's optional gap-fill claim -----------------------------------------
+
+
+_GAP_SLOT = "executive_summary:claim:04"
+
+
+def _exec_row(
+    slot_id: str,
+    skill: str,
+    *,
+    root: str,
+    lane: str,
+    align: float,
+    covers: dict[str, float] | None = None,
+    claim_text: str = "",
+    fact_id: str = "",
+    section_id: str = "executive_summary",
+) -> dict[str, Any]:
+    covers = dict(covers or {})
+    fact = fact_id or f"fact_{skill}"
+    return {
+        "candidate_id": f"cand:{slot_id}:{skill}",
+        "section_id": section_id,
+        "claim_unit_id": slot_id,
+        "skill_id": skill,
+        "skill_label": skill.replace("skill_", "").replace("_", " "),
+        "fact_id": fact,
+        "metric_outcome_id": "",
+        "root_id": root,
+        "root_claim_text": claim_text,
+        "authority_pass": True,
+        "proof_strength_raw": 1.0,
+        "target_alignment_score": align,
+        "path_confidence_raw": 1.0,
+        "source_independence_score": 1.0,
+        "employer_lane": lane,
+        "source_family": lane,
+        "graph_path_ids": [f"root:{root}", f"skill:{skill}", f"fact:{fact}"],
+        "edge_ids": [f"edge:{root}:{skill}"],
+        "citation_refs": [fact],
+        "jd_requirement_ids": sorted(covers),
+        "jd_requirement_similarities": covers,
+        "jd_requirement_similarity": max(covers.values(), default=0.0),
+    }
+
+
+# The required claims are pinned to three lanes (mean alignment 8.0, so the floor is 6.4) and cover
+# lines L1 and L2. The gap-fill candidates probe each qualifying rule.
+_REQUIRED_CLAIMS = [
+    ("executive_summary:claim:01", "unify", "skill_u1", "reb_u1", 9.0, {"L1": 0.62}),
+    ("executive_summary:claim:02", "slalom", "skill_s1", "reb_s1", 7.0, {"L2": 0.60}),
+    ("executive_summary:claim:03", "ibm", "skill_i1", "reb_i1", 8.0, {}),
+]
+_GAP_CANDIDATES = {
+    # Unused lane and root, covers uncovered L3, clears the floor.
+    "skill_ey_gap": dict(root="reb_ey1", lane="ey", align=7.0, covers={"L3": 0.58}),
+    # Covers an uncovered line more closely, but under the floor.
+    "skill_ey_weak": dict(root="reb_ey2", lane="ey", align=5.0, covers={"L4": 0.70}),
+    # Strong and covering, but from a lane the summary already uses.
+    "skill_u2": dict(root="reb_u2", lane="unify", align=8.5, covers={"L5": 0.65}),
+    # Strong, but it covers only a line a required claim already covers.
+    "skill_ins_l1": dict(root="reb_ins", lane="insurtech", align=7.5, covers={"L1": 0.61}),
+}
+_FSA_TEXT = "Fellow of the Society of Actuaries (FSA) credential applied to capital modeling."
+
+
+def _gap_case(
+    gap_candidates: dict[str, dict[str, Any]],
+    *,
+    credential_ids: tuple[str, ...] = (),
+    claim3_text: str = "",
+    extra_slots: list[dict[str, Any]] | None = None,
+    extra_candidates: dict[str, list[dict[str, Any]]] | None = None,
+    max_fact_reuse: int = 3,
+) -> dict[str, Any]:
+    slots: list[dict[str, Any]] = []
+    candidates: dict[str, list[dict[str, Any]]] = {}
+    for slot_id, lane, skill, root, align, covers in _REQUIRED_CLAIMS:
+        slots.append({"slot_id": slot_id, "section_id": "executive_summary", "metric_required": False, "employer_lane": lane})
+        text = claim3_text if slot_id.endswith(":03") else ""
+        candidates[slot_id] = [_exec_row(slot_id, skill, root=root, lane=lane, align=align, covers=covers, claim_text=text)]
+    slots.append(
+        {
+            "slot_id": _GAP_SLOT,
+            "section_id": "executive_summary",
+            "metric_required": False,
+            "employer_lane": "",
+            "optional": True,
+            "fill_rule": JD_REQUIREMENT_GAP_FILL_RULE,
+            "gap_fill_credential_ids": list(credential_ids),
+        }
+    )
+    pool = [
+        _exec_row(_GAP_SLOT, skill, root=root, lane=lane, align=align, covers=covers)
+        for _slot_id, lane, skill, root, align, covers in _REQUIRED_CLAIMS
+    ] + [_exec_row(_GAP_SLOT, skill, **spec) for skill, spec in gap_candidates.items()]
+    candidates[_GAP_SLOT] = pool
+    slots.extend(extra_slots or [])
+    candidates.update(extra_candidates or {})
+    return allocate_candidate_sets(
+        candidate_sets=candidates,
+        slot_specs=slots,
+        graph_digest="g" * 64,
+        policy_digest="p" * 64,
+        max_fact_reuse=max_fact_reuse,
+        max_source_family_share=1.0,
+    )
+
+
+def _gap_decision(plan: dict[str, Any]) -> dict[str, Any]:
+    (decision,) = plan["optional_slot_decisions"]
+    return decision
+
+
+def test_gap_fill_takes_an_unused_lane_that_covers_an_uncovered_line() -> None:
+    plan = _gap_case(_GAP_CANDIDATES)
+    by_slot = {row["claim_unit_id"]: row for row in plan["assignments"]}
+    assert by_slot[_GAP_SLOT]["skill_id"] == "skill_ey_gap"
+    decision = _gap_decision(plan)
+    assert decision["decision"] == "filled" and decision["reason"] == "covers_uncovered_jd_requirement"
+    assert decision["covered_uncovered_requirement_ids"] == ["L3"]
+    assert decision["reference_alignment"] == 8.0
+    assert decision["alignment_floor"] == pytest.approx(EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR * 8.0)
+    assert decision["alignment_floor_applied"] is True
+    assert by_slot[_GAP_SLOT]["jd_requirement_decision"]["reason"] == "covers_uncovered_jd_requirement"
+    assert plan["budget_receipt"]["required_assignment_count_by_section"]["executive_summary"] == 4
+    assert plan["budget_receipt"]["dropped_optional_slot_ids"] == []
+
+
+def test_gap_fill_is_dropped_when_no_candidate_clears_the_floor() -> None:
+    candidates = {k: v for k, v in _GAP_CANDIDATES.items() if k != "skill_ey_gap"}
+    plan = _gap_case(candidates)
+    assert _GAP_SLOT not in {row["claim_unit_id"] for row in plan["assignments"]}
+    decision = _gap_decision(plan)
+    assert decision["decision"] == "dropped" and decision["reason"] == "no_candidate_clears_alignment_floor"
+    assert decision["strongest_candidate_below_floor"]["skill_id"] == "skill_ey_weak"
+    # The summary keeps its three required claims, and the budget owes the dropped slot nothing.
+    assert sum(1 for row in plan["assignments"] if row["section_id"] == "executive_summary") == 3
+    assert plan["budget_receipt"]["required_assignment_count_by_section"]["executive_summary"] == 3
+    assert plan["budget_receipt"]["dropped_optional_slot_ids"] == [_GAP_SLOT]
+    assert plan["budget_receipt"]["pass"] is True
+    rejected = [row for row in plan["candidate_decisions"] if row["claim_unit_id"] == _GAP_SLOT]
+    assert rejected and all(row["reason_codes"] == ["optional_slot_dropped", decision["reason"]] for row in rejected)
+
+
+def test_an_elevated_credential_the_required_claims_leave_out_wins_without_the_floor() -> None:
+    gap = dict(_GAP_CANDIDATES)
+    gap["skill_actuarial_credential"] = dict(root="reb_cred", lane="early_career", align=3.0, claim_text=_FSA_TEXT)
+    plan = _gap_case(gap, credential_ids=("cert_fsa_001",))
+    by_slot = {row["claim_unit_id"]: row for row in plan["assignments"]}
+    assert by_slot[_GAP_SLOT]["skill_id"] == "skill_actuarial_credential"
+    decision = _gap_decision(plan)
+    assert decision["reason"] == "covers_uncovered_credential"
+    assert decision["covered_uncovered_credential_ids"] == ["cert_fsa_001"]
+    assert decision["alignment_floor_applied"] is False
+    # Without the credential on the slot, the same row is just a weak row and the line rule decides.
+    plain = _gap_case(gap)
+    assert {row["claim_unit_id"]: row for row in plain["assignments"]}[_GAP_SLOT]["skill_id"] == "skill_ey_gap"
+
+
+def test_a_credential_a_required_claim_already_names_is_not_a_gap() -> None:
+    gap = dict(_GAP_CANDIDATES)
+    gap["skill_actuarial_credential"] = dict(root="reb_cred", lane="early_career", align=3.0, claim_text=_FSA_TEXT)
+    plan = _gap_case(gap, credential_ids=("cert_fsa_001",), claim3_text=_FSA_TEXT)
+    decision = _gap_decision(plan)
+    assert decision["uncovered_credential_ids"] == []
+    assert decision["reason"] == "covers_uncovered_jd_requirement"
+    assert {row["claim_unit_id"]: row for row in plan["assignments"]}[_GAP_SLOT]["skill_id"] == "skill_ey_gap"
+
+
+def test_gap_fill_never_takes_a_row_a_required_slot_needs() -> None:
+    # A later required headline slot can only use the gap row's skill, or a row sharing its fact.
+    headline = "headline:skill:01"
+    headline_rows = [
+        _exec_row(headline, "skill_ey_gap", root="reb_ey1", lane="ey", align=7.0, section_id="headline"),
+        _exec_row(headline, "skill_ey_twin", root="reb_ey1", lane="ey", align=6.9, fact_id="fact_skill_ey_gap", section_id="headline"),
+    ]
+    extra_slots = [{"slot_id": headline, "section_id": "headline", "metric_required": False}]
+    only_gap = {"skill_ey_gap": _GAP_CANDIDATES["skill_ey_gap"]}
+    plan = _gap_case(only_gap, extra_slots=extra_slots, extra_candidates={headline: headline_rows}, max_fact_reuse=1)
+    by_slot = {row["claim_unit_id"]: row for row in plan["assignments"]}
+    assert by_slot[headline]["fact_id"] == "fact_skill_ey_gap"
+    assert _GAP_SLOT not in by_slot
+    assert _gap_decision(plan)["reason"] == "every_qualifying_candidate_blocks_a_required_slot"
+    # With a second qualifying row the slot is filled from it instead of being dropped.
+    second = dict(only_gap, skill_ey_gap_2=dict(root="reb_ey3", lane="ey", align=6.8, covers={"L3": 0.57}))
+    plan = _gap_case(second, extra_slots=extra_slots, extra_candidates={headline: headline_rows}, max_fact_reuse=1)
+    by_slot = {row["claim_unit_id"]: row for row in plan["assignments"]}
+    assert by_slot[headline]["fact_id"] == "fact_skill_ey_gap"
+    assert by_slot[_GAP_SLOT]["skill_id"] == "skill_ey_gap_2"
+
+
+def test_gap_fill_without_coverage_or_credentials_is_dropped() -> None:
+    slots = []
+    candidates: dict[str, list[dict[str, Any]]] = {}
+    for slot_id, lane, skill, root, align, _covers in _REQUIRED_CLAIMS:
+        slots.append({"slot_id": slot_id, "section_id": "executive_summary", "metric_required": False, "employer_lane": lane})
+        row = _exec_row(slot_id, skill, root=root, lane=lane, align=align)
+        candidates[slot_id] = [{k: v for k, v in row.items() if not k.startswith("jd_requirement")}]
+    slots.append({"slot_id": _GAP_SLOT, "section_id": "executive_summary", "optional": True, "fill_rule": JD_REQUIREMENT_GAP_FILL_RULE})
+    row = _exec_row(_GAP_SLOT, "skill_ey_gap", root="reb_ey1", lane="ey", align=9.0)
+    candidates[_GAP_SLOT] = [{k: v for k, v in row.items() if not k.startswith("jd_requirement")}]
+    plan = allocate_candidate_sets(
+        candidate_sets=candidates, slot_specs=slots, graph_digest="g" * 64, policy_digest="p" * 64, max_fact_reuse=3, max_source_family_share=1.0
+    )
+    assert _gap_decision(plan)["reason"] == "requirement_coverage_unavailable"
+    assert len(plan["assignments"]) == 3
+
+
+def test_gap_fill_pool_keeps_only_rows_its_rule_can_take() -> None:
+    rows = [
+        _exec_row(_GAP_SLOT, "skill_line", root="reb_a", lane="ey", align=5.0, covers={"L1": 0.6}),
+        _exec_row(_GAP_SLOT, "skill_credential", root="reb_b", lane="early_career", align=2.0, claim_text=_FSA_TEXT),
+        _exec_row(_GAP_SLOT, "skill_neither", root="reb_c", lane="ibm", align=9.0),
+    ]
+    spec = {"slot_id": _GAP_SLOT, "section_id": "executive_summary", "fill_rule": JD_REQUIREMENT_GAP_FILL_RULE}
+    kept = rank_candidate_pools({_GAP_SLOT: rows}, [dict(spec, gap_fill_credential_ids=["cert_fsa_001"])])[_GAP_SLOT]
+    assert [row["skill_id"] for row in kept] == ["skill_line", "skill_credential"]
+    kept = rank_candidate_pools({_GAP_SLOT: rows}, [spec])[_GAP_SLOT]
+    assert [row["skill_id"] for row in kept] == ["skill_line"]

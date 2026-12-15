@@ -120,7 +120,8 @@ def build_whole_resume_graph_allocation(
     for slot in slot_specs:
         section_id = str(slot["section_id"])
         section_budgets.setdefault(section_id, {"min_assignments": 0, "max_assignments": 0})
-        section_budgets[section_id]["min_assignments"] += 1
+        # An optional slot may be dropped by its fill rule, so it raises only the maximum.
+        section_budgets[section_id]["min_assignments"] += 0 if slot.get("optional") else 1
         section_budgets[section_id]["max_assignments"] += 1
     policy = ResumeGraphSelectionPolicyV2(
         graph_snapshot_digest=graph_digest,
@@ -128,7 +129,8 @@ def build_whole_resume_graph_allocation(
         section_budgets=section_budgets,
     )
     # JD relevance is attached to the unranked pools, so the pool ranking and trimming below (and
-    # the solver) see it: retrieval relevance on every row, requirement coverage on competencies.
+    # the solver) see it: retrieval relevance on every row, requirement coverage on the competencies
+    # and executive-summary rows.
     raw_candidates = _raw_candidate_sets_from_section_plans(
         section_plans, slot_specs, mandate_route=mandate_route_dict
     )
@@ -323,7 +325,8 @@ def build_section_only_graph_allocation(
                 exec_slots,
             )
             active_slots = [s for s in exec_slots if exec_candidates.get(s["slot_id"])]
-            if active_slots and len(eligible_roots) >= len(active_slots):
+            required_active = [s for s in active_slots if not s.get("optional")]
+            if required_active and len(eligible_roots) >= len(required_active):
                 try:
                     plan = allocate_candidate_sets(
                         candidate_sets={s["slot_id"]: exec_candidates[s["slot_id"]] for s in active_slots},

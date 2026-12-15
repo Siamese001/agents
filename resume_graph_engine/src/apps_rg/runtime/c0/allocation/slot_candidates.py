@@ -10,6 +10,10 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     filter_executive_summary_credential_elevation_ids,
 )
 from apps_rg.runtime.c0.allocation.candidate_normalization import _candidate_sort_key
+from apps_rg.runtime.c0.allocation.jd_requirement_coverage import (
+    JD_REQUIREMENT_GAP_FILL_RULE,
+    credential_ids_named_by_row,
+)
 from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     ALL_CLAIM_BEARING_SECTIONS,
     CANONICAL_BULLET_CLAIM_UNITS,
@@ -108,11 +112,6 @@ def _executive_summary_slot_specs(
         and any(s.get("authority_pass") is True for s in bucket["leaf_skill"])
         and any(f.get("authority_pass") is True for f in bucket["source_fact"])
     }
-    preferred_t1 = _TRACK1_CANDIDATES_BY_PROFILE.get(
-        exec_profile, ("early_career", "ey", "insurtech")
-    )
-    available_t1 = tuple(lane for lane in preferred_t1 if lane in available_exec_lanes)
-
     def _exec_root_eligible(rid: str) -> bool:
         bkt = exec_grouped.get(rid)
         return bool(
@@ -204,16 +203,26 @@ def _executive_summary_slot_specs(
         if mandate_alignment_first and not exec_slot["metric_required"]:
             exec_slot["mandate_alignment_first"] = True
         exec_slots.append(exec_slot)
-    if available_t1:
-        exec_slots.append(
-            {
-                "slot_id": "executive_summary:claim:04",
-                "section_id": "executive_summary",
-                "metric_required": False,
-                "employer_lane": "",
-                "allowed_employer_lanes": available_t1,
-            }
-        )
+    # The fourth claim is optional and JD-driven, with no lane or root preset: the solver fills it
+    # after the required claims, only with a row from a lane and root the summary does not use yet
+    # that covers a requirement the other claims leave uncovered (a JD requirement line, or a
+    # credential the mandate route elevates from the JD) and whose alignment is competitive with
+    # theirs; otherwise the slot is dropped and the summary keeps its required claims.
+    exec_slots.append(
+        {
+            "slot_id": "executive_summary:claim:04",
+            "section_id": "executive_summary",
+            "metric_required": False,
+            "employer_lane": "",
+            "optional": True,
+            "fill_rule": JD_REQUIREMENT_GAP_FILL_RULE,
+            "gap_fill_credential_ids": list(
+                filter_executive_summary_credential_elevation_ids(
+                    route.get("credential_elevation_ids") or exec_plan.get("credential_elevation_ids") or ()
+                )
+            ),
+        }
+    )
     return exec_slots
 
 
@@ -403,7 +412,8 @@ def rank_candidate_pools(
 
     Competencies pools are kept whole: the solver's per-category root cap already carries their
     diversity, and trimming by the static objective would drop skills before JD requirement
-    coverage can rank them.
+    coverage can rank them. A gap-fill slot's pool keeps exactly the rows its fill rule can take:
+    rows that cover a JD requirement line or name a credential the slot carries.
     """
     from apps_rg.runtime.c0.c0_perf_sync_helpers import diversify_slot_candidates
 
@@ -415,6 +425,12 @@ def rank_candidate_pools(
         section_id = str(spec.get("section_id") or "")
         if section_id == "competencies":
             out[slot_id] = ranked
+            continue
+        if str(spec.get("fill_rule") or "") == JD_REQUIREMENT_GAP_FILL_RULE:
+            credential_ids = [str(cid) for cid in spec.get("gap_fill_credential_ids") or ()]
+            out[slot_id] = [
+                row for row in ranked if row.get("jd_requirement_ids") or credential_ids_named_by_row(row, credential_ids)
+            ]
             continue
         out[slot_id] = diversify_slot_candidates(
             ranked,
@@ -477,13 +493,7 @@ def _raw_candidate_sets_from_section_plans(
             and any(r.get("authority_pass") is True for r in bkt["source_fact"])
         )
         sec_slot_count = sum(1 for rs in slot_specs if str(rs.get("section_id") or "") == slot.section_id)
-        exec_creds = list(
-            filter_executive_summary_credential_elevation_ids(
-                route.get("credential_elevation_ids") or sec_plan.get("credential_elevation_ids") or ()
-            )
-        )
         exec_scale_root_id = "reb_slalom_engineering_practice_leadership"
-        exec_cred_root_id = "reb_early_career_credentials_quantitative_pedigree"
         exec_has_non_plumbing = (
             slot.section_id == "executive_summary"
             and any(
@@ -519,12 +529,6 @@ def _raw_candidate_sets_from_section_plans(
             and _bkt_ok(exec_scale_root_id)
             and (len(exec_slalom_roots) >= 2 if claim1_uses_slalom else len(exec_slalom_roots) >= 1)
         )
-        pin_cred_claim4 = (
-            slot.section_id == "executive_summary"
-            and bool(exec_creds)
-            and _bkt_ok(exec_cred_root_id)
-            and (not slot.allowed_employer_lanes or "early_career" in slot.allowed_employer_lanes)
-        )
         rows: list[dict[str, Any]] = []
         for root_id, bucket in grouped_by_section[slot.section_id].items():
             if exec_has_non_plumbing and root_id in EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS:
@@ -534,12 +538,13 @@ def _raw_candidate_sets_from_section_plans(
                     continue
                 if slot.slot_id == "executive_summary:claim:01" and root_id == exec_scale_root_id:
                     continue
-            if pin_cred_claim4 and slot.slot_id == "executive_summary:claim:04" and root_id != exec_cred_root_id:
-                continue
             if (
                 enforce_career_band
                 and not slot.employer_lane
                 and not slot.allowed_employer_lanes
+                # A gap-fill slot screens its rows by alignment against the section's other claims
+                # (alignment already carries the employer weight), not by the static career band.
+                and slot.fill_rule != JD_REQUIREMENT_GAP_FILL_RULE
                 and root_id not in primary_secondary_roots
             ):
                 continue

@@ -29,7 +29,10 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
 )
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import (
     COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR,
+    JD_REQUIREMENT_GAP_FILL_POLICY,
+    JD_REQUIREMENT_GAP_FILL_RULE,
     JD_REQUIREMENT_SOLVER_PREFERENCE,
+    credential_ids_named_by_row,
 )
 from apps_rg.runtime.c0.c03_resume_graph_contracts import (
     ALLOCATION_PLAN_SCHEMA_VERSION,
@@ -48,6 +51,8 @@ COMPETENCIES_MAX_TERMS_PER_ROOT = 2
 # alignment is within this fraction of the best feasible alignment for the slot; a weakly aligned
 # episode that happens to carry a number must not displace the mandate's strongest episode (e.g. an
 # agentic-platform root on an agentic-AI mandate losing to an off-mandate quantified root).
+# The same fraction is the competitive floor of an optional gap-fill claim, measured against the mean
+# alignment of its section's required picks (see gap_fill_options in allocate_candidate_sets).
 EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR = 0.8
 
 
@@ -74,8 +79,10 @@ def allocate_candidate_sets(
     Candidate input order and slot dispatch order are normalized before search.
     The solver uses deterministic minimum-remaining-values backtracking with the
     policy objective tuple as its candidate order.  It returns only a complete
-    feasible assignment; search-budget exhaustion and impossibility are sealed
-    failures, never partial plans.
+    feasible assignment of the required slots; search-budget exhaustion and
+    impossibility are sealed failures, never partial plans.  Optional slots stay
+    outside the search: each is resolved afterwards by its fill rule and is
+    dropped (with a recorded decision) when no candidate satisfies it.
     """
     scope = str(allocation_scope or "").strip().upper()
     if scope not in ALLOCATION_SCOPES:
@@ -86,6 +93,10 @@ def allocate_candidate_sets(
     slots = sorted((_slot_from_row(row) for row in slot_specs), key=lambda slot: slot.slot_id)
     if not slots or len({slot.slot_id for slot in slots}) != len(slots):
         raise ValueError("allocation slots must be non-empty with unique slot_id values")
+    required_slots = [slot for slot in slots if not slot.optional]
+    optional_slots = [slot for slot in slots if slot.optional]
+    if not required_slots:
+        raise ValueError("allocation needs at least one required slot")
     if not str(graph_digest or "").strip() or not str(policy_digest or "").strip():
         raise ValueError("graph_digest and policy_digest are required")
     max_fact_reuse = max(1, int(max_fact_reuse))
@@ -123,7 +134,8 @@ def allocate_candidate_sets(
                 continue
             normalized.append(row)
         normalized.sort(key=_candidate_sort_key)
-        if len(normalized) > max_candidates_per_slot:
+        # The candidate budget bounds the backtracking search; an optional slot is resolved outside it.
+        if not slot.optional and len(normalized) > max_candidates_per_slot:
             for row in normalized[max_candidates_per_slot:]:
                 predecisions.append(
                     {
@@ -137,9 +149,9 @@ def allocate_candidate_sets(
             normalized = normalized[:max_candidates_per_slot]
         eligible_by_slot[slot.slot_id] = normalized
 
-    if any(not eligible_by_slot[slot.slot_id] for slot in slots):
+    if any(not eligible_by_slot[slot.slot_id] for slot in required_slots):
         receipt = _constraint_receipt(
-            slots=slots,
+            slots=required_slots,
             eligible_by_slot=eligible_by_slot,
             reason="empty_eligible_candidate_pool",
         )
@@ -157,12 +169,16 @@ def allocate_candidate_sets(
     family_counts: Counter[str] = Counter()
     competencies_root_counts: Counter[str] = Counter()
     requirement_decisions: dict[str, dict[str, Any]] = {}
+    # Optional slots resolved in the current search branch: the filled row and the decision record.
+    optional_chosen: dict[str, dict[str, Any]] = {}
+    optional_decisions: dict[str, dict[str, Any]] = {}
     search_states = 0
     budget_exhausted = False
     from apps_rg.runtime.c0.c0_perf_sync_helpers import compute_distinct_root_sections, slot_priority_tier
     from apps_rg.runtime.sections.competency_term_slots import competency_row_mechanism_label, competency_terms_restate_one_mechanism
     from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
-    distinct_root_sections = compute_distinct_root_sections(slots, eligible_by_slot)
+    # Distinct roots are decided by the required slots; a gap-fill slot needs an unused root anyway.
+    distinct_root_sections = compute_distinct_root_sections(required_slots, eligible_by_slot)
     bullet_slot_counts_by_lane: Counter[str] = Counter(
         slot.employer_lane
         for slot in slots
@@ -304,6 +320,48 @@ def allocate_candidate_sets(
         hits = [float(sims[req]) for req in pending if req in sims]
         return max(hits) if hits else None
 
+    def occupy(row: Mapping[str, Any], slot: _Slot) -> None:
+        root_id = str(row["root_id"])
+        if slot.section_id in distinct_root_sections and root_id:
+            used_section_roots[slot.section_id].add(root_id)
+        if slot.section_id == "competencies" and root_id:
+            competencies_root_counts[_competencies_root_key(slot, root_id)] += 1
+        if slot.counts_toward_global_uniqueness:
+            scope = uniqueness_scope_for_section(slot.section_id)
+            used_skills.add(f"{scope}|{row['skill_id']}")
+            metric_id = str(row.get("metric_outcome_id") or "")
+            signature = str(row.get("normalized_metric_signature") or "")
+            if metric_id:
+                used_metrics.add(metric_id)
+            if signature:
+                used_signatures.add(signature)
+            for fp_tok in tuple(row.get("metric_fingerprint_tokens") or ()):
+                used_fingerprint_tokens[fp_tok] += 1
+            fact_counts[f"{scope}|{_fact_reuse_key(row)}"] += 1
+            family_counts[f"{scope}|{row['source_family']}"] += 1
+
+    def release(row: Mapping[str, Any], slot: _Slot) -> None:
+        root_id = str(row["root_id"])
+        if slot.section_id in distinct_root_sections and root_id:
+            used_section_roots[slot.section_id].discard(root_id)
+        if slot.section_id == "competencies" and root_id:
+            competencies_root_counts[_competencies_root_key(slot, root_id)] -= 1
+        if slot.counts_toward_global_uniqueness:
+            scope = uniqueness_scope_for_section(slot.section_id)
+            used_skills.remove(f"{scope}|{row['skill_id']}")
+            metric_id = str(row.get("metric_outcome_id") or "")
+            signature = str(row.get("normalized_metric_signature") or "")
+            if metric_id:
+                used_metrics.remove(metric_id)
+            if signature:
+                used_signatures.remove(signature)
+            for fp_tok in tuple(row.get("metric_fingerprint_tokens") or ()):
+                used_fingerprint_tokens[fp_tok] -= 1
+                if used_fingerprint_tokens[fp_tok] <= 0:
+                    del used_fingerprint_tokens[fp_tok]
+            fact_counts[f"{scope}|{_fact_reuse_key(row)}"] -= 1
+            family_counts[f"{scope}|{row['source_family']}"] -= 1
+
     def has_feasible_row(slot: _Slot) -> bool:
         return any(_is_row_feasible(row, slot) for row in eligible_by_slot[slot.slot_id])
 
@@ -425,15 +483,201 @@ def allocate_candidate_sets(
         )
         return rows, pending, lines_in_reach
 
+    def gap_fill_options(slot: _Slot) -> tuple[list[tuple[dict[str, Any], dict[str, Any]]], dict[str, Any]]:
+        """The ranked rows that may fill an optional gap-fill slot, and the decision if it is dropped.
+
+        The search resolves the slot as soon as its section's required slots are chosen, so the
+        summary's fourth claim still precedes lower-priority sections. It tries these rows in order
+        and drops the slot last, so the slot never displaces a required pick.
+
+        A row qualifies when it is feasible under every hard constraint, comes from an employer lane
+        and a role episode that none of the section's required picks uses, and either:
+
+        - names a credential the slot carries from the mandate route that no required pick names.
+          The route elevates a credential only when the JD asks for it, and the section's X2
+          credential gate then requires the summary to surface it, so this claim is not optional and
+          takes no alignment floor; or
+        - covers a JD requirement line the required picks leave uncovered, with target alignment at
+          least EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR of the mean alignment of the section's required
+          picks. The mean, not the weakest pick, is the reference: a required pick can be held for a
+          structural reason (the leadership-scale claim) rather than for alignment.
+
+        Qualifying rows rank credential rows first, then by similarity to the uncovered line, then
+        by the objective.
+        """
+        decision: dict[str, Any] = {
+            "slot_id": slot.slot_id,
+            "section_id": slot.section_id,
+            "fill_rule": slot.fill_rule,
+            "policy": JD_REQUIREMENT_GAP_FILL_POLICY,
+        }
+        picks = [
+            chosen[other.slot_id]
+            for other in required_slots
+            if other.section_id == slot.section_id and other.slot_id in chosen
+        ]
+        if slot.fill_rule != JD_REQUIREMENT_GAP_FILL_RULE:
+            decision.update(decision="dropped", reason="unsupported_fill_rule")
+            return [], decision
+        if not picks:
+            decision.update(decision="dropped", reason="no_required_pick_in_section")
+            return [], decision
+        pick_alignments = [round(float(pick.get("target_alignment_score") or 0.0), 6) for pick in picks]
+        reference = round(sum(pick_alignments) / len(pick_alignments), 6)
+        floor = round(EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR * reference, 6)
+        used_lanes = {str(pick.get("employer_lane") or "") for pick in picks}
+        used_roots = {str(pick.get("root_id") or "") for pick in picks}
+        covered_lines = {str(req) for pick in picks for req in pick.get("jd_requirement_ids") or ()}
+        carried = {cid for pick in picks for cid in credential_ids_named_by_row(pick, slot.gap_fill_credential_ids)}
+        uncovered_credentials = [cid for cid in slot.gap_fill_credential_ids if cid not in carried]
+        section_rows = [
+            row for other in slots if other.section_id == slot.section_id for row in eligible_by_slot[other.slot_id]
+        ]
+        coverage_active = any("jd_requirement_ids" in row for row in section_rows)
+        uncovered_lines = sorted(
+            {str(req) for row in section_rows for req in row.get("jd_requirement_ids") or ()} - covered_lines
+        )
+        decision.update(
+            required_pick_alignments=pick_alignments,
+            reference_alignment=reference,
+            alignment_floor_fraction=EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR,
+            alignment_floor=floor,
+            used_employer_lanes=sorted(used_lanes),
+            used_root_ids=sorted(used_roots),
+            requirement_coverage_active=coverage_active,
+            required_pick_requirement_ids=sorted(covered_lines),
+            uncovered_requirement_ids=uncovered_lines,
+            elevated_credential_ids=list(slot.gap_fill_credential_ids),
+            uncovered_credential_ids=uncovered_credentials,
+        )
+        funnel = {"eligible": len(eligible_by_slot[slot.slot_id]), "feasible": 0, "unused_lane_and_root": 0,
+                  "covers_uncovered_requirement": 0, "carries_uncovered_credential": 0, "clears_alignment_floor": 0}
+        qualifying: list[tuple[dict[str, Any], dict[str, float], list[str]]] = []
+        strongest_below_floor: dict[str, Any] | None = None
+        for row in eligible_by_slot[slot.slot_id]:
+            if not _is_row_feasible(row, slot):
+                continue
+            funnel["feasible"] += 1
+            if str(row.get("employer_lane") or "") in used_lanes or str(row.get("root_id") or "") in used_roots:
+                continue
+            funnel["unused_lane_and_root"] += 1
+            gap_lines = {
+                str(req): round(float(sim), 6)
+                for req, sim in (row.get("jd_requirement_similarities") or {}).items()
+                if str(req) not in covered_lines
+            }
+            gap_credentials = credential_ids_named_by_row(row, uncovered_credentials)
+            if not gap_lines and not gap_credentials:
+                continue
+            funnel["covers_uncovered_requirement"] += 1
+            if gap_credentials:
+                funnel["carries_uncovered_credential"] += 1
+                qualifying.append((row, gap_lines, gap_credentials))
+                continue
+            alignment = round(float(row.get("target_alignment_score") or 0.0), 6)
+            if alignment < floor:
+                if strongest_below_floor is None or alignment > strongest_below_floor["target_alignment_score"]:
+                    strongest_below_floor = {
+                        "candidate_id": str(row["candidate_id"]),
+                        "root_id": str(row.get("root_id") or ""),
+                        "skill_id": str(row.get("skill_id") or ""),
+                        "target_alignment_score": alignment,
+                    }
+                continue
+            funnel["clears_alignment_floor"] += 1
+            qualifying.append((row, gap_lines, gap_credentials))
+        decision["candidate_funnel"] = funnel
+        if strongest_below_floor is not None:
+            decision["strongest_candidate_below_floor"] = strongest_below_floor
+        if qualifying:
+            # Reached only when every qualifying row would leave a required slot without a candidate.
+            reason = "every_qualifying_candidate_blocks_a_required_slot"
+        elif not coverage_active and not uncovered_credentials:
+            reason = "requirement_coverage_unavailable"
+        elif not uncovered_lines and not uncovered_credentials:
+            reason = "required_picks_cover_every_requirement"
+        elif not funnel["feasible"]:
+            reason = "no_feasible_candidate"
+        elif not funnel["unused_lane_and_root"]:
+            reason = "every_candidate_shares_a_used_lane_or_root"
+        elif not funnel["covers_uncovered_requirement"]:
+            reason = "no_candidate_covers_an_uncovered_requirement"
+        else:
+            reason = "no_candidate_clears_alignment_floor"
+        dropped = {**decision, "decision": "dropped", "reason": reason}
+        qualifying.sort(
+            key=lambda item: (
+                0 if item[2] else 1,
+                -max(item[1].values(), default=0.0),
+                *_candidate_sort_key(item[0]),
+            )
+        )
+        options = [
+            (
+                row,
+                {
+                    **decision,
+                    "decision": "filled",
+                    "reason": "covers_uncovered_credential" if gap_credentials else "covers_uncovered_jd_requirement",
+                    "alignment_floor_applied": not gap_credentials,
+                    "qualifying_rank": rank,
+                    "candidate_id": str(row["candidate_id"]),
+                    "root_id": str(row.get("root_id") or ""),
+                    "employer_lane": str(row.get("employer_lane") or ""),
+                    "target_alignment_score": round(float(row.get("target_alignment_score") or 0.0), 6),
+                    "covered_uncovered_requirement_ids": sorted(gap_lines),
+                    "covered_uncovered_credential_ids": gap_credentials,
+                    "requirement_similarity": max(gap_lines.values()) if gap_lines else 0.0,
+                },
+            )
+            for rank, (row, gap_lines, gap_credentials) in enumerate(qualifying, start=1)
+        ]
+        return options, dropped
+
+    def resolve_ready_optional_slot() -> bool | None:
+        """Branch on the first optional slot whose section's required slots are all chosen.
+
+        Returns None when no optional slot is ready; otherwise the outcome of the search below it.
+        """
+        ready = next(
+            (
+                slot
+                for slot in optional_slots
+                if slot.slot_id not in optional_decisions
+                and all(other.slot_id in chosen for other in required_slots if other.section_id == slot.section_id)
+            ),
+            None,
+        )
+        if ready is None:
+            return None
+        options, dropped = gap_fill_options(ready)
+        for row, decision in options:
+            optional_chosen[ready.slot_id] = row
+            optional_decisions[ready.slot_id] = decision
+            occupy(row, ready)
+            if all(has_feasible_row(other) for other in required_slots if other.slot_id not in chosen) and search():
+                return True
+            release(row, ready)
+            del optional_chosen[ready.slot_id]
+            del optional_decisions[ready.slot_id]
+        optional_decisions[ready.slot_id] = dropped
+        if search():
+            return True
+        del optional_decisions[ready.slot_id]
+        return False
+
     def search() -> bool:
         nonlocal search_states, budget_exhausted
-        if len(chosen) == len(slots):
+        optional_outcome = resolve_ready_optional_slot()
+        if optional_outcome is not None:
+            return optional_outcome
+        if len(chosen) == len(required_slots):
             return True
         search_states += 1
         if search_states > max_search_states:
             budget_exhausted = True
             return False
-        unresolved = [slot for slot in slots if slot.slot_id not in chosen]
+        unresolved = [slot for slot in required_slots if slot.slot_id not in chosen]
         ranked = [(count_feasible_rows(slot), slot) for slot in unresolved]
         ranked.sort(key=lambda pair: (0 if pair[0] <= 1 else 1, slot_priority_tier(pair[1]), pair[0], pair[1].slot_id))
         row_count, slot = ranked[0]
@@ -441,14 +685,6 @@ def allocate_candidate_sets(
             return False
         rows, pending, lines_in_reach = feasible_rows(slot)
         for row in rows:
-            visible = slot.counts_toward_global_uniqueness
-            skill_id = str(row["skill_id"])
-            metric_id = str(row.get("metric_outcome_id") or "")
-            signature = str(row.get("normalized_metric_signature") or "")
-            fp_tokens = tuple(row.get("metric_fingerprint_tokens") or ())
-            fact_key = _fact_reuse_key(row)
-            family = str(row["source_family"])
-            root_id = str(row["root_id"])
             chosen[slot.slot_id] = row
             if slot.section_id == "competencies" and "jd_requirement_ids" in row:
                 covered = sorted({str(req) for req in row.get("jd_requirement_ids") or ()})
@@ -472,21 +708,7 @@ def allocate_candidate_sets(
                     "requirements_in_reach_count": lines_in_reach,
                     "basis": basis,
                 }
-            if slot.section_id in distinct_root_sections and root_id:
-                used_section_roots[slot.section_id].add(root_id)
-            if slot.section_id == "competencies" and root_id:
-                competencies_root_counts[_competencies_root_key(slot, root_id)] += 1
-            scope = uniqueness_scope_for_section(slot.section_id)
-            if visible:
-                used_skills.add(f"{scope}|{skill_id}")
-                if metric_id:
-                    used_metrics.add(metric_id)
-                if signature:
-                    used_signatures.add(signature)
-                for fp_tok in fp_tokens:
-                    used_fingerprint_tokens[fp_tok] += 1
-                fact_counts[f"{scope}|{fact_key}"] += 1
-                family_counts[f"{scope}|{family}"] += 1
+            occupy(row, slot)
             remaining_feasible = all(
                 has_feasible_row(other)
                 for other in unresolved
@@ -494,22 +716,7 @@ def allocate_candidate_sets(
             )
             if remaining_feasible and search():
                 return True
-            if slot.section_id in distinct_root_sections and root_id:
-                used_section_roots[slot.section_id].discard(root_id)
-            if slot.section_id == "competencies" and root_id:
-                competencies_root_counts[_competencies_root_key(slot, root_id)] -= 1
-            if visible:
-                used_skills.remove(f"{scope}|{skill_id}")
-                if metric_id:
-                    used_metrics.remove(metric_id)
-                if signature:
-                    used_signatures.remove(signature)
-                for fp_tok in fp_tokens:
-                    used_fingerprint_tokens[fp_tok] -= 1
-                    if used_fingerprint_tokens[fp_tok] <= 0:
-                        del used_fingerprint_tokens[fp_tok]
-                fact_counts[f"{scope}|{fact_key}"] -= 1
-                family_counts[f"{scope}|{family}"] -= 1
+            release(row, slot)
             requirement_decisions.pop(slot.slot_id, None)
             del chosen[slot.slot_id]
         return False
@@ -540,8 +747,18 @@ def allocate_candidate_sets(
             receipt=receipt,
         )
 
+    optional_slot_decisions = [optional_decisions[slot.slot_id] for slot in optional_slots]
+    for slot in optional_slots:
+        if slot.slot_id in optional_chosen:
+            chosen[slot.slot_id] = optional_chosen[slot.slot_id]
+            requirement_decisions[slot.slot_id] = optional_decisions[slot.slot_id]
+    dropped_slot_reasons = {
+        str(row["slot_id"]): str(row["reason"]) for row in optional_slot_decisions if row.get("decision") == "dropped"
+    }
+    allocated_slots = [slot for slot in slots if slot.slot_id in chosen]
+
     assignments = []
-    for slot in slots:
+    for slot in allocated_slots:
         selected = dict(chosen[slot.slot_id])
         selected.update(
             _selection_margin_receipt(selected, eligible_by_slot[slot.slot_id])
@@ -554,17 +771,19 @@ def allocate_candidate_sets(
     for slot in slots:
         for row in eligible_by_slot[slot.slot_id]:
             selected = str(row["candidate_id"]) in selected_candidate_ids
+            if selected:
+                reason_codes = ["selected_by_global_allocation"]
+            elif slot.slot_id in dropped_slot_reasons:
+                reason_codes = ["optional_slot_dropped", dropped_slot_reasons[slot.slot_id]]
+            else:
+                reason_codes = ["global_constraint_or_objective_not_selected"]
             candidate_decisions.append(
                 {
                     "candidate_id": str(row["candidate_id"]),
                     "section_id": slot.section_id,
                     "claim_unit_id": slot.slot_id,
                     "decision": "selected" if selected else "rejected",
-                    "reason_codes": [
-                        "selected_by_global_allocation"
-                        if selected
-                        else "global_constraint_or_objective_not_selected"
-                    ],
+                    "reason_codes": reason_codes,
                 }
             )
     candidate_decisions.sort(
@@ -578,11 +797,13 @@ def allocate_candidate_sets(
     if uniqueness["pass"] is not True:
         raise AssertionError("allocator emitted a resource-reuse violation")
     section_counts = Counter(str(row["section_id"]) for row in assignments)
-    required_counts = Counter(slot.section_id for slot in slots)
+    # A dropped optional slot is not owed an assignment.
+    required_counts = Counter(slot.section_id for slot in slots if slot.slot_id not in dropped_slot_reasons)
     budget_receipt = {
         "schema_version": "resume_graph_allocation_budget_receipt_v1",
         "required_assignment_count_by_section": dict(sorted(required_counts.items())),
         "actual_assignment_count_by_section": dict(sorted(section_counts.items())),
+        "dropped_optional_slot_ids": sorted(dropped_slot_reasons),
         "pass": section_counts == required_counts,
     }
     plan: dict[str, Any] = {
@@ -619,6 +840,20 @@ def allocate_candidate_sets(
                 "similarity_rank_position": "after_source_independence_score_for_rows_covering_a_requirement_without_a_pick",
                 "after_every_requirement_in_reach_has_a_pick": "objective_order",
             },
+            "optional_slot_policy": {
+                "fill_rule": JD_REQUIREMENT_GAP_FILL_RULE,
+                "policy": JD_REQUIREMENT_GAP_FILL_POLICY,
+                "resolved_after_section_required_slots": True,
+                "dropped_only_when_no_qualifying_row_fits": True,
+                "alignment_floor_fraction": EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR,
+                "alignment_reference": "mean_target_alignment_of_the_section_required_picks",
+                "alignment_floor_exempt": "row_names_an_uncovered_elevated_credential",
+                "rank": [
+                    "covers_an_uncovered_elevated_credential",
+                    "similarity_to_an_uncovered_requirement_line",
+                    "objective_order",
+                ],
+            },
             "selection_margin_policy": (
                 "signed_first_differing_lexicographic_component_vs_"
                 "best_locally_eligible_rejected_v1"
@@ -646,6 +881,7 @@ def allocate_candidate_sets(
         },
         "uniqueness_receipt": uniqueness,
         "budget_receipt": budget_receipt,
+        "optional_slot_decisions": optional_slot_decisions,
         "candidate_conservation_receipt": {
             "candidate_count": len(candidate_decisions),
             "terminal_decision_count": sum(
@@ -702,6 +938,7 @@ def _append_derived_narrative_assignments(
         "schema_version": "resume_graph_allocation_budget_receipt_v1",
         "required_assignment_count_by_section": dict(sorted(required.items())),
         "actual_assignment_count_by_section": dict(sorted(required.items())),
+        "dropped_optional_slot_ids": list((plan.get("budget_receipt") or {}).get("dropped_optional_slot_ids") or []),
         "pass": True,
     }
     out["candidate_conservation_receipt"] = {

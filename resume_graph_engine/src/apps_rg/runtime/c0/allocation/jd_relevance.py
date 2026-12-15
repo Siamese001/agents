@@ -7,7 +7,8 @@ ranked and trimmed:
   role + JD query. Each retrieved unit is mapped to its root node through ``semantic_unit`` first
   (a ``skill_evidence_cluster:<hash>`` unit maps to its skill id), and the score is attached to the
   candidate rows whose ``skill_id`` is that root as ``embedding_similarity``.
-* Requirement coverage (competencies): see ``jd_requirement_coverage``.
+* Requirement coverage (competencies, and the executive summary's gap-fill claim): see
+  ``jd_requirement_coverage``. Each section is scored against its own skill pool.
 
 The embedding model runs exactly when the resolved embedding settings say so: embeddings enabled
 and the local BGE-M3 model resolved (``resolve_apps_rg_embedding_settings``). When the settings
@@ -28,7 +29,7 @@ from typing import Any, Callable, Mapping, Sequence
 from apps_rg.runtime.c0.allocation.contracts_and_validation import ResumeGraphAllocationError
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import (
     JdRequirementExtraction,
-    annotate_competencies_rows,
+    annotate_requirement_rows,
     assign_requirement_coverage,
     extract_jd_requirement_lines,
     load_skill_cluster_vectors,
@@ -40,6 +41,10 @@ _LOGGER = logging.getLogger(__name__)
 # Model, file and runtime failures that the embedding path can raise (torch, transformers, sqlite
 # file access, the BGE contract error). Anything else is a programming error and propagates.
 _EMBEDDING_FAILURES: tuple[type[BaseException], ...] = (OSError, RuntimeError, ImportError, ValueError)
+
+# Sections whose candidate rows carry JD requirement coverage. The plan-level receipt describes the
+# competencies pool; the executive summary's pool is recorded under its own key.
+_COVERAGE_SECTIONS: tuple[str, ...] = ("competencies", "executive_summary")
 
 RETRIEVAL_TOP_K = 120
 RETRIEVAL_UNION_LIMIT = 200
@@ -282,6 +287,22 @@ def _retrieval_relevance(
     return annotated, receipt
 
 
+def _section_skill_pool(
+    candidate_sets: Mapping[str, Sequence[Mapping[str, Any]]],
+    slot_sections: Mapping[str, str],
+    section_id: str,
+) -> list[str]:
+    return sorted(
+        {
+            str(row.get("skill_id") or "")
+            for slot_id, rows in candidate_sets.items()
+            if slot_sections.get(slot_id) == section_id
+            for row in rows
+            if row.get("skill_id")
+        }
+    )
+
+
 def _requirement_coverage(
     conn: sqlite3.Connection,
     candidate_sets: dict[str, list[dict[str, Any]]],
@@ -291,54 +312,76 @@ def _requirement_coverage(
     model: _ModelState,
     encode_lines: LineEncoder,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
-    pool = sorted(
-        {
-            str(row.get("skill_id") or "")
-            for slot_id, rows in candidate_sets.items()
-            if slot_sections.get(slot_id) == "competencies"
-            for row in rows
-            if row.get("skill_id")
-        }
-    )
+    """Requirement coverage per section; the JD's lines are embedded once and shared.
 
-    def _unavailable(status: str, reason: str) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
-        return candidate_sets, requirement_coverage_receipt(
-            status=status, reason=reason, extraction=extraction, pool_skill_ids=pool
-        )
-
-    if not extraction.lines:
-        return _unavailable("no_requirement_lines", "the JD has no requirement lines")
-    if not pool:
-        return _unavailable("no_competencies_candidates", "no competencies candidate rows")
-    if not model.usable:
-        return _unavailable("unavailable", model.reason)
+    Returns the annotated candidate sets and the plan-level receipt (the competencies pool), with
+    the executive summary's receipt under ``executive_summary``.
+    """
     from apps_rg.runtime.bge_multi_head import BGE_DENSE_DIM
 
-    vectors, tags = load_skill_cluster_vectors(conn, pool, dimension=int(BGE_DENSE_DIM))
-    if not vectors:
-        return _unavailable("unavailable", _require_or_record(route, "no stored skill vectors for the competencies pool", "skill_vectors_available"))
-    if tags != {model.tag}:
-        reason = f"skill vectors come from {sorted(tags)} but the live model is {model.tag}"
-        return _unavailable("unavailable", _require_or_record(route, reason, "embedding_model_matches_stored_vectors"))
-    try:
-        line_tag, line_vectors = encode_lines([line.text for line in extraction.lines], route.model_path)
-    except _EMBEDDING_FAILURES as exc:
-        reason = f"requirement lines could not be embedded ({type(exc).__name__}: {exc})"
-        return _unavailable("unavailable", _require_or_record(route, reason, "requirement_lines_embedded"))
-    if line_tag != model.tag:
-        reason = f"requirement lines were embedded by {line_tag} but the skill vectors come from {model.tag}"
-        return _unavailable("unavailable", _require_or_record(route, reason, "embedding_model_matches_stored_vectors"))
-    coverage = assign_requirement_coverage(extraction.lines, line_vectors, vectors)
-    annotated = annotate_competencies_rows(candidate_sets, slot_sections, coverage)
-    return annotated, requirement_coverage_receipt(
-        status="active",
-        reason="",
-        extraction=extraction,
-        coverage=coverage,
-        model_manifest_tag=model.tag,
-        pool_skill_ids=pool,
-        skills_without_vectors=[skill for skill in pool if skill not in vectors],
-    )
+    pools = {section: _section_skill_pool(candidate_sets, slot_sections, section) for section in _COVERAGE_SECTIONS}
+    receipts: dict[str, dict[str, Any]] = {}
+
+    def _unavailable(section: str, status: str, reason: str) -> None:
+        receipts[section] = requirement_coverage_receipt(
+            status=status, reason=reason, extraction=extraction, pool_skill_ids=pools[section]
+        )
+
+    ready: dict[str, dict[str, tuple[float, ...]]] = {}
+    for section in _COVERAGE_SECTIONS:
+        if not extraction.lines:
+            _unavailable(section, "no_requirement_lines", "the JD has no requirement lines")
+        elif not pools[section]:
+            _unavailable(section, f"no_{section}_candidates", f"no {section} candidate rows")
+        elif not model.usable:
+            _unavailable(section, "unavailable", model.reason)
+        else:
+            vectors, tags = load_skill_cluster_vectors(conn, pools[section], dimension=int(BGE_DENSE_DIM))
+            if not vectors:
+                reason = f"no stored skill vectors for the {section} pool"
+                _unavailable(section, "unavailable", _require_or_record(route, reason, "skill_vectors_available"))
+            elif tags != {model.tag}:
+                reason = f"skill vectors come from {sorted(tags)} but the live model is {model.tag}"
+                _unavailable(section, "unavailable", _require_or_record(route, reason, "embedding_model_matches_stored_vectors"))
+            else:
+                ready[section] = vectors
+    annotated = candidate_sets
+    if ready:
+        line_vectors: list[list[float]] = []
+        failure = ""
+        try:
+            line_tag, line_vectors = encode_lines([line.text for line in extraction.lines], route.model_path)
+        except _EMBEDDING_FAILURES as exc:
+            failure = _require_or_record(
+                route,
+                f"requirement lines could not be embedded ({type(exc).__name__}: {exc})",
+                "requirement_lines_embedded",
+            )
+        else:
+            if line_tag != model.tag:
+                failure = _require_or_record(
+                    route,
+                    f"requirement lines were embedded by {line_tag} but the skill vectors come from {model.tag}",
+                    "embedding_model_matches_stored_vectors",
+                )
+        for section, vectors in ready.items():
+            if failure:
+                _unavailable(section, "unavailable", failure)
+                continue
+            coverage = assign_requirement_coverage(extraction.lines, line_vectors, vectors)
+            annotated = annotate_requirement_rows(annotated, slot_sections, coverage, section_id=section)
+            receipts[section] = requirement_coverage_receipt(
+                status="active",
+                reason="",
+                extraction=extraction,
+                coverage=coverage,
+                model_manifest_tag=model.tag,
+                pool_skill_ids=pools[section],
+                skills_without_vectors=[skill for skill in pools[section] if skill not in vectors],
+            )
+    receipt = dict(receipts["competencies"])
+    receipt["executive_summary"] = receipts["executive_summary"]
+    return annotated, receipt
 
 
 def annotate_jd_relevance(
@@ -352,7 +395,7 @@ def annotate_jd_relevance(
     settings: Any = None,
     encode_lines: LineEncoder | None = None,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any], dict[str, Any]]:
-    """Annotate candidate rows with retrieval relevance and competencies requirement coverage.
+    """Annotate candidate rows with retrieval relevance and JD requirement coverage.
 
     Returns ``(candidate_sets, quad_retrieval_receipt, jd_requirement_coverage_receipt)``. Neither
     receipt carries wall-clock time, so the sealed allocation plan stays deterministic.
@@ -381,6 +424,9 @@ def annotate_jd_relevance(
         quad_receipt["fallback_reason"] = reason
         quad_receipt.update(route.as_receipt())
         coverage_receipt = requirement_coverage_receipt(status="unavailable", reason=reason, extraction=extraction)
+        coverage_receipt["executive_summary"] = requirement_coverage_receipt(
+            status="unavailable", reason=reason, extraction=extraction
+        )
         coverage_receipt.update(route.as_receipt())
         return sets, quad_receipt, coverage_receipt
     conn = sqlite3.connect(f"file:{graph_db.resolve().as_posix()}?mode=ro", uri=True, timeout=10.0)

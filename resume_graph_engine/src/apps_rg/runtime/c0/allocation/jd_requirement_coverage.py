@@ -1,4 +1,4 @@
-"""JD requirement coverage for the competencies section.
+"""JD requirement coverage for the competencies section and the executive summary's gap-fill claim.
 
 The competencies section is a capability index for one job description. Its terms are chosen to
 cover the JD's own requirement lines, not preset keyword themes:
@@ -11,13 +11,22 @@ cover the JD's own requirement lines, not preset keyword themes:
 3. A skill covers a line when its similarity is within ``JD_REQUIREMENT_COVERAGE_MARGIN`` of the
    best eligible skill for that line and at least ``JD_REQUIREMENT_MATCH_FLOOR``. A line whose best
    skill stays under the floor is unmatched: no skill covers it, so it can never force a weak pick.
-4. ``annotate_competencies_rows`` copies each skill's coverage onto its competencies candidate rows.
+4. ``annotate_requirement_rows`` copies each skill's coverage onto a section's candidate rows.
    Inside each competencies slot the solver prefers a competitive row that covers a line with no
    pick yet, ranked by its similarity to that line; a row is competitive when its target alignment
    is at least ``COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR`` of the slot's best. Once every line in the
    slot's reach has a pick, the objective (alignment, then retrieval relevance) decides: a second
    pick per line would favour the lines that many skills cover, which are mostly generic or trait
    lines, over the strongest remaining terms.
+5. The executive summary scores its own skill pool the same way. Its fourth claim is an optional
+   slot with ``JD_REQUIREMENT_GAP_FILL_RULE``: the solver fills it right after the summary's
+   required claims, only with a row from an employer lane and role episode the summary does not use
+   yet. A row that names a credential the mandate route elevates from the JD, and that no required
+   claim carries (see ``credential_ids_named_by_row``), wins: the section's X2 credential gate then
+   requires the summary to surface that credential, so the claim is not optional. Otherwise the row
+   must cover a JD line the required claims leave uncovered and its alignment must clear the
+   summary's competitive floor; when no row does, the slot is dropped and the summary keeps its
+   required claims.
 
 The two similarity constants are BGE-M3 dense cosine values, so they only hold for vectors from that
 model; the caller checks that the live model tag equals the stored vectors' manifest tag first.
@@ -51,6 +60,15 @@ JD_REQUIREMENT_SIMILARITY = "bge_m3_dense_cosine_vs_skill_evidence_cluster"
 # target alignment is under this fraction of its slot's best eligible alignment (see calibration).
 COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR = 0.55
 JD_REQUIREMENT_SOLVER_PREFERENCE = "per_slot_first_pick_per_requirement_by_similarity_then_objective_v3"
+# An optional slot with this fill rule (the executive summary's fourth claim) is filled after its
+# section's required slots, only by a row that covers a requirement none of them covers.
+JD_REQUIREMENT_GAP_FILL_RULE = "jd_requirement_gap_fill"
+JD_REQUIREMENT_GAP_FILL_POLICY = (
+    "after_section_required_slots_unused_lane_and_root_uncovered_elevated_credential_else_"
+    "uncovered_line_clearing_alignment_floor_vs_mean_required_claim_v1"
+)
+# Candidate-row text a summary sentence built on the row can ground a credential in.
+_CREDENTIAL_EVIDENCE_FIELDS: tuple[str, ...] = ("root_claim_text", "root_bundle_theme", "metric_text")
 
 # A list needs at least this many items before its layout is trusted as the requirement list.
 _MIN_LIST_ITEMS = 3
@@ -317,12 +335,14 @@ def assign_requirement_coverage(
     )
 
 
-def annotate_competencies_rows(
+def annotate_requirement_rows(
     candidate_sets: Mapping[str, Sequence[Mapping[str, Any]]],
     slot_sections: Mapping[str, str],
     coverage: RequirementCoverage,
+    *,
+    section_id: str,
 ) -> dict[str, list[dict[str, Any]]]:
-    """Copy each skill's requirement coverage onto its competencies candidate rows.
+    """Copy each skill's requirement coverage onto one section's candidate rows.
 
     ``jd_requirement_ids`` / ``jd_requirement_similarities`` name the lines the skill covers;
     ``jd_requirement_similarity`` records the skill's best similarity to any matchable line (for the
@@ -331,7 +351,7 @@ def annotate_competencies_rows(
     """
     out: dict[str, list[dict[str, Any]]] = {}
     for slot_id, rows in candidate_sets.items():
-        if slot_sections.get(slot_id) != "competencies":
+        if slot_sections.get(slot_id) != section_id:
             out[slot_id] = [dict(row) for row in rows]
             continue
         annotated: list[dict[str, Any]] = []
@@ -345,6 +365,26 @@ def annotate_competencies_rows(
             annotated.append(row)
         out[slot_id] = annotated
     return out
+
+
+def credential_ids_named_by_row(row: Mapping[str, Any], credential_ids: Sequence[str]) -> list[str]:
+    """The credentials (of ``credential_ids``) that a candidate row's evidence names.
+
+    The evidence is the role episode's claim text and theme plus the row's metric text, matched with
+    the same surface markers the executive-summary credential gate reads in the display text, so a
+    row that names a credential is one a summary sentence can ground that credential in.
+    """
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        EXECUTIVE_SUMMARY_CREDENTIAL_SURFACE_MARKERS,
+    )
+
+    text = " ".join(str(row.get(field) or "") for field in _CREDENTIAL_EVIDENCE_FIELDS).lower()
+    named: list[str] = []
+    for credential_id in credential_ids:
+        markers = EXECUTIVE_SUMMARY_CREDENTIAL_SURFACE_MARKERS.get(str(credential_id), ())
+        if any(re.search(rf"\b{re.escape(marker)}\b", text) for marker in markers):
+            named.append(str(credential_id))
+    return named
 
 
 def requirement_coverage_receipt(
@@ -398,24 +438,26 @@ def requirement_coverage_receipt(
     return receipt
 
 
-def record_requirement_coverage_picks(
+def _record_section_picks(
     receipt: Mapping[str, Any],
     assignments: Sequence[Mapping[str, Any]],
+    *,
+    section_id: str,
+    pick_fields: Sequence[str],
 ) -> dict[str, Any]:
-    """Add the allocated competencies picks and the lines they cover to the coverage receipt."""
     out = dict(receipt)
     picks = sorted(
         (
             {
                 "claim_unit_id": str(row.get("claim_unit_id") or ""),
                 "skill_id": str(row.get("skill_id") or ""),
-                "competency_bundle_id": str(row.get("competency_bundle_id") or ""),
+                **{field: str(row.get(field) or "") for field in pick_fields},
                 "jd_requirement_ids": list(row.get("jd_requirement_ids") or ()),
                 "jd_requirement_similarity": float(row.get("jd_requirement_similarity") or 0.0),
                 "jd_requirement_decision": dict(row.get("jd_requirement_decision") or {}),
             }
             for row in assignments
-            if isinstance(row, Mapping) and str(row.get("section_id") or "") == "competencies"
+            if isinstance(row, Mapping) and str(row.get("section_id") or "") == section_id
         ),
         key=lambda pick: pick["claim_unit_id"],
     )
@@ -439,17 +481,38 @@ def record_requirement_coverage_picks(
     return out
 
 
+def record_requirement_coverage_picks(
+    receipt: Mapping[str, Any],
+    assignments: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Add the allocated picks and the lines they cover to the coverage receipt.
+
+    The plan-level receipt records the competencies terms; its ``executive_summary`` block records
+    the summary's claims, including the gap-fill claim's decision.
+    """
+    out = _record_section_picks(receipt, assignments, section_id="competencies", pick_fields=("competency_bundle_id",))
+    summary = receipt.get("executive_summary")
+    if isinstance(summary, Mapping):
+        out["executive_summary"] = _record_section_picks(
+            summary, assignments, section_id="executive_summary", pick_fields=("root_id", "employer_lane")
+        )
+    return out
+
+
 __all__ = [
     "COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR",
     "JD_REQUIREMENT_COVERAGE_MARGIN",
     "JD_REQUIREMENT_COVERAGE_SCHEMA_VERSION",
+    "JD_REQUIREMENT_GAP_FILL_POLICY",
+    "JD_REQUIREMENT_GAP_FILL_RULE",
     "JD_REQUIREMENT_MATCH_FLOOR",
     "JD_REQUIREMENT_SOLVER_PREFERENCE",
     "JdRequirementExtraction",
     "JdRequirementLine",
     "RequirementCoverage",
-    "annotate_competencies_rows",
+    "annotate_requirement_rows",
     "assign_requirement_coverage",
+    "credential_ids_named_by_row",
     "extract_jd_requirement_lines",
     "load_skill_cluster_vectors",
     "record_requirement_coverage_picks",
