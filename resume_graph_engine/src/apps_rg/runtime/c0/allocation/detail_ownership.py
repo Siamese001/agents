@@ -21,6 +21,17 @@ other choice failing: told to drop its own count, the summary invented a scope. 
 mirror their companion bullets' facts (every derived token is allocated to a counting row on the
 archived plans), so they add their prose to the section's evidence but own no detail.
 
+Role scope is typed apart from those details. A role narrative whose own rows state who the role
+led (a count of people, or a led group's growth: ``resume_details.role_scope_statements``) gets a
+``role_scope`` entry: the people led, and, for a row whose fact is also allocated to the summary,
+that fact's sentences. The narrative must say who the role led (``role_scope_gates``). The allocation
+admits such a fact to the narrative of its own employer (``select_disjoint_narrative_candidates``),
+so a role whose leadership fact went to the summary still reads as leading people. That derived
+row lends the narrative the role's scope and nothing else: it is not evidence for rules 2 and 3
+(the summary keeps every detail it had), every detail its prose states is reserved for the
+narrative unless the narrative's other evidence already makes it the owner, and its wording is not
+reused.
+
 The final resume also prints the early-career block as locked copy, known before any lane runs.
 The summary must not restate a locked detail its own evidence names (unless the summary was
 allocated it), and it receives the locked sentences whose wording its evidence shares, which its
@@ -36,11 +47,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import ROLE_SCOPE_SLICE_KEY
 from apps_rg.runtime.quality.resume_details import (
     ResumeDetail,
     details_for_fingerprint,
     extract_details,
     names_detail,
+    prose_units,
+    role_scope_statements,
 )
 
 _LOG = logging.getLogger(__name__)
@@ -48,6 +62,10 @@ _LOG = logging.getLogger(__name__)
 DETAIL_OWNERSHIP_KEY = "detail_ownership"
 SUMMARY_SECTION_ID = "executive_summary"
 ROLE_SECTION_SUFFIXES = ("_bullets", "_narrative")
+NARRATIVE_SECTION_SUFFIX = "_narrative"
+ROLE_SCOPE_KEY = ROLE_SCOPE_SLICE_KEY
+# Row prose that says what a role covered. The outcome and the allocated metric are achievements.
+ROLE_SCOPE_FIELDS: tuple[str, ...] = ("root_bundle_theme", "root_claim_text", "root_claim_action", "root_claim_scope")
 LOCKED_COPY_OWNER = "locked_copy"
 # Writer-visible prose of one allocation row; ``metric_text`` first so allocated figures take
 # their context from the allocated metric wording.
@@ -70,6 +88,8 @@ class _SectionDetails:
     texts: list[str] = field(default_factory=list)
     evidence: list[ResumeDetail] = field(default_factory=list)
     allocated: list[ResumeDetail] = field(default_factory=list)
+    # Details stated by derived rows whose fact is allocated to the summary (role scope only).
+    summary_fact_details: list[ResumeDetail] = field(default_factory=list)
 
 
 def _duplicate(a_key: str, a_context: Sequence[str], b_key: str, b_context: Sequence[str]) -> bool:
@@ -87,8 +107,26 @@ def _is_ownership_section(section_id: str) -> bool:
     return section_id == SUMMARY_SECTION_ID or section_id.endswith(ROLE_SECTION_SUFFIXES)
 
 
+def _summary_root_ids(allocation_plan: Mapping[str, Any]) -> set[str]:
+    return {
+        str(row.get("root_id") or "")
+        for row in allocation_plan.get("assignments") or ()
+        if isinstance(row, Mapping) and str(row.get("section_id") or "").strip() == SUMMARY_SECTION_ID
+    } - {""}
+
+
+def _lends_role_scope_only(row: Mapping[str, Any], summary_roots: set[str]) -> bool:
+    """A derived (non-counting) role row whose fact is allocated to the executive summary."""
+    return (
+        row.get("counts_toward_global_uniqueness", True) is False
+        and str(row.get("section_id") or "").strip() != SUMMARY_SECTION_ID
+        and str(row.get("root_id") or "") in summary_roots
+    )
+
+
 def _collect(allocation_plan: Mapping[str, Any]) -> dict[str, _SectionDetails]:
     out: dict[str, _SectionDetails] = {}
+    summary_roots = _summary_root_ids(allocation_plan)
     for row in allocation_plan.get("assignments") or ():
         if not isinstance(row, Mapping):
             continue
@@ -97,6 +135,10 @@ def _collect(allocation_plan: Mapping[str, Any]) -> dict[str, _SectionDetails]:
             continue
         texts = [text for name in EVIDENCE_FIELDS if (text := " ".join(str(row.get(name) or "").split()))]
         bucket = out.setdefault(section_id, _SectionDetails())
+        if _lends_role_scope_only(row, summary_roots):
+            for text in texts:
+                _add(bucket.summary_fact_details, extract_details(text))
+            continue
         bucket.texts.extend(texts)
         for text in texts:
             _add(bucket.evidence, extract_details(text))
@@ -105,6 +147,51 @@ def _collect(allocation_plan: Mapping[str, Any]) -> dict[str, _SectionDetails]:
             if section_id == SUMMARY_SECTION_ID:  # counts the summary's own allocated root states
                 _add(bucket.allocated, [d for text in texts for d in extract_details(text) if d.kind == "count"])
     return out
+
+
+def row_role_scope(row: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """(statement, who was led) pairs one allocation or candidate row's scope prose states."""
+    out: list[tuple[str, str]] = []
+    for name in ROLE_SCOPE_FIELDS:
+        for pair in role_scope_statements(" ".join(str(row.get(name) or "").split())):
+            if all(pair[0].lower() != seen[0].lower() for seen in out):
+                out.append(pair)
+    return out
+
+
+def _narrative_role_scope(
+    allocation_plan: Mapping[str, Any], section_id: str, reserved: Sequence[Mapping[str, Any]] = ()
+) -> dict[str, Any] | None:
+    """Who the narrative's own rows say the role led (None when no row states it)."""
+    reserved_labels = {str(row.get("label") or "").lower() for row in reserved}
+    rows = [row for row in allocation_plan.get("assignments") or () if isinstance(row, Mapping)]
+    summary_roots = _summary_root_ids(allocation_plan)
+    led: list[str] = []
+    statements: list[dict[str, Any]] = []
+    sentences: list[str] = []
+    for row in rows:
+        if str(row.get("section_id") or "").strip() != section_id:
+            continue
+        pairs = row_role_scope(row)
+        if not pairs:
+            continue
+        root_id = str(row.get("root_id") or "")
+        shared = _lends_role_scope_only(row, summary_roots)
+        for statement, who in pairs:
+            if all(statement.lower() != seen["statement"].lower() for seen in statements):
+                statements.append({"statement": statement, "led": who, "root_id": root_id, "allocated_to_summary": shared})
+            # The figures of a summary-allocated fact are reserved, so its people are named without them.
+            shown = who if shared or statement.lower() in reserved_labels else statement
+            if shown.lower() not in {entry.lower() for entry in led}:
+                led.append(shown)
+        if shared:
+            for name in EVIDENCE_FIELDS:
+                for sentence in prose_units(" ".join(str(row.get(name) or "").split())):
+                    if sentence not in sentences:
+                        sentences.append(sentence)
+    if not statements:
+        return None
+    return {"led": led, "statements": statements, "summary_fact_sentences": sentences}
 
 
 def _reserve(target: list[dict[str, Any]], detail: ResumeDetail, *, owner: str, rule: str) -> None:
@@ -198,7 +285,16 @@ def decide_detail_ownership(
         for detail in summary.allocated:
             if names_detail(bucket.evidence, detail) and not names_detail(bucket.allocated, detail):
                 _reserve(reserved, detail, owner=SUMMARY_SECTION_ID, rule="allocated_to_summary")
+        owned_here = [
+            ResumeDetail.from_mapping(row) for row in summary_reserved if row["owner_section_id"] == sid
+        ]
+        for detail in bucket.summary_fact_details:
+            if not names_detail(bucket.allocated, detail) and not names_detail([d for d in owned_here if d], detail):
+                _reserve(reserved, detail, owner=SUMMARY_SECTION_ID, rule="stated_by_summary_allocated_fact")
         out[sid] = {"section_id": sid, "reserved_details": reserved}
+        role_scope = _narrative_role_scope(allocation_plan, sid, reserved) if sid.endswith(NARRATIVE_SECTION_SUFFIX) else None
+        if role_scope:
+            out[sid][ROLE_SCOPE_KEY] = role_scope
     return out
 
 
@@ -234,11 +330,15 @@ def section_detail_ownership(
 __all__ = [
     "DETAIL_OWNERSHIP_KEY",
     "EVIDENCE_FIELDS",
+    "NARRATIVE_SECTION_SUFFIX",
+    "ROLE_SCOPE_FIELDS",
+    "ROLE_SCOPE_KEY",
     "LOCKED_COPY_OWNER",
     "LOCKED_SENTENCE_EVIDENCE_SHARE",
     "ROLE_SECTION_SUFFIXES",
     "SUMMARY_SECTION_ID",
     "decide_detail_ownership",
     "locked_copy_lines",
+    "row_role_scope",
     "section_detail_ownership",
 ]

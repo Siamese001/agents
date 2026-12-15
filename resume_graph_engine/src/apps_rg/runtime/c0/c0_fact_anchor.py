@@ -299,9 +299,22 @@ def select_disjoint_narrative_candidates(
     all_assignments: Sequence[Mapping[str, Any]],
     section_plans: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Build narrative assignments disjoint from executive_summary and role bullets when extra roots exist."""
+    """Build narrative assignments disjoint from executive_summary and role bullets when extra roots exist.
+
+    One exception to the summary rule: a role episode of this employer whose scope prose states who
+    the role led (``detail_ownership.row_role_scope``) stays available to the narrative when the
+    summary took it, and such episodes lead the pool. The narrative is where a role's team scope
+    belongs; without the episode the role section cannot say the role led anyone. Detail ownership
+    then reserves the summary's figures and wording (``detail_ownership`` and ``role_scope_gates``).
+    """
     if not upstream_bullet_assignments:
         return []
+    from apps_rg.runtime.c0.allocation.detail_ownership import row_role_scope
+
+    narrative_lanes = {str(r.get("employer_lane") or "") for r in upstream_bullet_assignments} - {""}
+
+    def _states_role_scope(root_row: Mapping[str, Any]) -> bool:
+        return bool(row_role_scope({f"root_{name}": root_row.get(name) for name in ("bundle_theme", "claim_text", "claim_action", "claim_scope")}))
     exec_roots = {
         str(r.get("root_id") or "")
         for r in all_assignments
@@ -356,11 +369,20 @@ def select_disjoint_narrative_candidates(
         nar_mandate_route = nar_plan.get("mandate_route") if isinstance(nar_plan.get("mandate_route"), Mapping) else {}
         is_fde_only = bool(nar_mandate_route.get("fde_context")) or ("forward_deployed_execution" in nar_reqs)
         requires_commercial = bool(nar_mandate_route.get("requires_commercial_pairing"))
+        role_scope_roots = {
+            rid
+            for rid, root_row in roots_by_id.items()
+            if str(root_row.get("employer_lane") or "") in narrative_lanes and _states_role_scope(root_row)
+        }
         for rid, root_row in sorted(
             roots_by_id.items(),
-            key=lambda item: (-float(item[1].get("ranking_score") or item[1].get("target_alignment_score") or 0.0), item[0]),
+            key=lambda item: (
+                0 if item[0] in role_scope_roots else 1,
+                -float(item[1].get("ranking_score") or item[1].get("target_alignment_score") or 0.0),
+                item[0],
+            ),
         ):
-            if rid in bullet_roots or rid in exec_roots:
+            if rid in bullet_roots or (rid in exec_roots and rid not in role_scope_roots):
                 continue
             if (
                 rid in cosell_roots
@@ -408,7 +430,7 @@ def select_disjoint_narrative_candidates(
             # The row now points at a different role episode: drop the source bullet's prose so the fact
             # anchor (and the raw_chunk judges read as evidence) is rebuilt from the alternative root, and
             # the source skill's retrieval relevance, which does not describe the alternative skill.
-            for stale_key in ("raw_chunk", "fact_anchor", "claim_text", "embedding_similarity"):
+            for stale_key in ("raw_chunk", "fact_anchor", "claim_text", "embedding_similarity", "required_root_id"):
                 derived.pop(stale_key, None)
             derived.update({
                 "root_id": alt["root_id"],

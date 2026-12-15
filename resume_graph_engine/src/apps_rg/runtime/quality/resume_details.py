@@ -17,7 +17,11 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import DETAIL_COUNT_DURATION_HEADS
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    DETAIL_COUNT_DURATION_HEADS,
+    ROLE_SCOPE_GROUP_NOUNS,
+    ROLE_SCOPE_PEOPLE_HEADS,
+)
 from apps_rg.runtime.quality.overlap_engine import (
     _SENT_SPLIT_RE,
     _percentage_contexts_collide,
@@ -244,6 +248,81 @@ def stated_reserved_details(text: str | Sequence[str], reserved: Iterable[Resume
     return found
 
 
+# A led group that grew: the group noun (with the word before it), then "from 8 to 28" or "8 to 28"
+# in the same clause ("scaled the engineering organization from 8 to 28"). Not a duration or a
+# rate ("cut the team's cycle from 6 to 3 weeks").
+_GROUP_GROWTH_RE = re.compile(
+    r"\b((?:[A-Za-z][A-Za-z/&-]*\s+)?(?:" + "|".join(sorted(ROLE_SCOPE_GROUP_NOUNS)) + r"))\b"
+    r"[^.;:,()]{0,40}?\b(?:from\s+)?(\d{1,6})\s+to\s+(\d{1,6})\b"
+    r"(?!\s*(?:%|percent\b|x\b|" + "|".join(sorted(DETAIL_COUNT_DURATION_HEADS)) + r"\b))",
+    re.IGNORECASE,
+)
+_LED_WORDS: frozenset[str] = ROLE_SCOPE_PEOPLE_HEADS | ROLE_SCOPE_GROUP_NOUNS
+
+
+def role_scope_statements(text: str) -> list[tuple[str, str]]:
+    """(statement, who was led) for each people-leadership scale one unit of prose states.
+
+    A statement is a count of people ("105 software engineers" -> "software engineers") or a led
+    group's growth ("engineering organization from 8 to 28" -> "engineering organization"). The
+    second value names the people without the figure, for a writer that must leave the figure out.
+    """
+    body = str(text or "")
+    out: list[tuple[str, str]] = []
+    for key, label in extract_counts(body):
+        if key.rsplit(" ", 1)[-1] in ROLE_SCOPE_PEOPLE_HEADS:
+            out.append((label, label.split(" ", 1)[1] if " " in label else label))
+    for match in _GROUP_GROWTH_RE.finditer(body):
+        group = " ".join(match.group(1).split())
+        first = group.split(" ", 1)[0].lower()
+        if " " in group and (first in ENGLISH_GRAMMAR_STOPWORDS or first.endswith("ed")):
+            group = group.split(" ", 1)[1]  # "the team", "scaled team": keep the group noun only
+        out.append((f"{group} from {match.group(2)} to {match.group(3)}", group))
+    seen: set[str] = set()
+    return [pair for pair in out if not (pair[0].lower() in seen or seen.add(pair[0].lower()))]
+
+
+def _figures(statement: str) -> tuple[str, ...]:
+    return tuple(re.findall(r"\d+", str(statement).replace(",", "")))
+
+
+def restated_role_scope_figures(text: str | Sequence[str], statements: Sequence[str]) -> list[str]:
+    """Role-scope statements in the prose that carry the same figures as one of ``statements``."""
+    reserved = {figures for statement in statements if (figures := _figures(statement))}
+    found: list[str] = []
+    for unit in prose_units(text):
+        for statement, _who in role_scope_statements(unit):
+            if _figures(statement) in reserved and statement not in found:
+                found.append(statement)
+    return found
+
+
+def names_who_was_led(text: str | Sequence[str]) -> bool:
+    """True when the prose names people or a group a role led ("engineers", "engineering organization")."""
+    return any(tok in _LED_WORDS for unit in prose_units(text) for tok in tokenize_text(unit))
+
+
+def shared_word_runs(text: str | Sequence[str], sentences: Sequence[str], *, longer_than: int) -> list[str]:
+    """Maximal runs of more than ``longer_than`` consecutive words the prose shares with ``sentences``."""
+    n = int(longer_than) + 1
+    reference: set[tuple[str, ...]] = set()
+    for sentence in sentences:
+        tokens = tokenize_text(sentence)
+        reference.update(tuple(tokens[i : i + n]) for i in range(len(tokens) - n + 1))
+    found: list[str] = []
+    if not reference:
+        return found
+    for unit in prose_units(text):
+        tokens = tokenize_text(unit)
+        covered = [False] * len(tokens)
+        for i in range(len(tokens) - n + 1):
+            if tuple(tokens[i : i + n]) in reference:
+                covered[i : i + n] = [True] * n
+        runs = " ".join(tok if hit else "|" for tok, hit in zip(tokens, covered)).split("|")
+        found.extend(run.strip() for run in runs if run.strip() and run.strip() not in found)
+    return found
+
+
 __all__ = [
     "DETAIL_KINDS",
     "ResumeDetail",
@@ -252,6 +331,10 @@ __all__ = [
     "extract_counts",
     "extract_details",
     "names_detail",
+    "names_who_was_led",
     "prose_units",
+    "restated_role_scope_figures",
+    "role_scope_statements",
+    "shared_word_runs",
     "stated_reserved_details",
 ]
