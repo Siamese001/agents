@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from typing import Any, Callable
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_rewrite_note
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import judge_quoted_failure_spans
 from apps_rg.runtime.judges.ibm_narrative_x1d import run_ibm_narrative_judges
 from apps_rg.runtime.judges.unify_narrative_x1d import JUDGE_RUBRIC_VERSION as UNIFY_NARRATIVE_RUBRIC_VERSION, run_unify_narrative_judges
 from apps_rg.runtime.providers.section_provider_call import call_section_model_provider
@@ -24,13 +25,25 @@ def _judge_rank(rows: list[dict[str, Any]]) -> tuple[int, float]:
     return (sum(1 for r in active if r.get("pass")), min(scores) if scores else 0.0)
 
 def _format_judge_findings(x1d_rows: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
-    findings, suggestions = [], []
+    """Findings for a rewrite turn. Each span a failing judge quoted leads the list verbatim, so the
+    caller's findings cap and rationale trim never drop the words the judge found unsupported."""
+    spans = judge_quoted_failure_spans(x1d_rows)
+    quoted = {f'{s["check_id"]} [{s["failure_tag"]}]: {s["span"]}' for s in spans}
+    findings: list[str] = [
+        f'JUDGE_QUOTED_SPAN {s["check_id"]} [{s["failure_tag"]}] (verbatim from the draft): "{s["span"]}"' for s in spans
+    ]
+    if any(s["unsupported"] for s in spans):
+        findings.append(
+            "GROUNDING REPAIR: the allowed evidence does not support the quoted wording; remove it and do not "
+            "replace it with another descriptor of the employer, its clients, or their segment that the evidence also lacks."
+        )
+    suggestions: list[str] = []
     for row in x1d_rows:
         if not isinstance(row, dict) or row.get("advisory_only") or row.get("pass"):
             continue
         if rat := str(row.get("rationale") or "").strip():
             findings.append(f"[{row.get('provider_name') or row.get('provider_key') or 'judge'}] {rat[:280]}")
-        findings.extend(str(f).strip() for f in (row.get("findings") or []) if str(f).strip())
+        findings.extend(str(f).strip() for f in (row.get("findings") or []) if str(f).strip() and str(f).strip() not in quoted)
         suggestions.extend(str(s).strip() for s in (row.get("remediation_suggestions") or []) if str(s).strip())
     return findings, suggestions
 

@@ -2,10 +2,15 @@
 from __future__ import annotations
 
 import json
+import re
 from types import SimpleNamespace
 from typing import Any, Mapping
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    bullet_figure_stacking_prompt_rule,
+    narrative_descriptor_grounding_prompt_rule,
+)
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     FINAL_BULLET_COUNT,
@@ -25,10 +30,70 @@ from .lane_config import (
     resolve_role_episode_expected_bullet_count,
 )
 
-def _role_episode_evidence_block(runtime_payload: dict[str, Any]) -> str:
-    """Proof-substrate block from role-episode bundles plus allocated metric_outcome_id/metric_text."""
+_FACT_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
+
+
+def _without_repeated_sentences(text: str) -> str:
+    """Drop exact repeats of a sentence so a length cap is spent on distinct evidence."""
+    seen: set[str] = set()
+    kept: list[str] = []
+    for sentence in _FACT_SENTENCE_SPLIT_RE.split(re.sub(r"\s+", " ", str(text or "")).strip()):
+        key = sentence.strip().rstrip(".").lower()
+        if key and key not in seen:
+            seen.add(key)
+            kept.append(sentence.strip())
+    return " ".join(kept)
+
+
+def _allowed_role_episode_bundles(runtime_payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """The role-episode bundles this section's plan facts are bound to (the judges' evidence)."""
+    ppm = runtime_payload.get("proof_pool_metadata") or {}
+    plan_ids: set[str] = set()
+    for fact in _facts_from_plan(runtime_payload.get("selected_fact_plan") or {}):
+        plan_ids.update(str(fact.get(key) or "").strip() for key in ("fact_id", "role_episode_bundle_id"))
+    plan_ids.discard("")
+    return [
+        b for b in (ppm.get("role_episode_bundles") or [])
+        if isinstance(b, dict) and str(b.get("role_episode_bundle_id") or "").strip() in plan_ids
+    ]
+
+
+def _role_episode_context_block(runtime_payload: dict[str, Any]) -> str:
+    """Verified statements of what the employer episode was, from the allowed bundles only.
+
+    A context is shown only when an allowed fact's own text contains it: that text is what the
+    judges and the descriptor gate read, so the writer is never handed a descriptor they lack.
+    """
+    fact_text = " ".join(
+        re.sub(r"\s+", " ", str(value or ""))
+        for fact in _facts_from_plan(runtime_payload.get("selected_fact_plan") or {})
+        for value in ((fact.get("fact_anchor") or {}).get("resolved_raw_chunk"), fact.get("raw_chunk"), fact.get("claim_text"))
+    )
+    contexts: list[str] = []
+    for bundle in _allowed_role_episode_bundles(runtime_payload):
+        ctx = re.sub(r"\s+", " ", str(bundle.get("operating_context") or "")).strip()
+        if ctx and ctx in fact_text and ctx not in contexts:
+            contexts.append(ctx)
+    if not contexts:
+        return ""
+    return "\n".join([
+        "ROLE_EPISODE_CONTEXT (verified description of this employer episode; with ROLE_HEADER and the "
+        "allowed facts, the only source for what kind of organization the employer was and who it served):",
+        *[f"- {ctx}" for ctx in contexts],
+    ])
+
+
+def _role_episode_evidence_block(runtime_payload: dict[str, Any], *, allowed_bundles_only: bool = False) -> str:
+    """Proof-substrate block from role-episode bundles plus allocated metric_outcome_id/metric_text.
+
+    ``allowed_bundles_only`` (narrative lanes) lists just the bundles the plan facts are bound to:
+    a narrative is judged against those facts alone, so the skill phrases of every other bundle of
+    the role are descriptors it must not use.
+    """
     ppm = runtime_payload.get("proof_pool_metadata") or {}
     bundles = ppm.get("role_episode_bundles") or []
+    if allowed_bundles_only:
+        bundles = _allowed_role_episode_bundles(runtime_payload) or bundles
     sfp = runtime_payload.get("selected_fact_plan") or {}
     alloc_by_root: dict[str, dict[str, str]] = {}
     for row in (sfp.get("allocation_assignments") or sfp.get("assignments") or []):
@@ -79,8 +144,14 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
     from apps_rg.runtime.c0.prior_resume_variant_extractor import PRIOR_VARIANT_LINE_MAX_CHARS
 
     facts = _facts_from_plan(runtime_payload.get("selected_fact_plan") or {})
+    def _fact_evidence_text(fact: dict[str, Any]) -> str:
+        raw = str((fact.get('fact_anchor') or {}).get('resolved_raw_chunk') or fact.get('raw_chunk') or fact.get('claim_text') or fact.get('text') or '')
+        # A narrative needs the fact's episode context, which follows the claim in the chunk: drop
+        # the chunk's verbatim repeats of the claim so the line cap does not cut the context off.
+        return raw if cfg.is_bullet_lane else _without_repeated_sentences(raw)
+
     fact_lines = [
-        f"- {f.get('fact_id')}: {_compact_text(str((f.get('fact_anchor') or {}).get('resolved_raw_chunk') or f.get('raw_chunk') or f.get('claim_text') or f.get('text') or ''), max_chars=PRIOR_VARIANT_LINE_MAX_CHARS)}"
+        f"- {f.get('fact_id')}: {_compact_text(_fact_evidence_text(f), max_chars=PRIOR_VARIANT_LINE_MAX_CHARS)}"
         for f in facts
     ]
     role_methodology = (
@@ -117,17 +188,18 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "{bullets:[{bullet_id, bullet_text, source_fact_ids}], claim_ledger:[{claim_text, source_fact_ids}], "
         "jd_alignment:{targeting_only:true,jd_used_as_proof:false}}. Each bullet is a single "
         "proof-bearing achievement with action, delivery detail, and result; do not write a role summary "
-        "or narrative sentence in bullet form."
+        f"or narrative sentence in bullet form. {bullet_figure_stacking_prompt_rule()}"
         if cfg.is_bullet_lane
         else "Return JSON with narrative_sentence, claim_ledger:[{claim_text, source_fact_ids}], "
         "jd_alignment:{targeting_only:true,jd_used_as_proof:false}. The narrative is exactly one crisp, natural executive sentence "
         f"of 20 to 34 words preferred (min 15, max {NARRATIVE_MAX_WORDS} words; at most {NARRATIVE_MAX_CHARS} characters), "
         "in first-person-implied resume voice: MUST start with a natural executive ownership verb (e.g. Co-founded, Owned, Directed, Steered, Built, Commercialized, Drove, Anchored, Transformed) and NEVER start with 'Led', robotic AI filler ('Operationalized'), or a title fragment ('Senior Director ...', 'Co-Founder ...') or third-person subject. "
-        "REMIT & MANDATE FRAMING: Open directly with the distinct role charter, leadership scope, and operating context grounded in ROLE_HEADER and the allowed facts (name only the scope, client types, domains, programs, and operating models that ROLE_HEADER or an allowed GRAPH_SKILL_EVIDENCE bundle states — never name an operating model, workflow type, regulator, or engagement form that no allowed bundle mentions; leave companion-bullet mechanics to the bullets, NEVER echo the job title from ROLE_HEADER, NEVER use synthetic 'remit' or 'stewardship' boilerplate, NEVER inflate into firm-wide ownership, and never repeat companion bullet metrics) without echoing the companion bullets (leave policy-administration alignment, SOC 2/KMS/Guidewire mechanics, SCADA/outage specifics, migration waves, and bullet numbers to the companion bullets). "
+        "REMIT & MANDATE FRAMING: Open directly with the distinct role charter, leadership scope, and operating context grounded in ROLE_HEADER and the allowed facts (name only the scope, client types, domains, programs, and operating models that ROLE_HEADER, ROLE_EPISODE_CONTEXT, or an allowed fact states — never name an operating model, workflow type, regulator, or engagement form that none of them mentions; leave companion-bullet mechanics to the bullets, NEVER echo the job title from ROLE_HEADER, NEVER use synthetic 'remit' or 'stewardship' boilerplate, NEVER inflate into firm-wide ownership, and never repeat companion bullet metrics) without echoing the companion bullets (leave policy-administration alignment, SOC 2/KMS/Guidewire mechanics, SCADA/outage specifics, migration waves, and bullet numbers to the companion bullets). "
         "NATURAL VOICE (ZERO AI FILLER OR KEYWORD DUMPS): Write crisp, first-pass-readable executive English. NEVER write a comma-stacked keyword list of four or more noun phrases, NEVER write synthetic '<Verb> the ... remit' or '... portfolio stewardship' phrasing, NEVER use unexpanded acronyms such as 'SOW' or 'HITL' (write out 'statement-of-work' and only mention 'human-in-the-loop' if entailed by the allowed facts), NEVER open with 'Operationalized', NEVER use vague consulting boilerplate ('an AI transformation charter', 'demanding operating environments', 'complex technology programs', 'complex technical requirements', 'complex technology priorities', 'measurable business value', 'measurable outcomes', 'novel systems', 'durable client value', 'strategic workflow initiatives', 'high-stakes client workflows', 'reducing barriers to enterprise cloud execution', or 'establishing governance discipline') without concrete AI/governance scope, never stack participial tails (', connecting ... while ...'), and never write practice-leadership-only filler without concrete scope and outcome. "
         "Do NOT repeat numeric metrics from the companion bullets (e.g. 105, 100%, 2.8M+, 7 waves) and do NOT list bullet phrases in a comma-packed inventory. "
         "Do NOT inject ungrounded JD buzzwords such as 'governed decisioning' or 'frontier AI' as experience claims (stay strictly inside the verified role facts). "
-        "Keep pairwise cosine similarity against every companion bullet low (<= 0.35)."
+        "Keep pairwise cosine similarity against every companion bullet low (<= 0.35). "
+        f"{narrative_descriptor_grounding_prompt_rule()}"
     )
 
     header_obj = runtime_payload.get(cfg.header_key) if isinstance(runtime_payload.get(cfg.header_key), dict) else {}
@@ -145,7 +217,12 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         if (not cfg.is_bullet_lane and companion_text) else ""
     )
     ppm = runtime_payload.get("proof_pool_metadata") or {}
-    evidence_block = _role_episode_evidence_block(runtime_payload) if ppm.get("role_episode_bundle_consumption") else ""
+    evidence_block = (
+        _role_episode_evidence_block(runtime_payload, allowed_bundles_only=not cfg.is_bullet_lane)
+        if ppm.get("role_episode_bundle_consumption")
+        else ""
+    )
+    context_block = "" if cfg.is_bullet_lane else _role_episode_context_block(runtime_payload)
     focus = str(runtime_payload.get("recovery_diagnostic_focus") or "").strip()
     focus_block = f"<RECOVERY_DIAGNOSTIC_FOCUS>\n{focus}\n</RECOVERY_DIAGNOSTIC_FOCUS>" if focus else ""
     from apps_rg.runtime.reasoning.CareerThesisAlignmentAgent import format_career_thesis_u0_block
@@ -177,10 +254,10 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             "6 MCP servers, Dirichlet-Laplace, Universal Write Gateway). "
             "Every claim MUST cite only allowed source_fact_ids. targeting_only=true; jd_used_as_proof=false."
             if cfg.is_bullet_lane
-            else "Use JD_TEXT, BRIEFING, GRAPH_SKILL_EVIDENCE, ROLE_HEADER, and ACCEPTED_COMPANION_BULLETS to write "
+            else "Use JD_TEXT, BRIEFING, GRAPH_SKILL_EVIDENCE, ROLE_HEADER, ROLE_EPISODE_CONTEXT, and ACCEPTED_COMPANION_BULLETS to write "
             "one crisp, natural executive sentence (20-34 words preferred) grounded in the candidate's allowed graph bundles: "
             "anchor the role's concrete executive remit and operating context (organizational/charter ownership from ROLE_HEADER "
-            "and allowed facts — name only the scope, client types, domains, programs, and operating models that ROLE_HEADER or an allowed GRAPH_SKILL_EVIDENCE bundle states, never one that no allowed bundle mentions; do not repeat companion bullet mechanics, echo the ROLE_HEADER title, use synthetic 'remit' or 'stewardship' boilerplate, stack four-item keyword inventories, use unexpanded acronyms ('SOW', 'HITL'), repeat bullet metrics, or claim firm-wide ownership), and state the concrete business or "
+            "and allowed facts — name only the scope, client types, domains, programs, and operating models that ROLE_HEADER, ROLE_EPISODE_CONTEXT, or an allowed fact states, never one that none of them mentions; do not repeat companion bullet mechanics, echo the ROLE_HEADER title, use synthetic 'remit' or 'stewardship' boilerplate, stack four-item keyword inventories, use unexpanded acronyms ('SOW', 'HITL'), repeat bullet metrics, or claim firm-wide ownership), and state the concrete business or "
             "regulatory readiness mandate in plain executive English (zero 'Operationalized' openers, zero ungrounded JD buzzwords "
             "like 'governed decisioning', zero vague boilerplate like 'an AI transformation charter', 'demanding operating "
             "environments', 'complex technology programs', 'complex technical requirements', 'measurable business value', "
@@ -190,9 +267,9 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             "source_fact_ids while keeping pairwise cosine similarity against each companion bullet <= 0.35. "
             "targeting_only=true; jd_used_as_proof=false."
         )
-        return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", header_block, role_methodology, instruction, jd_block, evidence_block, companion_block, ownership_block, shape, "Allowed facts (claim proof — source_fact_ids must cite only these):", *fact_lines] if b])
+        return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", header_block, context_block, role_methodology, instruction, jd_block, evidence_block, companion_block, ownership_block, shape, "Allowed facts (claim proof — source_fact_ids must cite only these):", *fact_lines] if b])
 
-    return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", header_block, role_methodology, "Use only source_fact_ids from the allowed facts below. Do not use JD or briefing as claim proof.", companion_block, ownership_block, shape, "Allowed facts:", *fact_lines] if b])
+    return "\n".join([b for b in [focus_block, thesis_block, f"Section: {cfg.section_id}", header_block, context_block, role_methodology, "Use only source_fact_ids from the allowed facts below. Do not use JD or briefing as claim proof.", companion_block, ownership_block, shape, "Allowed facts:", *fact_lines] if b])
 
 
 def _prompt_object(prompt_text: str, *, run_id: str, prompt_hash: str) -> SimpleNamespace:

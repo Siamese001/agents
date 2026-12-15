@@ -1847,6 +1847,7 @@ def _bullet_passes_line_discipline(bullet: dict[str, Any] | None) -> bool:
     )
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
         BULLET_MAX_GERUNDS,
+        check_bullet_figure_stacking,
         check_bullet_seniority_floor,
         check_bullet_technical_specificity_floor,
         count_participial_gerunds,
@@ -1863,6 +1864,7 @@ def _bullet_passes_line_discipline(bullet: dict[str, Any] | None) -> bool:
         and check_bullet_seniority_floor(bid, text).passed
         and check_bullet_technical_specificity_floor(bid, text).passed
         and len(count_participial_gerunds(text)) <= BULLET_MAX_GERUNDS
+        and check_bullet_figure_stacking(bid, text).passed
     )
 
 

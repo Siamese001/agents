@@ -379,10 +379,19 @@ def run_unify_bullets_x2_gates(
         f"Unsupported metric claims: {bullets_metric_unsupported_u}" if bullets_metric_unsupported_u else None,
     )
 
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        BULLET_FIGURE_STACKING_GATE_SUFFIX,
+        BULLET_MAX_ABSOLUTE_OUTCOMES,
+        BULLET_MAX_SAME_FIGURE_REPEATS,
+        BULLET_REPEATED_OUTCOME_GATE_SUFFIX,
+    )
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
         BULLET_MAX_GERUNDS,
         check_experience_bullet_evidence_density,
         count_participial_gerunds,
+        figure_stacking_failure_reason,
+        figure_stacking_gate_rows,
+        repeated_outcome_failure_reason,
         run_bullet_quality_floor_gates,
     )
 
@@ -415,6 +424,21 @@ def run_unify_bullets_x2_gates(
             if gerund_violations_u
             else None
         ),
+    )
+    stacking_violations, repeated_outcomes = figure_stacking_gate_rows(bullets)
+    add(
+        f"x2_unify_bullets_{BULLET_FIGURE_STACKING_GATE_SUFFIX}",
+        not stacking_violations,
+        stacking_violations or "all_within_ceiling",
+        f"<= {BULLET_MAX_SAME_FIGURE_REPEATS} repeats of one figure and <= {BULLET_MAX_ABSOLUTE_OUTCOMES} absolute outcomes per bullet",
+        figure_stacking_failure_reason(stacking_violations) if stacking_violations else None,
+    )
+    add(
+        f"x2_unify_bullets_{BULLET_REPEATED_OUTCOME_GATE_SUFFIX}",
+        not repeated_outcomes,
+        repeated_outcomes or "all_distinct",
+        "each quantified outcome claimed by one bullet of the block",
+        repeated_outcome_failure_reason(repeated_outcomes) if repeated_outcomes else None,
     )
 
     evidence_density_results_u = [

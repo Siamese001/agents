@@ -933,9 +933,11 @@ def _bullet_line_limits() -> str:
         BULLET_MIN_WORDS,
     )
 
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_figure_stacking_prompt_rule
+
     return (
         f"Every bullet stays one sentence of at least {BULLET_MIN_WORDS} words and at most {BULLET_MAX_CHARS} "
-        f"characters, with at most {BULLET_MAX_GERUNDS} -ing verbs."
+        f"characters, with at most {BULLET_MAX_GERUNDS} -ing verbs. {bullet_figure_stacking_prompt_rule()}"
     )
 
 

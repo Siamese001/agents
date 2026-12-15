@@ -1197,3 +1197,158 @@ def reserved_detail_rewrite_note(gates: Sequence[Any]) -> str:
         and not g.get("pass")
         and g.get("failure_reason")
     )
+
+
+# ---------------------------------------------------------------------------
+# Experience-bullet figure stacking (role-episode, Unify and IBM bullet prompts,
+# the bullet rewrite turn, and validators/bullet_quality_floor_x2.py)
+# ---------------------------------------------------------------------------
+# Limits derived from the archived bullet corpus (501 bullets with judge verdicts): no bullet the
+# judges passed cleanly repeats one figure more than twice or stacks more than three absolute
+# outcomes, and every bullet beyond either limit was failed for voice or outcome diversity.
+BULLET_MAX_SAME_FIGURE_REPEATS: int = 2
+BULLET_MAX_ABSOLUTE_OUTCOMES: int = 3
+BULLET_MAX_BULLETS_PER_QUANTIFIED_OUTCOME: int = 1
+
+# Words that state an absolute outcome without a digit ("zero drift", "full precision").
+BULLET_ZERO_OUTCOME_WORDS: tuple[str, ...] = ("zero",)
+BULLET_FULL_OUTCOME_WORDS: tuple[str, ...] = ("full",)
+
+BULLET_FIGURE_STACKING_GATE_SUFFIX = "bullet_figure_stacking_ceiling"
+BULLET_REPEATED_OUTCOME_GATE_SUFFIX = "block_repeated_quantified_outcome"
+
+
+def bullet_figure_stacking_prompt_rule() -> str:
+    """The figure-stacking rule a bullet writer is told; the X2 gates enforce the same numbers."""
+    zero = "' or '".join(BULLET_ZERO_OUTCOME_WORDS)
+    full = "' or '".join(BULLET_FULL_OUTCOME_WORDS)
+    return (
+        "FIGURE STACKING CAP: one bullet states at most "
+        f"{BULLET_MAX_ABSOLUTE_OUTCOMES} absolute outcomes in total, counting every percentage and every "
+        f"'{zero} <outcome>' phrase, and never writes the same figure more than "
+        f"{BULLET_MAX_SAME_FIGURE_REPEATS} times (never a run such as 'N% a, N% b, N% c, and N% d'). "
+        "When a fact, graph_business_outcome, or metric_text lists more than that, keep the allocated "
+        "metric_text and the outcomes that matter most to the target role, state a shared figure once for "
+        "the group it covers, and leave the rest out. "
+        "Across the bullets of this section each quantified outcome is claimed by "
+        f"{BULLET_MAX_BULLETS_PER_QUANTIFIED_OUTCOME} bullet only: do not restate in a second bullet an outcome "
+        f"another bullet already quantifies, whether as a percentage, a '{zero} ...' phrase, or a '{full} ...' phrase."
+    )
+
+
+# ---------------------------------------------------------------------------
+# Role-narrative employer and client descriptors (role-episode narrative prompt, its rewrite
+# turn, and the narrative X2 gate)
+# ---------------------------------------------------------------------------
+# Generic size and tier qualifiers for a client or employer segment. A narrative may use one only
+# when the role header or an allowed fact states it. No employer- or candidate-specific entry.
+NARRATIVE_SEGMENT_QUALIFIERS: tuple[str, ...] = (
+    "middle-market", "middle market", "mid-market", "midmarket", "mid-size", "mid-sized", "midsize",
+    "midsized", "small-business", "small business", "small and medium", "smb", "sme",
+    "large-cap", "mid-cap", "small-cap", "fortune 50", "fortune 100", "fortune 200", "fortune 500",
+    "fortune 1000", "global 2000", "tier-1", "tier 1", "tier-2", "tier 2", "top-tier", "blue-chip",
+)
+# The qualifiers the prompt names as examples (each one is in the gate's list above).
+NARRATIVE_SEGMENT_QUALIFIER_PROMPT_EXAMPLES: tuple[str, ...] = ("mid-size", "small-business", "fortune 500", "tier-1")
+NARRATIVE_SEGMENT_QUALIFIER_GATE_SUFFIX = "segment_qualifier_grounded"
+
+
+def narrative_descriptor_grounding_prompt_rule() -> str:
+    """How a role narrative may describe the employer and its clients."""
+    examples = "', '".join(NARRATIVE_SEGMENT_QUALIFIER_PROMPT_EXAMPLES)
+    return (
+        "EMPLOYER AND CLIENT DESCRIPTORS: say what kind of organization the employer was, who its clients "
+        "were, and which segment they belonged to only in words that ROLE_HEADER, ROLE_EPISODE_CONTEXT, or an "
+        "allowed fact states. The skill phrases in GRAPH_SKILL_EVIDENCE are ranking vocabulary, never a source "
+        "for those descriptors. Do not add a business-model noun for the employer, a client type, or a size or "
+        f"tier qualifier (such as '{examples}') that none of those three sources states; when they give no "
+        "descriptor, name the work itself and leave the employer and its clients undescribed."
+    )
+
+
+def narrative_unsupported_segment_qualifiers(narrative: str, evidence_text: str) -> list[str]:
+    """Segment qualifiers the narrative uses that its evidence text never states."""
+    def _norm(text: str) -> str:
+        return re.sub(r"\s+", " ", str(text or "").lower())
+
+    narr, evidence = _norm(narrative), _norm(evidence_text)
+    hits: list[str] = []
+    for term in NARRATIVE_SEGMENT_QUALIFIERS:
+        pattern = rf"(?<![\w-]){re.escape(term)}(?![\w-])"
+        if re.search(pattern, narr) and not re.search(pattern, evidence):
+            hits.append(term)
+    return hits
+
+
+_JUDGE_FINDING_SPAN_RE = re.compile(r"^(?P<check>[a-z0-9_]+) \[(?P<tag>[A-Z0-9_]+)\]: (?P<span>.+)$", re.DOTALL)
+_SPAN_WORD_RE = re.compile(r"[A-Za-z][A-Za-z']+")
+_SPAN_FUNCTION_WORDS: frozenset[str] = frozenset({
+    "that", "this", "with", "from", "into", "across", "over", "under", "through", "while", "which",
+    "their", "them", "then", "than", "were", "was", "have", "been", "and", "for", "the", "its",
+})
+
+
+def judge_quoted_failure_spans(x1d_rows: Sequence[Any]) -> list[dict[str, Any]]:
+    """Every span a failing judge quoted from the draft, with its check id, tag, and judge.
+
+    Reads the ``<check_id> [<TAG>]: <span>`` findings the v3 judge parser emits. ``unsupported``
+    marks spans the judge tied to a hallucinated-fact check.
+    """
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for row in x1d_rows or ():
+        if not isinstance(row, dict) or row.get("advisory_only") or row.get("pass"):
+            continue
+        unsupported = {str(s).strip() for s in (row.get("unsupported_claims") or []) if str(s).strip()}
+        for finding in row.get("findings") or []:
+            match = _JUDGE_FINDING_SPAN_RE.match(str(finding).strip())
+            if not match:
+                continue
+            check, span = match.group("check"), match.group("span").strip()
+            if (check, span) in seen:
+                continue
+            seen.add((check, span))
+            out.append({
+                "check_id": check, "failure_tag": match.group("tag"), "span": span,
+                "judge": str(row.get("provider_key") or row.get("provider_name") or "judge"),
+                "unsupported": span in unsupported or match.group("tag") == "HALLUCINATED_FACT",
+            })
+    return out
+
+
+def span_words_absent_from_evidence(span: str, evidence_text: str) -> list[str]:
+    """Content words of a quoted span that the evidence text does not contain (6-letter stem match)."""
+    stems = {w.lower()[:6] for w in _SPAN_WORD_RE.findall(str(evidence_text or ""))}
+    absent: list[str] = []
+    for word in _SPAN_WORD_RE.findall(str(span or "")):
+        low = word.lower()
+        if len(low) < 4 or low in _SPAN_FUNCTION_WORDS or low[:6] in stems or low in absent:
+            continue
+        absent.append(low)
+    return absent
+
+
+def judge_quoted_span_rewrite_block(x1d_rows: Sequence[Any], *, evidence_text: str = "") -> str:
+    """Rewrite-turn block quoting each failing judge span verbatim ("" when no judge quoted one).
+
+    For a span tied to a grounding check it also names the span's words that the writer's
+    evidence does not contain, and forbids swapping in another unsupported descriptor.
+    """
+    spans = judge_quoted_failure_spans(x1d_rows)
+    if not spans:
+        return ""
+    lines = ["JUDGE_QUOTED_SPANS (verbatim from your prior draft; each one failed the named check):"]
+    for row in spans:
+        line = f'- {row["check_id"]} [{row["failure_tag"]}] ({row["judge"]}): "{row["span"]}"'
+        if row["unsupported"] and evidence_text:
+            absent = span_words_absent_from_evidence(row["span"], evidence_text)
+            if absent:
+                line += f" | words in this span that your evidence does not contain: {', '.join(absent)}"
+        lines.append(line)
+    if any(row["unsupported"] for row in spans):
+        lines.append(
+            "GROUNDING REPAIR: the allowed evidence does not support the quoted wording. Remove the unsupported "
+            "words and do not replace them with a different descriptor of the employer, its clients, their "
+            "segment, or the engagement that the evidence also lacks. " + narrative_descriptor_grounding_prompt_rule()
+        )
+    return "\n".join(lines)
