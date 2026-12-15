@@ -12,9 +12,12 @@ cover the JD's own requirement lines, not preset keyword themes:
    best eligible skill for that line and at least ``JD_REQUIREMENT_MATCH_FLOOR``. A line whose best
    skill stays under the floor is unmatched: no skill covers it, so it can never force a weak pick.
 4. ``annotate_competencies_rows`` copies each skill's coverage onto its competencies candidate rows.
-   Inside each competencies slot the solver prefers a competitive row that covers one of the lines
-   with the fewest picks so far, ranked by its similarity to that line; a row is competitive when its
-   target alignment is at least ``COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR`` of the slot's best.
+   Inside each competencies slot the solver prefers a competitive row that covers a line with no
+   pick yet, ranked by its similarity to that line; a row is competitive when its target alignment
+   is at least ``COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR`` of the slot's best. Once every line in the
+   slot's reach has a pick, the objective (alignment, then retrieval relevance) decides: a second
+   pick per line would favour the lines that many skills cover, which are mostly generic or trait
+   lines, over the strongest remaining terms.
 
 The two similarity constants are BGE-M3 dense cosine values, so they only hold for vectors from that
 model; the caller checks that the live model tag equals the stored vectors' manifest tag first.
@@ -47,7 +50,7 @@ JD_REQUIREMENT_SIMILARITY = "bge_m3_dense_cosine_vs_skill_evidence_cluster"
 # Requirement similarity spreads and ranks strong candidates; it never lifts a competencies row whose
 # target alignment is under this fraction of its slot's best eligible alignment (see calibration).
 COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR = 0.55
-JD_REQUIREMENT_SOLVER_PREFERENCE = "per_slot_fewest_picks_round_robin_then_similarity_within_requirement_v2"
+JD_REQUIREMENT_SOLVER_PREFERENCE = "per_slot_first_pick_per_requirement_by_similarity_then_objective_v3"
 
 # A list needs at least this many items before its layout is trusted as the requirement list.
 _MIN_LIST_ITEMS = 3

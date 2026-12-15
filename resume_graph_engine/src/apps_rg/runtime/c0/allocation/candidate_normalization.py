@@ -22,8 +22,8 @@ def _candidate_score(
     """Lexicographic objective: evidence strength, then alignment, then retrieval relevance.
 
     ``jd_requirement_similarity`` is passed only by the solver, for a competencies row that covers a
-    pending JD requirement line (its similarity to that line); it then ranks just after evidence
-    strength. Every other row scores 0.0 there, so the static order is unchanged.
+    JD requirement line with no pick yet (its similarity to that line); it then ranks just after
+    evidence strength. Every other row scores 0.0 there, so the static order is unchanged.
     """
     return (
         round(float(row.get("proof_strength_raw") or 0.0), 6),

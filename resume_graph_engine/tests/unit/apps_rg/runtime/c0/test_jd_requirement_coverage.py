@@ -24,6 +24,7 @@ from apps_rg.runtime.c0.allocation.jd_relevance import (
 )
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import (
     COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR,
+    JD_REQUIREMENT_SOLVER_PREFERENCE,
     JdRequirementLine,
     annotate_competencies_rows,
     assign_requirement_coverage,
@@ -500,23 +501,33 @@ def _spread_case(shuffle_seed: int | None = None) -> dict[str, Any]:
     )
 
 
-def test_terms_spread_across_requirements_ranked_by_similarity_inside_each() -> None:
+def test_each_requirement_gets_one_pick_then_the_objective_decides() -> None:
     plan = _spread_case()
-    picks = {row["skill_id"] for row in plan["assignments"]}
-    covered = {req for row in plan["assignments"] for req in row["jd_requirement_ids"]}
-    assert covered == {"R1", "R2", "R3", "R4"}
-    # Every reachable line gets a pick before any line gets a second one, and inside a line the
-    # most similar skill goes first: R1 does not take every slot despite its alignment.
-    assert picks == {"skill_orch_1", "skill_orch_2", "skill_gov_1", "skill_gov_2", "skill_prod_1", "skill_lead_1"}
+    by_skill = {row["skill_id"]: row for row in plan["assignments"]}
+    # Round 1 gives every line in reach one pick, the most similar covering skill first; prod_1
+    # covers both R4 and R3, so R3 needs no pick of its own.
     first_round = [row for row in plan["assignments"] if row["jd_requirement_decision"]["coverage_round"] == 1]
+    assert {row["skill_id"] for row in first_round} == {"skill_orch_1", "skill_gov_1", "skill_prod_1"}
     assert {req for row in first_round for req in row["jd_requirement_decision"]["covered_pending_requirement_ids"]} == {
         "R1",
         "R2",
         "R3",
         "R4",
     }
+    # Once every line in reach has a pick, alignment decides: no line pulls a second pick, so the
+    # strong orch terms and the unrelated term beat gov_2 and lead_1, whose lines already have one.
+    assert set(by_skill) == {"skill_orch_1", "skill_gov_1", "skill_prod_1", "skill_orch_2", "skill_orch_3", "skill_unrelated"}
+    for skill in ("skill_orch_2", "skill_orch_3", "skill_unrelated"):
+        decision = by_skill[skill]["jd_requirement_decision"]
+        assert decision["basis"] == "every_requirement_in_reach_has_a_pick"
+        assert decision["coverage_round"] == 0 and decision["covered_pending_requirement_ids"] == []
+    # The receipt still says whether each late pick covers a line.
+    assert by_skill["skill_orch_2"]["jd_requirement_decision"]["covered_requirement_ids"] == ["R1"]
+    assert by_skill["skill_orch_2"]["jd_requirement_decision"]["covers_requirement_line"] is True
+    assert by_skill["skill_unrelated"]["jd_requirement_decision"]["covers_requirement_line"] is False
     preference = plan["solver_metadata"]["competencies_jd_requirement_preference"]
     assert preference["competitive_alignment_floor"] == COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR
+    assert preference["policy"] == JD_REQUIREMENT_SOLVER_PREFERENCE
 
 
 def test_a_requirement_never_forces_a_weakly_aligned_pick() -> None:
@@ -526,8 +537,34 @@ def test_a_requirement_never_forces_a_weakly_aligned_pick() -> None:
     # under the slot's competitive floor: R5 is never pending and the skill is not picked.
     assert "skill_surface_match" not in picks
     assert not any("R5" in row["jd_requirement_decision"]["covered_pending_requirement_ids"] for row in plan["assignments"])
-    # A skill that covers no requirement line is used only once nothing coverable remains.
-    assert "skill_unrelated" not in picks
+
+
+def test_a_line_many_skills_cover_does_not_absorb_the_late_picks() -> None:
+    # One broad line that four mid-aligned skills cover, and three stronger terms that cover no line.
+    pool = [
+        ("skill_broad_a", "reb_a", 5.3, {"G": 0.62}),
+        ("skill_broad_b", "reb_b", 5.2, {"G": 0.615}),
+        ("skill_broad_c", "reb_c", 5.1, {"G": 0.61}),
+        ("skill_broad_d", "reb_d", 5.0, {"G": 0.605}),
+        ("skill_strong_x", "reb_x", 7.0, {}),
+        ("skill_strong_y", "reb_y", 6.8, {}),
+        ("skill_strong_z", "reb_z", 6.6, {}),
+    ]
+    slots = []
+    candidates: dict[str, list[dict[str, Any]]] = {}
+    for i in range(1, 5):
+        slot_id = f"competencies:skill:{i:02d}"
+        slots.append({"slot_id": slot_id, "section_id": "competencies", "metric_required": False, "competency_bundle_id": f"ccb_{i}"})
+        candidates[slot_id] = [
+            _row(slot_id, f"ccb_{i}", skill, root=root, align=align, covers=covers) for skill, root, align, covers in pool
+        ]
+    plan = allocate_candidate_sets(
+        candidate_sets=candidates, slot_specs=slots, graph_digest="g" * 64, policy_digest="p" * 64, max_fact_reuse=3, max_source_family_share=1.0
+    )
+    picks = {row["skill_id"] for row in plan["assignments"]}
+    # The broad line gets its single most similar skill; the rest follow alignment.
+    assert picks == {"skill_broad_a", "skill_strong_x", "skill_strong_y", "skill_strong_z"}
+    assert sum(1 for row in plan["assignments"] if "G" in row["jd_requirement_ids"]) == 1
 
 
 def test_requirement_spreading_is_input_order_independent() -> None:
@@ -542,6 +579,7 @@ def test_without_coverage_annotations_the_static_objective_decides() -> None:
         assert row["jd_requirement_decision"]["basis"] in {
             "covers_pending_jd_requirement",
             "pending_requirement_rows_infeasible",
+            "every_requirement_in_reach_has_a_pick",
             "no_competitive_requirement_in_reach",
         }
     stripped: dict[str, list[dict[str, Any]]] = {}
