@@ -11,7 +11,6 @@
 """
 from __future__ import annotations
 
-import inspect
 from pathlib import Path
 from typing import Any
 
@@ -195,13 +194,8 @@ def test_unify_narrative_pre_judge_rewrite_prompt_names_the_detail(monkeypatch: 
     assert len(sent) == 1 and '"zero red escalations"' in sent[0]
 
 
-def test_ibm_narrative_pre_judge_rewrite_prompt_carries_the_gate_reasons() -> None:
-    from apps_rg.runtime.sections.role_narrative_v2 import contract_emitter
-
-    source = inspect.getsource(contract_emitter)
-    assert "pre_x2_gates = _ibm_det_gates(" in source
-    assert "DETERMINISTIC_X2_REVISION: the draft failed section invariants" in source
-    assert "{reserved_detail_rewrite_note(pre_x2_gates)}" in source
+# The IBM narrative pre-judge rewrite is driven through the real lane in
+# sections/test_narrative_rewrite_keeps_floors.py::test_ibm_narrative_pre_judge_rewrite_prompt_carries_the_gate_reasons.
 
 
 # --- 3. locked-copy restatement needs several shared phrases ---------------------------------

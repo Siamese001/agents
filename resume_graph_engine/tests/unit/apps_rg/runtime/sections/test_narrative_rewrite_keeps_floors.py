@@ -8,7 +8,13 @@ from typing import Any
 
 import pytest
 
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import NARRATIVE_AUTHORITY_SIGNALS, NARRATIVE_STRONG_VERBS
+from apps_rg.runtime.c0.allocation.detail_ownership import DETAIL_OWNERSHIP_KEY
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    NARRATIVE_AUTHORITY_SIGNALS,
+    NARRATIVE_STRONG_VERBS,
+    ROLE_SECTION_RESERVED_DETAIL_GATE_ID,
+    reserved_detail_gates,
+)
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.validators.narrative_quality_x2 import (
     check_narrative_seniority_floor,
@@ -42,7 +48,7 @@ def _fake_gates(**kw: Any) -> list[Any]:
     return [SimpleNamespace(to_dict=lambda r=r: dict(r)) for r in rows]
 
 
-def _run_ibm_lane(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, draft: str, rewrites: list[str]) -> list[list[dict[str, str]]]:
+def _run_ibm_lane(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, draft: str, rewrites: list[str], gates: Any = _fake_gates) -> list[list[dict[str, str]]]:
     from apps_rg.runtime.sections import ibm_narrative_lane as il
     from apps_rg.runtime.sections.role_narrative_v2 import contract_emitter as ine
 
@@ -87,7 +93,7 @@ def _run_ibm_lane(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, draft: str, r
         return queue.pop(0)
 
     monkeypatch.setattr(ine, "generate_section", _fake_generate_section)
-    monkeypatch.setattr(ine, "run_ibm_narrative_x2_gates", _fake_gates)
+    monkeypatch.setattr(ine, "run_ibm_narrative_x2_gates", gates)
     monkeypatch.setattr(ine, "run_ibm_narrative_judges", lambda **_kw: [])
     il.run_ibm_narrative_lane_execution(
         SimpleNamespace(
@@ -140,3 +146,27 @@ def test_rejected_ibm_rewrite_leaves_the_draft_in_every_lane_artifact(monkeypatc
     assert json.loads((tmp_path / "parsed_output.json").read_text(encoding="utf-8"))["parsed"]["narrative_sentence"] == draft
     receipt = json.loads((tmp_path / "ibm_narrative_prejudge_rewrite_receipt.json").read_text(encoding="utf-8"))
     assert receipt["accepted"] is False and len(receipt["turns"]) == 2
+
+
+def test_ibm_narrative_pre_judge_rewrite_prompt_carries_the_gate_reasons(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The rewrite asks name the summary-owned detail the real gate found, not just the gate id."""
+    owned = {"key": "num:35%", "context": ["reduc", "regulatory", "find"], "label": "35% (reduction regulatory findings)"}
+    plan = {DETAIL_OWNERSHIP_KEY: {"section_id": "ibm_narrative", "reserved_details": [owned]}}
+
+    def _reserved_detail_gates(**kw: Any) -> list[Any]:
+        return [SimpleNamespace(to_dict=lambda r=r: dict(r)) for r in reserved_detail_gates(str(kw.get("narrative_sentence") or ""), plan)]
+
+    states_owned = "Steered platform modernization at IBM, establishing controls that cut regulatory findings 35%."
+    clean = "Steered cloud platform modernization at IBM, establishing lineage."
+    turns = _run_ibm_lane(monkeypatch, tmp_path, states_owned, [states_owned, clean], gates=_reserved_detail_gates)
+
+    (gate,) = reserved_detail_gates(states_owned, plan)
+    assert gate["pass"] is False and '"35% (reduction regulatory findings)"' in gate["failure_reason"]
+    reason = f"{ROLE_SECTION_RESERVED_DETAIL_GATE_ID}: {gate['failure_reason']}"
+    assert len(turns) == 2
+    first_ask, follow_up = turns[0][-1]["content"], turns[1][-1]["content"]
+    assert first_ask.startswith("DETERMINISTIC_X2_REVISION:") and reason in first_ask
+    assert follow_up.startswith("X2_REVISION:") and reason in follow_up
+    receipt = json.loads((tmp_path / "ibm_narrative_prejudge_rewrite_receipt.json").read_text(encoding="utf-8"))
+    assert receipt["initial_failed_gates"] == [ROLE_SECTION_RESERVED_DETAIL_GATE_ID] and receipt["accepted"] is True
+    assert (tmp_path / "ibm_narrative_output.txt").read_text(encoding="utf-8").strip() == clean

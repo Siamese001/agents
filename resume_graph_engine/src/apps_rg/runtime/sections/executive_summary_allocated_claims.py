@@ -11,6 +11,7 @@ import json
 from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import credential_ids_named_by_row
+from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import filter_executive_summary_credential_elevation_ids
 
 SUMMARY_SECTION_ID = "executive_summary"
@@ -89,11 +90,28 @@ def allocated_claim_prompt_fields(
     }
 
 
+def required_claim_rows_first(
+    compact_rows: Sequence[dict[str, Any]], selected_fact_plan: Mapping[str, Any] | None
+) -> list[dict[str, Any]]:
+    """Compact fact rows with the allocation's required claims first, in claim order, then the rest.
+
+    The packet keeps six rows, or every required row when the allocation requires more than six.
+    """
+    req_order = {r["fact_id"]: idx for idx, r in enumerate(required_allocation_fact_bindings(selected_fact_plan, section_id=SUMMARY_SECTION_ID))}
+    req_rows = sorted(
+        [r for r in compact_rows if r["fact_id"] in req_order or any(c in req_order for c in r["citable_ids"])],
+        key=lambda r: min([req_order.get(c, 999) for c in [r["fact_id"], *r["citable_ids"]]]),
+    )
+    req_seen = {id(r) for r in req_rows}
+    return (req_rows + [r for r in compact_rows if id(r) not in req_seen])[: max(6, len(req_rows))]
+
+
 __all__ = [
     "CAREER_TRACKS",
     "EMPLOYER_LANE_CAREER_TRACK",
     "allocated_claim_prompt_fields",
     "credential_claim",
+    "required_claim_rows_first",
     "summary_assignments",
     "summary_claim_career_tracks",
     "summary_spans_three_eras",

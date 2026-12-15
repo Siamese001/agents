@@ -7,7 +7,6 @@ from apps_rg.runtime.c0.c0_fact_anchor import build_judge_allowed_fact_packet, h
 from apps_rg.runtime.c0.resume_graph_claim_binding import merge_resume_graph_claim_binding_fields
 from apps_rg.runtime.c0.section_proof_loader import apply_proof_pool_to_usage_ledger, load_section_proof_for_lane
 from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import build_canonical_claim_ledger_v2_payload, classify_ledger_parse_state, normalize_exec_summary_claim_ledger
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_rewrite_note
 from apps_rg.runtime.core_io import write_gateway as _wg
 from apps_rg.runtime.exit.ibm_narrative_x3 import aggregate_x3 as _aggregate_ibm_narrative_x3
 from apps_rg.runtime.exit.unify_narrative_x3 import aggregate_x3 as _aggregate_unify_narrative_x3
