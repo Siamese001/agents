@@ -388,12 +388,53 @@ def _candidate_sets_from_section_plans(
     *,
     mandate_route: Mapping[str, Any] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
+    """Ranked, trimmed candidate pools per slot (no JD relevance annotation)."""
+    return rank_candidate_pools(
+        _raw_candidate_sets_from_section_plans(section_plans, slot_specs, mandate_route=mandate_route),
+        slot_specs,
+    )
+
+
+def rank_candidate_pools(
+    candidate_sets: Mapping[str, Sequence[Mapping[str, Any]]],
+    slot_specs: Sequence[Mapping[str, Any]],
+) -> dict[str, list[dict[str, Any]]]:
+    """Sort each slot pool by the objective and trim large pools to a few skills per root.
+
+    Competencies pools are kept whole: the solver's per-category root cap already carries their
+    diversity, and trimming by the static objective would drop skills before JD requirement
+    coverage can rank them.
+    """
+    from apps_rg.runtime.c0.c0_perf_sync_helpers import diversify_slot_candidates
+
+    specs = {str(spec.get("slot_id") or ""): spec for spec in slot_specs}
+    out: dict[str, list[dict[str, Any]]] = {}
+    for slot_id, rows in candidate_sets.items():
+        ranked = sorted((dict(row) for row in rows), key=_candidate_sort_key)
+        spec = specs.get(str(slot_id)) or {}
+        section_id = str(spec.get("section_id") or "")
+        if section_id == "competencies":
+            out[slot_id] = ranked
+            continue
+        out[slot_id] = diversify_slot_candidates(
+            ranked,
+            required_root_id=str(spec.get("required_root_id") or ""),
+            section_id=section_id,
+        )
+    return out
+
+
+def _raw_candidate_sets_from_section_plans(
+    section_plans: Mapping[str, Mapping[str, Any]],
+    slot_specs: Sequence[Mapping[str, Any]],
+    *,
+    mandate_route: Mapping[str, Any] | None = None,
+) -> dict[str, list[dict[str, Any]]]:
+    """Every authority-passing candidate row per slot, unranked."""
     from apps_rg.runtime.c0.c0_perf_sync_helpers import (
         compute_candidate_alignment_and_independence,
         compute_career_band_filter,
-        competencies_mandate_theme_ids,
         competencies_skill_text,
-        diversify_slot_candidates,
     )
     from apps_rg.runtime.sections.competency_term_slots import competency_bundle_eligible, mandate_signal_families
 
@@ -645,17 +686,9 @@ def _candidate_sets_from_section_plans(
                         if slot.competency_bundle_id:
                             candidate["competency_bundle_id"] = slot.competency_bundle_id
                             candidate["skill_text"] = str(skill.get("skill_text") or "")
-                        if slot.section_id == "competencies":
-                            candidate["mandate_theme_ids"] = list(
-                                competencies_mandate_theme_ids(
-                                    section_plans.get(slot.section_id) or {},
-                                    competencies_skill_text(skill),
-                                )
-                            )
                         candidate["candidate_id"] = "alloc-cand:" + stable_digest(candidate)[:24]
                         rows.append(candidate)
-        rows.sort(key=_candidate_sort_key)
-        out[slot.slot_id] = diversify_slot_candidates(rows, required_root_id=slot.required_root_id, section_id=slot.section_id)
+        out[slot.slot_id] = rows
     return out
 
 

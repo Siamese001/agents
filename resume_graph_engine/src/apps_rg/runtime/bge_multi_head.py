@@ -194,16 +194,6 @@ def _try_borrow_sentence_transformer_backbone(model_dir: Path) -> tuple[Any, Any
     return None
 
 
-def is_bge_backbone_warm() -> bool:
-    """Return True when either resident neural BGE-M3 cache is already hydrated in-process."""
-    if _NEURAL_BACKBONE_CACHE:
-        return True
-    import sys as _sys
-
-    bge_mod = _sys.modules.get("apps_rg.runtime.bge_embedding")
-    return bool(bge_mod is not None and getattr(bge_mod, "_RESIDENT_RUNTIMES", None))
-
-
 def _get_resident_bge_m3_backbone(model_dir: Path) -> tuple[Any, Any, str]:
     """Load or return cached local `AutoTokenizer` + `AutoModel` singleton on MPS/CPU."""
     key = str(model_dir.resolve())
@@ -700,7 +690,6 @@ __all__ = [
     "embed_multi_head",
     "encode_texts_bge_m3_dense",
     "encode_texts_bge_m3_multi_head",
-    "is_bge_backbone_warm",
     "load_bge_m3_linear_heads",
     "populate_quad_embedding_tables",
     "project_multi_head_from_dense_and_text",

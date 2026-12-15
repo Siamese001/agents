@@ -16,20 +16,35 @@ from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon, extract_z
 
 def _candidate_score(
     row: Mapping[str, Any],
-) -> tuple[float, float, float, float, float, str]:
+    *,
+    jd_requirement_similarity: float | None = None,
+) -> tuple[float, float, float, float, float, float, str]:
+    """Lexicographic objective: evidence strength, then alignment, then retrieval relevance.
+
+    ``jd_requirement_similarity`` is passed only by the solver, for a competencies row that covers a
+    pending JD requirement line (its similarity to that line); it then ranks just after evidence
+    strength. Every other row scores 0.0 there, so the static order is unchanged.
+    """
     return (
         round(float(row.get("proof_strength_raw") or 0.0), 6),
         round(float(row.get("path_confidence_raw") or 0.0), 6),
         round(float(row.get("source_independence_score") or 0.0), 6),
+        round(float(jd_requirement_similarity or 0.0), 6),
         round(float(row.get("target_alignment_score") or 0.0), 6),
         round(float(row.get("embedding_similarity") or 0.0), 9),
         str(row.get("candidate_id") or ""),
     )
 
 
-def _candidate_sort_key(row: Mapping[str, Any]) -> tuple[Any, ...]:
-    proof, path, independence, target, embedding, candidate_id = _candidate_score(row)
-    return (-proof, -path, -independence, -target, -embedding, candidate_id)
+def _candidate_sort_key(
+    row: Mapping[str, Any],
+    *,
+    jd_requirement_similarity: float | None = None,
+) -> tuple[Any, ...]:
+    proof, path, independence, requirement, target, embedding, candidate_id = _candidate_score(
+        row, jd_requirement_similarity=jd_requirement_similarity
+    )
+    return (-proof, -path, -independence, -requirement, -target, -embedding, candidate_id)
 
 
 def _selection_margin_receipt(
@@ -194,7 +209,8 @@ def _assignment_view(row: Mapping[str, Any], *, slot: _Slot) -> dict[str, Any]:
         "best_eligible_rejected_candidate_id", "graph_path_ids", "edge_ids",
         "citation_refs", "source_refs", "root_bundle_theme", "root_claim_text",
         "root_claim_action", "root_claim_scope", "root_claim_outcome",
-        "fact_anchor", "raw_chunk", "skill_text",
+        "fact_anchor", "raw_chunk", "skill_text", "embedding_similarity",
+        "jd_requirement_ids", "jd_requirement_similarity", "jd_requirement_decision",
     )
     out = {key: row.get(key) for key in fields if key in row}
     out["section_id"] = slot.section_id

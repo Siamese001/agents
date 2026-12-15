@@ -27,6 +27,10 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     finalize_resume_graph_allocation_plan,
     validate_resume_graph_allocation_plan,
 )
+from apps_rg.runtime.c0.allocation.jd_requirement_coverage import (
+    COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR,
+    JD_REQUIREMENT_SOLVER_PREFERENCE,
+)
 from apps_rg.runtime.c0.c03_resume_graph_contracts import (
     ALLOCATION_PLAN_SCHEMA_VERSION,
     stable_digest,
@@ -152,6 +156,7 @@ def allocate_candidate_sets(
     fact_counts: Counter[str] = Counter()
     family_counts: Counter[str] = Counter()
     competencies_root_counts: Counter[str] = Counter()
+    requirement_decisions: dict[str, dict[str, Any]] = {}
     search_states = 0
     budget_exhausted = False
     from apps_rg.runtime.c0.c0_perf_sync_helpers import compute_distinct_root_sections, slot_priority_tier
@@ -254,23 +259,51 @@ def allocate_candidate_sets(
         labels = [competency_row_mechanism_label(peer) for peer in peers] + [competency_row_mechanism_label(row)]
         return 1 if competency_terms_restate_one_mechanism(labels) else 0
 
-    def pending_competencies_themes() -> frozenset[str]:
-        """JD themes a still-open competencies slot can cover that no chosen term covers yet."""
-        covered = {
-            str(theme)
-            for slot_id, row in chosen.items()
-            if str(row.get("section_id") or "") == "competencies"
-            for theme in row.get("mandate_theme_ids") or ()
+    # A competencies row earns the JD-requirement coverage preference only while it is competitive:
+    # its target alignment is at least COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR of the slot's best
+    # eligible alignment. The floor is fixed per slot, so it does not sink as the slot's strongest
+    # rows are spent on other slots of the same category.
+    coverage_alignment_floor_by_slot = {
+        slot.slot_id: COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR
+        * max((float(row.get("target_alignment_score") or 0.0) for row in eligible_by_slot[slot.slot_id]), default=0.0)
+        for slot in competencies_slots
+    }
+
+    def pending_jd_requirements(slot: _Slot, rows: Sequence[Mapping[str, Any]]) -> tuple[frozenset[str], int, float]:
+        """JD requirement lines this competencies slot can cover that have the fewest picks so far.
+
+        Round-robin coverage inside the slot's reach: a requirement line with no competencies pick
+        yet comes before one that already has a pick, so the terms spread across the JD's
+        requirements. Only competitive rows (see COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR) can make a
+        line pending. Returns the pending ids, the coverage round (1 = lines with no pick yet) and
+        the slot's alignment floor.
+        """
+        picks: Counter[str] = Counter()
+        for other in competencies_slots:
+            picked = chosen.get(other.slot_id)
+            if picked is not None:
+                picks.update(str(req) for req in picked.get("jd_requirement_ids") or ())
+        alignment_floor = coverage_alignment_floor_by_slot[slot.slot_id]
+        coverable = {
+            str(req)
+            for row in rows
+            if float(row.get("target_alignment_score") or 0.0) >= alignment_floor
+            for req in row.get("jd_requirement_ids") or ()
         }
-        coverable: set[str] = set()
-        for slot in competencies_slots:
-            if slot.slot_id in chosen:
-                continue
-            for row in eligible_by_slot[slot.slot_id]:
-                themes = set(row.get("mandate_theme_ids") or ()) - covered - coverable
-                if themes and _is_row_feasible(row, slot):
-                    coverable |= themes
-        return frozenset(coverable)
+        if not coverable:
+            return frozenset(), 0, alignment_floor
+        fewest = min(picks[req] for req in coverable)
+        return frozenset(req for req in coverable if picks[req] == fewest), fewest + 1, alignment_floor
+
+    def requirement_rank_similarity(
+        row: Mapping[str, Any], pending: frozenset[str], alignment_floor: float
+    ) -> float | None:
+        """Similarity to the best pending requirement a competitive row covers (None otherwise)."""
+        if float(row.get("target_alignment_score") or 0.0) < alignment_floor:
+            return None
+        sims = row.get("jd_requirement_similarities") or {}
+        hits = [float(sims[req]) for req in pending if req in sims]
+        return max(hits) if hits else None
 
     def has_feasible_row(slot: _Slot) -> bool:
         return any(_is_row_feasible(row, slot) for row in eligible_by_slot[slot.slot_id])
@@ -278,10 +311,13 @@ def allocate_candidate_sets(
     def count_feasible_rows(slot: _Slot) -> int:
         return sum(1 for row in eligible_by_slot[slot.slot_id] if _is_row_feasible(row, slot))
 
-    def feasible_rows(slot: _Slot) -> list[dict[str, Any]]:
+    def feasible_rows(slot: _Slot) -> tuple[list[dict[str, Any]], frozenset[str], int]:
         rows: list[dict[str, Any]] = [
             row for row in eligible_by_slot[slot.slot_id] if _is_row_feasible(row, slot)
         ]
+        pending, coverage_round, alignment_floor = (
+            pending_jd_requirements(slot, rows) if slot.section_id == "competencies" else (frozenset(), 0, 0.0)
+        )
 
         exec_roots = used_section_roots.get("executive_summary", set())
         is_bullet_section = slot.section_id.endswith("_bullets")
@@ -321,7 +357,6 @@ def allocate_candidate_sets(
                 for other_rid, other_fps in lane_root_sole_fps.items()
             )
 
-        pending = pending_competencies_themes() if slot.section_id == "competencies" else frozenset()
         mandate_alignment_floor = (
             EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR
             * max((float(r.get("target_alignment_score") or 0.0) for r in rows), default=0.0)
@@ -334,9 +369,14 @@ def allocate_candidate_sets(
                 return 0
             return 1 if float(r.get("target_alignment_score") or 0.0) < mandate_alignment_floor else 0
 
+        rank_similarity = {
+            str(row["candidate_id"]): requirement_rank_similarity(row, pending, alignment_floor) for row in rows
+        } if pending else {}
         rows.sort(
             key=lambda row: (
-                0 if (not pending or pending & set(row.get("mandate_theme_ids") or ())) else 1,
+                # Competencies: a competitive term that covers a pending JD requirement line comes
+                # first; inside the objective it is then ranked by its similarity to that requirement.
+                0 if (not pending or rank_similarity.get(str(row["candidate_id"])) is not None) else 1,
                 _completes_one_mechanism_category(row, slot),
                 1 if (slot.section_id == "headline" and str(row.get("skill_id") or "") in {"skill_risk_three_lines_of_defense", "skill_p2_tech_adoption_derisking"}) else 0,
                 1
@@ -380,11 +420,11 @@ def allocate_candidate_sets(
                 # Competencies rank on the objective (mandate alignment); per-root caps carry
                 # their diversity instead of fact spreading, which preferred unused off-mandate facts.
                 0 if (is_bullet_section or slot.section_id == "competencies") else fact_counts[f"whole_resume|{_fact_reuse_key(row)}"],
-                *_candidate_sort_key(row),
+                *_candidate_sort_key(row, jd_requirement_similarity=rank_similarity.get(str(row["candidate_id"]))),
                 fact_counts[f"whole_resume|{_fact_reuse_key(row)}"] if is_bullet_section else 0,
             )
         )
-        return rows
+        return rows, pending, coverage_round
 
     def search() -> bool:
         nonlocal search_states, budget_exhausted
@@ -400,7 +440,7 @@ def allocate_candidate_sets(
         row_count, slot = ranked[0]
         if row_count == 0:
             return False
-        rows = feasible_rows(slot)
+        rows, pending, coverage_round = feasible_rows(slot)
         for row in rows:
             visible = slot.counts_toward_global_uniqueness
             skill_id = str(row["skill_id"])
@@ -411,6 +451,18 @@ def allocate_candidate_sets(
             family = str(row["source_family"])
             root_id = str(row["root_id"])
             chosen[slot.slot_id] = row
+            if slot.section_id == "competencies" and "jd_requirement_ids" in row:
+                covered_pending = sorted(pending & {str(req) for req in row.get("jd_requirement_ids") or ()})
+                requirement_decisions[slot.slot_id] = {
+                    "coverage_round": coverage_round if covered_pending else 0,
+                    "covered_pending_requirement_ids": covered_pending,
+                    "pending_requirement_count": len(pending),
+                    "basis": (
+                        "covers_pending_jd_requirement"
+                        if covered_pending
+                        else ("pending_requirement_rows_infeasible" if pending else "no_competitive_requirement_in_reach")
+                    ),
+                }
             if slot.section_id in distinct_root_sections and root_id:
                 used_section_roots[slot.section_id].add(root_id)
             if slot.section_id == "competencies" and root_id:
@@ -449,6 +501,7 @@ def allocate_candidate_sets(
                         del used_fingerprint_tokens[fp_tok]
                 fact_counts[f"{scope}|{fact_key}"] -= 1
                 family_counts[f"{scope}|{family}"] -= 1
+            requirement_decisions.pop(slot.slot_id, None)
             del chosen[slot.slot_id]
         return False
 
@@ -484,6 +537,8 @@ def allocate_candidate_sets(
         selected.update(
             _selection_margin_receipt(selected, eligible_by_slot[slot.slot_id])
         )
+        if slot.slot_id in requirement_decisions:
+            selected["jd_requirement_decision"] = dict(requirement_decisions[slot.slot_id])
         assignments.append(_assignment_view(selected, slot=slot))
     selected_candidate_ids = {str(row["candidate_id"]) for row in assignments}
     candidate_decisions = list(predecisions)
@@ -546,8 +601,14 @@ def allocate_candidate_sets(
                 "path_confidence_raw",
                 "source_independence_score",
                 "target_alignment_score",
+                "embedding_similarity",
                 "stable_candidate_id",
             ],
+            "competencies_jd_requirement_preference": {
+                "policy": JD_REQUIREMENT_SOLVER_PREFERENCE,
+                "competitive_alignment_floor": COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR,
+                "similarity_rank_position": "after_source_independence_score_for_rows_covering_a_pending_requirement",
+            },
             "selection_margin_policy": (
                 "signed_first_differing_lexicographic_component_vs_"
                 "best_locally_eligible_rejected_v1"
