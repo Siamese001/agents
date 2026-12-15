@@ -484,17 +484,45 @@ def _cited_evidence_ids(ids: Iterable[Any]) -> list[str]:
 
 
 def _term_grounding_failure(raw_t: dict[str, Any], text_by_id: Mapping[str, str]) -> dict[str, Any] | None:
-    """The grounding gate's verdict for one term: a failure row, or None when the term passes."""
+    """The grounding gate's verdict for one term: a failure row, or None when the term passes.
+
+    An allocated term (one carrying ``allocation_claim_unit_id``) whose cited ids have no verified
+    text fails closed: nothing shows it is worded from evidence. A term outside the allocation keeps
+    the older rule and is not scored when its ids have no text.
+    """
     phrase = _term_phrase(raw_t)
+    unit_id = str(raw_t.get("allocation_claim_unit_id") or "").strip()
     cited = _cited_evidence_ids(list(raw_t.get("source_skill_ids") or []) + list(raw_t.get("source_fact_ids") or []))
     cited_text = " ".join(text_by_id.get(cid, "") for cid in cited)
     content = _grounding_tokens(phrase)
-    if not phrase or not content or not cited_text.strip():
+    if not phrase or not content:
         return None
+    if not cited_text.strip():
+        if not unit_id:
+            return None
+        return {
+            "term": phrase,
+            "unsupported_tokens": content,
+            "cited_ids": cited,
+            "allocation_claim_unit_id": unit_id,
+            "no_cited_evidence": True,
+        }
     missing = unsupported_term_tokens(phrase, cited_text)
     if len(missing) > COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE * len(content):
-        return {"term": phrase, "unsupported_tokens": missing, "cited_ids": cited}
+        row: dict[str, Any] = {"term": phrase, "unsupported_tokens": missing, "cited_ids": cited}
+        if unit_id:
+            row["allocation_claim_unit_id"] = unit_id
+        return row
     return None
+
+
+def _grounding_failure_detail(failure: Mapping[str, Any]) -> str:
+    if failure.get("no_cited_evidence"):
+        return (
+            f"{failure.get('allocation_claim_unit_id')} has no verified evidence text for its cited ids "
+            f"{list(failure.get('cited_ids') or [])}"
+        )
+    return f"words not in its own evidence: {failure.get('unsupported_tokens')}"
 
 
 def check_competency_terms_grounded_in_cited_evidence(
@@ -505,11 +533,10 @@ def check_competency_terms_grounded_in_cited_evidence(
 
     ``term_supports_resume_or_graph`` proves the IDs are allowed; this proves the phrase is what
     those IDs say. A term fails when more than ``COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE`` of
-    its content words appear nowhere in the wording of its own cited skills and facts.
+    its content words appear nowhere in the wording of its own cited skills and facts. An allocated
+    term fails closed when its cited ids have no verified text (including an empty evidence map).
     """
     text_by_id = competencies_cited_evidence_text_by_id(proof_pool_metadata)
-    if not text_by_id:
-        return True, None, []
     failures: list[dict[str, Any]] = []
     for cat in competencies or []:
         if not isinstance(cat, dict):
@@ -522,6 +549,8 @@ def check_competency_terms_grounded_in_cited_evidence(
                 failures.append(failure)
     if failures:
         first = failures[0]
+        if first.get("no_cited_evidence"):
+            return False, f"allocated term {first['term'][:60]!r}: {_grounding_failure_detail(first)}", failures
         return False, f"term not worded from its cited evidence: {first['term'][:60]!r} unsupported={first['unsupported_tokens']}", failures
     return True, None, []
 
@@ -855,6 +884,115 @@ COMPETENCY_DUPLICATE_GATE_IDS: tuple[str, ...] = (
     "x2_duplicate_variants_collapsed",
     "x2_competency_duplicate_variant_absent",
 )
+# Section overlap gate: a rare signature term (or figure) named by more terms than the overlap policy
+# allows is charged to the holders that must drop it (``competency_overlap_unit_charges``).
+COMPETENCY_OVERLAP_GATE_IDS: tuple[str, ...] = ("x2_overlap_engine",)
+# Allocation-structure gates: placement and membership are allocation facts, rebuilt from the
+# allocation (``competency_term_slots.competency_allocation_structure``) and never sent to the
+# model for rewording; an allocated unit with no term is sent so the model can phrase it.
+COMPETENCY_ALLOCATION_STRUCTURE_GATE_IDS: tuple[str, ...] = (
+    "x2_competencies_all_terms_allocated",
+    "x2_resume_graph_claim_binding",
+)
+
+
+def competency_overlap_unit_charges(
+    competencies: list[dict[str, Any]],
+    *,
+    charged_unit_ids: Iterable[str] = (),
+) -> tuple[dict[str, list[str]], bool]:
+    """``x2_overlap_engine`` findings charged to units: (details per unit id, all findings attributed).
+
+    The gate fails when a rare signature term (or a figure) appears in more terms than the overlap
+    policy allows (``max_signature_term_occurrences_per_resume``). Rule: the first ``cap`` holders in
+    section order keep it, preferring holders not in ``charged_unit_ids`` (units already sent for
+    another failure, whose rewrite may drop the term anyway); every other holder is charged with
+    dropping it. Keeping one holder instead of charging all of them leaves the term in the section
+    exactly as often as the cap allows and rewords the fewest units: holders reworded independently
+    cannot agree on which of them keeps it. The flag is False when a finding is not a repeated term or
+    figure held by allocated units; the caller then treats the gate as section-level.
+    """
+    from apps_rg.runtime.quality.overlap_engine import (
+        competency_term_slot_id,
+        evaluate_competencies_section_overlap,
+        load_default_overlap_policy,
+    )
+
+    report = evaluate_competencies_section_overlap(competencies if isinstance(competencies, list) else [])
+    if report.passed:
+        return {}, True
+    unit_by_slot: dict[str, str] = {}
+    for c_idx, cat in enumerate(competencies or (), start=1):
+        if not isinstance(cat, Mapping):
+            continue
+        for t_idx, raw in enumerate(cat.get("terms") or (), start=1):
+            uid = str(raw.get("allocation_claim_unit_id") or "").strip() if isinstance(raw, Mapping) else ""
+            if uid:
+                unit_by_slot[competency_term_slot_id(c_idx, t_idx)] = uid
+    policy = load_default_overlap_policy()
+    already = {str(u) for u in charged_unit_ids}
+    charges: dict[str, list[str]] = {}
+    attributed = all(
+        f.finding_type in {"REPEATED_SIGNATURE_TERM", "REPEATED_NUMBER_UNIT"} for f in report.findings
+    )
+    for repeated, cap, kind in (
+        (report.repeated_signature_terms, policy.max_signature_term_occurrences_per_resume, "signature term"),
+        (report.repeated_numbers, policy.max_number_unit_occurrences_per_resume, "figure"),
+    ):
+        for token, slots in sorted(repeated.items()):
+            holders = [unit_by_slot.get(slot, "") for slot in slots]
+            if not all(holders):
+                attributed = False
+                continue
+            holders = list(dict.fromkeys(holders))
+            keepers = sorted(holders, key=lambda u: (u in already, holders.index(u)))[: max(0, int(cap))]
+            for uid in holders:
+                if uid in keepers:
+                    continue
+                charges.setdefault(uid, []).append(
+                    f"names the {kind} {token!r}, which {', '.join(keepers) or 'another term'} already "
+                    f"name(s); at most {cap} term(s) may name it, so drop it from this term"
+                )
+    return charges, attributed
+
+
+def competency_section_level_failures(
+    failed_gates: Iterable[Any],
+    unit_failures: Mapping[str, list[Mapping[str, str]]],
+) -> list[dict[str, str]]:
+    """Failing X2 gates that no single unit is charged with: the section as a whole fails them.
+
+    ``failed_gates`` are X2 rows (dicts with ``gate_id``/``pass``/``failure_reason`` or gate
+    results); ``unit_failures`` is ``competency_unit_gate_failures`` output. A failing gate is
+    section-level when no unit is charged with it, except the allocation-structure gates (rebuilt
+    from the allocation) and the judge-row gates (``x2_x1d_*``, not wording). Role alignment, the
+    rigor and technical-density floors, labels and any gate added later all land here, so the
+    bounded rewrite sends every unit rather than freezing the units that cause the failure.
+    """
+    charged = {str(row.get("gate_id") or "") for rows in unit_failures.values() for row in rows}
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for gate in failed_gates or []:
+        if isinstance(gate, Mapping):
+            gid = str(gate.get("gate_id") or "")
+            passed = bool(gate.get("pass", gate.get("pass_", False)))
+            reason = gate.get("failure_reason") or gate.get("observed_value")
+        else:
+            gid = str(getattr(gate, "gate_id", "") or "")
+            passed = bool(getattr(gate, "pass_", False))
+            reason = getattr(gate, "failure_reason", None) or getattr(gate, "observed_value", None)
+        if (
+            passed
+            or not gid
+            or gid in seen
+            or gid.startswith("x2_x1d_")
+            or gid in COMPETENCY_ALLOCATION_STRUCTURE_GATE_IDS
+            or gid in charged
+        ):
+            continue
+        seen.add(gid)
+        out.append({"gate_id": gid, "reason": " ".join(str(reason or "fails").split())[:240]})
+    return out
 
 
 def competency_unit_gate_failures(
@@ -875,7 +1013,10 @@ def competency_unit_gate_failures(
     (``COMPETENCY_PER_TERM_GATE_IDS``) runs the same predicate X2 applies to every term, on this
     unit's term with its category's context. Grid-wide gates are charged to the units that cause
     them: the repetition gates (``COMPETENCY_REPETITION_GATE_IDS``) to every term carrying a word
-    over the limit, the duplicate-variant gates to the later term of a duplicate pair. Rows are
+    over the limit, the duplicate-variant gates to the later term of a duplicate pair, and
+    ``x2_overlap_engine`` to the holders that must drop a repeated signature term or figure
+    (``competency_overlap_unit_charges``; nothing is charged when a finding cannot be attributed,
+    so ``competency_section_level_failures`` reports the gate as section-level). Rows are
     ``{"gate_id", "detail"}``; ``x2_competency_term_supported`` runs only when ``allowed_fact_ids``
     is given. ``evidence_text_by_id`` reuses a precomputed ``competencies_cited_evidence_text_by_id``.
     """
@@ -963,10 +1104,7 @@ def competency_unit_gate_failures(
                 fail("x2_competency_term_supported", "its cited ids do not support it")
             grounding = _term_grounding_failure(raw_t, text_by_id)
             if grounding is not None:
-                fail(
-                    "x2_competency_term_grounded_in_cited_evidence",
-                    f"words not in its own evidence: {grounding['unsupported_tokens']}",
-                )
+                fail("x2_competency_term_grounded_in_cited_evidence", _grounding_failure_detail(grounding))
             jd_hit = _jd_only_phrase(phrase, jd, blob)
             if jd_hit:
                 for gate_id in ("x2_no_jd_only_skills", "x2_competency_jd_mirroring_within_limit"):
@@ -1000,6 +1138,10 @@ def competency_unit_gate_failures(
                     )
             if rows:
                 out[uid] = rows
+    overlap_charges, overlap_attributed = competency_overlap_unit_charges(cats, charged_unit_ids=out)
+    if overlap_attributed:
+        for uid, details in overlap_charges.items():
+            out.setdefault(uid, []).extend({"gate_id": "x2_overlap_engine", "detail": d} for d in details)
     return out
 
 
@@ -1970,7 +2112,9 @@ def run_competencies_x2_gates(
 
 
 __all__ = [
+    "COMPETENCY_ALLOCATION_STRUCTURE_GATE_IDS",
     "COMPETENCY_DUPLICATE_GATE_IDS",
+    "COMPETENCY_OVERLAP_GATE_IDS",
     "COMPETENCY_PER_TERM_GATE_IDS",
     "COMPETENCY_REPETITION_GATE_IDS",
     "check_canonical_competency_terms",
@@ -1979,6 +2123,8 @@ __all__ = [
     "check_structured_term_primary_facts",
     "competencies_cited_evidence_text_by_id",
     "competencies_x2_gate_rows_internally_consistent",
+    "competency_overlap_unit_charges",
+    "competency_section_level_failures",
     "competency_unit_evidence_text",
     "competency_unit_gate_failures",
     "find_bullet_restatement_term",

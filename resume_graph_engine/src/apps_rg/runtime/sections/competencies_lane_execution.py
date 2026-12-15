@@ -89,6 +89,21 @@ def _partition_competencies_judge_failures(
 from apps_rg.runtime.assembly.competencies_display import ensure_allocation_plan_coverage as _ensure_allocation_plan_coverage
 
 
+def _competencies_polish_proof_blob(plan: Any) -> str:
+    """Claim text the executive polish checks board-level wording against.
+
+    The first draft and every rewrite candidate polish against the same blob, so a term the first
+    draft kept is never rewritten when an unrelated unit is reworded.
+    """
+    if not isinstance(plan, dict):
+        return ""
+    return " ".join(
+        str(row.get("claim_text") or "").strip()
+        for row in (plan.get("facts") or [])
+        if isinstance(row, dict) and str(row.get("claim_text") or "").strip()
+    )
+
+
 def _format_competencies_graph_sourcing_assessment(
     graph_sufficiency_receipt: dict[str, Any],
     *,
@@ -842,11 +857,7 @@ def run_competencies_lane_execution(
                 allowed_fact_ids,
             )
             _lane_proof_plan = selected_graph_plan if isinstance(selected_graph_plan, dict) else selected_fact_plan
-            _lane_c0_proof_blob = " ".join(
-                str(row.get("claim_text") or "").strip()
-                for row in (_lane_proof_plan.get("facts") or [])
-                if isinstance(row, dict) and str(row.get("claim_text") or "").strip()
-            )
+            _lane_c0_proof_blob = _competencies_polish_proof_blob(_lane_proof_plan)
             for _surf_k in ("competencies", "categories"):
                 if isinstance(parsed.get(_surf_k), list):
                     polish_executive_competency_categories(
@@ -1292,6 +1303,9 @@ def run_competencies_lane_execution(
             allowed_skill_ids=_cand_allowed_skill_ids,
             forbidden_partner_fact_ids=_cand_forbidden_partner_fids,
             target_role_profile=_target_prof,
+            c0_proof_blob=_competencies_polish_proof_blob(
+                _cand_plan_meta if isinstance(_cand_plan_meta, dict) else selected_fact_plan
+            ),
         )
         if len(hydrated_new_comps) > 1:
             _uniq_scores = {
@@ -1367,11 +1381,15 @@ def run_competencies_lane_execution(
                 target_role_profile=_target_prof,
                 allowed_fact_ids=allowed_fact_ids,
             )
-            _ensure_allocation_plan_coverage(
-                cand_parsed,
-                selected_plan=_cand_graph_plan,
-                target_role_profile=_target_prof,
-            )
+            # Same rule as the first draft: surface normalization (it lowercases a term's first word)
+            # runs only where deterministic prose edits are allowed, never on live or allocated-only
+            # terms, so a rewrite candidate never re-cases the frozen units it carries.
+            if _allow_comp_prose_mutation:
+                _ensure_allocation_plan_coverage(
+                    cand_parsed,
+                    selected_plan=_cand_graph_plan,
+                    target_role_profile=_target_prof,
+                )
             rebuild_claim_ledger_from_competencies(cand_parsed, allowed_fact_ids)
             _cand_disc_ledger = build_competencies_graph_authority_discrepancy_ledger(
                 selected_plan=_cand_graph_plan,
@@ -1519,16 +1537,22 @@ def run_competencies_lane_execution(
         pre_x2_failed.append("x2_resume_graph_claim_binding")
 
     # Bounded Skills rewrites (allocated-only sections): both the pre-judge X2 rewrite and the voice
-    # repair send only the units that fail, with the evidence the writer table showed for them, and
-    # compose the section from frozen units plus the returned text by unit id.
+    # repair rebuild placement and membership from the allocation, send only the units that fail
+    # (every unit when a failure is section-level), with the evidence the writer table showed for
+    # them, and compose the section from frozen units plus returned text by unit id.
     from apps_rg.runtime.c0.competencies_graph_authority import allocated_only_competencies_plan
     from apps_rg.runtime.sections.competency_term_slots import (
+        COMPETENCY_MISSING_UNIT_REASON,
+        competency_allocation_structure,
         competency_missing_allocation_units,
+        competency_section_wide_judge_checks,
+        competency_term_scoped_judge_check_ids,
         competency_unit_rewrite_request,
         competency_units_named_in_text,
     )
     from apps_rg.runtime.validators.competencies_x2 import (
         competencies_cited_evidence_text_by_id,
+        competency_section_level_failures,
         competency_unit_gate_failures,
     )
 
@@ -1557,8 +1581,20 @@ def run_competencies_lane_execution(
             if isinstance(t, dict) and str(t.get("allocation_claim_unit_id") or "").strip()
         ]
 
-    def _comp_unit_reasons(cur_comps_list: list[dict[str, Any]]) -> dict[str, list[str]]:
-        """Units whose own term fails an X2 per-term gate, plus allocated units with no term."""
+    def _comp_unit_reasons(
+        cur_comps_list: list[dict[str, Any]],
+        failed_x2_rows: list[dict[str, Any]] | None = None,
+    ) -> tuple[dict[str, list[str]], list[dict[str, str]]]:
+        """Units to reword and why, plus the failing X2 gates no unit is charged with.
+
+        A unit is charged when its own term fails an X2 gate (``competency_unit_gate_failures``,
+        the overlap cap included) or when it has no term (the units the allocation reconciliation
+        leaves unmatched; a present term it cannot bind cites a fact outside the allowed set, which
+        no rewording fixes). A failing gate charged to no unit is section-level (role alignment, the
+        rigor and density floors, labels, an unattributable overlap): then every unit is sent with
+        that reason. Placement and membership gates are never section-level: the allocation
+        structure rebuild settles them without the model.
+        """
         unit_fails = competency_unit_gate_failures(
             cur_comps_list,
             proof_pool_metadata=pp_x2 if isinstance(pp_x2, dict) else None,
@@ -1571,38 +1607,66 @@ def run_competencies_lane_execution(
             evidence_text_by_id=_comp_evidence(),
         )
         reasons = {uid: [f"{row['gate_id']}: {row['detail']}" for row in rows] for uid, rows in unit_fails.items()}
-        for uid in competency_missing_allocation_units(cur_comps_list, _comp_alloc_rows):
-            reasons.setdefault(uid, []).append(
-                "x2_competencies_all_terms_allocated: the section has no term for this allocated unit"
-            )
-        return reasons
+        missing = competency_missing_allocation_units(cur_comps_list, _comp_alloc_rows)
+        for uid in missing:
+            reasons.setdefault(uid, []).insert(0, COMPETENCY_MISSING_UNIT_REASON)
+        present = _comp_present_unit_ids(cur_comps_list)
+        section_level = competency_section_level_failures(failed_x2_rows or [], unit_fails)
+        if section_level:
+            why = [f"section-level {row['gate_id']}: {row['reason']}" for row in section_level[:3]]
+            for uid in list(dict.fromkeys(present + missing)):
+                reasons.setdefault(uid, []).extend(why)
+        return reasons, section_level
 
     def _record_comp_unit_rewrite(
         loop: str,
         iteration: int,
         request: dict[str, Any] | None,
         rec: Any,
-        before: list[dict[str, Any]] | None = None,
         after: Any = None,
-    ) -> None:
+        *,
+        section_level: list[dict[str, str]] | None = None,
+        judge_section_wide_checks: list[str] | None = None,
+    ) -> list[str]:
+        """Append one attempt to competencies_unit_rewrite_receipt.json; return frozen units whose text changed.
+
+        Changes are measured against the text the request showed (frozen terms and the sent units'
+        current wording) on ``after``, the rebuilt candidate X2 re-runs on (None when no candidate
+        was built), so ``changed_unit_ids`` covers every edit the candidate carries, the rebuild's
+        included, and ``frozen_units_changed`` names any frozen unit whose text did not survive.
+        """
         if not isinstance(request, dict):
-            return
+            return []
+        from apps_rg.runtime.sections.competencies_term_phrase import term_phrase
 
-        def _unit_texts(comps: Any) -> dict[str, str]:
-            return {
-                str(t.get("allocation_claim_unit_id")).strip(): str(t.get("text") or t.get("term") or "").strip()
-                for c in (comps if isinstance(comps, list) else [])
-                if isinstance(c, dict)
-                for t in c.get("terms") or []
-                if isinstance(t, dict) and str(t.get("allocation_claim_unit_id") or "").strip()
-            }
-
-        before_texts, after_texts = _unit_texts(before), _unit_texts(after)
+        frozen_texts = {
+            str(u.get("allocation_claim_unit_id") or ""): str(u.get("term") or "")
+            for u in request.get("frozen_units") or []
+            if isinstance(u, dict)
+        }
+        sent_texts = {
+            str(u.get("allocation_claim_unit_id") or ""): str(u.get("current_term") or "")
+            for u in request.get("units_to_reword") or []
+            if isinstance(u, dict)
+        }
+        before_texts = {**frozen_texts, **sent_texts}
+        after_texts: dict[str, str] = {}
+        for c in after if isinstance(after, list) else []:
+            for t in (c.get("terms") or []) if isinstance(c, dict) else []:
+                uid = str(t.get("allocation_claim_unit_id") or "").strip() if isinstance(t, dict) else ""
+                if uid and uid not in after_texts:
+                    after_texts[uid] = term_phrase(t)
+        if not isinstance(after, list):
+            after_texts = dict(before_texts)
+        changed = sorted(
+            uid for uid in set(before_texts) | set(after_texts) if before_texts.get(uid, "") != after_texts.get(uid, "")
+        )
+        frozen_changed = [uid for uid in changed if uid in frozen_texts]
         _comp_unit_rewrite_log.append(
             {
                 "loop": loop,
                 "iteration": iteration,
-                "frozen_unit_ids": [u.get("allocation_claim_unit_id") for u in request.get("frozen_units") or []],
+                "frozen_unit_ids": sorted(frozen_texts),
                 "sent_units": [
                     {
                         "allocation_claim_unit_id": u.get("allocation_claim_unit_id"),
@@ -1611,15 +1675,45 @@ def run_competencies_lane_execution(
                     }
                     for u in request.get("units_to_reword") or []
                 ],
-                "repair_mechanism": str(getattr(rec, "repair_mechanism", "") or ""),
-                "repair_succeeded": bool(getattr(rec, "repair_succeeded", False)),
-                "changed_unit_ids": sorted(uid for uid, txt in after_texts.items() if before_texts.get(uid) != txt),
+                "section_level_failures": list(section_level or []),
+                "judge_section_wide_checks": list(judge_section_wide_checks or []),
+                "allocation_structure": request.get("allocation_structure") or {},
+                "repair_mechanism": str(getattr(rec, "repair_mechanism", "") or ("allocation_structure" if rec is None else "")),
+                "repair_succeeded": bool(getattr(rec, "repair_succeeded", rec is None)),
+                "reworded_unit_ids": [uid for uid in changed if uid in sent_texts],
+                "changed_unit_ids": changed,
+                "frozen_units_changed": frozen_changed,
+                "outcome": "pending",
             }
         )
+        _write_comp_unit_rewrite_receipt()
+        return frozen_changed
+
+    def _write_comp_unit_rewrite_receipt() -> None:
         write_json(
             artifact_dir / "competencies_unit_rewrite_receipt.json",
             {"schema_version": "competencies_unit_rewrite_receipt_v1", "attempts": _comp_unit_rewrite_log},
         )
+
+    def _set_comp_rewrite_outcome(outcome: str, failed_gate_ids: list[str] | None = None) -> None:
+        """Record what the lane did with the last attempt's candidate (committed, or why not)."""
+        if not _comp_unit_rewrite_log:
+            return
+        _comp_unit_rewrite_log[-1]["outcome"] = outcome
+        if failed_gate_ids is not None:
+            _comp_unit_rewrite_log[-1]["candidate_x2_failed"] = list(failed_gate_ids)
+        _write_comp_unit_rewrite_receipt()
+
+    def _comp_prejudge_failed(x2_rows: list[dict[str, Any]], alloc_rec: Any) -> list[str]:
+        failed = [
+            str(g.get("gate_id") or "")
+            for g in x2_rows
+            if not g.get("pass")
+            and str(g.get("gate_id") or "") not in {"x2_x1d_required_judges_present", "x2_x1d_schema_valid"}
+        ]
+        if isinstance(alloc_rec, dict) and alloc_rec.get("pass") is False and "x2_resume_graph_claim_binding" not in failed:
+            failed.append("x2_resume_graph_claim_binding")
+        return failed
 
     if (
         pre_x2_failed
@@ -1700,15 +1794,62 @@ def run_competencies_lane_execution(
         cur_cand_comps = competencies
         cur_cand_ledger = claim_ledger
         cur_x2_snapshot = pre_x2
+        _pre_fail_reason = "; ".join(pre_x2_failed)[:160] or "pre_x2_failed"
         for _comp_rw_idx in range(2):
+            _rw_section_level: list[dict[str, str]] = []
+            if _comp_allocated_only:
+                # Placement and membership are allocation facts: rebuild them without the model
+                # (allocated category order, one occurrence per unit, no unallocated term).
+                _st_comps, _st_receipt = competency_allocation_structure(cur_cand_comps, _comp_alloc_rows)
+                if _st_receipt["changed"]:
+                    _st_request = {
+                        "frozen_units": [
+                            {
+                                "allocation_claim_unit_id": str(t.get("allocation_claim_unit_id") or ""),
+                                "term": str(t.get("text") or t.get("term") or ""),
+                            }
+                            for c in _st_comps
+                            for t in c.get("terms") or []
+                            if isinstance(t, dict)
+                        ],
+                        "units_to_reword": [],
+                        "allocation_structure": _st_receipt,
+                    }
+                    usage_snap = usage_ledger_path.read_bytes() if usage_ledger_path.is_file() else None
+                    s_state = _build_comp_candidate_state(_st_comps)
+                    s_comps = s_state[0].get("competencies") or _st_comps
+                    write_json(usage_ledger_path, apply_proof_pool_to_usage_ledger(s_state[5], pool))
+                    s_x2 = _run_comp_x2(s_comps, s_state[0], s_state[2], s_state[3], s_state[6], [])
+                    s_failed = _comp_prejudge_failed(s_x2, s_state[7])
+                    s_frozen_changed = _record_comp_unit_rewrite("allocation_structure", _comp_rw_idx, _st_request, None, s_comps)
+                    if s_frozen_changed:
+                        if usage_snap is not None:
+                            usage_ledger_path.write_bytes(usage_snap)
+                        _set_comp_rewrite_outcome("rejected_frozen_text_changed", s_failed)
+                        break
+                    if not s_failed:
+                        _commit_comp_candidate(s_comps, *s_state)
+                        _set_comp_rewrite_outcome("committed", [])
+                        pre_x2_failed = []
+                        record_mechanical(
+                            artifact_dir,
+                            operation="competencies_allocation_structure",
+                            reason=f"placement_and_membership_from_allocation; {_pre_fail_reason}",
+                        )
+                        break
+                    if usage_snap is not None:
+                        usage_ledger_path.write_bytes(usage_snap)
+                    _set_comp_rewrite_outcome("x2_failed", s_failed)
+                    cur_cand_comps = s_comps
+                    cur_cand_ledger = s_state[2]
+                    cur_x2_snapshot = s_x2
             rich_findings = _describe_comp_x2_failures(cur_cand_comps, cur_x2_snapshot)
             if _comp_allocated_only:
-                # Bounded rewrite: only units that fail a per-term gate (or are missing) are sent.
-                _rw_reasons = _comp_unit_reasons(cur_cand_comps)
-                if not _rw_reasons:
-                    # Nothing attributable to one unit: every unit may be reworded, still composed by id.
-                    _section_why = [f"section-level: {str(d)[:240]}" for d in (rich_findings or list(pre_x2_failed))[:3]]
-                    _rw_reasons = {uid: list(_section_why) for uid in _comp_present_unit_ids(cur_cand_comps)}
+                # Bounded rewrite: only units charged by a per-term gate (the overlap cap included) or
+                # missing are sent; a section-level failure sends every unit.
+                _rw_reasons, _rw_section_level = _comp_unit_reasons(
+                    cur_cand_comps, [g for g in cur_x2_snapshot if not g.get("pass")]
+                )
                 _rw_request = competency_unit_rewrite_request(
                     cur_cand_comps,
                     allocation_rows=_comp_alloc_rows,
@@ -1748,11 +1889,12 @@ def run_competencies_lane_execution(
                 mock_mode=False,
                 artifact_dir=artifact_dir,
             )
-            _record_comp_unit_rewrite(
-                "x2_prejudge_rewrite", _comp_rw_idx, _rw_request, pre_rep_rec, cur_cand_comps, pre_rep_data.get("competencies")
-            )
             pre_new_comps = pre_rep_data.get("competencies") if pre_rep_rec.repair_succeeded else None
             if not isinstance(pre_new_comps, list) or not pre_new_comps:
+                _record_comp_unit_rewrite(
+                    "x2_prejudge_rewrite", _comp_rw_idx, _rw_request, pre_rep_rec, None, section_level=_rw_section_level
+                )
+                _set_comp_rewrite_outcome("no_candidate")
                 break
             usage_snap = usage_ledger_path.read_bytes() if usage_ledger_path.is_file() else None
             c_parsed, c_disp, c_ledger, c_cov, c_canon, c_usage, c_raw, c_alloc_rec, c_disc_ledger = _build_comp_candidate_state(pre_new_comps)
@@ -1762,20 +1904,17 @@ def run_competencies_lane_execution(
                 apply_proof_pool_to_usage_ledger(c_usage, pool),
             )
             c_pre_x2 = _run_comp_x2(c_comps, c_parsed, c_ledger, c_cov, c_raw, [])
-            c_pre_failed = [
-                str(g.get("gate_id") or "")
-                for g in c_pre_x2
-                if not g.get("pass")
-                and str(g.get("gate_id") or "") not in {"x2_x1d_required_judges_present", "x2_x1d_schema_valid"}
-            ]
-            if (
-                isinstance(c_alloc_rec, dict)
-                and c_alloc_rec.get("pass") is False
-                and "x2_resume_graph_claim_binding" not in c_pre_failed
-            ):
-                c_pre_failed.append("x2_resume_graph_claim_binding")
+            c_pre_failed = _comp_prejudge_failed(c_pre_x2, c_alloc_rec)
+            c_frozen_changed = _record_comp_unit_rewrite(
+                "x2_prejudge_rewrite", _comp_rw_idx, _rw_request, pre_rep_rec, c_comps, section_level=_rw_section_level
+            )
+            if c_frozen_changed:
+                # The rebuild must never change a frozen unit's text; keep the current section.
+                if usage_snap is not None:
+                    usage_ledger_path.write_bytes(usage_snap)
+                _set_comp_rewrite_outcome("rejected_frozen_text_changed", c_pre_failed)
+                break
             if not c_pre_failed:
-                _pre_fail_reason = "; ".join(pre_x2_failed)[:160] or "pre_x2_failed"
                 _commit_comp_candidate(
                     c_comps,
                     c_parsed,
@@ -1788,6 +1927,7 @@ def run_competencies_lane_execution(
                     c_alloc_rec,
                     c_disc_ledger,
                 )
+                _set_comp_rewrite_outcome("committed", [])
                 pre_x2_failed = []
                 record_regen_llm(
                     artifact_dir,
@@ -1798,6 +1938,7 @@ def run_competencies_lane_execution(
                 break
             if usage_snap is not None:
                 usage_ledger_path.write_bytes(usage_snap)
+            _set_comp_rewrite_outcome("x2_failed", c_pre_failed)
             cur_cand_comps = c_comps
             cur_cand_ledger = c_ledger
             cur_x2_snapshot = c_pre_x2
@@ -1874,15 +2015,32 @@ def run_competencies_lane_execution(
             cur_v_comps = competencies
             cur_v_ledger = claim_ledger
             cur_v_diag = dict(comp_diag)
+            _v_section_wide: list[str] = []
+            _v_section_level: list[dict[str, str]] = []
             if _comp_allocated_only:
                 # Bounded voice repair: reword the units the judges quote; every other unit is frozen.
-                _v_named = competency_units_named_in_text(cur_v_comps, list(comp_diag.get("findings") or []))
-                _v_reasons = {uid: [f"judge finding: {hit}" for hit in hits] for uid, hits in _v_named.items()}
-                if not _v_reasons:
-                    _v_reasons = {
-                        uid: ["the judge findings quote no single term; reword to address them"]
-                        for uid in _comp_present_unit_ids(cur_v_comps)
-                    }
+                # A failing check that scores the whole section (read from each content-failing
+                # judge's structured verdicts, not from its prose) sends every unit instead.
+                _v_findings = [str(f) for f in comp_diag.get("findings") or []]
+                _v_section_wide = competency_section_wide_judge_checks(
+                    [r for r in x1d if isinstance(r, dict) and not _is_transient_provider_blocked_judge(r)],
+                    term_scoped_check_ids=competency_term_scoped_judge_check_ids(),
+                )
+                if _v_section_wide:
+                    _v_why = [f"judge check {cid} scores the whole section" for cid in _v_section_wide[:3]] + [
+                        f"judge finding: {f[:240]}"
+                        for f in _v_findings
+                        if any(f.startswith(cid) for cid in _v_section_wide)
+                    ][:3]
+                    _v_reasons = {uid: list(_v_why) for uid in _comp_present_unit_ids(cur_v_comps)}
+                else:
+                    _v_named = competency_units_named_in_text(cur_v_comps, _v_findings)
+                    _v_reasons = {uid: [f"judge finding: {hit}" for hit in hits] for uid, hits in _v_named.items()}
+                    if not _v_reasons:
+                        _v_reasons = {
+                            uid: ["the judge findings quote no single term; reword to address them"]
+                            for uid in _comp_present_unit_ids(cur_v_comps)
+                        }
                 cur_v_diag["competency_unit_rewrite"] = competency_unit_rewrite_request(
                     cur_v_comps,
                     allocation_rows=_comp_alloc_rows,
@@ -1899,18 +2057,20 @@ def run_competencies_lane_execution(
                     mock_mode=judge_allowed_mock,
                     artifact_dir=artifact_dir,
                 )
-                _record_comp_unit_rewrite(
-                    "voice_repair",
-                    _v_rw_idx,
-                    cur_v_diag.get("competency_unit_rewrite"),
-                    comp_repair_rec,
-                    cur_v_comps,
-                    repaired_comp_data.get("competencies"),
-                )
                 voice_receipt["attempted"] = bool(voice_receipt["attempted"] or comp_repair_rec.repair_attempted)
                 voice_receipt["repair_succeeded"] = bool(comp_repair_rec.repair_succeeded)
                 new_comps = repaired_comp_data.get("competencies") if comp_repair_rec.repair_succeeded else None
                 if not isinstance(new_comps, list) or not new_comps:
+                    _record_comp_unit_rewrite(
+                        "voice_repair",
+                        _v_rw_idx,
+                        cur_v_diag.get("competency_unit_rewrite"),
+                        comp_repair_rec,
+                        None,
+                        section_level=_v_section_level,
+                        judge_section_wide_checks=_v_section_wide,
+                    )
+                    _set_comp_rewrite_outcome("no_candidate")
                     voice_receipt["rejected_reason"] = "repair_not_succeeded"
                     break
                 usage_snap = usage_ledger_path.read_bytes() if usage_ledger_path.is_file() else None
@@ -1928,6 +2088,22 @@ def run_competencies_lane_execution(
                     and not str(g.get("gate_id") or "").startswith("x2_x1d_")
                 ]
                 voice_receipt["cand_x2_failed"] = cand_x2_failed
+                if _record_comp_unit_rewrite(
+                    "voice_repair",
+                    _v_rw_idx,
+                    cur_v_diag.get("competency_unit_rewrite"),
+                    comp_repair_rec,
+                    c_comps,
+                    section_level=_v_section_level,
+                    judge_section_wide_checks=_v_section_wide,
+                ):
+                    # The rebuild must never change a frozen unit's text; keep the judged section.
+                    if usage_snap is not None:
+                        usage_ledger_path.write_bytes(usage_snap)
+                    _set_comp_rewrite_outcome("rejected_frozen_text_changed", cand_x2_failed)
+                    voice_receipt["rejected_reason"] = "frozen_text_changed"
+                    break
+                _set_comp_rewrite_outcome("x2_failed" if cand_x2_failed else "x2_passed", cand_x2_failed)
                 if not cand_x2_failed:
                     comp_packet_path = artifact_dir / "competencies_judge_packet.json"
                     comp_packet_snap = comp_packet_path.read_bytes() if comp_packet_path.is_file() else None
@@ -2013,7 +2189,6 @@ def run_competencies_lane_execution(
                         for t in _v_terms
                         if isinstance(t, dict) and str(t.get("allocation_claim_unit_id") or "").strip()
                     )
-                    _prev_unit_request = cur_v_diag.get("competency_unit_rewrite")
                     cur_v_diag = {
                         **comp_diag,
                         "findings": list(comp_diag.get("findings") or []) + x2_details,
@@ -2028,24 +2203,20 @@ def run_competencies_lane_execution(
                         ],
                     }
                     if _comp_allocated_only:
-                        # Second pass: only the units the candidate's X2 run charges (or, when no
-                        # single unit is charged, the units the first pass reworded).
-                        _v2_reasons = _comp_unit_reasons(cur_v_comps)
-                        if not _v2_reasons and isinstance(_prev_unit_request, dict):
-                            _present_v = set(_comp_present_unit_ids(cur_v_comps))
-                            _v2_reasons = {
-                                str(u.get("allocation_claim_unit_id")): [
-                                    "X2 failed after this unit was reworded: " + "; ".join(cand_x2_failed)[:200]
-                                ]
-                                for u in _prev_unit_request.get("units_to_reword") or []
-                                if str(u.get("allocation_claim_unit_id")) in _present_v
-                            }
+                        # Second pass: the units the candidate's X2 run charges, or every unit when a
+                        # failing gate is section-level.
+                        _v2_reasons, _v_section_level = _comp_unit_reasons(
+                            cur_v_comps, [g for g in cand_x2 if not g.get("pass")]
+                        )
+                        _v_section_wide = []
                         cur_v_diag["competency_unit_rewrite"] = competency_unit_rewrite_request(
                             cur_v_comps,
                             allocation_rows=_comp_alloc_rows,
                             unit_reasons=_v2_reasons,
                             evidence_text_by_id=_comp_evidence(),
                         )
+                        if not cur_v_diag["competency_unit_rewrite"]["units_to_reword"]:
+                            break
             write_json(artifact_dir / "competencies_voice_repair_receipt.json", voice_receipt)
     write_json(
         artifact_dir / "x1d_llm_judge_outputs.json",

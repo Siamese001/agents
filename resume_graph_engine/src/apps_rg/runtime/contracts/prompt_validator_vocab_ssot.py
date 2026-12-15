@@ -266,6 +266,24 @@ COMPETENCY_TERM_EVIDENCE_RULE: str = (
     "or its verified evidence text"
 )
 
+# Skills rare signature terms (X2 gate x2_overlap_engine). The overlap engine counts each rare signature
+# term (a corpus-rare proper name or code such as a named platform, product, standard or regulation) and
+# fails when one appears in more terms than the overlap policy's
+# max_signature_term_occurrences_per_resume (config/quality/overlap_policy.yaml). Sibling rows often show
+# the same evidence, so the writer table and the bounded rewrite prompt state the same rule with the
+# policy's cap.
+COMPETENCY_SIGNATURE_TERM_RULE_TEMPLATE: str = (
+    "a rare signature term (a named platform, product, vendor, standard or regulation, such as a "
+    "capitalized name or code in the evidence) may appear in at most {cap} term(s) across the whole "
+    "section, even when several rows show the same evidence"
+)
+
+
+def competency_signature_term_rule(cap: int) -> str:
+    """The one-rare-signature-term rule, with the overlap policy's per-section cap."""
+    return COMPETENCY_SIGNATURE_TERM_RULE_TEMPLATE.format(cap=int(cap))
+
+
 COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS: tuple[str, ...] = (
     "fundamentals",
     "accreditation",
@@ -994,8 +1012,10 @@ __all__ = [
     "COMPETENCY_MAX_CONTENT_WORD_REPEAT",
     "COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE",
     "COMPETENCY_REPETITION_STOPWORDS",
+    "COMPETENCY_SIGNATURE_TERM_RULE_TEMPLATE",
     "COMPETENCY_TERM_EVIDENCE_RULE",
     "COMPETENCIES_TERM_MIN_WORDS",
+    "competency_signature_term_rule",
     "EXEC_SUMMARY_DISALLOWED_CREDENTIAL_IDS",
     "EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS",
     "EXECUTIVE_SUMMARY_AWS_CERT_LABELS",

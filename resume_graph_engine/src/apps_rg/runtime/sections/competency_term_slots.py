@@ -19,6 +19,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCIES_TERM_MIN_WORDS,
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
     COMPETENCY_TERM_EVIDENCE_RULE,
+    competency_signature_term_rule,
 )
 from apps_rg.runtime.sections.competencies_rigor import MIN_ITEMS_PER_CATEGORY
 
@@ -266,6 +267,24 @@ def competency_unit_skill_wording(row: Mapping[str, Any]) -> str:
     return " ".join(str(row.get("skill_text") or row.get("skill_label") or "").split())[:240]
 
 
+def competency_signature_term_cap() -> int:
+    """How many terms may name one rare signature term: the cap ``x2_overlap_engine`` enforces."""
+    from apps_rg.runtime.quality.overlap_engine import max_signature_term_uses
+
+    return max_signature_term_uses()
+
+
+def competency_signature_terms_in(texts: list[str]) -> list[str]:
+    """Rare signature terms the overlap engine counts in any of ``texts`` (sorted, de-duplicated)."""
+    from apps_rg.runtime.quality.overlap_engine import default_signature_terms
+
+    found: set[str] = set()
+    for text in texts:
+        if str(text or "").strip():
+            found.update(default_signature_terms(str(text)))
+    return sorted(found)
+
+
 def allocated_competency_term_table(
     allocation_rows: list[Mapping[str, Any]],
     bundle_order: list[str] | None = None,
@@ -277,7 +296,10 @@ def allocated_competency_term_table(
     ``evidence_text_by_id`` (``competencies_cited_evidence_text_by_id``) is given, the row's verified
     root-claim text. Evidence renders only when ``competency_unit_evidence_text`` finds it inside the
     grounding gate's own evidence for that row's skill and fact ids, so the table never shows text
-    the gate would not score (fail closed). The table overrides any free placement guidance.
+    the gate would not score (fail closed). Sibling rows often show the same evidence, so the header
+    states the overlap gate's one-rare-signature-term rule with the overlap policy's cap and names the
+    signature terms the overlap engine finds in the rows. The table overrides any free placement
+    guidance.
     """
     from apps_rg.runtime.validators.competencies_x2 import competency_unit_evidence_text
 
@@ -287,6 +309,20 @@ def allocated_competency_term_table(
             by_bundle.setdefault(str(row["competency_bundle_id"]).strip(), []).append(row)
     order = [b for b in (bundle_order or []) if b in by_bundle] + sorted(b for b in by_bundle if b not in (bundle_order or []))
     total = sum(len(rows) for rows in by_bundle.values())
+    evidence_by_uid = {
+        str(row.get("claim_unit_id") or ""): (
+            competency_unit_evidence_text(row, evidence_text_by_id) if evidence_text_by_id else ""
+        )
+        for rows in by_bundle.values()
+        for row in rows
+    }
+    signature_terms = competency_signature_terms_in(
+        [competency_unit_skill_wording(row) for rows in by_bundle.values() for row in rows]
+        + [text for text in evidence_by_uid.values() if text]
+    )
+    signature_rule = competency_signature_term_rule(competency_signature_term_cap())
+    if signature_terms:
+        signature_rule += " (rare signature terms in these rows: " + ", ".join(signature_terms[:12]) + ")"
     lines = [
         f"ALLOCATED_TERM_TABLE (the competencies section is EXACTLY these {total} terms in {len(order)} categories; "
         "this table overrides any placement guidance above). For each competency_bundle_id below emit ONE category "
@@ -298,14 +334,13 @@ def allocated_competency_term_table(
         "industry; render internal state, rule or component names (ALL-CAPS states, CamelCase names, 'X is never "
         "Y' rules) as the plain capability they deliver, never as a quoted rule or slogan; "
         f"vary wording so no non-stopword repeats more than {COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the "
-        "section; never add a term that is not a row below and never move a row to another category:",
+        f"section; {signature_rule}; never add a term that is not a row below and never move a row to another "
+        "category:",
     ]
     for bundle_id in order:
         lines.append(f"  competency_bundle_id={bundle_id}:")
         for row in sorted(by_bundle[bundle_id], key=lambda r: str(r.get("claim_unit_id") or "")):
-            evidence = (
-                competency_unit_evidence_text(row, evidence_text_by_id) if evidence_text_by_id else ""
-            )
+            evidence = evidence_by_uid.get(str(row.get("claim_unit_id") or ""), "")
             lines.append(
                 f'    - allocation_claim_unit_id="{row.get("claim_unit_id")}", '
                 f'source_skill_ids=["{row.get("skill_id")}"], source_fact_id="{row.get("fact_id")}", '
@@ -317,11 +352,13 @@ def allocated_competency_term_table(
 
 # --- Bounded Skills rewrite -------------------------------------------------------------------
 # The pre-judge X2 rewrite and the judge-guided voice repair reword only the allocated units that
-# fail; every other unit is frozen verbatim. The model returns reworded text per unit id and the
-# section is composed from frozen units plus returned text, so ids, categories and the allocation
-# contract cannot drift (no regex edit of model prose anywhere on this path).
+# fail (every unit when a failure is section-level); every other unit is frozen verbatim. Placement
+# and membership are rebuilt from the allocation itself, the model returns reworded text per unit
+# id, and the section is composed from frozen units plus returned text, so ids, categories and the
+# allocation contract cannot drift (no regex edit of model prose anywhere on this path).
 
 COMPETENCY_UNIT_REWRITE_SCHEMA = "competencies_unit_rewrite_request_v1"
+COMPETENCY_MISSING_UNIT_REASON = "x2_competencies_all_terms_allocated: the section has no term for this allocated unit"
 _MAX_REASONS_PER_UNIT = 6
 
 
@@ -341,16 +378,11 @@ def competency_missing_allocation_units(
 ) -> list[str]:
     """Bundle-bound allocation units that have no term in the section, in unit-id order."""
     present = {_unit_id(t) for c in competencies or [] if isinstance(c, dict) for t in c.get("terms") or []}
-    return sorted(
-        {
-            str(r.get("claim_unit_id") or "").strip()
-            for r in allocation_rows or []
-            if isinstance(r, Mapping)
-            and str(r.get("competency_bundle_id") or "").strip()
-            and str(r.get("claim_unit_id") or "").strip()
-            and str(r.get("claim_unit_id") or "").strip() not in present
-        }
-    )
+    return [
+        str(u["allocation_claim_unit_id"])
+        for u in _allocated_units(allocation_rows)
+        if str(u["allocation_claim_unit_id"]) not in present
+    ]
 
 
 def competency_units_named_in_text(
@@ -382,6 +414,211 @@ def competency_units_named_in_text(
     return named
 
 
+def _allocated_units(allocation_rows: list[Mapping[str, Any]] | None) -> list[dict[str, Any]]:
+    """Bundle-bound competencies allocation units in allocated order (``claim_unit_id`` order).
+
+    The same units, in the same order, that ``assemble_allocated_only_competencies`` builds the
+    first draft from; categories follow the order in which their bundles first appear.
+    """
+    units: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    rows = sorted(
+        (r for r in allocation_rows or [] if isinstance(r, Mapping)),
+        key=lambda r: str(r.get("claim_unit_id") or ""),
+    )
+    for row in rows:
+        uid = str(row.get("claim_unit_id") or "").strip()
+        bundle_id = str(row.get("competency_bundle_id") or "").strip()
+        if not uid or not bundle_id or uid in seen or str(row.get("section_id") or "competencies") != "competencies":
+            continue
+        seen.add(uid)
+        skill_id = str(row.get("skill_id") or "").strip()
+        units.append(
+            {
+                "allocation_claim_unit_id": uid,
+                "competency_bundle_id": bundle_id,
+                "source_skill_ids": [skill_id] if skill_id else [],
+                "source_fact_id": str(row.get("fact_id") or "").strip(),
+            }
+        )
+    return units
+
+
+def _allocated_category_shell(bundle_id: str) -> dict[str, Any]:
+    """A new category for ``bundle_id`` with its allocated taxonomy label, as the first draft builds it."""
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        visible_graph_surface_taxonomy_for_bundle,
+    )
+
+    taxonomy_id, taxonomy_label = visible_graph_surface_taxonomy_for_bundle(bundle_id)
+    return {"category_id": taxonomy_id, "category_label": taxonomy_label, "competency_bundle_id": bundle_id}
+
+
+def _allocated_term(unit: Mapping[str, Any], text: str) -> dict[str, Any]:
+    """A term for an allocated unit that had none: the model's text, every id from the allocation."""
+    skill_ids = [str(s) for s in unit.get("source_skill_ids") or [] if str(s).strip()]
+    fact_id = str(unit.get("source_fact_id") or "").strip()
+    term: dict[str, Any] = {
+        "term": text,
+        "text": text,
+        "allocation_claim_unit_id": str(unit.get("allocation_claim_unit_id") or ""),
+        "source_skill_ids": skill_ids,
+        "graph_skill_node_ids": list(skill_ids),
+    }
+    if fact_id:
+        term["source_fact_id"] = fact_id
+        term["source_fact_ids"] = [fact_id]
+    return term
+
+
+def _empty_structure_receipt() -> dict[str, Any]:
+    return {
+        "moved": [],
+        "dropped_terms": [],
+        "dropped_categories": [],
+        "created_categories": [],
+        "reordered": False,
+        "changed": False,
+    }
+
+
+def _bind_category_to_terms(category: dict[str, Any]) -> None:
+    """Category-level unit, skill and fact ids derived from its terms (as the first draft sets them)."""
+    terms = [t for t in category.get("terms") or [] if isinstance(t, Mapping)]
+    category["allocation_claim_unit_ids"] = [_unit_id(t) for t in terms if _unit_id(t)]
+    category["graph_skill_node_ids"] = sorted(
+        {str(s) for t in terms for s in t.get("source_skill_ids") or [] if str(s).strip()}
+    )
+    category["source_fact_ids"] = sorted(
+        {
+            str(f)
+            for t in terms
+            for f in [t.get("source_fact_id"), *(t.get("source_fact_ids") or [])]
+            if str(f or "").strip()
+        }
+    )
+
+
+def _structure_section(
+    competencies: list[dict[str, Any]],
+    units: list[Mapping[str, Any]],
+    new_terms: Mapping[str, dict[str, Any]] | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    import copy
+
+    unit_by_id = {str(u["allocation_claim_unit_id"]): u for u in units}
+    cats = [c for c in competencies or [] if isinstance(c, dict)]
+    receipt = _empty_structure_receipt()
+
+    def _bundle(cat: Mapping[str, Any]) -> str:
+        return str(cat.get("competency_bundle_id") or "").strip()
+
+    occurrences: dict[str, list[tuple[int, Any]]] = {}
+    for ci, cat in enumerate(cats):
+        for raw_t in cat.get("terms") or []:
+            uid = _unit_id(raw_t)
+            if uid in unit_by_id:
+                occurrences.setdefault(uid, []).append((ci, raw_t))
+                continue
+            receipt["dropped_terms"].append(
+                {
+                    "term": _term_text(raw_t),
+                    "allocation_claim_unit_id": uid,
+                    "competency_bundle_id": _bundle(cat),
+                    "reason": "id is not an allocated unit" if uid else "term has no allocation unit id",
+                }
+            )
+    chosen: dict[str, Any] = {}
+    for uid, occs in occurrences.items():
+        home = str(unit_by_id[uid]["competency_bundle_id"])
+        pick_ci, pick_t = next((o for o in occs if _bundle(cats[o[0]]) == home), occs[0])
+        chosen[uid] = pick_t
+        for ci, raw_t in occs:
+            if raw_t is not pick_t:
+                receipt["dropped_terms"].append(
+                    {
+                        "term": _term_text(raw_t),
+                        "allocation_claim_unit_id": uid,
+                        "competency_bundle_id": _bundle(cats[ci]),
+                        "reason": "second occurrence of the unit",
+                    }
+                )
+        if _bundle(cats[pick_ci]) != home:
+            receipt["moved"].append(
+                {"allocation_claim_unit_id": uid, "from_bundle": _bundle(cats[pick_ci]), "to_bundle": home}
+            )
+    for uid, term in (new_terms or {}).items():
+        if uid in unit_by_id and uid not in chosen:
+            chosen[uid] = term
+
+    shells: dict[str, dict[str, Any]] = {}
+    for cat in cats:
+        if _bundle(cat) and _bundle(cat) not in shells:
+            shells[_bundle(cat)] = cat
+    out: list[dict[str, Any]] = []
+    used: list[int] = []
+    for bundle_id in dict.fromkeys(str(u["competency_bundle_id"]) for u in units):
+        members = [
+            str(u["allocation_claim_unit_id"])
+            for u in units
+            if str(u["competency_bundle_id"]) == bundle_id and str(u["allocation_claim_unit_id"]) in chosen
+        ]
+        if not members:
+            continue
+        source = shells.get(bundle_id)
+        if source is None:
+            category = _allocated_category_shell(bundle_id)
+            receipt["created_categories"].append(
+                {"competency_bundle_id": bundle_id, "category_label": str(category.get("category_label") or "")}
+            )
+        else:
+            used.append(id(source))
+            category = copy.deepcopy({k: v for k, v in source.items() if k != "terms"})
+        before_ids = [_unit_id(t) for t in ((source or {}).get("terms") or [])]
+        category["terms"] = [copy.deepcopy(chosen[uid]) for uid in members]
+        if source is None or sorted(before_ids) != sorted(members):
+            _bind_category_to_terms(category)
+        elif before_ids != members:
+            receipt["reordered"] = True
+        if isinstance(category.get("skills"), list):
+            category["skills"] = [_term_text(t) for t in category["terms"]]
+        out.append(category)
+    for cat in cats:
+        if id(cat) not in used:
+            receipt["dropped_categories"].append(
+                {"competency_bundle_id": _bundle(cat), "category_label": str(cat.get("category_label") or "")}
+            )
+    if [id(c) for c in cats if id(c) in used] != used:
+        receipt["reordered"] = True
+    receipt["changed"] = bool(
+        receipt["moved"] or receipt["dropped_terms"] or receipt["dropped_categories"] or receipt["created_categories"]
+    )
+    return out, receipt
+
+
+def competency_allocation_structure(
+    competencies: list[dict[str, Any]],
+    allocation_rows: list[Mapping[str, Any]],
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Placement and membership rebuilt from the allocation; every kept term's text verbatim.
+
+    Placement and membership are allocation facts, not prose, so the bounded rewrite never asks the
+    model to fix them: one category per allocated bundle in allocated order (an existing category for
+    the bundle keeps its label and metadata), each allocated unit exactly once in its bundle's
+    category (the occurrence already there is kept, else the first), units in allocated order, and
+    no term whose id is not an allocated unit (an extra term or a mis-copied id; the unit whose id was
+    mis-copied is then simply missing). Units with no term stay absent; the rewrite request sends
+    them. Returns the rebuilt section and a receipt of every moved or dropped term and every dropped
+    or created category. With no bundle-bound allocation the section is returned unchanged.
+    """
+    import copy
+
+    units = _allocated_units(allocation_rows)
+    if not units:
+        return [copy.deepcopy(c) for c in competencies or [] if isinstance(c, dict)], _empty_structure_receipt()
+    return _structure_section(competencies, units)
+
+
 def competency_unit_rewrite_request(
     competencies: list[dict[str, Any]],
     *,
@@ -391,13 +628,16 @@ def competency_unit_rewrite_request(
 ) -> dict[str, Any]:
     """Bounded Skills rewrite request: the units to reword with their evidence; every other unit frozen.
 
-    A unit listed in ``unit_reasons`` is sent with its current wording, why it fails, its skill
-    wording and its verified evidence (``competency_unit_evidence_text``: the text the writer table
-    shows, always contained in the grounding gate's evidence for that unit). A listed allocation unit
-    with no term in the section is sent with empty wording so the model can phrase it. Every other
-    unit is frozen: shown read-only and kept verbatim by ``compose_competencies_from_unit_rewrites``.
-    ``word_budgets`` gives, for each word over the repetition limit, how many more uses the reworded
-    terms may spend once the frozen terms' uses are counted.
+    The request is built on ``competency_allocation_structure`` of the section (its receipt is
+    ``allocation_structure``), so placement and membership never depend on the model. A unit listed
+    in ``unit_reasons`` is sent with its current wording, why it fails, its skill wording and its
+    verified evidence (``competency_unit_evidence_text``: the text the writer table shows, always
+    contained in the grounding gate's evidence for that unit). Every allocated unit with no term is
+    sent with empty wording so the model can phrase it. Every other unit is frozen: shown read-only
+    and kept verbatim by ``compose_competencies_from_unit_rewrites``. ``word_budgets`` gives, for each
+    word over the repetition limit, how many more uses the reworded terms may spend once the frozen
+    terms' uses are counted; ``signature_terms_in_frozen_units`` lists the rare signature terms the
+    frozen terms already name (each may appear in at most ``max_signature_term_uses`` terms).
     """
     from apps_rg.runtime.sections.competencies_rigor import competency_content_word_counts, competency_overloaded_words
     from apps_rg.runtime.validators.competencies_x2 import (
@@ -406,11 +646,14 @@ def competency_unit_rewrite_request(
         keyword_stuffing_word_counts,
     )
 
+    units = _allocated_units(allocation_rows)
+    structured, structure = competency_allocation_structure(competencies, allocation_rows)
     row_by_uid = {
         str(r.get("claim_unit_id") or "").strip(): r
         for r in allocation_rows or []
         if isinstance(r, Mapping) and str(r.get("claim_unit_id") or "").strip()
     }
+    reasons: dict[str, list[str]] = {str(uid): list(rs or []) for uid, rs in unit_reasons.items()}
 
     def _entry(uid: str, bundle_id: str, current: str, raw_t: Mapping[str, Any] | None) -> dict[str, Any]:
         row = row_by_uid.get(uid)
@@ -423,7 +666,7 @@ def competency_unit_rewrite_request(
             "allocation_claim_unit_id": uid,
             "competency_bundle_id": bundle_id,
             "current_term": current,
-            "failing_reasons": [str(r) for r in unit_reasons.get(uid) or []][:_MAX_REASONS_PER_UNIT],
+            "failing_reasons": [str(r) for r in reasons.get(uid) or []][:_MAX_REASONS_PER_UNIT],
             "skill_wording": competency_unit_skill_wording(row) if row is not None else "",
             "verified_evidence": (
                 competency_unit_evidence_text(row, evidence_text_by_id)
@@ -437,9 +680,7 @@ def competency_unit_rewrite_request(
     frozen: list[dict[str, Any]] = []
     to_reword: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for cat in competencies or []:
-        if not isinstance(cat, dict):
-            continue
+    for cat in structured:
         bundle_id = str(cat.get("competency_bundle_id") or "").strip()
         for raw_t in cat.get("terms") or []:
             uid = _unit_id(raw_t)
@@ -447,20 +688,23 @@ def competency_unit_rewrite_request(
                 continue
             seen.add(uid)
             phrase = _term_text(raw_t)
-            if uid in unit_reasons:
+            if uid in reasons:
                 to_reword.append(_entry(uid, bundle_id, phrase, raw_t))
             else:
                 frozen.append({"allocation_claim_unit_id": uid, "competency_bundle_id": bundle_id, "term": phrase})
-    for uid in sorted(set(unit_reasons) - seen):
-        row = row_by_uid.get(uid)
-        if row is not None and str(row.get("competency_bundle_id") or "").strip():
-            to_reword.append(_entry(uid, str(row.get("competency_bundle_id") or "").strip(), "", None))
+    for unit in units:
+        uid = str(unit["allocation_claim_unit_id"])
+        if uid not in seen:
+            unit_why = reasons.setdefault(uid, [])
+            if COMPETENCY_MISSING_UNIT_REASON not in unit_why:
+                unit_why.insert(0, COMPETENCY_MISSING_UNIT_REASON)
+            to_reword.append(_entry(uid, str(unit["competency_bundle_id"]), "", None))
 
     frozen_grid = [{"terms": [{"text": u["term"]} for u in frozen]}]
     frozen_content = competency_content_word_counts(frozen_grid)
     frozen_stuffing = keyword_stuffing_word_counts(frozen_grid)
-    over = {w for w, _ in competency_overloaded_words(competencies)} | {
-        w for w, _ in keyword_stuffing_overloaded_words(competencies)
+    over = {w for w, _ in competency_overloaded_words(structured)} | {
+        w for w, _ in keyword_stuffing_overloaded_words(structured)
     }
     word_budgets = {
         w: max(0, COMPETENCY_MAX_CONTENT_WORD_REPEAT - max(frozen_content.get(w, 0), frozen_stuffing.get(w, 0)))
@@ -470,9 +714,13 @@ def competency_unit_rewrite_request(
         "schema_version": COMPETENCY_UNIT_REWRITE_SCHEMA,
         "term_word_range": [COMPETENCIES_TERM_MIN_WORDS, COMPETENCIES_TERM_MAX_WORDS],
         "max_word_repeat": COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+        "max_signature_term_uses": competency_signature_term_cap(),
+        "allocated_units": units,
+        "allocation_structure": structure,
         "frozen_units": frozen,
         "units_to_reword": to_reword,
         "word_budgets": word_budgets,
+        "signature_terms_in_frozen_units": competency_signature_terms_in([u["term"] for u in frozen]),
     }
 
 
@@ -484,10 +732,11 @@ def compose_competencies_from_unit_rewrites(
     """Frozen units verbatim plus the model's text for the units it was asked to reword.
 
     Only entries whose ``allocation_claim_unit_id`` the request sent are applied (first entry per
-    unit wins); the text replaces that unit's wording and nothing else (ids, category, order and
-    every other unit are kept). A sent unit that had no term is added to its bundle's category,
-    bound to the allocation's ids; with no such category it is skipped. Returns the composed
-    section and the unit ids whose text changed.
+    unit wins), and only their text is taken. Placement and membership come from the request's
+    allocated units (``competency_allocation_structure``): a sent unit that had no term is added to
+    its allocated bundle's category, which is created with its allocated label when the section has
+    none, bound to the allocation's ids. Returns the composed section and the unit ids whose text
+    changed or was added.
     """
     import copy
 
@@ -504,56 +753,121 @@ def compose_competencies_from_unit_rewrites(
         text = " ".join(str(entry.get("term") or entry.get("text") or "").split())
         if uid in sent and text and uid not in texts:
             texts[uid] = text
-    composed = copy.deepcopy([c for c in competencies or [] if isinstance(c, dict)])
+    units = [
+        dict(u)
+        for u in request.get("allocated_units") or []
+        if isinstance(u, Mapping)
+        and str(u.get("allocation_claim_unit_id") or "").strip()
+        and str(u.get("competency_bundle_id") or "").strip()
+    ]
+    if units:
+        composed, _ = _structure_section(competencies, units)
+    else:
+        composed = copy.deepcopy([c for c in competencies or [] if isinstance(c, dict)])
     applied: list[str] = []
-    placed: set[str] = set()
+    present: set[str] = set()
     for cat in composed:
-        terms = cat.get("terms") or []
-        for raw_t in terms:
+        for raw_t in cat.get("terms") or []:
             uid = _unit_id(raw_t)
-            if uid in texts and uid not in placed:
-                placed.add(uid)
-                if _term_text(raw_t) != texts[uid]:
-                    raw_t["term"] = texts[uid]
-                    raw_t["text"] = texts[uid]
-                    if "phrase" in raw_t:
-                        raw_t["phrase"] = texts[uid]
-                    applied.append(uid)
-    for uid, text in texts.items():
-        if uid in placed:
-            continue
-        unit = sent[uid]
-        home = next(
-            (c for c in composed if str(c.get("competency_bundle_id") or "").strip() == str(unit.get("competency_bundle_id") or "").strip()),
-            None,
-        )
-        fact_id = str(unit.get("source_fact_id") or "").strip()
-        if home is None or not fact_id:
-            continue
-        home.setdefault("terms", []).append(
-            {
-                "term": text,
-                "text": text,
-                "allocation_claim_unit_id": uid,
-                "source_skill_ids": [str(s) for s in unit.get("source_skill_ids") or [] if str(s).strip()],
-                "source_fact_id": fact_id,
-                "source_fact_ids": [fact_id],
-            }
-        )
-        if isinstance(home.get("source_fact_ids"), list) and fact_id not in home["source_fact_ids"]:
-            home["source_fact_ids"].append(fact_id)
-        placed.add(uid)
-        applied.append(uid)
-    for cat in composed:
+            if not uid or uid in present:
+                continue
+            present.add(uid)
+            if uid in texts and _term_text(raw_t) != texts[uid]:
+                raw_t["term"] = texts[uid]
+                raw_t["text"] = texts[uid]
+                if "phrase" in raw_t:
+                    raw_t["phrase"] = texts[uid]
+                applied.append(uid)
         if isinstance(cat.get("skills"), list):
             cat["skills"] = [_term_text(t) if isinstance(t, Mapping) else str(t) for t in cat.get("terms") or []]
+    unit_by_id = {str(u["allocation_claim_unit_id"]): u for u in units}
+    new_terms: dict[str, dict[str, Any]] = {}
+    for uid, text in texts.items():
+        unit = unit_by_id.get(uid) or sent[uid]
+        if uid not in present and str(unit.get("competency_bundle_id") or "").strip():
+            new_terms[uid] = _allocated_term(unit, text)
+    if new_terms and units:
+        composed, _ = _structure_section(composed, units, new_terms)
+    elif new_terms:
+        for uid in sorted(new_terms):
+            bundle_id = str(sent[uid].get("competency_bundle_id") or "").strip()
+            home = next((c for c in composed if str(c.get("competency_bundle_id") or "").strip() == bundle_id), None)
+            if home is None:
+                home = _allocated_category_shell(bundle_id)
+                composed.append(home)
+            home.setdefault("terms", []).append(new_terms[uid])
+            _bind_category_to_terms(home)
+            if isinstance(home.get("skills"), list):
+                home["skills"] = [_term_text(t) for t in home["terms"]]
+    applied.extend(sorted(new_terms))
     return composed, applied
 
 
+# Judge v3 pillars whose checks score individual competency phrases: every listed competency backed
+# by evidence, no unverified specialization, each phrase concise and distinct. The judges quote the
+# offending phrases, so the voice repair rewords the quoted units. A failing check in any other
+# pillar (completeness_and_relevance: is the section prioritised for the target role) is about the
+# whole section, so every unit is sent.
+COMPETENCY_TERM_SCOPED_JUDGE_PILLARS: frozenset[str] = frozenset({"factual_faithfulness", "cold_reader_clarity"})
+
+
+def competency_term_scoped_judge_check_ids() -> frozenset[str]:
+    """Competencies Judge v3 check ids whose pillar scores individual phrases."""
+    from apps_rg.runtime.judges.v3_section_judge import get_apps_rg_v3_profile
+
+    return frozenset(
+        str(check.id)
+        for check in get_apps_rg_v3_profile("competencies").checks
+        if str(getattr(check, "pillar", "") or "") in COMPETENCY_TERM_SCOPED_JUDGE_PILLARS
+    )
+
+
+def competency_section_wide_judge_checks(
+    judge_rows: list[Any],
+    *,
+    term_scoped_check_ids: frozenset[str] | set[str],
+) -> list[str]:
+    """Failing judge checks that concern the whole section, read from each judge's own verdict fields.
+
+    A judge row's ``dimension_verdicts`` maps each check id to its verdict; a failing check outside
+    ``term_scoped_check_ids`` is section-wide. A failing judge row without structured verdicts (absent
+    or inferred, ``unstructured:<judge>``) or whose verdicts name no failing check
+    (``unattributed:<judge>``) is section-wide too, since nothing structured says which phrase failed.
+    Pass only content failures: a provider-blocked row carries no verdict about the section.
+    Returns the section-wide check ids, sorted.
+    """
+    out: set[str] = set()
+    for row in judge_rows or []:
+        data = row if isinstance(row, Mapping) else (row.to_dict() if hasattr(row, "to_dict") else {})
+        if not isinstance(data, Mapping):
+            continue
+        verdicts = data.get("dimension_verdicts")
+        if not isinstance(verdicts, Mapping) or not verdicts or data.get("dimension_verdicts_inferred") is True:
+            if data.get("pass", data.get("pass_", True)) is False:
+                out.add(f"unstructured:{data.get('provider_key') or data.get('judge_id') or 'judge'}")
+            continue
+        failing = [
+            str(check_id)
+            for check_id, verdict in verdicts.items()
+            if isinstance(verdict, Mapping) and verdict.get("pass") is False
+        ]
+        if not failing and data.get("pass", data.get("pass_", True)) is False:
+            out.add(f"unattributed:{data.get('provider_key') or data.get('judge_id') or 'judge'}")
+        out.update(check_id for check_id in failing if check_id not in term_scoped_check_ids)
+    return sorted(out)
+
+
 __all__ = [
+    "COMPETENCY_MISSING_UNIT_REASON",
+    "COMPETENCY_TERM_SCOPED_JUDGE_PILLARS",
     "COMPETENCY_UNIT_REWRITE_SCHEMA",
     "compose_competencies_from_unit_rewrites",
+    "competency_allocation_structure",
     "competency_missing_allocation_units",
+    "competency_section_wide_judge_checks",
+    "competency_signature_term_cap",
+    "competency_signature_terms_in",
+    "competency_term_scoped_judge_check_ids",
     "competency_unit_rewrite_request",
     "competency_unit_skill_wording",
     "competency_units_named_in_text",

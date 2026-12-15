@@ -26,6 +26,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     HEADLINE_FORBIDDEN_PLUMBING_LABELS,
     HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS,
     HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS,
+    competency_signature_term_rule,
 )
 from apps_rg.runtime.judges.x1d_panel_harness import extract_x1d_diagnostic
 
@@ -313,7 +314,8 @@ def _build_competency_unit_rewrite_prompt(
     """Bounded Skills rewrite: only the failing allocated units, each with the evidence it may use.
 
     ``request`` comes from ``competency_unit_rewrite_request``. Frozen units are shown read-only so
-    the model can avoid repeating their words; it returns text for the listed units only.
+    the model can avoid repeating their words and the rare signature terms they already name; it
+    returns text for the listed units only.
     """
     tc = dict(targeting_context or {})
     t_role = str(tc.get("target_title") or tc.get("target_role") or "Executive").strip()
@@ -345,6 +347,8 @@ def _build_competency_unit_rewrite_prompt(
     budget_lines = [
         f"- '{w}': at most {n} more use(s) across all reworded terms" for w, n in sorted(budgets.items())
     ]
+    signature_rule = competency_signature_term_rule(int(request.get("max_signature_term_uses") or 1))
+    taken_signatures = [str(t) for t in request.get("signature_terms_in_frozen_units") or [] if str(t).strip()]
     n_reword = len(reword_blocks)
     return f"""You are an elite executive resume editor. Reword ONLY the {n_reword} Core Competencies terms listed under TERMS_TO_REWORD; every other term is frozen and stays exactly as written.
 
@@ -353,7 +357,7 @@ TARGETING CONTEXT ONLY (NOT PROOF; use for relevance, never as candidate experie
 - Target Company: {t_company}
 - JD Excerpt: {jd_excerpt or "(none)"}
 
-FROZEN TERMS (read-only: they pass every check; never return them):
+FROZEN TERMS (read-only context: they stay exactly as written; never return them):
 {chr(10).join(frozen_lines) if frozen_lines else "(none)"}
 
 TERMS_TO_REWORD:
@@ -372,6 +376,7 @@ RULES:
 3. Render internal state, rule or component names (ALL-CAPS states, CamelCase names, 'X is never Y' rules) as the plain capability they deliver.
 4. No non-stopword may appear more than {COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the whole section, frozen terms included: stay within WORD BUDGETS and do not reuse a frozen term's wording.
 5. Keep every allocation_claim_unit_id exactly as given and return exactly one entry per unit in TERMS_TO_REWORD, nothing else.
+6. {signature_rule}, frozen terms included. Rare signature terms the frozen terms already name: {", ".join(taken_signatures) if taken_signatures else "(none)"}.
 
 OUTPUT FORMAT:
 Return a JSON object:

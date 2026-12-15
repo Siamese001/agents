@@ -306,7 +306,8 @@ def test_word_budget_counts_the_frozen_units_uses() -> None:
         unit_reasons={"competencies:skill:04": ["x2_competencies_keyword_repetition_limit: repeats 'cache'"]},
     )
     assert request["word_budgets"]["cache"] == 0
-    assert [u["allocation_claim_unit_id"] for u in request["units_to_reword"]] == ["competencies:skill:04"]
+    # Unit 05 has no term, so it is always sent with empty wording.
+    assert [u["allocation_claim_unit_id"] for u in request["units_to_reword"]] == ["competencies:skill:04", "competencies:skill:05"]
 
 
 def test_composition_applies_only_sent_units_and_keeps_ids_and_categories() -> None:
@@ -726,3 +727,432 @@ def test_lane_prejudge_rewrite_sends_only_the_failing_unit(monkeypatch: pytest.M
     assert attempt["loop"] == "x2_prejudge_rewrite"
     assert [u["allocation_claim_unit_id"] for u in attempt["sent_units"]] == ["competencies:skill:02"]
     assert attempt["changed_unit_ids"] == []
+
+
+# --- Lane, end to end: compose, rebuild, the real X2 re-run and commit -------------------------
+# Six allocated bundles of three units, each unit with its own verified root claim. Only the drafter
+# is fake; X2, the per-unit evaluator, the allocation structure and the candidate rebuild are real.
+
+_FULL_UNITS: tuple[tuple[str, str], ...] = (
+    # (bundle, visible term); each unit's verified claim is built by _full_claim
+    ("ccb_agentic_platforms", "Agentic workflow orchestration across service teams"),
+    ("ccb_agentic_platforms", "Platform roadmap for shared model gateways"),
+    ("ccb_agentic_platforms", "Tool-calling runtime with typed contracts"),
+    ("ccb_runtime_governance", "Policy enforcement for regulated model releases"),
+    ("ccb_runtime_governance", "Audit trails for automated approval decisions"),
+    ("ccb_runtime_governance", "Human review queues for low-confidence answers"),
+    ("ccb_retrieval_context_engineering", "Retrieval pipelines over versioned document stores"),
+    ("ccb_retrieval_context_engineering", "Context assembly with citation checks"),
+    ("ccb_retrieval_context_engineering", "Hybrid search ranking with feedback signals"),
+    ("ccb_llmops_reliability", "Evaluation harnesses for prompt regressions"),
+    ("ccb_llmops_reliability", "Telemetry dashboards for latency budgets"),
+    ("ccb_llmops_reliability", "Canary rollouts with automatic rollback"),
+    ("ccb_distributed_systems_engineering", "Event streaming for near-real-time analytics"),
+    ("ccb_distributed_systems_engineering", "Lakehouse migration from legacy warehouses"),
+    ("ccb_distributed_systems_engineering", "Schema contracts for downstream consumers"),
+    ("ccb_engineering_leadership", "Engineering hiring plans for platform squads"),
+    ("ccb_engineering_leadership", "Quarterly delivery reviews with product leads"),
+    ("ccb_engineering_leadership", "Architecture review boards for design decisions"),
+)
+
+
+def _full_uid(i: int) -> str:
+    return f"competencies:skill:{i + 1:02d}"
+
+
+def _full_claim(term: str) -> str:
+    """The unit's verified claim: every word of its term, never the term verbatim (a term copied
+    whole from a claim fails x2_no_bullet_outcome_restatement)."""
+    words = term.split()
+    half = len(words) // 2
+    return f"Delivered {' '.join(words[:half]).lower()} work, then {' '.join(words[half:])} for the business."
+
+
+def _full_rows(evidence: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    """Allocation rows; ``evidence`` replaces a unit's verified wording (skill text and claim)."""
+    rows = []
+    for i, (bundle, term) in enumerate(_FULL_UNITS):
+        term = (evidence or {}).get(_full_uid(i), term)
+        claim = _full_claim(term)
+        rows.append(
+            {
+                "claim_unit_id": _full_uid(i),
+                "section_id": "competencies",
+                "competency_bundle_id": bundle,
+                "skill_id": f"skill_u{i + 1:02d}",
+                "fact_id": f"fact_u{i + 1:02d}",
+                "root_id": f"reb_u{i + 1:02d}",
+                "skill_text": term,
+                "root_claim_text": claim,
+            }
+        )
+    return rows
+
+
+def _full_meta(evidence: dict[str, str] | None = None) -> dict[str, Any]:
+    ledger: list[dict[str, Any]] = []
+    for row in _full_rows(evidence):
+        ledger += [
+            {"candidate_type": "role_episode_root", "candidate_id": row["root_id"], "authority_pass": True, "claim_text": row["root_claim_text"]},
+            {"candidate_type": "source_fact", "candidate_id": row["fact_id"], "root_id": row["root_id"], "authority_pass": True},
+            {"candidate_type": "leaf_skill", "candidate_id": row["skill_id"], "authority_pass": True, "skill_text": row["skill_text"]},
+        ]
+    return {
+        "proof_pool_type": "augmented_skills_graph",
+        "graph_candidate_decision_ledger": ledger,
+        "selected_graph_evidence_plan": {
+            "allocation_assignments": _full_rows(evidence),
+            "facts": _full_facts(evidence),
+        },
+    }
+
+
+def _full_facts(evidence: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    return [{"fact_id": r["fact_id"], "claim_text": r["root_claim_text"]} for r in _full_rows(evidence)]
+
+
+def _full_section(overrides: dict[str, str] | None = None, evidence: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    """The first draft: each unit worded as its verified wording unless ``overrides`` says otherwise."""
+    from apps_rg.runtime.sections.competency_capability_evidence import visible_graph_surface_taxonomy_for_bundle
+
+    cats: dict[str, dict[str, Any]] = {}
+    for row in _full_rows(evidence):
+        bundle = row["competency_bundle_id"]
+        if bundle not in cats:
+            tax_id, tax_label = visible_graph_surface_taxonomy_for_bundle(bundle)
+            cats[bundle] = {"category_id": tax_id, "category_label": tax_label, "competency_bundle_id": bundle, "terms": []}
+        text = (overrides or {}).get(row["claim_unit_id"], row["skill_text"])
+        cats[bundle]["terms"].append(_term(row["claim_unit_id"], text, row["skill_id"], row["fact_id"]))
+    for cat in cats.values():
+        cat["source_fact_ids"] = sorted({t["source_fact_id"] for t in cat["terms"]})
+    return list(cats.values())
+
+
+def _run_lane_real_x2(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    writer: list[dict[str, Any]],
+    drafter: Any,
+    evidence: dict[str, str] | None = None,
+) -> tuple[Path, list[list[dict[str, Any]]]]:
+    """Run the competencies lane with the given first draft; only the drafter is fake.
+
+    Returns the artifact dir and the failing rows of every X2 run (a pass-through spy).
+    """
+    from apps_rg.runtime.c0 import section_proof_loader as spl
+    from apps_rg.runtime.judges import competencies_x1d as comp_x1d_mod
+    from apps_rg.runtime.providers.provider_contract import ProviderResult
+    from apps_rg.runtime.sections import ExecutiveVoiceRepairAgent as ev_mod
+    from apps_rg.runtime.sections import competencies_lane_execution as cle
+
+    cle._ensure_helpers_hydrated()
+    _cli_ready(monkeypatch)
+    facts = _full_facts(evidence)
+    pool = _fake_pool(facts)
+    pool.proof_pool_metadata = _full_meta(evidence)
+    monkeypatch.setattr(
+        spl,
+        "load_section_proof_for_lane",
+        lambda **_k: (pool, {"candidate_name": "Candidate"}, tmp_path / "base.json", "bh", None),
+    )
+
+    def _fake_wire_fec(**kw: Any) -> None:
+        rp = kw.get("runtime_payload")
+        if isinstance(rp, dict):
+            rp["canonical_evidence_set_digest"] = "dig_1"
+            rp["fec_allowed_fact_ids_digest"] = "dig_1"
+
+    monkeypatch.setattr("apps_rg.runtime.sections.upstream_evidence_block.wire_spine_c0_fec_or_block", _fake_wire_fec)
+    monkeypatch.setattr(
+        cle,
+        "compile_competencies_prompt",
+        lambda *_a, **_k: SimpleNamespace(
+            section_id="competencies",
+            apps_rg_prompt_template_ref="ref",
+            artifact=SimpleNamespace(template_id="tpl", prompt_hash="ph", slot_count=2, messages=[{"role": "user", "content": "u"}]),
+        ),
+    )
+    monkeypatch.setattr(cle, "rel_posix", lambda *_a, **_k: "artifacts/test/comp")
+    monkeypatch.setattr("apps_rg.runtime.c0.section_proof_loader.apply_proof_pool_to_usage_ledger", lambda doc, _p: doc)
+    monkeypatch.setattr(cle, "competencies_provider_preflight_disabled", lambda: True)
+    raw = json.dumps({"competencies": writer})
+    monkeypatch.setattr(
+        "apps_rg.runtime.reasoning.bullet_lane_generation.generate_bullet_lane_with_sc_and_claude",
+        lambda **_k: (
+            ProviderResult(
+                provider_requested="external_claude",
+                provider_attempted=True,
+                provider_available=True,
+                exact_provider_error=None,
+                runtime_generation_status="REAL_LLM",
+                model="claude-sonnet-5-5-medium",
+                raw_model_output=raw,
+                provider_response={},
+            ),
+            raw,
+            {"competencies": copy.deepcopy(writer), "claim_ledger": []},
+            "",
+            {"selection_mode": "sc"},
+        ),
+    )
+    monkeypatch.setattr(cle, "finalize_runtime_proof_run", lambda *_a, **_k: None)
+    monkeypatch.setattr("apps_rg.runtime.section_l2_lane_integration.prepare_section_l2_before_provider", lambda *_a, **_k: None)
+    monkeypatch.setattr("apps_rg.runtime.section_l2_lane_integration.finalize_section_l2_after_output", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        "apps_rg.runtime.section_runtime_exhaust_lane_integration.finalize_section_runtime_exhaust_before_l6", lambda *_a, **_k: None
+    )
+    monkeypatch.setattr(
+        "apps_rg.runtime.section_runtime_exhaust_lane_integration.gate_section_l6_shadow_after_exhaust", lambda *_a, **_k: None
+    )
+    monkeypatch.setattr("apps_rg.runtime.spine.exit_lane_hooks.finalize_section_exit_after_l2", lambda *_a, **_k: None)
+    monkeypatch.setattr(comp_x1d_mod, "run_competencies_judges", lambda **_k: [])
+    monkeypatch.setattr(ev_mod, "_call_llm_repair", drafter)
+    x2_runs: list[list[dict[str, Any]]] = []
+    real_x2 = cle.run_competencies_x2_gates
+
+    def _spy_x2(**kw: Any) -> Any:
+        gates = real_x2(**kw)
+        x2_runs.append([g.to_dict() for g in gates if not g.pass_])
+        return gates
+
+    monkeypatch.setattr(cle, "run_competencies_x2_gates", _spy_x2)
+    out_dir = tmp_path / "comp"
+    out_dir.mkdir()
+    cle.run_competencies_lane_execution(
+        SimpleNamespace(
+            provider="external_claude",
+            temperature=0.35,
+            target_title="Head of AI Platforms",
+            target_company="Acme",
+            jd_text="Lead agentic platform engineering, governance, retrieval and evaluation for enterprise AI.",
+            briefing="Brief",
+            base_resume="",
+            mock_judges=False,
+            allow_non_allow_exit_zero=False,
+            allow_test_mock_judges=False,
+            allow_test_mock_provider=False,
+            x1d_judges="gemini_pro",
+        ),
+        artifact_dir_override=out_dir,
+        print_output=False,
+    )
+    return out_dir, x2_runs
+
+
+def _full_text(i: int, evidence: dict[str, str] | None = None) -> str:
+    return (evidence or {}).get(_full_uid(i), _FULL_UNITS[i][1])
+
+
+def _scripted_drafter(answers: dict[str, str], prompts: list[str], evidence: dict[str, str] | None = None) -> Any:
+    """Fake drafter: answers every unit the prompt sends, from ``answers`` or its verified wording."""
+
+    def _drafter(section_id: str, prompt: str, model: str = "") -> dict[str, Any]:
+        prompts.append(prompt)
+        sent = re.findall(r'allocation_claim_unit_id="([^"]+)"', prompt.split("TERMS_TO_REWORD:", 1)[1])
+        by_uid = {_full_uid(i): _full_text(i, evidence) for i in range(len(_FULL_UNITS))}
+        return {"reworded_terms": [{"allocation_claim_unit_id": u, "term": answers.get(u, by_uid.get(u, ""))} for u in sent]}
+
+    return _drafter
+
+
+def _sent_ids(prompt: str) -> list[str]:
+    return re.findall(r'allocation_claim_unit_id="([^"]+)"', prompt.split("TERMS_TO_REWORD:", 1)[1])
+
+
+def _committed(out_dir: Path) -> list[dict[str, Any]]:
+    return json.loads((out_dir / "parsed_output.json").read_text(encoding="utf-8"))["parsed"]["competencies"]
+
+
+def _receipt(out_dir: Path) -> list[dict[str, Any]]:
+    return json.loads((out_dir / "competencies_unit_rewrite_receipt.json").read_text(encoding="utf-8"))["attempts"]
+
+
+def _x2_gate_ids(run: list[dict[str, Any]]) -> list[str]:
+    return sorted(g["gate_id"] for g in run if not g["gate_id"].startswith("x2_x1d_"))
+
+
+def test_lane_rewrites_only_the_off_evidence_unit_and_commits_through_real_x2(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    off = {"competencies:skill:02": "Quantum portfolio optimization for trading desks"}
+    prompts: list[str] = []
+    out_dir, runs = _run_lane_real_x2(monkeypatch, tmp_path, _full_section(off), _scripted_drafter({}, prompts))
+
+    assert _GROUNDING_GATE in _x2_gate_ids(runs[0])
+    assert len(prompts) == 1 and _sent_ids(prompts[0]) == ["competencies:skill:02"]
+    assert "pass every check" not in prompts[0]
+    assert _x2_gate_ids(runs[1]) == [], "the rewritten candidate must pass the real X2 re-run"
+    committed = _unit_texts(_committed(out_dir))
+    for i in range(len(_FULL_UNITS)):
+        # Frozen units keep their exact text (first-word casing included) through the rebuild.
+        assert committed[_full_uid(i)] == _FULL_UNITS[i][1]
+    attempt = _receipt(out_dir)[-1]
+    assert attempt["outcome"] == "committed"
+    assert attempt["changed_unit_ids"] == ["competencies:skill:02"]
+    assert attempt["reworded_unit_ids"] == ["competencies:skill:02"]
+    assert attempt["frozen_units_changed"] == []
+
+
+def test_lane_charges_a_repeated_signature_term_to_its_second_holder_and_commits(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    evidence = {
+        "competencies:skill:01": "Terraform agentic workflow orchestration across teams",
+        "competencies:skill:04": "Terraform policy enforcement for regulated releases",
+    }
+    prompts: list[str] = []
+    drafter = _scripted_drafter({"competencies:skill:04": "Policy enforcement for regulated releases"}, prompts, evidence)
+    out_dir, runs = _run_lane_real_x2(monkeypatch, tmp_path, _full_section(evidence=evidence), drafter, evidence)
+
+    assert _x2_gate_ids(runs[0]) == ["x2_overlap_engine"]
+    # The first holder keeps the term; only the second holder is sent, told which term to drop.
+    assert len(prompts) == 1 and _sent_ids(prompts[0]) == ["competencies:skill:04"]
+    reword_block = prompts[0].split("TERMS_TO_REWORD:", 1)[1]
+    assert "x2_overlap_engine" in reword_block and "'terraform'" in reword_block
+    assert "rare signature term" in prompts[0]
+    assert _x2_gate_ids(runs[1]) == []
+    committed = _unit_texts(_committed(out_dir))
+    assert committed["competencies:skill:01"] == evidence["competencies:skill:01"]
+    assert committed["competencies:skill:04"] == "Policy enforcement for regulated releases"
+    assert _receipt(out_dir)[-1]["outcome"] == "committed"
+
+
+def test_lane_restores_a_dropped_category_with_its_allocated_label(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    writer = [c for c in _full_section() if c["competency_bundle_id"] != "ccb_engineering_leadership"]
+    prompts: list[str] = []
+    out_dir, runs = _run_lane_real_x2(monkeypatch, tmp_path, writer, _scripted_drafter({}, prompts))
+
+    assert "x2_competencies_all_terms_allocated" in _x2_gate_ids(runs[0])
+    assert len(prompts) == 1
+    sent = _sent_ids(prompts[0])
+    assert {"competencies:skill:16", "competencies:skill:17", "competencies:skill:18"} <= set(sent)
+    attempt = _receipt(out_dir)[-1]
+    if attempt["section_level_failures"]:
+        # A section-level failure (too few categories) sends every unit.
+        assert len(sent) == len(_FULL_UNITS)
+    assert _x2_gate_ids(runs[-1]) == []
+    restored = next(c for c in _committed(out_dir) if c["competency_bundle_id"] == "ccb_engineering_leadership")
+    assert restored["category_label"] == "Engineering & Delivery Leadership"
+    assert [t["allocation_claim_unit_id"] for t in restored["terms"]] == [
+        "competencies:skill:16",
+        "competencies:skill:17",
+        "competencies:skill:18",
+    ]
+    assert attempt["outcome"] == "committed"
+    assert attempt["changed_unit_ids"] == ["competencies:skill:16", "competencies:skill:17", "competencies:skill:18"]
+
+
+def test_lane_fixes_placement_and_membership_without_calling_the_drafter(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    writer = _full_section()
+    moved = writer[0]["terms"].pop(2)  # unit 03 lands in the governance category
+    writer[1]["terms"].append(moved)
+    writer[1]["terms"].append({"term": "Unallocated stakeholder alignment workshops", "text": "Unallocated stakeholder alignment workshops"})
+    prompts: list[str] = []
+    out_dir, runs = _run_lane_real_x2(monkeypatch, tmp_path, writer, _scripted_drafter({}, prompts))
+
+    assert _x2_gate_ids(runs[0]), "the misplaced draft must fail X2"
+    assert prompts == [], "placement and membership never need the drafter"
+    assert _x2_gate_ids(runs[1]) == []
+    committed = _committed(out_dir)
+    platform = next(c for c in committed if c["competency_bundle_id"] == "ccb_agentic_platforms")
+    assert [t["allocation_claim_unit_id"] for t in platform["terms"]] == [_full_uid(0), _full_uid(1), _full_uid(2)]
+    assert "Unallocated stakeholder alignment workshops" not in json.dumps(committed)
+    attempt = _receipt(out_dir)[-1]
+    assert attempt["loop"] == "allocation_structure" and attempt["outcome"] == "committed"
+    structure = attempt["allocation_structure"]
+    assert structure["moved"] == [
+        {"allocation_claim_unit_id": "competencies:skill:03", "from_bundle": "ccb_runtime_governance", "to_bundle": "ccb_agentic_platforms"}
+    ]
+    assert [d["term"] for d in structure["dropped_terms"]] == ["Unallocated stakeholder alignment workshops"]
+    assert attempt["changed_unit_ids"] == [] and attempt["frozen_units_changed"] == []
+
+
+# --- Unit level: structure, compose, judge scope, grounding fail-closed --------------------------
+
+
+def test_structure_treats_a_mis_copied_id_as_missing_plus_extra() -> None:
+    from apps_rg.runtime.sections.competency_term_slots import competency_allocation_structure, competency_unit_rewrite_request
+
+    section = _section()
+    section[1]["terms"][0]["allocation_claim_unit_id"] = "competencies:skill:3"
+    structured, receipt = competency_allocation_structure(section, _allocation_rows())
+    assert [d["allocation_claim_unit_id"] for d in receipt["dropped_terms"]] == ["competencies:skill:3"]
+    assert "competencies:skill:3" not in json.dumps(structured)
+    request = competency_unit_rewrite_request(section, allocation_rows=_allocation_rows(), unit_reasons={})
+    assert {u["allocation_claim_unit_id"] for u in request["units_to_reword"]} == {"competencies:skill:03", "competencies:skill:05"}
+    assert request["allocation_structure"]["changed"] is True
+
+
+def test_compose_creates_a_missing_category_with_its_allocated_label() -> None:
+    from apps_rg.runtime.sections.competency_term_slots import (
+        compose_competencies_from_unit_rewrites,
+        competency_unit_rewrite_request,
+    )
+
+    rows = _allocation_rows()
+    for r in rows:
+        if r["competency_bundle_id"] == "ccb_governance":
+            r["competency_bundle_id"] = "ccb_runtime_governance"
+    section = _section()[:1]
+    request = competency_unit_rewrite_request(section, allocation_rows=rows, unit_reasons={})
+    answers = [{"allocation_claim_unit_id": u["allocation_claim_unit_id"], "term": f"Approval queue phrase {i}"} for i, u in enumerate(request["units_to_reword"])]
+    composed, applied = compose_competencies_from_unit_rewrites(section, request, answers)
+    assert applied == ["competencies:skill:03", "competencies:skill:04", "competencies:skill:05"]
+    governance = composed[1]
+    assert governance["category_label"] == "Governance, Risk & Compliance"
+    assert [t["allocation_claim_unit_id"] for t in governance["terms"]] == applied
+    assert governance["terms"][0]["source_fact_id"] == "fact_review"
+
+
+def test_section_wide_judge_checks_come_from_structured_verdicts() -> None:
+    from apps_rg.runtime.sections.competency_term_slots import (
+        competency_section_wide_judge_checks,
+        competency_term_scoped_judge_check_ids,
+    )
+
+    scoped = competency_term_scoped_judge_check_ids()
+    assert {"competency_source_support", "non_redundant_category_clarity"} <= scoped
+    assert "target_role_relevance" not in scoped
+
+    def _row(**verdicts: bool) -> dict[str, Any]:
+        return {"pass": False, "provider_key": "j", "dimension_verdicts": {k: {"pass": v} for k, v in verdicts.items()}}
+
+    assert competency_section_wide_judge_checks([_row(competency_source_support=False)], term_scoped_check_ids=scoped) == []
+    assert competency_section_wide_judge_checks(
+        [_row(competency_source_support=True, target_role_relevance=False)], term_scoped_check_ids=scoped
+    ) == ["target_role_relevance"]
+    assert competency_section_wide_judge_checks(
+        [{"pass": False, "provider_key": "j", "dimension_verdicts_inferred": True, "dimension_verdicts": {"x": {"pass": False}}}],
+        term_scoped_check_ids=scoped,
+    ) == ["unstructured:j"]
+
+
+def test_grounding_fails_closed_for_an_allocated_term_without_evidence() -> None:
+    from apps_rg.runtime.validators.competencies_x2 import (
+        check_competency_terms_grounded_in_cited_evidence,
+        competency_unit_gate_failures,
+    )
+
+    section = _section()
+    ok, reason, _rows = check_competency_terms_grounded_in_cited_evidence(section, proof_pool_metadata={})
+    assert ok is False
+    assert "competencies:skill:01" in str(reason) and "no verified evidence text" in str(reason)
+    charged = competency_unit_gate_failures(section, evidence_text_by_id={}, **_unit_gate_kwargs())
+    assert any(r["gate_id"] == _GROUNDING_GATE for r in charged["competencies:skill:01"])
+
+
+def test_overlap_charges_only_the_second_holder_of_a_signature_term() -> None:
+    from apps_rg.runtime.validators.competencies_x2 import competency_overlap_unit_charges
+
+    section = _section()
+    section[0]["terms"][0]["term"] = section[0]["terms"][0]["text"] = "Guidewire deterministic route selection"
+    section[1]["terms"][0]["term"] = section[1]["terms"][0]["text"] = "Guidewire approval queues for reviewers"
+    charges, attributed = competency_overlap_unit_charges(section)
+    assert attributed is True
+    assert list(charges) == ["competencies:skill:03"]
+    assert "'guidewire'" in charges["competencies:skill:03"][0]
+    # A holder already charged by another gate is reworded anyway, so it gives the term up first.
+    charges2, _ = competency_overlap_unit_charges(section, charged_unit_ids={"competencies:skill:01": []})
+    assert list(charges2) == ["competencies:skill:01"]

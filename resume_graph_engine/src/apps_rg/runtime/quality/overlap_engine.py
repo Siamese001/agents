@@ -742,6 +742,25 @@ def evaluate_exec_summary_section_overlap(
     return evaluate_resume_overlap(units)
 
 
+def competency_term_slot_id(category_index: int, term_index: int) -> str:
+    """Overlap unit id of one competency term: 1-based category and term positions in the section."""
+    return f"competencies:C{category_index}:T{term_index}"
+
+
+def max_signature_term_uses(policy: OverlapPolicy | None = None) -> int:
+    """How many units may name one signature term (the policy cap the overlap gate enforces)."""
+    return (policy or load_default_overlap_policy()).max_signature_term_occurrences_per_resume
+
+
+def default_signature_terms(text: str, *, policy: OverlapPolicy | None = None) -> list[str]:
+    """Signature terms the overlap engine counts in ``text`` (default policy and fact-inventory lexicon)."""
+    active_policy = policy or load_default_overlap_policy()
+    return RareTermLexicon.from_default_fact_inventory(
+        max_signature_df_ratio=active_policy.max_signature_df_ratio,
+        min_capitalization_ratio=active_policy.min_capitalization_ratio,
+    ).extract_signature_terms(text)
+
+
 def evaluate_competencies_section_overlap(
     competencies: Sequence[Mapping[str, Any]],
     *,
@@ -760,7 +779,7 @@ def evaluate_competencies_section_overlap(
             if phrase:
                 units.append(
                     ResumeUnit(
-                        unit_id=f"competencies:C{c_idx}:T{t_idx}",
+                        unit_id=competency_term_slot_id(c_idx, t_idx),
                         section_id="competencies",
                         text=phrase,
                         employer=None,
