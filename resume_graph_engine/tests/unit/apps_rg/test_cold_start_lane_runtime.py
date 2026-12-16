@@ -29,6 +29,7 @@ from apps_rg.runtime import bge_embedding, bge_multi_head
 from apps_rg.runtime import c03_graph_sqlite_context
 from apps_rg.runtime.c0.c03_errors import C03GraphProjectionUnavailableError
 from apps_rg.runtime.orchestration import lane_runtime_prewarm
+from apps_rg.runtime.runtime_proof_layout import MODULAR_R4_SECTIONS_ROOT_ENV
 from tests.helpers.standalone_repo_view import materialize_standalone_repo_view
 
 
@@ -59,6 +60,9 @@ def _run_phase1(repo: Path) -> None:
 @pytest.fixture
 def cold_repo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """A repository view with no graph SQLite, and the pytest guard lifted for prewarm only."""
+    # Phase 1 binds the sections root in the process env before the allocation and restores
+    # it after dispatch; these runs stop at the allocation, so monkeypatch owns the restore.
+    monkeypatch.setenv(MODULAR_R4_SECTIONS_ROOT_ENV, str(tmp_path / "unused_sections_root"))
     monkeypatch.delenv("APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_PATH", raising=False)
     monkeypatch.setenv("APPS_RG_GRAPH_SKILL_EMBEDDINGS_REQUIRED", "0")
     monkeypatch.setattr(lane_runtime_prewarm, "_pytest_guard_active", lambda _bypass: False)
