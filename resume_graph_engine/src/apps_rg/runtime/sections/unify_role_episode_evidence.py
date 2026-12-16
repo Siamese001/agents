@@ -22,7 +22,9 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_BUSINESS_OUTCOME,
     BULLET_PROOF_KIND_KEY,
     BULLET_PROOF_QUANTIFIED_METRIC,
+    BULLET_SIBLING_FIGURES_KEY,
     bullet_business_outcome_proof_rule,
+    bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
 )
 
@@ -230,9 +232,18 @@ def _bundle_allowed_metric_outcome_ids(bundle: dict[str, Any]) -> list[str]:
 
 
 def _metric_surface_tokens(metric_id: str) -> list[str]:
+    """The metric's own wording for the writer's slot: its metric text and surface tokens.
+
+    The node's ``claim_text`` is left out: it is a second full sentence for the same fact (run
+    2186a600ca45's $5M slot showed "$5M ACV from CFO-aligned enterprise AI workflow adoption" next to
+    "Drove enterprise AI adoption by aligning generative-AI workflows with CFO priorities, unlocking
+    $5M ..."), and the writer stitched both into one bullet that said "CFO" and "workflows" twice and
+    opened with that sentence's "unlocking". The metric gates still accept the claim text; this only
+    narrows what the prompt shows.
+    """
     node = _unify_metric_outcome_nodes().get(metric_id) or {}
     tokens: list[str] = []
-    for raw in [node.get("metric"), *(node.get("surface_tokens") or []), node.get("claim_text")]:
+    for raw in [node.get("metric"), *(node.get("surface_tokens") or [])]:
         text = str(raw or "").strip()
         if text and text not in tokens:
             tokens.append(text)
@@ -724,6 +735,7 @@ def format_unify_role_episode_evidence_pack(
             f"  allowed_metric_outcome_ids: {[_metric_option_label(mid) for mid in allowed_metrics]}",
             _metric_usage_note,
             *([f"  {bullet_business_outcome_proof_rule(_outcome_proof)}"] if _outcome_proof else []),
+            *([f"  {_sibling_rule}"] if (_sibling_rule := bullet_sibling_figures_rule(_slot_fact.get(BULLET_SIBLING_FIGURES_KEY))) else []),
             "  metric_outcome_options:",
             *[f"    - {_metric_option_label(mid)}" for mid in allowed_metrics],
             f"  graph_business_outcome: {bundle.get('claim_outcome')}",

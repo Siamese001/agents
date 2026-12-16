@@ -1187,3 +1187,141 @@ def test_overlap_charges_only_the_second_holder_of_a_signature_term() -> None:
     # A holder already charged by another gate is reworded anyway, so it gives the term up first.
     charges2, _ = competency_overlap_unit_charges(section, charged_unit_ids={"competencies:skill:01": []})
     assert list(charges2) == ["competencies:skill:01"]
+
+
+# --- Sibling terms share at most one qualifying phrase (run 2186a600ca45) ------------------------
+
+# Run 2186a600ca45's final Skills line, failed by the whole-resume reviewer for AI filler voice.
+_R41_SKILLS_TERMS = (
+    "GraphRAG evidence grounding with dense/sparse retrieval",
+    "Graph-aware grounding through structural relationship queries",
+    "Context engineering with dense/sparse retrieval boundaries",
+)
+# The same category's passing Skills lines in runs ea8f794a4f80, 89fb00004417 and 519a2dfdd69d.
+_PASSING_SKILLS_TERMS = (
+    (
+        "Hybrid retrieval design for evidence grounding",
+        "Graph-aware relationship grounding through structural queries",
+        "Context engineering with defined evidence boundaries",
+    ),
+    (
+        "GraphRAG and dense-sparse evidence retrieval",
+        "Relationship-aware grounding via structural graph queries",
+        "Context engineering with defined retrieval boundaries",
+    ),
+    (
+        "GraphRAG and dense/sparse retrieval for evidence grounding",
+        "Graph-aware grounding using structural relationship queries",
+        "Context engineering with defined evidence retrieval boundaries",
+    ),
+)
+
+
+def _sibling_section(terms: tuple[str, ...]) -> list[dict[str, Any]]:
+    return [
+        {
+            "competency_bundle_id": "ccb_retrieval",
+            "category_label": "Enterprise AI, Analytics & Knowledge Systems",
+            "source_fact_ids": ["fact_route"],
+            "terms": [
+                _term(f"competencies:skill:{i:02d}", t, "skill_route_selection", "fact_route") for i, t in enumerate(terms, 1)
+            ],
+        }
+    ]
+
+
+def test_qualifying_phrases_split_hyphens_and_slashes_and_keep_word_order() -> None:
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        competency_qualifying_phrases,
+        competency_shared_qualifying_phrases,
+    )
+
+    assert competency_qualifying_phrases("Context engineering with dense/sparse retrieval boundaries") == [
+        "context engineering",
+        "engineering dense",
+        "dense sparse",
+        "sparse retrieval",
+        "retrieval boundaries",
+    ]
+    assert competency_shared_qualifying_phrases(_R41_SKILLS_TERMS[2], _R41_SKILLS_TERMS[0]) == ["dense sparse", "sparse retrieval"]
+    # Word order counts: "retrieval evidence" is not "evidence retrieval".
+    assert competency_shared_qualifying_phrases("Retrieval evidence ranking", "GraphRAG evidence retrieval") == []
+    # One shared phrase is allowed (a passing main-repo Skills line held "reusable AI" twice).
+    assert competency_shared_qualifying_phrases("Reusable AI delivery accelerators", "Reusable AI platform patterns") == [
+        "reusable ai"
+    ]
+
+
+def test_sibling_phrase_gate_charges_the_later_term_of_run_41s_line_only() -> None:
+    from apps_rg.runtime.validators.competencies_x2 import (
+        COMPETENCY_SIBLING_PHRASE_GATE_IDS,
+        SIBLING_PHRASE_GATE_ID,
+        competency_sibling_phrase_repeats,
+        competency_unit_gate_failures,
+    )
+
+    assert COMPETENCY_SIBLING_PHRASE_GATE_IDS == (SIBLING_PHRASE_GATE_ID,)
+    rows = competency_sibling_phrase_repeats(_sibling_section(_R41_SKILLS_TERMS))
+    assert [(r["allocation_claim_unit_id"], r["shared"]) for r in rows] == [
+        ("competencies:skill:03", ["dense sparse", "sparse retrieval"])
+    ]
+    fails = competency_unit_gate_failures(_sibling_section(_R41_SKILLS_TERMS), **_unit_gate_kwargs())
+    assert [r["gate_id"] for r in fails.get("competencies:skill:03", []) if r["gate_id"] == SIBLING_PHRASE_GATE_ID] == [
+        SIBLING_PHRASE_GATE_ID
+    ]
+    assert all(SIBLING_PHRASE_GATE_ID not in {r["gate_id"] for r in fails.get(uid, [])} for uid in ("competencies:skill:01", "competencies:skill:02"))
+    for terms in _PASSING_SKILLS_TERMS:
+        assert competency_sibling_phrase_repeats(_sibling_section(terms)) == [], terms
+
+
+def test_sibling_phrase_gate_runs_in_x2_and_fails_run_41s_line() -> None:
+    from apps_rg.runtime.validators.competencies_x2 import SIBLING_PHRASE_GATE_ID
+
+    def gate(terms: tuple[str, ...]) -> Any:
+        section = _sibling_section(terms)
+        with tempfile.TemporaryDirectory() as tmp:
+            gates = run_competencies_x2_gates(
+                competencies=section,
+                parsed_output={"competencies": section},
+                claim_ledger=[],
+                jd_text="",
+                bullet_texts_lower=[],
+                resume_support_blob=_PROOF_BLOB,
+                c0_proof_blob=_PROOF_BLOB,
+                allowed_fact_ids={"fact_route", "fact_review"},
+                runtime_generation_status="REAL_LLM",
+                artifacts_dir=Path(tmp),
+                proof_pool_metadata=_ledger_meta(),
+            )
+        return next(g for g in gates if g.gate_id == SIBLING_PHRASE_GATE_ID)
+
+    failed = gate(_R41_SKILLS_TERMS)
+    assert not failed.pass_
+    assert "'dense sparse', 'sparse retrieval'" in str(failed.failure_reason)
+    assert gate(_PASSING_SKILLS_TERMS[1]).pass_
+
+
+def test_writer_table_and_unit_rewrite_prompt_state_the_sibling_phrase_rule() -> None:
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import COMPETENCY_SIBLING_PHRASE_RULE
+    from apps_rg.runtime.sections.ExecutiveVoiceRepairAgent import (
+        _build_competencies_repair_prompt,
+        _build_competency_unit_rewrite_prompt,
+    )
+    from apps_rg.runtime.sections.competency_term_slots import (
+        allocated_competency_term_table,
+        competency_unit_rewrite_request,
+    )
+
+    assert "'dense/sparse retrieval'" in COMPETENCY_SIBLING_PHRASE_RULE
+    assert "never from a sibling row's" in COMPETENCY_SIBLING_PHRASE_RULE
+    table = allocated_competency_term_table(_allocation_rows(), ["ccb_platform", "ccb_governance"])
+    assert COMPETENCY_SIBLING_PHRASE_RULE in table
+
+    rows = _allocation_rows()
+    reasons = {"competencies:skill:02": ["x2_competencies_no_shared_qualifying_phrase: shares 'dense sparse'"]}
+    request = competency_unit_rewrite_request(_section(), allocation_rows=rows, unit_reasons=reasons)
+    unit_prompt = _build_competency_unit_rewrite_prompt(request, {"findings": ["AI_FILLER_VOICE"]}, None)
+    assert COMPETENCY_SIBLING_PHRASE_RULE in unit_prompt
+    assert "frozen terms of the same competency_bundle_id count as siblings" in unit_prompt
+    grid_prompt = _build_competencies_repair_prompt(_section(), {"findings": ["AI_FILLER_VOICE"]}, [], None)
+    assert COMPETENCY_SIBLING_PHRASE_RULE in grid_prompt

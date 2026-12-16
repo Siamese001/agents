@@ -367,6 +367,42 @@ COMPETENCY_INTERNAL_NAME_RULE: str = (
     "skill wording and verified evidence do not contain, and never written as a quoted rule or slogan"
 )
 
+# Skills sibling terms (X2 gate x2_competencies_no_shared_qualifying_phrase). A qualifying phrase is
+# two words in a row once function words (COMPETENCY_REPETITION_STOPWORDS) are dropped, with hyphens
+# and slashes splitting words: "dense/sparse retrieval" holds "dense sparse" and "sparse retrieval".
+# Two terms of one category may share at most COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES of them. Run
+# 2186a600ca45's Skills rewrite gave the context-engineering row its sibling's qualifier ("GraphRAG
+# evidence grounding with dense/sparse retrieval", "Context engineering with dense/sparse retrieval
+# boundaries": two shared) and the whole-resume reviewer failed that line for AI filler voice; runs
+# 89fb00004417 and 519a2dfdd69d worded the same row from its own evidence ("... with defined
+# retrieval boundaries"). Calibration on 26 final Skills sections (632 same-category term pairs): 628
+# share none; two share one ("reusable AI", passed by both Skills judges; "financial services");
+# run 2186a600ca45's pair shares two; a near-duplicate pair both Skills judges failed for
+# "near-identical commercialization phrases" shares three.
+COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES: int = 1
+_COMPETENCY_QUALIFIER_WORD_RE: re.Pattern[str] = re.compile(r"[a-z0-9]+")
+COMPETENCY_SIBLING_PHRASE_RULE: str = (
+    "word each term from its own row's skill wording and verified evidence, never from a sibling row's: "
+    f"two terms of one category share at most {COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES} qualifying "
+    "phrase (two words in a row once function words such as 'with', 'and', 'for' are dropped; "
+    "'dense/sparse retrieval' holds 'dense sparse' and 'sparse retrieval', so it may not appear in two "
+    "terms of one category)"
+)
+
+
+def competency_qualifying_phrases(term: str) -> list[str]:
+    """The term's qualifying phrases: consecutive word pairs once function words are dropped, in order."""
+    words = [
+        w for w in _COMPETENCY_QUALIFIER_WORD_RE.findall(str(term or "").lower()) if w not in COMPETENCY_REPETITION_STOPWORDS
+    ]
+    return list(dict.fromkeys(f"{a} {b}" for a, b in zip(words, words[1:])))
+
+
+def competency_shared_qualifying_phrases(term: str, sibling: str) -> list[str]:
+    """Qualifying phrases ``term`` shares with ``sibling``, in ``term``'s order."""
+    theirs = set(competency_qualifying_phrases(sibling))
+    return [p for p in competency_qualifying_phrases(term) if p in theirs]
+
 # Skills rare signature terms (X2 gate x2_overlap_engine). The overlap engine counts each rare signature
 # term (a corpus-rare proper name or code such as a named platform, product, standard or regulation) and
 # fails when one appears in more terms than the overlap policy's
@@ -435,8 +471,24 @@ def sanitize_allocated_skill_concept_hint(skill_id: str) -> str:
 # Experience bullet & narrative shared lexicons (bullet_quality_floor_x2, narrative_quality_x2)
 # ---------------------------------------------------------------------------
 
+# Opener verbs reviewers read as AI filler. A bullet never opens with one; the density gate
+# (x2_experience_bullet_evidence_density_required) fails such a bullet and names the verb, and every
+# bullet writer is told the list (bullet_cliche_opener_rule). Evidence, not taste: "unlocked" is the
+# only bullet opener the saved runs' judge findings name as AI filler (run 2186a600ca45's reviewer
+# failed "Unlocked $5M ACV ..."; the executive summary's GENERIC_AI_HYPE also bans "unlock value");
+# "leveraged" is in NARRATIVE_WEAK_VERBS and the
+# style profile's corporate buzzwords; the narrative writers already ban "Operationalized",
+# "Industrialized", "Leveraged" and "Catalyzed" openers as robotic AI filler. "spearheaded",
+# "championed" and "elevated" stay approved (the prompt profile's power verbs; no reviewer flagged
+# them). The words stay valid after the opener: EXPERIENCE_BULLET_OUTCOME_SIGNAL_RE still reads
+# "unlocking"/"operationalized" as a stated result.
+EXPERIENCE_CLICHE_OPENER_VERBS: tuple[str, ...] = (
+    "unlocked", "unlock", "leveraged", "leverage", "operationalized", "operationalize",
+    "industrialized", "industrialize", "catalyzed", "catalyze",
+)
+
 EXPERIENCE_STRONG_ACTION_VERBS: frozenset[str] = frozenset({
-    "architected", "architect", "engineered", "engineer", "operationalized", "operationalize",
+    "architected", "architect", "engineered", "engineer",
     "directed", "direct", "structured", "converted", "convert", "deployed", "designed",
     "established", "establish", "founded", "found", "co-founded", "cofounded", "co-found",
     "led", "lead", "built", "build", "launched", "launch",
@@ -451,7 +503,7 @@ EXPERIENCE_STRONG_ACTION_VERBS: frozenset[str] = frozenset({
     "embedded", "embed", "ran", "run", "set",
     "aligned", "align", "advised", "advise", "translated", "translate",
     "partnered", "partner", "served", "serve",
-    "achieved", "achieve", "unlocked", "unlock", "secured", "secure",
+    "achieved", "achieve", "secured", "secure",
     "captured", "capture", "realized", "realize", "expanded", "expand",
     "grew", "grow", "increased", "increase", "reduced", "reduce",
     "compressed", "compress", "sustained", "sustain", "orchestrated", "orchestrate",
@@ -1278,8 +1330,12 @@ __all__ = [
     "COMPETENCY_REPETITION_STOPWORDS",
     "COMPETENCY_SIGNATURE_TERM_RULE_TEMPLATE",
     "COMPETENCY_INTERNAL_NAME_RULE",
+    "COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES",
+    "COMPETENCY_SIBLING_PHRASE_RULE",
     "COMPETENCY_TERM_EVIDENCE_RULE",
     "COMPETENCIES_TERM_MIN_WORDS",
+    "competency_qualifying_phrases",
+    "competency_shared_qualifying_phrases",
     "competency_signature_term_rule",
     "EXEC_SUMMARY_DISALLOWED_CREDENTIAL_IDS",
     "EXEC_SUMMARY_HUMAN_ROLE_NOUNS",
@@ -1299,6 +1355,8 @@ __all__ = [
     "EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS",
     "EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS",
     "EXECUTIVE_SUMMARY_ZERO_TOLERANCE_TOKENS",
+    "BULLET_SIBLING_FIGURES_KEY",
+    "EXPERIENCE_CLICHE_OPENER_VERBS",
     "EXPERIENCE_STRONG_ACTION_VERBS",
     "EXPERIENCE_WEAK_ACTION_VERBS",
     "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
@@ -1409,6 +1467,19 @@ DETAIL_COUNT_DURATION_HEADS: frozenset[str] = frozenset({
 ROLE_SCOPE_SLICE_KEY = "role_scope"
 ROLE_SCOPE_GATE_ID = "x2_role_narrative_states_role_scope"
 ROLE_SCOPE_MAX_SHARED_WORD_RUN = 4
+# How every role narrative that gets ROLE_SCOPE names the group it led. Review of run 2186a600ca45
+# found the IBM narrative hanging a mechanism off its team phrase (a "team with <mechanism>" build),
+# which reads as a stitched fact list; the Slalom narrative's "Directed 105 software engineers and data
+# leaders serving an energy and utility company, with a mandate to ..." keeps the group in its own
+# clause and passed.
+ROLE_SCOPE_TEAM_CLAUSE_RULE: str = (
+    "Name the group as the object of a leading verb ('led', 'directed', 'managed', 'built') in a clause "
+    "of its own, and end that clause at the group: never hang another fact, system, control or result "
+    "off the team phrase ('a 20-member team with model lineage controls' and 'a team that enforced "
+    "release gates' are wrong). Words that only say whom or where the group served may follow it "
+    "('... serving an energy and utility company', '... across EMEA and APAC'); state anything else "
+    "after a comma or in another clause ('..., with a mandate to ...', '... and held that work to ...')."
+)
 # Plural head nouns that make a counted phrase a count of people ("105 software engineers"). The
 # led group runs on over the people nouns coordinated with it ("105 software engineers and data
 # leaders": ``resume_details.role_scope_statements``), so the writer is given the whole group the
@@ -1603,7 +1674,7 @@ def role_scope_prompt_block(section_plan: Any) -> str:
         "\n\n<ROLE_SCOPE>",
         f"The verified facts for this role state who it led: {', '.join(led)}. Say in the sentence that "
         "the role led them, as the scope of the role and not as an achievement, so the role reads as "
-        "leading people and not only as building systems.",
+        f"leading people and not only as building systems. {ROLE_SCOPE_TEAM_CLAUSE_RULE}",
     ]
     if shared and scale:
         team = " or ".join(f'"{s}"' for s in scale)
@@ -1920,9 +1991,32 @@ EXPERIENCE_BULLET_OUTCOME_SIGNAL_RE: re.Pattern[str] = re.compile(
 _EXPERIENCE_BULLET_FIRST_WORD_RE: re.Pattern[str] = re.compile(r"^\s*([a-zA-Z]+(?:-[a-zA-Z]+)?)")
 
 
-def is_experience_strong_action_verb(word: str) -> bool:
-    """True when ``word`` is a specific action for the density gate (re-/hyphen forms included)."""
+def is_experience_cliche_opener(word: str) -> bool:
+    """True when ``word`` is an AI-filler opener verb (``EXPERIENCE_CLICHE_OPENER_VERBS``)."""
     w = str(word or "").lower().strip()
+    return w in EXPERIENCE_CLICHE_OPENER_VERBS
+
+
+def bullet_cliche_opener_rule() -> str:
+    """The opener rule every experience-bullet writer gets; the density gate enforces it."""
+    past = [v for v in EXPERIENCE_CLICHE_OPENER_VERBS if v.endswith("ed")]
+    return (
+        "NO CLICHE OPENERS: never open a bullet with "
+        f"{', '.join(repr(v.capitalize()) for v in past)} (or their present forms): reviewers read them as AI "
+        "filler and the bullet check fails them. Open with the specific action the verified evidence states "
+        "(for example 'Drove', 'Built', 'Secured'); the result may still say what the work unlocked later in "
+        "the sentence."
+    )
+
+
+def is_experience_strong_action_verb(word: str) -> bool:
+    """True when ``word`` is a specific action for the density gate (re-/hyphen forms included).
+
+    A cliche opener (``EXPERIENCE_CLICHE_OPENER_VERBS``) is never one.
+    """
+    w = str(word or "").lower().strip()
+    if is_experience_cliche_opener(w):
+        return False
     if w in EXPERIENCE_STRONG_ACTION_VERBS:
         return True
     if w.startswith("re-") and w[3:] in EXPERIENCE_STRONG_ACTION_VERBS:
@@ -2075,6 +2169,84 @@ def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
         return BULLET_PROOF_QUANTIFIED_METRIC, metric_text
     outcome = business_outcome_proof_text(str(row.get("root_claim_outcome") or row.get("claim_outcome") or ""))
     return (BULLET_PROOF_BUSINESS_OUTCOME, outcome) if outcome else ("", "")
+
+
+# Sibling bullet slots of one section carry distinct display figures. The section's overlap check
+# allows each normalized figure once per section (overlap_policy max_number_unit_occurrences_per_section),
+# so the proofs the allocation hands sibling slots use the overlap engine's own figure normalization
+# (text_units.extract_normalized_number_units). Run 2186a600ca45 handed bul_slalom_001 and
+# bul_slalom_002 stated results that both carried "100%", and the first draft failed that check.
+BULLET_SIBLING_FIGURES_KEY = "bullet_sibling_owned_figures"
+
+
+def bullet_proof_figures(text: str) -> list[str]:
+    """The figures a proof states, normalized as the overlap engine counts them, in order."""
+    from apps_rg.runtime.quality.text_units import extract_normalized_number_units
+
+    return list(dict.fromkeys(extract_normalized_number_units(str(text or ""))))
+
+
+def distinct_sibling_bullet_proofs(rows: Sequence[Any]) -> list[dict[str, Any]]:
+    """One bullet section's slot rows with sibling-distinct proofs and the figures siblings own.
+
+    Each slot's proof is derived from the row itself (``experience_bullet_mandatory_proof`` without
+    the stamped keys), so the pass is idempotent. Quantified-metric proofs claim their figures first,
+    in slot order; a metric whose figure a sibling metric already claimed falls back to the slot's
+    stated result when that result repeats no claimed figure. Stated results then claim their figures
+    in slot order. Every row gets ``BULLET_PROOF_KIND_KEY`` / ``BULLET_PROOF_TEXT_KEY`` and
+    ``BULLET_SIBLING_FIGURES_KEY``: the figures other slots of the section own, each with its slot.
+    """
+    from collections.abc import Mapping
+
+    stamped = (BULLET_PROOF_KIND_KEY, BULLET_PROOF_TEXT_KEY, BULLET_SIBLING_FIGURES_KEY)
+    out = [dict(row) for row in rows if isinstance(row, Mapping)]
+    order = sorted(range(len(out)), key=lambda i: str(out[i].get("claim_unit_id") or ""))
+    proofs: dict[int, tuple[str, str]] = {}
+    owner: dict[str, int] = {}
+    for i in order:
+        base = {k: v for k, v in out[i].items() if k not in stamped}
+        kind, text = experience_bullet_mandatory_proof(base)
+        if kind != BULLET_PROOF_QUANTIFIED_METRIC:
+            continue
+        figures = bullet_proof_figures(text)
+        if any(f in owner for f in figures):
+            outcome = business_outcome_proof_text(str(base.get("root_claim_outcome") or base.get("claim_outcome") or ""))
+            if outcome and not any(f in owner for f in bullet_proof_figures(outcome)):
+                proofs[i] = (BULLET_PROOF_BUSINESS_OUTCOME, outcome)
+                continue
+        proofs[i] = (kind, text)
+        for f in figures:
+            owner.setdefault(f, i)
+    for i in order:
+        if i not in proofs:
+            base = {k: v for k, v in out[i].items() if k not in stamped}
+            proofs[i] = experience_bullet_mandatory_proof(base)
+        if proofs[i][0] == BULLET_PROOF_BUSINESS_OUTCOME:
+            for f in bullet_proof_figures(proofs[i][1]):
+                owner.setdefault(f, i)
+    for i in order:
+        out[i][BULLET_PROOF_KIND_KEY], out[i][BULLET_PROOF_TEXT_KEY] = proofs[i]
+        out[i][BULLET_SIBLING_FIGURES_KEY] = [
+            {"figure": f, "claim_unit_id": str(out[j].get("claim_unit_id") or "")}
+            for f, j in owner.items()
+            if j != i
+        ]
+    return out
+
+
+def bullet_sibling_figures_rule(owned: Any) -> str:
+    """The writer line naming the figures sibling slots own ("" when none)."""
+    rows = [r for r in (owned or ()) if isinstance(r, dict) and str(r.get("figure") or "").strip()]
+    if not rows:
+        return ""
+    shown = ", ".join(
+        f"{r['figure']} ({str(r.get('claim_unit_id') or '').rsplit(':', 1)[-1]})" for r in rows
+    )
+    return (
+        f"SIBLING FIGURES: other bullets of this section own these figures: {shown}. The section allows each "
+        "figure once, so never write one of them in this bullet, even where this slot's evidence or mandatory "
+        "result repeats it: state that outcome without the figure or leave it out."
+    )
 
 
 def bullet_metric_detail_note() -> str:

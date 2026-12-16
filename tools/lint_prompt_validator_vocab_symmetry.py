@@ -56,6 +56,7 @@ MANDATORY_CONSUMER_IMPORTS: dict[str, tuple[str, ...]] = {
         "APPROVED_HEADLINE_SENIORITY_PREFIXES",
         "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
         "COMPETENCY_INTERNAL_NAME_RULE",
+        "COMPETENCY_SIBLING_PHRASE_RULE",
         "COMPETENCY_TERM_EVIDENCE_RULE",
         "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
         "headline_pillar_revision_rule",
@@ -63,7 +64,13 @@ MANDATORY_CONSUMER_IMPORTS: dict[str, tuple[str, ...]] = {
     # The first-draft Skills writer table and the unit rewrite prompt state one term-wording contract.
     "resume_graph_engine/src/apps_rg/runtime/sections/competency_term_slots.py": (
         "COMPETENCY_INTERNAL_NAME_RULE",
+        "COMPETENCY_SIBLING_PHRASE_RULE",
         "COMPETENCY_TERM_EVIDENCE_RULE",
+    ),
+    # The Skills X2 sibling-phrase gate enforces the phrase definition and cap the writer is told.
+    "resume_graph_engine/src/apps_rg/runtime/validators/competencies_x2.py": (
+        "COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES",
+        "competency_shared_qualifying_phrases",
     ),
     "resume_graph_engine/src/apps_rg/runtime/validators/headline_x2.py": (
         "APPROVED_HEADLINE_SENIORITY_PREFIXES",

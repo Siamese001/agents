@@ -20,6 +20,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCIES_TERM_MIN_WORDS,
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
     COMPETENCY_INTERNAL_NAME_RULE,
+    COMPETENCY_SIBLING_PHRASE_RULE,
     COMPETENCY_TERM_EVIDENCE_RULE,
     competency_signature_term_rule,
 )
@@ -584,8 +585,9 @@ def allocated_competency_term_table(
     the gate would not score (fail closed). With the slice's ``detail_ownership`` payload, both
     texts leave out every figure, count, zero outcome and team growth another section owns, so a
     term cannot echo another section's detail. Sibling rows often show the same evidence, so the
-    header states the overlap gate's one-rare-signature-term rule with the overlap policy's cap and
-    names the signature terms the overlap engine finds in the rows. The table overrides any free
+    header states the sibling-phrase rule (``COMPETENCY_SIBLING_PHRASE_RULE``, X2 gate
+    ``x2_competencies_no_shared_qualifying_phrase``) and the overlap gate's one-rare-signature-term
+    rule with the overlap policy's cap and names the signature terms the overlap engine finds in the rows. The table overrides any free
     placement guidance.
     """
     by_bundle: dict[str, list[Mapping[str, Any]]] = {}
@@ -622,7 +624,7 @@ def allocated_competency_term_table(
         "prefer the evidence's resume-level wording over the skill's internal component names; do not add scope, "
         "scale, tools or domains the wording does not state; you may drop an industry or client qualifier the "
         "wording carries (e.g. 'for regulated financial services clients') when JD_TEXT does not name that "
-        f"industry; {COMPETENCY_INTERNAL_NAME_RULE}; "
+        f"industry; {COMPETENCY_INTERNAL_NAME_RULE}; {COMPETENCY_SIBLING_PHRASE_RULE}; "
         f"vary wording so no non-stopword repeats more than {COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the "
         f"section; {signature_rule}; never add a term that is not a row below and never move a row to another "
         "category:",

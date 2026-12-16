@@ -12,8 +12,10 @@ from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_BUSINESS_OUTCOME,
     BULLET_PROOF_QUANTIFIED_METRIC,
+    BULLET_SIBLING_FIGURES_KEY,
     bullet_business_outcome_proof_rule,
     bullet_metric_detail_note,
+    bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
 )
 from apps_rg.runtime.sections.ibm_graph_role_episode_registry import (
@@ -652,6 +654,8 @@ def format_ibm_role_episode_evidence_pack(
                     lines.append(f"    {bullet_business_outcome_proof_rule(_proof_text)}")
             else:
                 lines.append("    approved_metric: (none — qualitative bullet)")
+            if _sibling_rule := bullet_sibling_figures_rule(_slot_fact.get(BULLET_SIBLING_FIGURES_KEY)):
+                lines.append(f"    {_sibling_rule}")
 
         if skill_ids:
             lines.append("  bound_skills (graph authority — verbatim allowed_phrases anchors only):")

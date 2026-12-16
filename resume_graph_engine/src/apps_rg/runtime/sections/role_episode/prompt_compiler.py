@@ -11,7 +11,10 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_GERUND_CAP_ALTERNATIVE,
     BULLET_PROOF_BUSINESS_OUTCOME,
     BULLET_PROOF_QUANTIFIED_METRIC,
+    BULLET_SIBLING_FIGURES_KEY,
     bullet_business_outcome_proof_rule,
+    bullet_cliche_opener_rule,
+    bullet_sibling_figures_rule,
     bullet_clause_cadence_rule,
     bullet_result_as_achieved_rule,
     bullet_figure_stacking_prompt_rule,
@@ -101,7 +104,7 @@ def _role_episode_context_block(runtime_payload: dict[str, Any]) -> str:
 _QUANTIFIED_METRIC_PROOF_NOTE = "MANDATORY: include this exact numeric metric proof in the bullet for this bundle"
 
 
-def _allocated_proof_lines(alloc: Mapping[str, str], *, bullet_lane: bool) -> list[str]:
+def _allocated_proof_lines(alloc: Mapping[str, Any], *, bullet_lane: bool) -> list[str]:
     """The allocated metric and, on a bullet lane, the slot's one mandatory proof.
 
     Only a quantified metric is a bullet's mandatory metric proof. A metric that is a mechanism
@@ -120,16 +123,19 @@ def _allocated_proof_lines(alloc: Mapping[str, str], *, bullet_lane: bool) -> li
         lines.append(f"  allocated_metric_outcome_id: {mid} | metric_text: {mtxt} ({note})")
     if bullet_lane and kind == BULLET_PROOF_BUSINESS_OUTCOME and proof:
         lines.append(f"  {bullet_business_outcome_proof_rule(proof)}")
+    if bullet_lane and (sibling_rule := bullet_sibling_figures_rule(alloc.get("sibling_figures"))):
+        lines.append(f"  {sibling_rule}")
     return lines
 
 
-def _allocation_proof_entry(row: Mapping[str, Any], *, metric_id_key: str, metric_text_key: str) -> dict[str, str]:
+def _allocation_proof_entry(row: Mapping[str, Any], *, metric_id_key: str, metric_text_key: str) -> dict[str, Any]:
     kind, proof = experience_bullet_mandatory_proof(row)
     return {
         "metric_outcome_id": str(row.get(metric_id_key) or row.get("metric_outcome_id") or "").strip(),
         "metric_text": str(row.get(metric_text_key) or row.get("metric_text") or "").strip(),
         "proof_kind": kind,
         "proof_text": proof,
+        "sibling_figures": list(row.get(BULLET_SIBLING_FIGURES_KEY) or []),
     }
 
 
@@ -150,7 +156,7 @@ def _role_episode_evidence_block(
     if allowed_bundles_only:
         bundles = _allowed_role_episode_bundles(runtime_payload) or bundles
     sfp = runtime_payload.get("selected_fact_plan") or {}
-    alloc_by_root: dict[str, dict[str, str]] = {}
+    alloc_by_root: dict[str, dict[str, Any]] = {}
     for row in (sfp.get("allocation_assignments") or sfp.get("assignments") or []):
         if isinstance(row, Mapping):
             rid = str(row.get("root_id") or row.get("role_episode_bundle_id") or "").strip()
@@ -219,6 +225,7 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "evidence-backed business, adoption, risk, or delivery result. A capability-only statement "
         "such as a framework, service, or platform with no result is invalid.\n"
         f"- {bullet_result_as_achieved_rule()}\n"
+        f"- {bullet_cliche_opener_rule()}\n"
         "- HARD GERUND CAP: Keep at most 2 participial '-ing' words per bullet (never stack "
         "chains such as 'orchestrating ... cutting ... achieving ...'; use "
         f"{BULLET_GERUND_CAP_ALTERNATIVE} instead).\n"

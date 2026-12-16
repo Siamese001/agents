@@ -23,6 +23,7 @@ from apps_rg.runtime.c0.c0_fact_anchor import build_fact_anchor
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_KIND_KEY,
     BULLET_PROOF_TEXT_KEY,
+    BULLET_SIBLING_FIGURES_KEY,
     experience_bullet_mandatory_proof,
 )
 
@@ -358,6 +359,7 @@ def slice_section_plan_for_allocation(
             metric_id = str(assignment.get("metric_outcome_id") or "").strip()
             # The writer's one mandatory proof for this slot, as the allocation froze it.
             proof_kind, proof_text = experience_bullet_mandatory_proof(assignment)
+            sibling_figures = list(assignment.get(BULLET_SIBLING_FIGURES_KEY) or [])
             linked_identity_ids = _strings(
                 list(root_fact.get("linked_identity_fact_ids") or [])
                 + [source_fact_id]
@@ -411,6 +413,7 @@ def slice_section_plan_for_allocation(
                     "metric_raw": str(assignment.get("metric_text") or ""),
                     BULLET_PROOF_KIND_KEY: proof_kind,
                     BULLET_PROOF_TEXT_KEY: proof_text,
+                    BULLET_SIBLING_FIGURES_KEY: sibling_figures,
                     "technologies": _strings([skill_id]),
                     "domain": str(
                         root_fact.get("domain")
@@ -464,6 +467,7 @@ def slice_section_plan_for_allocation(
                         "claim_unit_id": claim_unit_id,
                         BULLET_PROOF_KIND_KEY: proof_kind,
                         BULLET_PROOF_TEXT_KEY: proof_text,
+                        BULLET_SIBLING_FIGURES_KEY: sibling_figures,
                     }
                 )
             display_allowed_ids.extend(evidence_ids)
