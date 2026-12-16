@@ -422,6 +422,8 @@ class MandateRouteDecision:
     mandate_rationale: str = ""
     # Why this route: matched terms per family, both axis decisions and the rule that decided each.
     route_evidence: dict[str, Any] = field(default_factory=dict)
+    # ROLE_LEVEL_EXECUTIVE when the role title names an executive rank (``resolve_role_level``), else "".
+    role_level: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -437,6 +439,7 @@ class MandateRouteDecision:
             "detected_domain_signals": list(self.detected_domain_signals),
             "mandate_rationale": self.mandate_rationale,
             "route_evidence": _plain_copy(self.route_evidence),
+            "role_level": self.role_level,
         }
 
 
@@ -704,6 +707,54 @@ _ROLE_ENGINEERING_TOKENS: tuple[str, ...] = (
     "agentic",
 )
 _ROLE_IT_STRATEGY_TOKENS: tuple[str, ...] = ("it strategy", "technology strategy", "enterprise architecture")
+
+# Role level. A role is at executive level when its title names an executive rank: a chief officer
+# (spelled out, "chief" with "officer", or as a C-suite acronym), a president, or a vice-president
+# tier. Only the title decides it: a job description that mentions the board or the C-suite says
+# whom the role works with, not its rank. "Director", "head of" and "lead" titles span ranks too
+# widely to decide it, and "chief" without "officer" names a senior individual role ("Chief
+# Architect") or a staff role ("Chief of Staff"). Consumers that shape a section for executive
+# altitude (the Skills category plan, competency_term_slots.competencies_seniority_layout) read
+# ``MandateRouteDecision.role_level``.
+ROLE_LEVEL_EXECUTIVE = "executive"
+_ROLE_CHIEF_OFFICER_TERMS: tuple[str, str] = ("chief", "officer")
+_ROLE_EXECUTIVE_RANK_TOKENS: tuple[str, ...] = (
+    "ceo",
+    "cto",
+    "cio",
+    "cfo",
+    "coo",
+    "cdo",
+    "cdao",
+    "caio",
+    "ciso",
+    "cito",
+    "cpo",
+    "cro",
+    "cmo",
+    "president",
+    "vice president",
+    "evp",
+    "svp",
+    "vp",
+)
+ROLE_LEVEL_RULE = "role_title_names_executive_rank_v1"
+
+
+def resolve_role_level(target_role: str) -> dict[str, Any]:
+    """The role level the title names: ``{"level", "decided_by", "matched_title_terms", "rule"}``."""
+    title = str(target_role or "").strip()
+    matched = list(matched_word_signals(title, _ROLE_EXECUTIVE_RANK_TOKENS))
+    if all(has_word_signal(title, term) for term in _ROLE_CHIEF_OFFICER_TERMS):
+        matched.insert(0, " ".join(_ROLE_CHIEF_OFFICER_TERMS))
+    return {
+        "level": ROLE_LEVEL_EXECUTIVE if matched else "",
+        "decided_by": "role_title_names_executive_rank" if matched else "role_title_names_no_executive_rank",
+        "matched_title_terms": list(matched),
+        "rule": ROLE_LEVEL_RULE,
+    }
+
+
 _CAPITAL_MRM_SIGNALS: tuple[str, ...] = (
     "sr 11-7",
     "sr 11 7",
@@ -1242,6 +1293,7 @@ def _route_from_signal_text(
         jd_relevant_credential_elevation_ids(creds, canonical_requirement_ids(f"{role_clean}\n{jd_clean}"))
     )
 
+    role_level = resolve_role_level(role_clean)
     decision = MandateRouteDecision(
         canonical_projection_role=proj,
         taxonomy_role_family=tax_id,
@@ -1262,7 +1314,9 @@ def _route_from_signal_text(
             "industry": industry,
             "function": function,
             "matched_terms": {family: list(terms) for family, terms in matched.items() if terms},
+            "role_level": role_level,
         },
+        role_level=str(role_level["level"]),
     )
     return decision, profile_branch_matched or bool(detected)
 
@@ -1315,10 +1369,13 @@ __all__ = [
     "TRACK_IDS",
     "FUNCTION_SIGNAL_MARGIN",
     "INDUSTRY_TIE_PRECEDENCE",
+    "ROLE_LEVEL_EXECUTIVE",
+    "ROLE_LEVEL_RULE",
     "ROUTE_SCORING_VERSION",
     "affirmed_job_text",
     "count_word_signals",
     "has_word_signal",
     "matched_word_signals",
     "resolve_mandate_route",
+    "resolve_role_level",
 ]

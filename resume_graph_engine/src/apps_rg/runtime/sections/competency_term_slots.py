@@ -1,7 +1,8 @@
 """Competencies term slots: every visible competency term is an allocated graph unit.
 
 The whole-resume allocator assigns one slot per visible term, grouped by the role-adaptive
-required competency bundles (``MIN_ITEMS_PER_CATEGORY`` slots per bundle). A slot accepts only
+required competency bundles (``MIN_ITEMS_PER_CATEGORY`` slots per bundle; for an executive-level role
+the seniority layout may leave some unfilled, see COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE). A slot accepts only
 skills eligible for its bundle, so the section's categories and terms are allocation outputs;
 the model phrases allocated units and never authors filler terms of its own.
 """
@@ -43,13 +44,45 @@ def competency_term_slot_bundles(section_plan: Mapping[str, Any] | None) -> list
     return [bundle_id for bundle_id in bundles for _ in range(COMPETENCY_TERMS_PER_CATEGORY)]
 
 
-def competencies_term_slot_specs(section_plan: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+# Skills seniority layout. For a role at executive level (mandate_routing_engine.resolve_role_level:
+# the role title names an executive rank) the Skills section shows executive capabilities. A
+# category then holds at most COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY term whose skill the
+# operator confirmed as hands-on, as proof of technical depth; its other slots go to the category's
+# confirmed executive skills. A category with fewer executive skills than slots shrinks to those
+# skills plus the one hands-on term rather than filling with more hands-on terms (the solver drops
+# the slots it cannot fill; see allocation.solver COMPETENCIES_SENIORITY_LAYOUT_POLICY). Untagged
+# skills are neither capped nor preferred, and the layout does nothing when the pool carries no
+# confirmed tag, so a graph without confirmed tags allocates exactly as before.
+COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE = "executive_capabilities_one_hands_on_term_per_category_v1"
+COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY = 1
+
+
+def competencies_seniority_layout(mandate_route: Mapping[str, Any] | None) -> str:
+    """The Skills seniority layout the mandate route's role level asks for ("" when none)."""
+    from apps_rg.runtime.c0.mandate_routing_engine import ROLE_LEVEL_EXECUTIVE
+
+    if not isinstance(mandate_route, Mapping):
+        return ""
+    level = str(mandate_route.get("role_level") or "").strip()
+    return COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE if level == ROLE_LEVEL_EXECUTIVE else ""
+
+
+def competencies_term_slot_specs(
+    section_plan: Mapping[str, Any] | None,
+    mandate_route: Mapping[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """One slot per visible Skills term, bundle-major; the route (or the plan's own) sets the layout."""
+    route = mandate_route
+    if route is None and isinstance(section_plan, Mapping):
+        route = section_plan.get("mandate_route")
+    layout = competencies_seniority_layout(route if isinstance(route, Mapping) else None)
     return [
         {
             "slot_id": competencies_slot_id(index),
             "section_id": "competencies",
             "metric_required": False,
             "competency_bundle_id": bundle_id,
+            **({"competency_seniority_layout": layout} if layout else {}),
         }
         for index, bundle_id in enumerate(competency_term_slot_bundles(section_plan), start=1)
     ]
@@ -573,10 +606,18 @@ def allocated_competency_term_table(
     signature_rule = competency_signature_term_rule(competency_signature_term_cap())
     if signature_terms:
         signature_rule += " (rare signature terms in these rows: " + ", ".join(signature_terms[:12]) + ")"
+    # The executive seniority layout can plan a category with fewer than MIN_ITEMS_PER_CATEGORY terms;
+    # such a category is complete as planned (the X2 floor follows the plan, competency_category_min_items).
+    short_rule = (
+        f"A category below with fewer than {MIN_ITEMS_PER_CATEGORY} rows is complete as planned: never add a "
+        f"term to reach {MIN_ITEMS_PER_CATEGORY}. "
+        if any(len(rows) < MIN_ITEMS_PER_CATEGORY for rows in by_bundle.values())
+        else ""
+    )
     lines = [
         f"ALLOCATED_TERM_TABLE (the competencies section is EXACTLY these {total} terms in {len(order)} categories; "
         "this table overrides any placement guidance above). For each competency_bundle_id below emit ONE category "
-        f"containing exactly its rows. Phrase each row as one {COMPETENCIES_TERM_MIN_WORDS}-{COMPETENCIES_TERM_MAX_WORDS} "
+        f"containing exactly its rows. {short_rule}Phrase each row as one {COMPETENCIES_TERM_MIN_WORDS}-{COMPETENCIES_TERM_MAX_WORDS} "
         f"word executive capability noun phrase: {COMPETENCY_TERM_EVIDENCE_RULE}. Where a row shows verified evidence, "
         "prefer the evidence's resume-level wording over the skill's internal component names; do not add scope, "
         "scale, tools or domains the wording does not state; you may drop an industry or client qualifier the "
@@ -1132,8 +1173,11 @@ __all__ = [
     "competency_row_mechanism_label",
     "competency_terms_restate_one_mechanism",
     "allocated_competency_term_table",
+    "COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE",
     "COMPETENCIES_SLOT_PREFIX",
+    "COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY",
     "COMPETENCY_TERMS_PER_CATEGORY",
+    "competencies_seniority_layout",
     "competencies_slot_id",
     "competencies_term_slot_specs",
     "competency_bundle_eligible",

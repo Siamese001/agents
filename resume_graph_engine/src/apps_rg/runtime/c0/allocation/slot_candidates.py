@@ -234,7 +234,12 @@ def _default_slot_specs(
     from apps_rg.runtime.sections.competency_term_slots import competencies_term_slot_specs
 
     # One allocated slot per visible competency term, grouped by role-adaptive required bundle.
-    slots: list[dict[str, Any]] = competencies_term_slot_specs(section_plans.get("competencies"))
+    # The route's role level sets the Skills seniority layout (the competencies plan's own route
+    # stands in when the caller passes none).
+    slots: list[dict[str, Any]] = competencies_term_slot_specs(
+        section_plans.get("competencies"),
+        mandate_route if isinstance(mandate_route, Mapping) else None,
+    )
     exec_plan = section_plans.get("executive_summary") or {}
     route = (
         dict(mandate_route)
