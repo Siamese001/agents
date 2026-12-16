@@ -134,13 +134,21 @@ class TestSeniorityGateInX2Runner:
         assert SENIORITY_FLOOR_SCORE >= 1, "SENIORITY_FLOOR_SCORE must be >= 1"
 
     def test_strong_verb_coverage_includes_key_svp_verbs(self) -> None:
-        """Key SVP Engineering verbs must be in the strong verb set."""
+        """Key SVP Engineering verbs must be in the strong verb set.
+
+        "operationalized" left the set: the narrative writers already ban it as a robotic AI-filler
+        opener, and EXPERIENCE_CLICHE_OPENER_VERBS now keeps it out of bullet openers too (run 41).
+        """
+        from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import EXPERIENCE_CLICHE_OPENER_VERBS
+
         required_verbs = {
-            "architected", "engineered", "operationalized", "designed",
+            "architected", "engineered", "designed",
             "deployed", "led", "built", "established",
         }
         missing = required_verbs - STRONG_ACTION_VERBS
         assert not missing, f"Missing SVP verbs from STRONG_ACTION_VERBS: {missing}"
+        assert "operationalized" in EXPERIENCE_CLICHE_OPENER_VERBS
+        assert "operationalized" not in STRONG_ACTION_VERBS
 
     def test_weak_verb_set_includes_participation_verbs(self) -> None:
         required_weak = {"supported", "helped", "assisted", "participated"}

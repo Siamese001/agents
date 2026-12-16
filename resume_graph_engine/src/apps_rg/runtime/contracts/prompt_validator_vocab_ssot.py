@@ -471,8 +471,24 @@ def sanitize_allocated_skill_concept_hint(skill_id: str) -> str:
 # Experience bullet & narrative shared lexicons (bullet_quality_floor_x2, narrative_quality_x2)
 # ---------------------------------------------------------------------------
 
+# Opener verbs reviewers read as AI filler. A bullet never opens with one; the density gate
+# (x2_experience_bullet_evidence_density_required) fails such a bullet and names the verb, and every
+# bullet writer is told the list (bullet_cliche_opener_rule). Evidence, not taste: "unlocked" is the
+# only bullet opener the saved runs' judge findings name as AI filler (run 2186a600ca45's reviewer
+# failed "Unlocked $5M ACV ..."; the executive summary's GENERIC_AI_HYPE also bans "unlock value");
+# "leveraged" is in NARRATIVE_WEAK_VERBS and the
+# style profile's corporate buzzwords; the narrative writers already ban "Operationalized",
+# "Industrialized", "Leveraged" and "Catalyzed" openers as robotic AI filler. "spearheaded",
+# "championed" and "elevated" stay approved (the prompt profile's power verbs; no reviewer flagged
+# them). The words stay valid after the opener: EXPERIENCE_BULLET_OUTCOME_SIGNAL_RE still reads
+# "unlocking"/"operationalized" as a stated result.
+EXPERIENCE_CLICHE_OPENER_VERBS: tuple[str, ...] = (
+    "unlocked", "unlock", "leveraged", "leverage", "operationalized", "operationalize",
+    "industrialized", "industrialize", "catalyzed", "catalyze",
+)
+
 EXPERIENCE_STRONG_ACTION_VERBS: frozenset[str] = frozenset({
-    "architected", "architect", "engineered", "engineer", "operationalized", "operationalize",
+    "architected", "architect", "engineered", "engineer",
     "directed", "direct", "structured", "converted", "convert", "deployed", "designed",
     "established", "establish", "founded", "found", "co-founded", "cofounded", "co-found",
     "led", "lead", "built", "build", "launched", "launch",
@@ -487,7 +503,7 @@ EXPERIENCE_STRONG_ACTION_VERBS: frozenset[str] = frozenset({
     "embedded", "embed", "ran", "run", "set",
     "aligned", "align", "advised", "advise", "translated", "translate",
     "partnered", "partner", "served", "serve",
-    "achieved", "achieve", "unlocked", "unlock", "secured", "secure",
+    "achieved", "achieve", "secured", "secure",
     "captured", "capture", "realized", "realize", "expanded", "expand",
     "grew", "grow", "increased", "increase", "reduced", "reduce",
     "compressed", "compress", "sustained", "sustain", "orchestrated", "orchestrate",
@@ -1339,6 +1355,7 @@ __all__ = [
     "EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS",
     "EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS",
     "EXECUTIVE_SUMMARY_ZERO_TOLERANCE_TOKENS",
+    "EXPERIENCE_CLICHE_OPENER_VERBS",
     "EXPERIENCE_STRONG_ACTION_VERBS",
     "EXPERIENCE_WEAK_ACTION_VERBS",
     "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
@@ -1960,9 +1977,32 @@ EXPERIENCE_BULLET_OUTCOME_SIGNAL_RE: re.Pattern[str] = re.compile(
 _EXPERIENCE_BULLET_FIRST_WORD_RE: re.Pattern[str] = re.compile(r"^\s*([a-zA-Z]+(?:-[a-zA-Z]+)?)")
 
 
-def is_experience_strong_action_verb(word: str) -> bool:
-    """True when ``word`` is a specific action for the density gate (re-/hyphen forms included)."""
+def is_experience_cliche_opener(word: str) -> bool:
+    """True when ``word`` is an AI-filler opener verb (``EXPERIENCE_CLICHE_OPENER_VERBS``)."""
     w = str(word or "").lower().strip()
+    return w in EXPERIENCE_CLICHE_OPENER_VERBS
+
+
+def bullet_cliche_opener_rule() -> str:
+    """The opener rule every experience-bullet writer gets; the density gate enforces it."""
+    past = [v for v in EXPERIENCE_CLICHE_OPENER_VERBS if v.endswith("ed")]
+    return (
+        "NO CLICHE OPENERS: never open a bullet with "
+        f"{', '.join(repr(v.capitalize()) for v in past)} (or their present forms): reviewers read them as AI "
+        "filler and the bullet check fails them. Open with the specific action the verified evidence states "
+        "(for example 'Drove', 'Built', 'Secured'); the result may still say what the work unlocked later in "
+        "the sentence."
+    )
+
+
+def is_experience_strong_action_verb(word: str) -> bool:
+    """True when ``word`` is a specific action for the density gate (re-/hyphen forms included).
+
+    A cliche opener (``EXPERIENCE_CLICHE_OPENER_VERBS``) is never one.
+    """
+    w = str(word or "").lower().strip()
+    if is_experience_cliche_opener(w):
+        return False
     if w in EXPERIENCE_STRONG_ACTION_VERBS:
         return True
     if w.startswith("re-") and w[3:] in EXPERIENCE_STRONG_ACTION_VERBS:

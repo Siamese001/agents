@@ -12,6 +12,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_BUSINESS_OUTCOME,
     BULLET_PROOF_QUANTIFIED_METRIC,
     bullet_business_outcome_proof_rule,
+    bullet_cliche_opener_rule,
     bullet_clause_cadence_rule,
     bullet_result_as_achieved_rule,
     bullet_figure_stacking_prompt_rule,
@@ -219,6 +220,7 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "evidence-backed business, adoption, risk, or delivery result. A capability-only statement "
         "such as a framework, service, or platform with no result is invalid.\n"
         f"- {bullet_result_as_achieved_rule()}\n"
+        f"- {bullet_cliche_opener_rule()}\n"
         "- HARD GERUND CAP: Keep at most 2 participial '-ing' words per bullet (never stack "
         "chains such as 'orchestrating ... cutting ... achieving ...'; use "
         f"{BULLET_GERUND_CAP_ALTERNATIVE} instead).\n"

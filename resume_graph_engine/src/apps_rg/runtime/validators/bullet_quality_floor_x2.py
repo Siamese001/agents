@@ -26,6 +26,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     EXPERIENCE_STRONG_ACTION_VERBS,
     EXPERIENCE_WEAK_ACTION_VERBS,
     experience_bullet_states_outcome,
+    is_experience_cliche_opener,
     is_experience_strong_action_verb,
 )
 
@@ -370,6 +371,10 @@ def check_experience_bullet_evidence_density(
         )
         if not present
     ]
+    if is_experience_cliche_opener(action):
+        # The writer is told never to open with these (bullet_cliche_opener_rule); name the verb so the
+        # rewrite knows what to replace.
+        missing[missing.index("specific_action")] = f"specific_action:cliche_opener:{action}"
     if capability_only:
         missing.append("capability_only_statement")
     if plumbing_hits:
