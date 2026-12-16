@@ -1466,6 +1466,19 @@ DETAIL_COUNT_DURATION_HEADS: frozenset[str] = frozenset({
 ROLE_SCOPE_SLICE_KEY = "role_scope"
 ROLE_SCOPE_GATE_ID = "x2_role_narrative_states_role_scope"
 ROLE_SCOPE_MAX_SHARED_WORD_RUN = 4
+# How every role narrative that gets ROLE_SCOPE names the group it led. Review of run 2186a600ca45
+# found the IBM narrative hanging a mechanism off its team phrase (a "team with <mechanism>" build),
+# which reads as a stitched fact list; the Slalom narrative's "Directed 105 software engineers and data
+# leaders serving an energy and utility company, with a mandate to ..." keeps the group in its own
+# clause and passed.
+ROLE_SCOPE_TEAM_CLAUSE_RULE: str = (
+    "Name the group as the object of a leading verb ('led', 'directed', 'managed', 'built') in a clause "
+    "of its own, and end that clause at the group: never hang another fact, system, control or result "
+    "off the team phrase ('a 20-member team with model lineage controls' and 'a team that enforced "
+    "release gates' are wrong). Words that only say whom or where the group served may follow it "
+    "('... serving an energy and utility company', '... across EMEA and APAC'); state anything else "
+    "after a comma or in another clause ('..., with a mandate to ...', '... and held that work to ...')."
+)
 # Plural head nouns that make a counted phrase a count of people ("105 software engineers"). The
 # led group runs on over the people nouns coordinated with it ("105 software engineers and data
 # leaders": ``resume_details.role_scope_statements``), so the writer is given the whole group the
@@ -1660,7 +1673,7 @@ def role_scope_prompt_block(section_plan: Any) -> str:
         "\n\n<ROLE_SCOPE>",
         f"The verified facts for this role state who it led: {', '.join(led)}. Say in the sentence that "
         "the role led them, as the scope of the role and not as an achievement, so the role reads as "
-        "leading people and not only as building systems.",
+        f"leading people and not only as building systems. {ROLE_SCOPE_TEAM_CLAUSE_RULE}",
     ]
     if shared and scale:
         team = " or ".join(f'"{s}"' for s in scale)
