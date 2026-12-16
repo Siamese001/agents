@@ -135,6 +135,33 @@ def _unit_texts(section: list[dict[str, Any]]) -> dict[str, str]:
 # --- Shared vocabulary -------------------------------------------------------------------------
 
 
+def test_internal_names_are_never_translated_into_words_the_row_lacks() -> None:
+    """Unit competencies:skill:08 (runs ea8f794a4f80, 53623f556818, f2123e9f6f43).
+
+    The skill wording was "Graph aware relationship grounding | Graph-aware grounding via ADG structural
+    queries for blast radius and deps"; the writer, told to render internal names as the plain
+    capability they deliver, wrote "Graph-aware dependency and change impact analysis", and the
+    grounding gate failed it on four words no evidence of the row states. Both prompts now carry one
+    rule: shorthand is left out or named with the row's own words, never translated.
+    """
+    from apps_rg.runtime.contracts import prompt_validator_vocab_ssot as ssot
+    from apps_rg.runtime.validators.competencies_x2 import unsupported_term_tokens
+
+    rule = ssot.COMPETENCY_INTERNAL_NAME_RULE
+    assert "never translated into plain words" in rule and "'deps'" in rule and "'blast radius'" in rule
+    wording = "Graph aware relationship grounding | Graph-aware grounding via ADG structural queries for blast radius and deps."
+    assert set(unsupported_term_tokens("Graph-aware dependency and change impact analysis", wording)) == {
+        "dependency",
+        "change",
+        "impact",
+        "analysis",
+    }
+    # The rewrite that passed words the same skill from its own wording ('through' is the one word
+    # the wording lacks, under the gate's half-the-words limit).
+    rewrite = "Graph-aware relationship grounding through structural queries"
+    assert unsupported_term_tokens(rewrite, wording) == ["through"]
+
+
 def test_grounding_thresholds_and_evidence_rule_live_in_the_vocab_ssot() -> None:
     from apps_rg.runtime.contracts import prompt_validator_vocab_ssot as ssot
     from apps_rg.runtime.validators import competencies_x2
@@ -421,6 +448,10 @@ def test_voice_repair_sends_only_failing_units_with_their_evidence_and_composes_
         assert frozen_uid not in reword_block
     assert COMPETENCY_TERM_EVIDENCE_RULE in prompt
     assert "reword from the verified evidence shown" in prompt
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import COMPETENCY_INTERNAL_NAME_RULE
+
+    assert COMPETENCY_INTERNAL_NAME_RULE in prompt
+    assert "as the plain capability they deliver" not in prompt
     assert "own skill wording" not in prompt
 
     texts = _unit_texts(data["competencies"])

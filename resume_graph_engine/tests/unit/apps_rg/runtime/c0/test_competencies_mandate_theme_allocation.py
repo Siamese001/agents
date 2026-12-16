@@ -633,5 +633,8 @@ def test_term_table_lets_the_writer_drop_off_mandate_industry_and_internal_rule_
     table = allocated_competency_term_table(
         [{"competency_bundle_id": "ccb_x", "claim_unit_id": "competencies:skill:01", "skill_id": "s", "fact_id": "f", "skill_text": "w"}]
     )
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import COMPETENCY_INTERNAL_NAME_RULE
+
     assert "drop an industry or client qualifier" in table
-    assert "as the plain capability they deliver" in table
+    assert COMPETENCY_INTERNAL_NAME_RULE in table
+    assert "as the plain capability they deliver" not in table

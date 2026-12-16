@@ -55,8 +55,15 @@ MANDATORY_CONSUMER_IMPORTS: dict[str, tuple[str, ...]] = {
     "resume_graph_engine/src/apps_rg/runtime/sections/ExecutiveVoiceRepairAgent.py": (
         "APPROVED_HEADLINE_SENIORITY_PREFIXES",
         "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
+        "COMPETENCY_INTERNAL_NAME_RULE",
+        "COMPETENCY_TERM_EVIDENCE_RULE",
         "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
         "headline_pillar_revision_rule",
+    ),
+    # The first-draft Skills writer table and the unit rewrite prompt state one term-wording contract.
+    "resume_graph_engine/src/apps_rg/runtime/sections/competency_term_slots.py": (
+        "COMPETENCY_INTERNAL_NAME_RULE",
+        "COMPETENCY_TERM_EVIDENCE_RULE",
     ),
     "resume_graph_engine/src/apps_rg/runtime/validators/headline_x2.py": (
         "APPROVED_HEADLINE_SENIORITY_PREFIXES",

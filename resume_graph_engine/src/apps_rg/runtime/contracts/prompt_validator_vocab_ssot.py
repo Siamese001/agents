@@ -354,6 +354,18 @@ COMPETENCY_TERM_EVIDENCE_RULE: str = (
     "each term names the capability its row's skill delivers, worded only from that row's skill wording "
     "or its verified evidence text"
 )
+# How a writer handles a row's internal names and shorthand. Translating them into plain words the row
+# does not show breaks COMPETENCY_TERM_EVIDENCE_RULE and the grounding gate (competencies_x2): a skill
+# worded "Graph-aware grounding via ADG structural queries for blast radius and deps" was written as
+# "Graph-aware dependency and change impact analysis", and 'dependency', 'change', 'impact' and
+# 'analysis' appear in neither the skill wording nor any evidence the row could cite. The rule says to
+# reuse the row's other words or leave the name out, never to explain it.
+COMPETENCY_INTERNAL_NAME_RULE: str = (
+    "an internal state, rule or component name or shorthand in a row (ALL-CAPS states, CamelCase names, "
+    "abbreviations such as 'deps', engineering jargon such as 'blast radius', 'X is never Y' rules) is left "
+    "out or named with other words that row already shows, never translated into plain words the row's "
+    "skill wording and verified evidence do not contain, and never written as a quoted rule or slogan"
+)
 
 # Skills rare signature terms (X2 gate x2_overlap_engine). The overlap engine counts each rare signature
 # term (a corpus-rare proper name or code such as a named platform, product, standard or regulation) and
@@ -1258,6 +1270,7 @@ __all__ = [
     "COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE",
     "COMPETENCY_REPETITION_STOPWORDS",
     "COMPETENCY_SIGNATURE_TERM_RULE_TEMPLATE",
+    "COMPETENCY_INTERNAL_NAME_RULE",
     "COMPETENCY_TERM_EVIDENCE_RULE",
     "COMPETENCIES_TERM_MIN_WORDS",
     "competency_signature_term_rule",
