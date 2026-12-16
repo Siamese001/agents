@@ -317,9 +317,23 @@ def select_disjoint_narrative_candidates(
     approved metric outcome of its own that the narrative's plan selected and no section is
     allocated (``detail_ownership.scope_metric_for_root``). Such episodes come next in the pool,
     and the derived row carries that metric's text and id as the narrative's scope evidence.
+
+    Every derived row carries only graph paths its narrative's own C0.3 authority passes (the test
+    the narrative's section slice applies). When no extra root exists the row copies its bullet,
+    and a bullet path the narrative may not carry is replaced on the same root: a skill or fact by
+    the narrative plan's best authority-passing one (not already used first, then selected by the
+    plan, then highest ranking score, then lowest id); a metric is dropped, since a narrative row
+    needs none. A root with no eligible skill or fact, or one the narrative may not carry at all,
+    takes the next eligible root of the narrative's pool; with none, the row is not emitted.
     """
     if not upstream_bullet_assignments:
         return []
+    from apps_rg.runtime.c0.allocation.authority_projection import (
+        has_canonical_source_ledger,
+        source_authority_index,
+        source_authority_path_failure,
+    )
+    from apps_rg.runtime.c0.allocation.contracts_and_validation import stable_edge_id
     from apps_rg.runtime.c0.allocation.detail_ownership import (
         ROLE_SCOPE_METRIC_ID_FIELD,
         ROLE_SCOPE_METRIC_TEXT_FIELD,
@@ -348,7 +362,27 @@ def select_disjoint_narrative_candidates(
         and str(r.get("fact_id") or "")
     }
 
+    # The narrative's own C0.3 plan decides which graph paths a narrative row may carry. Its section
+    # slice applies ``source_authority_path_failure`` to the root, skill, fact, and metric of every
+    # row (``authority_projection``), so every path below is chosen with that same test: a row copied
+    # from a bullet keeps a bullet path only when the narrative's own authority also passes it.
+    own_plan = (section_plans or {}).get(narrative_section)
+    own_plan = own_plan if isinstance(own_plan, Mapping) else {}
+    own_ledger = [row for row in own_plan.get("graph_candidate_decision_ledger") or [] if isinstance(row, Mapping)]
+    # Plans without a sealed ledger (standalone previews, legacy fixtures) are sliced leniently, so
+    # they keep their source paths; an empty sealed ledger fails at the slice with its own reason.
+    strict_authority = bool(own_ledger) and has_canonical_source_ledger(own_plan)
+    authority_index = source_authority_index(own_ledger)
+
+    def _path_ok(candidate_type: str, root_id: str, candidate_id: str) -> bool:
+        return not strict_authority or not source_authority_path_failure(
+            authority_index, (candidate_type, root_id, candidate_id)
+        )
+
     alt_pool: list[dict[str, Any]] = []
+    # Every root that could carry a narrative row, disjoint or not, in the alt pool's order: the
+    # fallback for a copied bullet row whose own root has no narrative-eligible skill or fact.
+    fallback_pool: list[dict[str, Any]] = []
     if section_plans:
         nar_plan = section_plans.get(narrative_section) or section_plans.get(bullet_section) or {}
         target_profile = str(nar_plan.get("target_role_profile") or "").strip()
@@ -368,7 +402,7 @@ def select_disjoint_narrative_candidates(
                 continue
             ctype = str(raw.get("candidate_type") or "")
             rid = str(raw.get("root_id") or raw.get("candidate_id") or "").strip()
-            if not rid:
+            if not rid or not _path_ok(ctype, rid, str(raw.get("candidate_id") or "").strip()):
                 continue
             if ctype == "role_episode_root":
                 roots_by_id[rid] = dict(raw)
@@ -415,8 +449,6 @@ def select_disjoint_narrative_candidates(
                 item[0],
             ),
         ):
-            if rid in bullet_roots or (rid in exec_roots and rid not in role_scope_roots):
-                continue
             if (
                 rid in cosell_roots
                 and not has_explicit_cosell
@@ -436,7 +468,7 @@ def select_disjoint_narrative_candidates(
             fact_id_str = str(chosen_fact.get("candidate_id") or "")
             skill_id_str = str(chosen_skill.get("candidate_id") or "")
             scope_metric = scope_metrics.get(rid) or {}
-            alt_pool.append({
+            pool_row = {
                 **scope_metric,
                 "root_id": rid,
                 "fact_id": fact_id_str,
@@ -455,13 +487,128 @@ def select_disjoint_narrative_candidates(
                     str(chosen_skill.get("candidate_path_id") or f"root:{rid}/skill:{skill_id_str}"),
                     str(chosen_fact.get("candidate_path_id") or f"root:{rid}/fact:{fact_id_str}"),
                 ],
+                "edge_ids": [
+                    stable_edge_id(rid, "role_episode_contains_skill", skill_id_str),
+                    stable_edge_id(rid, "role_episode_supported_by_fact", fact_id_str),
+                ],
+            }
+            fallback_pool.append(pool_row)
+            if rid in bullet_roots or (rid in exec_roots and rid not in role_scope_roots):
+                continue
+            alt_pool.append(pool_row)
+
+    def _path_rows(candidate_type: str, root_id: str) -> list[Mapping[str, Any]]:
+        return [
+            rows[0]
+            for (ctype, rid, cid), rows in sorted(authority_index.items())
+            if ctype == candidate_type and rid == root_id and _path_ok(ctype, rid, cid)
+        ]
+
+    def _best_path_row(rows: Sequence[Mapping[str, Any]], *, avoid: set[str]) -> Mapping[str, Any]:
+        # The narrative-eligibility rule: on the same root, take the narrative plan's own best
+        # authority-passing candidate: one not already used (by this narrative for a skill, by a
+        # visible section for a fact) first, then one the narrative plan selected, then the highest
+        # C0.3 ranking score, then the lowest id.
+        return min(
+            rows,
+            key=lambda row: (
+                str(row.get("candidate_id") or "") in avoid,
+                str(row.get("decision") or "") != "selected",
+                -float(row.get("ranking_score") or 0.0),
+                str(row.get("candidate_id") or ""),
+            ),
+        )
+
+    def _narrative_eligible_copy(row: dict[str, Any], *, narrative_skill_ids: set[str]) -> dict[str, Any] | None:
+        """Keep the copied bullet row's paths the narrative may carry and replace the rest on its root.
+
+        Returns ``None`` when the root itself, or every skill or fact on it, fails the narrative's
+        authority: the row then takes the fallback pool's next root instead.
+        """
+        root_id = str(row.get("root_id") or "")
+        if not _path_ok("role_episode_root", root_id, root_id):
+            return None
+        out = dict(row)
+        replaced: dict[str, Mapping[str, Any]] = {}
+        for candidate_type, key, avoid in (
+            ("leaf_skill", "skill_id", narrative_skill_ids),
+            ("source_fact", "fact_id", used_Visible_facts),
+        ):
+            if _path_ok(candidate_type, root_id, str(row.get(key) or "")):
+                continue
+            options = _path_rows(candidate_type, root_id)
+            if not options:
+                return None
+            replaced[candidate_type] = _best_path_row(options, avoid=avoid)
+        metric_id = str(row.get("metric_outcome_id") or "")
+        drop_metric = bool(metric_id) and not _path_ok("metric_outcome", root_id, metric_id)
+        if not replaced and not drop_metric:
+            return out
+        if "leaf_skill" in replaced:
+            out["skill_id"] = str(replaced["leaf_skill"].get("candidate_id") or "")
+            out["skill_label"] = str(replaced["leaf_skill"].get("skill_label") or "")
+        if "source_fact" in replaced:
+            fact_row = replaced["source_fact"]
+            out["fact_id"] = str(fact_row.get("candidate_id") or "")
+            out["citation_refs"] = list(
+                dict.fromkeys(
+                    str(ref)
+                    for ref in [
+                        *(fact_row.get("source_refs") or []),
+                        *((fact_row.get("authority") or {}).get("source_refs") or []),
+                        out["fact_id"],
+                    ]
+                    if str(ref).strip()
+                )
+            )
+        if drop_metric:
+            # A narrative row needs no metric (``metric_required`` is False): a bullet metric the
+            # narrative's authority rejects is left out rather than swapped for another figure.
+            out.update({
+                "metric_outcome_id": "",
+                "metric_text": "",
+                "metric_value": "",
+                "metric_unit": "",
+                "normalized_metric_signature": "",
             })
+        paths = [("role_episode_root", root_id), ("leaf_skill", str(out.get("skill_id") or "")), ("source_fact", str(out.get("fact_id") or ""))]
+        if str(out.get("metric_outcome_id") or ""):
+            paths.append(("metric_outcome", str(out["metric_outcome_id"])))
+        path_kind = {"leaf_skill": "skill", "source_fact": "fact", "metric_outcome": "metric"}
+        edge_type = {
+            "leaf_skill": "role_episode_contains_skill",
+            "source_fact": "role_episode_supported_by_fact",
+            "metric_outcome": "role_episode_has_metric_outcome",
+        }
+        out["graph_path_ids"] = [
+            str(
+                ((authority_index.get((ctype, root_id, cid)) or [{}])[0]).get("candidate_path_id")
+                or (f"root:{root_id}" if ctype == "role_episode_root" else f"root:{root_id}/{path_kind[ctype]}:{cid}")
+            )
+            for ctype, cid in paths
+        ]
+        out["edge_ids"] = [stable_edge_id(root_id, edge_type[ctype], cid) for ctype, cid in paths[1:]]
+        # The evidence prose and the retrieval relevance described the bullet's own paths: rebuild the
+        # fact anchor from this row's paths and let the embedding binding re-score its skill.
+        for stale_key in ("raw_chunk", "fact_anchor", "claim_text", "embedding_similarity"):
+            out.pop(stale_key, None)
+        return out
 
     derived_rows: list[dict[str, Any]] = []
+    narrative_skill_ids: set[str] = set()
     for index, source in enumerate(upstream_bullet_assignments, start=1):
         derived = dict(source)
-        if alt_pool:
-            alt = alt_pool[(index - 1) % len(alt_pool)]
+        alt = alt_pool[(index - 1) % len(alt_pool)] if alt_pool else None
+        if alt is None:
+            repaired = _narrative_eligible_copy(derived, narrative_skill_ids=narrative_skill_ids)
+            if repaired is not None:
+                derived = repaired
+            elif fallback_pool:
+                alt = fallback_pool[(index - 1) % len(fallback_pool)]
+            else:
+                # No narrative-eligible root carries this row: emit nothing the slice would reject.
+                continue
+        if alt is not None:
             # The row now points at a different role episode: drop the source bullet's prose so the fact
             # anchor (and the raw_chunk judges read as evidence) is rebuilt from the alternative root, and
             # the source skill's retrieval relevance, which does not describe the alternative skill.
@@ -483,17 +630,19 @@ def select_disjoint_narrative_candidates(
                 "root_claim_outcome": alt["root_claim_outcome"] or derived.get("root_claim_outcome", ""),
                 "citation_refs": alt["citation_refs"],
                 "graph_path_ids": alt["graph_path_ids"],
+                "edge_ids": alt["edge_ids"],
                 "metric_outcome_id": "",
                 "metric_text": "",
                 "metric_value": "",
                 "metric_unit": "",
                 "normalized_metric_signature": "",
             })
+        narrative_skill_ids.add(str(derived.get("skill_id") or ""))
         # A narrative row is not a bullet slot: it carries no bullet's mandatory proof.
         for proof_key in (BULLET_PROOF_KIND_KEY, BULLET_PROOF_TEXT_KEY, BULLET_SIBLING_FIGURES_KEY):
             derived.pop(proof_key, None)
         derived["section_id"] = narrative_section
-        derived["claim_unit_id"] = f"{narrative_section}:derived:{index:02d}"
+        derived["claim_unit_id"] = f"{narrative_section}:derived:{len(derived_rows) + 1:02d}"
         derived["candidate_id"] = f"derived:{narrative_section}:{source['candidate_id']}"
         derived["derived_from_section_id"] = bullet_section
         derived["derived_from_claim_unit_id"] = str(source.get("claim_unit_id") or "")

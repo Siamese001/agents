@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     ResumeGraphAllocationError,
@@ -12,6 +12,62 @@ from apps_rg.runtime.c0.c03_resume_graph_contracts import (
     build_candidate_receipt,
     stable_digest,
 )
+
+# One C0.3 graph path: (candidate_type, root_id, candidate_id).
+SourceAuthorityKey = tuple[str, str, str]
+
+
+def source_authority_index(
+    ledger_rows: Iterable[Any],
+) -> dict[SourceAuthorityKey, list[dict[str, Any]]]:
+    """Index a section's C0.3 candidate decision ledger by graph path.
+
+    The rows are indexed as given (not copied), so a caller that later edits
+    them sees the same objects through the index.
+    """
+
+    index: dict[SourceAuthorityKey, list[dict[str, Any]]] = {}
+    for row in ledger_rows:
+        if not isinstance(row, Mapping):
+            continue
+        candidate_type = str(row.get("candidate_type") or "").strip()
+        candidate_id = str(row.get("candidate_id") or "").strip()
+        root_id = str(row.get("root_id") or "").strip()
+        if candidate_type == "role_episode_root" and not root_id:
+            root_id = candidate_id
+        if candidate_type and root_id and candidate_id:
+            index.setdefault((candidate_type, root_id, candidate_id), []).append(row)  # type: ignore[arg-type]
+    return index
+
+
+def source_authority_path_failure(
+    index: Mapping[SourceAuthorityKey, Sequence[Mapping[str, Any]]],
+    key: SourceAuthorityKey,
+) -> str:
+    """Return ``""`` when ``key`` passes the section's C0.3 authority, else the failure code.
+
+    This is the one test a canonical section slice applies to every allocated
+    path; producers that place a path into a section call it before they do,
+    so the slice never meets a path its own section's authority rejected.
+    """
+
+    candidates = index.get(key, [])
+    if len(candidates) != 1:
+        return "missing_or_ambiguous_source_authority_path"
+    authority = candidates[0].get("authority")
+    if not isinstance(authority, Mapping) or authority.get("authority_pass") is not True:
+        return "source_authority_not_pass"
+    if authority.get("targeting_consulted") is not False:
+        return "source_authority_targeting_boundary"
+    return ""
+
+
+def has_canonical_source_ledger(section_plan: Mapping[str, Any]) -> bool:
+    """A sealed C0.3 plan: its slice must bind every allocated path to an authority decision."""
+
+    return bool(section_plan.get("graph_candidate_receipt")) or bool(
+        section_plan.get("plan_digest")
+    )
 
 
 def _allocation_authority_projection(
@@ -41,15 +97,7 @@ def _allocation_authority_projection(
         for raw in section_plan.get("graph_candidate_decision_ledger") or []
         if isinstance(raw, Mapping)
     ]
-    source_index: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
-    for row in source_rows:
-        candidate_type = str(row.get("candidate_type") or "").strip()
-        candidate_id = str(row.get("candidate_id") or "").strip()
-        root_id = str(row.get("root_id") or "").strip()
-        if candidate_type == "role_episode_root" and not root_id:
-            root_id = candidate_id
-        if candidate_type and root_id and candidate_id:
-            source_index.setdefault((candidate_type, root_id, candidate_id), []).append(row)
+    source_index = source_authority_index(source_rows)
 
     requested: dict[tuple[str, str, str], set[str]] = {}
     for assignment in assignments:
@@ -72,26 +120,14 @@ def _allocation_authority_projection(
     # A canonical source plan must bind every allocated path back to its
     # pre-targeting authority decision.  The small legacy fixture form below
     # predates canonical plan sealing and is handled after this check.
-    canonical_source_ledger = strict_source_authority and (
-        bool(section_plan.get("graph_candidate_receipt"))
-        or bool(section_plan.get("plan_digest"))
+    canonical_source_ledger = strict_source_authority and has_canonical_source_ledger(
+        section_plan
     )
     missing_or_unapproved: list[str] = []
     for key in sorted(requested):
-        candidates = source_index.get(key, [])
-        if len(candidates) != 1:
-            missing_or_unapproved.append(
-                "missing_or_ambiguous_source_authority_path:" + ":".join(key)
-            )
-            continue
-        source = candidates[0]
-        authority = source.get("authority")
-        if not isinstance(authority, Mapping) or authority.get("authority_pass") is not True:
-            missing_or_unapproved.append("source_authority_not_pass:" + ":".join(key))
-            continue
-        if authority.get("targeting_consulted") is not False:
-            missing_or_unapproved.append("source_authority_targeting_boundary:" + ":".join(key))
-            continue
+        failure = source_authority_path_failure(source_index, key)
+        if failure:
+            missing_or_unapproved.append(failure + ":" + ":".join(key))
     if missing_or_unapproved and canonical_source_ledger:
         raise ResumeGraphAllocationError(
             f"{section_id}: allocation cannot project authority paths",
