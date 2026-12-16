@@ -22,6 +22,7 @@ from apps_rg.runtime.contracts.metric_lexical_primitives import (
     extract_exact_metric_value_units,
     renders_sanctioned_lower_bound,
 )
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import shared_role_scale_head_counts
 
 GRAPH_CLAIM_BINDINGS_ARTIFACT = "graph_claim_bindings.json"
 GRAPH_CLAIM_BINDING_CONTRACT_SCHEMA = "resume_graph_claim_binding_contract_v1"
@@ -390,6 +391,12 @@ def _aggregate_score(
     return min(values)
 
 
+def _is_shared_team_size(value: str, unit: str, shared_team_sizes: frozenset[int]) -> bool:
+    """True when an allocated count is a team size the summary shares with a role section."""
+    raw = str(value or "").replace(",", "").strip()
+    return str(unit or "").upper().startswith("COUNT") and raw.isdigit() and int(raw) in shared_team_sizes
+
+
 def _binding_for_claim(
     row: Mapping[str, Any],
     *,
@@ -397,6 +404,7 @@ def _binding_for_claim(
     section_id: str,
     allocation_digest: str,
     assignments: Sequence[Mapping[str, Any]],
+    shared_team_sizes: frozenset[int] = frozenset(),
 ) -> tuple[dict[str, Any] | None, list[str]]:
     failures: list[str] = []
     text = _claim_text(row)
@@ -456,13 +464,16 @@ def _binding_for_claim(
             in distinct_rendered_pairs
         ]
         # A rendered "N+" lower bound binds when it is the prompt-sanctioned 1-significant-digit
-        # floor of an allocated verified value with the same unit ($25M+ verified -> "$20M+").
+        # floor of an allocated verified value with the same unit ($25M+ verified -> "$20M+"), except
+        # for a team size the summary shares with a role section, which is written exactly.
         unbound_pairs = {
             (value, unit)
             for value, unit in distinct_rendered_pairs
             if (value, unit) not in allocated_pairs
             and not any(
-                unit == allocated_unit and renders_sanctioned_lower_bound(text, value, allocated_value)
+                unit == allocated_unit
+                and not _is_shared_team_size(allocated_value, allocated_unit, shared_team_sizes)
+                and renders_sanctioned_lower_bound(text, value, allocated_value)
                 for allocated_value, allocated_unit in allocated_pairs
             )
         }
@@ -564,6 +575,7 @@ def validate_claim_rows_against_resume_graph_allocation(
         return ["resume_graph_allocation_authority_incomplete"]
 
     aliases_by_root = _fact_aliases_by_root(plan)
+    shared_team_sizes = shared_role_scale_head_counts(plan)
     aliases = {
         str(row.get("claim_unit_id") or ""): _assignment_aliases(
             row, aliases_by_root=aliases_by_root
@@ -591,6 +603,7 @@ def validate_claim_rows_against_resume_graph_allocation(
             section_id=section_id,
             allocation_digest=allocation_digest,
             assignments=selected,
+            shared_team_sizes=shared_team_sizes,
         )
         failures.extend(f"claim_{index}:{reason}" for reason in binding_failures)
         if binding is not None:
@@ -890,6 +903,7 @@ def bind_final_claims_to_resume_graph_allocation(
     claims = _claim_rows(artifact_dir, l2)
     output_text = _visible_output_text(artifact_dir, l2)
     aliases_by_root = _fact_aliases_by_root(plan)
+    shared_team_sizes = shared_role_scale_head_counts(plan)
     assignment_aliases = {
         str(row.get("claim_unit_id") or ""): _assignment_aliases(
             row, aliases_by_root=aliases_by_root
@@ -946,6 +960,7 @@ def bind_final_claims_to_resume_graph_allocation(
             section_id=section_id,
             allocation_digest=allocation_digest,
             assignments=selected,
+            shared_team_sizes=shared_team_sizes,
         )
         for reason in binding_failures:
             failures.append(f"claim_{index}:{reason}")

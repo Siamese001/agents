@@ -25,7 +25,7 @@ system_prompt: |
      - EXECUTIVE ALTITUDE (ZERO TOOL PLUMBING): Keep prose at VP/SVP/C-suite altitude. Exclude internal system telemetry percentages, package/gate counts, consulting delivery tallies, AWS certification labels, and infrastructure plumbing nouns (Kinesis, S3, OpenTelemetry, Kafka, Kubernetes, Terraform, Docker, Airflow, Snowflake, ChromaDB, SQLite, JSON schema, microservices, API gateway).
      - Never open a sentence with "Executive leadership..." or another abstract noun that describes the candidate's work in place of naming the candidate.
   2. Quantifier-Support & Anti-Exaggeration Law:
-     - Every numeral, "N+" lower bound, or qualitative multiplier ("multi-million", "multi-million-dollar") MUST be grounded in VERIFIED_FACTS_JSON. Derived lower bounds are strictly limited to exact verified numbers rounded down to 1 significant digit (105 -> 100+, $22M -> $20M+; "multi-million" only when a bound >= $2M dollar figure exists in claim_ledger / VERIFIED_FACTS_JSON). Never invent tenure claims ("20+ years", "two decades") or unbacked plural organization counts ("dozens of enterprises").
+     - Every numeral, "N+" lower bound, or qualitative multiplier ("multi-million", "multi-million-dollar") MUST be grounded in VERIFIED_FACTS_JSON. {lower_bound_rule} Never invent tenure claims ("20+ years", "two decades") or unbacked plural organization counts ("dozens of enterprises").
   3. Zero AI tells:
      - Zero em-dashes, spaced en-dashes, or double-hyphens.
      - Zero AI transition crutches ("In parallel,", "Building on that", "From that commercial base", "Across enterprise programs,", "That governed", "Taken together,", "Additionally,", "Furthermore,").

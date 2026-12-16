@@ -11,7 +11,7 @@ import yaml
 
 from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
-    executive_summary_s1_opener_rule, executive_summary_sentence_opener_rule,
+    executive_summary_lower_bound_rule, executive_summary_s1_opener_rule, executive_summary_sentence_opener_rule,
     filter_executive_summary_credential_elevation_ids, reserved_details_prompt_block,
 )
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
@@ -56,6 +56,7 @@ def load_v2_prompt_template() -> dict[str, Any]:
 SYSTEM_PROMPT_SSOT_SLOTS: dict[str, Callable[[], str]] = {
     "{s1_opener_rule}": executive_summary_s1_opener_rule,
     "{sentence_opener_rule}": executive_summary_sentence_opener_rule,
+    "{lower_bound_rule}": executive_summary_lower_bound_rule,
 }
 
 

@@ -1011,6 +1011,11 @@ def find_unsupported_exec_summary_quantifiers(
     norm_tokens, plain_ints, allowed_plus_counts, pct_vals, allowed_plus_dollar_m, dollar_m_vals = _typed_verified_sets(
         verified_numbers, corpus_low
     )
+    # A team size the summary shares with a role section is written exactly: its rounded "N+" floor
+    # is not sanctioned (unless that floor is itself a verified number).
+    shared_team_floors = {
+        floor_1sig(n) for n in shared_role_scale_head_counts(selected_fact_plan) if floor_1sig(n) != n
+    } - plain_ints
     failures: list[str] = []
     consumed_spans: list[tuple[int, int]] = []
 
@@ -1087,7 +1092,9 @@ def find_unsupported_exec_summary_quantifiers(
                     failures.append(f"unsupported_quantifier:{raw_tok}")
                 continue
             iv = int(num_clean)
-            if iv not in allowed_plus_counts and num_clean not in {str(x) for x in plain_ints}:
+            if iv in shared_team_floors:
+                failures.append(f"rounded_shared_team_size:{raw_tok}")
+            elif iv not in allowed_plus_counts and num_clean not in {str(x) for x in plain_ints}:
                 failures.append(f"unsupported_quantifier:{raw_tok}")
 
     for m in _QUANT_NUMBER_TOKEN_RE.finditer(raw_text):
@@ -1467,6 +1474,88 @@ def shared_role_scale_entries(section_plan: Any) -> list[dict[str, Any]]:
     ]
 
 
+# A team size the summary shares with a role section is written exactly as the evidence states it
+# in both places: it has no one-significant-digit "N+" lower bound. Run 519a2dfdd69d (run 40): the
+# summary wrote "Led 100+ software engineers and data leaders" while the Slalom narrative wrote
+# "105 software engineers and data leaders", the same team two ways; the operator decision is
+# "Summary keeps 'Led 105', the Slalom section says it too". Every other figure keeps its rules.
+def _shared_entry_head_counts(row: Any) -> tuple[int, ...]:
+    from collections.abc import Mapping
+
+    if not isinstance(row, Mapping):
+        return ()
+    found: list[int] = []
+    for raw in re.findall(r"\d[\d,]*", f"{row.get('key') or ''} {row.get('label') or ''}"):
+        value = int(raw.replace(",", ""))
+        if value >= 2 and value not in found:
+            found.append(value)
+    return tuple(found)
+
+
+def shared_role_scale_head_counts(section_plan: Any) -> frozenset[int]:
+    """Head counts of the team sizes a C0 slice shares between the summary and one role section."""
+    return frozenset(n for row in shared_role_scale_entries(section_plan) for n in _shared_entry_head_counts(row))
+
+
+def shared_team_size_rounded_forms(count: int) -> tuple[str, ...]:
+    """Rounded or lower-bound renderings of a shared head count that a writer must not use."""
+    floor = floor_1sig(count)
+    return (f"{floor}+", f"over {floor}", f"more than {floor}")
+
+
+def shared_team_size_exact_rule(section_plan: Any) -> str:
+    """The sentence telling a writer to state each shared team size verbatim ("" when none is shared)."""
+    rules: list[str] = []
+    for row in shared_role_scale_entries(section_plan):
+        counts = _shared_entry_head_counts(row)
+        if not counts:
+            continue
+        forms = [f'"{form}"' for n in counts for form in shared_team_size_rounded_forms(n)]
+        rules.append(
+            f'write "{str(row["label"]).strip()}" exactly as the evidence states it, with the head count '
+            f"{' and '.join(str(n) for n in counts)} and never a rounded or lower-bound form ({', '.join(forms)})"
+        )
+    if not rules:
+        return ""
+    return (
+        "A team size the executive summary and one role section both state is written the same way in both: "
+        + "; ".join(rules)
+        + '. The one-significant-digit "N+" lower bound other figures may use never applies to a shared team size.'
+    )
+
+
+def executive_summary_lower_bound_rule() -> str:
+    """The summary system prompt's lower-bound rule (the ``{lower_bound_rule}`` template slot)."""
+    return (
+        "Derived lower bounds are strictly limited to exact verified numbers rounded down to 1 significant digit "
+        '($22M -> $20M+; "multi-million" only when a bound >= $2M dollar figure exists in claim_ledger / '
+        "VERIFIED_FACTS_JSON). A team size this summary shares with a role section (SHARED_TEAM_SIZE) has no "
+        "lower bound: write its head count exactly as the evidence states it."
+    )
+
+
+def executive_summary_number_rewrite_rule(selected_fact_plan: Any) -> str:
+    """The summary rewrite turn's line on numbers, after a number or claim-binding check failed."""
+    shared = shared_team_size_exact_rule(selected_fact_plan)
+    return (
+        "Every number in a claim must equal a verified figure or its sanctioned one-significant-digit 'N+' floor "
+        "($25M+ -> $20M+); no other rounding, approximation or unit change."
+        + (f" {shared}" if shared else "")
+    )
+
+
+def _shared_team_size_summary_block(section_plan: Any) -> str:
+    rule = shared_team_size_exact_rule(section_plan)
+    if not rule:
+        return ""
+    sections = ", ".join(dict.fromkeys(str(row["section_id"]) for row in shared_role_scale_entries(section_plan)))
+    return (
+        "\n\n<SHARED_TEAM_SIZE>\n"
+        f"The executive summary previews a role's team size that its own section ({sections}) states too. {rule}\n"
+        "</SHARED_TEAM_SIZE>"
+    )
+
+
 def _role_scope_payload(section_plan: Any) -> tuple[list[str], list[str], list[str], list[str]]:
     """(who the role led; sentences of those facts the summary is built on; their team sizes the
     narrative must not restate; the team size it shares with the summary)."""
@@ -1518,6 +1607,8 @@ def role_scope_prompt_block(section_plan: Any) -> str:
             "detail the executive summary owns. Apart from that team size, do not reuse more than "
             f"{ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words of that fact's wording."
         )
+        if exact := shared_team_size_exact_rule(section_plan):
+            lines.append(exact)
     elif shared:
         lines.append(
             "The executive summary is built on the same fact. Name the team in this role's own words: "
@@ -1530,7 +1621,7 @@ def role_scope_prompt_block(section_plan: Any) -> str:
 def reserved_details_prompt_block(section_plan: Any) -> str:
     """Prompt block naming the details this writer must leave to their owners ("" when none)."""
     is_summary, details, sentences = _detail_ownership_payload(section_plan)
-    role_scope = "" if is_summary else role_scope_prompt_block(section_plan)
+    role_scope = _shared_team_size_summary_block(section_plan) if is_summary else role_scope_prompt_block(section_plan)
     if not details and not (is_summary and sentences):
         return role_scope
     shown = ", ".join(f'"{d.display()}"' for d in details)
@@ -1554,7 +1645,7 @@ def reserved_details_prompt_block(section_plan: Any) -> str:
             "or details; if the summary draws on that background, say it in a few new words:"
         )
         lines.extend(f"- {s}" for s in sentences)
-    return "\n".join([*lines, "</DETAILS_OWNED_BY_OTHER_SECTIONS>"])
+    return "\n".join([*lines, "</DETAILS_OWNED_BY_OTHER_SECTIONS>"]) + role_scope
 
 
 def _locked_copy_restatements(text: str | Sequence[str], sentences: Sequence[str]) -> list[str]:
