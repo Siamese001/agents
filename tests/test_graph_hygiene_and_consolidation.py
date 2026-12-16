@@ -19,7 +19,10 @@ from tools.apply_graph_hygiene_remediation import (
 )
 from tools.audit_graph_hygiene_and_consolidation import (
     DEFAULT_GRAPH_REL,
+    DEFAULT_SENIORITY_PROPOSALS_REL,
+    SKILL_SENIORITY_CLUSTER_ID,
     compute_string_similarity,
+    load_skill_seniority_proposals,
     normalize_text,
     open_readonly_sqlite,
     run_graph_hygiene_audit,
@@ -43,7 +46,8 @@ def test_graph_hygiene_audit_runs_readonly_and_detects_real_clusters() -> None:
     assert report["pre_promotion_regression_gates"]["quarantine_semantic_unit_isolation"]["leaks"] == 0
 
     if report["is_clean"]:
-        assert report["hitl_clusters"] == []
+        # Clean means no P0/P1 defect; a P2 operator review queue (skill seniority triage) may remain open.
+        assert all(c["severity"] == "P2" for c in report["hitl_clusters"])
         assert report["baseline_counts"]["exact_skill_twins_count"] == 0
         assert report["baseline_counts"]["stranded_verified_metrics_count"] == 0
         assert report["baseline_counts"]["draft_structural_count"] == 0
@@ -1090,3 +1094,152 @@ def test_plugin2_studio_hydrates_from_agent_audit_artifact_first(tmp_path: Path)
     by_id2 = {r["id"]: r for r in (json.loads(ln) for ln in proc2.stdout.splitlines() if ln.strip())}
     state2 = by_id2[2]["result"]["structuredContent"]
     assert state2["telemetry_source"] == "live_rescan"
+
+
+# --- CLUSTER-08 skill seniority triage -------------------------------------------------------------
+
+_SENIORITY_FIELDS = ("seniority_tier", "seniority_confirmed_by", "seniority_confirmed_at")
+
+
+def _sandbox_graph(tmp_path: Path) -> tuple[Path, Path]:
+    sandbox_db = tmp_path / "augmented_skills_graph.sqlite"
+    sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
+    src_db = (REPO_ROOT / DEFAULT_GRAPH_REL) if (REPO_ROOT / DEFAULT_GRAPH_REL).is_file() else (REPO_ROOT.parent.parent / DEFAULT_GRAPH_REL)
+    shutil.copy2(src_db, sandbox_db)
+    shutil.copy2(REPO_ROOT / DEFAULT_LEDGER_REL, sandbox_ledger)
+    return sandbox_db, sandbox_ledger
+
+
+def _seniority_cluster(report: dict) -> dict:
+    return next(c for c in report["hitl_clusters"] if c["cluster_id"] == SKILL_SENIORITY_CLUSTER_ID)
+
+
+def test_seniority_proposals_load_and_reject_malformed_files(tmp_path: Path) -> None:
+    proposals = load_skill_seniority_proposals(REPO_ROOT / DEFAULT_SENIORITY_PROPOSALS_REL)
+    assert len(proposals) > 0
+    assert {p["proposed_tier"] for p in proposals.values()} == {"executive", "hands_on"}
+    assert load_skill_seniority_proposals(tmp_path / "absent.json") == {}
+    payload = json.loads((REPO_ROOT / DEFAULT_SENIORITY_PROPOSALS_REL).read_text(encoding="utf-8"))
+    for broken in (
+        {**payload, "schema_version": "other.v0"},
+        {**payload, "proposals": [{**payload["proposals"][0], "proposed_tier": "senior"}]},
+        {**payload, "proposals": [{**payload["proposals"][0], "reason": ""}]},
+        {**payload, "proposals": [payload["proposals"][0], payload["proposals"][0]]},
+    ):
+        bad = tmp_path / "bad.json"
+        bad.write_text(json.dumps(broken), encoding="utf-8")
+        with pytest.raises(ValueError):
+            load_skill_seniority_proposals(bad)
+
+
+def test_seniority_cluster_lists_each_unconfirmed_eligible_skill_with_its_proposal(tmp_path: Path) -> None:
+    sandbox_db, _ledger = _sandbox_graph(tmp_path)
+    proposals_payload = json.loads((REPO_ROOT / DEFAULT_SENIORITY_PROPOSALS_REL).read_text(encoding="utf-8"))
+    by_id = {p["skill_id"]: p for p in proposals_payload["proposals"]}
+    executive_id = next(sid for sid, p in sorted(by_id.items()) if p["proposed_tier"] == "executive")
+
+    before = run_graph_hygiene_audit(repo_root=REPO_ROOT, db_path=sandbox_db)
+    cluster = _seniority_cluster(before)
+    assert cluster["severity"] == "P2"
+    assert cluster["requires_isolated_scrutiny"] is True
+    assert cluster["item_count"] == len(cluster["items"]) == len(by_id)
+    item = next(it for it in cluster["items"] if it["skill_id"] == executive_id)
+    assert item["node_id"] == executive_id
+    assert item["proposed_tier"] == "executive" and item["proposed_tier_label"] == "Executive capability"
+    assert item["reason"] == by_id[executive_id]["reason"]
+    scan = before["scanners"]["skill_seniority_triage"]
+    assert scan["eligible_without_proposal"] == [] and scan["stale_proposal_ids"] == []
+    assert before["baseline_counts"]["skill_seniority_pending_count"] == len(by_id)
+
+    # A confirmed tier in the graph takes the skill out of the queue.
+    with sqlite3.connect(sandbox_db) as conn:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(c03_skill_selection_features)")}
+        for col in _SENIORITY_FIELDS:
+            if col not in cols:
+                conn.execute(f"ALTER TABLE c03_skill_selection_features ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
+        conn.execute(
+            "UPDATE c03_skill_selection_features SET seniority_tier = 'executive', seniority_confirmed_by = 'operator', "
+            "seniority_confirmed_at = '2026-12-16T12:00:00Z' WHERE skill_id = ?",
+            (executive_id,),
+        )
+    after = run_graph_hygiene_audit(repo_root=REPO_ROOT, db_path=sandbox_db)
+    assert after["baseline_counts"]["skill_seniority_pending_count"] == len(by_id) - 1
+    assert after["baseline_counts"]["skill_seniority_confirmed_count"] == 1
+    assert executive_id not in {it["skill_id"] for it in _seniority_cluster(after)["items"]}
+
+    # A proposal for a skill that is not eligible is reported as stale, never queued.
+    small = tmp_path / "proposals.json"
+    small.write_text(
+        json.dumps({**proposals_payload, "proposals": [by_id[executive_id], {**by_id[executive_id], "skill_id": "skill_not_in_graph"}]}),
+        encoding="utf-8",
+    )
+    narrowed = run_graph_hygiene_audit(repo_root=REPO_ROOT, db_path=sandbox_db, seniority_proposals_path=small)
+    narrowed_scan = narrowed["scanners"]["skill_seniority_triage"]
+    assert narrowed_scan["stale_proposal_ids"] == ["skill_not_in_graph"]
+    assert len(narrowed_scan["eligible_without_proposal"]) == len(by_id) - 1
+    assert not any(c["cluster_id"] == SKILL_SENIORITY_CLUSTER_ID for c in narrowed["hitl_clusters"])
+
+
+def test_seniority_apply_writes_operator_provenance_to_ledger_and_graph(tmp_path: Path) -> None:
+    sandbox_db, sandbox_ledger = _sandbox_graph(tmp_path)
+    before_ledger = json.loads(sandbox_ledger.read_text(encoding="utf-8"))
+    pending_before = run_graph_hygiene_audit(repo_root=REPO_ROOT, db_path=sandbox_db)["baseline_counts"][
+        "skill_seniority_pending_count"
+    ]
+    executive_id = "skill_operating_model_for_agentic_ai"
+    hands_on_id = "skill_runtime_gate_mesh_design"
+    skipped_id = "skill_context_engineering"
+    receipt = apply_graph_hygiene_remediation(
+        repo_root=REPO_ROOT,
+        db_path=sandbox_db,
+        ledger_path=sandbox_ledger,
+        apply_changes=True,
+        backup_dir=tmp_path / "backups",
+        run_judge_gate=False,
+        decisions_payload={
+            "items": {
+                f"{SKILL_SENIORITY_CLUSTER_ID}::{executive_id}": {
+                    "cluster_id": SKILL_SENIORITY_CLUSTER_ID,
+                    "action_kind": "set_skill_seniority_executive",
+                    "decision": "APPROVE",
+                    "params": {"skill_id": executive_id},
+                },
+                # A bare approval takes the item's proposed tier (hands-on for this skill).
+                f"{SKILL_SENIORITY_CLUSTER_ID}::{hands_on_id}": {"cluster_id": SKILL_SENIORITY_CLUSTER_ID, "decision": "APPROVE"},
+                f"{SKILL_SENIORITY_CLUSTER_ID}::{skipped_id}": {"cluster_id": SKILL_SENIORITY_CLUSTER_ID, "decision": "SKIP"},
+            }
+        },
+    )
+    assert receipt["status"] == "PASS"
+    after_ledger = json.loads(sandbox_ledger.read_text(encoding="utf-8"))
+
+    def _rows(ledger: dict, sid: str) -> list[dict]:
+        out = [n for n in ledger["graph_nodes"] if n.get("node_id") == sid]
+        for key, rows in ledger.items():
+            if isinstance(rows, list) and key != "graph_nodes":
+                out.extend(r for r in rows if isinstance(r, dict) and r.get("skill_id") == sid)
+        return out
+
+    for sid, tier in ((executive_id, "executive"), (hands_on_id, "hands_on")):
+        rows = _rows(after_ledger, sid)
+        assert len(rows) >= 2
+        for row in rows:
+            assert row["seniority_tier"] == tier
+            assert row["seniority_confirmed_by"] == "operator"
+            assert row["seniority_confirmed_at"]
+        # The tag never rewrites the skill's own wording.
+        for before_row, after_row in zip(_rows(before_ledger, sid), rows):
+            for field in ("label", "description", "skill_label", "evidence_text"):
+                assert before_row.get(field) == after_row.get(field)
+    assert all(not row.get("seniority_tier") for row in _rows(after_ledger, skipped_id))
+
+    with sqlite3.connect(sandbox_db) as conn:
+        got = dict(
+            conn.execute(
+                "SELECT skill_id, seniority_tier FROM c03_skill_selection_features WHERE seniority_confirmed_by = 'operator'"
+            ).fetchall()
+        )
+    assert got == {executive_id: "executive", hands_on_id: "hands_on"}
+    post = run_graph_hygiene_audit(repo_root=REPO_ROOT, db_path=sandbox_db)
+    assert post["baseline_counts"]["skill_seniority_pending_count"] == pending_before - 2
+    assert post["baseline_counts"]["skill_seniority_confirmed_count"] == 2

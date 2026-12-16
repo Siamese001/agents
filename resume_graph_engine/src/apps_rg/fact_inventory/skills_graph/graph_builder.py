@@ -20,6 +20,11 @@ from .constants import (
     NON_PROMOTE_ACTIVATION,
     OPERATOR_HOLD_MODES,
     POLICY_EDGE_SOURCE_KEYS,
+    SKILL_SENIORITY_CONFIRMED_AT_FIELD,
+    SKILL_SENIORITY_CONFIRMED_BY_FIELD,
+    SKILL_SENIORITY_CONFIRMED_BY_OPERATOR,
+    SKILL_SENIORITY_TIER_FIELD,
+    SKILL_SENIORITY_TIERS,
     canonical_career_epoch_and_ordinal,
     project_registered_graph_node_type,
     skill_row_eligible_for_external_claim,
@@ -299,6 +304,31 @@ def _skill_external_eligible(
         return False
     return skill_row_eligible_for_external_claim(skill_row)
 
+def confirmed_skill_seniority(skill_row: Mapping[str, Any] | None) -> dict[str, str]:
+    """The operator-confirmed seniority tier of a skill row with its provenance.
+
+    A tier counts only when the row carries all three provenance fields the studio's apply step
+    writes: a known tier (``SKILL_SENIORITY_TIERS``), ``seniority_confirmed_by`` equal to
+    ``"operator"`` and a non-empty ``seniority_confirmed_at``. Anything else (no tier, a proposed
+    tier, a tier without provenance) yields empty strings, so graph building and selection treat
+    the skill as untagged.
+    """
+    empty = {"tier": "", "confirmed_by": "", "confirmed_at": ""}
+    if not isinstance(skill_row, Mapping):
+        return empty
+    tier = str(skill_row.get(SKILL_SENIORITY_TIER_FIELD) or "").strip()
+    confirmed_by = str(skill_row.get(SKILL_SENIORITY_CONFIRMED_BY_FIELD) or "").strip()
+    confirmed_at = str(skill_row.get(SKILL_SENIORITY_CONFIRMED_AT_FIELD) or "").strip()
+    if tier not in SKILL_SENIORITY_TIERS or confirmed_by != SKILL_SENIORITY_CONFIRMED_BY_OPERATOR or not confirmed_at:
+        return empty
+    return {"tier": tier, "confirmed_by": confirmed_by, "confirmed_at": confirmed_at}
+
+
+def confirmed_skill_seniority_tier(skill_row: Mapping[str, Any] | None) -> str:
+    """The operator-confirmed seniority tier of a skill row, or "" when none is confirmed."""
+    return confirmed_skill_seniority(skill_row)["tier"]
+
+
 def _external_eligible_node(
     node: dict[str, Any],
     *,
@@ -517,6 +547,8 @@ __all__ = [
     'collect_graph_counts',
     '_skill_external_eligible',
     '_external_eligible_node',
+    'confirmed_skill_seniority',
+    'confirmed_skill_seniority_tier',
     '_parse_section_id',
     '_ensure_fact_node',
     '_resolve_projection_pillar_hints',

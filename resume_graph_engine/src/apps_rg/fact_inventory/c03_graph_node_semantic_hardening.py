@@ -364,6 +364,22 @@ def _skill_description(
     )
 
 
+_PILLAR_BOUNDARY_SENTENCE = "This pillar is a taxonomy boundary; external claims still require linked evidence authority."
+_IDENTITY_ANCHOR_SENTENCE = "This identity anchor organizes graph selection and is not independent claim proof."
+
+
+def _with_boundary_sentence(base: str, sentence: str) -> str:
+    """Append a structural node's boundary sentence once (``base`` has its final period stripped).
+
+    The hardened description is written back to the ledger and hardened again on every governed
+    reseal, so a description that already ends with the sentence is kept as it is; appending again
+    grew pillar and identity descriptions by one copy per reseal.
+    """
+    if base.endswith(sentence.rstrip(".")):
+        return f"{base}."
+    return f"{base}. {sentence}"
+
+
 def _structural_description(
     node: Mapping[str, Any],
     *,
@@ -429,16 +445,10 @@ def _structural_description(
         )
     if node_type == "domain_pillar":
         base = current if not _is_generic_description(node, current) else label
-        return (
-            f"{base}. This pillar is a taxonomy boundary; external claims still require "
-            "linked evidence authority."
-        )
+        return _with_boundary_sentence(base, _PILLAR_BOUNDARY_SENTENCE)
     if node_type == "identity_north_star":
         base = current if not _is_generic_description(node, current) else label
-        return (
-            f"{base}. This identity anchor organizes graph selection and is not independent "
-            "claim proof."
-        )
+        return _with_boundary_sentence(base, _IDENTITY_ANCHOR_SENTENCE)
     raise GraphNodeSemanticHardeningError(
         f"{node_id}: unsupported structural node type {node_type}"
     )

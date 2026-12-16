@@ -70,6 +70,18 @@ COMPETENCIES_THEME_KEYS = "cited_fact+skill_wording_theme_word"
 # ``solver_metadata["competencies_meaning_cap"]["relaxed_pairs"]``.
 COMPETENCIES_MAX_TERMS_PER_MEANING = 1
 
+# A Skills section for an executive role leads with capabilities an executive would claim (runs
+# 53623f556818, ea8f794a4f80 and 89fb00004417 held Skills at the judge's pass line while several
+# terms dropped from executive altitude into internal system mechanics). A competencies row whose
+# skill the operator confirmed as an executive capability (``COMPETENCY_SKILL_SENIORITY_KEY``, written
+# only through the graph hygiene studio's governed apply step) ranks ahead of hands-on and untagged
+# rows while it is competitive: its target alignment is at least COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR
+# of the slot's best. The preference ranks right after the theme and meaning caps, so it never
+# brings back a repeated theme or meaning. It is never a filter: a slot with no competitive executive
+# row that fits takes its best other row, and ``solver_metadata["competencies_seniority_preference"]``
+# records that slot. Only confirmed tags count, so a graph with none ranks exactly as before.
+COMPETENCIES_SENIORITY_PREFERENCE_POLICY = "operator_confirmed_executive_terms_first_v1"
+
 # A mandate-alignment-first slot (an executive-summary claim slot on a single-track-dominant mandate,
 # flagged by slot_candidates._executive_summary_slot_specs) that does not require a metric is anchored
 # by mandate fit first. The quantified-metric preference may only reorder candidates whose target
@@ -202,10 +214,12 @@ def allocate_candidate_sets(
     search_states = 0
     budget_exhausted = False
     from apps_rg.runtime.c0.c0_perf_sync_helpers import compute_distinct_root_sections, slot_priority_tier
+    from apps_rg.fact_inventory.skills_graph.constants import SKILL_SENIORITY_TIER_EXECUTIVE
     from apps_rg.runtime.sections.competency_term_slots import (
         COMPETENCY_MEANING_NEIGHBORS_KEY,
         COMPETENCY_MEANING_SIMILARITY,
         COMPETENCY_MEANING_SIMILARITY_FLOOR,
+        COMPETENCY_SKILL_SENIORITY_KEY,
         competency_row_mechanism_label,
         competency_row_theme_words,
         competency_terms_restate_one_mechanism,
@@ -350,6 +364,24 @@ def allocate_candidate_sets(
         * max((float(row.get("target_alignment_score") or 0.0) for row in eligible_by_slot[slot.slot_id]), default=0.0)
         for slot in competencies_slots
     }
+
+    def _is_competitive_executive_row(row: Mapping[str, Any], slot: _Slot) -> bool:
+        """True for a competencies row whose skill is a confirmed executive capability and whose
+        alignment clears the slot's competitive floor (see COMPETENCIES_SENIORITY_PREFERENCE_POLICY)."""
+        return (
+            slot.section_id == "competencies"
+            and str(row.get(COMPETENCY_SKILL_SENIORITY_KEY) or "") == SKILL_SENIORITY_TIER_EXECUTIVE
+            and float(row.get("target_alignment_score") or 0.0) >= coverage_alignment_floor_by_slot[slot.slot_id]
+        )
+
+    def _defers_to_executive_term(row: Mapping[str, Any], slot: _Slot) -> int:
+        """1 for a competencies row ranked behind competitive confirmed-executive rows; 0 otherwise.
+
+        With no confirmed tag in the graph every competencies row gets 1, so the ranking is unchanged.
+        """
+        if slot.section_id != "competencies":
+            return 0
+        return 0 if _is_competitive_executive_row(row, slot) else 1
 
     def pending_jd_requirements(slot: _Slot, rows: Sequence[Mapping[str, Any]]) -> tuple[frozenset[str], int, float]:
         """JD requirement lines in this competencies slot's reach that have no competencies pick yet.
@@ -507,6 +539,9 @@ def allocate_candidate_sets(
                 # of a picked term, comes last (see COMPETENCIES_MAX_TERMS_PER_THEME and
                 # COMPETENCIES_MAX_TERMS_PER_MEANING); one that does both comes after either.
                 _breaks_competencies_theme_cap(row, slot) + _repeats_competencies_meaning(row, slot),
+                # Competencies: a competitive term the operator confirmed as an executive capability
+                # comes before hands-on and untagged terms (COMPETENCIES_SENIORITY_PREFERENCE_POLICY).
+                _defers_to_executive_term(row, slot),
                 # Competencies: a competitive term that covers a JD requirement line with no pick yet
                 # comes first; inside the objective it is then ranked by its similarity to that line.
                 0 if (not pending or rank_similarity.get(str(row["candidate_id"])) is not None) else 1,
@@ -889,6 +924,38 @@ def allocate_candidate_sets(
         for key in _competencies_theme_keys(chosen[slot.slot_id])
     )
     competencies_picks = [(slot.slot_id, chosen[slot.slot_id]) for slot in competencies_slots if slot.slot_id in chosen]
+    seniority_tagged_rows = sum(
+        1
+        for slot in competencies_slots
+        for row in eligible_by_slot[slot.slot_id]
+        if str(row.get(COMPETENCY_SKILL_SENIORITY_KEY) or "")
+    )
+    seniority_picks_by_tier: Counter[str] = Counter(
+        str(row.get(COMPETENCY_SKILL_SENIORITY_KEY) or "") or "untagged" for _slot_id, row in competencies_picks
+    )
+    # A competencies slot that took a hands-on or untagged term: either no competitive executive row
+    # was in its pool, or every such row was infeasible or ranked behind by the theme and meaning caps.
+    seniority_fallback_slots: list[dict[str, Any]] = []
+    for slot in competencies_slots:
+        picked = chosen.get(slot.slot_id)
+        if picked is None or str(picked.get(COMPETENCY_SKILL_SENIORITY_KEY) or "") == SKILL_SENIORITY_TIER_EXECUTIVE:
+            continue
+        executive_alternatives = sorted(
+            {str(row["skill_id"]) for row in eligible_by_slot[slot.slot_id] if _is_competitive_executive_row(row, slot)}
+        )
+        seniority_fallback_slots.append(
+            {
+                "slot_id": slot.slot_id,
+                "picked_skill_id": str(picked["skill_id"]),
+                "picked_tier": str(picked.get(COMPETENCY_SKILL_SENIORITY_KEY) or "") or "untagged",
+                "reason": (
+                    "competitive_executive_rows_infeasible_or_capped"
+                    if executive_alternatives
+                    else "no_competitive_executive_row_in_pool"
+                ),
+                "competitive_executive_skill_ids": executive_alternatives,
+            }
+        )
     relaxed_meaning_pairs = [
         {
             "skill_ids": sorted([str(left["skill_id"]), str(right["skill_id"])]),
@@ -953,6 +1020,17 @@ def allocate_candidate_sets(
                     for row in eligible_by_slot[slot.slot_id]
                 ),
                 "relaxed_pairs": relaxed_meaning_pairs,
+            },
+            "competencies_seniority_preference": {
+                "policy": COMPETENCIES_SENIORITY_PREFERENCE_POLICY,
+                "preferred_tier": SKILL_SENIORITY_TIER_EXECUTIVE,
+                "tier_source": "operator_confirmed_ledger_tags_only",
+                "rank_position": "after_theme_and_meaning_caps_before_jd_requirement_coverage",
+                "competitive_alignment_floor": COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR,
+                "tagged_candidate_rows": seniority_tagged_rows,
+                "active": seniority_tagged_rows > 0,
+                "picks_by_tier": dict(sorted(seniority_picks_by_tier.items())),
+                "slots_without_executive_pick": seniority_fallback_slots if seniority_tagged_rows else [],
             },
             "optional_slot_policy": {
                 "fill_rule": JD_REQUIREMENT_GAP_FILL_RULE,

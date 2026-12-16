@@ -150,6 +150,33 @@ def skill_engagement_count(skill_id: str) -> int:
     return _skill_engagement_counts().get(str(skill_id or "").strip(), 0)
 
 
+# A competencies candidate row whose skill has an operator-confirmed seniority tier carries the tier
+# under this key ("executive" or "hands_on"; see fact_inventory.skills_graph.graph_builder
+# .confirmed_skill_seniority). An untagged skill's row carries no key, so with no confirmed tags the
+# rows, and the solver's picks, are the ones it produced before tags existed. Proposed tiers awaiting
+# review are never read here.
+COMPETENCY_SKILL_SENIORITY_KEY = "skill_seniority_tier"
+
+
+@lru_cache(maxsize=1)
+def _confirmed_skill_seniority_tiers() -> dict[str, str]:
+    from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+    from apps_rg.fact_inventory.skills_graph.graph_builder import confirmed_skill_seniority_tier
+    from apps_rg.fact_inventory.skills_graph.promotions import build_skill_rows_by_id
+
+    tiers: dict[str, str] = {}
+    for skill_id, row in build_skill_rows_by_id(load_augmented_skills_graph()).items():
+        tier = confirmed_skill_seniority_tier(row)
+        if tier:
+            tiers[str(skill_id)] = tier
+    return tiers
+
+
+def confirmed_skill_seniority_tier_for(skill_id: str) -> str:
+    """Operator-confirmed seniority tier of a skill ("executive" or "hands_on"); empty when untagged."""
+    return _confirmed_skill_seniority_tiers().get(str(skill_id or "").strip(), "")
+
+
 @lru_cache(maxsize=64)
 def _bundle_members_and_roots(bundle_id: str) -> tuple[frozenset[str], frozenset[str]]:
     from apps_rg.runtime.sections.competency_capability_registry import get_bundle_by_id
@@ -1079,6 +1106,8 @@ def competency_section_wide_judge_checks(
 
 
 __all__ = [
+    "COMPETENCY_SKILL_SENIORITY_KEY",
+    "confirmed_skill_seniority_tier_for",
     "COMPETENCY_MEANING_NEIGHBORS_KEY",
     "COMPETENCY_MEANING_SCHEMA_VERSION",
     "COMPETENCY_MEANING_SHARED_OPENING_WORDS",

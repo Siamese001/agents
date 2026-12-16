@@ -24,7 +24,7 @@ from .constants import (
     canonical_career_epoch_and_ordinal,
 )
 from .classification import _is_skill_id
-from .graph_builder import _resolve_projection_pillar_hints
+from .graph_builder import _resolve_projection_pillar_hints, confirmed_skill_seniority
 
 def run_materializer_indexing(ctx: dict[str, Any]) -> None:
     """Compute metric outcomes, clusters, section features, and graph summary."""
@@ -135,6 +135,7 @@ def run_materializer_indexing(ctx: dict[str, Any]) -> None:
         last_ex_dates = [str(e.get("last_exercised_date") or "") for e in sk_emps if str(e.get("last_exercised_date") or "")]
         last_exercised_date = max(last_ex_dates) if last_ex_dates else ""
         employers_list = sorted({str(e.get("employer") or "") for e in sk_emps if str(e.get("employer") or "")})
+        seniority = confirmed_skill_seniority(row)
         selection_feature_rows.append(
             {
                 "skill_id": sid,
@@ -165,6 +166,9 @@ def run_materializer_indexing(ctx: dict[str, Any]) -> None:
                 "external_eligible": int(node_rows[sid].get("external_eligible") or 0),
                 "source_authority": "augmented_skills_graph",
                 "source_trace": json.dumps(list(row.get("source_resume_files") or [])[:5]),
+                "seniority_tier": seniority["tier"],
+                "seniority_confirmed_by": seniority["confirmed_by"],
+                "seniority_confirmed_at": seniority["confirmed_at"],
                 "updated_at": ts,
             }
         )

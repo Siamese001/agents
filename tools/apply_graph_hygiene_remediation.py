@@ -7,10 +7,11 @@ Supports:
   durable upstream ledger redirects (`_graph_hygiene_redirects`), atomic SQLite rematerialization,
   DIE pre-promotion regression gates, and 100% itemized post-mutation proof verification.
 - `--apply --decisions-file <path>`: executes item-granular seriatim/cluster decisions across all
-  hygiene clusters (`CLUSTER-01` through `CLUSTER-07`), supporting partial-cluster execution,
-  survivor flips, skill description differentiation, domain consolidation, non-resurrecting
-  archival, structural alias promotion, internal/portfolio/external skill triage, repo stub
-  relabelling/removal, and sibling fan-out capping.
+  hygiene clusters (`CLUSTER-01` through `CLUSTER-07`, plus `CLUSTER-08-SKILL-SENIORITY-TRIAGE`),
+  supporting partial-cluster execution, survivor flips, skill description differentiation, domain
+  consolidation, non-resurrecting archival, structural alias promotion, internal/portfolio/external
+  skill triage, repo stub relabelling/removal, sibling fan-out capping, and operator-confirmed skill
+  seniority tiers (executive or hands-on, written with operator provenance).
 """
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ for _p in (str(REPO_ROOT), str(RGE_SRC)):
 
 from tools.audit_graph_hygiene_and_consolidation import (  # noqa: E402
     DEFAULT_GRAPH_REL,
+    SKILL_SENIORITY_CLUSTER_ID,
     resolve_graph_db_path,
     resolve_primary_repo_root,
     run_graph_hygiene_audit,
@@ -60,8 +62,14 @@ ALL_KNOWN_CLUSTERS = SUPPORTED_AUTO_CLUSTERS | frozenset(
         "CLUSTER-02C-CAPABILITY-DOMAIN-CONSOLIDATION",
         "CLUSTER-06-INTERNAL-SKILL-PROMOTION-TRIAGE",
         "CLUSTER-07-STUB-AND-SIBLING-BLOAT",
+        SKILL_SENIORITY_CLUSTER_ID,
     }
 )
+# Operator-confirmed seniority tier written by each seniority action (CLUSTER-08-SKILL-SENIORITY-TRIAGE).
+SKILL_SENIORITY_ACTION_TIERS: dict[str, str] = {
+    "set_skill_seniority_executive": "executive",
+    "set_skill_seniority_hands_on": "hands_on",
+}
 MUTATING_ACTION_KINDS = frozenset(
     {
         "purge_quarantine_leak",
@@ -82,6 +90,7 @@ MUTATING_ACTION_KINDS = frozenset(
         "rename_repo_stub",
         "remove_stale_repo_stub",
         "cap_sibling_fanout",
+        *SKILL_SENIORITY_ACTION_TIERS,
     }
 )
 NON_MUTATING_ACTION_KINDS = frozenset({"keep_distinct", "skip_item"})
@@ -1154,6 +1163,64 @@ def _triage_skill_in_ledger(
     }
 
 
+def _set_skill_seniority_in_ledger(
+    ledger: dict[str, Any],
+    skill_id: str,
+    *,
+    tier: str,
+    now_iso: str,
+) -> dict[str, Any]:
+    """Record the operator-confirmed seniority tier of one skill on every ledger row and its graph node.
+
+    Writes only the three provenance fields (tier, confirmed by "operator", confirmed at); the skill's
+    wording, facts, metrics and claim policy are untouched.
+    """
+    from apps_rg.fact_inventory.skills_graph.constants import (  # noqa: E402
+        SKILL_SENIORITY_CONFIRMED_AT_FIELD,
+        SKILL_SENIORITY_CONFIRMED_BY_FIELD,
+        SKILL_SENIORITY_CONFIRMED_BY_OPERATOR,
+        SKILL_SENIORITY_TIER_FIELD,
+        SKILL_SENIORITY_TIERS,
+    )
+
+    sid = str(skill_id or "").strip()
+    if "::" in sid:
+        sid = sid.split("::", 1)[1].strip()
+    if not sid:
+        raise ValueError("Missing skill_id for skill seniority action.")
+    if tier not in SKILL_SENIORITY_TIERS:
+        raise ValueError(f"Unknown skill seniority tier {tier!r} for {sid!r}")
+    provenance = {
+        SKILL_SENIORITY_TIER_FIELD: tier,
+        SKILL_SENIORITY_CONFIRMED_BY_FIELD: SKILL_SENIORITY_CONFIRMED_BY_OPERATOR,
+        SKILL_SENIORITY_CONFIRMED_AT_FIELD: now_iso,
+    }
+    previous_tiers: set[str] = set()
+    touched_rows = 0
+    for key in _SKILL_MATRIX_KEYS:
+        for mrow in ledger.get(key) or []:
+            if isinstance(mrow, dict) and str(mrow.get("skill_id") or "") == sid:
+                previous_tiers.add(str(mrow.get(SKILL_SENIORITY_TIER_FIELD) or ""))
+                mrow.update(provenance)
+                touched_rows += 1
+    if touched_rows == 0:
+        raise ValueError(f"Unknown skill_id for seniority action: {sid!r}")
+    touched_node = False
+    for node in ledger.get("graph_nodes") or []:
+        if isinstance(node, dict) and str(node.get("node_id") or "") == sid:
+            node.update(provenance)
+            touched_node = True
+    return {
+        "skill_id": sid,
+        "seniority_tier": tier,
+        "seniority_confirmed_by": SKILL_SENIORITY_CONFIRMED_BY_OPERATOR,
+        "seniority_confirmed_at": now_iso,
+        "previous_tiers": sorted(t for t in previous_tiers if t),
+        "touched_matrix_rows": touched_rows,
+        "touched_graph_node": touched_node,
+    }
+
+
 def _reseal_ledger_hardening(ledger: dict[str, Any], repo_root: Path) -> dict[str, Any]:
     """Re-run canonical W1/W2/W3 ledger hardening and authority reconciliation after approved edits."""
     from apps_rg.fact_inventory.c03_graph_authority_reconciliation_wave3 import (  # noqa: E402
@@ -1493,6 +1560,19 @@ def _infer_legacy_action_and_params(
                     params.setdefault("retired_id", str(it["retired_node_id"]))
                     break
         return "consolidate_capability_domain", params
+
+    if cluster_id == SKILL_SENIORITY_CLUSTER_ID:
+        sid = str(params.get("skill_id") or params.get("node_id") or item_key).strip()
+        if "::" in sid:
+            sid = sid.split("::", 1)[1].strip()
+        params["skill_id"] = sid
+        for it in c_items:
+            if str(it.get("node_id") or "") == sid:
+                tier = str(it.get("proposed_tier") or "")
+                for action_kind, action_tier in SKILL_SENIORITY_ACTION_TIERS.items():
+                    if action_tier == tier:
+                        return action_kind, params
+        raise ValueError(f"No proposed seniority tier to approve for item {item_key!r} in cluster {cluster_id!r}")
 
     if cluster_id.startswith("CLUSTER-03"):
         mid = str(params.get("metric_id") or item_key).strip()
@@ -2012,6 +2092,14 @@ def apply_graph_hygiene_remediation(
         elif akind in ("promote_skill_external", "set_skill_portfolio_only", "lock_skill_internal_only", "retire_skill"):
             sid = str(params.get("skill_id") or params.get("node_id") or ikey).strip()
             res = _triage_skill_in_ledger(ledger, sid, action_kind=akind, now_iso=now_iso)
+            ledger_dirty = True
+            item_results.append({"item_key": ikey, "action_kind": akind, **res})
+
+        elif akind in SKILL_SENIORITY_ACTION_TIERS:
+            sid = str(params.get("skill_id") or params.get("node_id") or ikey).strip()
+            res = _set_skill_seniority_in_ledger(
+                ledger, sid, tier=SKILL_SENIORITY_ACTION_TIERS[akind], now_iso=now_iso
+            )
             ledger_dirty = True
             item_results.append({"item_key": ikey, "action_kind": akind, **res})
 

@@ -460,7 +460,8 @@ def _materialize_augmented_skills_graph_sqlite_locked(
                 skill_family, metric_bucket, role_family_weights,
                 allowed_sections, source_fact_count, confidence, confidence_score,
                 confidence_tier, activation_status,
-                support_level, external_eligible, source_authority, source_trace, updated_at
+                support_level, external_eligible, source_authority, source_trace,
+                seniority_tier, seniority_confirmed_by, seniority_confirmed_at, updated_at
             ) VALUES (
                 :skill_id, :pillar, :subpillar, :domain_id, :career_track_id, :career_epoch,
                 :phase_ordinal, :span_start_ordinal, :span_end_ordinal, :epoch_recurrence_count,
@@ -468,7 +469,8 @@ def _materialize_augmented_skills_graph_sqlite_locked(
                 :skill_family, :metric_bucket, :role_family_weights,
                 :allowed_sections, :source_fact_count, :confidence, :confidence_score,
                 :confidence_tier, :activation_status,
-                :support_level, :external_eligible, :source_authority, :source_trace, :updated_at
+                :support_level, :external_eligible, :source_authority, :source_trace,
+                :seniority_tier, :seniority_confirmed_by, :seniority_confirmed_at, :updated_at
             )
             """,
             selection_feature_rows,
