@@ -22,6 +22,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCIES_TERM_MIN_WORDS,
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
     COMPETENCY_INTERNAL_NAME_RULE,
+    COMPETENCY_SIBLING_PHRASE_RULE,
     COMPETENCY_TERM_EVIDENCE_RULE,
     HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS,
     HEADLINE_FORBIDDEN_PLUMBING_LABELS,
@@ -289,7 +290,7 @@ RULES:
    - Frame ccb_retrieval_context_engineering under resume_display_label "Enterprise AI, Analytics & Knowledge Systems" and NEVER emit 'Data Science', 'prompt assembly', 'relationship grounding for knowledge synthesis', 'indexing', 'search indexing', 'Hybrid semantic and lexical search indexing', or 'chunking'.
    - Frame ccb_partner_applied_ai_architecture on non-partner profiles under resume_display_label "Commercial AI Delivery & Business Impact" with verified commercial AI productization, enterprise delivery, operating model and margin expansion, value-modeled AI product lifecycle/ROI, and reusable business-line adoption — NEVER emit 'Joint partner solution architecture and advisory', 'partner advisory', 'licensing expansion', 'hyperscaler alliance', 'monetization', 'co-sell', 'vendor licensing', literal 'P&L', 'blueprint accelerators', or 'reference blueprints'.
 5. Keep categories mutually distinct with ZERO overlap and ZERO internal pipeline/runtime jargon: keep model-risk, operating governance, BCBS 239, insurer security/standards readiness, and regulatory risk strictly in "AI Governance, Model Risk & Compliance" and keep cloud-infrastructure strategy ('Public-versus-private cloud strategy', 'cloud strategy') in "Cloud Architecture, Streaming & High-Performance Compute" (NEVER emit 'Runtime Control Gates' and NEVER place cloud-infrastructure strategy or insurer security/standards readiness in "Executive AI & Engineering Leadership", which stays strictly on scaling ML/AI and data engineering organizations, enterprise AI operating models, executive technology strategy/advisory, and portfolio/operating-model delivery with ZERO 'board-level', ZERO 'board technology vision', and ZERO 'across regulated lines'); NEVER emit opaque internal runtime shorthand such as 'direct durable writes', 'Bounded execution without direct durable writes', 'Bounded L2 execution', literal 'MLOps', 'Production reliability lifecycle for machine learning', 'LLM judge rubric', 'Automated LLM judge rubric quality assurance', 'exit enforcement', 'exit control', 'x1/x2/x3', or 'runtime spine' (use executive plain-English terms like 'Tool-sandboxed agent execution', 'Governed agentic execution boundaries', 'Automated AI evaluation and quality assurance', 'AI CI/CD, observability, and production reliability', and 'Confidence-calibrated human oversight workflows').
-6. Replace generic table-stakes phrases (like 'stakeholder alignment across delivery teams') with concrete executive AI/cloud/risk mechanisms grounded in ALLOWED GROUNDED FACTS.
+6. Within each category, {COMPETENCY_SIBLING_PHRASE_RULE}. Replace generic table-stakes phrases (like 'stakeholder alignment across delivery teams') with concrete executive AI/cloud/risk mechanisms grounded in ALLOWED GROUNDED FACTS.
 7. PRESERVE ALL {n_alloc_units} ALLOCATED UNITS: Keep EVERY existing allocation_claim_unit_id, source_skill_ids, source_fact_id, competency_bundle_id, resume_display_label, and frozen graph binding intact in your output (you may reword a term's text from the verified evidence shown, never its ids); never add a term without an allocation_claim_unit_id.
 
 OUTPUT FORMAT:
@@ -381,6 +382,7 @@ RULES:
 4. No non-stopword may appear more than {COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the whole section, frozen terms included: stay within WORD BUDGETS and do not reuse a frozen term's wording.
 5. Keep every allocation_claim_unit_id exactly as given and return exactly one entry per unit in TERMS_TO_REWORD, nothing else.
 6. {signature_rule}, frozen terms included. Rare signature terms the frozen terms already name: {", ".join(taken_signatures) if taken_signatures else "(none)"}.
+7. Within each competency_bundle_id, {COMPETENCY_SIBLING_PHRASE_RULE}; frozen terms of the same competency_bundle_id count as siblings.
 
 OUTPUT FORMAT:
 Return a JSON object:

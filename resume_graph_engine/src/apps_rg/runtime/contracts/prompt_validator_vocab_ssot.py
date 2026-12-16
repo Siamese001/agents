@@ -367,6 +367,42 @@ COMPETENCY_INTERNAL_NAME_RULE: str = (
     "skill wording and verified evidence do not contain, and never written as a quoted rule or slogan"
 )
 
+# Skills sibling terms (X2 gate x2_competencies_no_shared_qualifying_phrase). A qualifying phrase is
+# two words in a row once function words (COMPETENCY_REPETITION_STOPWORDS) are dropped, with hyphens
+# and slashes splitting words: "dense/sparse retrieval" holds "dense sparse" and "sparse retrieval".
+# Two terms of one category may share at most COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES of them. Run
+# 2186a600ca45's Skills rewrite gave the context-engineering row its sibling's qualifier ("GraphRAG
+# evidence grounding with dense/sparse retrieval", "Context engineering with dense/sparse retrieval
+# boundaries": two shared) and the whole-resume reviewer failed that line for AI filler voice; runs
+# 89fb00004417 and 519a2dfdd69d worded the same row from its own evidence ("... with defined
+# retrieval boundaries"). Calibration on 26 final Skills sections (632 same-category term pairs): 628
+# share none; two share one ("reusable AI", passed by both Skills judges; "financial services");
+# run 2186a600ca45's pair shares two; a near-duplicate pair both Skills judges failed for
+# "near-identical commercialization phrases" shares three.
+COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES: int = 1
+_COMPETENCY_QUALIFIER_WORD_RE: re.Pattern[str] = re.compile(r"[a-z0-9]+")
+COMPETENCY_SIBLING_PHRASE_RULE: str = (
+    "word each term from its own row's skill wording and verified evidence, never from a sibling row's: "
+    f"two terms of one category share at most {COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES} qualifying "
+    "phrase (two words in a row once function words such as 'with', 'and', 'for' are dropped; "
+    "'dense/sparse retrieval' holds 'dense sparse' and 'sparse retrieval', so it may not appear in two "
+    "terms of one category)"
+)
+
+
+def competency_qualifying_phrases(term: str) -> list[str]:
+    """The term's qualifying phrases: consecutive word pairs once function words are dropped, in order."""
+    words = [
+        w for w in _COMPETENCY_QUALIFIER_WORD_RE.findall(str(term or "").lower()) if w not in COMPETENCY_REPETITION_STOPWORDS
+    ]
+    return list(dict.fromkeys(f"{a} {b}" for a, b in zip(words, words[1:])))
+
+
+def competency_shared_qualifying_phrases(term: str, sibling: str) -> list[str]:
+    """Qualifying phrases ``term`` shares with ``sibling``, in ``term``'s order."""
+    theirs = set(competency_qualifying_phrases(sibling))
+    return [p for p in competency_qualifying_phrases(term) if p in theirs]
+
 # Skills rare signature terms (X2 gate x2_overlap_engine). The overlap engine counts each rare signature
 # term (a corpus-rare proper name or code such as a named platform, product, standard or regulation) and
 # fails when one appears in more terms than the overlap policy's
@@ -1278,8 +1314,12 @@ __all__ = [
     "COMPETENCY_REPETITION_STOPWORDS",
     "COMPETENCY_SIGNATURE_TERM_RULE_TEMPLATE",
     "COMPETENCY_INTERNAL_NAME_RULE",
+    "COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES",
+    "COMPETENCY_SIBLING_PHRASE_RULE",
     "COMPETENCY_TERM_EVIDENCE_RULE",
     "COMPETENCIES_TERM_MIN_WORDS",
+    "competency_qualifying_phrases",
+    "competency_shared_qualifying_phrases",
     "competency_signature_term_rule",
     "EXEC_SUMMARY_DISALLOWED_CREDENTIAL_IDS",
     "EXEC_SUMMARY_HUMAN_ROLE_NOUNS",

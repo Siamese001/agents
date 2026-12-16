@@ -11,7 +11,9 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_GROUNDING_FRAME_WORDS as _GROUNDING_FRAME_WORDS,
     COMPETENCY_GROUNDING_PREFIX_LEN,
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+    COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES,
     COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE,
+    competency_shared_qualifying_phrases,
 )
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.validators.competencies_proof_markers import scan_mock_fixture_markers
@@ -705,6 +707,51 @@ def _flatten_terms(competencies: list[dict[str, Any]]) -> list[str]:
     return out
 
 
+SIBLING_PHRASE_GATE_ID = "x2_competencies_no_shared_qualifying_phrase"
+
+
+def competency_sibling_phrase_repeats(competencies: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Terms that share more qualifying phrases with an earlier term of their own category than allowed.
+
+    The prompt rule is ``COMPETENCY_SIBLING_PHRASE_RULE``: two terms of one category share at most
+    ``COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES`` qualifying phrases. The later term of the pair is the
+    one charged (as the duplicate-variant gates charge the later term). Each row names the term, its
+    unit id, the earlier sibling and the shared phrases.
+    """
+    out: list[dict[str, Any]] = []
+    for cat in competencies or []:
+        if not isinstance(cat, Mapping):
+            continue
+        earlier: list[str] = []
+        for raw_t in cat.get("terms") or []:
+            phrase = _term_phrase(raw_t)
+            if not phrase:
+                continue
+            for sibling in earlier:
+                shared = competency_shared_qualifying_phrases(phrase, sibling)
+                if len(shared) > COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES:
+                    out.append({
+                        "term": phrase,
+                        "allocation_claim_unit_id": (
+                            str(raw_t.get("allocation_claim_unit_id") or "").strip() if isinstance(raw_t, Mapping) else ""
+                        ),
+                        "sibling": sibling,
+                        "shared": shared,
+                    })
+                    break
+            earlier.append(phrase)
+    return out
+
+
+def _sibling_phrase_detail(row: Mapping[str, Any]) -> str:
+    shared = ", ".join(f"'{p}'" for p in row.get("shared") or ())
+    return (
+        f"shares the qualifying phrases {shared} with the earlier term {row.get('sibling')!r} of its category "
+        f"(at most {COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES} allowed); word it from its own row's skill "
+        "wording and verified evidence"
+    )
+
+
 def _bullet_restatement(term: str, bullet_lower: list[str]) -> bool:
     tn = term.lower().strip()
     if len(tn) < COMPETENCY_BULLET_RESTATEMENT_MIN_CHARS:
@@ -885,6 +932,8 @@ COMPETENCY_DUPLICATE_GATE_IDS: tuple[str, ...] = (
     "x2_duplicate_variants_collapsed",
     "x2_competency_duplicate_variant_absent",
 )
+# Sibling-phrase gate: the later term of a same-category pair that shares too many qualifying phrases.
+COMPETENCY_SIBLING_PHRASE_GATE_IDS: tuple[str, ...] = (SIBLING_PHRASE_GATE_ID,)
 # Section overlap gate: a rare signature term (or figure) named by more terms than the overlap policy
 # allows is charged to the holders that must drop it (``competency_overlap_unit_charges``).
 COMPETENCY_OVERLAP_GATE_IDS: tuple[str, ...] = ("x2_overlap_engine",)
@@ -1014,7 +1063,8 @@ def competency_unit_gate_failures(
     (``COMPETENCY_PER_TERM_GATE_IDS``) runs the same predicate X2 applies to every term, on this
     unit's term with its category's context. Grid-wide gates are charged to the units that cause
     them: the repetition gates (``COMPETENCY_REPETITION_GATE_IDS``) to every term carrying a word
-    over the limit, the duplicate-variant gates to the later term of a duplicate pair, and
+    over the limit, the duplicate-variant gates and the sibling-phrase gate to the later term of the
+    pair, and
     ``x2_overlap_engine`` to the holders that must drop a repeated signature term or figure
     (``competency_overlap_unit_charges``; nothing is charged when a finding cannot be attributed,
     so ``competency_section_level_failures`` reports the gate as section-level). Rows are
@@ -1059,6 +1109,7 @@ def competency_unit_gate_failures(
         ("x2_competencies_engineering_leadership_routing", check_engineering_leadership_category_routing),
     )
     out: dict[str, list[dict[str, str]]] = {}
+    sibling_repeats = {row["allocation_claim_unit_id"]: row for row in competency_sibling_phrase_repeats(cats)}
     seen_lower: list[str] = []
     for cat in cats:
         context = {k: v for k, v in cat.items() if k != "terms"}
@@ -1125,6 +1176,8 @@ def competency_unit_gate_failures(
             if dup_of is not None:
                 for gate_id in ("x2_duplicate_variants_collapsed", "x2_competency_duplicate_variant_absent"):
                     fail(gate_id, f"duplicates or contains the earlier term {dup_of!r}")
+            if uid in sibling_repeats:
+                fail(SIBLING_PHRASE_GATE_ID, _sibling_phrase_detail(sibling_repeats[uid]))
             for word in dict.fromkeys(competency_content_words(phrase)):
                 if word in over_content:
                     fail(
@@ -1706,6 +1759,15 @@ def run_competencies_x2_gates(
         dup_bad or "ok",
         "no_dup_variants",
         None if dup_bad is None else "Duplicate competency variants present.",
+    )
+
+    sibling_rows = competency_sibling_phrase_repeats(competencies if isinstance(competencies, list) else [])
+    add(
+        SIBLING_PHRASE_GATE_ID,
+        not sibling_rows,
+        [f"{r['term']} | {r['sibling']} -> {r['shared']}" for r in sibling_rows] or "ok",
+        f"two terms of one category share <= {COMPETENCY_MAX_SHARED_QUALIFYING_PHRASES} qualifying phrase",
+        "; ".join(f"{r['term']!r}: {_sibling_phrase_detail(r)}" for r in sibling_rows) or None,
     )
 
     restate_bad = None
