@@ -1555,6 +1555,7 @@ def run_competencies_lane_execution(
         competency_section_level_failures,
         competency_unit_gate_failures,
     )
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import DETAIL_OWNERSHIP_SLICE_KEY
 
     _comp_plan_for_units = (pp_meta.get("selected_graph_evidence_plan") or {}) if isinstance(pp_meta, dict) else {}
     _comp_allocated_only = allocated_only_competencies_plan(_comp_plan_for_units)
@@ -1562,6 +1563,11 @@ def run_competencies_lane_execution(
         [r for r in (_comp_plan_for_units.get("allocation_assignments") or []) if isinstance(r, dict)]
         if isinstance(_comp_plan_for_units, dict)
         else []
+    )
+    # Which figures, counts and team growths other sections own: the rewrite and voice-repair
+    # requests show the evidence without them, as the writer table does.
+    _comp_detail_ownership = (
+        _comp_plan_for_units.get(DETAIL_OWNERSHIP_SLICE_KEY) if isinstance(_comp_plan_for_units, dict) else None
     )
     _comp_evidence_cache: dict[str, dict[str, str]] = {}
     _comp_unit_rewrite_log: list[dict[str, Any]] = []
@@ -1855,6 +1861,7 @@ def run_competencies_lane_execution(
                     allocation_rows=_comp_alloc_rows,
                     unit_reasons=_rw_reasons,
                     evidence_text_by_id=_comp_evidence(),
+                    detail_ownership=_comp_detail_ownership,
                 )
                 if not _rw_request["units_to_reword"]:
                     break
@@ -2046,6 +2053,7 @@ def run_competencies_lane_execution(
                     allocation_rows=_comp_alloc_rows,
                     unit_reasons=_v_reasons,
                     evidence_text_by_id=_comp_evidence(),
+                    detail_ownership=_comp_detail_ownership,
                 )
             for _v_rw_idx in range(2):
                 repaired_comp_data, comp_repair_rec = repair_section_with_executive_voice_agent(
@@ -2214,6 +2222,7 @@ def run_competencies_lane_execution(
                             allocation_rows=_comp_alloc_rows,
                             unit_reasons=_v2_reasons,
                             evidence_text_by_id=_comp_evidence(),
+                            detail_ownership=_comp_detail_ownership,
                         )
                         if not cur_v_diag["competency_unit_rewrite"]["units_to_reword"]:
                             break

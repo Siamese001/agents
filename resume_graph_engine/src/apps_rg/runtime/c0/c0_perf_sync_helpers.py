@@ -505,6 +505,26 @@ def competencies_track_factor(sec_plan: Mapping[str, Any] | None, skill_id: str)
         return 1.0
     share = max(0.0, min(1.0, norm[track] / top))
     return round(COMPETENCIES_TRACK_FACTOR_FLOOR + (1.0 - COMPETENCIES_TRACK_FACTOR_FLOOR) * share, 6)
+# Skill altitude for competencies: a Skills term should name a capability the candidate exercised
+# across engagements, not one internal mechanism of one platform. Structured graph data carries no
+# tier or level field, so altitude is read from breadth: the number of role episodes that exercise
+# the skill (``skill_engagement_count``). A skill exercised in COMPETENCIES_BREADTH_FULL_ENGAGEMENTS
+# or more keeps its alignment; one exercised in none keeps COMPETENCIES_BREADTH_FACTOR_FLOOR of it.
+# Run 53623f556818: the mechanisms that took executive Skills slots ("runtime proof bundle lineage",
+# "gate verdict contracts", "retry and thrash guard design") each sit in one engagement, while
+# "governed agentic systems architecture" and "operating model for agentic AI" sit in four.
+COMPETENCIES_BREADTH_FACTOR_FLOOR = 0.8
+COMPETENCIES_BREADTH_FULL_ENGAGEMENTS = 3
+
+
+def competencies_skill_breadth_factor(skill_id: str) -> float:
+    """Alignment multiplier from how many role episodes exercise the skill (1.0 at full breadth)."""
+    from apps_rg.runtime.sections.competency_term_slots import skill_engagement_count
+
+    share = min(1.0, skill_engagement_count(skill_id) / COMPETENCIES_BREADTH_FULL_ENGAGEMENTS)
+    return round(COMPETENCIES_BREADTH_FACTOR_FLOOR + (1.0 - COMPETENCIES_BREADTH_FACTOR_FLOOR) * share, 6)
+
+
 COMPETENCIES_SKILL_SOURCE_FACT_BONUS = 0.5
 
 
@@ -613,7 +633,8 @@ def compute_candidate_alignment_and_independence(
     else:
         proof_score = round(max(0.0, raw_proof), 6)
     if sec_id == "competencies":
-        raw_align *= competencies_track_factor(sec_plan, str(skill.get("candidate_id") or skill.get("skill_id") or ""))
+        skill_key = str(skill.get("candidate_id") or skill.get("skill_id") or "")
+        raw_align *= competencies_track_factor(sec_plan, skill_key) * competencies_skill_breadth_factor(skill_key)
     align_score = round(raw_align * root_weight, 6)
     indep_score = (
         1.0

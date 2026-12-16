@@ -16,17 +16,17 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from apps_rg.runtime.contracts.metric_lexical_primitives import (
-    is_quantified_metric_outcome_text,
-)
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_FULL_OUTCOME_WORDS,
     BULLET_MAX_ABSOLUTE_OUTCOMES,
     BULLET_MAX_BULLETS_PER_QUANTIFIED_OUTCOME,
     BULLET_MAX_SAME_FIGURE_REPEATS,
     BULLET_ZERO_OUTCOME_WORDS,
+    EXPERIENCE_BULLET_NUMERIC_SIGNAL_RE,
     EXPERIENCE_STRONG_ACTION_VERBS,
     EXPERIENCE_WEAK_ACTION_VERBS,
+    experience_bullet_states_outcome,
+    is_experience_strong_action_verb,
 )
 
 # ---------------------------------------------------------------------------
@@ -35,18 +35,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 
 STRONG_ACTION_VERBS: frozenset[str] = EXPERIENCE_STRONG_ACTION_VERBS
 
-def _is_strong_action_verb(word: str) -> bool:
-    w = word.lower().strip()
-    if w in STRONG_ACTION_VERBS:
-        return True
-    if w.startswith("re-") and w[3:] in STRONG_ACTION_VERBS:
-        return True
-    if w.startswith("re") and len(w) > 4 and w[2:] in STRONG_ACTION_VERBS:
-        return True
-    w_unhyphenated = w.replace("-", "")
-    if w_unhyphenated in STRONG_ACTION_VERBS:
-        return True
-    return False
+# The prompt producers name opening verbs from the same lexicon, so the check lives in the SSOT.
+_is_strong_action_verb = is_experience_strong_action_verb
 
 WEAK_ACTION_VERBS: frozenset[str] = EXPERIENCE_WEAK_ACTION_VERBS
 
@@ -56,42 +46,9 @@ SCALE_SIGNALS: frozenset[str] = frozenset({
     "regulated financial", "fortune", "billion", "multi-million",
 })
 
-_NUMERIC_SIGNAL_PATTERN = re.compile(
-    r"\$\d+(?:\.\d+)?[mkb]?\b|\b\d+[\.,]\d+%|\b\d+%|\b\d+(?:\.\d+)?x\b|\b\d+\s+to\s+\d+\b|"
-    r"(?:<\s*)?\b\d+(?:\.\d+)?\s*(?:ms|tb|gb)\b|"
-    r"\b\d+(?:\.\d+)?\s*(?:percent|million|billion)\b",
-    re.IGNORECASE,
-)
+_NUMERIC_SIGNAL_PATTERN = EXPERIENCE_BULLET_NUMERIC_SIGNAL_RE
 _FIRST_WORD_RE = re.compile(r"^\s*([a-zA-Z]+(?:-[a-zA-Z]+)?)")
 
-# A result does not have to be a number.  Adoption, efficiency, reliability,
-# risk-reduction, auditability, and business results are legitimate resume
-# outcomes when the graph-backed source does not contain a numeric metric.
-# Bare activity/feature verbs and nouns (e.g. delivered, standardized,
-# governed, orchestration, production, coverage, blueprints) are excluded so
-# capability-only bullets cannot pass without stating why the work mattered.
-_OUTCOME_SIGNAL_PATTERN = re.compile(
-    r"\b(?:generated|increased|grew|improved|reduced|cut|compress(?:ed|ing|ion)|accelerat(?:e|ed|ing|ion)|"
-    r"expanded|scal(?:ed|ing)|converted|strengthen(?:ed|ing)|operationalized|"
-    r"enabl(?:ed|ing)|adopt(?:ed|ion|ing)|remediat(?:ed|ing|ion)|"
-    r"eliminat(?:ed|ing)|prevent(?:ed|ing)|mitigat(?:ed|ing)|protect(?:ed|ing)|"
-    r"sustain(?:ed|ing)|unlock(?:ed|ing)|achiev(?:ed|ing)|secur(?:ed|ing)|"
-    r"lower(?:ed|ing)|de-risk(?:ed|ing)|safeguard(?:ed|ing)|"
-    r"lifted|lift(?:ed|ing)|boost(?:ed|ing)|raised|elevat(?:ed|ing)|streamlin(?:e|ed|ing)|"
-    r"high[-\s]+availability|uptime|reliab(?:ility|le)|resilien(?:ce|t)|"
-    r"audit(?:able|ability|-ready|-grade|\s+(?:proof|trail|evidence|readiness))|replayable\s+audit|"
-    r"validat(?:e|ed|ing|ion|ions)?|explainability|traceab(?:le|ility)|"
-    r"risk\s+(?:reduction|remediation|control|visibility)|"
-    r"compliance\s+(?:readiness|evidence|coverage|workflows?)|renewal|revenue|margin|"
-    r"roi|value\s+propositions?|value[- ]realization|acv|arr|contract\s+value|portfolio\s+transparency|"
-    r"pipeline\s+conversion|retention|expansion(?:\s+readiness)?|adoption\s+progress|downtime|false[- ]positives?|"
-    r"security\s+sign[- ]off|modernization\s+roadmaps?|"
-    r"align(?:ed|ing)?\s+[^.,;]{3,120}\s+on\s+[^.,;]{3,140}\s+(?:roadmaps?|modernization|adoption|execution|strategy)|"
-    r"cost\s+(?:reduction|savings|optimization)|time[- ]to[- ](?:market|production|value)|"
-    r"(?:that|which)\s+standardiz(?:ed|ing)|"
-    r"cycle\s+time|latency|throughput|opportunity\s+progression)\b",
-    re.IGNORECASE,
-)
 _CONCRETE_DELIVERY_PATTERN = re.compile(
     r"\b(?:aws|azure|gcp|databricks|kafka|kubernetes|api|microservices|"
     r"route[- ]policy|control plane|runtime|observability|lineage|retrieval|"
@@ -389,11 +346,7 @@ def check_experience_bullet_evidence_density(
         text,
         mechanism_vocab=mechanism_vocab,
     )
-    has_outcome = bool(
-        _NUMERIC_SIGNAL_PATTERN.search(text)
-        or is_quantified_metric_outcome_text(text)
-        or _OUTCOME_SIGNAL_PATTERN.search(text)
-    )
+    has_outcome = experience_bullet_states_outcome(text)
     capability_only = bool(_CAPABILITY_ONLY_PATTERN.search(text)) and not has_outcome
     plumbing_hits = _has_internal_plumbing_or_stutter(text)
     signals = [

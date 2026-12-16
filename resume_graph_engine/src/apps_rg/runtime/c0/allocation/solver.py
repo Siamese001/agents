@@ -45,6 +45,60 @@ from apps_rg.runtime.c0.c0_fact_anchor import select_disjoint_narrative_candidat
 # is per category for bundle-bound term slots (a root may still evidence several categories).
 COMPETENCIES_MAX_TERMS_PER_ROOT = 2
 
+# Across the whole competencies section, at most this many terms may share one theme: one cited
+# source fact, or one theme word of the skill wording the writer is shown (``competency_row_theme_words``).
+# Terms that cite one fact are written from the same verified evidence, so a third reads as the
+# same theme again (run f2123e9f6f43: three Skills terms cited fact_slalom_010 and all restated
+# human-review escalation); terms whose wording shares a theme word do the same from different facts
+# (run 53623f556818: "risk-weighted routing with human review escalation", "structured human
+# approval and escalation workflows", "confidence-based escalation of unverified findings"). The per-root
+# cap above works inside one category, and ``_completes_one_mechanism_category`` only inside one
+# category, so neither sees a theme spread over several categories. The cap is the first
+# competencies preference: a row that would break it is taken only when no other feasible row
+# fills the slot, so it never makes an allocation unsatisfiable; a theme left over the cap is recorded
+# in ``solver_metadata["competencies_theme_cap"]["relaxed_themes"]``.
+COMPETENCIES_MAX_TERMS_PER_THEME = 2
+COMPETENCIES_THEME_KEYS = "cited_fact+skill_wording_theme_word"
+
+# Two competencies terms whose skills' own evidence wording means the same thing (the row's
+# ``competency_meaning_neighbor_skill_ids``, see competency_term_slots.COMPETENCY_MEANING_SIMILARITY_FLOOR)
+# are one term said twice, even when they cite different facts and share no theme word (runs
+# ea8f794a4f80 and 53623f556818: "Automated release pipelines with code scanning" next to "DevSecOps
+# security scanning within development pipelines"). The section keeps one term per close-meaning pair.
+# Like the theme cap it is a preference ranked first: a row that repeats a picked term's meaning is
+# taken only when no other feasible row fills the slot, and such pairs are recorded in
+# ``solver_metadata["competencies_meaning_cap"]["relaxed_pairs"]``.
+COMPETENCIES_MAX_TERMS_PER_MEANING = 1
+
+# A Skills section for an executive role leads with capabilities an executive would claim (runs
+# 53623f556818, ea8f794a4f80 and 89fb00004417 held Skills at the judge's pass line while several
+# terms dropped from executive altitude into internal system mechanics). A competencies row whose
+# skill the operator confirmed as an executive capability (``COMPETENCY_SKILL_SENIORITY_KEY``, written
+# only through the graph hygiene studio's governed apply step) ranks ahead of hands-on and untagged
+# rows while it is competitive: its target alignment is at least COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR
+# of the slot's best. The preference ranks right after the theme and meaning caps, so it never
+# brings back a repeated theme or meaning. It is never a filter: a slot with no competitive executive
+# row that fits takes its best other row, and ``solver_metadata["competencies_seniority_preference"]``
+# records that slot. Only confirmed tags count, so a graph with none ranks exactly as before.
+COMPETENCIES_SENIORITY_PREFERENCE_POLICY = "operator_confirmed_executive_terms_first_v1"
+
+# For an executive-level role the competencies slots carry the Skills seniority layout
+# (competency_term_slots.COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE). The preference above only reorders
+# a slot's rows, so a category whose pool holds no competitive executive skill still filled all three
+# slots with hands-on terms (runs ea8f794a4f80 and 89fb00004417, replayed with every proposed tag
+# confirmed: four of seven categories). The layout makes the seniority mix a property of the plan.
+# It is active when a competencies slot carries it and the competencies pool holds at least one
+# operator-confirmed tag, and then:
+#   - a category holds at most COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY confirmed hands-on
+#     term (a hard constraint, like the per-root cap); executive and untagged rows are not capped;
+#   - a slot of a category whose hands-on term is taken is dropped when no executive or untagged row
+#     fills it in a full solution. The drop is tried last, after every feasible row, so a category
+#     shrinks to its executive terms plus the one hands-on term only when it has no more executive
+#     terms to show. A dropped slot is owed no assignment; the budget receipt and
+#     ``solver_metadata["competencies_seniority_layout"]`` record it.
+# With no confirmed tag in the pool the layout is inactive and the search is unchanged.
+COMPETENCIES_SENIORITY_LAYOUT_POLICY = "executive_role_one_hands_on_term_per_category_shrink_v1"
+
 # A mandate-alignment-first slot (an executive-summary claim slot on a single-track-dominant mandate,
 # flagged by slot_candidates._executive_summary_slot_specs) that does not require a metric is anchored
 # by mandate fit first. The quantified-metric preference may only reorder candidates whose target
@@ -168,6 +222,8 @@ def allocate_candidate_sets(
     fact_counts: Counter[str] = Counter()
     family_counts: Counter[str] = Counter()
     competencies_root_counts: Counter[str] = Counter()
+    competencies_theme_counts: Counter[str] = Counter()
+    competencies_skill_counts: Counter[str] = Counter()
     requirement_decisions: dict[str, dict[str, Any]] = {}
     # Optional slots resolved in the current search branch: the filled row and the decision record.
     optional_chosen: dict[str, dict[str, Any]] = {}
@@ -175,7 +231,20 @@ def allocate_candidate_sets(
     search_states = 0
     budget_exhausted = False
     from apps_rg.runtime.c0.c0_perf_sync_helpers import compute_distinct_root_sections, slot_priority_tier
-    from apps_rg.runtime.sections.competency_term_slots import competency_row_mechanism_label, competency_terms_restate_one_mechanism
+    from apps_rg.fact_inventory.skills_graph.constants import (
+        SKILL_SENIORITY_TIER_EXECUTIVE,
+        SKILL_SENIORITY_TIER_HANDS_ON,
+    )
+    from apps_rg.runtime.sections.competency_term_slots import (
+        COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY,
+        COMPETENCY_MEANING_NEIGHBORS_KEY,
+        COMPETENCY_MEANING_SIMILARITY,
+        COMPETENCY_MEANING_SIMILARITY_FLOOR,
+        COMPETENCY_SKILL_SENIORITY_KEY,
+        competency_row_mechanism_label,
+        competency_row_theme_words,
+        competency_terms_restate_one_mechanism,
+    )
     from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
     # Distinct roots are decided by the required slots; a gap-fill slot needs an unused root anyway.
     distinct_root_sections = compute_distinct_root_sections(required_slots, eligible_by_slot)
@@ -250,6 +319,8 @@ def allocate_candidate_sets(
             return False
         if slot.section_id == "executive_summary" and root_id in _AWS_MIGRATION_EXEC_SUMMARY_ROOTS and (used_section_roots["executive_summary"] & _AWS_MIGRATION_EXEC_SUMMARY_ROOTS):
             return False
+        if seniority_layout_active and _is_hands_on_row(row) and _category_hands_on_full(slot):
+            return False
         if (visible and fact_counts[f"{scope}|{fact_key}"] >= max_fact_reuse) or (
             visible and family_counts[f"{scope}|{family}"] >= max_family_uses_by_scope[scope]
         ):
@@ -260,6 +331,69 @@ def allocate_candidate_sets(
     competencies_bundle_slot_counts: Counter[str] = Counter(
         slot.competency_bundle_id for slot in competencies_slots if slot.competency_bundle_id
     )
+    seniority_tagged_rows = sum(
+        1
+        for slot in competencies_slots
+        for row in eligible_by_slot[slot.slot_id]
+        if str(row.get(COMPETENCY_SKILL_SENIORITY_KEY) or "")
+    )
+    # COMPETENCIES_SENIORITY_LAYOUT_POLICY: the layout the slots carry, active only with confirmed tags.
+    seniority_layout = next(
+        (slot.competency_seniority_layout for slot in competencies_slots if slot.competency_seniority_layout), ""
+    )
+    seniority_layout_active = bool(seniority_layout) and seniority_tagged_rows > 0
+    competencies_hands_on_counts: Counter[str] = Counter()
+    seniority_layout_dropped: set[str] = set()
+
+    def _is_hands_on_row(row: Mapping[str, Any]) -> bool:
+        return str(row.get(COMPETENCY_SKILL_SENIORITY_KEY) or "") == SKILL_SENIORITY_TIER_HANDS_ON
+
+    def _is_layout_slot(slot: _Slot) -> bool:
+        return (
+            seniority_layout_active
+            and slot.section_id == "competencies"
+            and bool(slot.competency_seniority_layout)
+            and bool(slot.competency_bundle_id)
+        )
+
+    def _category_hands_on_full(slot: _Slot) -> bool:
+        """True for a layout slot whose category already holds its hands-on term (the slot may drop)."""
+        return (
+            _is_layout_slot(slot)
+            and competencies_hands_on_counts[slot.competency_bundle_id] >= COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY
+        )
+
+    theme_keys_by_candidate: dict[str, tuple[str, ...]] = {}
+
+    def _competencies_theme_keys(row: Mapping[str, Any]) -> tuple[str, ...]:
+        """The themes a competencies row spends: its cited fact and its wording's theme words."""
+        candidate_id = str(row.get("candidate_id") or "")
+        keys = theme_keys_by_candidate.get(candidate_id)
+        if keys is None:
+            fact_key = _fact_reuse_key(row)
+            keys = tuple(
+                ([f"fact:{fact_key}"] if fact_key else [])
+                + [f"word:{stem}" for stem in sorted(competency_row_theme_words(row))]
+            )
+            theme_keys_by_candidate[candidate_id] = keys
+        return keys
+
+    def _breaks_competencies_theme_cap(row: Mapping[str, Any], slot: _Slot) -> int:
+        """1 when taking this row would give a theme more than COMPETENCIES_MAX_TERMS_PER_THEME terms."""
+        if slot.section_id != "competencies":
+            return 0
+        return 1 if any(
+            competencies_theme_counts[key] >= COMPETENCIES_MAX_TERMS_PER_THEME for key in _competencies_theme_keys(row)
+        ) else 0
+
+    def _repeats_competencies_meaning(row: Mapping[str, Any], slot: _Slot) -> int:
+        """1 when a picked competencies term's skill means the same thing as this row's skill."""
+        if slot.section_id != "competencies":
+            return 0
+        return 1 if any(
+            competencies_skill_counts[str(skill)] >= COMPETENCIES_MAX_TERMS_PER_MEANING
+            for skill in row.get(COMPETENCY_MEANING_NEIGHBORS_KEY) or ()
+        ) else 0
 
     def _completes_one_mechanism_category(row: Mapping[str, Any], slot: _Slot) -> int:
         """1 when this row would fill a category's last slot with a third restatement of one mechanism.
@@ -284,6 +418,24 @@ def allocate_candidate_sets(
         * max((float(row.get("target_alignment_score") or 0.0) for row in eligible_by_slot[slot.slot_id]), default=0.0)
         for slot in competencies_slots
     }
+
+    def _is_competitive_executive_row(row: Mapping[str, Any], slot: _Slot) -> bool:
+        """True for a competencies row whose skill is a confirmed executive capability and whose
+        alignment clears the slot's competitive floor (see COMPETENCIES_SENIORITY_PREFERENCE_POLICY)."""
+        return (
+            slot.section_id == "competencies"
+            and str(row.get(COMPETENCY_SKILL_SENIORITY_KEY) or "") == SKILL_SENIORITY_TIER_EXECUTIVE
+            and float(row.get("target_alignment_score") or 0.0) >= coverage_alignment_floor_by_slot[slot.slot_id]
+        )
+
+    def _defers_to_executive_term(row: Mapping[str, Any], slot: _Slot) -> int:
+        """1 for a competencies row ranked behind competitive confirmed-executive rows; 0 otherwise.
+
+        With no confirmed tag in the graph every competencies row gets 1, so the ranking is unchanged.
+        """
+        if slot.section_id != "competencies":
+            return 0
+        return 0 if _is_competitive_executive_row(row, slot) else 1
 
     def pending_jd_requirements(slot: _Slot, rows: Sequence[Mapping[str, Any]]) -> tuple[frozenset[str], int, float]:
         """JD requirement lines in this competencies slot's reach that have no competencies pick yet.
@@ -326,6 +478,11 @@ def allocate_candidate_sets(
             used_section_roots[slot.section_id].add(root_id)
         if slot.section_id == "competencies" and root_id:
             competencies_root_counts[_competencies_root_key(slot, root_id)] += 1
+        if slot.section_id == "competencies":
+            competencies_theme_counts.update(_competencies_theme_keys(row))
+            competencies_skill_counts[str(row["skill_id"])] += 1
+            if _is_layout_slot(slot) and _is_hands_on_row(row):
+                competencies_hands_on_counts[slot.competency_bundle_id] += 1
         if slot.counts_toward_global_uniqueness:
             scope = uniqueness_scope_for_section(slot.section_id)
             used_skills.add(f"{scope}|{row['skill_id']}")
@@ -346,6 +503,11 @@ def allocate_candidate_sets(
             used_section_roots[slot.section_id].discard(root_id)
         if slot.section_id == "competencies" and root_id:
             competencies_root_counts[_competencies_root_key(slot, root_id)] -= 1
+        if slot.section_id == "competencies":
+            competencies_theme_counts.subtract(_competencies_theme_keys(row))
+            competencies_skill_counts[str(row["skill_id"])] -= 1
+            if _is_layout_slot(slot) and _is_hands_on_row(row):
+                competencies_hands_on_counts[slot.competency_bundle_id] -= 1
         if slot.counts_toward_global_uniqueness:
             scope = uniqueness_scope_for_section(slot.section_id)
             used_skills.remove(f"{scope}|{row['skill_id']}")
@@ -364,6 +526,10 @@ def allocate_candidate_sets(
 
     def has_feasible_row(slot: _Slot) -> bool:
         return any(_is_row_feasible(row, slot) for row in eligible_by_slot[slot.slot_id])
+
+    def can_resolve(slot: _Slot) -> bool:
+        """A required slot can still be resolved: some row fits, or the seniority layout may drop it."""
+        return has_feasible_row(slot) or _category_hands_on_full(slot)
 
     def count_feasible_rows(slot: _Slot) -> int:
         return sum(1 for row in eligible_by_slot[slot.slot_id] if _is_row_feasible(row, slot))
@@ -431,6 +597,13 @@ def allocate_candidate_sets(
         } if pending else {}
         rows.sort(
             key=lambda row: (
+                # Competencies: a term that would give a theme a third term, or repeat the meaning
+                # of a picked term, comes last (see COMPETENCIES_MAX_TERMS_PER_THEME and
+                # COMPETENCIES_MAX_TERMS_PER_MEANING); one that does both comes after either.
+                _breaks_competencies_theme_cap(row, slot) + _repeats_competencies_meaning(row, slot),
+                # Competencies: a competitive term the operator confirmed as an executive capability
+                # comes before hands-on and untagged terms (COMPETENCIES_SENIORITY_PREFERENCE_POLICY).
+                _defers_to_executive_term(row, slot),
                 # Competencies: a competitive term that covers a JD requirement line with no pick yet
                 # comes first; inside the objective it is then ranked by its similarity to that line.
                 0 if (not pending or rank_similarity.get(str(row["candidate_id"])) is not None) else 1,
@@ -644,7 +817,11 @@ def allocate_candidate_sets(
                 slot
                 for slot in optional_slots
                 if slot.slot_id not in optional_decisions
-                and all(other.slot_id in chosen for other in required_slots if other.section_id == slot.section_id)
+                and all(
+                    other.slot_id in chosen or other.slot_id in seniority_layout_dropped
+                    for other in required_slots
+                    if other.section_id == slot.section_id
+                )
             ),
             None,
         )
@@ -655,7 +832,11 @@ def allocate_candidate_sets(
             optional_chosen[ready.slot_id] = row
             optional_decisions[ready.slot_id] = decision
             occupy(row, ready)
-            if all(has_feasible_row(other) for other in required_slots if other.slot_id not in chosen) and search():
+            if all(
+                can_resolve(other)
+                for other in required_slots
+                if other.slot_id not in chosen and other.slot_id not in seniority_layout_dropped
+            ) and search():
                 return True
             release(row, ready)
             del optional_chosen[ready.slot_id]
@@ -666,23 +847,35 @@ def allocate_candidate_sets(
         del optional_decisions[ready.slot_id]
         return False
 
+    def drop_layout_slot(slot: _Slot) -> bool:
+        """Drop a slot whose category holds its hands-on term (COMPETENCIES_SENIORITY_LAYOUT_POLICY)."""
+        if not _category_hands_on_full(slot):
+            return False
+        seniority_layout_dropped.add(slot.slot_id)
+        if search():
+            return True
+        seniority_layout_dropped.discard(slot.slot_id)
+        return False
+
     def search() -> bool:
         nonlocal search_states, budget_exhausted
         optional_outcome = resolve_ready_optional_slot()
         if optional_outcome is not None:
             return optional_outcome
-        if len(chosen) == len(required_slots):
+        if len(chosen) + len(seniority_layout_dropped) == len(required_slots):
             return True
         search_states += 1
         if search_states > max_search_states:
             budget_exhausted = True
             return False
-        unresolved = [slot for slot in required_slots if slot.slot_id not in chosen]
+        unresolved = [
+            slot for slot in required_slots if slot.slot_id not in chosen and slot.slot_id not in seniority_layout_dropped
+        ]
         ranked = [(count_feasible_rows(slot), slot) for slot in unresolved]
         ranked.sort(key=lambda pair: (0 if pair[0] <= 1 else 1, slot_priority_tier(pair[1]), pair[0], pair[1].slot_id))
         row_count, slot = ranked[0]
         if row_count == 0:
-            return False
+            return drop_layout_slot(slot)
         rows, pending, lines_in_reach = feasible_rows(slot)
         for row in rows:
             chosen[slot.slot_id] = row
@@ -710,7 +903,7 @@ def allocate_candidate_sets(
                 }
             occupy(row, slot)
             remaining_feasible = all(
-                has_feasible_row(other)
+                can_resolve(other)
                 for other in unresolved
                 if other.slot_id != slot.slot_id
             )
@@ -719,7 +912,8 @@ def allocate_candidate_sets(
             release(row, slot)
             requirement_decisions.pop(slot.slot_id, None)
             del chosen[slot.slot_id]
-        return False
+        # Under the seniority layout a slot whose category holds its hands-on term is dropped last.
+        return drop_layout_slot(slot)
 
     if not search():
         conflicting_resources = sorted(
@@ -775,6 +969,8 @@ def allocate_candidate_sets(
                 reason_codes = ["selected_by_global_allocation"]
             elif slot.slot_id in dropped_slot_reasons:
                 reason_codes = ["optional_slot_dropped", dropped_slot_reasons[slot.slot_id]]
+            elif slot.slot_id in seniority_layout_dropped:
+                reason_codes = ["seniority_layout_slot_dropped", "category_holds_its_hands_on_term_no_executive_row_fits"]
             else:
                 reason_codes = ["global_constraint_or_objective_not_selected"]
             candidate_decisions.append(
@@ -797,15 +993,80 @@ def allocate_candidate_sets(
     if uniqueness["pass"] is not True:
         raise AssertionError("allocator emitted a resource-reuse violation")
     section_counts = Counter(str(row["section_id"]) for row in assignments)
-    # A dropped optional slot is not owed an assignment.
-    required_counts = Counter(slot.section_id for slot in slots if slot.slot_id not in dropped_slot_reasons)
+    # A dropped optional slot, and a slot the seniority layout dropped, is not owed an assignment.
+    required_counts = Counter(
+        slot.section_id
+        for slot in slots
+        if slot.slot_id not in dropped_slot_reasons and slot.slot_id not in seniority_layout_dropped
+    )
     budget_receipt = {
         "schema_version": "resume_graph_allocation_budget_receipt_v1",
         "required_assignment_count_by_section": dict(sorted(required_counts.items())),
         "actual_assignment_count_by_section": dict(sorted(section_counts.items())),
         "dropped_optional_slot_ids": sorted(dropped_slot_reasons),
+        "seniority_layout_dropped_slot_ids": sorted(seniority_layout_dropped),
         "pass": section_counts == required_counts,
     }
+    final_theme_counts: Counter[str] = Counter(
+        key
+        for slot in competencies_slots
+        if slot.slot_id in chosen
+        for key in _competencies_theme_keys(chosen[slot.slot_id])
+    )
+    competencies_picks = [(slot.slot_id, chosen[slot.slot_id]) for slot in competencies_slots if slot.slot_id in chosen]
+    seniority_picks_by_tier: Counter[str] = Counter(
+        str(row.get(COMPETENCY_SKILL_SENIORITY_KEY) or "") or "untagged" for _slot_id, row in competencies_picks
+    )
+    # A competencies slot that took a hands-on or untagged term: either no competitive executive row
+    # was in its pool, or every such row was infeasible or ranked behind by the theme and meaning caps.
+    seniority_fallback_slots: list[dict[str, Any]] = []
+    for slot in competencies_slots:
+        picked = chosen.get(slot.slot_id)
+        if picked is None or str(picked.get(COMPETENCY_SKILL_SENIORITY_KEY) or "") == SKILL_SENIORITY_TIER_EXECUTIVE:
+            continue
+        executive_alternatives = sorted(
+            {str(row["skill_id"]) for row in eligible_by_slot[slot.slot_id] if _is_competitive_executive_row(row, slot)}
+        )
+        seniority_fallback_slots.append(
+            {
+                "slot_id": slot.slot_id,
+                "picked_skill_id": str(picked["skill_id"]),
+                "picked_tier": str(picked.get(COMPETENCY_SKILL_SENIORITY_KEY) or "") or "untagged",
+                "reason": (
+                    "competitive_executive_rows_infeasible_or_capped"
+                    if executive_alternatives
+                    else "no_competitive_executive_row_in_pool"
+                ),
+                "competitive_executive_skill_ids": executive_alternatives,
+            }
+        )
+    layout_categories: list[dict[str, Any]] = []
+    if seniority_layout_active:
+        for bundle_id in dict.fromkeys(slot.competency_bundle_id for slot in competencies_slots if slot.competency_bundle_id):
+            bundle_slots = [slot for slot in competencies_slots if slot.competency_bundle_id == bundle_id]
+            bundle_tiers: Counter[str] = Counter(
+                str(chosen[slot.slot_id].get(COMPETENCY_SKILL_SENIORITY_KEY) or "") or "untagged"
+                for slot in bundle_slots
+                if slot.slot_id in chosen
+            )
+            layout_categories.append(
+                {
+                    "competency_bundle_id": bundle_id,
+                    "planned_slot_count": len(bundle_slots),
+                    "filled_slot_count": sum(1 for slot in bundle_slots if slot.slot_id in chosen),
+                    "picks_by_tier": dict(sorted(bundle_tiers.items())),
+                    "dropped_slot_ids": sorted(slot.slot_id for slot in bundle_slots if slot.slot_id in seniority_layout_dropped),
+                }
+            )
+    relaxed_meaning_pairs = [
+        {
+            "skill_ids": sorted([str(left["skill_id"]), str(right["skill_id"])]),
+            "slot_ids": [left_slot, right_slot],
+        }
+        for index, (left_slot, left) in enumerate(competencies_picks)
+        for right_slot, right in competencies_picks[index + 1 :]
+        if str(right["skill_id"]) in {str(skill) for skill in left.get(COMPETENCY_MEANING_NEIGHBORS_KEY) or ()}
+    ]
     plan: dict[str, Any] = {
         "schema_version": ALLOCATION_PLAN_SCHEMA_VERSION,
         "allocation_scope": scope,
@@ -839,6 +1100,53 @@ def allocate_candidate_sets(
                 "competitive_alignment_floor": COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR,
                 "similarity_rank_position": "after_source_independence_score_for_rows_covering_a_requirement_without_a_pick",
                 "after_every_requirement_in_reach_has_a_pick": "objective_order",
+            },
+            "competencies_theme_cap": {
+                "max_terms_per_theme": COMPETENCIES_MAX_TERMS_PER_THEME,
+                "theme_keys": COMPETENCIES_THEME_KEYS,
+                "rank_position": "first_competencies_preference_with_meaning_cap",
+                "relaxed_themes": {
+                    key: count
+                    for key, count in sorted(final_theme_counts.items())
+                    if count > COMPETENCIES_MAX_TERMS_PER_THEME
+                },
+            },
+            "competencies_meaning_cap": {
+                "max_terms_per_meaning": COMPETENCIES_MAX_TERMS_PER_MEANING,
+                "similarity": COMPETENCY_MEANING_SIMILARITY,
+                "similarity_floor": COMPETENCY_MEANING_SIMILARITY_FLOOR,
+                "rank_position": "first_competencies_preference_with_theme_cap",
+                "rows_annotated": any(
+                    COMPETENCY_MEANING_NEIGHBORS_KEY in row
+                    for slot in competencies_slots
+                    for row in eligible_by_slot[slot.slot_id]
+                ),
+                "relaxed_pairs": relaxed_meaning_pairs,
+            },
+            "competencies_seniority_preference": {
+                "policy": COMPETENCIES_SENIORITY_PREFERENCE_POLICY,
+                "preferred_tier": SKILL_SENIORITY_TIER_EXECUTIVE,
+                "tier_source": "operator_confirmed_ledger_tags_only",
+                "rank_position": "after_theme_and_meaning_caps_before_jd_requirement_coverage",
+                "competitive_alignment_floor": COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR,
+                "tagged_candidate_rows": seniority_tagged_rows,
+                "active": seniority_tagged_rows > 0,
+                "picks_by_tier": dict(sorted(seniority_picks_by_tier.items())),
+                "slots_without_executive_pick": seniority_fallback_slots if seniority_tagged_rows else [],
+            },
+            "competencies_seniority_layout": {
+                "policy": COMPETENCIES_SENIORITY_LAYOUT_POLICY,
+                "layout": seniority_layout,
+                "active": seniority_layout_active,
+                "inactive_reason": (
+                    ""
+                    if seniority_layout_active
+                    else ("role_level_sets_no_layout" if not seniority_layout else "no_confirmed_seniority_tag_in_pool")
+                ),
+                "max_hands_on_terms_per_category": COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY,
+                "slot_drop_order": "after_every_feasible_row",
+                "categories": layout_categories,
+                "dropped_slot_ids": sorted(seniority_layout_dropped),
             },
             "optional_slot_policy": {
                 "fill_rule": JD_REQUIREMENT_GAP_FILL_RULE,
@@ -939,6 +1247,9 @@ def _append_derived_narrative_assignments(
         "required_assignment_count_by_section": dict(sorted(required.items())),
         "actual_assignment_count_by_section": dict(sorted(required.items())),
         "dropped_optional_slot_ids": list((plan.get("budget_receipt") or {}).get("dropped_optional_slot_ids") or []),
+        "seniority_layout_dropped_slot_ids": list(
+            (plan.get("budget_receipt") or {}).get("seniority_layout_dropped_slot_ids") or []
+        ),
         "pass": True,
     }
     out["candidate_conservation_receipt"] = {

@@ -637,7 +637,10 @@ def test_execute_patch_run_dispatch_order_receipt_and_exit_zero(
     assert receipt["patched_lanes"] == ["ibm_bullets", "ibm_narrative", "executive_summary", "headline"]
     assert receipt["prior_states"] == prior_states
     assert receipt["prior_states"]["headline"] == "EXECUTED_X3_BLOCK"
+    assert receipt["prior_state_reasons"]["headline"] == "x3_not_allow:X3_BLOCK"
+    assert receipt["prior_state_reasons"]["ibm_narrative"] == "UPSTREAM_BULLETS_NOT_FINALIZED"
     assert receipt["new_states"]["headline"] == "AUTHORIZED:X3_ALLOW"
+    assert receipt["new_state_reasons"]["headline"] == "ok"
     assert receipt["new_states"]["competencies"] == "AUTHORIZED:X3_ALLOW"
     assert receipt["lane_dir_chosen_per_lane"]["headline"].endswith("headline_20260611_090000")
     # Banked lane untouched: chosen dir is still the original green run dir.
@@ -1012,6 +1015,80 @@ def test_aggregate_refreshes_evidence_status_and_fails_on_missing_lane(
     assert calls_doc["lane_provider_by_lane"]["ibm_bullets"] == "external_claude"
     assert calls_doc["lane_provider_by_lane"]["ibm_narrative"] == "external_claude"
     assert agg["lane_provider_by_lane"]["competencies"] == "external_claude"
+
+
+def _seed_flat_lanes_run(tmp_path: Path, *, blocked_lane: str = "slalom_narrative") -> tuple[Path, Path, Path]:
+    """An integrated full run in the flat ``lanes/<lane>`` layout (runs 53623f556818, 89fb00004417):
+    the lane dir is the run dir and both pointers name it; there is no ``real/<run_id>`` tree."""
+    repo = _seed_repo(tmp_path)
+    run_dir = repo / "artifacts" / "apps_rg" / "runtime_proofs" / "full_resume_fixture"
+    lanes = run_dir / "lanes"
+    _write_json(lanes / "sections_root_manifest.json", {"sections_root": "lanes"})
+    (run_dir / "modular_r4" / "sections").mkdir(parents=True, exist_ok=True)
+    lane_dir = lanes / blocked_lane
+    _write_json(
+        lane_dir / "l2_output.json",
+        {"section_id": blocked_lane, "runtime_generation_status": "REAL_LLM", "product_quality_status": "PASS"},
+    )
+    _write_json(
+        lane_dir / "x3_disposition.json",
+        {"x3_code": "X3_BLOCK", "pass": False, "decisive_reason": "X1D decisive judge failure"},
+    )
+    _write_json(lane_dir / "x2_gate_outputs.json", {"x2_passed": 1, "x2_failed": 0, "total_x2_gates": 1, "failed_gates": []})
+    _write_json(
+        lane_dir / "run_manifest.json",
+        {
+            "run_id": f"{blocked_lane}_c24d426f367c",
+            "section_id": blocked_lane,
+            "provider_requested": "external_claude",
+            "provider_attempted": True,
+            "runtime_generation_status": "REAL_LLM",
+        },
+    )
+    _write_json(lane_dir / "provider_request.json", {"provider_requested": "external_claude", "provider_attempted": True})
+    ptr = {"run_id": f"{blocked_lane}_c24d426f367c", "run_dir": lane_dir.relative_to(repo).as_posix()}
+    _write_json(lane_dir / "latest_real_run.json", ptr)
+    _write_json(lane_dir / "latest_successful_real_run.json", ptr)
+    return repo, run_dir, lane_dir
+
+
+def test_a_judge_blocked_lane_of_a_flat_lanes_run_is_executed_not_not_run(tmp_path: Path) -> None:
+    """Runs 53623f556818 and 89fb00004417 recorded the judge-blocked Slalom lanes as NOT_RUN."""
+    repo, run_dir, lane_dir = _seed_flat_lanes_run(tmp_path)
+    assert pr._resolve_sections_root(run_dir) == (run_dir / "lanes").resolve()
+    st = pr.classify_lane_state(repo, run_dir, "slalom_narrative")
+    assert st["authorized"] is False
+    assert st["state"] == "EXECUTED_X3_BLOCK"
+    assert st["reason"] == "x3_not_allow:X3_BLOCK; X1D decisive judge failure"
+    assert Path(st["run_dir"]) == lane_dir.resolve()
+    assert st["run_id"] == "slalom_narrative_c24d426f367c"
+    # Recording the real state does not change the lanes a patch round redoes.
+    assert "slalom_narrative" in select_patch_lanes(classify_all_lane_states(repo, run_dir))
+
+
+def test_a_flat_lane_without_pointers_and_a_later_patch_attempt_are_both_found(tmp_path: Path) -> None:
+    repo, run_dir, lane_dir = _seed_flat_lanes_run(tmp_path)
+    for name in ("latest_real_run.json", "latest_successful_real_run.json"):
+        (lane_dir / name).unlink()
+    st = pr.classify_lane_state(repo, run_dir, "slalom_narrative")
+    assert (st["state"], Path(st["run_dir"])) == ("EXECUTED_X3_BLOCK", lane_dir.resolve())
+    assert st["reason"] == "x3_not_authorized:X3_BLOCK; X1D decisive judge failure"
+    # A patch round writes its attempt under modular_r4/sections/<lane>/real/<attempt>.
+    attempt = _seed_lane_run(repo, run_dir, "slalom_narrative", "p_38c42b", x3_code="X3_BLOCK", successful_pointer=False)
+    st = pr.classify_lane_state(repo, run_dir, "slalom_narrative")
+    assert (st["state"], Path(st["run_dir"]).resolve(), st["run_id"]) == ("EXECUTED_X3_BLOCK", attempt.resolve(), "p_38c42b")
+
+
+def test_a_flat_lane_that_never_ran_keeps_its_pre_run_blocker_or_not_run(tmp_path: Path) -> None:
+    repo, run_dir, _lane_dir = _seed_flat_lanes_run(tmp_path)
+    _write_json(
+        run_dir / "lanes" / "ibm_narrative" / "integrated_lane_pre_run_failure.json",
+        {"lane_id": "ibm_narrative", "status": "PRE_RUN_BLOCKED", "blocker": "UPSTREAM_BULLETS_NOT_FINALIZED"},
+    )
+    st = pr.classify_lane_state(repo, run_dir, "ibm_narrative")
+    assert (st["state"], st["reason"]) == ("PRE_RUN_BLOCKED:UPSTREAM_BULLETS_NOT_FINALIZED", "UPSTREAM_BULLETS_NOT_FINALIZED")
+    st = pr.classify_lane_state(repo, run_dir, "headline")
+    assert (st["state"], st["reason"], st["run_dir"]) == ("NOT_RUN", "no_lane_run_dir", None)
 
 
 @pytest.mark.parametrize(
@@ -1399,3 +1476,113 @@ def test_execute_patch_run_records_round_index_and_enforces_round_budget(
         )
     assert calls == []  # refused before any lane dispatch
     assert PatchRunRoundBudgetExceeded.exit_code == 2
+
+
+# --------------------------------------------------------------- cold start: no frozen allocation
+
+_SOURCE_RUN_ALLOCATION_FAULT = (
+    "ResumeGraphAllocationError:embeddings are required but graph sqlite not found at "
+    "/checkout/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite"
+)
+
+
+def _record_source_run_l2_fault(run_dir: Path, fault: str) -> None:
+    """The terminal packet the spine writes when the main pass's L2 raised (envelope + payload)."""
+    _write_json(
+        run_dir / "terminal_ret_packet.json",
+        {
+            "producer_component": "apps_rg.runtime.orchestration.app_single_action_spine",
+            "artifact_hash": "sha256:fixture",
+            "payload": {"run_id": "attempt_fixture", "status": "FAIL", "fault": fault},
+        },
+    )
+
+
+def _bind_patch_repo(monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:
+    real_find_repo_root = pr.find_repo_root
+    monkeypatch.setattr(
+        pr,
+        "find_repo_root",
+        lambda start=None: repo if start is None else real_find_repo_root(start),
+    )
+    import apps_rg.runtime.validators.companion_bullet_finalization as cbf
+
+    monkeypatch.setattr(cbf, "companion_accepted_in_modular_sections_root", lambda *a, **k: True)
+
+
+def test_patch_round_without_frozen_allocation_stops_with_original_l2_fault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The main pass died before the allocation: the round refuses before writing or dispatching."""
+    from apps_rg.runtime.orchestration import lane_runtime_prewarm
+
+    repo, run_dir = _seed_integrated_run(tmp_path)
+    _record_source_run_l2_fault(run_dir, _SOURCE_RUN_ALLOCATION_FAULT)
+    _bind_patch_repo(monkeypatch, repo)
+    preflight_calls: list[tuple[str, Any]] = []
+    _patch_embedding_preflight(monkeypatch, preflight_calls)
+    prewarm_calls: list[Any] = []
+    monkeypatch.setattr(
+        lane_runtime_prewarm,
+        "prewarm_lane_runtime",
+        lambda *a, **k: prewarm_calls.append(a) or {},
+    )
+
+    calls: list[str] = []
+    with pytest.raises(pr.PatchRunAllocationUnavailableError) as excinfo:
+        execute_patch_run(
+            build_patch_plan(run_dir),
+            dispatch_fn=_stub_dispatch_factory(repo, run_dir, calls),
+            aggregate_fn=lambda plan_arg, **kw: {"decisive_status": "PASS"},
+        )
+
+    message = str(excinfo.value)
+    assert f"Original L2 fault: {_SOURCE_RUN_ALLOCATION_FAULT}" in message
+    assert excinfo.value.exit_code == 2
+    assert calls == []
+    assert prewarm_calls == []
+    assert preflight_calls == []
+    assert not (run_dir / pr.PATCH_RUN_PREFLIGHT_ARTIFACT).exists()
+    assert not (run_dir / PATCH_RUN_RECEIPT_ARTIFACT).exists()
+    assert pr.whole_resume_allocation_unavailable_reason(run_dir) == message
+
+
+def test_missing_allocation_refusal_on_product_path_and_legacy_harness_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No bundle and no recorded fault: refused on the product path, unbound only in the harness."""
+    _repo, run_dir = _seed_integrated_run(tmp_path)
+    assert pr.whole_resume_allocation_unavailable_reason(run_dir) == ""
+
+    monkeypatch.delenv("APPS_RG_TEST_HARNESS", raising=False)
+    monkeypatch.delenv("APPS_RG_ALLOW_PRODUCT_SHORTCUTS", raising=False)
+    reason = pr.whole_resume_allocation_unavailable_reason(run_dir)
+    assert "no allocation bundle under" in reason
+    assert "start a new run" in reason
+
+
+def test_patch_round_prewarms_lane_runtime_before_any_lane_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps_rg.runtime.orchestration import lane_runtime_prewarm
+
+    repo, run_dir = _seed_integrated_run(tmp_path)
+    _bind_patch_repo(monkeypatch, repo)
+    _patch_embedding_preflight(monkeypatch, [])
+    events: list[str] = []
+    monkeypatch.setattr(
+        lane_runtime_prewarm,
+        "prewarm_lane_runtime",
+        lambda repo_root=None, **_k: events.append(f"prewarm:{Path(repo_root).name}") or {},
+    )
+    stub = _stub_dispatch_factory(repo, run_dir, events)
+
+    execute_patch_run(
+        build_patch_plan(run_dir),
+        dispatch_fn=stub,
+        aggregate_fn=lambda plan_arg, **kw: {"decisive_status": "PASS", "failure_reason": ""},
+    )
+
+    assert events[0] == f"prewarm:{repo.name}"
+    assert events.count(f"prewarm:{repo.name}") == 1
+    assert set(events[1:]) == {"ibm_bullets", "ibm_narrative", "executive_summary", "headline"}

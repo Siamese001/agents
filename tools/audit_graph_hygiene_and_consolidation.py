@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """DIE-Parity Graph Hygiene, Deduplication, Consolidation & Promotion Auditor for `agents`.
 
-Implements 6 deterministic read-only scanners modeled on DIE Tier-2 Graph Hygiene:
+Implements 7 deterministic read-only scanners modeled on DIE Tier-2 Graph Hygiene:
 1. Same-type & cross-type duplicate / near-duplicate node clustering (Scan 1 fuzzy + verbatim clones)
 2. Quarantine / blocked / retired leakage across FTS5, semantic_unit, vectors, sparse, ColBERT & edges
 3. Stranded topology & consolidation (verified metrics with 0 skill links + 2-hop fact closure, isolated nodes)
 4. Staging-to-active promotion readiness (DRAFT structural nodes, internal skills, candidate fact ledger)
 5. Evidence fragmentation & stub/sibling-fanout hygiene (Scan 4 + hex repo_evidence stubs)
 6. Pre-promotion regression & parity gates (active-only FTS5, zero quarantine leaks, topology non-regression)
+7. Skill seniority triage (externally eligible skills whose proposed executive or hands-on tier awaits
+   operator confirmation; proposals come from the reviewed proposals file, never from the graph)
 
 All SQLite reads execute strictly via read-only URI (`mode=ro`) with `PRAGMA query_only=ON`.
 """
@@ -34,6 +36,14 @@ for _p in (str(REPO_ROOT), str(RGE_SRC)):
         sys.path.insert(0, _p)
 
 DEFAULT_GRAPH_REL = Path("resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite")
+DEFAULT_SENIORITY_PROPOSALS_REL = Path(
+    "resume_graph_engine/src/apps_rg/fact_inventory/skills_graph/skill_seniority_proposals.json"
+)
+SKILL_SENIORITY_CLUSTER_ID = "CLUSTER-08-SKILL-SENIORITY-TRIAGE"
+SKILL_SENIORITY_TIER_LABELS: dict[str, str] = {
+    "executive": "Executive capability",
+    "hands_on": "Hands-on skill",
+}
 INACTIVE_OR_QUARANTINED_STATUSES: tuple[str, ...] = (
     "QUARANTINED_UNVERIFIED_SYNTHETIC",
     "BLOCKED",
@@ -569,6 +579,127 @@ def scan_promotion_readiness(conn: sqlite3.Connection) -> dict[str, Any]:
     }
 
 
+def load_skill_seniority_proposals(path: Path) -> dict[str, dict[str, str]]:
+    """Validated pending seniority proposals keyed by skill id; {} when the proposals file is absent.
+
+    Proposals are review metadata (see the file's ``notice``): this loader is the only reader, and it
+    feeds the operator's triage cards, never graph building or selection.
+    """
+    from apps_rg.fact_inventory.skills_graph.constants import (  # noqa: E402
+        SKILL_SENIORITY_PROPOSALS_SCHEMA_VERSION,
+        SKILL_SENIORITY_TIERS,
+    )
+
+    if not Path(path).is_file():
+        return {}
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(payload, Mapping) or payload.get("schema_version") != SKILL_SENIORITY_PROPOSALS_SCHEMA_VERSION:
+        raise ValueError(f"Unsupported skill seniority proposals schema in {path}")
+    proposals: dict[str, dict[str, str]] = {}
+    for entry in payload.get("proposals") or []:
+        if not isinstance(entry, Mapping):
+            raise ValueError(f"Skill seniority proposal must be an object: {entry!r}")
+        sid = str(entry.get("skill_id") or "").strip()
+        tier = str(entry.get("proposed_tier") or "").strip()
+        reason = " ".join(str(entry.get("reason") or "").split())
+        if not sid or tier not in SKILL_SENIORITY_TIERS or not reason:
+            raise ValueError(f"Invalid skill seniority proposal: {dict(entry)!r}")
+        if sid in proposals:
+            raise ValueError(f"Duplicate skill seniority proposal for {sid!r}")
+        proposals[sid] = {"proposed_tier": tier, "reason": reason}
+    return proposals
+
+
+def _seniority_evidence_summary(description: str, fact_edges: int, bullet_edges: int, metric_edges: int) -> str:
+    parts = [f"{fact_edges} verified career fact{'s' if fact_edges != 1 else ''}"]
+    if bullet_edges:
+        parts.append(f"{bullet_edges} resume bullet{'s' if bullet_edges != 1 else ''}")
+    if metric_edges:
+        parts.append(f"{metric_edges} measured outcome{'s' if metric_edges != 1 else ''}")
+    text = " ".join(str(description or "").split())
+    if len(text) > 240:
+        text = text[:237].rstrip() + "..."
+    return f"Backed by {', '.join(parts)}." + (f" Evidence: {text}" if text else "")
+
+
+def scan_skill_seniority_triage(
+    conn: sqlite3.Connection,
+    *,
+    proposals: Mapping[str, Mapping[str, str]],
+) -> dict[str, Any]:
+    """Scanner 7: externally eligible skills with a pending seniority proposal and no confirmed tier.
+
+    A confirmed tier is the one the graph projects into ``c03_skill_selection_features`` (operator
+    provenance only; see graph_builder.confirmed_skill_seniority). A graph built before the tier
+    columns existed has no confirmed tiers.
+    """
+    feature_cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(c03_skill_selection_features)").fetchall()}
+    tier_columns_present = {"seniority_tier", "seniority_confirmed_by", "seniority_confirmed_at"} <= feature_cols
+    confirmed: dict[str, str] = {}
+    if tier_columns_present:
+        for r in conn.execute(
+            "SELECT skill_id, seniority_tier FROM c03_skill_selection_features WHERE seniority_tier != ''"
+        ).fetchall():
+            confirmed[str(r["skill_id"])] = str(r["seniority_tier"])
+
+    eligible = [
+        dict(r)
+        for r in conn.execute(
+            """
+            SELECT gn.node_id, gn.label, gn.description,
+                   (SELECT COUNT(*) FROM graph_edges e
+                    WHERE e.source_node_id = gn.node_id AND e.edge_type = 'skill_supported_by_fact') AS fact_edges,
+                   (SELECT COUNT(*) FROM graph_edges e
+                    WHERE e.source_node_id = gn.node_id AND e.edge_type = 'skill_supported_by_locked_bullet') AS bullet_edges,
+                   (SELECT COUNT(*) FROM graph_edges e
+                    WHERE e.source_node_id = gn.node_id AND e.edge_type = 'skill_surfaces_metric_outcome') AS metric_edges
+            FROM graph_nodes gn
+            WHERE gn.node_type = 'skill' AND COALESCE(gn.external_eligible, 0) = 1
+            ORDER BY gn.node_id
+            """
+        ).fetchall()
+    ]
+    eligible_ids = {str(r["node_id"]) for r in eligible}
+    pending: list[dict[str, Any]] = []
+    without_proposal: list[str] = []
+    for r in eligible:
+        sid = str(r["node_id"])
+        if sid in confirmed:
+            continue
+        proposal = proposals.get(sid)
+        if proposal is None:
+            without_proposal.append(sid)
+            continue
+        tier = str(proposal["proposed_tier"])
+        fact_edges, bullet_edges, metric_edges = int(r["fact_edges"]), int(r["bullet_edges"]), int(r["metric_edges"])
+        pending.append(
+            {
+                "node_id": sid,
+                "skill_id": sid,
+                "label": str(r["label"] or sid),
+                "proposed_tier": tier,
+                "proposed_tier_label": SKILL_SENIORITY_TIER_LABELS[tier],
+                "reason": str(proposal["reason"]),
+                "evidence_summary": _seniority_evidence_summary(
+                    str(r["description"] or ""), fact_edges, bullet_edges, metric_edges
+                ),
+                "fact_edges": fact_edges,
+                "bullet_edges": bullet_edges,
+                "metric_edges": metric_edges,
+            }
+        )
+    return {
+        "tier_columns_present": tier_columns_present,
+        "eligible_skill_count": len(eligible_ids),
+        "proposal_count": len(proposals),
+        "confirmed_count": len(confirmed),
+        "confirmed_by_tier": dict(sorted(Counter(confirmed.values()).items())),
+        "pending_items": pending,
+        "eligible_without_proposal": without_proposal,
+        "stale_proposal_ids": sorted(set(proposals) - eligible_ids),
+    }
+
+
 _REPO_RELPATH_RE = re.compile(r"repo\s+evidence\s*:\s*([^\s,;\"']+)", re.IGNORECASE)
 _FALLBACK_PATH_RE = re.compile(
     r"([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+/?|[A-Za-z0-9_.-]+\.(?:md|mdc|py|json|yaml|yml|sql|txt))"
@@ -781,6 +912,7 @@ def build_hitl_clusters(
     topo_scan: Mapping[str, Any],
     promo_scan: Mapping[str, Any],
     stub_scan: Mapping[str, Any],
+    seniority_scan: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Compile atomic, non-overlapping DIE-parity HITL decision clusters."""
     clusters: list[dict[str, Any]] = []
@@ -987,6 +1119,29 @@ def build_hitl_clusters(
             )
         )
 
+    seniority_items = list((seniority_scan or {}).get("pending_items") or [])
+    if seniority_items:
+        clusters.append(
+            _make_cluster(
+                cluster_id=SKILL_SENIORITY_CLUSTER_ID,
+                title="Skill Seniority Triage: Executive Capability or Hands-On Skill",
+                category="skill_seniority",
+                severity="P2",
+                proposed_fix="confirm_skill_seniority_tiers",
+                items=seniority_items,
+                requires_isolated_scrutiny=True,
+                confidence_top=0.78,
+                confidence_second=0.62,
+                triage_rationale=(
+                    "Each externally eligible skill carries a proposed seniority tier read from its own label and "
+                    "evidence. The Skills section prefers confirmed executive capabilities, so the operator confirms "
+                    "or flips every tier; an unconfirmed proposal never affects selection."
+                ),
+                recommended_disposition="OPERATOR_CONFIRMS_EACH_SENIORITY_TIER",
+                high_risk_for_llm_judge=False,
+            )
+        )
+
     return clusters
 
 
@@ -997,10 +1152,16 @@ def run_graph_hygiene_audit(
     run_llm_judge: bool = False,
     judge_clusters: Sequence[str] | None = None,
     judge_cache_path: Path | None = None,
+    seniority_proposals_path: Path | None = None,
 ) -> dict[str, Any]:
     """Execute full read-only DIE-parity graph hygiene, dedup, consolidation & promotion audit."""
     resolved_root = Path(repo_root).resolve()
     target_db = resolve_graph_db_path(resolved_root, db_path)
+    seniority_proposals = load_skill_seniority_proposals(
+        Path(seniority_proposals_path)
+        if seniority_proposals_path is not None
+        else resolved_root / DEFAULT_SENIORITY_PROPOSALS_REL
+    )
     conn = open_readonly_sqlite(target_db)
     try:
         node_count = int(conn.execute("SELECT COUNT(*) FROM graph_nodes").fetchone()[0])
@@ -1010,11 +1171,12 @@ def run_graph_hygiene_audit(
         topo_scan = scan_stranded_topology_and_consolidation(conn)
         promo_scan = scan_promotion_readiness(conn)
         stub_scan = scan_evidence_and_stub_hygiene(conn, repo_root=resolved_root)
+        seniority_scan = scan_skill_seniority_triage(conn, proposals=seniority_proposals)
     finally:
         conn.close()
 
     regression_gates = run_pre_promotion_regression_gates(target_db)
-    clusters = build_hitl_clusters(dup_scan, leak_scan, topo_scan, promo_scan, stub_scan)
+    clusters = build_hitl_clusters(dup_scan, leak_scan, topo_scan, promo_scan, stub_scan, seniority_scan)
 
     p0_clusters = [c["cluster_id"] for c in clusters if c["severity"] == "P0"]
     p1_clusters = [c["cluster_id"] for c in clusters if c["severity"] == "P1"]
@@ -1049,6 +1211,8 @@ def run_graph_hygiene_audit(
             "exact_skill_twins_count": len(dup_scan["exact_skill_twins"]),
             "verbatim_clone_groups_count": len(dup_scan["verbatim_clone_groups"]),
             "domain_near_duplicates_count": len(dup_scan["domain_near_duplicates"]),
+            "skill_seniority_pending_count": len(seniority_scan["pending_items"]),
+            "skill_seniority_confirmed_count": seniority_scan["confirmed_count"],
         },
         "pre_promotion_regression_gates": regression_gates,
         "p0_blocking_clusters": p0_clusters,
@@ -1061,6 +1225,7 @@ def run_graph_hygiene_audit(
             "stranded_topology_and_consolidation": topo_scan,
             "promotion_readiness": promo_scan,
             "evidence_and_stub_hygiene": stub_scan,
+            "skill_seniority_triage": seniority_scan,
         },
         "hitl_clusters": clusters,
     }

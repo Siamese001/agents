@@ -7,7 +7,12 @@ from __future__ import annotations
 from typing import Any
 
 from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInput
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_figure_stacking_prompt_rule
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_GERUND_CAP_ALTERNATIVE,
+    bullet_clause_cadence_rule,
+    bullet_figure_stacking_prompt_rule,
+    bullet_result_as_achieved_rule,
+)
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
@@ -182,11 +187,12 @@ def _legacy_i0(
         "Distinct executive outcomes per bullet. Open each bullet with the business or operating result, "
         "then use at most one short mechanism clause when it makes the result credible. "
         "SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary sentence cadence "
-        f"across the {bullet_count} bullets (mix 'by <gerund>', 'to <verb>', and 'that/which <verb>' clauses rather than ending "
+        f"across the {bullet_count} bullets ({bullet_clause_cadence_rule()}, rather than ending "
         "every bullet with a ', <gerund>ing ...' participial tail). "
         "Keep at most 2 participial '-ing' words per bullet (never stack 3+ '-ing' words such as "
         "'orchestrating ... cutting ... achieving ...' or repeated '-ing' modifiers like 'streaming ... bundling ... streaming'; "
-        "use finite verbs, noun compounds, or 'that/which <verb>' and 'to <verb>' clauses instead). "
+        f"use noun compounds or {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
+        f"{bullet_result_as_achieved_rule()} "
         f"{bullet_figure_stacking_prompt_rule()} Dense mechanism "
         "inventory is allowed in at most one bullet (no comma-stack of routing/orchestration/gating/"
         "traces across bullets). CROSS-SECTION DIFFERENTIATION: Slalom owns bi-temporal knowledge-graph "

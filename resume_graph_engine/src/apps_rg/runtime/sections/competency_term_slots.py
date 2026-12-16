@@ -1,7 +1,8 @@
 """Competencies term slots: every visible competency term is an allocated graph unit.
 
 The whole-resume allocator assigns one slot per visible term, grouped by the role-adaptive
-required competency bundles (``MIN_ITEMS_PER_CATEGORY`` slots per bundle). A slot accepts only
+required competency bundles (``MIN_ITEMS_PER_CATEGORY`` slots per bundle; for an executive-level role
+the seniority layout may leave some unfilled, see COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE). A slot accepts only
 skills eligible for its bundle, so the section's categories and terms are allocation outputs;
 the model phrases allocated units and never authors filler terms of its own.
 """
@@ -18,6 +19,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCIES_TERM_MAX_WORDS,
     COMPETENCIES_TERM_MIN_WORDS,
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+    COMPETENCY_INTERNAL_NAME_RULE,
     COMPETENCY_TERM_EVIDENCE_RULE,
     competency_signature_term_rule,
 )
@@ -42,13 +44,45 @@ def competency_term_slot_bundles(section_plan: Mapping[str, Any] | None) -> list
     return [bundle_id for bundle_id in bundles for _ in range(COMPETENCY_TERMS_PER_CATEGORY)]
 
 
-def competencies_term_slot_specs(section_plan: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+# Skills seniority layout. For a role at executive level (mandate_routing_engine.resolve_role_level:
+# the role title names an executive rank) the Skills section shows executive capabilities. A
+# category then holds at most COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY term whose skill the
+# operator confirmed as hands-on, as proof of technical depth; its other slots go to the category's
+# confirmed executive skills. A category with fewer executive skills than slots shrinks to those
+# skills plus the one hands-on term rather than filling with more hands-on terms (the solver drops
+# the slots it cannot fill; see allocation.solver COMPETENCIES_SENIORITY_LAYOUT_POLICY). Untagged
+# skills are neither capped nor preferred, and the layout does nothing when the pool carries no
+# confirmed tag, so a graph without confirmed tags allocates exactly as before.
+COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE = "executive_capabilities_one_hands_on_term_per_category_v1"
+COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY = 1
+
+
+def competencies_seniority_layout(mandate_route: Mapping[str, Any] | None) -> str:
+    """The Skills seniority layout the mandate route's role level asks for ("" when none)."""
+    from apps_rg.runtime.c0.mandate_routing_engine import ROLE_LEVEL_EXECUTIVE
+
+    if not isinstance(mandate_route, Mapping):
+        return ""
+    level = str(mandate_route.get("role_level") or "").strip()
+    return COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE if level == ROLE_LEVEL_EXECUTIVE else ""
+
+
+def competencies_term_slot_specs(
+    section_plan: Mapping[str, Any] | None,
+    mandate_route: Mapping[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """One slot per visible Skills term, bundle-major; the route (or the plan's own) sets the layout."""
+    route = mandate_route
+    if route is None and isinstance(section_plan, Mapping):
+        route = section_plan.get("mandate_route")
+    layout = competencies_seniority_layout(route if isinstance(route, Mapping) else None)
     return [
         {
             "slot_id": competencies_slot_id(index),
             "section_id": "competencies",
             "metric_required": False,
             "competency_bundle_id": bundle_id,
+            **({"competency_seniority_layout": layout} if layout else {}),
         }
         for index, bundle_id in enumerate(competency_term_slot_bundles(section_plan), start=1)
     ]
@@ -123,6 +157,57 @@ def _skill_career_tracks() -> dict[str, str]:
 def skill_career_track_id(skill_id: str) -> str:
     """Graph career track of a skill (e.g. TRACK_GENAI_AGENTIC); empty when unknown."""
     return _skill_career_tracks().get(str(skill_id or "").strip(), "")
+
+
+@lru_cache(maxsize=1)
+def _skill_engagement_counts() -> dict[str, int]:
+    from apps_rg.runtime.sections.role_episode_bundle_registry import (
+        ROLE_EPISODE_BUNDLE_DIR,
+        get_all_role_episode_bundles,
+    )
+
+    counts: dict[str, int] = {}
+    for path in sorted(ROLE_EPISODE_BUNDLE_DIR.glob("*_role_episode_bundles.json")):
+        for bundle in get_all_role_episode_bundles(path):
+            if not str(bundle.get("activation_status") or "").upper().startswith("ACTIVE"):
+                continue
+            for sid in {str(s).strip() for s in bundle.get("graph_skill_node_ids") or () if str(s).strip()}:
+                counts[sid] = counts.get(sid, 0) + 1
+    return counts
+
+
+def skill_engagement_count(skill_id: str) -> int:
+    """How many active role episodes exercise the skill (the graph's ``engagement_exercises_skill``
+    edges come from the same bundle lists). A capability exercised across several engagements sits
+    higher than a mechanism one engagement built."""
+    return _skill_engagement_counts().get(str(skill_id or "").strip(), 0)
+
+
+# A competencies candidate row whose skill has an operator-confirmed seniority tier carries the tier
+# under this key ("executive" or "hands_on"; see fact_inventory.skills_graph.graph_builder
+# .confirmed_skill_seniority). An untagged skill's row carries no key, so with no confirmed tags the
+# rows, and the solver's picks, are the ones it produced before tags existed. Proposed tiers awaiting
+# review are never read here.
+COMPETENCY_SKILL_SENIORITY_KEY = "skill_seniority_tier"
+
+
+@lru_cache(maxsize=1)
+def _confirmed_skill_seniority_tiers() -> dict[str, str]:
+    from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+    from apps_rg.fact_inventory.skills_graph.graph_builder import confirmed_skill_seniority_tier
+    from apps_rg.fact_inventory.skills_graph.promotions import build_skill_rows_by_id
+
+    tiers: dict[str, str] = {}
+    for skill_id, row in build_skill_rows_by_id(load_augmented_skills_graph()).items():
+        tier = confirmed_skill_seniority_tier(row)
+        if tier:
+            tiers[str(skill_id)] = tier
+    return tiers
+
+
+def confirmed_skill_seniority_tier_for(skill_id: str) -> str:
+    """Operator-confirmed seniority tier of a skill ("executive" or "hands_on"); empty when untagged."""
+    return _confirmed_skill_seniority_tiers().get(str(skill_id or "").strip(), "")
 
 
 @lru_cache(maxsize=64)
@@ -242,6 +327,181 @@ def competency_row_mechanism_label(row: Mapping[str, Any]) -> str:
     return skill_id.removeprefix("skill_")
 
 
+# A word of a skill's wording names a theme (a mechanism) when at most this share of the graph's
+# skills use it; a word many skills use names a field. On the graph's 246 skill rows the cut is 8:
+# "escalation" (4 skills), "hitl" (2), "lineage" (5), "retrieval" (6) are themes; "data" (33),
+# "runtime" (19), "risk" (18), "cloud" (25) are fields.
+COMPETENCY_THEME_WORD_MAX_SKILL_SHARE = 0.03
+COMPETENCY_THEME_WORD_MIN_SKILLS = 3
+
+
+def _graph_skill_wording(row: Mapping[str, Any]) -> str:
+    """A graph skill row's wording as a competencies candidate carries it: capability, phrases, snippets."""
+    parts = [str(row.get("capability") or row.get("subpillar") or "")]
+    parts.extend(str(p) for p in row.get("allowed_phrases") or () if str(p).strip())
+    parts.extend(str(p) for p in row.get("source_snippets") or () if str(p).strip())
+    return " | ".join(p for p in parts if p.strip())
+
+
+@lru_cache(maxsize=1)
+def _theme_word_limit_and_counts() -> tuple[int, dict[str, int]]:
+    from math import ceil
+
+    from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+
+    rows = [r for r in load_augmented_skills_graph().get("skill_rows") or [] if isinstance(r, dict) and r.get("skill_id")]
+    counts: dict[str, int] = {}
+    for row in rows:
+        for stem in _mechanism_stems(_graph_skill_wording(row)):
+            counts[stem] = counts.get(stem, 0) + 1
+    limit = max(COMPETENCY_THEME_WORD_MIN_SKILLS, ceil(COMPETENCY_THEME_WORD_MAX_SKILL_SHARE * len(rows)))
+    return limit, counts
+
+
+def competency_row_theme_words(row: Mapping[str, Any]) -> frozenset[str]:
+    """Theme words of the skill wording a competencies row shows its writer.
+
+    The writer phrases a term from that wording, so two terms whose wording shares a theme word tend
+    to state the same theme ("risk-weighted routing with human review escalation", "confidence-based
+    escalation"). Generic field words and words many graph skills use are not themes.
+    """
+    limit, counts = _theme_word_limit_and_counts()
+    wording = competency_unit_skill_wording(row) or competency_row_mechanism_label(row)
+    return frozenset(stem for stem in _mechanism_stems(wording) if counts.get(stem, 0) <= limit)
+
+
+# Two Skills terms say the same thing when their skills' own evidence wording (``competency_meaning_texts``)
+# has a BGE-M3 dense cosine of at least this floor. The theme cap above cannot see such a pair: the
+# terms cite different facts and share only field words (runs ea8f794a4f80 and 53623f556818:
+# "Automated release pipelines with code scanning" next to "DevSecOps security scanning within
+# development pipelines", flagged by the judge both times). A theme may carry two terms because they
+# state two mechanisms of it; two terms that mean the same thing are one term said twice, so the
+# solver keeps one term per close-meaning pair (``solver.COMPETENCIES_MAX_TERMS_PER_MEANING``).
+#
+# The comparison reads only wording that reaches the page and belongs to the skill: the row's skill
+# wording (``skill_text``: the capability label, allowed phrases and verified evidence snippets the
+# writer table shows), less every segment that another skill of the pool opens the same way. Those
+# segments are graph boilerplate ("<role> role episode skill: <label>.", "Archive-verified capability
+# backed by <fact ids>.") or one evidence sentence several skills cite, and they say where evidence
+# came from, not what the skill means. Graph descriptions are not read (the IBM pair's descriptions
+# are "<employer>-employer-bound skill: <slug>. Employer ... | Time window ... | Source ..."), and
+# neither is the row's role-episode claim: every skill of one role episode shows the same claim, so
+# it would make any two of them look alike (median 0.895 for same-episode rows).
+#
+# Calibration on all 216 externally eligible graph skills as one pool (23,220 pairs; median 0.423,
+# p95 0.553, p99 0.620, p99.9 0.721): eight pairs reach the floor, each two skills whose evidence
+# states one capability (joint solution development twice, exotic options ~ multi-Greek hedging of
+# exotic options, sandboxed execution ~ tool sandbox egress controls, capital modeling ~ derivatives
+# pricing "and capital modeling", two reference-architecture skills, two hyperscaler co-sell skills,
+# release pipelines ~ DevSecOps pipeline security 0.7735, agentic platform productization ~ reusable
+# agentic platform architecture 0.7720). The closest pair below is 0.7658 (InsurTech IT enablement ~
+# legacy cloud modernization). No pair whose skills both carry template wording reaches the floor
+# (highest 0.7264). The margins are narrow (+0.0035 to the release pair, -0.0042 to the next pair),
+# so a wording change in the graph can move a pair across; in the 69-skill pool of the three runs the
+# release pair is the only picked pair at the floor and the next picked pair is 0.7403.
+COMPETENCY_MEANING_SIMILARITY_FLOOR = 0.77
+COMPETENCY_MEANING_SIMILARITY = "bge_m3_dense_cosine_vs_skill_own_evidence_wording"
+COMPETENCY_MEANING_SHARED_OPENING_WORDS = 4
+COMPETENCY_MEANING_NEIGHBORS_KEY = "competency_meaning_neighbor_skill_ids"
+COMPETENCY_MEANING_SCHEMA_VERSION = "competencies_meaning_neighbors_v2"
+
+_MEANING_SEGMENT_SEPARATOR = " | "
+
+
+def _meaning_segment_opening(segment: str) -> str:
+    import re
+
+    return " ".join(re.findall(r"[a-z0-9]+", segment.lower())[:COMPETENCY_MEANING_SHARED_OPENING_WORDS])
+
+
+def competency_meaning_texts(skill_texts: Mapping[str, str]) -> tuple[dict[str, str], int]:
+    """Each skill's own evidence wording, the text two Skills terms are compared on.
+
+    ``skill_texts`` maps the pool's skill ids to their row ``skill_text`` (segments joined by
+    " | ": the capability label first, then allowed phrases and verified evidence snippets). The
+    label always stays; any later segment whose first ``COMPETENCY_MEANING_SHARED_OPENING_WORDS``
+    words another skill's later segment also opens with is left out, since text several skills
+    carry tells nothing about what one of them means. Returns the texts (skills with no wording are
+    left out) and how many segments were left out.
+    """
+    segments = {
+        str(skill): [part.strip() for part in str(text or "").split(_MEANING_SEGMENT_SEPARATOR) if part.strip()]
+        for skill, text in skill_texts.items()
+    }
+    owners: dict[str, set[str]] = {}
+    for skill, parts in segments.items():
+        for part in parts[1:]:
+            owners.setdefault(_meaning_segment_opening(part), set()).add(skill)
+    texts: dict[str, str] = {}
+    dropped = 0
+    for skill in sorted(segments):
+        parts = segments[skill]
+        if not parts:
+            continue
+        kept = [part for part in parts[1:] if len(owners[_meaning_segment_opening(part)]) < 2]
+        dropped += len(parts) - 1 - len(kept)
+        texts[skill] = _MEANING_SEGMENT_SEPARATOR.join([parts[0], *kept])
+    return texts, dropped
+
+
+def competency_meaning_neighbors(
+    skill_vectors: Mapping[str, Any],
+    *,
+    floor: float = COMPETENCY_MEANING_SIMILARITY_FLOOR,
+) -> tuple[dict[str, tuple[str, ...]], list[dict[str, Any]]]:
+    """For each skill, the other skills whose wording means the same thing, and every such pair.
+
+    ``skill_vectors`` maps skill ids to dense vectors of their own wording. Cosines are rounded to 6
+    decimals before the comparison and skills are taken in id order, so the result does not depend on
+    the order the vectors arrive in. Returns ``(neighbors, pairs)``: every skill of the input maps to
+    a sorted tuple (empty when nothing is close); pairs are ``{"skill_ids": [a, b], "similarity": s}``
+    sorted by similarity, then ids.
+    """
+    import numpy as np
+
+    skills = sorted(str(skill) for skill in skill_vectors)
+    neighbors: dict[str, list[str]] = {skill: [] for skill in skills}
+    pairs: list[dict[str, Any]] = []
+    if len(skills) > 1:
+        matrix = np.array([[float(v) for v in skill_vectors[skill]] for skill in skills], dtype=np.float64)
+        norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+        matrix = np.divide(matrix, norms, out=np.zeros_like(matrix), where=norms > 0.0)
+        sims = matrix @ matrix.T
+        for i, left in enumerate(skills):
+            for j in range(i + 1, len(skills)):
+                similarity = round(float(sims[i, j]), 6)
+                if similarity >= float(floor):
+                    right = skills[j]
+                    neighbors[left].append(right)
+                    neighbors[right].append(left)
+                    pairs.append({"skill_ids": [left, right], "similarity": similarity})
+    pairs.sort(key=lambda pair: (-pair["similarity"], pair["skill_ids"]))
+    return {skill: tuple(sorted(close)) for skill, close in neighbors.items()}, pairs
+
+
+def annotate_competency_meaning_neighbors(
+    candidate_sets: Mapping[str, Any],
+    slot_sections: Mapping[str, str],
+    neighbors: Mapping[str, tuple[str, ...]],
+) -> dict[str, list[dict[str, Any]]]:
+    """Copy each skill's close-meaning skills onto every competencies candidate row.
+
+    Every competencies row gets ``COMPETENCY_MEANING_NEIGHBORS_KEY`` (empty when its skill has no
+    close neighbor or no wording), so the solver can tell an annotated pool from one the model never
+    scored. Other sections are returned unchanged.
+    """
+    out: dict[str, list[dict[str, Any]]] = {}
+    for slot_id, rows in candidate_sets.items():
+        if slot_sections.get(slot_id) != "competencies":
+            out[slot_id] = [dict(row) for row in rows]
+            continue
+        out[slot_id] = [
+            {**dict(row), COMPETENCY_MEANING_NEIGHBORS_KEY: list(neighbors.get(str(row.get("skill_id") or ""), ()))}
+            for row in rows
+        ]
+    return out
+
+
 def competency_terms_restate_one_mechanism(labels: list[str]) -> bool:
     """Whether a full category's terms (3+) all chain together through shared mechanism words.
 
@@ -262,9 +522,33 @@ def competency_terms_restate_one_mechanism(labels: list[str]) -> bool:
     return len(reached) == len(stems)
 
 
-def competency_unit_skill_wording(row: Mapping[str, Any]) -> str:
-    """The allocated skill's own graph wording, as the writer table and rewrite prompts show it."""
-    return " ".join(str(row.get("skill_text") or row.get("skill_label") or "").split())[:240]
+def competency_unit_skill_wording(row: Mapping[str, Any], detail_ownership: Mapping[str, Any] | None = None) -> str:
+    """The allocated skill's own graph wording, as the writer table and rewrite prompts show it.
+
+    With the competencies slice's ``detail_ownership`` payload, the details another section owns
+    are left out before the wording is cut to length (``competencies_writer_text``).
+    """
+    from apps_rg.runtime.c0.allocation.detail_ownership import competencies_writer_text
+
+    return competencies_writer_text(str(row.get("skill_text") or row.get("skill_label") or ""), detail_ownership)[:240]
+
+
+def competency_unit_writer_evidence(
+    row: Mapping[str, Any],
+    evidence_text_by_id: Mapping[str, str] | None,
+    detail_ownership: Mapping[str, Any] | None = None,
+) -> str:
+    """The verified evidence the writer is shown for one unit, without another section's details.
+
+    ``competency_unit_evidence_text`` decides whether the gate holds the row's evidence; the shown
+    text only drops words from it, so it stays inside what the grounding gate scores.
+    """
+    from apps_rg.runtime.c0.allocation.detail_ownership import competencies_writer_text
+    from apps_rg.runtime.validators.competencies_x2 import competency_unit_evidence_text
+
+    if not evidence_text_by_id:
+        return ""
+    return competencies_writer_text(competency_unit_evidence_text(row, evidence_text_by_id), detail_ownership)
 
 
 def competency_signature_term_cap() -> int:
@@ -289,6 +573,7 @@ def allocated_competency_term_table(
     allocation_rows: list[Mapping[str, Any]],
     bundle_order: list[str] | None = None,
     evidence_text_by_id: Mapping[str, str] | None = None,
+    detail_ownership: Mapping[str, Any] | None = None,
 ) -> str:
     """Prompt table for allocated-only competencies: one block per bundle, one row per term.
 
@@ -296,13 +581,13 @@ def allocated_competency_term_table(
     ``evidence_text_by_id`` (``competencies_cited_evidence_text_by_id``) is given, the row's verified
     root-claim text. Evidence renders only when ``competency_unit_evidence_text`` finds it inside the
     grounding gate's own evidence for that row's skill and fact ids, so the table never shows text
-    the gate would not score (fail closed). Sibling rows often show the same evidence, so the header
-    states the overlap gate's one-rare-signature-term rule with the overlap policy's cap and names the
-    signature terms the overlap engine finds in the rows. The table overrides any free placement
-    guidance.
+    the gate would not score (fail closed). With the slice's ``detail_ownership`` payload, both
+    texts leave out every figure, count, zero outcome and team growth another section owns, so a
+    term cannot echo another section's detail. Sibling rows often show the same evidence, so the
+    header states the overlap gate's one-rare-signature-term rule with the overlap policy's cap and
+    names the signature terms the overlap engine finds in the rows. The table overrides any free
+    placement guidance.
     """
-    from apps_rg.runtime.validators.competencies_x2 import competency_unit_evidence_text
-
     by_bundle: dict[str, list[Mapping[str, Any]]] = {}
     for row in allocation_rows:
         if isinstance(row, Mapping) and str(row.get("competency_bundle_id") or "").strip():
@@ -310,29 +595,34 @@ def allocated_competency_term_table(
     order = [b for b in (bundle_order or []) if b in by_bundle] + sorted(b for b in by_bundle if b not in (bundle_order or []))
     total = sum(len(rows) for rows in by_bundle.values())
     evidence_by_uid = {
-        str(row.get("claim_unit_id") or ""): (
-            competency_unit_evidence_text(row, evidence_text_by_id) if evidence_text_by_id else ""
-        )
+        str(row.get("claim_unit_id") or ""): competency_unit_writer_evidence(row, evidence_text_by_id, detail_ownership)
         for rows in by_bundle.values()
         for row in rows
     }
     signature_terms = competency_signature_terms_in(
-        [competency_unit_skill_wording(row) for rows in by_bundle.values() for row in rows]
+        [competency_unit_skill_wording(row, detail_ownership) for rows in by_bundle.values() for row in rows]
         + [text for text in evidence_by_uid.values() if text]
     )
     signature_rule = competency_signature_term_rule(competency_signature_term_cap())
     if signature_terms:
         signature_rule += " (rare signature terms in these rows: " + ", ".join(signature_terms[:12]) + ")"
+    # The executive seniority layout can plan a category with fewer than MIN_ITEMS_PER_CATEGORY terms;
+    # such a category is complete as planned (the X2 floor follows the plan, competency_category_min_items).
+    short_rule = (
+        f"A category below with fewer than {MIN_ITEMS_PER_CATEGORY} rows is complete as planned: never add a "
+        f"term to reach {MIN_ITEMS_PER_CATEGORY}. "
+        if any(len(rows) < MIN_ITEMS_PER_CATEGORY for rows in by_bundle.values())
+        else ""
+    )
     lines = [
         f"ALLOCATED_TERM_TABLE (the competencies section is EXACTLY these {total} terms in {len(order)} categories; "
         "this table overrides any placement guidance above). For each competency_bundle_id below emit ONE category "
-        f"containing exactly its rows. Phrase each row as one {COMPETENCIES_TERM_MIN_WORDS}-{COMPETENCIES_TERM_MAX_WORDS} "
+        f"containing exactly its rows. {short_rule}Phrase each row as one {COMPETENCIES_TERM_MIN_WORDS}-{COMPETENCIES_TERM_MAX_WORDS} "
         f"word executive capability noun phrase: {COMPETENCY_TERM_EVIDENCE_RULE}. Where a row shows verified evidence, "
         "prefer the evidence's resume-level wording over the skill's internal component names; do not add scope, "
         "scale, tools or domains the wording does not state; you may drop an industry or client qualifier the "
         "wording carries (e.g. 'for regulated financial services clients') when JD_TEXT does not name that "
-        "industry; render internal state, rule or component names (ALL-CAPS states, CamelCase names, 'X is never "
-        "Y' rules) as the plain capability they deliver, never as a quoted rule or slogan; "
+        f"industry; {COMPETENCY_INTERNAL_NAME_RULE}; "
         f"vary wording so no non-stopword repeats more than {COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the "
         f"section; {signature_rule}; never add a term that is not a row below and never move a row to another "
         "category:",
@@ -344,7 +634,7 @@ def allocated_competency_term_table(
             lines.append(
                 f'    - allocation_claim_unit_id="{row.get("claim_unit_id")}", '
                 f'source_skill_ids=["{row.get("skill_id")}"], source_fact_id="{row.get("fact_id")}", '
-                f'skill wording: "{competency_unit_skill_wording(row)}"'
+                f'skill wording: "{competency_unit_skill_wording(row, detail_ownership)}"'
                 + (f', verified evidence: "{evidence}"' if evidence else "")
             )
     return "\n".join(lines)
@@ -625,14 +915,16 @@ def competency_unit_rewrite_request(
     allocation_rows: list[Mapping[str, Any]],
     unit_reasons: Mapping[str, list[str]],
     evidence_text_by_id: Mapping[str, str] | None = None,
+    detail_ownership: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Bounded Skills rewrite request: the units to reword with their evidence; every other unit frozen.
 
     The request is built on ``competency_allocation_structure`` of the section (its receipt is
     ``allocation_structure``), so placement and membership never depend on the model. A unit listed
     in ``unit_reasons`` is sent with its current wording, why it fails, its skill wording and its
-    verified evidence (``competency_unit_evidence_text``: the text the writer table shows, always
-    contained in the grounding gate's evidence for that unit). Every allocated unit with no term is
+    verified evidence (``competency_unit_writer_evidence``: the text the writer table shows, always
+    contained in the grounding gate's evidence for that unit, without the details another section
+    owns when ``detail_ownership`` is given). Every allocated unit with no term is
     sent with empty wording so the model can phrase it. Every other unit is frozen: shown read-only
     and kept verbatim by ``compose_competencies_from_unit_rewrites``. ``word_budgets`` gives, for each
     word over the repetition limit, how many more uses the reworded terms may spend once the frozen
@@ -641,7 +933,6 @@ def competency_unit_rewrite_request(
     """
     from apps_rg.runtime.sections.competencies_rigor import competency_content_word_counts, competency_overloaded_words
     from apps_rg.runtime.validators.competencies_x2 import (
-        competency_unit_evidence_text,
         keyword_stuffing_overloaded_words,
         keyword_stuffing_word_counts,
     )
@@ -667,11 +958,9 @@ def competency_unit_rewrite_request(
             "competency_bundle_id": bundle_id,
             "current_term": current,
             "failing_reasons": [str(r) for r in reasons.get(uid) or []][:_MAX_REASONS_PER_UNIT],
-            "skill_wording": competency_unit_skill_wording(row) if row is not None else "",
+            "skill_wording": competency_unit_skill_wording(row, detail_ownership) if row is not None else "",
             "verified_evidence": (
-                competency_unit_evidence_text(row, evidence_text_by_id)
-                if row is not None and evidence_text_by_id
-                else ""
+                competency_unit_writer_evidence(row, evidence_text_by_id, detail_ownership) if row is not None else ""
             ),
             "source_skill_ids": skill_ids,
             "source_fact_id": fact_id,
@@ -858,11 +1147,21 @@ def competency_section_wide_judge_checks(
 
 
 __all__ = [
+    "COMPETENCY_SKILL_SENIORITY_KEY",
+    "confirmed_skill_seniority_tier_for",
+    "COMPETENCY_MEANING_NEIGHBORS_KEY",
+    "COMPETENCY_MEANING_SCHEMA_VERSION",
+    "COMPETENCY_MEANING_SHARED_OPENING_WORDS",
+    "COMPETENCY_MEANING_SIMILARITY",
+    "COMPETENCY_MEANING_SIMILARITY_FLOOR",
     "COMPETENCY_MISSING_UNIT_REASON",
     "COMPETENCY_TERM_SCOPED_JUDGE_PILLARS",
     "COMPETENCY_UNIT_REWRITE_SCHEMA",
     "compose_competencies_from_unit_rewrites",
+    "annotate_competency_meaning_neighbors",
     "competency_allocation_structure",
+    "competency_meaning_neighbors",
+    "competency_meaning_texts",
     "competency_missing_allocation_units",
     "competency_section_wide_judge_checks",
     "competency_signature_term_cap",
@@ -874,8 +1173,11 @@ __all__ = [
     "competency_row_mechanism_label",
     "competency_terms_restate_one_mechanism",
     "allocated_competency_term_table",
+    "COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE",
     "COMPETENCIES_SLOT_PREFIX",
+    "COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY",
     "COMPETENCY_TERMS_PER_CATEGORY",
+    "competencies_seniority_layout",
     "competencies_slot_id",
     "competencies_term_slot_specs",
     "competency_bundle_eligible",

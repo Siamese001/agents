@@ -16,8 +16,11 @@ share ``reb_ibm_technical_presales_gtm``, whose ``linked_metric_outcome_ids``
 carry "$10M ARR"-class tokens. Including those bundle metric
 fields in every sharing slot's corpus would entail cross-slot metric drift — the exact
 failure this filter exists to stop. Metric-magnitude authority is therefore restricted to
-the slot's OWN fact ``claim_text`` + ``metric_raw``; bundle text contributes only the
-non-metric fields (title, time_window, operating_context, bullet_intent, scope signals).
+the slot's OWN fact ``claim_text`` + ``metric_raw`` + the slot's own mandatory proof (the C0.3
+allocation's ``bullet_proof_text``: its quantified metric, or its own role episode's stated
+result when the metric is not quantified, which the writer is told to state); bundle text
+contributes only the non-metric fields (title, time_window, operating_context, bullet_intent,
+scope signals).
 Unify needs no equivalent: ``UNIFY_BULLET_SLOT_BUNDLE_MAP`` binds a distinct bundle per
 slot (regression-tested).
 
@@ -30,6 +33,10 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_PROOF_BUSINESS_OUTCOME,
+    experience_bullet_mandatory_proof,
+)
 from apps_rg.runtime.contracts.metric_lexical_primitives import (
     ENTAILMENT_NORMALIZE_RE as _NORMALIZE_RE,
     ENTAILMENT_NUMERIC_TOKEN_RE as _NUMERIC_TOKEN_RE,
@@ -187,15 +194,21 @@ def _bundle_non_metric_text(bundle: dict[str, Any]) -> str:
     return " ".join(parts)
 
 
+def _outcome_proof_text(row: Any) -> str:
+    """The slot's stated-result proof (a quantified-metric proof is already the row's metric text)."""
+    kind, text = experience_bullet_mandatory_proof(row)
+    return text if kind == BULLET_PROOF_BUSINESS_OUTCOME else ""
+
+
 def build_slot_entailment_corpus(
     section_lane: str,
     selected_fact_plan: dict[str, Any] | None,
 ) -> dict[str, str]:
     """Per-slot entailment corpus keyed by ``fact_id`` (== bullet slot id).
 
-    Corpus per slot = the slot's OWN plan fact ``claim_text`` + ``metric_raw`` (the only
-    metric-magnitude authority) + the slot's bundle non-metric text. Returns ``{}`` when
-    the plan is absent/malformed (downstream filter fails open).
+    Corpus per slot = the slot's OWN plan fact ``claim_text`` + ``metric_raw`` and the slot's
+    own mandatory proof (the only metric-magnitude authority) + the slot's bundle non-metric
+    text. Returns ``{}`` when the plan is absent/malformed (downstream filter fails open).
     """
     plan = selected_fact_plan if isinstance(selected_fact_plan, dict) else {}
     facts = plan.get("facts")
@@ -207,9 +220,12 @@ def build_slot_entailment_corpus(
         if isinstance(row, dict):
             cid = str(row.get("claim_unit_id") or "").strip().rsplit(":", 1)[-1]
             mtxt = " ".join(
-                str(row.get(k) or "").strip()
-                for k in ("metric_text", "root_claim_text", "root_claim_action")
-                if str(row.get(k) or "").strip()
+                str(value or "").strip()
+                for value in (
+                    *(row.get(k) for k in ("metric_text", "root_claim_text", "root_claim_action")),
+                    _outcome_proof_text(row),
+                )
+                if str(value or "").strip()
             )
             if cid and mtxt:
                 alloc_by_slot[cid] = mtxt
@@ -224,6 +240,7 @@ def build_slot_entailment_corpus(
         parts = [
             str(fact.get("claim_text") or "").strip(),
             str(fact.get("metric_raw") or "").strip(),
+            _outcome_proof_text(fact),
             str(anchor.get("resolved_raw_chunk") or fact.get("raw_chunk") or "").strip(),
             " ".join(str(x) for x in (anchor.get("numeric_tokens") or [])),
             alloc_by_slot.get(slot_id, ""),

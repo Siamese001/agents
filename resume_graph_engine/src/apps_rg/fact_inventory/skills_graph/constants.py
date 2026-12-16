@@ -162,6 +162,9 @@ NON_PROMOTE_ACTIVATION = frozenset(
 )
 
 EXTERNAL_ACTIVE_STATUSES = frozenset({"ACTIVE", "ACTIVE_CONFIRMED"})
+# A skill row's ``operator_hold_mode`` values that keep it out of every external claim: the graph
+# builder marks such a skill not externally eligible, and the competencies lane never shows it.
+OPERATOR_HOLD_MODES = frozenset({"INTERNAL_ONLY", "PORTFOLIO_ONLY", "RETIRED"})
 
 CONFIDENCE_GRADES = frozenset({"HIGH", "MEDIUM", "LOW", "BLOCKED"})
 
@@ -256,6 +259,25 @@ FORBIDDEN_PROMOTION_SKILL_SUBSTRINGS = (
     "marketplace",
 )
 
+# Seniority tier of a skill: who would claim it on a resume. An executive capability is one a
+# Chief AI Officer or SVP would claim (strategy, operating model, governance program, organization
+# leadership, platform or commercial ownership, enterprise-level architecture); a hands-on skill is
+# implementation mechanics (named runtime internals, gate or contract mechanics, tool techniques).
+# The ledger records a tier only through the graph hygiene studio's governed apply step, after the
+# operator confirms it, and it carries who confirmed it and when. A tier without that provenance is
+# not a tier (``graph_builder.confirmed_skill_seniority``).
+SKILL_SENIORITY_TIER_EXECUTIVE = "executive"
+SKILL_SENIORITY_TIER_HANDS_ON = "hands_on"
+SKILL_SENIORITY_TIERS: frozenset[str] = frozenset({SKILL_SENIORITY_TIER_EXECUTIVE, SKILL_SENIORITY_TIER_HANDS_ON})
+SKILL_SENIORITY_TIER_FIELD = "seniority_tier"
+SKILL_SENIORITY_CONFIRMED_BY_FIELD = "seniority_confirmed_by"
+SKILL_SENIORITY_CONFIRMED_AT_FIELD = "seniority_confirmed_at"
+SKILL_SENIORITY_CONFIRMED_BY_OPERATOR = "operator"
+# Proposed tiers awaiting operator review live in their own file next to this module; they are
+# review metadata, never read by graph building or runtime selection.
+SKILL_SENIORITY_PROPOSALS_FILENAME = "skill_seniority_proposals.json"
+SKILL_SENIORITY_PROPOSALS_SCHEMA_VERSION = "apps_rg.skill_seniority_proposals.v1"
+
 
 __all__ = [
     "REPO_REL_DB",
@@ -279,4 +301,13 @@ __all__ = [
     "OPERATOR_CONFIRMED_ARCHIVE_FACT_IDS",
     "OPERATOR_ARCHIVE_PROMOTION_BY_SKILL",
     "FORBIDDEN_PROMOTION_SKILL_SUBSTRINGS",
+    "SKILL_SENIORITY_TIER_EXECUTIVE",
+    "SKILL_SENIORITY_TIER_HANDS_ON",
+    "SKILL_SENIORITY_TIERS",
+    "SKILL_SENIORITY_TIER_FIELD",
+    "SKILL_SENIORITY_CONFIRMED_BY_FIELD",
+    "SKILL_SENIORITY_CONFIRMED_AT_FIELD",
+    "SKILL_SENIORITY_CONFIRMED_BY_OPERATOR",
+    "SKILL_SENIORITY_PROPOSALS_FILENAME",
+    "SKILL_SENIORITY_PROPOSALS_SCHEMA_VERSION",
 ]

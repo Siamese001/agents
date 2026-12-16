@@ -5,9 +5,14 @@ cover the JD's own requirement lines, not preset keyword themes:
 
 1. ``extract_jd_requirement_lines`` reads the requirement lines from the JD text by its layout
    (list markers, then indented list items, then short plain lines, then sentences).
-2. Each line is embedded with the same BGE-M3 dense head that produced the graph's stored
-   ``skill_evidence_cluster`` vectors, and every verified, competencies-eligible skill is scored
-   against every line by cosine similarity (``assign_requirement_coverage``).
+2. Each line and each candidate skill's own wording (its graph label and description,
+   ``load_skill_own_texts``) are embedded together by the live BGE-M3 dense head, and every
+   verified, externally eligible skill is scored against every line by cosine similarity
+   (``assign_requirement_coverage``). The skill's own wording, not its stored
+   ``skill_evidence_cluster`` vector: a cluster also carries the outcomes and claims of the facts
+   linked to the skill, so a narrow mechanism ("retry and thrash guard design") inherited its parent
+   platform fact's similarity to a strategy line ("own the AI strategy and agent architecture") and
+   won that line's coverage pick over the architecture skill the line asks for.
 3. A skill covers a line when its similarity is within ``JD_REQUIREMENT_COVERAGE_MARGIN`` of the
    best eligible skill for that line and at least ``JD_REQUIREMENT_MATCH_FLOOR``. A line whose best
    skill stays under the floor is unmatched: no skill covers it, so it can never force a weak pick.
@@ -29,11 +34,16 @@ cover the JD's own requirement lines, not preset keyword themes:
    required claims.
 
 The two similarity constants are BGE-M3 dense cosine values, so they only hold for vectors from that
-model; the caller checks that the live model tag equals the stored vectors' manifest tag first.
-Calibration (10 JDs, 208 extracted lines, competencies pools of 69-135 skills): every line whose best
-skill scored under 0.51 was salary, travel, a header, a degree or a personal trait, while the weakest
-real capability lines scored 0.513 and up. The median gap between a line's best and fifth-best skill
-is 0.022, so a 0.02 margin gives a typical line about four near-equivalent covering skills. Dense
+model; lines and skill wording are encoded by the same live model call, and its tag must equal the
+model tag the route resolved.
+Calibration on skill own wording (13 JDs under ``config/targeting`` plus run 53623f556818, 284
+extracted lines, the 187 externally eligible competencies skills): the three lines whose best skill
+scored under 0.51 were two degree lines and one personal trait, and the weakest capability line
+("industry experience in programming languages") scored 0.513, so the 0.51 floor keeps its role. Own
+wording spreads a line's skills further apart than cluster vectors did: the median gap between a
+line's best and fifth-best skill is 0.044 (0.020 on the stored clusters), so the margin is 0.04 to
+keep a typical line's four or so near-equivalent covering skills. The earlier cluster-vector
+calibration (10 JDs, 208 lines) set the same floor and a 0.02 margin for a 0.022 median gap. Dense
 similarity on short lines also rewards one shared surface word: trait and degree lines score
 0.53-0.62 against unrelated skills that share a single word with them. Those skills sit far below
 their slot's best alignment, which is what the competitive floor screens. Measured over the 10 JDs
@@ -48,14 +58,13 @@ import hashlib
 import math
 import re
 import sqlite3
-import struct
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
 JD_REQUIREMENT_COVERAGE_SCHEMA_VERSION = "jd_requirement_coverage_v1"
 JD_REQUIREMENT_MATCH_FLOOR = 0.51
-JD_REQUIREMENT_COVERAGE_MARGIN = 0.02
-JD_REQUIREMENT_SIMILARITY = "bge_m3_dense_cosine_vs_skill_evidence_cluster"
+JD_REQUIREMENT_COVERAGE_MARGIN = 0.04
+JD_REQUIREMENT_SIMILARITY = "bge_m3_dense_cosine_vs_skill_own_wording"
 # Requirement similarity spreads and ranks strong candidates; it never lifts a competencies row whose
 # target alignment is under this fraction of its slot's best eligible alignment (see calibration).
 COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR = 0.55
@@ -229,38 +238,37 @@ def extract_jd_requirement_lines(jd_text: str) -> JdRequirementExtraction:
     return JdRequirementExtraction(mode=mode if lines else "none", lines=tuple(lines))
 
 
-def load_skill_cluster_vectors(
-    conn: sqlite3.Connection,
-    skill_ids: Sequence[str],
-    *,
-    dimension: int,
-) -> tuple[dict[str, tuple[float, ...]], frozenset[str]]:
-    """Stored ``skill_evidence_cluster`` dense vectors keyed by skill id, plus their manifest tags.
+def skill_own_text(label: Any, description: Any) -> str:
+    """A skill's own wording: its label, then its description unless the description restates it."""
+    head = " ".join(str(label or "").split())
+    body = " ".join(str(description or "").split())
+    if not body:
+        return head
+    if not head or body.lower().startswith(head.lower()):
+        return body
+    return f"{head}. {body}"
 
-    Read-only. A skill without an externally eligible cluster vector of the expected size is absent
-    from the result (it gets no requirement similarity).
+
+def load_skill_own_texts(conn: sqlite3.Connection, skill_ids: Sequence[str]) -> dict[str, str]:
+    """Each externally eligible skill's own wording (``skill_own_text``) keyed by skill id.
+
+    Read-only, from the graph's skill nodes. A skill the graph does not mark externally eligible, or
+    with no wording, is absent from the result (it gets no requirement similarity).
     """
-    wanted = {str(skill_id) for skill_id in skill_ids if str(skill_id)}
-    vectors: dict[str, tuple[float, ...]] = {}
-    tags: set[str] = set()
-    rows = conn.execute(
-        """
-        SELECT s.root_node_id, v.model_manifest_sha, v.vector
-        FROM semantic_unit s JOIN unit_vectors v ON v.unit_id = s.unit_id
-        WHERE s.unit_type = 'skill_evidence_cluster' AND COALESCE(s.external_eligible, 0) = 1
-        ORDER BY s.root_node_id, s.unit_id
-        """
-    ).fetchall()
-    for root_id, manifest, blob in rows:
-        skill_id = str(root_id or "")
-        if skill_id not in wanted or skill_id in vectors or blob is None:
-            continue
-        raw = bytes(blob)
-        if len(raw) != dimension * 4:
-            continue
-        vectors[skill_id] = struct.unpack(f"<{dimension}f", raw)
-        tags.add(str(manifest or ""))
-    return vectors, frozenset(tags)
+    wanted = sorted({str(skill_id) for skill_id in skill_ids if str(skill_id)})
+    texts: dict[str, str] = {}
+    for start in range(0, len(wanted), 500):
+        chunk = wanted[start : start + 500]
+        rows = conn.execute(
+            "SELECT node_id, label, description FROM graph_nodes "
+            "WHERE node_type = 'skill' AND COALESCE(external_eligible, 0) = 1 "
+            f"AND node_id IN ({','.join('?' * len(chunk))}) ORDER BY node_id",
+            chunk,
+        ).fetchall()
+        for node_id, label, description in rows:
+            if text := skill_own_text(label, description):
+                texts[str(node_id)] = text
+    return texts
 
 
 def _unit(vector: Sequence[float]) -> list[float]:
@@ -514,7 +522,8 @@ __all__ = [
     "assign_requirement_coverage",
     "credential_ids_named_by_row",
     "extract_jd_requirement_lines",
-    "load_skill_cluster_vectors",
+    "load_skill_own_texts",
+    "skill_own_text",
     "record_requirement_coverage_picks",
     "requirement_coverage_receipt",
 ]

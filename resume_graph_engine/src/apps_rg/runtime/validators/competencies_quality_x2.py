@@ -13,6 +13,7 @@ backfill or contains only generic taxonomy categories without graph-skill ground
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -1763,8 +1764,19 @@ def check_competencies_archive_ngram_overlap(
     )
 
 
+COMPETENCY_RIGOR_MIN_DISTINCT_TERMS = 12
+
+
+def competency_rigor_floor_terms(allocated_term_counts: Mapping[str, int] | None = None) -> int:
+    """Distinct-term floor of the Skills section: COMPETENCY_RIGOR_MIN_DISTINCT_TERMS, or the number
+    of terms the allocation planned when that is smaller (the executive seniority layout can shrink
+    categories; the allocated-only section shows exactly the planned terms)."""
+    planned = sum(int(count) for count in (allocated_term_counts or {}).values())
+    return min(COMPETENCY_RIGOR_MIN_DISTINCT_TERMS, planned) if planned > 0 else COMPETENCY_RIGOR_MIN_DISTINCT_TERMS
+
+
 def check_competency_rigor_floor(
-    competencies: list[Any], *, min_distinct_terms: int = 12
+    competencies: list[Any], *, min_distinct_terms: int = COMPETENCY_RIGOR_MIN_DISTINCT_TERMS
 ) -> CompQualityResult:
     distinct: set[str] = set()
     for cat in (competencies or []):
@@ -1862,7 +1874,9 @@ __all__ = [
     "check_competencies_no_default_fid_proof",
     "check_competencies_rejected_neighbor_audit_present",
     "check_competency_bundle_id_per_category",
+    "COMPETENCY_RIGOR_MIN_DISTINCT_TERMS",
     "check_competency_rigor_floor",
+    "competency_rigor_floor_terms",
     "check_default_fid_only_support_forbidden",
     "check_generic_taxonomy_only_category_forbidden",
     "check_graph_skill_node_ids_per_category",

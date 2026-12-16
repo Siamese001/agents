@@ -65,6 +65,8 @@ class ResumeRunRecoveryAgent:
     Adheres strictly to the adversarial debate consensus:
     - Bounded: Max 1 recovery pass. Second failure terminates closed.
     - Surgical: Re-dispatches only failing lanes, leaving banked passing lanes intact.
+    - Frozen allocation only: Never recovers a run that stopped before freezing its
+      whole-resume graph allocation; that run keeps its original L2 fault.
     - Preserves audit authority: Emits a fresh whole_run_exit_review_packet and
       x3_lane_recovery_receipt.json.
     """
@@ -564,6 +566,19 @@ class ResumeRunRecoveryAgent:
         failing = self.identify_failing_lanes(whole_run_exit, exec_summary_block)
         if not failing:
             logger.info("No failing lanes identified for recovery.")
+            return False
+
+        # Recovery re-dispatches failing lanes against the allocation the run froze before
+        # dispatch. A run that stopped before freezing one has nothing to patch: its lanes
+        # never ran, and a patch round would stop on the same check. Leave the run's original
+        # L2 fault as its outcome.
+        from apps_rg.runtime.orchestration.patch_run import (
+            whole_resume_allocation_unavailable_reason,
+        )
+
+        allocation_refusal = whole_resume_allocation_unavailable_reason(self.artifact_dir)
+        if allocation_refusal:
+            logger.warning("Resume run recovery skipped: %s", allocation_refusal)
             return False
 
         return True

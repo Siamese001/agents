@@ -144,6 +144,11 @@ class _Slot:
     fill_rule: str = ""
     # Elevated credentials a gap-fill slot treats as requirements of its section.
     gap_fill_credential_ids: tuple[str, ...] = ()
+    # Competencies term slots of an executive-level role carry the Skills seniority layout
+    # (competency_term_slots.COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE): with operator-confirmed tags in
+    # the pool, a category holds at most one hands-on term, and a slot its category's executive terms
+    # cannot fill is dropped instead of taking a second hands-on term.
+    competency_seniority_layout: str = ""
 
 
 @lru_cache(maxsize=16384)
@@ -186,6 +191,7 @@ def _slot_from_row(row: Mapping[str, Any]) -> _Slot:
         optional=bool(row.get("optional")),
         fill_rule=str(row.get("fill_rule") or "").strip(),
         gap_fill_credential_ids=tuple(_strings(row.get("gap_fill_credential_ids"))),
+        competency_seniority_layout=str(row.get("competency_seniority_layout") or "").strip(),
     )
 
 

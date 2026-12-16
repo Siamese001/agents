@@ -39,6 +39,7 @@ from apps_rg.runtime.integrated_lane_evidence_packaging import (
     emit_integrated_lane_pre_run_failure,
 )
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
+from apps_rg.runtime.orchestration.lane_runtime_prewarm import prewarm_lane_runtime
 from apps_rg.runtime.orchestration.managed_section_lane_dispatcher import (
     dispatch_phase1_lanes_managed,
 )
@@ -267,6 +268,10 @@ class SectionGenerationService:
         dict[str, str],
     ]:
         """Execute Phase 1 lane generation workflow with scoped environment isolation."""
+        # The whole-resume allocation below reads the C0.3 graph SQLite and the BGE-M3 model,
+        # and so does every lane. Build/verify the projection (a fresh checkout has none) and
+        # load the model here, on the main thread, before anything reads them.
+        prewarm_lane_runtime(repo)
         sections_root = resolve_phase1_sections_root(art, modular_root)
         rel_mod = modular_root.relative_to(repo).as_posix()
         try:

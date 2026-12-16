@@ -16,6 +16,7 @@ from apps_rg.runtime.contracts.metric_lexical_primitives import (
     extract_numeric_tokens,
     stem_token as _stem_token,
 )
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import BULLET_PROOF_KIND_KEY, BULLET_PROOF_TEXT_KEY
 
 _BUNDLE_FILES: tuple[tuple[str, str], ...] = (
     ("slalom", "slalom_role_episode_bundles.json"),
@@ -305,11 +306,22 @@ def select_disjoint_narrative_candidates(
     the role led (``detail_ownership.row_role_scope``) stays available to the narrative when the
     summary took it, and such episodes lead the pool. The narrative is where a role's team scope
     belongs; without the episode the role section cannot say the role led anyone. Detail ownership
-    then reserves the summary's figures and wording (``detail_ownership`` and ``role_scope_gates``).
+    then shares the episode's team size with that narrative and reserves the summary's other
+    details and wording (``detail_ownership`` and ``role_scope_gates``).
+
+    A role episode whose scope prose names no one can still state who the role led through an
+    approved metric outcome of its own that the narrative's plan selected and no section is
+    allocated (``detail_ownership.scope_metric_for_root``). Such episodes come next in the pool,
+    and the derived row carries that metric's text and id as the narrative's scope evidence.
     """
     if not upstream_bullet_assignments:
         return []
-    from apps_rg.runtime.c0.allocation.detail_ownership import row_role_scope
+    from apps_rg.runtime.c0.allocation.detail_ownership import (
+        ROLE_SCOPE_METRIC_ID_FIELD,
+        ROLE_SCOPE_METRIC_TEXT_FIELD,
+        row_role_scope,
+        scope_metric_for_root,
+    )
 
     narrative_lanes = {str(r.get("employer_lane") or "") for r in upstream_bullet_assignments} - {""}
 
@@ -342,6 +354,7 @@ def select_disjoint_narrative_candidates(
         roots_by_id: dict[str, dict[str, Any]] = {}
         facts_by_root: dict[str, list[dict[str, Any]]] = {}
         skills_by_root: dict[str, list[dict[str, Any]]] = {}
+        metrics_by_root: dict[str, list[dict[str, Any]]] = {}
         for raw in ledger:
             if not isinstance(raw, Mapping):
                 continue
@@ -359,6 +372,8 @@ def select_disjoint_narrative_candidates(
                 facts_by_root.setdefault(rid, []).append(dict(raw))
             elif ctype == "leaf_skill":
                 skills_by_root.setdefault(rid, []).append(dict(raw))
+            elif ctype == "metric_outcome" and str(raw.get("decision") or "") == "selected":
+                metrics_by_root.setdefault(rid, []).append(dict(raw))
 
         cosell_roots = {
             "reb_unify_partner_channel_cosell",
@@ -374,10 +389,24 @@ def select_disjoint_narrative_candidates(
             for rid, root_row in roots_by_id.items()
             if str(root_row.get("employer_lane") or "") in narrative_lanes and _states_role_scope(root_row)
         }
+        allocated_metric_ids = {str(r.get("metric_outcome_id") or "") for r in all_assignments} - {""}
+        scope_metrics = {
+            rid: found
+            for rid, root_row in roots_by_id.items()
+            if rid not in role_scope_roots
+            and str(root_row.get("employer_lane") or "") in narrative_lanes
+            and (
+                found := scope_metric_for_root(
+                    metrics_by_root.get(rid) or [],
+                    section_id=narrative_section,
+                    allocated_metric_ids=allocated_metric_ids,
+                )
+            )
+        }
         for rid, root_row in sorted(
             roots_by_id.items(),
             key=lambda item: (
-                0 if item[0] in role_scope_roots else 1,
+                0 if item[0] in role_scope_roots else 1 if item[0] in scope_metrics else 2,
                 -float(item[1].get("ranking_score") or item[1].get("target_alignment_score") or 0.0),
                 item[0],
             ),
@@ -402,7 +431,9 @@ def select_disjoint_narrative_candidates(
             chosen_skill = r_skills[0]
             fact_id_str = str(chosen_fact.get("candidate_id") or "")
             skill_id_str = str(chosen_skill.get("candidate_id") or "")
+            scope_metric = scope_metrics.get(rid) or {}
             alt_pool.append({
+                **scope_metric,
                 "root_id": rid,
                 "fact_id": fact_id_str,
                 "skill_id": skill_id_str,
@@ -414,7 +445,7 @@ def select_disjoint_narrative_candidates(
                 "root_claim_action": str(root_row.get("claim_action") or ""),
                 "root_claim_scope": str(root_row.get("claim_scope") or ""),
                 "root_claim_outcome": str(root_row.get("claim_outcome") or ""),
-                "citation_refs": [fact_id_str or rid],
+                "citation_refs": [fact_id_str or rid, *([scope_metric[ROLE_SCOPE_METRIC_ID_FIELD]] if scope_metric else [])],
                 "graph_path_ids": [
                     str(root_row.get("candidate_path_id") or f"root:{rid}"),
                     str(chosen_skill.get("candidate_path_id") or f"root:{rid}/skill:{skill_id_str}"),
@@ -430,8 +461,12 @@ def select_disjoint_narrative_candidates(
             # The row now points at a different role episode: drop the source bullet's prose so the fact
             # anchor (and the raw_chunk judges read as evidence) is rebuilt from the alternative root, and
             # the source skill's retrieval relevance, which does not describe the alternative skill.
-            for stale_key in ("raw_chunk", "fact_anchor", "claim_text", "embedding_similarity", "required_root_id"):
+            for stale_key in (
+                "raw_chunk", "fact_anchor", "claim_text", "embedding_similarity", "required_root_id",
+                ROLE_SCOPE_METRIC_ID_FIELD, ROLE_SCOPE_METRIC_TEXT_FIELD,
+            ):
                 derived.pop(stale_key, None)
+            derived.update({key: alt[key] for key in (ROLE_SCOPE_METRIC_ID_FIELD, ROLE_SCOPE_METRIC_TEXT_FIELD) if key in alt})
             derived.update({
                 "root_id": alt["root_id"],
                 "fact_id": alt["fact_id"],
@@ -450,6 +485,9 @@ def select_disjoint_narrative_candidates(
                 "metric_unit": "",
                 "normalized_metric_signature": "",
             })
+        # A narrative row is not a bullet slot: it carries no bullet's mandatory proof.
+        for proof_key in (BULLET_PROOF_KIND_KEY, BULLET_PROOF_TEXT_KEY):
+            derived.pop(proof_key, None)
         derived["section_id"] = narrative_section
         derived["claim_unit_id"] = f"{narrative_section}:derived:{index:02d}"
         derived["candidate_id"] = f"derived:{narrative_section}:{source['candidate_id']}"

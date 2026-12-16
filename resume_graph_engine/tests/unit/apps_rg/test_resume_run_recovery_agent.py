@@ -92,6 +92,30 @@ class TestResumeRunRecoveryAgent(unittest.TestCase):
         }
         self.assertFalse(agent.can_attempt_recovery(mock_exit))
 
+    def test_can_attempt_recovery_declines_run_that_never_froze_its_allocation(self) -> None:
+        """A main pass that died before the whole-resume allocation keeps its L2 fault: no patch round."""
+        fault = (
+            "ResumeGraphAllocationError:embeddings are required but graph sqlite not found at "
+            "/checkout/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite"
+        )
+        (self.artifact_dir / "terminal_ret_packet.json").write_text(
+            json.dumps({"payload": {"status": "FAIL", "fault": fault}}),
+            encoding="utf-8",
+        )
+        agent = ResumeRunRecoveryAgent(artifact_dir=self.artifact_dir)
+        mock_exit = {
+            "signals": {"core_x3_non_authorizing_lanes": ["headline", "executive_summary"]},
+        }
+
+        with patch(
+            "apps_rg.runtime.orchestration.patch_run.execute_patch_run"
+        ) as mock_exec, self.assertLogs(
+            "apps_rg.runtime.orchestration.ResumeRunRecoveryAgent", level="WARNING"
+        ) as logs:
+            self.assertFalse(agent.can_attempt_recovery(mock_exit))
+        mock_exec.assert_not_called()
+        self.assertIn(f"Original L2 fault: {fault}", "\n".join(logs.output))
+
     def test_recovery_receipt_digest_and_persistence(self) -> None:
         receipt = ResumeRunRecoveryReceipt(
             recovery_triggered=True,

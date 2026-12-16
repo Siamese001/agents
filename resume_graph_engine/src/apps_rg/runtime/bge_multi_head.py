@@ -13,6 +13,7 @@ from typing import Any, Sequence
 
 from apps_rg.runtime.core_model_catalog import BGE_M3_MODEL_ID
 from apps_rg.runtime.embedding_settings import BGE_M3_DIMENSION
+from apps_rg.runtime.hf_model_load_lock import HF_MODEL_LOAD_LOCK
 
 BGE_DENSE_DIM = BGE_M3_DIMENSION
 VALID_BGE_HEADS = ("dense", "sparse", "colbert")
@@ -195,28 +196,51 @@ def _try_borrow_sentence_transformer_backbone(model_dir: Path) -> tuple[Any, Any
 
 
 def _get_resident_bge_m3_backbone(model_dir: Path) -> tuple[Any, Any, str]:
-    """Load or return cached local `AutoTokenizer` + `AutoModel` singleton on MPS/CPU."""
+    """Load or return cached local `AutoTokenizer` + `AutoModel` singleton on MPS/CPU.
+
+    Single-flight: lane threads call this concurrently, so the first load runs under the
+    process-wide model-load lock and every other caller waits for it and reuses its result.
+    """
     key = str(model_dir.resolve())
     cached = _NEURAL_BACKBONE_CACHE.get(key)
     if cached is not None:
         return cached
-    borrowed = _try_borrow_sentence_transformer_backbone(model_dir)
-    if borrowed is not None:
-        _NEURAL_BACKBONE_CACHE[key] = borrowed
-        return borrowed
+    with HF_MODEL_LOAD_LOCK:
+        cached = _NEURAL_BACKBONE_CACHE.get(key)
+        if cached is not None:
+            return cached
+        borrowed = _try_borrow_sentence_transformer_backbone(model_dir)
+        if borrowed is not None:
+            _NEURAL_BACKBONE_CACHE[key] = borrowed
+            return borrowed
 
-    _ensure_offline_hf_env()
-    import torch
-    from transformers import AutoModel, AutoTokenizer
+        _ensure_offline_hf_env()
+        import torch
+        from transformers import AutoModel, AutoTokenizer
 
-    device = "mps" if hasattr(torch.backends, "mps") and torch.backends.mps.is_available() else "cpu"
-    model_dtype = torch.float16 if device == "mps" else torch.float32
-    tokenizer = AutoTokenizer.from_pretrained(key, local_files_only=True)
-    auto_model = AutoModel.from_pretrained(key, local_files_only=True, dtype=model_dtype).to(device)
-    auto_model.eval()
-    bundle = (tokenizer, auto_model, device)
-    _NEURAL_BACKBONE_CACHE[key] = bundle
-    return bundle
+        device = "mps" if hasattr(torch.backends, "mps") and torch.backends.mps.is_available() else "cpu"
+        model_dtype = torch.float16 if device == "mps" else torch.float32
+        tokenizer = AutoTokenizer.from_pretrained(key, local_files_only=True)
+        auto_model = AutoModel.from_pretrained(key, local_files_only=True, dtype=model_dtype).to(device)
+        auto_model.eval()
+        bundle = (tokenizer, auto_model, device)
+        _NEURAL_BACKBONE_CACHE[key] = bundle
+        return bundle
+
+
+def warm_resident_bge_m3_backbone(model_path: Path | str | None = None) -> Path | None:
+    """Load the BGE-M3 backbone and its sparse/ColBERT heads now, on the calling thread.
+
+    Called on the main thread before section lanes fan out so the one-time load never
+    happens inside a lane worker. Returns the resolved model directory, or None when no
+    local BGE-M3 directory is provisioned (lanes then report their own missing-model error).
+    """
+    model_dir = resolve_local_bge_m3_model_dir(model_path)
+    if model_dir is None:
+        return None
+    _get_cached_linear_heads(model_dir)
+    _get_resident_bge_m3_backbone(model_dir)
+    return model_dir
 
 
 def _word_spans_for_text(text: str) -> list[tuple[int, int, str]]:
@@ -696,4 +720,5 @@ __all__ = [
     "project_text_multi_head",
     "quantize_colbert_vectors_int8",
     "resolve_local_bge_m3_model_dir",
+    "warm_resident_bge_m3_backbone",
 ]

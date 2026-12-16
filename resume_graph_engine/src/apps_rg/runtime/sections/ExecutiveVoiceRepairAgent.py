@@ -21,6 +21,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCIES_TERM_MAX_WORDS,
     COMPETENCIES_TERM_MIN_WORDS,
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+    COMPETENCY_INTERNAL_NAME_RULE,
     COMPETENCY_TERM_EVIDENCE_RULE,
     HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS,
     HEADLINE_FORBIDDEN_PLUMBING_LABELS,
@@ -376,7 +377,7 @@ DIAGNOSTIC FEEDBACK:
 RULES:
 1. {COMPETENCY_TERM_EVIDENCE_RULE}: reword from the verified evidence shown for that unit (its skill wording and, where present, its verified evidence); add no scope, scale, tools, domains, industries, employers or metrics they do not state.
 2. Each term is ONE {COMPETENCIES_TERM_MIN_WORDS} to {COMPETENCIES_TERM_MAX_WORDS} word executive capability noun phrase: no sentence, no leading article, no trailing period, no bullet marker, no em dash, no first person, no credential names ({forbidden_cred_str}), and no restated experience bullet.
-3. Render internal state, rule or component names (ALL-CAPS states, CamelCase names, 'X is never Y' rules) as the plain capability they deliver.
+3. In each unit, {COMPETENCY_INTERNAL_NAME_RULE}.
 4. No non-stopword may appear more than {COMPETENCY_MAX_CONTENT_WORD_REPEAT} times across the whole section, frozen terms included: stay within WORD BUDGETS and do not reuse a frozen term's wording.
 5. Keep every allocation_claim_unit_id exactly as given and return exactly one entry per unit in TERMS_TO_REWORD, nothing else.
 6. {signature_rule}, frozen terms included. Rare signature terms the frozen terms already name: {", ".join(taken_signatures) if taken_signatures else "(none)"}.

@@ -139,3 +139,27 @@ def test_w1_contract_rejects_edge_mutation_authority() -> None:
 
     with pytest.raises(GraphNodeSemanticHardeningError, match="graph_edge_changes"):
         validate_node_semantic_contract(contract)
+
+
+@pytest.mark.parametrize(
+    ("node_type", "sentence"),
+    [
+        ("domain_pillar", "This pillar is a taxonomy boundary; external claims still require linked evidence authority."),
+        ("identity_north_star", "This identity anchor organizes graph selection and is not independent claim proof."),
+    ],
+)
+def test_structural_boundary_sentence_is_appended_once_across_reseals(node_type: str, sentence: str) -> None:
+    """A governed reseal re-hardens the descriptions it wrote; the boundary sentence must not repeat."""
+    from apps_rg.fact_inventory.c03_graph_node_semantic_hardening import _structural_description
+
+    node = {
+        "node_id": f"{node_type}_enterprise_ai",
+        "node_type": node_type,
+        "label": "Enterprise AI",
+        "description": "Enterprise AI platform strategy and governed delivery at scale",
+    }
+    first = _structural_description(node, edges=[], nodes={})
+    assert first.count(sentence) == 1
+    second = _structural_description({**node, "description": first}, edges=[], nodes={})
+    third = _structural_description({**node, "description": second}, edges=[], nodes={})
+    assert second == first and third == first

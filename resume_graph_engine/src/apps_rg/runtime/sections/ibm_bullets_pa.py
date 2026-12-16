@@ -11,7 +11,12 @@ from __future__ import annotations
 from typing import Any
 
 from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInput
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import bullet_figure_stacking_prompt_rule
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_GERUND_CAP_ALTERNATIVE,
+    bullet_clause_cadence_rule,
+    bullet_figure_stacking_prompt_rule,
+    bullet_result_as_achieved_rule,
+)
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
@@ -111,11 +116,12 @@ def _legacy_i0(
         "and 99.9% production reliability — avoid skewing multiple bullets toward external AWS Partner "
         "co-sell or SI/ISV channel motions unless explicitly allocated. "
         "SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary sentence cadence across the "
-        f"{bullet_count} bullets (mix 'by <gerund>', 'to <verb>', and "
-        "'that/which <verb>' clauses rather than ending every bullet with a ', <gerund>ing ...' participial tail). "
+        f"{bullet_count} bullets ({bullet_clause_cadence_rule()}, "
+        "rather than ending every bullet with a ', <gerund>ing ...' participial tail). "
         "Keep at most 2 participial '-ing' words per bullet (never stack 3+ '-ing' words such as "
         "'offering ... packaging ... streaming' or 'orchestrating ... cutting ... achieving ...'; "
-        "use finite verbs, noun compounds, or 'that/which <verb>' and 'to <verb>' clauses instead). "
+        f"use noun compounds or {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
+        f"{bullet_result_as_achieved_rule()} "
         f"{bullet_figure_stacking_prompt_rule()} "
         "Regulatory lineage (Basel/CCAR) belongs to the EY phase — NOT the IBM story. "
         "NOT the Unify agentic-platform story either.\n"

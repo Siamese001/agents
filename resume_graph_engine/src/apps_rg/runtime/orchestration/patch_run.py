@@ -177,6 +177,13 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
     lane disagree with the original allocation. Rebind the persisted bundle;
     if a bundle exists only partially, fail closed instead of mixing frozen and
     reselected authority.
+
+    When no bundle exists at all, the source run stopped before it froze an
+    allocation. Lanes dispatched without one would improvise their evidence and
+    fail with errors that hide the cause, so the round stops with the source
+    run's own L2 fault instead (see ``_missing_allocation_refusal``). Only a
+    legacy run dir outside the product path, with no recorded L2 fault, keeps
+    the unbound behavior.
     """
 
     from apps_rg.runtime.c0.graph_skill_embedding_allocation import (
@@ -201,6 +208,9 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
     }
     present = {name: path for name, path in required.items() if path.is_file()}
     if not present:
+        refusal = _missing_allocation_refusal(run_dir, allocation_dir)
+        if refusal:
+            raise PatchRunAllocationUnavailableError(refusal)
         return {}
     missing = sorted(name for name in required if name not in present)
     if missing:
@@ -239,6 +249,59 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
             embedding_allowlists.resolve()
         )
     return bindings
+
+
+def _source_run_l2_fault(run_dir: Path) -> str:
+    """The L2 fault the source run recorded in ``terminal_ret_packet.json`` ("" when none).
+
+    The packet is a spine envelope (``{"payload": {...}}``); after a patch closeout it also
+    carries ``l2_fault``, the original fault, which wins over the refreshed ``fault``.
+    """
+    doc = _load_json(Path(run_dir) / "terminal_ret_packet.json")
+    if not isinstance(doc, dict):
+        return ""
+    payload = doc.get("payload") if isinstance(doc.get("payload"), dict) else doc
+    return str(payload.get("l2_fault") or payload.get("fault") or "").strip()
+
+
+def _missing_allocation_refusal(run_dir: Path, allocation_dir: Path) -> str:
+    """Why a patch round must stop when the run has no allocation bundle ("" to proceed).
+
+    Phase 1 writes the bundle before any lane is dispatched, so a run without one stopped
+    before lanes ran: a recorded L2 fault names the reason. On the product path a run
+    without a bundle cannot be patched either, fault recorded or not.
+    """
+    l2_fault = _source_run_l2_fault(run_dir)
+    if l2_fault:
+        return (
+            "patch-run cannot restore the source run's whole-resume graph allocation: "
+            f"there is no allocation bundle under {allocation_dir} because the source run "
+            f"stopped before freezing it. Original L2 fault: {l2_fault}"
+        )
+    from apps_rg.runtime.product_output_policy import product_fail_closed_runtime
+
+    if product_fail_closed_runtime():
+        return (
+            "patch-run cannot restore the source run's whole-resume graph allocation: "
+            f"there is no allocation bundle under {allocation_dir}. A patch round only "
+            "re-dispatches lanes against the allocation the source run froze; start a new run."
+        )
+    return ""
+
+
+def whole_resume_allocation_unavailable_reason(run_dir: Path | str) -> str:
+    """Why a patch round could not restore this run's whole-resume allocation ("" if it can).
+
+    Runs the same restore check the patch round runs before dispatch, so recovery can
+    decline a round that would stop anyway, and report the same reason.
+    """
+    from apps_rg.runtime.c0.resume_graph_allocation import ResumeGraphAllocationError
+
+    try:
+        _whole_resume_graph_env_for_patch(Path(run_dir))
+    except (PatchRunInputError, ResumeGraphAllocationError) as exc:
+        return str(exc)
+    return ""
 
 
 def _whole_resume_graph_rollup_authority(
@@ -336,6 +399,10 @@ class PatchRunInputError(Exception):
 
 class PatchRunRoundBudgetExceeded(PatchRunInputError):
     """The run dir already consumed its patch_run round budget (section_dispatch.patch_run_max_rounds)."""
+
+
+class PatchRunAllocationUnavailableError(PatchRunInputError):
+    """The source run never froze a whole-resume graph allocation, so no lane can be patched."""
 
 
 def resolve_patch_run_max_rounds(override: int | None = None) -> int:
@@ -979,6 +1046,7 @@ def classify_lane_state(repo: Path, run_dir: Path, lane: str) -> dict[str, Any]:
     bar ``resolve_latest_lane_run_dir`` applies on the product fail-closed path.
     """
     from apps_rg.runtime.integrated_lane_evidence_packaging import (
+        INTEGRATED_LANE_PRE_RUN_FAILURE_ARTIFACT,
         _lane_x3_from_artifact_dir,
         load_integrated_lane_pre_run_failure,
     )
@@ -1029,27 +1097,84 @@ def classify_lane_state(repo: Path, run_dir: Path, lane: str) -> dict[str, Any]:
                 return out
             out["reason"] = reason
 
-    # Non-authorized: derive the most specific available state.
-    pre_run = load_integrated_lane_pre_run_failure(Path(run_dir), lane) or {}
-    blocker = str(pre_run.get("blocker") or "").strip()
-    latest = latest_lane_run_dir_any(sections_root, lane)
-    if latest is not None:
-        x3 = _lane_x3_from_artifact_dir(latest)
+    # Non-authorized: derive the most specific available state. A lane that ran and was blocked
+    # (judge, X2, or product bar) is EXECUTED_<x3>, whichever layout its attempt was written in.
+    for attempt in _lane_attempt_dirs(repo, run_dir, sections_root, lane):
+        x3 = _lane_x3_from_artifact_dir(attempt)
         if x3:
+            decisive = _lane_x3_decisive_reason(attempt)
+            reason = out["reason"] or f"x3_not_authorized:{x3}"
             out.update(
                 {
                     "state": f"EXECUTED_{x3}",
-                    "run_dir": str(latest),
-                    "run_id": latest.name,
-                    "reason": out["reason"] or f"x3_not_authorized:{x3}",
+                    "run_dir": str(attempt),
+                    "run_id": _lane_attempt_run_id(attempt),
+                    "reason": f"{reason}; {decisive}" if decisive and decisive not in reason else reason,
                 }
             )
             return out
+    pre_run = (
+        load_integrated_lane_pre_run_failure(Path(run_dir), lane)
+        or _load_json(lane_base / INTEGRATED_LANE_PRE_RUN_FAILURE_ARTIFACT)
+        or {}
+    )
+    blocker = str(pre_run.get("blocker") or "").strip()
     if blocker:
         out.update({"state": f"PRE_RUN_BLOCKED:{blocker}", "reason": blocker})
         return out
     out["reason"] = out["reason"] or "no_lane_run_dir"
     return out
+
+
+def _lane_pointer_dir(repo: Path, pointer_path: Path) -> Path | None:
+    """The run dir a lane pointer names, when it exists."""
+    ptr = _load_json(pointer_path)
+    rel = str((ptr or {}).get("run_dir") or "").strip()
+    if not rel:
+        return None
+    rd = Path(rel) if Path(rel).is_absolute() else (Path(repo) / rel).resolve()
+    return rd if rd.is_dir() else None
+
+
+def _lane_attempt_dirs(repo: Path, run_dir: Path, sections_root: Path, lane: str) -> list[Path]:
+    """Where a lane's latest attempt was written, most authoritative first.
+
+    The integrated full run writes a lane flat into ``<sections root>/<lane>`` (``lanes/<lane>``
+    when the run's sections root is ``lanes``), with no ``real/<run_id>`` tree; a patch round
+    writes each attempt under ``modular_r4/sections/<lane>/real/<attempt>``. The lane's
+    ``latest_real_run.json`` pointer names the latest finalized attempt in either layout, so it
+    comes first; then the newest ``real/<run_id>`` attempt under either root; then the flat lane
+    dir itself. Runs 53623f556818 and 89fb00004417 recorded a judge-blocked flat lane as NOT_RUN
+    because only ``<sections root>/<lane>/real/`` was searched.
+    """
+    rd = Path(run_dir).resolve()
+    roots = [Path(sections_root)]
+    for sibling in (rd / "modular_r4" / "sections", rd / "lanes"):
+        if sibling.is_dir() and all(sibling.resolve() != root.resolve() for root in roots):
+            roots.append(sibling)
+    candidates: list[Path | None] = []
+    for root in roots:
+        for ptr_name in ("latest_real_run.json", "latest_successful_real_run.json"):
+            candidates.append(_lane_pointer_dir(repo, root / lane / ptr_name))
+    candidates.extend(latest_lane_run_dir_any(root, lane) for root in roots)
+    candidates.extend(root / lane for root in roots)
+    out: list[Path] = []
+    for cand in candidates:
+        if cand is not None and cand.is_dir() and all(cand.resolve() != seen.resolve() for seen in out):
+            out.append(cand)
+    return out
+
+
+def _lane_attempt_run_id(attempt: Path) -> str:
+    """The attempt's run id (its manifest's, else its dir name)."""
+    manifest = _load_json(attempt / "run_manifest.json") or {}
+    return str(manifest.get("run_id") or attempt.name)
+
+
+def _lane_x3_decisive_reason(attempt: Path) -> str:
+    """Why the attempt's X3 was not an allow ("X1D decisive judge failure"), when it says."""
+    doc = _load_json(attempt / "x3_disposition.json") or {}
+    return " ".join(str(doc.get("decisive_reason") or doc.get("review_reason") or "").split())
 
 
 def classify_all_lane_states(repo: Path, run_dir: Path) -> dict[str, dict[str, Any]]:
@@ -1738,6 +1863,10 @@ def execute_patch_run(
             "re-run with --max-rounds N (0 = unlimited) only when explicitly authorized."
         )
 
+    # Restore the frozen whole-resume allocation first: a run that never froze one stops
+    # here with its original L2 fault, before this round writes anything into the run dir.
+    graph_env = _whole_resume_graph_env_for_patch(plan.run_dir)
+
     lane_timeout = resolve_patch_lane_timeout_s(lane_timeout_s)
     run_timeout = resolve_patch_run_timeout_s(run_timeout_s)
     run_start_time = time.monotonic()
@@ -1786,9 +1915,9 @@ def execute_patch_run(
         )
 
     prior_states = {lane: plan.lane_states[lane]["state"] for lane in GENERATED_LANES}
+    # Why each lane is in that state ("x3_not_allow:X3_BLOCK; X1D decisive judge failure").
+    prior_state_reasons = {lane: str(plan.lane_states[lane].get("reason") or "") for lane in GENERATED_LANES}
     run_token = f"patch_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
-
-    graph_env = _whole_resume_graph_env_for_patch(plan.run_dir)
 
     # Validate the mandatory whole-resume graph rollup before this process
     # enters _dispatch_patch_lanes. The same helper supplies the aggregation
@@ -1798,6 +1927,12 @@ def execute_patch_run(
 
     if product_fail_closed_runtime() and _whole_resume_graph_digest_for_run(plan.run_dir):
         _whole_resume_graph_rollup_authority(repo=plan.repo, run_dir=plan.run_dir)
+
+    # A --patch-run can start in a fresh process on a fresh checkout: build/verify the graph
+    # SQLite and load the BGE-M3 model here, on the main thread, before lane workers start.
+    from apps_rg.runtime.orchestration.lane_runtime_prewarm import prewarm_lane_runtime
+
+    prewarm_lane_runtime(plan.repo)
 
     env_updates: dict[str, str | None] = {
         MODULAR_R4_SECTIONS_ROOT_ENV: str(sections_root.resolve()),
@@ -1858,7 +1993,9 @@ def execute_patch_run(
             "total_elapsed_seconds": round(time.monotonic() - run_start_time, 3),
         },
         "prior_states": prior_states,
+        "prior_state_reasons": prior_state_reasons,
         "new_states": new_states,
+        "new_state_reasons": {lane: str(new_states_full[lane].get("reason") or "") for lane in GENERATED_LANES},
         "lane_dir_chosen_per_lane": lane_dir_chosen,
         "lane_dispatch_results": {
             lane: {
@@ -2024,6 +2161,7 @@ __all__ = [
     "DEFAULT_PATCH_RUN_TIMEOUT_SECONDS",
     "PATCH_RUN_RECEIPT_ARTIFACT",
     "PatchPlan",
+    "PatchRunAllocationUnavailableError",
     "PatchRunInputError",
     "PatchRunRoundBudgetExceeded",
     "PatchTargeting",
@@ -2044,4 +2182,5 @@ __all__ = [
     "resolve_patch_run_timeout_s",
     "run_patch_from_cli",
     "select_patch_lanes",
+    "whole_resume_allocation_unavailable_reason",
 ]

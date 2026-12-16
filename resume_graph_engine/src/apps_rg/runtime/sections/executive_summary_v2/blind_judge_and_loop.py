@@ -6,6 +6,7 @@ import inspect
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import executive_summary_number_rewrite_rule
 from apps_rg.runtime.judges.executive_summary_judge_packet import build_executive_summary_judge_packet, write_executive_summary_judge_packet
 from apps_rg.runtime.judges.executive_summary_x1d import run_llm_judges
 from apps_rg.runtime.judges.executive_summary_x1d_dimension_verdicts import executive_summary_human_dimension_floor_passes
@@ -67,11 +68,15 @@ def judge_row_passes_4_7_human_bar(row: Mapping[str, Any]) -> bool:
     return True
 
 
+# Checks whose failure gets the rewrite turn's rule on numbers (exact figures, sanctioned floors).
+_NUMBER_GATE_IDS: frozenset[str] = frozenset({"x2_resume_graph_claim_binding", "x2_v2_zero_unverified_numbers"})
+
+
 def format_x2_failure_feedback(failed_gates: Sequence[Mapping[str, Any]], *, selected_fact_plan: Mapping[str, Any] | None = None) -> str:
     obs = [", ".join(map(str, o.get("failure_reasons") or [])) if isinstance(o := g.get("observed_value"), Mapping) else o for g in failed_gates]
     lines = ["Deterministic X2 invariants failed. Revise the prior draft minimally: fix ONLY these checks and keep every other sentence, figure, and fact unchanged (a full rewrite re-breaks checks that already pass):"] + [f"- {g.get('gate_id')}: {g.get('failure_reason')}" + (f"; observed: {str(o)[:240]}" if o not in (None, "", [], {}, False, 0) else "") + f" (required: {g.get('threshold')})" for g, o in zip(failed_gates, obs)]
     surfaces = sorted({" ".join(str(a.get("metric_text") or "").split()) for a in (selected_fact_plan or {}).get("allocation_assignments") or [] if isinstance(a, Mapping) and str(a.get("section_id") or "executive_summary") == "executive_summary" and str(a.get("metric_text") or "").strip()})
-    return "\n".join(lines + (["- Every number in a claim must equal a verified figure or its sanctioned one-significant-digit 'N+' floor (105 -> 100+, $25M+ -> $20M+); no other rounding, approximation or unit change. Verified metric surfaces: " + ("; ".join(surfaces) or "only figures stated verbatim in the verified facts")] if any(g.get("gate_id") == "x2_resume_graph_claim_binding" for g in failed_gates) else []))
+    return "\n".join(lines + ([f"- {executive_summary_number_rewrite_rule(selected_fact_plan)} Verified metric surfaces: " + ("; ".join(surfaces) or "only figures stated verbatim in the verified facts")] if any(g.get("gate_id") in _NUMBER_GATE_IDS for g in failed_gates) else []))
 
 
 def format_blind_judge_feedback(x1d_rows: Sequence[Mapping[str, Any]]) -> str:

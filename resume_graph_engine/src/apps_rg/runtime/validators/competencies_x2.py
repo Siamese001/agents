@@ -21,6 +21,7 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
     INLINE_SOURCE_PATTERN,
     check_json_parse_valid,
     check_judge_schema_valid,
+    copied_phrase_stated_in,
     has_jd_phrase_copy,
 )
 
@@ -732,7 +733,7 @@ def _bullet_marker_term(term: str) -> bool:
 def _jd_only_phrase(term: str, jd_text: str, proof_blob_lower: str) -> str | None:
     """x2_no_jd_only_skills per-term predicate: the JD phrase the term lifts without C0 support."""
     copied, phrase = has_jd_phrase_copy(term, jd_text, max_words=3)
-    if copied and phrase and phrase not in proof_blob_lower:
+    if copied and phrase and not copied_phrase_stated_in(phrase, proof_blob_lower):
         return phrase
     return None
 
@@ -741,7 +742,7 @@ def _briefing_only_phrase(term: str, briefing: str, jd_text: str, proof_blob_low
     """x2_no_briefing_only_skills per-term predicate: the briefing/target phrase lifted without C0 support."""
     if briefing:
         copied, phrase = has_jd_phrase_copy(term, briefing, max_words=3)
-        if copied and phrase and phrase not in proof_blob_lower:
+        if copied and phrase and not copied_phrase_stated_in(phrase, proof_blob_lower):
             return phrase
     t_low = term.lower()
     br_and_jd_low = f"{briefing} {jd_text}".lower()
@@ -1212,8 +1213,10 @@ def run_competencies_x2_gates(
         MAX_ITEMS_PER_CATEGORY,
         MIN_CATEGORY_COUNT,
         MIN_ITEMS_PER_CATEGORY,
+        allocated_competency_term_counts,
         check_competencies_category_count,
         check_competencies_min_items_per_category,
+        competency_category_min_items,
         check_competencies_no_credential_relisting,
         check_competencies_no_low_rigor_two_word_items,
         check_competencies_no_metric_ids_in_source_fact_ids,
@@ -1233,12 +1236,22 @@ def run_competencies_x2_gates(
         None if cat_ok else cat_reason,
     )
 
-    items_ok, items_reason = check_competencies_min_items_per_category(competencies)
+    # The allocation's planned terms per bundle set a shrunk category's floor (competency_category_min_items).
+    allocated_term_counts = allocated_competency_term_counts(
+        ((proof_pool_metadata or {}).get("selected_graph_evidence_plan") or {}).get("allocation_assignments")
+    )
+    items_ok, items_reason = check_competencies_min_items_per_category(
+        competencies, allocated_term_counts=allocated_term_counts
+    )
+    shrunk_floors = {
+        bundle_id: count for bundle_id, count in sorted(allocated_term_counts.items()) if count < MIN_ITEMS_PER_CATEGORY
+    }
     add(
         "x2_competencies_min_items_per_category",
         items_ok,
         items_reason or "ok",
-        f"{MIN_ITEMS_PER_CATEGORY}-{MAX_ITEMS_PER_CATEGORY}",
+        f"{MIN_ITEMS_PER_CATEGORY}-{MAX_ITEMS_PER_CATEGORY}"
+        + (f" (allocation-planned floors: {shrunk_floors})" if shrunk_floors else ""),
         None if items_ok else items_reason,
     )
 
@@ -1369,7 +1382,7 @@ def run_competencies_x2_gates(
                 break
             if (
                 not isinstance(terms, list)
-                or len(terms) < MIN_ITEMS_PER_CATEGORY
+                or len(terms) < competency_category_min_items(cat, allocated_term_counts)
                 or len(terms) > MAX_ITEMS_PER_CATEGORY
             ):
                 format_ok = False
@@ -2001,6 +2014,7 @@ def run_competencies_x2_gates(
         check_competencies_graph_traversal_sufficiency,
         check_competency_bundle_id_per_category,
         check_competency_rigor_floor,
+        competency_rigor_floor_terms,
         check_default_fid_only_support_forbidden,
         check_generic_taxonomy_only_category_forbidden,
         check_graph_skill_node_ids_per_category,
@@ -2033,7 +2047,9 @@ def run_competencies_x2_gates(
             check_partner_architecture_bundle_present(comps_list, proof_pool_metadata),
             check_partner_architecture_terms_require_bundle(comps_list, proof_pool_metadata),
             check_partner_terms_source_roots(comps_list, proof_pool_metadata),
-            check_competency_rigor_floor(comps_list),
+            check_competency_rigor_floor(
+                comps_list, min_distinct_terms=competency_rigor_floor_terms(allocated_term_counts)
+            ),
             check_technical_density_floor(comps_list),
             check_required_capability_families_covered(
                 comps_list, min_families=required_capability_family_floor(proof_pool_metadata)

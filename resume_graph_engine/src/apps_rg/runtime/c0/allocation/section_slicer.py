@@ -20,6 +20,11 @@ from apps_rg.runtime.c0.allocation.detail_ownership import (
     section_detail_ownership,
 )
 from apps_rg.runtime.c0.c0_fact_anchor import build_fact_anchor
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_PROOF_KIND_KEY,
+    BULLET_PROOF_TEXT_KEY,
+    experience_bullet_mandatory_proof,
+)
 
 
 def slice_section_plan_for_allocation(
@@ -351,6 +356,8 @@ def slice_section_plan_for_allocation(
             skill_id = str(assignment.get("skill_id") or "").strip()
             source_fact_id = str(assignment.get("fact_id") or "").strip()
             metric_id = str(assignment.get("metric_outcome_id") or "").strip()
+            # The writer's one mandatory proof for this slot, as the allocation froze it.
+            proof_kind, proof_text = experience_bullet_mandatory_proof(assignment)
             linked_identity_ids = _strings(
                 list(root_fact.get("linked_identity_fact_ids") or [])
                 + [source_fact_id]
@@ -402,6 +409,8 @@ def slice_section_plan_for_allocation(
                     "metric_values": _strings([assignment.get("metric_text")]),
                     "has_metric": bool(metric_id),
                     "metric_raw": str(assignment.get("metric_text") or ""),
+                    BULLET_PROOF_KIND_KEY: proof_kind,
+                    BULLET_PROOF_TEXT_KEY: proof_text,
                     "technologies": _strings([skill_id]),
                     "domain": str(
                         root_fact.get("domain")
@@ -453,6 +462,8 @@ def slice_section_plan_for_allocation(
                             or ""
                         ),
                         "claim_unit_id": claim_unit_id,
+                        BULLET_PROOF_KIND_KEY: proof_kind,
+                        BULLET_PROOF_TEXT_KEY: proof_text,
                     }
                 )
             display_allowed_ids.extend(evidence_ids)

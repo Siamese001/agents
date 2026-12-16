@@ -8,8 +8,18 @@ from typing import Any, Mapping
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_GERUND_CAP_ALTERNATIVE,
+    BULLET_PROOF_BUSINESS_OUTCOME,
+    BULLET_PROOF_QUANTIFIED_METRIC,
+    bullet_business_outcome_proof_rule,
+    bullet_clause_cadence_rule,
+    bullet_result_as_achieved_rule,
     bullet_figure_stacking_prompt_rule,
+    bullet_metric_detail_note,
+    experience_bullet_mandatory_proof,
+    narrative_companion_opener_rule,
     narrative_descriptor_grounding_prompt_rule,
+    narrative_opener_examples,
 )
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
@@ -31,6 +41,11 @@ from .lane_config import (
 )
 
 _FACT_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
+# Executive ownership verbs a role narrative may open with; the prompt suggests only those no
+# companion bullet opens with (the overlap check fails a shared opening word).
+ROLE_NARRATIVE_OPENER_EXAMPLES: tuple[str, ...] = (
+    "Co-founded", "Owned", "Directed", "Steered", "Built", "Commercialized", "Drove", "Anchored", "Transformed",
+)
 
 
 def _without_repeated_sentences(text: str) -> str:
@@ -83,12 +98,52 @@ def _role_episode_context_block(runtime_payload: dict[str, Any]) -> str:
     ])
 
 
-def _role_episode_evidence_block(runtime_payload: dict[str, Any], *, allowed_bundles_only: bool = False) -> str:
-    """Proof-substrate block from role-episode bundles plus allocated metric_outcome_id/metric_text.
+_QUANTIFIED_METRIC_PROOF_NOTE = "MANDATORY: include this exact numeric metric proof in the bullet for this bundle"
+
+
+def _allocated_proof_lines(alloc: Mapping[str, str], *, bullet_lane: bool) -> list[str]:
+    """The allocated metric and, on a bullet lane, the slot's one mandatory proof.
+
+    Only a quantified metric is a bullet's mandatory metric proof. A metric that is a mechanism
+    label is shown as a delivery detail, and the role episode's stated result is the proof.
+    A narrative lane keeps its allocated-metric line as it was.
+    """
+    mid, mtxt = alloc.get("metric_outcome_id", ""), alloc.get("metric_text", "")
+    kind, proof = alloc.get("proof_kind", ""), alloc.get("proof_text", "")
+    lines: list[str] = []
+    if mid or mtxt:
+        note = (
+            _QUANTIFIED_METRIC_PROOF_NOTE
+            if kind == BULLET_PROOF_QUANTIFIED_METRIC or not bullet_lane
+            else bullet_metric_detail_note()
+        )
+        lines.append(f"  allocated_metric_outcome_id: {mid} | metric_text: {mtxt} ({note})")
+    if bullet_lane and kind == BULLET_PROOF_BUSINESS_OUTCOME and proof:
+        lines.append(f"  {bullet_business_outcome_proof_rule(proof)}")
+    return lines
+
+
+def _allocation_proof_entry(row: Mapping[str, Any], *, metric_id_key: str, metric_text_key: str) -> dict[str, str]:
+    kind, proof = experience_bullet_mandatory_proof(row)
+    return {
+        "metric_outcome_id": str(row.get(metric_id_key) or row.get("metric_outcome_id") or "").strip(),
+        "metric_text": str(row.get(metric_text_key) or row.get("metric_text") or "").strip(),
+        "proof_kind": kind,
+        "proof_text": proof,
+    }
+
+
+def _role_episode_evidence_block(
+    runtime_payload: dict[str, Any],
+    *,
+    allowed_bundles_only: bool = False,
+    bullet_lane: bool = True,
+) -> str:
+    """Proof-substrate block from role-episode bundles plus each allocated slot's mandatory proof.
 
     ``allowed_bundles_only`` (narrative lanes) lists just the bundles the plan facts are bound to:
     a narrative is judged against those facts alone, so the skill phrases of every other bundle of
-    the role are descriptors it must not use.
+    the role are descriptors it must not use. ``bullet_lane`` adds each bullet slot's mandatory proof.
     """
     ppm = runtime_payload.get("proof_pool_metadata") or {}
     bundles = ppm.get("role_episode_bundles") or []
@@ -98,14 +153,16 @@ def _role_episode_evidence_block(runtime_payload: dict[str, Any], *, allowed_bun
     alloc_by_root: dict[str, dict[str, str]] = {}
     for row in (sfp.get("allocation_assignments") or sfp.get("assignments") or []):
         if isinstance(row, Mapping):
-            rid, mid, mtxt = str(row.get("root_id") or row.get("role_episode_bundle_id") or "").strip(), str(row.get("metric_outcome_id") or "").strip(), str(row.get("metric_text") or "").strip()
-            if rid and (mid or mtxt):
-                alloc_by_root[rid] = {"metric_outcome_id": mid, "metric_text": mtxt}
+            rid = str(row.get("root_id") or row.get("role_episode_bundle_id") or "").strip()
+            entry = _allocation_proof_entry(row, metric_id_key="metric_outcome_id", metric_text_key="metric_text")
+            if rid and (entry["metric_outcome_id"] or entry["metric_text"] or (bullet_lane and entry["proof_kind"])):
+                alloc_by_root[rid] = entry
     for row in (sfp.get("selected_metrics_detail") or []):
         if isinstance(row, Mapping):
-            rid, mid, mtxt = str(row.get("root_id") or "").strip(), str(row.get("metric_id") or row.get("metric_outcome_id") or "").strip(), str(row.get("metric") or row.get("metric_text") or "").strip()
-            if rid and (mid or mtxt) and rid not in alloc_by_root:
-                alloc_by_root[rid] = {"metric_outcome_id": mid, "metric_text": mtxt}
+            rid = str(row.get("root_id") or "").strip()
+            entry = _allocation_proof_entry(row, metric_id_key="metric_id", metric_text_key="metric")
+            if rid and (entry["metric_outcome_id"] or entry["metric_text"]) and rid not in alloc_by_root:
+                alloc_by_root[rid] = entry
     if not bundles and not alloc_by_root:
         return ""
     lines = ["GRAPH_SKILL_EVIDENCE (use these bound skills only to choose and order allowed source_fact_ids; phrases are ranking vocabulary, NOT display-text authority; skill_id alone is not proof):"]
@@ -121,7 +178,7 @@ def _role_episode_evidence_block(runtime_payload: dict[str, Any], *, allowed_bun
         if outcome:
             lines.append(f"  graph_business_outcome: {outcome}")
         if rid in alloc_by_root:
-            lines.append(f"  allocated_metric_outcome_id: {alloc_by_root[rid]['metric_outcome_id']} | metric_text: {alloc_by_root[rid]['metric_text']} (MANDATORY: include this exact numeric metric proof in the bullet for this bundle)")
+            lines.extend(_allocated_proof_lines(alloc_by_root[rid], bullet_lane=bullet_lane))
         primary, optional = [], []
         for skill in bundle.get("bound_skills") or []:
             if not isinstance(skill, dict):
@@ -136,7 +193,7 @@ def _role_episode_evidence_block(runtime_payload: dict[str, Any], *, allowed_bun
             lines.extend(["  optional_skills (use only for JD-relevant source_fact_id selection):", *optional])
     for rid, am in sorted(alloc_by_root.items()):
         if rid not in seen_roots:
-            lines.extend([f"- role_episode_bundle_id: {rid}", f"  allocated_metric_outcome_id: {am['metric_outcome_id']} | metric_text: {am['metric_text']} (MANDATORY: include this exact numeric metric proof in the bullet for this bundle)"])
+            lines.extend([f"- role_episode_bundle_id: {rid}", *_allocated_proof_lines(am, bullet_lane=bullet_lane)])
     return "\n".join(lines)
 
 
@@ -161,9 +218,10 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "- Quality floor for every bullet: state a specific action, a named delivery detail, and an "
         "evidence-backed business, adoption, risk, or delivery result. A capability-only statement "
         "such as a framework, service, or platform with no result is invalid.\n"
+        f"- {bullet_result_as_achieved_rule()}\n"
         "- HARD GERUND CAP: Keep at most 2 participial '-ing' words per bullet (never stack "
-        "chains such as 'orchestrating ... cutting ... achieving ...'; use finite verbs or "
-        "'that/which <verb>' and 'to <verb>' clauses instead).\n"
+        "chains such as 'orchestrating ... cutting ... achieving ...'; use "
+        f"{BULLET_GERUND_CAP_ALTERNATIVE} instead).\n"
         "- Narratives are the lightweight synthesis step above finalized bullets: turn accepted "
         "bullet themes into one higher-level role thesis. The narrative states why the role mattered; "
         "the bullets prove what was delivered.\n"
@@ -183,6 +241,8 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         if cfg.is_bullet_lane
         else FINAL_BULLET_COUNT.get(cfg.section_id, 3)
     )
+    companion_text = str(runtime_payload.get("companion_bullet_texts") or "").strip()
+    companion_opener_rule = narrative_companion_opener_rule(companion_text)
     shape = (
         f"Return JSON with exactly {expected_bullet_count} bullets: "
         "{bullets:[{bullet_id, bullet_text, source_fact_ids}], claim_ledger:[{claim_text, source_fact_ids}], "
@@ -193,10 +253,11 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         else "Return JSON with narrative_sentence, claim_ledger:[{claim_text, source_fact_ids}], "
         "jd_alignment:{targeting_only:true,jd_used_as_proof:false}. The narrative is exactly one crisp, natural executive sentence "
         f"of 20 to 34 words preferred (min 15, max {NARRATIVE_MAX_WORDS} words; at most {NARRATIVE_MAX_CHARS} characters), "
-        "in first-person-implied resume voice: MUST start with a natural executive ownership verb (e.g. Co-founded, Owned, Directed, Steered, Built, Commercialized, Drove, Anchored, Transformed) and NEVER start with 'Led', robotic AI filler ('Operationalized'), or a title fragment ('Senior Director ...', 'Co-Founder ...') or third-person subject. "
+        f"in first-person-implied resume voice: MUST start with a natural executive ownership verb (e.g. {', '.join(narrative_opener_examples(ROLE_NARRATIVE_OPENER_EXAMPLES, companion_text))}) and NEVER start with 'Led', robotic AI filler ('Operationalized'), or a title fragment ('Senior Director ...', 'Co-Founder ...') or third-person subject. "
+        f"{companion_opener_rule + ' ' if companion_opener_rule else ''}"
         "REMIT & MANDATE FRAMING: Open directly with the distinct role charter, leadership scope, and operating context grounded in ROLE_HEADER and the allowed facts (name only the scope, client types, domains, programs, and operating models that ROLE_HEADER, ROLE_EPISODE_CONTEXT, or an allowed fact states — never name an operating model, workflow type, regulator, or engagement form that none of them mentions; leave companion-bullet mechanics to the bullets, NEVER echo the job title from ROLE_HEADER, NEVER use synthetic 'remit' or 'stewardship' boilerplate, NEVER inflate into firm-wide ownership, and never repeat companion bullet metrics) without echoing the companion bullets (leave policy-administration alignment, SOC 2/KMS/Guidewire mechanics, SCADA/outage specifics, migration waves, and bullet numbers to the companion bullets). "
         "NATURAL VOICE (ZERO AI FILLER OR KEYWORD DUMPS): Write crisp, first-pass-readable executive English. NEVER write a comma-stacked keyword list of four or more noun phrases, NEVER write synthetic '<Verb> the ... remit' or '... portfolio stewardship' phrasing, NEVER use unexpanded acronyms such as 'SOW' or 'HITL' (write out 'statement-of-work' and only mention 'human-in-the-loop' if entailed by the allowed facts), NEVER open with 'Operationalized', NEVER use vague consulting boilerplate ('an AI transformation charter', 'demanding operating environments', 'complex technology programs', 'complex technical requirements', 'complex technology priorities', 'measurable business value', 'measurable outcomes', 'novel systems', 'durable client value', 'strategic workflow initiatives', 'high-stakes client workflows', 'reducing barriers to enterprise cloud execution', or 'establishing governance discipline') without concrete AI/governance scope, never stack participial tails (', connecting ... while ...'), and never write practice-leadership-only filler without concrete scope and outcome. "
-        "Do NOT repeat numeric metrics from the companion bullets (e.g. 105, 100%, 2.8M+, 7 waves) and do NOT list bullet phrases in a comma-packed inventory. "
+        "Do NOT repeat numeric metrics from the companion bullets (e.g. 100%, 2.8M+, 7 waves) and do NOT list bullet phrases in a comma-packed inventory; the role's own team size that ROLE_SCOPE lists is not a bullet metric. "
         "Do NOT inject ungrounded JD buzzwords such as 'governed decisioning' or 'frontier AI' as experience claims (stay strictly inside the verified role facts). "
         "Keep pairwise cosine similarity against every companion bullet low (<= 0.35). "
         f"{narrative_descriptor_grounding_prompt_rule()}"
@@ -211,14 +272,17 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         if not cfg.is_bullet_lane
         else ""
     )
-    companion_text = str(runtime_payload.get("companion_bullet_texts") or "").strip()
     companion_block = (
         f"ACCEPTED_COMPANION_BULLETS (READ_ONLY_SYNTHESIS_CONTEXT — DO NOT COPY PHRASES, OPENERS, OR METRICS):\n{companion_text}"
         if (not cfg.is_bullet_lane and companion_text) else ""
     )
     ppm = runtime_payload.get("proof_pool_metadata") or {}
     evidence_block = (
-        _role_episode_evidence_block(runtime_payload, allowed_bundles_only=not cfg.is_bullet_lane)
+        _role_episode_evidence_block(
+            runtime_payload,
+            allowed_bundles_only=not cfg.is_bullet_lane,
+            bullet_lane=cfg.is_bullet_lane,
+        )
         if ppm.get("role_episode_bundle_consumption")
         else ""
     )
@@ -242,13 +306,14 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             "for the target role — NOT to create display claim wording, employers, tools, or metrics. "
             "Compose each bullet as a complete, single-sentence executive achievement starting with a strong past-tense executive action verb "
             "(e.g., Architected, Directed, Implemented, Aligned, Modernized, Integrated, Delivered, Founded, Co-founded), "
-            "pairing the bundle's concrete delivered capability directly with its graph_business_outcome and any allocated metric_text from GRAPH_SKILL_EVIDENCE "
-            "(for founder/market-creation bundles, explicitly pair concrete AWS modernization or cloud-economics delivery with the verified carrier adoption or pilot-to-paid conversion outcome; "
+            "pairing the bundle's concrete delivered capability directly with its graph_business_outcome and the slot's MANDATORY proof in GRAPH_SKILL_EVIDENCE "
+            "(its quantified metric_text, or its mandatory_result; a metric_text marked as a delivery detail names what was built, never the result; "
+            "for founder/market-creation bundles, explicitly pair concrete AWS modernization or cloud-economics delivery with the verified carrier adoption or pilot-to-paid conversion outcome; "
             "when a bundle has no numeric metric, explicitly state its graph_business_outcome such as streamlining carrier operations, accelerating security sign-off, or minimizing cutover downtime). "
             "OUTCOME TIE-BACK: Every bullet must prove what was concretely built or delivered AND what measurable business, commercial, accuracy, adoption, or risk-reduction outcome it produced; practice-leadership-only or capability-only bullets are invalid. "
-            "SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary clause structures across the bullet set (mix 'by <gerund>', 'to <verb>', and 'that/which <verb>' clauses; "
+            f"SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary clause structures across the bullet set ({bullet_clause_cadence_rule()}; "
             "do not end every bullet with an identical ', <gerund>ing ...' participial tail). "
-            "Keep at most 2 participial '-ing' words per bullet (never stack chains such as 'orchestrating ... cutting ... achieving ...'; use finite verbs or 'that/which <verb>' and 'to <verb>' clauses instead). "
+            f"Keep at most 2 participial '-ing' words per bullet (never stack chains such as 'orchestrating ... cutting ... achieving ...'; use {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
             "EXECUTIVE REGISTER: Frame every bullet at C-suite/SVP engineering and client-delivery level; never list internal codebase package counts, "
             "MCP server counts, readiness gate counts, or low-level database file internals (e.g. SQLite WAL, FTS5, 119-package, 32 readiness gates, "
             "6 MCP servers, Dirichlet-Laplace, Universal Write Gateway). "

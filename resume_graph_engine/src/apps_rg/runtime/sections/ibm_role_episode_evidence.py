@@ -9,6 +9,13 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_PROOF_BUSINESS_OUTCOME,
+    BULLET_PROOF_QUANTIFIED_METRIC,
+    bullet_business_outcome_proof_rule,
+    bullet_metric_detail_note,
+    experience_bullet_mandatory_proof,
+)
 from apps_rg.runtime.sections.ibm_graph_role_episode_registry import (
     BUNDLES_PATH as IBM_BUNDLES_PATH,
     HOLD_AND_DO_NOT_PROMOTE_METRICS,
@@ -632,10 +639,17 @@ def format_ibm_role_episode_evidence_pack(
             if _raw_chunk:
                 lines.append(f"    verbatim_grounding_anchor (raw_chunk): {_raw_chunk[:600]}")
             _mr = str(_slot_fact.get("metric_raw") or "").strip()
-            if _mr:
+            # Only a quantified allocated metric is the slot's mandatory metric proof (the C0.3
+            # allocation froze the proof on the plan fact); a mechanism-label metric is a delivery detail.
+            _proof_kind, _proof_text = experience_bullet_mandatory_proof(_slot_fact)
+            if _mr and _proof_kind == BULLET_PROOF_QUANTIFIED_METRIC:
                 lines.append(
                     f"    approved_metric: {_mr} (MANDATORY: include this exact quantified metric proof in bullet_text within the single sentence)"
                 )
+            elif _mr:
+                lines.append(f"    approved_metric: {_mr} ({bullet_metric_detail_note()})")
+                if _proof_kind == BULLET_PROOF_BUSINESS_OUTCOME and _proof_text:
+                    lines.append(f"    {bullet_business_outcome_proof_rule(_proof_text)}")
             else:
                 lines.append("    approved_metric: (none — qualitative bullet)")
 

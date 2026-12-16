@@ -5,12 +5,15 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 import yaml
 
 from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import filter_executive_summary_credential_elevation_ids, reserved_details_prompt_block
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    executive_summary_lower_bound_rule, executive_summary_s1_opener_rule, executive_summary_sentence_opener_rule,
+    filter_executive_summary_credential_elevation_ids, reserved_details_prompt_block,
+)
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.section_model_limits import external_openai_generation_model, resolve_section_generation_model
 from apps_rg.runtime.sections.executive_summary_context_limits import resolve_scratch_max_output_tokens
@@ -47,6 +50,24 @@ def load_v2_prompt_template() -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"Invalid YAML prompt template: {TEMPLATE_PATH}")
     return data
+
+
+# System-prompt slots filled from the vocab SSOT, so the writer reads the opener rule the X2 agency gate applies.
+SYSTEM_PROMPT_SSOT_SLOTS: dict[str, Callable[[], str]] = {
+    "{s1_opener_rule}": executive_summary_s1_opener_rule,
+    "{sentence_opener_rule}": executive_summary_sentence_opener_rule,
+    "{lower_bound_rule}": executive_summary_lower_bound_rule,
+}
+
+
+def render_v2_system_prompt(tpl: Mapping[str, Any]) -> str:
+    """The template's system prompt with every SSOT slot filled; a template missing a slot fails closed."""
+    text = str(tpl.get("system_prompt") or "").strip()
+    for slot, rule in SYSTEM_PROMPT_SSOT_SLOTS.items():
+        if slot not in text:
+            raise ValueError(f"{TEMPLATE_PATH.name} system_prompt lacks the {slot} slot")
+        text = text.replace(slot, rule())
+    return text
 
 
 def build_v2_prompt_messages(
@@ -89,7 +110,7 @@ def build_v2_prompt_messages(
         user_body += "\n" + str(tpl.get("rewrite_appendix_template") or "").strip().format(
             prior_draft=prior_draft.strip(), rejection_feedback=rejection_feedback.strip(),
         )
-    return [{"role": "system", "content": str(tpl.get("system_prompt") or "").strip()}, {"role": "user", "content": user_body}]
+    return [{"role": "system", "content": render_v2_system_prompt(tpl)}, {"role": "user", "content": user_body}]
 
 
 def parse_strict_json_without_mutation(raw_text: str) -> tuple[dict[str, Any] | None, str, list[dict[str, Any]], str]:

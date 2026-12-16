@@ -98,11 +98,14 @@ def compact_evidence_packet_for_prompt(evidence_packet: dict[str, Any]) -> dict[
                 if isinstance(vc, dict) and str(vc.get("claim_text") or "").strip()
             ]
         compact_sections.append(compact_sec)
-    return {
+    out: dict[str, Any] = {
         "schema": evidence_packet.get("schema"),
         "authority_semantics": evidence_packet.get("authority_semantics") or [],
         "sections": compact_sections,
     }
+    if evidence_packet.get("shared_role_scale"):
+        out["shared_role_scale"] = list(evidence_packet["shared_role_scale"])
+    return out
 
 
 def resolve_coherence_panel_budget_s() -> float:

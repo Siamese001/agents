@@ -1,0 +1,1317 @@
+{
+  "schema_version": "apps_rg.skill_seniority_proposals.v1",
+  "status": "PENDING_OPERATOR_REVIEW",
+  "record_kind": "operator_review_metadata_not_candidate_facts",
+  "notice": "Proposed seniority tiers for the externally eligible skills, each with a one-line reason read from the skill's own label, description and evidence. They are review metadata, not candidate facts: nothing reads them at graph build or selection time. A tier reaches the skills ledger only when the operator confirms it in the Career & Evidence Graph Studio (Skill Seniority Triage cards), whose governed apply step writes the tier with operator provenance and rebuilds the graph.",
+  "tiers": {
+    "executive": "A capability a Chief AI Officer or SVP would claim: strategy, operating model, governance program, organization leadership, platform or commercial ownership, enterprise-level architecture.",
+    "hands_on": "Implementation mechanics: named runtime internals, internal component designs, gate or contract mechanics, tool-level techniques, practitioner methods and credentials."
+  },
+  "proposed_by": "claude_code_manual_read_no_llm_api",
+  "proposed_on": "2026-12-16",
+  "source_ledger": "resume_graph_engine/src/apps_rg/fact_inventory/master_skills_arsenal_ledger.json",
+  "eligibility_basis": "skill nodes with external_eligible = 1 in the skills graph materialized from the source ledger",
+  "proposal_count": 216,
+  "proposal_counts_by_tier": {
+    "executive": 65,
+    "hands_on": 151
+  },
+  "proposals": [
+    {
+      "skill_id": "skill_actuarial_actuarial_software",
+      "label": "Actuarial Software",
+      "proposed_tier": "hands_on",
+      "reason": "Selling and rolling out one specialized actuarial software product is a tool-level skill."
+    },
+    {
+      "skill_id": "skill_actuarial_fsa_fellowship",
+      "label": "FSA Fellowship",
+      "proposed_tier": "hands_on",
+      "reason": "A professional actuarial credential, not a leadership, strategy, or operating capability."
+    },
+    {
+      "skill_id": "skill_agent_to_human_handoff_design",
+      "label": "Agent to human handoff design",
+      "proposed_tier": "hands_on",
+      "reason": "Describes the trigger mechanics for handing an agent's work to a person."
+    },
+    {
+      "skill_id": "skill_agentic_control_plane_design",
+      "label": "Agentic control plane design",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence names internal runtime parts (gate mesh, exit enforcer) rather than an enterprise outcome."
+    },
+    {
+      "skill_id": "skill_agentic_platform_productization",
+      "label": "Agentic platform productization",
+      "proposed_tier": "executive",
+      "reason": "Turning an agentic platform into a product for regulated enterprise workflows is platform ownership."
+    },
+    {
+      "skill_id": "skill_agile_delivery_for_regulated_insurers",
+      "label": "Agile Delivery For Regulated Insurers",
+      "proposed_tier": "hands_on",
+      "reason": "A delivery method used inside an insurer engagement, not an enterprise leadership capability."
+    },
+    {
+      "skill_id": "skill_ai_governance_certification",
+      "label": "AI governance certification",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence describes internal certification packets and evidence filing, not a governance program."
+    },
+    {
+      "skill_id": "skill_ai_platform_commercialization",
+      "label": "AI platform commercialization",
+      "proposed_tier": "executive",
+      "reason": "Commercializing an AI platform and expanding its revenue streams is commercial ownership."
+    },
+    {
+      "skill_id": "skill_app_overlay_runtime_binding",
+      "label": "App overlay runtime binding",
+      "proposed_tier": "hands_on",
+      "reason": "Describes how app overlays bind to a generic runtime core, an internal design detail."
+    },
+    {
+      "skill_id": "skill_application_dependency_mapping",
+      "label": "Application Dependency Mapping",
+      "proposed_tier": "hands_on",
+      "reason": "Mapping application dependencies is a hands-on migration technique."
+    },
+    {
+      "skill_id": "skill_approval_gated_workflow_design",
+      "label": "Approval gated workflow design",
+      "proposed_tier": "hands_on",
+      "reason": "Describes approval gates and lifecycle markers inside a workflow, an implementation mechanic."
+    },
+    {
+      "skill_id": "skill_audit_grade_observability",
+      "label": "Audit grade observability",
+      "proposed_tier": "hands_on",
+      "reason": "Names tracing and graph ingest tooling; an engineering practice rather than an enterprise outcome."
+    },
+    {
+      "skill_id": "skill_authority_and_registry_binding",
+      "label": "Authority and registry binding",
+      "proposed_tier": "hands_on",
+      "reason": "Binding authority and registry entries through a profile resolver is internal runtime mechanics."
+    },
+    {
+      "skill_id": "skill_authority_ordered_prompt_packaging",
+      "label": "Authority ordered prompt packaging",
+      "proposed_tier": "hands_on",
+      "reason": "Describes how prompt sections are ordered and packaged, a component design detail."
+    },
+    {
+      "skill_id": "skill_aws_config_change_auditability",
+      "label": "Aws Config Change Auditability",
+      "proposed_tier": "hands_on",
+      "reason": "Configuring change auditing on one cloud service is a tool-level control."
+    },
+    {
+      "skill_id": "skill_aws_iam_kms_cloudtrail_controls",
+      "label": "Aws Iam Kms Cloudtrail Controls",
+      "proposed_tier": "hands_on",
+      "reason": "Names specific cloud identity, key, and logging services; tool-level security controls."
+    },
+    {
+      "skill_id": "skill_aws_migration_readiness_assessment",
+      "label": "Aws Migration Readiness Assessment",
+      "proposed_tier": "hands_on",
+      "reason": "A cloud migration readiness assessment is a practitioner method tied to one provider."
+    },
+    {
+      "skill_id": "skill_aws_modernization_pipeline_generation",
+      "label": "Aws Modernization Pipeline Generation",
+      "proposed_tier": "hands_on",
+      "reason": "Generating cloud modernization pipelines is implementation work."
+    },
+    {
+      "skill_id": "skill_aws_shared_responsibility_model_framing",
+      "label": "Aws Shared Responsibility Model Framing",
+      "proposed_tier": "hands_on",
+      "reason": "Explaining a cloud provider's shared responsibility model is a tool-level talking point."
+    },
+    {
+      "skill_id": "skill_aws_tco_modeling_for_insurers",
+      "label": "Aws Tco Modeling For Insurers",
+      "proposed_tier": "hands_on",
+      "reason": "Building cost-of-ownership models for one cloud is an analyst technique."
+    },
+    {
+      "skill_id": "skill_bounded_agent_execution",
+      "label": "Bounded agent execution",
+      "proposed_tier": "hands_on",
+      "reason": "Describes write limits inside one runtime layer, an internal mechanic."
+    },
+    {
+      "skill_id": "skill_bounded_fanout_and_retry_design",
+      "label": "Bounded fanout and retry design",
+      "proposed_tier": "hands_on",
+      "reason": "Fan-out limits and retry policies are implementation mechanics."
+    },
+    {
+      "skill_id": "skill_cache_fallback_grounded_action_routing",
+      "label": "Cache fallback grounded action routing",
+      "proposed_tier": "hands_on",
+      "reason": "Cache-aware fallback routing is an internal routing technique."
+    },
+    {
+      "skill_id": "skill_capex_to_opex_cloud_business_case",
+      "label": "Capex To Opex Cloud Business Case",
+      "proposed_tier": "executive",
+      "reason": "Making the business case to move technology spend from capital to operating budgets is an investment decision."
+    },
+    {
+      "skill_id": "skill_capital_capital_modeling",
+      "label": "Capital Modeling",
+      "proposed_tier": "hands_on",
+      "reason": "Capital modeling work at insurers is a quantitative practitioner skill."
+    },
+    {
+      "skill_id": "skill_capital_pricing_actuarial",
+      "label": "Pricing Actuarial",
+      "proposed_tier": "hands_on",
+      "reason": "Pricing complex derivatives during Fellowship study is quantitative practitioner work."
+    },
+    {
+      "skill_id": "skill_capital_regulatory_capital",
+      "label": "Regulatory Capital",
+      "proposed_tier": "executive",
+      "reason": "Running Basel and CCAR compliance programs and capital reporting is an enterprise regulatory program."
+    },
+    {
+      "skill_id": "skill_capital_reserving",
+      "label": "reserving",
+      "proposed_tier": "hands_on",
+      "reason": "Actuarial reserving is a quantitative practitioner technique."
+    },
+    {
+      "skill_id": "skill_claimcenter_billingcenter_integration",
+      "label": "Claimcenter Billingcenter Integration",
+      "proposed_tier": "hands_on",
+      "reason": "Integrating two named insurance platform modules is hands-on systems work."
+    },
+    {
+      "skill_id": "skill_cloud_aws_rehosting",
+      "label": "AWS Cloud Rehosting",
+      "proposed_tier": "hands_on",
+      "reason": "Re-hosting legacy databases onto one cloud is migration execution."
+    },
+    {
+      "skill_id": "skill_cloud_control_ownership_mapping",
+      "label": "Cloud Control Ownership Mapping",
+      "proposed_tier": "hands_on",
+      "reason": "Mapping which party owns each cloud control is a detailed control exercise."
+    },
+    {
+      "skill_id": "skill_cloudwatch_operational_monitoring",
+      "label": "Cloudwatch Operational Monitoring",
+      "proposed_tier": "hands_on",
+      "reason": "Operational monitoring with one named cloud tool is tool-level work."
+    },
+    {
+      "skill_id": "skill_commercial_board_level_stakeholder_alignment",
+      "label": "Board Level Stakeholder Alignment",
+      "proposed_tier": "executive",
+      "reason": "Aligning C-level stakeholders around data solutions is board-level leadership."
+    },
+    {
+      "skill_id": "skill_commercial_gtm_investment_pipeline",
+      "label": "GTM Investment Pipeline Decisions",
+      "proposed_tier": "executive",
+      "reason": "Its evidence ties the forecast to go-to-market investment decisions and $10M of new revenue."
+    },
+    {
+      "skill_id": "skill_confidence_based_escalation",
+      "label": "Confidence based escalation",
+      "proposed_tier": "hands_on",
+      "reason": "Routing rows by confidence level to escalation is an internal gate mechanic."
+    },
+    {
+      "skill_id": "skill_confluent_streaming_platforms",
+      "label": "Streaming Data Platforms",
+      "proposed_tier": "hands_on",
+      "reason": "Integrating real-time data ingestion with named vendors is platform engineering."
+    },
+    {
+      "skill_id": "skill_context_engineering",
+      "label": "Context engineering",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence names an internal evidence contract and retrieval boundaries, an implementation detail."
+    },
+    {
+      "skill_id": "skill_contradiction_and_lineage_handling",
+      "label": "Contradiction and lineage handling",
+      "proposed_tier": "hands_on",
+      "reason": "Resolving contradictions across archive variants and ledger rows is data-handling mechanics."
+    },
+    {
+      "skill_id": "skill_cost_explorer_budget_forecasting",
+      "label": "Cost Explorer Budget Forecasting",
+      "proposed_tier": "hands_on",
+      "reason": "Budget forecasting in one named cloud cost tool is tool-level work."
+    },
+    {
+      "skill_id": "skill_cpq_deal_velocity_automation",
+      "label": "CPQ and Deal Automation",
+      "proposed_tier": "hands_on",
+      "reason": "Automating quoting with real-time data ingestion is systems integration work."
+    },
+    {
+      "skill_id": "skill_credit_adjudication_default_risk",
+      "label": "Credit Risk and Adjudication",
+      "proposed_tier": "hands_on",
+      "reason": "A single AI credit-adjudication project; a strong outcome but a delivery-level domain skill."
+    },
+    {
+      "skill_id": "skill_customer_nrr_predictive_analytics_20pct",
+      "label": "Net Revenue Retention Predictive Analytics",
+      "proposed_tier": "executive",
+      "reason": "Lifting net revenue retention by 20% through analytics and strategic alliances is a commercial outcome."
+    },
+    {
+      "skill_id": "skill_customer_satisfaction_nps_25pct",
+      "label": "Customer Satisfaction NPS Program",
+      "proposed_tier": "executive",
+      "reason": "Owning a customer satisfaction program with a measured 25% lift is a business outcome."
+    },
+    {
+      "skill_id": "skill_customer_vs_aws_security_raci",
+      "label": "Customer Vs Aws Security Raci",
+      "proposed_tier": "hands_on",
+      "reason": "A responsibility chart for cloud security controls is a detailed control artifact."
+    },
+    {
+      "skill_id": "skill_database_migration_dms_sct",
+      "label": "Database Migration Dms Sct",
+      "proposed_tier": "hands_on",
+      "reason": "Database migration with named cloud conversion tools is hands-on execution."
+    },
+    {
+      "skill_id": "skill_dense_sparse_exact_retrieval_design",
+      "label": "Dense sparse exact retrieval design",
+      "proposed_tier": "hands_on",
+      "reason": "Designing dense, sparse, and exact retrieval is a search implementation technique."
+    },
+    {
+      "skill_id": "skill_dependency_and_join_control",
+      "label": "Dependency and join control",
+      "proposed_tier": "hands_on",
+      "reason": "Join control over a software dependency graph is internal runtime mechanics."
+    },
+    {
+      "skill_id": "skill_derivatives_derivatives_pricing",
+      "label": "Derivatives Pricing",
+      "proposed_tier": "hands_on",
+      "reason": "Derivative pricing and hedging is quantitative practitioner work."
+    },
+    {
+      "skill_id": "skill_derivatives_exotic_options",
+      "label": "Exotic Options",
+      "proposed_tier": "hands_on",
+      "reason": "Hedging exotic options is a quantitative trading technique."
+    },
+    {
+      "skill_id": "skill_derivatives_structured_derivatives",
+      "label": "Structured Derivatives",
+      "proposed_tier": "hands_on",
+      "reason": "Structured product design and pricing is quantitative practitioner work."
+    },
+    {
+      "skill_id": "skill_deterministic_route_selection",
+      "label": "Deterministic route selection",
+      "proposed_tier": "hands_on",
+      "reason": "Selecting routes through a fixed route contract is an internal runtime mechanic."
+    },
+    {
+      "skill_id": "skill_early_adopter_insurer_customer_development",
+      "label": "Early Adopter Insurer Customer Development",
+      "proposed_tier": "executive",
+      "reason": "Founder-level customer development with early-adopter insurers is go-to-market leadership."
+    },
+    {
+      "skill_id": "skill_engineering_organization_leadership",
+      "label": "Engineering organization leadership",
+      "proposed_tier": "executive",
+      "reason": "Directing 105 engineers and data leaders across 33 enterprise charters is organization leadership."
+    },
+    {
+      "skill_id": "skill_enterprise_workflow_adoption",
+      "label": "Enterprise workflow adoption",
+      "proposed_tier": "executive",
+      "reason": "Driving enterprise adoption with stakeholder alignment is a change-leadership capability."
+    },
+    {
+      "skill_id": "skill_exit_disposition_governance",
+      "label": "Exit disposition governance",
+      "proposed_tier": "hands_on",
+      "reason": "Describes how one runtime stage issues a single final outcome, an internal gate mechanic."
+    },
+    {
+      "skill_id": "skill_external_egress_control",
+      "label": "External egress control",
+      "proposed_tier": "hands_on",
+      "reason": "Controlling outbound provider calls and file writes is a runtime security mechanic."
+    },
+    {
+      "skill_id": "skill_fail_closed_gate_semantics",
+      "label": "Fail closed gate semantics",
+      "proposed_tier": "hands_on",
+      "reason": "Defines how a gate treats unknown results, an implementation rule."
+    },
+    {
+      "skill_id": "skill_finance_cost_optimization_dashboards",
+      "label": "Finance Cost Optimization Dashboards",
+      "proposed_tier": "hands_on",
+      "reason": "Building budget dashboards and microservices is delivery work, even with a 30% cost result."
+    },
+    {
+      "skill_id": "skill_finance_ma_synergy_due_diligence",
+      "label": "Ma Synergy Due Diligence",
+      "proposed_tier": "executive",
+      "reason": "Merger and acquisition due diligence and integration cost modeling is a corporate strategy capability."
+    },
+    {
+      "skill_id": "skill_finra_sec_regulatory_compliance",
+      "label": "Securities Regulatory Compliance",
+      "proposed_tier": "executive",
+      "reason": "Meeting securities regulator mandates is an enterprise compliance responsibility."
+    },
+    {
+      "skill_id": "skill_founder_led_insurtech_sales",
+      "label": "Founder Led Insurtech Sales",
+      "proposed_tier": "executive",
+      "reason": "Founder-led sales for an insurance technology venture is commercial leadership."
+    },
+    {
+      "skill_id": "skill_founder_market_thesis_development",
+      "label": "Founder Market Thesis Development",
+      "proposed_tier": "executive",
+      "reason": "Developing a venture's market thesis is company strategy."
+    },
+    {
+      "skill_id": "skill_founder_resource_constraint_tradeoffs",
+      "label": "Founder Resource Constraint Tradeoffs",
+      "proposed_tier": "executive",
+      "reason": "Making founder-level resource tradeoffs is an executive allocation decision."
+    },
+    {
+      "skill_id": "skill_governed_agentic_systems_architecture",
+      "label": "Governed agentic systems architecture",
+      "proposed_tier": "executive",
+      "reason": "Designing governed agentic AI platform capabilities is enterprise-level architecture."
+    },
+    {
+      "skill_id": "skill_graph_aware_relationship_grounding",
+      "label": "Graph aware relationship grounding",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence names internal graph queries for dependency lookups, an implementation technique."
+    },
+    {
+      "skill_id": "skill_greeks_convexity",
+      "label": "convexity",
+      "proposed_tier": "hands_on",
+      "reason": "Convexity and gamma monitoring is a quantitative hedging technique."
+    },
+    {
+      "skill_id": "skill_greeks_delta",
+      "label": "delta",
+      "proposed_tier": "hands_on",
+      "reason": "Delta hedging is a quantitative hedging technique."
+    },
+    {
+      "skill_id": "skill_greeks_gamma",
+      "label": "gamma",
+      "proposed_tier": "hands_on",
+      "reason": "Gamma hedging is a quantitative hedging technique."
+    },
+    {
+      "skill_id": "skill_greeks_hedging_multi_greek_hedging",
+      "label": "Multi Greek Hedging",
+      "proposed_tier": "hands_on",
+      "reason": "Orchestrating multi-Greek hedges is quantitative trading work."
+    },
+    {
+      "skill_id": "skill_greeks_rho",
+      "label": "rho",
+      "proposed_tier": "hands_on",
+      "reason": "Rho hedging and rate sensitivity is a quantitative hedging technique."
+    },
+    {
+      "skill_id": "skill_greeks_theta",
+      "label": "theta",
+      "proposed_tier": "hands_on",
+      "reason": "Theta and time-decay hedging is a quantitative hedging technique."
+    },
+    {
+      "skill_id": "skill_greeks_vega",
+      "label": "vega",
+      "proposed_tier": "hands_on",
+      "reason": "Vega hedging of volatility exposure is a quantitative hedging technique."
+    },
+    {
+      "skill_id": "skill_guidewire_datahub_infocenter_bi",
+      "label": "Guidewire Datahub Infocenter Bi",
+      "proposed_tier": "hands_on",
+      "reason": "Reporting on named insurance platform data modules is tool-level work."
+    },
+    {
+      "skill_id": "skill_guidewire_insurancesuite_modernization",
+      "label": "Guidewire Insurancesuite Modernization",
+      "proposed_tier": "hands_on",
+      "reason": "Modernizing one named vendor platform suite is product-specific delivery work."
+    },
+    {
+      "skill_id": "skill_high_availability_underwriting_workflows",
+      "label": "High Availability Underwriting Workflows",
+      "proposed_tier": "hands_on",
+      "reason": "Designing high-availability underwriting workflows is infrastructure engineering."
+    },
+    {
+      "skill_id": "skill_hitl_escalation_architecture",
+      "label": "HITL escalation architecture",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence names internal escalation packets and question tooling, an implementation detail."
+    },
+    {
+      "skill_id": "skill_hpc_valuation_capital_adequacy",
+      "label": "HPC Valuation and Capital Adequacy",
+      "proposed_tier": "hands_on",
+      "reason": "Running valuation on high-performance computing for scenario tests is quantitative engineering."
+    },
+    {
+      "skill_id": "skill_human_review_freeze_and_resume",
+      "label": "Human review freeze and resume",
+      "proposed_tier": "hands_on",
+      "reason": "Pausing and resuming facts for human review is a workflow mechanic."
+    },
+    {
+      "skill_id": "skill_hybrid_cloud_transition_architecture",
+      "label": "Hybrid Cloud Transition Architecture",
+      "proposed_tier": "executive",
+      "reason": "Architecting an insurer's move between private and public cloud is enterprise-level architecture."
+    },
+    {
+      "skill_id": "skill_ibm_automated_release_pipelines",
+      "label": "Automated Release Pipelines",
+      "proposed_tier": "hands_on",
+      "reason": "Automated release pipelines with code scanning are engineering practice."
+    },
+    {
+      "skill_id": "skill_ibm_devsecops_pipeline_security",
+      "label": "DevSecOps Pipeline Security",
+      "proposed_tier": "hands_on",
+      "reason": "Container and pipeline security scanning is engineering practice."
+    },
+    {
+      "skill_id": "skill_ibm_metadata_audit_rbac",
+      "label": "Metadata Audit Rbac Governance",
+      "proposed_tier": "hands_on",
+      "reason": "Audit trails, metadata tagging, and access roles are detailed data controls."
+    },
+    {
+      "skill_id": "skill_ibm_watson_studio_analytics",
+      "label": "Watson Studio Analytics",
+      "proposed_tier": "hands_on",
+      "reason": "Using one named analytics tool for fraud analytics is tool-level work."
+    },
+    {
+      "skill_id": "skill_instruction_data_boundary_design",
+      "label": "Instruction data boundary design",
+      "proposed_tier": "hands_on",
+      "reason": "Separating instructions from data inside prompts is an implementation technique."
+    },
+    {
+      "skill_id": "skill_insurance_billing_rating_underwriting_handoffs",
+      "label": "Billing Rating Underwriting Handoffs",
+      "proposed_tier": "hands_on",
+      "reason": "Handoffs between billing, rating, and underwriting modules are platform requirements work."
+    },
+    {
+      "skill_id": "skill_insurance_claims_automation",
+      "label": "Claims Process Modernization",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence places claims modernization at the platform requirements level."
+    },
+    {
+      "skill_id": "skill_insurance_commissioner_exam_readiness",
+      "label": "Insurance Commissioner Exam Readiness",
+      "proposed_tier": "executive",
+      "reason": "Preparing an insurer for regulator examinations is a governance program responsibility."
+    },
+    {
+      "skill_id": "skill_insurance_core_data_model_mapping",
+      "label": "Insurance Core Data Model Mapping",
+      "proposed_tier": "hands_on",
+      "reason": "Mapping an insurance core data model is hands-on data work."
+    },
+    {
+      "skill_id": "skill_insurance_core_integration_data_conversion",
+      "label": "Core Integration Data Conversion",
+      "proposed_tier": "hands_on",
+      "reason": "Core platform integration and data conversion is implementation work."
+    },
+    {
+      "skill_id": "skill_insurance_core_to_bi_reporting_handoff",
+      "label": "Core to BI Reporting Handoff",
+      "proposed_tier": "hands_on",
+      "reason": "Handing core platform data to reporting is an integration task."
+    },
+    {
+      "skill_id": "skill_insurance_guidewire",
+      "label": "Insurance Core Platform Tooling",
+      "proposed_tier": "hands_on",
+      "reason": "Insurance core platform tooling is a tool-level skill."
+    },
+    {
+      "skill_id": "skill_insurance_liabilities_embedded_options",
+      "label": "Embedded Options",
+      "proposed_tier": "hands_on",
+      "reason": "Valuing embedded options in insurance products is actuarial practitioner work."
+    },
+    {
+      "skill_id": "skill_insurance_liabilities_insurance_liabilities",
+      "label": "Insurance Liabilities",
+      "proposed_tier": "hands_on",
+      "reason": "Modeling insurance liabilities and reserves is actuarial practitioner work."
+    },
+    {
+      "skill_id": "skill_insurance_policy_administration",
+      "label": "Policy Lifecycle Rules Configuration",
+      "proposed_tier": "hands_on",
+      "reason": "Configuring policy lifecycle rules is platform configuration work."
+    },
+    {
+      "skill_id": "skill_insurance_product_rate_rules_configuration",
+      "label": "Product Rate Rules Configuration",
+      "proposed_tier": "hands_on",
+      "reason": "Configuring product rate rules is platform configuration work."
+    },
+    {
+      "skill_id": "skill_insurance_regulator_cloud_adoption_engagement",
+      "label": "Insurance Regulator Cloud Adoption Engagement",
+      "proposed_tier": "executive",
+      "reason": "Engaging insurance regulators on cloud adoption is executive stakeholder leadership."
+    },
+    {
+      "skill_id": "skill_insurance_solvency_regimes",
+      "label": "Insurance Solvency Regimes",
+      "proposed_tier": "executive",
+      "reason": "Leading regulatory IT modernization for solvency regimes as a Principal is an enterprise regulatory program."
+    },
+    {
+      "skill_id": "skill_insurer_executive_buyer_discovery",
+      "label": "Insurer Executive Buyer Discovery",
+      "proposed_tier": "executive",
+      "reason": "Discovery with insurer executive buyers is senior commercial engagement."
+    },
+    {
+      "skill_id": "skill_layered_runtime_spine_design",
+      "label": "Layered runtime spine design",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence names internal runtime layers and stages, an implementation design."
+    },
+    {
+      "skill_id": "skill_lean_insurtech_mvp_to_production",
+      "label": "Lean Insurtech Mvp To Production",
+      "proposed_tier": "hands_on",
+      "reason": "Taking a lean prototype to production is a product delivery method."
+    },
+    {
+      "skill_id": "skill_learning_firewall_controls",
+      "label": "Learning firewall controls",
+      "proposed_tier": "hands_on",
+      "reason": "Promotion gates that block weakening internal checks are a runtime mechanic."
+    },
+    {
+      "skill_id": "skill_managed_workflow_orchestration",
+      "label": "Managed workflow orchestration",
+      "proposed_tier": "hands_on",
+      "reason": "Workflow joins and checkpoints for multiple agents are orchestration mechanics."
+    },
+    {
+      "skill_id": "skill_meddpicc_sales_qualification",
+      "label": "Enterprise Deal Qualification",
+      "proposed_tier": "hands_on",
+      "reason": "Applying a named deal-qualification checklist is a sales technique."
+    },
+    {
+      "skill_id": "skill_metadata_acl_freshness_filtering",
+      "label": "Metadata ACL freshness filtering",
+      "proposed_tier": "hands_on",
+      "reason": "Filtering context by access rules and freshness is a retrieval mechanic."
+    },
+    {
+      "skill_id": "skill_migration_wave_cutover_planning",
+      "label": "Migration Wave Cutover Planning",
+      "proposed_tier": "hands_on",
+      "reason": "Planning migration waves and cutovers is delivery execution."
+    },
+    {
+      "skill_id": "skill_multi_az_insurance_workload_design",
+      "label": "Multi Az Insurance Workload Design",
+      "proposed_tier": "hands_on",
+      "reason": "Designing workloads across availability zones is infrastructure engineering."
+    },
+    {
+      "skill_id": "skill_multi_step_quality_loop_design",
+      "label": "Multi-step quality loop design",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence names internal propose, gate, judge, and disposition stages, an implementation design."
+    },
+    {
+      "skill_id": "skill_naic_data_security_model_law_readiness",
+      "label": "Naic Data Security Model Law Readiness",
+      "proposed_tier": "executive",
+      "reason": "Readying an insurer for a data security model law is a governance program responsibility."
+    },
+    {
+      "skill_id": "skill_no_direct_write_runtime_design",
+      "label": "No direct write runtime design",
+      "proposed_tier": "hands_on",
+      "reason": "Write-permission rules between internal runtime layers are an implementation design."
+    },
+    {
+      "skill_id": "skill_nps_customer_health_scoring",
+      "label": "Customer Health and Retention",
+      "proposed_tier": "hands_on",
+      "reason": "Scoring customer health from anomaly detection and survey feedback is an analytics technique."
+    },
+    {
+      "skill_id": "skill_nydfs_23nycrr500_cloud_control_alignment",
+      "label": "Nydfs 23Nycrr500 Cloud Control Alignment",
+      "proposed_tier": "hands_on",
+      "reason": "Mapping cloud controls to one state cybersecurity regulation is detailed control work."
+    },
+    {
+      "skill_id": "skill_operating_model_for_agentic_ai",
+      "label": "Operating model for agentic AI",
+      "proposed_tier": "executive",
+      "reason": "An operating model for governed agentic AI delivery at scale is executive design."
+    },
+    {
+      "skill_id": "skill_origin_trust_and_content_boundary",
+      "label": "Origin trust and content boundary",
+      "proposed_tier": "hands_on",
+      "reason": "Trust boundaries between internal content sources are an implementation rule."
+    },
+    {
+      "skill_id": "skill_p2_gtm_commercial_validation_pilots",
+      "label": "Commercial Validation Pilots",
+      "proposed_tier": "executive",
+      "reason": "Proving measurable client ROI through pilots is commercial go-to-market ownership."
+    },
+    {
+      "skill_id": "skill_p2_gtm_discovery_qualification",
+      "label": "Discovery Qualification",
+      "proposed_tier": "hands_on",
+      "reason": "Deal prioritization analytics in a sales tool is a sales operations technique."
+    },
+    {
+      "skill_id": "skill_p2_gtm_executive_buyer_alignment",
+      "label": "Executive Buyer Alignment",
+      "proposed_tier": "executive",
+      "reason": "Aligning AI workflows with CFO priorities to drive $5M of contract value is executive selling."
+    },
+    {
+      "skill_id": "skill_p2_gtm_presales_delivery_handoff",
+      "label": "Presales to Delivery Handoff",
+      "proposed_tier": "hands_on",
+      "reason": "A handoff between presales and delivery teams is a process step."
+    },
+    {
+      "skill_id": "skill_p2_tech_adoption_derisking",
+      "label": "Adoption Derisking Pilots",
+      "proposed_tier": "executive",
+      "reason": "Running executive workshops that sped adoption across major accounts is senior client leadership."
+    },
+    {
+      "skill_id": "skill_p2_tech_demoable_accelerator",
+      "label": "Demoable Solution Accelerator",
+      "proposed_tier": "hands_on",
+      "reason": "A demonstration asset; the commercial ownership sits with the platform commercialization skills."
+    },
+    {
+      "skill_id": "skill_p2_tech_devops_pipeline_blueprint",
+      "label": "Devops Pipeline CI/CD Blueprint",
+      "proposed_tier": "hands_on",
+      "reason": "Pipeline, telemetry, rollback, and CI/CD standards are engineering practice."
+    },
+    {
+      "skill_id": "skill_p2_tech_ibm_cloud_portfolio_anchor",
+      "label": "IBM Cloud Portfolio Architecture Anchor",
+      "proposed_tier": "executive",
+      "reason": "Architecture and commercial ownership of a $30M cloud and AI portfolio is executive ownership."
+    },
+    {
+      "skill_id": "skill_p2_tech_reference_architecture",
+      "label": "Reference Architecture Industry Solutions",
+      "proposed_tier": "executive",
+      "reason": "Industry AI and cloud solutions across financial-services risk and compliance is enterprise-level architecture."
+    },
+    {
+      "skill_id": "skill_p2_tech_reusable_accelerators",
+      "label": "Reusable Implementation Accelerators",
+      "proposed_tier": "executive",
+      "reason": "Productizing AI primitives into platform services that earned $22M is platform and commercial ownership."
+    },
+    {
+      "skill_id": "skill_partner_ai_architecture_advisory",
+      "label": "AI Architecture Advisory",
+      "proposed_tier": "executive",
+      "reason": "Shaping AI solution roadmaps with cloud and AI vendors is strategic advisory."
+    },
+    {
+      "skill_id": "skill_partner_alliance_gtm_execution",
+      "label": "Alliance GTM Execution",
+      "proposed_tier": "executive",
+      "reason": "Turning vendor relationships into joint go-to-market strategies is alliance leadership."
+    },
+    {
+      "skill_id": "skill_partner_aws_ecosystem",
+      "label": "AWS Ecosystem",
+      "proposed_tier": "hands_on",
+      "reason": "A partner sales training certificate is a credential, not a leadership capability."
+    },
+    {
+      "skill_id": "skill_partner_cloud_partner_ecosystem",
+      "label": "Cloud Partner Ecosystem",
+      "proposed_tier": "executive",
+      "reason": "Working within a major cloud alliance for financial services is ecosystem leadership."
+    },
+    {
+      "skill_id": "skill_partner_cloud_vendor_joint_gtm",
+      "label": "Cloud Vendor Joint GTM",
+      "proposed_tier": "executive",
+      "reason": "Forging relationships with leading cloud and AI vendors is alliance leadership."
+    },
+    {
+      "skill_id": "skill_partner_co_selling",
+      "label": "Co Selling",
+      "proposed_tier": "executive",
+      "reason": "Creating co-selling frameworks with integrators and software vendors is channel strategy."
+    },
+    {
+      "skill_id": "skill_partner_customer_deal_support",
+      "label": "Customer Deal Support",
+      "proposed_tier": "hands_on",
+      "reason": "Supporting individual customer deals is a field sales activity."
+    },
+    {
+      "skill_id": "skill_partner_enterprise_negotiations",
+      "label": "Enterprise Negotiations",
+      "proposed_tier": "executive",
+      "reason": "Negotiating enterprise contracts is senior commercial leadership."
+    },
+    {
+      "skill_id": "skill_partner_gsi_enablement",
+      "label": "GSI Partner Enablement",
+      "proposed_tier": "hands_on",
+      "reason": "Enabling integrator partners is an execution activity inside the channel program."
+    },
+    {
+      "skill_id": "skill_partner_gtm_enablement",
+      "label": "GTM Enablement",
+      "proposed_tier": "hands_on",
+      "reason": "Running co-marketing campaigns is go-to-market execution."
+    },
+    {
+      "skill_id": "skill_partner_hyperscaler_cosell",
+      "label": "Hyperscaler Cosell",
+      "proposed_tier": "executive",
+      "reason": "Executive responsibility for AI and cloud revenue within a cloud alliance is commercial ownership."
+    },
+    {
+      "skill_id": "skill_partner_ibm_aws_alliance_joint_revenue",
+      "label": "IBM AWS Alliance Joint Revenue",
+      "proposed_tier": "executive",
+      "reason": "Executive responsibility for expanding alliance revenue streams is commercial ownership."
+    },
+    {
+      "skill_id": "skill_partner_indirect_revenue_models",
+      "label": "Indirect Revenue Models",
+      "proposed_tier": "executive",
+      "reason": "Designing indirect revenue models that grew $3M of partner revenue is commercial strategy."
+    },
+    {
+      "skill_id": "skill_partner_joint_solution_development",
+      "label": "Joint Solution Development",
+      "proposed_tier": "hands_on",
+      "reason": "Co-developing analytics frameworks with partners is solution development work."
+    },
+    {
+      "skill_id": "skill_partner_partner_enablement_training",
+      "label": "Partner Enablement Training",
+      "proposed_tier": "hands_on",
+      "reason": "Partner enablement and training is an execution activity."
+    },
+    {
+      "skill_id": "skill_partner_partner_engineering",
+      "label": "Partner Engineering",
+      "proposed_tier": "hands_on",
+      "reason": "Partner engineering is technical partner work."
+    },
+    {
+      "skill_id": "skill_partner_partner_led_ai_solutions",
+      "label": "Partner Led AI Solutions",
+      "proposed_tier": "hands_on",
+      "reason": "Co-developing analytics frameworks with partners is solution development work."
+    },
+    {
+      "skill_id": "skill_partner_partner_motions",
+      "label": "Partner Motions",
+      "proposed_tier": "executive",
+      "reason": "Building a global AI channel program from inception is channel strategy and ownership."
+    },
+    {
+      "skill_id": "skill_partner_partner_revenue_3m",
+      "label": "Partner Revenue 3m",
+      "proposed_tier": "executive",
+      "reason": "Owning $3M of partner-derived revenue is a commercial outcome."
+    },
+    {
+      "skill_id": "skill_partner_pnl_oversight",
+      "label": "P&L Oversight",
+      "proposed_tier": "executive",
+      "reason": "Holding profit and loss accountability for a channel program is executive ownership."
+    },
+    {
+      "skill_id": "skill_partner_pre_sales",
+      "label": "Pre Sales",
+      "proposed_tier": "hands_on",
+      "reason": "Presales workshops are a field activity."
+    },
+    {
+      "skill_id": "skill_partner_presales_sa_support",
+      "label": "Partner Presales Sa Support",
+      "proposed_tier": "hands_on",
+      "reason": "Presales technical support for partner sales teams is a practitioner role."
+    },
+    {
+      "skill_id": "skill_partner_product_feedback_loops",
+      "label": "Product Feedback Loops",
+      "proposed_tier": "hands_on",
+      "reason": "Feeding partner input back to product teams is a process activity."
+    },
+    {
+      "skill_id": "skill_partner_sales_revenue_targets",
+      "label": "Sales Revenue Targets",
+      "proposed_tier": "executive",
+      "reason": "Achieving 110% of annual revenue targets is commercial ownership."
+    },
+    {
+      "skill_id": "skill_partner_solution_architecture",
+      "label": "Solution Architecture",
+      "proposed_tier": "hands_on",
+      "reason": "Solution architecture is a practitioner role."
+    },
+    {
+      "skill_id": "skill_partner_workshops",
+      "label": "workshops",
+      "proposed_tier": "hands_on",
+      "reason": "Running workshops is a field activity, even with senior audiences."
+    },
+    {
+      "skill_id": "skill_pc_insurance_data_warehouse_design",
+      "label": "Pc Insurance Data Warehouse Design",
+      "proposed_tier": "hands_on",
+      "reason": "Designing an insurance data warehouse is data engineering."
+    },
+    {
+      "skill_id": "skill_pii_encryption_for_insurance_data",
+      "label": "Pii Encryption For Insurance Data",
+      "proposed_tier": "hands_on",
+      "reason": "Encrypting personal data is a security implementation control."
+    },
+    {
+      "skill_id": "skill_policy_bound_runtime_design",
+      "label": "Policy bound runtime design",
+      "proposed_tier": "hands_on",
+      "reason": "Binding the runtime to internal rules and app overlays is an implementation design."
+    },
+    {
+      "skill_id": "skill_policycenter_workflow_mapping",
+      "label": "Policycenter Workflow Mapping",
+      "proposed_tier": "hands_on",
+      "reason": "Mapping workflows in one named policy platform is tool-level work."
+    },
+    {
+      "skill_id": "skill_pricing_loss_ratio_reporting",
+      "label": "Pricing Loss Ratio Reporting",
+      "proposed_tier": "hands_on",
+      "reason": "Loss-ratio reporting for pricing is analyst work."
+    },
+    {
+      "skill_id": "skill_private_cloud_complexity_objection_handling",
+      "label": "Private Cloud Complexity Objection Handling",
+      "proposed_tier": "hands_on",
+      "reason": "Handling a specific sales objection is a sales technique."
+    },
+    {
+      "skill_id": "skill_prompt_injection_airlock_design",
+      "label": "Prompt injection airlock design",
+      "proposed_tier": "hands_on",
+      "reason": "Separating untrusted text from proof-bearing data is a prompt security mechanic."
+    },
+    {
+      "skill_id": "skill_proposal_sow_development_for_insurers",
+      "label": "Proposal Sow Development For Insurers",
+      "proposed_tier": "hands_on",
+      "reason": "Writing proposals and statements of work is a delivery task."
+    },
+    {
+      "skill_id": "skill_provider_and_egress_governance",
+      "label": "Provider and egress governance",
+      "proposed_tier": "hands_on",
+      "reason": "Choosing live or mock generation paths is an internal runtime control."
+    },
+    {
+      "skill_id": "skill_public_vs_private_cloud_tco_framing",
+      "label": "Public Vs Private Cloud Tco Framing",
+      "proposed_tier": "hands_on",
+      "reason": "Comparing public and private cloud costs is an analyst technique."
+    },
+    {
+      "skill_id": "skill_quant_stochastic_modeling",
+      "label": "Stochastic Modeling",
+      "proposed_tier": "hands_on",
+      "reason": "Stochastic modeling is a quantitative practitioner technique."
+    },
+    {
+      "skill_id": "skill_receipt_and_artifact_chain_design",
+      "label": "Receipt and artifact chain design",
+      "proposed_tier": "hands_on",
+      "reason": "Designing receipt and artifact chains is an implementation detail."
+    },
+    {
+      "skill_id": "skill_regulated_cloud_adoption_guardrails",
+      "label": "Regulated Cloud Adoption Guardrails",
+      "proposed_tier": "executive",
+      "reason": "Setting guardrails for regulated cloud adoption is a governance program."
+    },
+    {
+      "skill_id": "skill_regulated_workload_placement_strategy",
+      "label": "Regulated Workload Placement Strategy",
+      "proposed_tier": "executive",
+      "reason": "Deciding where regulated workloads run is technology strategy."
+    },
+    {
+      "skill_id": "skill_replayable_runtime_design",
+      "label": "Replayable runtime design",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence names internal replay keys and proof bundle files, an implementation detail."
+    },
+    {
+      "skill_id": "skill_retry_and_thrash_guard_design",
+      "label": "Retry and thrash guard design",
+      "proposed_tier": "hands_on",
+      "reason": "Retry and thrash guards on failures are implementation mechanics."
+    },
+    {
+      "skill_id": "skill_reusable_agentic_platform_architecture",
+      "label": "Reusable agentic platform architecture",
+      "proposed_tier": "executive",
+      "reason": "Reusable agentic platform patterns for regulated enterprise workflows are enterprise-level architecture."
+    },
+    {
+      "skill_id": "skill_reusable_ai_ip_design",
+      "label": "Reusable AI IP design",
+      "proposed_tier": "executive",
+      "reason": "Building reusable AI intellectual property is platform ownership, though its evidence names internal overlays."
+    },
+    {
+      "skill_id": "skill_revops_multi_channel_gtm_alignment",
+      "label": "Multi Channel GTM Alignment",
+      "proposed_tier": "executive",
+      "reason": "Aligning marketing, product, and sales on multi-channel strategy to grow share is executive leadership."
+    },
+    {
+      "skill_id": "skill_revops_sales_forecasting_frameworks",
+      "label": "Sales Forecasting Frameworks",
+      "proposed_tier": "hands_on",
+      "reason": "Building sales forecasting frameworks from customer data is revenue operations practice."
+    },
+    {
+      "skill_id": "skill_revops_salesforce_forecast_pipeline",
+      "label": "Salesforce Forecast Pipeline",
+      "proposed_tier": "hands_on",
+      "reason": "Maintaining a forecast pipeline in one named sales tool is tool-level work."
+    },
+    {
+      "skill_id": "skill_revops_salesforce_pipeline_analytics",
+      "label": "Salesforce Pipeline Analytics",
+      "proposed_tier": "hands_on",
+      "reason": "Deal analytics in one named sales tool is tool-level work."
+    },
+    {
+      "skill_id": "skill_revops_usage_based_subscription_forecasting",
+      "label": "Usage Based Subscription Forecasting",
+      "proposed_tier": "hands_on",
+      "reason": "Usage-based forecasting models for pricing and renewals are analyst work."
+    },
+    {
+      "skill_id": "skill_risk_and_hitl_route_posture",
+      "label": "Risk and HITL route posture",
+      "proposed_tier": "hands_on",
+      "reason": "Risk-weighted routing with escalation on high-stakes paths is an internal routing mechanic."
+    },
+    {
+      "skill_id": "skill_risk_data_aggregation_bcbs239",
+      "label": "Risk Data Aggregation (BCBS 239)",
+      "proposed_tier": "hands_on",
+      "reason": "Lineage, cataloging, and metadata for risk data aggregation is data engineering."
+    },
+    {
+      "skill_id": "skill_risk_enterprise_risk_controls",
+      "label": "Enterprise Risk Management (ERM) Controls",
+      "proposed_tier": "executive",
+      "reason": "Enterprise risk management controls are a governance program."
+    },
+    {
+      "skill_id": "skill_risk_greek_stress_testing",
+      "label": "Greek Stress Testing",
+      "proposed_tier": "hands_on",
+      "reason": "Stress testing hedge parameters is quantitative practitioner work."
+    },
+    {
+      "skill_id": "skill_risk_model_risk",
+      "label": "Model Risk",
+      "proposed_tier": "executive",
+      "reason": "Model explainability and data security frameworks are model risk governance."
+    },
+    {
+      "skill_id": "skill_risk_three_lines_of_defense",
+      "label": "Three Lines of Defense Risk Governance",
+      "proposed_tier": "executive",
+      "reason": "Three-lines-of-defense risk operating models are enterprise governance design."
+    },
+    {
+      "skill_id": "skill_route_contract_design",
+      "label": "Route contract design",
+      "proposed_tier": "hands_on",
+      "reason": "Designing internal route contracts is an implementation detail."
+    },
+    {
+      "skill_id": "skill_route_replay_and_idempotency_design",
+      "label": "Route replay and idempotency design",
+      "proposed_tier": "hands_on",
+      "reason": "Replay and idempotency keys are implementation mechanics."
+    },
+    {
+      "skill_id": "skill_rto_rpo_dr_planning",
+      "label": "Rto Rpo Dr Planning",
+      "proposed_tier": "hands_on",
+      "reason": "Recovery time and recovery point planning is infrastructure engineering."
+    },
+    {
+      "skill_id": "skill_runtime_gate_mesh_design",
+      "label": "Runtime gate mesh design",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence names internal gate semantics and verdict contracts, an implementation design."
+    },
+    {
+      "skill_id": "skill_runtime_proof_bundle_design",
+      "label": "Runtime proof bundle design",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence names internal bundle indexes and gate receipts, an implementation design."
+    },
+    {
+      "skill_id": "skill_runtime_resilience_controls",
+      "label": "Runtime resilience controls",
+      "proposed_tier": "hands_on",
+      "reason": "Fail-closed behavior when providers or gates fail is a runtime mechanic."
+    },
+    {
+      "skill_id": "skill_saas_arr_ltv_cac_metrics",
+      "label": "SaaS Growth Metrics",
+      "proposed_tier": "executive",
+      "reason": "Managing recurring revenue, churn, and customer economics for growth is executive business ownership."
+    },
+    {
+      "skill_id": "skill_sales_global_financial_institutions_leadership",
+      "label": "Global Financial Institutions Sales Leadership",
+      "proposed_tier": "executive",
+      "reason": "Leading a 20-person sales team across three regions for top banks is executive sales leadership."
+    },
+    {
+      "skill_id": "skill_sales_modernization_deals_15m",
+      "label": "Modernization Deals 15m",
+      "proposed_tier": "executive",
+      "reason": "Closing multi-year modernization deals above $15M is executive commercial ownership."
+    },
+    {
+      "skill_id": "skill_sandboxed_execution_design",
+      "label": "Sandboxed execution design",
+      "proposed_tier": "hands_on",
+      "reason": "Sandboxing with side-effect and outbound limits is an implementation mechanic."
+    },
+    {
+      "skill_id": "skill_schema_bound_generation",
+      "label": "Schema bound generation",
+      "proposed_tier": "hands_on",
+      "reason": "Schema-bound output with parse and repair gates is an implementation technique."
+    },
+    {
+      "skill_id": "skill_side_effect_bounded_action_design",
+      "label": "Side effect bounded action design",
+      "proposed_tier": "hands_on",
+      "reason": "Its evidence names internal layer write paths, an implementation design."
+    },
+    {
+      "skill_id": "skill_soc2_control_mapping_for_aws",
+      "label": "Soc2 Control Mapping For Aws",
+      "proposed_tier": "hands_on",
+      "reason": "Mapping SOC 2 controls to one cloud is detailed control work."
+    },
+    {
+      "skill_id": "skill_soc2_zero_trust_security",
+      "label": "Cloud Security Compliance",
+      "proposed_tier": "executive",
+      "reason": "Embedding security and privacy compliance that opened Fortune 100 sales is an enterprise program."
+    },
+    {
+      "skill_id": "skill_sr_banking_ai_governance_controls",
+      "label": "Banking AI Governance Controls",
+      "proposed_tier": "executive",
+      "reason": "Governing an enterprise AI rollout for a major bank is AI governance leadership."
+    },
+    {
+      "skill_id": "skill_sr_basel_ccar_lineage_regulatory",
+      "label": "Basel CCAR Lineage Regulatory",
+      "proposed_tier": "hands_on",
+      "reason": "Implementing data lineage, cataloging, and validation for capital rules is data engineering."
+    },
+    {
+      "skill_id": "skill_sr_cloud_data_platform_engineering",
+      "label": "Cloud Data Platform Engineering",
+      "proposed_tier": "hands_on",
+      "reason": "Cloud-native platform engineering is engineering practice."
+    },
+    {
+      "skill_id": "skill_sr_enterprise_portfolio_data_governance",
+      "label": "Enterprise Portfolio Data Governance",
+      "proposed_tier": "executive",
+      "reason": "Setting documentation standards and central data catalogs across a portfolio is a data governance program."
+    },
+    {
+      "skill_id": "skill_sr_insurtech_cto_it_enablement",
+      "label": "Insurtech CTO IT Enablement",
+      "proposed_tier": "executive",
+      "reason": "Founding and leading a cloud engineering firm for insurers is executive leadership."
+    },
+    {
+      "skill_id": "skill_sr_insurtech_legacy_cloud_modernization",
+      "label": "Insurtech Legacy Cloud Modernization",
+      "proposed_tier": "executive",
+      "reason": "Leading end-to-end modernization of insurers' core systems is an executive transformation program."
+    },
+    {
+      "skill_id": "skill_sr_insurtech_regulated_insurer_controls",
+      "label": "Insurtech Regulated Insurer Controls",
+      "proposed_tier": "executive",
+      "reason": "Designing cloud control frameworks so regulated insurers can adopt analytics is a governance program."
+    },
+    {
+      "skill_id": "skill_sr_microservices_integration_platform",
+      "label": "Microservices Integration Platform",
+      "proposed_tier": "hands_on",
+      "reason": "Migrating monoliths to microservices is engineering execution."
+    },
+    {
+      "skill_id": "skill_sr_regulated_financial_institutions_fluency",
+      "label": "Regulated Financial Institutions Fluency",
+      "proposed_tier": "executive",
+      "reason": "Regulatory IT transformations for top banks and insurers are enterprise programs."
+    },
+    {
+      "skill_id": "skill_sr_w12_hyperscaler_alliance_co_sell",
+      "label": "Hyperscaler Alliance Co Sell",
+      "proposed_tier": "executive",
+      "reason": "Structuring multi-year cloud alliances that produced $15M is alliance and commercial ownership."
+    },
+    {
+      "skill_id": "skill_sr_w12_industry_reference_architecture",
+      "label": "Industry Reference Architecture Partner",
+      "proposed_tier": "executive",
+      "reason": "Industry reference architectures for regulated modernization are enterprise-level architecture."
+    },
+    {
+      "skill_id": "skill_sr_w12_joint_ai_solution_development",
+      "label": "Joint AI Solution Development",
+      "proposed_tier": "hands_on",
+      "reason": "Co-developing analytics frameworks with partners is solution development work."
+    },
+    {
+      "skill_id": "skill_static_governance_drift_detection",
+      "label": "Static governance drift detection",
+      "proposed_tier": "hands_on",
+      "reason": "Detecting rule drift through graph checks and build gates is engineering tooling."
+    },
+    {
+      "skill_id": "skill_svp_it_strategy_innovation",
+      "label": "SVP IT Strategy Innovation",
+      "proposed_tier": "executive",
+      "reason": "Aligning AI, cloud, risk, and financial strategy with C-suite executives is executive strategy."
+    },
+    {
+      "skill_id": "skill_underwriting_analytics_enablement",
+      "label": "Underwriting Analytics Enablement",
+      "proposed_tier": "hands_on",
+      "reason": "Enabling underwriting analytics is delivery work."
+    },
+    {
+      "skill_id": "skill_unify_agentic_graphrag_context_pack_grounding",
+      "label": "GraphRAG context-pack grounding for evidence-bound agent outputs",
+      "proposed_tier": "hands_on",
+      "reason": "Designing graph-grounded context packs is an implementation technique."
+    },
+    {
+      "skill_id": "skill_unify_agentic_human_override_escalation_paths",
+      "label": "human override and escalation paths for governed agentic workflows",
+      "proposed_tier": "hands_on",
+      "reason": "Override and escalation paths when gates cannot prove safety are workflow mechanics."
+    },
+    {
+      "skill_id": "skill_unify_agentic_multi_agent_orchestration_contracts",
+      "label": "multi-agent orchestration contracts for propose/execute handoff",
+      "proposed_tier": "hands_on",
+      "reason": "Contracts splitting proposal, execution, and verification across layers are an implementation design."
+    },
+    {
+      "skill_id": "skill_unify_agentic_replay_key_audit_manifest_design",
+      "label": "replay key and audit manifest design for reproducible agent runs",
+      "proposed_tier": "hands_on",
+      "reason": "Replay keys and audit manifests are implementation mechanics."
+    },
+    {
+      "skill_id": "skill_unify_agentic_runtime_gate_verdict_contracts",
+      "label": "runtime gate verdict contracts for agent execution release control",
+      "proposed_tier": "hands_on",
+      "reason": "Gate verdict contracts are an internal runtime mechanic."
+    },
+    {
+      "skill_id": "skill_unify_agentic_runtime_proof_bundle_lineage",
+      "label": "runtime proof bundle lineage for claim-safe agent outputs",
+      "proposed_tier": "hands_on",
+      "reason": "Tying outputs to proof bundle metadata is an implementation detail."
+    },
+    {
+      "skill_id": "skill_unify_agentic_tool_sandbox_egress_controls",
+      "label": "tool sandbox egress controls for bounded agent execution",
+      "proposed_tier": "hands_on",
+      "reason": "Sandbox and outbound limits for agent tools are implementation mechanics."
+    },
+    {
+      "skill_id": "skill_watson_studio_fraud_aml",
+      "label": "Fraud and AML Detection",
+      "proposed_tier": "hands_on",
+      "reason": "Fraud and money-laundering analytics in one named tool is tool-level work."
+    },
+    {
+      "skill_id": "skill_zero_to_one_insurtech_venture_building",
+      "label": "Zero To One Insurtech Venture Building",
+      "proposed_tier": "executive",
+      "reason": "Building an insurance technology venture from zero is founder leadership."
+    }
+  ]
+}

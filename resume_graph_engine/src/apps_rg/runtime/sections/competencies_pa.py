@@ -392,6 +392,7 @@ def build_competencies_assembly_input(
                     f'- allocation_claim_unit_id="{cuid}", source_skill_ids=["{skid}"], source_fact_id="{fid}"{root_suffix} (capability concept: {kw_hint}){guard_suffix}'
                 )
         if allocated_only_mode:
+            from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import DETAIL_OWNERSHIP_SLICE_KEY
             from apps_rg.runtime.validators.competencies_x2 import competencies_cited_evidence_text_by_id
 
             # The grounding gate scores terms against runtime_payload["proof_pool_metadata"] (its
@@ -406,6 +407,9 @@ def build_competencies_assembly_input(
                         if isinstance(runtime_payload.get("proof_pool_metadata"), dict)
                         else None
                     ),
+                    detail_ownership=(selected_graph_plan or {}).get(DETAIL_OWNERSHIP_SLICE_KEY)
+                    if isinstance(selected_graph_plan, dict)
+                    else None,
                 ),
             ]
         if len(alloc_lines) > 1:
@@ -447,7 +451,7 @@ def build_competencies_assembly_input(
         "- Copy source_fact_id strings EXACTLY from ALLOWED_SOURCE_FACT_IDS / C0 (no typos such as fact_g_overnance_003).\n"
         "- Skill taxonomy phrasing may be informed by VERIFIED_SKILL_INVENTORY_PROJECTION; claim ids remain bul_* / fact_* only.\n\n"
         "DISPLAY PATTERN (resume-facing intent): Category Label: compact phrase, compact phrase, compact phrase\n"
-        "Do NOT use full sentences, impact narratives, metrics, or accomplishment prose inside terms.\n\n"
+        "Do NOT use full sentences, impact narratives, metrics, counts (team sizes, head counts, growth from one number to another), or accomplishment prose inside terms.\n\n"
         "Return RAW JSON only: first character {, last character }. No ``` fences.\n\n"
         "OUTPUT CONTRACT (top-level object):\n"
         "- categories: array of 6-8 executive capability category objects (the graph-backed final category set), each with:\n"

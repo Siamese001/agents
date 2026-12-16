@@ -234,7 +234,12 @@ def _default_slot_specs(
     from apps_rg.runtime.sections.competency_term_slots import competencies_term_slot_specs
 
     # One allocated slot per visible competency term, grouped by role-adaptive required bundle.
-    slots: list[dict[str, Any]] = competencies_term_slot_specs(section_plans.get("competencies"))
+    # The route's role level sets the Skills seniority layout (the competencies plan's own route
+    # stands in when the caller passes none).
+    slots: list[dict[str, Any]] = competencies_term_slot_specs(
+        section_plans.get("competencies"),
+        mandate_route if isinstance(mandate_route, Mapping) else None,
+    )
     exec_plan = section_plans.get("executive_summary") or {}
     route = (
         dict(mandate_route)
@@ -452,7 +457,12 @@ def _raw_candidate_sets_from_section_plans(
         compute_career_band_filter,
         competencies_skill_text,
     )
-    from apps_rg.runtime.sections.competency_term_slots import competency_bundle_eligible, mandate_signal_families
+    from apps_rg.runtime.sections.competency_term_slots import (
+        COMPETENCY_SKILL_SENIORITY_KEY,
+        competency_bundle_eligible,
+        confirmed_skill_seniority_tier_for,
+        mandate_signal_families,
+    )
 
     out: dict[str, list[dict[str, Any]]] = {}
     grouped_by_section = {
@@ -692,6 +702,13 @@ def _raw_candidate_sets_from_section_plans(
                             candidate["competency_bundle_id"] = slot.competency_bundle_id
                             candidate["skill_text"] = str(skill.get("skill_text") or "")
                         candidate["candidate_id"] = "alloc-cand:" + stable_digest(candidate)[:24]
+                        # The operator-confirmed seniority tier is attached after the identity digest,
+                        # so tagging a skill never changes a candidate's id; untagged rows carry no key.
+                        seniority_tier = (
+                            confirmed_skill_seniority_tier_for(skill_id) if slot.section_id == "competencies" else ""
+                        )
+                        if seniority_tier:
+                            candidate[COMPETENCY_SKILL_SENIORITY_KEY] = seniority_tier
                         rows.append(candidate)
         out[slot.slot_id] = rows
     return out

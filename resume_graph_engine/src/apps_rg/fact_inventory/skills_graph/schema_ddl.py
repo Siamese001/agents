@@ -183,6 +183,9 @@ DDL_STATEMENTS: tuple[str, ...] = (
         external_eligible INTEGER NOT NULL DEFAULT 0 CHECK (external_eligible IN (0, 1)),
         source_authority TEXT NOT NULL DEFAULT 'augmented_skills_graph',
         source_trace TEXT NOT NULL DEFAULT '[]',
+        seniority_tier TEXT NOT NULL DEFAULT '' CHECK (seniority_tier IN ('', 'executive', 'hands_on')),
+        seniority_confirmed_by TEXT NOT NULL DEFAULT '',
+        seniority_confirmed_at TEXT NOT NULL DEFAULT '',
         updated_at TEXT NOT NULL,
         FOREIGN KEY (skill_id) REFERENCES graph_nodes(node_id)
     )

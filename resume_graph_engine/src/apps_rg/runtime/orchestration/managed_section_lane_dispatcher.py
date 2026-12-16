@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import logging
 import os
-import sqlite3
 import sys
 import threading
 import time
@@ -14,6 +13,10 @@ from typing import Any, Callable
 from tqdm import tqdm
 
 from apps_rg.config.runtime_env import get_runtime_env_str
+from apps_rg.runtime.orchestration.lane_runtime_prewarm import (
+    ensure_graph_sqlite_projection,
+    warm_lane_embedding_models,
+)
 from apps_rg.runtime.orchestration.section_lane_concurrency import LaneWave, section_dag_dependencies
 from apps_rg.runtime.orchestration.section_lane_executor import (
     LaneDispatchOutcome,
@@ -244,30 +247,12 @@ def _prewarm_parallel_graph_sqlite(*, bypass_pytest_guard: bool = False) -> None
     Fails fast with structured logging on projection, schema, or authority errors instead
     of deferring opaque failures to downstream worker threads.
     """
-    if not bypass_pytest_guard and get_runtime_env_str("PYTEST_CURRENT_TEST"):
-        return
-    from apps_rg.repository_layout import repository_root
-    from apps_rg.runtime.c0.c03_errors import (
-        C03GraphProjectionUnavailableError,
-        C03UnauthorizedSourceAuthorityError,
-    )
-    from apps_rg.runtime.c03_graph_sqlite_context import ensure_c03_graph_sqlite
+    ensure_graph_sqlite_projection(bypass_pytest_guard=bypass_pytest_guard)
 
-    try:
-        ensure_c03_graph_sqlite(repository_root(Path(__file__)))
-    except (
-        C03GraphProjectionUnavailableError,
-        C03UnauthorizedSourceAuthorityError,
-        OSError,
-        RuntimeError,
-        ValueError,
-        sqlite3.Error,
-    ) as exc:
-        logging.getLogger(__name__).error(
-            "Pre-run C0.3 skills graph SQLite verification/rebuild failed: %s",
-            exc,
-        )
-        raise
+
+def _prewarm_lane_embedding_models(*, bypass_pytest_guard: bool = False) -> None:
+    """Load the BGE-M3 models on this (main) thread so no lane worker performs the first load."""
+    warm_lane_embedding_models(bypass_pytest_guard=bypass_pytest_guard)
 
 
 def _lane_timeout_outcome(lane: str, budget_s: float, *, kind: str = "LANE_TIMEOUT") -> LaneDispatchOutcome:
@@ -314,6 +299,7 @@ def dispatch_phase1_lanes_managed(
 
     if lanes_in_order:
         _prewarm_parallel_graph_sqlite()
+        _prewarm_lane_embedding_models()
 
     if not parallel:
         selected_serial = tuple(dict.fromkeys(lanes_in_order))

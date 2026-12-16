@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from apps_rg.runtime.sections.competencies_certification_contract import (
@@ -35,6 +36,36 @@ CANDIDATE_CATEGORY_COUNT = 8
 # floor to 3 makes the prompt request 3-6 terms; this TIGHTENS the gate, never weakens it.
 MIN_ITEMS_PER_CATEGORY = 3
 MAX_ITEMS_PER_CATEGORY = 6
+
+
+def allocated_competency_term_counts(allocation_assignments: Iterable[Any] | None) -> dict[str, int]:
+    """Terms the whole-resume allocation planned per competency bundle (empty when none is bound).
+
+    The allocated-only Skills section shows exactly these units (x2_competencies_all_terms_allocated).
+    """
+    counts: dict[str, int] = {}
+    for row in allocation_assignments or ():
+        if not isinstance(row, Mapping) or str(row.get("section_id") or "competencies") != "competencies":
+            continue
+        bundle_id = str(row.get("competency_bundle_id") or "").strip()
+        if bundle_id:
+            counts[bundle_id] = counts.get(bundle_id, 0) + 1
+    return counts
+
+
+def competency_category_min_items(category: Any, allocated_term_counts: Mapping[str, int] | None = None) -> int:
+    """The term floor of one Skills category.
+
+    MIN_ITEMS_PER_CATEGORY, unless the allocation planned fewer terms for the category's bundle: the
+    executive seniority layout shrinks a category to its executive skills plus one hands-on term
+    (competency_term_slots.COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE), and the section must then show
+    exactly those terms. A category the allocation did not plan keeps the fixed floor.
+    """
+    bundle_id = str(category.get("competency_bundle_id") or "").strip() if isinstance(category, Mapping) else ""
+    planned = (allocated_term_counts or {}).get(bundle_id) if bundle_id else None
+    if planned is None:
+        return MIN_ITEMS_PER_CATEGORY
+    return max(1, min(MIN_ITEMS_PER_CATEGORY, int(planned)))
 
 # Executive / platform narrative alignment (targeting coherence — not JD-as-proof).
 ROLE_ALIGNMENT_TERMS: frozenset[str] = frozenset(
@@ -153,6 +184,11 @@ _METRIC_VALUE_TERM_RE = re.compile(
     r"(?<!\w)\d+\s*%(?!\w)|"
     r"\$\s*\d+|"
     r"\b\d+(?:\.\d+)?\s*(?:m|mm|b|bn|k)\b|"
+    # Counts are role details owned by a role section, not skills: a growth range
+    # ("from 8 to 28") or a head count ("105 engineers") restates a bullet's figure.
+    r"\bfrom\s+\d[\d,]*\+?\s+to\s+\d[\d,]*\+?(?!\w)|"
+    r"(?<![\w.-])\d[\d,]*\+?\s+(?:software\s+|data\s+|ai\s+)?(?:engineers|people|employees|staff|"
+    r"reports|direct\s+reports|leaders|members|consultants|practitioners|clients|customers|countries|markets)\b|"
     r"\bgross\s+margins\b)",
     re.IGNORECASE,
 )
@@ -235,7 +271,10 @@ def check_competencies_category_count(competencies: list[dict[str, Any]]) -> tup
 
 def check_competencies_min_items_per_category(
     competencies: list[dict[str, Any]],
+    *,
+    allocated_term_counts: Mapping[str, int] | None = None,
 ) -> tuple[bool, str | None]:
+    """Each category holds its term floor (``competency_category_min_items``) to MAX_ITEMS_PER_CATEGORY."""
     if not isinstance(competencies, list):
         return False, "competencies_not_list"
     for i, cat in enumerate(competencies):
@@ -248,11 +287,12 @@ def check_competencies_min_items_per_category(
                 ph = term_phrase(t) if isinstance(t, dict) else str(t or "").strip()
                 if ph:
                     count += 1
-        if count < MIN_ITEMS_PER_CATEGORY or count > MAX_ITEMS_PER_CATEGORY:
+        floor = competency_category_min_items(cat, allocated_term_counts)
+        if count < floor or count > MAX_ITEMS_PER_CATEGORY:
             label = str(cat.get("category_label") or "?")
             return (
                 False,
-                f"idx={i} label={label!r} term_count={count} required={MIN_ITEMS_PER_CATEGORY}-{MAX_ITEMS_PER_CATEGORY}",
+                f"idx={i} label={label!r} term_count={count} required={floor}-{MAX_ITEMS_PER_CATEGORY}",
             )
     return True, None
 
@@ -489,6 +529,7 @@ __all__ = [
     "MIN_CATEGORY_COUNT",
     "MIN_ITEMS_PER_CATEGORY",
     "ROLE_ALIGNMENT_TERMS",
+    "allocated_competency_term_counts",
     "check_competencies_approved_category_labels",
     "check_competencies_category_count",
     "check_competencies_min_items_per_category",
@@ -500,6 +541,7 @@ __all__ = [
     "check_competencies_no_all_generic_skill_phrase",
     "check_competencies_visible_terms_svp_agentic_richness",
     "check_competencies_keyword_repetition_limit",
+    "competency_category_min_items",
     "competency_content_word_counts",
     "competency_content_words",
     "competency_overloaded_words",

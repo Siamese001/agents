@@ -18,7 +18,11 @@ import yaml
 
 from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInput
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    companion_bullet_opening_verbs,
+    narrative_opener_examples,
+    reserved_details_prompt_block,
+)
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_WORDS
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
@@ -86,13 +90,8 @@ def _companion_mechanism_terms(companion_text: str) -> list[str]:
 
 
 def _companion_opening_verbs(companion_text: str) -> list[str]:
-    """Return sorted opening action verbs already used by finalized bul_ibm_* companion bullets."""
-    verbs: set[str] = set()
-    for line in str(companion_text or "").splitlines():
-        match = re.search(r"\bbul_ibm_\d{3}\b\s*:\s*([A-Za-z]+(?:-[A-Za-z]+)?)", line, re.I)
-        if match:
-            verbs.add(match.group(1).strip().lower())
-    return sorted(verbs)
+    """Sorted opening words of the finalized companion bullets, read as the overlap check reads them."""
+    return sorted(companion_bullet_opening_verbs(companion_text))
 
 
 _IBM_PREFERRED_OPENERS: tuple[str, ...] = (
@@ -122,7 +121,7 @@ def _theme_budget_block(companion_text: str = "") -> str:
     """
     mechanism_terms = _companion_mechanism_terms(companion_text)
     used_openers = set(_companion_opening_verbs(companion_text))
-    allowed_openers = [v for v in _IBM_PREFERRED_OPENERS if v.lower() not in used_openers] or [
+    allowed_openers = list(narrative_opener_examples(_IBM_PREFERRED_OPENERS, companion_text)) or [
         "Stewarded",
         "Championed",
         "Anchored",
