@@ -1854,10 +1854,80 @@ BULLET_PROOF_QUANTIFIED_METRIC = "quantified_metric"
 BULLET_PROOF_BUSINESS_OUTCOME = "business_outcome"
 # Opening verbs the prompt names for an outcome-proof slot: each is a specific action for the gate.
 BULLET_PROOF_ACTION_VERB_EXAMPLES: tuple[str, ...] = ("Architected", "Built", "Directed", "Engineered", "Led")
-# Result verbs the prompt names: each is both a specific action and an outcome for the gate.
-BULLET_PROOF_RESULT_VERB_EXAMPLES: tuple[str, ...] = (
-    "improved", "reduced", "eliminated", "accelerated", "compressed", "enabled", "secured", "cut",
+# Result verbs a bullet writer may use, as (base, past tense, present participle). A bullet states
+# its result as achieved (", which compressed ...", "that eliminated ...", or a participle tail),
+# never as a purpose clause ("to compress ..."): a purpose clause says what the work was for, not
+# what it did. The prompt names only the forms ``bullet_result_verbs_as_achieved`` and
+# ``bullet_result_participles_as_achieved`` derive from the density gate's own outcome test.
+BULLET_RESULT_VERB_FORMS: tuple[tuple[str, str, str], ...] = (
+    ("improve", "improved", "improving"),
+    ("reduce", "reduced", "reducing"),
+    ("eliminate", "eliminated", "eliminating"),
+    ("compress", "compressed", "compressing"),
+    ("enable", "enabled", "enabling"),
+    ("secure", "secured", "securing"),
+    ("accelerate", "accelerated", "accelerating"),
+    ("cut", "cut", "cutting"),
+    ("lower", "lowered", "lowering"),
+    ("prevent", "prevented", "preventing"),
+    ("strengthen", "strengthened", "strengthening"),
 )
+# What a bullet uses instead of stacking '-ing' words (the gerund cap): an achieved form, never intent.
+BULLET_GERUND_CAP_ALTERNATIVE = (
+    "finite past-tense verbs or 'that/which <past-tense verb>' clauses (never a 'to <verb>' purpose clause)"
+)
+
+
+def _purpose_clause_reads_as_result(base: str) -> bool:
+    return experience_bullet_states_outcome(f"to {base}")
+
+
+def bullet_result_verbs_as_achieved() -> tuple[str, ...]:
+    """Past-tense result verbs the prompt names: each opens a bullet as a specific action, the gate
+    reads it as a stated result, and its "to <verb>" purpose form is not read as one."""
+    return tuple(
+        past
+        for base, past, _ in BULLET_RESULT_VERB_FORMS
+        if is_experience_strong_action_verb(past)
+        and experience_bullet_states_outcome(past)
+        and not _purpose_clause_reads_as_result(base)
+    )
+
+
+def bullet_result_participles_as_achieved() -> tuple[str, ...]:
+    """Participle result tails (", eliminating ...") the gate reads as a stated result, for verbs
+    whose "to <verb>" purpose form it does not."""
+    return tuple(
+        participle
+        for base, _, participle in BULLET_RESULT_VERB_FORMS
+        if experience_bullet_states_outcome(participle) and not _purpose_clause_reads_as_result(base)
+    )
+
+
+def _named_or_first(forms: tuple[str, ...], preferred: str) -> str:
+    return preferred if preferred in forms else forms[0]
+
+
+def bullet_result_as_achieved_rule() -> str:
+    """The rule every experience-bullet writer gets: state the result as achieved, never as intent."""
+    past = bullet_result_verbs_as_achieved()
+    participles = bullet_result_participles_as_achieved()
+    return (
+        "RESULT AS ACHIEVED: state each bullet's result as something the work did, in the past tense "
+        f"(', which {_named_or_first(past, 'compressed')} <what changed>' or "
+        f"'that {_named_or_first(past, 'eliminated')} <what changed>') or as one participle tail "
+        f"(', {_named_or_first(participles, 'eliminating')} <what changed>'). Result verbs that read as "
+        f"achieved: {', '.join(past)}; participles: {', '.join(participles)}. Never state the result as a "
+        "purpose clause ('to <verb> ...', 'in order to ...'): that says what the work was for, not what it achieved."
+    )
+
+
+def bullet_clause_cadence_rule() -> str:
+    """Clause shapes a bullet set varies between; every one states its result as achieved."""
+    return (
+        "mix result-first openers ('<Past-tense result verb> ... by <gerund> ...'), 'that/which <past-tense "
+        "result verb> ...' clauses, and at most one ', <result participle> ...' tail; never a 'to <verb>' purpose clause"
+    )
 # A graph identifier (``metric_outcome_id``, ``role_episode_bundle_id``) marks writing guidance
 # stored where a role episode's outcome belongs.
 _PROOF_GRAPH_IDENTIFIER_RE: re.Pattern[str] = re.compile(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b")
@@ -1921,13 +1991,16 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
     first, a concrete delivery detail, and a stated business or delivery result.
     """
     actions = ", ".join(BULLET_PROOF_ACTION_VERB_EXAMPLES)
-    openers = ", ".join(v.capitalize() for v in BULLET_PROOF_RESULT_VERB_EXAMPLES[:4])
-    results = ", ".join(BULLET_PROOF_RESULT_VERB_EXAMPLES[:-1]) + f", or {BULLET_PROOF_RESULT_VERB_EXAMPLES[-1]}"
+    result_verbs = bullet_result_verbs_as_achieved()
+    openers = ", ".join(v.capitalize() for v in result_verbs[:4])
+    results = ", ".join(result_verbs[:-1]) + f", or {result_verbs[-1]}"
     return (
         f"mandatory_result: {' '.join(str(outcome or '').split())} (MANDATORY: this slot has no quantified "
         "metric, so this verified business or delivery result is its proof. Open the bullet with a specific "
         f"past-tense action verb such as {actions}, or a result verb such as {openers}; name what was built "
-        f"or delivered; and state this result in the same sentence with a result verb such as {results}. "
+        f"or delivered; and state this result as achieved in the same sentence with a past-tense result verb "
+        f"such as {results} (', which {_named_or_first(result_verbs, 'compressed')} ...'), never as a "
+        "'to <verb>' purpose clause. "
         "Drop figures beyond the figure stacking cap and any detail the executive summary owns, never the "
         "result itself; a bullet that only describes what was built is invalid.)"
     )

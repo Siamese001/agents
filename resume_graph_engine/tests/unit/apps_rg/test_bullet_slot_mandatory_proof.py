@@ -24,8 +24,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_BUSINESS_OUTCOME,
     BULLET_PROOF_KIND_KEY,
     BULLET_PROOF_QUANTIFIED_METRIC,
-    BULLET_PROOF_RESULT_VERB_EXAMPLES,
     BULLET_PROOF_TEXT_KEY,
+    bullet_result_verbs_as_achieved,
     business_outcome_proof_text,
     experience_bullet_mandatory_proof,
     experience_bullet_states_outcome,
@@ -142,7 +142,7 @@ def test_a_stamped_proof_wins_over_derivation() -> None:
 def test_the_prompt_rule_names_only_verbs_the_density_gate_accepts() -> None:
     for verb in BULLET_PROOF_ACTION_VERB_EXAMPLES:
         assert is_experience_strong_action_verb(verb), verb
-    for verb in BULLET_PROOF_RESULT_VERB_EXAMPLES:
+    for verb in bullet_result_verbs_as_achieved():
         assert is_experience_strong_action_verb(verb), verb
         assert experience_bullet_states_outcome(verb), verb
     # Every outcome proof is itself a result by the gate's test, so stating it satisfies the gate.

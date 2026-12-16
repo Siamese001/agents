@@ -8,9 +8,12 @@ from typing import Any, Mapping
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_GERUND_CAP_ALTERNATIVE,
     BULLET_PROOF_BUSINESS_OUTCOME,
     BULLET_PROOF_QUANTIFIED_METRIC,
     bullet_business_outcome_proof_rule,
+    bullet_clause_cadence_rule,
+    bullet_result_as_achieved_rule,
     bullet_figure_stacking_prompt_rule,
     bullet_metric_detail_note,
     experience_bullet_mandatory_proof,
@@ -208,9 +211,10 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "- Quality floor for every bullet: state a specific action, a named delivery detail, and an "
         "evidence-backed business, adoption, risk, or delivery result. A capability-only statement "
         "such as a framework, service, or platform with no result is invalid.\n"
+        f"- {bullet_result_as_achieved_rule()}\n"
         "- HARD GERUND CAP: Keep at most 2 participial '-ing' words per bullet (never stack "
-        "chains such as 'orchestrating ... cutting ... achieving ...'; use finite verbs or "
-        "'that/which <verb>' and 'to <verb>' clauses instead).\n"
+        "chains such as 'orchestrating ... cutting ... achieving ...'; use "
+        f"{BULLET_GERUND_CAP_ALTERNATIVE} instead).\n"
         "- Narratives are the lightweight synthesis step above finalized bullets: turn accepted "
         "bullet themes into one higher-level role thesis. The narrative states why the role mattered; "
         "the bullets prove what was delivered.\n"
@@ -298,9 +302,9 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             "for founder/market-creation bundles, explicitly pair concrete AWS modernization or cloud-economics delivery with the verified carrier adoption or pilot-to-paid conversion outcome; "
             "when a bundle has no numeric metric, explicitly state its graph_business_outcome such as streamlining carrier operations, accelerating security sign-off, or minimizing cutover downtime). "
             "OUTCOME TIE-BACK: Every bullet must prove what was concretely built or delivered AND what measurable business, commercial, accuracy, adoption, or risk-reduction outcome it produced; practice-leadership-only or capability-only bullets are invalid. "
-            "SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary clause structures across the bullet set (mix 'by <gerund>', 'to <verb>', and 'that/which <verb>' clauses; "
+            f"SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary clause structures across the bullet set ({bullet_clause_cadence_rule()}; "
             "do not end every bullet with an identical ', <gerund>ing ...' participial tail). "
-            "Keep at most 2 participial '-ing' words per bullet (never stack chains such as 'orchestrating ... cutting ... achieving ...'; use finite verbs or 'that/which <verb>' and 'to <verb>' clauses instead). "
+            f"Keep at most 2 participial '-ing' words per bullet (never stack chains such as 'orchestrating ... cutting ... achieving ...'; use {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
             "EXECUTIVE REGISTER: Frame every bullet at C-suite/SVP engineering and client-delivery level; never list internal codebase package counts, "
             "MCP server counts, readiness gate counts, or low-level database file internals (e.g. SQLite WAL, FTS5, 119-package, 32 readiness gates, "
             "6 MCP servers, Dirichlet-Laplace, Universal Write Gateway). "
