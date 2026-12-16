@@ -6,7 +6,7 @@ from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.c0.resume_graph_claim_binding import build_pre_x2_resume_graph_claim_binding_gate
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
-    evaluate_executive_summary_altitude_x2_gates,
+    evaluate_executive_summary_altitude_x2_gates, executive_summary_sentence_human_agency,
     find_unsupported_exec_summary_quantifiers, reserved_detail_gates,
 )
 from apps_rg.runtime.validators import executive_summary_x2 as _shape
@@ -36,27 +36,6 @@ _ABSTRACT_SOUP_RE = re.compile(
     r"execution\s+substrates?|value-realization\s+flywheel|119-package|sqlite\s+wal|fts5|1024-d\s+bge-m3|"
     r"dirichlet-laplace|universal\s+write\s+gateway|six\s+mcp\s+servers)\b", re.I,
 )
-_INANIMATE_OPENER_RE = re.compile(
-    r"^(?:platform\s+ownership|field\s+delivery|direct\s+ownership|modernization\s+playbooks?|production\s+telemetry|"
-    r"architecture\s+governance|runtime\s+controls?|governance\s+frameworks?|fail-closed\s+validation\s+meshes?|"
-    r"validation\s+meshes?|solution\s+accelerators?|reusable\s+(?:ai\s+)?(?:primitives|platforms?|accelerators?)|"
-    r"enterprise\s+platforms?|commercial\s+(?:models?|ownership)|operational\s+(?:models?|resilience)|"
-    r"the\s+(?:operating\s+model|platform|architecture|candidate|system|framework)|"
-    r"this\s+(?:leader|executive|individual|candidate)|executive\s+leadership\s+architects?)\b", re.I,
-)
-_HUMAN_ROLE_NOUN_RE = re.compile(
-    r"\b(?:executive|leader|architect|partner|director|founder|co-founder|builder|actuary|veteran|strategist|head|vp|svp|principal|officer|cto)\b", re.I,
-)
-_ACTIVE_HUMAN_LEAD_VERBS = frozenset({
-    "architected", "automated", "built", "championed", "commercialized", "combines", "compressed", "consolidated",
-    "converted", "created", "cut", "decoupled", "delivered", "deployed", "designed", "directed", "drove",
-    "engineered", "established", "expanded", "forged", "founded", "co-founded", "generated", "grounds", "guided", "headed",
-    "implemented", "instituted", "launched", "leads", "led", "managed", "mapped", "modernized", "operationalized", "orchestrated",
-    "owned", "owns", "packaged", "paired", "pairs", "partnered", "pioneered", "positioned", "productized", "re-architected",
-    "reduced", "replatformed", "scaled", "scales", "shaped", "shipped", "spearheaded", "standardized", "steered",
-    "strengthened", "structured", "transformed", "translated", "unified", "unifies",
-})
-_PREP_LEAD_STARTERS = frozenset({"at", "across", "within", "through", "over", "for", "in", "spanning", "combining", "pairing"})
 _PARTICIPLE_TAIL_RE = re.compile(r",\s+[a-z]+ing\b", re.IGNORECASE)
 _WATCHLIST_VENDORS = ("confluent", "kafka", "snowflake", "kubernetes", "spark", "palantir", "servicenow", "workday", "sap", "mulesoft", "pinecone", "weaviate", "langchain")
 _WORD_TOKEN_RE = re.compile(r"[a-z0-9]+")
@@ -75,26 +54,6 @@ def split_sentences(text: str) -> list[str]:
             else:
                 merged.append(chunk)
     return merged
-
-
-def _sentence_has_human_agency(sentence: str) -> tuple[bool, str]:
-    s = sentence.strip().lstrip("\"'(")
-    if not s:
-        return False, "empty_sentence"
-    if _INANIMATE_OPENER_RE.search(s):
-        return False, f"inanimate_datasheet_opener:{s[:48]}"
-    words = [w for w in (re.sub(r"^[^a-zA-Z0-9-]+|[^a-zA-Z0-9-]+$", "", tok).lower() for tok in s.split()) if w]
-    if not words:
-        return False, "no_words"
-    if words[0] in _ACTIVE_HUMAN_LEAD_VERBS:
-        return True, "active_lead_verb"
-    if _HUMAN_ROLE_NOUN_RE.search(" ".join(words[:10])):
-        return True, "human_role_noun_lead"
-    if words[0] in _PREP_LEAD_STARTERS and "," in s:
-        after_words = [w for w in (re.sub(r"^[^a-zA-Z0-9-]+|[^a-zA-Z0-9-]+$", "", tok).lower() for tok in s.split(",", 1)[1].split()) if w]
-        if after_words and (after_words[0] in _ACTIVE_HUMAN_LEAD_VERBS or bool(_HUMAN_ROLE_NOUN_RE.search(" ".join(after_words[:8])))):
-            return True, "prepositional_human_verb"
-    return False, f"non_human_grammatical_opener:{' '.join(words[:5])}"
 
 
 def _gate(gate_id: str, passed: bool, observed: Any, threshold: str, reason: str | None = None) -> dict[str, Any]:
@@ -137,7 +96,7 @@ def evaluate_executive_summary_v2_x2(
         hit = rx.search(text)
         gates.append(_gate(gid, hit is None, hit.group(0) if hit else "none", label, f"{gid}:{hit.group(0)!r}" if hit else None))
 
-    agency_failures = [f"S{i}:{det}" for i, s in enumerate(sentences, 1) for ok, det in (_sentence_has_human_agency(s),) if not ok]
+    agency_failures = [f"S{i}:{det}" for i, s in enumerate(sentences, 1) for ok, det in (executive_summary_sentence_human_agency(s),) if not ok]
     gates.append(_gate("x2_v2_no_inanimate_subject_openers", bool(sentences) and not agency_failures, agency_failures or "all_human_actor", "human executive actor in all sentences", "; ".join(agency_failures) or "no_sentences"))
 
     first_words = [re.sub(r"^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$", "", s.split()[0]).lower() for s in sentences if s.split()]

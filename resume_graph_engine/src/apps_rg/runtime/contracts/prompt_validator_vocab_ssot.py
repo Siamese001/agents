@@ -563,6 +563,162 @@ EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS: tuple[str, ...] = (
     "Enterprise AI and technology executive scaling governed platform architecture, commercial IP revenue, and regulated risk discipline across global enterprises.",
 )
 
+# ---------------------------------------------------------------------------
+# Executive summary sentence openers (executive_summary_v2 writer prompt + x2_v2_no_inanimate_subject_openers)
+# ---------------------------------------------------------------------------
+# Every summary sentence has the candidate as its actor. The X2 agency gate and the writer prompt read
+# this one definition: the gate applies ``executive_summary_sentence_human_agency`` to each sentence and
+# the prompt renders ``executive_summary_s1_opener_rule`` / ``executive_summary_sentence_opener_rule``
+# from the same vocabulary, so the writer is told exactly which openers pass.
+
+# A sentence that begins with one of these noun phrases makes a thing its subject. Matched at the
+# sentence start, case-insensitively; a trailing "(s)" or "(es)" marks an optional plural ending.
+EXEC_SUMMARY_INANIMATE_SUBJECT_OPENERS: tuple[str, ...] = (
+    "Platform ownership", "Field delivery", "Direct ownership", "Modernization playbook(s)",
+    "Production telemetry", "Architecture governance", "Runtime control(s)", "Governance framework(s)",
+    "Fail-closed validation mesh(es)", "Validation mesh(es)", "Solution accelerator(s)",
+    "Reusable primitives", "Reusable platform(s)", "Reusable accelerator(s)",
+    "Reusable AI primitives", "Reusable AI platform(s)", "Reusable AI accelerator(s)",
+    "Enterprise platform(s)", "Commercial model(s)", "Commercial ownership", "Operational model(s)",
+    "Operational resilience", "The operating model", "The platform", "The architecture",
+    "The candidate", "The system", "The framework", "This leader", "This executive",
+    "This individual", "This candidate", "Executive leadership architect(s)",
+)
+
+
+def _inanimate_opener_pattern(phrase: str) -> str:
+    words = [re.escape(w) for w in phrase.split()]
+    words[-1] = words[-1].replace(r"\(es\)", "(?:es)?").replace(r"\(s\)", "s?")
+    return r"\s+".join(words)
+
+
+EXEC_SUMMARY_INANIMATE_SUBJECT_OPENER_RE: re.Pattern[str] = re.compile(
+    r"^(?:" + "|".join(_inanimate_opener_pattern(p) for p in EXEC_SUMMARY_INANIMATE_SUBJECT_OPENERS) + r")\b",
+    re.IGNORECASE,
+)
+
+# Words that name the candidate as a person. A sentence carrying one of them among its first
+# ``EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS`` words has a human subject ("AI and technology executive who ...").
+EXEC_SUMMARY_HUMAN_ROLE_NOUNS: tuple[str, ...] = (
+    "executive", "leader", "architect", "partner", "director", "founder", "co-founder", "builder",
+    "actuary", "veteran", "strategist", "head", "vp", "svp", "principal", "officer", "cto",
+)
+EXEC_SUMMARY_HUMAN_ROLE_NOUN_RE: re.Pattern[str] = re.compile(
+    r"\b(?:" + "|".join(re.escape(n) for n in EXEC_SUMMARY_HUMAN_ROLE_NOUNS) + r")\b", re.IGNORECASE
+)
+EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS: int = 10
+EXEC_SUMMARY_LEAD_PHRASE_ROLE_NOUN_WINDOW_WORDS: int = 8
+
+# Opening verbs, each as (past tense, present tense). A summary sentence leaves its subject (the
+# candidate) implied, so "Built ..." and "Builds ..." both name a human act; the gate accepts both forms
+# of every verb, and the prompt shows the past forms and says the present form is equally accepted.
+EXEC_SUMMARY_LEAD_VERB_FORMS: tuple[tuple[str, str], ...] = (
+    ("architected", "architects"), ("automated", "automates"), ("built", "builds"),
+    ("championed", "champions"), ("combined", "combines"), ("commercialized", "commercializes"),
+    ("compressed", "compresses"), ("consolidated", "consolidates"), ("converted", "converts"),
+    ("created", "creates"), ("cut", "cuts"), ("decoupled", "decouples"), ("delivered", "delivers"),
+    ("deployed", "deploys"), ("designed", "designs"), ("directed", "directs"), ("drove", "drives"),
+    ("engineered", "engineers"), ("established", "establishes"), ("expanded", "expands"),
+    ("forged", "forges"), ("founded", "founds"), ("co-founded", "co-founds"),
+    ("generated", "generates"), ("grounded", "grounds"), ("guided", "guides"), ("headed", "heads"),
+    ("implemented", "implements"), ("instituted", "institutes"), ("launched", "launches"),
+    ("led", "leads"), ("managed", "manages"), ("mapped", "maps"), ("modernized", "modernizes"),
+    ("operationalized", "operationalizes"), ("orchestrated", "orchestrates"), ("owned", "owns"),
+    ("packaged", "packages"), ("paired", "pairs"), ("partnered", "partners"),
+    ("pioneered", "pioneers"), ("positioned", "positions"), ("productized", "productizes"),
+    ("re-architected", "re-architects"), ("reduced", "reduces"), ("replatformed", "replatforms"),
+    ("scaled", "scales"), ("shaped", "shapes"), ("shipped", "ships"), ("spearheaded", "spearheads"),
+    ("standardized", "standardizes"), ("steered", "steers"), ("strengthened", "strengthens"),
+    ("structured", "structures"), ("transformed", "transforms"), ("translated", "translates"),
+    ("unified", "unifies"),
+)
+EXEC_SUMMARY_LEAD_VERBS: frozenset[str] = frozenset(form for pair in EXEC_SUMMARY_LEAD_VERB_FORMS for form in pair)
+# Accepted by the agency gate (it names a human act) but not shown to the writer: the prompt bans
+# "Positioned to ..." as AI filler, so listing it as an opener would contradict that rule.
+EXEC_SUMMARY_LEAD_VERBS_NOT_SHOWN: frozenset[str] = frozenset({"positioned"})
+
+# A short lead phrase ("In regulated banking, instituted ...") passes when it starts with one of these
+# words and the words after its first comma start with an accepted verb or carry a role noun.
+EXEC_SUMMARY_LEAD_PHRASE_STARTERS: tuple[str, ...] = (
+    "at", "across", "within", "through", "over", "for", "in", "spanning", "combining", "pairing",
+)
+
+_EXEC_SUMMARY_EDGE_PUNCT_RE: re.Pattern[str] = re.compile(r"^[^a-zA-Z0-9-]+|[^a-zA-Z0-9-]+$")
+
+
+def _exec_summary_opener_words(text: str) -> list[str]:
+    return [w for w in (_EXEC_SUMMARY_EDGE_PUNCT_RE.sub("", tok).lower() for tok in text.split()) if w]
+
+
+def executive_summary_sentence_human_agency(sentence: str) -> tuple[bool, str]:
+    """Whether one summary sentence has the candidate as its actor, with the reason code.
+
+    The per-sentence predicate of ``x2_v2_no_inanimate_subject_openers``; the writer prompt states
+    the same rule through ``executive_summary_sentence_opener_rule``.
+    """
+    s = sentence.strip().lstrip("\"'(")
+    if not s:
+        return False, "empty_sentence"
+    if EXEC_SUMMARY_INANIMATE_SUBJECT_OPENER_RE.search(s):
+        return False, f"inanimate_datasheet_opener:{s[:48]}"
+    words = _exec_summary_opener_words(s)
+    if not words:
+        return False, "no_words"
+    if words[0] in EXEC_SUMMARY_LEAD_VERBS:
+        return True, "active_lead_verb"
+    if EXEC_SUMMARY_HUMAN_ROLE_NOUN_RE.search(" ".join(words[:EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS])):
+        return True, "human_role_noun_lead"
+    if words[0] in EXEC_SUMMARY_LEAD_PHRASE_STARTERS and "," in s:
+        after = _exec_summary_opener_words(s.split(",", 1)[1])
+        if after and (
+            after[0] in EXEC_SUMMARY_LEAD_VERBS
+            or EXEC_SUMMARY_HUMAN_ROLE_NOUN_RE.search(" ".join(after[:EXEC_SUMMARY_LEAD_PHRASE_ROLE_NOUN_WINDOW_WORDS]))
+        ):
+            return True, "prepositional_human_verb"
+    return False, f"non_human_grammatical_opener:{' '.join(words[:5])}"
+
+
+def _exec_summary_shown_verbs_past() -> str:
+    return ", ".join(
+        past.capitalize() for past, _ in EXEC_SUMMARY_LEAD_VERB_FORMS if past not in EXEC_SUMMARY_LEAD_VERBS_NOT_SHOWN
+    )
+
+
+def _exec_summary_role_nouns_shown() -> str:
+    return ", ".join(n.upper() if n in {"vp", "svp", "cto"} else n for n in EXEC_SUMMARY_HUMAN_ROLE_NOUNS)
+
+
+def executive_summary_s1_opener_rule() -> str:
+    """S1 instruction: the opener shape the agency gate accepts for the identity sentence."""
+    return (
+        "S1 OPENER (deterministic X2 gate x2_v2_no_inanimate_subject_openers): S1 names the candidate as a person "
+        f"before it names the work. Put a role noun ({_exec_summary_role_nouns_shown()}) among the first {EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} "
+        "words, in the shape '<capability area> <role noun> who <present-tense verb> ...', or open S1 with an accepted "
+        "opening verb from SENTENCE OPENERS below. The capability area before the role noun must not begin with one of "
+        "the inanimate datasheet subjects listed there. An S1 that opens on the work itself (a noun phrase such as "
+        "'Agentic AI systems that ...' or 'Production AI platforms ...') with no role noun in its first "
+        f"{EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words, or with a verb outside the accepted list, is sent back."
+    )
+
+
+def executive_summary_sentence_opener_rule() -> str:
+    """Every-sentence opener rule, worded from the same vocabulary the agency gate applies."""
+    inanimate = ", ".join(f'"{p}"' for p in EXEC_SUMMARY_INANIMATE_SUBJECT_OPENERS)
+    starters = ", ".join(w.capitalize() for w in EXEC_SUMMARY_LEAD_PHRASE_STARTERS[:-1])
+    starters += f" or {EXEC_SUMMARY_LEAD_PHRASE_STARTERS[-1].capitalize()}"
+    return (
+        "SENTENCE OPENERS (deterministic X2 gate x2_v2_no_inanimate_subject_openers checks every sentence): each "
+        "sentence opens in one of three ways. (a) Its first word is an accepted opening verb: "
+        f"{_exec_summary_shown_verbs_past()}; the present-tense form of each listed verb is equally accepted "
+        f"(Builds, Leads, Combines, Grounds, Scales). (b) A role noun ({_exec_summary_role_nouns_shown()}) appears "
+        f"among its first {EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS} words. (c) It opens with a short lead "
+        f"phrase starting with {starters}, then a comma, and the words after the comma start with an accepted opening "
+        f"verb or carry a role noun among their first {EXEC_SUMMARY_LEAD_PHRASE_ROLE_NOUN_WINDOW_WORDS} words. "
+        "STRICTLY FORBIDDEN datasheet openers where an inanimate thing acts as the subject: "
+        f"NEVER start a sentence with {inanimate}, even when a role noun follows."
+    )
+
+
 EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS: frozenset[str] = frozenset({
     "reb_slalom_engineering_practice_leadership",
     "reb_unify_platform_commercialization_leadership",
@@ -1106,7 +1262,17 @@ __all__ = [
     "COMPETENCIES_TERM_MIN_WORDS",
     "competency_signature_term_rule",
     "EXEC_SUMMARY_DISALLOWED_CREDENTIAL_IDS",
+    "EXEC_SUMMARY_HUMAN_ROLE_NOUNS",
+    "EXEC_SUMMARY_HUMAN_ROLE_NOUN_RE",
+    "EXEC_SUMMARY_INANIMATE_SUBJECT_OPENERS",
+    "EXEC_SUMMARY_INANIMATE_SUBJECT_OPENER_RE",
     "EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS",
+    "EXEC_SUMMARY_LEAD_PHRASE_ROLE_NOUN_WINDOW_WORDS",
+    "EXEC_SUMMARY_LEAD_PHRASE_STARTERS",
+    "EXEC_SUMMARY_LEAD_VERBS",
+    "EXEC_SUMMARY_LEAD_VERBS_NOT_SHOWN",
+    "EXEC_SUMMARY_LEAD_VERB_FORMS",
+    "EXEC_SUMMARY_ROLE_NOUN_WINDOW_WORDS",
     "EXECUTIVE_SUMMARY_AWS_CERT_LABELS",
     "EXECUTIVE_SUMMARY_CREDENTIAL_SURFACE_MARKERS",
     "EXECUTIVE_SUMMARY_IMPLEMENTATION_JARGON_TOKENS",
@@ -1138,6 +1304,9 @@ __all__ = [
     "evaluate_executive_summary_budget_ownership",
     "evaluate_executive_summary_leadership_scope",
     "evaluate_executive_summary_template_copy_guard",
+    "executive_summary_s1_opener_rule",
+    "executive_summary_sentence_human_agency",
+    "executive_summary_sentence_opener_rule",
     "filter_executive_summary_credential_elevation_ids",
     "find_executive_summary_implementation_jargon",
     "find_executive_summary_zero_tolerance_tokens",

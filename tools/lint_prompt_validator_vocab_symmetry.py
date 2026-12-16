@@ -38,6 +38,13 @@ MANDATORY_CONSUMER_IMPORTS: dict[str, tuple[str, ...]] = {
     "resume_graph_engine/src/apps_rg/runtime/sections/headline_v2/x2_invariants.py": (
         "HEADLINE_PILLAR_MAX_WORDS",
     ),
+    "resume_graph_engine/src/apps_rg/runtime/sections/executive_summary_v2/prompt_and_generate.py": (
+        "executive_summary_s1_opener_rule",
+        "executive_summary_sentence_opener_rule",
+    ),
+    "resume_graph_engine/src/apps_rg/runtime/sections/executive_summary_v2/x2_invariants.py": (
+        "executive_summary_sentence_human_agency",
+    ),
     "resume_graph_engine/src/apps_rg/runtime/sections/headline_v2/blind_judge_and_loop.py": (
         "headline_pillar_revision_rule",
     ),
@@ -76,6 +83,12 @@ MANDATORY_CONSUMER_IMPORTS: dict[str, tuple[str, ...]] = {
 }
 
 FORBIDDEN_LOCAL_CALL_SHADOWS: dict[str, tuple[str, ...]] = {
+    "resume_graph_engine/src/apps_rg/runtime/sections/executive_summary_v2/x2_invariants.py": (
+        "_INANIMATE_OPENER_RE",
+        "_HUMAN_ROLE_NOUN_RE",
+        "_ACTIVE_HUMAN_LEAD_VERBS",
+        "_PREP_LEAD_STARTERS",
+    ),
     "resume_graph_engine/src/apps_rg/runtime/validators/headline_x2.py": ("_EXECUTIVE_ABSTRACTION_RE",),
     "resume_graph_engine/src/apps_rg/runtime/validators/bullet_quality_floor_x2.py": ("STRONG_ACTION_VERBS",),
     "resume_graph_engine/src/apps_rg/runtime/validators/narrative_quality_x2.py": (
