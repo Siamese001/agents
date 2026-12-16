@@ -15,6 +15,7 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
     check_judge_rows_present,
     check_judge_schema_valid,
     check_target_title_inflation,
+    copied_phrase_stated_in,
     has_jd_phrase_copy,
     required_judges_for_section,
 )
@@ -1274,7 +1275,7 @@ def run_headline_x2_gates(
     )
 
     jd_copy, jd_phrase = has_jd_phrase_copy(h, jd_text, max_words=4)
-    jd_only = jd_copy and jd_phrase and jd_phrase not in blob
+    jd_only = jd_copy and jd_phrase and not copied_phrase_stated_in(jd_phrase, blob)
     add(
         "x2_no_jd_only_claims",
         not jd_only,

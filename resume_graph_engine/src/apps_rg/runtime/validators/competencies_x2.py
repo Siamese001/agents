@@ -21,6 +21,7 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
     INLINE_SOURCE_PATTERN,
     check_json_parse_valid,
     check_judge_schema_valid,
+    copied_phrase_stated_in,
     has_jd_phrase_copy,
 )
 
@@ -732,7 +733,7 @@ def _bullet_marker_term(term: str) -> bool:
 def _jd_only_phrase(term: str, jd_text: str, proof_blob_lower: str) -> str | None:
     """x2_no_jd_only_skills per-term predicate: the JD phrase the term lifts without C0 support."""
     copied, phrase = has_jd_phrase_copy(term, jd_text, max_words=3)
-    if copied and phrase and phrase not in proof_blob_lower:
+    if copied and phrase and not copied_phrase_stated_in(phrase, proof_blob_lower):
         return phrase
     return None
 
@@ -741,7 +742,7 @@ def _briefing_only_phrase(term: str, briefing: str, jd_text: str, proof_blob_low
     """x2_no_briefing_only_skills per-term predicate: the briefing/target phrase lifted without C0 support."""
     if briefing:
         copied, phrase = has_jd_phrase_copy(term, briefing, max_words=3)
-        if copied and phrase and phrase not in proof_blob_lower:
+        if copied and phrase and not copied_phrase_stated_in(phrase, proof_blob_lower):
             return phrase
     t_low = term.lower()
     br_and_jd_low = f"{briefing} {jd_text}".lower()

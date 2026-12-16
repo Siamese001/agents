@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -281,12 +282,36 @@ def check_transport_envelope_stub_false(
     return True, None
 
 
+_PHRASE_COPY_TOKEN_RE = re.compile(r"[A-Za-z0-9#+/.]+")
+
+
+@lru_cache(maxsize=256)
+def phrase_copy_token_text(text: str) -> str:
+    """Lowercase ``text`` as ``has_jd_phrase_copy`` reads it: its tokens joined by single spaces.
+
+    A hyphen, comma or bracket separates tokens, so "human-in-the-loop (HITL)" reads as
+    "human in the loop hitl".
+    """
+    return " ".join(_PHRASE_COPY_TOKEN_RE.findall(str(text or "").lower()))
+
+
+def copied_phrase_stated_in(phrase: str, evidence_text: str) -> bool:
+    """Whether the evidence states a phrase ``has_jd_phrase_copy`` returned, reading both the same way.
+
+    The phrase comes back as tokens joined by spaces, so the evidence is read through the same
+    tokenizer before the lookup; a raw lookup could never find a hyphenated phrase the evidence
+    spells with its hyphens.
+    """
+    norm = phrase_copy_token_text(phrase)
+    return bool(norm) and norm in phrase_copy_token_text(evidence_text)
+
+
 def has_jd_phrase_copy(text: str, jd_text: str, max_words: int = 4) -> tuple[bool, str | None]:
-    """Detect copied JD phrases longer than max_words."""
+    """Detect copied JD phrases longer than max_words (phrase returned in ``phrase_copy_token_text`` form)."""
     if not text or not jd_text:
         return False, None
-    words = re.findall(r"[A-Za-z0-9#+/.]+", jd_text.lower())
-    text_lower = " ".join(re.findall(r"[A-Za-z0-9#+/.]+", text.lower()))
+    words = phrase_copy_token_text(jd_text).split()
+    text_lower = phrase_copy_token_text(text)
     if len(words) <= max_words:
         return False, None
     for i in range(0, len(words) - max_words):

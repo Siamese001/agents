@@ -80,6 +80,7 @@ from apps_rg.runtime.validators.exec_summary_x2.surface_checks import (
     check_judge_packet_display_override_parity,
     check_resume_display_colon_space_discipline,
     check_transport_envelope_stub_false,
+    copied_phrase_stated_in,
     detect_bullet_like_stacking,
     has_jd_phrase_copy,
 )
