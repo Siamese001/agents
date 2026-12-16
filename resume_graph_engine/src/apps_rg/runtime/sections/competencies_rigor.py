@@ -153,6 +153,11 @@ _METRIC_VALUE_TERM_RE = re.compile(
     r"(?<!\w)\d+\s*%(?!\w)|"
     r"\$\s*\d+|"
     r"\b\d+(?:\.\d+)?\s*(?:m|mm|b|bn|k)\b|"
+    # Counts are role details owned by a role section, not skills: a growth range
+    # ("from 8 to 28") or a head count ("105 engineers") restates a bullet's figure.
+    r"\bfrom\s+\d[\d,]*\+?\s+to\s+\d[\d,]*\+?(?!\w)|"
+    r"(?<![\w.-])\d[\d,]*\+?\s+(?:software\s+|data\s+|ai\s+)?(?:engineers|people|employees|staff|"
+    r"reports|direct\s+reports|leaders|members|consultants|practitioners|clients|customers|countries|markets)\b|"
     r"\bgross\s+margins\b)",
     re.IGNORECASE,
 )

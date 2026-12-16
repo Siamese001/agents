@@ -451,7 +451,7 @@ def build_competencies_assembly_input(
         "- Copy source_fact_id strings EXACTLY from ALLOWED_SOURCE_FACT_IDS / C0 (no typos such as fact_g_overnance_003).\n"
         "- Skill taxonomy phrasing may be informed by VERIFIED_SKILL_INVENTORY_PROJECTION; claim ids remain bul_* / fact_* only.\n\n"
         "DISPLAY PATTERN (resume-facing intent): Category Label: compact phrase, compact phrase, compact phrase\n"
-        "Do NOT use full sentences, impact narratives, metrics, or accomplishment prose inside terms.\n\n"
+        "Do NOT use full sentences, impact narratives, metrics, counts (team sizes, head counts, growth from one number to another), or accomplishment prose inside terms.\n\n"
         "Return RAW JSON only: first character {, last character }. No ``` fences.\n\n"
         "OUTPUT CONTRACT (top-level object):\n"
         "- categories: array of 6-8 executive capability category objects (the graph-backed final category set), each with:\n"
