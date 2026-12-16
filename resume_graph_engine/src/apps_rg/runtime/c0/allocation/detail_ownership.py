@@ -95,6 +95,17 @@ NARRATIVE_SECTION_SUFFIX = "_narrative"
 ROLE_SCOPE_KEY = ROLE_SCOPE_SLICE_KEY
 # Row prose that says what a role covered. The outcome and the allocated metric are achievements.
 ROLE_SCOPE_FIELDS: tuple[str, ...] = ("root_bundle_theme", "root_claim_text", "root_claim_action", "root_claim_scope")
+# A role narrative's scope may also come from an approved metric outcome of one of its own role
+# episodes that no section is allocated. Run 519a2dfdd69d: none of the IBM narrative's five role
+# episodes stated a team size in its scope prose, while the approved metric on its own
+# customer-success episode ("... across a 20-member distributed global team spanning EMEA, APAC,
+# and North America") did; the narrative was never told who the role led and the role judge
+# answered remit_and_mandate_framing NO. ``select_disjoint_narrative_candidates`` stamps that
+# metric's text and id on the derived narrative row. Like a summary-lent row, it lends the
+# narrative its scope only: it is not part of the row's evidence (``EVIDENCE_FIELDS``) and is not
+# a team size the summary shares (``_shared_role_scale`` reads ``row_role_scope`` alone).
+ROLE_SCOPE_METRIC_TEXT_FIELD = "root_scope_metric_text"
+ROLE_SCOPE_METRIC_ID_FIELD = "root_scope_metric_outcome_id"
 LOCKED_COPY_OWNER = "locked_copy"
 # Writer-visible prose of one allocation row; ``metric_text`` first so allocated figures take
 # their context from the allocated metric wording.
@@ -190,6 +201,47 @@ def row_role_scope(row: Mapping[str, Any]) -> list[tuple[str, str]]:
     return out
 
 
+def _metric_approved_for_section(metric: Mapping[str, Any], section_id: str) -> bool:
+    authority = metric.get("authority") if isinstance(metric.get("authority"), Mapping) else {}
+    eligibility = metric.get("section_eligibility")
+    return (
+        (metric.get("authority_pass") is True or authority.get("authority_pass") is True)
+        and (metric.get("approved") is True or authority.get("approved") is True)
+        and str(authority.get("approval_status") or "").upper().startswith("APPROVED")
+        and authority.get("section_allowed") is True
+        and authority.get("claim_eligible") is not False
+        and (not isinstance(eligibility, (list, tuple)) or section_id in eligibility)
+    )
+
+
+def scope_metric_for_root(
+    metrics: Sequence[Mapping[str, Any]],
+    *,
+    section_id: str,
+    allocated_metric_ids: set[str] | frozenset[str],
+) -> dict[str, str] | None:
+    """The approved metric outcome of one role episode that states who the role led and that no
+    section is allocated, as ``ROLE_SCOPE_METRIC_*`` row fields (None when there is none)."""
+    ranked = sorted(
+        (m for m in metrics if isinstance(m, Mapping)),
+        key=lambda m: (-float(m.get("ranking_score") or 0.0), str(m.get("candidate_id") or "")),
+    )
+    for metric in ranked:
+        metric_id = str(metric.get("candidate_id") or metric.get("metric_outcome_id") or "").strip()
+        if not metric_id or metric_id in allocated_metric_ids or not _metric_approved_for_section(metric, section_id):
+            continue
+        for raw in (metric.get("metric"), metric.get("metric_text"), metric.get("metric_claim_text")):
+            text = " ".join(str(raw or "").split())
+            if text and role_scope_statements(text):
+                return {ROLE_SCOPE_METRIC_ID_FIELD: metric_id, ROLE_SCOPE_METRIC_TEXT_FIELD: text}
+    return None
+
+
+def row_scope_metric_role_scope(row: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """(statement, who was led) pairs the row's stamped scope metric states (``ROLE_SCOPE_METRIC_TEXT_FIELD``)."""
+    return role_scope_statements(" ".join(str(row.get(ROLE_SCOPE_METRIC_TEXT_FIELD) or "").split()))
+
+
 _SCOPE_KEY_PREFIX = "scope:"
 
 
@@ -239,6 +291,9 @@ def _narrative_role_scope(
         if str(row.get("section_id") or "").strip() != section_id:
             continue
         pairs = row_role_scope(row)
+        for pair in row_scope_metric_role_scope(row):
+            if all(pair[0].lower() != seen[0].lower() for seen in pairs):
+                pairs.append(pair)
         if not pairs:
             continue
         root_id = str(row.get("root_id") or "")
@@ -537,6 +592,8 @@ __all__ = [
     "NARRATIVE_SECTION_SUFFIX",
     "ROLE_SCOPE_FIELDS",
     "ROLE_SCOPE_KEY",
+    "ROLE_SCOPE_METRIC_ID_FIELD",
+    "ROLE_SCOPE_METRIC_TEXT_FIELD",
     "LOCKED_COPY_OWNER",
     "LOCKED_SENTENCE_EVIDENCE_SHARE",
     "RESERVED_ROLE_SCOPE_KEY",
@@ -548,5 +605,7 @@ __all__ = [
     "decide_detail_ownership",
     "locked_copy_lines",
     "row_role_scope",
+    "row_scope_metric_role_scope",
+    "scope_metric_for_root",
     "section_detail_ownership",
 ]

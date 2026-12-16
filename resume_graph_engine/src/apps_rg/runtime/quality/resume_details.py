@@ -20,6 +20,7 @@ from typing import Any
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     DETAIL_COUNT_DURATION_HEADS,
     ROLE_SCOPE_GROUP_NOUNS,
+    ROLE_SCOPE_HYPHEN_SIZE_UNITS,
     ROLE_SCOPE_PEOPLE_HEADS,
 )
 from apps_rg.runtime.quality.overlap_engine import (
@@ -268,6 +269,14 @@ _GROUP_GROWTH_RE = re.compile(
     re.IGNORECASE,
 )
 _LED_WORDS: frozenset[str] = ROLE_SCOPE_PEOPLE_HEADS | ROLE_SCOPE_GROUP_NOUNS
+# A hyphenated group size: "20-member distributed global team" (the size, a size unit, up to three
+# modifiers, then a group noun). The plain count reader skips "20-member": its number is not
+# followed by a space.
+_HYPHEN_GROUP_SIZE_RE = re.compile(
+    r"(?<![\w$.,/-])(\d{1,6})-(" + "|".join(sorted(ROLE_SCOPE_HYPHEN_SIZE_UNITS)) + r")"
+    r"((?:\s+[A-Za-z][A-Za-z&/-]*){0,3}?)\s+(" + "|".join(sorted(ROLE_SCOPE_GROUP_NOUNS)) + r")\b",
+    re.IGNORECASE,
+)
 # A counted group of people goes on over the people nouns coordinated with it: "105 software
 # engineers and data leaders", "12 engineers, analysts, and designers". A link is "and" or "or"
 # (a comma before it is fine) or a comma inside a list that an "and" or "or" closes; each further
@@ -295,9 +304,10 @@ def role_scope_statements(text: str) -> list[tuple[str, str]]:
     """(statement, who was led) for each people-leadership scale one unit of prose states.
 
     A statement is a count of people with the whole group the prose names ("105 software engineers
-    and data leaders" -> "software engineers and data leaders") or a led group's growth
-    ("engineering organization from 8 to 28" -> "engineering organization"). The second value names
-    the people without the figure, for a writer that must leave the figure out.
+    and data leaders" -> "software engineers and data leaders"), a hyphenated group size ("20-member
+    distributed global team" -> "distributed global team"), or a led group's growth ("engineering
+    organization from 8 to 28" -> "engineering organization"). The second value names the people
+    without the figure, for a writer that must leave the figure out.
     """
     body = str(text or "")
     out: list[tuple[str, str]] = []
@@ -305,6 +315,12 @@ def role_scope_statements(text: str) -> list[tuple[str, str]]:
         if key.rsplit(" ", 1)[-1] in ROLE_SCOPE_PEOPLE_HEADS:
             statement = " ".join(f"{label}{body[end:_led_group_end(body, end)]}".split())
             out.append((statement, statement.split(" ", 1)[1] if " " in statement else statement))
+    for match in _HYPHEN_GROUP_SIZE_RE.finditer(body):
+        modifiers = match.group(3).split()
+        if int(match.group(1)) < 2 or any(word.lower() in ENGLISH_GRAMMAR_STOPWORDS for word in modifiers):
+            continue
+        group = " ".join([*modifiers, match.group(4)])
+        out.append((f"{match.group(1)}-{match.group(2).lower()} {group}", group))
     for match in _GROUP_GROWTH_RE.finditer(body):
         group = " ".join(match.group(1).split())
         first = group.split(" ", 1)[0].lower()

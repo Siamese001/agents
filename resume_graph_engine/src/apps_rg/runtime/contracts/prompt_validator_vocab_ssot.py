@@ -1424,6 +1424,16 @@ ROLE_SCOPE_GROUP_NOUNS: frozenset[str] = frozenset({
     "team", "teams", "organization", "organizations", "organisation", "organisations", "workforce",
     "headcount", "staff", "people",
 })
+# A hyphenated group size also says who a role led: "a 20-member distributed global team", "a
+# 12-person engineering organization", "a 40-engineer practice team". The size unit is one of these;
+# up to three modifiers and a group noun follow it (``resume_details.role_scope_statements``). Run
+# 519a2dfdd69d: the IBM role's one team-size fact ("20-member distributed global team") was
+# unreadable as scope, so the IBM narrative was never told who the role led and the role judge
+# answered remit_and_mandate_framing NO.
+ROLE_SCOPE_HYPHEN_SIZE_UNITS: frozenset[str] = frozenset(
+    {"member", "person", "people", "strong"}
+    | {head[:-3] + "y" if head.endswith("ies") else head[:-1] for head in ROLE_SCOPE_PEOPLE_HEADS}
+)
 
 # The one figure a summary-allocated fact shares with its own role narrative is the role's team
 # size: the led group's head count, as a role-scope statement words it (a count of people with the
