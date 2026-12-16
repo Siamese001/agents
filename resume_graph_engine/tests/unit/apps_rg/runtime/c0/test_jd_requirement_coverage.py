@@ -517,9 +517,11 @@ def test_each_requirement_gets_one_pick_then_the_objective_decides() -> None:
         "R4",
     }
     # Once every line in reach has a pick, alignment decides: no line pulls a second pick, so the
-    # strong orch terms and the unrelated term beat gov_2 and lead_1, whose lines already have one.
-    assert set(by_skill) == {"skill_orch_1", "skill_gov_1", "skill_prod_1", "skill_orch_2", "skill_orch_3", "skill_unrelated"}
-    for skill in ("skill_orch_2", "skill_orch_3", "skill_unrelated"):
+    # second orch term and the unrelated term beat lead_1, whose line already has one. A third orch
+    # term would give the "orch" theme a third Skills term (COMPETENCIES_MAX_TERMS_PER_THEME), so
+    # gov_2 takes that place.
+    assert set(by_skill) == {"skill_orch_1", "skill_gov_1", "skill_prod_1", "skill_orch_2", "skill_gov_2", "skill_unrelated"}
+    for skill in ("skill_orch_2", "skill_gov_2", "skill_unrelated"):
         decision = by_skill[skill]["jd_requirement_decision"]
         assert decision["basis"] == "every_requirement_in_reach_has_a_pick"
         assert decision["coverage_round"] == 0 and decision["covered_pending_requirement_ids"] == []
@@ -543,14 +545,15 @@ def test_a_requirement_never_forces_a_weakly_aligned_pick() -> None:
 
 def test_a_line_many_skills_cover_does_not_absorb_the_late_picks() -> None:
     # One broad line that four mid-aligned skills cover, and three stronger terms that cover no line.
+    # The stronger terms' wording shares no theme word (words under four letters name no theme).
     pool = [
         ("skill_broad_a", "reb_a", 5.3, {"G": 0.62}),
         ("skill_broad_b", "reb_b", 5.2, {"G": 0.615}),
         ("skill_broad_c", "reb_c", 5.1, {"G": 0.61}),
         ("skill_broad_d", "reb_d", 5.0, {"G": 0.605}),
-        ("skill_strong_x", "reb_x", 7.0, {}),
-        ("skill_strong_y", "reb_y", 6.8, {}),
-        ("skill_strong_z", "reb_z", 6.6, {}),
+        ("skill_top_x", "reb_x", 7.0, {}),
+        ("skill_top_y", "reb_y", 6.8, {}),
+        ("skill_top_z", "reb_z", 6.6, {}),
     ]
     slots = []
     candidates: dict[str, list[dict[str, Any]]] = {}
@@ -565,7 +568,7 @@ def test_a_line_many_skills_cover_does_not_absorb_the_late_picks() -> None:
     )
     picks = {row["skill_id"] for row in plan["assignments"]}
     # The broad line gets its single most similar skill; the rest follow alignment.
-    assert picks == {"skill_broad_a", "skill_strong_x", "skill_strong_y", "skill_strong_z"}
+    assert picks == {"skill_broad_a", "skill_top_x", "skill_top_y", "skill_top_z"}
     assert sum(1 for row in plan["assignments"] if "G" in row["jd_requirement_ids"]) == 1
 
 

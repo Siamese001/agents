@@ -242,6 +242,49 @@ def competency_row_mechanism_label(row: Mapping[str, Any]) -> str:
     return skill_id.removeprefix("skill_")
 
 
+# A word of a skill's wording names a theme (a mechanism) when at most this share of the graph's
+# skills use it; a word many skills use names a field. On the graph's 246 skill rows the cut is 8:
+# "escalation" (4 skills), "hitl" (2), "lineage" (5), "retrieval" (6) are themes; "data" (33),
+# "runtime" (19), "risk" (18), "cloud" (25) are fields.
+COMPETENCY_THEME_WORD_MAX_SKILL_SHARE = 0.03
+COMPETENCY_THEME_WORD_MIN_SKILLS = 3
+
+
+def _graph_skill_wording(row: Mapping[str, Any]) -> str:
+    """A graph skill row's wording as a competencies candidate carries it: capability, phrases, snippets."""
+    parts = [str(row.get("capability") or row.get("subpillar") or "")]
+    parts.extend(str(p) for p in row.get("allowed_phrases") or () if str(p).strip())
+    parts.extend(str(p) for p in row.get("source_snippets") or () if str(p).strip())
+    return " | ".join(p for p in parts if p.strip())
+
+
+@lru_cache(maxsize=1)
+def _theme_word_limit_and_counts() -> tuple[int, dict[str, int]]:
+    from math import ceil
+
+    from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+
+    rows = [r for r in load_augmented_skills_graph().get("skill_rows") or [] if isinstance(r, dict) and r.get("skill_id")]
+    counts: dict[str, int] = {}
+    for row in rows:
+        for stem in _mechanism_stems(_graph_skill_wording(row)):
+            counts[stem] = counts.get(stem, 0) + 1
+    limit = max(COMPETENCY_THEME_WORD_MIN_SKILLS, ceil(COMPETENCY_THEME_WORD_MAX_SKILL_SHARE * len(rows)))
+    return limit, counts
+
+
+def competency_row_theme_words(row: Mapping[str, Any]) -> frozenset[str]:
+    """Theme words of the skill wording a competencies row shows its writer.
+
+    The writer phrases a term from that wording, so two terms whose wording shares a theme word tend
+    to state the same theme ("risk-weighted routing with human review escalation", "confidence-based
+    escalation"). Generic field words and words many graph skills use are not themes.
+    """
+    limit, counts = _theme_word_limit_and_counts()
+    wording = competency_unit_skill_wording(row) or competency_row_mechanism_label(row)
+    return frozenset(stem for stem in _mechanism_stems(wording) if counts.get(stem, 0) <= limit)
+
+
 def competency_terms_restate_one_mechanism(labels: list[str]) -> bool:
     """Whether a full category's terms (3+) all chain together through shared mechanism words.
 

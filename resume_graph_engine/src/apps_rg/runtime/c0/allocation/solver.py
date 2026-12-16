@@ -45,6 +45,21 @@ from apps_rg.runtime.c0.c0_fact_anchor import select_disjoint_narrative_candidat
 # is per category for bundle-bound term slots (a root may still evidence several categories).
 COMPETENCIES_MAX_TERMS_PER_ROOT = 2
 
+# Across the whole competencies section, at most this many terms may share one theme: one cited
+# source fact, or one theme word of the skill wording the writer is shown (``competency_row_theme_words``).
+# Terms that cite one fact are written from the same verified evidence, so a third reads as the
+# same theme again (run f2123e9f6f43: three Skills terms cited fact_slalom_010 and all restated
+# human-review escalation); terms whose wording shares a theme word do the same from different facts
+# (run 53623f556818: "risk-weighted routing with human review escalation", "structured human
+# approval and escalation workflows", "confidence-based escalation of unverified findings"). The per-root
+# cap above works inside one category, and ``_completes_one_mechanism_category`` only inside one
+# category, so neither sees a theme spread over several categories. The cap is the first
+# competencies preference: a row that would break it is taken only when no other feasible row
+# fills the slot, so it never makes an allocation unsatisfiable; a theme left over the cap is recorded
+# in ``solver_metadata["competencies_theme_cap"]["relaxed_themes"]``.
+COMPETENCIES_MAX_TERMS_PER_THEME = 2
+COMPETENCIES_THEME_KEYS = "cited_fact+skill_wording_theme_word"
+
 # A mandate-alignment-first slot (an executive-summary claim slot on a single-track-dominant mandate,
 # flagged by slot_candidates._executive_summary_slot_specs) that does not require a metric is anchored
 # by mandate fit first. The quantified-metric preference may only reorder candidates whose target
@@ -168,6 +183,7 @@ def allocate_candidate_sets(
     fact_counts: Counter[str] = Counter()
     family_counts: Counter[str] = Counter()
     competencies_root_counts: Counter[str] = Counter()
+    competencies_theme_counts: Counter[str] = Counter()
     requirement_decisions: dict[str, dict[str, Any]] = {}
     # Optional slots resolved in the current search branch: the filled row and the decision record.
     optional_chosen: dict[str, dict[str, Any]] = {}
@@ -175,7 +191,11 @@ def allocate_candidate_sets(
     search_states = 0
     budget_exhausted = False
     from apps_rg.runtime.c0.c0_perf_sync_helpers import compute_distinct_root_sections, slot_priority_tier
-    from apps_rg.runtime.sections.competency_term_slots import competency_row_mechanism_label, competency_terms_restate_one_mechanism
+    from apps_rg.runtime.sections.competency_term_slots import (
+        competency_row_mechanism_label,
+        competency_row_theme_words,
+        competency_terms_restate_one_mechanism,
+    )
     from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
     # Distinct roots are decided by the required slots; a gap-fill slot needs an unused root anyway.
     distinct_root_sections = compute_distinct_root_sections(required_slots, eligible_by_slot)
@@ -261,6 +281,29 @@ def allocate_candidate_sets(
         slot.competency_bundle_id for slot in competencies_slots if slot.competency_bundle_id
     )
 
+    theme_keys_by_candidate: dict[str, tuple[str, ...]] = {}
+
+    def _competencies_theme_keys(row: Mapping[str, Any]) -> tuple[str, ...]:
+        """The themes a competencies row spends: its cited fact and its wording's theme words."""
+        candidate_id = str(row.get("candidate_id") or "")
+        keys = theme_keys_by_candidate.get(candidate_id)
+        if keys is None:
+            fact_key = _fact_reuse_key(row)
+            keys = tuple(
+                ([f"fact:{fact_key}"] if fact_key else [])
+                + [f"word:{stem}" for stem in sorted(competency_row_theme_words(row))]
+            )
+            theme_keys_by_candidate[candidate_id] = keys
+        return keys
+
+    def _breaks_competencies_theme_cap(row: Mapping[str, Any], slot: _Slot) -> int:
+        """1 when taking this row would give a theme more than COMPETENCIES_MAX_TERMS_PER_THEME terms."""
+        if slot.section_id != "competencies":
+            return 0
+        return 1 if any(
+            competencies_theme_counts[key] >= COMPETENCIES_MAX_TERMS_PER_THEME for key in _competencies_theme_keys(row)
+        ) else 0
+
     def _completes_one_mechanism_category(row: Mapping[str, Any], slot: _Slot) -> int:
         """1 when this row would fill a category's last slot with a third restatement of one mechanism.
 
@@ -326,6 +369,8 @@ def allocate_candidate_sets(
             used_section_roots[slot.section_id].add(root_id)
         if slot.section_id == "competencies" and root_id:
             competencies_root_counts[_competencies_root_key(slot, root_id)] += 1
+        if slot.section_id == "competencies":
+            competencies_theme_counts.update(_competencies_theme_keys(row))
         if slot.counts_toward_global_uniqueness:
             scope = uniqueness_scope_for_section(slot.section_id)
             used_skills.add(f"{scope}|{row['skill_id']}")
@@ -346,6 +391,8 @@ def allocate_candidate_sets(
             used_section_roots[slot.section_id].discard(root_id)
         if slot.section_id == "competencies" and root_id:
             competencies_root_counts[_competencies_root_key(slot, root_id)] -= 1
+        if slot.section_id == "competencies":
+            competencies_theme_counts.subtract(_competencies_theme_keys(row))
         if slot.counts_toward_global_uniqueness:
             scope = uniqueness_scope_for_section(slot.section_id)
             used_skills.remove(f"{scope}|{row['skill_id']}")
@@ -431,6 +478,9 @@ def allocate_candidate_sets(
         } if pending else {}
         rows.sort(
             key=lambda row: (
+                # Competencies: a term that would give a theme a third term comes last (see
+                # COMPETENCIES_MAX_TERMS_PER_THEME).
+                _breaks_competencies_theme_cap(row, slot),
                 # Competencies: a competitive term that covers a JD requirement line with no pick yet
                 # comes first; inside the objective it is then ranked by its similarity to that line.
                 0 if (not pending or rank_similarity.get(str(row["candidate_id"])) is not None) else 1,
@@ -806,6 +856,12 @@ def allocate_candidate_sets(
         "dropped_optional_slot_ids": sorted(dropped_slot_reasons),
         "pass": section_counts == required_counts,
     }
+    final_theme_counts: Counter[str] = Counter(
+        key
+        for slot in competencies_slots
+        if slot.slot_id in chosen
+        for key in _competencies_theme_keys(chosen[slot.slot_id])
+    )
     plan: dict[str, Any] = {
         "schema_version": ALLOCATION_PLAN_SCHEMA_VERSION,
         "allocation_scope": scope,
@@ -839,6 +895,16 @@ def allocate_candidate_sets(
                 "competitive_alignment_floor": COMPETENCIES_COVERAGE_ALIGNMENT_FLOOR,
                 "similarity_rank_position": "after_source_independence_score_for_rows_covering_a_requirement_without_a_pick",
                 "after_every_requirement_in_reach_has_a_pick": "objective_order",
+            },
+            "competencies_theme_cap": {
+                "max_terms_per_theme": COMPETENCIES_MAX_TERMS_PER_THEME,
+                "theme_keys": COMPETENCIES_THEME_KEYS,
+                "rank_position": "first_competencies_preference",
+                "relaxed_themes": {
+                    key: count
+                    for key, count in sorted(final_theme_counts.items())
+                    if count > COMPETENCIES_MAX_TERMS_PER_THEME
+                },
             },
             "optional_slot_policy": {
                 "fill_rule": JD_REQUIREMENT_GAP_FILL_RULE,
