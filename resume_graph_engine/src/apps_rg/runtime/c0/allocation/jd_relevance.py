@@ -32,7 +32,7 @@ from apps_rg.runtime.c0.allocation.jd_requirement_coverage import (
     annotate_requirement_rows,
     assign_requirement_coverage,
     extract_jd_requirement_lines,
-    load_skill_cluster_vectors,
+    load_skill_own_texts,
     requirement_coverage_receipt,
 )
 
@@ -312,13 +312,12 @@ def _requirement_coverage(
     model: _ModelState,
     encode_lines: LineEncoder,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
-    """Requirement coverage per section; the JD's lines are embedded once and shared.
+    """Requirement coverage per section; the JD's lines and the pools' skill wording are embedded once.
 
-    Returns the annotated candidate sets and the plan-level receipt (the competencies pool), with
-    the executive summary's receipt under ``executive_summary``.
+    Each skill is scored on its own wording (``load_skill_own_texts``), encoded in the same call as
+    the requirement lines. Returns the annotated candidate sets and the plan-level receipt (the
+    competencies pool), with the executive summary's receipt under ``executive_summary``.
     """
-    from apps_rg.runtime.bge_multi_head import BGE_DENSE_DIM
-
     pools = {section: _section_skill_pool(candidate_sets, slot_sections, section) for section in _COVERAGE_SECTIONS}
     receipts: dict[str, dict[str, Any]] = {}
 
@@ -327,7 +326,7 @@ def _requirement_coverage(
             status=status, reason=reason, extraction=extraction, pool_skill_ids=pools[section]
         )
 
-    ready: dict[str, dict[str, tuple[float, ...]]] = {}
+    ready: dict[str, dict[str, str]] = {}
     for section in _COVERAGE_SECTIONS:
         if not extraction.lines:
             _unavailable(section, "no_requirement_lines", "the JD has no requirement lines")
@@ -336,21 +335,21 @@ def _requirement_coverage(
         elif not model.usable:
             _unavailable(section, "unavailable", model.reason)
         else:
-            vectors, tags = load_skill_cluster_vectors(conn, pools[section], dimension=int(BGE_DENSE_DIM))
-            if not vectors:
-                reason = f"no stored skill vectors for the {section} pool"
+            texts = load_skill_own_texts(conn, pools[section])
+            if not texts:
+                reason = f"no skill wording for the {section} pool"
                 _unavailable(section, "unavailable", _require_or_record(route, reason, "skill_vectors_available"))
-            elif tags != {model.tag}:
-                reason = f"skill vectors come from {sorted(tags)} but the live model is {model.tag}"
-                _unavailable(section, "unavailable", _require_or_record(route, reason, "embedding_model_matches_stored_vectors"))
             else:
-                ready[section] = vectors
+                ready[section] = texts
     annotated = candidate_sets
     if ready:
-        line_vectors: list[list[float]] = []
+        line_texts = [line.text for line in extraction.lines]
+        skill_ids = sorted({skill for texts in ready.values() for skill in texts})
+        skill_texts = {skill: text for texts in ready.values() for skill, text in texts.items()}
+        vectors: list[list[float]] = []
         failure = ""
         try:
-            line_tag, line_vectors = encode_lines([line.text for line in extraction.lines], route.model_path)
+            tag, vectors = encode_lines([*line_texts, *(skill_texts[skill] for skill in skill_ids)], route.model_path)
         except _EMBEDDING_FAILURES as exc:
             failure = _require_or_record(
                 route,
@@ -358,17 +357,27 @@ def _requirement_coverage(
                 "requirement_lines_embedded",
             )
         else:
-            if line_tag != model.tag:
+            if tag != model.tag:
                 failure = _require_or_record(
                     route,
-                    f"requirement lines were embedded by {line_tag} but the skill vectors come from {model.tag}",
+                    f"requirement lines were embedded by {tag} but the live model is {model.tag}",
                     "embedding_model_matches_stored_vectors",
                 )
-        for section, vectors in ready.items():
+            elif len(vectors) != len(line_texts) + len(skill_ids):
+                failure = _require_or_record(
+                    route,
+                    f"the encoder returned {len(vectors)} vectors for {len(line_texts) + len(skill_ids)} texts",
+                    "requirement_lines_embedded",
+                )
+        line_vectors = vectors[: len(line_texts)]
+        skill_vectors = dict(zip(skill_ids, vectors[len(line_texts) :]))
+        for section, texts in ready.items():
             if failure:
                 _unavailable(section, "unavailable", failure)
                 continue
-            coverage = assign_requirement_coverage(extraction.lines, line_vectors, vectors)
+            coverage = assign_requirement_coverage(
+                extraction.lines, line_vectors, {skill: skill_vectors[skill] for skill in texts}
+            )
             annotated = annotate_requirement_rows(annotated, slot_sections, coverage, section_id=section)
             receipts[section] = requirement_coverage_receipt(
                 status="active",
@@ -377,7 +386,7 @@ def _requirement_coverage(
                 coverage=coverage,
                 model_manifest_tag=model.tag,
                 pool_skill_ids=pools[section],
-                skills_without_vectors=[skill for skill in pools[section] if skill not in vectors],
+                skills_without_vectors=[skill for skill in pools[section] if skill not in texts],
             )
     receipt = dict(receipts["competencies"])
     receipt["executive_summary"] = receipts["executive_summary"]

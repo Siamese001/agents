@@ -125,6 +125,30 @@ def skill_career_track_id(skill_id: str) -> str:
     return _skill_career_tracks().get(str(skill_id or "").strip(), "")
 
 
+@lru_cache(maxsize=1)
+def _skill_engagement_counts() -> dict[str, int]:
+    from apps_rg.runtime.sections.role_episode_bundle_registry import (
+        ROLE_EPISODE_BUNDLE_DIR,
+        get_all_role_episode_bundles,
+    )
+
+    counts: dict[str, int] = {}
+    for path in sorted(ROLE_EPISODE_BUNDLE_DIR.glob("*_role_episode_bundles.json")):
+        for bundle in get_all_role_episode_bundles(path):
+            if not str(bundle.get("activation_status") or "").upper().startswith("ACTIVE"):
+                continue
+            for sid in {str(s).strip() for s in bundle.get("graph_skill_node_ids") or () if str(s).strip()}:
+                counts[sid] = counts.get(sid, 0) + 1
+    return counts
+
+
+def skill_engagement_count(skill_id: str) -> int:
+    """How many active role episodes exercise the skill (the graph's ``engagement_exercises_skill``
+    edges come from the same bundle lists). A capability exercised across several engagements sits
+    higher than a mechanism one engagement built."""
+    return _skill_engagement_counts().get(str(skill_id or "").strip(), 0)
+
+
 @lru_cache(maxsize=64)
 def _bundle_members_and_roots(bundle_id: str) -> tuple[frozenset[str], frozenset[str]]:
     from apps_rg.runtime.sections.competency_capability_registry import get_bundle_by_id

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -285,8 +286,28 @@ HELD_INTERNAL_COMPETENCY_SKILL_IDS: frozenset[str] = frozenset(
 )
 
 
+@lru_cache(maxsize=1)
+def operator_held_skill_ids() -> frozenset[str]:
+    """Skills the operator holds out of external claims (``operator_hold_mode``, graph skill rows).
+
+    The graph builder already marks these not externally eligible; a role-episode bundle can still
+    list one (``skill_x1_x2_x3_exit_control`` reached a run's Skills section as "independent
+    assessment, enforcement and single disposition"), so the competencies lane reads the hold too.
+    """
+    from apps_rg.fact_inventory.skills_graph.constants import OPERATOR_HOLD_MODES
+
+    return frozenset(
+        str(row.get("skill_id") or "").strip()
+        for row in load_augmented_skills_graph().get("skill_rows") or ()
+        if isinstance(row, dict)
+        and str(row.get("skill_id") or "").strip()
+        and str(row.get("operator_hold_mode") or "").strip().upper() in OPERATOR_HOLD_MODES
+    )
+
+
 def is_held_internal_competency_skill_id(skill_id: Any) -> bool:
-    """Return True if a skill ID is an internal C03/unindexed skill that must not surface in output or judge packets."""
+    """Return True if a skill must not surface in Skills output or judge packets: an internal
+    C03/unindexed skill, or one the operator holds out of external claims."""
     sid = str(skill_id or "").strip()
     if not sid:
         return False
@@ -295,6 +316,7 @@ def is_held_internal_competency_skill_id(skill_id: Any) -> bool:
         sid in HELD_INTERNAL_COMPETENCY_SKILL_IDS
         or ":c03:" in low
         or low.startswith("skill_c03_")
+        or sid in operator_held_skill_ids()
     )
 
 VISIBLE_GRAPH_TERMS_MIN = 3

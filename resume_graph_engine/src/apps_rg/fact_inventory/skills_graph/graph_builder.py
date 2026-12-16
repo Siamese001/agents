@@ -18,6 +18,7 @@ from .constants import (
     EXTERNAL_ACTIVE_STATUSES,
     FORBIDDEN_SKILL_NODE_IDS,
     NON_PROMOTE_ACTIVATION,
+    OPERATOR_HOLD_MODES,
     POLICY_EDGE_SOURCE_KEYS,
     canonical_career_epoch_and_ordinal,
     project_registered_graph_node_type,
@@ -282,11 +283,7 @@ def _skill_external_eligible(
 ) -> bool:
     if str(skill_row.get("skill_id") or "") in FORBIDDEN_SKILL_NODE_IDS:
         return False
-    if str(skill_row.get("operator_hold_mode") or "").strip().upper() in (
-        "INTERNAL_ONLY",
-        "PORTFOLIO_ONLY",
-        "RETIRED",
-    ):
+    if str(skill_row.get("operator_hold_mode") or "").strip().upper() in OPERATOR_HOLD_MODES:
         return False
     if any(
         str(skill_row.get(k) or "").upper() == "BLOCKED"

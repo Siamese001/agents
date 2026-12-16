@@ -162,6 +162,9 @@ NON_PROMOTE_ACTIVATION = frozenset(
 )
 
 EXTERNAL_ACTIVE_STATUSES = frozenset({"ACTIVE", "ACTIVE_CONFIRMED"})
+# A skill row's ``operator_hold_mode`` values that keep it out of every external claim: the graph
+# builder marks such a skill not externally eligible, and the competencies lane never shows it.
+OPERATOR_HOLD_MODES = frozenset({"INTERNAL_ONLY", "PORTFOLIO_ONLY", "RETIRED"})
 
 CONFIDENCE_GRADES = frozenset({"HIGH", "MEDIUM", "LOW", "BLOCKED"})
 

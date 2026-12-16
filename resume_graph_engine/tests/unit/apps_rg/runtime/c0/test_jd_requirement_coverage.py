@@ -31,8 +31,10 @@ from apps_rg.runtime.c0.allocation.jd_requirement_coverage import (
     annotate_requirement_rows,
     assign_requirement_coverage,
     extract_jd_requirement_lines,
+    load_skill_own_texts,
     record_requirement_coverage_picks,
     requirement_coverage_receipt,
+    skill_own_text,
 )
 from apps_rg.runtime.c0.allocation.slot_candidates import rank_candidate_pools
 from apps_rg.runtime.c0.allocation.solver import EXEC_SUMMARY_MANDATE_ALIGNMENT_FLOOR, allocate_candidate_sets
@@ -254,18 +256,30 @@ def _unit_vector(index: int, weight: float = 1.0) -> list[float]:
     return vec
 
 
-def _graph_db(tmp_path: Path, tag: str = _TAG) -> Path:
+# Each skill's own wording (graph label and description) and the encoder dimension it maps to.
+_SKILL_WORDING = {
+    "skill_orchestration": ("Agent orchestration", "Coordinates multi-agent workflows.", 0),
+    "skill_governance": ("Model risk governance", "Model risk governance and control design.", 1),
+    "skill_billing": ("Billing operations", "", 2),
+}
+
+
+def _graph_db(tmp_path: Path, tag: str = _TAG, *, cluster_index: dict[str, int] | None = None) -> Path:
     path = tmp_path / "graph.sqlite"
     conn = sqlite3.connect(path)
     conn.execute("CREATE TABLE semantic_unit (unit_id TEXT, unit_type TEXT, root_node_id TEXT, external_eligible INTEGER, text TEXT)")
     conn.execute("CREATE TABLE unit_vectors (unit_id TEXT, model_manifest_sha TEXT, vector BLOB)")
-    for i, skill in enumerate(("skill_orchestration", "skill_governance", "skill_billing")):
+    conn.execute(
+        "CREATE TABLE graph_nodes (node_id TEXT, node_type TEXT, label TEXT, description TEXT, external_eligible INTEGER)"
+    )
+    for i, (skill, (label, description, _)) in enumerate(_SKILL_WORDING.items()):
         unit = f"skill_evidence_cluster:{i:04d}"
         conn.execute("INSERT INTO semantic_unit VALUES (?, 'skill_evidence_cluster', ?, 1, ?)", (unit, skill, skill))
         conn.execute(
             "INSERT INTO unit_vectors VALUES (?, ?, ?)",
-            (unit, tag, struct.pack(f"<{BGE_DENSE_DIM}f", *_unit_vector(i))),
+            (unit, tag, struct.pack(f"<{BGE_DENSE_DIM}f", *_unit_vector((cluster_index or {}).get(skill, i)))),
         )
+        conn.execute("INSERT INTO graph_nodes VALUES (?, 'skill', ?, ?, 1)", (skill, label, description))
     conn.commit()
     conn.close()
     return path
@@ -282,6 +296,8 @@ def _encoder(tag: str = _TAG):
             "Govern model risk and controls": _unit_vector(1),
             "Annual salary band": _unit_vector(5),
         }
+        for label, description, index in _SKILL_WORDING.values():
+            vectors[skill_own_text(label, description)] = _unit_vector(index)
         return tag, [vectors[text] for text in texts]
 
     return encode
@@ -342,6 +358,54 @@ def test_model_runs_when_settings_enable_it(wired: dict[str, Any]) -> None:
     comp = {row["skill_id"]: row for row in sets["competencies:skill:01"]}
     assert comp["skill_orchestration"]["jd_requirement_ids"] == [coverage["requirement_lines"][0]["requirement_id"]]
     assert comp["skill_billing"]["jd_requirement_ids"] == []
+
+
+def test_coverage_scores_the_skill_wording_not_its_evidence_cluster(
+    wired: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The stored cluster vectors of orchestration and governance point at each other's line (a
+    # cluster also carries the outcomes of the facts linked to the skill); the skill's own wording
+    # still decides which line each covers.
+    swapped = tmp_path / "swapped"
+    swapped.mkdir()
+    graph = _graph_db(swapped, cluster_index={"skill_orchestration": 1, "skill_governance": 0})
+    monkeypatch.setenv("APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_PATH", str(graph))
+    sets, _, coverage = _annotate(wired, _settings())
+    ids = [line["requirement_id"] for line in coverage["requirement_lines"]]
+    comp = {row["skill_id"]: row for row in sets["competencies:skill:01"]}
+    assert comp["skill_orchestration"]["jd_requirement_ids"] == [ids[0]]
+    assert comp["skill_governance"]["jd_requirement_ids"] == [ids[1]]
+    assert coverage["rule"]["similarity"] == "bge_m3_dense_cosine_vs_skill_own_wording"
+
+
+def test_skill_wording_joins_label_and_description_once() -> None:
+    assert skill_own_text("Agent orchestration", "Coordinates  multi-agent\nworkflows.") == (
+        "Agent orchestration. Coordinates multi-agent workflows."
+    )
+    # A description that already opens with the label is not prefixed again.
+    assert skill_own_text("Model risk governance", "Model risk governance and controls.") == (
+        "Model risk governance and controls."
+    )
+    assert skill_own_text("Billing operations", "") == "Billing operations"
+    assert skill_own_text("", "") == ""
+
+
+def test_skill_wording_comes_only_from_externally_eligible_skill_nodes() -> None:
+    conn = sqlite3.connect(":memory:")
+    conn.execute(
+        "CREATE TABLE graph_nodes (node_id TEXT, node_type TEXT, label TEXT, description TEXT, external_eligible INTEGER)"
+    )
+    conn.executemany(
+        "INSERT INTO graph_nodes VALUES (?, ?, ?, ?, ?)",
+        [
+            ("skill_public", "skill", "Public skill", "Shown on the resume.", 1),
+            ("skill_held", "skill", "Held skill", "Held internal by the operator.", 0),
+            ("skill_blank", "skill", "", "", 1),
+            ("fact_public", "fact", "A fact", "Not a skill.", 1),
+        ],
+    )
+    texts = load_skill_own_texts(conn, ["skill_public", "skill_held", "skill_blank", "fact_public", "skill_absent"])
+    assert texts == {"skill_public": "Public skill. Shown on the resume."}
 
 
 def test_model_stays_off_when_settings_disable_it(wired: dict[str, Any]) -> None:
