@@ -14,7 +14,7 @@ def test_competencies_structured_output_schema_is_strict_and_section_specific() 
     assert tuple(checks["required"]) == competencies_x1d.COMPETENCIES_RUBRIC_DIMENSION_IDS
     for verdict in checks["properties"].values():
         assert verdict["additionalProperties"] is False
-        assert set(verdict["required"]) == {"verdict", "evidence_span"}
+        assert set(verdict["required"]) == {"reason", "verdict", "evidence_span"}
 
 
 def test_gemini_schema_keeps_competencies_checks_clean() -> None:
