@@ -464,13 +464,13 @@ def _catch_up_queued_branch_under_lock(
     )
     if outcome.status not in ("SUCCESS", "UP_TO_DATE"):
         if is_jit and wt_dir is not None:
-            _remove_worktree_files(wt_dir, force=True, root=repo_root)
+            _remove_worktree_files(wt_dir, force=True, root=repo_root, trigger="queue_rebase_jit_teardown")
         print(f"❌ Post-pause catch-up rebase failed for '{branch}': {outcome.message}")
         return False, False
 
     if is_jit and wt_dir is not None:
         print(f"⚡ JIT teardown: cleaning up temporary queue rebase worktree at {wt_dir}...")
-        _remove_worktree_files(wt_dir, force=False, root=repo_root)
+        _remove_worktree_files(wt_dir, force=False, root=repo_root, trigger="queue_rebase_jit_teardown")
 
     branch_diff = [
         line.strip()
@@ -686,7 +686,7 @@ def _execute_merge_under_lock(
 
 def _teardown_merged_worktree(branch: str, delete_branch: bool = True, repo_root: Optional[Path] = None) -> None:
     """Cleans up the worktree and branch after a successful merge, plus any other merged secondary worktrees."""
-    from .worktree import _inspect_worktree_dirty
+    from .worktree import _inspect_worktree_dirty, remove_worktree_keeping_runs
 
     root = repo_root or ROOT
     slug = slugify_branch(branch)
@@ -701,8 +701,12 @@ def _teardown_merged_worktree(branch: str, delete_branch: bool = True, repo_root
             with contextlib.suppress(OSError):
                 wt_reports.rmdir()
         is_clean_authored = not _inspect_worktree_dirty(wt_dir, ignore_review_artifacts=True).dirty
-        if not _remove_worktree_files(wt_dir, force=False, root=root) and is_clean_authored:
-            _remove_worktree_files(wt_dir, force=True, root=root)
+        # Saved runs are archived before either attempt; a worktree in use or with an unmovable run stays.
+        removal = remove_worktree_keeping_runs(wt_dir, force=False, root=root, trigger="merge_teardown")
+        if removal.status == "git_refused" and is_clean_authored:
+            removal = remove_worktree_keeping_runs(wt_dir, force=True, root=root, trigger="merge_teardown")
+        if not removal.removed:
+            print(f"ℹ️ Merged worktree left in place at '{wt_dir}' ({removal.status}): {removal.detail}")
 
     if delete_branch:
         print(f"Deleting merged branch '{branch}'...")
@@ -723,6 +727,11 @@ def _teardown_merged_worktree(branch: str, delete_branch: bool = True, repo_root
                 delete_merged=True,
                 active_cwd=root,
             )
+            for moved in pruned.get("archived_runs", []):
+                print(f"📦 Archived saved run '{moved['relative_path']}' -> {moved['destination']}")
+            for skip in pruned.get("skipped", []):
+                if str(skip.get("reason", "")).startswith(("in_use_by_process", "process_check_failed", "run_archive_failed")):
+                    print(f"ℹ️ Merged secondary worktree left in place: {skip['path']} ({skip['reason']})")
             for r_wt in pruned.get("removed_worktrees", []):
                 print(f"Pruned merged secondary worktree: {r_wt}")
             for d_br in pruned.get("deleted_branches", []):

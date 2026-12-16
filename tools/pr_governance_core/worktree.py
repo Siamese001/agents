@@ -20,9 +20,14 @@ from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 from tools.atomic_concurrency import exclusive_sentinel_lock
 
+from tools.worktree_run_archive import (
+    RunArchiveResult, archive_worktree_saved_runs, describe_holders, find_worktree_process_holders,
+    format_archive_report,
+)
+
 from .common import (
     CONVENTIONAL_BRANCH_RE, GENERATED_ARTIFACT_PATTERNS, ROOT,
-    kill_ghost_processes, run_git, sanitized_git_env, slugify_branch,
+    run_git, sanitized_git_env, slugify_branch,
 )
 
 logger = logging.getLogger("tools.pr_governance_core.worktree")
@@ -262,7 +267,7 @@ def deduplicate_external_chat_worktrees(
             continue
         if branch not in merged or ext.get("dirty") or not is_worktree_clean(wt_path):
             continue
-        if _remove_worktree_files(wt_path, force=False, root=resolved_root):
+        if _remove_worktree_files(wt_path, force=False, root=resolved_root, trigger="external_chat_worktree_dedupe"):
             _preserve_cwd_stub_if_needed(wt_path, resolved_root, preserve_cwd=eff_cwd, force_stub_for_antigravity=True)
             with contextlib.suppress(Exception):
                 run_git(["branch", "-D", branch], cwd=resolved_root, check=True)
@@ -585,20 +590,89 @@ def _is_branch_merged(branch: str, root: Path = ROOT) -> bool:
         return False
 
 
-def _remove_worktree_files(worktree_dir: Path, force: bool, root: Path = ROOT) -> bool:
-    """Removes git worktree files cleanly without following directory symlinks."""
-    kill_ghost_processes(worktree_dir, terminate_ghosts=True)
-    safely_unlink_worktree_dependencies(worktree_dir)
+@dataclass(frozen=True)
+class WorktreeRemoval:
+    """Outcome of one removal attempt.
 
+    ``status`` is ``removed``, ``git_refused`` (git would refuse, or did), ``in_use`` (another process
+    has its working directory or an open file in the worktree), ``process_check_failed`` or
+    ``archive_failed`` (a saved run could not be moved out). Only ``git_refused`` is worth a forced retry.
+    """
+
+    removed: bool
+    status: str
+    detail: str = ""
+    archive: Optional[RunArchiveResult] = None
+
+
+def _git_removal_refusal(worktree_dir: Path, force: bool) -> str:
+    """Why ``git worktree remove`` would refuse this worktree, checked before any run is moved."""
+    try:
+        git_dir = run_git(["rev-parse", "--absolute-git-dir"], cwd=worktree_dir, check=True).strip()
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        return f"not a usable git worktree: {exc}"
+    if git_dir and (Path(git_dir) / "locked").exists():
+        return "the worktree is locked"
+    if force:
+        return ""
+    try:
+        status = run_git(["status", "--porcelain", "--ignore-submodules=none"], cwd=worktree_dir, check=True)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        return f"git status failed: {exc}"
+    if status.strip():
+        return "it has modified or untracked files"
+    return ""
+
+
+def remove_worktree_keeping_runs(
+    worktree_dir: Path, force: bool, root: Path = ROOT, *, trigger: str = "worktree_removal"
+) -> WorktreeRemoval:
+    """Removes a worktree after moving its saved runs into the run archive.
+
+    Never terminates processes: a worktree another process still uses is left in place and reported
+    (git's own fsmonitor daemon does not count; it exits when the worktree goes). A worktree whose
+    saved runs cannot all be moved is left in place too.
+    """
+    refusal = _git_removal_refusal(worktree_dir, force)
+    if refusal:
+        print(f"❌ git worktree remove {'--force ' if force else ''}refused for '{worktree_dir}': {refusal}")
+        return WorktreeRemoval(False, "git_refused", refusal)
+
+    holders, holder_err = find_worktree_process_holders(worktree_dir)
+    if holder_err:
+        detail = f"could not check for processes using it ({holder_err})"
+        print(f"⚠️ Leaving worktree '{worktree_dir}' in place: {detail}.")
+        return WorktreeRemoval(False, "process_check_failed", detail)
+    if holders:
+        detail = f"still in use by {describe_holders(holders)}"
+        print(f"⚠️ Leaving worktree '{worktree_dir}' in place: {detail}. Nothing was stopped; finish that work, then rerun finish.")
+        return WorktreeRemoval(False, "in_use", detail)
+
+    archive = archive_worktree_saved_runs(worktree_dir, root, trigger=trigger, include_unignored=force)
+    for line in format_archive_report(archive, worktree_dir):
+        print(line)
+    if not archive.ok:
+        detail = f"{len(archive.failures)} saved run(s) could not be archived"
+        print(f"⚠️ Leaving worktree '{worktree_dir}' in place for the operator: {detail}.")
+        return WorktreeRemoval(False, "archive_failed", detail, archive)
+
+    safely_unlink_worktree_dependencies(worktree_dir)
     rm_args = ["worktree", "remove", str(worktree_dir)]
     if force:
         rm_args.append("--force")
     try:
         run_git(rm_args, cwd=root, check=True)
-        return True
+        return WorktreeRemoval(True, "removed", "", archive)
     except (OSError, RuntimeError, subprocess.SubprocessError) as e:
         print(f"❌ git worktree remove {'--force ' if force else ''}failed: {e}")
-        return False
+        return WorktreeRemoval(False, "git_refused", str(e), archive)
+
+
+def _remove_worktree_files(
+    worktree_dir: Path, force: bool, root: Path = ROOT, *, trigger: str = "worktree_removal"
+) -> bool:
+    """Removes git worktree files after archiving saved runs; False when the worktree was left in place."""
+    return remove_worktree_keeping_runs(worktree_dir, force, root=root, trigger=trigger).removed
 
 
 def cmd_start(args: argparse.Namespace) -> int:
@@ -660,7 +734,7 @@ def cmd_dehydrate(args: argparse.Namespace) -> int:
             return 1
 
         print(f"Dehydrating worktree '{worktree_dir}' (preserving branch '{branch}')...")
-        if not _remove_worktree_files(worktree_dir, force=False, root=ROOT):
+        if not _remove_worktree_files(worktree_dir, force=False, root=ROOT, trigger="dehydrate"):
             return 1
 
         print(f"✅ Worktree for '{branch}' dehydrated successfully.")
@@ -706,7 +780,7 @@ def cmd_finish(args: argparse.Namespace) -> int:
                 return 1
 
         print(f"Removing worktree '{worktree_dir}'...")
-        if not _remove_worktree_files(worktree_dir, force=force, root=ROOT):
+        if not _remove_worktree_files(worktree_dir, force=force, root=ROOT, trigger="finish"):
             return 1
 
         if delete_branch and recorded_sha:
