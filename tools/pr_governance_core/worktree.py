@@ -32,6 +32,9 @@ from .common import (
 
 logger = logging.getLogger("tools.pr_governance_core.worktree")
 
+# Top-level links that provisioning adds to a worktree; teardown removes them before `git worktree remove`.
+PROVISIONED_LINK_NAMES = (".venv", ".vscode", ".agents", ".antigravity")
+
 VALUABLE_IGNORED_EXTENSIONS = (".sqlite-wal", ".sqlite", ".db")
 VALUABLE_IGNORED_PREFIXES = ("output/", "output\\", "artifacts/")
 BENIGN_IGNORED_SUBSTRINGS = (
@@ -70,7 +73,7 @@ def worktree_provisioning_lock(timeout_seconds: float = 120.0, root: Path = ROOT
 def link_worktree_dependencies(root: Path, worktree_dir: Path) -> list[str]:
     """Symlink runtime dependencies, editor configs, and read-only toolchains into worktree_dir."""
     linked: list[str] = []
-    for link_name in (".venv", ".vscode", ".agents", ".antigravity"):
+    for link_name in PROVISIONED_LINK_NAMES:
         src, dst = root / link_name, worktree_dir / link_name
         if (src.exists() or src.is_symlink()) and not (dst.exists() or dst.is_symlink()):
             with contextlib.suppress(OSError):
@@ -197,6 +200,17 @@ def cmd_bootstrap(args: argparse.Namespace) -> int:
     return 0
 
 
+def _git_tracked_names(worktree_dir: Path, names: list[str]) -> set[str] | None:
+    """The names among ``names`` that git tracks at the top of worktree_dir; None when git cannot say."""
+    if not names:
+        return set()
+    try:
+        listed = run_git(["ls-files", "--", *names], cwd=worktree_dir, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {line.strip() for line in listed.splitlines() if line.strip()}
+
+
 def safely_unlink_worktree_dependencies(worktree_dir: Path) -> list[str]:
     """Safely unlink symlinks and sidecar lock files inside worktree_dir before removal."""
     unlinked: list[str] = []
@@ -209,11 +223,22 @@ def safely_unlink_worktree_dependencies(worktree_dir: Path) -> list[str]:
                 with contextlib.suppress(OSError):
                     sub.unlink()
                     unlinked.append(f".local/{sub.name}")
+    top_level_links = [item.name for item in worktree_dir.iterdir() if item.is_symlink()]
+    tracked_links = _git_tracked_names(worktree_dir, top_level_links)
     for item in list(worktree_dir.iterdir()):
-        if item.is_symlink() or item.name == ".sidecar_active_run.lock":
-            with contextlib.suppress(OSError):
-                item.unlink()
-                unlinked.append(item.name)
+        if item.is_symlink():
+            # A link the repository tracks (such as `.local`) is part of the checkout: removing it
+            # leaves the worktree with a deleted file, and `git worktree remove` then refuses it.
+            if tracked_links is None:
+                if item.name not in PROVISIONED_LINK_NAMES:
+                    continue
+            elif item.name in tracked_links:
+                continue
+        elif item.name != ".sidecar_active_run.lock":
+            continue
+        with contextlib.suppress(OSError):
+            item.unlink()
+            unlinked.append(item.name)
     try:
         from tools.prompt_scope_isolation import release_active_stage_lease
 

@@ -306,6 +306,28 @@ class TestPRMergeQueueGovernance(unittest.TestCase):
         self.assertTrue(removed)
         self.assertFalse(wt_dir.exists())
 
+    def test_10b_teardown_keeps_tracked_links_so_removal_needs_no_force(self) -> None:
+        """A link the repository tracks stays in place, so a merged worktree is removed without force."""
+        (self.repo_root / ".venv").mkdir()
+        os.symlink("../../.local", self.repo_root / ".local")
+        _git(["add", ".local"], self.repo_root)
+        _git(["commit", "-m", "chore: tracked local link"], self.repo_root)
+
+        wt_dir = self.repo_root / ".worktrees" / "tracked-link-wt"
+        provision_isolated_worktree(self.repo_root, wt_dir, "feat/tracked-link", "main")
+        self.assertTrue((wt_dir / ".local").is_symlink())
+        self.assertTrue((wt_dir / ".venv").is_symlink())
+
+        unlinked = safely_unlink_worktree_dependencies(wt_dir)
+        self.assertIn(".venv", unlinked)
+        self.assertNotIn(".local", unlinked)
+        self.assertTrue((wt_dir / ".local").is_symlink(), "A tracked link must survive teardown")
+        self.assertEqual(_git(["status", "--porcelain"], wt_dir).stdout.strip(), "")
+
+        removed = _remove_worktree_files(wt_dir, force=False, root=self.repo_root)
+        self.assertTrue(removed)
+        self.assertFalse(wt_dir.exists())
+
     def test_11_rebase_branch_onto_main_linear(self) -> None:
         """Branch is rebased onto main, creating a linear history."""
         # Main commits a file
