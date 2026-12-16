@@ -26,6 +26,7 @@ from apps_rg.runtime.bge_multi_head import (
     quantize_colbert_vectors_int8,
 )
 from apps_rg.runtime.embedding_settings import BGE_M3_DIMENSION
+from apps_rg.runtime.hf_model_load_lock import HF_MODEL_LOAD_LOCK
 
 
 try:
@@ -227,35 +228,41 @@ def resolve_bge_batch_size(
 
 
 def load_local_bge_model(key: BgeRuntimeKey) -> Any:
-    """Construct one explicitly local SentenceTransformer for ``key``."""
+    """Construct one explicitly local SentenceTransformer for ``key``.
+
+    The import and the load run under the process-wide model-load lock shared with the
+    ``bge_multi_head`` backbone loader: transformers patches module construction for the
+    whole process during any load, so no two loads may overlap, whatever their key.
+    """
 
     get_runtime_environ().setdefault("HF_HUB_OFFLINE", "1")
     get_runtime_environ().setdefault("TRANSFORMERS_OFFLINE", "1")
     get_runtime_environ().setdefault("HF_DATASETS_OFFLINE", "1")
-    try:
-        import torch
-        from sentence_transformers import SentenceTransformer
-    except ImportError as exc:
-        raise BgeEmbeddingContractError(
-            "BGE-M3 runtime dependencies are unavailable"
-        ) from exc
-    if key.device.startswith("cuda") and not torch.cuda.is_available():
-        raise BgeEmbeddingContractError(
-            f"{key.device} requested but torch.cuda.is_available() is false"
-        )
-    if key.device.startswith("mps") and not (
-        hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
-    ):
-        raise BgeEmbeddingContractError(
-            f"{key.device} requested but torch.backends.mps.is_available() is false"
-        )
-    kwargs: dict[str, Any] = {
-        "device": key.device,
-        "local_files_only": True,
-    }
-    if key.dtype != DEFAULT_DTYPE:
-        kwargs["model_kwargs"] = {"torch_dtype": getattr(torch, key.dtype)}
-    return SentenceTransformer(key.model_path, **kwargs)
+    with HF_MODEL_LOAD_LOCK:
+        try:
+            import torch
+            from sentence_transformers import SentenceTransformer
+        except ImportError as exc:
+            raise BgeEmbeddingContractError(
+                "BGE-M3 runtime dependencies are unavailable"
+            ) from exc
+        if key.device.startswith("cuda") and not torch.cuda.is_available():
+            raise BgeEmbeddingContractError(
+                f"{key.device} requested but torch.cuda.is_available() is false"
+            )
+        if key.device.startswith("mps") and not (
+            hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+        ):
+            raise BgeEmbeddingContractError(
+                f"{key.device} requested but torch.backends.mps.is_available() is false"
+            )
+        kwargs: dict[str, Any] = {
+            "device": key.device,
+            "local_files_only": True,
+        }
+        if key.dtype != DEFAULT_DTYPE:
+            kwargs["model_kwargs"] = {"torch_dtype": getattr(torch, key.dtype)}
+        return SentenceTransformer(key.model_path, **kwargs)
 
 
 def _coerce_vectors(
@@ -561,8 +568,11 @@ class BgeResidentRuntime:
 _registry_lock = threading.RLock()
 _runtime_registry: dict[BgeRuntimeKey, BgeResidentRuntime] = {}
 _model_load_count = 0
-# Per-key single-flight locks: the slow model load runs outside `_registry_lock`, so a load abandoned by a
-# caller's timeout (e.g. MPS) cannot block a different key (the CPU fallback) or the registry readers.
+# Per-key single-flight locks: the slow model load runs outside `_registry_lock`, so a load in progress never
+# blocks registry readers, and concurrent callers for one key share one load. The load itself also takes the
+# process-wide HF_MODEL_LOAD_LOCK (see `load_local_bge_model`): loads of different keys are serialized because
+# transformers' load-time patching is global, so a second key (e.g. the CPU fallback) loads after the first
+# load returns or raises.
 _key_load_locks: dict[BgeRuntimeKey, threading.Lock] = {}
 
 
