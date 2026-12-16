@@ -1380,23 +1380,33 @@ DETAIL_COUNT_DURATION_HEADS: frozenset[str] = frozenset({
 #   * a narrative whose own facts state a people count or a team's growth is told to name who the
 #     role led, and ``ROLE_SCOPE_GATE_ID`` checks that it does;
 #   * when one of those facts is also allocated to the executive summary, the summary previews the
-#     role's scale and the narrative backs it up: the role's scale figures (``ROLE_SCALE_*`` below)
-#     are shared between the summary and that one narrative, once each, and every other detail the
-#     summary owns stays out of the narrative (the reserved-detail gate). The narrative still words
-#     the fact its own way: no run of more than ``ROLE_SCOPE_MAX_SHARED_WORD_RUN`` consecutive words
-#     of that fact is reused.
-# Operator decision (run ea8f794a4f80): the summary keeps "Led 105 software engineers ..." and the
-# role's own section says it too; a scale figure may appear in the summary and its own role section
-# and nowhere else. The whole-resume reviewer and the deterministic repeat checks allow exactly that
-# pair (``role_scale_echo_rule``) and keep failing every other repeat.
+#     role's team size and the narrative backs it up: the team size (the led group's head count,
+#     below) is shared between the summary and that one narrative, once each, and every other
+#     detail the summary owns stays out of the narrative (the reserved-detail gate), its charter or
+#     program counts and its budget, portfolio, or SOW money included. The narrative still words
+#     the fact its own way: apart from the shared team-size phrase, no run of more than
+#     ``ROLE_SCOPE_MAX_SHARED_WORD_RUN`` consecutive words of that fact is reused.
+# Operator decision (run ea8f794a4f80): "In both. Summary keeps 'Led 105', the Slalom section says
+# it too": a job's team size may appear in the summary and in that job's own section, nowhere else.
+# The whole-resume reviewer allows exactly that pair (``role_scale_echo_rule``); the deterministic
+# checks allow it in that narrative (``role_scope_gates``) and keep failing every other repeat (the
+# reserved-detail gates in every other section, and the overlap engine for money figures).
 # Archived judged resumes (11 final texts with coherence verdicts): every resume both judges passed
 # shares at most a 4-word run between its summary and any role section ("regulated banking and
 # insurance"); the two both judges failed repeat "with zero red escalations" and "11 core
-# workstreams", which is why outcomes and workstream counts are not scale figures.
+# workstreams". Run 89fb00004417 shows the cost of sharing more than the team size: told to back up
+# "105 software engineers", "33 enterprise AI charters", "$25M" and "26 embedded co-delivery
+# charters" in one sentence, every Slalom narrative draft failed the role judge for packed,
+# filler-voiced scope ("led 105 software engineers, data leaders included, ... across a cumulative
+# $25M+ statement-of-work portfolio").
 ROLE_SCOPE_SLICE_KEY = "role_scope"
 ROLE_SCOPE_GATE_ID = "x2_role_narrative_states_role_scope"
 ROLE_SCOPE_MAX_SHARED_WORD_RUN = 4
-# Plural head nouns that make a counted phrase a count of people ("105 software engineers").
+# Plural head nouns that make a counted phrase a count of people ("105 software engineers"). The
+# led group runs on over the people nouns coordinated with it ("105 software engineers and data
+# leaders": ``resume_details.role_scope_statements``), so the writer is given the whole group the
+# fact names; run 89fb00004417's writer, given only "105 software engineers", either overstated the
+# group or garbled the rest of it ("data leaders included").
 ROLE_SCOPE_PEOPLE_HEADS: frozenset[str] = frozenset({
     "engineers", "developers", "architects", "scientists", "analysts", "technologists", "specialists",
     "practitioners", "consultants", "professionals", "leaders", "managers", "directors", "employees",
@@ -1408,24 +1418,15 @@ ROLE_SCOPE_GROUP_NOUNS: frozenset[str] = frozenset({
     "headcount", "staff", "people",
 })
 
-# A role's scale figure: what the role ran, not what it achieved. One of
-#   * its team size: a count of people (``ROLE_SCOPE_PEOPLE_HEADS``) or a led group's growth;
-#   * the number of programs or charters it ran: a count whose head is ``ROLE_SCALE_PROGRAM_HEADS``;
-#   * its budget or portfolio: a money figure with a ``ROLE_SCALE_MONEY_NOUNS`` word in its metric
-#     context or within ``ROLE_SCALE_MONEY_WINDOW_WORDS`` words after it in the same clause.
-# Revenue, savings, percentages, zero outcomes, workstream and pod counts are achievements or
-# delivery shape, so they keep one owner. Derivation: the operator's list ("team size, budget,
-# portfolio, number of programs/charters it ran") on run ea8f794a4f80's summary fact.
-ROLE_SCALE_PROGRAM_HEADS: frozenset[str] = frozenset({
-    "programs", "charters", "engagements", "initiatives", "projects", "portfolios",
-})
-ROLE_SCALE_MONEY_NOUNS: frozenset[str] = frozenset({
-    "portfolio", "portfolios", "budget", "budgets", "sow", "sows", "spend", "p&l",
-})
-ROLE_SCALE_MONEY_WINDOW_WORDS = 6
+# The one figure a summary-allocated fact shares with its own role narrative is the role's team
+# size: the led group's head count, as a role-scope statement words it (a count of people with the
+# whole group, "105 software engineers and data leaders", or a led group's growth, "engineering
+# organization from 8 to 28"). Charter, program, workstream, and pod counts, budget, portfolio,
+# and SOW money, and every achievement keep one owner, the summary.
 # Detail-ownership payload key, on the executive summary's slice and on the role narrative's: the
-# scale figures of a summary-allocated fact that its own role narrative may restate. Each entry is
-# a detail row (key, context, label) plus ``section_id``, the one role section allowed to restate it.
+# team size of a summary-allocated fact that its own role narrative may restate. Each entry is a
+# row (key: a ``count:`` detail key, or ``scope:<statement>`` for a growth; context; label, the
+# statement) plus ``section_id``, the one role section allowed to restate it.
 SHARED_ROLE_SCALE_KEY = "shared_role_scale"
 ROLE_SCALE_SHARE_RULE = "role_scale_shared_with_own_role_narrative"
 
@@ -1450,10 +1451,10 @@ def _detail_ownership_payload(section_plan: Any) -> tuple[bool, list[Any], list[
 
 
 def shared_role_scale_entries(section_plan: Any) -> list[dict[str, Any]]:
-    """Scale figures a C0 slice shares between the executive summary and one role narrative.
+    """Team sizes a C0 slice shares between the executive summary and one role narrative.
 
-    On the summary's slice: every figure, each with the ``section_id`` allowed to restate it. On a
-    role narrative's slice: the figures that narrative may state. Empty for every other slice.
+    On the summary's slice: every team size, each with the ``section_id`` allowed to restate it. On
+    a role narrative's slice: the team size that narrative may state. Empty for every other slice.
     """
     from collections.abc import Mapping
 
@@ -1467,8 +1468,8 @@ def shared_role_scale_entries(section_plan: Any) -> list[dict[str, Any]]:
 
 
 def _role_scope_payload(section_plan: Any) -> tuple[list[str], list[str], list[str], list[str]]:
-    """(who the role led; sentences of those facts the summary is built on; their scale statements
-    the narrative must not restate; the scale figures it shares with the summary)."""
+    """(who the role led; sentences of those facts the summary is built on; their team sizes the
+    narrative must not restate; the team size it shares with the summary)."""
     from collections.abc import Mapping
 
     ownership = section_plan.get(DETAIL_OWNERSHIP_SLICE_KEY) if isinstance(section_plan, Mapping) else None
@@ -1492,8 +1493,9 @@ def _role_scope_payload(section_plan: Any) -> tuple[list[str], list[str], list[s
 def role_scope_prompt_block(section_plan: Any) -> str:
     """Prompt block telling a role narrative to say who the role led ("" when its facts state no one).
 
-    When the executive summary is built on the same fact, the summary previews the role's scale
-    and this sentence backs it up with the figures the two share (``SHARED_ROLE_SCALE_KEY``).
+    When the executive summary is built on the same fact, the summary previews the role's team size
+    and this sentence backs it up with the same head count (``SHARED_ROLE_SCALE_KEY``), worded as
+    the facts word the group; every other figure of that fact stays the summary's.
     """
     led, shared, _, scale = _role_scope_payload(section_plan)
     if not led:
@@ -1505,16 +1507,16 @@ def role_scope_prompt_block(section_plan: Any) -> str:
         "leading people and not only as building systems.",
     ]
     if shared and scale:
-        figures = ", ".join(f'"{s}"' for s in scale)
+        team = " or ".join(f'"{s}"' for s in scale)
         lines.append(
-            "The executive summary previews this role's scale from the same fact, and this sentence backs "
-            "it up: state the role's scope with its figures in the words that say who the role led, the "
-            "team size and, where one is listed, the budget or portfolio figure, each once. The figures this "
-            f"role shares with the executive summary: {figures}. "
-            "They may appear only in the executive summary and here, so they are the one exception to any "
-            "instruction to keep numbers out of this sentence. Leave out every other detail the executive "
-            f"summary owns, and do not reuse more than {ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words "
-            "of that fact's wording."
+            "The executive summary previews this role's team size from the same fact, and this sentence "
+            f"backs it up: state who the role led with its head count, once, as {team}, naming the whole "
+            "group as written and not only part of it. That team size may appear only in the executive "
+            "summary and here, so it is the one exception to any instruction to keep numbers out of this "
+            "sentence. Every other figure of that fact stays in the executive summary: leave out its "
+            "charter and program counts, its budget, portfolio, and statement-of-work money, and every other "
+            "detail the executive summary owns. Apart from that team size, do not reuse more than "
+            f"{ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words of that fact's wording."
         )
     elif shared:
         lines.append(
@@ -1582,9 +1584,10 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
     """The role narrative's role-scope X2 gate row (empty when its facts state no one it led).
 
     Passes when the sentence names who the role led and, where the executive summary is built on
-    the same fact, reuses no run of more than ``ROLE_SCOPE_MAX_SHARED_WORD_RUN`` words of it and
-    restates no team size the summary keeps for itself. The scale figures the narrative shares with
-    the summary are allowed; which of them the sentence states is recorded, not gated.
+    the same fact, reuses no run of more than ``ROLE_SCOPE_MAX_SHARED_WORD_RUN`` words of it (the
+    shared team-size phrase itself excepted) and restates no team size the summary keeps for
+    itself. The team size the narrative shares with the summary is allowed; whether the sentence
+    states it is recorded, not gated. The summary's other figures are the reserved-detail gate's.
     """
     led, shared, summary_statements, scale = _role_scope_payload(section_plan)
     if not led:
@@ -1597,7 +1600,10 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
     )
 
     named = names_who_was_led(text)
-    runs = [f'"{run}"' for run in shared_word_runs(text, shared, longer_than=ROLE_SCOPE_MAX_SHARED_WORD_RUN)]
+    runs = [
+        f'"{run}"'
+        for run in shared_word_runs(text, shared, longer_than=ROLE_SCOPE_MAX_SHARED_WORD_RUN, allowed=scale)
+    ]
     sizes = [f'"{hit}"' for hit in restated_role_scope_figures(text, summary_statements)]
     stated_scale = stated_shared_role_scale(text, shared_role_scale_entries(section_plan))
     problems = (
@@ -1606,7 +1612,7 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
         + ([f"reuses the wording of a fact the executive summary is built on: {', '.join(runs)}"] if runs else [])
     )
     instead = (
-        "Say that the role led that team or organization, with the figures it shares with the executive "
+        "Say that the role led that team or organization, with the team size it shares with the executive "
         "summary, in the role's own words and without any other detail the executive summary owns."
         if scale
         else "Say that the role led that team or organization, in the role's own words, without a detail the "
@@ -1625,8 +1631,9 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
             f"names who the role led ({', '.join(led)})"
             + (f"; no run of more than {ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words shared with a fact "
                "the executive summary is built on" if shared else "")
+            + (" (the shared team size excepted)" if shared and scale else "")
             + ("; no team size the executive summary keeps for itself" if summary_statements else "")
-            + (f"; may state the scale figures it shares with the executive summary: {scale}" if scale else "")
+            + (f"; may state the team size it shares with the executive summary: {scale}" if scale else "")
         ),
         "failure_reason": "; ".join(problems) + f". {instead}" if problems else None,
         "evidence_ref": "l2_output.json",
@@ -1689,14 +1696,17 @@ def reserved_detail_rewrite_note(gates: Sequence[Any]) -> str:
     )
 
 
-# The whole-resume side of the role-scale decision: the reviewer rubric and the deterministic repeat
-# checks read the same ``SHARED_ROLE_SCALE_KEY`` rows from the executive summary's C0 slice, which
-# the assembled resume keeps in the summary's l2 snapshot.
+# The whole-resume side of the team-size decision: the reviewer rubric reads the same
+# ``SHARED_ROLE_SCALE_KEY`` rows from the executive summary's C0 slice, which the assembled resume
+# keeps in the summary's l2 snapshot. The deterministic repeat check needs no exception: a people
+# count is a counted noun phrase, not a number+unit figure, so the overlap engine's repeated-number
+# check never sees it, and every money figure (a budget or SOW portfolio included) stays one
+# section's.
 ROLE_SCALE_ECHO_RULE_ID = "SCALE_PREVIEW_RULE"
 
 
 def summary_shared_role_scale(final_resume: Any) -> list[dict[str, Any]]:
-    """The scale figures the assembled resume's executive summary shares, each with its one role section."""
+    """The team sizes the assembled resume's executive summary shares, each with its one role section."""
     from collections.abc import Mapping
 
     if not isinstance(final_resume, Mapping):
@@ -1707,24 +1717,6 @@ def summary_shared_role_scale(final_resume: Any) -> list[dict[str, Any]]:
             plan = snapshot.get("selected_fact_plan") if isinstance(snapshot, Mapping) else None
             return shared_role_scale_entries(plan)
     return []
-
-
-def shared_role_scale_figures(entries: Sequence[Any]) -> dict[str, frozenset[str]]:
-    """Number+unit figure ("$25m") -> the role sections allowed to restate it after the summary.
-
-    Counts and team growth are not number+unit figures, so only money figures reach the overlap
-    engine's repeated-number check.
-    """
-    from collections.abc import Mapping
-
-    out: dict[str, set[str]] = {}
-    for row in entries:
-        if not isinstance(row, Mapping):
-            continue
-        key, section_id = str(row.get("key") or ""), str(row.get("section_id") or "").strip()
-        if key.startswith("num:") and section_id:
-            out.setdefault(key[4:], set()).add(section_id)
-    return {figure: frozenset(sections) for figure, sections in out.items()}
 
 
 def role_scale_echo_rule(entries: Sequence[Any]) -> str:
@@ -1738,11 +1730,13 @@ def role_scale_echo_rule(entries: Sequence[Any]) -> str:
     )
     return (
         f"{ROLE_SCALE_ECHO_RULE_ID}: For zero_cross_section_metric_echo, one repeat is intended and is not an "
-        "echo: a role's own scale figure (its team size, budget or portfolio, or number of programs or charters) "
-        "stated once in the Executive Summary and once in that same role's own section, where the summary "
-        "previews the role and the role section backs it up. Figures this resume shares that way: "
-        f"{shown or 'none'}. Every other repeat of a figure is still an echo: in Skills and a bullet, in two "
-        "roles, twice within one role, twice in the summary, or in the summary and a different role."
+        "echo: a role's own team size (the head count of the group it led) stated once in the Executive "
+        "Summary and once in that same role's own section, where the summary previews the role and the role "
+        f"section backs it up. Team sizes this resume shares that way: {shown or 'none'}. Every other repeat "
+        "of a figure is still an echo, a charter or program count and a budget, portfolio, or statement-of-work "
+        "figure included: in Skills and a bullet, in two roles, twice within one role, twice in the summary, "
+        "in the summary and a different role, or in the summary and the same role when the figure is not "
+        "that role's team size."
     )
 
 

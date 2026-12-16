@@ -19,9 +19,6 @@ from typing import Any
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     DETAIL_COUNT_DURATION_HEADS,
-    ROLE_SCALE_MONEY_NOUNS,
-    ROLE_SCALE_MONEY_WINDOW_WORDS,
-    ROLE_SCALE_PROGRAM_HEADS,
     ROLE_SCOPE_GROUP_NOUNS,
     ROLE_SCOPE_PEOPLE_HEADS,
 )
@@ -60,9 +57,13 @@ def _plural_noun(word: str) -> bool:
 
 def extract_counts(text: str) -> list[tuple[str, str]]:
     """(``count:`` key, surface label) for each counted noun phrase, in order."""
-    body = str(text or "")
+    return [(key, label) for key, label, _span in _count_spans(str(text or ""))]
+
+
+def _count_spans(body: str) -> list[tuple[str, str, tuple[int, int]]]:
+    """``extract_counts`` with each label's span in ``body`` (the number through the head noun)."""
     owned = [m.span() for m in _NUMBER_UNIT_RE.finditer(body)]
-    out: list[tuple[str, str]] = []
+    out: list[tuple[str, str, tuple[int, int]]] = []
     for match in _COUNT_RE.finditer(body):
         start, end = match.span()
         number, plus = match.group(1), match.group(2)
@@ -79,22 +80,28 @@ def extract_counts(text: str) -> list[tuple[str, str]]:
             or (prev.group(1)[0].isupper() and re.search(r"(?:^|[.!?:;\u2022])\s*$", before[: prev.start()]) is None)
         ):
             continue
-        words: list[str] = []
-        pos = end
-        while len(words) < _COUNT_MAX_WORDS and (word := _COUNT_WORD_RE.match(body, pos)):
-            if word.group(1).lower() in ENGLISH_GRAMMAR_STOPWORDS:
-                break
-            words.append(word.group(1))
-            pos = word.end()
+        matches = _noun_words(body, end)
+        words = [word.group(1) for word in matches]
         head_at = next((i for i, w in enumerate(words) if _plural_noun(w)), None)
         if head_at is not None and head_at + 1 < len(words) and _plural_noun(words[head_at + 1]):
             head_at += 1  # "sales engineers": the head is the second plural
         if head_at is None or words[head_at].lower() in DETAIL_COUNT_DURATION_HEADS:
             continue
         key = f"count:{int(number)} {words[head_at].lower()}"
-        if all(k != key for k, _ in out):
-            out.append((key, " ".join([f"{number}{plus}", *words[: head_at + 1]])))
+        if all(k != key for k, _, _ in out):
+            out.append((key, " ".join([f"{number}{plus}", *words[: head_at + 1]]), (start, matches[head_at].end())))
     return out
+
+
+def _noun_words(body: str, pos: int) -> list[re.Match[str]]:
+    """Up to ``_COUNT_MAX_WORDS`` words from ``pos``, stopping at a grammar word or a non-word."""
+    words: list[re.Match[str]] = []
+    while len(words) < _COUNT_MAX_WORDS and (word := _COUNT_WORD_RE.match(body, pos)):
+        if word.group(1).lower() in ENGLISH_GRAMMAR_STOPWORDS:
+            break
+        words.append(word)
+        pos = word.end()
+    return words
 
 
 @lru_cache(maxsize=1)
@@ -261,20 +268,43 @@ _GROUP_GROWTH_RE = re.compile(
     re.IGNORECASE,
 )
 _LED_WORDS: frozenset[str] = ROLE_SCOPE_PEOPLE_HEADS | ROLE_SCOPE_GROUP_NOUNS
+# A counted group of people goes on over the people nouns coordinated with it: "105 software
+# engineers and data leaders", "12 engineers, analysts, and designers". A link is "and" or "or"
+# (a comma before it is fine) or a comma inside a list that an "and" or "or" closes; each further
+# conjunct is up to ``_COUNT_MAX_WORDS`` words with no number or grammar word, through its last
+# people head. A comma with no closing "and" is an aside, not part of the group.
+_GROUP_LINK_RE = re.compile(r"(?:\s*,)?\s+(and|or)(?=\s)|\s*,(?=\s)", re.IGNORECASE)
+
+
+def _led_group_end(body: str, end: int) -> int:
+    """Where the group of people a count names ends, its coordinated people nouns included."""
+    group_end = pos = end
+    while link := _GROUP_LINK_RE.match(body, pos):
+        words = _noun_words(body, link.end())
+        heads = [i for i, word in enumerate(words) if word.group(1).lower() in ROLE_SCOPE_PEOPLE_HEADS]
+        if not heads:
+            break
+        pos = words[heads[-1]].end()
+        if link.group(1):  # "and" / "or" closes the group
+            group_end = pos
+            break
+    return group_end
 
 
 def role_scope_statements(text: str) -> list[tuple[str, str]]:
     """(statement, who was led) for each people-leadership scale one unit of prose states.
 
-    A statement is a count of people ("105 software engineers" -> "software engineers") or a led
-    group's growth ("engineering organization from 8 to 28" -> "engineering organization"). The
-    second value names the people without the figure, for a writer that must leave the figure out.
+    A statement is a count of people with the whole group the prose names ("105 software engineers
+    and data leaders" -> "software engineers and data leaders") or a led group's growth
+    ("engineering organization from 8 to 28" -> "engineering organization"). The second value names
+    the people without the figure, for a writer that must leave the figure out.
     """
     body = str(text or "")
     out: list[tuple[str, str]] = []
-    for key, label in extract_counts(body):
+    for key, label, (_start, end) in _count_spans(body):
         if key.rsplit(" ", 1)[-1] in ROLE_SCOPE_PEOPLE_HEADS:
-            out.append((label, label.split(" ", 1)[1] if " " in label else label))
+            statement = " ".join(f"{label}{body[end:_led_group_end(body, end)]}".split())
+            out.append((statement, statement.split(" ", 1)[1] if " " in statement else statement))
     for match in _GROUP_GROWTH_RE.finditer(body):
         group = " ".join(match.group(1).split())
         first = group.split(" ", 1)[0].lower()
@@ -304,47 +334,8 @@ def restated_role_scope_figures(text: str | Sequence[str], statements: Sequence[
     return found
 
 
-_CLAUSE_END_RE = re.compile("[,;:()\u2022]|[.!?](?:\\s|$)")
-_COUNT_SCALE_HEADS: frozenset[str] = ROLE_SCOPE_PEOPLE_HEADS | ROLE_SCALE_PROGRAM_HEADS
-
-
-def _money_names_scale(unit: str, end: int, context: Sequence[str]) -> bool:
-    """A money figure is a budget or portfolio when a scale noun is in its context or follows it in its clause."""
-    if any(stem in ROLE_SCALE_MONEY_NOUNS for stem in context):
-        return True
-    tail = unit[end:]
-    stop = _CLAUSE_END_RE.search(tail)
-    words = re.split(r"[\s/-]+", (tail[: stop.start()] if stop else tail).lower())
-    return any(word.strip("+.'\"") in ROLE_SCALE_MONEY_NOUNS for word in words[: ROLE_SCALE_MONEY_WINDOW_WORDS + 1] if word)
-
-
-def role_scale_details(texts: str | Sequence[str]) -> list[ResumeDetail]:
-    """The role-scale figures the prose states: who it led, what it ran, its budget or portfolio.
-
-    Counts of people or of programs and charters (``ROLE_SCOPE_PEOPLE_HEADS``,
-    ``ROLE_SCALE_PROGRAM_HEADS``) and money figures that name a budget, portfolio, or SOW
-    (``ROLE_SCALE_MONEY_NOUNS``). A led group's growth is a role-scope statement, not a detail
-    (``role_scope_statements``). Achievements (revenue, savings, percentages, zero outcomes) and
-    delivery shape (workstreams, pods) are never scale figures.
-    """
-    out: list[ResumeDetail] = []
-    for unit in prose_units(texts):
-        details = extract_details(unit)
-        keep = [d for d in details if d.kind == "count" and d.key.rsplit(" ", 1)[-1] in _COUNT_SCALE_HEADS]
-        contexts = dict(extract_number_unit_contexts(unit))
-        for match in _NUMBER_UNIT_RE.finditer(unit):
-            figure = normalize_number_unit(match.group(0))
-            if not figure or not figure.startswith("$") or not _money_names_scale(unit, match.end(), contexts.get(figure, ())):
-                continue
-            keep.extend(d for d in details if d.key == f"num:{figure}")
-        for detail in keep:
-            if not any(d.key == detail.key for d in out):
-                out.append(detail)
-    return out
-
-
 def stated_shared_role_scale(text: str | Sequence[str], entries: Iterable[Any]) -> list[str]:
-    """Labels of the shared role-scale rows (details or growth statements) the prose states."""
+    """Labels of the shared team-size rows (a people count or a led group's growth) the prose states."""
     rows = [row for row in entries if isinstance(row, Mapping)]
     details = [d for row in rows if (d := ResumeDetail.from_mapping(row)) is not None]
     statements = [str(row.get("label") or "") for row in rows if ResumeDetail.from_mapping(row) is None]
@@ -438,8 +429,19 @@ def names_who_was_led(text: str | Sequence[str]) -> bool:
     return any(tok in _LED_WORDS for unit in prose_units(text) for tok in tokenize_text(unit))
 
 
-def shared_word_runs(text: str | Sequence[str], sentences: Sequence[str], *, longer_than: int) -> list[str]:
-    """Maximal runs of more than ``longer_than`` consecutive words the prose shares with ``sentences``."""
+def shared_word_runs(
+    text: str | Sequence[str],
+    sentences: Sequence[str],
+    *,
+    longer_than: int,
+    allowed: Sequence[str] = (),
+) -> list[str]:
+    """Maximal runs of more than ``longer_than`` consecutive words the prose shares with ``sentences``.
+
+    The words of an ``allowed`` phrase where the prose states it (the team size a role narrative
+    shares with the summary, worded as the facts word it) are not reused wording: they end a run
+    and are never part of one, so the words around the phrase are counted on their own.
+    """
     n = int(longer_than) + 1
     reference: set[tuple[str, ...]] = set()
     for sentence in sentences:
@@ -448,11 +450,17 @@ def shared_word_runs(text: str | Sequence[str], sentences: Sequence[str], *, lon
     found: list[str] = []
     if not reference:
         return found
+    phrases = [tokens for phrase in allowed if (tokens := tuple(tokenize_text(phrase)))]
     for unit in prose_units(text):
         tokens = tokenize_text(unit)
+        exempt = [False] * len(tokens)
+        for phrase in phrases:
+            for i in range(len(tokens) - len(phrase) + 1):
+                if tuple(tokens[i : i + len(phrase)]) == phrase:
+                    exempt[i : i + len(phrase)] = [True] * len(phrase)
         covered = [False] * len(tokens)
         for i in range(len(tokens) - n + 1):
-            if tuple(tokens[i : i + n]) in reference:
+            if not any(exempt[i : i + n]) and tuple(tokens[i : i + n]) in reference:
                 covered[i : i + n] = [True] * n
         runs = " ".join(tok if hit else "|" for tok, hit in zip(tokens, covered)).split("|")
         found.extend(run.strip() for run in runs if run.strip() and run.strip() not in found)
@@ -470,7 +478,6 @@ __all__ = [
     "names_who_was_led",
     "prose_units",
     "restated_role_scope_figures",
-    "role_scale_details",
     "role_scope_statements",
     "scope_statement_figures",
     "shared_word_runs",

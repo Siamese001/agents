@@ -66,8 +66,8 @@ def test_overview_and_bullet_disjoint_fact_partitioning_for_agentic_and_balanced
             f"Expected {narrative_section} roots {narrative_roots} to be disjoint from {bullet_section} {bullet_roots}"
         )
         # The one summary episode a narrative may also hold is the one that states who the role led:
-        # it lends the narrative the role's scope, and the narrative shares that episode's scale
-        # figures with the summary (once each) while its other details stay reserved for the summary.
+        # it lends the narrative the role's scope, and the narrative shares that episode's team size
+        # with the summary (once each) while its other details stay reserved for the summary.
         from apps_rg.runtime.c0.allocation.detail_ownership import decide_detail_ownership, row_role_scope
 
         shared_rows = [

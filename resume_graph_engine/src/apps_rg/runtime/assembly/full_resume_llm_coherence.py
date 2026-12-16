@@ -420,10 +420,7 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
                         "graph_claim_bindings": locked_bindings,
                     }
                 )
-    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
-        shared_role_scale_figures,
-        summary_shared_role_scale,
-    )
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import summary_shared_role_scale
     from apps_rg.runtime.quality.overlap_engine import ResumeUnit, evaluate_resume_overlap
 
     shared_role_scale = summary_shared_role_scale(final_resume)
@@ -445,7 +442,7 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
                     else "bullet"
                 )
                 ov_units.append(ResumeUnit(unit_id=f"{sid}:U{idx}", section_id=sid, text=ctxt, unit_kind=kind))
-    ov_report = evaluate_resume_overlap(ov_units, summary_shared_figures=shared_role_scale_figures(shared_role_scale))
+    ov_report = evaluate_resume_overlap(ov_units)
 
     return {
         "schema": "apps_rg.full_resume_candidate_evidence_packet.v1",
@@ -453,7 +450,7 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
             "This packet is authoritative verified candidate proof; TARGETING_CONTEXT is not proof.",
             "For end_to_end_factual_consistency, verify every claim and numeric figure against BOTH the rendered body sections AND this CANDIDATE_EVIDENCE_PACKET (including selected_candidate_facts, metric_outcome_ids, metric_values, and verified_claim_metrics).",
             "Graph IDs, source-fact IDs, and approved metric_outcome_nodes in CANDIDATE_EVIDENCE_PACKET are verified candidate claim authority.",
-            "Whole-resume allocation intentionally places a verified graph fact or metric in exactly one rendered section (for example, Executive Summary only) to satisfy zero_cross_section_metric_echo, except a role's scale figure listed in shared_role_scale, which the Executive Summary previews and that role's own section backs up (SCALE_PREVIEW_RULE); surface-text repetition is not required for support, and NEVER flag a graph-verified Executive Summary metric as HALLUCINATED_FACT merely because it is not repeated in body experience bullets.",
+            "Whole-resume allocation intentionally places a verified graph fact or metric in exactly one rendered section (for example, Executive Summary only) to satisfy zero_cross_section_metric_echo, except a role's team size listed in shared_role_scale, which the Executive Summary previews and that role's own section backs up (SCALE_PREVIEW_RULE); surface-text repetition is not required for support, and NEVER flag a graph-verified Executive Summary metric as HALLUCINATED_FACT merely because it is not repeated in body experience bullets.",
         ],
         "sections": section_evidence,
         "shared_role_scale": [

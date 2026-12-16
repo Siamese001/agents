@@ -306,7 +306,7 @@ def select_disjoint_narrative_candidates(
     the role led (``detail_ownership.row_role_scope``) stays available to the narrative when the
     summary took it, and such episodes lead the pool. The narrative is where a role's team scope
     belongs; without the episode the role section cannot say the role led anyone. Detail ownership
-    then shares the episode's scale figures with that narrative and reserves the summary's other
+    then shares the episode's team size with that narrative and reserves the summary's other
     details and wording (``detail_ownership`` and ``role_scope_gates``).
     """
     if not upstream_bullet_assignments:

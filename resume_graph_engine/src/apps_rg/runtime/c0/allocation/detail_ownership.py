@@ -28,15 +28,16 @@ that fact's sentences. The narrative must say who the role led (``role_scope_gat
 admits such a fact to the narrative of its own employer (``select_disjoint_narrative_candidates``),
 so a role whose leadership fact went to the summary still reads as leading people. That derived
 row lends the narrative the role's scope and nothing else: it is not evidence for rules 2 and 3
-(the summary keeps every detail it had) and its wording is not reused. Its scale figures (team
-size, budget or portfolio, number of programs or charters: ``resume_details.role_scale_details``)
-are shared: the summary previews them and this one narrative backs them up, once each (operator
-decision on run ea8f794a4f80, "Summary keeps 'Led 105', the Slalom section says it too"). Both
-payloads list them under ``shared_role_scale``. Every other section, the role's own bullets
-included, still leaves them to the summary (rule 2), so a figure appears at most once within the
-role; a figure the summary must itself leave to a role section (rules 1 and 3) is not shared. Every
-other detail the derived row's prose states is reserved for the narrative unless the narrative's
-other evidence already makes it the owner.
+(the summary keeps every detail it had) and its wording is not reused. Its team size (the led
+group's head count, as ``row_role_scope`` states it: "105 software engineers and data leaders",
+or a led group's growth) is shared: the summary previews it and this one narrative backs it up,
+once each (operator decision on run ea8f794a4f80, "In both. Summary keeps 'Led 105', the Slalom
+section says it too"). Both payloads list it under ``shared_role_scale``. Every other section, the
+role's own bullets included, still leaves it to the summary (rule 2), so it appears at most once
+within the role; a count the summary must itself leave to a role section (rules 1 and 3) is not
+shared. Every other detail the derived row's prose states, its charter or program counts and its
+budget, portfolio, or SOW money included, is reserved for the summary unless the narrative's other
+evidence already makes the narrative the owner.
 
 The final resume also prints the early-career block as locked copy, known before any lane runs.
 The summary must not restate a locked detail its own evidence names (unless the summary was
@@ -76,7 +77,6 @@ from apps_rg.runtime.quality.resume_details import (
     extract_details,
     names_detail,
     prose_units,
-    role_scale_details,
     role_scope_statements,
     scope_statement_figures,
     without_details,
@@ -121,9 +121,6 @@ class _SectionDetails:
     allocated: list[ResumeDetail] = field(default_factory=list)
     # Details stated by derived rows whose fact is allocated to the summary (role scope only).
     summary_fact_details: list[ResumeDetail] = field(default_factory=list)
-    # Those rows' scope prose (``ROLE_SCOPE_FIELDS``): the scale figures a narrative shares with the
-    # summary come from what the role covered, never from the fact's outcome.
-    summary_fact_scope_texts: list[str] = field(default_factory=list)
 
 
 def _duplicate(a_key: str, a_context: Sequence[str], b_key: str, b_context: Sequence[str]) -> bool:
@@ -170,9 +167,6 @@ def _collect(allocation_plan: Mapping[str, Any]) -> dict[str, _SectionDetails]:
         texts = [text for name in EVIDENCE_FIELDS if (text := " ".join(str(row.get(name) or "").split()))]
         bucket = out.setdefault(section_id, _SectionDetails())
         if _lends_role_scope_only(row, summary_roots):
-            for text in _row_texts(row, ROLE_SCOPE_FIELDS):
-                if text not in bucket.summary_fact_scope_texts:
-                    bucket.summary_fact_scope_texts.append(text)
             for text in texts:
                 _add(bucket.summary_fact_details, extract_details(text))
             continue
@@ -199,27 +193,32 @@ def row_role_scope(row: Mapping[str, Any]) -> list[tuple[str, str]]:
 _SCOPE_KEY_PREFIX = "scope:"
 
 
+def _team_size_key(statement: str) -> str:
+    """A role-scope statement's identity: its people count's detail key, or ``scope:`` for a growth."""
+    counts = extract_counts(statement)
+    return counts[0][0] if counts else f"{_SCOPE_KEY_PREFIX}{statement.lower()}"
+
+
 def _shares_statement(statement: str, shared: Sequence[Mapping[str, Any]]) -> bool:
-    """True when the shared role-scale rows carry this role-scope statement's figure."""
-    keys = {str(row.get("key") or "") for row in shared}
-    return bool({key for key, _ in extract_counts(statement)} & keys) or f"{_SCOPE_KEY_PREFIX}{statement.lower()}" in keys
+    """True when the shared team-size rows carry this role-scope statement."""
+    return _team_size_key(statement) in {str(row.get("key") or "") for row in shared}
 
 
 def _shared_role_scale(
-    bucket: _SectionDetails, lent_rows: Sequence[Mapping[str, Any]], summary_reserved: Sequence[ResumeDetail]
+    lent_rows: Sequence[Mapping[str, Any]], summary_reserved: Sequence[ResumeDetail]
 ) -> list[dict[str, Any]]:
-    """The scale figures a narrative's summary-lent rows state: the summary previews them, the narrative
-    backs them up. A figure the summary must leave to a role section is not the summary's to share."""
-    out = [
-        detail.to_dict()
-        for detail in role_scale_details(bucket.summary_fact_scope_texts)
-        if not names_detail(summary_reserved, detail)
-    ]
+    """The team size a narrative's summary-lent rows state (``row_role_scope``: a people count with
+    its whole group, or a led group's growth): the summary previews it, the narrative backs it up.
+    A count the summary must leave to a role section is not the summary's to share; no other figure
+    of the fact is shared."""
+    out: list[dict[str, Any]] = []
     for row in lent_rows:
         for statement, _who in row_role_scope(row):
-            key = f"{_SCOPE_KEY_PREFIX}{statement.lower()}"
-            if not extract_details(statement) and all(entry["key"] != key for entry in out):
-                out.append({"key": key, "context": [], "label": statement})  # a led group's growth
+            key = _team_size_key(statement)
+            if key.startswith("count:") and names_detail(summary_reserved, ResumeDetail(key=key)):
+                continue
+            if all(entry["key"] != key for entry in out):
+                out.append({"key": key, "context": [], "label": statement})
     return out
 
 
@@ -251,8 +250,8 @@ def _narrative_role_scope(
                     "statement": statement, "led": who, "root_id": root_id, "allocated_to_summary": shared,
                     "shared_with_summary": shared and with_figure,
                 })
-            # A summary-allocated fact's scale figures are shared with this narrative; any other
-            # figure it states stays reserved, so those people are named without it.
+            # A summary-allocated fact's team size is shared with this narrative; a team size it
+            # does not share stays reserved, so those people are named without it.
             shown = statement if with_figure and statement.lower() not in reserved_labels else who
             if shown.lower() not in {entry.lower() for entry in led}:
                 led.append(shown)
@@ -352,12 +351,12 @@ def decide_detail_ownership(
             "locked_copy_sentences": _locked_sentences_sharing_evidence(locked_lines, summary.texts),
         }
     }
-    # The scale figures each narrative backs up for the summary.
+    # The team size each narrative backs up for the summary.
     summary_roots = _summary_root_ids(allocation_plan)
     summary_reserved_details = [d for row in summary_reserved if (d := ResumeDetail.from_mapping(row)) is not None]
     shared_by_narrative: dict[str, list[dict[str, Any]]] = {}
-    for sid, bucket in roles.items():
-        if sid.endswith(NARRATIVE_SECTION_SUFFIX) and bucket.summary_fact_scope_texts:
+    for sid in roles:
+        if sid.endswith(NARRATIVE_SECTION_SUFFIX):
             lent = [
                 row
                 for row in allocation_plan.get("assignments") or ()
@@ -365,7 +364,7 @@ def decide_detail_ownership(
                 and str(row.get("section_id") or "").strip() == sid
                 and _lends_role_scope_only(row, summary_roots)
             ]
-            if rows := _shared_role_scale(bucket, lent, summary_reserved_details):
+            if rows := _shared_role_scale(lent, summary_reserved_details):
                 shared_by_narrative[sid] = [
                     {**row, "section_id": sid, "owner_section_id": SUMMARY_SECTION_ID, "rule": ROLE_SCALE_SHARE_RULE}
                     for row in rows

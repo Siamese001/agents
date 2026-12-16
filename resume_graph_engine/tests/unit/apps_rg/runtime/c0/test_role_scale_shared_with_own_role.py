@@ -1,11 +1,14 @@
-"""apps-test-model: LAW. A role's scale figure appears in the summary and its own role section, nowhere else.
+"""apps-test-model: LAW. A role's team size appears in the summary and its own role section, nowhere else.
 
-Operator decision on run ea8f794a4f80 ("Summary keeps 'Led 105', the Slalom section says it too"):
-a job's own scale figure (team size, budget or portfolio, number of programs or charters it ran)
-may appear in the executive summary and in that one job's own section, once each. Every other
-repeat stays an echo: Skills and a bullet, two roles, twice within one role, or the summary and a
-different role. One shared definition drives the writer blocks, the deterministic checks, and the
-whole-resume reviewer.
+Operator decision on run ea8f794a4f80 ("In both. Summary keeps 'Led 105', the Slalom section says
+it too"): a job's team size (the head count of the group it led) may appear in the executive
+summary and in that one job's own section, once each. Nothing else of that fact is shared: its
+charter or program counts and its budget, portfolio, or statement-of-work money stay in the
+summary. Run 89fb00004417 shows the wider rule failing: the Slalom narrative was told it shared
+"$25M" and two charter counts, wrote the SOW portfolio, and the judge blocked it as a summary echo.
+Every other repeat stays an echo: Skills and a bullet, two roles, twice within one role, or the
+summary and a different role. One shared definition drives the writer blocks, the deterministic
+checks, and the whole-resume reviewer.
 """
 from __future__ import annotations
 
@@ -22,19 +25,20 @@ from apps_rg.runtime.c0.allocation.detail_ownership import (
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     ROLE_SCALE_ECHO_RULE_ID,
     ROLE_SCALE_SHARE_RULE,
+    ROLE_SCOPE_GATE_ID,
     ROLE_SECTION_RESERVED_DETAIL_GATE_ID,
     reserved_detail_gates,
     reserved_details_prompt_block,
     role_scale_echo_rule,
-    shared_role_scale_figures,
     summary_shared_role_scale,
 )
 from apps_rg.runtime.quality.overlap_engine import ResumeUnit, evaluate_resume_overlap
-from apps_rg.runtime.quality.resume_details import role_scale_details
 
 _LED_ROOT = "reb_led"
-_LED_THEME = "Leadership of 105 software engineers across 33 enterprise AI charters and a $25M+ SOW portfolio"
+_TEAM = "105 software engineers and data leaders"
+_LED_THEME = f"Leadership of {_TEAM} across 33 enterprise AI charters and a $25M+ SOW portfolio"
 _LED_OUTCOME = "Sustained 11 core workstreams with zero red escalations and $6.77M quarterly AI engineering SOW."
+_SUMMARY_ONLY = {"33 enterprise AI charters", "$25M", "11 core workstreams", "zero red escalations", "$6.77M"}
 
 
 def _plan() -> dict[str, Any]:
@@ -64,34 +68,24 @@ def _plan() -> dict[str, Any]:
     }
 
 
-def test_scale_figures_are_people_programs_and_budget_or_portfolio_money_only() -> None:
-    keys = [d.key for d in role_scale_details(_LED_THEME)]
-    assert keys == ["count:105 engineers", "count:33 charters", "num:$25m"]
-    # A SOW figure is a budget or portfolio figure; detail ownership reads only the fact's scope prose.
-    assert [d.key for d in role_scale_details(_LED_OUTCOME)] == ["num:$6.77m"]
-    assert [d.key for d in role_scale_details("Owned a $12M annual budget")] == ["num:$12m"]
-    assert role_scale_details("Drove $10M in net-new revenue and 20% gross margin expansion") == []
-    assert role_scale_details("Sustained 11 core workstreams across 6 outcome-led pods") == []
-
-
-def test_the_summary_facts_scale_is_shared_with_its_own_role_narrative_only() -> None:
+def test_only_the_led_groups_head_count_is_shared_with_its_own_role_narrative() -> None:
     decided = decide_detail_ownership(_plan())
     summary_rows = decided["executive_summary"]["shared_role_scale"]
-    assert {(r["label"], r["section_id"], r["rule"]) for r in summary_rows} == {
-        ("105 software engineers", "acme_narrative", ROLE_SCALE_SHARE_RULE),
-        ("33 enterprise AI charters", "acme_narrative", ROLE_SCALE_SHARE_RULE),
-        ("$25M", "acme_narrative", ROLE_SCALE_SHARE_RULE),
-    }
+    assert [(r["key"], r["label"], r["section_id"], r["rule"]) for r in summary_rows] == [
+        ("count:105 engineers", _TEAM, "acme_narrative", ROLE_SCALE_SHARE_RULE),
+    ]
     own = decided["acme_narrative"]
-    assert [r["label"] for r in own["shared_role_scale"]] == ["105 software engineers", "33 enterprise AI charters", "$25M"]
-    own_reserved = {r["label"] for r in own["reserved_details"]}
-    assert {"11 core workstreams", "zero red escalations", "$6.77M"} <= own_reserved
-    assert not own_reserved & {"105 software engineers", "33 enterprise AI charters", "$25M"}
-    # The summary keeps the figures: none is reserved away from it.
-    assert not {r["label"] for r in decided["executive_summary"]["reserved_details"]} & {"105 software engineers", "$25M"}
+    assert own["shared_role_scale"] == summary_rows
+    own_reserved = {r["label"]: r["rule"] for r in own["reserved_details"]}
+    # The fact's charter counts, its SOW portfolio money, and its outcome details stay in the summary.
+    assert _SUMMARY_ONLY <= set(own_reserved)
+    assert {own_reserved[label] for label in _SUMMARY_ONLY} == {"stated_by_summary_allocated_fact"}
+    assert not {label for label in own_reserved if label.startswith("105")}
+    # The summary keeps every figure of its fact: none is reserved away from it.
+    assert not {r["label"] for r in decided["executive_summary"]["reserved_details"]} & ({_TEAM} | _SUMMARY_ONLY)
 
 
-def test_the_figures_stay_reserved_from_the_roles_bullets_other_roles_and_skills() -> None:
+def test_the_team_size_stays_reserved_from_the_roles_bullets_other_roles_and_skills() -> None:
     decided = decide_detail_ownership(_plan())
     bullets = {r["label"]: r["rule"] for r in decided["acme_bullets"]["reserved_details"]}
     assert bullets["105 software engineers"] == "allocated_to_summary"  # at most once within the role
@@ -105,36 +99,64 @@ def test_the_figures_stay_reserved_from_the_roles_bullets_other_roles_and_skills
     assert "105" not in skills_text and "$25M" not in skills_text
 
 
-def test_a_figure_the_summary_must_leave_to_a_role_section_is_not_shared() -> None:
+def test_a_team_size_the_summary_must_leave_to_a_role_section_is_not_shared() -> None:
     plan = _plan()
-    plan["assignments"][2]["root_claim_text"] = "Rebuilt underwriting inside the $25M+ SOW portfolio."
+    plan["assignments"][0]["counts_toward_global_uniqueness"] = False  # rule 3 now gives the count to the bullets
     decided = decide_detail_ownership(plan)
     summary_reserved = {r["label"]: r["owner_section_id"] for r in decided["executive_summary"]["reserved_details"]}
-    assert summary_reserved["$25M"] == "acme_bullets"
-    assert "$25M" not in {r["label"] for r in decided["executive_summary"]["shared_role_scale"]}
-    assert "$25M" in {r["label"] for r in decided["acme_narrative"]["reserved_details"]}
-    assert "$25M" not in {r["label"] for r in decided["acme_bullets"]["reserved_details"]}
+    assert summary_reserved["105 software engineers"] == "acme_bullets"
+    assert "shared_role_scale" not in decided["executive_summary"]
+    assert "shared_role_scale" not in decided["acme_narrative"]
+    assert "105 software engineers" in {r["label"] for r in decided["acme_narrative"]["reserved_details"]}
 
 
-def test_writer_block_and_gate_agree_on_the_shared_figures() -> None:
+def test_writer_block_and_gates_agree_on_the_shared_team_size() -> None:
     decided = decide_detail_ownership(_plan())
     own = {"detail_ownership": decided["acme_narrative"]}
     block = reserved_details_prompt_block(own)
     scope = block.split("<ROLE_SCOPE>")[1]
-    assert '"105 software engineers", "33 enterprise AI charters", "$25M"' in scope
+    assert f'once, as "{_TEAM}", naming the whole group as written' in scope
     assert "only in the executive summary and here" in scope
+    assert "leave out its charter and program counts, its budget, portfolio, and statement-of-work money" in scope
+    assert "Apart from that team size, do not reuse more than 4 consecutive words" in scope
+    assert '"$25M"' not in scope and "33 enterprise AI charters" not in scope
     owned = block.split("<DETAILS_OWNED_BY_EXECUTIVE_SUMMARY>")[1].split("</DETAILS_OWNED_BY_EXECUTIVE_SUMMARY>")[0]
-    assert "105 software engineers" not in owned and '"$25M"' not in owned and "zero red escalations" in owned
+    assert "105 software engineers" not in owned
+    assert all(f'"{label}"' in owned for label in _SUMMARY_ONLY)
 
-    stated = "Directed 105 software engineers and a $25M+ statement-of-work book across enterprise AI programs."
-    rows = reserved_detail_gates(stated, own)
-    assert [r["pass"] for r in rows] == [True, True]
-    assert rows[1]["observed_value"]["shared_scale_figures_stated"] == ["105 software engineers", "$25M"]
+    stated = f"Directed {_TEAM} delivering production agentic AI programs for regulated utilities."
+    rows = {r["gate_id"]: r for r in reserved_detail_gates(stated, own)}
+    assert [r["pass"] for r in rows.values()] == [True, True]
+    assert rows[ROLE_SCOPE_GATE_ID]["observed_value"]["shared_scale_figures_stated"] == [_TEAM]
+    assert rows[ROLE_SCOPE_GATE_ID]["observed_value"]["reused_word_runs"] == []
+
+    # Run 89fb00004417's patch-round draft: the SOW portfolio money is the summary's, not shared.
+    money = f"Directed AI programs and led {_TEAM} across a cumulative $25M+ statement-of-work portfolio."
+    ownership = next(r for r in reserved_detail_gates(money, own) if r["gate_id"] == ROLE_SECTION_RESERVED_DETAIL_GATE_ID)
+    assert ownership["pass"] is False and '"$25M"' in ownership["failure_reason"]
+    charters = f"Led {_TEAM} who ran 33 enterprise AI charters for regulated utilities."
+    ownership = next(r for r in reserved_detail_gates(charters, own) if r["gate_id"] == ROLE_SECTION_RESERVED_DETAIL_GATE_ID)
+    assert ownership["pass"] is False and "33 enterprise AI charters" in ownership["failure_reason"]
 
     for section_id in ("acme_bullets", "beta_narrative"):
-        rows = reserved_detail_gates("Directed 105 software engineers across enterprise AI programs.", {"detail_ownership": decided[section_id]})
-        ownership = next(r for r in rows if r["gate_id"] == ROLE_SECTION_RESERVED_DETAIL_GATE_ID)
+        rows_other = reserved_detail_gates(
+            "Directed 105 software engineers across enterprise AI programs.", {"detail_ownership": decided[section_id]}
+        )
+        ownership = next(r for r in rows_other if r["gate_id"] == ROLE_SECTION_RESERVED_DETAIL_GATE_ID)
         assert ownership["pass"] is False and "105 software engineers" in ownership["failure_reason"]
+
+
+def test_the_shared_team_size_phrase_is_not_reused_wording_but_the_words_around_it_are() -> None:
+    own = {"detail_ownership": decide_detail_ownership(_plan())["acme_narrative"]}
+    # Six words of the fact, but they are the team size the narrative is told to state as written.
+    plain = f"Led {_TEAM} building governed agent platforms for regulated utilities."
+    gate = next(r for r in reserved_detail_gates(plain, own) if r["gate_id"] == ROLE_SCOPE_GATE_ID)
+    assert gate["pass"] is True, gate["failure_reason"]
+    # The fact's wording beyond the team size is still reuse, and the gate names that run only.
+    copied = f"Led {_TEAM} across 33 enterprise AI charters for regulated utilities."
+    gate = next(r for r in reserved_detail_gates(copied, own) if r["gate_id"] == ROLE_SCOPE_GATE_ID)
+    assert gate["pass"] is False
+    assert gate["observed_value"]["reused_word_runs"] == ['"across 33 enterprise ai charters"']
 
 
 def _units(*placements: tuple[str, str, str]) -> list[ResumeUnit]:
@@ -142,31 +164,26 @@ def _units(*placements: tuple[str, str, str]) -> list[ResumeUnit]:
 
 
 _SUMMARY = ("executive_summary", "summary_sentence", "Led AI engineering practices with a $25M SOW portfolio across regulated utilities.")
-_SHARED = {"$25m": frozenset({"acme_narrative"})}
 
 
 def _repeats(units: list[ResumeUnit]) -> list[str]:
-    report = evaluate_resume_overlap(units, summary_shared_figures=_SHARED)
+    report = evaluate_resume_overlap(units)
     return [f.observed_value for f in report.findings if f.finding_type == "REPEATED_NUMBER_UNIT"]
 
 
-def test_the_repeat_check_allows_the_summary_and_own_role_pair_only() -> None:
+def test_a_portfolio_figure_in_the_summary_and_its_own_role_is_an_echo() -> None:
     own = ("acme_narrative", "narrative", "Directed delivery teams owning a $25M SOW portfolio for grid operators.")
-    assert _repeats(_units(_SUMMARY, own)) == []
-    # Without the shared decision the same pair is still a repeat.
-    assert evaluate_resume_overlap(_units(_SUMMARY, own)).findings
+    assert _repeats(_units(_SUMMARY, own))
     other_role = ("beta_narrative", "narrative", "Directed delivery teams owning a $25M SOW portfolio for grid operators.")
     assert _repeats(_units(_SUMMARY, other_role))
-    bullet_too = ("acme_bullets", "bullet", "Rebuilt underwriting pipelines inside the $25M SOW portfolio for insurers.")
-    assert _repeats(_units(_SUMMARY, own, bullet_too))
     skills = ("competencies", "competency_term", "$25M SOW portfolio governance")
-    assert _repeats(_units(skills, bullet_too))
-    second_summary = ("executive_summary", "summary_sentence", "Owned a $25M SOW portfolio as practice lead.")
-    assert _repeats(_units(_SUMMARY, second_summary))
+    bullet = ("acme_bullets", "bullet", "Rebuilt underwriting pipelines inside the $25M SOW portfolio for insurers.")
+    assert _repeats(_units(skills, bullet))
 
 
 def _final_resume(entries: list[dict[str, Any]]) -> dict[str, Any]:
     summary_plan = {"detail_ownership": {"section_id": "executive_summary", "reserved_details": [], "shared_role_scale": entries}}
+    narrative = f"Directed {_TEAM} delivering governed agent platforms for grid operators."
     return {
         "sections": [
             {
@@ -182,34 +199,41 @@ def _final_resume(entries: list[dict[str, Any]]) -> dict[str, Any]:
                 "section_id": "acme_narrative",
                 "section_kind": "generated_lane",
                 "l2_output_snapshot": {
-                    "resume_display_text": "Directed delivery teams owning a $25M SOW portfolio for grid operators.",
-                    "claim_ledger": [{"claim_text": "Directed delivery teams owning a $25M SOW portfolio.", "source_fact_ids": ["f1"]}],
+                    "resume_display_text": narrative,
+                    "claim_ledger": [{"claim_text": narrative, "source_fact_ids": ["f1"]}],
                 },
             },
         ]
     }
 
 
-def test_the_reviewer_is_told_the_same_pair_and_that_every_other_repeat_is_an_echo() -> None:
+def test_the_reviewer_is_told_the_team_size_and_that_every_other_repeat_is_an_echo() -> None:
     entries = decide_detail_ownership(_plan())["executive_summary"]["shared_role_scale"]
     final_resume = _final_resume(entries)
     assert summary_shared_role_scale(final_resume) == entries
-    assert shared_role_scale_figures(entries) == {"$25m": frozenset({"acme_narrative"})}
 
     from apps_rg.runtime.assembly.full_resume_llm_coherence import build_full_resume_evidence_packet
 
     packet = build_full_resume_evidence_packet(final_resume)
-    assert {"label": "$25M", "section_id": "acme_narrative"} in packet["shared_role_scale"]
-    assert not [f for f in packet["overlap_engine_report"]["findings"] if f["finding_type"] == "REPEATED_NUMBER_UNIT"]
+    assert packet["shared_role_scale"] == [{"label": _TEAM, "section_id": "acme_narrative"}]
+    assert any("a role's team size listed in shared_role_scale" in line for line in packet["authority_semantics"])
     assert compact_evidence_packet_for_prompt(packet)["shared_role_scale"] == packet["shared_role_scale"]
 
     prompt = _build_prompt(full_resume_text="x", target_company="", target_role="", jd_context="", evidence_packet=packet)
     rule = role_scale_echo_rule(packet["shared_role_scale"])
     assert rule in prompt and f"{ROLE_SCALE_ECHO_RULE_ID}:" in rule
-    assert '"105 software engineers" (Executive Summary and acme_narrative)' in rule
+    assert f'"{_TEAM}" (Executive Summary and acme_narrative)' in rule
+    assert "a charter or program count and a budget, portfolio, or statement-of-work figure included" in rule
     for other in ("in Skills and a bullet", "in two roles", "twice within one role", "in the summary and a different role"):
         assert other in rule
     assert json.dumps(packet["shared_role_scale"], ensure_ascii=False, sort_keys=True, separators=(",", ":")) in prompt
+
+    # The same packet with the narrative restating the summary's SOW portfolio: the overlap check flags it.
+    final_resume["sections"][1]["l2_output_snapshot"]["claim_ledger"] = [
+        {"claim_text": "Directed delivery teams owning a $25M SOW portfolio for grid operators.", "source_fact_ids": ["f1"]}
+    ]
+    packet = build_full_resume_evidence_packet(final_resume)
+    assert [f for f in packet["overlap_engine_report"]["findings"] if f["finding_type"] == "REPEATED_NUMBER_UNIT"]
 
 
 def test_without_a_shared_decision_nothing_changes() -> None:
