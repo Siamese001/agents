@@ -60,6 +60,16 @@ COMPETENCIES_MAX_TERMS_PER_ROOT = 2
 COMPETENCIES_MAX_TERMS_PER_THEME = 2
 COMPETENCIES_THEME_KEYS = "cited_fact+skill_wording_theme_word"
 
+# Two competencies terms whose skills' own wording means the same thing (the row's
+# ``competency_meaning_neighbor_skill_ids``, see competency_term_slots.COMPETENCY_MEANING_SIMILARITY_FLOOR)
+# are one term said twice, even when they cite different facts and share no theme word (runs
+# ea8f794a4f80 and 53623f556818: "Automated release pipelines with code scanning" next to "DevSecOps
+# security scanning within development pipelines"). The section keeps one term per close-meaning pair.
+# Like the theme cap it is a preference ranked first: a row that repeats a picked term's meaning is
+# taken only when no other feasible row fills the slot, and such pairs are recorded in
+# ``solver_metadata["competencies_meaning_cap"]["relaxed_pairs"]``.
+COMPETENCIES_MAX_TERMS_PER_MEANING = 1
+
 # A mandate-alignment-first slot (an executive-summary claim slot on a single-track-dominant mandate,
 # flagged by slot_candidates._executive_summary_slot_specs) that does not require a metric is anchored
 # by mandate fit first. The quantified-metric preference may only reorder candidates whose target
@@ -184,6 +194,7 @@ def allocate_candidate_sets(
     family_counts: Counter[str] = Counter()
     competencies_root_counts: Counter[str] = Counter()
     competencies_theme_counts: Counter[str] = Counter()
+    competencies_skill_counts: Counter[str] = Counter()
     requirement_decisions: dict[str, dict[str, Any]] = {}
     # Optional slots resolved in the current search branch: the filled row and the decision record.
     optional_chosen: dict[str, dict[str, Any]] = {}
@@ -192,6 +203,9 @@ def allocate_candidate_sets(
     budget_exhausted = False
     from apps_rg.runtime.c0.c0_perf_sync_helpers import compute_distinct_root_sections, slot_priority_tier
     from apps_rg.runtime.sections.competency_term_slots import (
+        COMPETENCY_MEANING_NEIGHBORS_KEY,
+        COMPETENCY_MEANING_SIMILARITY,
+        COMPETENCY_MEANING_SIMILARITY_FLOOR,
         competency_row_mechanism_label,
         competency_row_theme_words,
         competency_terms_restate_one_mechanism,
@@ -304,6 +318,15 @@ def allocate_candidate_sets(
             competencies_theme_counts[key] >= COMPETENCIES_MAX_TERMS_PER_THEME for key in _competencies_theme_keys(row)
         ) else 0
 
+    def _repeats_competencies_meaning(row: Mapping[str, Any], slot: _Slot) -> int:
+        """1 when a picked competencies term's skill means the same thing as this row's skill."""
+        if slot.section_id != "competencies":
+            return 0
+        return 1 if any(
+            competencies_skill_counts[str(skill)] >= COMPETENCIES_MAX_TERMS_PER_MEANING
+            for skill in row.get(COMPETENCY_MEANING_NEIGHBORS_KEY) or ()
+        ) else 0
+
     def _completes_one_mechanism_category(row: Mapping[str, Any], slot: _Slot) -> int:
         """1 when this row would fill a category's last slot with a third restatement of one mechanism.
 
@@ -371,6 +394,7 @@ def allocate_candidate_sets(
             competencies_root_counts[_competencies_root_key(slot, root_id)] += 1
         if slot.section_id == "competencies":
             competencies_theme_counts.update(_competencies_theme_keys(row))
+            competencies_skill_counts[str(row["skill_id"])] += 1
         if slot.counts_toward_global_uniqueness:
             scope = uniqueness_scope_for_section(slot.section_id)
             used_skills.add(f"{scope}|{row['skill_id']}")
@@ -393,6 +417,7 @@ def allocate_candidate_sets(
             competencies_root_counts[_competencies_root_key(slot, root_id)] -= 1
         if slot.section_id == "competencies":
             competencies_theme_counts.subtract(_competencies_theme_keys(row))
+            competencies_skill_counts[str(row["skill_id"])] -= 1
         if slot.counts_toward_global_uniqueness:
             scope = uniqueness_scope_for_section(slot.section_id)
             used_skills.remove(f"{scope}|{row['skill_id']}")
@@ -478,9 +503,10 @@ def allocate_candidate_sets(
         } if pending else {}
         rows.sort(
             key=lambda row: (
-                # Competencies: a term that would give a theme a third term comes last (see
-                # COMPETENCIES_MAX_TERMS_PER_THEME).
-                _breaks_competencies_theme_cap(row, slot),
+                # Competencies: a term that would give a theme a third term, or repeat the meaning
+                # of a picked term, comes last (see COMPETENCIES_MAX_TERMS_PER_THEME and
+                # COMPETENCIES_MAX_TERMS_PER_MEANING); one that does both comes after either.
+                _breaks_competencies_theme_cap(row, slot) + _repeats_competencies_meaning(row, slot),
                 # Competencies: a competitive term that covers a JD requirement line with no pick yet
                 # comes first; inside the objective it is then ranked by its similarity to that line.
                 0 if (not pending or rank_similarity.get(str(row["candidate_id"])) is not None) else 1,
@@ -862,6 +888,16 @@ def allocate_candidate_sets(
         if slot.slot_id in chosen
         for key in _competencies_theme_keys(chosen[slot.slot_id])
     )
+    competencies_picks = [(slot.slot_id, chosen[slot.slot_id]) for slot in competencies_slots if slot.slot_id in chosen]
+    relaxed_meaning_pairs = [
+        {
+            "skill_ids": sorted([str(left["skill_id"]), str(right["skill_id"])]),
+            "slot_ids": [left_slot, right_slot],
+        }
+        for index, (left_slot, left) in enumerate(competencies_picks)
+        for right_slot, right in competencies_picks[index + 1 :]
+        if str(right["skill_id"]) in {str(skill) for skill in left.get(COMPETENCY_MEANING_NEIGHBORS_KEY) or ()}
+    ]
     plan: dict[str, Any] = {
         "schema_version": ALLOCATION_PLAN_SCHEMA_VERSION,
         "allocation_scope": scope,
@@ -899,12 +935,24 @@ def allocate_candidate_sets(
             "competencies_theme_cap": {
                 "max_terms_per_theme": COMPETENCIES_MAX_TERMS_PER_THEME,
                 "theme_keys": COMPETENCIES_THEME_KEYS,
-                "rank_position": "first_competencies_preference",
+                "rank_position": "first_competencies_preference_with_meaning_cap",
                 "relaxed_themes": {
                     key: count
                     for key, count in sorted(final_theme_counts.items())
                     if count > COMPETENCIES_MAX_TERMS_PER_THEME
                 },
+            },
+            "competencies_meaning_cap": {
+                "max_terms_per_meaning": COMPETENCIES_MAX_TERMS_PER_MEANING,
+                "similarity": COMPETENCY_MEANING_SIMILARITY,
+                "similarity_floor": COMPETENCY_MEANING_SIMILARITY_FLOOR,
+                "rank_position": "first_competencies_preference_with_theme_cap",
+                "rows_annotated": any(
+                    COMPETENCY_MEANING_NEIGHBORS_KEY in row
+                    for slot in competencies_slots
+                    for row in eligible_by_slot[slot.slot_id]
+                ),
+                "relaxed_pairs": relaxed_meaning_pairs,
             },
             "optional_slot_policy": {
                 "fill_rule": JD_REQUIREMENT_GAP_FILL_RULE,

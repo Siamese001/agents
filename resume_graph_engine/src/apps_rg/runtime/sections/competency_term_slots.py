@@ -309,6 +309,88 @@ def competency_row_theme_words(row: Mapping[str, Any]) -> frozenset[str]:
     return frozenset(stem for stem in _mechanism_stems(wording) if counts.get(stem, 0) <= limit)
 
 
+# Two Skills terms say the same thing when their skills' own wording (graph label and description,
+# ``jd_requirement_coverage.skill_own_text``, the text JD requirement coverage already embeds) has a
+# BGE-M3 dense cosine of at least this floor. The theme cap above cannot see such a pair: the terms
+# cite different facts and share only field words (runs ea8f794a4f80 and 53623f556818: "Automated
+# release pipelines with code scanning" next to "DevSecOps security scanning within development
+# pipelines", flagged by the judge both times). A theme may carry two terms because they state two
+# mechanisms of it; two terms that mean the same thing are one term said twice, so the solver keeps
+# one term per close-meaning pair (``solver.COMPETENCIES_MAX_TERMS_PER_MEANING``).
+# Calibration (runs ea8f794a4f80, 53623f556818 and f2123e9f6f43 share one 69-skill competencies pool,
+# 2,346 pairs; median 0.475, p95 0.599, p99 0.666): only two pairs reach the floor, release pipelines
+# ~ DevSecOps pipeline security (0.832) and sandboxed execution ~ tool sandbox egress controls (0.854).
+# The closest pairs below it are distinct capabilities: release pipelines ~ metadata audit RBAC
+# governance (0.774) and governed agentic systems architecture ~ operating model for agentic AI
+# (0.762), so the floor sits 0.032 under the lower duplicate and 0.026 over the closest distinct
+# pair. Across the whole graph, skill descriptions written from one template (an employer-bound or
+# role-episode boilerplate sentence) push pairs that share the template over the floor (62 of the 81
+# pairs at or above it among 216 eligible skills); such a pair only ranks its second term after the
+# other rows of the slot, it never makes the term ineligible.
+COMPETENCY_MEANING_SIMILARITY_FLOOR = 0.80
+COMPETENCY_MEANING_SIMILARITY = "bge_m3_dense_cosine_vs_skill_own_wording"
+COMPETENCY_MEANING_NEIGHBORS_KEY = "competency_meaning_neighbor_skill_ids"
+COMPETENCY_MEANING_SCHEMA_VERSION = "competencies_meaning_neighbors_v1"
+
+
+def competency_meaning_neighbors(
+    skill_vectors: Mapping[str, Any],
+    *,
+    floor: float = COMPETENCY_MEANING_SIMILARITY_FLOOR,
+) -> tuple[dict[str, tuple[str, ...]], list[dict[str, Any]]]:
+    """For each skill, the other skills whose wording means the same thing, and every such pair.
+
+    ``skill_vectors`` maps skill ids to dense vectors of their own wording. Cosines are rounded to 6
+    decimals before the comparison and skills are taken in id order, so the result does not depend on
+    the order the vectors arrive in. Returns ``(neighbors, pairs)``: every skill of the input maps to
+    a sorted tuple (empty when nothing is close); pairs are ``{"skill_ids": [a, b], "similarity": s}``
+    sorted by similarity, then ids.
+    """
+    import numpy as np
+
+    skills = sorted(str(skill) for skill in skill_vectors)
+    neighbors: dict[str, list[str]] = {skill: [] for skill in skills}
+    pairs: list[dict[str, Any]] = []
+    if len(skills) > 1:
+        matrix = np.array([[float(v) for v in skill_vectors[skill]] for skill in skills], dtype=np.float64)
+        norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+        matrix = np.divide(matrix, norms, out=np.zeros_like(matrix), where=norms > 0.0)
+        sims = matrix @ matrix.T
+        for i, left in enumerate(skills):
+            for j in range(i + 1, len(skills)):
+                similarity = round(float(sims[i, j]), 6)
+                if similarity >= float(floor):
+                    right = skills[j]
+                    neighbors[left].append(right)
+                    neighbors[right].append(left)
+                    pairs.append({"skill_ids": [left, right], "similarity": similarity})
+    pairs.sort(key=lambda pair: (-pair["similarity"], pair["skill_ids"]))
+    return {skill: tuple(sorted(close)) for skill, close in neighbors.items()}, pairs
+
+
+def annotate_competency_meaning_neighbors(
+    candidate_sets: Mapping[str, Any],
+    slot_sections: Mapping[str, str],
+    neighbors: Mapping[str, tuple[str, ...]],
+) -> dict[str, list[dict[str, Any]]]:
+    """Copy each skill's close-meaning skills onto every competencies candidate row.
+
+    Every competencies row gets ``COMPETENCY_MEANING_NEIGHBORS_KEY`` (empty when its skill has no
+    close neighbor or no wording), so the solver can tell an annotated pool from one the model never
+    scored. Other sections are returned unchanged.
+    """
+    out: dict[str, list[dict[str, Any]]] = {}
+    for slot_id, rows in candidate_sets.items():
+        if slot_sections.get(slot_id) != "competencies":
+            out[slot_id] = [dict(row) for row in rows]
+            continue
+        out[slot_id] = [
+            {**dict(row), COMPETENCY_MEANING_NEIGHBORS_KEY: list(neighbors.get(str(row.get("skill_id") or ""), ()))}
+            for row in rows
+        ]
+    return out
+
+
 def competency_terms_restate_one_mechanism(labels: list[str]) -> bool:
     """Whether a full category's terms (3+) all chain together through shared mechanism words.
 
@@ -947,11 +1029,17 @@ def competency_section_wide_judge_checks(
 
 
 __all__ = [
+    "COMPETENCY_MEANING_NEIGHBORS_KEY",
+    "COMPETENCY_MEANING_SCHEMA_VERSION",
+    "COMPETENCY_MEANING_SIMILARITY",
+    "COMPETENCY_MEANING_SIMILARITY_FLOOR",
     "COMPETENCY_MISSING_UNIT_REASON",
     "COMPETENCY_TERM_SCOPED_JUDGE_PILLARS",
     "COMPETENCY_UNIT_REWRITE_SCHEMA",
     "compose_competencies_from_unit_rewrites",
+    "annotate_competency_meaning_neighbors",
     "competency_allocation_structure",
+    "competency_meaning_neighbors",
     "competency_missing_allocation_units",
     "competency_section_wide_judge_checks",
     "competency_signature_term_cap",
