@@ -334,6 +334,10 @@ def select_disjoint_narrative_candidates(
         source_authority_path_failure,
     )
     from apps_rg.runtime.c0.allocation.contracts_and_validation import stable_edge_id
+    from apps_rg.runtime.c0.mandate_routing_engine import (
+        COSELL_HEAVY_ROOT_IDS,
+        cosell_evidence_off_mandate,
+    )
     from apps_rg.runtime.c0.allocation.detail_ownership import (
         ROLE_SCOPE_METRIC_ID_FIELD,
         ROLE_SCOPE_METRIC_TEXT_FIELD,
@@ -387,7 +391,6 @@ def select_disjoint_narrative_candidates(
         nar_plan = section_plans.get(narrative_section) or section_plans.get(bullet_section) or {}
         target_profile = str(nar_plan.get("target_role_profile") or "").strip()
         nar_reqs = set(nar_plan.get("canonical_jd_requirement_ids") or ())
-        has_explicit_cosell = bool(nar_reqs & {"partner_cosell", "hyperscaler_alliance", "si_enablement", "partner_gtm"})
         ledger = nar_plan.get("graph_candidate_decision_ledger") or []
         roots_by_id: dict[str, dict[str, Any]] = {}
         facts_by_root: dict[str, list[dict[str, Any]]] = {}
@@ -413,15 +416,17 @@ def select_disjoint_narrative_candidates(
             elif ctype == "metric_outcome" and str(raw.get("decision") or "") == "selected":
                 metrics_by_root.setdefault(rid, []).append(dict(raw))
 
-        cosell_roots = {
-            "reb_unify_partner_channel_cosell",
-            "reb_unify_hyperscaler_joint_solution_architecture",
-            "reb_slalom_ecosystem_accelerators",
-            "reb_ibm_aws_alliance_partner_cosell_gtm",
-        }
         nar_mandate_route = nar_plan.get("mandate_route") if isinstance(nar_plan.get("mandate_route"), Mapping) else {}
-        is_fde_only = bool(nar_mandate_route.get("fde_context")) or ("forward_deployed_execution" in nar_reqs)
-        requires_commercial = bool(nar_mandate_route.get("requires_commercial_pairing"))
+        # Partner co-sell episodes follow the one mandate policy the C0.3 selector and the bullet
+        # allocation apply: an engineering or domain profile leaves them out even when the route
+        # pairs commercial outcomes, so a spare-episode pool never fills a role narrative with
+        # co-sell work the rest of the resume treats as off-mandate.
+        cosell_off_mandate = cosell_evidence_off_mandate(
+            target_role_profile=target_profile,
+            requirement_ids=nar_reqs,
+            fde_context=bool(nar_mandate_route.get("fde_context")) or ("forward_deployed_execution" in nar_reqs),
+            requires_commercial_pairing=bool(nar_mandate_route.get("requires_commercial_pairing")),
+        )
         role_scope_roots = {
             rid
             for rid, root_row in roots_by_id.items()
@@ -449,12 +454,7 @@ def select_disjoint_narrative_candidates(
                 item[0],
             ),
         ):
-            if (
-                rid in cosell_roots
-                and not has_explicit_cosell
-                and target_profile != "ai_partnerships_gtm"
-                and (is_fde_only or not requires_commercial)
-            ):
+            if cosell_off_mandate and rid in COSELL_HEAVY_ROOT_IDS:
                 continue
             r_facts = facts_by_root.get(rid) or []
             r_skills = skills_by_root.get(rid) or []

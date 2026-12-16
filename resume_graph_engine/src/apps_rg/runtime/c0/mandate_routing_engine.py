@@ -34,10 +34,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 from apps_rg.repository_layout import repository_root, resolve_apps_rg_path
 from apps_rg.runtime.c0.jd_requirement_ids import (
+    PARTNER_ONLY_REQUIREMENT_IDS,
     canonical_requirement_ids,
     jd_relevant_credential_elevation_ids,
 )
@@ -343,6 +344,54 @@ SLOT_BUDGET_BY_PROFILE: dict[str, dict[str, int]] = {
         "early_career_bullets": 1,
     },
 }
+
+# Role episodes whose substance is partner co-sell, alliance, or partner-offering go-to-market work.
+COSELL_HEAVY_ROOT_IDS: frozenset[str] = frozenset({
+    "reb_unify_partner_channel_cosell",
+    "reb_unify_hyperscaler_joint_solution_architecture",
+    "reb_slalom_ecosystem_accelerators",
+    "reb_ibm_aws_alliance_partner_cosell_gtm",
+    "reb_ibm_offering_accelerator_management",
+})
+# Selector profiles whose mandate is an industry domain or an engineering function. Partner co-sell
+# evidence is off their mandate even when the route pairs commercial outcomes with the role; only a
+# JD that asks for co-selling (a partner-only requirement id that survives targeting) brings it back.
+# The C0.3 selector demotes those episodes for these profiles, the bullet allocation skips them, and
+# a role narrative's spare-episode pool leaves them out (``cosell_evidence_off_mandate``).
+COSELL_OFF_MANDATE_PROFILES: frozenset[str] = frozenset({
+    "svp_agentic_engineering",
+    "insurance_agentic_ai",
+    "insurance_it_strategy",
+    "banking_model_risk_ai",
+    "healthcare_payer_data_ai",
+    "quant_risk_hpc",
+})
+
+
+def cosell_evidence_off_mandate(
+    *,
+    target_role_profile: str,
+    requirement_ids: Iterable[str],
+    fde_context: bool,
+    requires_commercial_pairing: bool,
+) -> bool:
+    """True when partner co-sell role episodes (``COSELL_HEAVY_ROOT_IDS``) are off this mandate.
+
+    They stay on a partnerships mandate and wherever the JD asks for co-selling. Elsewhere they are
+    off in a forward-deployed context, without commercial pairing, and for a domain or engineering
+    profile (``COSELL_OFF_MANDATE_PROFILES``) whatever the commercial pairing.
+    """
+
+    if target_role_profile == "ai_partnerships_gtm":
+        return False
+    if PARTNER_ONLY_REQUIREMENT_IDS.intersection(str(rid) for rid in requirement_ids):
+        return False
+    return (
+        bool(fde_context)
+        or not requires_commercial_pairing
+        or target_role_profile in COSELL_OFF_MANDATE_PROFILES
+    )
+
 
 _PATTERN_CACHE: dict[str, tuple[tuple[str, ...], re.Pattern[str]]] = {}
 
