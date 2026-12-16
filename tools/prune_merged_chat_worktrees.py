@@ -26,6 +26,12 @@ _SCRIPT_ROOT = Path(__file__).resolve().parent.parent
 if str(_SCRIPT_ROOT) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_ROOT))
 
+from tools.worktree_run_archive import (  # noqa: E402
+    archive_worktree_saved_runs,
+    describe_holders,
+    find_worktree_process_holders,
+)
+
 PROTECTED_BRANCHES: frozenset[str] = frozenset({"main", "master", "HEAD"})
 SIDECAR_ACTIVE_LEASE_FILENAME = ".sidecar_active_run.lock"
 SIDECAR_LEASE_TTL_SECONDS = 7200.0
@@ -283,6 +289,24 @@ def is_worktree_clean(wt_path: Path) -> bool:
     return not _has_active_gitignored_work(wt_path)
 
 
+def _keep_runs_before_removal(wt_path: Path, main_root: Path, trigger: str) -> tuple[str, list[dict[str, str]]]:
+    """Archive saved runs before removing ``wt_path``; return ``(skip_reason, moved)`` with ``skip_reason`` empty when removal may go ahead.
+
+    A worktree another process still uses (other than git's fsmonitor daemon) is left alone, so a
+    running job is never cut off; nothing is moved in that case.
+    """
+    holders, holder_err = find_worktree_process_holders(wt_path)
+    if holder_err:
+        return f"process_check_failed: {holder_err}", []
+    if holders:
+        return f"in_use_by_process: {describe_holders(holders)}", []
+    archive = archive_worktree_saved_runs(wt_path, main_root, trigger=trigger)
+    if not archive.ok:
+        reasons = "; ".join(f"{f['relative_path']}: {f['reason']}" for f in archive.failures)
+        return f"run_archive_failed: {reasons}", list(archive.moved)
+    return "", list(archive.moved)
+
+
 def prune_merged_worktrees(
     repo_root: Path,
     target_ref: str = "main",
@@ -296,6 +320,7 @@ def prune_merged_worktrees(
             "removed_worktrees": [],
             "deleted_branches": [],
             "skipped": [],
+            "archived_runs": [],
         }
 
     main_root = get_main_repo_root(repo_root)
@@ -313,6 +338,7 @@ def prune_merged_worktrees(
     deleted_branches: list[str] = []
     candidates: list[dict[str, Any]] = []
     skipped: list[dict[str, str]] = []
+    archived_runs: list[dict[str, str]] = []
 
     worktree_by_branch: dict[str, dict[str, Any]] = {}
     for idx, wt in enumerate(worktrees):
@@ -344,6 +370,11 @@ def prune_merged_worktrees(
 
         candidates.append({"branch": branch, "path": str(wt_path)})
         if delete_merged:
+            keep_reason, moved = _keep_runs_before_removal(wt_path, main_root, "prune_merged_worktrees")
+            archived_runs.extend(moved)
+            if keep_reason:
+                skipped.append({"branch": branch, "path": str(wt_path), "reason": keep_reason})
+                continue
             try:
                 from tools.pr_governance_core.worktree import safely_unlink_worktree_dependencies
 
@@ -407,6 +438,7 @@ def prune_merged_worktrees(
         "removed_worktrees": removed_worktrees,
         "deleted_branches": deleted_branches,
         "skipped": skipped,
+        "archived_runs": archived_runs,
     }
 
 
@@ -462,6 +494,8 @@ def consolidate_single_sidecar_worktree(
         deduplicated_worktrees: list[str] = []
         deduplicated_branches: list[str] = []
         preserved_cwd_stubs: list[str] = []
+        archived_runs: list[dict[str, str]] = []
+        kept_worktrees: list[dict[str, str]] = []
 
         for idx, wt in enumerate(worktrees):
             wt_path: Path = wt["path"]
@@ -478,6 +512,11 @@ def consolidate_single_sidecar_worktree(
             if is_in_repo_worktree(main_root, wt_path) and not branch.startswith(("chore/agents-", "chore/agents_")):
                 continue
             if wt.get("locked") or not is_worktree_clean(wt_path):
+                continue
+            keep_reason, moved = _keep_runs_before_removal(wt_path, main_root, "consolidate_sidecar_worktree")
+            archived_runs.extend(moved)
+            if keep_reason:
+                kept_worktrees.append({"branch": branch, "path": str(wt_path), "reason": keep_reason})
                 continue
 
             if safely_unlink_worktree_dependencies is not None:
@@ -534,6 +573,8 @@ def consolidate_single_sidecar_worktree(
         "deduplicated_worktrees": deduplicated_worktrees,
         "deduplicated_branches": deduplicated_branches,
         "preserved_cwd_stubs": preserved_cwd_stubs,
+        "archived_runs": archived_runs,
+        "kept_worktrees": kept_worktrees,
     }
 
 
@@ -596,6 +637,10 @@ def main(argv: list[str] | None = None) -> int:
                 agent_id=args.agent_id, run_id=args.run_id or time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()),
                 mode=args.mode, plan_path=args.plan_path,
             )
+        for moved in cons_res["archived_runs"]:
+            print(f"[worktree consolidation] Archived saved run '{moved['relative_path']}' -> {moved['destination']}")
+        for kept in cons_res["kept_worktrees"]:
+            print(f"[worktree consolidation] Left worktree in place: {kept['path']} ({kept['reason']})")
         for wt in cons_res["deduplicated_worktrees"]:
             print(f"[worktree consolidation] Deduplicated external chat worktree: {wt}")
         for br in cons_res["deduplicated_branches"]:
@@ -618,6 +663,11 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     if delete_flag:
+        for moved in result["archived_runs"]:
+            print(f"[post-merge cleanup] Archived saved run '{moved['relative_path']}' -> {moved['destination']}")
+        for skip in result["skipped"]:
+            if skip["reason"].startswith(("in_use_by_process", "process_check_failed", "run_archive_failed")):
+                print(f"[post-merge cleanup] Left worktree in place: {skip['path']} ({skip['reason']})")
         for wt in result["removed_worktrees"]:
             print(f"[post-merge cleanup] Removed merged worktree: {wt}")
         for br in result["deleted_branches"]:

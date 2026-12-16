@@ -155,9 +155,12 @@ class PostMergeCleanupTests(unittest.TestCase):
             tool_dst.write_text(tool_src, encoding="utf-8")
             hook_dst.chmod(0o755)
             tool_dst.chmod(0o755)
+            # The pruner archives saved runs before removing a worktree, so it ships with its archive module.
+            archive_src = (ROOT / "tools" / "worktree_run_archive.py").read_text(encoding="utf-8")
+            (tools_dir / "worktree_run_archive.py").write_text(archive_src, encoding="utf-8")
 
             _git(["config", "core.hooksPath", ".githooks"], cwd=repo)
-            _git(["add", ".githooks/post-merge", "tools/prune_merged_chat_worktrees.py"], cwd=repo)
+            _git(["add", ".githooks/post-merge", "tools/prune_merged_chat_worktrees.py", "tools/worktree_run_archive.py"], cwd=repo)
             _git(["commit", "-m", "Add post-merge hook"], cwd=repo)
 
             # Create a secondary worktree, commit on feature branch, then merge into main

@@ -43,6 +43,12 @@ from tools.validate_sidecar_separation import (
     NEE_CANONICAL_ROOT,
     validate_sidecar_separation,
 )
+from tools.worktree_run_archive import (
+    RUN_ARCHIVE_REL,
+    archive_run_paths,
+    checkout_label,
+    resolve_primary_checkout,
+)
 
 WAL_BLOAT_THRESHOLD_MB: float = 32.0
 ARTIFACT_SPRAWL_THRESHOLD_MB: float = 500.0
@@ -70,6 +76,12 @@ DB_SCAN_SUBDIRS: tuple[str, ...] = (
 DB_SKIP_DIRS: frozenset[str] = frozenset(
     {"models", "career_calls", "runs", ".git", ".worktrees", ".venv", "venv", "node_modules", "__pycache__"}
 )
+
+
+def _skip_run_archive(dirpath: str, dirnames: list[str], base: Path) -> list[str]:
+    """Drop the saved-run archive from an os.walk: archived runs are kept as-is, never scanned or cleaned."""
+    archive = str(base / RUN_ARCHIVE_REL)
+    return [d for d in dirnames if os.path.join(dirpath, d) != archive]
 
 
 def _storage_roots(repo_root: Path, *, include_primary_root: bool = False) -> list[Path]:
@@ -123,7 +135,7 @@ def _discover_sqlite_dbs(repo_root: Path, *, include_primary_root: bool = False)
             if not scan_dir.is_dir():
                 continue
             for dirpath, dirnames, filenames in os.walk(scan_dir, followlinks=False):
-                dirnames[:] = [d for d in dirnames if d not in DB_SKIP_DIRS]
+                dirnames[:] = _skip_run_archive(dirpath, [d for d in dirnames if d not in DB_SKIP_DIRS], base)
                 for fname in filenames:
                     if Path(fname).suffix.lower() in SQLITE_SUFFIXES:
                         candidate = Path(dirpath) / fname
@@ -259,11 +271,13 @@ def inspect_and_remediate_ephemeral_bloat(
     max_retained_full_resume: int = MAX_RETAINED_FULL_RESUME_RUNS,
     max_retained_runtime_tests: int = MAX_RETAINED_RUNTIME_TEST_RUNS,
 ) -> dict[str, Any]:
-    """Audit and optionally remediate duplicate model weights, unretained runtime_proofs, .runtime/tests, and __pycache__."""
+    """Audit and optionally remediate duplicate model weights, unretained runtime_proofs, .runtime/tests, and __pycache__.
+
+    Remediation moves unretained runs into the saved-run archive (tools/worktree_run_archive.py) instead
+    of deleting them; a run that cannot be moved stays where it is and is still reported as unretained.
+    """
     reclaimed_mb = 0.0
     deduplicated_models = False
-    pruned_full_resume_runs: list[str] = []
-    pruned_runtime_test_runs: list[str] = []
     pruned_pycache_count = 0
 
     canon_models, dup_models = primary / "artifacts" / "models", primary / "resume_graph_engine" / "artifacts" / "models"
@@ -295,18 +309,9 @@ def inspect_and_remediate_ephemeral_bloat(
 
     non_empty_sorted = sorted([r for r in all_full_runs if r[1] > 0.1], key=lambda x: x[0], reverse=True)
     retained_names = set(protected_runs) | {r[2].name for r in non_empty_sorted[:max_retained_full_resume]}
-    unretained_runtime_proofs_mb, unretained_full_resume_count = 0.0, 0
-    for _mtime, sz_mb, r_path in all_full_runs:
-        if r_path.name not in retained_names:
-            if remediate:
-                shutil.rmtree(r_path, ignore_errors=True)
-                reclaimed_mb += sz_mb
-                pruned_full_resume_runs.append(r_path.name)
-            else:
-                unretained_runtime_proofs_mb += sz_mb
-                unretained_full_resume_count += 1
+    unretained_full_runs = [(sz_mb, r_path) for _mtime, sz_mb, r_path in all_full_runs if r_path.name not in retained_names]
 
-    def _collect_and_prune(rel_dirs: Sequence[str], keep: int) -> tuple[float, int, list[str]]:
+    def _collect_unretained(rel_dirs: Sequence[str], keep: int) -> list[tuple[float, Path]]:
         runs: list[tuple[float, float, Path]] = []
         for rel in rel_dirs:
             d = primary / rel
@@ -316,29 +321,48 @@ def inspect_and_remediate_ephemeral_bloat(
                         runs.append((ch.stat().st_mtime if ch.exists() else 0.0, _dir_size_mb(ch), ch))
         runs.sort(key=lambda x: x[0], reverse=True)
         keep_names = {r[2].name for r in runs[:keep]}
-        unret_mb, unret_cnt, pruned_names = 0.0, 0, []
-        for _mt, sz, rp in runs:
-            if rp.name not in keep_names:
-                if remediate:
-                    shutil.rmtree(rp, ignore_errors=True)
-                    pruned_names.append(rp.name)
-                else:
-                    unret_mb += sz
-                    unret_cnt += 1
-        return unret_mb, unret_cnt, pruned_names
+        return [(sz, rp) for _mt, sz, rp in runs if rp.name not in keep_names]
 
-    unretained_runtime_tests_mb, unretained_runtime_tests_count, pruned_runtime_test_runs = _collect_and_prune(
-        ("resume_graph_engine/.runtime/tests",), max_retained_runtime_tests
-    )
-    unretained_outreach_runs_mb, unretained_outreach_runs_count, pruned_outreach_runs = _collect_and_prune(
+    unretained_test_runs = _collect_unretained(("resume_graph_engine/.runtime/tests",), max_retained_runtime_tests)
+    unretained_outreach_runs = _collect_unretained(
         ("outreach_engine/runs", "outreach_engine/.runtime/tests"), max_retained_runtime_tests
     )
+
+    archived_run_moves: list[dict[str, str]] = []
+    run_archive_failures: list[dict[str, str]] = []
+    if remediate:
+        to_archive = [rp for _sz, rp in (*unretained_full_runs, *unretained_test_runs, *unretained_outreach_runs)]
+        if to_archive:
+            primary_checkout = resolve_primary_checkout(primary)
+            archive = archive_run_paths(
+                primary,
+                [rp.relative_to(primary).as_posix() for rp in to_archive],
+                primary_root=primary_checkout,
+                label=checkout_label(primary, primary_checkout),
+                trigger="storage_hygiene_remediation",
+            )
+            archived_run_moves, run_archive_failures = list(archive.moved), list(archive.failures)
+    archived_rel = {m["relative_path"] for m in archived_run_moves}
+
+    def _split_archived(runs: Sequence[tuple[float, Path]]) -> tuple[float, int, list[str]]:
+        unret_mb, unret_cnt, archived_names = 0.0, 0, []
+        for sz, rp in runs:
+            if rp.relative_to(primary).as_posix() in archived_rel:
+                archived_names.append(rp.name)
+            else:
+                unret_mb += sz
+                unret_cnt += 1
+        return unret_mb, unret_cnt, archived_names
+
+    unretained_runtime_proofs_mb, unretained_full_resume_count, pruned_full_resume_runs = _split_archived(unretained_full_runs)
+    unretained_runtime_tests_mb, unretained_runtime_tests_count, pruned_runtime_test_runs = _split_archived(unretained_test_runs)
+    unretained_outreach_runs_mb, unretained_outreach_runs_count, pruned_outreach_runs = _split_archived(unretained_outreach_runs)
 
     pycache_dirs: list[Path] = []
     pycache_mb = 0.0
     skip_top = {".git", ".venv", "venv", "node_modules", ".worktrees"}
     for dirpath, dirnames, _filenames in os.walk(primary, followlinks=False):
-        dirnames[:] = [d for d in dirnames if d not in skip_top]
+        dirnames[:] = _skip_run_archive(dirpath, [d for d in dirnames if d not in skip_top], primary)
         if os.path.basename(dirpath) == "__pycache__":
             p_dir = Path(dirpath)
             sz_mb = _dir_size_mb(p_dir)
@@ -395,6 +419,7 @@ def inspect_and_remediate_ephemeral_bloat(
         "pruned_temp_triage_count": pruned_temp_triage_count,
         "pycache_dir_count": len(pycache_dirs), "pycache_mb": round(pycache_mb, 3),
         "pruned_pycache_count": pruned_pycache_count, "reclaimed_mb": round(reclaimed_mb, 3),
+        "archived_runs": archived_run_moves, "run_archive_failures": run_archive_failures,
     }
 
 
@@ -428,7 +453,7 @@ def scan_stale_locks_and_temps(
             except OSError:
                 pass
         for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
-            dirnames[:] = [d for d in dirnames if d not in skip_walk]
+            dirnames[:] = _skip_run_archive(dirpath, [d for d in dirnames if d not in skip_walk], base)
             for fname in filenames:
                 if (fname.endswith(".lock") or fname.endswith(".tmp")) and fname not in EXEMPT_LOCK_NAMES:
                     fp = Path(dirpath) / fname
@@ -485,6 +510,7 @@ def collect_storage_inventory(repo_root: Path, *, include_primary_root: bool = F
         "apps_eval_mb": primary / "apps_eval", "apps_model_telemetry_mb": primary / "apps_model_telemetry",
         "data_mb": primary / "data", "worktrees_mb": primary / ".worktrees", "reports_mb": primary / "reports",
         "plans_mb": primary / "plans", "scratch_mb": primary / "scratch",
+        "run_archive_mb": primary / RUN_ARCHIVE_REL,
     }
     inventory = {key: _dir_size_mb(path) for key, path in tracked_dirs.items()}
     inventory["total_inventory_mb"] = round(sum(inventory.values()), 3)
@@ -749,7 +775,7 @@ def run_post_merge_quick_hygiene(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
     pruned_pycache_count = 0
     skip_top = {".git", ".venv", "venv", "node_modules", ".worktrees"}
     for dirpath, dirnames, _filenames in os.walk(root, followlinks=False):
-        dirnames[:] = [d for d in dirnames if d not in skip_top]
+        dirnames[:] = _skip_run_archive(dirpath, [d for d in dirnames if d not in skip_top], root)
         if os.path.basename(dirpath) == "__pycache__":
             shutil.rmtree(dirpath, ignore_errors=True)
             dirnames[:] = []
