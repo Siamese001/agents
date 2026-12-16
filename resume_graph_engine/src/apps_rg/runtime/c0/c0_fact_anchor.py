@@ -16,7 +16,11 @@ from apps_rg.runtime.contracts.metric_lexical_primitives import (
     extract_numeric_tokens,
     stem_token as _stem_token,
 )
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import BULLET_PROOF_KIND_KEY, BULLET_PROOF_TEXT_KEY
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_PROOF_KIND_KEY,
+    BULLET_PROOF_TEXT_KEY,
+    BULLET_SIBLING_FIGURES_KEY,
+)
 
 _BUNDLE_FILES: tuple[tuple[str, str], ...] = (
     ("slalom", "slalom_role_episode_bundles.json"),
@@ -486,7 +490,7 @@ def select_disjoint_narrative_candidates(
                 "normalized_metric_signature": "",
             })
         # A narrative row is not a bullet slot: it carries no bullet's mandatory proof.
-        for proof_key in (BULLET_PROOF_KIND_KEY, BULLET_PROOF_TEXT_KEY):
+        for proof_key in (BULLET_PROOF_KIND_KEY, BULLET_PROOF_TEXT_KEY, BULLET_SIBLING_FIGURES_KEY):
             derived.pop(proof_key, None)
         derived["section_id"] = narrative_section
         derived["claim_unit_id"] = f"{narrative_section}:derived:{index:02d}"

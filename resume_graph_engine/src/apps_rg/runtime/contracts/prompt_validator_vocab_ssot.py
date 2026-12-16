@@ -1355,6 +1355,7 @@ __all__ = [
     "EXECUTIVE_SUMMARY_LEADERSHIP_SCALE_FACT_IDS",
     "EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS",
     "EXECUTIVE_SUMMARY_ZERO_TOLERANCE_TOKENS",
+    "BULLET_SIBLING_FIGURES_KEY",
     "EXPERIENCE_CLICHE_OPENER_VERBS",
     "EXPERIENCE_STRONG_ACTION_VERBS",
     "EXPERIENCE_WEAK_ACTION_VERBS",
@@ -2168,6 +2169,84 @@ def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
         return BULLET_PROOF_QUANTIFIED_METRIC, metric_text
     outcome = business_outcome_proof_text(str(row.get("root_claim_outcome") or row.get("claim_outcome") or ""))
     return (BULLET_PROOF_BUSINESS_OUTCOME, outcome) if outcome else ("", "")
+
+
+# Sibling bullet slots of one section carry distinct display figures. The section's overlap check
+# allows each normalized figure once per section (overlap_policy max_number_unit_occurrences_per_section),
+# so the proofs the allocation hands sibling slots use the overlap engine's own figure normalization
+# (text_units.extract_normalized_number_units). Run 2186a600ca45 handed bul_slalom_001 and
+# bul_slalom_002 stated results that both carried "100%", and the first draft failed that check.
+BULLET_SIBLING_FIGURES_KEY = "bullet_sibling_owned_figures"
+
+
+def bullet_proof_figures(text: str) -> list[str]:
+    """The figures a proof states, normalized as the overlap engine counts them, in order."""
+    from apps_rg.runtime.quality.text_units import extract_normalized_number_units
+
+    return list(dict.fromkeys(extract_normalized_number_units(str(text or ""))))
+
+
+def distinct_sibling_bullet_proofs(rows: Sequence[Any]) -> list[dict[str, Any]]:
+    """One bullet section's slot rows with sibling-distinct proofs and the figures siblings own.
+
+    Each slot's proof is derived from the row itself (``experience_bullet_mandatory_proof`` without
+    the stamped keys), so the pass is idempotent. Quantified-metric proofs claim their figures first,
+    in slot order; a metric whose figure a sibling metric already claimed falls back to the slot's
+    stated result when that result repeats no claimed figure. Stated results then claim their figures
+    in slot order. Every row gets ``BULLET_PROOF_KIND_KEY`` / ``BULLET_PROOF_TEXT_KEY`` and
+    ``BULLET_SIBLING_FIGURES_KEY``: the figures other slots of the section own, each with its slot.
+    """
+    from collections.abc import Mapping
+
+    stamped = (BULLET_PROOF_KIND_KEY, BULLET_PROOF_TEXT_KEY, BULLET_SIBLING_FIGURES_KEY)
+    out = [dict(row) for row in rows if isinstance(row, Mapping)]
+    order = sorted(range(len(out)), key=lambda i: str(out[i].get("claim_unit_id") or ""))
+    proofs: dict[int, tuple[str, str]] = {}
+    owner: dict[str, int] = {}
+    for i in order:
+        base = {k: v for k, v in out[i].items() if k not in stamped}
+        kind, text = experience_bullet_mandatory_proof(base)
+        if kind != BULLET_PROOF_QUANTIFIED_METRIC:
+            continue
+        figures = bullet_proof_figures(text)
+        if any(f in owner for f in figures):
+            outcome = business_outcome_proof_text(str(base.get("root_claim_outcome") or base.get("claim_outcome") or ""))
+            if outcome and not any(f in owner for f in bullet_proof_figures(outcome)):
+                proofs[i] = (BULLET_PROOF_BUSINESS_OUTCOME, outcome)
+                continue
+        proofs[i] = (kind, text)
+        for f in figures:
+            owner.setdefault(f, i)
+    for i in order:
+        if i not in proofs:
+            base = {k: v for k, v in out[i].items() if k not in stamped}
+            proofs[i] = experience_bullet_mandatory_proof(base)
+        if proofs[i][0] == BULLET_PROOF_BUSINESS_OUTCOME:
+            for f in bullet_proof_figures(proofs[i][1]):
+                owner.setdefault(f, i)
+    for i in order:
+        out[i][BULLET_PROOF_KIND_KEY], out[i][BULLET_PROOF_TEXT_KEY] = proofs[i]
+        out[i][BULLET_SIBLING_FIGURES_KEY] = [
+            {"figure": f, "claim_unit_id": str(out[j].get("claim_unit_id") or "")}
+            for f, j in owner.items()
+            if j != i
+        ]
+    return out
+
+
+def bullet_sibling_figures_rule(owned: Any) -> str:
+    """The writer line naming the figures sibling slots own ("" when none)."""
+    rows = [r for r in (owned or ()) if isinstance(r, dict) and str(r.get("figure") or "").strip()]
+    if not rows:
+        return ""
+    shown = ", ".join(
+        f"{r['figure']} ({str(r.get('claim_unit_id') or '').rsplit(':', 1)[-1]})" for r in rows
+    )
+    return (
+        f"SIBLING FIGURES: other bullets of this section own these figures: {shown}. The section allows each "
+        "figure once, so never write one of them in this bullet, even where this slot's evidence or mandatory "
+        "result repeats it: state that outcome without the figure or leave it out."
+    )
 
 
 def bullet_metric_detail_note() -> str:

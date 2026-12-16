@@ -350,6 +350,26 @@ def validate_resume_graph_allocation_plan(plan: Mapping[str, Any]) -> list[str]:
     return failures
 
 
+def _sibling_distinct_bullet_proofs(assignments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Give the slots of each bullet section distinct display figures (order kept).
+
+    ``distinct_sibling_bullet_proofs`` uses the overlap engine's figure normalization, so the
+    allocation never hands two sibling slots a figure the section's overlap check allows once.
+    """
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import distinct_sibling_bullet_proofs
+
+    by_section: dict[str, list[int]] = {}
+    for idx, row in enumerate(assignments):
+        section_id = str(row.get("section_id") or "")
+        if section_id.endswith("_bullets"):
+            by_section.setdefault(section_id, []).append(idx)
+    out = list(assignments)
+    for indexes in by_section.values():
+        for idx, row in zip(indexes, distinct_sibling_bullet_proofs([assignments[i] for i in indexes])):
+            out[idx] = row
+    return out
+
+
 def finalize_resume_graph_allocation_plan(plan: Mapping[str, Any]) -> dict[str, Any]:
     """Recompute derived receipts and seal one immutable allocation digest."""
     out = dict(plan)
@@ -365,6 +385,7 @@ def finalize_resume_graph_allocation_plan(plan: Mapping[str, Any]) -> dict[str, 
             str(row.get("candidate_id") or ""),
         )
     )
+    assignments = _sibling_distinct_bullet_proofs(assignments)
     out["assignments"] = assignments
     out["uniqueness_receipt"] = _validate_assignment_uniqueness(assignments)
     digest = canonical_allocation_digest(out)
