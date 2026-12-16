@@ -20,6 +20,10 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
 )
 from apps_rg.runtime.c0.allocation.jd_relevance import annotate_jd_relevance
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import record_requirement_coverage_picks
+from apps_rg.runtime.c0.allocation.role_scope_coverage import (
+    ROLE_SCOPE_COVERAGE_KEY,
+    cover_role_scope_requirements,
+)
 from apps_rg.runtime.c0.allocation.slot_candidates import (
     _bind_assignment_embedding_scores,
     _bind_embedding_candidates,
@@ -150,24 +154,42 @@ def build_whole_resume_graph_allocation(
             slot_specs,
             embedding_skill_scores_by_section,
         )
-    plan = allocate_candidate_sets(
+    def _solve(
+        specs: Sequence[Mapping[str, Any]],
+        pools: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
+    ) -> dict[str, Any]:
+        return allocate_candidate_sets(
+            candidate_sets={**candidates, **pools} if pools else candidates,
+            slot_specs=specs,
+            graph_digest=graph_digest,
+            policy_digest=policy.policy_digest,
+            representation_policy={
+                "canonical_role_representation": "bullets",
+                "narratives_are_derived_alternatives": True,
+                "narrative_derivation_map": dict(sorted(NARRATIVE_DERIVATION_POLICY.items())),
+                "alternative_assignments_count_toward_global_uniqueness": False,
+            },
+            section_plan_digests={
+                section_id: str(section_plan.get("plan_digest") or "")
+                for section_id, section_plan in section_plans.items()
+            },
+            max_fact_reuse=policy.max_fact_reuse,
+            max_source_family_share=policy.max_source_family_share,
+        )
+
+    plan = _solve(slot_specs)
+    # A JD line that asks for leading people gets a role bullet where a verified fact shows it.
+    plan, role_scope_coverage = cover_role_scope_requirements(
+        plan,
         candidate_sets=candidates,
         slot_specs=slot_specs,
-        graph_digest=graph_digest,
-        policy_digest=policy.policy_digest,
-        representation_policy={
-            "canonical_role_representation": "bullets",
-            "narratives_are_derived_alternatives": True,
-            "narrative_derivation_map": dict(sorted(NARRATIVE_DERIVATION_POLICY.items())),
-            "alternative_assignments_count_toward_global_uniqueness": False,
-        },
-        section_plan_digests={
-            section_id: str(section_plan.get("plan_digest") or "")
-            for section_id, section_plan in section_plans.items()
-        },
-        max_fact_reuse=policy.max_fact_reuse,
-        max_source_family_share=policy.max_source_family_share,
+        section_plans=section_plans,
+        coverage_receipt=jd_requirement_coverage,
+        solve=_solve,
+        # Externally bound embedding scores are attached to the ranked pools only.
+        unranked_candidate_sets=annotated_candidates if embedding_skill_scores_by_section is None else None,
     )
+    plan[ROLE_SCOPE_COVERAGE_KEY] = role_scope_coverage
     plan["selection_policy"] = policy.to_dict()
     plan["mandate_route"] = mandate_route_dict
     plan["quad_retrieval_receipt"] = quad_retrieval_receipt

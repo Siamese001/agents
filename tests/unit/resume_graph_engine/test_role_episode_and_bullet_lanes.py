@@ -65,9 +65,20 @@ def test_overview_and_bullet_disjoint_fact_partitioning_for_agentic_and_balanced
         assert narrative_roots.isdisjoint(bullet_roots), (
             f"Expected {narrative_section} roots {narrative_roots} to be disjoint from {bullet_section} {bullet_roots}"
         )
-        assert narrative_roots.isdisjoint(exec_roots), (
-            f"Expected {narrative_section} roots {narrative_roots} to be disjoint from executive_summary {exec_roots}"
+        # The one summary episode a narrative may also hold is the one that states who the role led:
+        # it lends the narrative the role's scope, and its details stay reserved for the summary.
+        from apps_rg.runtime.c0.allocation.detail_ownership import decide_detail_ownership, row_role_scope
+
+        shared_rows = [
+            row for row in assignments if row["section_id"] == narrative_section and str(row["root_id"]) in exec_roots
+        ]
+        assert all(row_role_scope(row) for row in shared_rows), (
+            f"Expected {narrative_section} to share only role-scope episodes with executive_summary {exec_roots}"
         )
+        if shared_rows:
+            ownership = decide_detail_ownership(plan)[narrative_section]
+            assert ownership["role_scope"]["led"]
+            assert {row_role_scope(row)[0][0] for row in shared_rows} <= {r["label"] for r in ownership["reserved_details"]}
 
 
 def test_role_episode_ibm_and_unify_lanes_consume_fact_anchor() -> None:

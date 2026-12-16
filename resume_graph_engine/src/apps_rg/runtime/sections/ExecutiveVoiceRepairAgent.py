@@ -26,6 +26,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     HEADLINE_FORBIDDEN_PLUMBING_LABELS,
     HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS,
     HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS,
+    headline_pillar_revision_rule,
     competency_signature_term_rule,
 )
 from apps_rg.runtime.judges.x1d_panel_harness import extract_x1d_diagnostic
@@ -74,6 +75,7 @@ def _format_allowed_facts_for_prompt(
     allowed_facts: list[dict[str, Any]] | None,
     *,
     limit: int = 30,
+    include_capability_theme: bool = False,
 ) -> list[str]:
     facts_summary: list[str] = []
     for f in (allowed_facts or [])[:limit]:
@@ -90,7 +92,8 @@ def _format_allowed_facts_for_prompt(
                 prefix = f"[{fid}]" if fid else "[fact]"
                 if reb and reb != fid:
                     prefix = f"[{fid} | {reb}]"
-                facts_summary.append(f"- {prefix} {txt}")
+                theme = str(f.get("domain") or "").strip() if include_capability_theme else ""
+                facts_summary.append(f"- {prefix} {txt}" + (f" | capability theme: {theme}" if theme else ""))
         elif isinstance(f, str) and f.strip():
             facts_summary.append(f"- {f.strip()}")
     return facts_summary
@@ -167,7 +170,7 @@ def _build_headline_repair_prompt(
     t_company = str(tc.get("target_company") or "Enterprise").strip()
     jd_excerpt = str(tc.get("jd_text") or "").strip()[:1200]
     briefing_excerpt = str(tc.get("briefing") or "").strip()[:600]
-    facts_summary = _format_allowed_facts_for_prompt(allowed_facts, limit=20)
+    facts_summary = _format_allowed_facts_for_prompt(allowed_facts, limit=20, include_capability_theme=True)
 
     approved_prefixes_str = ", ".join(APPROVED_HEADLINE_SENIORITY_PREFIXES)
     forbidden_plumbing_str = ", ".join(f"'{lbl}'" for lbl in HEADLINE_FORBIDDEN_PLUMBING_LABELS)
@@ -195,13 +198,13 @@ DIAGNOSTIC FEEDBACK:
 
 RULES:
 1. Exact format: "<Executive Value-Proposition Lead> | <Core Pillar 1> | <Core Pillar 2> | <Differentiating Impact>" (capability-first Segment 1 examples: {approved_prefixes_str}; NEVER use inflated/unverified corporate job titles such as SVP Engineering, Senior Vice President, VP, Chief AI Officer, or CTO).
-2. Must contain exactly 4 pipe-delimited segments (2 to 5 words per segment).
+2. Must contain exactly 4 pipe-delimited segments (2 to 5 words in Segment 1). {headline_pillar_revision_rule()}
 3. Word count must be strictly between 10 and 14 words total.
 4. Avoid noun stacks, buzzword salads, narrow hardware/plumbing labels ({forbidden_plumbing_str}), and clichés.
 5. Every X/Y/Z segment (segments 2, 3, and 4) MUST include an executive operating abstraction noun ({abstraction_nouns_str}), with zero digits, $, %, or employer/company names.
 6. HARD SIGNAL FLOOR: At least ONE segment MUST contain {platform_floor_str} (e.g., 'Agentic AI Platforms', 'AI Platform Architecture', or 'Runtime Governance'), AND at least ONE segment MUST contain {governance_floor_str} (e.g., 'Runtime Governance' or 'Governed AI Deployment').
 7. Do NOT repeat the token 'AI' in more than 2 of the 4 segments, never invert English modifier ordering (e.g., write 'AI Partner Ecosystems' or 'Platform Commercialization', never 'Licensing AI Platform' or 'Partner AI Ecosystem'), and align segments to the Target Role (e.g., for Applied AI Architecture & Partnerships, pair AI Platform Architecture + Partner Ecosystems + Runtime Governance rather than off-target financial vertical modernization).
-8. Ground all terms in the ALLOWED GROUNDED FACTS above and executive engineering leadership.
+8. Ground all terms in the ALLOWED GROUNDED FACTS above (claim text or capability theme) and executive engineering leadership.
 
 OUTPUT FORMAT:
 Return a JSON object. self_check reports YOUR repaired headline exactly as written (count every

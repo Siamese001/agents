@@ -5,6 +5,29 @@ graph_role_episode_selector, jd_fit_bundle_selection, and c0_perf_sync_helpers.
 
 Purely domain-signal and role-level driven (zero company-name overfitting).
 All JD/briefing texts act strictly as targeting inputs, never as proof authority.
+
+How a route is decided (``ROUTE_SCORING_VERSION``). A selector profile answers two separate
+questions, and each is scored on its own axis from the role title and the job description:
+
+* Industry (insurance, banking, healthcare, or none): the employer's regulated industry. An industry
+  is eligible with two distinct signal terms, or a title that names it. The eligible industry with
+  the most distinct terms wins; a tie goes to the industry the title names, then to
+  ``INDUSTRY_TIE_PRECEDENCE``.
+* Function (partnerships and commercial, platform engineering, enterprise AI leadership, and the
+  title-led data, finance, private-equity and quantitative functions): what the person is hired to
+  do. A title that names a function decides it. Otherwise two functions that both qualify are
+  compared on distinct signal terms: one wins when it leads by ``FUNCTION_SIGNAL_MARGIN``; inside
+  the margin an engineering title keeps engineering, and when the title names neither function the
+  generalist profile is used. Enterprise AI leadership displaces a qualified platform-engineering
+  function only with that lead and no engineering title.
+
+Signal terms are counted on affirmed text only: a clause the job description denies ("is not
+running a co-sell motion", "de-emphasize partner engineering") is cut before counting. An industry
+outranks a function (a bank's AI strategy lead routes as banking), except for an explicit
+forward-deployed engineering mandate. Every decision carries ``route_evidence``: the matched terms
+per family, both axis winners, the scores, and the rule that decided each axis.
+
+Signal vocabularies and profile tables live in this module (the routing SSOT), never at call sites.
 """
 from __future__ import annotations
 
@@ -355,6 +378,12 @@ def count_word_signals(text: str, terms: tuple[str, ...]) -> int:
     return sum(1 for term in terms if has_word_signal(text, term))
 
 
+def matched_word_signals(text: str, terms: tuple[str, ...]) -> tuple[str, ...]:
+    """The distinct terms of a vocabulary found in the text, in vocabulary order."""
+    return tuple(term for term in terms if has_word_signal(text, term))
+
+
+
 def _normalize_track_weights(
     weights: Mapping[str, float],
     *,
@@ -366,6 +395,14 @@ def _normalize_track_weights(
     if total <= 0:
         return dict(PROJECTION_TRACK_WEIGHTS["SVP_ENGINEERING_AI_PLATFORM"])
     return {k: round(v / total, 4) for k, v in clipped.items()}
+
+
+def _plain_copy(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {str(key): _plain_copy(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain_copy(item) for item in value]
+    return value
 
 
 @dataclass(frozen=True)
@@ -383,6 +420,8 @@ class MandateRouteDecision:
     requires_commercial_pairing: bool
     detected_domain_signals: tuple[str, ...] = field(default_factory=tuple)
     mandate_rationale: str = ""
+    # Why this route: matched terms per family, both axis decisions and the rule that decided each.
+    route_evidence: dict[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -397,6 +436,7 @@ class MandateRouteDecision:
             "requires_commercial_pairing": self.requires_commercial_pairing,
             "detected_domain_signals": list(self.detected_domain_signals),
             "mandate_rationale": self.mandate_rationale,
+            "route_evidence": _plain_copy(self.route_evidence),
         }
 
 
@@ -451,6 +491,9 @@ _BANKING_MODEL_RISK_SIGNALS: tuple[str, ...] = (
     "occ",
     "federal reserve",
     "regulatory reporting",
+    # How a job description names a bank or lender as the employer without naming a regulation.
+    "financial services",
+    "financial institution",
 )
 
 _HEALTHCARE_PAYER_SIGNALS: tuple[str, ...] = (
@@ -506,6 +549,16 @@ _PARTNER_GTM_SIGNALS: tuple[str, ...] = (
     "isv",
     "marketplace",
     "alliances",
+    # Direct and partner-led selling: the commercial side of the same go-to-market function.
+    "account executive",
+    "sales cycle",
+    "quota",
+    "renewals",
+    "upsell",
+    "indirect revenue",
+    "pre-sales",
+    "presales",
+    "partner solutions",
 )
 
 _QUANT_HPC_SIGNALS: tuple[str, ...] = (
@@ -567,6 +620,111 @@ _EXECUTIVE_COMMERCIAL_SIGNALS: tuple[str, ...] = (
     "board",
 )
 
+# Enterprise AI leadership: setting AI direction, governance and adoption across a company. These
+# phrases appear in most executive job descriptions, engineering ones included, so this function
+# only displaces a qualified platform-engineering function when it leads by the signal margin.
+_ENTERPRISE_AI_LEADERSHIP_SIGNALS: tuple[str, ...] = (
+    "ai strategy",
+    "ai vision",
+    "ai roadmap",
+    "multi-year roadmap",
+    "ai governance",
+    "responsible ai",
+    "governance committee",
+    "governance framework",
+    "ai adoption",
+    "ai literacy",
+    "change management",
+    "operating model",
+    "use cases",
+    "enterprise ai",
+    "ai investment",
+    "ai investments",
+    "business cases",
+    "value realization",
+    "center of excellence",
+    "board of directors",
+    "executive leadership",
+    "regulatory alignment",
+)
+
+# Healthcare payers are insurers, so their job descriptions carry insurance vocabulary. One of these
+# terms (or a chief-data title) keeps a qualified healthcare mandate from being read as insurance.
+_HEALTHCARE_DECISIVE_SIGNALS: tuple[str, ...] = ("mlr", "medical loss ratio", "hipaa")
+
+# Title tokens: what the role title itself names. A title outranks body counts on its own axis.
+_ROLE_PARTNER_TOKENS: tuple[str, ...] = (
+    "partner",
+    "partnerships",
+    "alliance",
+    "alliances",
+    "gtm",
+    "co-sell",
+    "cosell",
+    "cro",
+    "revenue",
+    "account executive",
+    "sales",
+)
+_ROLE_HEALTH_TOKENS: tuple[str, ...] = ("healthcare", "health", "payer", "clinical", "biostatistics")
+_ROLE_CDAO_TOKENS: tuple[str, ...] = ("cdao", "chief data", "data & ai", "data and ai", "analytics")
+_ROLE_INSURANCE_TOKENS: tuple[str, ...] = ("insurance", "insurer", "insurtech", "carrier", "actuarial", "brokerage")
+_ROLE_BANK_RISK_TOKENS: tuple[str, ...] = (
+    "model risk",
+    "mrm",
+    "chief ai",
+    "risk officer",
+    "banking",
+    "lending",
+    "fintech",
+    "governance",
+)
+_ROLE_BANKING_TOKENS: tuple[str, ...] = ("banking", "bank", "lending", "fintech")
+_ROLE_TECH_EXEC_TOKENS: tuple[str, ...] = (
+    "cto",
+    "chief technology",
+    "chief information",
+    "cio",
+    "cito",
+    "lead engineer",
+    "svp engineering",
+    "vp engineering",
+    "ai",
+    "agentic",
+)
+_ROLE_ENGINEERING_TOKENS: tuple[str, ...] = (
+    "engineering",
+    "engineer",
+    "architect",
+    "tech lead",
+    "technical lead",
+    "developer",
+    "cto",
+    "chief technology",
+    "agentic",
+)
+_ROLE_IT_STRATEGY_TOKENS: tuple[str, ...] = ("it strategy", "technology strategy", "enterprise architecture")
+_CAPITAL_MRM_SIGNALS: tuple[str, ...] = (
+    "sr 11-7",
+    "sr 11 7",
+    "bcbs 239",
+    "ccar",
+    "basel",
+    "stress testing",
+    "capital markets",
+)
+
+ROUTE_SCORING_VERSION = "distinct_affirmed_terms_per_axis_v2"
+# Lead in distinct signal terms one qualified function needs over another to win outright.
+FUNCTION_SIGNAL_MARGIN = 2
+# Distinct terms an industry or function needs before it can be chosen without a title naming it.
+INDUSTRY_MIN_SIGNALS = 2
+PARTNER_MIN_SIGNALS = 3
+ENGINEERING_MIN_SIGNALS = 2
+LEADERSHIP_MIN_SIGNALS = 2
+# Which industry a tie goes to when the title names none of the tied industries.
+INDUSTRY_TIE_PRECEDENCE: tuple[str, ...] = ("healthcare_payer", "insurance", "banking_mrm")
+
 
 _NEGATED_NON_CENTRAL_CLAUSE_RE = re.compile(
     r"(?i)\b(?:"
@@ -576,6 +734,7 @@ _NEGATED_NON_CENTRAL_CLAUSE_RE = re.compile(
     r"|rather\s+than\s+(?:a\s+|an\s+|external\s+)?(?:b2b|external|partner|co[\s\-]?sell|channel|vendor)"
     r"|ahead\s+of\s+(?:external|partner|co[\s\-]?sell|channel|commercial\s+alliances?)"
     r"|outside\s+(?:the\s+)?(?:core|primary)\s+(?:business\s+)?model"
+    r"|out\s+of\s+scope"
     r")\b"
 )
 
@@ -591,13 +750,21 @@ _DENIAL_TAIL_CUE_RE = re.compile(
     r"|(?:has|have)\s+no|no\s+(?:formal|disclosed|announced|public|established)"
     r"|not\s+(?:yet\s+)?(?:built|based|reliant|dependent|focused)\s+on"
     r"|without\s+(?:a\s+|any\s+)?(?:formal|traditional|external)"
+    r"|(?:is|are|was|were)\s+not\s+(?:currently\s+|yet\s+)?[a-z]+ing"
+    r"|not\s+(?:responsible|accountable)\s+for"
     r")\b"
 )
 _CLAUSE_END_RE = re.compile(r";|\bbut\b", re.IGNORECASE)
+# A scope-exclusion cue negates the rest of its sentence, list separators included: "De-emphasize:
+# marketplace listing; partner engineering" excludes both items.
+_SENTENCE_EXCLUSION_CUE_RE = re.compile(r"(?i)\bde[\s\-]?emphasi[sz]e[sd]?\b")
 
 
 def _drop_denied_tail(sentence: str) -> str:
     """Cut each clause at its first denial cue; clauses are separated by ';' or 'but'."""
+    exclusion = _SENTENCE_EXCLUSION_CUE_RE.search(sentence)
+    if exclusion:
+        sentence = sentence[: exclusion.start()]
     parts = _CLAUSE_END_RE.split(sentence)
     kept = []
     for part in parts:
@@ -607,6 +774,7 @@ def _drop_denied_tail(sentence: str) -> str:
 
 
 _MARKDOWN_HEADING_LINE_RE = re.compile(r"^\s*#{1,6}\s+")
+_LIST_ITEM_LINE_RE = re.compile(r"^\s*(?:[-*+•–—]|\(?\d{1,2}[.)])\s+\S")
 
 
 def strip_negated_non_central_clauses(text: str) -> str:
@@ -631,6 +799,43 @@ def strip_negated_non_central_clauses(text: str) -> str:
         if line_kept:
             kept.append(" ".join(line_kept))
     return "\n".join(kept)
+
+
+def affirmed_job_text(text: str) -> tuple[str, int]:
+    """Role and job-description text with denied clauses cut, plus how many sentences were cut.
+
+    A job description that says what the role is not ("is not running a co-sell motion", "rather
+    than external channel partners") must not count as a signal for the function it denies. Unlike a
+    briefing, every line is kept: a job description's headings carry the title and section names.
+    """
+    kept: list[str] = []
+    cut = 0
+    in_excluded_list = False
+    for line in str(text or "").splitlines():
+        if in_excluded_list:
+            # List items under an exclusion heading ("De-emphasize:") are excluded with it.
+            if _LIST_ITEM_LINE_RE.match(line):
+                cut += 1
+                kept.append("")
+                continue
+            in_excluded_list = False
+        exclusion = _SENTENCE_EXCLUSION_CUE_RE.search(line)
+        if exclusion and not line[exclusion.end() :].strip(" :\t"):
+            in_excluded_list = True
+        out: list[str] = []
+        for sentence in re.split(r"(?<=[.!?])\s+", line):
+            if not sentence:
+                continue
+            if _NEGATED_NON_CENTRAL_CLAUSE_RE.search(sentence):
+                cut += 1
+                continue
+            if _SENTENCE_EXCLUSION_CUE_RE.search(sentence) or _DENIAL_TAIL_CUE_RE.search(sentence):
+                cut += 1
+            affirmed = _drop_denied_tail(sentence)
+            if affirmed.strip():
+                out.append(affirmed)
+        kept.append(" ".join(out))
+    return "\n".join(kept), cut
 
 
 def _read_if_file_path(value: str) -> str:
@@ -659,12 +864,19 @@ def resolve_mandate_route(
     runs, so it is read only when the role and job description carry no routing signal at all
     (no domain keyword and no profile branch matched); it then fills in the otherwise empty decision.
     Every caller therefore resolves the same route for one role and job description whatever
-    briefing text it happens to hold.
+    briefing text it happens to hold. ``route_evidence.signal_source`` records which text decided.
     """
     jd_clean = _read_if_file_path(jd_text)
     role_clean = str(target_role or "").strip()
+    job_text = f"{role_clean}\n{jd_clean}"
+    affirmed, denied_sentences = affirmed_job_text(job_text)
     decision, has_routing_signal = _route_from_signal_text(
-        role_clean=role_clean, jd_clean=jd_clean, blob=f"{role_clean}\n{jd_clean}"
+        role_clean=role_clean,
+        jd_clean=jd_clean,
+        blob=affirmed,
+        raw_blob=job_text,
+        signal_source="role_and_job_description",
+        denied_sentences=denied_sentences,
     )
     if has_routing_signal:
         return decision
@@ -672,60 +884,166 @@ def resolve_mandate_route(
     if not brief_clean.strip():
         return decision
     return _route_from_signal_text(
-        role_clean=role_clean, jd_clean=jd_clean, blob=f"{role_clean}\n{jd_clean}\n{brief_clean}"
+        role_clean=role_clean,
+        jd_clean=jd_clean,
+        blob=f"{affirmed}\n{brief_clean}",
+        raw_blob=f"{job_text}\n{brief_clean}",
+        signal_source="briefing_fill_in_role_and_job_description_had_no_signal",
+        denied_sentences=denied_sentences,
     )[0]
 
 
-def _route_from_signal_text(
-    *, role_clean: str, jd_clean: str, blob: str
-) -> tuple[MandateRouteDecision, bool]:
-    """Route from one signal text; the flag says whether that text carried any routing signal."""
-    ins_hits = count_word_signals(blob, _INSURANCE_SIGNALS)
-    bank_hits = count_word_signals(blob, _BANKING_MODEL_RISK_SIGNALS)
-    health_hits = count_word_signals(blob, _HEALTHCARE_PAYER_SIGNALS)
-    pe_hits = count_word_signals(blob, _PE_TRANSFORMATION_SIGNALS)
-    partner_hits = count_word_signals(blob, _PARTNER_GTM_SIGNALS)
-    quant_hits = count_word_signals(blob, _QUANT_HPC_SIGNALS)
-    agentic_hits = count_word_signals(blob, _AGENTIC_PLATFORM_SIGNALS)
+def _has_any(text: str, tokens: tuple[str, ...]) -> bool:
+    return any(has_word_signal(text, tok) for tok in tokens)
 
-    role_has_partner = any(
-        has_word_signal(role_clean, tok)
-        for tok in ("partner", "partnerships", "alliance", "alliances", "gtm", "co-sell", "cosell", "cro", "revenue")
-    )
+
+def _resolve_industry(
+    *,
+    hits: Mapping[str, int],
+    role_named: Mapping[str, bool],
+    role_has_bank_risk: bool,
+    payer_overlap: bool,
+) -> dict[str, Any]:
+    """Pick the employer industry: most distinct terms among eligible industries, ties by rule."""
+    eligible = [
+        family
+        for family in INDUSTRY_TIE_PRECEDENCE
+        if hits[family] >= INDUSTRY_MIN_SIGNALS
+        or (role_named[family] and family != "banking_mrm")
+        or (family == "banking_mrm" and role_has_bank_risk and hits[family] >= 1)
+    ]
+    notes: list[str] = []
+    if payer_overlap and "healthcare_payer" in eligible and "insurance" in eligible:
+        eligible.remove("insurance")
+        notes.append("healthcare_payer_terms_outrank_shared_insurance_vocabulary")
+    winner = ""
+    decided_by = "no_eligible_industry"
+    if eligible:
+        top = max(hits[family] for family in eligible)
+        leaders = [family for family in eligible if hits[family] == top]
+        named = [family for family in leaders if role_named[family]]
+        if len(leaders) == 1:
+            winner, decided_by = leaders[0], "most_distinct_signal_terms"
+        elif len(named) == 1:
+            winner, decided_by = named[0], "tie_broken_by_role_title"
+        else:
+            winner, decided_by = leaders[0], "tie_broken_by_configured_precedence"
+    return {
+        "winner": winner,
+        "decided_by": decided_by,
+        "eligible": eligible,
+        "scores": {family: int(hits[family]) for family in INDUSTRY_TIE_PRECEDENCE},
+        "min_signals": INDUSTRY_MIN_SIGNALS,
+        "tie_precedence": list(INDUSTRY_TIE_PRECEDENCE),
+        "notes": notes,
+    }
+
+
+def _resolve_function_contest(
+    *,
+    matched: Mapping[str, tuple[str, ...]],
+    role_has_partner: bool,
+    role_has_engineering: bool,
+) -> dict[str, Any]:
+    """Compare the body-scored functions: partnerships, platform engineering, enterprise AI leadership.
+
+    Returns the winner among those three ("" when none qualifies) and the rule that decided. The
+    title-led functions (private equity, data, finance, quantitative) are resolved by the caller.
+    """
+    scores = {
+        family: len(matched[family])
+        for family in ("partnerships_gtm", "agentic_platform", "enterprise_ai_leadership")
+    }
+    partner_ok = scores["partnerships_gtm"] >= PARTNER_MIN_SIGNALS
+    engineering_ok = scores["agentic_platform"] >= ENGINEERING_MIN_SIGNALS
+    leadership_ok = scores["enterprise_ai_leadership"] >= LEADERSHIP_MIN_SIGNALS
+    winner = ""
+    decided_by = "no_function_qualified"
+    if role_has_partner:
+        winner, decided_by = "partnerships_gtm", "role_title_names_function"
+    elif partner_ok and engineering_ok:
+        lead = scores["partnerships_gtm"] - scores["agentic_platform"]
+        if lead >= FUNCTION_SIGNAL_MARGIN:
+            winner, decided_by = "partnerships_gtm", "signal_lead_at_least_margin"
+        elif lead <= -FUNCTION_SIGNAL_MARGIN or role_has_engineering:
+            winner = "agentic_platform"
+            decided_by = (
+                "signal_lead_at_least_margin"
+                if lead <= -FUNCTION_SIGNAL_MARGIN
+                else "inside_margin_role_title_names_function"
+            )
+        else:
+            winner, decided_by = "generalist", "inside_margin_title_names_neither_generalist_fallback"
+    elif partner_ok:
+        winner, decided_by = "partnerships_gtm", "only_qualified_function"
+    elif engineering_ok:
+        winner, decided_by = "agentic_platform", "only_qualified_function"
+    if winner == "agentic_platform" and leadership_ok and not role_has_engineering:
+        if scores["enterprise_ai_leadership"] - scores["agentic_platform"] >= FUNCTION_SIGNAL_MARGIN:
+            winner, decided_by = "enterprise_ai_leadership", "signal_lead_at_least_margin"
+    elif not winner and leadership_ok:
+        winner, decided_by = "enterprise_ai_leadership", "only_qualified_function"
+    return {
+        "winner": winner,
+        "decided_by": decided_by,
+        "scores": scores,
+        "qualified": [
+            family
+            for family, ok in (
+                ("partnerships_gtm", partner_ok),
+                ("agentic_platform", engineering_ok),
+                ("enterprise_ai_leadership", leadership_ok),
+            )
+            if ok
+        ],
+        "margin": FUNCTION_SIGNAL_MARGIN,
+    }
+
+
+def _route_from_signal_text(
+    *,
+    role_clean: str,
+    jd_clean: str,
+    blob: str,
+    raw_blob: str = "",
+    signal_source: str = "role_and_job_description",
+    denied_sentences: int = 0,
+) -> tuple[MandateRouteDecision, bool]:
+    """Route from one signal text; the flag says whether that text carried any routing signal.
+
+    ``blob`` is the affirmed signal text (denied clauses cut); ``raw_blob`` is the same text before
+    cutting, read only for an explicit "no agentic" / "no partner" statement.
+    """
+    raw_low = (raw_blob or blob).lower()
+    matched: dict[str, tuple[str, ...]] = {
+        "insurance": matched_word_signals(blob, _INSURANCE_SIGNALS),
+        "banking_mrm": matched_word_signals(blob, _BANKING_MODEL_RISK_SIGNALS),
+        "healthcare_payer": matched_word_signals(blob, _HEALTHCARE_PAYER_SIGNALS),
+        "pe_transformation": matched_word_signals(blob, _PE_TRANSFORMATION_SIGNALS),
+        "partnerships_gtm": matched_word_signals(blob, _PARTNER_GTM_SIGNALS),
+        "quant_hpc": matched_word_signals(blob, _QUANT_HPC_SIGNALS),
+        "agentic_platform": matched_word_signals(blob, _AGENTIC_PLATFORM_SIGNALS),
+        "enterprise_ai_leadership": matched_word_signals(blob, _ENTERPRISE_AI_LEADERSHIP_SIGNALS),
+    }
+    ins_hits = len(matched["insurance"])
+    bank_hits = len(matched["banking_mrm"])
+    health_hits = len(matched["healthcare_payer"])
+    pe_hits = len(matched["pe_transformation"])
+    partner_hits = len(matched["partnerships_gtm"])
+    quant_hits = len(matched["quant_hpc"])
+    agentic_hits = len(matched["agentic_platform"])
+
+    role_has_partner = _has_any(role_clean, _ROLE_PARTNER_TOKENS)
     role_has_pe_partner = has_word_signal(role_clean, "operating partner") or (
         has_word_signal(role_clean, "partner") and pe_hits >= 2
     )
-    role_has_health = any(
-        has_word_signal(role_clean, tok)
-        for tok in ("healthcare", "health", "payer", "clinical", "biostatistics")
-    )
-    role_has_cdao = any(
-        has_word_signal(role_clean, tok)
-        for tok in ("cdao", "chief data", "data & ai", "data and ai", "analytics")
-    )
-    role_has_ins = any(
-        has_word_signal(role_clean, tok)
-        for tok in ("insurance", "insurer", "insurtech", "carrier", "actuarial", "brokerage")
-    )
-    role_has_bank_risk = any(
-        has_word_signal(role_clean, tok)
-        for tok in ("model risk", "mrm", "chief ai", "risk officer", "banking", "lending", "fintech", "governance")
-    )
-    role_has_tech_exec = any(
-        has_word_signal(role_clean, tok)
-        for tok in (
-            "cto",
-            "chief technology",
-            "chief information",
-            "cio",
-            "cito",
-            "lead engineer",
-            "svp engineering",
-            "vp engineering",
-            "ai",
-            "agentic",
-        )
-    )
+    role_has_health = _has_any(role_clean, _ROLE_HEALTH_TOKENS)
+    role_has_cdao = _has_any(role_clean, _ROLE_CDAO_TOKENS)
+    role_has_ins = _has_any(role_clean, _ROLE_INSURANCE_TOKENS)
+    role_has_bank_risk = _has_any(role_clean, _ROLE_BANK_RISK_TOKENS)
+    role_has_tech_exec = _has_any(role_clean, _ROLE_TECH_EXEC_TOKENS)
+    role_has_engineering = _has_any(role_clean, _ROLE_ENGINEERING_TOKENS)
+    role_names_it_strategy = _has_any(role_clean, _ROLE_IT_STRATEGY_TOKENS)
 
     # FDE context strictly requires explicit forward-deployed signals (NEVER SR 11-7 / model risk!).
     fde_context = count_word_signals(blob, _FDE_EXPLICIT_SIGNALS) > 0 and not role_has_partner and not role_has_pe_partner
@@ -736,29 +1054,35 @@ def _route_from_signal_text(
         or count_word_signals(blob, _EXECUTIVE_COMMERCIAL_SIGNALS) >= 2
     )
 
-    detected: list[str] = []
-    if ins_hits:
-        detected.append(f"insurance:{ins_hits}")
-    if bank_hits:
-        detected.append(f"banking_mrm:{bank_hits}")
-    if health_hits:
-        detected.append(f"healthcare_payer:{health_hits}")
-    if pe_hits:
-        detected.append(f"pe_transformation:{pe_hits}")
-    if partner_hits:
-        detected.append(f"partnerships_gtm:{partner_hits}")
-    if quant_hits:
-        detected.append(f"quant_hpc:{quant_hits}")
-    if agentic_hits:
-        detected.append(f"agentic_platform:{agentic_hits}")
+    detected = [f"{family}:{len(terms)}" for family, terms in matched.items() if terms]
 
     # Determine primary domain archetype cleanly without brittle single-word traps.
     single_track_quant_only = (
         quant_hits >= 3
         and agentic_hits == 0
         and partner_hits == 0
-        and ("no agentic" in blob.lower() or "no partner" in blob.lower())
+        and ("no agentic" in raw_low or "no partner" in raw_low)
     )
+
+    industry = _resolve_industry(
+        hits={"healthcare_payer": health_hits, "insurance": ins_hits, "banking_mrm": bank_hits},
+        role_named={
+            "healthcare_payer": role_has_health,
+            "insurance": role_has_ins,
+            "banking_mrm": _has_any(role_clean, _ROLE_BANKING_TOKENS),
+        },
+        role_has_bank_risk=role_has_bank_risk,
+        payer_overlap=role_has_cdao or _has_any(blob, _HEALTHCARE_DECISIVE_SIGNALS),
+    )
+    function = _resolve_function_contest(
+        matched=matched,
+        role_has_partner=role_has_partner and not role_has_pe_partner,
+        role_has_engineering=role_has_engineering,
+    )
+    industry_winner = str(industry["winner"])
+    function_winner = str(function["winner"])
+    # An explicit single-track quantitative or forward-deployed mandate is decided before the axes.
+    decided_axis = "function"
 
     profile_branch_matched = True
     if single_track_quant_only:
@@ -766,17 +1090,21 @@ def _route_from_signal_text(
         tax_id = "QUANT_TRADING_HPC"
         sel_prof = "quant_risk_hpc"
         rationale = "Pure quantitative risk/derivatives/HPC mandate."
+        function_winner, function["decided_by"] = "quant_hpc", "explicit_single_track_quantitative_mandate"
     elif fde_context:
         proj = "SVP_ENGINEERING_AI_PLATFORM"
         tax_id = "ENGINEERING_PLATFORM"
         sel_prof = "svp_agentic_engineering"
         rationale = "Forward-deployed AI platform engineering leadership mandate."
-    elif (health_hits >= 2 or role_has_health) and (health_hits >= ins_hits or role_has_cdao or "mlr" in blob.lower() or "hipaa" in blob.lower()):
+        function_winner, function["decided_by"] = "agentic_platform", "explicit_forward_deployed_mandate"
+    elif industry_winner == "healthcare_payer":
+        decided_axis = "industry"
         proj = "HEALTHCARE_PAYER_DATA_AI"
         tax_id = "DATA_ANALYTICS_LEADERSHIP"
         sel_prof = "healthcare_payer_data_ai"
         rationale = "Healthcare payer/provider data, biostatistics, and AI executive mandate."
-    elif (ins_hits >= 2 or role_has_ins) and ins_hits >= bank_hits:
+    elif industry_winner == "insurance":
+        decided_axis = "industry"
         has_brokerage = has_word_signal(blob, "brokerage") or has_word_signal(blob, "distribution technology")
         has_it_strategy = has_word_signal(blob, "it strategy") or has_word_signal(blob, "enterprise architecture")
         if has_brokerage:
@@ -784,6 +1112,12 @@ def _route_from_signal_text(
             tax_id = "INSURANCE_BROKERAGE_IT_INNOVATION"
             sel_prof = "insurance_it_strategy"
             rationale = "Insurance brokerage IT innovation and distribution architecture mandate."
+        elif role_names_it_strategy and has_it_strategy and agentic_hits < ENGINEERING_MIN_SIGNALS:
+            # The title names IT strategy: the "ai" in "IT Strategy & AI Enablement" is not a CTO title.
+            proj = "INSURER_IT_AI_ENABLEMENT"
+            tax_id = "INSURER_IT_AI_ENABLEMENT"
+            sel_prof = "insurance_it_strategy"
+            rationale = "Insurer IT strategy and enterprise architecture enablement mandate."
         elif role_has_tech_exec or agentic_hits >= 2 or not has_it_strategy:
             proj = "INSURANCE_CARRIER_TRANSFORMATION"
             tax_id = "INSURANCE_CARRIER_TRANSFORMATION"
@@ -794,7 +1128,8 @@ def _route_from_signal_text(
             tax_id = "INSURER_IT_AI_ENABLEMENT"
             sel_prof = "insurance_it_strategy"
             rationale = "Insurer IT strategy and enterprise architecture enablement mandate."
-    elif bank_hits >= 2 or (role_has_bank_risk and bank_hits >= 1):
+    elif industry_winner == "banking_mrm":
+        decided_axis = "industry"
         if has_word_signal(blob, "model risk") or has_word_signal(blob, "sr 11-7") or has_word_signal(blob, "sr 11 7") or has_word_signal(blob, "ccar") or has_word_signal(blob, "basel"):
             proj = "REGULATED_AI_GOVERNANCE" if bank_hits <= 2 and not has_word_signal(blob, "banking") else "BANKING_PLATFORM_AI"
             tax_id = proj
@@ -810,7 +1145,8 @@ def _route_from_signal_text(
         tax_id = "CONSULTING_DELIVERY_LEADERSHIP"
         sel_prof = "executive_agentic_transformation"
         rationale = "Private equity operating partner / enterprise AI transformation mandate."
-    elif (role_has_partner and not role_has_pe_partner) or (partner_hits >= 3 and partner_hits >= agentic_hits):
+        function_winner, function["decided_by"] = "pe_transformation", "role_title_or_three_private_equity_terms"
+    elif function_winner == "partnerships_gtm":
         if has_word_signal(blob, "applied ai") or has_word_signal(blob, "reference architecture") or has_word_signal(blob, "partner engineering") or has_word_signal(blob, "deployment engineering"):
             proj = "PARTNER_APPLIED_AI_ARCHITECTURE"
             tax_id = "PARTNER_APPLIED_AI_ARCHITECTURE"
@@ -827,32 +1163,41 @@ def _route_from_signal_text(
         tax_id = "DATA_ANALYTICS_LEADERSHIP"
         sel_prof = "balanced_enterprise_ai"
         rationale = "Enterprise data, analytics, and governed AI leadership mandate."
+        function_winner, function["decided_by"] = "data_analytics", "role_title_names_function"
     elif has_word_signal(blob, "cfo") or has_word_signal(blob, "strategic finance") or has_word_signal(blob, "synergy"):
         proj = "STRATEGIC_FINANCE"
         tax_id = "STRATEGIC_FINANCE"
         sel_prof = "executive_agentic_transformation"
         rationale = "Strategic finance, M&A analytics, and commercial value mandate."
+        function_winner, function["decided_by"] = "strategic_finance", "finance_term_present"
     elif quant_hits >= 3:
         proj = "QUANT_TRADING"
         tax_id = "QUANT_TRADING_HPC"
         sel_prof = "quant_risk_hpc"
         rationale = "Quantitative modeling, derivatives, and HPC leadership mandate."
-    elif fde_context or agentic_hits >= 2:
+        function_winner, function["decided_by"] = "quant_hpc", "three_quantitative_terms"
+    elif function_winner == "agentic_platform":
         proj = "SVP_ENGINEERING_AI_PLATFORM"
         tax_id = "ENGINEERING_PLATFORM"
         sel_prof = "svp_agentic_engineering"
         rationale = "SVP Engineering / CTO agentic AI platform and cloud engineering mandate."
     else:
-        profile_branch_matched = False
+        # Generalist: enterprise AI leadership won its contest, two functions tied inside the margin,
+        # or nothing qualified. Only the last case leaves the decision open to a briefing.
+        profile_branch_matched = function_winner in ("enterprise_ai_leadership", "generalist")
         proj = "THREE_PHASE_GENERALIST" if (ins_hits + bank_hits + quant_hits > 0 and partner_hits > 0 and agentic_hits > 0) else "CHIEF_AI_OFFICER"
         tax_id = "EXECUTIVE_LEADERSHIP"
         sel_prof = "balanced_enterprise_ai"
-        rationale = "Generalist executive AI and enterprise technology leadership mandate."
+        if function_winner == "enterprise_ai_leadership":
+            rationale = "Enterprise AI strategy, governance, and adoption leadership mandate."
+        elif function_winner == "generalist":
+            rationale = "Blended partner and platform mandate with no leading function; generalist executive AI leadership."
+        else:
+            function_winner = "generalist"
+            rationale = "Generalist executive AI and enterprise technology leadership mandate."
+    function["winner"] = function_winner
 
-    has_capital_mrm = any(
-        has_word_signal(blob, tok)
-        for tok in ("sr 11-7", "sr 11 7", "bcbs 239", "ccar", "basel", "stress testing", "capital markets")
-    )
+    has_capital_mrm = _has_any(blob, _CAPITAL_MRM_SIGNALS)
     # Refine track weights with domain-aware bumps while keeping 3-era representation intact.
     base_tracks = dict(PROJECTION_TRACK_WEIGHTS.get(proj) or PROJECTION_TRACK_WEIGHTS["SVP_ENGINEERING_AI_PLATFORM"])
     if ins_hits >= 2 or has_capital_mrm or health_hits >= 2 or quant_hits >= 2:
@@ -909,6 +1254,15 @@ def _route_from_signal_text(
         requires_commercial_pairing=requires_commercial_pairing,
         detected_domain_signals=tuple(detected),
         mandate_rationale=rationale,
+        route_evidence={
+            "scoring": ROUTE_SCORING_VERSION,
+            "signal_source": signal_source,
+            "denied_sentences_cut": int(denied_sentences),
+            "decided_axis": decided_axis,
+            "industry": industry,
+            "function": function,
+            "matched_terms": {family: list(terms) for family, terms in matched.items() if terms},
+        },
     )
     return decision, profile_branch_matched or bool(detected)
 
@@ -959,7 +1313,12 @@ __all__ = [
     "SELECTOR_EMPLOYER_WEIGHTS",
     "SLOT_BUDGET_BY_PROFILE",
     "TRACK_IDS",
+    "FUNCTION_SIGNAL_MARGIN",
+    "INDUSTRY_TIE_PRECEDENCE",
+    "ROUTE_SCORING_VERSION",
+    "affirmed_job_text",
     "count_word_signals",
     "has_word_signal",
+    "matched_word_signals",
     "resolve_mandate_route",
 ]

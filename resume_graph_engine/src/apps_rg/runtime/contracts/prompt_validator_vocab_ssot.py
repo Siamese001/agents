@@ -241,6 +241,95 @@ HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS: tuple[str, ...] = (
     "Regulated",
 )
 
+# Headline pillars (segments X, Y, Z). The writer prompt, every bounded headline rewrite prompt, the
+# pre-judge clarity check and the literal-grounding gate share this one definition, and it is worded to
+# match what the headline judges ask of a pillar: that it aligns with the target role's mandate and
+# leadership altitude, and that it reads as a crisp executive capability instead of opaque jargon.
+#
+# A cited fact describes how a system was built. Its capability theme (the fact row's ``domain``) says
+# what that work proves the candidate can lead. The pillar names the latter, so the gate accepts a
+# pillar grounded in either field and the writer is shown both.
+HEADLINE_PILLAR_MIN_WORDS: int = 2
+HEADLINE_PILLAR_MAX_WORDS: int = 3
+HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS: tuple[str, ...] = ("claim_text", "domain")
+# The generic words the writer is shown. Each is in headline_x2's grounding stoplist (a unit test pins
+# the subset), so the prompt never promises grounding credit the gate withholds.
+HEADLINE_PILLAR_GENERIC_WORDS_SHOWN: tuple[str, ...] = (
+    "ai", "ml", "platform", "platforms", "infrastructure", "systems", "architecture", "engineering",
+    "leadership", "strategy", "governance", "governed", "agentic", "agent", "enterprise", "scale",
+    "runtime", "data", "delivery", "production", "operations", "transformation", "innovation",
+    "orchestration", "controls", "integration", "deployment", "adoption", "automation", "modernization",
+)
+HEADLINE_PILLAR_NAMING_RULE: str = (
+    "each of X, Y, Z names one capability area the candidate can lead, in words that a hiring executive "
+    "who has never seen the candidate's systems understands on a cold read and that the target role's "
+    "mandate would recognise as one of its own; it names the capability, never the mechanism that "
+    "delivered it, and it keeps the kind of work the fact proves (built, operated, governed or "
+    "commercialised), never recasting hands-on work as an advisory framing of it"
+)
+# A pillar made only of generic capability words ("Agent Orchestration") is grounded when at least this
+# many of its words appear in the cited evidence. Without this the gate could only pass a pillar that
+# carried a specific noun lifted from the fact, which is how mechanism names reached the headline.
+HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS: int = 2
+# Frame words shape a pillar but name no capability, so their presence in the evidence proves nothing.
+HEADLINE_PILLAR_FRAME_WORDS: tuple[str, ...] = (
+    "ai", "ml", "platform", "platforms", "system", "systems", "architecture", "infrastructure",
+    "enterprise", "engineering", "leadership", "strategy", "scale", "data", "production", "operations",
+)
+HEADLINE_PILLAR_GROUNDING_RULE: str = (
+    "each of X, Y, Z is worded from its cited fact's claim text, capability theme or bound skills: when "
+    "it carries non-generic words, at least one and at least half of them appear there; when it is made "
+    f"only of generic capability words, at least {HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS} of its "
+    f"words other than frame words ({', '.join(HEADLINE_PILLAR_FRAME_WORDS)}) appear there"
+)
+
+
+def headline_pillar_word_range_rule() -> str:
+    return (
+        f"each of X, Y, Z is {HEADLINE_PILLAR_MIN_WORDS} to {HEADLINE_PILLAR_MAX_WORDS} words; a longer "
+        "pillar is sent back before judging"
+    )
+
+
+def headline_pillar_revision_rule() -> str:
+    """One-line pillar rule appended to every bounded headline rewrite instruction."""
+    return (
+        f"PILLAR RULE: {HEADLINE_PILLAR_NAMING_RULE}; {headline_pillar_word_range_rule()}; "
+        f"{HEADLINE_PILLAR_GROUNDING_RULE}. When a pillar must be shortened or regrounded, rename the "
+        "capability at the same altitude and keep the word that ties it to the target role's mandate."
+    )
+
+
+def headline_pillar_contract_block() -> str:
+    """Writer-prompt block that defines a headline pillar (rendered into I0 by headline_pa)."""
+    return (
+        "\n<pillar_contract>\n"
+        f"WHAT A PILLAR IS: {HEADLINE_PILLAR_NAMING_RULE}.\n"
+        "The headline judges read the line cold, with the job description beside it, and ask two things "
+        "of X, Y, Z: do the pillars align directly with the target role's mandate and leadership "
+        "altitude, and do they read as crisp executive capabilities instead of opaque jargon. Write to "
+        "those two questions.\n"
+        "- A cited fact's claim text describes how a system was built: its components, counts, design "
+        "patterns, algorithms and internal control names. Those words are evidence and stay in the fact. "
+        "The fact's capability theme and bound skills say what the work proves the candidate can lead; "
+        "the pillar states that. When the claim text shows the candidate built or operated something, "
+        "the pillar names the thing built or operated at capability level; a theme phrase that only "
+        "frames the work (how an organisation changes, a model for operating) is context, never the pillar.\n"
+        "- For each cited fact, decide which requirement of the target mandate it answers (TARGET_TITLE "
+        "and JD_TEXT say what the role must own; they are targeting only, never proof), then name the "
+        "capability area in the plain words a reader of that job description would use for it.\n"
+        "- Cold-read check before emitting: a reader who knows only the job description must understand "
+        "every pillar without the fact beside it and be able to say which mandate requirement it "
+        "answers. A pillar that needs its fact to be understood, or that would be read as an internal "
+        "tool, component or method, is renamed at capability level.\n"
+        f"- Length: {headline_pillar_word_range_rule()}.\n"
+        f"- Grounding: {HEADLINE_PILLAR_GROUNDING_RULE}. Generic capability words: "
+        f"{', '.join(HEADLINE_PILLAR_GENERIC_WORDS_SHOWN)}. If the cited evidence has no capability-level word for the theme "
+        "you want, pick a theme the evidence does support; never invent positioning.\n"
+        "</pillar_contract>"
+    )
+
+
 # ---------------------------------------------------------------------------
 # Competencies shared vocabulary (competencies_pa, ExecutiveVoiceRepairAgent, competencies_x2)
 # ---------------------------------------------------------------------------
@@ -1029,6 +1118,14 @@ __all__ = [
     "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
     "HEADLINE_EXECUTIVE_ABSTRACTION_RE",
     "HEADLINE_FORBIDDEN_PLUMBING_LABELS",
+    "HEADLINE_PILLAR_FRAME_WORDS",
+    "HEADLINE_PILLAR_GENERIC_ONLY_MIN_SUPPORTED_WORDS",
+    "HEADLINE_PILLAR_GENERIC_WORDS_SHOWN",
+    "HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS",
+    "HEADLINE_PILLAR_GROUNDING_RULE",
+    "HEADLINE_PILLAR_MAX_WORDS",
+    "HEADLINE_PILLAR_MIN_WORDS",
+    "HEADLINE_PILLAR_NAMING_RULE",
     "HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS",
     "HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS",
     "INFLATED_HEADLINE_JOB_TITLE_RE",
@@ -1046,6 +1143,9 @@ __all__ = [
     "find_executive_summary_zero_tolerance_tokens",
     "find_unsupported_exec_summary_quantifiers",
     "floor_1sig",
+    "headline_pillar_contract_block",
+    "headline_pillar_revision_rule",
+    "headline_pillar_word_range_rule",
     "strip_executive_summary_aws_cert_text",
     "sanitize_allocated_skill_concept_hint",
     "validate_headline_value_prop_segment1",
@@ -1092,6 +1192,38 @@ DETAIL_COUNT_DURATION_HEADS: frozenset[str] = frozenset({
     "seconds", "minutes", "hours", "days", "weeks", "months", "quarters", "years", "decades",
 })
 
+# Role scope: the people a role led. It is a different kind of statement from an achievement: the
+# role-narrative judge asks whether "role title, remit, team scope, and dates" are entailed and
+# whether the sentence "establishes clear scope", while the whole-resume judge fails "identical
+# metric figures or verbatim clauses" in two sections whatever their kind. So the figure keeps one
+# owner (a people count the summary's allocated fact states is reserved like any other count), and
+# the role's narrative still says who the role led:
+#   * a narrative whose own facts state a people count or a team's growth is told to name who the
+#     role led, and ``ROLE_SCOPE_GATE_ID`` checks that it does;
+#   * when one of those facts is also allocated to the executive summary, the narrative names the
+#     team in its own words: the summary-owned details stay out (the reserved-detail gate), the
+#     team's size is not restated ("from 8 to 28" is no counted detail, so the role-scope gate
+#     compares the figures), and no run of more than ``ROLE_SCOPE_MAX_SHARED_WORD_RUN`` consecutive
+#     words of that fact is reused.
+# Archived judged resumes (11 final texts with coherence verdicts): every resume both judges passed
+# shares at most a 4-word run between its summary and any role section ("regulated banking and
+# insurance"); the two both judges failed repeat "with zero red escalations" and "11 core
+# workstreams". No archived resume states one team size in two sections, so that case is untested.
+ROLE_SCOPE_SLICE_KEY = "role_scope"
+ROLE_SCOPE_GATE_ID = "x2_role_narrative_states_role_scope"
+ROLE_SCOPE_MAX_SHARED_WORD_RUN = 4
+# Plural head nouns that make a counted phrase a count of people ("105 software engineers").
+ROLE_SCOPE_PEOPLE_HEADS: frozenset[str] = frozenset({
+    "engineers", "developers", "architects", "scientists", "analysts", "technologists", "specialists",
+    "practitioners", "consultants", "professionals", "leaders", "managers", "directors", "employees",
+    "associates", "members", "reports", "actuaries", "researchers", "designers",
+})
+# Nouns that name a led group; with a people head they are how a sentence says who a role led.
+ROLE_SCOPE_GROUP_NOUNS: frozenset[str] = frozenset({
+    "team", "teams", "organization", "organizations", "organisation", "organisations", "workforce",
+    "headcount", "staff", "people",
+})
+
 
 def _detail_ownership_payload(section_plan: Any) -> tuple[bool, list[Any], list[str]]:
     """(is executive summary, reserved details, locked sentences) from a C0 section slice."""
@@ -1107,11 +1239,50 @@ def _detail_ownership_payload(section_plan: Any) -> tuple[bool, list[Any], list[
     return str(payload.get("section_id") or "") == "executive_summary", details, sentences
 
 
+def _role_scope_payload(section_plan: Any) -> tuple[list[str], list[str], list[str]]:
+    """(who the role led; sentences of those facts the summary is built on; their scale statements)."""
+    from collections.abc import Mapping
+
+    ownership = section_plan.get(DETAIL_OWNERSHIP_SLICE_KEY) if isinstance(section_plan, Mapping) else None
+    payload = ownership.get(ROLE_SCOPE_SLICE_KEY) if isinstance(ownership, Mapping) else None
+    if not isinstance(payload, Mapping):
+        return [], [], []
+    led = [u for raw in payload.get("led") or () if (u := " ".join(str(raw).split()))]
+    shared = [s for raw in payload.get("summary_fact_sentences") or () if (s := " ".join(str(raw).split()))]
+    summary_statements = [
+        str(row.get("statement") or "")
+        for row in payload.get("statements") or ()
+        if isinstance(row, Mapping) and row.get("allocated_to_summary") is True and row.get("statement")
+    ]
+    return (led, shared, summary_statements) if led else ([], [], [])
+
+
+def role_scope_prompt_block(section_plan: Any) -> str:
+    """Prompt block telling a role narrative to say who the role led ("" when its facts state no one)."""
+    led, shared, _ = _role_scope_payload(section_plan)
+    if not led:
+        return ""
+    lines = [
+        "\n\n<ROLE_SCOPE>",
+        f"The verified facts for this role state who it led: {', '.join(led)}. Say in the sentence that "
+        "the role led them, as the scope of the role and not as an achievement, so the role reads as "
+        "leading people and not only as building systems.",
+    ]
+    if shared:
+        lines.append(
+            "The executive summary is built on the same fact. Name the team in this role's own words: "
+            "leave out the team's size and every other detail the executive summary owns, and do not reuse more than "
+            f"{ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words of that fact's wording."
+        )
+    return "\n".join([*lines, "</ROLE_SCOPE>"])
+
+
 def reserved_details_prompt_block(section_plan: Any) -> str:
     """Prompt block naming the details this writer must leave to their owners ("" when none)."""
     is_summary, details, sentences = _detail_ownership_payload(section_plan)
+    role_scope = "" if is_summary else role_scope_prompt_block(section_plan)
     if not details and not (is_summary and sentences):
-        return ""
+        return role_scope
     shown = ", ".join(f'"{d.display()}"' for d in details)
     if not is_summary:
         return (
@@ -1119,7 +1290,7 @@ def reserved_details_prompt_block(section_plan: Any) -> str:
             "(a percentage is reserved only in the context shown). Do not state them in this section, even "
             f"where a verified fact names them: {shown}\n{RESERVED_DETAIL_INSTEAD}\n"
             "</DETAILS_OWNED_BY_EXECUTIVE_SUMMARY>"
-        )
+        ) + role_scope
     lines = ["\n\n<DETAILS_OWNED_BY_OTHER_SECTIONS>"]
     if details:
         lines.append(
@@ -1159,11 +1330,57 @@ def _locked_copy_restatements(text: str | Sequence[str], sentences: Sequence[str
     return found
 
 
-def reserved_detail_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[str, Any]]:
-    """The writer's detail-ownership X2 gate row (empty when nothing is reserved for it)."""
-    is_summary, details, sentences = _detail_ownership_payload(section_plan)
-    if not details and not (is_summary and sentences):
+def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[str, Any]]:
+    """The role narrative's role-scope X2 gate row (empty when its facts state no one it led).
+
+    Passes when the sentence names who the role led and, where the executive summary is built on
+    the same fact, reuses no run of more than ``ROLE_SCOPE_MAX_SHARED_WORD_RUN`` words of it.
+    """
+    led, shared, summary_statements = _role_scope_payload(section_plan)
+    if not led:
         return []
+    from apps_rg.runtime.quality.resume_details import (
+        names_who_was_led,
+        restated_role_scope_figures,
+        shared_word_runs,
+    )
+
+    named = names_who_was_led(text)
+    runs = [f'"{run}"' for run in shared_word_runs(text, shared, longer_than=ROLE_SCOPE_MAX_SHARED_WORD_RUN)]
+    sizes = [f'"{hit}"' for hit in restated_role_scope_figures(text, summary_statements)]
+    problems = (
+        ([] if named else [f"does not say who the role led; its verified facts state: {', '.join(led)}"])
+        + ([f"restates the team size the executive summary's fact states: {', '.join(sizes)}"] if sizes else [])
+        + ([f"reuses the wording of a fact the executive summary is built on: {', '.join(runs)}"] if runs else [])
+    )
+    instead = (
+        "Say that the role led that team or organization, in the role's own words, without a detail the "
+        "executive summary owns."
+    )
+    return [{
+        "gate_id": ROLE_SCOPE_GATE_ID,
+        "gate_type": "DETERMINISTIC_V2", "pass": not problems,
+        "observed_value": {"names_who_was_led": named, "restated_team_sizes": sizes, "reused_word_runs": runs},
+        "threshold": (
+            f"names who the role led ({', '.join(led)})"
+            + (f"; no team size, and no run of more than {ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words, "
+               "shared with a fact the executive summary is built on" if shared else "")
+        ),
+        "failure_reason": "; ".join(problems) + f". {instead}" if problems else None,
+        "evidence_ref": "l2_output.json",
+    }]
+
+
+def reserved_detail_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[str, Any]]:
+    """The writer's detail-ownership X2 gate rows (empty when nothing is reserved or required).
+
+    The ownership row comes first; a role narrative whose facts state who the role led also gets
+    the role-scope row (``role_scope_gates``).
+    """
+    is_summary, details, sentences = _detail_ownership_payload(section_plan)
+    scope_rows = [] if is_summary else role_scope_gates(text, section_plan)
+    if not details and not (is_summary and sentences):
+        return scope_rows
     from apps_rg.runtime.quality.resume_details import stated_reserved_details
 
     hits = [f'"{d.display()}"' for d in stated_reserved_details(text, details)]
@@ -1183,10 +1400,14 @@ def reserved_detail_gates(text: str | Sequence[str], section_plan: Any) -> list[
         ),
         "failure_reason": "; ".join(problems) + f". {RESERVED_DETAIL_INSTEAD}" if problems else None,
         "evidence_ref": "l2_output.json",
-    }]
+    }, *scope_rows]
 
 
-RESERVED_DETAIL_GATE_IDS = (EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID, ROLE_SECTION_RESERVED_DETAIL_GATE_ID)
+RESERVED_DETAIL_GATE_IDS = (
+    EXEC_SUMMARY_RESERVED_DETAIL_GATE_ID,
+    ROLE_SECTION_RESERVED_DETAIL_GATE_ID,
+    ROLE_SCOPE_GATE_ID,
+)
 
 
 def reserved_detail_rewrite_note(gates: Sequence[Any]) -> str:

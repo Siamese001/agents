@@ -20,8 +20,11 @@ from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPromp
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS,
     HEADLINE_FORBIDDEN_PLUMBING_LABELS,
+    HEADLINE_PILLAR_MAX_WORDS,
+    HEADLINE_PILLAR_MIN_WORDS,
     HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS,
     HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS,
+    headline_pillar_contract_block,
 )
 from apps_rg.runtime.dispatch.input_authority_prompt_block import (
     augment_section_compiled_with_input_authority,
@@ -133,6 +136,25 @@ def load_headline_template_slots() -> dict[str, str]:
     return {str(k): str(v) for k, v in bodies.items() if isinstance(v, str)}
 
 
+def format_headline_fact_lines(bullet_rows: list[dict[str, Any]]) -> str:
+    """Render the writer's proof rows: claim text, then the fact's verified capability theme.
+
+    The theme (the plan fact's ``domain``) is the capability-level statement of what the fact proves.
+    The pillar contract tells the writer to name pillars at that level and the literal-grounding gate
+    accepts words from it (``HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS``), so the writer must see it.
+    """
+    lines: list[str] = []
+    for row in bullet_rows:
+        line = f"- {row['fact_id']}: {row['claim_text']}"
+        theme = str(row.get("domain") or "").strip()
+        if theme:
+            line += f" | capability theme: {theme}"
+        if row.get("technologies"):
+            line += f" | tech: {', '.join(row['technologies'])}"
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def format_narrowing_it_labels_blocklist_block() -> str:
     """Render the narrowing/demoting-label blocklist FROM the X2 SSOT constant.
 
@@ -239,9 +261,9 @@ def _format_allocation_authority_block(
         f"At least ONE segment MUST include {platform_floor}, AND at least ONE segment MUST include {governance_floor}. "
         f"STRICT COMPACT 4-SEGMENT ARITHMETIC: Suggested capability-first Segment 1 '{prefix}' is {prefix_wc} words "
         "(any verified 2-5 word capability/value-proposition lead is allowed; NEVER use job titles like SVP/VP/CTO/Chief Officer), "
-        "and every X/Y/Z segment MUST be 2 to 4 words (10 to 14 words total, <= 140 characters total, zero dollar metrics; "
+        f"and every X/Y/Z segment MUST be {HEADLINE_PILLAR_MIN_WORDS} to {HEADLINE_PILLAR_MAX_WORDS} words (10 to 14 words total, <= 140 characters total, zero dollar metrics; "
         "never stack redundant trailing nouns like 'Accelerators Platform' or "
-        "'Infrastructure Systems', and never embed vendor names like 'Databricks' inside 4-word segments).\n"
+        "'Infrastructure Systems', and never embed vendor names like 'Databricks' inside a segment).\n"
     )
 
 
@@ -356,7 +378,7 @@ def build_headline_assembly_input(
         trace_root=trace_root,
         s0_system_preamble=slots.get("S0", ""),
         d0_fences=slots.get("D0"),
-        i0_instructions=slots.get("I0", "") + format_narrowing_it_labels_blocklist_block(),
+        i0_instructions=slots.get("I0", "") + headline_pillar_contract_block() + format_narrowing_it_labels_blocklist_block(),
         e0_examples=slots.get("E0"),
         y0_style_preferences=slots.get("Y0"),
         c0_candidate_facts=EvidenceSource(
@@ -428,5 +450,6 @@ __all__ = [
     "_format_allocation_authority_block",
     "build_headline_assembly_input",
     "compile_headline_prompt",
+    "format_headline_fact_lines",
     "load_headline_template_slots",
 ]

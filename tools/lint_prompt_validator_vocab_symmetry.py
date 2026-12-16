@@ -33,6 +33,13 @@ MANDATORY_CONSUMER_IMPORTS: dict[str, tuple[str, ...]] = {
     "resume_graph_engine/src/apps_rg/runtime/sections/headline_pa.py": (
         "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
         "HEADLINE_FORBIDDEN_PLUMBING_LABELS",
+        "headline_pillar_contract_block",
+    ),
+    "resume_graph_engine/src/apps_rg/runtime/sections/headline_v2/x2_invariants.py": (
+        "HEADLINE_PILLAR_MAX_WORDS",
+    ),
+    "resume_graph_engine/src/apps_rg/runtime/sections/headline_v2/blind_judge_and_loop.py": (
+        "headline_pillar_revision_rule",
     ),
     "resume_graph_engine/src/apps_rg/runtime/sections/competencies_pa.py": (
         "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
@@ -42,10 +49,12 @@ MANDATORY_CONSUMER_IMPORTS: dict[str, tuple[str, ...]] = {
         "APPROVED_HEADLINE_SENIORITY_PREFIXES",
         "COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS",
         "HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS",
+        "headline_pillar_revision_rule",
     ),
     "resume_graph_engine/src/apps_rg/runtime/validators/headline_x2.py": (
         "APPROVED_HEADLINE_SENIORITY_PREFIXES",
         "HEADLINE_EXECUTIVE_ABSTRACTION_RE",
+        "HEADLINE_PILLAR_GROUNDING_EVIDENCE_FIELDS",
     ),
     "resume_graph_engine/src/apps_rg/runtime/validators/bullet_quality_floor_x2.py": (
         "EXPERIENCE_STRONG_ACTION_VERBS",
