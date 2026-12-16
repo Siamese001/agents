@@ -13,7 +13,12 @@ from typing import Any
 from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInput
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    narrative_companion_opener_rule,
+    narrative_opener_examples,
+    reserved_details_prompt_block,
+    text_opening_word,
+)
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.sections.executive_summary_pa import format_selected_facts_for_c0
 from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_CHARS, NARRATIVE_MAX_WORDS
@@ -74,7 +79,32 @@ def _canonical_unify_facts_c0(runtime_payload: dict[str, Any]) -> str:
     return core + base_block + episode_block
 
 
-def _legacy_i0(runtime_payload: dict[str, Any]) -> str:
+# Substantive openers the Unify narrative prompt suggests (none is a gate-forbidden mechanical
+# opener); it names only those no accepted companion bullet opens with.
+UNIFY_NARRATIVE_SUBSTANTIVE_OPENERS: tuple[str, ...] = (
+    "Owned", "Drove", "Directed", "Anchored", "Stewarded", "Championed", "Established", "Originated",
+)
+# Good-pattern examples; a prompt shows only those whose opener no companion bullet uses.
+_UNIFY_NARRATIVE_GOOD_EXAMPLES: tuple[tuple[str, str], ...] = (
+    (
+        "Good",
+        "Owned Unify Consulting's SVP Engineering mandate for its governed agentic AI platform, guiding "
+        "roadmap direction, engineering organization growth, and commercial adoption across regulated financial institutions.",
+    ),
+    (
+        "Good alt",
+        "Directed Unify Consulting's agentic AI platform charter and engineering organization, aligning "
+        "runtime architecture with commercial P&L stewardship for regulated financial-services clients.",
+    ),
+)
+
+
+def _good_examples(companion_text: str) -> str:
+    allowed = set(narrative_opener_examples([text for _, text in _UNIFY_NARRATIVE_GOOD_EXAMPLES], companion_text))
+    return "".join(f"{label}: {text}\n" for label, text in _UNIFY_NARRATIVE_GOOD_EXAMPLES if text in allowed)
+
+
+def _legacy_i0(runtime_payload: dict[str, Any], companion_text: str = "") -> str:
     header = runtime_payload["unify_header"]
     dep_status = str(runtime_payload.get("companion_unify_bullets_status") or "UNKNOWN")
     dep_reason = str(runtime_payload.get("companion_unify_bullets_reason") or "")
@@ -137,19 +167,17 @@ def _legacy_i0(runtime_payload: dict[str, Any]) -> str:
         "Do not open with At Unify Consulting, the / At Unify, the; no mechanism comma-stacks (routing, GraphRAG, gating, traces).\n"
         "FORBIDDEN MECHANICAL OPENERS — narrative MUST NOT begin with any of (case-insensitive): "
         "led, successfully, also, built, delivered, designed, implemented, architected, scaled, productized. "
-        "Use substantive openers instead: Owned, Drove, Directed, Anchored, Stewarded, Championed, "
-        "Established, Originated.\n"
-        "STRICT METRIC POLICY — DEFAULT zero metrics in the narrative; bullets carry the metrics. "
+        "Use substantive openers instead: "
+        f"{', '.join(narrative_opener_examples(UNIFY_NARRATIVE_SUBSTANTIVE_OPENERS, companion_text))}.\n"
+        + (f"{narrative_companion_opener_rule(companion_text)}\n" if companion_text.strip() else "")
+        + "STRICT METRIC POLICY — DEFAULT zero metrics in the narrative; bullets carry the metrics. "
         "NEVER repeat $22M, 20%, six-months-to-three-weeks, 8-to-28 (or any bullet-side number) — those are bullet content, not capstone content.\n\n"
         "MECHANISM LAW — narrative must name at least one concrete mechanism/technology token from "
         "the role's finalized bullets (e.g. agentic, runtime, pipeline, orchestration, telemetry, lakehouse, Databricks). "
         "Ground the role thesis in at least one named platform mechanism rather than purely abstract consulting terminology.\n\n"
         "# Examples (patterns only — note: none reuse a 4-word run from the bullets)\n"
-        "Good: Owned Unify Consulting's SVP Engineering mandate for its governed agentic AI platform, guiding "
-        "roadmap direction, engineering organization growth, and commercial adoption across regulated financial institutions.\n"
-        "Good alt: Directed Unify Consulting's agentic AI platform charter and engineering organization, aligning "
-        "runtime architecture with commercial P&L stewardship for regulated financial-services clients.\n"
-        "Bad (mechanical opener): \"Led platform roadmap and commercialization ...\" — fails the forbidden-opener gate.\n"
+        + _good_examples(companion_text)
+        + "Bad (mechanical opener): \"Led platform roadmap and commercialization ...\" — fails the forbidden-opener gate.\n"
         "Bad (AI filler / bullet recap): \"Owned Unify Consulting's mandate to industrialize governed agentic architecture into a commercial operating model, using runtime controls to turn bespoke enterprise engagements into reusable IP...\" — duplicates bul_unify_005, stacks participial clauses, and repeats 'enterprise'.\n"
         "Bad (metric recap): \"... reducing cycle times from six months to three weeks while generating $22M ...\" — "
         "fails metric-cap and bullet-overlap gates.\n"
@@ -205,7 +233,7 @@ def compile_unify_narrative_prompt(
         d0_fences=slots["D0"],
         e0_examples=resolve_e0_for_section("unify_narrative", slots.get("E0")),
         y0_style_preferences=slots["Y0"],
-        i0_instructions=_legacy_i0(runtime_payload),
+        i0_instructions=_legacy_i0(runtime_payload, companion_text),
         c0_candidate_facts=EvidenceSource(
             source_type="candidate_facts",
             content=_canonical_unify_facts_c0(runtime_payload),

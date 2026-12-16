@@ -17,7 +17,9 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_figure_stacking_prompt_rule,
     bullet_metric_detail_note,
     experience_bullet_mandatory_proof,
+    narrative_companion_opener_rule,
     narrative_descriptor_grounding_prompt_rule,
+    narrative_opener_examples,
 )
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
@@ -39,6 +41,11 @@ from .lane_config import (
 )
 
 _FACT_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
+# Executive ownership verbs a role narrative may open with; the prompt suggests only those no
+# companion bullet opens with (the overlap check fails a shared opening word).
+ROLE_NARRATIVE_OPENER_EXAMPLES: tuple[str, ...] = (
+    "Co-founded", "Owned", "Directed", "Steered", "Built", "Commercialized", "Drove", "Anchored", "Transformed",
+)
 
 
 def _without_repeated_sentences(text: str) -> str:
@@ -234,6 +241,8 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         if cfg.is_bullet_lane
         else FINAL_BULLET_COUNT.get(cfg.section_id, 3)
     )
+    companion_text = str(runtime_payload.get("companion_bullet_texts") or "").strip()
+    companion_opener_rule = narrative_companion_opener_rule(companion_text)
     shape = (
         f"Return JSON with exactly {expected_bullet_count} bullets: "
         "{bullets:[{bullet_id, bullet_text, source_fact_ids}], claim_ledger:[{claim_text, source_fact_ids}], "
@@ -244,7 +253,8 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         else "Return JSON with narrative_sentence, claim_ledger:[{claim_text, source_fact_ids}], "
         "jd_alignment:{targeting_only:true,jd_used_as_proof:false}. The narrative is exactly one crisp, natural executive sentence "
         f"of 20 to 34 words preferred (min 15, max {NARRATIVE_MAX_WORDS} words; at most {NARRATIVE_MAX_CHARS} characters), "
-        "in first-person-implied resume voice: MUST start with a natural executive ownership verb (e.g. Co-founded, Owned, Directed, Steered, Built, Commercialized, Drove, Anchored, Transformed) and NEVER start with 'Led', robotic AI filler ('Operationalized'), or a title fragment ('Senior Director ...', 'Co-Founder ...') or third-person subject. "
+        f"in first-person-implied resume voice: MUST start with a natural executive ownership verb (e.g. {', '.join(narrative_opener_examples(ROLE_NARRATIVE_OPENER_EXAMPLES, companion_text))}) and NEVER start with 'Led', robotic AI filler ('Operationalized'), or a title fragment ('Senior Director ...', 'Co-Founder ...') or third-person subject. "
+        f"{companion_opener_rule + ' ' if companion_opener_rule else ''}"
         "REMIT & MANDATE FRAMING: Open directly with the distinct role charter, leadership scope, and operating context grounded in ROLE_HEADER and the allowed facts (name only the scope, client types, domains, programs, and operating models that ROLE_HEADER, ROLE_EPISODE_CONTEXT, or an allowed fact states — never name an operating model, workflow type, regulator, or engagement form that none of them mentions; leave companion-bullet mechanics to the bullets, NEVER echo the job title from ROLE_HEADER, NEVER use synthetic 'remit' or 'stewardship' boilerplate, NEVER inflate into firm-wide ownership, and never repeat companion bullet metrics) without echoing the companion bullets (leave policy-administration alignment, SOC 2/KMS/Guidewire mechanics, SCADA/outage specifics, migration waves, and bullet numbers to the companion bullets). "
         "NATURAL VOICE (ZERO AI FILLER OR KEYWORD DUMPS): Write crisp, first-pass-readable executive English. NEVER write a comma-stacked keyword list of four or more noun phrases, NEVER write synthetic '<Verb> the ... remit' or '... portfolio stewardship' phrasing, NEVER use unexpanded acronyms such as 'SOW' or 'HITL' (write out 'statement-of-work' and only mention 'human-in-the-loop' if entailed by the allowed facts), NEVER open with 'Operationalized', NEVER use vague consulting boilerplate ('an AI transformation charter', 'demanding operating environments', 'complex technology programs', 'complex technical requirements', 'complex technology priorities', 'measurable business value', 'measurable outcomes', 'novel systems', 'durable client value', 'strategic workflow initiatives', 'high-stakes client workflows', 'reducing barriers to enterprise cloud execution', or 'establishing governance discipline') without concrete AI/governance scope, never stack participial tails (', connecting ... while ...'), and never write practice-leadership-only filler without concrete scope and outcome. "
         "Do NOT repeat numeric metrics from the companion bullets (e.g. 100%, 2.8M+, 7 waves) and do NOT list bullet phrases in a comma-packed inventory; the role's own team size that ROLE_SCOPE lists is not a bullet metric. "
@@ -262,7 +272,6 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         if not cfg.is_bullet_lane
         else ""
     )
-    companion_text = str(runtime_payload.get("companion_bullet_texts") or "").strip()
     companion_block = (
         f"ACCEPTED_COMPANION_BULLETS (READ_ONLY_SYNTHESIS_CONTEXT — DO NOT COPY PHRASES, OPENERS, OR METRICS):\n{companion_text}"
         if (not cfg.is_bullet_lane and companion_text) else ""

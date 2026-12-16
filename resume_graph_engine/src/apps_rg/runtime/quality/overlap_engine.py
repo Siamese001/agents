@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import companion_bullet_lines, text_opening_word
 from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon
 from apps_rg.runtime.quality.text_units import (
     compute_ngram_jaccard,
@@ -546,8 +547,8 @@ def evaluate_resume_overlap(
                 )
 
             if companion_nb:
-                w1 = (u1.text.strip().split() or [""])[0].lower().strip(",.:;-")
-                w2 = (u2.text.strip().split() or [""])[0].lower().strip(",.:;-")
+                w1 = text_opening_word(u1.text)
+                w2 = text_opening_word(u2.text)
                 if w1 and w1 == w2:
                     findings.append(
                         OverlapFinding(
@@ -606,22 +607,11 @@ def evaluate_resume_overlap(
 
 
 _SENT_SPLIT_RE = __import__("re").compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
-_BULLET_PREFIX_RE = __import__("re").compile(r"^(?:[-•*]\s*)?(?:bul_[a-z0-9_]+\s*:\s*)?", __import__("re").IGNORECASE)
 
 
 def _clean_bullet_strings(bullets: Sequence[Mapping[str, Any] | str] | str) -> list[str]:
-    if isinstance(bullets, str):
-        raw_lines = [ln.strip() for ln in bullets.splitlines() if ln.strip()]
-    else:
-        raw_lines = []
-        for item in bullets or ():
-            if isinstance(item, Mapping):
-                txt = str(item.get("bullet_text") or item.get("text") or "").strip()
-            else:
-                txt = str(item or "").strip()
-            if txt:
-                raw_lines.append(txt)
-    return [cleaned for ln in raw_lines if (cleaned := _BULLET_PREFIX_RE.sub("", ln).strip())]
+    # The narrative prompts read companion bullets through the same shared definition.
+    return companion_bullet_lines(bullets)
 
 
 def evaluate_bullets_section_overlap(

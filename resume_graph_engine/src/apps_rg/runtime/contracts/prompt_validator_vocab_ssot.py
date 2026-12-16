@@ -2007,6 +2007,66 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Role-narrative opening word vs its companion bullets (every role-narrative prompt and the
+# overlap engine's NARRATIVE_TO_BULLET_SHARED_OPENER check)
+# ---------------------------------------------------------------------------
+# A companion bullet line as the narrative prompt and the overlap check both receive it: an
+# optional list marker and an optional "bul_<id>:" label precede the bullet text.
+COMPANION_BULLET_PREFIX_RE: re.Pattern[str] = re.compile(r"^(?:[-•*]\s*)?(?:bul_[a-z0-9_]+\s*:\s*)?", re.IGNORECASE)
+
+
+def text_opening_word(text: str) -> str:
+    """The opening word the overlap check compares between a narrative and a companion bullet."""
+    return (str(text or "").strip().split() or [""])[0].lower().strip(",.:;-")
+
+
+def companion_bullet_lines(bullets: Any) -> list[str]:
+    """Companion bullet texts without list markers or ``bul_<id>:`` labels (text block or rows)."""
+    from collections.abc import Mapping
+
+    if isinstance(bullets, str):
+        raw_lines = [ln.strip() for ln in bullets.splitlines() if ln.strip()]
+    else:
+        raw_lines = []
+        for item in bullets or ():
+            if isinstance(item, Mapping):
+                txt = str(item.get("bullet_text") or item.get("text") or "").strip()
+            else:
+                txt = str(item or "").strip()
+            if txt:
+                raw_lines.append(txt)
+    return [cleaned for ln in raw_lines if (cleaned := COMPANION_BULLET_PREFIX_RE.sub("", ln).strip())]
+
+
+def companion_bullet_opening_verbs(bullets: Any) -> tuple[str, ...]:
+    """Opening words the companion bullets use, in bullet order: a narrative must open with none."""
+    used: list[str] = []
+    for line in companion_bullet_lines(bullets):
+        word = text_opening_word(line)
+        if word and word not in used:
+            used.append(word)
+    return tuple(used)
+
+
+def narrative_opener_examples(candidates: Sequence[str], companion_bullets: Any) -> tuple[str, ...]:
+    """The example narrative openers a prompt may suggest: those no companion bullet opens with."""
+    used = set(companion_bullet_opening_verbs(companion_bullets))
+    return tuple(verb for verb in candidates if text_opening_word(verb) not in used)
+
+
+def narrative_companion_opener_rule(companion_bullets: Any) -> str:
+    """The narrative prompt line naming the companion bullets' opening verbs it must not open with."""
+    used = companion_bullet_opening_verbs(companion_bullets)
+    if not used:
+        return ""
+    return (
+        "FORBIDDEN COMPANION OPENERS: the narrative must not open with a word any companion bullet opens with "
+        f"({', '.join(word.capitalize() for word in used)}); a narrative that shares its opening word with a "
+        "companion bullet fails the overlap check."
+    )
+
+
+# ---------------------------------------------------------------------------
 # Role-narrative employer and client descriptors (role-episode narrative prompt, its rewrite
 # turn, and the narrative X2 gate)
 # ---------------------------------------------------------------------------
