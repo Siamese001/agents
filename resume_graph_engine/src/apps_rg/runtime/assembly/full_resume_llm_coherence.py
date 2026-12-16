@@ -420,8 +420,13 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
                         "graph_claim_bindings": locked_bindings,
                     }
                 )
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        shared_role_scale_figures,
+        summary_shared_role_scale,
+    )
     from apps_rg.runtime.quality.overlap_engine import ResumeUnit, evaluate_resume_overlap
 
+    shared_role_scale = summary_shared_role_scale(final_resume)
     ov_units: list[ResumeUnit] = []
     for sec in section_evidence:
         sid = str(sec.get("section_id") or "")
@@ -440,7 +445,7 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
                     else "bullet"
                 )
                 ov_units.append(ResumeUnit(unit_id=f"{sid}:U{idx}", section_id=sid, text=ctxt, unit_kind=kind))
-    ov_report = evaluate_resume_overlap(ov_units)
+    ov_report = evaluate_resume_overlap(ov_units, summary_shared_figures=shared_role_scale_figures(shared_role_scale))
 
     return {
         "schema": "apps_rg.full_resume_candidate_evidence_packet.v1",
@@ -448,9 +453,13 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
             "This packet is authoritative verified candidate proof; TARGETING_CONTEXT is not proof.",
             "For end_to_end_factual_consistency, verify every claim and numeric figure against BOTH the rendered body sections AND this CANDIDATE_EVIDENCE_PACKET (including selected_candidate_facts, metric_outcome_ids, metric_values, and verified_claim_metrics).",
             "Graph IDs, source-fact IDs, and approved metric_outcome_nodes in CANDIDATE_EVIDENCE_PACKET are verified candidate claim authority.",
-            "Whole-resume allocation intentionally places a verified graph fact or metric in exactly one rendered section (for example, Executive Summary only) to satisfy zero_cross_section_metric_echo; surface-text repetition is not required for support, and NEVER flag a graph-verified Executive Summary metric as HALLUCINATED_FACT merely because it is not repeated in body experience bullets.",
+            "Whole-resume allocation intentionally places a verified graph fact or metric in exactly one rendered section (for example, Executive Summary only) to satisfy zero_cross_section_metric_echo, except a role's scale figure listed in shared_role_scale, which the Executive Summary previews and that role's own section backs up (SCALE_PREVIEW_RULE); surface-text repetition is not required for support, and NEVER flag a graph-verified Executive Summary metric as HALLUCINATED_FACT merely because it is not repeated in body experience bullets.",
         ],
         "sections": section_evidence,
+        "shared_role_scale": [
+            {"label": str(row.get("label") or ""), "section_id": str(row.get("section_id") or "")}
+            for row in shared_role_scale
+        ],
         "overlap_engine_report": ov_report.to_dict(),
     }
 
@@ -466,12 +475,15 @@ def _build_prompt(
     jd_block = f"\nTARGETING_CONTEXT (not proof):\ncompany={target_company}\nrole={target_role}\n{jd_context}\n"
     evidence_block = ""
     if evidence_packet:
+        from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import role_scale_echo_rule
+
         prompt_packet = _compact_evidence_packet_for_prompt(evidence_packet)
         evidence_block = (
             "\nFACTUAL_CONSISTENCY_PROOF_RULE: For end_to_end_factual_consistency, verify all claims "
             "and metrics against BOTH rendered body sections AND CANDIDATE_EVIDENCE_PACKET below; "
             "never flag a graph-verified Executive Summary metric as HALLUCINATED_FACT merely because "
             "it was intentionally not repeated in body bullets to satisfy zero_cross_section_metric_echo.\n"
+            f"{role_scale_echo_rule(evidence_packet.get('shared_role_scale') or ())}\n"
             "CANDIDATE_EVIDENCE_PACKET (candidate proof):\n"
             + json.dumps(
                 prompt_packet,

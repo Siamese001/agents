@@ -221,7 +221,15 @@ def run_cross_section_x2_gates(
             if len(ntext) >= 40 and (ntext in btext or btext in ntext):
                 conflicts.append(f"{narr_sid}_vs_{bullet_sid}_substring")
 
-    cross_ov = evaluate_resume_overlap(cross_units)
+    # The role-scale figures the summary previews and one role section backs up (one shared
+    # decision: ``detail_ownership`` -> the summary's C0 slice -> this check and the reviewer).
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        shared_role_scale_figures,
+        summary_shared_role_scale,
+    )
+
+    summary_shared_figures = shared_role_scale_figures(summary_shared_role_scale(final_resume_blob))
+    cross_ov = evaluate_resume_overlap(cross_units, summary_shared_figures=summary_shared_figures)
     for f in cross_ov.findings:
         conflicts.append(f"{f.finding_type}({f.left_unit_id}<->{f.right_unit_id}={f.observed_value})")
 
@@ -232,7 +240,11 @@ def run_cross_section_x2_gates(
             verdict=ov_verdict,
             decisive_reason=None if cross_ov.passed else cross_ov.diagnostic_summary(),
             observed=cross_ov.to_dict(),
-            threshold="max_signature_repeats=1; max_number_repeats=1; pairwise_idf_cosine<=0.35",
+            threshold=(
+                "max_signature_repeats=1; max_number_repeats=1 (a role-scale figure may appear once in the "
+                f"executive summary and once in its own role section: {sorted(summary_shared_figures)}); "
+                "pairwise_idf_cosine<=0.35"
+            ),
         ),
     )
 

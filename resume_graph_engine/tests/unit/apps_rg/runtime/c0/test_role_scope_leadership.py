@@ -7,9 +7,10 @@ narrative pool excluded every summary episode. No bullet under any employer show
 the one other episode that states a team's growth lost its bullet slot because the summary and the
 headline had used up the three skills its pool kept.
 
-Role scope (who a role led) is typed apart from achievement details. The figure keeps one owner;
-the narrative of the employer names the people led in its own words; and a JD line that asks for
-leading people gets a role bullet where a verified episode shows it.
+Role scope (who a role led) is typed apart from achievement details. The narrative of the employer
+says who the role led in its own words, with the scale figures it shares with the summary (operator
+decision on run ea8f794a4f80: the summary keeps "Led 105", the role section says it too); and a JD
+line that asks for leading people gets a role bullet where a verified episode shows it.
 """
 from __future__ import annotations
 
@@ -94,22 +95,26 @@ def test_row_role_scope_reads_scope_prose_and_not_the_outcome() -> None:
     assert row_role_scope({"root_claim_outcome": _LED_TEXT}) == []
 
 
-def test_narrative_of_a_summary_allocated_leadership_fact_names_the_people_without_the_figures() -> None:
+def test_narrative_of_a_summary_allocated_leadership_fact_states_its_scale_and_nothing_else_the_summary_owns() -> None:
     decided = decide_detail_ownership(_plan())
     narrative = decided["acme_narrative"]
-    assert narrative["role_scope"]["led"] == ["software engineers"]
+    assert narrative["role_scope"]["led"] == ["105 software engineers"]
     assert narrative["role_scope"]["statements"][0]["allocated_to_summary"] is True
+    assert narrative["role_scope"]["statements"][0]["shared_with_summary"] is True
     assert narrative["role_scope"]["summary_fact_sentences"]
+    shared = {row["label"] for row in narrative["shared_role_scale"]}
+    assert shared == {"105 software engineers", "33 enterprise AI charters"}
     reserved = {row["label"] for row in narrative["reserved_details"]}
-    assert {"105 software engineers", "33 enterprise AI charters", "11 core workstreams", "zero red escalations"} <= reserved
+    assert {"11 core workstreams", "zero red escalations", "Fortune"} <= reserved
+    assert not shared & reserved
     # The lent row is not evidence against the summary: the summary keeps every detail it had.
     baseline = decide_detail_ownership({"assignments": [r for r in _plan()["assignments"] if r["section_id"] != "acme_narrative"]})
     assert decided["executive_summary"]["reserved_details"] == baseline["executive_summary"]["reserved_details"]
     assert "role_scope" not in decided["acme_bullets"] and "role_scope" not in decided["executive_summary"]
 
 
-def test_a_teams_growth_the_summary_fact_states_is_not_restated_in_the_narrative() -> None:
-    """"from 8 to 28" is no counted detail, so the role-scope gate compares the figures itself."""
+def test_a_teams_growth_the_summary_fact_states_is_shared_with_its_own_narrative() -> None:
+    """"from 8 to 28" is no counted detail: the share row carries the statement itself."""
     grew = "Productized the platform and scaled the engineering organization from 8 to 28."
     plan = {
         "assignments": [
@@ -118,12 +123,15 @@ def test_a_teams_growth_the_summary_fact_states_is_not_restated_in_the_narrative
             {"section_id": "acme_narrative", "root_id": "reb_grew", "counts_toward_global_uniqueness": False, "root_claim_text": grew},
         ]
     }
-    section = {"detail_ownership": decide_detail_ownership(plan)["acme_narrative"]}
-    assert section["detail_ownership"]["role_scope"]["led"] == ["engineering organization"]
-    row, = [r for r in reserved_detail_gates("Grew the team from 8 to 28 while shipping the platform.", section) if r["gate_id"] == ROLE_SCOPE_GATE_ID]
-    assert row["pass"] is False and "restates the team size" in row["failure_reason"]
-    row, = [r for r in reserved_detail_gates("Led the engineering organization through its growth.", section) if r["gate_id"] == ROLE_SCOPE_GATE_ID]
+    decided = decide_detail_ownership(plan)
+    section = {"detail_ownership": decided["acme_narrative"]}
+    assert section["detail_ownership"]["role_scope"]["led"] == ["engineering organization from 8 to 28"]
+    assert [row["label"] for row in decided["executive_summary"]["shared_role_scale"]] == ["engineering organization from 8 to 28"]
+    row, = [r for r in reserved_detail_gates("Grew the engineering team from 8 to 28 while shipping the platform.", section) if r["gate_id"] == ROLE_SCOPE_GATE_ID]
     assert row["pass"] is True
+    assert row["observed_value"]["shared_scale_figures_stated"] == ["engineering team from 8 to 28"]
+    row, = [r for r in reserved_detail_gates("Led the engineering organization through its growth.", section) if r["gate_id"] == ROLE_SCOPE_GATE_ID]
+    assert row["pass"] is True and row["observed_value"]["shared_scale_figures_stated"] == []
 
 
 def test_narrative_that_alone_holds_the_leadership_fact_may_state_the_figure() -> None:
@@ -147,10 +155,16 @@ def test_prompt_and_gate_share_the_role_scope_rule() -> None:
     leader = "Directed engineering and data teams for a regulated utility while building the delivery operating model."
     assert [row["pass"] for row in reserved_detail_gates(leader, plan)] == [True, True]
 
+    # The shared figures are allowed; the summary fact's wording and its other details are not.
+    scaled = "Directed data teams and 105 software engineers delivering 33 enterprise AI charters in a regulated utility."
+    assert [row["pass"] for row in reserved_detail_gates(scaled, plan)] == [True, True]
     echo = "Led 105 software engineers and data leaders across 33 enterprise AI charters."
     rows = reserved_detail_gates(echo, plan)
-    assert rows[0]["pass"] is False and "105 software engineers" in rows[0]["failure_reason"]
+    assert rows[0]["pass"] is True
     assert rows[1]["pass"] is False and "reuses the wording" in rows[1]["failure_reason"]
+    owned = "Directed 105 software engineers for a Fortune 200 utility with zero red escalations."
+    rows = reserved_detail_gates(owned, plan)
+    assert rows[0]["pass"] is False and "zero red escalations" in rows[0]["failure_reason"]
     assert ROLE_SCOPE_GATE_ID in RESERVED_DETAIL_GATE_IDS
 
 

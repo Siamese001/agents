@@ -19,6 +19,9 @@ from typing import Any
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     DETAIL_COUNT_DURATION_HEADS,
+    ROLE_SCALE_MONEY_NOUNS,
+    ROLE_SCALE_MONEY_WINDOW_WORDS,
+    ROLE_SCALE_PROGRAM_HEADS,
     ROLE_SCOPE_GROUP_NOUNS,
     ROLE_SCOPE_PEOPLE_HEADS,
 )
@@ -301,6 +304,55 @@ def restated_role_scope_figures(text: str | Sequence[str], statements: Sequence[
     return found
 
 
+_CLAUSE_END_RE = re.compile("[,;:()\u2022]|[.!?](?:\\s|$)")
+_COUNT_SCALE_HEADS: frozenset[str] = ROLE_SCOPE_PEOPLE_HEADS | ROLE_SCALE_PROGRAM_HEADS
+
+
+def _money_names_scale(unit: str, end: int, context: Sequence[str]) -> bool:
+    """A money figure is a budget or portfolio when a scale noun is in its context or follows it in its clause."""
+    if any(stem in ROLE_SCALE_MONEY_NOUNS for stem in context):
+        return True
+    tail = unit[end:]
+    stop = _CLAUSE_END_RE.search(tail)
+    words = re.split(r"[\s/-]+", (tail[: stop.start()] if stop else tail).lower())
+    return any(word.strip("+.'\"") in ROLE_SCALE_MONEY_NOUNS for word in words[: ROLE_SCALE_MONEY_WINDOW_WORDS + 1] if word)
+
+
+def role_scale_details(texts: str | Sequence[str]) -> list[ResumeDetail]:
+    """The role-scale figures the prose states: who it led, what it ran, its budget or portfolio.
+
+    Counts of people or of programs and charters (``ROLE_SCOPE_PEOPLE_HEADS``,
+    ``ROLE_SCALE_PROGRAM_HEADS``) and money figures that name a budget, portfolio, or SOW
+    (``ROLE_SCALE_MONEY_NOUNS``). A led group's growth is a role-scope statement, not a detail
+    (``role_scope_statements``). Achievements (revenue, savings, percentages, zero outcomes) and
+    delivery shape (workstreams, pods) are never scale figures.
+    """
+    out: list[ResumeDetail] = []
+    for unit in prose_units(texts):
+        details = extract_details(unit)
+        keep = [d for d in details if d.kind == "count" and d.key.rsplit(" ", 1)[-1] in _COUNT_SCALE_HEADS]
+        contexts = dict(extract_number_unit_contexts(unit))
+        for match in _NUMBER_UNIT_RE.finditer(unit):
+            figure = normalize_number_unit(match.group(0))
+            if not figure or not figure.startswith("$") or not _money_names_scale(unit, match.end(), contexts.get(figure, ())):
+                continue
+            keep.extend(d for d in details if d.key == f"num:{figure}")
+        for detail in keep:
+            if not any(d.key == detail.key for d in out):
+                out.append(detail)
+    return out
+
+
+def stated_shared_role_scale(text: str | Sequence[str], entries: Iterable[Any]) -> list[str]:
+    """Labels of the shared role-scale rows (details or growth statements) the prose states."""
+    rows = [row for row in entries if isinstance(row, Mapping)]
+    details = [d for row in rows if (d := ResumeDetail.from_mapping(row)) is not None]
+    statements = [str(row.get("label") or "") for row in rows if ResumeDetail.from_mapping(row) is None]
+    found = [d.display() for d in stated_reserved_details(text, details)]
+    found.extend(hit for hit in restated_role_scope_figures(text, statements) if hit not in found)
+    return found
+
+
 def _detail_spans(body: str, detail: ResumeDetail) -> list[tuple[int, int]]:
     """Where ``body`` states ``detail``: the figure, the count's number, or the zero outcome."""
     if detail.kind == "num":
@@ -418,9 +470,11 @@ __all__ = [
     "names_who_was_led",
     "prose_units",
     "restated_role_scope_figures",
+    "role_scale_details",
     "role_scope_statements",
     "scope_statement_figures",
     "shared_word_runs",
     "stated_reserved_details",
+    "stated_shared_role_scale",
     "without_details",
 ]

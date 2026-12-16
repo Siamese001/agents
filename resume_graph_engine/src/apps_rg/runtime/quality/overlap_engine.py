@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 import math
 from pathlib import Path
@@ -307,6 +307,22 @@ def _is_companion_narrative_and_bullet(u1: ResumeUnit, u2: ResumeUnit) -> bool:
     return p1 == p2
 
 
+def _is_summary_preview_pair(
+    units: Sequence[ResumeUnit],
+    figure: str,
+    summary_shared_figures: Mapping[str, Collection[str]] | None,
+) -> bool:
+    """True for the one repeat the resume intends: a role's scale figure once in an executive-summary
+    sentence and once in the one role section the summary shares it with
+    (``prompt_validator_vocab_ssot.shared_role_scale_figures``)."""
+    allowed = (summary_shared_figures or {}).get(figure) or ()
+    if len(units) != 2 or not allowed:
+        return False
+    summary = [u for u in units if u.unit_kind == "summary_sentence"]
+    others = [u for u in units if u.unit_kind != "summary_sentence"]
+    return len(summary) == 1 and len(others) == 1 and others[0].section_id in allowed
+
+
 def evaluate_resume_overlap(
     units: Sequence[ResumeUnit],
     *,
@@ -314,8 +330,13 @@ def evaluate_resume_overlap(
     policy: OverlapPolicy | None = None,
     dense_embedder: Callable[[Sequence[str]], list[list[float]]] | None = None,
     reference_texts: Mapping[str, Sequence[str]] | None = None,
+    summary_shared_figures: Mapping[str, Collection[str]] | None = None,
 ) -> OverlapReport:
-    """Evaluate all units of a resume or section slice for signature repeats, figure repeats, and semantic/lexical echo."""
+    """Evaluate all units of a resume or section slice for signature repeats, figure repeats, and semantic/lexical echo.
+
+    ``summary_shared_figures`` (figure -> role section ids) names the role-scale figures the
+    executive summary previews and one role section backs up; that pair, once each, is not a repeat.
+    """
     active_policy = policy or load_default_overlap_policy()
     active_lexicon = lexicon or RareTermLexicon.from_default_fact_inventory(
         max_signature_df_ratio=active_policy.max_signature_df_ratio,
@@ -402,6 +423,8 @@ def evaluate_resume_overlap(
                 continue
         else:
             locs = [u.unit_id for u, _ in occs]
+        if _is_summary_preview_pair([u for u, _ in occs if u.unit_id in locs], num, summary_shared_figures):
+            continue
         repeated_nums[num] = tuple(locs)
         findings.append(
             OverlapFinding(
