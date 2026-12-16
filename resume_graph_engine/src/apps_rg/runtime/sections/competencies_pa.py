@@ -392,6 +392,7 @@ def build_competencies_assembly_input(
                     f'- allocation_claim_unit_id="{cuid}", source_skill_ids=["{skid}"], source_fact_id="{fid}"{root_suffix} (capability concept: {kw_hint}){guard_suffix}'
                 )
         if allocated_only_mode:
+            from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import DETAIL_OWNERSHIP_SLICE_KEY
             from apps_rg.runtime.validators.competencies_x2 import competencies_cited_evidence_text_by_id
 
             # The grounding gate scores terms against runtime_payload["proof_pool_metadata"] (its
@@ -406,6 +407,9 @@ def build_competencies_assembly_input(
                         if isinstance(runtime_payload.get("proof_pool_metadata"), dict)
                         else None
                     ),
+                    detail_ownership=(selected_graph_plan or {}).get(DETAIL_OWNERSHIP_SLICE_KEY)
+                    if isinstance(selected_graph_plan, dict)
+                    else None,
                 ),
             ]
         if len(alloc_lines) > 1:

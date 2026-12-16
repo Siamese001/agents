@@ -37,6 +37,17 @@ The summary must not restate a locked detail its own evidence names (unless the 
 allocated it), and it receives the locked sentences whose wording its evidence shares, which its
 X2 checks for restatement. Every writer and its X2 read the result from the C0 slice key
 ``detail_ownership``; prompts and gates live in ``prompt_validator_vocab_ssot``.
+
+The Skills (competencies) section is a capability index: its terms name capabilities, never
+figures, and it owns no detail. Its writer still sees each allocated row's evidence and the skill's
+own wording, which can state a figure, count, zero outcome, or team growth another section owns
+(run f2123e9f6f43 printed "Engineering organization scaling from 8 to 28" in Skills while a Unify
+bullet stated the same growth). Its payload therefore reserves every such detail its rows' prose
+names for the section that owns it: a summary or role section allocated it, then a role section or
+the summary whose evidence names it, then the locked copy that prints it; a team's growth belongs
+to the summary or role section whose rows state it. Signature terms stay out: the overlap check
+counts the Skills section's signature terms in their own pool. The Skills writer is shown its
+evidence without those details (``competencies_writer_text``), so no owned figure reaches a term.
 """
 
 from __future__ import annotations
@@ -55,12 +66,18 @@ from apps_rg.runtime.quality.resume_details import (
     names_detail,
     prose_units,
     role_scope_statements,
+    scope_statement_figures,
+    without_details,
 )
 
 _LOG = logging.getLogger(__name__)
 
 DETAIL_OWNERSHIP_KEY = "detail_ownership"
 SUMMARY_SECTION_ID = "executive_summary"
+COMPETENCIES_SECTION_ID = "competencies"
+# Team-growth statements ("engineering organization from 8 to 28") another section owns, in the
+# competencies payload. A separate key from ``role_scope``, which tells a narrative who it led.
+RESERVED_ROLE_SCOPE_KEY = "reserved_role_scope"
 ROLE_SECTION_SUFFIXES = ("_bullets", "_narrative")
 NARRATIVE_SECTION_SUFFIX = "_narrative"
 ROLE_SCOPE_KEY = ROLE_SCOPE_SLICE_KEY
@@ -77,6 +94,8 @@ EVIDENCE_FIELDS: tuple[str, ...] = (
     "root_claim_scope",
     "root_claim_outcome",
 )
+# What the Skills writer sees of one allocated row: its evidence prose and the skill's own wording.
+COMPETENCIES_TEXT_FIELDS: tuple[str, ...] = (*EVIDENCE_FIELDS, "skill_label", "skill_text")
 # A locked sentence goes to the summary when this share of its word 3-grams appears in the
 # summary's evidence (the shared stochastic-capital early-career root scores 0.39 on every
 # archived plan; every other locked sentence scores 0.0).
@@ -298,36 +317,138 @@ def decide_detail_ownership(
     return out
 
 
+def _row_texts(row: Mapping[str, Any], fields: Sequence[str]) -> list[str]:
+    return [text for name in fields if (text := " ".join(str(row.get(name) or "").split()))]
+
+
+def _clauses(text: str) -> list[str]:
+    """The " | "-joined clauses of a skill's wording (capability, phrases, source snippets): each is
+    its own unit of prose, so a snippet's leading verb reads as a sentence start."""
+    return [part for raw in str(text or "").split("|") if (part := " ".join(raw.split()))]
+
+
+def decide_competencies_detail_ownership(
+    allocation_plan: Mapping[str, Any],
+    *,
+    locked_lines: Sequence[str] = (),
+) -> dict[str, Any]:
+    """The competencies payload: details its rows' prose names that another section owns.
+
+    A detail goes to the first owner in this order: a summary or role section allocated it; a role
+    section, then the summary, whose evidence names it (the role section wins a shared unallocated
+    detail, as rule 3 decides); the locked copy that prints it. A team-growth statement goes to the
+    summary or role section whose rows state the same figures, then to the locked copy.
+    """
+    by_section = _collect(allocation_plan)
+    summary = by_section.get(SUMMARY_SECTION_ID, _SectionDetails())
+    roles = [(sid, by_section[sid]) for sid in sorted(by_section) if sid != SUMMARY_SECTION_ID]
+    allocated_owners = [(SUMMARY_SECTION_ID, summary), *roles]
+    evidence_owners = [*roles, (SUMMARY_SECTION_ID, summary)]
+    locked_details = [d for line in locked_lines for d in extract_details(line)]
+
+    rows = [
+        row
+        for row in allocation_plan.get("assignments") or ()
+        if isinstance(row, Mapping) and str(row.get("section_id") or "").strip() == COMPETENCIES_SECTION_ID
+    ]
+    texts = [clause for row in rows for text in _row_texts(row, COMPETENCIES_TEXT_FIELDS) for clause in _clauses(text)]
+
+    reserved: list[dict[str, Any]] = []
+    for detail in (d for text in texts for d in extract_details(text) if d.kind != "sig"):
+        owner = next((sid for sid, bucket in allocated_owners if names_detail(bucket.allocated, detail)), "")
+        rule = "allocated_to_section"
+        if not owner:
+            owner = next((sid for sid, bucket in evidence_owners if names_detail(bucket.evidence, detail)), "")
+            rule = "named_by_section_evidence"
+        if not owner and names_detail(locked_details, detail):
+            owner, rule = LOCKED_COPY_OWNER, "stated_by_locked_copy"
+        if owner:
+            _reserve(reserved, detail, owner=owner, rule=rule)
+
+    scope_owner: dict[tuple[str, ...], str] = {}
+    other_rows = [
+        row
+        for row in allocation_plan.get("assignments") or ()
+        if isinstance(row, Mapping) and _is_ownership_section(str(row.get("section_id") or "").strip())
+    ]
+    other_rows.sort(key=lambda row: (str(row.get("section_id") or "").strip() != SUMMARY_SECTION_ID, str(row.get("section_id") or "")))
+    for row in other_rows:
+        for text in _row_texts(row, EVIDENCE_FIELDS):
+            for statement, _who in role_scope_statements(text):
+                scope_owner.setdefault(scope_statement_figures(statement), str(row.get("section_id") or "").strip())
+    for line in locked_lines:
+        for statement, _who in role_scope_statements(line):
+            scope_owner.setdefault(scope_statement_figures(statement), LOCKED_COPY_OWNER)
+    reserved_scope: list[dict[str, Any]] = []
+    for text in texts:
+        for statement, who in role_scope_statements(text):
+            owner = scope_owner.get(scope_statement_figures(statement), "")
+            if owner and all(statement.lower() != row["statement"].lower() for row in reserved_scope):
+                reserved_scope.append({"statement": statement, "led": who, "owner_section_id": owner})
+    return {
+        "section_id": COMPETENCIES_SECTION_ID,
+        "reserved_details": reserved,
+        RESERVED_ROLE_SCOPE_KEY: reserved_scope,
+    }
+
+
 def section_detail_ownership(
     allocation_plan: Mapping[str, Any],
     *,
     section_id: str,
     locked_lines: Sequence[str] | None = None,
 ) -> dict[str, Any] | None:
-    """The ``detail_ownership`` slice payload for ``section_id`` (None outside summary/role lanes).
+    """The ``detail_ownership`` slice payload for ``section_id`` (None outside summary, role, and
+    competencies lanes).
 
-    The summary's payload records ``locked_copy_status``. When the locked resume text cannot be
-    loaded the summary still gets its role-section ownership, without the locked-copy checks, and
-    the status names the reason instead of failing the allocation.
+    The summary's and the competencies payloads record ``locked_copy_status``. When the locked
+    resume text cannot be loaded they still get their section ownership, without the locked-copy
+    checks, and the status names the reason instead of failing the allocation.
     """
-    if not _is_ownership_section(section_id):
+    is_competencies = section_id == COMPETENCIES_SECTION_ID
+    if not (_is_ownership_section(section_id) or is_competencies):
         return None
     lines: Sequence[str] = locked_lines or ()
     status = "given"
-    if locked_lines is None and section_id == SUMMARY_SECTION_ID:
+    reads_locked_copy = section_id == SUMMARY_SECTION_ID or is_competencies
+    if locked_lines is None and reads_locked_copy:
         try:
             lines, status = locked_copy_lines(), "loaded"
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             lines, status = (), f"unavailable: {type(exc).__name__}: {exc}"
             _LOG.warning("detail ownership: locked resume text not loaded (%s)", status)
-    decided = decide_detail_ownership(allocation_plan, locked_lines=lines)
-    payload = decided.get(section_id) or {"section_id": section_id, "reserved_details": []}
-    if section_id == SUMMARY_SECTION_ID:
+    if is_competencies:
+        payload = decide_competencies_detail_ownership(allocation_plan, locked_lines=lines)
+    else:
+        decided = decide_detail_ownership(allocation_plan, locked_lines=lines)
+        payload = decided.get(section_id) or {"section_id": section_id, "reserved_details": []}
+    if reads_locked_copy:
         payload = {**payload, "locked_copy_status": status}
     return payload
 
 
+def competencies_writer_text(text: str, ownership: Mapping[str, Any] | None) -> str:
+    """``text`` as the Skills writer is shown it: without the details another section owns.
+
+    ``ownership`` is the competencies slice's ``detail_ownership`` payload. Prompt input only: the
+    grounding gate still scores terms against the full verified text, and removing words keeps the
+    shown text a subset of it.
+    """
+    body = " ".join(str(text or "").split())
+    if not isinstance(ownership, Mapping) or not body:
+        return body
+    details = [d for raw in ownership.get("reserved_details") or () if (d := ResumeDetail.from_mapping(raw)) is not None]
+    statements = [
+        str(row.get("statement") or "")
+        for row in ownership.get(RESERVED_ROLE_SCOPE_KEY) or ()
+        if isinstance(row, Mapping) and row.get("statement")
+    ]
+    return " | ".join(without_details(clause, details, scope_statements=statements) for clause in _clauses(body))
+
+
 __all__ = [
+    "COMPETENCIES_SECTION_ID",
+    "COMPETENCIES_TEXT_FIELDS",
     "DETAIL_OWNERSHIP_KEY",
     "EVIDENCE_FIELDS",
     "NARRATIVE_SECTION_SUFFIX",
@@ -335,8 +456,11 @@ __all__ = [
     "ROLE_SCOPE_KEY",
     "LOCKED_COPY_OWNER",
     "LOCKED_SENTENCE_EVIDENCE_SHARE",
+    "RESERVED_ROLE_SCOPE_KEY",
     "ROLE_SECTION_SUFFIXES",
     "SUMMARY_SECTION_ID",
+    "competencies_writer_text",
+    "decide_competencies_detail_ownership",
     "decide_detail_ownership",
     "locked_copy_lines",
     "row_role_scope",

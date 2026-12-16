@@ -282,8 +282,12 @@ def role_scope_statements(text: str) -> list[tuple[str, str]]:
     return [pair for pair in out if not (pair[0].lower() in seen or seen.add(pair[0].lower()))]
 
 
-def _figures(statement: str) -> tuple[str, ...]:
+def scope_statement_figures(statement: str) -> tuple[str, ...]:
+    """The figures of a role-scope statement ("team from 8 to 28" -> ("8", "28")): its identity."""
     return tuple(re.findall(r"\d+", str(statement).replace(",", "")))
+
+
+_figures = scope_statement_figures
 
 
 def restated_role_scope_figures(text: str | Sequence[str], statements: Sequence[str]) -> list[str]:
@@ -295,6 +299,86 @@ def restated_role_scope_figures(text: str | Sequence[str], statements: Sequence[
             if _figures(statement) in reserved and statement not in found:
                 found.append(statement)
     return found
+
+
+def _detail_spans(body: str, detail: ResumeDetail) -> list[tuple[int, int]]:
+    """Where ``body`` states ``detail``: the figure, the count's number, or the zero outcome."""
+    if detail.kind == "num":
+        stated = {
+            figure
+            for figure, context in extract_number_unit_contexts(body)
+            if detail.same_detail(ResumeDetail(key=f"num:{figure}", context=tuple(context)))
+        }
+        return [
+            match.span()
+            for match in _NUMBER_UNIT_RE.finditer(body)
+            if normalize_number_unit(match.group(0)) in stated
+        ]
+    if detail.kind == "count":
+        spans: list[tuple[int, int]] = []
+        for key, label in extract_counts(body):
+            if key != detail.key:
+                continue
+            for match in _term_pattern(label).finditer(body):
+                number = re.match(r"\d[\d,]*\+?\s*", match.group(0))
+                if number:
+                    spans.append((match.start(), match.start() + number.end()))
+        return spans
+    if detail.kind == "zero":
+        return [match.span() for match in _term_pattern(detail.display()).finditer(body)]
+    return []
+
+
+def _growth_spans(body: str, scope_statements: Sequence[str]) -> list[tuple[int, int]]:
+    """The "from 8 to 28" of each team growth whose figures one of ``scope_statements`` carries,
+    with a people noun right after it ("from 8 to 28 specialists"); the group noun stays."""
+    reserved = {figures for statement in scope_statements if (figures := _figures(statement))}
+    spans: list[tuple[int, int]] = []
+    for match in _GROUP_GROWTH_RE.finditer(body):
+        if (match.group(2), match.group(3)) not in reserved:
+            continue
+        lead = re.search(r"\bfrom\s+$", body[: match.start(2)], re.IGNORECASE)
+        start = lead.start() if lead else match.start(2)
+        end = match.end(3)
+        tail = re.match(r"\s+([A-Za-z]+)", body[end:])
+        if tail and tail.group(1).lower() in ROLE_SCOPE_PEOPLE_HEADS:
+            end += tail.end()
+        spans.append((start, end))
+    return spans
+
+
+def without_details(
+    text: str,
+    reserved: Iterable[ResumeDetail],
+    *,
+    scope_statements: Sequence[str] = (),
+) -> str:
+    """The prose with the reserved details' figures and the reserved team growths left out.
+
+    Prompt input for a writer that must not state another section's details: "scaled the
+    engineering organization from 8 to 28" reads "scaled the engineering organization", and
+    "Directed 105 software engineers" reads "Directed software engineers". Words are only removed,
+    so the result stays inside the verified wording.
+    """
+    body = " ".join(str(text or "").split())
+    if not body:
+        return ""
+    spans = _growth_spans(body, scope_statements)
+    for detail in reserved:
+        spans.extend(_detail_spans(body, detail))
+    if not spans:
+        return body
+    kept: list[str] = []
+    pos = 0
+    for start, end in sorted(spans):
+        if end <= pos:
+            continue
+        kept.append(body[pos : max(pos, start)])
+        pos = max(pos, end)
+    kept.append(body[pos:])
+    out = re.sub(r"\(\s*\)", "", " ".join("".join(kept).split()))
+    out = re.sub(r"\s+([,.;:)])", r"\1", " ".join(out.split()))
+    return out.strip(" ,;:")
 
 
 def names_who_was_led(text: str | Sequence[str]) -> bool:
@@ -335,6 +419,8 @@ __all__ = [
     "prose_units",
     "restated_role_scope_figures",
     "role_scope_statements",
+    "scope_statement_figures",
     "shared_word_runs",
     "stated_reserved_details",
+    "without_details",
 ]

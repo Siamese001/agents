@@ -262,9 +262,33 @@ def competency_terms_restate_one_mechanism(labels: list[str]) -> bool:
     return len(reached) == len(stems)
 
 
-def competency_unit_skill_wording(row: Mapping[str, Any]) -> str:
-    """The allocated skill's own graph wording, as the writer table and rewrite prompts show it."""
-    return " ".join(str(row.get("skill_text") or row.get("skill_label") or "").split())[:240]
+def competency_unit_skill_wording(row: Mapping[str, Any], detail_ownership: Mapping[str, Any] | None = None) -> str:
+    """The allocated skill's own graph wording, as the writer table and rewrite prompts show it.
+
+    With the competencies slice's ``detail_ownership`` payload, the details another section owns
+    are left out before the wording is cut to length (``competencies_writer_text``).
+    """
+    from apps_rg.runtime.c0.allocation.detail_ownership import competencies_writer_text
+
+    return competencies_writer_text(str(row.get("skill_text") or row.get("skill_label") or ""), detail_ownership)[:240]
+
+
+def competency_unit_writer_evidence(
+    row: Mapping[str, Any],
+    evidence_text_by_id: Mapping[str, str] | None,
+    detail_ownership: Mapping[str, Any] | None = None,
+) -> str:
+    """The verified evidence the writer is shown for one unit, without another section's details.
+
+    ``competency_unit_evidence_text`` decides whether the gate holds the row's evidence; the shown
+    text only drops words from it, so it stays inside what the grounding gate scores.
+    """
+    from apps_rg.runtime.c0.allocation.detail_ownership import competencies_writer_text
+    from apps_rg.runtime.validators.competencies_x2 import competency_unit_evidence_text
+
+    if not evidence_text_by_id:
+        return ""
+    return competencies_writer_text(competency_unit_evidence_text(row, evidence_text_by_id), detail_ownership)
 
 
 def competency_signature_term_cap() -> int:
@@ -289,6 +313,7 @@ def allocated_competency_term_table(
     allocation_rows: list[Mapping[str, Any]],
     bundle_order: list[str] | None = None,
     evidence_text_by_id: Mapping[str, str] | None = None,
+    detail_ownership: Mapping[str, Any] | None = None,
 ) -> str:
     """Prompt table for allocated-only competencies: one block per bundle, one row per term.
 
@@ -296,13 +321,13 @@ def allocated_competency_term_table(
     ``evidence_text_by_id`` (``competencies_cited_evidence_text_by_id``) is given, the row's verified
     root-claim text. Evidence renders only when ``competency_unit_evidence_text`` finds it inside the
     grounding gate's own evidence for that row's skill and fact ids, so the table never shows text
-    the gate would not score (fail closed). Sibling rows often show the same evidence, so the header
-    states the overlap gate's one-rare-signature-term rule with the overlap policy's cap and names the
-    signature terms the overlap engine finds in the rows. The table overrides any free placement
-    guidance.
+    the gate would not score (fail closed). With the slice's ``detail_ownership`` payload, both
+    texts leave out every figure, count, zero outcome and team growth another section owns, so a
+    term cannot echo another section's detail. Sibling rows often show the same evidence, so the
+    header states the overlap gate's one-rare-signature-term rule with the overlap policy's cap and
+    names the signature terms the overlap engine finds in the rows. The table overrides any free
+    placement guidance.
     """
-    from apps_rg.runtime.validators.competencies_x2 import competency_unit_evidence_text
-
     by_bundle: dict[str, list[Mapping[str, Any]]] = {}
     for row in allocation_rows:
         if isinstance(row, Mapping) and str(row.get("competency_bundle_id") or "").strip():
@@ -310,14 +335,12 @@ def allocated_competency_term_table(
     order = [b for b in (bundle_order or []) if b in by_bundle] + sorted(b for b in by_bundle if b not in (bundle_order or []))
     total = sum(len(rows) for rows in by_bundle.values())
     evidence_by_uid = {
-        str(row.get("claim_unit_id") or ""): (
-            competency_unit_evidence_text(row, evidence_text_by_id) if evidence_text_by_id else ""
-        )
+        str(row.get("claim_unit_id") or ""): competency_unit_writer_evidence(row, evidence_text_by_id, detail_ownership)
         for rows in by_bundle.values()
         for row in rows
     }
     signature_terms = competency_signature_terms_in(
-        [competency_unit_skill_wording(row) for rows in by_bundle.values() for row in rows]
+        [competency_unit_skill_wording(row, detail_ownership) for rows in by_bundle.values() for row in rows]
         + [text for text in evidence_by_uid.values() if text]
     )
     signature_rule = competency_signature_term_rule(competency_signature_term_cap())
@@ -344,7 +367,7 @@ def allocated_competency_term_table(
             lines.append(
                 f'    - allocation_claim_unit_id="{row.get("claim_unit_id")}", '
                 f'source_skill_ids=["{row.get("skill_id")}"], source_fact_id="{row.get("fact_id")}", '
-                f'skill wording: "{competency_unit_skill_wording(row)}"'
+                f'skill wording: "{competency_unit_skill_wording(row, detail_ownership)}"'
                 + (f', verified evidence: "{evidence}"' if evidence else "")
             )
     return "\n".join(lines)
@@ -625,14 +648,16 @@ def competency_unit_rewrite_request(
     allocation_rows: list[Mapping[str, Any]],
     unit_reasons: Mapping[str, list[str]],
     evidence_text_by_id: Mapping[str, str] | None = None,
+    detail_ownership: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Bounded Skills rewrite request: the units to reword with their evidence; every other unit frozen.
 
     The request is built on ``competency_allocation_structure`` of the section (its receipt is
     ``allocation_structure``), so placement and membership never depend on the model. A unit listed
     in ``unit_reasons`` is sent with its current wording, why it fails, its skill wording and its
-    verified evidence (``competency_unit_evidence_text``: the text the writer table shows, always
-    contained in the grounding gate's evidence for that unit). Every allocated unit with no term is
+    verified evidence (``competency_unit_writer_evidence``: the text the writer table shows, always
+    contained in the grounding gate's evidence for that unit, without the details another section
+    owns when ``detail_ownership`` is given). Every allocated unit with no term is
     sent with empty wording so the model can phrase it. Every other unit is frozen: shown read-only
     and kept verbatim by ``compose_competencies_from_unit_rewrites``. ``word_budgets`` gives, for each
     word over the repetition limit, how many more uses the reworded terms may spend once the frozen
@@ -641,7 +666,6 @@ def competency_unit_rewrite_request(
     """
     from apps_rg.runtime.sections.competencies_rigor import competency_content_word_counts, competency_overloaded_words
     from apps_rg.runtime.validators.competencies_x2 import (
-        competency_unit_evidence_text,
         keyword_stuffing_overloaded_words,
         keyword_stuffing_word_counts,
     )
@@ -667,11 +691,9 @@ def competency_unit_rewrite_request(
             "competency_bundle_id": bundle_id,
             "current_term": current,
             "failing_reasons": [str(r) for r in reasons.get(uid) or []][:_MAX_REASONS_PER_UNIT],
-            "skill_wording": competency_unit_skill_wording(row) if row is not None else "",
+            "skill_wording": competency_unit_skill_wording(row, detail_ownership) if row is not None else "",
             "verified_evidence": (
-                competency_unit_evidence_text(row, evidence_text_by_id)
-                if row is not None and evidence_text_by_id
-                else ""
+                competency_unit_writer_evidence(row, evidence_text_by_id, detail_ownership) if row is not None else ""
             ),
             "source_skill_ids": skill_ids,
             "source_fact_id": fact_id,

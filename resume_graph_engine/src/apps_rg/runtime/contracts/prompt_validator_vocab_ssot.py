@@ -1395,11 +1395,16 @@ ROLE_SCOPE_GROUP_NOUNS: frozenset[str] = frozenset({
 
 
 def _detail_ownership_payload(section_plan: Any) -> tuple[bool, list[Any], list[str]]:
-    """(is executive summary, reserved details, locked sentences) from a C0 section slice."""
+    """(is executive summary, reserved details, locked sentences) from a C0 section slice.
+
+    The competencies payload is not a role section's: its details are left out of the evidence the
+    Skills writer is shown (``detail_ownership.competencies_writer_text``), so the summary and
+    role-section prompt blocks and gates read nothing from it.
+    """
     from collections.abc import Mapping
 
     payload = section_plan.get(DETAIL_OWNERSHIP_SLICE_KEY) if isinstance(section_plan, Mapping) else None
-    if not isinstance(payload, Mapping):
+    if not isinstance(payload, Mapping) or str(payload.get("section_id") or "") == "competencies":
         return False, [], []
     from apps_rg.runtime.quality.resume_details import ResumeDetail
 

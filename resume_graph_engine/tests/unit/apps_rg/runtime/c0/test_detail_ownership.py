@@ -16,6 +16,7 @@ import pytest
 from apps_rg.runtime.c0.allocation.detail_ownership import (
     DETAIL_OWNERSHIP_KEY,
     LOCKED_COPY_OWNER,
+    decide_competencies_detail_ownership,
     decide_detail_ownership,
     locked_copy_lines,
     section_detail_ownership,
@@ -179,8 +180,10 @@ def test_summary_must_not_restate_locked_copy_details_or_wording_its_evidence_sh
     assert summary["locked_copy_sentences"] == [locked[1]]
 
 
-def test_section_detail_ownership_covers_summary_and_role_sections_only() -> None:
-    assert section_detail_ownership(_PLAN, section_id="competencies") is None
+def test_section_detail_ownership_covers_summary_role_and_competencies_sections() -> None:
+    competencies = section_detail_ownership(_PLAN, section_id="competencies", locked_lines=())
+    assert competencies is not None and competencies["section_id"] == "competencies"
+    assert competencies["locked_copy_status"] == "given"
     assert section_detail_ownership(_PLAN, section_id="headline") is None
     assert section_detail_ownership(_PLAN, section_id="ey_bullets", locked_lines=()) == {"section_id": "ey_bullets", "reserved_details": []}
     summary = section_detail_ownership(_PLAN, section_id="executive_summary", locked_lines=())
@@ -226,8 +229,14 @@ def test_slicer_emits_detail_ownership_for_summary_and_role_slices() -> None:
             final_evidence_contract=bundle["section_final_evidence_contracts"][section_id],
             section_id=section_id,
         )
-        if section_id in ("headline", "competencies"):
+        if section_id == "headline":
             assert DETAIL_OWNERSHIP_KEY not in sliced
+            continue
+        if section_id == "competencies":
+            assert sliced[DETAIL_OWNERSHIP_KEY] == {
+                **decide_competencies_detail_ownership(plan, locked_lines=locked_copy_lines()),
+                "locked_copy_status": "loaded",
+            }
             continue
         expected = decided.get(section_id) or {"section_id": section_id, "reserved_details": []}
         if section_id == "executive_summary":
