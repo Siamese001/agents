@@ -298,13 +298,18 @@ def _encoder(tag: str = _TAG):
         }
         for label, description, index in _SKILL_WORDING.values():
             vectors[skill_own_text(label, description)] = _unit_vector(index)
+            # The competencies meaning check embeds each row's own skill wording.
+            vectors[label] = _unit_vector(index)
         return tag, [vectors[text] for text in texts]
 
     return encode
 
 
 def _sets() -> tuple[dict[str, list[dict[str, Any]]], list[dict[str, Any]]]:
-    rows = [{"skill_id": skill, "root_id": "reb_x"} for skill in ("skill_orchestration", "skill_governance", "skill_billing")]
+    rows = [
+        {"skill_id": skill, "root_id": "reb_x", "skill_text": _SKILL_WORDING[skill][0]}
+        for skill in ("skill_orchestration", "skill_governance", "skill_billing")
+    ]
     return (
         {"competencies:skill:01": rows, "headline:skill:01": [dict(rows[0])]},
         [

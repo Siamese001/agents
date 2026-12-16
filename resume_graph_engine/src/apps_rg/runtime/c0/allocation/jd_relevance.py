@@ -9,10 +9,11 @@ ranked and trimmed:
   candidate rows whose ``skill_id`` is that root as ``embedding_similarity``.
 * Requirement coverage (competencies, and the executive summary's gap-fill claim): see
   ``jd_requirement_coverage``. Each section is scored against its own skill pool.
-* Meaning neighbors (competencies): the skills of the pool whose own wording means the same thing,
-  from the same skill wording vectors (``competency_term_slots.competency_meaning_neighbors``). The
-  solver keeps one Skills term per close-meaning pair; the receipt is recorded under
-  ``competencies_meaning_neighbors`` in the requirement coverage receipt.
+* Meaning neighbors (competencies): the skills of the pool whose own evidence wording means the
+  same thing (``competency_term_slots.competency_meaning_texts`` and
+  ``competency_meaning_neighbors``), embedded by the same model. The solver keeps one Skills term
+  per close-meaning pair; the receipt is recorded under ``competencies_meaning_neighbors`` in the
+  requirement coverage receipt.
 
 The embedding model runs exactly when the resolved embedding settings say so: embeddings enabled
 and the local BGE-M3 model resolved (``resolve_apps_rg_embedding_settings``). When the settings
@@ -315,15 +316,14 @@ def _requirement_coverage(
     route: AllocationEmbeddingRoute,
     model: _ModelState,
     encode_lines: LineEncoder,
-) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any], dict[str, list[float]], str]:
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any], str]:
     """Requirement coverage per section; the JD's lines and the pools' skill wording are embedded once.
 
     Each skill is scored on its own wording (``load_skill_own_texts``), encoded in the same call as
     the requirement lines. Returns the annotated candidate sets, the plan-level receipt (the
-    competencies pool) with the executive summary's receipt under ``executive_summary``, the skill
-    wording vectors the call produced (empty when nothing was embedded), which the competencies
-    meaning check reuses instead of encoding the same wording again, and the reason the encoding
-    failed (empty when it ran cleanly or never ran), so that check does not retry a failed model.
+    competencies pool) with the executive summary's receipt under ``executive_summary``, and the
+    reason the encoding failed (empty when it ran cleanly or never ran), so the competencies meaning
+    check does not call a model that just failed.
     """
     pools = {section: _section_skill_pool(candidate_sets, slot_sections, section) for section in _COVERAGE_SECTIONS}
     receipts: dict[str, dict[str, Any]] = {}
@@ -349,7 +349,6 @@ def _requirement_coverage(
             else:
                 ready[section] = texts
     annotated = candidate_sets
-    encoded: dict[str, list[float]] = {}
     failure = ""
     if ready:
         line_texts = [line.text for line in extraction.lines]
@@ -379,8 +378,6 @@ def _requirement_coverage(
                 )
         line_vectors = vectors[: len(line_texts)]
         skill_vectors = dict(zip(skill_ids, vectors[len(line_texts) :]))
-        if not failure:
-            encoded = {skill: list(vector) for skill, vector in skill_vectors.items()}
         for section, texts in ready.items():
             if failure:
                 _unavailable(section, "unavailable", failure)
@@ -400,7 +397,7 @@ def _requirement_coverage(
             )
     receipt = dict(receipts["competencies"])
     receipt["executive_summary"] = receipts["executive_summary"]
-    return annotated, receipt, encoded, failure
+    return annotated, receipt, failure
 
 
 def _meaning_unavailable_receipt(reason: str) -> dict[str, Any]:
@@ -421,21 +418,19 @@ def _meaning_unavailable_receipt(reason: str) -> dict[str, Any]:
 
 
 def _competencies_meaning_neighbors(
-    conn: sqlite3.Connection,
     candidate_sets: dict[str, list[dict[str, Any]]],
     slot_sections: Mapping[str, str],
     route: AllocationEmbeddingRoute,
     model: _ModelState,
     encode_lines: LineEncoder,
-    encoded: Mapping[str, Sequence[float]],
     coverage_failure: str,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
-    """Mark the competencies skills whose own wording means the same thing (see
+    """Mark the competencies skills whose own evidence wording means the same thing (see
     ``competency_term_slots.COMPETENCY_MEANING_SIMILARITY_FLOOR``).
 
-    The wording is the text requirement coverage scores, so its vectors are reused; only skills the
-    coverage call did not embed (no JD requirement lines, or a skill outside that call) are encoded,
-    by the same live model. When the model is off or an encoding fails (here, or in the coverage
+    The wording is each skill's row ``skill_text`` (what the writer table shows for the skill) less
+    the segments other skills of the pool also carry (``competency_meaning_texts``), embedded in one
+    call by the live model. When the model is off or an encoding fails (here, or in the coverage
     call, which is not retried), rows stay unannotated and the receipt records why; required
     embeddings stop the allocation instead.
     """
@@ -445,6 +440,7 @@ def _competencies_meaning_neighbors(
         COMPETENCY_MEANING_SIMILARITY_FLOOR,
         annotate_competency_meaning_neighbors,
         competency_meaning_neighbors,
+        competency_meaning_texts,
     )
 
     pool = _section_skill_pool(candidate_sets, slot_sections, "competencies")
@@ -465,37 +461,41 @@ def _competencies_meaning_neighbors(
         return _unavailable("unavailable", model.reason)
     if coverage_failure:
         return _unavailable("unavailable", coverage_failure)
-    texts = load_skill_own_texts(conn, pool)
+    wording: dict[str, str] = {}
+    for slot_id, rows in candidate_sets.items():
+        if slot_sections.get(slot_id) != "competencies":
+            continue
+        for row in rows:
+            skill = str(row.get("skill_id") or "")
+            text = str(row.get("skill_text") or row.get("skill_label") or "").strip()
+            if skill and text and skill not in wording:
+                wording[skill] = text
+    texts, dropped = competency_meaning_texts(wording)
     if not texts:
         return _unavailable(
             "unavailable",
-            _require_or_record(route, "no skill wording for the competencies pool", "skill_vectors_available"),
+            _require_or_record(route, "no skill wording on the competencies rows", "competencies_meaning_embedded"),
         )
-    vectors = {skill: list(encoded[skill]) for skill in texts if skill in encoded}
-    missing = sorted(skill for skill in texts if skill not in vectors)
-    if missing:
-        try:
-            tag, fresh = encode_lines([texts[skill] for skill in missing], route.model_path)
-        except _EMBEDDING_FAILURES as exc:
-            reason = f"competencies skill wording could not be embedded ({type(exc).__name__}: {exc})"
-            return _unavailable("unavailable", _require_or_record(route, reason, "competencies_meaning_embedded"))
-        if tag != model.tag:
-            reason = f"competencies skill wording was embedded by {tag} but the live model is {model.tag}"
-            return _unavailable(
-                "unavailable", _require_or_record(route, reason, "embedding_model_matches_stored_vectors")
-            )
-        if len(fresh) != len(missing):
-            reason = f"the encoder returned {len(fresh)} vectors for {len(missing)} texts"
-            return _unavailable("unavailable", _require_or_record(route, reason, "competencies_meaning_embedded"))
-        vectors.update(zip(missing, (list(vector) for vector in fresh)))
-    neighbors, pairs = competency_meaning_neighbors(vectors)
+    skills = sorted(texts)
+    try:
+        tag, vectors = encode_lines([texts[skill] for skill in skills], route.model_path)
+    except _EMBEDDING_FAILURES as exc:
+        reason = f"competencies skill wording could not be embedded ({type(exc).__name__}: {exc})"
+        return _unavailable("unavailable", _require_or_record(route, reason, "competencies_meaning_embedded"))
+    if tag != model.tag:
+        reason = f"competencies skill wording was embedded by {tag} but the live model is {model.tag}"
+        return _unavailable("unavailable", _require_or_record(route, reason, "embedding_model_matches_stored_vectors"))
+    if len(vectors) != len(skills):
+        reason = f"the encoder returned {len(vectors)} vectors for {len(skills)} texts"
+        return _unavailable("unavailable", _require_or_record(route, reason, "competencies_meaning_embedded"))
+    neighbors, pairs = competency_meaning_neighbors(dict(zip(skills, vectors)))
     annotated = annotate_competency_meaning_neighbors(candidate_sets, slot_sections, neighbors)
     receipt.update(
         status="active",
         reason="",
         model_manifest_tag=model.tag,
-        reused_vector_count=len(texts) - len(missing),
-        encoded_vector_count=len(missing),
+        embedded_skill_count=len(skills),
+        shared_segments_left_out=dropped,
         skills_without_wording=[skill for skill in pool if skill not in texts],
         close_pairs=pairs,
     )
@@ -555,11 +555,11 @@ def annotate_jd_relevance(
         if run_live_retrieval and query_text:
             sets, quad_receipt = _retrieval_relevance(conn, graph_db, query_text, sets, route, model)
         encoder = encode_lines or _encode_lines_bge_m3
-        sets, coverage_receipt, encoded, coverage_failure = _requirement_coverage(
+        sets, coverage_receipt, coverage_failure = _requirement_coverage(
             conn, sets, slot_sections, extraction, route, model, encoder
         )
         sets, meaning_receipt = _competencies_meaning_neighbors(
-            conn, sets, slot_sections, route, model, encoder, encoded, coverage_failure
+            sets, slot_sections, route, model, encoder, coverage_failure
         )
         coverage_receipt["competencies_meaning_neighbors"] = meaning_receipt
     finally:

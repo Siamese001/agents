@@ -310,28 +310,78 @@ def competency_row_theme_words(row: Mapping[str, Any]) -> frozenset[str]:
     return frozenset(stem for stem in _mechanism_stems(wording) if counts.get(stem, 0) <= limit)
 
 
-# Two Skills terms say the same thing when their skills' own wording (graph label and description,
-# ``jd_requirement_coverage.skill_own_text``, the text JD requirement coverage already embeds) has a
-# BGE-M3 dense cosine of at least this floor. The theme cap above cannot see such a pair: the terms
-# cite different facts and share only field words (runs ea8f794a4f80 and 53623f556818: "Automated
-# release pipelines with code scanning" next to "DevSecOps security scanning within development
-# pipelines", flagged by the judge both times). A theme may carry two terms because they state two
-# mechanisms of it; two terms that mean the same thing are one term said twice, so the solver keeps
-# one term per close-meaning pair (``solver.COMPETENCIES_MAX_TERMS_PER_MEANING``).
-# Calibration (runs ea8f794a4f80, 53623f556818 and f2123e9f6f43 share one 69-skill competencies pool,
-# 2,346 pairs; median 0.475, p95 0.599, p99 0.666): only two pairs reach the floor, release pipelines
-# ~ DevSecOps pipeline security (0.832) and sandboxed execution ~ tool sandbox egress controls (0.854).
-# The closest pairs below it are distinct capabilities: release pipelines ~ metadata audit RBAC
-# governance (0.774) and governed agentic systems architecture ~ operating model for agentic AI
-# (0.762), so the floor sits 0.032 under the lower duplicate and 0.026 over the closest distinct
-# pair. Across the whole graph, skill descriptions written from one template (an employer-bound or
-# role-episode boilerplate sentence) push pairs that share the template over the floor (62 of the 81
-# pairs at or above it among 216 eligible skills); such a pair only ranks its second term after the
-# other rows of the slot, it never makes the term ineligible.
-COMPETENCY_MEANING_SIMILARITY_FLOOR = 0.80
-COMPETENCY_MEANING_SIMILARITY = "bge_m3_dense_cosine_vs_skill_own_wording"
+# Two Skills terms say the same thing when their skills' own evidence wording (``competency_meaning_texts``)
+# has a BGE-M3 dense cosine of at least this floor. The theme cap above cannot see such a pair: the
+# terms cite different facts and share only field words (runs ea8f794a4f80 and 53623f556818:
+# "Automated release pipelines with code scanning" next to "DevSecOps security scanning within
+# development pipelines", flagged by the judge both times). A theme may carry two terms because they
+# state two mechanisms of it; two terms that mean the same thing are one term said twice, so the
+# solver keeps one term per close-meaning pair (``solver.COMPETENCIES_MAX_TERMS_PER_MEANING``).
+#
+# The comparison reads only wording that reaches the page and belongs to the skill: the row's skill
+# wording (``skill_text``: the capability label, allowed phrases and verified evidence snippets the
+# writer table shows), less every segment that another skill of the pool opens the same way. Those
+# segments are graph boilerplate ("<role> role episode skill: <label>.", "Archive-verified capability
+# backed by <fact ids>.") or one evidence sentence several skills cite, and they say where evidence
+# came from, not what the skill means. Graph descriptions are not read (the IBM pair's descriptions
+# are "<employer>-employer-bound skill: <slug>. Employer ... | Time window ... | Source ..."), and
+# neither is the row's role-episode claim: every skill of one role episode shows the same claim, so
+# it would make any two of them look alike (median 0.895 for same-episode rows).
+#
+# Calibration on all 216 externally eligible graph skills as one pool (23,220 pairs; median 0.423,
+# p95 0.553, p99 0.620, p99.9 0.721): eight pairs reach the floor, each two skills whose evidence
+# states one capability (joint solution development twice, exotic options ~ multi-Greek hedging of
+# exotic options, sandboxed execution ~ tool sandbox egress controls, capital modeling ~ derivatives
+# pricing "and capital modeling", two reference-architecture skills, two hyperscaler co-sell skills,
+# release pipelines ~ DevSecOps pipeline security 0.7735, agentic platform productization ~ reusable
+# agentic platform architecture 0.7720). The closest pair below is 0.7658 (InsurTech IT enablement ~
+# legacy cloud modernization). No pair whose skills both carry template wording reaches the floor
+# (highest 0.7264). The margins are narrow (+0.0035 to the release pair, -0.0042 to the next pair),
+# so a wording change in the graph can move a pair across; in the 69-skill pool of the three runs the
+# release pair is the only picked pair at the floor and the next picked pair is 0.7403.
+COMPETENCY_MEANING_SIMILARITY_FLOOR = 0.77
+COMPETENCY_MEANING_SIMILARITY = "bge_m3_dense_cosine_vs_skill_own_evidence_wording"
+COMPETENCY_MEANING_SHARED_OPENING_WORDS = 4
 COMPETENCY_MEANING_NEIGHBORS_KEY = "competency_meaning_neighbor_skill_ids"
-COMPETENCY_MEANING_SCHEMA_VERSION = "competencies_meaning_neighbors_v1"
+COMPETENCY_MEANING_SCHEMA_VERSION = "competencies_meaning_neighbors_v2"
+
+_MEANING_SEGMENT_SEPARATOR = " | "
+
+
+def _meaning_segment_opening(segment: str) -> str:
+    import re
+
+    return " ".join(re.findall(r"[a-z0-9]+", segment.lower())[:COMPETENCY_MEANING_SHARED_OPENING_WORDS])
+
+
+def competency_meaning_texts(skill_texts: Mapping[str, str]) -> tuple[dict[str, str], int]:
+    """Each skill's own evidence wording, the text two Skills terms are compared on.
+
+    ``skill_texts`` maps the pool's skill ids to their row ``skill_text`` (segments joined by
+    " | ": the capability label first, then allowed phrases and verified evidence snippets). The
+    label always stays; any later segment whose first ``COMPETENCY_MEANING_SHARED_OPENING_WORDS``
+    words another skill's later segment also opens with is left out, since text several skills
+    carry tells nothing about what one of them means. Returns the texts (skills with no wording are
+    left out) and how many segments were left out.
+    """
+    segments = {
+        str(skill): [part.strip() for part in str(text or "").split(_MEANING_SEGMENT_SEPARATOR) if part.strip()]
+        for skill, text in skill_texts.items()
+    }
+    owners: dict[str, set[str]] = {}
+    for skill, parts in segments.items():
+        for part in parts[1:]:
+            owners.setdefault(_meaning_segment_opening(part), set()).add(skill)
+    texts: dict[str, str] = {}
+    dropped = 0
+    for skill in sorted(segments):
+        parts = segments[skill]
+        if not parts:
+            continue
+        kept = [part for part in parts[1:] if len(owners[_meaning_segment_opening(part)]) < 2]
+        dropped += len(parts) - 1 - len(kept)
+        texts[skill] = _MEANING_SEGMENT_SEPARATOR.join([parts[0], *kept])
+    return texts, dropped
 
 
 def competency_meaning_neighbors(
@@ -1031,6 +1081,7 @@ def competency_section_wide_judge_checks(
 __all__ = [
     "COMPETENCY_MEANING_NEIGHBORS_KEY",
     "COMPETENCY_MEANING_SCHEMA_VERSION",
+    "COMPETENCY_MEANING_SHARED_OPENING_WORDS",
     "COMPETENCY_MEANING_SIMILARITY",
     "COMPETENCY_MEANING_SIMILARITY_FLOOR",
     "COMPETENCY_MISSING_UNIT_REASON",
@@ -1040,6 +1091,7 @@ __all__ = [
     "annotate_competency_meaning_neighbors",
     "competency_allocation_structure",
     "competency_meaning_neighbors",
+    "competency_meaning_texts",
     "competency_missing_allocation_units",
     "competency_section_wide_judge_checks",
     "competency_signature_term_cap",

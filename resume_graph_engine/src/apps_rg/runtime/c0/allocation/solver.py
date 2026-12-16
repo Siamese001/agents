@@ -60,7 +60,7 @@ COMPETENCIES_MAX_TERMS_PER_ROOT = 2
 COMPETENCIES_MAX_TERMS_PER_THEME = 2
 COMPETENCIES_THEME_KEYS = "cited_fact+skill_wording_theme_word"
 
-# Two competencies terms whose skills' own wording means the same thing (the row's
+# Two competencies terms whose skills' own evidence wording means the same thing (the row's
 # ``competency_meaning_neighbor_skill_ids``, see competency_term_slots.COMPETENCY_MEANING_SIMILARITY_FLOOR)
 # are one term said twice, even when they cite different facts and share no theme word (runs
 # ea8f794a4f80 and 53623f556818: "Automated release pipelines with code scanning" next to "DevSecOps

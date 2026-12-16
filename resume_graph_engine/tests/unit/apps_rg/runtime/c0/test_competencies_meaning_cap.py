@@ -3,8 +3,9 @@
 Runs ea8f794a4f80 and 53623f556818 filled two Skills slots with "Automated release pipelines with
 code scanning" and "DevSecOps security scanning within development pipelines". The terms cite
 different facts and share no rare theme word, so the theme cap let them through; the judge flagged
-the pair both times. Allocation now marks the competencies skills whose own wording (graph label and
-description) reaches a BGE-M3 dense cosine of COMPETENCY_MEANING_SIMILARITY_FLOOR, and the solver
+the pair both times. Allocation now marks the competencies skills whose own evidence wording (the
+row's skill wording less the segments other skills of the pool also carry, such as graph template
+sentences) reaches a BGE-M3 dense cosine of COMPETENCY_MEANING_SIMILARITY_FLOOR, and the solver
 keeps one term per close-meaning pair. Like the theme cap it is a preference ranked first: with no
 other row the allocation still succeeds and records the pair.
 """
@@ -23,7 +24,6 @@ from apps_rg.runtime.bge_multi_head import BGE_DENSE_DIM
 from apps_rg.runtime.c0.allocation import jd_relevance
 from apps_rg.runtime.c0.allocation.contracts_and_validation import ResumeGraphAllocationError
 from apps_rg.runtime.c0.allocation.jd_relevance import annotate_jd_relevance
-from apps_rg.runtime.c0.allocation.jd_requirement_coverage import skill_own_text
 from apps_rg.runtime.c0.allocation.solver import COMPETENCIES_MAX_TERMS_PER_MEANING, allocate_candidate_sets
 from apps_rg.runtime.sections.competency_term_slots import (
     COMPETENCY_MEANING_NEIGHBORS_KEY,
@@ -31,6 +31,7 @@ from apps_rg.runtime.sections.competency_term_slots import (
     COMPETENCY_MEANING_SIMILARITY_FLOOR,
     annotate_competency_meaning_neighbors,
     competency_meaning_neighbors,
+    competency_meaning_texts,
 )
 
 _TAG = "bge_m3_v2:test-model"
@@ -45,18 +46,51 @@ def _at_cosine(cosine: float, side: float = 1.0) -> list[float]:
 
 
 def test_the_floor_is_inclusive_and_pairs_are_symmetric() -> None:
-    assert COMPETENCY_MEANING_SIMILARITY_FLOOR == 0.80
+    assert COMPETENCY_MEANING_SIMILARITY_FLOOR == 0.77
     neighbors, pairs = competency_meaning_neighbors(
         {
             "skill_release": [1.0, 0.0],
-            "skill_devsecops": _at_cosine(0.80),
-            "skill_strategy": _at_cosine(0.7999, side=-1.0),
+            "skill_devsecops": _at_cosine(0.77),
+            "skill_strategy": _at_cosine(0.7699, side=-1.0),
         }
     )
     assert neighbors["skill_release"] == ("skill_devsecops",)
     assert neighbors["skill_devsecops"] == ("skill_release",)
     assert neighbors["skill_strategy"] == ()
-    assert pairs == [{"skill_ids": ["skill_devsecops", "skill_release"], "similarity": 0.8}]
+    assert pairs == [{"skill_ids": ["skill_devsecops", "skill_release"], "similarity": 0.77}]
+
+
+# --- The wording compared ----------------------------------------------------------------------
+
+
+def test_template_and_shared_evidence_segments_are_left_out_and_the_label_stays() -> None:
+    texts, dropped = competency_meaning_texts(
+        {
+            # Two skills written from one graph template: the template sentence names the label, so
+            # the segments differ, but they open the same way.
+            "skill_dr_planning": "Rto Rpo Dr Planning | Platform CTO 2014-2017 role episode skill: Rto Rpo Dr Planning.",
+            "skill_loss_ratio": "Pricing Loss Ratio Reporting | Platform CTO 2014-2017 role episode skill: Pricing Loss Ratio Reporting.",
+            # One evidence sentence two skills cite, and a phrase only one skill carries.
+            "skill_release": "Automated Release Pipelines | integrated code scanning | Built a global delivery program from inception.",
+            "skill_channel": "Partner Channel Programs | Built a global delivery program from inception.",
+            "skill_blank": "",
+        }
+    )
+    assert texts == {
+        "skill_channel": "Partner Channel Programs",
+        "skill_dr_planning": "Rto Rpo Dr Planning",
+        "skill_loss_ratio": "Pricing Loss Ratio Reporting",
+        "skill_release": "Automated Release Pipelines | integrated code scanning",
+    }
+    assert dropped == 4
+
+
+def test_a_label_another_skill_shows_as_a_phrase_is_kept() -> None:
+    texts, dropped = competency_meaning_texts(
+        {"skill_devsecops": "DevSecOps | pipeline security", "skill_release": "Release Pipelines | DevSecOps"}
+    )
+    assert texts == {"skill_devsecops": "DevSecOps | pipeline security", "skill_release": "Release Pipelines | DevSecOps"}
+    assert dropped == 0
 
 
 def test_neighbors_do_not_depend_on_vector_order_or_length() -> None:
@@ -180,10 +214,24 @@ def test_the_meaning_cap_is_input_order_independent() -> None:
 # --- Annotation wiring -------------------------------------------------------------------------
 
 
+# Each skill's graph wording, the skill wording its rows carry, and the vector the fake model gives
+# the wording the meaning check compares (the template sentence the two pipeline skills share is
+# left out of it).
+_TEMPLATE = "Platform employer-bound skill: {}."
 _SKILLS = {
     "skill_release": ("Automated release pipelines", "Release automation with code scanning."),
     "skill_devsecops": ("DevSecOps pipeline security", "Security scanning across delivery pipelines."),
     "skill_strategy": ("Technology strategy", "Multi-year technology roadmaps."),
+}
+_ROW_WORDING = {
+    "skill_release": "Automated release pipelines | integrated code scanning | " + _TEMPLATE.format("release"),
+    "skill_devsecops": "DevSecOps pipeline security | security scanning in pipelines | " + _TEMPLATE.format("devsecops"),
+    "skill_strategy": "Technology strategy | multi-year roadmaps",
+}
+_MEANING_WORDING = {
+    "skill_release": "Automated release pipelines | integrated code scanning",
+    "skill_devsecops": "DevSecOps pipeline security | security scanning in pipelines",
+    "skill_strategy": "Technology strategy | multi-year roadmaps",
 }
 _VECTORS = {"skill_release": [1.0, 0.0], "skill_devsecops": _at_cosine(0.83), "skill_strategy": _at_cosine(0.2)}
 _JD_LINES = ("Lead platform engineering teams", "Own the technology roadmap", "Grow the delivery organization")
@@ -234,7 +282,10 @@ def calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
 
 def _encoder(calls: list[list[str]], *, fail: bool = False):
-    by_text = {skill_own_text(label, description): _vector(_VECTORS[skill]) for skill, (label, description) in _SKILLS.items()}
+    from apps_rg.runtime.c0.allocation.jd_requirement_coverage import skill_own_text
+
+    by_text = {skill_own_text(label, description): _vector([0.0, 0.0, 0.0, 0.0, 1.0]) for label, description in _SKILLS.values()}
+    by_text.update({_MEANING_WORDING[skill]: _vector(vector) for skill, vector in _VECTORS.items()})
     for i, line in enumerate(_JD_LINES):
         by_text[line] = _vector([0.0, 0.0, *([0.0] * i), 1.0])
 
@@ -247,8 +298,11 @@ def _encoder(calls: list[list[str]], *, fail: bool = False):
     return encode
 
 
-def _annotate(tmp_path: Path, jd_text: str, encoder: Any, *, required: bool = True) -> tuple[dict[str, Any], dict[str, Any]]:
-    rows = [{"skill_id": skill, "root_id": "reb_x"} for skill in _SKILLS]
+def _annotate(
+    tmp_path: Path, jd_text: str, encoder: Any, *, required: bool = True, wording: dict[str, str] | None = None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    wording = _ROW_WORDING if wording is None else wording
+    rows = [{"skill_id": skill, "root_id": "reb_x", "skill_text": wording.get(skill, "")} for skill in _SKILLS]
     sets, _, coverage = annotate_jd_relevance(
         candidate_sets={"competencies:skill:01": rows, "headline:skill:01": [dict(rows[0])]},
         slot_specs=[
@@ -265,24 +319,29 @@ def _annotate(tmp_path: Path, jd_text: str, encoder: Any, *, required: bool = Tr
     return sets, coverage
 
 
-def test_meaning_reuses_the_coverage_vectors(tmp_path: Path, calls: list[list[str]]) -> None:
+def test_meaning_compares_each_skill_on_its_own_evidence_wording(tmp_path: Path, calls: list[list[str]]) -> None:
     sets, coverage = _annotate(tmp_path, _JD, _encoder(calls))
     assert coverage["line_count"] == 3
-    assert len(calls) == 1  # the requirement-coverage call already embedded every skill's wording
+    # The coverage call embeds the graph wording; the meaning call embeds the row wording without
+    # the template sentence and never the graph description.
+    assert len(calls) == 2
+    assert calls[1] == [_MEANING_WORDING[skill] for skill in sorted(_SKILLS)]
+    assert not any("employer-bound" in text or "Release automation" in text for text in calls[1])
     receipt = coverage["competencies_meaning_neighbors"]
-    assert receipt["status"] == "active" and receipt["reused_vector_count"] == 3 and receipt["encoded_vector_count"] == 0
+    assert receipt["status"] == "active" and receipt["embedded_skill_count"] == 3
+    assert receipt["shared_segments_left_out"] == 2
+    assert receipt["similarity"] == COMPETENCY_MEANING_SIMILARITY
     assert receipt["close_pairs"] == [{"skill_ids": ["skill_devsecops", "skill_release"], "similarity": 0.83}]
     close = {row["skill_id"]: row[COMPETENCY_MEANING_NEIGHBORS_KEY] for row in sets["competencies:skill:01"]}
     assert close == {"skill_release": ["skill_devsecops"], "skill_devsecops": ["skill_release"], "skill_strategy": []}
     assert COMPETENCY_MEANING_NEIGHBORS_KEY not in sets["headline:skill:01"][0]
 
 
-def test_meaning_encodes_the_wording_when_the_jd_has_no_requirement_lines(tmp_path: Path, calls: list[list[str]]) -> None:
+def test_meaning_runs_when_the_jd_has_no_requirement_lines(tmp_path: Path, calls: list[list[str]]) -> None:
     sets, coverage = _annotate(tmp_path, "", _encoder(calls))
     assert coverage["status"] == "no_requirement_lines"
-    assert len(calls) == 1 and len(calls[0]) == 3
-    receipt = coverage["competencies_meaning_neighbors"]
-    assert receipt["status"] == "active" and receipt["encoded_vector_count"] == 3
+    assert calls == [[_MEANING_WORDING[skill] for skill in sorted(_SKILLS)]]
+    assert coverage["competencies_meaning_neighbors"]["status"] == "active"
     assert {row["skill_id"]: row[COMPETENCY_MEANING_NEIGHBORS_KEY] for row in sets["competencies:skill:01"]}["skill_release"] == [
         "skill_devsecops"
     ]
@@ -301,4 +360,15 @@ def test_optional_embeddings_leave_rows_unannotated_and_do_not_retry_a_failed_mo
     assert len(calls) == 1  # the coverage call failed; the meaning check does not call the model again
     receipt = coverage["competencies_meaning_neighbors"]
     assert receipt["status"] == "unavailable" and "MPS backend out of memory" in receipt["reason"]
+    assert all(COMPETENCY_MEANING_NEIGHBORS_KEY not in row for row in sets["competencies:skill:01"])
+
+
+def test_rows_without_skill_wording_fail_closed_only_when_embeddings_are_required(
+    tmp_path: Path, calls: list[list[str]]
+) -> None:
+    with pytest.raises(ResumeGraphAllocationError, match="no skill wording") as caught:
+        _annotate(tmp_path, "", _encoder(calls), wording={})
+    assert caught.value.receipt["unsatisfied_constraints"] == ["competencies_meaning_embedded"]
+    sets, coverage = _annotate(tmp_path, "", _encoder(calls), required=False, wording={})
+    assert coverage["competencies_meaning_neighbors"]["status"] == "unavailable"
     assert all(COMPETENCY_MEANING_NEIGHBORS_KEY not in row for row in sets["competencies:skill:01"])
