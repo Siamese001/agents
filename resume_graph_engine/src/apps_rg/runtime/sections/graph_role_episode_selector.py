@@ -96,6 +96,8 @@ _SHARED_SECTION_ELIGIBILITY = {
 }
 
 from apps_rg.runtime.c0.mandate_routing_engine import (
+    COSELL_HEAVY_ROOT_IDS as _COSELL_HEAVY_ROOT_IDS,
+    COSELL_OFF_MANDATE_PROFILES as _COSELL_OFF_MANDATE_PROFILES,
     SELECTOR_EMPLOYER_WEIGHTS as _ROLE_EMPLOYER_WEIGHTS,
     resolve_mandate_route,
 )
@@ -105,16 +107,10 @@ from apps_rg.runtime.c0.mandate_routing_engine import (
 # authority; the vocabulary is shared with the mandate router via the c0 SSOT.
 from apps_rg.runtime.c0.jd_requirement_ids import (
     CANONICAL_REQUIREMENT_PATTERNS as _CANONICAL_REQUIREMENT_PATTERNS,
+    PARTNER_ONLY_REQUIREMENT_IDS as _PARTNER_ONLY_REQUIREMENT_IDS,
     canonical_requirement_ids as _canonical_requirement_ids,
     normalized_requirement_text as _normalized_text,
 )
-
-_PARTNER_ONLY_REQUIREMENT_IDS = frozenset({"partner_cosell", "hyperscaler_alliance", "si_enablement", "partner_gtm"})
-_COSELL_HEAVY_ROOT_IDS = frozenset({
-    "reb_unify_partner_channel_cosell", "reb_unify_hyperscaler_joint_solution_architecture",
-    "reb_slalom_ecosystem_accelerators", "reb_ibm_aws_alliance_partner_cosell_gtm",
-    "reb_ibm_offering_accelerator_management",
-})
 _FDE_CORE_ROOT_IDS = frozenset({
     "reb_slalom_engineering_practice_leadership", "reb_slalom_agentic_client_delivery", "reb_slalom_governed_runtime_scaling",
     "reb_slalom_nextgen_ai_solutions", "reb_slalom_visual_asset_intelligence",
@@ -1088,14 +1084,7 @@ def build_selected_graph_evidence_plan_for_section(
             and bundle_id_str in _COSELL_HEAVY_ROOT_IDS
             and (
                 not mandate_route.requires_commercial_pairing
-                or target_role_profile in {
-                    "insurance_agentic_ai",
-                    "insurance_it_strategy",
-                    "banking_model_risk_ai",
-                    "healthcare_payer_data_ai",
-                    "quant_risk_hpc",
-                    "svp_agentic_engineering",
-                }
+                or target_role_profile in _COSELL_OFF_MANDATE_PROFILES
             )
         ):
             root_alignment = max(0.1, round(root_alignment - 0.65, 6))

@@ -10,6 +10,11 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     filter_executive_summary_credential_elevation_ids,
 )
 from apps_rg.runtime.c0.allocation.candidate_normalization import _candidate_sort_key
+from apps_rg.runtime.c0.jd_requirement_ids import PARTNER_ONLY_REQUIREMENT_IDS
+from apps_rg.runtime.c0.mandate_routing_engine import (
+    COSELL_HEAVY_ROOT_IDS,
+    COSELL_OFF_MANDATE_PROFILES,
+)
 from apps_rg.runtime.c0.allocation.jd_requirement_coverage import (
     JD_REQUIREMENT_GAP_FILL_RULE,
     credential_ids_named_by_row,
@@ -475,7 +480,7 @@ def _raw_candidate_sets_from_section_plans(
         sec_plan = section_plans.get(slot.section_id) or {}
         sec_profile = str(sec_plan.get("target_role_profile") or "")
         sec_reqs = set(sec_plan.get("canonical_jd_requirement_ids") or ())
-        has_explicit_cosell = bool(sec_reqs & {"partner_cosell", "hyperscaler_alliance", "si_enablement", "partner_gtm"})
+        has_explicit_cosell = bool(sec_reqs & PARTNER_ONLY_REQUIREMENT_IDS)
         route = (
             dict(mandate_route)
             if isinstance(mandate_route, Mapping)
@@ -486,13 +491,7 @@ def _raw_candidate_sets_from_section_plans(
         employer_root_weights, employer_weights, enforce_career_band, primary_secondary_roots = compute_career_band_filter(
             section_id=slot.section_id, sec_plan=sec_plan, grouped_section_buckets=grouped_by_section[slot.section_id],
         )
-        cosell_roots = {
-            "reb_unify_partner_channel_cosell",
-            "reb_unify_hyperscaler_joint_solution_architecture",
-            "reb_slalom_ecosystem_accelerators",
-            "reb_ibm_aws_alliance_partner_cosell_gtm",
-            "reb_ibm_offering_accelerator_management",
-        }
+        cosell_roots = COSELL_HEAVY_ROOT_IDS
         non_cosell_root_count = sum(
             1
             for rid, bkt in grouped_by_section[slot.section_id].items()
@@ -567,14 +566,7 @@ def _raw_candidate_sets_from_section_plans(
             ):
                 continue
             if (
-                sec_profile in {
-                    "svp_agentic_engineering",
-                    "insurance_it_strategy",
-                    "insurance_agentic_ai",
-                    "banking_model_risk_ai",
-                    "healthcare_payer_data_ai",
-                    "quant_risk_hpc",
-                }
+                sec_profile in COSELL_OFF_MANDATE_PROFILES
                 and not has_explicit_cosell
                 and not slot.required_root_id
                 and root_id in cosell_roots

@@ -42,6 +42,12 @@ CANONICAL_REQUIREMENT_PATTERNS: dict[str, tuple[str, ...]] = {
     "team_development_leadership": ("coach", "develop and retain", "reskilling", "talent development", "distributed team", "growing people", "development plans"),
 }
 
+# Partner go-to-market requirement ids. They count as targeting coverage only for a partnerships
+# mandate or a JD that itself asks for co-selling; elsewhere targeting drops them.
+PARTNER_ONLY_REQUIREMENT_IDS: frozenset[str] = frozenset(
+    {"partner_cosell", "hyperscaler_alliance", "si_enablement", "partner_gtm"}
+)
+
 # Domain-specific credentials are elevated only when the JD carries a matching
 # requirement id.  Credentials absent from this map are not relevance-gated here.
 _ACTUARIAL_BIOSTAT_REQUIREMENT_IDS: tuple[str, ...] = (
@@ -95,6 +101,7 @@ def jd_relevant_credential_elevation_ids(
 __all__ = [
     "CANONICAL_REQUIREMENT_PATTERNS",
     "CREDENTIAL_ELEVATION_RELEVANCE_REQUIREMENT_IDS",
+    "PARTNER_ONLY_REQUIREMENT_IDS",
     "canonical_requirement_ids",
     "jd_relevant_credential_elevation_ids",
     "normalized_requirement_text",
