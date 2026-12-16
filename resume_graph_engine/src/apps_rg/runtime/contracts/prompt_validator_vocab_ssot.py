@@ -1634,6 +1634,162 @@ def bullet_figure_stacking_prompt_rule() -> str:
 
 
 # ---------------------------------------------------------------------------
+# Experience-bullet evidence density and each bullet slot's mandatory proof (the C0.3
+# allocation in c0/allocation/candidate_normalization.py, the role-episode, Unify, and IBM bullet
+# prompts, the bullet fact-entailment corpus, and validators/bullet_quality_floor_x2.py)
+# ---------------------------------------------------------------------------
+# The density gate passes a bullet that opens with a specific action, names a concrete delivery
+# detail, and states a business or delivery outcome. A number, a quantified outcome, or one of the
+# result words below counts as an outcome. Bare activity/feature words (delivered, standardized,
+# governed, orchestration, production, coverage, blueprints) are excluded so capability-only
+# bullets cannot pass without stating why the work mattered. Adoption, efficiency, reliability,
+# risk-reduction, auditability, and business results are legitimate outcomes without a number.
+EXPERIENCE_BULLET_NUMERIC_SIGNAL_RE: re.Pattern[str] = re.compile(
+    r"\$\d+(?:\.\d+)?[mkb]?\b|\b\d+[\.,]\d+%|\b\d+%|\b\d+(?:\.\d+)?x\b|\b\d+\s+to\s+\d+\b|"
+    r"(?:<\s*)?\b\d+(?:\.\d+)?\s*(?:ms|tb|gb)\b|"
+    r"\b\d+(?:\.\d+)?\s*(?:percent|million|billion)\b",
+    re.IGNORECASE,
+)
+EXPERIENCE_BULLET_OUTCOME_SIGNAL_RE: re.Pattern[str] = re.compile(
+    r"\b(?:generated|increased|grew|improved|reduced|cut|compress(?:ed|ing|ion)|accelerat(?:e|ed|ing|ion)|"
+    r"expanded|scal(?:ed|ing)|converted|strengthen(?:ed|ing)|operationalized|"
+    r"enabl(?:ed|ing)|adopt(?:ed|ion|ing)|remediat(?:ed|ing|ion)|"
+    r"eliminat(?:ed|ing)|prevent(?:ed|ing)|mitigat(?:ed|ing)|protect(?:ed|ing)|"
+    r"sustain(?:ed|ing)|unlock(?:ed|ing)|achiev(?:ed|ing)|secur(?:ed|ing)|"
+    r"lower(?:ed|ing)|de-risk(?:ed|ing)|safeguard(?:ed|ing)|"
+    r"lifted|lift(?:ed|ing)|boost(?:ed|ing)|raised|elevat(?:ed|ing)|streamlin(?:e|ed|ing)|"
+    r"high[-\s]+availability|uptime|reliab(?:ility|le)|resilien(?:ce|t)|"
+    r"audit(?:able|ability|-ready|-grade|\s+(?:proof|trail|evidence|readiness))|replayable\s+audit|"
+    r"validat(?:e|ed|ing|ion|ions)?|explainability|traceab(?:le|ility)|"
+    r"risk\s+(?:reduction|remediation|control|visibility)|"
+    r"compliance\s+(?:readiness|evidence|coverage|workflows?)|renewal|revenue|margin|"
+    r"roi|value\s+propositions?|value[- ]realization|acv|arr|contract\s+value|portfolio\s+transparency|"
+    r"pipeline\s+conversion|retention|expansion(?:\s+readiness)?|adoption\s+progress|downtime|false[- ]positives?|"
+    r"security\s+sign[- ]off|modernization\s+roadmaps?|"
+    r"align(?:ed|ing)?\s+[^.,;]{3,120}\s+on\s+[^.,;]{3,140}\s+(?:roadmaps?|modernization|adoption|execution|strategy)|"
+    r"cost\s+(?:reduction|savings|optimization)|time[- ]to[- ](?:market|production|value)|"
+    r"(?:that|which)\s+standardiz(?:ed|ing)|"
+    r"cycle\s+time|latency|throughput|opportunity\s+progression)\b",
+    re.IGNORECASE,
+)
+_EXPERIENCE_BULLET_FIRST_WORD_RE: re.Pattern[str] = re.compile(r"^\s*([a-zA-Z]+(?:-[a-zA-Z]+)?)")
+
+
+def is_experience_strong_action_verb(word: str) -> bool:
+    """True when ``word`` is a specific action for the density gate (re-/hyphen forms included)."""
+    w = str(word or "").lower().strip()
+    if w in EXPERIENCE_STRONG_ACTION_VERBS:
+        return True
+    if w.startswith("re-") and w[3:] in EXPERIENCE_STRONG_ACTION_VERBS:
+        return True
+    if w.startswith("re") and len(w) > 4 and w[2:] in EXPERIENCE_STRONG_ACTION_VERBS:
+        return True
+    return w.replace("-", "") in EXPERIENCE_STRONG_ACTION_VERBS
+
+
+def experience_bullet_states_outcome(text: str) -> bool:
+    """True when ``text`` states a business or delivery outcome by the density gate's test."""
+    from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
+
+    value = str(text or "")
+    return bool(
+        EXPERIENCE_BULLET_NUMERIC_SIGNAL_RE.search(value)
+        or is_quantified_metric_outcome_text(value)
+        or EXPERIENCE_BULLET_OUTCOME_SIGNAL_RE.search(value)
+    )
+
+
+# Every experience-bullet slot the allocation fills carries exactly one mandatory proof the writer
+# must state: the slot's allocated metric when it is a quantified outcome, otherwise the role
+# episode's verified business or delivery result. An allocated metric that is not quantified (a
+# mechanism label such as "semantic-edge governance controls for refactor safety") stays bound to
+# the slot for identity and uniqueness, and the writer names it only as a delivery detail.
+BULLET_PROOF_KIND_KEY = "bullet_proof_kind"
+BULLET_PROOF_TEXT_KEY = "bullet_proof_text"
+BULLET_PROOF_QUANTIFIED_METRIC = "quantified_metric"
+BULLET_PROOF_BUSINESS_OUTCOME = "business_outcome"
+# Opening verbs the prompt names for an outcome-proof slot: each is a specific action for the gate.
+BULLET_PROOF_ACTION_VERB_EXAMPLES: tuple[str, ...] = ("Architected", "Built", "Directed", "Engineered", "Led")
+# Result verbs the prompt names: each is both a specific action and an outcome for the gate.
+BULLET_PROOF_RESULT_VERB_EXAMPLES: tuple[str, ...] = (
+    "improved", "reduced", "eliminated", "accelerated", "compressed", "enabled", "secured", "cut",
+)
+# A graph identifier (``metric_outcome_id``, ``role_episode_bundle_id``) marks writing guidance
+# stored where a role episode's outcome belongs.
+_PROOF_GRAPH_IDENTIFIER_RE: re.Pattern[str] = re.compile(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b")
+# Irregular past-tense forms in EXPERIENCE_STRONG_ACTION_VERBS (regular ones end in "-ed").
+_IRREGULAR_PAST_ACTION_VERBS: frozenset[str] = frozenset({"led", "built", "drove", "grew", "ran", "set", "cut", "oversaw"})
+
+
+def business_outcome_proof_text(outcome: str) -> str:
+    """A role episode's outcome as a bullet's mandatory proof, or "" when it states no result.
+
+    A stated result opens with a past-tense verb, names no graph identifier, and passes the density
+    gate's outcome test; a bundle whose ``claim_outcome`` holds writing guidance instead of a result
+    ("Surface the slot's allocated ... metric_outcome_id", "Frame as ...") gets no outcome proof.
+    """
+    text = " ".join(str(outcome or "").split())
+    first = _EXPERIENCE_BULLET_FIRST_WORD_RE.match(text)
+    opener = first.group(1).lower() if first else ""
+    past_tense_opener = opener.endswith("ed") or opener in _IRREGULAR_PAST_ACTION_VERBS
+    if not text or not past_tense_opener or _PROOF_GRAPH_IDENTIFIER_RE.search(text):
+        return ""
+    return text if experience_bullet_states_outcome(text) else ""
+
+
+def experience_bullet_mandatory_proof(row: Any) -> tuple[str, str]:
+    """``(kind, text)`` of the one proof a bullet slot's writer must state (``("", "")`` for none).
+
+    A row the allocation stamped carries ``bullet_proof_kind`` / ``bullet_proof_text``; any other
+    row (an older plan, a plan-fact projection, a metric detail row) is derived the same way: the
+    allocated metric when ``is_quantified_metric_outcome_text`` accepts it, otherwise the role
+    episode's ``root_claim_outcome`` (or ``claim_outcome``) when it states a result.
+    """
+    from collections.abc import Mapping
+
+    from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
+
+    if not isinstance(row, Mapping):
+        return "", ""
+    if BULLET_PROOF_KIND_KEY in row:
+        kind = str(row.get(BULLET_PROOF_KIND_KEY) or "").strip()
+        text = " ".join(str(row.get(BULLET_PROOF_TEXT_KEY) or "").split())
+        return (kind, text) if kind and text else ("", "")
+    metric_text = " ".join(str(row.get("metric_text") or row.get("metric_raw") or row.get("metric") or "").split())
+    if metric_text and is_quantified_metric_outcome_text(metric_text):
+        return BULLET_PROOF_QUANTIFIED_METRIC, metric_text
+    outcome = business_outcome_proof_text(str(row.get("root_claim_outcome") or row.get("claim_outcome") or ""))
+    return (BULLET_PROOF_BUSINESS_OUTCOME, outcome) if outcome else ("", "")
+
+
+def bullet_metric_detail_note() -> str:
+    """How a bullet writer uses an allocated metric that is not a quantified outcome."""
+    return (
+        "delivery detail, not a quantified result: name it as what was built or delivered, never as "
+        "the bullet's result or its only claim"
+    )
+
+
+def bullet_business_outcome_proof_rule(outcome: str) -> str:
+    """The mandatory-result line for a bullet slot whose proof is its role episode's outcome.
+
+    It asks for exactly what ``check_experience_bullet_evidence_density`` passes: a specific action
+    first, a concrete delivery detail, and a stated business or delivery result.
+    """
+    actions = ", ".join(BULLET_PROOF_ACTION_VERB_EXAMPLES)
+    openers = ", ".join(v.capitalize() for v in BULLET_PROOF_RESULT_VERB_EXAMPLES[:4])
+    results = ", ".join(BULLET_PROOF_RESULT_VERB_EXAMPLES[:-1]) + f", or {BULLET_PROOF_RESULT_VERB_EXAMPLES[-1]}"
+    return (
+        f"mandatory_result: {' '.join(str(outcome or '').split())} (MANDATORY: this slot has no quantified "
+        "metric, so this verified business or delivery result is its proof. Open the bullet with a specific "
+        f"past-tense action verb such as {actions}, or a result verb such as {openers}; name what was built "
+        f"or delivered; and state this result in the same sentence with a result verb such as {results}. "
+        "Drop figures beyond the figure stacking cap and any detail the executive summary owns, never the "
+        "result itself; a bullet that only describes what was built is invalid.)"
+    )
+
+
+# ---------------------------------------------------------------------------
 # Role-narrative employer and client descriptors (role-episode narrative prompt, its rewrite
 # turn, and the narrative X2 gate)
 # ---------------------------------------------------------------------------

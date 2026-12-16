@@ -8,7 +8,12 @@ from typing import Any, Mapping
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_PROOF_BUSINESS_OUTCOME,
+    BULLET_PROOF_QUANTIFIED_METRIC,
+    bullet_business_outcome_proof_rule,
     bullet_figure_stacking_prompt_rule,
+    bullet_metric_detail_note,
+    experience_bullet_mandatory_proof,
     narrative_descriptor_grounding_prompt_rule,
 )
 from apps_rg.runtime.providers.provider_contract import ProviderResult
@@ -83,12 +88,52 @@ def _role_episode_context_block(runtime_payload: dict[str, Any]) -> str:
     ])
 
 
-def _role_episode_evidence_block(runtime_payload: dict[str, Any], *, allowed_bundles_only: bool = False) -> str:
-    """Proof-substrate block from role-episode bundles plus allocated metric_outcome_id/metric_text.
+_QUANTIFIED_METRIC_PROOF_NOTE = "MANDATORY: include this exact numeric metric proof in the bullet for this bundle"
+
+
+def _allocated_proof_lines(alloc: Mapping[str, str], *, bullet_lane: bool) -> list[str]:
+    """The allocated metric and, on a bullet lane, the slot's one mandatory proof.
+
+    Only a quantified metric is a bullet's mandatory metric proof. A metric that is a mechanism
+    label is shown as a delivery detail, and the role episode's stated result is the proof.
+    A narrative lane keeps its allocated-metric line as it was.
+    """
+    mid, mtxt = alloc.get("metric_outcome_id", ""), alloc.get("metric_text", "")
+    kind, proof = alloc.get("proof_kind", ""), alloc.get("proof_text", "")
+    lines: list[str] = []
+    if mid or mtxt:
+        note = (
+            _QUANTIFIED_METRIC_PROOF_NOTE
+            if kind == BULLET_PROOF_QUANTIFIED_METRIC or not bullet_lane
+            else bullet_metric_detail_note()
+        )
+        lines.append(f"  allocated_metric_outcome_id: {mid} | metric_text: {mtxt} ({note})")
+    if bullet_lane and kind == BULLET_PROOF_BUSINESS_OUTCOME and proof:
+        lines.append(f"  {bullet_business_outcome_proof_rule(proof)}")
+    return lines
+
+
+def _allocation_proof_entry(row: Mapping[str, Any], *, metric_id_key: str, metric_text_key: str) -> dict[str, str]:
+    kind, proof = experience_bullet_mandatory_proof(row)
+    return {
+        "metric_outcome_id": str(row.get(metric_id_key) or row.get("metric_outcome_id") or "").strip(),
+        "metric_text": str(row.get(metric_text_key) or row.get("metric_text") or "").strip(),
+        "proof_kind": kind,
+        "proof_text": proof,
+    }
+
+
+def _role_episode_evidence_block(
+    runtime_payload: dict[str, Any],
+    *,
+    allowed_bundles_only: bool = False,
+    bullet_lane: bool = True,
+) -> str:
+    """Proof-substrate block from role-episode bundles plus each allocated slot's mandatory proof.
 
     ``allowed_bundles_only`` (narrative lanes) lists just the bundles the plan facts are bound to:
     a narrative is judged against those facts alone, so the skill phrases of every other bundle of
-    the role are descriptors it must not use.
+    the role are descriptors it must not use. ``bullet_lane`` adds each bullet slot's mandatory proof.
     """
     ppm = runtime_payload.get("proof_pool_metadata") or {}
     bundles = ppm.get("role_episode_bundles") or []
@@ -98,14 +143,16 @@ def _role_episode_evidence_block(runtime_payload: dict[str, Any], *, allowed_bun
     alloc_by_root: dict[str, dict[str, str]] = {}
     for row in (sfp.get("allocation_assignments") or sfp.get("assignments") or []):
         if isinstance(row, Mapping):
-            rid, mid, mtxt = str(row.get("root_id") or row.get("role_episode_bundle_id") or "").strip(), str(row.get("metric_outcome_id") or "").strip(), str(row.get("metric_text") or "").strip()
-            if rid and (mid or mtxt):
-                alloc_by_root[rid] = {"metric_outcome_id": mid, "metric_text": mtxt}
+            rid = str(row.get("root_id") or row.get("role_episode_bundle_id") or "").strip()
+            entry = _allocation_proof_entry(row, metric_id_key="metric_outcome_id", metric_text_key="metric_text")
+            if rid and (entry["metric_outcome_id"] or entry["metric_text"] or (bullet_lane and entry["proof_kind"])):
+                alloc_by_root[rid] = entry
     for row in (sfp.get("selected_metrics_detail") or []):
         if isinstance(row, Mapping):
-            rid, mid, mtxt = str(row.get("root_id") or "").strip(), str(row.get("metric_id") or row.get("metric_outcome_id") or "").strip(), str(row.get("metric") or row.get("metric_text") or "").strip()
-            if rid and (mid or mtxt) and rid not in alloc_by_root:
-                alloc_by_root[rid] = {"metric_outcome_id": mid, "metric_text": mtxt}
+            rid = str(row.get("root_id") or "").strip()
+            entry = _allocation_proof_entry(row, metric_id_key="metric_id", metric_text_key="metric")
+            if rid and (entry["metric_outcome_id"] or entry["metric_text"]) and rid not in alloc_by_root:
+                alloc_by_root[rid] = entry
     if not bundles and not alloc_by_root:
         return ""
     lines = ["GRAPH_SKILL_EVIDENCE (use these bound skills only to choose and order allowed source_fact_ids; phrases are ranking vocabulary, NOT display-text authority; skill_id alone is not proof):"]
@@ -121,7 +168,7 @@ def _role_episode_evidence_block(runtime_payload: dict[str, Any], *, allowed_bun
         if outcome:
             lines.append(f"  graph_business_outcome: {outcome}")
         if rid in alloc_by_root:
-            lines.append(f"  allocated_metric_outcome_id: {alloc_by_root[rid]['metric_outcome_id']} | metric_text: {alloc_by_root[rid]['metric_text']} (MANDATORY: include this exact numeric metric proof in the bullet for this bundle)")
+            lines.extend(_allocated_proof_lines(alloc_by_root[rid], bullet_lane=bullet_lane))
         primary, optional = [], []
         for skill in bundle.get("bound_skills") or []:
             if not isinstance(skill, dict):
@@ -136,7 +183,7 @@ def _role_episode_evidence_block(runtime_payload: dict[str, Any], *, allowed_bun
             lines.extend(["  optional_skills (use only for JD-relevant source_fact_id selection):", *optional])
     for rid, am in sorted(alloc_by_root.items()):
         if rid not in seen_roots:
-            lines.extend([f"- role_episode_bundle_id: {rid}", f"  allocated_metric_outcome_id: {am['metric_outcome_id']} | metric_text: {am['metric_text']} (MANDATORY: include this exact numeric metric proof in the bullet for this bundle)"])
+            lines.extend([f"- role_episode_bundle_id: {rid}", *_allocated_proof_lines(am, bullet_lane=bullet_lane)])
     return "\n".join(lines)
 
 
@@ -218,7 +265,11 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
     )
     ppm = runtime_payload.get("proof_pool_metadata") or {}
     evidence_block = (
-        _role_episode_evidence_block(runtime_payload, allowed_bundles_only=not cfg.is_bullet_lane)
+        _role_episode_evidence_block(
+            runtime_payload,
+            allowed_bundles_only=not cfg.is_bullet_lane,
+            bullet_lane=cfg.is_bullet_lane,
+        )
         if ppm.get("role_episode_bundle_consumption")
         else ""
     )
@@ -242,8 +293,9 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             "for the target role — NOT to create display claim wording, employers, tools, or metrics. "
             "Compose each bullet as a complete, single-sentence executive achievement starting with a strong past-tense executive action verb "
             "(e.g., Architected, Directed, Implemented, Aligned, Modernized, Integrated, Delivered, Founded, Co-founded), "
-            "pairing the bundle's concrete delivered capability directly with its graph_business_outcome and any allocated metric_text from GRAPH_SKILL_EVIDENCE "
-            "(for founder/market-creation bundles, explicitly pair concrete AWS modernization or cloud-economics delivery with the verified carrier adoption or pilot-to-paid conversion outcome; "
+            "pairing the bundle's concrete delivered capability directly with its graph_business_outcome and the slot's MANDATORY proof in GRAPH_SKILL_EVIDENCE "
+            "(its quantified metric_text, or its mandatory_result; a metric_text marked as a delivery detail names what was built, never the result; "
+            "for founder/market-creation bundles, explicitly pair concrete AWS modernization or cloud-economics delivery with the verified carrier adoption or pilot-to-paid conversion outcome; "
             "when a bundle has no numeric metric, explicitly state its graph_business_outcome such as streamlining carrier operations, accelerating security sign-off, or minimizing cutover downtime). "
             "OUTCOME TIE-BACK: Every bullet must prove what was concretely built or delivered AND what measurable business, commercial, accuracy, adoption, or risk-reduction outcome it produced; practice-leadership-only or capability-only bullets are invalid. "
             "SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary clause structures across the bullet set (mix 'by <gerund>', 'to <verb>', and 'that/which <verb>' clauses; "

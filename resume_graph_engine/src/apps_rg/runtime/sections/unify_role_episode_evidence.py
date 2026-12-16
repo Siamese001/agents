@@ -18,6 +18,13 @@ from apps_rg.runtime.sections.unify_graph_role_episode_registry import (
     get_bundle_by_id, get_bundles_for_section, validate_bundle,
 )
 from apps_rg.runtime.sections.role_episode_metric_registry import metric_outcome_nodes_from_path
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_PROOF_BUSINESS_OUTCOME,
+    BULLET_PROOF_KIND_KEY,
+    BULLET_PROOF_QUANTIFIED_METRIC,
+    bullet_business_outcome_proof_rule,
+    experience_bullet_mandatory_proof,
+)
 
 UNIFY_ROLE_EPISODE_EVIDENCE_MARKER = "UNIFY_ROLE_EPISODE_EVIDENCE_PACK"
 UNIFY_BULLET_SLOT_IDS: tuple[str, ...] = (
@@ -548,9 +555,10 @@ def format_unify_role_episode_evidence_pack(
         (
             "- metric_outcome_usage_contract: every bul_unify_* bullet MUST use its one "
             "slot-assigned metric_outcome_id, surface one of that node's metric/surface_tokens "
-            "in bullet_text, set metric_raw to that ID, and record the same single ID in "
-            "change_log.metric_outcome_ids[]. Do not emit another metric or outcome from the "
-            "same bundle."
+            "in bullet_text (as the bullet's result when that metric is quantified, otherwise as "
+            "its delivery detail beside the slot's mandatory_result), set metric_raw to that ID, "
+            "and record the same single ID in change_log.metric_outcome_ids[]. Do not emit another "
+            "metric or outcome from the same bundle."
         ),
         "- Internal-only signals (identity controls, API gateways) are supporting context — not external metrics.",
     ]
@@ -639,10 +647,12 @@ def format_unify_role_episode_evidence_pack(
         )
     slot_blocks: list[str] = []
     selected_metric_by_slot: dict[str, str] = {}
+    fact_by_slot: dict[str, dict[str, Any]] = {}
     for fact in plan.get("facts") or []:
         if not isinstance(fact, dict):
             continue
         slot_id = str(fact.get("fact_id") or "").strip()
+        fact_by_slot.setdefault(slot_id, fact)
         metric_ids = [str(mid).strip() for mid in (fact.get("metric_outcome_ids") or []) if str(mid).strip()]
         if slot_id in UNIFY_BULLET_SLOT_IDS and len(metric_ids) == 1:
             selected_metric_by_slot[slot_id] = metric_ids[0]
@@ -667,10 +677,19 @@ def format_unify_role_episode_evidence_pack(
                 f"{section_id}: {slot_id} selected metric {selected_metric} is not bound to {bundle_id}"
             )
         allowed_metrics = [selected_metric] if selected_metric else bundle_metrics
-        from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
         _metric_nodes = _unify_metric_outcome_nodes()
         _selected_metric_text = str((_metric_nodes.get(allowed_metrics[0]) or {}).get("metric") or "") if len(allowed_metrics) == 1 else ""
-        _selected_is_quantified = is_quantified_metric_outcome_text(_selected_metric_text)
+        # The slot's one mandatory proof as the C0.3 allocation froze it on the plan fact (derived
+        # the same way for a plan without it): the selected metric only when it is quantified,
+        # otherwise the bundle's stated business or delivery result.
+        _slot_fact = fact_by_slot.get(slot_id) or {}
+        _proof_kind, _proof_text = experience_bullet_mandatory_proof(
+            _slot_fact
+            if BULLET_PROOF_KIND_KEY in _slot_fact
+            else {"metric_text": _selected_metric_text, "root_claim_outcome": bundle.get("claim_outcome")}
+        )
+        _selected_is_quantified = _proof_kind == BULLET_PROOF_QUANTIFIED_METRIC
+        _outcome_proof = _proof_text if _proof_kind == BULLET_PROOF_BUSINESS_OUTCOME else ""
         _metric_usage_note = (
             "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
             "bullet; surface its quantified metric in bullet_text; record that one ID in "
@@ -686,6 +705,11 @@ def format_unify_role_episode_evidence_pack(
             )
             if _selected_is_quantified
             else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
+            "bullet; name one of its surface_tokens as the bullet's delivery detail (what was built), "
+            "never as its result, and state the slot's mandatory_result below; record that one ID in "
+            "change_log.metric_outcome_ids; set metric_raw to that one ID; do not invent numbers."
+            if _outcome_proof
+            else "  metric_outcome_usage_contract: use exactly the selected_metric_outcome_id for this "
             "bullet; surface its surface_tokens AND explicitly state a concrete business, operational, "
             "reliability, adoption, or risk-reduction result from graph_business_outcome (never stop "
             "at a bare architecture/feature description); record that one ID in "
@@ -699,6 +723,7 @@ def format_unify_role_episode_evidence_pack(
             f"  selected_metric_outcome_id: {_metric_option_label(allowed_metrics[0]) if len(allowed_metrics) == 1 else ''}",
             f"  allowed_metric_outcome_ids: {[_metric_option_label(mid) for mid in allowed_metrics]}",
             _metric_usage_note,
+            *([f"  {bullet_business_outcome_proof_rule(_outcome_proof)}"] if _outcome_proof else []),
             "  metric_outcome_options:",
             *[f"    - {_metric_option_label(mid)}" for mid in allowed_metrics],
             f"  graph_business_outcome: {bundle.get('claim_outcome')}",

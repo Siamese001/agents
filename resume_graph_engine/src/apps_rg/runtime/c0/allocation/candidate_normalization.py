@@ -11,6 +11,11 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     normalize_metric_signature,
 )
 from apps_rg.runtime.c0.c0_fact_anchor import build_fact_anchor
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_PROOF_KIND_KEY,
+    BULLET_PROOF_TEXT_KEY,
+    experience_bullet_mandatory_proof,
+)
 from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon, extract_zero_outcomes
 
 
@@ -105,6 +110,8 @@ def _selection_margin_receipt(
 
 # Sections whose prose restates the role episode's outcome, not only an allocated metric.
 _OUTCOME_RESTATING_SECTIONS = ("executive_summary", "headline")
+# Experience-bullet sections: each allocated slot carries one mandatory proof for its writer.
+_BULLET_SECTION_SUFFIX = "_bullets"
 
 
 def _normalize_candidate(
@@ -137,6 +144,15 @@ def _normalize_candidate(
             outcome_text = " ".join(str(row.get(k) or "") for k in ("root_claim_text", "root_claim_outcome"))
             fps.update(f"zero:{z}" for z in extract_zero_outcomes(outcome_text))
         row["metric_fingerprint_tokens"] = sorted(fps)
+    if row["section_id"].endswith(_BULLET_SECTION_SUFFIX):
+        # The slot's one mandatory proof: the allocated metric only when it is a quantified outcome;
+        # a mechanism-label metric stays bound for identity and uniqueness, and the role episode's
+        # stated result becomes the proof the writer must state.
+        proof_kind, proof_text = experience_bullet_mandatory_proof(
+            {key: value for key, value in row.items() if key not in (BULLET_PROOF_KIND_KEY, BULLET_PROOF_TEXT_KEY)}
+        )
+        row[BULLET_PROOF_KIND_KEY] = proof_kind
+        row[BULLET_PROOF_TEXT_KEY] = proof_text
     row["employer_lane"] = str(row.get("employer_lane") or "").strip()
     row["source_family"] = str(
         row.get("source_family") or row["employer_lane"] or row["fact_id"]
@@ -211,6 +227,7 @@ def _assignment_view(row: Mapping[str, Any], *, slot: _Slot) -> dict[str, Any]:
         "root_claim_action", "root_claim_scope", "root_claim_outcome",
         "fact_anchor", "raw_chunk", "skill_text", "embedding_similarity",
         "jd_requirement_ids", "jd_requirement_similarity", "jd_requirement_decision",
+        BULLET_PROOF_KIND_KEY, BULLET_PROOF_TEXT_KEY,
     )
     out = {key: row.get(key) for key in fields if key in row}
     out["section_id"] = slot.section_id
