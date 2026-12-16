@@ -177,6 +177,13 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
     lane disagree with the original allocation. Rebind the persisted bundle;
     if a bundle exists only partially, fail closed instead of mixing frozen and
     reselected authority.
+
+    When no bundle exists at all, the source run stopped before it froze an
+    allocation. Lanes dispatched without one would improvise their evidence and
+    fail with errors that hide the cause, so the round stops with the source
+    run's own L2 fault instead (see ``_missing_allocation_refusal``). Only a
+    legacy run dir outside the product path, with no recorded L2 fault, keeps
+    the unbound behavior.
     """
 
     from apps_rg.runtime.c0.graph_skill_embedding_allocation import (
@@ -201,6 +208,9 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
     }
     present = {name: path for name, path in required.items() if path.is_file()}
     if not present:
+        refusal = _missing_allocation_refusal(run_dir, allocation_dir)
+        if refusal:
+            raise PatchRunAllocationUnavailableError(refusal)
         return {}
     missing = sorted(name for name in required if name not in present)
     if missing:
@@ -239,6 +249,59 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
             embedding_allowlists.resolve()
         )
     return bindings
+
+
+def _source_run_l2_fault(run_dir: Path) -> str:
+    """The L2 fault the source run recorded in ``terminal_ret_packet.json`` ("" when none).
+
+    The packet is a spine envelope (``{"payload": {...}}``); after a patch closeout it also
+    carries ``l2_fault``, the original fault, which wins over the refreshed ``fault``.
+    """
+    doc = _load_json(Path(run_dir) / "terminal_ret_packet.json")
+    if not isinstance(doc, dict):
+        return ""
+    payload = doc.get("payload") if isinstance(doc.get("payload"), dict) else doc
+    return str(payload.get("l2_fault") or payload.get("fault") or "").strip()
+
+
+def _missing_allocation_refusal(run_dir: Path, allocation_dir: Path) -> str:
+    """Why a patch round must stop when the run has no allocation bundle ("" to proceed).
+
+    Phase 1 writes the bundle before any lane is dispatched, so a run without one stopped
+    before lanes ran: a recorded L2 fault names the reason. On the product path a run
+    without a bundle cannot be patched either, fault recorded or not.
+    """
+    l2_fault = _source_run_l2_fault(run_dir)
+    if l2_fault:
+        return (
+            "patch-run cannot restore the source run's whole-resume graph allocation: "
+            f"there is no allocation bundle under {allocation_dir} because the source run "
+            f"stopped before freezing it. Original L2 fault: {l2_fault}"
+        )
+    from apps_rg.runtime.product_output_policy import product_fail_closed_runtime
+
+    if product_fail_closed_runtime():
+        return (
+            "patch-run cannot restore the source run's whole-resume graph allocation: "
+            f"there is no allocation bundle under {allocation_dir}. A patch round only "
+            "re-dispatches lanes against the allocation the source run froze; start a new run."
+        )
+    return ""
+
+
+def whole_resume_allocation_unavailable_reason(run_dir: Path | str) -> str:
+    """Why a patch round could not restore this run's whole-resume allocation ("" if it can).
+
+    Runs the same restore check the patch round runs before dispatch, so recovery can
+    decline a round that would stop anyway, and report the same reason.
+    """
+    from apps_rg.runtime.c0.resume_graph_allocation import ResumeGraphAllocationError
+
+    try:
+        _whole_resume_graph_env_for_patch(Path(run_dir))
+    except (PatchRunInputError, ResumeGraphAllocationError) as exc:
+        return str(exc)
+    return ""
 
 
 def _whole_resume_graph_rollup_authority(
@@ -336,6 +399,10 @@ class PatchRunInputError(Exception):
 
 class PatchRunRoundBudgetExceeded(PatchRunInputError):
     """The run dir already consumed its patch_run round budget (section_dispatch.patch_run_max_rounds)."""
+
+
+class PatchRunAllocationUnavailableError(PatchRunInputError):
+    """The source run never froze a whole-resume graph allocation, so no lane can be patched."""
 
 
 def resolve_patch_run_max_rounds(override: int | None = None) -> int:
@@ -1738,6 +1805,10 @@ def execute_patch_run(
             "re-run with --max-rounds N (0 = unlimited) only when explicitly authorized."
         )
 
+    # Restore the frozen whole-resume allocation first: a run that never froze one stops
+    # here with its original L2 fault, before this round writes anything into the run dir.
+    graph_env = _whole_resume_graph_env_for_patch(plan.run_dir)
+
     lane_timeout = resolve_patch_lane_timeout_s(lane_timeout_s)
     run_timeout = resolve_patch_run_timeout_s(run_timeout_s)
     run_start_time = time.monotonic()
@@ -1788,8 +1859,6 @@ def execute_patch_run(
     prior_states = {lane: plan.lane_states[lane]["state"] for lane in GENERATED_LANES}
     run_token = f"patch_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
 
-    graph_env = _whole_resume_graph_env_for_patch(plan.run_dir)
-
     # Validate the mandatory whole-resume graph rollup before this process
     # enters _dispatch_patch_lanes. The same helper supplies the aggregation
     # binding below; calling it early prevents a replacement lane or aggregate
@@ -1798,6 +1867,12 @@ def execute_patch_run(
 
     if product_fail_closed_runtime() and _whole_resume_graph_digest_for_run(plan.run_dir):
         _whole_resume_graph_rollup_authority(repo=plan.repo, run_dir=plan.run_dir)
+
+    # A --patch-run can start in a fresh process on a fresh checkout: build/verify the graph
+    # SQLite and load the BGE-M3 model here, on the main thread, before lane workers start.
+    from apps_rg.runtime.orchestration.lane_runtime_prewarm import prewarm_lane_runtime
+
+    prewarm_lane_runtime(plan.repo)
 
     env_updates: dict[str, str | None] = {
         MODULAR_R4_SECTIONS_ROOT_ENV: str(sections_root.resolve()),
@@ -2024,6 +2099,7 @@ __all__ = [
     "DEFAULT_PATCH_RUN_TIMEOUT_SECONDS",
     "PATCH_RUN_RECEIPT_ARTIFACT",
     "PatchPlan",
+    "PatchRunAllocationUnavailableError",
     "PatchRunInputError",
     "PatchRunRoundBudgetExceeded",
     "PatchTargeting",
@@ -2044,4 +2120,5 @@ __all__ = [
     "resolve_patch_run_timeout_s",
     "run_patch_from_cli",
     "select_patch_lanes",
+    "whole_resume_allocation_unavailable_reason",
 ]

@@ -1399,3 +1399,113 @@ def test_execute_patch_run_records_round_index_and_enforces_round_budget(
         )
     assert calls == []  # refused before any lane dispatch
     assert PatchRunRoundBudgetExceeded.exit_code == 2
+
+
+# --------------------------------------------------------------- cold start: no frozen allocation
+
+_SOURCE_RUN_ALLOCATION_FAULT = (
+    "ResumeGraphAllocationError:embeddings are required but graph sqlite not found at "
+    "/checkout/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite"
+)
+
+
+def _record_source_run_l2_fault(run_dir: Path, fault: str) -> None:
+    """The terminal packet the spine writes when the main pass's L2 raised (envelope + payload)."""
+    _write_json(
+        run_dir / "terminal_ret_packet.json",
+        {
+            "producer_component": "apps_rg.runtime.orchestration.app_single_action_spine",
+            "artifact_hash": "sha256:fixture",
+            "payload": {"run_id": "attempt_fixture", "status": "FAIL", "fault": fault},
+        },
+    )
+
+
+def _bind_patch_repo(monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:
+    real_find_repo_root = pr.find_repo_root
+    monkeypatch.setattr(
+        pr,
+        "find_repo_root",
+        lambda start=None: repo if start is None else real_find_repo_root(start),
+    )
+    import apps_rg.runtime.validators.companion_bullet_finalization as cbf
+
+    monkeypatch.setattr(cbf, "companion_accepted_in_modular_sections_root", lambda *a, **k: True)
+
+
+def test_patch_round_without_frozen_allocation_stops_with_original_l2_fault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The main pass died before the allocation: the round refuses before writing or dispatching."""
+    from apps_rg.runtime.orchestration import lane_runtime_prewarm
+
+    repo, run_dir = _seed_integrated_run(tmp_path)
+    _record_source_run_l2_fault(run_dir, _SOURCE_RUN_ALLOCATION_FAULT)
+    _bind_patch_repo(monkeypatch, repo)
+    preflight_calls: list[tuple[str, Any]] = []
+    _patch_embedding_preflight(monkeypatch, preflight_calls)
+    prewarm_calls: list[Any] = []
+    monkeypatch.setattr(
+        lane_runtime_prewarm,
+        "prewarm_lane_runtime",
+        lambda *a, **k: prewarm_calls.append(a) or {},
+    )
+
+    calls: list[str] = []
+    with pytest.raises(pr.PatchRunAllocationUnavailableError) as excinfo:
+        execute_patch_run(
+            build_patch_plan(run_dir),
+            dispatch_fn=_stub_dispatch_factory(repo, run_dir, calls),
+            aggregate_fn=lambda plan_arg, **kw: {"decisive_status": "PASS"},
+        )
+
+    message = str(excinfo.value)
+    assert f"Original L2 fault: {_SOURCE_RUN_ALLOCATION_FAULT}" in message
+    assert excinfo.value.exit_code == 2
+    assert calls == []
+    assert prewarm_calls == []
+    assert preflight_calls == []
+    assert not (run_dir / pr.PATCH_RUN_PREFLIGHT_ARTIFACT).exists()
+    assert not (run_dir / PATCH_RUN_RECEIPT_ARTIFACT).exists()
+    assert pr.whole_resume_allocation_unavailable_reason(run_dir) == message
+
+
+def test_missing_allocation_refusal_on_product_path_and_legacy_harness_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No bundle and no recorded fault: refused on the product path, unbound only in the harness."""
+    _repo, run_dir = _seed_integrated_run(tmp_path)
+    assert pr.whole_resume_allocation_unavailable_reason(run_dir) == ""
+
+    monkeypatch.delenv("APPS_RG_TEST_HARNESS", raising=False)
+    monkeypatch.delenv("APPS_RG_ALLOW_PRODUCT_SHORTCUTS", raising=False)
+    reason = pr.whole_resume_allocation_unavailable_reason(run_dir)
+    assert "no allocation bundle under" in reason
+    assert "start a new run" in reason
+
+
+def test_patch_round_prewarms_lane_runtime_before_any_lane_dispatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps_rg.runtime.orchestration import lane_runtime_prewarm
+
+    repo, run_dir = _seed_integrated_run(tmp_path)
+    _bind_patch_repo(monkeypatch, repo)
+    _patch_embedding_preflight(monkeypatch, [])
+    events: list[str] = []
+    monkeypatch.setattr(
+        lane_runtime_prewarm,
+        "prewarm_lane_runtime",
+        lambda repo_root=None, **_k: events.append(f"prewarm:{Path(repo_root).name}") or {},
+    )
+    stub = _stub_dispatch_factory(repo, run_dir, events)
+
+    execute_patch_run(
+        build_patch_plan(run_dir),
+        dispatch_fn=stub,
+        aggregate_fn=lambda plan_arg, **kw: {"decisive_status": "PASS", "failure_reason": ""},
+    )
+
+    assert events[0] == f"prewarm:{repo.name}"
+    assert events.count(f"prewarm:{repo.name}") == 1
+    assert set(events[1:]) == {"ibm_bullets", "ibm_narrative", "executive_summary", "headline"}
