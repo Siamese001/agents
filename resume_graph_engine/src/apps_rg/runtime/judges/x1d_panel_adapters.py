@@ -131,6 +131,8 @@ class AppsRgX1dPanelAdapter:
                     attempt=attempt_no,
                     model_env_source=ctx.model_source,
                     section_id=ctx.section_id,
+                    candidate_text=ctx.candidate_text,
+                    source_text=ctx.source_text,
                 )
             if ctx.provider_key == "gemini_pro":
                 return x1d_mod._call_gemini(
@@ -146,6 +148,8 @@ class AppsRgX1dPanelAdapter:
                     thinking_level=ctx.reasoning_effort,
                     attempt=attempt_no,
                     section_id=ctx.section_id,
+                    candidate_text=ctx.candidate_text,
+                    source_text=ctx.source_text,
                 )
             raise AdapterInvokeError(f"Unsupported proof judge provider: {ctx.provider_key}")
 

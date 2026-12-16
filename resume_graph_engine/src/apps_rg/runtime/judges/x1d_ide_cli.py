@@ -317,7 +317,7 @@ def _governed_judge_quota_backups(section_id: str, provider_key: str, primary_pi
 _AGY_UNKNOWN_MODEL_RE = re.compile(r"invalid model selection|not recognized as a known model", re.IGNORECASE)
 
 
-def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key: str, artifact_base: Path | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, reasoning_effort: str | None = None, attempt: int = 1, section_id: str | None = None, response_schema: dict[str, Any] | None = None, agy_bin: str | None = None) -> JudgeOutput:
+def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key: str, artifact_base: Path | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, reasoning_effort: str | None = None, attempt: int = 1, section_id: str | None = None, response_schema: dict[str, Any] | None = None, agy_bin: str | None = None, candidate_text: str | None = None, source_text: str = "") -> JudgeOutput:
     """Execute one Judge v3 atomic binary evaluation via `agy -p` (fail-closed BLOCKED on error)."""
     from apps_rg.runtime.judges import executive_summary_x1d as x
     from apps_rg.runtime.providers.ide_cli_generation import assert_agy_vendor_family_allowed
@@ -390,7 +390,7 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
     raw_path = x._artifact_path(provider_key, "provider_response_raw", artifact_base=artifact_base)
     x._write_artifact(raw_path, {"transport": "ide_cli", "model_reported": res.model_reported, "conversation_id": res.conversation_id, "usage": res.usage, "structured_output": res.structured_output})
     text = json.dumps(res.structured_output) if isinstance(res.structured_output, dict) else res.response
-    out = x._finish_judge_text_parse(provider_key=provider_key, input_hash=input_hash, model_name=res.model_reported, raw_path=raw_path, text=text, finish_reason=None, artifact_base=artifact_base, judge_receipt=judge_receipt, model_requested=model_requested or model, section_id=sid)
+    out = x._finish_judge_text_parse(provider_key=provider_key, input_hash=input_hash, model_name=res.model_reported, raw_path=raw_path, text=text, finish_reason=None, artifact_base=artifact_base, judge_receipt=judge_receipt, model_requested=model_requested or model, section_id=sid, candidate_text=candidate_text, source_text=source_text)
     out.transport = "ide_cli"
     out.provider_name = f"Antigravity IDE CLI ({res.model_reported})"
     out.reasoning_effort = reasoning_effort

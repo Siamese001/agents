@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.runtime.assembly.full_resume_text import flatten_final_resume_to_text
+from apps_rg.runtime.judges.v3_section_judge import judge_evidence_texts
 from apps_rg.runtime.judges.executive_summary_x1d import (
     DEFAULT_THRESHOLD,
     JUDGE_COMPACT_OUTPUT,
@@ -563,6 +564,11 @@ def run_full_resume_coherence_judges(
         evidence_packet=evidence_packet,
     )
 
+    # The judge's quotes are checked against the resume and the context it was shown.
+    _, quote_source_text = judge_evidence_texts(
+        {"allowed_fact_packet": evidence_packet or {}, "targeting_context": jd_context}
+    )
+
     def _evaluate_single_coherence_judge(key: str) -> JudgeOutput:
         if key not in PROVIDERS:
             out = _make_blocked_output(
@@ -632,6 +638,8 @@ def run_full_resume_coherence_judges(
                         model_env_source=model_source,
                         attempt=attempt_no,
                         section_id="full_resume_coherence",
+                        candidate_text=full_resume_text,
+                        source_text=quote_source_text,
                     )
                 return _call_gemini(
                     api_key,
@@ -645,6 +653,8 @@ def run_full_resume_coherence_judges(
                     thinking_level=reasoning_effort,
                     attempt=attempt_no,
                     section_id="full_resume_coherence",
+                    candidate_text=full_resume_text,
+                    source_text=quote_source_text,
                 )
 
             output = _invoke_judge_with_bounded_retries(

@@ -191,9 +191,9 @@ def _invoke_judge_with_bounded_retries(invoke: Callable[[int], JudgeOutput], *, 
     return last
 
 
-def _make_model_backed_output(provider_key: str, input_hash: str, model_name: str, result: dict[str, Any], raw_response_ref: str | None = None, original_model: str | None = None, fallback_model: str | None = None, *, deterministic_gate_summary: dict[str, Any] | None = None, section_id: str | None = None, candidate_text: str | None = None) -> JudgeOutput:
+def _make_model_backed_output(provider_key: str, input_hash: str, model_name: str, result: dict[str, Any], raw_response_ref: str | None = None, original_model: str | None = None, fallback_model: str | None = None, *, deterministic_gate_summary: dict[str, Any] | None = None, section_id: str | None = None, candidate_text: str | None = None, source_text: str = "") -> JudgeOutput:
     try:
-        proj = evaluate_v3_judge_response_to_dict(result, section_id=section_id or "executive_summary", candidate_text=candidate_text)
+        proj = evaluate_v3_judge_response_to_dict(result, section_id=section_id or "executive_summary", candidate_text=candidate_text, source_text=source_text)
     except JudgeV3SchemaError as exc:
         return _make_blocked_output(provider_key, input_hash, "BLOCKED_SCHEMA_VALIDATION_ERROR", "BLOCKED_SCHEMA_VALIDATION_ERROR", str(exc), raw_response_ref=raw_response_ref, model_name=model_name)
     proj, dv_inf = ensure_dimension_verdicts(proj, deterministic_gate_summary=deterministic_gate_summary, section_id=section_id)
@@ -215,12 +215,12 @@ def _make_model_backed_output(provider_key: str, input_hash: str, model_name: st
     return JudgeOutput(f"x1d_{provider_key}_{section_id or 'exec_summary'}", p_name, provider_key, "MODEL_BACKED", "MODEL_BACKED_PASS" if passed else "MODEL_BACKED_FAIL", model_name, True, False, None, raw_response_ref, original_model, fallback_model, input_hash=input_hash, output_hash=out_h, score=raw_sc, score_scale=scale, normalized_score=n_sc, threshold=raw_th, normalized_threshold=n_th, pass_=passed, decisive_failure=decisive, findings=findings, cited_sentence_indexes=list(proj.get("cited_sentence_indexes") or []), remediation_suggestions=list(proj.get("remediation_suggestions") or []), rationale=str(proj.get("rationale") or "") or None, fail_reasons=list(proj.get("fail_reasons") or []), unsupported_claims=list(proj.get("unsupported_claims") or []), quality_flags=list(proj.get("quality_flags") or []), dimension_verdicts=dict(proj.get("dimension_verdicts") or {}), dimension_verdicts_inferred=dv_inf, model_requested=model_name, model_actual=model_name, section_id=section_id)
 
 
-def _finish_judge_text_parse(*, provider_key: str, input_hash: str, model_name: str, raw_path: Path, text: str, finish_reason: str | None = None, artifact_base: Path | None = None, judge_receipt: dict[str, Any] | None = None, model_requested: str | None = None, section_id: str | None = None) -> JudgeOutput:
+def _finish_judge_text_parse(*, provider_key: str, input_hash: str, model_name: str, raw_path: Path, text: str, finish_reason: str | None = None, artifact_base: Path | None = None, judge_receipt: dict[str, Any] | None = None, model_requested: str | None = None, section_id: str | None = None, candidate_text: str | None = None, source_text: str = "") -> JudgeOutput:
     _ = (finish_reason, artifact_base)
     parsed = _extract_json_from_text(text)
     if parsed is None:
         return _make_blocked_output(provider_key, input_hash, "BLOCKED_RESPONSE_PARSE_ERROR", "BLOCKED_RESPONSE_PARSE_ERROR", "Failed to extract JSON from judge response.", raw_response_ref=str(raw_path), model_name=model_name)
-    out = _make_model_backed_output(provider_key, input_hash, model_name, parsed, raw_response_ref=str(raw_path), section_id=section_id)
+    out = _make_model_backed_output(provider_key, input_hash, model_name, parsed, raw_response_ref=str(raw_path), section_id=section_id, candidate_text=candidate_text, source_text=source_text)
     if model_requested:
         out.model_requested = model_requested
     if judge_receipt:
@@ -229,19 +229,19 @@ def _finish_judge_text_parse(*, provider_key: str, input_hash: str, model_name: 
     return out
 
 
-def _call_gemini(api_key: str, prompt: str, model: str, input_hash: str, provider_key: str = "gemini_pro", *, model_source: str = "", artifact_base: Path | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, thinking_level: str | None = None, attempt: int = 1, section_id: str | None = None, response_schema: dict[str, Any] | None = None) -> JudgeOutput:
+def _call_gemini(api_key: str, prompt: str, model: str, input_hash: str, provider_key: str = "gemini_pro", *, model_source: str = "", artifact_base: Path | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, thinking_level: str | None = None, attempt: int = 1, section_id: str | None = None, response_schema: dict[str, Any] | None = None, candidate_text: str | None = None, source_text: str = "") -> JudgeOutput:
     _ = model_source
     if api_key == IDE_CLI_SESSION_MARKER:
-        return call_ide_cli_judge(prompt=prompt, model=model, input_hash=input_hash, provider_key=provider_key, artifact_base=artifact_base, model_requested=model_requested, judge_receipt=judge_receipt, reasoning_effort=thinking_level, attempt=attempt, section_id=section_id, response_schema=response_schema)
+        return call_ide_cli_judge(prompt=prompt, model=model, input_hash=input_hash, provider_key=provider_key, artifact_base=artifact_base, model_requested=model_requested, judge_receipt=judge_receipt, reasoning_effort=thinking_level, attempt=attempt, section_id=section_id, response_schema=response_schema, candidate_text=candidate_text, source_text=source_text)
     if not _judge_live_https_allowed_under_pytest():
         return _pytest_network_disabled_blocked_output(provider_key=provider_key, input_hash=input_hash, model=model, service_label="Gemini")
     return _make_blocked_output(provider_key, input_hash, "BLOCKED_PROVIDER_UNAVAILABLE", "EXTERNAL_HTTP_DISABLED_USE_IDE_CLI", "Use ide_cli transport.", model_name=model)
 
 
-def _call_openai(api_key: str, prompt: str, model: str, input_hash: str, provider_key: str = "openai_chatgpt", *, artifact_base: Path | None = None, reasoning_effort: str | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, attempt: int = 1, model_env_source: str = "", section_id: str | None = None, response_schema: dict[str, Any] | None = None) -> JudgeOutput:
+def _call_openai(api_key: str, prompt: str, model: str, input_hash: str, provider_key: str = "openai_chatgpt", *, artifact_base: Path | None = None, reasoning_effort: str | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, attempt: int = 1, model_env_source: str = "", section_id: str | None = None, response_schema: dict[str, Any] | None = None, candidate_text: str | None = None, source_text: str = "") -> JudgeOutput:
     _ = model_env_source
     if api_key == IDE_CLI_SESSION_MARKER:
-        return call_ide_cli_judge(prompt=prompt, model=model, input_hash=input_hash, provider_key=provider_key, artifact_base=artifact_base, model_requested=model_requested, judge_receipt=judge_receipt, reasoning_effort=reasoning_effort, attempt=attempt, section_id=section_id, response_schema=response_schema)
+        return call_ide_cli_judge(prompt=prompt, model=model, input_hash=input_hash, provider_key=provider_key, artifact_base=artifact_base, model_requested=model_requested, judge_receipt=judge_receipt, reasoning_effort=reasoning_effort, attempt=attempt, section_id=section_id, response_schema=response_schema, candidate_text=candidate_text, source_text=source_text)
     if not _judge_live_https_allowed_under_pytest():
         return _pytest_network_disabled_blocked_output(provider_key=provider_key, input_hash=input_hash, model=model, service_label="OpenAI")
     return _make_blocked_output(provider_key, input_hash, "BLOCKED_PROVIDER_UNAVAILABLE", "EXTERNAL_HTTP_DISABLED_USE_IDE_CLI", "Use ide_cli transport.", model_name=model)

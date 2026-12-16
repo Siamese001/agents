@@ -1,4 +1,4 @@
-"""Domain-general Clean-Slate Judge v3 Runner & Output Model for `apps_rg` (`<= 240L`)."""
+"""Domain-general Clean-Slate Judge v3 Runner & Output Model for `apps_rg`."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
@@ -11,7 +11,7 @@ import yaml
 from apps_eval.graders.judge.v3_evaluator import (
     JudgeV3SchemaError,
     build_v3_response_schema,
-    verify_verbatim_failure_span,
+    verify_verbatim_evidence_span,
 )
 from apps_eval.graders.judge.v3_registry import (
     JudgeProfileV3,
@@ -37,7 +37,7 @@ def _load_blocking_differentiation_check_ids() -> frozenset[str]:
 BLOCKING_DIFFERENTIATION_CHECK_IDS: frozenset[str] = _load_blocking_differentiation_check_ids()
 V3_JUDGE_SYSTEM_PROMPT = (
     "You are an independent blind hiring-committee judge. Answer cold_read_takeaway first, "
-    "then answer YES or NO for each atomic check, quoting a verbatim evidence_span whenever a check is NO. "
+    "then answer each atomic check as the rubric directs. "
     "Omitting mandate-critical candidate differentiators (e.g., actuarial/FSA depth on insurance CTO roles, "
     "model risk on banking CAIO roles, or biostatistics on healthcare payer CDAO roles) MUST fail the mandate differentiation check."
 )
@@ -131,11 +131,53 @@ def get_apps_rg_v3_profile(section_id: str | None) -> JudgeProfileV3:
 
 
 def render_section_v3_rubric(section_id: str | None) -> str:
-    return render_v3_judge_visible_rubric(get_apps_rg_v3_profile(section_id))
+    return render_v3_judge_visible_rubric(get_apps_rg_v3_profile(section_id), quote_every_verdict=True)
 
 
 def build_section_v3_response_schema(section_id: str | None) -> dict[str, Any]:
-    return build_v3_response_schema(get_apps_rg_v3_profile(section_id))
+    return build_v3_response_schema(get_apps_rg_v3_profile(section_id), quote_every_verdict=True)
+
+
+# A YES is only credited when the judge says why and quotes the words that earn it.
+UNSUPPORTED_YES_CODE = "UNSUPPORTED_YES"
+_MIN_REASON_CHARS = 8
+
+
+def _string_leaves(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, Mapping):
+        return [leaf for item in value.values() for leaf in _string_leaves(item)]
+    if isinstance(value, (list, tuple)):
+        return [leaf for item in value for leaf in _string_leaves(item)]
+    return []
+
+
+def judge_evidence_texts(judge_packet: Mapping[str, Any]) -> tuple[str, str]:
+    """Return (candidate_text, source_text) a judge may quote from, built from the packet it saw.
+
+    The candidate is every string in ``candidate_output``; the source is every string in the
+    fact packet and targeting context. Quotes are checked against these, never the rubric.
+    """
+    candidate = "\n".join(_string_leaves(judge_packet.get("candidate_output")))
+    source = "\n".join(
+        _string_leaves([judge_packet.get(k) for k in ("allowed_fact_packet", "targeting_context")])
+    )
+    return candidate, source
+
+
+def _yes_is_supported(span: str, reason: str, *, candidate_text: str | None) -> bool:
+    """A YES needs a stated reason and a quote copied from the draft itself.
+
+    When the draft text is unknown the quote can only be checked for presence.
+    """
+    if len(reason) < _MIN_REASON_CHARS:
+        return False
+    if candidate_text is None:
+        return len(span) >= 3 and not span.upper().startswith("OMISSION:")
+    return verify_verbatim_evidence_span(
+        span, candidate_text=candidate_text, min_chars=3, allow_omission_prefix=False
+    )
 
 
 def evaluate_v3_judge_response_to_dict(
@@ -157,6 +199,7 @@ def evaluate_v3_judge_response_to_dict(
 
     dim_verdicts: dict[str, dict[str, Any]] = {}
     findings: list[str] = []
+    unsupported_yes_reasons: list[str] = []
     passed_weight = 0.0
     critical_veto = False
     for spec in profile.checks:
@@ -167,20 +210,36 @@ def evaluate_v3_judge_response_to_dict(
         if verdict not in {"YES", "NO"}:
             raise JudgeV3SchemaError(f"Check '{spec.id}' verdict must be 'YES' or 'NO', got {verdict!r}.")
         span = str(entry.get("evidence_span") or "").strip()
+        reason = str(entry.get("reason") or "").strip()
+        effective_critical = bool(spec.critical or spec.id in BLOCKING_DIFFERENTIATION_CHECK_IDS)
+        if verdict == "YES" and not _yes_is_supported(span, reason, candidate_text=candidate_text):
+            dim_verdicts[spec.id] = {
+                "pass": False,
+                "critical": effective_critical,
+                "severity": "major" if effective_critical else "minor",
+                "codes": [spec.failure_tag, UNSUPPORTED_YES_CODE],
+                "unsupported_yes": True,
+            }
+            # Not a finding: findings carry spans quoted from the draft, which rewrite turns echo
+            # back to the writer. This one says the judge gave no proof, not that the draft failed.
+            unsupported_yes_reasons.append(
+                f"{spec.id}: {UNSUPPORTED_YES_CODE} (a YES with no reason or no exact quote from the draft counts as NO)"
+            )
+            if effective_critical:
+                critical_veto = True
+            continue
         if verdict == "NO":
             if len(span) < 3:
                 raise JudgeV3SchemaError(f"Check '{spec.id}' answered NO without a verbatim evidence_span.")
-            if candidate_text is not None and not verify_verbatim_failure_span(
+            if candidate_text is not None and not verify_verbatim_evidence_span(
                 span,
                 candidate_text=candidate_text,
                 source_text=source_text,
                 min_chars=3,
-                require_substring_match=True,
             ):
                 raise JudgeV3SchemaError(
                     f"Check '{spec.id}' failure evidence_span {span!r} not found verbatim in candidate text."
                 )
-            effective_critical = bool(spec.critical or spec.id in BLOCKING_DIFFERENTIATION_CHECK_IDS)
             dim_verdicts[spec.id] = {
                 "pass": False,
                 "critical": effective_critical,
@@ -191,7 +250,6 @@ def evaluate_v3_judge_response_to_dict(
             if effective_critical:
                 critical_veto = True
         else:
-            effective_critical = bool(spec.critical or spec.id in BLOCKING_DIFFERENTIATION_CHECK_IDS)
             passed_weight += spec.weight
             dim_verdicts[spec.id] = {"pass": True, "critical": effective_critical, "severity": "none", "codes": []}
 
@@ -202,7 +260,9 @@ def evaluate_v3_judge_response_to_dict(
         for c in profile.checks
         if c.failure_tag == "HALLUCINATED_FACT" and str(raw_checks[c.id].get("verdict") or "").upper() == "NO"
     ]
+    unsupported_yes = sorted(cid for cid, dv in dim_verdicts.items() if dv.get("unsupported_yes"))
     return {
+        "unsupported_yes_check_ids": unsupported_yes,
         "rationale": takeaway,
         "cold_read_takeaway": takeaway,
         "score_scale": "0_to_1",
@@ -214,9 +274,12 @@ def evaluate_v3_judge_response_to_dict(
         "findings": findings,
         "cited_sentence_indexes": [1] if findings else [],
         "remediation_suggestions": [],
-        "fail_reasons": list(findings),
+        "fail_reasons": [*findings, *unsupported_yes_reasons],
         "unsupported_claims": unsupported,
-        "quality_flags": list(raw_parsed.get("failure_tags") or []),
+        "quality_flags": [
+            *list(raw_parsed.get("failure_tags") or []),
+            *([UNSUPPORTED_YES_CODE] if unsupported_yes_reasons else []),
+        ],
         "dimension_verdicts": dim_verdicts,
         "dimension_verdicts_inferred": False,
         "checks": json.loads(json.dumps(dict(raw_checks))),
