@@ -53,7 +53,7 @@ READINESS_STAGE_BUDGETS_S: dict[str, int] = {
     "10. Testing Gaps, Handoff Contracts & Mock Reachability": 180,
     "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate": 900,
     "12. Drift Scanners & Planted-Defect Proof": 900,
-    "13. Resume Model-Free Preflight": 300,
+    "13. Resume Model-Free Preflight": 420,
     "8. Diff-Scoped Unmocked Domain Eval Shield": 180,
 }
 READINESS_WALL_CLOCK_MARGIN_S = 120

@@ -76,11 +76,139 @@ def test_env_override_wins_and_runs_the_preflight(isolated: Path, monkeypatch: p
     def fake_run(argv, **kwargs):
         calls.append(list(argv))
         assert kwargs["shell"] is False and kwargs["timeout"] == gate.PREFLIGHT_TIMEOUT_S
-        return subprocess.CompletedProcess(argv, 1)
+        Path(argv[-1]).write_text(json.dumps(_report([])), encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0)
 
     monkeypatch.setenv(gate.RUN_DIRS_ENV, os.pathsep.join(["/runs/a", "/runs/b"]))
     monkeypatch.setattr(gate.subprocess, "run", fake_run)
-    assert gate.main(["--repo-root", str(isolated), "--all"]) == 1
+    assert gate.main(["--repo-root", str(isolated), "--all"]) == 0
     [argv] = calls
-    assert argv[1].endswith("ops_scripts/resume_model_free_preflight.py")
-    assert argv[2:] == ["--run-dir", "/runs/a", "--run-dir", "/runs/b"]
+    assert argv[1].endswith(gate.RUNNER)
+    assert argv[2:6] == ["--run-dir", "/runs/a", "--run-dir", "/runs/b"]
+    assert argv[6] == "--json"
+
+
+def _row(run_id: str, stage: str, gate_id: str, *, track: str = "recorded", status: str = "FAIL") -> dict:
+    return {
+        "run_id": run_id,
+        "track": track,
+        "stage": stage,
+        "section": "competencies",
+        "status": status,
+        "gate_ids": [gate_id],
+        "reasons": [f"{gate_id} failed"],
+    }
+
+
+def _report(rows: list[dict]) -> dict:
+    by_run: dict[str, list[dict]] = {}
+    for row in rows:
+        by_run.setdefault(row["run_id"], []).append(row)
+    return {"runs": [{"run_id": run_id, "rows": run_rows} for run_id, run_rows in by_run.items()]}
+
+
+def test_classify_blocks_only_rows_the_branch_introduced() -> None:
+    old = _row("full_resume_a", "plan_x2_competencies_layout", "x2_old_gate")
+    new = _row("full_resume_a", "plan_x2_competencies_layout", "x2_generic_category")
+    gone = _row("full_resume_a", "prompt_compile", "stage_raised:PromptAssemblyError")
+    tripwire = _row("full_resume_a", "model_transport_tripwire", "model_transport_touched", track="guard")
+    branch = gate.fail_rows(_report([old, new, tripwire]))
+    base = gate.fail_rows(_report([old, gone, tripwire]))
+    introduced, pre_existing, fixed = gate.classify(branch, base)
+    assert [key[4] for key in introduced] == [("model_transport_touched",), ("x2_generic_category",)]
+    assert [key[4] for key in pre_existing] == [("x2_old_gate",)]
+    assert [key[4] for key in fixed] == [("stage_raised:PromptAssemblyError",)]
+
+
+def test_fail_rows_ignore_pass_and_not_replayed() -> None:
+    rows = [
+        _row("full_resume_a", "x2_saved_drafts", "x2_a", status="PASS"),
+        _row("full_resume_a", "drafting", "", status="NOT_REPLAYED"),
+    ]
+    assert gate.fail_rows(_report(rows)) == {}
+
+
+def _flow(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    branch_rows: list[dict] | None,
+    base_rows: list[dict] | None,
+    *,
+    branch_rc: int = 1,
+) -> list[list[str]]:
+    """Run main() with the replay and the base checkout faked; return the run ids each replay was given."""
+    replays: list[list[str]] = []
+    run_a, run_b = tmp_path / "full_resume_a", tmp_path / "full_resume_b"
+    monkeypatch.setattr(gate, "discover_run_dirs", lambda repo_root: ([run_a, run_b], "test"))
+    monkeypatch.setattr(gate, "base_commit", lambda repo_root: "b" * 40)
+    monkeypatch.setattr(gate, "materialize_base", lambda repo_root, commit, dest: True)
+    removed: list[Path] = []
+    monkeypatch.setattr(gate, "remove_base", lambda repo_root, dest: removed.append(dest))
+
+    def fake_preflight(checkout, runs, json_path):
+        replays.append([run.name for run in runs])
+        rows = branch_rows if len(replays) == 1 else base_rows
+        if rows is None:
+            return 1, None
+        return (branch_rc if len(replays) == 1 else 1), _report(rows)
+
+    monkeypatch.setattr(gate, "run_preflight", fake_preflight)
+    _flow.removed = removed  # type: ignore[attr-defined]
+    return replays
+
+
+def test_branch_with_no_fail_row_passes_without_replaying_the_base(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    replays = _flow(monkeypatch, tmp_path, [_row("full_resume_a", "x2_saved_drafts", "x2_a", status="PASS")], None, branch_rc=0)
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 0
+    assert replays == [["full_resume_a", "full_resume_b"]]
+
+
+def test_pre_existing_fail_rows_do_not_block(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    stale = _row("full_resume_b", "x2_saved_drafts", "x2_new_gate_since_the_run")
+    replays = _flow(monkeypatch, tmp_path, [stale], [stale])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 0
+    assert replays == [["full_resume_a", "full_resume_b"], ["full_resume_b"]]
+    assert _flow.removed  # type: ignore[attr-defined]
+
+
+def test_a_fail_row_the_base_passes_blocks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    regression = _row("full_resume_a", "plan_x2_competencies_layout", "x2_generic_category")
+    _flow(monkeypatch, tmp_path, [regression], [])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+
+
+def test_a_replay_with_no_report_fails_closed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _flow(monkeypatch, tmp_path, None, None)
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+
+
+def test_a_base_that_cannot_be_replayed_fails_closed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    stale = _row("full_resume_b", "x2_saved_drafts", "x2_new_gate_since_the_run")
+    _flow(monkeypatch, tmp_path, [stale], None)
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+
+
+def test_a_non_zero_exit_with_no_fail_row_fails_closed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _flow(monkeypatch, tmp_path, [], None, branch_rc=2)
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+
+
+def test_materialize_base_copies_the_branch_harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo, dest = tmp_path / "repo", tmp_path / "base"
+    for rel in gate.HARNESS_PATHS:
+        target = repo / rel / "runner.py" if not rel.endswith(".py") else repo / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("branch harness", encoding="utf-8")
+
+    def fake_git(repo_root, *args):
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / gate.RUNNER).parent.mkdir(parents=True, exist_ok=True)
+        (dest / gate.RUNNER).write_text("base harness", encoding="utf-8")
+        return subprocess.CompletedProcess(["git", *args], 0, "", "")
+
+    monkeypatch.setattr(gate, "_git", fake_git)
+    assert gate.materialize_base(repo, "c" * 40, dest)
+    assert (dest / gate.RUNNER).read_text(encoding="utf-8") == "branch harness"
+    assert (dest / gate.HARNESS_PATHS[0] / "runner.py").read_text(encoding="utf-8") == "branch harness"
