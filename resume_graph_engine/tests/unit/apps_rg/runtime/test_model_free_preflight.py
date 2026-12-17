@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 from apps_rg.runtime.model_free_preflight import runner as runner_mod
-from apps_rg.runtime.model_free_preflight.cli import EXIT_FAIL, EXIT_NO_RUNS, RUN_DIRS_ENV, main
+from apps_rg.runtime.model_free_preflight.cli import EXIT_FAIL, EXIT_NO_RUNS, RUN_DIRS_ENV, add_arguments, run
+
 from apps_rg.runtime.model_free_preflight.contracts import (
     FAIL,
     INFO,
@@ -38,6 +39,13 @@ from apps_rg.runtime.model_free_preflight.transport_guard import (
     stamp_delta,
 )
 from apps_rg.runtime.post_runtime_replay import NetworkExecutionBlocked, SubprocessExecutionBlocked
+
+
+def main(argv: list[str]) -> int:
+    """Parse ``argv`` the way the entry points do and run the preflight."""
+    import argparse
+
+    return run(add_arguments(argparse.ArgumentParser()).parse_args(argv))
 
 
 def _rows(sink: RowSink, status: str) -> list:

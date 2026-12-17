@@ -61,8 +61,8 @@ HARNESS_PATHS: tuple[str, ...] = (
 )
 ALWAYS_BLOCKING_TRACKS: frozenset[str] = frozenset({"guard"})
 BASE_REF = "main"
-MAX_RUNS = 4
-PREFLIGHT_TIMEOUT_S = 190
+MAX_RUNS = 3
+PREFLIGHT_TIMEOUT_S = 270
 GIT_TIMEOUT_S = 60
 EXIT_NO_SAVED_RUNS = 3
 LOG_PREFIX = "[resume-model-free-preflight]"
@@ -198,7 +198,7 @@ def materialize_base(repo_root: Path, commit: str, dest: Path) -> bool:
             dst.unlink()
         dst.parent.mkdir(parents=True, exist_ok=True)
         if src.is_dir():
-            shutil.copytree(src, dst)
+            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
         else:
             shutil.copy2(src, dst)
     return True

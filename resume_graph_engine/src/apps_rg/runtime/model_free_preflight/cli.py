@@ -1,4 +1,8 @@
-"""Command line for the model-free preflight (``python -m apps_rg model-free-preflight``)."""
+"""Command-line arguments and runner for the model-free preflight.
+
+The entry points that build the parser are ``python -m resume_engine model-free-preflight`` and
+``ops_scripts/resume_model_free_preflight.py``; apps_rg itself owns no ``__main__`` block or parser.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +11,6 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Sequence
 
 RUN_DIRS_ENV = "APPS_RG_PREFLIGHT_RUN_DIRS"
 EXIT_PASS = 0
@@ -57,17 +60,3 @@ def run(args: argparse.Namespace) -> int:
         out.write_text(json.dumps(report_payload(results), indent=2, ensure_ascii=False, default=str) + "\n", encoding="utf-8")
         print(f"report: {out}")
     return EXIT_PASS if overall_verdict(results) == "PASS" else EXIT_FAIL
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    parser = add_arguments(
-        argparse.ArgumentParser(
-            prog="apps_rg model-free-preflight",
-            description="Replay every deterministic stage of a resume run against saved runs, with zero model calls.",
-        )
-    )
-    return run(parser.parse_args(list(argv) if argv is not None else None))
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
