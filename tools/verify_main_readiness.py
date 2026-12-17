@@ -53,6 +53,7 @@ READINESS_STAGE_BUDGETS_S: dict[str, int] = {
     "10. Testing Gaps, Handoff Contracts & Mock Reachability": 180,
     "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate": 900,
     "12. Drift Scanners & Planted-Defect Proof": 900,
+    "13. Resume Model-Free Preflight": 300,
     "8. Diff-Scoped Unmocked Domain Eval Shield": 180,
 }
 READINESS_WALL_CLOCK_MARGIN_S = 120
@@ -441,6 +442,18 @@ def verify_main_readiness(
             [str(python_bin), "tools/run_drift_gate.py", "--repo-root", str(repo_root)],
             "Drift Scanners (SSOT, Hardcoding, Eval Counts, Hygiene, Catalog) & Planted-Defect Proof",
             READINESS_STAGE_BUDGETS_S["12. Drift Scanners & Planted-Defect Proof"],
+        ),
+        (
+            "13. Resume Model-Free Preflight",
+            [
+                str(python_bin),
+                "tools/resume_model_free_preflight_gate.py",
+                "--repo-root",
+                str(repo_root),
+                *(["--all"] if full else []),
+            ],
+            "Resume Model-Free Preflight (deterministic stages and X2 replayed on saved runs, zero model calls)",
+            READINESS_STAGE_BUDGETS_S["13. Resume Model-Free Preflight"],
         ),
         (
             "8. Diff-Scoped Unmocked Domain Eval Shield",
