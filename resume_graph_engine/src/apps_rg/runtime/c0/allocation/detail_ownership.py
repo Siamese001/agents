@@ -24,7 +24,20 @@ archived plans), so they add their prose to the section's evidence but own no de
 Role scope is typed apart from those details. A role narrative whose own rows state who the role
 led (a count of people, or a led group's growth: ``resume_details.role_scope_statements``) gets a
 ``role_scope`` entry: the people led, and, for a row whose fact is also allocated to the summary,
-that fact's sentences. The narrative must say who the role led (``role_scope_gates``). The allocation
+that fact's sentences. Each statement also carries the evidence's own relation to the group, read
+from the words that govern it (``resume_details.role_scope_relations``): ``leads`` when the group is
+the object of a leading verb or of a leadership noun ("Led 105 ...", "scaled the engineering
+organization from 8 to 28"), ``guides`` when it is the object of a guiding verb ("guiding a
+20-member distributed sales team"), ``linked`` when the role's work only reaches it through a link
+word ("handoffs directed across a 20-member distributed global team spanning EMEA, APAC, and North
+America"), ``unstated`` when nothing governs it. A stamped scope metric's cited source facts that
+name the same group count too (``ROLE_SCOPE_METRIC_SOURCE_FIELD``). The strongest relation any row
+states wins, and its evidence phrases and qualifiers ride along (a guided group keeps the linked
+work as well). The narrative must say who the role led, and must name a group its facts do not say
+it led only with the facts' own relation (``role_scope_gates``; run a7df330a02c9, where "who it led"
+turned "handoffs directed across" the team into "managed" it; the operator's decision: "guided",
+never "led" or "managed"). The judges get the same evidence words (``role_scope_judge_evidence``).
+The allocation
 admits such a fact to the narrative of its own employer (``select_disjoint_narrative_candidates``),
 so a role whose leadership fact went to the summary still reads as leading people. That derived
 row lends the narrative the role's scope and nothing else: it is not evidence for rules 2 and 3
@@ -67,6 +80,10 @@ from typing import Any
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     ROLE_SCALE_SHARE_RULE,
+    ROLE_SCOPE_RELATION_GUIDES,
+    ROLE_SCOPE_RELATION_LEADS,
+    ROLE_SCOPE_RELATION_LINKED,
+    ROLE_SCOPE_RELATION_UNSTATED,
     ROLE_SCOPE_SLICE_KEY,
     SHARED_ROLE_SCALE_KEY,
 )
@@ -77,7 +94,9 @@ from apps_rg.runtime.quality.resume_details import (
     extract_details,
     names_detail,
     prose_units,
+    role_scope_relations,
     role_scope_statements,
+    same_role_scope_group,
     scope_statement_figures,
     without_details,
 )
@@ -106,6 +125,13 @@ ROLE_SCOPE_FIELDS: tuple[str, ...] = ("root_bundle_theme", "root_claim_text", "r
 # a team size the summary shares (``_shared_role_scale`` reads ``row_role_scope`` alone).
 ROLE_SCOPE_METRIC_TEXT_FIELD = "root_scope_metric_text"
 ROLE_SCOPE_METRIC_ID_FIELD = "root_scope_metric_outcome_id"
+# The verified source facts that stamped scope metric cites (its provenance refs) and that name the
+# same group (``resume_details.same_role_scope_group``), as ``[{"fact_id", "text"}]``. They state how
+# the role related to that group in the source's own words: run a7df330a02c9's IBM scope metrics say
+# only "across a 20-member distributed global team", and the source fact they both cite says
+# "guiding a 20-member distributed sales team". They lend the narrative that relation only; they are
+# not evidence for any other detail.
+ROLE_SCOPE_METRIC_SOURCE_FIELD = "root_scope_metric_sources"
 LOCKED_COPY_OWNER = "locked_copy"
 # Writer-visible prose of one allocation row; ``metric_text`` first so allocated figures take
 # their context from the allocated metric wording.
@@ -219,9 +245,13 @@ def scope_metric_for_root(
     *,
     section_id: str,
     allocated_metric_ids: set[str] | frozenset[str],
-) -> dict[str, str] | None:
+    source_fact_texts: Mapping[str, str] | None = None,
+) -> dict[str, Any] | None:
     """The approved metric outcome of one role episode that states who the role led and that no
-    section is allocated, as ``ROLE_SCOPE_METRIC_*`` row fields (None when there is none)."""
+    section is allocated, as ``ROLE_SCOPE_METRIC_*`` row fields (None when there is none). The
+    metric's cited source facts (``provenance_source_refs``) whose verified text
+    (``source_fact_texts``: id -> text, only facts the section's authority passes) names the same
+    group ride along as ``ROLE_SCOPE_METRIC_SOURCE_FIELD``."""
     ranked = sorted(
         (m for m in metrics if isinstance(m, Mapping)),
         key=lambda m: (-float(m.get("ranking_score") or 0.0), str(m.get("candidate_id") or "")),
@@ -232,9 +262,29 @@ def scope_metric_for_root(
             continue
         for raw in (metric.get("metric"), metric.get("metric_text"), metric.get("metric_claim_text")):
             text = " ".join(str(raw or "").split())
-            if text and role_scope_statements(text):
-                return {ROLE_SCOPE_METRIC_ID_FIELD: metric_id, ROLE_SCOPE_METRIC_TEXT_FIELD: text}
+            statements = [statement for statement, _who in role_scope_statements(text)] if text else []
+            if statements:
+                found: dict[str, Any] = {ROLE_SCOPE_METRIC_ID_FIELD: metric_id, ROLE_SCOPE_METRIC_TEXT_FIELD: text}
+                sources = _scope_metric_sources(metric, statements, source_fact_texts or {})
+                if sources:
+                    found[ROLE_SCOPE_METRIC_SOURCE_FIELD] = sources
+                return found
     return None
+
+
+def _scope_metric_sources(
+    metric: Mapping[str, Any], statements: Sequence[str], source_fact_texts: Mapping[str, str]
+) -> list[dict[str, str]]:
+    refs = metric.get("provenance_source_refs") or metric.get("source_refs") or ()
+    out: list[dict[str, str]] = []
+    for ref in refs if isinstance(refs, (list, tuple)) else ():
+        fact_id = str(ref or "").strip()
+        text = " ".join(str(source_fact_texts.get(fact_id) or "").split())
+        if not text or any(row["fact_id"] == fact_id for row in out):
+            continue
+        if any(same_role_scope_group(stated, statement) for stated, _who in role_scope_statements(text) for statement in statements):
+            out.append({"fact_id": fact_id, "text": text})
+    return out
 
 
 def row_scope_metric_role_scope(row: Mapping[str, Any]) -> list[tuple[str, str]]:
@@ -274,14 +324,111 @@ def _shared_role_scale(
     return out
 
 
+def row_role_scope_relations(row: Mapping[str, Any]) -> list[dict[str, str]]:
+    """How one row's scope prose, stamped scope metric, and that metric's cited source facts relate
+    the role to each group they name (``resume_details.role_scope_relations``), each with the field
+    and the id it comes from. A source fact's relation counts for the metric's group it names (same
+    figure and group noun), under the metric's wording of the group; ``source_statement`` keeps the
+    fact's own."""
+    sources = [(name, str(row.get("root_id") or "")) for name in ROLE_SCOPE_FIELDS]
+    sources.append((ROLE_SCOPE_METRIC_TEXT_FIELD, str(row.get(ROLE_SCOPE_METRIC_ID_FIELD) or "")))
+    out = [
+        {**relation, "source_statement": relation["statement"], "source_field": name, "source_id": source_id}
+        for name, source_id in sources
+        for relation in role_scope_relations(" ".join(str(row.get(name) or "").split()))
+    ]
+    metric_statements = [statement for statement, _who in row_scope_metric_role_scope(row)]
+    for source in row.get(ROLE_SCOPE_METRIC_SOURCE_FIELD) or ():
+        if not isinstance(source, Mapping):
+            continue
+        for relation in role_scope_relations(" ".join(str(source.get("text") or "").split())):
+            group = next((s for s in metric_statements if same_role_scope_group(relation["statement"], s)), None)
+            if group is None:
+                continue
+            out.append({
+                **relation,
+                "statement": group,
+                "source_statement": relation["statement"],
+                "source_field": ROLE_SCOPE_METRIC_SOURCE_FIELD,
+                "source_id": str(source.get("fact_id") or ""),
+            })
+    return out
+
+
+_RELATION_RANK = {
+    ROLE_SCOPE_RELATION_UNSTATED: 0,
+    ROLE_SCOPE_RELATION_LINKED: 1,
+    ROLE_SCOPE_RELATION_GUIDES: 2,
+    ROLE_SCOPE_RELATION_LEADS: 3,
+}
+
+
+def _kept_with(winner: str, kind: str) -> bool:
+    """Which evidence a group keeps under its strongest relation: a led group keeps the evidence that
+    it led; a guided group also keeps the work the facts say ran across it (its regions and link
+    words); any other keeps its own kind."""
+    if winner == ROLE_SCOPE_RELATION_GUIDES:
+        return kind in (ROLE_SCOPE_RELATION_GUIDES, ROLE_SCOPE_RELATION_LINKED)
+    return kind == winner
+
+
+def _writer_relation_evidence(
+    relation: Mapping[str, str], statement: str, *, with_figure: bool, reserved: Sequence[ResumeDetail]
+) -> str:
+    """The evidence's words for the relation as the writer may read them: without the team size
+    when the narrative may not state it, and without any detail the executive summary owns."""
+    text = str(relation.get("evidence") or "")
+    statement = str(relation.get("source_statement") or statement)
+    hidden = list(reserved)
+    scope: list[str] = []
+    if not with_figure:
+        key = _team_size_key(statement)
+        if key.startswith("count:"):
+            hidden.append(ResumeDetail(key=key))
+        else:
+            scope.append(statement)
+    return without_details(text, hidden, scope_statements=scope) if hidden or scope else text
+
+
+def _add_relation_evidence(
+    entry: dict[str, Any], relations: Sequence[Mapping[str, str]], *, with_figure: bool, reserved: Sequence[ResumeDetail]
+) -> None:
+    """Merge one row's relations for ``entry``'s statement: the strongest relation the evidence
+    states wins, and the evidence it keeps (``_kept_with``) is listed strongest first."""
+    statement = str(entry["statement"])
+    for relation in relations:
+        if str(relation.get("statement") or "").lower() != statement.lower():
+            continue
+        kind = str(relation.get("relation") or ROLE_SCOPE_RELATION_UNSTATED)
+        if _RELATION_RANK[kind] > _RELATION_RANK[entry["relation"]]:
+            entry["relation"] = kind
+            entry["relation_evidence"] = [row for row in entry["relation_evidence"] if _kept_with(kind, row["relation"])]
+        if not _kept_with(entry["relation"], kind):
+            continue
+        text = _writer_relation_evidence(relation, statement, with_figure=with_figure, reserved=reserved)
+        if text and all(text.lower() != row["evidence"].lower() for row in entry["relation_evidence"]):
+            entry["relation_evidence"].append({
+                "evidence": text,
+                "relation": kind,
+                "verb": str(relation.get("verb") or ""),
+                "governor": str(relation.get("governor") or ""),
+                "qualifiers": str(relation.get("qualifiers") or "") if with_figure else "",
+                "source_field": str(relation.get("source_field") or ""),
+                "source_id": str(relation.get("source_id") or ""),
+            })
+            entry["relation_evidence"].sort(key=lambda row: -_RELATION_RANK[row["relation"]])
+
+
 def _narrative_role_scope(
     allocation_plan: Mapping[str, Any],
     section_id: str,
     reserved: Sequence[Mapping[str, Any]] = (),
     shared_scale: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any] | None:
-    """Who the narrative's own rows say the role led (None when no row states it)."""
+    """Who the narrative's own rows name as a group the role led or worked across (None when no row
+    names one), each with the relation the evidence states (``role_scope_relations``)."""
     reserved_labels = {str(row.get("label") or "").lower() for row in reserved}
+    reserved_details = [d for row in reserved if (d := ResumeDetail.from_mapping(row)) is not None]
     rows = [row for row in allocation_plan.get("assignments") or () if isinstance(row, Mapping)]
     summary_roots = _summary_root_ids(allocation_plan)
     led: list[str] = []
@@ -298,17 +445,22 @@ def _narrative_role_scope(
             continue
         root_id = str(row.get("root_id") or "")
         shared = _lends_role_scope_only(row, summary_roots)
+        relations = row_role_scope_relations(row)
         for statement, who in pairs:
             with_figure = not shared or _shares_statement(statement, shared_scale)
-            if all(statement.lower() != seen["statement"].lower() for seen in statements):
-                statements.append({
-                    "statement": statement, "led": who, "root_id": root_id, "allocated_to_summary": shared,
-                    "shared_with_summary": shared and with_figure,
-                })
             # A summary-allocated fact's team size is shared with this narrative; a team size it
             # does not share stays reserved, so those people are named without it.
             shown = statement if with_figure and statement.lower() not in reserved_labels else who
-            if shown.lower() not in {entry.lower() for entry in led}:
+            entry = next((seen for seen in statements if statement.lower() == seen["statement"].lower()), None)
+            if entry is None:
+                entry = {
+                    "statement": statement, "led": who, "root_id": root_id, "allocated_to_summary": shared,
+                    "shared_with_summary": shared and with_figure, "shown": shown,
+                    "relation": ROLE_SCOPE_RELATION_UNSTATED, "relation_evidence": [],
+                }
+                statements.append(entry)
+            _add_relation_evidence(entry, relations, with_figure=shown == statement, reserved=reserved_details)
+            if shown.lower() not in {item.lower() for item in led}:
                 led.append(shown)
         if shared:
             for name in EVIDENCE_FIELDS:
@@ -593,6 +745,7 @@ __all__ = [
     "ROLE_SCOPE_FIELDS",
     "ROLE_SCOPE_KEY",
     "ROLE_SCOPE_METRIC_ID_FIELD",
+    "ROLE_SCOPE_METRIC_SOURCE_FIELD",
     "ROLE_SCOPE_METRIC_TEXT_FIELD",
     "LOCKED_COPY_OWNER",
     "LOCKED_SENTENCE_EVIDENCE_SHARE",
@@ -605,6 +758,7 @@ __all__ = [
     "decide_detail_ownership",
     "locked_copy_lines",
     "row_role_scope",
+    "row_role_scope_relations",
     "row_scope_metric_role_scope",
     "scope_metric_for_root",
     "section_detail_ownership",

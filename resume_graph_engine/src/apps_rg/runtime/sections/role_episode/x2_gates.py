@@ -6,7 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates, role_scope_judge_evidence
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     FINAL_BULLET_COUNT,
     employment_pool_x1d_judge_rows,
@@ -542,6 +542,9 @@ def _judge_rows(
         if isinstance(f, dict)
     ]
     rp = runtime_payload or {}
+    # The verified words naming each group the role led or worked across, as its writer was given
+    # them (the same selected plan its prompt and X2 read).
+    role_scope_evidence = role_scope_judge_evidence(sfp)
     proof_rows = [
         judge.to_dict()
         for judge in run_role_episode_judges(
@@ -568,6 +571,7 @@ def _judge_rows(
                     if isinstance(l2.get(cfg.header_key), dict)
                     else {}
                 ),
+                **({"role_scope_evidence": role_scope_evidence} if role_scope_evidence else {}),
             },
         )
     ]

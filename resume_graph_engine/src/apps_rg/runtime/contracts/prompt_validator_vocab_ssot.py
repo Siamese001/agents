@@ -1506,6 +1506,98 @@ ROLE_SCOPE_HYPHEN_SIZE_UNITS: frozenset[str] = frozenset(
     | {head[:-3] + "y" if head.endswith("ies") else head[:-1] for head in ROLE_SCOPE_PEOPLE_HEADS}
 )
 
+# How the evidence relates the role to a group it names (``resume_details.role_scope_relations``).
+# Run a7df330a02c9 (run 44), ibm_narrative: the scope metric reads "technical discovery-to-architecture
+# handoffs directed across a 20-member distributed global team spanning EMEA, APAC, and North
+# America"; the role directed handoffs across the team and is nowhere said to have led it. Told only
+# "who it led: 20-member distributed global team" and to make the group "the object of a leading
+# verb", the writer wrote "managed a 20-member distributed global team" and the claim judge answered
+# narrative_episode_grounding NO (HALLUCINATED_FACT); run 41 drew "leading a 20-member distributed
+# global team". The relation is read from the evidence's own words, in the clause that names the
+# group:
+#   * leads: the group is the object of a leading verb ("Led 105 software engineers", "scaled the
+#     engineering organization from 8 to 28") or follows a leadership noun and a link word
+#     ("Leadership of 105 ...");
+#   * guides: the group is the object of a guiding verb (``ROLE_SCOPE_GUIDING_VERB_BASES``:
+#     "guiding a 20-member distributed sales team"), which says the role guided it, not that it led it;
+#   * linked: another link word reaches the group ("handoffs directed across a 20-member ... team");
+#   * unstated: nothing in the clause governs the group ("105 engineers spanning 33 charters").
+# A group's relation is the strongest any of its evidence states (leads > guides > linked >
+# unstated). The evidence includes the verified source facts an approved scope metric cites when they
+# name the same group (same figure and group noun): run 44's IBM scope metrics cite the source fact
+# "... guiding a 20-member distributed sales team", so that team is guided (operator decision on run
+# a7df330a02c9: the role "guided" the team, never "led" or "managed" it). The writer gets the relation
+# in the evidence's words; a narrative names a guided, linked or unstated group with that relation and
+# never as a group the role led, and ``ROLE_SCOPE_GATE_ID`` fails a sentence that makes such a group
+# the object of a leading verb other than the evidence's own guiding verb, or of a leadership noun. A
+# relation the evidence states as leadership is unchanged.
+ROLE_SCOPE_RELATION_LEADS = "leads"
+ROLE_SCOPE_RELATION_GUIDES = "guides"
+ROLE_SCOPE_RELATION_LINKED = "linked"
+ROLE_SCOPE_RELATION_UNSTATED = "unstated"
+# Leading verbs, base form -> every form; the first form is the one prompts show.
+ROLE_SCOPE_LEADING_VERB_FORMS: dict[str, tuple[str, ...]] = {
+    "lead": ("led", "lead", "leads", "leading"),
+    "manage": ("managed", "manage", "manages", "managing"),
+    "direct": ("directed", "direct", "directs", "directing"),
+    "head": ("headed", "head", "heads", "heading"),
+    "run": ("ran", "run", "runs", "running"),
+    "oversee": ("oversaw", "oversee", "oversees", "overseeing", "overseen"),
+    "supervise": ("supervised", "supervise", "supervises", "supervising"),
+    "build": ("built", "build", "builds", "building"),
+    "scale": ("scaled", "scale", "scales", "scaling"),
+    "grow": ("grew", "grow", "grows", "growing", "grown"),
+    "steer": ("steered", "steer", "steers", "steering"),
+    "guide": ("guided", "guide", "guides", "guiding"),
+    "mentor": ("mentored", "mentor", "mentors", "mentoring"),
+    "coach": ("coached", "coach", "coaches", "coaching"),
+    "coordinate": ("coordinated", "coordinate", "coordinates", "coordinating"),
+    "orchestrate": ("orchestrated", "orchestrate", "orchestrates", "orchestrating"),
+    "mobilize": ("mobilized", "mobilize", "mobilizes", "mobilizing"),
+    "assemble": ("assembled", "assemble", "assembles", "assembling"),
+    "hire": ("hired", "hire", "hires", "hiring"),
+    "recruit": ("recruited", "recruit", "recruits", "recruiting"),
+    "command": ("commanded", "command", "commands", "commanding"),
+}
+ROLE_SCOPE_LEADING_VERBS: frozenset[str] = frozenset(
+    form for forms in ROLE_SCOPE_LEADING_VERB_FORMS.values() for form in forms
+)
+# Each leading-verb form -> its base ("guiding" -> "guide").
+ROLE_SCOPE_LEADING_VERB_BASE: dict[str, str] = {
+    form: base for base, forms in ROLE_SCOPE_LEADING_VERB_FORMS.items() for form in forms
+}
+# Leading verbs that guide a group without leading it: evidence that makes a group their object
+# relates the role to it as ``ROLE_SCOPE_RELATION_GUIDES``, and a narrative may use that verb, and no
+# other leading verb, for the group.
+ROLE_SCOPE_GUIDING_VERB_BASES: frozenset[str] = frozenset({"guide", "mentor", "coach", "coordinate"})
+ROLE_SCOPE_GUIDING_VERBS: frozenset[str] = frozenset(
+    form for base in ROLE_SCOPE_GUIDING_VERB_BASES for form in ROLE_SCOPE_LEADING_VERB_FORMS[base]
+)
+# Nouns that make the role the group's leader when a link word joins them to it ("leadership of",
+# "head of", "manager for").
+ROLE_SCOPE_LEADERSHIP_NOUNS: frozenset[str] = frozenset({
+    "leadership", "leader", "lead", "head", "manager", "management", "director", "supervisor",
+    "supervision", "oversight",
+})
+# Link words that reach a group without leading it: the role's work ran across, with, or for it.
+ROLE_SCOPE_RELATION_LINKS: frozenset[str] = frozenset({
+    "across", "with", "alongside", "among", "amongst", "through", "throughout", "within", "for", "to",
+    "of", "between", "via", "inside", "beside", "spanning",
+})
+# Words between a governing word and the group that change nothing ("led a ...", "across the ...").
+ROLE_SCOPE_GROUP_DETERMINERS: frozenset[str] = frozenset({
+    "a", "an", "the", "its", "their", "his", "her", "our", "one", "each", "every", "this", "that",
+})
+# Past participles without "-ed" that name the work in a linked clause ("handoffs run across a team"):
+# the evidence's verb for that clause (``resume_details.role_scope_relations``).
+ROLE_SCOPE_IRREGULAR_PARTICIPLES: frozenset[str] = frozenset({
+    "led", "ran", "run", "built", "grew", "grown", "drove", "driven", "held", "oversaw", "overseen", "set",
+    "spun", "took", "taken", "won", "brought", "made", "kept",
+})
+# At most this many modifiers stand between the governing word and a group noun ("directed a
+# distributed global team": two).
+ROLE_SCOPE_RELATION_MAX_MODIFIERS = 3
+
 # The one figure a summary-allocated fact shares with its own role narrative is the role's team
 # size: the led group's head count, as a role-scope statement words it (a count of people with the
 # whole group, "105 software engineers and data leaders", or a led group's growth, "engineering
@@ -1660,22 +1752,170 @@ def _role_scope_payload(section_plan: Any) -> tuple[list[str], list[str], list[s
     return (led, shared, summary_statements, scale) if led else ([], [], [], [])
 
 
+def role_scope_relation_rows(section_plan: Any) -> list[dict[str, Any]]:
+    """Each group a role narrative's facts name, with the relation the facts state and the evidence
+    words the writer is given for it (``ROLE_SCOPE_RELATION_*``). Empty for a payload that carries
+    no relation, which keeps the plain who-it-led wording."""
+    from collections.abc import Mapping
+
+    ownership = section_plan.get(DETAIL_OWNERSHIP_SLICE_KEY) if isinstance(section_plan, Mapping) else None
+    payload = ownership.get(ROLE_SCOPE_SLICE_KEY) if isinstance(ownership, Mapping) else None
+    if not isinstance(payload, Mapping):
+        return []
+    kinds = (ROLE_SCOPE_RELATION_LEADS, ROLE_SCOPE_RELATION_GUIDES, ROLE_SCOPE_RELATION_LINKED, ROLE_SCOPE_RELATION_UNSTATED)
+    out: list[dict[str, Any]] = []
+    for row in payload.get("statements") or ():
+        relation = str(row.get("relation") or "") if isinstance(row, Mapping) else ""
+        if relation not in kinds:
+            continue
+        evidence = [ev for ev in row.get("relation_evidence") or () if isinstance(ev, Mapping) and str(ev.get("evidence") or "").strip()]
+
+        def _kind(ev: Mapping[str, Any], default: str = relation) -> str:
+            return str(ev.get("relation") or default)
+
+        out.append({
+            "group": " ".join(str(row.get("shown") or row.get("statement") or "").split()),
+            "statement": " ".join(str(row.get("statement") or "").split()),
+            "relation": relation,
+            "evidence": [" ".join(str(ev["evidence"]).split()) for ev in evidence],
+            "guiding": [" ".join(str(ev["evidence"]).split()) for ev in evidence if _kind(ev) == ROLE_SCOPE_RELATION_GUIDES],
+            "linked": [" ".join(str(ev["evidence"]).split()) for ev in evidence if _kind(ev) == ROLE_SCOPE_RELATION_LINKED],
+            # The evidence's own guiding verbs, by base ("guide" for "guiding a 20-member ... team").
+            "guide_verbs": list(dict.fromkeys(
+                ROLE_SCOPE_LEADING_VERB_BASE[verb]
+                for ev in evidence
+                if _kind(ev) == ROLE_SCOPE_RELATION_GUIDES
+                and (verb := str(ev.get("verb") or ev.get("governor") or "").lower()) in ROLE_SCOPE_GUIDING_VERBS
+            )),
+            "links": list(dict.fromkeys(
+                str(ev.get("governor") or "") for ev in evidence if _kind(ev) == ROLE_SCOPE_RELATION_LINKED and ev.get("governor")
+            )),
+            "qualifiers": list(dict.fromkeys(str(ev.get("qualifiers") or "") for ev in evidence if ev.get("qualifiers"))),
+            "source_ids": list(dict.fromkeys(str(ev.get("source_id") or "") for ev in evidence if ev.get("source_id"))),
+        })
+    return out
+
+
+def _with_article(group: str) -> str:
+    head = group.rsplit(" ", 1)[-1].lower()
+    return f"a {group}" if head in ROLE_SCOPE_GROUP_NOUNS and not head.endswith("s") and head != "people" else group
+
+
+def role_scope_relation_rule(row: Any) -> str:
+    """The writer's rule for a group the facts name but do not say the role led (one
+    ``role_scope_relation_rows`` row): keep the facts' own relation, never upgrade it to leadership.
+    A guided group may take the facts' own guiding verb and no other leading verb. The gate checks
+    the same verbs and nouns (``resume_details.upgraded_role_scope_relations``)."""
+    group = str(row["group"])
+    own = [ROLE_SCOPE_LEADING_VERB_FORMS[base][0] for base in row.get("guide_verbs") or ()]
+    if own:
+        said = " or ".join(own)
+        stated = (
+            f"The verified facts say the role {said} the {group}, not that it led or managed it: "
+            + "; ".join(f'"{ev}"' for ev in row["guiding"])
+            + "."
+            + (
+                " They also name the work that ran across it: " + "; ".join(f'"{ev}"' for ev in row["linked"]) + "."
+                if row["linked"]
+                else ""
+            )
+        )
+        keep = "Keep that relation: say the role " + said + " the group, with that verb (" + ", ".join(f"'{v}'" for v in own) + ")"
+    else:
+        quoted = "; ".join(f'"{ev}"' for ev in row["evidence"])
+        stated = f"The verified facts name the {group} but do not say the role led it. " + (
+            f"They state the role's relation to that group only in these words: {quoted}."
+            if quoted
+            else "They state no relation of the role to that group."
+        )
+        keep = "Keep that relation: name the work the facts name"
+    if row["links"]:
+        keep += ", or reach the group through their own link word (" if own else ", reach the group through their own link word ("
+        keep += ", ".join(f"'{w}'" for w in row["links"]) + ")"
+    if row["qualifiers"]:
+        keep += ", and keep their qualifiers (" + "; ".join(f"'{q}'" for q in row["qualifiers"]) + ") when you name it"
+    verbs = ", ".join(
+        f"'{forms[0]}'" for base, forms in ROLE_SCOPE_LEADING_VERB_FORMS.items() if base not in (row.get("guide_verbs") or ())
+    )
+    nouns = ", ".join(f"'{noun}'" for noun in sorted(ROLE_SCOPE_LEADERSHIP_NOUNS))
+    wrong = ", ".join(f"'{verb} {_with_article(group)}'" for verb in ("managed", "led", "directed"))
+    right = (
+        f"; '{own[0]} {_with_article(group)}" + (f" {row['qualifiers'][0]}" if row["qualifiers"] else "") + "' keeps it"
+        if own
+        else ""
+    )
+    return (
+        f"{stated} {keep}. Do not upgrade it: never make the group the object of "
+        + ("any other leading verb" if own else "a leading verb")
+        + f" ({verbs}) and never make the role its leader with a leadership noun ({nouns}); {wrong} are wrong "
+        f"here{right}. End the group phrase at its qualifiers, and state anything else after a comma or in "
+        "another clause."
+    )
+
+
+def role_scope_judge_evidence(section_plan: Any) -> dict[str, Any] | None:
+    """The role-scope evidence a role narrative's writer was given, for the judges' fact packet
+    (``allowed_fact_packet["role_scope_evidence"]``), so a sentence that keeps the facts' relation to
+    a group can be checked against the same words (None when the narrative names no group)."""
+    rows = role_scope_relation_rows(section_plan)
+    if not rows:
+        return None
+
+    def _stated(row: dict[str, Any]) -> str:
+        if row["relation"] == ROLE_SCOPE_RELATION_LEADS:
+            return "the facts say the role led this group"
+        if row["guide_verbs"]:
+            said = " or ".join(ROLE_SCOPE_LEADING_VERB_FORMS[base][0] for base in row["guide_verbs"])
+            return f"the facts say the role {said} this group; they do not say the role led or managed it"
+        if row["links"]:
+            return (
+                "the facts relate the role's work to this group through "
+                + ", ".join(f"'{w}'" for w in row["links"])
+                + "; they do not say the role led it"
+            )
+        return "the facts name this group without saying how the role related to it"
+
+    return {
+        "note": "Verified wording of each group this role's facts name; the writer was given these words.",
+        "groups": [
+            {"group": row["group"], "relation_stated": _stated(row), "evidence": row["evidence"], "source_ids": row["source_ids"]}
+            for row in rows
+        ],
+    }
+
+
 def role_scope_prompt_block(section_plan: Any) -> str:
     """Prompt block telling a role narrative to say who the role led ("" when its facts state no one).
 
-    When the executive summary is built on the same fact, the summary previews the role's team size
-    and this sentence backs it up with the same head count (``SHARED_ROLE_SCALE_KEY``), worded as
-    the facts word the group; every other figure of that fact stays the summary's.
+    Each group the facts name comes with the relation the facts state (``role_scope_relation_rows``):
+    a group the facts say the role led is named as led, in a clause of its own; a group the role's
+    work only reached is named with the facts' own relation and never upgraded to leadership
+    (``role_scope_relation_rule``). When the executive summary is built on the same fact, the summary
+    previews the role's team size and this sentence backs it up with the same head count
+    (``SHARED_ROLE_SCALE_KEY``), worded as the facts word the group; every other figure of that fact
+    stays the summary's.
     """
     led, shared, _, scale = _role_scope_payload(section_plan)
     if not led:
         return ""
-    lines = [
-        "\n\n<ROLE_SCOPE>",
-        f"The verified facts for this role state who it led: {', '.join(led)}. Say in the sentence that "
-        "the role led them, as the scope of the role and not as an achievement, so the role reads as "
-        f"leading people and not only as building systems. {ROLE_SCOPE_TEAM_CLAUSE_RULE}",
-    ]
+    relations = role_scope_relation_rows(section_plan)
+    not_led = [row for row in relations if row["relation"] != ROLE_SCOPE_RELATION_LEADS]
+    leading = [group for group in led if group.lower() not in {row["group"].lower() for row in not_led}]
+    lines = ["\n\n<ROLE_SCOPE>"]
+    if leading:
+        worded = [
+            f'"{ev}"'
+            for row in relations
+            if row["relation"] == ROLE_SCOPE_RELATION_LEADS and row["group"].lower() in {g.lower() for g in leading}
+            for ev in row["evidence"][:2]
+        ]
+        lines.append(
+            f"The verified facts for this role state who it led: {', '.join(leading)}."
+            + (f" They word it: {'; '.join(worded)}." if worded else "")
+            + " Say in the sentence that the role led them, as the scope of the role and not as an achievement, "
+            f"so the role reads as leading people and not only as building systems. {ROLE_SCOPE_TEAM_CLAUSE_RULE}"
+        )
+    lines.extend(role_scope_relation_rule(row) for row in not_led)
     if shared and scale:
         team = " or ".join(f'"{s}"' for s in scale)
         lines.append(
@@ -1769,8 +2009,12 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
         restated_role_scope_figures,
         shared_word_runs,
         stated_shared_role_scale,
+        upgraded_role_scope_relations,
     )
 
+    relations = role_scope_relation_rows(section_plan)
+    not_led = [row for row in relations if row["relation"] != ROLE_SCOPE_RELATION_LEADS]
+    only_not_led = bool(not_led) and all(row["relation"] != ROLE_SCOPE_RELATION_LEADS for row in relations)
     named = names_who_was_led(text)
     runs = [
         f'"{run}"'
@@ -1778,18 +2022,63 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
     ]
     sizes = [f'"{hit}"' for hit in restated_role_scope_figures(text, summary_statements)]
     stated_scale = stated_shared_role_scale(text, shared_role_scale_entries(section_plan))
+    upgrades = (
+        upgraded_role_scope_relations(
+            text,
+            [row["statement"] for row in not_led],
+            led_groups=[row["statement"] for row in relations if row["relation"] == ROLE_SCOPE_RELATION_LEADS],
+            allowed_verbs={row["statement"]: row["guide_verbs"] for row in not_led if row["guide_verbs"]},
+        )
+        if not_led
+        else []
+    )
+    own_verbs = list(dict.fromkeys(
+        ROLE_SCOPE_LEADING_VERB_FORMS[base][0] for row in not_led for base in row["guide_verbs"]
+    ))
+    relation_words = "; ".join(f'"{ev}"' for row in not_led for ev in row["evidence"])
+    not_named = (
+        f"does not name the group its verified facts relate the role to: {', '.join(led)}"
+        if only_not_led
+        else f"does not say who the role led; its verified facts state: {', '.join(led)}"
+    )
     problems = (
-        ([] if named else [f"does not say who the role led; its verified facts state: {', '.join(led)}"])
+        ([] if named else [not_named])
         + ([f"restates the team size the executive summary's fact states: {', '.join(sizes)}"] if sizes else [])
         + ([f"reuses the wording of a fact the executive summary is built on: {', '.join(runs)}"] if runs else [])
+        + (
+            [
+                "upgrades how the role relates to "
+                + ", ".join(row["group"] for row in not_led)
+                + ": "
+                + ", ".join(f'"{hit}"' for hit in upgrades)
+                + (f"; its verified facts say only: {relation_words}" if relation_words else "")
+            ]
+            if upgrades
+            else []
+        )
     )
-    instead = (
-        "Say that the role led that team or organization, with the team size it shares with the executive "
-        "summary, in the role's own words and without any other detail the executive summary owns."
-        if scale
-        else "Say that the role led that team or organization, in the role's own words, without a detail the "
-        "executive summary owns."
-    )
+    if upgrades or only_not_led:
+        instead = (
+            "Name that group with the facts' own relation: "
+            + (
+                "their own verb (" + ", ".join(f"'{verb}'" for verb in own_verbs) + ") or "
+                if own_verbs
+                else ""
+            )
+            + "the work they name, reached through their own link word and with their qualifiers, never as the "
+            "object of " + ("another" if own_verbs else "a") + " leading verb or as a group the role led, managed "
+            "or directed."
+        )
+    elif scale:
+        instead = (
+            "Say that the role led that team or organization, with the team size it shares with the executive "
+            "summary, in the role's own words and without any other detail the executive summary owns."
+        )
+    else:
+        instead = (
+            "Say that the role led that team or organization, in the role's own words, without a detail the "
+            "executive summary owns."
+        )
     return [{
         "gate_id": ROLE_SCOPE_GATE_ID,
         "gate_type": "DETERMINISTIC_V2", "pass": not problems,
@@ -1798,14 +2087,23 @@ def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[
             "restated_team_sizes": sizes,
             "reused_word_runs": runs,
             "shared_scale_figures_stated": stated_scale,
+            "upgraded_relations": upgrades,
         },
         "threshold": (
-            f"names who the role led ({', '.join(led)})"
+            (f"names the group its facts relate the role to ({', '.join(led)})" if only_not_led
+             else f"names who the role led ({', '.join(led)})")
             + (f"; no run of more than {ROLE_SCOPE_MAX_SHARED_WORD_RUN} consecutive words shared with a fact "
                "the executive summary is built on" if shared else "")
             + (" (the shared team size excepted)" if shared and scale else "")
             + ("; no team size the executive summary keeps for itself" if summary_statements else "")
             + (f"; may state the team size it shares with the executive summary: {scale}" if scale else "")
+            + (
+                "; names " + ", ".join(row["group"] for row in not_led) + " only with the facts' own relation, "
+                "never as the object of a leading verb other than the facts' own guiding verb, or of a "
+                "leadership noun"
+                if not_led
+                else ""
+            )
         ),
         "failure_reason": "; ".join(problems) + f". {instead}" if problems else None,
         "evidence_ref": "l2_output.json",

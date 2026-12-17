@@ -340,6 +340,7 @@ def select_disjoint_narrative_candidates(
     )
     from apps_rg.runtime.c0.allocation.detail_ownership import (
         ROLE_SCOPE_METRIC_ID_FIELD,
+        ROLE_SCOPE_METRIC_SOURCE_FIELD,
         ROLE_SCOPE_METRIC_TEXT_FIELD,
         row_role_scope,
         scope_metric_for_root,
@@ -415,6 +416,16 @@ def select_disjoint_narrative_candidates(
                 skills_by_root.setdefault(rid, []).append(dict(raw))
             elif ctype == "metric_outcome" and str(raw.get("decision") or "") == "selected":
                 metrics_by_root.setdefault(rid, []).append(dict(raw))
+        # Verified text of every source fact the narrative's authority passes, for the source facts a
+        # scope metric cites (``detail_ownership.ROLE_SCOPE_METRIC_SOURCE_FIELD``).
+        ledger_facts = _load_canonical_fact_corpora(str(_default_repo_root()))[1]
+        source_fact_texts = {
+            fid: text
+            for rows_ in facts_by_root.values()
+            for raw in rows_
+            if (fid := str(raw.get("candidate_id") or "").strip())
+            and (text := str((ledger_facts.get(fid) or {}).get("claim_text") or "").strip())
+        }
 
         nar_mandate_route = nar_plan.get("mandate_route") if isinstance(nar_plan.get("mandate_route"), Mapping) else {}
         # Partner co-sell episodes follow the one mandate policy the C0.3 selector and the bullet
@@ -443,6 +454,7 @@ def select_disjoint_narrative_candidates(
                     metrics_by_root.get(rid) or [],
                     section_id=narrative_section,
                     allocated_metric_ids=allocated_metric_ids,
+                    source_fact_texts=source_fact_texts,
                 )
             )
         }
@@ -614,10 +626,14 @@ def select_disjoint_narrative_candidates(
             # the source skill's retrieval relevance, which does not describe the alternative skill.
             for stale_key in (
                 "raw_chunk", "fact_anchor", "claim_text", "embedding_similarity", "required_root_id",
-                ROLE_SCOPE_METRIC_ID_FIELD, ROLE_SCOPE_METRIC_TEXT_FIELD,
+                ROLE_SCOPE_METRIC_ID_FIELD, ROLE_SCOPE_METRIC_TEXT_FIELD, ROLE_SCOPE_METRIC_SOURCE_FIELD,
             ):
                 derived.pop(stale_key, None)
-            derived.update({key: alt[key] for key in (ROLE_SCOPE_METRIC_ID_FIELD, ROLE_SCOPE_METRIC_TEXT_FIELD) if key in alt})
+            derived.update({
+                key: alt[key]
+                for key in (ROLE_SCOPE_METRIC_ID_FIELD, ROLE_SCOPE_METRIC_TEXT_FIELD, ROLE_SCOPE_METRIC_SOURCE_FIELD)
+                if key in alt
+            })
             derived.update({
                 "root_id": alt["root_id"],
                 "fact_id": alt["fact_id"],
@@ -994,13 +1010,16 @@ def build_judge_allowed_fact_packet(
     allowed_fact_ids: Sequence[str] | set[str],
     role_header: Mapping[str, Any] | None = None,
     repo_root: Path | None = None,
+    role_scope_evidence: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Judge-side evidence packet carrying everything the writer prompt was allowed to use.
 
     The writer sees the role header (employer, title, dates, verified role narrative) and may cite any
     allowed fact ID; a judge that sees fewer of those rows flags grounded claims as hallucinated. Rows
     are compacted, every allowed ID without a row is hydrated from the verified corpora, and the role
-    header is attached as-is.
+    header is attached as-is. A role narrative's writer is also given the verified words that name
+    each group the role led or worked across (``prompt_validator_vocab_ssot.role_scope_judge_evidence``);
+    they ride along as ``role_scope_evidence``, so a sentence that keeps that relation is checkable.
     """
     compact = [
         {
@@ -1025,6 +1044,8 @@ def build_judge_allowed_fact_packet(
         header = {k: v for k, v in role_header.items() if v not in (None, "")}
         if header:
             packet["role_header"] = header
+    if isinstance(role_scope_evidence, Mapping) and role_scope_evidence.get("groups"):
+        packet["role_scope_evidence"] = dict(role_scope_evidence)
     return packet
 
 
