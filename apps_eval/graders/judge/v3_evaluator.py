@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
+import unicodedata
 from typing import Any, Mapping, Sequence
 
 from apps_eval.graders.judge._core_governance_bridge import get_judge_v3_rigor_engine
@@ -90,9 +91,61 @@ class JudgeV3Scorecard:
         return out
 
 
-def build_v3_response_schema(profile: JudgeProfileV3) -> dict[str, Any]:
-    """Delegate strict Stage B JSON schema generation to centralized `core-governance`."""
-    return dict(_rigor.build_v3_response_json_schema(profile))
+def build_v3_response_schema(profile: JudgeProfileV3, *, quote_every_verdict: bool = False) -> dict[str, Any]:
+    """Delegate strict Stage B JSON schema generation to centralized `core-governance`.
+
+    ``quote_every_verdict`` adds a required ``reason`` to each check, ordered before ``verdict``,
+    so the judge reasons before it decides (pairs with the renderer flag of the same name).
+    """
+    schema = dict(_rigor.build_v3_response_json_schema(profile))
+    if not quote_every_verdict:
+        return schema
+    checks = dict(schema["properties"]["checks"])
+    new_props: dict[str, Any] = {}
+    for check_id, spec in dict(checks.get("properties") or {}).items():
+        entry = dict(spec)
+        props = dict(entry.get("properties") or {})
+        entry["properties"] = {"reason": {"type": "string"}, **{k: v for k, v in props.items() if k != "reason"}}
+        entry["required"] = ["reason", *[r for r in entry.get("required") or [] if r != "reason"]]
+        new_props[check_id] = entry
+    checks["properties"] = new_props
+    schema["properties"] = {**schema["properties"], "checks": checks}
+    return schema
+
+
+_TYPOGRAPHY = str.maketrans({
+    "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"',
+    "\u2013": "-", "\u2014": "-", "\u2212": "-", "\u00a0": " ", "\u2026": "...",
+})
+
+
+def _normalize_quote_text(text: str) -> str:
+    return unicodedata.normalize("NFKC", str(text or "")).translate(_TYPOGRAPHY)
+
+
+def verify_verbatim_evidence_span(
+    span: str,
+    *,
+    candidate_text: str = "",
+    source_text: str = "",
+    min_chars: int = 3,
+    allow_omission_prefix: bool = True,
+) -> bool:
+    """True when ``span`` appears word for word in the candidate or source text.
+
+    Curly quotes, dashes and spacing are folded first, so a faithful copy is not lost to
+    typography; any other difference fails. Delegates the match to the central checker.
+    """
+    return bool(
+        verify_verbatim_failure_span(
+            _normalize_quote_text(span),
+            candidate_text=_normalize_quote_text(candidate_text),
+            source_text=_normalize_quote_text(source_text),
+            min_chars=min_chars,
+            require_substring_match=True,
+            allow_omission_prefix=allow_omission_prefix,
+        )
+    )
 
 
 def build_v3_evaluation_bundle(

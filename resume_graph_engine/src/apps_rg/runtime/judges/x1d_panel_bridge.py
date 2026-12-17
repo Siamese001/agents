@@ -30,6 +30,7 @@ from apps_rg.runtime.judges.executive_summary_x1d import (
 from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_judge_model
 from apps_rg.runtime.judges.x1d_panel_adapters import build_panel_adapter
 from apps_rg.runtime.judges.x1d_panel_context import X1dPanelProviderContext
+from apps_rg.runtime.judges.v3_section_judge import judge_evidence_texts
 from apps_rg.runtime.judges.x1d_panel_harness import (
     CanonicalJudgeContract,
     JudgePanelRunner,
@@ -138,6 +139,7 @@ def run_grade_only_judges_via_core_panel(
         canonical_hash=contract_hash,
     )
     gate_summary = dict(judge_packet.get("deterministic_gate_summary") or {})
+    candidate_text, source_text = judge_evidence_texts(judge_packet)
     base_receipt: dict[str, Any] = {
         "judge_packet_hash": input_hash,
         "packet_hash": input_hash,
@@ -232,6 +234,8 @@ def run_grade_only_judges_via_core_panel(
             allow_model_fallback=False,
             canonical_contract_hash=contract.contract_hash(),
             deterministic_gate_summary=gate_summary,
+            candidate_text=candidate_text,
+            source_text=source_text,
         )
         contexts[key] = ctx
         eligible.append(key)

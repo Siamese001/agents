@@ -145,6 +145,7 @@ from apps_eval.graders.judge.v3_evaluator import (
     build_v3_response_schema,
     parse_and_seal_v3_verdict,
     score_v3_atomic_checks,
+    verify_verbatim_evidence_span,
     verify_verbatim_failure_span,
 )
 from apps_eval.graders.judge.v3_registry import (
@@ -222,6 +223,7 @@ __all__ = [
     "build_studio_blind_pool_dict",
     "build_v3_evaluation_bundle",
     "build_v3_response_schema",
+    "verify_verbatim_evidence_span",
     "classify_cohort_power",
     "compute_brier_and_ece",
     "compute_cohens_kappa",

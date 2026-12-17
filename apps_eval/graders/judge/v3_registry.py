@@ -28,23 +28,35 @@ MAX_RENDERED_RUBRIC_CHARS = _eng.MAX_RENDERED_RUBRIC_CHARS
 render_v3_rubric_prompt = _eng.render_v3_rubric_prompt  # internal audit rendering (weights, tags); never judge-visible
 
 
-def render_v3_judge_visible_rubric(profile: JudgeProfileV3) -> str:
+def render_v3_judge_visible_rubric(profile: JudgeProfileV3, *, quote_every_verdict: bool = False) -> str:
     """Render the single-pass Stage B rubric a blind judge may see.
 
     Weights, critical flags, failure tags, and profile labels stay server-side: scoring
     (`score_v3_atomic_checks`) applies them and derives failure tags from failed checks.
     The response contract is unchanged (check-id keys, YES/NO, verbatim evidence_span).
     Fails closed if the rendered text trips the central blind-protocol leak scan.
+
+    ``quote_every_verdict`` asks for a short reason before each verdict and an exact quote on
+    YES as well as NO, so a YES has to point at the words that earn it.
     """
     lines = [
         "You are an independent reviewer reading this artifact cold. Do not use tools.",
         f"First, answer this question in cold_read_takeaway: {profile.cold_read_question}",
-        "Then answer every check below YES or NO; every NO requires a verbatim evidence_span.",
+        (
+            "Then, for each check below, give a short reason, then YES or NO, then an evidence_span "
+            "copied word for word from the artifact. A YES quotes the words that earn it (no exact "
+            "quote counts as NO); a NO quotes the failing words or starts with OMISSION:."
+            if quote_every_verdict
+            else "Then answer every check below YES or NO; every NO requires a verbatim evidence_span."
+        ),
         "CHECKS:",
     ]
     lines.extend(f"- {chk.id}: {chk.question}" for chk in profile.checks)
     lines.append(
         'Return ONLY JSON: {"cold_read_takeaway":"...","checks":{"<check_id>":'
+        '{"reason":"...","verdict":"YES|NO","evidence_span":"..."}},"failure_tags":[]}'
+        if quote_every_verdict
+        else 'Return ONLY JSON: {"cold_read_takeaway":"...","checks":{"<check_id>":'
         '{"verdict":"YES|NO","evidence_span":"..."}},"failure_tags":[]}'
     )
     rendered = "\n".join(lines)

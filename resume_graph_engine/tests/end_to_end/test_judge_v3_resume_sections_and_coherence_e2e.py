@@ -154,7 +154,7 @@ def test_stage_a_and_stage_b_v3_e2e_across_resume_sections_and_whole_coherence()
             c.id: (
                 {"verdict": "NO", "evidence_span": "Basel III treasury capital modeling"}
                 if c.id == "no_unverified_domain_stretch"
-                else {"verdict": "YES", "evidence_span": "Runtime Policy Controls"}
+                else {"reason": "The draft states this directly.", "verdict": "YES", "evidence_span": "Runtime Policy Controls"}
             )
             for c in comp_prof.checks
         },
@@ -179,7 +179,7 @@ def test_stage_a_and_stage_b_v3_e2e_across_resume_sections_and_whole_coherence()
     coh_prof = get_apps_rg_v3_profile("full_resume_coherence")
     coh_pass_resp = {
         "cold_read_takeaway": "Cohesive executive arc across all sections with zero metric echo.",
-        "checks": {c.id: {"verdict": "YES", "evidence_span": "consistent scope"} for c in coh_prof.checks},
+        "checks": {c.id: {"reason": "The draft states this directly.", "verdict": "YES", "evidence_span": "consistent scope"} for c in coh_prof.checks},
         "failure_tags": [],
     }
     out_coh = _make_model_backed_output(
@@ -245,7 +245,7 @@ def test_non_critical_v3_checks_preserve_weights_floors_priming_and_writer_ortho
             c.id: (
                 {"verdict": "NO", "evidence_span": "partner co-sell pipeline"}
                 if c.id == non_crit_check.id
-                else {"verdict": "YES", "evidence_span": "governed enterprise AI platform"}
+                else {"reason": "The draft states this directly.", "verdict": "YES", "evidence_span": "governed enterprise AI platform"}
             )
             for c in exec_prof.checks
         },
@@ -289,7 +289,7 @@ def test_non_critical_v3_checks_preserve_weights_floors_priming_and_writer_ortho
             c.id: (
                 {"verdict": "NO", "evidence_span": "transition stiffness"}
                 if c.id == coh_non_crit.id
-                else {"verdict": "YES", "evidence_span": "consistent scope"}
+                else {"reason": "The draft states this directly.", "verdict": "YES", "evidence_span": "consistent scope"}
             )
             for c in coh_prof.checks
         },

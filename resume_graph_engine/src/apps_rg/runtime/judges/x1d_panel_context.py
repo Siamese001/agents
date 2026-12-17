@@ -26,6 +26,9 @@ class X1dPanelProviderContext:
     allow_model_fallback: bool = False
     canonical_contract_hash: str | None = None
     deterministic_gate_summary: dict[str, Any] | None = None
+    # What the judge saw, so its quotes can be checked word for word.
+    candidate_text: str | None = None
+    source_text: str = ""
     last_judge_output: JudgeOutput | None = field(default=None, repr=False)
 
 
