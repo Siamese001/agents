@@ -13,7 +13,7 @@ merge base with ``main``, or the first parent when the checkout is ``main`` itse
 detached worktree, and a FAIL row (run, track, stage, section, gate ids) that the base also fails
 is reported as pre-existing, not blocking. Guard rows (the model transport tripwire and the
 saved-run integrity stamp) block whenever they fail. The base is replayed only for runs the branch
-fails, so a clean branch costs one replay.
+fails, so a clean branch costs one replay. Each run replays in its own process, in parallel.
 
 Saved runs come from ``APPS_RG_PREFLIGHT_RUN_DIRS`` (``os.pathsep``-separated) or, when unset, from
 the discovery globs below, resolved against the main checkout (saved runs are untracked, so a
@@ -35,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -60,6 +61,10 @@ HARNESS_PATHS: tuple[str, ...] = (
     RUNNER,
 )
 ALWAYS_BLOCKING_TRACKS: frozenset[str] = frozenset({"guard"})
+# Gitignored and read by every live run; the base checkout gets the main checkout's copy, as a governed
+# worktree does (tools/pr_governance_core/worktree.py WORKTREE_RUNTIME_DATA), so both sides replay the
+# same route.
+GRAPH_PROJECTION_REL = "resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite"
 BASE_REF = "main"
 MAX_RUNS = 3
 PREFLIGHT_TIMEOUT_S = 270
@@ -139,22 +144,34 @@ def base_commit(repo_root: Path) -> str | None:
     return parent or None
 
 
-def run_preflight(checkout: Path, runs: Sequence[Path], json_path: Path) -> tuple[int, dict[str, Any] | None]:
-    """Replay ``runs`` with ``checkout``'s code; return the exit code and the JSON report (None if absent)."""
-    argv = [sys.executable, str(checkout / RUNNER)]
-    for run in runs:
-        argv += ["--run-dir", str(run)]
-    argv += ["--json", str(json_path)]
+def _replay_one(checkout: Path, run: Path, json_path: Path) -> tuple[int, dict[str, Any] | None]:
+    argv = [sys.executable, str(checkout / RUNNER), "--run-dir", str(run), "--json", str(json_path)]
     try:
         proc = subprocess.run(argv, cwd=checkout, shell=False, timeout=PREFLIGHT_TIMEOUT_S)
     except subprocess.TimeoutExpired:
-        print(f"{LOG_PREFIX} replay in {checkout} timed out after {PREFLIGHT_TIMEOUT_S}s", file=sys.stderr)
+        print(f"{LOG_PREFIX} replay of {run.name} in {checkout} timed out after {PREFLIGHT_TIMEOUT_S}s", file=sys.stderr)
         return 124, None
     try:
         report = json.loads(json_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return int(proc.returncode), None
     return int(proc.returncode), report if isinstance(report, dict) else None
+
+
+def run_preflight(checkout: Path, runs: Sequence[Path], json_path: Path) -> tuple[int, dict[str, Any] | None]:
+    """Replay ``runs`` with ``checkout``'s code, one process per run in parallel.
+
+    Returns the worst exit code and the merged report, or None when any run wrote no report.
+    """
+    jobs = [(run, json_path.with_name(f"{json_path.stem}_{index}{json_path.suffix}")) for index, run in enumerate(runs)]
+    with ThreadPoolExecutor(max_workers=max(1, len(jobs))) as pool:
+        results = list(pool.map(lambda job: _replay_one(checkout, job[0], job[1]), jobs))
+    worst = max((rc for rc, _ in results), default=0)
+    if any(report is None for _, report in results):
+        return worst or 1, None
+    merged = {"runs": [entry for _, report in results for entry in (report or {}).get("runs") or []]}
+    json_path.write_text(json.dumps(merged, indent=2, ensure_ascii=False, default=str) + "\n", encoding="utf-8")
+    return worst, merged
 
 
 def fail_rows(report: dict[str, Any]) -> dict[FailKey, dict[str, Any]]:
@@ -201,7 +218,21 @@ def materialize_base(repo_root: Path, commit: str, dest: Path) -> bool:
             shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
         else:
             shutil.copy2(src, dst)
+    seed_graph_projection(repo_root, dest)
     return True
+
+
+def seed_graph_projection(repo_root: Path, dest: Path) -> Path | None:
+    """Copy the main checkout's graph projection (else the branch's) into the base checkout."""
+    target = dest / GRAPH_PROJECTION_REL
+    for source_root in dict.fromkeys([main_checkout_root(repo_root), repo_root]):
+        source = source_root / GRAPH_PROJECTION_REL
+        if source.is_file() and not source.is_symlink():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+            return source
+    print(f"{LOG_PREFIX} no graph projection to seed the base with; its replay will fail closed", file=sys.stderr)
+    return None
 
 
 def remove_base(repo_root: Path, dest: Path) -> None:

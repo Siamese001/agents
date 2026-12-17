@@ -82,10 +82,19 @@ def test_env_override_wins_and_runs_the_preflight(isolated: Path, monkeypatch: p
     monkeypatch.setenv(gate.RUN_DIRS_ENV, os.pathsep.join(["/runs/a", "/runs/b"]))
     monkeypatch.setattr(gate.subprocess, "run", fake_run)
     assert gate.main(["--repo-root", str(isolated), "--all"]) == 0
-    [argv] = calls
-    assert argv[1].endswith(gate.RUNNER)
-    assert argv[2:6] == ["--run-dir", "/runs/a", "--run-dir", "/runs/b"]
-    assert argv[6] == "--json"
+    assert len(calls) == 2, "one replay process per run"
+    assert all(argv[1].endswith(gate.RUNNER) and argv[4] == "--json" for argv in calls)
+    assert sorted(argv[3] for argv in calls) == ["/runs/a", "/runs/b"]
+    assert len({argv[5] for argv in calls}) == 2, "each run writes its own report"
+
+
+def test_a_run_whose_replay_writes_no_report_fails_the_side_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_replay(checkout, run, json_path):
+        return (0, _report([])) if run.name == "full_resume_a" else (124, None)
+
+    monkeypatch.setattr(gate, "_replay_one", fake_replay)
+    rc, report = gate.run_preflight(tmp_path, [tmp_path / "full_resume_a", tmp_path / "full_resume_b"], tmp_path / "b.json")
+    assert (rc, report) == (124, None)
 
 
 def _row(run_id: str, stage: str, gate_id: str, *, track: str = "recorded", status: str = "FAIL") -> dict:
@@ -195,20 +204,49 @@ def test_a_non_zero_exit_with_no_fail_row_fails_closed(monkeypatch: pytest.Monke
     assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
 
 
-def test_materialize_base_copies_the_branch_harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    repo, dest = tmp_path / "repo", tmp_path / "base"
+def test_materialize_base_copies_the_branch_harness_and_the_graph_projection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main, repo, dest = tmp_path / "main", tmp_path / "repo", tmp_path / "base"
     for rel in gate.HARNESS_PATHS:
         target = repo / rel / "runner.py" if not rel.endswith(".py") else repo / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("branch harness", encoding="utf-8")
+    (main / gate.GRAPH_PROJECTION_REL).parent.mkdir(parents=True)
+    (main / gate.GRAPH_PROJECTION_REL).write_bytes(b"main projection")
+    (repo / gate.GRAPH_PROJECTION_REL).parent.mkdir(parents=True)
+    (repo / gate.GRAPH_PROJECTION_REL).write_bytes(b"branch projection")
 
     def fake_git(repo_root, *args):
-        dest.mkdir(parents=True, exist_ok=True)
-        (dest / gate.RUNNER).parent.mkdir(parents=True, exist_ok=True)
-        (dest / gate.RUNNER).write_text("base harness", encoding="utf-8")
+        if args[:2] == ("worktree", "add"):
+            dest.mkdir(parents=True, exist_ok=True)
+            (dest / gate.RUNNER).parent.mkdir(parents=True, exist_ok=True)
+            (dest / gate.RUNNER).write_text("base harness", encoding="utf-8")
         return subprocess.CompletedProcess(["git", *args], 0, "", "")
 
     monkeypatch.setattr(gate, "_git", fake_git)
+    monkeypatch.setattr(gate, "main_checkout_root", lambda repo_root: main)
     assert gate.materialize_base(repo, "c" * 40, dest)
     assert (dest / gate.RUNNER).read_text(encoding="utf-8") == "branch harness"
     assert (dest / gate.HARNESS_PATHS[0] / "runner.py").read_text(encoding="utf-8") == "branch harness"
+    assert (dest / gate.GRAPH_PROJECTION_REL).read_bytes() == b"main projection"
+
+
+def test_seed_graph_projection_falls_back_to_the_branch_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo, dest = tmp_path / "repo", tmp_path / "base"
+    (repo / gate.GRAPH_PROJECTION_REL).parent.mkdir(parents=True)
+    (repo / gate.GRAPH_PROJECTION_REL).write_bytes(b"branch projection")
+    monkeypatch.setattr(gate, "main_checkout_root", lambda repo_root: tmp_path / "no_main")
+    assert gate.seed_graph_projection(repo, dest) == repo / gate.GRAPH_PROJECTION_REL
+    assert (dest / gate.GRAPH_PROJECTION_REL).read_bytes() == b"branch projection"
+
+
+def test_the_ops_runner_parses_arguments_and_fails_closed_on_no_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The runner the gate launches builds the parser apps_rg may not own, and never passes on nothing."""
+    from ops_scripts import resume_model_free_preflight as ops_runner
+    from apps_rg.runtime.model_free_preflight.cli import EXIT_NO_RUNS
+
+    monkeypatch.delenv(gate.RUN_DIRS_ENV, raising=False)
+    assert ops_runner.main([]) == EXIT_NO_RUNS
+    with pytest.raises(SystemExit):
+        ops_runner.main(["--help"])

@@ -279,3 +279,22 @@ def test_source_stamp_detects_a_changed_saved_run(tmp_path: Path) -> None:
     (tmp_path / "new.json").write_text("{}", encoding="utf-8")
     delta = stamp_delta(before, source_tree_stamp(tmp_path))
     assert delta == {"added": ["new.json"], "removed": [], "changed": ["x2_gate_outputs.json"]}
+
+
+def test_a_checkout_without_the_graph_projection_fails_the_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Live runs read the projection, so replaying without it is an environment fault, never a pass."""
+    monkeypatch.setenv("APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_PATH", str(tmp_path / "missing.sqlite"))
+    sink = runner_mod.RowSink("full_resume_x")
+    runner_mod._check_graph_projection(sink, tmp_path)
+    [row] = sink.rows
+    assert (row.track, row.stage, row.status) == ("guard", "graph_projection_present", "FAIL")
+    assert row.gate_ids == ("graph_projection_missing",)
+
+
+def test_a_checkout_with_the_graph_projection_passes_the_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    graph_db = tmp_path / "augmented_skills_graph.sqlite"
+    graph_db.write_bytes(b"projection")
+    monkeypatch.setenv("APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_PATH", str(graph_db))
+    sink = runner_mod.RowSink("full_resume_x")
+    runner_mod._check_graph_projection(sink, tmp_path)
+    assert [row.status for row in sink.rows] == ["PASS"]

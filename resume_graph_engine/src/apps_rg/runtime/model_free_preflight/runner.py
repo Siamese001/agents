@@ -105,6 +105,32 @@ def _check_inputs(sink: RowSink, run: SavedRun) -> bool:
     return True
 
 
+def _check_graph_projection(sink: RowSink, repo_root: Path) -> None:
+    """A live run reads the skills graph projection; without it the replay takes a route no live run takes.
+
+    Allocation's JD relevance and every section's graph context read the gitignored projection, so a
+    checkout that lacks it replays different picks and context than any live run. That is an
+    environment fault, not a code finding, so it is a guard row: it fails the run whatever the base does.
+    """
+    from apps_rg.fact_inventory.skills_graph.storage import default_graph_sqlite_path
+
+    graph_db = default_graph_sqlite_path(repo_root)
+    if graph_db.is_file():
+        sink.add(TRACK_GUARD, "graph_projection_present", "*", PASS, detail={"path": str(graph_db)})
+        return
+    sink.add(
+        TRACK_GUARD,
+        "graph_projection_present",
+        "*",
+        FAIL,
+        gate_ids=("graph_projection_missing",),
+        reasons=(
+            f"the skills graph projection is missing at {graph_db}; live runs read it. Seed the checkout "
+            "(tools/pr_governance.py bootstrap) or materialize the projection, then replay again",
+        ),
+    )
+
+
 # --------------------------------------------------------------------------- allocation tracks
 def _recorded_track(sink: RowSink, run: SavedRun, repo_root: Path, scratch: Path) -> None:
     from apps_rg.runtime.model_free_preflight.plan_replay import (
@@ -313,6 +339,7 @@ def preflight_run(run_dir: Path, *, repo_root: Path, scratch_root: Path) -> RunR
     before = source_tree_stamp(run.run_dir)
     for stage, reason in MODEL_BACKED_STAGES:
         sink.add(TRACK_INPUTS, stage, "*", NOT_REPLAYED, reasons=(reason,))
+    _check_graph_projection(sink, repo_root)
     with model_free_guard() as guard:
         if _check_inputs(sink, run):
             _recorded_track(sink, run, repo_root, scratch)
