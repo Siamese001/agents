@@ -88,7 +88,9 @@ def test_final_resume_outputs_live_graph_synthesis_has_zero_hold_metrics_and_var
         exec_text = by_sec["executive_summary"]["resume_display_text"]
         assert exec_text
         assert not HOLD_METRIC_TEXT_RE.search(exec_text), f"HOLD metric leaked into executive_summary: {exec_text}"
-        assert "$30M" not in exec_text and "$15M" not in exec_text and "$82M" not in exec_text
+        assert "$15M" not in exec_text and "$82M" not in exec_text
+        # The released $30M figure may appear only as the confirmed IBM portfolio claim.
+        assert exec_text.count("$30M") == exec_text.count("$30M cloud and AI transformation portfolio")
         assert len(by_sec["ey_bullets"]["bullets"]) >= 2
         assert len(by_sec["early_career_bullets"]["bullets"]) >= 2
 

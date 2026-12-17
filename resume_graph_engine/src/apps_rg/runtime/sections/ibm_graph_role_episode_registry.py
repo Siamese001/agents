@@ -15,6 +15,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.metric_lexical_primitives import (
+    IBM_HELD_DOLLAR_FIGURES,
+    IBM_HELD_PERCENT_FIGURES,
+)
 from apps_rg.runtime.sections.role_episode_bundle_registry import (
     get_all_role_episode_bundles,
     get_role_episode_bundle_by_id,
@@ -51,11 +55,11 @@ REQUIRED_BUNDLE_FIELDS: frozenset[str] = frozenset({
     "section_eligibility",
 })
 
-# Metrics forbidden from promotion per gap fill report.
+# Metrics forbidden from promotion: the shared IBM hold list, plus each dollar figure without its sign.
 HOLD_AND_DO_NOT_PROMOTE_METRICS: frozenset[str] = frozenset({
-    "25%", "30%", "35%", "40%",
-    "$15M", "$30M",
-    "15M", "30M",
+    *IBM_HELD_PERCENT_FIGURES,
+    *IBM_HELD_DOLLAR_FIGURES,
+    *(figure.lstrip("$") for figure in IBM_HELD_DOLLAR_FIGURES),
 })
 
 

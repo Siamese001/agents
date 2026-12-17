@@ -50,9 +50,38 @@ MATERIAL_METRIC_RE: Final[re.Pattern[str]] = re.compile(
     re.IGNORECASE,
 )
 
+# The one IBM hold list. The operator holds the $15M figure and the overloaded 25/30/35/40%
+# percentages out of the IBM sections and the executive summary. Every IBM prompt that names the
+# hold, every X2 gate that enforces it, and HOLD_METRIC_TEXT_RE read these two tuples.
+# The $30M cloud and AI transformation portfolio is not held: the operator released it on
+# 12/16/2026 for the sections its skill row allows (executive_summary, ibm_narrative, ibm_bullets).
+IBM_HELD_DOLLAR_FIGURES: Final[tuple[str, ...]] = ("$15M",)
+IBM_HELD_PERCENT_FIGURES: Final[tuple[str, ...]] = ("25%", "30%", "35%", "40%")
+
+
+def ibm_held_metric_figures_label() -> str:
+    """The held IBM figures as the prompt and the X2 gate both name them: ``25/30/35/40%, $15M``."""
+    percents = "/".join(figure.rstrip("%") for figure in IBM_HELD_PERCENT_FIGURES) + "%"
+    return ", ".join((percents, *IBM_HELD_DOLLAR_FIGURES))
+
+
+def ibm_held_metric_spellings() -> tuple[str, ...]:
+    """Lower-case spellings of each held figure for substring scans: ``$15m``, ``$15 m``, ``25%`` and so on."""
+    spellings: list[str] = []
+    for figure in IBM_HELD_DOLLAR_FIGURES:
+        low = figure.lower()
+        spellings.extend((low, f"{low[:-1]} {low[-1]}"))
+    spellings.extend(IBM_HELD_PERCENT_FIGURES)
+    return tuple(spellings)
+
+
 HOLD_METRIC_TEXT_RE: Final[re.Pattern[str]] = re.compile(
     r"(?:\b(?:by|of|to|at|up to|achieving|delivering|driving|with)\s+)?"
-    r"(?:\$\s*(?:15|30)\s*M\b|\b(?:25|30|35|40)\s*%)",
+    r"(?:\$\s*(?:"
+    + "|".join(re.escape(figure[1:-1]) for figure in IBM_HELD_DOLLAR_FIGURES)
+    + r")\s*M\b|\b(?:"
+    + "|".join(re.escape(figure[:-1]) for figure in IBM_HELD_PERCENT_FIGURES)
+    + r")\s*%)",
     re.IGNORECASE,
 )
 
@@ -498,7 +527,8 @@ __all__ = [
     "CITATION_REPAIR_STOPWORDS", "COMMON_LEXICAL_STOPWORDS", "COVERAGE_WS_RE",
     "DIGIT_LETTER_RE", "ENTAILMENT_NORMALIZE_RE", "ENTAILMENT_NUMERIC_TOKEN_RE",
     "ENTAILMENT_SCALE_SUFFIXES", "EXACT_METRIC_PATTERNS", "HOLD_METRIC_TEXT_RE",
-    "IBM_FOREIGN_METRIC_SCRUB_RE", "MATERIAL_METRIC_RE", "METRIC_DOLLAR_PAT",
+    "IBM_FOREIGN_METRIC_SCRUB_RE", "IBM_HELD_DOLLAR_FIGURES", "IBM_HELD_PERCENT_FIGURES",
+    "MATERIAL_METRIC_RE", "METRIC_DOLLAR_PAT",
     "METRIC_EQUIVALENTS", "METRIC_PATTERN", "METRIC_PERCENT_PAT", "METRIC_SCALE_PAT",
     "METRIC_STEM_STOPWORDS", "MODEL_SURFACE_NON_ANCHOR_TOKENS", "NARRATIVE_LEDGER_STOPWORDS",
     "NUMERIC_TOKEN_RE", "PROOF_FACT_COMPOSITION_CONNECTIVES", "QUANTIFIED_METRIC_OUTCOME_RE",
@@ -508,7 +538,7 @@ __all__ = [
     "build_fact_anchor_lexical_tokens", "canonicalize_unify_gate_metric_text",
     "citation_repair_tokens", "extract_content_word_stems", "extract_entailment_numeric_tokens",
     "extract_exact_metric_value_unit", "extract_exact_metric_value_units", "extract_normalized_dollars",
-    "extract_numeric_tokens",
+    "extract_numeric_tokens", "ibm_held_metric_figures_label", "ibm_held_metric_spellings",
     "is_quantified_metric_outcome_text", "one_significant_digit_lower_bound", "renders_sanctioned_lower_bound",
     "metric_surface_tokens", "metric_token_visible_in_text", "narrative_ledger_tokens",
     "normalize_dollar_token", "normalize_metric_signature", "normalize_numeric_token",

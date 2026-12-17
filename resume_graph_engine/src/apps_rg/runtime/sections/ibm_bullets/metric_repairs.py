@@ -248,7 +248,7 @@ def demote_gated_ibm_metrics(parsed: dict[str, Any]) -> None:
 
 
 def demote_hold_metrics(parsed: dict[str, Any]) -> None:
-    """Strip HOLD/DO_NOT_PROMOTE figures (25/30/35/40%, $15M, $30M) to qualitative prose.
+    """Strip the held IBM figures (the shared hold list in ``HOLD_METRIC_TEXT_RE``) to qualitative prose.
 
     W5 (plan apps-rg-aig-remaining-lanes-closeout-d4e1f7): sibling of
     ``demote_gated_ibm_metrics`` — the PA forbids these figures, but when a generation path

@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.metric_lexical_primitives import ibm_held_metric_figures_label
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.validators.executive_summary_x2 import (
     EM_DASH,
@@ -744,7 +745,7 @@ def run_ibm_narrative_x2_gates(
         "x2_ibm_narrative_hold_metric_forbidden",
         not forbidden_narr,
         forbidden_narr or "none",
-        "no HOLD/DO_NOT_PROMOTE metrics in narrative",
+        f"no HOLD/DO_NOT_PROMOTE metrics in narrative ({ibm_held_metric_figures_label()})",
         f"Forbidden metrics in narrative: {forbidden_narr}" if forbidden_narr else None,
     )
 

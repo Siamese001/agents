@@ -219,7 +219,9 @@ def test_six_archetype_full_career_senior_resume_e2e(
     headline_text = str(by_sec["headline"].get("headline_line") or "")
     assert exec_text and headline_text
     assert not HOLD_METRIC_TEXT_RE.search(exec_text)
-    assert "$30M" not in exec_text and "$15M" not in exec_text and "$82M" not in exec_text
+    assert "$15M" not in exec_text and "$82M" not in exec_text
+    # The released $30M figure may appear only as the confirmed IBM portfolio claim.
+    assert exec_text.count("$30M") == exec_text.count("$30M cloud and AI transformation portfolio")
 
     # Blind judge packet includes candidate_mandate_differentiators and strips deterministic gate priming.
     packet = build_executive_summary_judge_packet(
