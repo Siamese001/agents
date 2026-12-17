@@ -181,6 +181,7 @@ def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
         "bootstrap",
         "patch-run",
         "preflight",
+        "model-free-preflight",
         "models",
         "cache",
         "doctor",
@@ -260,7 +261,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     action = getattr(args, "action", "") or "run"
 
     is_provider_action = action in {"run", "bootstrap", "patch-run", "preflight"}
-    if action in {"run", "patch-run"}:
+    if action in {"run", "patch-run", "model-free-preflight"}:
         origin_rc = _enforce_code_origin(action)
         if origin_rc is not None:
             return origin_rc
@@ -376,6 +377,11 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             else:
                 print(f"[{prog}] Preflight check PASSED.")
         return 0
+
+    if action == "model-free-preflight":
+        from apps_rg.runtime.model_free_preflight.cli import run as run_model_free_preflight
+
+        return int(run_model_free_preflight(args))
 
     if action == "models":
         return _handle_models(args)

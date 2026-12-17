@@ -13,7 +13,7 @@ from typing import Any
 
 
 def add_inspector_subparsers(subparsers: Any) -> None:
-    """Register preflight, models, cache, and doctor subcommands on the CLI parser."""
+    """Register preflight, model-free-preflight, models, cache, and doctor subcommands on the CLI parser."""
     preflight_parser = subparsers.add_parser(
         "preflight", help="validate provider credentials and live execution readiness"
     )
@@ -22,6 +22,15 @@ def add_inspector_subparsers(subparsers: Any) -> None:
         action="store_true",
         default=False,
         help="Emit structured JSON preflight status.",
+    )
+
+    from apps_rg.runtime.model_free_preflight.cli import add_arguments as add_model_free_preflight_arguments
+
+    add_model_free_preflight_arguments(
+        subparsers.add_parser(
+            "model-free-preflight",
+            help="replay every deterministic stage against saved runs with zero model calls",
+        )
     )
 
     models_parser = subparsers.add_parser(
