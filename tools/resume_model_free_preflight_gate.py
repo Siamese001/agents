@@ -9,14 +9,19 @@ finished saved runs with zero model calls, and fails on any FAIL row
 
 Saved runs come from ``APPS_RG_PREFLIGHT_RUN_DIRS`` (``os.pathsep``-separated) or, when unset, from
 the discovery globs below, resolved against the main checkout (saved runs are untracked, so a
-worktree finds them through the shared git directory). A run counts only when it finished
-(``APPS_RG_MANDATORY_RUN_OUTPUT.json``) and kept its allocation bundle. When the stage applies and no
-saved run is found it fails closed: it never passes on nothing.
+worktree finds them through the shared git directory). A discovered run counts only when it
+finished (``APPS_RG_MANDATORY_RUN_OUTPUT.json``), kept its allocation bundle, and was authorized live
+(``result_summary.outcome_authorized``): its recorded picks and saved drafts are then a known-good
+reference, so a FAIL means today's code broke something. A run that failed live still fails on its
+own saved outputs whatever the code does, so it is replayed only when named in
+``APPS_RG_PREFLIGHT_RUN_DIRS`` for diagnosis. When the stage applies and no saved run is found it
+fails closed: it never passes on nothing.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -71,6 +76,16 @@ def finished_run(path: Path) -> bool:
     return path.is_dir() and all((path / marker).is_file() for marker in REQUIRED_MARKERS)
 
 
+def authorized_run(path: Path) -> bool:
+    """True when the run's résumé was authorized live, so its saved outputs are a known-good reference."""
+    try:
+        output = json.loads((path / REQUIRED_MARKERS[0]).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    summary = output.get("result_summary") if isinstance(output, dict) else None
+    return isinstance(summary, dict) and summary.get("outcome_authorized") is True
+
+
 def discover_run_dirs(repo_root: Path, *, limit: int = MAX_RUNS) -> tuple[list[Path], str]:
     configured = [part for part in os.environ.get(RUN_DIRS_ENV, "").split(os.pathsep) if part.strip()]
     if configured:
@@ -81,7 +96,7 @@ def discover_run_dirs(repo_root: Path, *, limit: int = MAX_RUNS) -> tuple[list[P
     for root in roots:
         for pattern in DISCOVERY_GLOBS:
             for path in root.glob(pattern):
-                if finished_run(path):
+                if finished_run(path) and authorized_run(path):
                     found[path.resolve()] = (path / REQUIRED_MARKERS[0]).stat().st_mtime
     newest = sorted(found, key=lambda path: found[path], reverse=True)[:limit]
     return newest, "discovery under " + ", ".join(str(root) for root in roots)

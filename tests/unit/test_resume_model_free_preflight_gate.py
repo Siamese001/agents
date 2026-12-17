@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -11,11 +12,13 @@ import pytest
 from tools import resume_model_free_preflight_gate as gate
 
 
-def _finished_run(root: Path, name: str, mtime: float) -> Path:
+def _finished_run(root: Path, name: str, mtime: float, *, authorized: bool = True) -> Path:
     run = root / "resume_graph_engine/artifacts/apps_rg/runtime_proofs" / name
     for marker in gate.REQUIRED_MARKERS:
         (run / marker).parent.mkdir(parents=True, exist_ok=True)
         (run / marker).write_text("{}", encoding="utf-8")
+    summary = {"result_summary": {"outcome_authorized": authorized}}
+    (run / gate.REQUIRED_MARKERS[0]).write_text(json.dumps(summary), encoding="utf-8")
     os.utime(run / gate.REQUIRED_MARKERS[0], (mtime, mtime))
     return run
 
@@ -57,6 +60,14 @@ def test_discovery_keeps_finished_runs_with_an_allocation_newest_first(isolated:
     assert runs == [new.resolve(), old.resolve()]
     assert "discovery" in source
     assert gate.discover_run_dirs(isolated, limit=1)[0] == [new.resolve()]
+
+
+def test_discovery_skips_runs_that_failed_live(isolated: Path) -> None:
+    """A run that failed live fails on its own saved outputs whatever the code does, so the gate skips it."""
+    authorized = _finished_run(isolated, "full_resume_authorized", 1_000)
+    _finished_run(isolated, "full_resume_blocked", 2_000, authorized=False)
+    runs, _ = gate.discover_run_dirs(isolated, limit=4)
+    assert runs == [authorized.resolve()]
 
 
 def test_env_override_wins_and_runs_the_preflight(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> None:
