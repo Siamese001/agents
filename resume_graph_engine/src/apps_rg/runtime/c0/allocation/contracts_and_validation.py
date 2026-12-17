@@ -149,6 +149,10 @@ class _Slot:
     # the pool, a category holds at most one hands-on term, and a slot its category's executive terms
     # cannot fill is dropped instead of taking a second hands-on term.
     competency_seniority_layout: str = ""
+    # Under that layout, the fewest terms the slot's category may keep: the floor the competencies X2
+    # applies to the category's governed label (competency_term_slots.competency_category_term_floor_for_bundle).
+    # 0 (a spec without it) keeps the category's shrink floor at one term.
+    competency_category_term_floor: int = 0
 
 
 @lru_cache(maxsize=16384)
@@ -192,6 +196,7 @@ def _slot_from_row(row: Mapping[str, Any]) -> _Slot:
         fill_rule=str(row.get("fill_rule") or "").strip(),
         gap_fill_credential_ids=tuple(_strings(row.get("gap_fill_credential_ids"))),
         competency_seniority_layout=str(row.get("competency_seniority_layout") or "").strip(),
+        competency_category_term_floor=max(0, int(row.get("competency_category_term_floor") or 0)),
     )
 
 

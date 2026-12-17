@@ -61,6 +61,34 @@ def required_competency_bundle_by_family(plan: Any = None) -> dict[str, str]:
     }
 
 
+def allocated_required_competency_bundle_by_family(plan: Any = None) -> dict[str, str]:
+    """The required family -> bundle map, cut to the bundles the plan's allocation fills.
+
+    In allocated-only mode the Skills section is exactly the allocation's categories, and the
+    seniority layout may drop a whole category whose X2 term floor its pool cannot reach under the
+    hands-on cap (allocation.solver COMPETENCIES_SENIORITY_LAYOUT_POLICY). The writer prompt header,
+    the pool selector's family check, the governed baseline path and voice repair then ask for the
+    allocated categories only, matching ALLOCATED_TERM_TABLE. A plan without bundle-bound
+    competencies assignments gets the full required map.
+    """
+    required = required_competency_bundle_by_family(plan)
+    rows = (
+        (plan.get("allocation_assignments") or plan.get("assignments") or [])
+        if isinstance(plan, dict)
+        else []
+    )
+    allocated = {
+        str(row.get("competency_bundle_id") or "").strip()
+        for row in rows
+        if isinstance(row, dict)
+        and str(row.get("section_id") or "").strip() in ("", "competencies")
+        and str(row.get("competency_bundle_id") or "").strip()
+    }
+    if not allocated:
+        return required
+    return {family: bundle_id for family, bundle_id in required.items() if bundle_id in allocated}
+
+
 # W6: closeout-mode regen cap when APPS_RG_E2E_CLOSEOUT_MODE=1 and no explicit regen-round env.
 DEFAULT_COMPETENCIES_CLOSEOUT_MAX_REGEN_ROUNDS: Final[int] = 1
 
@@ -485,7 +513,9 @@ def build_competencies_targeting_context(
         "ccb_runtime_governance",
         "ccb_partner_applied_ai_architecture",
     }
-    required_bundle_by_family = required_competency_bundle_by_family(selected_plan or {"target_role_profile": target_profile})
+    required_bundle_by_family = allocated_required_competency_bundle_by_family(
+        selected_plan or {"target_role_profile": target_profile}
+    )
     governed_required_candidates: list[dict[str, Any]] = []
     for family, bundle_id in required_bundle_by_family.items():
         record = records_by_id.get(bundle_id)
@@ -3193,6 +3223,7 @@ __all__ = [
     "COMPETENCIES_MIN_CATEGORY_COUNT",
     "COMPETENCIES_REGEN_EXTRA_PATHS",
     "REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY",
+    "allocated_required_competency_bundle_by_family",
     "required_competency_bundle_by_family",
     "COMPETENCIES_SC_PATH_COUNT",
     "DEFAULT_COMPETENCIES_HIGH_SIGNAL_SELECTION_SCORE",

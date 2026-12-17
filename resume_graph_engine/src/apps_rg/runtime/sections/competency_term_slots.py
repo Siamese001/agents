@@ -51,11 +51,16 @@ def competency_term_slot_bundles(section_plan: Mapping[str, Any] | None) -> list
 # operator confirmed as hands-on, as proof of technical depth; its other slots go to the category's
 # confirmed executive skills. A category with fewer executive skills than slots shrinks to those
 # skills plus the one hands-on term rather than filling with more hands-on terms (the solver drops
-# the slots it cannot fill; see allocation.solver COMPETENCIES_SENIORITY_LAYOUT_POLICY). Untagged
-# skills are neither capped nor preferred, and the layout does nothing when the pool carries no
-# confirmed tag, so a graph without confirmed tags allocates exactly as before.
+# the slots it cannot fill; see allocation.solver COMPETENCIES_SENIORITY_LAYOUT_POLICY), but never
+# below its category term floor (competency_category_term_floor_for_bundle): the fewest terms the
+# competencies X2 accepts under the category's governed label. A category whose pool cannot reach
+# that floor with one hands-on term is dropped whole. Untagged skills are neither capped nor
+# preferred, and the layout does nothing when the pool carries no confirmed tag, so a graph without
+# confirmed tags allocates exactly as before.
 COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE = "executive_capabilities_one_hands_on_term_per_category_v1"
 COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY = 1
+# Slot-spec key: the category term floor a layout slot's category keeps (see above).
+COMPETENCY_CATEGORY_TERM_FLOOR_KEY = "competency_category_term_floor"
 
 
 def competencies_seniority_layout(mandate_route: Mapping[str, Any] | None) -> str:
@@ -68,24 +73,89 @@ def competencies_seniority_layout(mandate_route: Mapping[str, Any] | None) -> st
     return COMPETENCIES_SENIORITY_LAYOUT_EXECUTIVE if level == ROLE_LEVEL_EXECUTIVE else ""
 
 
+def competency_category_term_floor_for_bundle(bundle_id: str, planned_terms: int) -> int:
+    """Fewest terms the bundle's Skills category may show, at most its planned terms.
+
+    The category carries its bundle's governed label (competency_capability_evidence
+    .visible_graph_surface_taxonomy_for_bundle), and the competencies X2 holds that label to
+    competencies_quality_x2.competency_category_term_floor: a generic taxonomy label such as
+    "Technology Strategy & Innovation" needs GENERIC_CATEGORY_MIN_GRAPH_TERMS graph-backed terms
+    (every allocated term is graph-backed), any other label one term.
+    """
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        visible_graph_surface_taxonomy_for_bundle,
+    )
+    from apps_rg.runtime.validators.competencies_quality_x2 import competency_category_term_floor
+
+    _taxonomy_id, label = visible_graph_surface_taxonomy_for_bundle(str(bundle_id or ""))
+    return max(0, min(int(planned_terms), competency_category_term_floor(label)))
+
+
+def competencies_allocation_category_floor_shortfalls(assignments: Any) -> list[dict[str, Any]]:
+    """Allocated Skills categories holding fewer terms than the X2 floor of their governed label.
+
+    In allocated-only mode a category shows exactly its allocated units, all graph-backed, so a
+    category listed here fails x2_competencies_generic_category_blocked_without_graph whatever the
+    writer phrases. The solver no longer plans one (allocation.solver
+    COMPETENCIES_SENIORITY_LAYOUT_POLICY); a patch round refuses an allocation frozen before that rule,
+    since it re-dispatches against the same allocation (orchestration.patch_run).
+    """
+    from apps_rg.runtime.sections.competency_capability_evidence import (
+        visible_graph_surface_taxonomy_for_bundle,
+    )
+    from apps_rg.runtime.validators.competencies_quality_x2 import competency_category_term_floor
+
+    counts: dict[str, int] = {}
+    for row in assignments or ():
+        if not isinstance(row, Mapping) or str(row.get("section_id") or "") != "competencies":
+            continue
+        bundle_id = str(row.get("competency_bundle_id") or "").strip()
+        if bundle_id:
+            counts[bundle_id] = counts.get(bundle_id, 0) + 1
+    shortfalls: list[dict[str, Any]] = []
+    for bundle_id in sorted(counts):
+        _taxonomy_id, label = visible_graph_surface_taxonomy_for_bundle(bundle_id)
+        floor = competency_category_term_floor(label)
+        if counts[bundle_id] < floor:
+            shortfalls.append(
+                {"competency_bundle_id": bundle_id, "category_label": label, "terms": counts[bundle_id], "term_floor": floor}
+            )
+    return shortfalls
+
+
 def competencies_term_slot_specs(
     section_plan: Mapping[str, Any] | None,
     mandate_route: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """One slot per visible Skills term, bundle-major; the route (or the plan's own) sets the layout."""
+    """One slot per visible Skills term, bundle-major; the route (or the plan's own) sets the layout.
+
+    Under the seniority layout each slot also carries its category's term floor
+    (COMPETENCY_CATEGORY_TERM_FLOOR_KEY), the fewest terms the solver may shrink the category to.
+    """
     route = mandate_route
     if route is None and isinstance(section_plan, Mapping):
         route = section_plan.get("mandate_route")
     layout = competencies_seniority_layout(route if isinstance(route, Mapping) else None)
+    bundles = competency_term_slot_bundles(section_plan)
+    floors: dict[str, int] = {}
+    if layout:
+        planned: dict[str, int] = {}
+        for bundle_id in bundles:
+            planned[bundle_id] = planned.get(bundle_id, 0) + 1
+        floors = {bundle_id: competency_category_term_floor_for_bundle(bundle_id, n) for bundle_id, n in planned.items()}
     return [
         {
             "slot_id": competencies_slot_id(index),
             "section_id": "competencies",
             "metric_required": False,
             "competency_bundle_id": bundle_id,
-            **({"competency_seniority_layout": layout} if layout else {}),
+            **(
+                {"competency_seniority_layout": layout, COMPETENCY_CATEGORY_TERM_FLOOR_KEY: floors[bundle_id]}
+                if layout
+                else {}
+            ),
         }
-        for index, bundle_id in enumerate(competency_term_slot_bundles(section_plan), start=1)
+        for index, bundle_id in enumerate(bundles, start=1)
     ]
 
 

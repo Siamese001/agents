@@ -270,13 +270,15 @@ def build_competencies_assembly_input(
             competency_unit_skill_wording,
         )
         from apps_rg.runtime.reasoning.competencies_graph_pool import (
+            allocated_required_competency_bundle_by_family,
             category_units_evidence_model_risk,
             is_actuarial_quant_risk_term,
             is_forbidden_partner_root_id,
-            required_competency_bundle_by_family,
         )
 
-        required_bundle_map = required_competency_bundle_by_family(
+        # Allocated-only mode asks for the categories the allocation fills (ALLOCATED_TERM_TABLE): the
+        # seniority layout may drop a category whose term floor its pool cannot reach.
+        required_bundle_map = allocated_required_competency_bundle_by_family(
             selected_graph_plan if isinstance(selected_graph_plan, dict) else {"target_role_profile": target_role_profile}
         )
         n_required = len(required_bundle_map)
