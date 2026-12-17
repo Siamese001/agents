@@ -2,7 +2,7 @@
 from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-CORE_GOVERNANCE_BUNDLE_SHA256 = "9e28ef175c3e0f41d9f9d173a2ef13980cb029df2b10411c4abe4dcebfa81e66"
+CORE_GOVERNANCE_BUNDLE_SHA256 = "5029fd3988235185e627ab806a011612e3782a13285b4716c8ec15364acaeae2"
 from evals._standalone_flywheel_core import (
     BORDERLINE_GROUNDEDNESS_MAX, BORDERLINE_GROUNDEDNESS_MIN, DAILY_BORDERLINE_HARVEST_CAP,
     FORBIDDEN_BLIND_KEYS, JUDGE_COHENS_KAPPA_FLOOR, JUDGE_FALSE_ACCEPTANCE_CEILING,
@@ -16,6 +16,7 @@ from evals._standalone_flywheel_shield import (
 from collections.abc import Callable, Mapping, Sequence
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 from typing import Any
@@ -48,20 +49,54 @@ def scrub_text_for_studio(text: str, sanitizer_fn: Callable[[str], str] | None =
 def _compute_expected_drift_digest(payload: Mapping[str, Any]) -> str:
     return canonical_sha256({k: v for k, v in payload.items() if k not in ("judge_receipt", "receipt_digest", "drift_receipt_sha256")})
 
-def resolve_accepted_rubric_shas(expected_rubric_path: Path) -> set[str] | None:
-    r_bytes = Path(expected_rubric_path).read_bytes()
+# Central judge files whose current SHAs a drift receipt may cite (read as data, never imported).
+CENTRAL_JUDGE_RUBRIC_RELS: tuple[str, ...] = ("config/external_judge_rubric_v2.json", "config/judge_archetypes_v3.json")
+
+def resolve_core_governance_root() -> Path | None:
+    """core-governance plugin root: env CORE_GOVERNANCE_PLUGIN_ROOT, a sibling plugin dir, or ~/.gemini default."""
+    env = str(os.environ.get("CORE_GOVERNANCE_PLUGIN_ROOT") or "").strip()
+    cands = [Path(env).expanduser()] if env else []
+    here = Path(__file__).resolve()
+    if len(here.parents) > 2:
+        cands.append(here.parents[2] / "core-governance")
+    cands.append(Path.home() / ".gemini" / "config" / "plugins" / "core-governance")
+    return next((c for c in cands if (c / "config").is_dir()), None)
+
+def _self_sealed_shas(raw: bytes) -> set[str] | None:
+    """{canonical self-seal, raw file} SHAs; None when the embedded rubric_sha256 does not recompute."""
     try:
-        r_doc = json.loads(r_bytes.decode("utf-8"))
+        doc = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
-        r_doc = None
-    if isinstance(r_doc, Mapping) and "rubric_sha256" in r_doc:
-        clean = {k: v for k, v in r_doc.items() if k != "rubric_sha256"}
+        doc = None
+    if isinstance(doc, Mapping) and "rubric_sha256" in doc:
+        clean = {k: v for k, v in doc.items() if k != "rubric_sha256"}
         canon_sha = hashlib.sha256(json.dumps(clean, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")).hexdigest()
-        if str(r_doc.get("rubric_sha256") or "").strip().lower() != canon_sha:
+        if str(doc.get("rubric_sha256") or "").strip().lower() != canon_sha:
             return None
-        raw_sha = hashlib.sha256(r_bytes).hexdigest()
-        return {canon_sha, raw_sha, _HIST_JUDGE_RUBRIC_V2_SHA, "a3e647d2c0120944c383d9a27212e50c07727eb750c4ed6d2eb9b9bda8e83c6a"}
-    return {hashlib.sha256(r_bytes).hexdigest()}
+        return {canon_sha, hashlib.sha256(raw).hexdigest()}
+    return {hashlib.sha256(raw).hexdigest()}
+
+def resolve_central_judge_rubric_shas(core_root: Path | None = None) -> set[str]:
+    """Current central SHAs read from the core-governance catalog/rubric files (empty when not installed)."""
+    root = core_root if core_root is not None else resolve_core_governance_root()
+    out: set[str] = set()
+    if root is None:
+        return out
+    for rel in CENTRAL_JUDGE_RUBRIC_RELS:
+        path = Path(root) / rel
+        if path.is_file():
+            out |= _self_sealed_shas(path.read_bytes()) or set()
+    return out
+
+def resolve_accepted_rubric_shas(expected_rubric_path: Path, *, core_root: Path | None = None) -> set[str] | None:
+    """Accepted rubric SHAs: the expected rubric's own self-seal + raw SHA, the named historical v2 SHA, and the
+    current central catalog/rubric SHAs read from core-governance. No unexplained literal SHAs."""
+    sealed = _self_sealed_shas(Path(expected_rubric_path).read_bytes())
+    if sealed is None:
+        return None
+    if len(sealed) == 1:
+        return sealed
+    return sealed | {_HIST_JUDGE_RUBRIC_V2_SHA} | resolve_central_judge_rubric_shas(core_root)
 
 def _extract_receipt_digest(drift_payload: Mapping[str, Any], art_sha: str, reasons: list[str]) -> str:
     receipt_val = drift_payload.get("judge_receipt")
@@ -91,13 +126,29 @@ def _check_drift_receipt_provenance(drift_payload: Mapping[str, Any], expected_r
             reasons.append("external_rubric_sha256_mismatch")
     return reasons
 
+def _finite_metric(raw: Any) -> float | None:
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return val if val == val and val not in (float("inf"), float("-inf")) else None
+
 def verify_judge_drift_receipt(drift_payload: Mapping[str, Any], *, expected_rubric_path: Path | None = None) -> dict[str, Any]:
     reasons = _check_drift_receipt_provenance(drift_payload, expected_rubric_path)
     tampered = len(reasons) > 0
-    if drift_payload.get("cohens_kappa") is not None and float(drift_payload["cohens_kappa"]) < JUDGE_COHENS_KAPPA_FLOOR:
-        reasons.append(f"cohens_kappa_below_floor({float(drift_payload['cohens_kappa']):.3f}<{JUDGE_COHENS_KAPPA_FLOOR})")
-    if drift_payload.get("false_acceptance_rate") is not None and float(drift_payload["false_acceptance_rate"]) > JUDGE_FALSE_ACCEPTANCE_CEILING:
-        reasons.append(f"false_acceptance_rate_above_ceiling({float(drift_payload['false_acceptance_rate']):.3f}>{JUDGE_FALSE_ACCEPTANCE_CEILING})")
+    # A drift receipt without agreement metrics proves nothing: missing kappa or FAR is a failure, not a skip.
+    kappa = _finite_metric(drift_payload.get("cohens_kappa"))
+    far = _finite_metric(drift_payload.get("false_acceptance_rate"))
+    if kappa is None:
+        reasons.append("cohens_kappa_missing")
+    elif kappa < JUDGE_COHENS_KAPPA_FLOOR:
+        reasons.append(f"cohens_kappa_below_floor({kappa:.3f}<{JUDGE_COHENS_KAPPA_FLOOR})")
+    if far is None:
+        reasons.append("false_acceptance_rate_missing")
+    elif far > JUDGE_FALSE_ACCEPTANCE_CEILING:
+        reasons.append(f"false_acceptance_rate_above_ceiling({far:.3f}>{JUDGE_FALSE_ACCEPTANCE_CEILING})")
     if bool(drift_payload.get("drift_detected")) and not reasons:
         reasons.append("explicit_judge_drift_flag")
     passed = len(reasons) == 0
