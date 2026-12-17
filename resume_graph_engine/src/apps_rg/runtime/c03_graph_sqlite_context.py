@@ -10,6 +10,7 @@ from apps_rg.config.runtime_env import get_runtime_env_str
 import hashlib
 import json
 import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -243,6 +244,69 @@ def _resume_metric_usage_ranking_input_digest(
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
+# The capability integrity check and the logical and schema digests read every row of the projection
+# (about 4s on the 100 MB graph), and every section opens the projection twice. Their result depends
+# only on the file's bytes, so it is kept per process for an unchanged file: the key is the file's
+# identity (device, inode, size, modification time) plus any journal sidecar and the materializer
+# version, and a result is stored only if that identity held across the computation. Every other
+# check (schema objects, authority status, source authorities, population counts, materializer
+# version, input manifest, ledger hash) still runs on every open.
+_CONTENT_DIGEST_CACHE: dict[tuple[Any, ...], tuple[str, str]] = {}
+_CONTENT_DIGEST_CACHE_LOCK = threading.Lock()
+_CONTENT_DIGEST_CACHE_MAX = 8
+
+
+def _projection_file_identity(path: Path) -> tuple[Any, ...] | None:
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    sidecars: list[tuple[str, int, int]] = []
+    for suffix in ("-wal", "-journal"):
+        try:
+            side = path.with_name(path.name + suffix).stat()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return None
+        sidecars.append((suffix, int(side.st_size), int(side.st_mtime_ns)))
+    return (
+        str(path.resolve()),
+        int(info.st_dev),
+        int(info.st_ino),
+        int(info.st_size),
+        int(info.st_mtime_ns),
+        tuple(sidecars),
+        C03_SQLITE_MATERIALIZER_CODE_VERSION,
+    )
+
+
+def _validated_content_digests(conn: sqlite3.Connection, path: Path) -> tuple[str, str]:
+    """Capability integrity plus the logical and schema digests, computed once per unchanged file."""
+    key = _projection_file_identity(path)
+    if key is not None:
+        with _CONTENT_DIGEST_CACHE_LOCK:
+            cached = _CONTENT_DIGEST_CACHE.get(key)
+        if cached is not None:
+            return cached
+    validate_graphdb_capability_integrity(
+        conn,
+        expected_materializer_version=C03_SQLITE_MATERIALIZER_CODE_VERSION,
+    )
+    digests = (compute_sqlite_graph_digest(conn), compute_sqlite_schema_digest(conn))
+    if key is not None and key == _projection_file_identity(path):
+        with _CONTENT_DIGEST_CACHE_LOCK:
+            if len(_CONTENT_DIGEST_CACHE) >= _CONTENT_DIGEST_CACHE_MAX:
+                _CONTENT_DIGEST_CACHE.clear()
+            _CONTENT_DIGEST_CACHE[key] = digests
+    return digests
+
+
+def reset_content_digest_cache_for_testing() -> None:
+    with _CONTENT_DIGEST_CACHE_LOCK:
+        _CONTENT_DIGEST_CACHE.clear()
+
+
 def _validate_c03_graph_sqlite_connection(
     conn: sqlite3.Connection,
     *,
@@ -303,12 +367,7 @@ def _validate_c03_graph_sqlite_connection(
 
         summary = meta.get("graph_count_summary") if isinstance(meta.get("graph_count_summary"), dict) else {}
         _require_projection_population_counts(conn, summary)
-        validate_graphdb_capability_integrity(
-            conn,
-            expected_materializer_version=C03_SQLITE_MATERIALIZER_CODE_VERSION,
-        )
-        validated_sqlite_logical_digest = compute_sqlite_graph_digest(conn)
-        validated_sqlite_schema_digest = compute_sqlite_schema_digest(conn)
+        validated_sqlite_logical_digest, validated_sqlite_schema_digest = _validated_content_digests(conn, path)
 
         actual_version = str(summary.get("c03_sqlite_materializer_code_version") or "")
         if actual_version != C03_SQLITE_MATERIALIZER_CODE_VERSION:

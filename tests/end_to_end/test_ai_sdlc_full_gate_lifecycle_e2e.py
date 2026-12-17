@@ -41,10 +41,10 @@ def test_lane_classification_end_to_end_cli() -> None:
     data = json.loads(proc.stdout)
     assert data["effective_lane"] == 2
     assert data["lanes_touched"] == [0, 2]
-    assert len(data["required_readiness_stages"]) == 12
+    assert len(data["required_readiness_stages"]) == 13
 
 
-def test_tier2_readiness_dry_run_records_12_stages_and_lane() -> None:
+def test_tier2_readiness_dry_run_records_13_stages_and_lane() -> None:
     proc = subprocess.run(
         [
             sys.executable,
@@ -71,8 +71,8 @@ def test_tier2_readiness_dry_run_records_12_stages_and_lane() -> None:
     try:
         assert receipt["dry_run"] is True
         assert receipt["terminal_outcome"] == "DRY_RUN_PREVIEW"
-        assert receipt["total_stages"] == 12
-        assert receipt["stages_evaluated"] == 12
+        assert receipt["total_stages"] == 13
+        assert receipt["stages_evaluated"] == 13
         assert "effective_lane" in receipt
         stage_names = [s["stage_name"] for s in receipt["stages"]]
         assert "7. Eval Construct Validity & Unmocked E2E Pinning" in stage_names

@@ -76,7 +76,8 @@
         "8. Diff-Scoped Unmocked Domain Eval Shield",
         "9. Governance Harmonization & SSOT Drift Audit",
         "10. Testing Gaps, Handoff Contracts & Mock Reachability",
-        "12. Drift Scanners & Planted-Defect Proof"
+        "12. Drift Scanners & Planted-Defect Proof",
+        "13. Resume Model-Free Preflight"
       ],
       "globs": [
         "agents/**",
@@ -110,7 +111,8 @@
         "9. Governance Harmonization & SSOT Drift Audit",
         "10. Testing Gaps, Handoff Contracts & Mock Reachability",
         "11. Live Keyless Canary, MCP Vector DB, Graph Portal & Release Gate",
-        "12. Drift Scanners & Planted-Defect Proof"
+        "12. Drift Scanners & Planted-Defect Proof",
+        "13. Resume Model-Free Preflight"
       ],
       "globs": [
         "AGENTS.md",
