@@ -24,9 +24,13 @@ from typing import Any, Iterator, Mapping, Sequence
 from apps_rg.config.runtime_env import get_runtime_environ
 from apps_rg.runtime.post_runtime_replay import ZeroProviderReplayGuard
 
-# SDKs, local model libraries and the app's own model entry points. Importing any of them while the
-# guard is active raises and is counted. Modules already imported (for example by a test harness)
-# stay importable; calling them still needs a socket, a child process or model weights.
+# SDKs and local model libraries. Importing any of them while the guard is active raises and is
+# counted. Model weights load only through these libraries (torch, transformers,
+# sentence_transformers, FlagEmbedding), so the app's own BGE modules stay importable: the
+# keyword-only retrieval route imports their vector helpers without loading a model, and blocking
+# them would push the replay off the route a live run takes with embeddings off. Modules already
+# imported (for example by a test harness) stay importable; calling them still needs a socket, a
+# child process or model weights.
 MODEL_IMPORT_PREFIXES: tuple[str, ...] = (
     "anthropic",
     "openai",
@@ -43,9 +47,6 @@ MODEL_IMPORT_PREFIXES: tuple[str, ...] = (
     "apps_research.integrations.provider_gateway",
     "apps_research.integrations.ide_cli_research_gateway",
     "apps_research.engines",
-    "apps_rg.cache.r1b_bge_embedding",
-    "apps_rg.runtime.bge_multi_head",
-    "apps_rg.runtime.bge_embedding",
 )
 
 # Settings for the replay: every embedding-backed path off (``embedding_settings``), and L0 route
