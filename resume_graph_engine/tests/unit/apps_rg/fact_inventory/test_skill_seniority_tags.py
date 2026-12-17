@@ -62,10 +62,21 @@ def test_a_tier_counts_only_with_operator_provenance() -> None:
     assert confirmed_skill_seniority_tier(None) == ""
 
 
-def test_the_ledger_carries_no_seniority_tag_until_the_operator_confirms_one() -> None:
+def _strip_seniority_tags(graph: dict[str, Any]) -> None:
+    """Return a ledger copy to its untagged state, so a test sets only the tags it names."""
+    for rows in graph.values():
+        if isinstance(rows, list):
+            for row in rows:
+                if isinstance(row, dict):
+                    for field in ("seniority_tier", "seniority_confirmed_by", "seniority_confirmed_at"):
+                        row.pop(field, None)
+
+
+def test_every_seniority_tag_in_the_ledger_is_operator_confirmed() -> None:
     graph = load_augmented_skills_graph(repo_root=REPO)
-    tagged = [sid for sid, row in build_skill_rows_by_id(graph).items() if row.get("seniority_tier")]
-    assert tagged == []
+    tagged = {sid: row for sid, row in build_skill_rows_by_id(graph).items() if row.get("seniority_tier")}
+    unconfirmed = sorted(sid for sid, row in tagged.items() if confirmed_skill_seniority_tier(row) != row["seniority_tier"])
+    assert unconfirmed == []
 
 
 def _first_eligible_skill_ids(db: Path, n: int) -> list[str]:
@@ -81,6 +92,7 @@ def _first_eligible_skill_ids(db: Path, n: int) -> list[str]:
 
 def test_confirmed_tiers_project_into_the_selection_features(tmp_path: Path) -> None:
     graph = copy.deepcopy(load_augmented_skills_graph(repo_root=REPO))
+    _strip_seniority_tags(graph)
     rows = build_skill_rows_by_id(graph)
     executive_id, hands_on_id, unconfirmed_id = sorted(
         sid for sid, row in rows.items() if str(row.get("activation_status") or "") == "ACTIVE_CONFIRMED"
@@ -97,6 +109,7 @@ def test_confirmed_tiers_project_into_the_selection_features(tmp_path: Path) -> 
     # The studio's apply step reseals the authority marker after a ledger edit; mirror that here.
     marker = graph["graph_metadata"]["authority_reconciliation"]
     marker["current_skill_rows_sha256"] = canonical_sha256([r for r in graph["skill_rows"] if isinstance(r, dict)])
+    marker["current_graph_nodes_sha256"] = canonical_sha256([n for n in graph["graph_nodes"] if isinstance(n, dict)])
     db = tmp_path / "graph.sqlite"
     materialize_augmented_skills_graph_sqlite(graph=graph, repo_root=REPO, db_path=db)
     with sqlite3.connect(db) as conn:

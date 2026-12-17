@@ -1107,6 +1107,22 @@ def _sandbox_graph(tmp_path: Path) -> tuple[Path, Path]:
     src_db = (REPO_ROOT / DEFAULT_GRAPH_REL) if (REPO_ROOT / DEFAULT_GRAPH_REL).is_file() else (REPO_ROOT.parent.parent / DEFAULT_GRAPH_REL)
     shutil.copy2(src_db, sandbox_db)
     shutil.copy2(REPO_ROOT / DEFAULT_LEDGER_REL, sandbox_ledger)
+    # Start from the untagged state, so each test confirms only the tiers it names.
+    ledger = json.loads(sandbox_ledger.read_text(encoding="utf-8"))
+    for rows in ledger.values():
+        if isinstance(rows, list):
+            for row in rows:
+                if isinstance(row, dict):
+                    for field in _SENIORITY_FIELDS:
+                        row.pop(field, None)
+    sandbox_ledger.write_text(json.dumps(ledger, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    with sqlite3.connect(sandbox_db) as conn:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(c03_skill_selection_features)")}
+        if set(_SENIORITY_FIELDS) <= cols:
+            conn.execute(
+                "UPDATE c03_skill_selection_features "
+                "SET seniority_tier = '', seniority_confirmed_by = '', seniority_confirmed_at = ''"
+            )
     return sandbox_db, sandbox_ledger
 
 
