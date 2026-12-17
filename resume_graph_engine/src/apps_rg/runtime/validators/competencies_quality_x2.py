@@ -139,6 +139,29 @@ NGRAM_SIZE = 4
 SOURCE_FACT_CONCENTRATION_MAX_CATEGORY_SHARE = 0.75
 MIN_UNIQUE_LEAF_SKILLS_PER_CATEGORY = 1
 MIN_UNIQUE_SOURCE_FACTS_PER_CATEGORY = 1
+
+
+def generic_category_label_requires_graph_terms(label: Any) -> bool:
+    """True for a category label the generic-category gate holds to GENERIC_CATEGORY_MIN_GRAPH_TERMS
+    graph-backed terms (x2_competencies_generic_category_blocked_without_graph)."""
+    return str(label or "").lower().strip() in GENERIC_CATEGORIES_REQUIRING_GRAPH
+
+
+def competency_category_term_floor(category_label: Any) -> int:
+    """Fewest graph-backed terms the competencies X2 accepts in one category with this label.
+
+    A generic taxonomy label needs GENERIC_CATEGORY_MIN_GRAPH_TERMS
+    (x2_competencies_generic_category_blocked_without_graph); any other category needs one leaf
+    skill and one source fact (x2_competencies_graph_granularity_gates). The per-category term-count
+    gate follows the allocation's plan (competencies_rigor.competency_category_min_items), so it adds
+    no floor of its own. The Skills seniority layout plans categories against this floor
+    (competency_term_slots.competency_category_term_floor_for_bundle).
+    """
+    if generic_category_label_requires_graph_terms(category_label):
+        return GENERIC_CATEGORY_MIN_GRAPH_TERMS
+    return max(MIN_UNIQUE_LEAF_SKILLS_PER_CATEGORY, MIN_UNIQUE_SOURCE_FACTS_PER_CATEGORY)
+
+
 MIN_SELECTED_UNIQUE_LEAF_SKILLS = 16
 MIN_SELECTED_UNIQUE_SOURCE_FACTS = 4
 MIN_SELECTED_UNIQUE_METRICS = 8
@@ -346,7 +369,7 @@ def check_competencies_generic_category_has_graph_terms(
     violations: list[dict[str, Any]] = []
     for cat in (competencies or []):
         label = _category_label(cat)
-        if label not in GENERIC_CATEGORIES_REQUIRING_GRAPH:
+        if not generic_category_label_requires_graph_terms(label):
             continue
         terms = _category_terms(cat)
         graph_term_count = sum(1 for t in terms if _is_graph_backed(t))
@@ -1681,7 +1704,7 @@ def check_generic_taxonomy_only_category_forbidden(competencies: list[Any]) -> C
     violations: list[str] = []
     for cat in (competencies or []):
         label = _category_label(cat)
-        if label not in GENERIC_CATEGORIES_REQUIRING_GRAPH:
+        if not generic_category_label_requires_graph_terms(label):
             continue
         graph_terms = sum(1 for t in _category_terms(cat) if _is_graph_backed(t))
         if graph_terms < GENERIC_CATEGORY_MIN_GRAPH_TERMS and not _cat_bundle_id(cat):
@@ -1877,6 +1900,8 @@ __all__ = [
     "COMPETENCY_RIGOR_MIN_DISTINCT_TERMS",
     "check_competency_rigor_floor",
     "competency_rigor_floor_terms",
+    "competency_category_term_floor",
+    "generic_category_label_requires_graph_terms",
     "check_default_fid_only_support_forbidden",
     "check_generic_taxonomy_only_category_forbidden",
     "check_graph_skill_node_ids_per_category",

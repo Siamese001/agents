@@ -95,9 +95,24 @@ COMPETENCIES_SENIORITY_PREFERENCE_POLICY = "operator_confirmed_executive_terms_f
 #     fills it in a full solution. The drop is tried last, after every feasible row, so a category
 #     shrinks to its executive terms plus the one hands-on term only when it has no more executive
 #     terms to show. A dropped slot is owed no assignment; the budget receipt and
-#     ``solver_metadata["competencies_seniority_layout"]`` record it.
+#     ``solver_metadata["competencies_seniority_layout"]`` record it;
+#   - a category never shrinks below its term floor (the slot's ``competency_category_term_floor``:
+#     the fewest terms the competencies X2 accepts under the category's governed label, e.g.
+#     GENERIC_CATEGORY_MIN_GRAPH_TERMS for "Technology Strategy & Innovation"). Run 45 (c8fc36874cb9)
+#     shrank that generic category to its one hands-on term and X2 blocked it, in the run and again in
+#     the clean-up round, which re-dispatches against the same allocation;
+#   - before the search, a category whose floor exceeds the hands-on cap is checked alone, from the
+#     empty state, under the solver's own hard constraints. When it cannot reach its floor with the
+#     cap in force but could without it, it is dropped whole: its slots are released and owed no
+#     assignment, and the section shows its other categories. The cap is never raised, and a
+#     category is never filled with a second hands-on term. The drop is allowed only while the
+#     section keeps competencies_rigor.MIN_CATEGORY_COUNT categories; otherwise the allocation
+#     fails closed with a receipt naming the categories.
 # With no confirmed tag in the pool the layout is inactive and the search is unchanged.
-COMPETENCIES_SENIORITY_LAYOUT_POLICY = "executive_role_one_hands_on_term_per_category_shrink_v1"
+COMPETENCIES_SENIORITY_LAYOUT_POLICY = "executive_role_one_hands_on_term_per_category_floor_v2"
+# Steps one category's floor check may take before it counts the floor as reachable (the full
+# search then decides). Keeps the check linear in practice on large pools.
+COMPETENCIES_CATEGORY_FLOOR_CHECK_MAX_STEPS = 20000
 
 # A mandate-alignment-first slot (an executive-summary claim slot on a single-track-dominant mandate,
 # flagged by slot_candidates._executive_summary_slot_specs) that does not require a metric is anchored
@@ -245,6 +260,7 @@ def allocate_candidate_sets(
         competency_row_theme_words,
         competency_terms_restate_one_mechanism,
     )
+    from apps_rg.runtime.sections.competencies_rigor import MIN_CATEGORY_COUNT
     from apps_rg.runtime.contracts.metric_lexical_primitives import is_quantified_metric_outcome_text
     # Distinct roots are decided by the required slots; a gap-fill slot needs an unused root anyway.
     distinct_root_sections = compute_distinct_root_sections(required_slots, eligible_by_slot)
@@ -319,7 +335,7 @@ def allocate_candidate_sets(
             return False
         if slot.section_id == "executive_summary" and root_id in _AWS_MIGRATION_EXEC_SUMMARY_ROOTS and (used_section_roots["executive_summary"] & _AWS_MIGRATION_EXEC_SUMMARY_ROOTS):
             return False
-        if seniority_layout_active and _is_hands_on_row(row) and _category_hands_on_full(slot):
+        if seniority_layout_active and not hands_on_cap_waived and _is_hands_on_row(row) and _category_hands_on_full(slot):
             return False
         if (visible and fact_counts[f"{scope}|{fact_key}"] >= max_fact_reuse) or (
             visible and family_counts[f"{scope}|{family}"] >= max_family_uses_by_scope[scope]
@@ -344,6 +360,8 @@ def allocate_candidate_sets(
     seniority_layout_active = bool(seniority_layout) and seniority_tagged_rows > 0
     competencies_hands_on_counts: Counter[str] = Counter()
     seniority_layout_dropped: set[str] = set()
+    # Set only while the category floor check asks whether a category could reach its floor uncapped.
+    hands_on_cap_waived = False
 
     def _is_hands_on_row(row: Mapping[str, Any]) -> bool:
         return str(row.get(COMPETENCY_SKILL_SENIORITY_KEY) or "") == SKILL_SENIORITY_TIER_HANDS_ON
@@ -356,11 +374,37 @@ def allocate_candidate_sets(
             and bool(slot.competency_bundle_id)
         )
 
+    # Category term floors (COMPETENCIES_SENIORITY_LAYOUT_POLICY): planned slots and floor per layout
+    # category. A spec without a floor keeps the shrink floor at one term.
+    layout_category_planned: Counter[str] = Counter(
+        slot.competency_bundle_id for slot in required_slots if _is_layout_slot(slot)
+    )
+    layout_category_floor: dict[str, int] = {}
+    for slot in required_slots:
+        if _is_layout_slot(slot):
+            bundle_id = slot.competency_bundle_id
+            layout_category_floor[bundle_id] = max(
+                layout_category_floor.get(bundle_id, 1), slot.competency_category_term_floor
+            )
+    for bundle_id, planned in layout_category_planned.items():
+        layout_category_floor[bundle_id] = min(planned, layout_category_floor[bundle_id])
+    layout_dropped_per_category: Counter[str] = Counter()
+    # Layout categories dropped whole before the search: bundle id -> floor check record.
+    seniority_layout_dropped_categories: dict[str, dict[str, Any]] = {}
+
     def _category_hands_on_full(slot: _Slot) -> bool:
-        """True for a layout slot whose category already holds its hands-on term (the slot may drop)."""
+        """True for a layout slot whose category already holds its hands-on term."""
         return (
             _is_layout_slot(slot)
             and competencies_hands_on_counts[slot.competency_bundle_id] >= COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY
+        )
+
+    def _may_drop_layout_slot(slot: _Slot) -> bool:
+        """A layout slot may drop: its category holds its hands-on term and stays at its term floor."""
+        bundle_id = slot.competency_bundle_id
+        return _category_hands_on_full(slot) and (
+            layout_category_planned[bundle_id] - layout_dropped_per_category[bundle_id] - 1
+            >= layout_category_floor[bundle_id]
         )
 
     theme_keys_by_candidate: dict[str, tuple[str, ...]] = {}
@@ -529,7 +573,7 @@ def allocate_candidate_sets(
 
     def can_resolve(slot: _Slot) -> bool:
         """A required slot can still be resolved: some row fits, or the seniority layout may drop it."""
-        return has_feasible_row(slot) or _category_hands_on_full(slot)
+        return has_feasible_row(slot) or _may_drop_layout_slot(slot)
 
     def count_feasible_rows(slot: _Slot) -> int:
         return sum(1 for row in eligible_by_slot[slot.slot_id] if _is_row_feasible(row, slot))
@@ -848,14 +892,101 @@ def allocate_candidate_sets(
         return False
 
     def drop_layout_slot(slot: _Slot) -> bool:
-        """Drop a slot whose category holds its hands-on term (COMPETENCIES_SENIORITY_LAYOUT_POLICY)."""
-        if not _category_hands_on_full(slot):
+        """Drop a slot whose category holds its hands-on term and stays at its term floor
+        (COMPETENCIES_SENIORITY_LAYOUT_POLICY)."""
+        if not _may_drop_layout_slot(slot):
             return False
         seniority_layout_dropped.add(slot.slot_id)
+        layout_dropped_per_category[slot.competency_bundle_id] += 1
         if search():
             return True
+        layout_dropped_per_category[slot.competency_bundle_id] -= 1
         seniority_layout_dropped.discard(slot.slot_id)
         return False
+
+    def category_floor_reachable(bundle_id: str, *, waive_cap: bool) -> tuple[bool, int]:
+        """Can the layout category alone fill its term floor from the empty state?
+
+        Uses the solver's own row feasibility (skill uniqueness, per-root cap, fact reuse and, unless
+        ``waive_cap``, the hands-on cap). Returns (reachable, steps); a check that runs out of
+        COMPETENCIES_CATEGORY_FLOOR_CHECK_MAX_STEPS counts as reachable, so the full search decides.
+        """
+        nonlocal hands_on_cap_waived
+        bundle_slots = [slot for slot in required_slots if _is_layout_slot(slot) and slot.competency_bundle_id == bundle_id]
+        need = layout_category_floor[bundle_id]
+        steps = 0
+
+        def fill(index: int, filled: int) -> bool:
+            nonlocal steps
+            if filled >= need or steps > COMPETENCIES_CATEGORY_FLOOR_CHECK_MAX_STEPS:
+                return True
+            if filled + len(bundle_slots) - index < need:
+                return False
+            slot = bundle_slots[index]
+            for row in eligible_by_slot[slot.slot_id]:
+                if not _is_row_feasible(row, slot):
+                    continue
+                steps += 1
+                occupy(row, slot)
+                reached = fill(index + 1, filled + 1)
+                release(row, slot)
+                if reached:
+                    return True
+            return fill(index + 1, filled)
+
+        hands_on_cap_waived = waive_cap
+        try:
+            reachable = fill(0, 0)
+        finally:
+            hands_on_cap_waived = False
+        return reachable, steps
+
+    def drop_categories_below_floor() -> None:
+        """Drop, before the search, each layout category the hands-on cap keeps below its term floor."""
+        for bundle_id in sorted(layout_category_planned):
+            floor = layout_category_floor[bundle_id]
+            if floor <= COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY:
+                continue
+            capped, capped_steps = category_floor_reachable(bundle_id, waive_cap=False)
+            if capped:
+                continue
+            uncapped, uncapped_steps = category_floor_reachable(bundle_id, waive_cap=True)
+            if not uncapped:
+                # The pool cannot fill the category even without the cap: the search fails as before.
+                continue
+            seniority_layout_dropped_categories[bundle_id] = {
+                "competency_bundle_id": bundle_id,
+                "term_floor": floor,
+                "planned_slot_count": layout_category_planned[bundle_id],
+                "reason": "category_floor_unreachable_under_hands_on_cap",
+                "floor_check_steps": capped_steps + uncapped_steps,
+            }
+        competencies_categories = {
+            slot.competency_bundle_id for slot in required_slots if slot.section_id == "competencies" and slot.competency_bundle_id
+        }
+        kept = len(competencies_categories) - len(seniority_layout_dropped_categories)
+        if seniority_layout_dropped_categories and kept < MIN_CATEGORY_COUNT:
+            receipt = _constraint_receipt(
+                slots=slots,
+                eligible_by_slot=eligible_by_slot,
+                reason="competencies_category_floor_unreachable_under_hands_on_cap",
+            )
+            receipt["unsatisfied_constraints"] = ["competencies_category_term_floor", "competencies_min_category_count"]
+            receipt["competencies_seniority_layout"] = {
+                "policy": COMPETENCIES_SENIORITY_LAYOUT_POLICY,
+                "categories_below_floor": [seniority_layout_dropped_categories[b] for b in sorted(seniority_layout_dropped_categories)],
+                "planned_category_count": len(competencies_categories),
+                "min_category_count": MIN_CATEGORY_COUNT,
+            }
+            raise ResumeGraphAllocationError(
+                "resume graph allocation unsatisfied: competencies categories below their term floor under the "
+                f"hands-on cap would leave {kept} categories (minimum {MIN_CATEGORY_COUNT})",
+                receipt=receipt,
+            )
+        for slot in required_slots:
+            if _is_layout_slot(slot) and slot.competency_bundle_id in seniority_layout_dropped_categories:
+                seniority_layout_dropped.add(slot.slot_id)
+                layout_dropped_per_category[slot.competency_bundle_id] += 1
 
     def search() -> bool:
         nonlocal search_states, budget_exhausted
@@ -915,6 +1046,8 @@ def allocate_candidate_sets(
         # Under the seniority layout a slot whose category holds its hands-on term is dropped last.
         return drop_layout_slot(slot)
 
+    if seniority_layout_active:
+        drop_categories_below_floor()
     if not search():
         conflicting_resources = sorted(
             {
@@ -936,6 +1069,12 @@ def allocate_candidate_sets(
         receipt["unsatisfied_constraints"] = conflicting_resources
         receipt["search_states"] = search_states
         receipt["max_search_states"] = max_search_states
+        if seniority_layout_active:
+            receipt["competencies_seniority_layout"] = {
+                "policy": COMPETENCIES_SENIORITY_LAYOUT_POLICY,
+                "category_term_floors": dict(sorted(layout_category_floor.items())),
+                "dropped_category_bundle_ids": sorted(seniority_layout_dropped_categories),
+            }
         raise ResumeGraphAllocationError(
             "resume graph allocation unsatisfied: " + ", ".join(conflicting_resources),
             receipt=receipt,
@@ -969,6 +1108,8 @@ def allocate_candidate_sets(
                 reason_codes = ["selected_by_global_allocation"]
             elif slot.slot_id in dropped_slot_reasons:
                 reason_codes = ["optional_slot_dropped", dropped_slot_reasons[slot.slot_id]]
+            elif slot.competency_bundle_id in seniority_layout_dropped_categories and slot.slot_id in seniority_layout_dropped:
+                reason_codes = ["seniority_layout_category_dropped", "category_floor_unreachable_under_hands_on_cap"]
             elif slot.slot_id in seniority_layout_dropped:
                 reason_codes = ["seniority_layout_slot_dropped", "category_holds_its_hands_on_term_no_executive_row_fits"]
             else:
@@ -1005,6 +1146,7 @@ def allocate_candidate_sets(
         "actual_assignment_count_by_section": dict(sorted(section_counts.items())),
         "dropped_optional_slot_ids": sorted(dropped_slot_reasons),
         "seniority_layout_dropped_slot_ids": sorted(seniority_layout_dropped),
+        "seniority_layout_dropped_category_bundle_ids": sorted(seniority_layout_dropped_categories),
         "pass": section_counts == required_counts,
     }
     final_theme_counts: Counter[str] = Counter(
@@ -1056,6 +1198,11 @@ def allocate_candidate_sets(
                     "filled_slot_count": sum(1 for slot in bundle_slots if slot.slot_id in chosen),
                     "picks_by_tier": dict(sorted(bundle_tiers.items())),
                     "dropped_slot_ids": sorted(slot.slot_id for slot in bundle_slots if slot.slot_id in seniority_layout_dropped),
+                    "term_floor": layout_category_floor.get(bundle_id, 0),
+                    "category_dropped": bundle_id in seniority_layout_dropped_categories,
+                    "category_drop_reason": str(
+                        (seniority_layout_dropped_categories.get(bundle_id) or {}).get("reason") or ""
+                    ),
                 }
             )
     relaxed_meaning_pairs = [
@@ -1145,8 +1292,14 @@ def allocate_candidate_sets(
                 ),
                 "max_hands_on_terms_per_category": COMPETENCY_HANDS_ON_TERMS_PER_EXECUTIVE_CATEGORY,
                 "slot_drop_order": "after_every_feasible_row",
+                "category_term_floor_rule": "x2_floor_of_governed_category_label",
+                "min_category_count": MIN_CATEGORY_COUNT,
                 "categories": layout_categories,
                 "dropped_slot_ids": sorted(seniority_layout_dropped),
+                "dropped_categories": [
+                    seniority_layout_dropped_categories[bundle_id]
+                    for bundle_id in sorted(seniority_layout_dropped_categories)
+                ],
             },
             "optional_slot_policy": {
                 "fill_rule": JD_REQUIREMENT_GAP_FILL_RULE,
@@ -1249,6 +1402,9 @@ def _append_derived_narrative_assignments(
         "dropped_optional_slot_ids": list((plan.get("budget_receipt") or {}).get("dropped_optional_slot_ids") or []),
         "seniority_layout_dropped_slot_ids": list(
             (plan.get("budget_receipt") or {}).get("seniority_layout_dropped_slot_ids") or []
+        ),
+        "seniority_layout_dropped_category_bundle_ids": list(
+            (plan.get("budget_receipt") or {}).get("seniority_layout_dropped_category_bundle_ids") or []
         ),
         "pass": True,
     }

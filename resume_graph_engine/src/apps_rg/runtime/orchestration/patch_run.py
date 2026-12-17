@@ -183,7 +183,9 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
     fail with errors that hide the cause, so the round stops with the source
     run's own L2 fault instead (see ``_missing_allocation_refusal``). Only a
     legacy run dir outside the product path, with no recorded L2 fault, keeps
-    the unbound behavior.
+    the unbound behavior. A bundle whose Skills layout leaves a category below
+    its competencies X2 term floor is refused as well: every re-dispatch would
+    stop on the same check.
     """
 
     from apps_rg.runtime.c0.graph_skill_embedding_allocation import (
@@ -221,7 +223,26 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
 
     # Validate the digest-bound allocation and the JSON shape of every paired
     # authority artifact before any lane is dispatched.
-    load_resume_graph_allocation_plan(required[ALLOCATION_PLAN_ENV])
+    frozen_plan = load_resume_graph_allocation_plan(required[ALLOCATION_PLAN_ENV])
+    # A Skills layout frozen with a category below its X2 term floor fails the competencies X2 on
+    # every re-dispatch (run 45, c8fc36874cb9: the clean-up round stopped on the same generic-category
+    # check). The solver no longer plans one; a run frozen before that rule needs a new run.
+    from apps_rg.runtime.sections.competency_term_slots import (
+        competencies_allocation_category_floor_shortfalls,
+    )
+
+    shortfalls = competencies_allocation_category_floor_shortfalls(frozen_plan.get("assignments"))
+    if shortfalls:
+        raise PatchRunInputError(
+            "patch-run cannot re-dispatch against this run's whole-resume graph allocation: its Skills "
+            "layout gives "
+            + "; ".join(
+                f"{row['category_label']} ({row['competency_bundle_id']}) {row['terms']} of the "
+                f"{row['term_floor']} terms the competencies X2 requires"
+                for row in shortfalls
+            )
+            + ". A patch round re-uses the frozen allocation and would stop on the same check; start a new run."
+        )
     malformed = [
         path.name
         for name, path in required.items()
