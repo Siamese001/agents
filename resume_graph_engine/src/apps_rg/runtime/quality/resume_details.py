@@ -19,9 +19,21 @@ from typing import Any
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     DETAIL_COUNT_DURATION_HEADS,
+    ROLE_SCOPE_GROUP_DETERMINERS,
     ROLE_SCOPE_GROUP_NOUNS,
     ROLE_SCOPE_HYPHEN_SIZE_UNITS,
+    ROLE_SCOPE_IRREGULAR_PARTICIPLES,
+    ROLE_SCOPE_GUIDING_VERBS,
+    ROLE_SCOPE_LEADERSHIP_NOUNS,
+    ROLE_SCOPE_LEADING_VERB_BASE,
+    ROLE_SCOPE_LEADING_VERBS,
     ROLE_SCOPE_PEOPLE_HEADS,
+    ROLE_SCOPE_RELATION_GUIDES,
+    ROLE_SCOPE_RELATION_LEADS,
+    ROLE_SCOPE_RELATION_LINKED,
+    ROLE_SCOPE_RELATION_LINKS,
+    ROLE_SCOPE_RELATION_MAX_MODIFIERS,
+    ROLE_SCOPE_RELATION_UNSTATED,
 )
 from apps_rg.runtime.quality.overlap_engine import (
     _SENT_SPLIT_RE,
@@ -300,6 +312,32 @@ def _led_group_end(body: str, end: int) -> int:
     return group_end
 
 
+def _role_scope_spans(body: str) -> list[tuple[str, str, int, int]]:
+    """(statement, who was led, start, end) for each role-scope statement, with where ``body`` states it."""
+    out: list[tuple[str, str, int, int]] = []
+    for key, label, (start, end) in _count_spans(body):
+        if key.rsplit(" ", 1)[-1] in ROLE_SCOPE_PEOPLE_HEADS:
+            group_end = _led_group_end(body, end)
+            statement = " ".join(f"{label}{body[end:group_end]}".split())
+            out.append((statement, statement.split(" ", 1)[1] if " " in statement else statement, start, group_end))
+    for match in _HYPHEN_GROUP_SIZE_RE.finditer(body):
+        modifiers = match.group(3).split()
+        if int(match.group(1)) < 2 or any(word.lower() in ENGLISH_GRAMMAR_STOPWORDS for word in modifiers):
+            continue
+        group = " ".join([*modifiers, match.group(4)])
+        out.append((f"{match.group(1)}-{match.group(2).lower()} {group}", group, match.start(), match.end()))
+    for match in _GROUP_GROWTH_RE.finditer(body):
+        group = " ".join(match.group(1).split())
+        start = match.start(1)
+        first = group.split(" ", 1)[0].lower()
+        if " " in group and (first in ENGLISH_GRAMMAR_STOPWORDS or first.endswith("ed")):
+            group = group.split(" ", 1)[1]  # "the team", "scaled team": keep the group noun only
+            start = match.start(1) + match.group(1).index(group.split(" ", 1)[0])
+        out.append((f"{group} from {match.group(2)} to {match.group(3)}", group, start, match.end()))
+    seen: set[str] = set()
+    return [span for span in out if not (span[0].lower() in seen or seen.add(span[0].lower()))]
+
+
 def role_scope_statements(text: str) -> list[tuple[str, str]]:
     """(statement, who was led) for each people-leadership scale one unit of prose states.
 
@@ -309,26 +347,212 @@ def role_scope_statements(text: str) -> list[tuple[str, str]]:
     organization from 8 to 28" -> "engineering organization"). The second value names the people
     without the figure, for a writer that must leave the figure out.
     """
-    body = str(text or "")
-    out: list[tuple[str, str]] = []
-    for key, label, (_start, end) in _count_spans(body):
-        if key.rsplit(" ", 1)[-1] in ROLE_SCOPE_PEOPLE_HEADS:
-            statement = " ".join(f"{label}{body[end:_led_group_end(body, end)]}".split())
-            out.append((statement, statement.split(" ", 1)[1] if " " in statement else statement))
-    for match in _HYPHEN_GROUP_SIZE_RE.finditer(body):
-        modifiers = match.group(3).split()
-        if int(match.group(1)) < 2 or any(word.lower() in ENGLISH_GRAMMAR_STOPWORDS for word in modifiers):
+    return [(statement, who) for statement, who, _start, _end in _role_scope_spans(str(text or ""))]
+
+
+# Where a clause ends: a sentence end, a semicolon, a colon, or a parenthesis. A comma ends the
+# words that qualify a group unless it is part of a short list an "and" or "or" closes ("spanning
+# EMEA, APAC, and North America").
+_CLAUSE_BREAK_RE = re.compile(r"[;:()\[\]]|[.!?](?=\s|$)")
+_QUALIFIER_LIST_RE = re.compile(
+    r",\s+(?:(?:[A-Za-z][\w&/-]*\s?){1,3},\s+)*(?:and|or)\s+(?:[A-Za-z][\w&/-]*\s?){1,3}(?=[,;:.()]|$)"
+)
+_QUALIFIER_BREAK_RE = re.compile(r"[,;:()\[\]]|[.!?](?=\s|$)")
+_GROWTH_RANGE_TAIL_RE = re.compile(r"(?:\bfrom\s+)?\b\d[\d,]*\s+to\s+$", re.IGNORECASE)
+_RELATION_TOKEN_RE = re.compile(r"[A-Za-z0-9][\w'’&/+.-]*[A-Za-z0-9]|[A-Za-z0-9]|,")
+# The words before a group that may be quoted as the work the role did with it.
+_RELATION_MAX_CLAUSE_WORDS = 24
+
+
+def _clause_start(body: str, pos: int) -> int:
+    breaks = [m.end() for m in _CLAUSE_BREAK_RE.finditer(body, 0, pos)]
+    start = breaks[-1] if breaks else 0
+    words = list(re.finditer(r"\S+", body[start:pos]))
+    if len(words) > _RELATION_MAX_CLAUSE_WORDS:
+        comma = body.rfind(",", start, pos)
+        start = comma + 1 if comma >= 0 else start + words[-_RELATION_MAX_CLAUSE_WORDS].start()
+    return start + len(body[start:pos]) - len(body[start:pos].lstrip())
+
+
+def _qualifier_end(body: str, pos: int) -> int:
+    """Where the words that qualify a group ("spanning EMEA, APAC, and North America") end: words
+    right after the group that open with a link word or an -ing word ("serving ..."); anything else
+    ("and securing multimillion-dollar transactions") is another clause, not a qualifier."""
+    first = re.match(r"\s*([A-Za-z][\w'’-]*)", body[pos:])
+    head = first.group(1).lower() if first else ""
+    if not head or not (head in ROLE_SCOPE_RELATION_LINKS or (head.endswith("ing") and head not in ROLE_SCOPE_LEADING_VERBS)):
+        return pos
+    end = pos
+    while end < len(body):
+        nxt = _QUALIFIER_BREAK_RE.search(body, end)
+        if nxt is None:
+            return len(body.rstrip())
+        if nxt.group(0) != ",":
+            return nxt.start()
+        listed = _QUALIFIER_LIST_RE.match(body, nxt.start())
+        if not listed:
+            return nxt.start()
+        end = listed.end()
+    return end
+
+
+def _bare(word: str) -> str:
+    return re.sub(r"['’]s$", "", word.lower())
+
+
+def _scope_governor(body: str, start: int) -> tuple[str, str, int]:
+    """(relation, governing words, where they start) for the group named at ``start``.
+
+    Scanning back from the group over determiners, up to ``ROLE_SCOPE_RELATION_MAX_MODIFIERS``
+    modifiers and "and"/"or": a leading verb governs it (leads, or guides for a guiding verb:
+    "guiding a 20-member distributed sales team"); a link word reaches it (linked, or leads when a
+    leadership noun comes right before the link word: "leadership of"); a comma, a clause break, or
+    anything else ends the scan (unstated). A leading-verb form right after a determiner is an
+    adjective ("a growing team"), not a governor.
+    """
+    # The upper end of a growth ("scaled the organization from 8 to 28 specialists") is governed by
+    # whatever governs the growth, not by its "to".
+    growth = _GROWTH_RANGE_TAIL_RE.search(body, 0, start)
+    if growth:
+        start = growth.start()
+    clause = _clause_start(body, start)
+    tokens = list(_RELATION_TOKEN_RE.finditer(body, clause, start))
+    modifiers = 0
+    for i in range(len(tokens) - 1, -1, -1):
+        word = tokens[i].group(0)
+        low = _bare(word)
+        if word == ",":
+            break
+        if low in ROLE_SCOPE_GROUP_DETERMINERS or low in {"and", "or"}:
             continue
-        group = " ".join([*modifiers, match.group(4)])
-        out.append((f"{match.group(1)}-{match.group(2).lower()} {group}", group))
-    for match in _GROUP_GROWTH_RE.finditer(body):
-        group = " ".join(match.group(1).split())
-        first = group.split(" ", 1)[0].lower()
-        if " " in group and (first in ENGLISH_GRAMMAR_STOPWORDS or first.endswith("ed")):
-            group = group.split(" ", 1)[1]  # "the team", "scaled team": keep the group noun only
-        out.append((f"{group} from {match.group(2)} to {match.group(3)}", group))
-    seen: set[str] = set()
-    return [pair for pair in out if not (pair[0].lower() in seen or seen.add(pair[0].lower()))]
+        before = _bare(tokens[i - 1].group(0)) if i > 0 else ""
+        if low in ROLE_SCOPE_RELATION_LINKS:
+            if before in ROLE_SCOPE_LEADERSHIP_NOUNS:
+                return ROLE_SCOPE_RELATION_LEADS, f"{tokens[i - 1].group(0)} {word}", tokens[i - 1].start()
+            return ROLE_SCOPE_RELATION_LINKED, word, tokens[i].start()
+        if low in ROLE_SCOPE_LEADING_VERBS and before not in ROLE_SCOPE_GROUP_DETERMINERS:
+            relation = ROLE_SCOPE_RELATION_GUIDES if low in ROLE_SCOPE_GUIDING_VERBS else ROLE_SCOPE_RELATION_LEADS
+            return relation, word, tokens[i].start()
+        modifiers += 1
+        if modifiers > ROLE_SCOPE_RELATION_MAX_MODIFIERS:
+            break
+    return ROLE_SCOPE_RELATION_UNSTATED, "", -1
+
+
+def _relation_verb(body: str, clause: int, link_start: int) -> str:
+    """The evidence's verb for a linked group: a participle right before the link word ("handoffs
+    directed across"), else the clause's opening verb ("Directed ... handoffs across")."""
+    words = re.findall(r"[A-Za-z][\w'’-]*", body[clause:link_start])
+    if not words:
+        return ""
+    last, first = words[-1], words[0]
+    if last.lower().endswith("ed") or last.lower() in ROLE_SCOPE_IRREGULAR_PARTICIPLES:
+        return last
+    if first[0].isupper() and (first.lower().endswith("ed") or first.lower() in ROLE_SCOPE_IRREGULAR_PARTICIPLES):
+        return first
+    return ""
+
+
+def role_scope_relations(text: str) -> list[dict[str, str]]:
+    """How the prose relates the role to each group it names (``role_scope_statements``).
+
+    Each row: the statement and who was led; ``relation`` (``ROLE_SCOPE_RELATION_*``); ``governor``,
+    the evidence's governing words (the leading verb, "leadership of", or the link word); ``verb``,
+    the evidence's verb for the clause ("directed" in "handoffs directed across"; the leading verb
+    when it leads or guides); ``qualifiers``, the words after the group that say whom or where it
+    served; and ``evidence``, the evidence's own words for the relation: from the governing verb for
+    a led or guided group ("Led 105 software engineers and data leaders", "guiding a 20-member
+    distributed sales team"), else the clause through its qualifiers
+    ("technical discovery-to-architecture handoffs directed across a 20-member distributed global team
+    spanning EMEA, APAC, and North America"). Words are only quoted, never rewritten.
+    """
+    body = " ".join(str(text or "").split())
+    out: list[dict[str, str]] = []
+    for statement, who, start, end in _role_scope_spans(body):
+        relation, governor, gov_start = _scope_governor(body, start)
+        qual_end = _qualifier_end(body, end)
+        qualifiers = body[end:qual_end].strip(" ,")
+        clause = _clause_start(body, start)
+        if relation in (ROLE_SCOPE_RELATION_LEADS, ROLE_SCOPE_RELATION_GUIDES):
+            evidence = body[gov_start:end]
+            verb = governor if _bare(governor) in ROLE_SCOPE_LEADING_VERBS else ""
+        else:
+            evidence = body[clause:qual_end]
+            verb = _relation_verb(body, clause, gov_start) if relation == ROLE_SCOPE_RELATION_LINKED else ""
+        out.append({
+            "statement": statement, "led": who, "relation": relation, "governor": governor, "verb": verb,
+            "qualifiers": qualifiers, "evidence": " ".join(evidence.split()).strip(" ,"),
+        })
+    return out
+
+
+def _singular(word: str) -> str:
+    w = word.lower()
+    return w[:-1] if w.endswith("s") and not w.endswith("ss") and len(w) > 3 else w
+
+
+def _group_heads(who: str) -> set[str]:
+    led_words = {_singular(w) for w in _LED_WORDS}
+    return {_singular(tok) for tok in tokenize_text(who) if _singular(tok) in led_words}
+
+
+def same_role_scope_group(statement: str, other: str) -> bool:
+    """True when two role-scope statements name the same group: the same figures and a group noun in
+    common ("20-member distributed global team" and "20-member distributed sales team")."""
+    figures = _figures(statement)
+    return bool(figures) and figures == _figures(other) and bool(_group_heads(statement) & _group_heads(other))
+
+
+def upgraded_role_scope_relations(
+    text: str | Sequence[str],
+    groups: Sequence[str],
+    *,
+    led_groups: Sequence[str] = (),
+    allowed_verbs: Mapping[str, Sequence[str]] | None = None,
+) -> list[str]:
+    """Where the prose makes one of ``groups`` (statements the evidence does not relate to the role as
+    leadership) the object of a leading verb or of a leadership noun: "managed a 20-member
+    distributed global team". A guiding verb whose base the evidence itself uses for that group
+    (``allowed_verbs``: statement -> verb bases, "guide" for "guiding a 20-member distributed sales
+    team") keeps the relation and is not an upgrade; any other leading verb is. A mention is one of
+    those groups when it carries its figure or, with no figure, its group noun ("directed a
+    distributed global team"); a group noun that a group the evidence says the role led also has is
+    left to that group (``led_groups``)."""
+    allowed = {str(k): {str(v) for v in vs} for k, vs in (allowed_verbs or {}).items()}
+    heads_of = {statement: _group_heads(statement) for statement in groups}
+    led_heads = set().union(*(_group_heads(statement) for statement in led_groups)) if led_groups else set()
+    heads = set().union(*heads_of.values()) - led_heads if groups else set()
+    found: list[str] = []
+
+    def _check(unit: str, start: int, end: int, matched: Sequence[str]) -> None:
+        relation, governor, gov_start = _scope_governor(unit, start)
+        if relation in (ROLE_SCOPE_RELATION_UNSTATED, ROLE_SCOPE_RELATION_LINKED):
+            return
+        base = ROLE_SCOPE_LEADING_VERB_BASE.get(_bare(governor), "")
+        if relation == ROLE_SCOPE_RELATION_GUIDES and any(base in allowed.get(group, set()) for group in matched):
+            return
+        phrase = " ".join(unit[gov_start:end].split())
+        if phrase not in found:
+            found.append(phrase)
+
+    for unit in prose_units(text):
+        body = " ".join(unit.split())
+        covered: list[tuple[int, int]] = []
+        for statement, who, start, end in _role_scope_spans(body):
+            covered.append((start, end))
+            matched = [
+                group for group in groups
+                if (_figures(statement) and _figures(statement) == _figures(group))
+                or (_group_heads(who) & (heads_of[group] - led_heads))
+            ]
+            if matched:
+                _check(body, start, end, matched)
+        for word in re.finditer(r"[A-Za-z][\w'’-]*", body):
+            noun = _singular(_bare(word.group(0)))
+            if any(a <= word.start() < b for a, b in covered) or noun not in heads:
+                continue
+            _check(body, word.start(), word.end(), [group for group in groups if noun in heads_of[group]])
+    return found
 
 
 def scope_statement_figures(statement: str) -> tuple[str, ...]:
@@ -494,10 +718,13 @@ __all__ = [
     "names_who_was_led",
     "prose_units",
     "restated_role_scope_figures",
+    "role_scope_relations",
     "role_scope_statements",
     "scope_statement_figures",
     "shared_word_runs",
     "stated_reserved_details",
+    "same_role_scope_group",
+    "upgraded_role_scope_relations",
     "stated_shared_role_scale",
     "without_details",
 ]
