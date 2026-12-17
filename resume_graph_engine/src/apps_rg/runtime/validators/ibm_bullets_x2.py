@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.metric_lexical_primitives import ibm_held_metric_figures_label
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.validators.executive_summary_x2 import (
     EM_DASH,
@@ -256,7 +257,7 @@ def run_ibm_bullets_x2_gates(
         "x2_ibm_hold_metric_forbidden_in_output",
         not forbidden_hits,
         forbidden_hits or "none",
-        "no $15M/$30M or overloaded 25/30/35/40% in bullet text",
+        f"no held IBM figures ({ibm_held_metric_figures_label()}) in bullet text",
         f"Forbidden metrics in output: {forbidden_hits}" if forbidden_hits else None,
     )
     add(

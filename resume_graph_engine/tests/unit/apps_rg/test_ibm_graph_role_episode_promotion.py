@@ -35,8 +35,9 @@ DRAFT_PROMOTED_IBM_SKILLS: tuple[str, ...] = (
     "skill_risk_greek_stress_testing",
 )
 
-# Metrics forbidden from promotion
-HOLD_METRICS: frozenset[str] = frozenset({"$15M", "$30M", "15M", "30M"})
+# Metrics forbidden from promotion. The operator released the $30M cloud and AI transformation
+# portfolio figure on 12/16/2026; $15M stays held.
+HOLD_METRICS: frozenset[str] = frozenset({"$15M", "15M"})
 DO_NOT_PROMOTE_METRICS: frozenset[str] = frozenset({"25%", "30%", "35%", "40%"})
 ALL_FORBIDDEN_METRICS: frozenset[str] = HOLD_METRICS | DO_NOT_PROMOTE_METRICS
 
@@ -291,10 +292,10 @@ class TestMetricHoldEnforcement:
             assert "promotable_metrics" not in b
 
     def test_bundles_held_metrics_are_labeled_hold(self, bundles: list[dict]) -> None:
-        """$15M and $30M must remain held, not graph-linked metric evidence."""
+        """$15M must remain held, not graph-linked metric evidence."""
         for b in bundles:
             linked_str = " ".join(str(m) for m in (b.get("linked_metric_outcome_ids") or [])).upper()
-            for m in ("15M", "30M", "$15", "$30"):
+            for m in ("15M", "$15"):
                 assert m.upper() not in linked_str, (
                     f"Bundle {b.get('role_episode_bundle_id', '?')}: HOLD metric '{m}' found in linked metrics"
                 )

@@ -9,6 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+from apps_rg.runtime.contracts.metric_lexical_primitives import (
+    ibm_held_metric_figures_label,
+    ibm_held_metric_spellings,
+)
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_BUSINESS_OUTCOME,
     BULLET_PROOF_QUANTIFIED_METRIC,
@@ -130,17 +134,12 @@ PROMOTABLE_METRIC_OUTCOME_IDS: tuple[str, ...] = approved_metric_outcome_ids_fro
     IBM_BUNDLES_PATH
 )
 
+# The shared IBM hold list, plus IBM-only guards: "15M incremental" revenue written without its sign,
+# the single-source "$30M Cloud Pak" revenue claim (not the released $30M portfolio), and 50%.
 FORBIDDEN_METRIC_SUBSTRINGS: tuple[str, ...] = (
-    "$15m",
-    "$15 m",
-    "$30m",
-    "$30 m",
+    *ibm_held_metric_spellings(),
     "15m incremental",
     "30m cloud pak",
-    "25%",
-    "30%",
-    "35%",
-    "40%",
     "50%",
 )
 
@@ -449,7 +448,7 @@ def format_ibm_role_episode_evidence_pack(
         "- Each bullet/narrative claim MUST cite role_episode_bundle_id in change_log.",
         "- skill_id alone is not proof; linked_source_fact_ids and allowed_metric_outcome_ids bind claims.",
         "- Do NOT copy, paraphrase, or lightly rewrite base-resume or archive bullet wording.",
-        "- HOLD and DO_NOT_PROMOTE metrics are forbidden in output (25/30/35/40%, $15M, $30M).",
+        f"- HOLD and DO_NOT_PROMOTE metrics are forbidden in output ({ibm_held_metric_figures_label()}).",
     ]
     if allowed_fact_ids_raw:
         ordered = sorted(str(x) for x in allowed_fact_ids_raw)
@@ -725,7 +724,7 @@ def scan_forbidden_metrics_in_text(text: str) -> list[str]:
             hits.append(forbidden)
     for held in HOLD_AND_DO_NOT_PROMOTE_METRICS:
         if held.lower() in lower and held not in hits:
-            # Only flag $15M/$30M as whole phrases
+            # Flag only the dollar and percent spellings; a bare "15M" is too ambiguous to scan for.
             if "$" in held or "%" in held:
                 hits.append(held)
     return hits

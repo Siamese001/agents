@@ -675,7 +675,8 @@ def _rebind_ibm_slot_claim_text_to_bundle(plan: dict[str, Any]) -> None:
     Generation is unaffected (it writes from the role-episode bundle pack, never from
     ``claim_text`` — which is forbidden in the IBM prompt); ``candidate_fact_id`` lineage is
     preserved. Only the bundle's PROSE story + approved metric labels are used (never the
-    bound-skill ``allowed_phrases``, which carry HOLD-forbidden $30M/$22M figures).
+    bound-skill ``allowed_phrases``, whose figures, such as $22M or $30M, are not this slot's
+    approved metric outcomes).
     """
     try:
         from apps_rg.runtime.sections.ibm_graph_role_episode_registry import (
