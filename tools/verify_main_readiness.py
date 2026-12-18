@@ -32,7 +32,10 @@ from tools.bounded_execution import (  # noqa: E402
     TIMEOUT_RC,
     BoundedResult,
     HostGateLease,
+    classify_failure_output,
+    describe_host_load,
     failure_tail,
+    host_load_snapshot,
     install_stack_dump_handler,
     remaining_budget,
     run_bounded,
@@ -104,25 +107,85 @@ def _run_stage_cmd(
     if dry_run:
         print(f"    [DRY-RUN PASS] {desc} (0.00s)")
         return True, "dry-run", {}
+    load_start = host_load_snapshot()
     budget = remaining_budget(float(timeout), margin_s=READINESS_STAGE_MARGIN_S)
     if budget <= 1.0:
         msg = f"Readiness wall clock exhausted before stage start (stage cap {timeout}s, {budget:.1f}s left)"
         print(f"    [FAIL] {desc} ({msg})")
-        return False, msg, {"rc": 124, "timed_out": True, "budget_s": round(budget, 1), "duration_s": 0.0}
+        exhausted: dict[str, Any] = {"rc": 124, "timed_out": True, "budget_s": round(budget, 1), "duration_s": 0.0}
+        exhausted.update(_failure_classification("stage_timeout", [msg], [], 0.0, budget, load_start, load_start))
+        return False, msg, exhausted
     sub_env = dict(os.environ)
     sub_env["PYTHONDONTWRITEBYTECODE"] = "1"
     res = run_bounded(argv, timeout_s=budget, label=desc, cwd=cwd, env=sub_env, tail_bytes=65536)
-    meta = {"rc": res.rc, "timed_out": res.timed_out, "budget_s": round(budget, 1), "duration_s": res.duration_s}
+    load_end = host_load_snapshot()
+    meta: dict[str, Any] = {
+        "rc": res.rc,
+        "timed_out": res.timed_out,
+        "budget_s": round(budget, 1),
+        "duration_s": res.duration_s,
+        "host_load": {"start": load_start, "end": load_end},
+    }
     if res.ok:
         print(f"    [PASS] {desc} ({res.duration_s:.2f}s)")
         return True, (res.stdout_tail + "\n" + res.stderr_tail).strip(), meta
     tail = failure_tail(res, max_chars=STAGE_OUTPUT_TAIL_CHARS)
     meta["output_tail"] = tail
+    verdict = classify_failure_output(res.stdout_tail, res.stderr_tail)
+    if res.timed_out:
+        kind = "stage_timeout"
+        evidence = [f"stage budget of {budget:.0f}s exhausted; process group killed", *verdict["timeout_evidence"]]
+    else:
+        kind = _STAGE_KIND_BY_VERDICT.get(verdict["kind"], "failure")
+        evidence = list(verdict["timeout_evidence"])
+    meta.update(
+        _failure_classification(
+            kind, evidence, verdict["other_failure_evidence"], res.duration_s, budget, load_start, load_end
+        )
+    )
     if res.timed_out:
         print(f"    [FAIL] {desc} (timed out after {budget:.0f}s; stack dump recorded in receipt)")
     else:
         print(f"    [FAIL] {desc} ({res.duration_s:.2f}s, exit code {res.rc})")
+    if kind != "failure":
+        print(f"    [TIMEOUT] {meta['timeout_summary']}")
     return False, tail, meta
+
+
+# Receipt vocabulary for a failed stage (R-TRIAGE). Every kind is still a FAIL; the kind only says whether a time
+# limit was hit, so a busy-host timeout reads differently from a broken check.
+FAILURE_KINDS: dict[str, str] = {
+    "stage_timeout": "the stage ran out of its readiness budget and was killed",
+    "inner_timeout": "a time limit inside the stage was hit (no other failure found in its output)",
+    "timeout_and_failure": "a time limit inside the stage was hit and other checks also failed",
+    "failure": "the stage failed without hitting a time limit",
+}
+# classify_failure_output() verdict -> stage failure kind when the stage itself finished inside its budget.
+_STAGE_KIND_BY_VERDICT = {"timeout": "inner_timeout", "timeout_and_failure": "timeout_and_failure"}
+
+
+def _failure_classification(
+    kind: str,
+    timeout_evidence: list[str],
+    other_failures: list[str],
+    duration_s: float,
+    budget_s: float,
+    load_start: dict[str, Any],
+    load_end: dict[str, Any],
+) -> dict[str, Any]:
+    """Receipt fields for a failed stage; a timeout also gets a one-line summary with duration and host load."""
+    fields: dict[str, Any] = {"failure_kind": kind, "host_load": {"start": load_start, "end": load_end}}
+    if kind == "failure":
+        return fields
+    fields["timeout_evidence"] = timeout_evidence
+    if other_failures:
+        fields["other_failure_evidence"] = other_failures
+    fields["timeout_summary"] = (
+        f"TIMEOUT ({kind}): {FAILURE_KINDS[kind]}. Stage ran {duration_s:.1f}s of its {budget_s:.0f}s budget; "
+        f"host {describe_host_load(load_end)} at the end, {describe_host_load(load_start)} at the start. "
+        f"First evidence: {timeout_evidence[0] if timeout_evidence else 'none captured'}. The stage still fails."
+    )
+    return fields
 
 
 def _resolve_branch_and_sha(repo_root: Path, explicit_branch: str | None) -> tuple[str, str]:
@@ -339,6 +402,7 @@ def verify_main_readiness(
 
     categories: dict[str, tuple[bool, str]] = {}
     stage_records: list[dict[str, Any]] = []
+    run_load_start = host_load_snapshot()
 
     print("=" * 76)
     print("  LOCAL PR / MAIN READINESS GATE (Tier 2)")
@@ -485,7 +549,10 @@ def verify_main_readiness(
             err_msg = target_err or "Mandatory readiness stage command missing"
             print(f"    [FAIL] {desc} ({err_msg})")
             categories[stage_name] = (False, err_msg)
-            early_records[stage_name] = {"stage_name": stage_name, "status": "FAIL", "started_at_utc": now_iso, "finished_at_utc": now_iso}
+            early_records[stage_name] = {
+                "stage_name": stage_name, "status": "FAIL", "started_at_utc": now_iso, "finished_at_utc": now_iso,
+                "failure_kind": "failure",
+            }
             if fail_fast:
                 print("    [FAIL-FAST] Halting readiness run on first stage failure.")
                 halted = True
@@ -499,6 +566,11 @@ def verify_main_readiness(
     )
 
     all_passed = all(passed for passed, _ in categories.values()) and len(categories) == len(stage_defs)
+    host = {"load_at_start": run_load_start, "load_at_end": host_load_snapshot()}
+    failures_by_kind: dict[str, list[str]] = {kind: [] for kind in FAILURE_KINDS}
+    for rec in stage_records:
+        if rec.get("status") == "FAIL":
+            failures_by_kind.setdefault(str(rec.get("failure_kind") or "failure"), []).append(str(rec["stage_name"]))
 
     if not dry_run:
         with contextlib.suppress(Exception):
@@ -513,6 +585,8 @@ def verify_main_readiness(
                 "batch_advisories": batch_advisories,
                 "total_stages": len(stage_defs),
                 "stages_evaluated": len(stage_records),
+                "host": host,
+                "failures_by_kind": failures_by_kind,
                 "stages": stage_records,
                 "terminal_outcome": "PASS" if all_passed else "FAIL",
             }
@@ -540,10 +614,14 @@ def verify_main_readiness(
     print("\n" + "=" * 76)
     print("  MAIN READINESS GATE SUMMARY")
     print("=" * 76)
+    records_by_name = {str(rec.get("stage_name")): rec for rec in stage_records}
     for cat_name, (passed, details) in categories.items():
         st = "[PASS]" if passed else "[FAIL]"
         print(f"  {cat_name:<46} {st}")
         if not passed:
+            rec = records_by_name.get(cat_name, {})
+            if rec.get("timeout_summary"):
+                print(f"      | {rec['timeout_summary']}")
             lines = details.splitlines()
             for l in lines[-6:]:
                 print(f"      | {l}")

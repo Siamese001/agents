@@ -31,7 +31,10 @@ if str(DEFAULT_REPO_ROOT) not in sys.path:
 from tools.bounded_execution import (  # noqa: E402
     BoundedResult,
     HostGateLease,
+    classify_failure_output,
+    describe_host_load,
     failure_tail,
+    host_load_snapshot,
     install_stack_dump_handler,
     remaining_budget,
     run_bounded,
@@ -58,7 +61,44 @@ def _bounded_cap(cap_s: float) -> float:
 
 
 def _timeout_gap(label: str, res: BoundedResult) -> str:
-    return f"{label} timed out after {res.duration_s:.0f}s (rc {res.rc}); process group killed, stack tail recorded"
+    return (
+        f"{label} timed out after {res.duration_s:.0f}s (rc {res.rc}); process group killed, stack tail recorded; "
+        f"host {describe_host_load(host_load_snapshot())}"
+    )
+
+
+def _explorer_gate_failure_gap(label: str, res: BoundedResult) -> str:
+    """Name what failed from the gate's JSON report: a VM probe timeout reads as a timeout, not a traceback."""
+    try:
+        doc = json.loads(res.stdout_tail)
+    except json.JSONDecodeError:
+        doc = None
+    if not isinstance(doc, dict) or not isinstance(doc.get("violations"), list):
+        return f"{label} failed (rc={res.rc}): {(res.stderr_tail or res.stdout_tail)[:240]}"
+    kind = "timed out" if doc.get("timed_out") else "failed"
+    violations = "; ".join(str(v) for v in doc["violations"])
+    return f"{label} {kind} (rc={res.rc}, {doc.get('duration_s', '?')}s): {violations[:600]}"
+
+
+def _release_gate_failure_gap(label: str, res: BoundedResult) -> str:
+    """List the release gate's FAILED checks and say which of them hit a timeout inside (e.g. pytest-timeout)."""
+    try:
+        doc = json.loads(res.stdout_tail)
+    except json.JSONDecodeError:
+        doc = None
+    checks = doc.get("checks") if isinstance(doc, dict) else None
+    if not isinstance(checks, list):
+        return f"{label} failed (rc={res.rc}): {(res.stderr_tail or res.stdout_tail)[-400:]}"
+    failed: list[str] = []
+    for check in checks:
+        if not isinstance(check, dict) or check.get("status") == "PASSED":
+            continue
+        verdict = classify_failure_output("\n".join(str(v) for v in check.get("violations") or []))
+        why = {"timeout": "timed out", "timeout_and_failure": "timed out and failed"}.get(verdict["kind"], "failed")
+        evidence = " | ".join([*verdict["timeout_evidence"][:2], *verdict["other_failure_evidence"][:2]])
+        detail = f"{why}: {evidence}" if evidence else why
+        failed.append(f"{check.get('check_name')} [{detail}; {check.get('duration_seconds')}s]")
+    return f"{label} failed (rc={res.rc}); FAILED checks: {'; '.join(failed) or 'none listed'}"
 
 
 def _resolve_primary_repo_root(repo_root: Path) -> Path:
@@ -411,10 +451,7 @@ def _probe_graph_explorer_and_portal(repo_root: Path, *, active_port: int = 8081
     if proc_plugin.timed_out:
         gaps.append(_timeout_gap("verify_graph_explorer_gate.py (plugin)", proc_plugin))
     elif not plugin_passed:
-        gaps.append(
-            f"verify_graph_explorer_gate.py (plugin) failed (rc={proc_plugin.rc}): "
-            f"{(proc_plugin.stderr_tail or proc_plugin.stdout_tail)[:240]}"
-        )
+        gaps.append(_explorer_gate_failure_gap("verify_graph_explorer_gate.py (plugin)", proc_plugin))
     if not plugin_passed:
         failure_tails["plugin"] = failure_tail(proc_plugin, max_chars=FAILURE_TAIL_CHARS)
 
@@ -429,10 +466,7 @@ def _probe_graph_explorer_and_portal(repo_root: Path, *, active_port: int = 8081
     if proc_standalone.timed_out:
         gaps.append(_timeout_gap("verify_graph_explorer_gate.py --standalone", proc_standalone))
     elif not standalone_passed:
-        gaps.append(
-            f"verify_graph_explorer_gate.py --standalone failed (rc={proc_standalone.rc}): "
-            f"{(proc_standalone.stderr_tail or proc_standalone.stdout_tail)[:240]}"
-        )
+        gaps.append(_explorer_gate_failure_gap("verify_graph_explorer_gate.py --standalone", proc_standalone))
     if not standalone_passed:
         failure_tails["standalone"] = failure_tail(proc_standalone, max_chars=FAILURE_TAIL_CHARS)
 
@@ -647,9 +681,7 @@ def _probe_sequential_release_gate(repo_root: Path, *, run_release_gate: bool = 
         gaps.append(_timeout_gap("verify_release_gate.py --no-write", proc))
         stack_tail = failure_tail(proc, max_chars=FAILURE_TAIL_CHARS)
     elif proc.rc != 0:
-        gaps.append(
-            f"verify_release_gate.py --no-write failed (rc={proc.rc}): {(proc.stderr_tail or proc.stdout_tail)[-400:]}"
-        )
+        gaps.append(_release_gate_failure_gap("verify_release_gate.py --no-write", proc))
         stack_tail = failure_tail(proc, max_chars=FAILURE_TAIL_CHARS)
     else:
         try:
