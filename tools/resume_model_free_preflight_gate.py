@@ -1,59 +1,83 @@
 #!/usr/bin/env python3
 """Tier 2 readiness stage 13: the resume model-free preflight, compared against the base code.
 
-Applies when the branch changes ``resume_graph_engine/`` or ``resume_engine/`` (or with ``--all``).
-It replays every deterministic stage of a resume run (plans, allocation, narrative derivation, lane
-slicing and authority projection, competencies layout, prompt compile, X2) against saved runs with
+Applies when the branch changes ``resume_graph_engine/``, ``resume_engine/`` or any module the engine
+imports (``infrastructure/``, ``apps_eval/``, ``agents/`` and the rest of its import closure), or with
+``--all``. It replays every deterministic stage of a resume run (plans, allocation, narrative
+derivation, lane slicing and authority projection, competencies layout, prompt compile, writer
+contract, X2 on every saved draft, recorded dense values, X3 lane finalize) against saved runs with
 zero model calls (``ops_scripts/resume_model_free_preflight.py``).
 
 The verdict is differential. Saved runs were made by older code, so some rows fail on any code
-(a check added after the run, a saved format the code no longer reads). A FAIL therefore blocks
-only when the branch introduced it: the same harness replays the same runs on the base commit (the
-merge base with ``main``, or the first parent when the checkout is ``main`` itself) in a temporary
-detached worktree, and a FAIL row (run, track, stage, section, gate ids) that the base also fails
-is reported as pre-existing, not blocking. Guard rows (the model transport tripwire and the
-saved-run integrity stamp) block whenever they fail. The base is replayed only for runs the branch
-fails, so a clean branch costs one replay. Each run replays in its own process, in parallel.
+(a check added after the run, a saved format the code no longer reads, a prompt that states a
+limit the check does not enforce). A FAIL therefore blocks only when the branch introduced it: the
+same harness replays the same runs on the base commit in a temporary detached worktree, and a FAIL
+row (run, track, stage, section, gate ids) that the base also fails is reported as pre-existing,
+not blocking. The base is the merge base with ``main`` when the branch has commits of its own; with
+none, it is ``HEAD`` when the working tree has uncommitted changes (they are what is judged) and
+``HEAD``'s first parent otherwise (judging the last commit on ``main``). Guard rows (the model
+transport tripwire, the saved-run integrity stamp, the graph projection check) block whenever they
+fail. The base is replayed only for runs the branch fails. Each run replays in its own process, in
+parallel.
 
 Saved runs come from ``APPS_RG_PREFLIGHT_RUN_DIRS`` (``os.pathsep``-separated) or, when unset, from
-the discovery globs below, resolved against the main checkout (saved runs are untracked, so a
-worktree finds them through the shared git directory). A discovered run counts only when it
-finished (``APPS_RG_MANDATORY_RUN_OUTPUT.json``), kept its allocation bundle, and was authorized live
-(``result_summary.outcome_authorized``), so its saved outputs are a known-good reference. A run that
-failed live is replayed only when named in ``APPS_RG_PREFLIGHT_RUN_DIRS`` for diagnosis.
+every run location of this repository (``DISCOVERY_GLOBS``: the primary checkout, the saved-run
+archives, and each worktree's runtime proofs and run archive), resolved against the main checkout.
+Discovery picks the newest live-authorized runs whose saved inputs are complete enough to replay
+(finished, allocation bundle kept, every lane kept its X2 outputs, payload and X3 disposition), one
+copy per run id, and adds the newest runs that were blocked live and kept X2-rejected drafts; those
+replay drafts-only, as the corpus for verdict flips (a check that no longer rejects what it rejected
+live). It logs what it picked and what it skipped, and why.
+
+Both sides replay on a current skills graph projection: each side's projection is validated the
+way a live run validates it, and a side whose ledger or materializer differs from its seeded
+projection gets a deterministic rebuild in scratch (offline). If the rebuild fails, the stage fails
+closed with the reason.
 
 It fails closed: no saved run, a replay that writes no report, a replay that exits non-zero with no
-FAIL row, or a base that cannot be replayed all fail the stage. It never passes on nothing.
+FAIL row, a projection that cannot be made current, or a base that cannot be replayed all fail the
+stage. It never passes on nothing.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
+import functools
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 APPLIES_TO_PREFIXES: tuple[str, ...] = ("resume_graph_engine/", "resume_engine/")
+# The engine's own sources; the gate also applies to every repo module they import (transitively).
+ENGINE_SOURCE_ROOTS: tuple[str, ...] = ("resume_graph_engine/src/apps_rg", "resume_engine")
+# sys.path entries the engine runs with (the repo root and the apps_rg source root).
+IMPORT_ROOTS: tuple[str, ...] = ("", "resume_graph_engine/src")
 RUN_DIRS_ENV = "APPS_RG_PREFLIGHT_RUN_DIRS"
 DISCOVERY_GLOBS: tuple[str, ...] = (
     "resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_*",
-    "artifacts/archives/saved_runs/*/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_*",
+    "artifacts/archives/saved_runs/**/full_resume_*",
+    ".worktrees/*/resume_graph_engine/artifacts/apps_rg/runtime_proofs/full_resume_*",
+    ".worktrees/*/.run_inputs/run_archive/full_resume_*",
 )
 REQUIRED_MARKERS: tuple[str, ...] = (
     "APPS_RG_MANDATORY_RUN_OUTPUT.json",
     "modular_r4/resume_graph_allocation/resume_graph_allocation_plan.json",
 )
 RUNNER = "ops_scripts/resume_model_free_preflight.py"
+GATE = "tools/resume_model_free_preflight_gate.py"
 # The harness is copied onto the base checkout so both sides run the same replay code and differ
 # only in the pipeline code under test.
 HARNESS_PATHS: tuple[str, ...] = (
@@ -65,9 +89,13 @@ ALWAYS_BLOCKING_TRACKS: frozenset[str] = frozenset({"guard"})
 # worktree does (tools/pr_governance_core/worktree.py WORKTREE_RUNTIME_DATA), so both sides replay the
 # same route.
 GRAPH_PROJECTION_REL = "resume_graph_engine/artifacts/apps_rg/fact_inventory/augmented_skills_graph.sqlite"
+PROJECTION_ENV = "APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_PATH"
 BASE_REF = "main"
 MAX_RUNS = 3
+MAX_REJECTED_RUNS = 2
 PREFLIGHT_TIMEOUT_S = 270
+PROJECTION_CHECK_TIMEOUT_S = 120
+PROJECTION_BUILD_TIMEOUT_S = 180
 GIT_TIMEOUT_S = 60
 EXIT_NO_SAVED_RUNS = 3
 LOG_PREFIX = "[resume-model-free-preflight]"
@@ -82,8 +110,79 @@ def changed_paths(repo_root: Path) -> list[str]:
     return paths
 
 
-def applies(paths: Sequence[str]) -> bool:
-    return any(str(path).replace("\\", "/").startswith(APPLIES_TO_PREFIXES) for path in paths)
+def _module_files(repo_root: Path, dotted: str) -> list[Path]:
+    """The repo files importing ``dotted`` executes: the module and its packages' ``__init__`` files."""
+    parts = [part for part in dotted.split(".") if part]
+    found: list[Path] = []
+    for root in IMPORT_ROOTS:
+        base = repo_root / root if root else repo_root
+        for depth in range(1, len(parts) + 1):
+            stem = base.joinpath(*parts[:depth])
+            for candidate in (stem.with_suffix(".py"), stem / "__init__.py"):
+                if candidate.is_file():
+                    found.append(candidate)
+    return found
+
+
+def _imported_names(tree: ast.AST, path: Path, repo_root: Path) -> Iterable[str]:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                yield alias.name
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                package = path.parent
+                for _ in range(node.level - 1):
+                    package = package.parent
+                try:
+                    rel = package.relative_to(repo_root)
+                except ValueError:
+                    continue
+                prefix = ".".join(rel.parts)
+                for root in IMPORT_ROOTS:
+                    if root and prefix.startswith(root.replace("/", ".") + "."):
+                        prefix = prefix[len(root.replace("/", ".")) + 1 :]
+                module = ".".join(part for part in (prefix, node.module or "") if part)
+            else:
+                module = node.module or ""
+            if not module:
+                continue
+            yield module
+            for alias in node.names:
+                yield f"{module}.{alias.name}"
+
+
+@functools.lru_cache(maxsize=4)
+def engine_import_closure(repo_root: Path) -> frozenset[str]:
+    """Repo-relative paths of every repo module the engine imports, transitively, plus the engine itself."""
+    root = Path(repo_root)
+    queue = [path for rel in ENGINE_SOURCE_ROOTS for path in sorted((root / rel).rglob("*.py"))]
+    queue.extend(path for path in (root / RUNNER, root / GATE) if path.is_file())
+    seen: set[Path] = set()
+    while queue:
+        path = queue.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
+            continue
+        for name in _imported_names(tree, path, root):
+            queue.extend(target for target in _module_files(root, name) if target not in seen)
+    return frozenset(path.relative_to(root).as_posix() for path in seen)
+
+
+def applies(paths: Sequence[str], repo_root: Path | None = None) -> bool:
+    """True when a changed path is engine code, a module the engine imports, or a data file beside one."""
+    normalized = [str(path).replace("\\", "/") for path in paths]
+    if any(path.startswith(APPLIES_TO_PREFIXES) for path in normalized):
+        return True
+    if not normalized:
+        return False
+    closure = engine_import_closure(Path(repo_root or _REPO_ROOT).resolve())
+    package_dirs = {path.rsplit("/", 1)[0] for path in closure if "/" in path}
+    return any(path in closure or (not path.endswith(".py") and path.rsplit("/", 1)[0] in package_dirs) for path in normalized)
 
 
 def _git(repo_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -118,36 +217,206 @@ def authorized_run(path: Path) -> bool:
     return isinstance(summary, dict) and summary.get("outcome_authorized") is True
 
 
+def _draft_dirs(run: Path) -> list[Path]:
+    """Every saved draft attempt of the run that kept its X2 outputs."""
+    return [
+        path.parent
+        for pattern in ("lanes/*/x2_gate_outputs.json", "modular_r4/sections/*/real/*/x2_gate_outputs.json")
+        for path in run.glob(pattern)
+    ]
+
+
+def _rejected_by_x2(draft: Path) -> bool:
+    try:
+        doc = json.loads((draft / "x2_gate_outputs.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    gates = doc.get("gates") if isinstance(doc, dict) else None
+    return any(isinstance(g, dict) and not bool(g.get("pass", g.get("passed"))) for g in gates or [])
+
+
+@dataclass(frozen=True)
+class RunCandidate:
+    path: Path
+    mtime: float
+    authorized: bool
+    incomplete: tuple[str, ...]
+    rejected_drafts: int
+
+    @property
+    def run_id(self) -> str:
+        return self.path.name
+
+    def describe(self) -> str:
+        return f"{self.run_id} ({time.strftime('%m/%d %H:%M', time.localtime(self.mtime))}, {self.path})"
+
+
+def inspect_run(path: Path) -> RunCandidate:
+    """A finished run's static replay health: every lane kept the inputs its replay reads."""
+    lanes = [draft for draft in (path / "lanes").glob("*") if (draft / "x2_gate_outputs.json").is_file()]
+    incomplete = tuple(
+        sorted(
+            f"{draft.name} lacks {name}"
+            for draft in lanes
+            for name in ("runtime_payload.json", "x3_disposition.json")
+            if not (draft / name).is_file()
+        )
+    )
+    if not lanes:
+        incomplete = ("no lane kept its X2 outputs",)
+    rejected = [draft for draft in _draft_dirs(path) if (draft / "runtime_payload.json").is_file() and _rejected_by_x2(draft)]
+    return RunCandidate(
+        path=path.resolve(),
+        mtime=(path / REQUIRED_MARKERS[0]).stat().st_mtime,
+        authorized=authorized_run(path),
+        incomplete=incomplete,
+        rejected_drafts=len(rejected),
+    )
+
+
+def _discovery_roots(repo_root: Path) -> list[Path]:
+    return list(dict.fromkeys([main_checkout_root(repo_root), repo_root]))
+
+
+def survey_runs(repo_root: Path) -> tuple[list[RunCandidate], dict[str, int]]:
+    """Every finished run in every run location, one copy per run id (the healthiest, then newest)."""
+    copies: dict[str, list[RunCandidate]] = {}
+    skipped = {"unfinished_or_no_allocation": 0, "duplicate_copies": 0}
+    seen: set[Path] = set()
+    for root in _discovery_roots(repo_root):
+        for pattern in DISCOVERY_GLOBS:
+            for path in root.glob(pattern):
+                resolved = path.resolve()
+                if resolved in seen or not path.is_dir():
+                    continue
+                seen.add(resolved)
+                if not finished_run(path):
+                    skipped["unfinished_or_no_allocation"] += 1
+                    continue
+                copies.setdefault(path.name, []).append(inspect_run(path))
+    chosen: list[RunCandidate] = []
+    for candidates in copies.values():
+        candidates.sort(key=lambda c: (not c.incomplete, c.mtime), reverse=True)
+        chosen.append(candidates[0])
+        skipped["duplicate_copies"] += len(candidates) - 1
+    return chosen, skipped
+
+
+def select_runs(
+    candidates: Sequence[RunCandidate], *, limit: int = MAX_RUNS, rejected_limit: int = MAX_REJECTED_RUNS
+) -> tuple[list[RunCandidate], list[RunCandidate], list[tuple[RunCandidate, str]]]:
+    """(authorized runs to replay, blocked runs whose rejected drafts to replay, skipped with the reason)."""
+    newest_first = sorted(candidates, key=lambda c: c.mtime, reverse=True)
+    authorized = [c for c in newest_first if c.authorized]
+    healthy = [c for c in authorized if not c.incomplete]
+    picked = (healthy + [c for c in authorized if c.incomplete])[:limit]
+    blocked = [c for c in newest_first if not c.authorized and c.rejected_drafts and not c.incomplete]
+    drafts = blocked[:rejected_limit]
+    skipped: list[tuple[RunCandidate, str]] = []
+    for c in authorized:
+        if c in picked:
+            continue
+        skipped.append((c, "incomplete saved inputs: " + "; ".join(c.incomplete[:3]) if c.incomplete else f"older than the {limit} picked"))
+    for c in newest_first:
+        if c.authorized or c in drafts:
+            continue
+        if not c.rejected_drafts:
+            reason = "blocked live, kept no X2-rejected draft"
+        elif c.incomplete:
+            reason = "blocked live, incomplete saved inputs"
+        else:
+            reason = f"blocked live, older than the {rejected_limit} rejected-draft runs picked"
+        skipped.append((c, reason))
+    return picked, drafts, skipped
+
+
+def _log_selection(
+    picked: Sequence[RunCandidate],
+    drafts: Sequence[RunCandidate],
+    skipped: Sequence[tuple[RunCandidate, str]],
+    counts: Mapping[str, int],
+) -> None:
+    print(f"{LOG_PREFIX} picked {len(picked)} live-authorized run(s), newest complete first:")
+    for c in picked:
+        print(f"{LOG_PREFIX}   {c.describe()}" + (f" [incomplete: {'; '.join(c.incomplete[:2])}]" if c.incomplete else ""))
+    print(f"{LOG_PREFIX} picked {len(drafts)} run(s) blocked live for their X2-rejected drafts (drafts-only replay):")
+    for c in drafts:
+        print(f"{LOG_PREFIX}   {c.describe()} [{c.rejected_drafts} rejected draft(s)]")
+    authorized_skips = [(c, reason) for c, reason in skipped if c.authorized]
+    blocked_skips = len(skipped) - len(authorized_skips)
+    print(
+        f"{LOG_PREFIX} skipped {len(authorized_skips)} other live-authorized run(s), {blocked_skips} blocked run(s), "
+        f"{counts.get('unfinished_or_no_allocation', 0)} unfinished run(s) or runs without an allocation bundle, "
+        f"{counts.get('duplicate_copies', 0)} duplicate copies"
+    )
+    for c, reason in authorized_skips:
+        print(f"{LOG_PREFIX}   skipped {c.describe()}: {reason}")
+
+
 def discover_run_dirs(repo_root: Path, *, limit: int = MAX_RUNS) -> tuple[list[Path], str]:
+    """The live-authorized runs to replay (``$APPS_RG_PREFLIGHT_RUN_DIRS`` wins)."""
     configured = [part for part in os.environ.get(RUN_DIRS_ENV, "").split(os.pathsep) if part.strip()]
     if configured:
         runs = [Path(part).expanduser() for part in configured]
         return runs, f"${RUN_DIRS_ENV}"
-    roots = list(dict.fromkeys([main_checkout_root(repo_root), repo_root]))
-    found: dict[Path, float] = {}
-    for root in roots:
-        for pattern in DISCOVERY_GLOBS:
-            for path in root.glob(pattern):
-                if finished_run(path) and authorized_run(path):
-                    found[path.resolve()] = (path / REQUIRED_MARKERS[0]).stat().st_mtime
-    newest = sorted(found, key=lambda path: found[path], reverse=True)[:limit]
-    return newest, "discovery under " + ", ".join(str(root) for root in roots)
+    candidates, counts = survey_runs(repo_root)
+    picked, drafts, skipped = select_runs(candidates, limit=limit)
+    _log_selection(picked, drafts, skipped, counts)
+    return [c.path for c in picked], "discovery under " + ", ".join(str(root) for root in _discovery_roots(repo_root))
+
+
+def discover_rejected_draft_runs(repo_root: Path, *, limit: int = MAX_REJECTED_RUNS) -> list[Path]:
+    """Runs blocked live whose X2-rejected drafts are replayed drafts-only (none under the env override)."""
+    if any(part.strip() for part in os.environ.get(RUN_DIRS_ENV, "").split(os.pathsep)):
+        return []
+    candidates, _ = survey_runs(repo_root)
+    _, drafts, _ = select_runs(candidates, rejected_limit=limit)
+    return [c.path for c in drafts]
+
+
+def tracked_changes(repo_root: Path) -> bool:
+    """True when the working tree has uncommitted changes to tracked files."""
+    proc = _git(repo_root, "status", "--porcelain", "--untracked-files=no")
+    return proc.returncode == 0 and bool(proc.stdout.strip())
 
 
 def base_commit(repo_root: Path) -> str | None:
-    """The commit the branch is judged against: the merge base with main, or HEAD's first parent on main."""
+    """The commit the checkout is judged against.
+
+    * commits ahead of main: their merge base with main (uncommitted changes ride along);
+    * no commit ahead and uncommitted changes: HEAD, so the uncommitted changes are what is judged
+      (HEAD's parent would let a working-tree revert of HEAD's own fix pass as "pre-existing");
+    * no commit ahead and a clean tree (main itself): HEAD's first parent, judging the last commit.
+    """
     head = _git(repo_root, "rev-parse", "HEAD").stdout.strip()
     base = _git(repo_root, "merge-base", "HEAD", BASE_REF).stdout.strip()
     if base and base != head:
         return base
+    if head and tracked_changes(repo_root):
+        return head
     parent = _git(repo_root, "rev-parse", "--verify", "--quiet", "HEAD^1").stdout.strip()
     return parent or None
 
 
-def _replay_one(checkout: Path, run: Path, json_path: Path) -> tuple[int, dict[str, Any] | None]:
+def _replay_one(
+    checkout: Path,
+    run: Path,
+    json_path: Path,
+    *,
+    env: Mapping[str, str] | None = None,
+    drafts_only: bool = False,
+) -> tuple[int, dict[str, Any] | None]:
     argv = [sys.executable, str(checkout / RUNNER), "--run-dir", str(run), "--json", str(json_path)]
+    if drafts_only:
+        argv.append("--drafts-only")
     try:
-        proc = subprocess.run(argv, cwd=checkout, shell=False, timeout=PREFLIGHT_TIMEOUT_S)
+        proc = subprocess.run(
+            argv,
+            cwd=checkout,
+            shell=False,
+            timeout=PREFLIGHT_TIMEOUT_S,
+            env={**os.environ, **dict(env or {})},
+        )
     except subprocess.TimeoutExpired:
         print(f"{LOG_PREFIX} replay of {run.name} in {checkout} timed out after {PREFLIGHT_TIMEOUT_S}s", file=sys.stderr)
         return 124, None
@@ -158,14 +427,27 @@ def _replay_one(checkout: Path, run: Path, json_path: Path) -> tuple[int, dict[s
     return int(proc.returncode), report if isinstance(report, dict) else None
 
 
-def run_preflight(checkout: Path, runs: Sequence[Path], json_path: Path) -> tuple[int, dict[str, Any] | None]:
+def run_preflight(
+    checkout: Path,
+    runs: Sequence[Path],
+    json_path: Path,
+    *,
+    env: Mapping[str, str] | None = None,
+    drafts_only: frozenset[str] = frozenset(),
+) -> tuple[int, dict[str, Any] | None]:
     """Replay ``runs`` with ``checkout``'s code, one process per run in parallel.
 
-    Returns the worst exit code and the merged report, or None when any run wrote no report.
+    Runs named in ``drafts_only`` replay their saved drafts only. Returns the worst exit code and the
+    merged report, or None when any run wrote no report.
     """
     jobs = [(run, json_path.with_name(f"{json_path.stem}_{index}{json_path.suffix}")) for index, run in enumerate(runs)]
     with ThreadPoolExecutor(max_workers=max(1, len(jobs))) as pool:
-        results = list(pool.map(lambda job: _replay_one(checkout, job[0], job[1]), jobs))
+        results = list(
+            pool.map(
+                lambda job: _replay_one(checkout, job[0], job[1], env=env, drafts_only=job[0].name in drafts_only),
+                jobs,
+            )
+        )
     worst = max((rc for rc, _ in results), default=0)
     if any(report is None for _, report in results):
         return worst or 1, None
@@ -235,6 +517,53 @@ def seed_graph_projection(repo_root: Path, dest: Path) -> Path | None:
     return None
 
 
+def prepare_projection(checkout: Path, scratch: Path, label: str) -> dict[str, str] | None:
+    """Environment for ``checkout``'s replays so they read a projection current for its own code.
+
+    Returns ``{}`` when the checkout's projection passes the live validation, the projection override
+    when it did not and a fresh deterministic rebuild (offline, into scratch) does, and None when no
+    current projection can be had (the caller fails closed).
+    """
+    argv = [sys.executable, str(checkout / RUNNER), "--projection-status"]
+    try:
+        status = subprocess.run(
+            argv, cwd=checkout, shell=False, capture_output=True, text=True, timeout=PROJECTION_CHECK_TIMEOUT_S
+        )
+    except subprocess.TimeoutExpired:
+        print(f"{LOG_PREFIX} {label}: the projection check timed out after {PROJECTION_CHECK_TIMEOUT_S}s", file=sys.stderr)
+        return None
+    message = (status.stdout.strip().splitlines() or [status.stderr.strip()[-300:]])[-1]
+    if status.returncode == 0:
+        print(f"{LOG_PREFIX} {label}: {message}")
+        return {}
+    print(f"{LOG_PREFIX} {label}: {message}; rebuilding it from this side's ledger and materializer")
+    target = scratch / f"{label}_projection" / "augmented_skills_graph.sqlite"
+    offline = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
+    try:
+        build = subprocess.run(
+            [sys.executable, str(checkout / RUNNER), "--materialize-projection", str(target)],
+            cwd=checkout,
+            shell=False,
+            capture_output=True,
+            text=True,
+            timeout=PROJECTION_BUILD_TIMEOUT_S,
+            env=offline,
+        )
+    except subprocess.TimeoutExpired:
+        print(f"{LOG_PREFIX} FAIL (fail closed): {label} projection rebuild timed out after {PROJECTION_BUILD_TIMEOUT_S}s", file=sys.stderr)
+        return None
+    if build.returncode != 0 or not target.is_file():
+        tail = (build.stdout + build.stderr).strip()[-400:]
+        print(
+            f"{LOG_PREFIX} FAIL (fail closed): the {label} side's skills graph projection is not current and the "
+            f"rebuild failed (exit {build.returncode}): {tail}",
+            file=sys.stderr,
+        )
+        return None
+    print(f"{LOG_PREFIX} {label}: projection rebuilt at {target}")
+    return {PROJECTION_ENV: str(target)}
+
+
 def remove_base(repo_root: Path, dest: Path) -> None:
     """Remove the gate's own temporary base worktree (it carries the copied harness, so it is never clean)."""
     _git(repo_root, "worktree", "remove", "--force", str(dest))
@@ -266,15 +595,17 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if not args.all:
         paths = changed_paths(repo_root)
-        if not applies(paths):
+        if not applies(paths, repo_root):
             print(
                 f"{LOG_PREFIX} NOT_APPLICABLE: the branch changes nothing under "
                 + " or ".join(APPLIES_TO_PREFIXES)
-                + f" ({len(paths)} changed path(s)); pass --all to run anyway"
+                + f" and no module the engine imports ({len(paths)} changed path(s)); pass --all to run anyway"
             )
             return 0
 
+    started = time.perf_counter()
     runs, source = discover_run_dirs(repo_root)
+    draft_runs = [run for run in discover_rejected_draft_runs(repo_root) if run not in runs] if runs else []
     if not runs:
         print(
             f"{LOG_PREFIX} FAIL (fail closed): no finished, live-authorized saved run with an allocation bundle "
@@ -282,11 +613,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return EXIT_NO_SAVED_RUNS
-    print(f"{LOG_PREFIX} {len(runs)} saved run(s) from {source}")
+    print(f"{LOG_PREFIX} {len(runs)} saved run(s) from {source}, plus {len(draft_runs)} drafts-only")
+    drafts_only = frozenset(run.name for run in draft_runs)
+    all_runs = [*runs, *draft_runs]
 
     with tempfile.TemporaryDirectory(prefix="resume_preflight_gate_") as scratch_name:
         scratch = Path(scratch_name)
-        rc, branch_report = run_preflight(repo_root, runs, scratch / "branch.json")
+        branch_env = prepare_projection(repo_root, scratch, "branch")
+        if branch_env is None:
+            return 1
+        rc, branch_report = run_preflight(repo_root, all_runs, scratch / "branch.json", env=branch_env, drafts_only=drafts_only)
         if branch_report is None:
             print(f"{LOG_PREFIX} FAIL (fail closed): the branch replay wrote no report (exit {rc})", file=sys.stderr)
             return 1
@@ -295,7 +631,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             if rc != 0:
                 print(f"{LOG_PREFIX} FAIL (fail closed): the replay exited {rc} with no FAIL row", file=sys.stderr)
                 return 1
-            print(f"{LOG_PREFIX} PASS: no FAIL row on {len(runs)} run(s)")
+            print(f"{LOG_PREFIX} PASS: no FAIL row on {len(all_runs)} run(s) ({time.perf_counter() - started:.0f}s)")
             return 0
 
         commit = base_commit(repo_root)
@@ -303,12 +639,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             _print_rows("FAIL rows with no base commit to compare", sorted(branch_fails), branch_fails, stream=sys.stderr)
             return 1
         failing_ids = {key[0] for key in branch_fails}
-        base_runs = [run for run in runs if run.name in failing_ids]
+        base_runs = [run for run in all_runs if run.name in failing_ids]
         base_dir = scratch / "base"
         try:
             if not materialize_base(repo_root, commit, base_dir):
                 return 1
-            base_rc, base_report = run_preflight(base_dir, base_runs, scratch / "base.json")
+            base_env = prepare_projection(base_dir, scratch, "base")
+            if base_env is None:
+                return 1
+            base_rc, base_report = run_preflight(
+                base_dir, base_runs, scratch / "base.json", env=base_env, drafts_only=drafts_only
+            )
         finally:
             remove_base(repo_root, base_dir)
         if base_report is None:
@@ -327,7 +668,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if introduced:
         _print_rows(f"FAIL: introduced by this branch (base {commit[:10]} passes them)", introduced, branch_fails, stream=sys.stderr)
         return 1
-    print(f"{LOG_PREFIX} PASS: the branch introduces no FAIL row against base {commit[:10]} on {len(runs)} run(s)")
+    print(
+        f"{LOG_PREFIX} PASS: the branch introduces no FAIL row against base {commit[:10]} on {len(all_runs)} run(s) "
+        f"({time.perf_counter() - started:.0f}s)"
+    )
     return 0
 
 
