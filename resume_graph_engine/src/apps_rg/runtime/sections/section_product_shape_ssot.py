@@ -46,7 +46,19 @@ HEADLINE_PIPE_SEPARATORS = 3
 HEADLINE_SEGMENT_COUNT = 4
 
 NARRATIVE_MAX_WORDS, NARRATIVE_MAX_CHARS = 58, 360
-NARRATIVE_PREFERRED_WORD_MIN, NARRATIVE_PREFERRED_WORD_MAX = 34, 48
+# The one preferred word band every role-narrative prompt states (writer_limits_ssot.narrative_length_rule).
+# Saved runs' narratives ran 21 to 39 words at about 8 characters a word (170 to 306 characters); the
+# prompts had stated five bands (20-34, 22-36, 24-38, 28-52, 34-48), and 48 words at that rate is
+# about 384 characters, past the 360-character gate. 36 words stays inside it with room to spare.
+NARRATIVE_PREFERRED_WORD_MIN, NARRATIVE_PREFERRED_WORD_MAX = 22, 36
+# The role-episode narrative gate's floor for the Slalom and InsurTech narratives (role_episode/x2_gates.py).
+ROLE_EPISODE_NARRATIVE_MIN_WORDS = 15
+_ROLE_EPISODE_NARRATIVE_FLOOR_LANES: frozenset[str] = frozenset({"slalom_narrative", "insurtech_narrative"})
+
+
+def role_episode_narrative_min_words(section_id: str) -> int | None:
+    """The word floor the role-episode narrative gate applies to ``section_id`` (None: no 15-word floor)."""
+    return ROLE_EPISODE_NARRATIVE_MIN_WORDS if section_id in _ROLE_EPISODE_NARRATIVE_FLOOR_LANES else None
 CSUITE_VALUE_BAR_COLUMN_COUNT, CSUITE_CAPABILITY_CATEGORY_COUNT, CSUITE_FIVE_SECTION_COUNT = 4, 6, 5
 
 JD_ALIGNMENT_PROOF_FIELDS: tuple[str, ...] = (
@@ -830,6 +842,8 @@ __all__ = [
     "NARRATIVE_MAX_WORDS",
     "NARRATIVE_PREFERRED_WORD_MAX",
     "NARRATIVE_PREFERRED_WORD_MIN",
+    "ROLE_EPISODE_NARRATIVE_MIN_WORDS",
+    "role_episode_narrative_min_words",
     "RETIRED_EXEC_SUMMARY_X2_GATE_IDS",
     "SectionProductShape",
     "is_retired_exec_summary_x2_gate",

@@ -17,6 +17,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
+from apps_rg.runtime.contracts.writer_limits_ssot import bullet_length_rule, bullet_overlap_rule
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.sections.executive_summary_pa import (
     _ordered_allowed_source_fact_ids,
@@ -131,8 +132,7 @@ def _legacy_i0(
         "# Bullets\n"
         f"Exactly {bullet_count} bullets; bullet_id values must be exactly {bullet_ids_str} (never B1/B2 and never unallocated slot IDs). "
         "Each bullet: bullet_id, bullet_text, has_metric, metric_raw, source_fact_ids. "
-        "LENGTH: bullet_text is ONE sentence of AT MOST 300 characters including spaces "
-        "(hard cap — any bullet over 320 characters is rejected as a paragraph block; keep it tight). "
+        f"{bullet_length_rule()} "
         "Organic generation: bullet_text must be newly written executive prose from bound_skills + "
         "proof_atoms only — do not reuse legacy base-resume bullet templates. "
         "Authenticity: material claims bind to allowed_source_fact_ids; use bound_skills allowed_phrases "
@@ -195,7 +195,7 @@ def _legacy_i0(
         f"use noun compounds or {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
         f"{bullet_result_as_achieved_rule()} "
         f"{bullet_cliche_opener_rule()} "
-        f"{bullet_figure_stacking_prompt_rule()} Dense mechanism "
+        f"{bullet_figure_stacking_prompt_rule()} {bullet_overlap_rule()} Dense mechanism "
         "inventory is allowed in at most one bullet (no comma-stack of routing/orchestration/gating/"
         "traces across bullets). CROSS-SECTION DIFFERENTIATION: Slalom owns bi-temporal knowledge-graph "
         "and 'GraphRAG' retrieval; NEVER emit the term 'GraphRAG' in Unify bullets (even if a graph skill ID "

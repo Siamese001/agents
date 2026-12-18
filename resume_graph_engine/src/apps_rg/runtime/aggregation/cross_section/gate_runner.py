@@ -8,6 +8,12 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.aggregation._digest_utils import normalize_claim_text, sha256_utf8, tokenize
+from apps_rg.runtime.contracts.writer_limits_ssot import (
+    cross_section_cosine_max,
+    figure_max_per_resume,
+    limit_text,
+    signature_term_max_per_resume,
+)
 from apps_rg.runtime.aggregation.cross_section.graph_coherence import (
     build_cross_section_graph_coherence_receipt,
     check_cross_section_graph_coherence,
@@ -232,7 +238,11 @@ def run_cross_section_x2_gates(
             verdict=ov_verdict,
             decisive_reason=None if cross_ov.passed else cross_ov.diagnostic_summary(),
             observed=cross_ov.to_dict(),
-            threshold="max_signature_repeats=1; max_number_repeats=1; pairwise_idf_cosine<=0.35",
+            threshold=(
+                f"max_signature_repeats={signature_term_max_per_resume()}; "
+                f"max_number_repeats={figure_max_per_resume()}; "
+                f"pairwise_idf_cosine<={limit_text(cross_section_cosine_max())}"
+            ),
         ),
     )
 

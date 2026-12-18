@@ -297,6 +297,7 @@ def _append_runtime_and_artifact_x2_gates(
     # Gate 11: x2_unsupported_industry_claim_zero
     industry_claim_ok, industry_claim_reason = check_unsupported_industry_claims(resume_display_text, selected_facts)
     add("x2_unsupported_industry_claim_zero", industry_claim_ok, industry_claim_reason, None, industry_claim_reason)
+    from apps_rg.runtime.contracts.writer_limits_ssot import cross_section_cosine_max, within_section_cosine_max
     from apps_rg.runtime.quality.overlap_engine import evaluate_exec_summary_section_overlap
 
     exec_ov = evaluate_exec_summary_section_overlap(resume_display_text, [])
@@ -311,7 +312,7 @@ def _append_runtime_and_artifact_x2_gates(
         "x2_exec_summary_bullet_cosine_similarity",
         exec_ov.passed,
         {"max_internal_cosine": exec_ov.max_within_section_idf_cosine, "verdict": exec_ov.verdict},
-        {"max_pairwise_cosine": 0.35, "max_internal_cosine": 0.34},
+        {"max_pairwise_cosine": cross_section_cosine_max(), "max_internal_cosine": within_section_cosine_max()},
         None if exec_ov.passed else exec_ov.diagnostic_summary(section_id="executive_summary"),
     )
     from apps_rg.runtime.validators.allocation_jd_alignment_gate import append_allocation_jd_alignment_x2_gate

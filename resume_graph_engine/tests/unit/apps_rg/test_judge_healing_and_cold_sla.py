@@ -906,19 +906,18 @@ def test_headline_healing_reverts_when_rejudge_score_does_not_improve(
     assert gate_doc["voice_repair_rejected"]["reason"] == "rejudge_not_improved"
 
 
-def test_cosine_035_alignment_in_ibm_narrative_diagnostic_and_pa() -> None:
+def test_cosine_alignment_in_ibm_narrative_diagnostic_and_pa() -> None:
+    """The IBM narrative is told the narrative-to-bullet ceiling the overlap check applies (audit ADV3-4)."""
+    from apps_rg.runtime.contracts.writer_limits_ssot import limit_text, narrative_bullet_cosine_max
     from apps_rg.runtime.sections.ibm_narrative_lane import _cosine_echo_diagnostic_summary
     from apps_rg.runtime.sections.ibm_narrative_pa import _theme_budget_block
 
-    diag = _cosine_echo_diagnostic_summary(
-        "Led enterprise cloud architecture across regulated financial platforms.",
-        ["Led enterprise cloud architecture and DevSecOps pipelines across regulated banking."],
-    )
-    assert "<=0.3500" in diag
-    assert "<=0.2800" not in diag
+    ceiling = limit_text(narrative_bullet_cosine_max())
+    diag = _cosine_echo_diagnostic_summary("", [])
+    assert f"<={narrative_bullet_cosine_max():.4f}" in diag
     pa_block = _theme_budget_block("- bul_ibm_001: Led cloud platform delivery.")
-    assert "<= 0.35" in pa_block
-    assert "<= 0.28" not in pa_block
+    assert f"<= {ceiling}" in pa_block
+    assert "<= 0.35" not in pa_block and "0.38" not in pa_block and "<= 0.28" not in pa_block
 
 
 def test_unify_narrative_line979_runs_x1d_rewrite_after_pre_judge_rewrite_and_preserves_accepted(

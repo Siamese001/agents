@@ -10,6 +10,10 @@ Prevents prompt-vs-validator Catch-22 retry loops across apps_rg by enforcing:
    produces zero COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS substrings.
 5. Mandatory prompt producers and X2 validators import from prompt_validator_vocab_ssot without
    shadowing canonical regexes or frozenset lexicons locally.
+6. Numeric drift: no runtime prompt string states a cosine ceiling or a word band as a literal, and no
+   call or threshold dict passes a literal ``max_*cosine`` (they render the check's own constant through
+   runtime/contracts/writer_limits_ssot.py or section_product_shape_ssot), and every headline signal-floor
+   word the prompt offers passes the headline gate that enforces the floor.
 """
 
 from __future__ import annotations
@@ -287,6 +291,107 @@ def audit_prompt_validator_vocab_symmetry(repo_root: Path) -> list[str]:
         except Exception as exc:  # guardian: allow-broad-exception -- report bilateral symmetry failure deterministically
             violations.append(f"[Vocab Symmetry] Failed outreach_engine symmetry check: {exc}")
 
+    violations.extend(audit_writer_limit_literals(repo_root))
+    violations.extend(audit_headline_signal_floor_words(ssot))
+    return violations
+
+
+RUNTIME_REL_PATH = "resume_graph_engine/src/apps_rg/runtime"
+# The modules that own a limit (the policy loader, its dataclass defaults) and the preflight, whose
+# docstrings and readers quote the drift it detects.
+LIMIT_OWNER_EXCLUDES: tuple[str, ...] = ("model_free_preflight/", "quality/overlap_engine.py")
+_COSINE_CEILING_LITERAL_RE = re.compile(r"cosine[^.;\n]{0,70}?(?:<=|≤|<|at most|below|under)\s*0?\.\d+", re.IGNORECASE)
+_WORD_BAND_LITERAL_RE = re.compile(r"\b\d{2}\s*(?:-|–|to)\s*\d{2}\s*words\b", re.IGNORECASE)
+
+
+def _docstring_constant_ids(tree: ast.AST) -> set[int]:
+    ids: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                ids.add(id(first.value))
+    return ids
+
+
+def _is_number(node: ast.AST | None) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool)
+
+
+def audit_writer_limit_literals(repo_root: Path) -> list[str]:
+    """Literal cosine ceilings and word bands in runtime code (numeric prompt-to-check drift)."""
+    violations: list[str] = []
+    runtime_root = repo_root / RUNTIME_REL_PATH
+    if not runtime_root.is_dir():
+        return violations
+    for path in sorted(runtime_root.rglob("*.py")):
+        rel = path.relative_to(runtime_root).as_posix()
+        if rel.startswith(LIMIT_OWNER_EXCLUDES):
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except (OSError, SyntaxError, UnicodeDecodeError) as exc:
+            violations.append(f"[Vocab Symmetry] {RUNTIME_REL_PATH}/{rel}: unreadable for the numeric drift scan ({exc}).")
+            continue
+        docstrings = _docstring_constant_ids(tree)
+        where = f"{RUNTIME_REL_PATH}/{rel}"
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+                for regex, kind in ((_COSINE_CEILING_LITERAL_RE, "cosine ceiling"), (_WORD_BAND_LITERAL_RE, "word band")):
+                    match = regex.search(node.value)
+                    if match:
+                        violations.append(
+                            f"[Vocab Symmetry] {where}:{node.lineno} states a literal {kind} {match.group(0)!r}; "
+                            "render the check's constant (contracts/writer_limits_ssot.py, section_product_shape_ssot)."
+                        )
+            elif isinstance(node, ast.keyword) and node.arg and node.arg.startswith("max_") and "cosine" in node.arg:
+                if _is_number(node.value):
+                    violations.append(
+                        f"[Vocab Symmetry] {where}:{node.value.lineno} passes a literal {node.arg}={node.value.value!r}; "
+                        "read the overlap policy (contracts/writer_limits_ssot.py)."
+                    )
+            elif isinstance(node, ast.Dict):
+                for key, value in zip(node.keys, node.values):
+                    if (
+                        isinstance(key, ast.Constant)
+                        and isinstance(key.value, str)
+                        and key.value.startswith("max_")
+                        and "cosine" in key.value
+                        and _is_number(value)
+                    ):
+                        violations.append(
+                            f"[Vocab Symmetry] {where}:{value.lineno} reports a literal {key.value}={value.value!r}; "
+                            "read the overlap policy (contracts/writer_limits_ssot.py)."
+                        )
+    return violations
+
+
+def audit_headline_signal_floor_words(ssot: Any) -> list[str]:
+    """Every platform/governance floor word the headline prompt offers passes the gate that enforces it.
+
+    ``ssot`` is the vocabulary module under audit (its floor-word tuples); the gate predicates are this
+    checkout's own headline gate, imported from the linter's repository ahead of any installed copy.
+    """
+    src_root = str(Path(__file__).resolve().parents[1] / "resume_graph_engine" / "src")
+    if src_root not in sys.path:
+        sys.path.insert(0, src_root)
+    try:
+        from apps_rg.runtime.validators.headline_positioning_x2 import (
+            governance_signal_families_matched,
+            platform_or_runtime_signal_families_matched,
+        )
+    except ImportError as exc:
+        return [f"[Vocab Symmetry] headline signal-floor check could not import the headline gate: {exc}"]
+    violations: list[str] = []
+    for name, predicate in (
+        ("HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS", platform_or_runtime_signal_families_matched),
+        ("HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS", governance_signal_families_matched),
+    ):
+        for word in getattr(ssot, name, ()):
+            if not predicate(str(word)):
+                violations.append(
+                    f"[Vocab Symmetry] {name} offers {word!r}, which the headline gate does not accept as that signal."
+                )
     return violations
 
 

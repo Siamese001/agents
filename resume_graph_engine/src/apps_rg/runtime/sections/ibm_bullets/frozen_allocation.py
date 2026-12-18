@@ -215,15 +215,18 @@ _IBM_WITHIN_SECTION_DE_ECHO_SWAPS: tuple[tuple[str, str], ...] = (
 
 
 def _de_echo_ibm_ordered_bullets(ordered: list[dict[str, Any]]) -> bool:
-    """Surgically reduce content cosine similarity if any two IBM bullets exceed 0.34."""
+    """Surgically reduce content cosine similarity if any two IBM bullets exceed the within-section ceiling."""
+    from apps_rg.runtime.contracts.writer_limits_ssot import within_section_cosine_max
     from apps_rg.runtime.validators.narrative_quality_x2 import compute_text_cosine_similarity
+
+    ceiling = within_section_cosine_max()
 
     changed = False
     for i in range(len(ordered)):
         for j in range(i + 1, len(ordered)):
             ti = str(ordered[i].get("bullet_text") or "")
             tj = str(ordered[j].get("bullet_text") or "")
-            if compute_text_cosine_similarity(ti, tj, content_only=True) <= 0.34:
+            if compute_text_cosine_similarity(ti, tj, content_only=True) <= ceiling:
                 continue
             target_idx = i if ordered[j].get("has_metric") and not ordered[i].get("has_metric") else j
             other_idx = j if target_idx == i else i
@@ -235,7 +238,7 @@ def _de_echo_ibm_ordered_bullets(ordered: list[dict[str, Any]]) -> bool:
                     if compute_text_cosine_similarity(next_cand, other, content_only=True) < compute_text_cosine_similarity(cand, other, content_only=True):
                         cand = next_cand
                         changed = True
-                    if compute_text_cosine_similarity(cand, other, content_only=True) <= 0.34:
+                    if compute_text_cosine_similarity(cand, other, content_only=True) <= ceiling:
                         break
             ordered[target_idx]["bullet_text"] = cand
     return changed

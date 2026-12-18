@@ -228,9 +228,15 @@ HEADLINE_FORBIDDEN_PLUMBING_LABELS: tuple[str, ...] = (
     "Compliance AI Governance",
 )
 
+# The words a headline prompt offers for its platform and governance floors. Each one, alone, must pass
+# the gate that enforces the floor (validators/headline_positioning_x2.py
+# x2_headline_platform_or_runtime_signal_required / x2_headline_governance_or_regulated_ai_signal_required);
+# tools/lint_prompt_validator_vocab_symmetry.py checks every word through the gate's own predicate. A bare
+# "Platform" or "Platforms" matches no positioning family, so the prompt offered words the gate rejected
+# ("Data Platforms" fails); "AI Platform(s)" is the platform wording the gate accepts.
 HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS: tuple[str, ...] = (
-    "Platforms",
-    "Platform",
+    "AI Platforms",
+    "AI Platform",
     "Architecture",
     "Runtime",
 )

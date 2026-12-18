@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_max
 from apps_rg.runtime.contracts.metric_lexical_primitives import ibm_held_metric_figures_label
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.validators.executive_summary_x2 import (
@@ -1156,7 +1157,7 @@ def run_ibm_narrative_x2_gates(
             "x2_narrative_bullet_cosine_similarity",
             ibm_n_ov.passed,
             {"max_pairwise_content_cosine": ibm_n_ov.max_narrative_to_bullet_idf_cosine, "verdict": ibm_n_ov.verdict},
-            {"max_pairwise_cosine": 0.34},
+            {"max_pairwise_cosine": narrative_bullet_cosine_max()},
             None if ibm_n_ov.passed else ibm_n_ov.diagnostic_summary(section_id="ibm_narrative"),
         )
 

@@ -368,8 +368,97 @@ def base_clauses() -> list[WriterClause]:
     ]
 
 
+# --------------------------------------------------------------------------- writer-limit clauses
+# Limits the writer prompts state through ``contracts/writer_limits_ssot.py``; each reader matches the
+# wording that module renders, each resolver reads the constant the check itself applies.
+def stated_within_section_cosine(text: str) -> Values:
+    return _findall((r"within-section[^.;\n]{0,40}?cosine[^.;\n]{0,60}?(?:<=|≤|at most)\s*(0?\.\d+)",), text)
+
+
+def stated_signature_term_cap(text: str) -> Values:
+    return _findall((r"signature term[^;\n]{0,120}?\bin at most\s*(\d+)\s*unit",), text)
+
+
+def stated_bullet_figure_cap(text: str) -> Values:
+    return _findall((r"state each figure in at most\s*(\d+)\s*bullet",), text)
+
+
+def stated_narrative_word_band(text: str) -> Values:
+    return _findall((r"\b(\d{2})\s*(?:to|-|–)\s*(\d{2})\s*words\b",), text)
+
+
+def stated_narrative_min_words(text: str) -> Values:
+    return _findall((r"\bat least\s*(\d+)\s*words\b", r"\bmin(?:imum)?\s*(\d+)\s*words\b"), text)
+
+
+def enforced_within_section_cosine(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    return frozenset({_num(_overlap_policy().max_within_section_idf_cosine)})
+
+
+def enforced_signature_term_cap(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    return frozenset({_num(_overlap_policy().max_signature_term_occurrences_per_resume)})
+
+
+def enforced_bullet_figure_cap(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    return frozenset({_num(_overlap_policy().max_number_unit_occurrences_per_resume)})
+
+
+def enforced_narrative_word_band(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    from apps_rg.runtime.sections.section_product_shape_ssot import (
+        NARRATIVE_PREFERRED_WORD_MAX,
+        NARRATIVE_PREFERRED_WORD_MIN,
+    )
+
+    return frozenset({f"{_num(NARRATIVE_PREFERRED_WORD_MIN)}-{_num(NARRATIVE_PREFERRED_WORD_MAX)}"})
+
+
+def enforced_narrative_min_words(section: str, gates: list[Mapping[str, Any]]) -> "Values | None":
+    from apps_rg.runtime.sections.section_product_shape_ssot import role_episode_narrative_min_words
+
+    floor = role_episode_narrative_min_words(section)
+    return frozenset({_num(floor)}) if floor else None
+
+
+WRITER_LIMIT_CLAUSES: list[WriterClause] = [
+    WriterClause(
+        "bullet_within_section_cosine",
+        BULLET_LANES,
+        stated_within_section_cosine,
+        enforced_within_section_cosine,
+        "bullet vs bullet IDF cosine (overlap_policy max_within_section_idf_cosine)",
+    ),
+    WriterClause(
+        "bullet_signature_term_cap",
+        BULLET_LANES,
+        stated_signature_term_cap,
+        enforced_signature_term_cap,
+        "units a signature term may appear in (overlap_policy max_signature_term_occurrences_per_resume)",
+    ),
+    WriterClause(
+        "bullet_figure_cap",
+        BULLET_LANES,
+        stated_bullet_figure_cap,
+        enforced_bullet_figure_cap,
+        "units a figure may appear in (overlap_policy max_number_unit_occurrences_per_resume)",
+    ),
+    WriterClause(
+        "narrative_word_band",
+        NARRATIVE_LANES,
+        stated_narrative_word_band,
+        enforced_narrative_word_band,
+        "the one preferred narrative word band (section_product_shape_ssot NARRATIVE_PREFERRED_WORD_MIN/MAX)",
+    ),
+    WriterClause(
+        "narrative_min_words",
+        ROLE_EPISODE_NARRATIVES,
+        stated_narrative_min_words,
+        enforced_narrative_min_words,
+        "the role-episode narrative word floor (section_product_shape_ssot ROLE_EPISODE_NARRATIVE_MIN_WORDS)",
+    ),
+]
+
 # Extension point for later branches: append clauses here (they run after the base ones).
-EXTRA_CLAUSES: list[WriterClause] = []
+EXTRA_CLAUSES: list[WriterClause] = [*WRITER_LIMIT_CLAUSES]
 
 
 def clauses_for(prompt_text_by_lane: Mapping[str, str]) -> list[WriterClause]:
@@ -491,6 +580,7 @@ __all__ = [
     "HELD_STAGE",
     "IBM_HOLD_GATE_BY_SECTION",
     "STAGE",
+    "WRITER_LIMIT_CLAUSES",
     "WriterClause",
     "base_clauses",
     "check_offered_held_figures",

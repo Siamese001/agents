@@ -26,6 +26,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS,
     headline_pillar_contract_block,
 )
+from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS, HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
 from apps_rg.runtime.dispatch.input_authority_prompt_block import (
     augment_section_compiled_with_input_authority,
     proof_pool_mode_from_metadata,
@@ -72,7 +73,7 @@ _HEADLINE_OUTPUT_SCHEMA_JSON = json.dumps(
                 "type": "string",
                 "description": (
                     "Single line: <Capability Value-Proposition Lead> | X | Y | Z — exactly three ' | ' separators, "
-                    "four segments (2-5 words each), 10-14 words total, zero inflated job titles, no metrics, no employer or target company names"
+                    f"four segments (2-5 words each), {HEADLINE_WORD_MIN}-{HEADLINE_WORD_MAX} words total, zero inflated job titles, no metrics, no employer or target company names"
                 ),
             },
             "selected_fact_plan": {"type": "object"},
@@ -261,7 +262,7 @@ def _format_allocation_authority_block(
         f"At least ONE segment MUST include {platform_floor}, AND at least ONE segment MUST include {governance_floor}. "
         f"STRICT COMPACT 4-SEGMENT ARITHMETIC: Suggested capability-first Segment 1 '{prefix}' is {prefix_wc} words "
         "(any verified 2-5 word capability/value-proposition lead is allowed; NEVER use job titles like SVP/VP/CTO/Chief Officer), "
-        f"and every X/Y/Z segment MUST be {HEADLINE_PILLAR_MIN_WORDS} to {HEADLINE_PILLAR_MAX_WORDS} words (10 to 14 words total, <= 140 characters total, zero dollar metrics; "
+        f"and every X/Y/Z segment MUST be {HEADLINE_PILLAR_MIN_WORDS} to {HEADLINE_PILLAR_MAX_WORDS} words ({HEADLINE_WORD_MIN} to {HEADLINE_WORD_MAX} words total, <= {HEADLINE_MAX_CHARS} characters total, zero dollar metrics; "
         "never stack redundant trailing nouns like 'Accelerators Platform' or "
         "'Infrastructure Systems', and never embed vendor names like 'Databricks' inside a segment).\n"
     )
@@ -344,7 +345,7 @@ def build_headline_assembly_input(
         "Return RAW JSON only: first character {, last character }. No markdown fences.\n",
         "Anti-copy: do not default-copy examples, identity-reference lines, JD title, JD phrases, briefing phrases, or the base resume headline verbatim — "
         "prefer fresh fact-led wording unless verbatim text is truly best and still compliant.\n",
-        "headline_line MUST use a capability-first value-proposition Segment 1 (2-5 words, zero inflated job titles), exactly three ' | ' separators (four non-empty segments, 2-5 words per segment), 10-14 words total, ",
+        f"headline_line MUST use a capability-first value-proposition Segment 1 (2-5 words, zero inflated job titles), exactly three ' | ' separators (four non-empty segments, 2-5 words per segment), {HEADLINE_WORD_MIN}-{HEADLINE_WORD_MAX} words total, ",
         "no metrics, no employer or target company names, no candidate names, no inline source tags, no first person, no em dash.\n",
         "claim_ledger MUST be an array of OBJECT rows with claim_text (non-empty string) and ",
         "source_fact_ids (non-empty string array drawn exactly from ALLOWED_SOURCE_FACT_IDS; graph-era reb_* and skill_* IDs are valid when explicitly allowed). ",

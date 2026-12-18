@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_max
 from apps_rg.runtime.quality.overlap_engine import evaluate_narrative_section_overlap
 from apps_rg.runtime.section_repair_ledger import infer_product_quality_with_repair_ledger
 from apps_rg.runtime.sections.role_episode.x2_gates import run_role_episode_x2_gates
@@ -37,7 +38,7 @@ def cosine_echo_diagnostic_summary(narrative_text: str, companion_bullets_list: 
     """Compute offending bullet index and shared content tokens via the shared Overlap Engine."""
     bullets = companion_bullets_as_list(companion_bullets_list) if isinstance(companion_bullets_list, str) else list(companion_bullets_list or [])
     if not narrative_text or not bullets:
-        return "avoid echoing companion bullet vocabulary (target pairwise cosine <=0.3400)"
+        return f"avoid echoing companion bullet vocabulary (target pairwise cosine <={narrative_bullet_cosine_max():.4f})"
     report = evaluate_narrative_section_overlap(narrative_text, bullets, section_id="role_narrative")
     return f"max_cosine={report.max_narrative_to_bullet_idf_cosine:.4f}; {report.diagnostic_summary()}"
 

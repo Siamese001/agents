@@ -29,6 +29,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     is_experience_cliche_opener,
     is_experience_strong_action_verb,
 )
+from apps_rg.runtime.validators.bullet_line_discipline_x2 import DEFAULT_BULLET_MAX_CHARS
 
 # ---------------------------------------------------------------------------
 # Seniority floor: strong action verbs and organizational scale signals
@@ -394,7 +395,8 @@ def check_experience_bullet_evidence_density(
 
 
 BULLET_MIN_WORDS = 18
-BULLET_MAX_CHARS = 320
+# One bullet length cap: the line-discipline check's (every bullet prompt states it via writer_limits_ssot).
+BULLET_MAX_CHARS = DEFAULT_BULLET_MAX_CHARS
 BULLET_MAX_GERUNDS = 2
 _GERUND_WORD_RE = re.compile(r"\b[a-z]{5,}ing\b", re.IGNORECASE)
 _NON_GERUND_ING_WORDS: frozenset[str] = frozenset({

@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.writer_limits_ssot import within_section_cosine_max
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.validators.executive_summary_x2 import (
     ALLOWED_MODELS,
@@ -589,7 +590,7 @@ def run_unify_bullets_x2_gates(
         "x2_within_section_bullet_cosine_similarity",
         ub_ov.passed,
         {"max_pairwise_content_cosine": ub_ov.max_within_section_idf_cosine, "verdict": ub_ov.verdict},
-        {"max_pairwise_cosine": 0.34},
+        {"max_pairwise_cosine": within_section_cosine_max()},
         None if ub_ov.passed else ub_ov.diagnostic_summary(section_id="unify_bullets"),
     )
     reserved_sig_terms = sorted(

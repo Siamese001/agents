@@ -29,6 +29,11 @@ from apps_rg.runtime.quality.overlap_engine import (
     evaluate_exec_summary_section_overlap,
     evaluate_narrative_section_overlap,
 )
+from apps_rg.runtime.contracts.writer_limits_ssot import (
+    cross_section_cosine_max,
+    narrative_bullet_cosine_max,
+    within_section_cosine_max,
+)
 from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon
 from apps_rg.runtime.quality.text_units import (
     ENGLISH_GRAMMAR_STOPWORDS as _COSINE_STOPWORDS,
@@ -266,7 +271,7 @@ def check_narrative_bullet_cosine_similarity(
     narrative_text: str,
     bullet_texts: list[str] | str,
     *,
-    max_pairwise_cosine: float = 0.34,
+    max_pairwise_cosine: float | None = None,
     max_pool_cosine: float = 0.52,
     forbid_shared_opener: bool = False,
     forbid_repeated_metrics: bool = False,
@@ -274,6 +279,8 @@ def check_narrative_bullet_cosine_similarity(
 ) -> NarrativeQualityResult:
     """Delegate narrative-to-bullet similarity and echo check to the shared Overlap Engine."""
     _ = (max_pool_cosine, forbid_shared_opener, forbid_repeated_metrics)
+    if max_pairwise_cosine is None:
+        max_pairwise_cosine = narrative_bullet_cosine_max()
     bullets = _extract_bullet_lines(bullet_texts)
     if not narrative_text or not bullets:
         return NarrativeQualityResult(
@@ -301,9 +308,11 @@ def check_narrative_bullet_cosine_similarity(
 
 
 def check_within_section_bullet_cosine_similarity(
-    bullet_texts: list[str] | str, *, max_pairwise_cosine: float = 0.34, warn_only: bool = False,
+    bullet_texts: list[str] | str, *, max_pairwise_cosine: float | None = None, warn_only: bool = False,
 ) -> NarrativeQualityResult:
     """Delegate within-section bullet similarity and repeat check to the shared Overlap Engine."""
+    if max_pairwise_cosine is None:
+        max_pairwise_cosine = within_section_cosine_max()
     bullets = _extract_bullet_lines(bullet_texts)
     rep = evaluate_bullets_section_overlap(bullets, section_id="section_bullets")
     signals = [f.message for f in rep.findings]
@@ -324,9 +333,13 @@ def check_within_section_bullet_cosine_similarity(
 
 
 def check_exec_summary_bullet_cosine_similarity(
-    exec_text: str, bullet_texts: list[str] | str, *, max_pairwise_cosine: float = 0.35, max_internal_cosine: float = 0.34, warn_only: bool = False,
+    exec_text: str, bullet_texts: list[str] | str, *, max_pairwise_cosine: float | None = None, max_internal_cosine: float | None = None, warn_only: bool = False,
 ) -> NarrativeQualityResult:
     """Delegate Executive Summary internal and bullet similarity check to the shared Overlap Engine."""
+    if max_pairwise_cosine is None:
+        max_pairwise_cosine = cross_section_cosine_max()
+    if max_internal_cosine is None:
+        max_internal_cosine = within_section_cosine_max()
     bullets = _extract_bullet_lines(bullet_texts)
     rep = evaluate_exec_summary_section_overlap(exec_text, bullets)
     signals = [f.message for f in rep.findings]
@@ -382,7 +395,7 @@ def _surgically_de_echo_narrative_sentence(candidate_text: str, companion_bullet
     for base in (candidate_text.strip(), de_echoed):
         for verb in candidate_verbs:
             swapped = re.sub(r"^[A-Za-z-]+(?=\s)", verb, base, count=1)
-            if check_narrative_bullet_cosine_similarity(swapped, companion_bullet_texts, max_pairwise_cosine=0.35, max_pool_cosine=0.38, forbid_shared_opener=True, forbid_repeated_metrics=True).passed:
+            if check_narrative_bullet_cosine_similarity(swapped, companion_bullet_texts, forbid_shared_opener=True, forbid_repeated_metrics=True).passed:
                 return swapped
     working = re.sub(r"^[A-Za-z-]+(?=\s)", candidate_verbs[0], de_echoed, count=1)
     for src_word, repl_word in _SURGICAL_STEM_SYNONYMS:
@@ -405,7 +418,7 @@ def _surgically_de_echo_narrative_sentence(candidate_text: str, companion_bullet
             updated = re.sub(rf"\b{re.escape(src_word)}\b", repl_word, working, flags=re.IGNORECASE)
         if updated != working:
             working = updated
-            if check_narrative_bullet_cosine_similarity(working, companion_bullet_texts, max_pairwise_cosine=0.35, max_pool_cosine=0.38, forbid_shared_opener=True, forbid_repeated_metrics=True).passed:
+            if check_narrative_bullet_cosine_similarity(working, companion_bullet_texts, forbid_shared_opener=True, forbid_repeated_metrics=True).passed:
                 return working
     return None
 
@@ -417,7 +430,7 @@ def repair_narrative_bullet_echo_from_graph(
     if not candidate_text or section_id not in ("slalom_narrative", "insurtech_narrative", "unify_narrative", "ibm_narrative"):
         return candidate_text
     cos_gate = check_narrative_bullet_cosine_similarity(
-        candidate_text, companion_bullet_texts, max_pairwise_cosine=0.35, max_pool_cosine=0.38,
+        candidate_text, companion_bullet_texts,
         forbid_shared_opener=True, forbid_repeated_metrics=True,
     )
     if cos_gate.passed and not candidate_text.lower().startswith("led ") and not re.search(r"\b105\b", candidate_text):
@@ -434,7 +447,7 @@ def repair_narrative_bullet_echo_from_graph(
             return "Steered public-cloud versus private on-prem architecture strategy and lean delivery execution, retiring legacy technical debt and accelerating audit-ready carrier cloud adoption."
         return "Steered legacy insurance platform modernization, pairing dependency-mapped migration cutover with SOC 2-aligned AWS controls to cut reporting latency and speed compliant carrier onboarding."
     if section_id == "unify_narrative":
-        return next((f"{v} the multi-year platform mandate at Unify Consulting to industrialize governed agentic runtime systems, turning proprietary engineering architecture into commercialized assets and repeatable deployment discipline for regulated institutions." for v in ("Steered", "Anchored", "Spearheaded", "Orchestrated", "Championed") if check_narrative_bullet_cosine_similarity(f"{v} the multi-year platform mandate at Unify Consulting to industrialize governed agentic runtime systems, turning proprietary engineering architecture into commercialized assets and repeatable deployment discipline for regulated institutions.", companion_bullet_texts, max_pairwise_cosine=0.35, max_pool_cosine=0.38, forbid_shared_opener=True, forbid_repeated_metrics=True).passed), "Anchored the multi-year platform mandate at Unify Consulting to industrialize governed agentic runtime systems, turning proprietary engineering architecture into commercialized assets and repeatable deployment discipline for regulated institutions.")
+        return next((f"{v} the multi-year platform mandate at Unify Consulting to industrialize governed agentic runtime systems, turning proprietary engineering architecture into commercialized assets and repeatable deployment discipline for regulated institutions." for v in ("Steered", "Anchored", "Spearheaded", "Orchestrated", "Championed") if check_narrative_bullet_cosine_similarity(f"{v} the multi-year platform mandate at Unify Consulting to industrialize governed agentic runtime systems, turning proprietary engineering architecture into commercialized assets and repeatable deployment discipline for regulated institutions.", companion_bullet_texts, forbid_shared_opener=True, forbid_repeated_metrics=True).passed), "Anchored the multi-year platform mandate at Unify Consulting to industrialize governed agentic runtime systems, turning proprietary engineering architecture into commercialized assets and repeatable deployment discipline for regulated institutions.")
     skill_ids = {
         str(item or "").strip()
         for fact in (facts or []) if isinstance(fact, dict)

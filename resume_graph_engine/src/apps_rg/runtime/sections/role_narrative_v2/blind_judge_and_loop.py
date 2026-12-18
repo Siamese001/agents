@@ -16,6 +16,7 @@ from .evidence_firewall import write_json
 from .prompt_and_generate import normalize_ibm_narrative_parsed, normalize_unify_narrative_parsed, parse_narrative_model_json
 from .x2_invariants import companion_bullets_as_list, cosine_echo_diagnostic_summary, pre_judge_failed_gate_ids
 from apps_rg.runtime.validators.narrative_quality_x2 import narrative_rewrite_floor_statement
+from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_rule, narrative_length_rule
 
 def _judge_rank(rows: list[dict[str, Any]]) -> tuple[int, float]:
     active = [r for r in rows if isinstance(r, dict) and not r.get("advisory_only")]
@@ -99,7 +100,7 @@ def run_unify_narrative_v2_healing_loop(
     if pre_failed and healing_on and judge_mode != "mocked":
         pre_receipt["attempted"] = True
         cur_narr = str(cur_parsed.get("narrative_sentence") or "").strip()
-        pre_prompt = f"DETERMINISTIC_X2_REVISION: Draft failed unify_narrative gates: {pre_failed}.{reserved_detail_rewrite_note(pre_gates)}\nCurrent narrative_sentence: {cur_narr!r}\nCompanion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, comp_list)}\nRewrite narrative_sentence as ONE crisp executive sentence (28-52 words, <=355 chars, zero digits/$/%) at Unify Consulting using a strong ownership verb and concrete mechanism vocabulary (agentic AI, GraphRAG, runtime governance) without repeating companion bullet phrases (cosine <= 0.35) or mentioning IBM/Slalom/InsurTech/EY. Cite ONLY allowed Unify source_fact_ids in claim_ledger. {narrative_rewrite_floor_statement()} Return one JSON object only."
+        pre_prompt = f"DETERMINISTIC_X2_REVISION: Draft failed unify_narrative gates: {pre_failed}.{reserved_detail_rewrite_note(pre_gates)}\nCurrent narrative_sentence: {cur_narr!r}\nCompanion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, comp_list)}\nRewrite narrative_sentence as ONE crisp executive sentence ({narrative_length_rule()}, zero digits/$/%) at Unify Consulting using a strong ownership verb and concrete mechanism vocabulary (agentic AI, GraphRAG, runtime governance) without repeating companion bullet phrases or mentioning IBM/Slalom/InsurTech/EY. {narrative_bullet_cosine_rule()} Cite ONLY allowed Unify source_fact_ids in claim_ledger. {narrative_rewrite_floor_statement()} Return one JSON object only."
         rw_payload = {**provider_payload, "messages": [*messages, {"role": "assistant", "content": cur_raw}, {"role": "user", "content": pre_prompt}], "max_tokens": max(int(provider_payload.get("max_tokens") or 4000), 4000)}
         rw_res = call_section_model_provider(provider_name, tag_reasoning_lane(rw_payload, "unify_narrative"), artifact_dir=artifact_dir, run_id=str(runtime_payload.get("run_id") or ""))
         if rw_res.runtime_generation_status == "REAL_LLM" and rw_res.raw_model_output:
@@ -141,12 +142,12 @@ def run_unify_narrative_v2_healing_loop(
             f"Findings: {cur_findings[:6]}\n"
             f"Suggestions: {cur_suggestions[:5]}\n"
             f"Companion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, comp_list)}\n"
-            "Rewrite narrative_sentence and claim_ledger as ONE crisp, natural executive sentence (24-38 words, <=355 chars, zero digits/$/%) "
+            f"Rewrite narrative_sentence and claim_ledger as ONE crisp, natural executive sentence ({narrative_length_rule()}, zero digits/$/%) "
             "at Unify Consulting that opens directly with SVP Engineering remit and mandate ownership (platform roadmap, ML engineering organization "
             "growth, regulated financial-services charter, and commercial stewardship grounded in ALLOWED_FACT_PACKET), names at least one concrete "
             "platform mechanism (such as agentic or runtime), avoids duplicating bul_unify_005's bespoke-to-reusable-services recap, cuts AI filler "
-            "('Operationalized', 'industrialized', 'commercial engine', stacked participial tails, repeated 'enterprise'), and keeps pairwise content "
-            "cosine <= 0.35 against companion bullets. "
+            "('Operationalized', 'industrialized', 'commercial engine', stacked participial tails, repeated 'enterprise'). "
+            f"{narrative_bullet_cosine_rule()} "
             f"{narrative_rewrite_floor_statement()} Return one JSON object only."
         )
         rw_payload = {**provider_payload, "messages": [*messages, {"role": "assistant", "content": best_raw}, {"role": "user", "content": j_prompt}], "max_tokens": max(int(provider_payload.get("max_tokens") or 4000), 4000)}
@@ -215,15 +216,15 @@ def apply_ibm_narrative_judge_feedback_rewrite(
             f"Findings: {cur_findings[:6]}\n"
             f"Suggestions: {cur_suggestions[:5]}\n"
             f"Companion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, companion_bullets_as_list(companion_text))}\n"
-            "Rewrite narrative_sentence and claim_ledger from scratch as ONE crisp, natural executive sentence (22-36 words, <=355 chars) "
+            f"Rewrite narrative_sentence and claim_ledger from scratch as ONE crisp, natural executive sentence ({narrative_length_rule()}) "
             "framing the IBM client-account operating remit across regulated banking and insurance accounts (executive workshops, "
             "commercial pilot validation, reusable AWS/AI accelerators, and enterprise value realization / client adoption grounded in C0 IBM "
             "evidence and supported companion mechanisms like AWS/cloud). NEVER write the literal word 'Partner'/'partner' (no 'Lead Client Partner "
             "remit' or 'Partner remit'), 'client leadership', 'guide compliant enterprise decisions', 'AWS and cloud architecture', or literal "
             "'BI'/'streaming' tokens absent from ACCEPTED_IBM_BULLETS. "
             "Do NOT force robotic ', establishing ... that converted ...' clause pileups, do NOT open with 'Operationalized' or duplicate companion "
-            "bullet ML decision-support/architecture wins, cite ONLY literal bul_ibm_001..bul_ibm_005 IDs (max 2 per ledger row), and keep pairwise "
-            "content cosine <= 0.35 with each companion bullet. "
+            "bullet ML decision-support/architecture wins, and cite ONLY literal bul_ibm_001..bul_ibm_005 IDs (max 2 per ledger row). "
+            f"{narrative_bullet_cosine_rule()} "
             f"{narrative_rewrite_floor_statement()} Return one JSON object only."
         )
         rw_payload = {**provider_payload, "messages": [*messages, {"role": "assistant", "content": best_raw}, {"role": "user", "content": prompt}], "max_tokens": max(int(provider_payload.get("max_tokens") or 4000), 4000)}

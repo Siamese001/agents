@@ -1710,9 +1710,10 @@ def test_wave8_narrative_remit_framing_natural_voice_and_ibm_clause_chunking() -
     unify_src = Path(unify_narrative_pa.__file__).read_text(encoding="utf-8")
     ibm_src = Path(ibm_narrative_pa.__file__).read_text(encoding="utf-8")
     assert "REMIT & NATURAL VOICE LAW" in unify_src
-    assert "preferred 24–38 words" in unify_src
+    # One preferred band for every narrative, rendered from section_product_shape_ssot (audit ADV4-9).
+    assert "narrative_length_rule()" in unify_src and "24–38" not in unify_src
     assert "THESIS SHAPE & NATURAL EXECUTIVE VOICE" in ibm_src
-    assert "preferred 22–36 words" in ibm_src
+    assert "narrative_length_rule()" in ibm_src and "22–36" not in ibm_src
 
     # 2. InsurTech role_episode prompt includes ROLE_HEADER and bans 'Operationalized' / 'reducing barriers' AI filler
     ins_prompt = _compiled_prompt(

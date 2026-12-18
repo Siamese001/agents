@@ -21,7 +21,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 )
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.sections.executive_summary_pa import format_selected_facts_for_c0
-from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_CHARS, NARRATIVE_MAX_WORDS
+from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_rule, narrative_length_rule
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
     NARRATIVE_R0,
     jd_non_proof_block,
@@ -153,13 +153,14 @@ def _legacy_i0(runtime_payload: dict[str, Any], companion_text: str = "") -> str
         "NEVER mention partner-channel enablement, partner enablement, or alliances if absent from ACCEPTED_UNIFY_BULLETS and ALLOWED_FACT_PACKET), "
         "with distinct word order.\n\n"
         "# Shape\n"
-        f"One crisp sentence; 24–38 words preferred; max {NARRATIVE_MAX_WORDS} words / {NARRATIVE_MAX_CHARS} chars; no bullets; third person; no em dash; no inline tags.\n"
+        f"One crisp sentence; {narrative_length_rule()}; no bullets; third person; no em dash; no inline tags.\n"
         "REMIT & NATURAL VOICE LAW: Open directly with natural executive remit and mandate ownership at Unify "
         "Consulting (leadership charter, engineering organization scope, regulated financial-services domain, and "
         "commercial platform direction) readable on first pass. NEVER open with AI filler verbs like 'Operationalized', "
         "'Industrialized', 'Leveraged', or 'Catalyzed'; NEVER stack participial tails (', using ... that strengthened ... "
         "across ...'); and NEVER repeat the word 'enterprise' twice in one sentence.\n"
         "Prefer one clean executive through-line over a comma-packed list of mechanisms. "
+        f"{narrative_bullet_cosine_rule()} "
         "Companion bullets: primary synthesis context after finalization; C0 remains proof/provenance. "
         "Default zero metrics; at most one cluster if C0-supported and non-redundant.\n"
         "Forbidden labels: Enterprise Agentic AI Platform Architecture; Dependency Graph Accelerator; Governed Runtime Reliability; "
@@ -195,7 +196,7 @@ def _u0(companion_nonempty: bool, dependency_status: str) -> str:
         "platform mechanism (such as agentic or runtime) without repeating bullet metrics, copying bul_unify_005's "
         "bespoke-to-reusable-services recap, or using AI filler ('Operationalized', 'industrialized', stacked participial tails), "
         "third person, one period, one clean executive through-line, "
-        f"preferred 24–38 words, hard max {NARRATIVE_MAX_WORDS} words and {NARRATIVE_MAX_CHARS} characters, no while also stack."
+        f"{narrative_length_rule()}, no while also stack."
     )
     if dependency_status != "ACCEPTED_FINALIZED":
         return (
