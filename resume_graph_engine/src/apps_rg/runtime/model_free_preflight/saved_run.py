@@ -8,7 +8,8 @@ A saved run is a ``full_resume_<id>`` directory written by a live run. The prefl
 * the recorded allocation bundle (``modular_r4/resume_graph_allocation``), whose solver picks used
   the embedding model;
 * each lane's final attempt directory (``lanes/<section>`` or the newest
-  ``modular_r4/sections/<section>/real/<attempt>``), which holds the drafts and their inputs.
+  ``modular_r4/sections/<section>/real/<attempt>``), which holds the drafts and their inputs, and
+  every earlier attempt the run kept (``lane_attempt_dirs``).
 
 Which briefing text the allocation saw is not guessed: the candidate whose stripped SHA-256 equals
 the saved plan's ``targeting_provenance.briefing_sha256`` is used, and the same holds for the JD.
@@ -161,6 +162,26 @@ class SavedRun:
         if not attempts:
             return None
         return max(attempts, key=lambda path: ((path / X2_OUTPUTS_FILE).stat().st_mtime_ns, path.name))
+
+    def lane_attempt_dirs(self, section_id: str) -> list[Path]:
+        """Every saved draft attempt of the lane that kept its X2 outputs: the final one first.
+
+        A lane can keep earlier attempts under ``modular_r4/sections/<section>/real/<attempt>`` (drafts
+        the run rejected and redrafted). The flat ``lanes/<section>`` directory mirrors one of them.
+        """
+        final = self.lane_dir(section_id)
+        if final is None:
+            return []
+        attempts = [
+            path.parent
+            for path in (self.run_dir / "modular_r4" / "sections" / section_id / "real").glob(f"*/{X2_OUTPUTS_FILE}")
+        ]
+        others = sorted(
+            (path for path in attempts if path != final),
+            key=lambda path: ((path / X2_OUTPUTS_FILE).stat().st_mtime_ns, path.name),
+            reverse=True,
+        )
+        return [final, *others]
 
     def lane_pre_run_failure(self, section_id: str) -> str:
         path = self.run_dir / "lanes" / section_id / "integrated_lane_pre_run_failure.json"

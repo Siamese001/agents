@@ -83,13 +83,18 @@ class PromptReplayUnavailable(RuntimeError):
 
 @dataclass(frozen=True)
 class LanePromptReplay:
-    """The replayed compiled prompt's hash against the saved one, with notes on substitutions."""
+    """The replayed compiled prompt's hash against the saved one, with notes on substitutions.
+
+    ``compiled_text`` is the prompt today's code compiles (the message list as JSON for the lanes
+    that send messages); the writer-contract checks read the limits it states from it.
+    """
 
     compiled_sha256: str
     saved_sha256: str
     matches_saved: bool
     first_difference: str
     notes: list[str] = field(default_factory=list)
+    compiled_text: str = ""
 
 
 def _sha256(data: bytes) -> str:
@@ -514,7 +519,7 @@ def replay_lane_prompt(section_id: str, lane_dir: Path, scratch_dir: Path) -> La
     saved_path = lane.path(COMPILED_PROMPT_FILE)
     if not saved_path.is_file():
         lane.notes.append(f"the lane saved no {COMPILED_PROMPT_FILE}; nothing to compare")
-        return LanePromptReplay(compiled_sha, "", False, "", lane.notes)
+        return LanePromptReplay(compiled_sha, "", False, "", lane.notes, replayed)
     saved_bytes = saved_path.read_bytes()
     saved_text = saved_bytes.decode("utf-8")
     stub = _REDACTION_STUB_RE.match(saved_text)
@@ -526,13 +531,13 @@ def replay_lane_prompt(section_id: str, lane_dir: Path, scratch_dir: Path) -> La
             f"(saved {saved_length} bytes, replay {len(replayed_bytes)} bytes)"
         )
         difference = "" if matches else "saved prompt redacted; hashes differ, no excerpt possible"
-        return LanePromptReplay(compiled_sha, saved_sha, matches, difference, lane.notes)
+        return LanePromptReplay(compiled_sha, saved_sha, matches, difference, lane.notes, replayed)
     saved_sha = _sha256(saved_bytes)
     if sid == "executive_summary" and "<RECOVERY_DIAGNOSTIC_FOCUS>" in saved_text:
         lane.notes.append("the saved prompt shows a diagnostic focus block the replay could not rebuild")
     matches = compiled_sha == saved_sha
     difference = "" if matches else _first_difference(saved_text, replayed)
-    return LanePromptReplay(compiled_sha, saved_sha, matches, difference, lane.notes)
+    return LanePromptReplay(compiled_sha, saved_sha, matches, difference, lane.notes, replayed)
 
 
 __all__ = [

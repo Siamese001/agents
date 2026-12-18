@@ -106,7 +106,8 @@ def test_run_without_targeting_inputs_fails_closed(tmp_path: Path, monkeypatch: 
     run_dir = tmp_path / "full_resume_noinputs"
     run_dir.mkdir()
     (run_dir / "u0_receipt.json").write_text('{"target_role": "Chief AI Officer"}', encoding="utf-8")
-    monkeypatch.setattr(runner_mod, "_drafts_track", lambda sink, run, scratch: None)
+    monkeypatch.setattr(runner_mod, "_drafts_track", lambda sink, run, scratch, **_: None)
+    monkeypatch.setattr(runner_mod, "_check_graph_projection", lambda sink, repo_root: None)
 
     result = preflight_run(run_dir, repo_root=tmp_path, scratch_root=tmp_path / "scratch")
 
@@ -145,10 +146,24 @@ def test_saved_draft_comparison_names_each_gate_and_its_live_verdict() -> None:
     assert "passed live: validator drift" in failed.reasons[0]
     assert "failed live too" in failed.reasons[1]
     assert "new gate since the run" in failed.reasons[2]
-    [info] = _rows(sink, INFO)
-    assert info.gate_ids == ("x2_c",)
+    # A gate that failed live and passes today is a verdict flip (draft_checks.verdict_flips), not INFO here.
+    assert _rows(sink, INFO) == []
     [unreplayed] = _rows(sink, NOT_REPLAYED)
     assert unreplayed.gate_ids == ("x2_lost", "x2_redacted")
+
+
+def test_a_rejected_draft_that_still_fails_agrees_with_its_live_verdict() -> None:
+    """Replaying a draft the run rejected, a gate that failed live and fails today is agreement, not a FAIL."""
+    sink = RowSink("run_x")
+    replayed = [
+        {"gate_id": "x2_b", "pass": False, "failure_reason": "still fails"},
+        {"gate_id": "x2_a", "pass": False, "failure_reason": "now fails"},
+    ]
+    saved = {"x2_b": {"gate_id": "x2_b", "pass": False}, "x2_a": {"gate_id": "x2_a", "pass": True}}
+    compare_x2(sink, "headline@p_1", replayed, saved, {}, stage="x2_saved_draft_attempts", rejected_draft=True)
+    [failed] = _rows(sink, FAIL)
+    assert failed.stage == "x2_saved_draft_attempts" and failed.gate_ids == ("x2_a",)
+    assert failed.detail["rejected_live_and_today"] == ["x2_b"]
 
 
 def _competency_rows(counts: dict[str, int]) -> list[dict]:
@@ -252,7 +267,7 @@ def test_touching_a_model_transport_fails_the_run(tmp_path: Path, monkeypatch: p
     run_dir.mkdir()
     (run_dir / "u0_receipt.json").write_text('{"target_role": "Chief AI Officer"}', encoding="utf-8")
 
-    def drafts_track_that_calls_a_model(sink: RowSink, run, scratch: Path) -> None:
+    def drafts_track_that_calls_a_model(sink: RowSink, run, scratch: Path, **_: object) -> None:
         # A stage that swallows the block still cannot hide it: the guard counted the attempt.
         sink.run(TRACK_DRAFTS, "x2_saved_drafts", "headline", lambda: subprocess.run(["agy", "judge"], shell=False, timeout=5, check=False))
 
@@ -291,10 +306,31 @@ def test_a_checkout_without_the_graph_projection_fails_the_guard(tmp_path: Path,
     assert row.gate_ids == ("graph_projection_missing",)
 
 
-def test_a_checkout_with_the_graph_projection_passes_the_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_projection_that_is_not_current_fails_the_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file at the path is not enough: a live run validates the projection, so the replay does too."""
     graph_db = tmp_path / "augmented_skills_graph.sqlite"
     graph_db.write_bytes(b"projection")
     monkeypatch.setenv("APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_PATH", str(graph_db))
     sink = runner_mod.RowSink("full_resume_x")
     runner_mod._check_graph_projection(sink, tmp_path)
+    [row] = sink.rows
+    assert (row.track, row.status, row.gate_ids) == ("guard", "FAIL", ("graph_projection_stale",))
+    assert "not current" in row.reasons[0]
+
+
+def test_a_current_projection_passes_the_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps_rg.fact_inventory.skills_graph.storage import default_graph_sqlite_path
+    from apps_rg.runtime.runtime_proof_layout import find_repo_root
+
+    root = find_repo_root()
+    if not default_graph_sqlite_path(root).is_file():
+        pytest.skip(reason="this checkout has no seeded skills graph projection")
+    validated: list[Path] = []
+    monkeypatch.setattr(
+        "apps_rg.runtime.c03_graph_sqlite_context.require_c03_graph_sqlite",
+        lambda repo_root, db_path: validated.append(db_path),
+    )
+    sink = runner_mod.RowSink("full_resume_x")
+    runner_mod._check_graph_projection(sink, root)
     assert [row.status for row in sink.rows] == ["PASS"]
+    assert validated == [default_graph_sqlite_path(root)]
