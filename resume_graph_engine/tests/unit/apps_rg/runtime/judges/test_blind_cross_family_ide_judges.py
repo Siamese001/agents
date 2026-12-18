@@ -112,7 +112,7 @@ def test_cross_family_ide_cli_second_judge_routing(monkeypatch: pytest.MonkeyPat
         assert not _collides_with_writer(slot2.model_actual, actual_writer or "gemini-4-neon-high")
 
 
-def test_real_anthropic_ibm_allocated_metric_overlap_receipt_fails_closed() -> None:
+def test_real_anthropic_ibm_allocated_metric_overlap_receipt_fails_closed(tmp_path: Path) -> None:
     """Replay the real Anthropic IBM judge output where MINOR_ALLOCATED_METRIC_OVERLAP previously passed at 4.7."""
     real_anthropic_ibm_judge_payload = {
         "rationale": (
@@ -164,8 +164,9 @@ def test_real_anthropic_ibm_allocated_metric_overlap_receipt_fails_closed() -> N
     assert out.provider_status == "MODEL_BACKED_FAIL"
     assert any("MINOR_ALLOCATED_METRIC_OVERLAP" in f for f in out.findings)
 
-    receipt_path = Path(__file__).resolve().parents[6] / "reports" / "wave2_blind_cross_family_ide_judges_receipt.json"
-    receipt_path.parent.mkdir(parents=True, exist_ok=True)
+    # The receipt is written to the test's own scratch dir: a test never writes into the
+    # checkout's tracked reports tree.
+    receipt_path = tmp_path / "wave2_blind_cross_family_ide_judges_receipt.json"
     receipt_path.write_text(
         json.dumps(
             {
@@ -183,6 +184,7 @@ def test_real_anthropic_ibm_allocated_metric_overlap_receipt_fails_closed() -> N
         + "\n",
         encoding="utf-8",
     )
+    assert json.loads(receipt_path.read_text(encoding="utf-8"))["anthropic_ibm_overlap_vetoed"] is True
 
 
 def test_section_specific_dimension_verdicts_preserved_without_exec_summary_overwrite() -> None:
