@@ -25,9 +25,6 @@ from .constants import (
     SKILL_SENIORITY_CONFIRMED_BY_OPERATOR,
     SKILL_SENIORITY_TIER_FIELD,
     SKILL_SENIORITY_TIERS,
-    SKILLS_DISPLAY_NAME_CONFIRMED_AT_FIELD,
-    SKILLS_DISPLAY_NAME_CONFIRMED_BY_FIELD,
-    SKILLS_DISPLAY_NAME_FIELD,
     canonical_career_epoch_and_ordinal,
     project_registered_graph_node_type,
     skill_row_eligible_for_external_claim,
@@ -332,6 +329,18 @@ def confirmed_skill_seniority_tier(skill_row: Mapping[str, Any] | None) -> str:
     return confirmed_skill_seniority(skill_row)["tier"]
 
 
+# Skills-section display name of a skill: an operator-approved plain-English name the Skills section
+# shows instead of the skill's own label. A skill whose label spells a name coined inside the
+# candidate's engine (``runtime/sections/competency_skill_clarity.py``) stays out of the Skills section
+# unless the operator approves such a name. Like the seniority tier, the name counts only with the
+# operator's provenance (``confirmed_skills_display_name``); the ledger carries none today. These field
+# names live here, not in ``constants.py``: that module feeds the SQLite projection's scoring-code
+# digest, and the projection does not read this field.
+SKILLS_DISPLAY_NAME_FIELD = "skills_display_name"
+SKILLS_DISPLAY_NAME_CONFIRMED_BY_FIELD = "skills_display_name_confirmed_by"
+SKILLS_DISPLAY_NAME_CONFIRMED_AT_FIELD = "skills_display_name_confirmed_at"
+
+
 def confirmed_skills_display_name(skill_row: Mapping[str, Any] | None) -> str:
     """The operator-approved Skills-section display name of a skill row, or "" when none is approved.
 
@@ -570,6 +579,9 @@ __all__ = [
     'confirmed_skill_seniority',
     'confirmed_skill_seniority_tier',
     'confirmed_skills_display_name',
+    'SKILLS_DISPLAY_NAME_FIELD',
+    'SKILLS_DISPLAY_NAME_CONFIRMED_BY_FIELD',
+    'SKILLS_DISPLAY_NAME_CONFIRMED_AT_FIELD',
     '_parse_section_id',
     '_ensure_fact_node',
     '_resolve_projection_pillar_hints',

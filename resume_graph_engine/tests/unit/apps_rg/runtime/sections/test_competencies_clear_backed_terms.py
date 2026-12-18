@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
-from apps_rg.fact_inventory.skills_graph.constants import (
+from apps_rg.fact_inventory.skills_graph.graph_builder import (
     SKILLS_DISPLAY_NAME_CONFIRMED_AT_FIELD,
     SKILLS_DISPLAY_NAME_CONFIRMED_BY_FIELD,
     SKILLS_DISPLAY_NAME_FIELD,
