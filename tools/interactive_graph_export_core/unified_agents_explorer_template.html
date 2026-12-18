@@ -957,6 +957,10 @@
   </div>
 
   <script>
+    // Bind Math in script scope so the O(n^2) layout loops (stepForce, resolveCollisions) never resolve it on the
+    // global object. Under the Node vm quality gate every global read goes through the context interceptor: that
+    // made the 841-node force probe take ~30 s of CPU instead of ~7 s and broke the gate's fixed 30 s cap (12/18).
+    const Math = globalThis.Math;
     const __AGENTS_BOOT_DATA__ = {}; // END_AGENTS_BOOT_DATA
 
     const DATA = __AGENTS_BOOT_DATA__ || {};
