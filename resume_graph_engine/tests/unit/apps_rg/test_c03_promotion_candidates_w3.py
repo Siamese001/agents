@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from apps_rg.runtime.c0.resume_graph_proof_pool import bound_whole_resume_graph_allocation
+from tests.helpers.frozen_allocation import RGE_ROOT
 from apps_rg.repository_layout import repository_root, resolve_apps_rg_path
 from apps_rg.runtime.c0.c03_allowlist_coherence import (
     build_exec_summary_allowlist_receipt,
@@ -118,13 +120,19 @@ def test_persist_promotion_candidates_artifact(tmp_path: Path) -> None:
 def test_brown_pool_reports_promotion_candidates_without_auto_promoting(
     brown_jd: str,
 ) -> None:
-    pool = resolve_section_proof_pool(
-        section="executive_summary",
-        target_company="Brown & Brown",
+    # A lane pool binds only to a frozen whole-resume allocation; freeze and bind one as Phase 1 does.
+    with bound_whole_resume_graph_allocation(
+        repo_root=RGE_ROOT,
         target_role="SVP IT Strategy & Innovation",
         jd_text=brown_jd,
-        product_visible=False,
-    )
+    ):
+        pool = resolve_section_proof_pool(
+            section="executive_summary",
+            target_company="Brown & Brown",
+            target_role="SVP IT Strategy & Innovation",
+            jd_text=brown_jd,
+            product_visible=False,
+        )
     promotion = pool.proof_pool_metadata["c03_promotion_candidates"]
     assert promotion["promoted_fact_ids"] == []
     assert promotion["auto_promote_enabled"] is False

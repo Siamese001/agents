@@ -106,19 +106,29 @@ def build_resume_spine_skill_bundle(
     """Aggregate graph-selected skills across generated lanes with dedupe matrix."""
     from pathlib import Path
 
+    from apps_rg.runtime.c0.resume_graph_proof_pool import bound_whole_resume_graph_allocation
+
     root = Path(repo_root)
     per_lane: dict[str, Any] = {}
     per_lane_rows: dict[str, list[dict[str, Any]]] = {}
+    # Pools bind only to a whole-resume allocation: freeze one for the bundle, as Phase 1 does.
+    with bound_whole_resume_graph_allocation(
+        repo_root=root, target_role=target_role, jd_text=jd_text, briefing_text=briefing_text
+    ):
+        pools = {
+            lane: resolve_section_proof_pool(
+                section=lane,
+                repo_root=root,
+                product_visible=False,
+                target_company=target_company,
+                target_role=target_role,
+                jd_text=jd_text,
+                briefing_text=briefing_text,
+            )
+            for lane in lanes
+        }
     for lane in lanes:
-        pool = resolve_section_proof_pool(
-            section=lane,
-            repo_root=root,
-            product_visible=False,
-            target_company=target_company,
-            target_role=target_role,
-            jd_text=jd_text,
-            briefing_text=briefing_text,
-        )
+        pool = pools[lane]
         rows = _skill_rows_from_pool(pool)
         per_lane_rows[lane] = rows
         per_lane[lane] = {

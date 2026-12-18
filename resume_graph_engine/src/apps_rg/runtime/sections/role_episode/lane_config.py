@@ -182,6 +182,53 @@ def resolve_role_episode_allocated_bullet_ids(
     return tuple(found)
 
 
+def resolve_role_episode_required_bullet_ids(
+    cfg: RoleEpisodeLaneConfig,
+    *,
+    facts: list[dict[str, Any]] | None = None,
+    selected_fact_plan: dict[str, Any] | None = None,
+    allowed: list[str] | None = None,
+) -> tuple[str, ...]:
+    """The bullet slots the writer must fill: the allocated slots, in slot order.
+
+    The static per-employer tuple is only the fallback for a plan that names no slots; a frozen
+    allocation can give InsurTech 3 slots (insurance profiles) or Slalom 2, and every reader of
+    the slot list (pool, rewrite note, reselection) must follow it.
+    """
+    from apps_rg.runtime.reasoning.employment_bullet_pool import REQUIRED_BULLET_IDS
+
+    allocated = resolve_role_episode_allocated_bullet_ids(
+        cfg, facts=facts, selected_fact_plan=selected_fact_plan, allowed=allowed
+    )
+    return allocated or tuple(REQUIRED_BULLET_IDS.get(cfg.section_id, ()))
+
+
+def resolve_frozen_allocation_bullet_ids(bullet_section_id: str) -> tuple[str, ...]:
+    """The slots the bound whole-resume allocation gives a role-episode bullet lane, in slot order.
+
+    A narrative lane reads its companion bullet lane's slots here (its own slice holds only the
+    narrative rows). Falls back to the static tuple only when no allocation is bound.
+    """
+    from apps_rg.config.runtime_env import get_runtime_env_str
+    from apps_rg.runtime.c0.allocation.contracts_and_validation import (
+        ALLOCATION_PLAN_ENV,
+        load_resume_graph_allocation_plan,
+    )
+    from apps_rg.runtime.reasoning.employment_bullet_pool import REQUIRED_BULLET_IDS
+
+    cfg = _ROLE_LANES[bullet_section_id]
+    plan_ref = str(get_runtime_env_str(ALLOCATION_PLAN_ENV) or "").strip()
+    if not plan_ref:
+        return tuple(REQUIRED_BULLET_IDS.get(bullet_section_id, ()))
+    plan = load_resume_graph_allocation_plan(Path(plan_ref))
+    rows = [
+        dict(row)
+        for row in plan.get("assignments") or ()
+        if isinstance(row, dict) and str(row.get("section_id") or "") == bullet_section_id
+    ]
+    return resolve_role_episode_allocated_bullet_ids(cfg, selected_fact_plan={"allocation_assignments": rows})
+
+
 def resolve_role_episode_expected_bullet_count(
     cfg: RoleEpisodeLaneConfig,
     *,

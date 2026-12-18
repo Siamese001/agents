@@ -15,6 +15,7 @@ from apps_rg.runtime.orchestration.X3LaneRecoveryAgent import (
     X3RecoveryReceipt,
     is_x3_recovery_enabled,
 )
+from tests.helpers.frozen_allocation import seed_frozen_allocation
 
 
 class TestX3LaneRecoveryAgent(unittest.TestCase):
@@ -71,6 +72,8 @@ class TestX3LaneRecoveryAgent(unittest.TestCase):
         self.assertIn("executive_summary", failing)
 
     def test_can_attempt_recovery_disabled_via_env(self) -> None:
+        # Recovery patches lanes against the allocation the run froze; seed a real one.
+        seed_frozen_allocation(self.artifact_dir)
         agent = X3LaneRecoveryAgent(artifact_dir=self.artifact_dir)
         mock_exit = {
             "signals": {"core_x3_non_authorizing_lanes": ["headline"]},

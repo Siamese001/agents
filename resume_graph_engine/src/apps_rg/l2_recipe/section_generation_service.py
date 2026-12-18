@@ -40,6 +40,7 @@ from apps_rg.runtime.integrated_lane_evidence_packaging import (
 )
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 from apps_rg.runtime.orchestration.lane_runtime_prewarm import prewarm_lane_runtime
+from apps_rg.runtime.orchestration.pre_drafting_plan_check import enforce_pre_drafting_plan_check
 from apps_rg.runtime.orchestration.managed_section_lane_dispatcher import (
     dispatch_phase1_lanes_managed,
 )
@@ -356,6 +357,10 @@ class SectionGenerationService:
         resume_graph_allocation_refs = write_whole_resume_graph_allocation_bundle(
             resume_graph_bundle, output_dir=alloc_out_dir,
         )
+        # PRE_RUN, before any model call: the plan-side X2 gates on the frozen plan. A plan that
+        # breaks one stops the run here in seconds, with its receipt beside the allocation,
+        # instead of after every lane has drafted against it.
+        enforce_pre_drafting_plan_check(resume_graph_bundle, output_dir=alloc_out_dir, run_id=run_id)
         resume_graph_allocation_digest = str(resume_graph_bundle["allocation_plan"].get("allocation_plan_digest") or "")
 
         from apps_rg.runtime.reasoning.CareerThesisAlignmentAgent import CAREER_THESIS_ALIGNMENT_FILENAME, execute_career_thesis_alignment

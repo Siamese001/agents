@@ -357,6 +357,27 @@ def _resolve_all_section_pools(
     jd_text: str = "",
     briefing_text: str = "",
 ) -> dict[str, Any]:
+    """Every section's pool, bound to one whole-resume allocation frozen as Phase 1 freezes it."""
+    from apps_rg.runtime.c0.resume_graph_proof_pool import bound_whole_resume_graph_allocation
+
+    with bound_whole_resume_graph_allocation(
+        repo_root=repo_root, target_role=target_role, jd_text=jd_text, briefing_text=briefing_text
+    ):
+        return _resolve_section_pools_in_bound_allocation(
+            repo_root=repo_root,
+            target_role=target_role,
+            jd_text=jd_text,
+            briefing_text=briefing_text,
+        )
+
+
+def _resolve_section_pools_in_bound_allocation(
+    *,
+    repo_root: Path,
+    target_role: str | None = None,
+    jd_text: str = "",
+    briefing_text: str = "",
+) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for section in ALL_SECTIONS:
         try:

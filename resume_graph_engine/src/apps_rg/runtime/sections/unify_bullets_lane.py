@@ -142,6 +142,7 @@ from apps_rg.runtime.sections.unify_bullets import (
     write_json,
 )
 from apps_rg.runtime.sections.unify_bullets_pa import compile_unify_bullets_prompt
+from apps_rg.runtime.sections.unify_role_episode_evidence import active_unify_bullet_slot_ids
 from apps_rg.runtime.shadow.unify_bullets_l6 import (
     build_l6_shadow_package,
     extend_unify_bullets_l6_learning_fields,
@@ -286,6 +287,9 @@ def run_unify_bullets_execution(
     write_json(artifact_dir / "bullet_adjudication.json", _adjudication_record)
     write_json(artifact_dir / "bullet_x2_aggregation.json", _agg.to_dict())
 
+    # Reselection and the rewrite fill the slots the frozen allocation gave Unify (5 on several
+    # profiles), the same slots generation filled, never the static six.
+    active_bullet_ids = active_unify_bullet_slot_ids(runtime_payload)
     callbacks = build_unify_reselection_callbacks(args, ctx)
     _resel_post_chain = callbacks["post_chain"]
     _resel_rebuild_state = callbacks["rebuild_state"]
@@ -297,7 +301,7 @@ def run_unify_bullets_execution(
         artifact_dir=artifact_dir,
         section_id="unify_bullets",
         run_id=str(runtime_payload["run_id"]),
-        required_bullet_ids=UNIFY_BULLET_IDS,
+        required_bullet_ids=active_bullet_ids,
         parsed=parsed,
         bullets=bullets,
         claim_ledger=claim_ledger,
@@ -337,7 +341,7 @@ def run_unify_bullets_execution(
         provider_payload=provider_payload,
         base_messages=list(ctx.get("messages") or []),
         prior_raw_output=str(ctx.get("raw_output") or ""),
-        required_bullet_ids=tuple(UNIFY_BULLET_IDS),
+        required_bullet_ids=tuple(active_bullet_ids),
         parsed=parsed,
         bullets=bullets,
         claim_ledger=claim_ledger,

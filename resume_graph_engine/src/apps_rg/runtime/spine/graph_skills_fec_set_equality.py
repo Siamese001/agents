@@ -138,22 +138,27 @@ def audit_all_d7_lanes(
 ) -> dict[str, Any]:
     from pathlib import Path
 
+    from apps_rg.runtime.c0.resume_graph_proof_pool import bound_whole_resume_graph_allocation
     from apps_rg.runtime.proof_pool_resolver import resolve_section_proof_pool
 
     root = Path(repo_root)
     lane_rows: list[dict[str, Any]] = []
-    for lane in lanes:
-        pool = resolve_section_proof_pool(
-            section=lane,
-            repo_root=root,
-            product_visible=False,
-            target_company=target_company,
-            target_role=target_role,
-            jd_text=jd_text,
-            briefing_text=briefing_text,
-        )
-        bridge = build_lane_fec_bridge_for_audit(section_id=lane, pool=pool, repo_root=root)
-        lane_rows.append(audit_d7_fec_resolver_set_equality(section_id=lane, pool=pool, bridge=bridge))
+    # Pools bind only to a whole-resume allocation: freeze one for the audit, as Phase 1 does.
+    with bound_whole_resume_graph_allocation(
+        repo_root=root, target_role=target_role, jd_text=jd_text, briefing_text=briefing_text
+    ):
+        for lane in lanes:
+            pool = resolve_section_proof_pool(
+                section=lane,
+                repo_root=root,
+                product_visible=False,
+                target_company=target_company,
+                target_role=target_role,
+                jd_text=jd_text,
+                briefing_text=briefing_text,
+            )
+            bridge = build_lane_fec_bridge_for_audit(section_id=lane, pool=pool, repo_root=root)
+            lane_rows.append(audit_d7_fec_resolver_set_equality(section_id=lane, pool=pool, bridge=bridge))
 
     pass_count = sum(1 for r in lane_rows if r.get("status") == "PASS")
     target = len(lanes)

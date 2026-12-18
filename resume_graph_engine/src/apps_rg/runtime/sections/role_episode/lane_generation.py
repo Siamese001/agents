@@ -20,7 +20,6 @@ from apps_rg.runtime.providers import ProviderGatewayError
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.bullet_lane_generation import generate_bullet_lane_with_sc_and_claude
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
-    REQUIRED_BULLET_IDS,
     build_employment_targeting_context,
     is_employment_bullet_lane,
 )
@@ -36,8 +35,8 @@ from .lane_config import (
     ROLE_EPISODE_PROOF_TEXT_RENDERER_VERSION,
     _json_hash,
     _role_header,
-    resolve_role_episode_allocated_bullet_ids,
     resolve_role_episode_expected_bullet_count,
+    resolve_role_episode_required_bullet_ids,
 )
 from .materialization import (
     _claim_ledger_from_bullets,
@@ -145,13 +144,12 @@ def run_role_episode_generation_stage(
         parsed = {"bullets": [], "claim_ledger": [], "jd_alignment": {"targeting_only": True}}
         parse_error = ""
     elif cfg.is_bullet_lane and is_employment_bullet_lane(sid):
-        allocated_bullet_ids = resolve_role_episode_allocated_bullet_ids(
+        effective_required_ids = resolve_role_episode_required_bullet_ids(
             cfg,
             facts=facts,
             selected_fact_plan=selected_fact_plan,
             allowed=allowed_fact_ids,
         )
-        effective_required_ids = allocated_bullet_ids or REQUIRED_BULLET_IDS.get(sid, ())
         expected_bullet_count = resolve_role_episode_expected_bullet_count(
             cfg,
             facts=facts,
@@ -233,7 +231,7 @@ def run_role_episode_generation_stage(
 
     header = parent_attr("_role_header", _role_header)(base, cfg, args)
     if cfg.is_bullet_lane:
-        allocated_bullet_ids_mat = resolve_role_episode_allocated_bullet_ids(
+        required_bullet_ids_mat = resolve_role_episode_required_bullet_ids(
             cfg,
             facts=facts,
             selected_fact_plan=selected_fact_plan,
@@ -262,7 +260,7 @@ def run_role_episode_generation_stage(
                 section_id=sid,
                 bullets=bullets,
                 generation_meta=generation_meta,
-                required_bullet_ids=allocated_bullet_ids_mat or REQUIRED_BULLET_IDS.get(sid, ()),
+                required_bullet_ids=required_bullet_ids_mat,
             )
             generation_receipt.update(
                 {
@@ -466,8 +464,14 @@ def run_role_episode_generation_stage(
             rw_receipt["critique"] = critique
             rw_receipt["attempts_used"] = _rw_attempt + 1
             if cfg.is_bullet_lane:
+                rewrite_slot_ids = resolve_role_episode_required_bullet_ids(
+                    cfg,
+                    facts=facts,
+                    selected_fact_plan=selected_fact_plan,
+                    allowed=allowed_fact_ids,
+                )
                 shape_note = (
-                    f"Rewrite all required bullets ({', '.join(REQUIRED_BULLET_IDS.get(sid, ()))}) as distinct proof-bearing achievements "
+                    f"Rewrite all required bullets ({', '.join(rewrite_slot_ids)}) as distinct proof-bearing achievements "
                     "citing only ALLOWED_SOURCE_FACT_IDS with within-section pairwise cosine <= 0.35 and zero targeting-only buzzwords. "
                     f"{bullet_figure_stacking_prompt_rule()}"
                 )

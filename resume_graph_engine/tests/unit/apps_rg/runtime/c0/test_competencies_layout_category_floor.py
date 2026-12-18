@@ -357,8 +357,13 @@ def test_a_patch_round_refuses_an_allocation_frozen_below_a_category_floor(tmp_p
         pr._whole_resume_graph_env_for_patch(frozen)
     reason = pr.whole_resume_allocation_unavailable_reason(frozen)
     assert "Technology Strategy & Innovation" in reason and "1 of the 3 terms" in reason
-    # An allocation that keeps every category at its floor binds as before.
+    # An allocation that keeps every category at its floor clears this check. This bundle holds
+    # only the Skills rows, so the pre-drafting plan check that follows refuses it for the lanes
+    # it lacks; a real healthy bundle binds (test_patch_run).
     fixed = tmp_path / "fixed"
     _write_allocation_bundle(fixed, {AGENTIC: 2, RETRIEVAL: 3, LLMOPS: 1})
-    assert pr.whole_resume_allocation_unavailable_reason(fixed) == ""
-    assert pr._whole_resume_graph_env_for_patch(fixed)
+    reason = pr.whole_resume_allocation_unavailable_reason(fixed)
+    assert "terms the competencies X2 requires" not in reason
+    assert "pre-drafting plan check" in reason
+    with pytest.raises(pr.PatchRunPreDraftingPlanCheckError):
+        pr._whole_resume_graph_env_for_patch(fixed)

@@ -15,6 +15,7 @@ from apps_rg.runtime.orchestration.ResumeRunRecoveryAgent import (
     ResumeRunRecoveryReceipt,
     is_resume_run_recovery_enabled,
 )
+from tests.helpers.frozen_allocation import seed_frozen_allocation
 
 
 class TestResumeRunRecoveryAgent(unittest.TestCase):
@@ -71,6 +72,8 @@ class TestResumeRunRecoveryAgent(unittest.TestCase):
         self.assertIn("executive_summary", failing)
 
     def test_can_attempt_recovery_disabled_via_env(self) -> None:
+        # Recovery patches lanes against the allocation the run froze; seed a real one.
+        seed_frozen_allocation(self.artifact_dir)
         agent = ResumeRunRecoveryAgent(artifact_dir=self.artifact_dir)
         mock_exit = {
             "signals": {"core_x3_non_authorizing_lanes": ["headline"]},
@@ -370,7 +373,10 @@ class TestResumeRunRecoveryAgent(unittest.TestCase):
             self.assertEqual(repaired["key_id"], os.environ["APPS_RG_ROUTE_HMAC_KEY_ID"])
 
     def test_attempt_recovery_redispatches_soft_fail_lane_end_to_end(self) -> None:
-        from apps_rg.runtime.orchestration.patch_run import GENERATED_LANES
+        from apps_rg.runtime.orchestration.patch_run import (
+            GENERATED_LANES,
+            _whole_resume_graph_digest_for_run,
+        )
 
         repo = (self.artifact_dir / "repo").resolve()
         run_dir = repo / "artifacts" / "apps_rg" / "e2e_soft_fail" / "attempt_1"
@@ -379,6 +385,10 @@ class TestResumeRunRecoveryAgent(unittest.TestCase):
         (repo / "config" / "jd.txt").write_text("Lead AI platform architecture.", encoding="utf-8")
         (repo / "config" / "brief.md").write_text("Executive briefing.", encoding="utf-8")
         (run_dir / "ingress_raw.json").parent.mkdir(parents=True, exist_ok=True)
+        # The run froze its whole-resume allocation before dispatch, and each lane bound its
+        # final claims to it; a patch round re-dispatches against that allocation.
+        seed_frozen_allocation(run_dir)
+        frozen_digest = _whole_resume_graph_digest_for_run(run_dir)
         (run_dir / "ingress_raw.json").write_text(
             json.dumps(
                 {
@@ -405,6 +415,20 @@ class TestResumeRunRecoveryAgent(unittest.TestCase):
                 encoding="utf-8",
             )
             (rd / "x3_disposition.json").write_text(json.dumps({"x3_code": x3_code}), encoding="utf-8")
+            (rd / "graph_claim_bindings.json").write_text(
+                json.dumps(
+                    {
+                        "section_id": lane,
+                        "active": True,
+                        "status": "PASS",
+                        "pass": True,
+                        "allocation_plan_digest": frozen_digest,
+                        "claim_count": 1,
+                        "bound_claim_count": 1,
+                    }
+                ),
+                encoding="utf-8",
+            )
             (rd / "x2_gate_outputs.json").write_text(
                 json.dumps({"x2_passed": 1, "x2_failed": 0, "total_x2_gates": 1, "failed_gates": []}),
                 encoding="utf-8",

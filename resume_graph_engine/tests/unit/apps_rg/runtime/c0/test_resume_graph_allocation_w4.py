@@ -13,7 +13,6 @@ from apps_rg.runtime.c0.resume_graph_allocation import (
     SECTION_EVIDENCE_CONTRACTS_ENV,
     SECTION_SOURCE_PLANS_ENV,
     allocate_candidate_sets,
-    build_section_only_graph_allocation,
     build_resume_graph_usage_ledger,
     build_whole_resume_graph_allocation,
     CANONICAL_BULLET_CLAIM_UNITS,
@@ -235,48 +234,18 @@ def test_usage_ledger_is_plan_bound_and_section_only_does_not_claim_global_uniqu
     assert validate_resume_graph_allocation_plan(plan) == []
 
 
-def test_section_only_allocation_preserves_graph_authored_visible_surfaces() -> None:
-    """A late résumé projection must never need to reverse-engineer graph IDs."""
+def test_no_section_only_allocation_producer_remains() -> None:
+    """A lane slice comes only from the whole-resume allocation; nothing builds a per-lane plan.
 
-    section_plan = {
-        "section_id": "competencies",
-        "plan_id": "competencies:unit",
-        "plan_digest": "p" * 64,
-        "source_authority_contract": {"graph_digest": "g" * 64},
-        "graph_traversal_receipt": {"pass": True, "events_digest": "e" * 64},
-        "facts": [
-            {
-                "role_episode_bundle_id": "reb_controls",
-                "domain": "Regulated AWS Control Implementation",
-                "claim_text": "Implemented AWS controls for regulated insurers.",
-                "linked_source_fact_ids": ["fact_controls"],
-            }
-        ],
-        "selected_skills": [
-            {
-                "skill_id": "skill_aws_iam_kms_cloudtrail_controls",
-                "role_episode_bundle_id": "reb_controls",
-            }
-        ],
-        "graph_candidate_decision_ledger": [
-            {
-                "candidate_id": "skill_aws_iam_kms_cloudtrail_controls",
-                "candidate_type": "leaf_skill",
-                "root_id": "reb_controls",
-                "skill_label": "AWS IAM KMS CloudTrail Controls",
-                "source_refs": ["fact_controls", "Implemented AWS controls for regulated insurers."],
-            }
-        ],
-    }
+    The retired section-only producer gave one slot per selected skill (24 InsurTech, 29 Slalom
+    bullets asked for against a 2- or 4-slot pool, live patch runs 34 and 37).
+    """
+    import apps_rg.runtime.c0.allocation as allocation_pkg
+    import apps_rg.runtime.c0.resume_graph_allocation as allocation_facade
 
-    result = build_section_only_graph_allocation(
-        section_plan=section_plan,
-        section_id="competencies",
-    )
-    assignment = result["allocation_plan"]["assignments"][0]
-    assert assignment["skill_label"] == "AWS IAM KMS CloudTrail Controls"
-    assert assignment["root_bundle_theme"] == "Regulated AWS Control Implementation"
-    assert "Implemented AWS controls for regulated insurers." in assignment["source_refs"]
+    for module in (allocation_pkg, allocation_facade):
+        assert not hasattr(module, "build_section_only_graph_allocation")
+        assert "build_section_only_graph_allocation" not in module.__all__
 
 
 @pytest.mark.parametrize(
