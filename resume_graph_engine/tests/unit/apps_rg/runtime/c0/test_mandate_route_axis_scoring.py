@@ -233,10 +233,11 @@ def test_the_route_record_explains_the_decision_and_is_stable() -> None:
     assert evidence["industry"]["decided_by"] == "no_eligible_industry"
     assert "ai governance" in evidence["matched_terms"]["enterprise_ai_leadership"]
 
-    # A job with no signal at all is filled from the briefing, and the record says so.
-    filled = resolve_mandate_route(
+    # A job with no signal takes the default route; the briefing is never a routing input (ADV2-4).
+    unfilled = resolve_mandate_route(
         target_role="Senior Leader",
         jd_text="",
         briefing_text="A partner-led role: hyperscaler co-sell, channel partner programs and joint GTM alliances.",
     )
-    assert filled.route_evidence["signal_source"] == "briefing_fill_in_role_and_job_description_had_no_signal"
+    assert unfilled.route_evidence["signal_source"] == "role_and_job_description"
+    assert unfilled == resolve_mandate_route(target_role="Senior Leader", jd_text="")

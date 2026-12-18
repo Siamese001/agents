@@ -101,8 +101,11 @@ def compute_input_manifest(repo_root: Path | None = None) -> dict[str, Any]:
 
     inputs: list[dict[str, Any]] = []
 
-    # 1. Master skills arsenal ledger
-    arsenal_path = default_arsenal_ledger_path(root)
+    # 1. Master skills arsenal ledger: the one the graph is read from (an
+    # APPS_RG_AUGMENTED_SKILLS_GRAPH_PATH override included), so the digest covers the ledger used.
+    from apps_rg.fact_inventory.augmented_skills_graph import augmented_skills_graph_path_explicit
+
+    arsenal_path = augmented_skills_graph_path_explicit(None, repo_root=root)
     if arsenal_path.is_file():
         inputs.append({
             "path": str(arsenal_path.relative_to(root)) if arsenal_path.is_relative_to(root) else str(arsenal_path),

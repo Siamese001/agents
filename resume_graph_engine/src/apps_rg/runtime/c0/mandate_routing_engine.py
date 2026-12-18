@@ -852,6 +852,11 @@ _DENIAL_TAIL_CUE_RE = re.compile(
     r"|without\s+(?:a\s+|any\s+)?(?:formal|traditional|external)"
     r"|(?:is|are|was|were)\s+not\s+(?:currently\s+|yet\s+)?[a-z]+ing"
     r"|not\s+(?:responsible|accountable)\s+for"
+    # Modal and contracted negations, "never" and exclusions: "you will not run channel partners",
+    # "this isn't a co-sell role", "excluding hyperscaler alliances".
+    r"|(?:will|would|shall|should|must|can|may)\s+not|cannot"
+    r"|(?:won|can|shouldn|wouldn|isn|aren|wasn|weren)['’]t"
+    r"|never|exclud(?:e|es|ed|ing)"
     r")\b"
 )
 _CLAUSE_END_RE = re.compile(r";|\bbut\b", re.IGNORECASE)
@@ -950,6 +955,17 @@ def _read_if_file_path(value: str) -> str:
     return text
 
 
+def plan_targeting_text(*, target_role: str = "", jd_text: str = "") -> str:
+    """The text a resume plan is targeted on: the role title and the job description, denied clauses cut.
+
+    This is the single targeting input of the plan (route, requirement ids, root and row ranking). A
+    research briefing is not part of it: the briefing describes the employer, is reworded on every
+    research run and so would give one job a different plan per run; it reaches the writers only.
+    """
+    affirmed, _denied = affirmed_job_text(f"{str(target_role or '').strip()}\n{_read_if_file_path(jd_text)}")
+    return affirmed
+
+
 def resolve_mandate_route(
     *,
     target_role: str = "",
@@ -960,17 +976,18 @@ def resolve_mandate_route(
     """Deterministically resolve unified mandate routing across all layers.
 
     The target role and the job description state what the employer is hiring for, so they alone
-    decide the route. A briefing describes the employer, and its wording changes between research
-    runs, so it is read only when the role and job description carry no routing signal at all
-    (no domain keyword and no profile branch matched); it then fills in the otherwise empty decision.
-    Every caller therefore resolves the same route for one role and job description whatever
-    briefing text it happens to hold. ``route_evidence.signal_source`` records which text decided.
+    decide the route. A briefing describes the employer and is reworded on every research run, so it
+    is never a routing input, not even when the role and job description carry no routing signal:
+    such a job takes the default route. Every caller therefore resolves the same route for one role
+    and job description whatever briefing text it holds (``briefing_text`` is accepted for caller
+    compatibility and ignored). Denied clauses of the job description never count as a signal.
     """
     jd_clean = _read_if_file_path(jd_text)
     role_clean = str(target_role or "").strip()
     job_text = f"{role_clean}\n{jd_clean}"
     affirmed, denied_sentences = affirmed_job_text(job_text)
-    decision, has_routing_signal = _route_from_signal_text(
+    _ = briefing_text
+    decision, _has_routing_signal = _route_from_signal_text(
         role_clean=role_clean,
         jd_clean=jd_clean,
         blob=affirmed,
@@ -978,19 +995,7 @@ def resolve_mandate_route(
         signal_source="role_and_job_description",
         denied_sentences=denied_sentences,
     )
-    if has_routing_signal:
-        return decision
-    brief_clean = strip_negated_non_central_clauses(_read_if_file_path(briefing_text))
-    if not brief_clean.strip():
-        return decision
-    return _route_from_signal_text(
-        role_clean=role_clean,
-        jd_clean=jd_clean,
-        blob=f"{affirmed}\n{brief_clean}",
-        raw_blob=f"{job_text}\n{brief_clean}",
-        signal_source="briefing_fill_in_role_and_job_description_had_no_signal",
-        denied_sentences=denied_sentences,
-    )[0]
+    return decision
 
 
 def _has_any(text: str, tokens: tuple[str, ...]) -> bool:
@@ -1337,10 +1342,9 @@ def _route_from_signal_text(
     if not creds:
         creds.extend(["cert_fsa_001", "cert_aws_sa_pro_001"])
     # JD-relevance gate: domain credentials (actuarial / biostatistics) elevate only when the
-    # role + JD (not briefing market context) carry a matching canonical requirement id.
-    creds = list(
-        jd_relevant_credential_elevation_ids(creds, canonical_requirement_ids(f"{role_clean}\n{jd_clean}"))
-    )
+    # role + JD (not briefing market context) carry a matching canonical requirement id; ``blob`` is the
+    # affirmed role + JD text, so a denied clause never elevates a credential.
+    creds = list(jd_relevant_credential_elevation_ids(creds, canonical_requirement_ids(blob)))
 
     role_level = resolve_role_level(role_clean)
     decision = MandateRouteDecision(
@@ -1425,6 +1429,7 @@ __all__ = [
     "count_word_signals",
     "has_word_signal",
     "matched_word_signals",
+    "plan_targeting_text",
     "resolve_mandate_route",
     "resolve_role_level",
 ]

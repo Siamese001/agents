@@ -24,6 +24,7 @@ and its reason are recorded in the receipts; nothing is skipped silently.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import sqlite3
 import time
@@ -53,7 +54,15 @@ _COVERAGE_SECTIONS: tuple[str, ...] = ("competencies", "executive_summary")
 
 RETRIEVAL_TOP_K = 120
 RETRIEVAL_UNION_LIMIT = 200
-RETRIEVAL_QUERY_JD_CHARS = 1500
+
+
+def retrieval_query_text(*, target_role: str, jd_text: str) -> str:
+    """The retrieval query: the role title and the whole job description.
+
+    Every line of the JD can name a requirement, so none is cut: a fixed prefix dropped the end of
+    longer JDs (their tools, platforms and nice-to-haves) from retrieval.
+    """
+    return f"{str(target_role or '').strip()} {str(jd_text or '').strip()}".strip()
 
 LineEncoder = Callable[[Sequence[str], str], tuple[str, list[list[float]]]]
 
@@ -135,6 +144,18 @@ def _stored_manifest_tags(conn: sqlite3.Connection) -> frozenset[str]:
     return frozenset(
         str(row[0] or "") for row in conn.execute("SELECT DISTINCT model_manifest_sha FROM unit_vectors").fetchall()
     )
+
+
+def _live_model_provenance(model_path: str, tag: str) -> dict[str, Any]:
+    """The BGE folder used and a hash of its weight bytes (the vector tag reads only their sizes)."""
+    from apps_rg.runtime.bge_multi_head import compute_bge_m3_weights_sha256, resolve_local_bge_m3_model_dir
+
+    model_dir = resolve_local_bge_m3_model_dir(model_path or None)
+    return {
+        "bge_m3_model_dir": str(model_dir or ""),
+        "bge_m3_model_manifest_tag": tag,
+        "bge_m3_weights_sha256": compute_bge_m3_weights_sha256(model_dir) if model_dir is not None else "",
+    }
 
 
 def _encode_lines_bge_m3(texts: Sequence[str], model_path: str) -> tuple[str, list[list[float]]]:
@@ -525,7 +546,11 @@ def annotate_jd_relevance(
     sets = {str(slot_id): [dict(row) for row in rows] for slot_id, rows in candidate_sets.items()}
     slot_sections = {str(spec.get("slot_id") or ""): str(spec.get("section_id") or "") for spec in slot_specs}
     extraction = extract_jd_requirement_lines(jd_text)
-    query_text = f"{target_role} {str(jd_text or '')[:RETRIEVAL_QUERY_JD_CHARS]}".strip()
+    query_text = retrieval_query_text(target_role=target_role, jd_text=jd_text)
+    query_fields = {
+        "query_char_count": len(query_text),
+        "query_sha256": hashlib.sha256(query_text.encode("utf-8")).hexdigest() if query_text else "",
+    }
     quad_receipt: dict[str, Any] = {
         "executed": False,
         "source": (
@@ -541,6 +566,7 @@ def annotate_jd_relevance(
             _require_or_record(route, reason, "graph_sqlite_available")
         quad_receipt["fallback_reason"] = reason
         quad_receipt.update(route.as_receipt())
+        quad_receipt.update(query_fields)
         coverage_receipt = requirement_coverage_receipt(status="unavailable", reason=reason, extraction=extraction)
         coverage_receipt["executive_summary"] = requirement_coverage_receipt(
             status="unavailable", reason=reason, extraction=extraction
@@ -565,6 +591,9 @@ def annotate_jd_relevance(
     finally:
         conn.close()
     quad_receipt.update(route.as_receipt())
+    quad_receipt.update(query_fields)
+    if model.usable:
+        quad_receipt.update(_live_model_provenance(route.model_path, model.tag))
     coverage_receipt.update(route.as_receipt())
     _LOGGER.info(
         "allocation JD relevance: model=%s dense=%s rows_scored=%s coverage=%s lines=%s in %.2fs",
@@ -583,5 +612,6 @@ __all__ = [
     "annotate_jd_relevance",
     "attach_skill_relevance",
     "resolve_allocation_embedding_route",
+    "retrieval_query_text",
     "skill_scores_from_retrieval",
 ]

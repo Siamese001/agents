@@ -59,42 +59,65 @@ class MultiHeadEmbedding:
         }
 
 
-def _candidate_model_paths(model_path: Path | str | None) -> list[Path]:
-    candidates: list[Path] = []
-    if model_path:
-        candidates.append(Path(model_path))
-    try:
-        from infrastructure.config.env_loader import get_env_str, get_main_repo_root
-
-        env_model = get_env_str("APPS_RG_EMBEDDING_MODEL_PATH", "").strip()
-        if env_model:
-            candidates.append(Path(env_model))
-        repo_root = Path(__file__).resolve().parents[4]
-        roots = [repo_root]
-        main_root = get_main_repo_root(repo_root)
-        if main_root.is_dir() and main_root not in roots:
-            roots.append(main_root)
-    except ImportError:
-        roots = [Path(__file__).resolve().parents[4]]
-
-    rel_model = Path("artifacts/models") / BGE_M3_MODEL_ID
-    for r in roots:
-        candidates.append(r / rel_model)
-        candidates.append(r / "resume_graph_engine" / rel_model)
-    return candidates
+_BGE_WEIGHT_FILES = ("pytorch_model.bin", "model.safetensors")
 
 
 def resolve_local_bge_m3_model_dir(model_path: Path | str | None = None) -> Path | None:
-    """Resolve the local pinned BGE-M3 directory without network access."""
-    for base in _candidate_model_paths(model_path):
-        try:
-            resolved = base.resolve()
-        except OSError:
-            continue
-        has_weights = (resolved / "pytorch_model.bin").is_file() or (resolved / "model.safetensors").is_file()
-        if resolved.is_dir() and (resolved / "config.json").is_file() and has_weights:
-            return resolved
+    """The local pinned BGE-M3 directory, chosen by the one resolver (no network access).
+
+    The folder comes from :func:`apps_rg.runtime.embedding_settings.resolve_bge_m3_model_dir`, so
+    loading, tagging and hashing use the folder the embedding settings record. That folder must hold
+    the weights; a folder without them is unavailable, never a reason to pick another folder.
+    """
+    from apps_rg.runtime.embedding_settings import resolve_bge_m3_model_dir
+
+    resolved, _source = resolve_bge_m3_model_dir(model_path)
+    if resolved is None:
+        return None
+    has_weights = any((resolved / name).is_file() for name in _BGE_WEIGHT_FILES)
+    if (resolved / "config.json").is_file() and has_weights:
+        return resolved
     return None
+
+
+_WEIGHTS_SHA_CACHE: dict[tuple[str, tuple[tuple[str, int, int], ...]], str] = {}
+_WEIGHTS_HASHED_FILES = (
+    "config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "sentencepiece.bpe.model",
+    "special_tokens_map.json",
+    "pytorch_model.bin",
+    "model.safetensors",
+    "sparse_linear.pt",
+    "colbert_linear.pt",
+)
+
+
+def compute_bge_m3_weights_sha256(model_dir: Path) -> str:
+    """SHA-256 over the bytes of every BGE-M3 weight, head and tokenizer file in ``model_dir``.
+
+    Unlike :func:`compute_fast_bge_m3_model_tag` (the vector-cache key, which reads weight sizes
+    only), this covers the weight content, so two checkpoints of the same size get different
+    hashes. Cached per process on each file's size and modification time.
+    """
+    root = Path(model_dir).resolve()
+    present = [(name, root / name) for name in _WEIGHTS_HASHED_FILES if (root / name).is_file()]
+    stamp = tuple((name, fp.stat().st_size, fp.stat().st_mtime_ns) for name, fp in present)
+    key = (str(root), stamp)
+    cached = _WEIGHTS_SHA_CACHE.get(key)
+    if cached is not None:
+        return cached
+    outer = hashlib.sha256()
+    for name, fp in present:
+        inner = hashlib.sha256()
+        with fp.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(8 * 1024 * 1024), b""):
+                inner.update(chunk)
+        outer.update(f"{name}:{inner.hexdigest()}\n".encode("utf-8"))
+    digest = outer.hexdigest() if present else ""
+    _WEIGHTS_SHA_CACHE[key] = digest
+    return digest
 
 
 def compute_fast_bge_m3_model_tag(model_dir: Path) -> str:

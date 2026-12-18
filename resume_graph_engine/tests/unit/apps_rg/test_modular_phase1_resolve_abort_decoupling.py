@@ -20,6 +20,9 @@ from apps_rg.l2_recipe.section_generation_service import SectionGenerationServic
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 from apps_rg.runtime.runtime_proof_layout import MODULAR_R4_SECTIONS_ROOT_ENV
 from tests.helpers.standalone_repo_view import materialize_standalone_repo_view
+from tests.helpers.research_brief import USABLE_RESEARCH_BRIEF as _RESEARCH_BRIEF
+
+
 
 
 def _write_lane_product_bundle(
@@ -80,7 +83,7 @@ def test_phase1_resolves_executive_summary_despite_dispatch_exit_error(
         ),
     ):
         res = run_modular_resume_generation(
-            ModularResumeInputPackage(repo_root=repo),
+            ModularResumeInputPackage(repo_root=repo, briefing_text=_RESEARCH_BRIEF),
             art,
             "pytest_resolve_abort",
             ModularResumeProfile(
@@ -127,7 +130,7 @@ def test_phase1_materialize_runs_all_lanes_when_first_missing_pointer(
         side_effect=_stub_lane_dispatch,
     ):
         res = run_modular_resume_generation(
-            ModularResumeInputPackage(repo_root=repo),
+            ModularResumeInputPackage(repo_root=repo, briefing_text=_RESEARCH_BRIEF),
             art,
             "pytest_order",
             ModularResumeProfile(
@@ -185,7 +188,7 @@ def test_serial_phase1_isolates_hard_fault_to_dag_dependents(
         ),
     ):
         res = run_modular_resume_generation(
-            ModularResumeInputPackage(repo_root=repo),
+            ModularResumeInputPackage(repo_root=repo, briefing_text=_RESEARCH_BRIEF),
             art,
             "pytest_serial_dep",
             ModularResumeProfile(
@@ -253,7 +256,7 @@ def test_serial_phase1_exit_error_without_fault_blocks_direct_dag_dependent(
             art=art,
             modular_root=modular_root,
             run_id="pytest_serial_x3_block",
-            input_package=ModularResumeInputPackage(repo_root=repo),
+            input_package=ModularResumeInputPackage(repo_root=repo, briefing_text=_RESEARCH_BRIEF),
             profile=ModularResumeProfile(
                 phase1_invoke_real_lanes=True,
                 parallel_phase1_lanes=False,
@@ -325,7 +328,7 @@ def test_serial_phase1_exit_error_without_fault_blocks_transitive_dag_chain(
             art=art,
             modular_root=modular_root,
             run_id="pytest_serial_transitive",
-            input_package=ModularResumeInputPackage(repo_root=repo),
+            input_package=ModularResumeInputPackage(repo_root=repo, briefing_text=_RESEARCH_BRIEF),
             profile=ModularResumeProfile(
                 phase1_invoke_real_lanes=True,
                 parallel_phase1_lanes=False,

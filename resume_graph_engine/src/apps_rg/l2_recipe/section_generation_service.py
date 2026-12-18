@@ -333,6 +333,13 @@ class SectionGenerationService:
         if not effective_briefing_text and input_package.briefing_text:
             effective_briefing_text = str(input_package.briefing_text).strip()
 
+        # The writers read the research brief; without a usable one the run stops here, before the
+        # plan and the lanes, with a receipt naming the reason.
+        from apps_rg.prerequisites.research_brief_usability import require_usable_research_brief
+
+        alloc_out_dir = modular_root / "resume_graph_allocation"
+        require_usable_research_brief(effective_briefing_text, output_dir=alloc_out_dir)
+
         graph_skill_embedding_required = graph_skill_embeddings_required()
         graph_skill_embedding_candidates: dict[str, Any] | None = None
         graph_skill_embedding_scores: dict[str, dict[str, float]] | None = None
@@ -353,9 +360,22 @@ class SectionGenerationService:
             jd_text=effective_jd_text, briefing_text=effective_briefing_text,
             embedding_skill_scores_by_section=graph_skill_embedding_scores,
         )
-        alloc_out_dir = modular_root / "resume_graph_allocation"
         resume_graph_allocation_refs = write_whole_resume_graph_allocation_bundle(
             resume_graph_bundle, output_dir=alloc_out_dir,
+        )
+        from apps_rg.runtime.c0.allocation.plan_input_provenance import (
+            RUN_INPUT_PROVENANCE_FILENAME,
+            write_run_input_provenance,
+        )
+
+        write_run_input_provenance(
+            alloc_out_dir,
+            run_dir=art,
+            briefing_text=effective_briefing_text,
+            allocation_plan=resume_graph_bundle["allocation_plan"],
+        )
+        resume_graph_allocation_refs["run_input_provenance"] = str(
+            (alloc_out_dir / RUN_INPUT_PROVENANCE_FILENAME).resolve()
         )
         # PRE_RUN, before any model call: the plan-side X2 gates on the frozen plan. A plan that
         # breaks one stops the run here in seconds, with its receipt beside the allocation,

@@ -660,8 +660,15 @@ def _query_text(
     target_company: str,
     target_role: str,
     jd_text: str,
-    briefing_text: str,
+    briefing_text: str = "",
 ) -> str:
+    """The embedding query of one lane: the section, the job's company and role, and the whole JD.
+
+    The research briefing is not part of the query: it is reworded on every research run, and the
+    query ranks the candidates the plan picks from, so one job would get a different plan per run.
+    ``briefing_text`` is accepted for caller compatibility and ignored.
+    """
+    _ = briefing_text
     return "\n".join(
         (
             f"Resume section: {section_id}",
@@ -669,8 +676,6 @@ def _query_text(
             f"Target role: {str(target_role or '').strip()}",
             "Job description:",
             str(jd_text or "").strip(),
-            "Research briefing:",
-            str(briefing_text or "").strip(),
         )
     ).strip()
 

@@ -26,6 +26,7 @@ from apps_rg.runtime.sections_root_manifest import (
 )
 from apps_rg.repository_layout import resolve_apps_rg_path
 from tests.helpers.standalone_repo_view import materialize_standalone_repo_view
+from tests.helpers.research_brief import USABLE_RESEARCH_BRIEF as _RESEARCH_BRIEF
 
 
 def test_section_provider_call_record_allows_sibling_runtime_proof_refs(
@@ -109,7 +110,7 @@ def test_phase1_runs_all_generated_lanes_mock_provider_no_envelope(
         ),
     ):
         res = run_modular_resume_generation(
-            ModularResumeInputPackage(repo_root=repo),
+            ModularResumeInputPackage(repo_root=repo, briefing_text=_RESEARCH_BRIEF),
             art,
             "pytest_phase1",
             ModularResumeProfile(
@@ -163,7 +164,7 @@ def test_fixture_pass_not_used_as_phase1_pass_source(tmp_path: Path) -> None:
     art0 = repo / f"phase1_cmp0_{uuid.uuid4().hex[:10]}"
     art0.mkdir(parents=True, exist_ok=True)
     r0 = run_modular_resume_generation(
-        ModularResumeInputPackage(repo_root=repo, rg_output_fixture_path=fx),
+        ModularResumeInputPackage(repo_root=repo, rg_output_fixture_path=fx, briefing_text=_RESEARCH_BRIEF),
         art0,
         "cmp0",
         ModularResumeProfile(),
@@ -174,7 +175,7 @@ def test_fixture_pass_not_used_as_phase1_pass_source(tmp_path: Path) -> None:
     art1 = repo / f"phase1_cmp1_{uuid.uuid4().hex[:10]}"
     art1.mkdir(parents=True, exist_ok=True)
     r1 = run_modular_resume_generation(
-        ModularResumeInputPackage(repo_root=repo, rg_output_fixture_path=fx),
+        ModularResumeInputPackage(repo_root=repo, rg_output_fixture_path=fx, briefing_text=_RESEARCH_BRIEF),
         art1,
         "cmp1",
         ModularResumeProfile(
@@ -194,7 +195,7 @@ def test_modular_env_scoped_to_run(tmp_path: Path) -> None:
     art.mkdir(parents=True, exist_ok=True)
     prior = os.environ.get(MODULAR_R4_SECTIONS_ROOT_ENV)
     run_modular_resume_generation(
-        ModularResumeInputPackage(repo_root=repo),
+        ModularResumeInputPackage(repo_root=repo, briefing_text=_RESEARCH_BRIEF),
         art,
         "env",
         ModularResumeProfile(

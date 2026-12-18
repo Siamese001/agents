@@ -1,9 +1,11 @@
 """Dynamic bridge to centralized `core-governance` Judge v3 Engine, IDE Router, Blind Protocol, Jury & Studio."""
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 from pathlib import Path
 import sys
+import threading
 from types import ModuleType
 
 from infrastructure.config.env_loader import get_env_optional_path
@@ -47,6 +49,12 @@ def get_judge_studio_ui_html_path() -> Path:
     return get_core_governance_mcp_dir() / "ui" / "judge_studio_app.html"
 
 
+# Every core-governance file this process imported, with the SHA-256 of the bytes it executed. The
+# code lives outside the repo (``~/.gemini/...``) and is not pinned, so runs record what they ran.
+_LOADED_CODE_SHA256: dict[str, dict[str, str]] = {}
+_LOADED_CODE_LOCK = threading.Lock()
+
+
 def _load_core_gov_module(module_name: str, filename: str) -> ModuleType:
     mcp_dir = get_core_governance_mcp_dir()
     target = mcp_dir / filename
@@ -57,13 +65,70 @@ def _load_core_gov_module(module_name: str, filename: str) -> ModuleType:
             return existing
     if not target.is_file():
         raise FileNotFoundError(f"Centralized core-governance module missing at '{target}'.")
+    code = target.read_bytes()
     spec = importlib.util.spec_from_file_location(module_name, target)
     if spec is None or spec.loader is None:
         raise ImportError(f"Unable to load spec for '{target}'.")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = mod
     spec.loader.exec_module(mod)
+    with _LOADED_CODE_LOCK:
+        _LOADED_CODE_SHA256[module_name] = {
+            "path": str(target.resolve()),
+            "sha256": hashlib.sha256(code).hexdigest(),
+        }
     return mod
+
+
+# The files the getters below load, so a run can record the judge code it will import even before
+# the first judge call imports it.
+_BRIDGE_FILES = (
+    "atomic_concurrency.py",
+    "judge_blind_protocol_v3.py",
+    "judge_disjoint_jury_v3.py",
+    "judge_ide_router_v3.py",
+    "judge_v3_rigor_engine.py",
+    "qrels_taxonomy_registry.py",
+    "session_contract.py",
+)
+
+
+def core_governance_code_version() -> dict[str, object]:
+    """The core-governance code of this process: files imported so far and the bridge's own files.
+
+    ``modules`` holds each imported module's file and byte hash; ``bridge_files`` the hash of each
+    file the bridge loads (empty string when missing). ``version_sha256`` digests both, so a change
+    to any of that code gives a different version.
+    """
+    mcp_dir = get_core_governance_mcp_dir()
+    bridge_files = {
+        name: (hashlib.sha256((mcp_dir / name).read_bytes()).hexdigest() if (mcp_dir / name).is_file() else "")
+        for name in _BRIDGE_FILES
+    }
+    with _LOADED_CODE_LOCK:
+        recorded = {name: dict(entry) for name, entry in _LOADED_CODE_SHA256.items()}
+    # Modules another loader put in ``sys.modules`` from the plugin folders (``apps_eval``'s flywheel
+    # bridge) are hashed from their file now.
+    plugin_root = mcp_dir.parents[1]
+    for name, module in list(sys.modules.items()):
+        module_file = getattr(module, "__file__", None)
+        if name in recorded or not module_file:
+            continue
+        path = Path(module_file).resolve()
+        if path.is_file() and path.is_relative_to(plugin_root) and path.suffix == ".py":
+            recorded[name] = {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    modules = dict(sorted(recorded.items()))
+    material = "\n".join(
+        [f"module:{name}:{entry['sha256']}" for name, entry in modules.items()]
+        + [f"file:{name}:{digest}" for name, digest in bridge_files.items()]
+    )
+    return {
+        "schema_version": "core_governance_code_version_v1",
+        "mcp_dir": str(mcp_dir),
+        "modules": modules,
+        "bridge_files": bridge_files,
+        "version_sha256": hashlib.sha256(material.encode("utf-8")).hexdigest(),
+    }
 
 
 def get_judge_v3_rigor_engine() -> ModuleType:
@@ -96,6 +161,7 @@ __all__ = [
     "CORE_GOVERNANCE_MCP_DIR",
     "CORE_GOVERNANCE_UI_HTML_PATH",
     "JUDGE_CALIBRATION_MCP_DIR",
+    "core_governance_code_version",
     "get_core_governance_mcp_dir",
     "get_judge_blind_protocol_v3",
     "get_judge_calibration_mcp_dir",

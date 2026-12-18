@@ -183,7 +183,8 @@ def test_briefing_never_changes_a_route_the_job_decides(
         assert with_briefing == job_only, case_id
 
 
-def test_briefing_fills_in_only_when_role_and_job_carry_no_signal() -> None:
+def test_briefing_never_decides_the_route_even_when_role_and_job_carry_no_signal() -> None:
+    """ADV2-4: a briefing describes the employer and is reworded per research run; it never routes."""
     partner_brief = (
         "The operator notes this is a partner-led role: hyperscaler co-sell, channel partner programs and "
         "joint GTM with systems integrator alliances."
@@ -192,14 +193,13 @@ def test_briefing_fills_in_only_when_role_and_job_carry_no_signal() -> None:
     assert no_signal.selector_profile == "balanced_enterprise_ai"
     assert no_signal.detected_domain_signals == ()
 
-    filled = resolve_mandate_route(target_role="Senior Leader", jd_text="", briefing_text=partner_brief)
-    assert filled.selector_profile == "ai_partnerships_gtm"
+    unfilled = resolve_mandate_route(target_role="Senior Leader", jd_text="", briefing_text=partner_brief)
+    assert unfilled == no_signal
 
     signal_free_jd = "Lead the team, set priorities, and report progress to the executive committee."
-    filled_from_plain_jd = resolve_mandate_route(
-        target_role="Senior Leader", jd_text=signal_free_jd, briefing_text=partner_brief
-    )
-    assert filled_from_plain_jd.selector_profile == "ai_partnerships_gtm"
+    plain = resolve_mandate_route(target_role="Senior Leader", jd_text=signal_free_jd, briefing_text=partner_brief)
+    assert plain == resolve_mandate_route(target_role="Senior Leader", jd_text=signal_free_jd)
+    assert plain.selector_profile == "balanced_enterprise_ai"
 
     # One routing keyword in the job description is a signal: the briefing is no longer read.
     one_signal_jd = signal_free_jd + " Experience with LLM products is a plus."

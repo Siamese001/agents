@@ -62,6 +62,17 @@ def augmented_skills_graph_path_explicit(
     return default_augmented_skills_graph_path(root)
 
 
+def augmented_skills_graph_override_path(repo_root: Path | None = None) -> Path | None:
+    """The ledger ``APPS_RG_AUGMENTED_SKILLS_GRAPH_PATH`` names, or None when it is unset.
+
+    A projection rebuild passes it as the materializer's JSON source, so the projection records the
+    ledger it was built from instead of the default path (B4, ADV5-3).
+    """
+    if not str(get_runtime_env_str("APPS_RG_AUGMENTED_SKILLS_GRAPH_PATH") or "").strip():
+        return None
+    return augmented_skills_graph_path_explicit(None, repo_root=repo_root)
+
+
 def load_augmented_skills_graph(
     *,
     repo_root: Path | None = None,
@@ -324,6 +335,7 @@ __all__ = [
     "assert_skills_not_broad_ledger_authority",
     "augmented_skills_graph_authority_metadata",
     "augmented_skills_graph_path_explicit",
+    "augmented_skills_graph_override_path",
     "blocked_skills_authority_metadata",
     "build_verified_skill_inventory_projection",
     "claim_evidence_fields",
