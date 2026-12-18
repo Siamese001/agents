@@ -33,6 +33,7 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     _METRIC_EQUIVALENTS,
     _WORD_RE,
     ResumeGraphAllocationError,
+    WholeResumeAllocationUnboundError,
     _allocation_digest_value,
     _candidate_identity,
     _constraint_receipt,
@@ -51,7 +52,6 @@ from apps_rg.runtime.c0.allocation.contracts_and_validation import (
     validate_resume_graph_allocation_plan,
 )
 from apps_rg.runtime.c0.allocation.orchestration import (
-    build_section_only_graph_allocation,
     build_whole_resume_graph_allocation,
     write_whole_resume_graph_allocation_bundle,
 )
@@ -82,6 +82,7 @@ __all__ = [
     "EMPLOYER_LANE_BY_SECTION",
     "NARRATIVE_DERIVATION_POLICY",
     "ResumeGraphAllocationError",
+    "WholeResumeAllocationUnboundError",
     "SECTION_EVIDENCE_CONTRACTS_ENV",
     "SECTION_ONLY_SCOPE",
     "SECTION_SOURCE_PLANS_ENV",
@@ -115,7 +116,6 @@ __all__ = [
     "allocate_candidate_sets",
     "build_resume_graph_usage_ledger",
     "build_section_final_evidence_contracts",
-    "build_section_only_graph_allocation",
     "build_whole_resume_graph_allocation",
     "canonical_allocation_digest",
     "extract_exact_metric_value_unit",

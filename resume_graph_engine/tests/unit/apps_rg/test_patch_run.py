@@ -1,8 +1,10 @@
 """W7.1 — patch-run mode: re-dispatch only failed lanes of an existing integrated run.
 
-Synthetic run-dir fixtures only — no live provider calls. Covers auto-selection,
-dependency ordering, input re-derivation, refusal paths, latest-dir determinism,
-receipt schema, and --dry-run.
+Synthetic run-dir fixtures with no live provider calls. A seeded integrated run carries a real
+whole-resume allocation bundle, frozen once per module by the production builder and writer, as
+a real run does: a patch round re-dispatches lanes only against the allocation the source run
+froze. Covers auto-selection, dependency ordering, input re-derivation, refusal paths,
+latest-dir determinism, receipt schema, and --dry-run.
 """
 from __future__ import annotations
 
@@ -42,6 +44,56 @@ _GREEN_DEFAULT = tuple(
 @pytest.fixture(autouse=True)
 def _test_harness_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APPS_RG_TEST_HARNESS", "1")
+
+
+_RGE_ROOT = Path(__file__).resolve().parents[3]
+_ALLOCATION_FILES = (
+    "resume_graph_allocation_plan.json",
+    "resume_graph_usage_ledger.json",
+    "section_final_graph_evidence_contracts.json",
+    "c03_section_graph_plans.json",
+)
+_FROZEN_ALLOCATION: dict[str, Path] = {}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _frozen_allocation_scratch(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    _FROZEN_ALLOCATION["scratch"] = tmp_path_factory.mktemp("frozen_allocation")
+    yield
+    _FROZEN_ALLOCATION.clear()
+
+
+def _frozen_allocation_source() -> Path:
+    """One real whole-resume allocation bundle for the module (production builder and writer)."""
+    built = _FROZEN_ALLOCATION.get("bundle_dir")
+    if built is None:
+        from apps_rg.runtime.c0.resume_graph_allocation import (
+            build_whole_resume_graph_allocation,
+            write_whole_resume_graph_allocation_bundle,
+        )
+
+        bundle = build_whole_resume_graph_allocation(
+            repo_root=_RGE_ROOT,
+            target_role="VP Global Head of Agentic AI Solutions",
+            jd_text="VP Global Head of Agentic AI Solutions JD body",
+            briefing_text="AIG targeting brief",
+        )
+        refs = write_whole_resume_graph_allocation_bundle(
+            bundle, output_dir=_FROZEN_ALLOCATION["scratch"] / "resume_graph_allocation"
+        )
+        built = Path(refs["allocation_plan"]).parent
+        _FROZEN_ALLOCATION["bundle_dir"] = built
+    return built
+
+
+def _seed_frozen_allocation(run_dir: Path) -> Path:
+    """Copy the module's real allocation bundle into the run, where Phase 1 writes it."""
+    source = _frozen_allocation_source()
+    allocation_dir = run_dir / "modular_r4" / "resume_graph_allocation"
+    allocation_dir.mkdir(parents=True, exist_ok=True)
+    for name in _ALLOCATION_FILES:
+        shutil.copyfile(source / name, allocation_dir / name)
+    return allocation_dir
 
 
 def _write_json(path: Path, data: Any) -> None:
@@ -127,6 +179,21 @@ def _seed_lane_run(
         rd / "provider_request.json",
         {"provider_requested": "external_claude", "provider_attempted": True},
     )
+    frozen_digest = pr._whole_resume_graph_digest_for_run(run_dir)
+    if frozen_digest:
+        # A real lane binds its final claims to the run's frozen allocation (graph_claim_bindings).
+        _write_json(
+            rd / "graph_claim_bindings.json",
+            {
+                "section_id": lane,
+                "active": True,
+                "status": "PASS",
+                "pass": True,
+                "allocation_plan_digest": frozen_digest,
+                "claim_count": 1,
+                "bound_claim_count": 1,
+            },
+        )
     ptr = {
         "run_id": run_id,
         "run_dir": rd.relative_to(repo).as_posix(),
@@ -145,13 +212,17 @@ def _seed_integrated_run(
     blocked: tuple[str, ...] = ("headline", "executive_summary", "ibm_bullets"),
     pre_run_blocked: dict[str, str] | None = None,
     with_ingress: bool = True,
+    frozen_allocation: bool = True,
 ) -> tuple[Path, Path]:
     """Synthetic integrated run dir mirroring the attempt4 shape (7 green / 3 blocked /
-    1 upstream-blocked by default)."""
+    1 upstream-blocked by default), with the real allocation bundle Phase 1 froze unless
+    ``frozen_allocation`` is False (a source run that stopped before freezing it)."""
     repo = _seed_repo(tmp_path)
     _seed_jd_and_brief(repo)
     run_dir = repo / "artifacts" / "apps_rg" / "e2e_aig_verify" / "attempt_fixture"
     (run_dir / "modular_r4" / "sections").mkdir(parents=True, exist_ok=True)
+    if frozen_allocation:
+        _seed_frozen_allocation(run_dir)
     if with_ingress:
         _write_json(
             run_dir / "ingress_raw.json",
@@ -389,7 +460,7 @@ def test_auto_selection_picks_exactly_non_authorized_lanes(tmp_path: Path) -> No
 
 
 def test_banked_lane_requires_binding_to_current_frozen_allocation(tmp_path: Path) -> None:
-    repo, run_dir = _seed_integrated_run(tmp_path)
+    repo, run_dir = _seed_integrated_run(tmp_path, frozen_allocation=False)
     digest = "a" * 64
     _write_json(
         run_dir
@@ -725,43 +796,9 @@ def _patch_embedding_preflight(
 
 
 def test_patch_run_restores_persisted_whole_resume_graph_bindings(tmp_path: Path) -> None:
-    from apps_rg.runtime.c0.resume_graph_allocation import (
-        ALL_CLAIM_BEARING_SECTIONS,
-        finalize_resume_graph_allocation_plan,
-    )
-
     run_dir = tmp_path / "run"
-    allocation_dir = run_dir / "modular_r4" / "resume_graph_allocation"
-    plan = finalize_resume_graph_allocation_plan(
-        {
-            "schema_version": "resume_graph_allocation_plan_v1",
-            "allocation_scope": "WHOLE_RESUME",
-            "global_uniqueness_claimed": True,
-            "assignments": [
-                {
-                    "section_id": section_id,
-                    "claim_unit_id": f"{section_id}:claim-1",
-                    "candidate_id": f"candidate-{index}",
-                    "skill_id": f"skill-{index}",
-                    "metric_outcome_id": f"metric-{index}",
-                    "normalized_metric_signature": f"signature-{index}",
-                    "counts_toward_global_uniqueness": True,
-                }
-                for index, section_id in enumerate(ALL_CLAIM_BEARING_SECTIONS)
-            ],
-            "candidate_decisions": [],
-            "candidate_conservation_receipt": {"pass": True},
-            "durable_graph_state_mutated": False,
-        }
-    )
-    artifacts = {
-        "resume_graph_allocation_plan.json": plan,
-        "resume_graph_usage_ledger.json": {"allocation_plan_digest": plan["allocation_plan_digest"]},
-        "section_final_graph_evidence_contracts.json": {"headline": {"pass": True}},
-        "c03_section_graph_plans.json": {"headline": {"section_id": "headline"}},
-    }
-    for name, payload in artifacts.items():
-        _write_json(allocation_dir / name, payload)
+    allocation_dir = _seed_frozen_allocation(run_dir)
+    plan = json.loads((allocation_dir / "resume_graph_allocation_plan.json").read_text(encoding="utf-8"))
     bindings = pr._whole_resume_graph_env_for_patch(run_dir)
 
     assert Path(bindings["APPS_RG_RESUME_GRAPH_ALLOCATION_PLAN"]).name == (
@@ -1516,7 +1553,7 @@ def test_patch_round_without_frozen_allocation_stops_with_original_l2_fault(
     """The main pass died before the allocation: the round refuses before writing or dispatching."""
     from apps_rg.runtime.orchestration import lane_runtime_prewarm
 
-    repo, run_dir = _seed_integrated_run(tmp_path)
+    repo, run_dir = _seed_integrated_run(tmp_path, frozen_allocation=False)
     _record_source_run_l2_fault(run_dir, _SOURCE_RUN_ALLOCATION_FAULT)
     _bind_patch_repo(monkeypatch, repo)
     preflight_calls: list[tuple[str, Any]] = []
@@ -1547,18 +1584,88 @@ def test_patch_round_without_frozen_allocation_stops_with_original_l2_fault(
     assert pr.whole_resume_allocation_unavailable_reason(run_dir) == message
 
 
-def test_missing_allocation_refusal_on_product_path_and_legacy_harness_runs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("harness", "shortcuts"),
+    ((None, None), ("1", None), (None, "1")),
+    ids=("product", "test_harness", "product_shortcuts"),
+)
+def test_missing_allocation_is_refused_in_every_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, harness: str | None, shortcuts: str | None
 ) -> None:
-    """No bundle and no recorded fault: refused on the product path, unbound only in the harness."""
-    _repo, run_dir = _seed_integrated_run(tmp_path)
-    assert pr.whole_resume_allocation_unavailable_reason(run_dir) == ""
+    """No bundle and no recorded fault: refused on the product path, in the harness and with shortcuts.
 
-    monkeypatch.delenv("APPS_RG_TEST_HARNESS", raising=False)
-    monkeypatch.delenv("APPS_RG_ALLOW_PRODUCT_SHORTCUTS", raising=False)
+    A lane without the frozen allocation has no section-only fallback: it would ask the writer
+    for one bullet per selected skill (24 InsurTech, 29 Slalom against a 2- or 4-slot pool,
+    live patch runs 34 and 37).
+    """
+    _repo, run_dir = _seed_integrated_run(tmp_path, frozen_allocation=False)
+    for name, value in (("APPS_RG_TEST_HARNESS", harness), ("APPS_RG_ALLOW_PRODUCT_SHORTCUTS", shortcuts)):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
     reason = pr.whole_resume_allocation_unavailable_reason(run_dir)
     assert "no allocation bundle under" in reason
     assert "start a new run" in reason
+    with pytest.raises(pr.PatchRunAllocationUnavailableError):
+        pr._whole_resume_graph_env_for_patch(run_dir)
+
+
+def test_patch_run_binds_the_frozen_real_allocation(tmp_path: Path) -> None:
+    _repo, run_dir = _seed_integrated_run(tmp_path)
+    assert pr.whole_resume_allocation_unavailable_reason(run_dir) == ""
+    bindings = pr._whole_resume_graph_env_for_patch(run_dir)
+    allocation_dir = run_dir / "modular_r4" / "resume_graph_allocation"
+    assert bindings["APPS_RG_RESUME_GRAPH_ALLOCATION_PLAN"] == str(
+        allocation_dir / "resume_graph_allocation_plan.json"
+    )
+    assert bindings["APPS_RG_SECTION_GRAPH_SOURCE_PLANS"] == str(
+        allocation_dir / "c03_section_graph_plans.json"
+    )
+
+
+def test_patch_round_refuses_a_frozen_plan_failing_the_pre_drafting_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A frozen plan that breaks a plan-side gate stops the round before any lane drafts on it."""
+    from apps_rg.runtime.orchestration import lane_runtime_prewarm
+
+    repo, run_dir = _seed_integrated_run(tmp_path)
+    contracts_path = (
+        run_dir / "modular_r4" / "resume_graph_allocation" / "section_final_graph_evidence_contracts.json"
+    )
+    contracts = json.loads(contracts_path.read_text(encoding="utf-8"))
+    contracts["headline"]["pass"] = False
+    _write_json(contracts_path, contracts)
+    _bind_patch_repo(monkeypatch, repo)
+    preflight_calls: list[tuple[str, Any]] = []
+    _patch_embedding_preflight(monkeypatch, preflight_calls)
+    prewarm_calls: list[Any] = []
+    monkeypatch.setattr(
+        lane_runtime_prewarm,
+        "prewarm_lane_runtime",
+        lambda *a, **k: prewarm_calls.append(a) or {},
+    )
+
+    calls: list[str] = []
+    with pytest.raises(pr.PatchRunPreDraftingPlanCheckError) as excinfo:
+        execute_patch_run(
+            build_patch_plan(run_dir),
+            dispatch_fn=_stub_dispatch_factory(repo, run_dir, calls),
+            aggregate_fn=lambda plan_arg, **kw: {"decisive_status": "PASS"},
+        )
+
+    message = str(excinfo.value)
+    assert "pre-drafting plan check" in message
+    assert "section_final_evidence_contract_pass" in message
+    assert excinfo.value.receipt["verdict"] == "FAIL"
+    assert excinfo.value.receipt["provider_call_attempted"] is False
+    assert "section_final_evidence_contract_pass" in excinfo.value.receipt["failing_gate_ids"]
+    assert calls == []
+    assert prewarm_calls == []
+    assert preflight_calls == []
+    assert not (run_dir / PATCH_RUN_RECEIPT_ARTIFACT).exists()
+    assert pr.whole_resume_allocation_unavailable_reason(run_dir) == message
 
 
 def test_patch_round_prewarms_lane_runtime_before_any_lane_dispatch(

@@ -1,12 +1,14 @@
 """Bind a section proof pool to the active frozen resume-graph allocation."""
 from __future__ import annotations
 
-from apps_rg.config.runtime_env import get_runtime_env_str
+from apps_rg.config.runtime_env import get_runtime_env_str, get_runtime_environ
 import json
 import os
+import tempfile
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterator, Mapping
 
 from apps_rg.repository_layout import repository_root
 from apps_rg.runtime.c0.graph_skill_embedding_allocation import (
@@ -17,11 +19,14 @@ from apps_rg.runtime.c0.graph_skill_embedding_allocation import (
 )
 from apps_rg.runtime.c0.resume_graph_allocation import (
     ALLOCATION_PLAN_ENV,
+    ALLOCATION_USAGE_LEDGER_ENV,
     SECTION_EVIDENCE_CONTRACTS_ENV,
     SECTION_SOURCE_PLANS_ENV,
-    build_section_only_graph_allocation,
+    WholeResumeAllocationUnboundError,
+    build_whole_resume_graph_allocation,
     load_resume_graph_allocation_plan,
     slice_section_plan_for_allocation,
+    write_whole_resume_graph_allocation_bundle,
 )
 from apps_rg.runtime.sections.graph_evidence_contract import (
     build_allowed_fact_ids_for_plan_facts,
@@ -212,19 +217,18 @@ def _assert_embedding_allocation_parity(
 
 
 def bind_proof_pool_to_resume_graph_allocation(pool: Any) -> Any:
-    """Return a new frozen ``SectionProofPool`` narrowed to its allocation slice."""
+    """Return a new frozen ``SectionProofPool`` narrowed to its allocation slice.
+
+    The slice comes only from the whole-resume allocation the run froze. A lane with no
+    allocation bound stops here, before any prompt is compiled or model called, in every mode
+    (``WholeResumeAllocationUnboundError``): there is no section-only fallback plan.
+    """
     section_id = str(pool.section or "")
     source_plan = dict(pool.selected_fact_plan)
     active = _active_whole_resume_inputs(section_id)
     if active is None:
-        standalone = build_section_only_graph_allocation(
-            section_plan=source_plan,
-            section_id=section_id,
-        )
-        allocation_plan = standalone["allocation_plan"]
-        contract = standalone["final_evidence_contract"]
-    else:
-        allocation_plan, contract = active
+        raise WholeResumeAllocationUnboundError(section_id)
+    allocation_plan, contract = active
     sliced = slice_section_plan_for_allocation(
         section_plan=source_plan,
         allocation_plan=allocation_plan,
@@ -358,7 +362,60 @@ def bind_proof_pool_to_resume_graph_allocation(pool: Any) -> Any:
     )
 
 
+@contextmanager
+def bound_whole_resume_graph_allocation(
+    *,
+    repo_root: Path,
+    target_role: str | None = None,
+    jd_text: str = "",
+    briefing_text: str = "",
+) -> Iterator[dict[str, str]]:
+    """Bind a frozen whole-resume allocation for an offline audit that resolves lane pools.
+
+    A lane's pool binds only to a whole-resume allocation. Inside a run one is already bound and
+    is used as is (yields ``{}``). Outside a run (a closeout audit), this freezes one the way
+    Phase 1 does, with the production builder and writer, into a temporary directory, binds it
+    for the duration and restores the previous bindings after.
+    """
+    environ = get_runtime_environ()
+    if str(environ.get(ALLOCATION_PLAN_ENV) or "").strip() or str(
+        environ.get(SECTION_EVIDENCE_CONTRACTS_ENV) or ""
+    ).strip():
+        yield {}
+        return
+    bundle = build_whole_resume_graph_allocation(
+        repo_root=Path(repo_root),
+        target_role=str(target_role or ""),
+        jd_text=jd_text,
+        briefing_text=briefing_text,
+    )
+    names = (
+        ALLOCATION_PLAN_ENV,
+        ALLOCATION_USAGE_LEDGER_ENV,
+        SECTION_EVIDENCE_CONTRACTS_ENV,
+        SECTION_SOURCE_PLANS_ENV,
+        GRAPH_SKILL_EMBEDDING_ALLOWLISTS_ENV,
+    )
+    saved = {name: environ.get(name) for name in names}
+    with tempfile.TemporaryDirectory(prefix="whole_resume_allocation_") as scratch:
+        refs = write_whole_resume_graph_allocation_bundle(bundle, output_dir=Path(scratch))
+        try:
+            environ[ALLOCATION_PLAN_ENV] = refs["allocation_plan"]
+            environ[ALLOCATION_USAGE_LEDGER_ENV] = refs["usage_ledger"]
+            environ[SECTION_EVIDENCE_CONTRACTS_ENV] = refs["section_final_evidence_contracts"]
+            environ[SECTION_SOURCE_PLANS_ENV] = refs["section_plans"]
+            environ.pop(GRAPH_SKILL_EMBEDDING_ALLOWLISTS_ENV, None)
+            yield refs
+        finally:
+            for name, value in saved.items():
+                if value is None:
+                    environ.pop(name, None)
+                else:
+                    environ[name] = value
+
+
 __all__ = [
     "bind_proof_pool_to_resume_graph_allocation",
+    "bound_whole_resume_graph_allocation",
     "load_frozen_whole_resume_source_plan",
 ]

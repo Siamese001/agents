@@ -230,20 +230,29 @@ def build_hybrid_graph_boost_receipt(
     from datetime import datetime, timezone
     from pathlib import Path
 
+    from apps_rg.runtime.c0.resume_graph_proof_pool import bound_whole_resume_graph_allocation
     from apps_rg.runtime.proof_pool_resolver import resolve_section_proof_pool
 
     root = Path(repo_root)
+    # Pools bind only to a whole-resume allocation: freeze one for the audit, as Phase 1 does.
+    with bound_whole_resume_graph_allocation(
+        repo_root=root, target_role=target_role, jd_text=jd_text, briefing_text=briefing_text
+    ):
+        pools = {
+            section_id: resolve_section_proof_pool(
+                section=section_id,
+                repo_root=root,
+                product_visible=False,
+                target_company=target_company,
+                target_role=target_role,
+                jd_text=jd_text,
+                briefing_text=briefing_text,
+            )
+            for section_id in sections
+        }
     lane_rows: list[dict[str, Any]] = []
     for section_id in sections:
-        pool = resolve_section_proof_pool(
-            section=section_id,
-            repo_root=root,
-            product_visible=False,
-            target_company=target_company,
-            target_role=target_role,
-            jd_text=jd_text,
-            briefing_text=briefing_text,
-        )
+        pool = pools[section_id]
         plan = dict(pool.selected_fact_plan or {})
         allowed = _fact_ids_from_plan(plan)
         facts = list(plan.get("facts") or [])

@@ -122,6 +122,39 @@ class ResumeGraphAllocationError(RuntimeError):
         self.receipt = dict(receipt)
 
 
+WHOLE_RESUME_ALLOCATION_UNBOUND_CONSTRAINT = "whole_resume_allocation_bound"
+
+
+class WholeResumeAllocationUnboundError(ResumeGraphAllocationError):
+    """A section lane reached its proof stage with no frozen whole-resume allocation bound.
+
+    Lanes draft only against the allocation a full run froze (or a patch round restored).
+    There is no section-only fallback: one slot per selected skill asked the writer for 24
+    InsurTech or 29 Slalom bullets while the pool filled 2 or 4 (live patch runs 34 and 37).
+    The lane stops before drafting in every mode, test harness and product shortcuts included.
+    """
+
+    def __init__(self, section_id: str) -> None:
+        unset = [ALLOCATION_PLAN_ENV, SECTION_EVIDENCE_CONTRACTS_ENV]
+        message = (
+            f"{section_id}: no frozen whole-resume graph allocation is bound "
+            f"({', '.join(unset)} unset). A section lane drafts only against the allocation a "
+            "full run froze; run the full résumé, or patch-run a run that froze its allocation."
+        )
+        super().__init__(
+            message,
+            receipt={
+                "schema_version": "resume_graph_allocation_failure_v1",
+                "unsatisfied_constraints": [WHOLE_RESUME_ALLOCATION_UNBOUND_CONSTRAINT],
+                "section_id": section_id,
+                "unset_bindings": unset,
+                "stage": "PRE_DRAFTING",
+                "provider_call_attempted": False,
+            },
+        )
+        self.section_id = section_id
+
+
 @dataclass(frozen=True, slots=True)
 class _Slot:
     slot_id: str

@@ -350,14 +350,11 @@ def test_slot_candidates_excludes_internal_runtime_plumbing_from_executive_summa
         )
 
 
-def test_standalone_section_only_allocation_and_prompt_align_required_vs_citable_with_zero_plumbing() -> None:
-    from apps_rg.runtime.c0.resume_graph_allocation import (
-        build_section_only_graph_allocation,
-        slice_section_plan_for_allocation,
-    )
+def test_whole_resume_allocation_and_prompt_align_required_vs_citable_with_zero_plumbing() -> None:
+    """The executive summary slice of a real whole-resume allocation (the only slice a lane gets)."""
+    from apps_rg.runtime.c0.resume_graph_allocation import slice_section_plan_for_allocation
     from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
     from apps_rg.runtime.sections.graph_evidence_contract import build_allowed_fact_ids_for_plan_facts
-    from apps_rg.runtime.sections.graph_role_episode_selector import build_selected_graph_evidence_plan_for_section
 
     for company, role, jd, briefing in (
         (
@@ -373,18 +370,16 @@ def test_standalone_section_only_allocation_and_prompt_align_required_vs_citable
             "OCC Bulletin 2026-13 governance and RoTCE leverage.",
         ),
     ):
-        plan, _ordered, _allowed = build_selected_graph_evidence_plan_for_section(
+        bundle = build_whole_resume_graph_allocation(
             repo_root=RGE_ROOT,
-            section_id="executive_summary",
             target_role=role,
             jd_text=jd,
             briefing_text=briefing,
         )
-        alloc = build_section_only_graph_allocation(section_plan=plan, section_id="executive_summary")
         sliced = slice_section_plan_for_allocation(
-            section_plan=plan,
-            allocation_plan=alloc["allocation_plan"],
-            final_evidence_contract=alloc["final_evidence_contract"],
+            section_plan=bundle["section_plans"]["executive_summary"],
+            allocation_plan=bundle["allocation_plan"],
+            final_evidence_contract=bundle["section_final_evidence_contracts"]["executive_summary"],
             section_id="executive_summary",
         )
         ordered, allowed = build_allowed_fact_ids_for_plan_facts(sliced["facts"])

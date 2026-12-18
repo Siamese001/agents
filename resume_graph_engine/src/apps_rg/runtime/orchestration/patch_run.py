@@ -179,13 +179,14 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
     reselected authority.
 
     When no bundle exists at all, the source run stopped before it froze an
-    allocation. Lanes dispatched without one would improvise their evidence and
-    fail with errors that hide the cause, so the round stops with the source
-    run's own L2 fault instead (see ``_missing_allocation_refusal``). Only a
-    legacy run dir outside the product path, with no recorded L2 fault, keeps
-    the unbound behavior. A bundle whose Skills layout leaves a category below
-    its competencies X2 term floor is refused as well: every re-dispatch would
-    stop on the same check.
+    allocation. A lane has no section-only fallback (it would ask the writer for
+    one bullet per selected skill), so the round stops before dispatch in every
+    mode, test harness and product shortcuts included, naming the source run's
+    own L2 fault when it recorded one (see ``_missing_allocation_refusal``). A
+    bundle whose Skills layout leaves a category below its competencies X2 term
+    floor is refused as well, and so is a bundle that fails the pre-drafting plan
+    check (``pre_drafting_plan_check``): every re-dispatch would stop on the same
+    check.
     """
 
     from apps_rg.runtime.c0.graph_skill_embedding_allocation import (
@@ -210,10 +211,9 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
     }
     present = {name: path for name, path in required.items() if path.is_file()}
     if not present:
-        refusal = _missing_allocation_refusal(run_dir, allocation_dir)
-        if refusal:
-            raise PatchRunAllocationUnavailableError(refusal)
-        return {}
+        raise PatchRunAllocationUnavailableError(
+            _missing_allocation_refusal(run_dir, allocation_dir)
+        )
     missing = sorted(name for name in required if name not in present)
     if missing:
         raise PatchRunInputError(
@@ -243,16 +243,26 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
             )
             + ". A patch round re-uses the frozen allocation and would stop on the same check; start a new run."
         )
-    malformed = [
-        path.name
-        for name, path in required.items()
-        if name != ALLOCATION_PLAN_ENV and _load_json(path) is None
-    ]
+    loaded = {
+        name: _load_json(path) for name, path in required.items() if name != ALLOCATION_PLAN_ENV
+    }
+    malformed = [required[name].name for name, doc in loaded.items() if doc is None]
     if malformed:
         raise PatchRunInputError(
             "patch-run whole-resume graph allocation artifacts are malformed: "
             + ", ".join(sorted(malformed))
         )
+    # The live pre-drafting plan check, as a full run runs it right after freezing: a frozen plan
+    # that breaks a plan-side X2 gate stops the round here, before any lane drafts against it.
+    _refuse_on_pre_drafting_plan_check(
+        run_dir,
+        {
+            "allocation_plan": frozen_plan,
+            "usage_ledger": loaded[ALLOCATION_USAGE_LEDGER_ENV],
+            "section_final_evidence_contracts": loaded[SECTION_EVIDENCE_CONTRACTS_ENV],
+            "section_plans": loaded[SECTION_SOURCE_PLANS_ENV],
+        },
+    )
 
     bindings = {name: str(path.resolve()) for name, path in required.items()}
     embedding_allowlists = (
@@ -272,6 +282,26 @@ def _whole_resume_graph_env_for_patch(run_dir: Path) -> dict[str, str]:
     return bindings
 
 
+def _refuse_on_pre_drafting_plan_check(run_dir: Path, bundle: Mapping[str, Any]) -> None:
+    """Stop a patch round whose frozen plan fails a plan-side X2 gate (no write, no model call)."""
+    from apps_rg.runtime.orchestration.pre_drafting_plan_check import run_pre_drafting_plan_check
+
+    receipt = run_pre_drafting_plan_check(bundle, run_id=Path(run_dir).name)
+    if receipt["verdict"] == "PASS":
+        return
+    failures = "; ".join(
+        f"{row['stage']}/{row['section']} [{', '.join(row['gate_ids']) or 'FAIL'}]"
+        + (f": {row['reasons'][0]}" if row.get("reasons") else "")
+        for row in receipt["failures"][:4]
+    )
+    raise PatchRunPreDraftingPlanCheckError(
+        "patch-run cannot re-dispatch against this run's whole-resume graph allocation: the "
+        f"pre-drafting plan check fails {failures}. A patch round re-uses the frozen allocation "
+        "and every lane would stop on the same gate after drafting; start a new run.",
+        receipt=receipt,
+    )
+
+
 def _source_run_l2_fault(run_dir: Path) -> str:
     """The L2 fault the source run recorded in ``terminal_ret_packet.json`` ("" when none).
 
@@ -286,11 +316,11 @@ def _source_run_l2_fault(run_dir: Path) -> str:
 
 
 def _missing_allocation_refusal(run_dir: Path, allocation_dir: Path) -> str:
-    """Why a patch round must stop when the run has no allocation bundle ("" to proceed).
+    """Why a patch round must stop when the run has no allocation bundle.
 
     Phase 1 writes the bundle before any lane is dispatched, so a run without one stopped
-    before lanes ran: a recorded L2 fault names the reason. On the product path a run
-    without a bundle cannot be patched either, fault recorded or not.
+    before lanes ran: a recorded L2 fault names the reason. Without the bundle no lane can be
+    re-dispatched in any mode: lanes draft only against the allocation the source run froze.
     """
     l2_fault = _source_run_l2_fault(run_dir)
     if l2_fault:
@@ -299,15 +329,11 @@ def _missing_allocation_refusal(run_dir: Path, allocation_dir: Path) -> str:
             f"there is no allocation bundle under {allocation_dir} because the source run "
             f"stopped before freezing it. Original L2 fault: {l2_fault}"
         )
-    from apps_rg.runtime.product_output_policy import product_fail_closed_runtime
-
-    if product_fail_closed_runtime():
-        return (
-            "patch-run cannot restore the source run's whole-resume graph allocation: "
-            f"there is no allocation bundle under {allocation_dir}. A patch round only "
-            "re-dispatches lanes against the allocation the source run froze; start a new run."
-        )
-    return ""
+    return (
+        "patch-run cannot restore the source run's whole-resume graph allocation: "
+        f"there is no allocation bundle under {allocation_dir}. A patch round only "
+        "re-dispatches lanes against the allocation the source run froze; start a new run."
+    )
 
 
 def whole_resume_allocation_unavailable_reason(run_dir: Path | str) -> str:
@@ -346,8 +372,6 @@ def _whole_resume_graph_rollup_authority(
     )
 
     bindings = _whole_resume_graph_env_for_patch(run_dir)
-    if not bindings:
-        return {}
     plan = _load_json(Path(bindings[ALLOCATION_PLAN_ENV]))
     if not isinstance(plan, dict):
         raise PatchRunInputError("patch-run allocation plan became unreadable")
@@ -424,6 +448,14 @@ class PatchRunRoundBudgetExceeded(PatchRunInputError):
 
 class PatchRunAllocationUnavailableError(PatchRunInputError):
     """The source run never froze a whole-resume graph allocation, so no lane can be patched."""
+
+
+class PatchRunPreDraftingPlanCheckError(PatchRunInputError):
+    """The source run's frozen allocation fails a plan-side X2 gate, so no lane can be patched."""
+
+    def __init__(self, message: str, *, receipt: Mapping[str, Any]) -> None:
+        super().__init__(message)
+        self.receipt = dict(receipt)
 
 
 def resolve_patch_run_max_rounds(override: int | None = None) -> int:
@@ -2184,6 +2216,7 @@ __all__ = [
     "PatchPlan",
     "PatchRunAllocationUnavailableError",
     "PatchRunInputError",
+    "PatchRunPreDraftingPlanCheckError",
     "PatchRunRoundBudgetExceeded",
     "PatchTargeting",
     "aggregate_patched_run",

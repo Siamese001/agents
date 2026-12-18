@@ -8,7 +8,7 @@ from typing import Any
 
 from apps_rg.runtime.c0.section_proof_loader import load_section_proof_for_lane
 from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import build_canonical_claim_ledger_v2_payload
-from apps_rg.runtime.reasoning.employment_bullet_pool import FINAL_BULLET_COUNT, REQUIRED_BULLET_IDS
+from apps_rg.runtime.reasoning.employment_bullet_pool import FINAL_BULLET_COUNT
 from apps_rg.runtime.runtime_proof_layout import (
     finalize_runtime_proof_run,
     prepare_runtime_proof_run_dir,
@@ -45,6 +45,7 @@ from .lane_config import (
     _facts_from_plan,
     _max_output_tokens_for_lane,
     _role_header,
+    resolve_frozen_allocation_bullet_ids,
 )
 from .materialization import _llm_generation_status
 from .prompt_compiler import _compiled_prompt, _prompt_object
@@ -291,9 +292,16 @@ def run_role_episode_ingress_stage(
             status="REQUIRED_PROOF_ABSENT",
         )
 
+    # A narrative's companion bullets are the slots the frozen allocation gave its bullet lane
+    # (3 InsurTech slots on an insurance profile), not the static per-employer tuple.
+    companion_bullet_ids = (
+        ()
+        if cfg.is_bullet_lane
+        else resolve_frozen_allocation_bullet_ids(f"{cfg.role_key}_bullets")
+    )
     companion_ctx, companion_text = parent_attr("load_role_episode_companion_bullets", load_role_episode_companion_bullets)(
         parent_attr("REPO_ROOT", REPO_ROOT), section_id=sid, role_key=cfg.role_key, is_bullet_lane=cfg.is_bullet_lane,
-        required_bullet_ids=tuple(REQUIRED_BULLET_IDS.get(f"{cfg.role_key}_bullets", ())), artifact_dir=artifact_dir,
+        required_bullet_ids=companion_bullet_ids, artifact_dir=artifact_dir,
     )
     if not cfg.is_bullet_lane and companion_text:
         runtime_payload.update({"companion_bullets_context": companion_ctx, "companion_bullet_texts": companion_text})
