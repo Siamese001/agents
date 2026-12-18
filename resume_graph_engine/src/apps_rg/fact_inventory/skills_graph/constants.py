@@ -278,6 +278,15 @@ SKILL_SENIORITY_CONFIRMED_BY_OPERATOR = "operator"
 SKILL_SENIORITY_PROPOSALS_FILENAME = "skill_seniority_proposals.json"
 SKILL_SENIORITY_PROPOSALS_SCHEMA_VERSION = "apps_rg.skill_seniority_proposals.v1"
 
+# Skills-section display name of a skill: an operator-approved plain-English name the Skills section
+# shows instead of the skill's own label. A skill whose label spells a name coined inside the
+# candidate's engine (``runtime/sections/competency_skill_clarity.py``) stays out of the Skills section
+# unless the operator approves such a name. Like the seniority tier, the name counts only with the
+# operator's provenance (``graph_builder.confirmed_skills_display_name``); the ledger carries none today.
+SKILLS_DISPLAY_NAME_FIELD = "skills_display_name"
+SKILLS_DISPLAY_NAME_CONFIRMED_BY_FIELD = "skills_display_name_confirmed_by"
+SKILLS_DISPLAY_NAME_CONFIRMED_AT_FIELD = "skills_display_name_confirmed_at"
+
 
 __all__ = [
     "REPO_REL_DB",
@@ -310,4 +319,7 @@ __all__ = [
     "SKILL_SENIORITY_CONFIRMED_BY_OPERATOR",
     "SKILL_SENIORITY_PROPOSALS_FILENAME",
     "SKILL_SENIORITY_PROPOSALS_SCHEMA_VERSION",
+    "SKILLS_DISPLAY_NAME_FIELD",
+    "SKILLS_DISPLAY_NAME_CONFIRMED_BY_FIELD",
+    "SKILLS_DISPLAY_NAME_CONFIRMED_AT_FIELD",
 ]

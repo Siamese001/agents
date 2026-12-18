@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    COMPETENCIES_TERM_MAX_WORDS,
+    COMPETENCIES_TERM_MIN_WORDS,
     COMPETENCY_GROUNDING_FRAME_WORDS as _GROUNDING_FRAME_WORDS,
     COMPETENCY_GROUNDING_PREFIX_LEN,
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
@@ -27,7 +29,8 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
     has_jd_phrase_copy,
 )
 
-COMPETENCY_TERM_MAX_WORDS = 9
+# The Skills term length is one rule (prompt_validator_vocab_ssot.competencies_term_word_rule).
+COMPETENCY_TERM_MAX_WORDS = COMPETENCIES_TERM_MAX_WORDS
 COMPETENCY_BULLET_RESTATEMENT_MIN_CHARS = 36
 COMPETENCY_CANDIDATE_PHRASE_MAX_CHARS = 56
 COMPETENCY_CATEGORY_LABEL_MAX_CHARS = 72
@@ -646,15 +649,18 @@ def _term_compact_phrase_ok(
     primary_fact_id: str,
     proof_blob_lower: str,
 ) -> tuple[bool, str | None]:
-    """Compact phrase policy: typ. 5-7 words; single-token only when grounded or technical token; hard max 7 words."""
+    """Compact phrase policy (``competencies_term_word_rule``): COMPETENCIES_TERM_MIN_WORDS to
+    COMPETENCIES_TERM_MAX_WORDS words; a single token only when grounded or a technical token."""
     p = phrase.strip()
     if not p:
         return False, "empty"
     wc = len(p.split())
-    if wc > 7:
+    if wc > COMPETENCIES_TERM_MAX_WORDS:
         return False, "over_max_words"
-    if wc >= 2:
+    if wc >= COMPETENCIES_TERM_MIN_WORDS:
         return True, None
+    if wc > 1:
+        return False, "under_min_words"
     pid = str(primary_fact_id).split("_metric_")[0]
     if pid and _term_primary_support_ok(p, pid, proof_blob_lower):
         return True, None
@@ -833,15 +839,23 @@ def _tool_unsupported(term: str, resume_blob: str) -> str | None:
     return None
 
 
-def find_opaque_internal_shorthand(term: str) -> str | None:
-    """Return the matched opaque internal runtime/pipeline shorthand phrase, or None if executive-readable."""
+def find_opaque_internal_shorthand(term: str, proof_text: str = "") -> str | None:
+    """Return the matched opaque internal runtime/pipeline shorthand, or None if executive-readable.
+
+    Besides the fixed shorthand phrases, a term may not spell a name coined inside the candidate's
+    engine: the same names that keep a skill out of the Skills section
+    (``competency_skill_clarity.coined_internal_name_in``), so the producer and this gate share one rule.
+    A name the verified proof text (``proof_text``) itself writes is resume vocabulary, not coined.
+    """
+    from apps_rg.runtime.sections.competency_skill_clarity import coined_internal_name_in
+
     low = " ".join(str(term or "").strip().lower().split())
     if not low:
         return None
     for phrase in _OPAQUE_INTERNAL_SHORTHAND_PHRASES:
         if phrase in low:
             return phrase
-    return None
+    return coined_internal_name_in(str(term or ""), public_text=proof_text) or None
 
 
 def check_engineering_leadership_category_routing(
@@ -1170,7 +1184,7 @@ def competency_unit_gate_failures(
             tool_hit = _tool_unsupported(phrase, blob)
             if tool_hit:
                 fail("x2_no_unsupported_tools_frameworks_models", f"names {tool_hit!r}, which no verified fact states")
-            shorthand_hit = find_opaque_internal_shorthand(phrase)
+            shorthand_hit = find_opaque_internal_shorthand(phrase, blob)
             if shorthand_hit:
                 fail("x2_competencies_no_opaque_internal_shorthand", f"internal shorthand {shorthand_hit!r}")
             if dup_of is not None:
@@ -1799,7 +1813,7 @@ def run_competencies_x2_gates(
 
     shorthand_bad = None
     for t in _flatten_terms(competencies):
-        sh_hit = find_opaque_internal_shorthand(t)
+        sh_hit = find_opaque_internal_shorthand(t, proof_blob)
         if sh_hit:
             shorthand_bad = f"{t}:{sh_hit}"
             break

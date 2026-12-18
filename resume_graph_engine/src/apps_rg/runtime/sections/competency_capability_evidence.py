@@ -13,6 +13,11 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    COMPETENCIES_CATEGORY_COUNT_MAX,
+    COMPETENCIES_CATEGORY_COUNT_MIN,
+    competencies_shape_rule,
+)
 from apps_rg.runtime.sections.graph_evidence_contract import (
     require_section_packet,
     require_selected_graph_evidence_plan,
@@ -228,7 +233,7 @@ def _compact_competencies_sc_system_content(content: str) -> str:
         (
             "Output JSON only with categories, selected_fact_plan, claim_ledger, jd_alignment, "
             "excluded_jd_skills, removed_or_rewritten_terms, gap_notes, change_log, and self_check. "
-            "Use 6-8 categories, exactly 3 compact terms per category, and source_fact_ids copied "
+            f"Skills shape: {competencies_shape_rule()}; source_fact_ids copied "
             "verbatim from retained evidence. Do not wrap JSON in markdown fences."
         ),
         compact_evidence,
@@ -307,7 +312,12 @@ def operator_held_skill_ids() -> frozenset[str]:
 
 def is_held_internal_competency_skill_id(skill_id: Any) -> bool:
     """Return True if a skill must not surface in Skills output or judge packets: an internal
-    C03/unindexed skill, or one the operator holds out of external claims."""
+    C03/unindexed skill, one the operator holds out of external claims, or one whose name a cold
+    reader cannot read because it spells a name coined inside the candidate's engine
+    (``competency_skill_clarity.skill_name_cold_reader_clear``). Only the Skills section reads this
+    hold; the same skills still back bullets and every other section."""
+    from apps_rg.runtime.sections.competency_skill_clarity import skill_name_cold_reader_clear
+
     sid = str(skill_id or "").strip()
     if not sid:
         return False
@@ -317,6 +327,7 @@ def is_held_internal_competency_skill_id(skill_id: Any) -> bool:
         or ":c03:" in low
         or low.startswith("skill_c03_")
         or sid in operator_held_skill_ids()
+        or not skill_name_cold_reader_clear(sid)
     )
 
 VISIBLE_GRAPH_TERMS_MIN = 3
@@ -760,9 +771,9 @@ def append_competencies_path_diversity_to_messages(
         "Return compact JSON only. Emit categories[] and claim_ledger only as much as needed for "
         "selector ranking and downstream normalization.\n"
         "Do not wrap JSON in markdown fences or prose.\n"
-        "Use 8 categories with 3 to 4 compact 5-7 word capability noun-phrase terms each. Each term must be an object with "
+        f"Skills shape: {competencies_shape_rule()}. Each term must be an object with "
         "\"text\", \"source_fact_id\", and \"source_fact_ids\" (plus exact \"allocation_claim_unit_id\" and \"source_skill_ids\" "
-        "for every row in MANDATORY_ALLOCATED_GRAPH_SKILLS). Keep term text 5-7 words, never repeat any non-stopword "
+        "for every row in MANDATORY_ALLOCATED_GRAPH_SKILLS). Never repeat any non-stopword "
         "more than 3 times across all categories, and never copy verbatim employment bullet fragments.\n"
         "Use selected_fact_plan as a stub with section_id, selection_method, and required_fact_ids only.\n"
         "Use terse arrays for excluded_jd_skills, removed_or_rewritten_terms, gap_notes, change_log, "
@@ -797,6 +808,21 @@ def format_competency_capability_evidence_pack(
     runtime_payload["competency_capability_section_packet"] = packet
     runtime_payload["competency_bundle_ids"] = packet["competency_bundle_ids"]
     required_families = required_capability_families_for_plan(selected_plan)
+    # An allocated plan already fixes categories, counts and headers (ALLOCATED_TERM_TABLE states
+    # them); the pack then carries no family-count, category-count or header offer of its own.
+    allocated = any(
+        isinstance(r, dict) and str(r.get("competency_bundle_id") or "").strip()
+        for r in (selected_plan.get("allocation_assignments") or [])
+    )
+    family_coverage_line = (
+        "- Capability families in this allocation: " + ", ".join(required_families) + "."
+        if allocated
+        else "- Candidate capability families to prioritize: "
+        + ", ".join(required_families)
+        + f". The final X2 coverage floor is all {_COUNT_WORDS.get(len(required_families), str(len(required_families)))} differentiated families across "
+        f"the selector-authorized {COMPETENCIES_CATEGORY_COUNT_MIN}-{COMPETENCIES_CATEGORY_COUNT_MAX} categories. A category may carry more than one "
+        "graph-backed family, but every family must remain visibly represented."
+    )
 
     header_lines = [
         f"{COMPETENCY_CAPABILITY_EVIDENCE_PACK_MARKER} "
@@ -807,11 +833,7 @@ def format_competency_capability_evidence_pack(
         "- Partner architecture wording MUST bind to allowed_partner_roots and must not bind to forbidden_partner_roots.",
         "- Generic taxonomy labels may be display wrappers only — never proof on their own.",
         "- A term attached only to default_fid is NOT proof.",
-        "- Candidate capability families to prioritize: "
-        + ", ".join(required_families)
-        + f". The final X2 coverage floor is all {_COUNT_WORDS.get(len(required_families), str(len(required_families)))} differentiated families across "
-        "the selector-authorized 6-8 categories. A category may carry more than one "
-        "graph-backed family, but every family must remain visibly represented.",
+        family_coverage_line,
     ]
     header = "\n".join(header_lines)
 
@@ -819,7 +841,7 @@ def format_competency_capability_evidence_pack(
     for rec in packet["competency_bundles"]:
         lines = [
             f"COMPETENCY_BUNDLE {rec['competency_bundle_id']} | family: {rec['capability_family']}",
-            f"  display_label_candidate: {rec['display_label_candidate']}",
+            *([] if allocated else [f"  display_label_candidate: {rec['display_label_candidate']}"]),
             f"  target_taxonomy_category_ids: {rec['target_taxonomy_category_ids']}",
             f"  graph_skill_node_ids: {rec['graph_skill_node_ids']}",
             f"  linked_source_fact_ids: {rec['linked_source_fact_ids']}",

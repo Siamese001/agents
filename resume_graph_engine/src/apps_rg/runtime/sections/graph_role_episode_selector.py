@@ -686,10 +686,14 @@ def _skill_surface_text(row: dict[str, Any] | None) -> str:
 
     Downstream theme matching must read what the skill itself evidences, never the
     parent role-episode claim text, so a skill is not credited with a sibling's theme.
+    An operator-approved plain-English display name (``confirmed_skills_display_name``) leads the
+    wording, so writers and the grounding gate read the approved name first.
     """
+    from apps_rg.fact_inventory.skills_graph.graph_builder import confirmed_skills_display_name
+
     if not isinstance(row, dict):
         return ""
-    parts: list[str] = [str(row.get("capability") or "")]
+    parts: list[str] = [confirmed_skills_display_name(row), str(row.get("capability") or "")]
     for key in ("allowed_phrases", "source_snippets"):
         parts.extend(str(v) for v in row.get(key) or [] if str(v).strip())
     seen: set[str] = set()

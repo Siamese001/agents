@@ -2112,7 +2112,19 @@ def align_competency_category_display_labels(
     target_role_profile: str | None = None,
     allowed_fact_ids: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Align reader-facing resume_display_label for actuarial/quant categories and non-partner applied AI."""
+    """Align reader-facing resume_display_label for actuarial/quant categories and non-partner applied AI.
+
+    The governed header a category gets keeps only the facets its own skills back
+    (``competency_category_labels.apply_backed_category_header``); a header with no backed facet is
+    dropped so the category shows its taxonomy label. In an allocated-only section the header follows
+    the units' graph wording, never the writer's phrasing, so the Skills prompt can state the same
+    header before generation (``allocated_competency_category_headers``).
+    """
+    from apps_rg.runtime.sections.competency_category_labels import (
+        apply_backed_category_header,
+        skill_graph_wording,
+    )
+
     if not isinstance(parsed, dict):
         return parsed
     sfp = parsed.get("selected_fact_plan") if isinstance(parsed.get("selected_fact_plan"), dict) else {}
@@ -2123,62 +2135,141 @@ def align_competency_category_display_labels(
         or ""
     ).strip()
     is_non_partner_profile = bool(eff_profile) and eff_profile not in _PARTNER_TARGET_PROFILES
+
+    def _decision_term(term: dict[str, Any]) -> dict[str, Any]:
+        wording = " | ".join(
+            w for w in (skill_graph_wording(sid) for sid in term.get("source_skill_ids") or ()) if w
+        )
+        return {**term, "text": wording, "term": wording} if wording else term
+
     for surf_key in ("categories", "competencies"):
         cats = parsed.get(surf_key)
         if not isinstance(cats, list):
             continue
+        all_terms = [t for c in cats if isinstance(c, dict) for t in c.get("terms") or [] if isinstance(t, dict)]
+        allocated_only = bool(all_terms) and all(str(t.get("allocation_claim_unit_id") or "").strip() for t in all_terms)
+        # Allocated-only: decide headers on the units' graph wording (what the prompt saw), not the
+        # writer's phrasing, so the header the prompt states is the header the section gets.
+        decision_cats = [
+            {**c, "terms": [_decision_term(t) for t in c.get("terms") or [] if isinstance(t, dict)]}
+            if allocated_only and isinstance(c, dict)
+            else c
+            for c in cats
+        ]
         supports_model_risk = category_supports_model_risk_header(
-            cats,
+            decision_cats,
             allowed_ids=allowed_fact_ids,
             target_role_profile=eff_profile,
         )
         supports_hpc = category_supports_hpc_header(
-            cats,
+            decision_cats,
             allowed_ids=allowed_fact_ids,
             target_role_profile=eff_profile,
         )
-        for cat in cats:
+        for cat, decision_cat in zip(cats, decision_cats):
             if not isinstance(cat, dict):
                 continue
-            bid = str(cat.get("competency_bundle_id") or "").strip()
-            if bid == "ccb_partner_applied_ai_architecture" and is_non_partner_profile:
-                cat["resume_display_label"] = _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
-                continue
-            terms = [t for t in (cat.get("terms") or []) if isinstance(t, dict)]
-            if terms:
-                quant_count = sum(1 for t in terms if is_actuarial_quant_risk_term(t))
-                if quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms)):
-                    cat["resume_display_label"] = _ACTUARIAL_QUANT_DISPLAY_LABEL
-                    continue
-                if (
-                    bid == "ccb_platform_productization"
-                    and quant_count == 0
-                    and (
-                        is_non_partner_profile
-                        or str(cat.get("resume_display_label") or "").strip() == _ACTUARIAL_QUANT_DISPLAY_LABEL
-                    )
-                ):
-                    cat["resume_display_label"] = (
-                        _NON_ACTUARIAL_PRODUCTIZATION_DISPLAY_LABEL
-                        if is_non_partner_profile and str(eff_profile) != "insurance_agentic_ai"
-                        else "Platform Productization & Commercialization"
-                    )
-                    continue
-            if bid == "ccb_runtime_governance" and eff_profile not in _PARTNER_TARGET_PROFILES:
-                cat["resume_display_label"] = (
-                    _RUNTIME_GOVERNANCE_DISPLAY_LABEL
-                    if supports_model_risk
-                    else _RUNTIME_ENTERPRISE_RISK_DISPLAY_LABEL
-                )
-            elif bid == "ccb_distributed_systems_engineering" and eff_profile not in _PARTNER_TARGET_PROFILES:
-                cat["resume_display_label"] = (
-                    _DISTRIBUTED_CLOUD_DISPLAY_LABEL
-                    if supports_hpc
-                    else _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL
-                )
-            elif bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS and eff_profile not in _PARTNER_TARGET_PROFILES:
-                cat["resume_display_label"] = _SEMANTIC_BUNDLE_DISPLAY_LABELS[bid]
+            _align_one_category_header(
+                cat,
+                [t for t in (decision_cat.get("terms") or []) if isinstance(t, dict)],
+                eff_profile=eff_profile,
+                is_non_partner_profile=is_non_partner_profile,
+                supports_model_risk=supports_model_risk,
+                supports_hpc=supports_hpc,
+            )
+            apply_backed_category_header(cat)
     return parsed
+
+
+def _align_one_category_header(
+    cat: dict[str, Any],
+    terms: list[dict[str, Any]],
+    *,
+    eff_profile: str,
+    is_non_partner_profile: bool,
+    supports_model_risk: bool,
+    supports_hpc: bool,
+) -> None:
+    """The governed header variant for one category (before facet backing)."""
+    bid = str(cat.get("competency_bundle_id") or "").strip()
+    if bid == "ccb_partner_applied_ai_architecture" and is_non_partner_profile:
+        cat["resume_display_label"] = _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
+        return
+    if terms:
+        quant_count = sum(1 for t in terms if is_actuarial_quant_risk_term(t))
+        if quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms)):
+            cat["resume_display_label"] = _ACTUARIAL_QUANT_DISPLAY_LABEL
+            return
+        if (
+            bid == "ccb_platform_productization"
+            and quant_count == 0
+            and (
+                is_non_partner_profile
+                or str(cat.get("resume_display_label") or "").strip() == _ACTUARIAL_QUANT_DISPLAY_LABEL
+            )
+        ):
+            cat["resume_display_label"] = (
+                _NON_ACTUARIAL_PRODUCTIZATION_DISPLAY_LABEL
+                if is_non_partner_profile and str(eff_profile) != "insurance_agentic_ai"
+                else "Platform Productization & Commercialization"
+            )
+            return
+    if bid == "ccb_runtime_governance" and eff_profile not in _PARTNER_TARGET_PROFILES:
+        cat["resume_display_label"] = (
+            _RUNTIME_GOVERNANCE_DISPLAY_LABEL
+            if supports_model_risk
+            else _RUNTIME_ENTERPRISE_RISK_DISPLAY_LABEL
+        )
+    elif bid == "ccb_distributed_systems_engineering" and eff_profile not in _PARTNER_TARGET_PROFILES:
+        cat["resume_display_label"] = (
+            _DISTRIBUTED_CLOUD_DISPLAY_LABEL
+            if supports_hpc
+            else _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL
+        )
+    elif bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS and eff_profile not in _PARTNER_TARGET_PROFILES:
+        cat["resume_display_label"] = _SEMANTIC_BUNDLE_DISPLAY_LABELS[bid]
+
+
+def allocated_competency_category_headers(
+    allocation_rows: list[dict[str, Any]],
+    *,
+    target_role_profile: str | None = None,
+    allowed_fact_ids: set[str] | None = None,
+) -> dict[str, str]:
+    """The header each allocated bundle's category gets (bundle id -> header; "" = taxonomy label).
+
+    Runs the same alignment the section gets after generation on the units themselves, so the Skills
+    prompt states exactly the header the section will carry.
+    """
+    by_bundle: dict[str, list[dict[str, Any]]] = {}
+    for row in allocation_rows or ():
+        if isinstance(row, dict) and str(row.get("competency_bundle_id") or "").strip():
+            by_bundle.setdefault(str(row["competency_bundle_id"]).strip(), []).append(row)
+    cats = [
+        {
+            "competency_bundle_id": bundle_id,
+            "terms": [
+                {
+                    "text": "",
+                    "allocation_claim_unit_id": str(row.get("claim_unit_id") or ""),
+                    "source_skill_ids": [str(row.get("skill_id") or "")],
+                    "source_fact_id": str(row.get("fact_id") or ""),
+                    "source_fact_ids": [str(row.get("fact_id") or "")] if row.get("fact_id") else [],
+                }
+                for row in rows
+            ],
+        }
+        for bundle_id, rows in by_bundle.items()
+    ]
+    aligned = align_competency_category_display_labels(
+        {"competencies": cats},
+        target_role_profile=target_role_profile,
+        allowed_fact_ids=allowed_fact_ids,
+    )
+    return {
+        str(cat["competency_bundle_id"]): str(cat.get("resume_display_label") or "")
+        for cat in aligned.get("competencies") or []
+    }
 
 
 def assemble_allocated_only_competencies(

@@ -552,14 +552,17 @@ def test_governance_header_follows_the_governance_units_not_evidence_merely_allo
     labels = align_competency_category_display_labels(
         {"competencies": plain}, target_role_profile="enterprise_ai_leadership", allowed_fact_ids=allowed
     )
-    assert labels["competencies"][1]["resume_display_label"] == "AI Governance, Enterprise Risk & Compliance"
+    # The header keeps only what the units back: escalation and approval back AI governance; no
+    # unit backs an enterprise-risk or compliance claim.
+    assert labels["competencies"][1]["resume_display_label"] == "AI Governance"
 
     cited = _governance_section("skill_risk_model_risk", "Model validation and challenge workflows")
     assert category_supports_model_risk_header(cited, allowed_ids=allowed, target_role_profile="enterprise_ai_leadership") is True
     labels = align_competency_category_display_labels(
         {"competencies": cited}, target_role_profile="enterprise_ai_leadership", allowed_fact_ids=allowed
     )
-    assert labels["competencies"][1]["resume_display_label"] == "AI Governance, Model Risk & Compliance"
+    # The model-risk variant is chosen, then trimmed to what the unit's skill backs (model risk only).
+    assert labels["competencies"][1]["resume_display_label"] == "Model Risk"
 
     # The writer prompt applies the same rule to the governance bundle's allocation rows.
     from apps_rg.runtime.reasoning.competencies_graph_pool import category_units_evidence_model_risk

@@ -474,8 +474,10 @@ def test_allocated_only_headers_follow_the_categorys_own_units() -> None:
     by_bundle = {c["competency_bundle_id"]: c for c in out}
     # One actuarial unit of three is not an actuarial category.
     assert by_bundle["ccb_platform_productization"]["resume_display_label"] != _ACTUARIAL_QUANT_DISPLAY_LABEL
-    # HPC facts allowed elsewhere do not earn an HPC header for a category without HPC units.
-    assert by_bundle["ccb_distributed_systems_engineering"]["resume_display_label"] == _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL
+    # HPC facts allowed elsewhere do not earn an HPC header for a category without HPC units, and the
+    # DevSecOps header keeps only the facets its units back (no streaming unit here).
+    assert _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL == "Cloud Architecture, Streaming & DevSecOps"
+    assert by_bundle["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture & DevSecOps"
 
 
 def test_actuarial_domains_need_an_actuarial_relevant_mandate_signal() -> None:

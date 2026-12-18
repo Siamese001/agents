@@ -375,20 +375,9 @@ def _sanitize_categories_for_judge_packet(
         _INSURANCE_IT_STRATEGY_DISPLAY_LABEL_PRIORITY,
     )
     from apps_rg.runtime.reasoning.competencies_graph_pool import (
-        category_units_evidence_hpc,
-        _ACTUARIAL_QUANT_DISPLAY_LABEL,
-        _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL,
-        _DISTRIBUTED_CLOUD_DISPLAY_LABEL,
-        _NON_ACTUARIAL_PRODUCTIZATION_DISPLAY_LABEL,
-        _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL,
         _PARTNER_TARGET_PROFILES,
-        _RUNTIME_ENTERPRISE_RISK_DISPLAY_LABEL,
-        _RUNTIME_GOVERNANCE_DISPLAY_LABEL,
-        _SEMANTIC_BUNDLE_DISPLAY_LABELS,
-        category_supports_hpc_header,
-        category_supports_model_risk_header,
+        align_competency_category_display_labels,
         clean_competency_term_tautologies,
-        is_actuarial_quant_risk_term,
     )
     from apps_rg.runtime.sections.competency_capability_evidence import (
         is_held_internal_competency_skill_id,
@@ -417,70 +406,18 @@ def _sanitize_categories_for_judge_packet(
 
     eff_profile = str(target_role_profile or "").strip()
     is_non_partner_profile = bool(eff_profile) and eff_profile not in _PARTNER_TARGET_PROFILES
-    fact_rows = (
-        allowed_fact_packet.get("facts")
-        if isinstance(allowed_fact_packet, dict)
-        else (allowed_fact_packet if isinstance(allowed_fact_packet, list) else None)
-    )
-    fact_rows_blob = (
-        " ".join(
-            str(r.get("claim_text") or r.get("text") or "")
-            for r in (fact_rows or ())
-            if isinstance(r, dict)
-        )
-        if isinstance(fact_rows, list) and fact_rows
-        else ""
-    )
-    supports_model_risk = category_supports_model_risk_header(
-        list(categories or ()),
-        allowed_ids=allowed_ids,
+    # The judge reads the same header the section carries: one alignment decides it, keeping only
+    # the facets the category's own skills back (competency_category_labels).
+    aligned = align_competency_category_display_labels(
+        {"competencies": [copy.deepcopy(c) for c in categories or [] if isinstance(c, dict)]},
         target_role_profile=eff_profile,
-        fact_rows_blob=fact_rows_blob,
-    )
-    supports_hpc = category_supports_hpc_header(
-        list(categories or ()),
-        allowed_ids=allowed_ids,
-        target_role_profile=eff_profile,
-    )
-    # Allocated-only sections (every term an allocated unit): a header variant must describe the
-    # category's own units, never evidence that merely exists elsewhere in the allowed facts.
-    all_terms = [t for c in categories or [] if isinstance(c, dict) for t in c.get("terms") or [] if isinstance(t, dict)]
-    allocated_only = bool(all_terms) and all(str(t.get("allocation_claim_unit_id") or "").strip() for t in all_terms)
+        allowed_fact_ids=allowed_ids,
+    ).get("competencies") or []
     sanitized: list[dict[str, Any]] = []
-    for raw_cat in categories or []:
-        if not isinstance(raw_cat, dict):
+    for cat in aligned:
+        if not isinstance(cat, dict):
             continue
-        cat = copy.deepcopy(raw_cat)
         bid = str(cat.get("competency_bundle_id") or "").strip()
-        terms = [t for t in (cat.get("terms") or []) if isinstance(t, dict)]
-        quant_count = sum(1 for t in terms if is_actuarial_quant_risk_term(t))
-        if allocated_only and bid == "ccb_distributed_systems_engineering":
-            supports_hpc = category_units_evidence_hpc(terms)
-        if bid == "ccb_partner_applied_ai_architecture" and is_non_partner_profile:
-            cat["resume_display_label"] = _NON_PARTNER_APPLIED_AI_DISPLAY_LABEL
-        elif terms and (quant_count >= 2 or (quant_count >= 1 and quant_count * 2 >= len(terms))):
-            cat["resume_display_label"] = _ACTUARIAL_QUANT_DISPLAY_LABEL
-        elif (
-            bid == "ccb_platform_productization"
-            and (quant_count == 0 or (allocated_only and quant_count * 2 < len(terms)))
-            and is_non_partner_profile
-            and eff_profile != "insurance_agentic_ai"
-        ):
-            cat["resume_display_label"] = _NON_ACTUARIAL_PRODUCTIZATION_DISPLAY_LABEL
-        elif bid == "ccb_runtime_governance" and eff_profile not in _PARTNER_TARGET_PROFILES:
-            cat["resume_display_label"] = (
-                _RUNTIME_GOVERNANCE_DISPLAY_LABEL
-                if supports_model_risk
-                else _RUNTIME_ENTERPRISE_RISK_DISPLAY_LABEL
-            )
-        elif bid == "ccb_distributed_systems_engineering" and eff_profile not in _PARTNER_TARGET_PROFILES:
-            cat["resume_display_label"] = (
-                _DISTRIBUTED_CLOUD_DISPLAY_LABEL
-                if supports_hpc
-                else _DISTRIBUTED_CLOUD_DEVSECOPS_DISPLAY_LABEL
-            )
-        elif bid in _SEMANTIC_BUNDLE_DISPLAY_LABELS and eff_profile not in _PARTNER_TARGET_PROFILES:
-            cat["resume_display_label"] = _SEMANTIC_BUNDLE_DISPLAY_LABELS[bid]
         display_lbl = str(cat.get("resume_display_label") or "").strip()
         cat_lbl = str(cat.get("category_label") or "").strip()
         if display_lbl and display_lbl != cat_lbl:

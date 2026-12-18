@@ -2443,14 +2443,16 @@ def test_wave11_competencies_non_partner_display_label_overlap_jargon_and_select
     align_competency_category_display_labels(partner_profile_doc, target_role_profile="ai_partnerships_gtm")
     assert partner_profile_doc["competencies"][0].get("resume_display_label") is None
 
-    # Judge packet sanitization renders Commercial AI Delivery & Business Impact on non-partner profiles
+    # Judge packet sanitization renders the commercial header on non-partner profiles, keeping only the
+    # facets the category backs: its terms say "commercial" but nothing backs a business-impact claim.
     sanitized = _sanitize_categories_for_judge_packet(
         [dict(raw_partner_cat)],
         allowed_fact_packet={"allowed_fact_ids": sorted(allowed_facts)},
         target_role_profile="insurance_agentic_ai",
     )
-    assert sanitized[0]["category_label"] == "Commercial AI Delivery & Business Impact"
-    assert "Commercial AI Delivery & Business Impact:" in _competencies_display_text(sanitized)
+    assert sanitized[0]["category_label"] == "Commercial AI Delivery"
+    assert "Commercial AI Delivery:" in _competencies_display_text(sanitized)
+    assert "Business Impact" not in _competencies_display_text(sanitized)
 
     # X2 approved labels and 8/8 allocation parity preserved
     ok_lbl, err_lbl = check_competencies_approved_category_labels(merged["competencies"])
@@ -2970,10 +2972,11 @@ def test_wave14_semantic_display_labels_indexing_ban_and_720s_patch_timeout(
     align_competency_category_display_labels(parsed, target_role_profile="insurance_agentic_ai")
 
     by_bid = {c["competency_bundle_id"]: c for c in parsed["competencies"]}
+    # Headers keep only the facets the category's own terms back (no analytics or streaming term here).
     assert by_bid["ccb_retrieval_context_engineering"]["category_label"] == "Technology Strategy & Innovation"
-    assert by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise AI, Analytics & Knowledge Systems"
+    assert by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise AI & Knowledge Systems"
     assert by_bid["ccb_distributed_systems_engineering"]["category_label"] == "Data & Analytics Modernization"
-    assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture, Streaming & High-Performance Compute"
+    assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture & High-Performance Compute"
 
     # Taxonomy-approved category_label still passes X2 gate untouched
     ok_lbl, err_lbl = check_competencies_approved_category_labels(parsed["competencies"])
@@ -2986,19 +2989,20 @@ def test_wave14_semantic_display_labels_indexing_ban_and_720s_patch_timeout(
         target_role_profile="insurance_agentic_ai",
     )
     san_by_bid = {c["competency_bundle_id"]: c for c in sanitized}
-    assert san_by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise AI, Analytics & Knowledge Systems"
-    assert san_by_bid["ccb_retrieval_context_engineering"]["category_label"] == "Enterprise AI, Analytics & Knowledge Systems"
-    assert san_by_bid["ccb_retrieval_context_engineering"]["category"] == "Enterprise AI, Analytics & Knowledge Systems"
+    assert san_by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise AI & Knowledge Systems"
+    assert san_by_bid["ccb_retrieval_context_engineering"]["category_label"] == "Enterprise AI & Knowledge Systems"
+    assert san_by_bid["ccb_retrieval_context_engineering"]["category"] == "Enterprise AI & Knowledge Systems"
     assert san_by_bid["ccb_retrieval_context_engineering"]["taxonomy_category_label"] == "Technology Strategy & Innovation"
 
-    assert san_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture, Streaming & High-Performance Compute"
-    assert san_by_bid["ccb_distributed_systems_engineering"]["category_label"] == "Cloud Architecture, Streaming & High-Performance Compute"
-    assert san_by_bid["ccb_distributed_systems_engineering"]["category"] == "Cloud Architecture, Streaming & High-Performance Compute"
+    assert san_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture & High-Performance Compute"
+    assert san_by_bid["ccb_distributed_systems_engineering"]["category_label"] == "Cloud Architecture & High-Performance Compute"
+    assert san_by_bid["ccb_distributed_systems_engineering"]["category"] == "Cloud Architecture & High-Performance Compute"
     assert san_by_bid["ccb_distributed_systems_engineering"]["taxonomy_category_label"] == "Data & Analytics Modernization"
 
     disp = _competencies_display_text(sanitized)
-    assert "Enterprise AI, Analytics & Knowledge Systems:" in disp
-    assert "Cloud Architecture, Streaming & High-Performance Compute:" in disp
+    assert "Enterprise AI & Knowledge Systems:" in disp
+    assert "Cloud Architecture & High-Performance Compute:" in disp
+    assert "Analytics & Knowledge" not in disp and "Streaming" not in disp
     assert "Technology Strategy & Innovation:" not in disp
     assert "Data & Analytics Modernization:" not in disp
 
@@ -3087,11 +3091,13 @@ def test_wave15_executive_competency_taxonomy_rebalance() -> None:
 
     expected_labels = {
         "ccb_agentic_platforms": "Governed Agentic AI Platform Architecture",
-        "ccb_runtime_governance": "AI Governance, Model Risk & Compliance",
+        # Only facets the category's own skills back: no model-risk skill in governance, and no
+        # streaming or HPC wording in the cloud skills (the HPC claim rides on a capital skill).
+        "ccb_runtime_governance": "AI Governance & Compliance",
         "ccb_llmops_reliability": "AI Evaluation, Observability & Production Reliability",
         "ccb_retrieval_context_engineering": "Enterprise AI, Analytics & Knowledge Systems",
         "ccb_partner_applied_ai_architecture": "Commercial AI Delivery & Business Impact",
-        "ccb_distributed_systems_engineering": "Cloud Architecture, Streaming & High-Performance Compute",
+        "ccb_distributed_systems_engineering": "Cloud Architecture",
         "ccb_engineering_leadership": "Executive AI & Engineering Leadership",
         "ccb_platform_productization": "Actuarial, Quantitative & Risk Analytics",
     }
@@ -3785,10 +3791,8 @@ def test_wave17_competencies_credit_ml_no_partner_leak_and_security_header() -> 
     assert not any(has_non_partner_advisory_leak(txt) for txt in partner_texts), partner_texts
     assert "AI commercialization and gross margin expansion" in partner_texts, partner_texts
 
-    # 3. Cloud Architecture, Streaming & High-Performance Compute header + Policy-governed tautology cleanup
-    assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == (
-        "Cloud Architecture, Streaming & High-Performance Compute"
-    )
+    # 3. Cloud header keeps only backed facets (no streaming or HPC skill wording) + Policy-governed tautology cleanup
+    assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture"
     agentic_texts = [t["text"] for t in by_bid["ccb_agentic_platforms"]["terms"]]
     assert "Policy-governed agent runtime execution" in agentic_texts, agentic_texts
     assert not any("policy-bound bounded" in txt.lower() for txt in agentic_texts), agentic_texts
@@ -3816,7 +3820,8 @@ def test_wave17_competencies_credit_ml_no_partner_leak_and_security_header() -> 
         target_role_profile="insurance_agentic_ai",
     )
     disp = _competencies_display_text(sanitized)
-    assert "Cloud Architecture, Streaming & High-Performance Compute:" in disp
+    assert "Cloud Architecture:" in disp
+    assert "Streaming" not in disp and "High-Performance Compute:" not in disp
     assert "Credit adjudication and default risk analytics" in disp
     assert "AI commercialization and gross margin expansion" in disp
     assert "Policy-governed agent runtime execution" in disp
@@ -3852,9 +3857,7 @@ def test_wave17_competencies_credit_ml_no_partner_leak_and_security_header() -> 
     rep_by_bid = {c["competency_bundle_id"]: c for c in repaired}
     assert any("credit adjudication" in t["text"].lower() for t in rep_by_bid["ccb_retrieval_context_engineering"]["terms"])
     assert not any(has_non_partner_advisory_leak(t["text"]) for t in rep_by_bid["ccb_partner_applied_ai_architecture"]["terms"])
-    assert rep_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == (
-        "Cloud Architecture, Streaming & High-Performance Compute"
-    )
+    assert rep_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture"
     assert not any("policy-bound bounded" in t["text"].lower() for t in rep_by_bid["ccb_agentic_platforms"]["terms"])
 
     # 7. Partner profile (ai_partnerships_gtm) keeps partner phrasing untouched while still fixing tautologies
@@ -5239,9 +5242,9 @@ def test_wave22_competencies_no_licensing_gtm_board_or_datascience_stretch() -> 
     )
     by_bid = {c["competency_bundle_id"]: c for c in merged["competencies"]}
 
-    # Header renames verified
-    assert by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise AI, Analytics & Knowledge Systems"
-    assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture, Streaming & High-Performance Compute"
+    # Header renames verified, keeping only the facets the category's own terms back
+    assert by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Knowledge Systems"
+    assert by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture & High-Performance Compute"
 
     # Zero vendor GTM / licensing / alliance / monetization leaks in ccb_partner_applied_ai_architecture
     partner_terms = by_bid["ccb_partner_applied_ai_architecture"]["terms"]
@@ -5284,8 +5287,8 @@ def test_wave22_competencies_no_licensing_gtm_board_or_datascience_stretch() -> 
         target_role_profile="insurance_agentic_ai",
     )
     disp = _competencies_display_text(sanitized)
-    assert "Enterprise AI, Analytics & Knowledge Systems:" in disp
-    assert "Cloud Architecture, Streaming & High-Performance Compute:" in disp
+    assert "Knowledge Systems:" in disp and "Enterprise AI, Analytics & Knowledge Systems:" not in disp
+    assert "Cloud Architecture & High-Performance Compute:" in disp
     for forbidden in ("data science", "cloud architecture, security", "licensing expansion", "hyperscaler alliance", "monetization", "board-level"):
         assert forbidden not in disp.lower(), (forbidden, disp)
 
@@ -5312,8 +5315,8 @@ def test_wave22_competencies_no_licensing_gtm_board_or_datascience_stretch() -> 
         target_role_profile="insurance_agentic_ai",
     )
     rep_by_bid = {c["competency_bundle_id"]: c for c in repaired}
-    assert rep_by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Enterprise AI, Analytics & Knowledge Systems"
-    assert rep_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture, Streaming & High-Performance Compute"
+    assert rep_by_bid["ccb_retrieval_context_engineering"]["resume_display_label"] == "Knowledge Systems"
+    assert rep_by_bid["ccb_distributed_systems_engineering"]["resume_display_label"] == "Cloud Architecture & High-Performance Compute"
     assert not any(has_non_partner_advisory_leak(t["text"]) for t in rep_by_bid["ccb_partner_applied_ai_architecture"]["terms"])
     assert not any(has_ungrounded_board_level_claim(t["text"]) for t in rep_by_bid["ccb_engineering_leadership"]["terms"])
 

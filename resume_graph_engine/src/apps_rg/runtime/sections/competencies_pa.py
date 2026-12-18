@@ -22,8 +22,13 @@ from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInpu
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    COMPETENCIES_CATEGORY_COUNT_MAX,
+    COMPETENCIES_CATEGORY_COUNT_MIN,
     COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS,
     COMPETENCIES_TERM_MAX_WORDS,
+    COMPETENCIES_TERMS_PER_CATEGORY_MIN,
+    competencies_shape_rule,
+    competencies_term_word_rule,
     sanitize_allocated_skill_concept_hint,
 )
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
@@ -101,7 +106,7 @@ COMPETENCIES_OUTPUT_SCHEMA: dict[str, Any] = {
                         "type": "array",
                         "minItems": 1,
                         "items": {"type": "string"},
-                        "description": "Non-empty bul_* ids backing the term (primary must be listed)",
+                        "description": "Non-empty ids from ALLOWED_SOURCE_FACT_IDS backing the term (primary must be listed)",
                     },
                     "jd_signal_ids": {
                         "type": "array",
@@ -174,7 +179,7 @@ def build_competencies_assembly_input(
     allowed_block = ""
     if allowed_list:
         allowed_block = (
-            "\nALLOWED_SOURCE_FACT_IDS (bul_* only — every emitted competency term MUST map here):\n"
+            "\nALLOWED_SOURCE_FACT_IDS (every emitted competency term MUST cite one of these ids):\n"
             + ", ".join(sorted(allowed_list))
         )
 
@@ -395,12 +400,18 @@ def build_competencies_assembly_input(
                 )
         if allocated_only_mode:
             from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import DETAIL_OWNERSHIP_SLICE_KEY
+            from apps_rg.runtime.reasoning.competencies_graph_pool import allocated_competency_category_headers
+            from apps_rg.runtime.sections.competency_capability_evidence import (
+                visible_graph_surface_taxonomy_for_bundle,
+            )
             from apps_rg.runtime.validators.competencies_x2 import competencies_cited_evidence_text_by_id
 
             # The grounding gate scores terms against runtime_payload["proof_pool_metadata"] (its
             # decision ledger); the writer table shows evidence only where that same map holds it.
+            # The allocation fixes placement, counts and headers, so the header line carries no
+            # placement, count or label guidance of its own (ALLOCATED_TERM_TABLE states all three).
             alloc_lines = [
-                alloc_lines[0],
+                _allocated_skills_header(forbidden_cred_list),
                 allocated_competency_term_table(
                     alloc_rows,
                     list(required_bundle_map.values()),
@@ -412,6 +423,19 @@ def build_competencies_assembly_input(
                     detail_ownership=(selected_graph_plan or {}).get(DETAIL_OWNERSHIP_SLICE_KEY)
                     if isinstance(selected_graph_plan, dict)
                     else None,
+                    category_labels={
+                        bid: visible_graph_surface_taxonomy_for_bundle(bid)[1]
+                        for bid in dict.fromkeys(
+                            str(r.get("competency_bundle_id") or "").strip()
+                            for r in alloc_rows
+                            if isinstance(r, dict) and str(r.get("competency_bundle_id") or "").strip()
+                        )
+                    },
+                    category_headers=allocated_competency_category_headers(
+                        alloc_rows,
+                        target_role_profile=target_role_profile,
+                        allowed_fact_ids={str(x) for x in runtime_payload.get("allowed_fact_ids") or () if str(x).strip()},
+                    ),
                 ),
             ]
         if len(alloc_lines) > 1:
@@ -438,82 +462,178 @@ def build_competencies_assembly_input(
         "for any emitted competency term."
     )
 
-    u0 = (
+    if allocated_only_mode:
+        u0 = _allocated_only_u0()
+    else:
+        u0 = _legacy_selection_u0(is_non_partner_profile)
+
+    from apps_rg.runtime.reasoning.CareerThesisAlignmentAgent import format_career_thesis_u0_block
+    thesis_block = format_career_thesis_u0_block(runtime_payload, section_id="competencies")
+    if thesis_block:
+        u0 = f"{u0}\n\n{thesis_block}\n"
+
+    return PromptAssemblyInput(
+        template_id="competency_selector_v2",
+        request_id=request_id,
+        run_id=run_id,
+        trace_root=trace_root,
+        s0_system_preamble=slots.get("S0", ""),
+        d0_fences=slots.get("D0"),
+        i0_instructions=slots.get("I0", ""),
+        e0_examples=resolve_e0_for_section("competencies", slots.get("E0")),
+        y0_style_preferences=slots.get("Y0"),
+        c0_candidate_facts=EvidenceSource(
+            source_type="candidate_facts",
+            content=c0_facts,
+            confidence=1.0,
+            source_tag="candidate_facts",
+        ),
+        c0_jd_requirements=EvidenceSource(
+            source_type="jd_requirements",
+            content=jd_block,
+            confidence=0.0,
+            source_tag="jd_requirements",
+        ),
+        u0_user_task=u0,
+        r0_response_schema=_COMPETENCIES_OUTPUT_SCHEMA_JSON,
+        render_context={
+            "target_title": t_title,
+            "target_company": t_company,
+            "section_id": "competencies",
+        },
+    )
+
+
+def _allocated_skills_header(forbidden_cred_list: str) -> str:
+    """The allocated-only MANDATORY_ALLOCATED_GRAPH_SKILLS line: binding and wording bans only."""
+    return (
+        "\nMANDATORY_ALLOCATED_GRAPH_SKILLS (HARD X2 GATE x2_resume_graph_claim_binding — the competencies section is "
+        "exactly the allocation in ALLOCATED_TERM_TABLE below: every term carries its row's EXACT "
+        "\"allocation_claim_unit_id\", \"source_skill_ids\" and \"source_fact_id\" and cites ONLY ids from "
+        "ALLOWED_SOURCE_FACT_IDS above; NEVER use certification/credential words like "
+        f"{forbidden_cred_list} in term text; NEVER emit generic table-stakes filler like 'stakeholder alignment "
+        "across delivery teams'):"
+    )
+
+
+def _allocated_only_u0() -> str:
+    """U0 for an allocated-only Skills section: the table fixes categories, counts and headers."""
+    return (
+        "MODE: Competencies allocated — phrase the allocated graph skills of ALLOCATED_TERM_TABLE as a "
+        "target-aware executive capability index. Do NOT add, drop, move or regroup terms or categories; the "
+        "allocation already selected and grouped them.\n"
+        "Every emitted competency term must cite its row's ids from ALLOWED_SOURCE_FACT_IDS; source_skill_ids are "
+        "the row's graph skill.\n\n"
+        "DISPLAY PATTERN (resume-facing intent): Category Label: compact phrase, compact phrase, compact phrase\n"
+        "Do NOT use full sentences, impact narratives, metrics, counts (team sizes, head counts, growth from one number to another), or accomplishment prose inside terms.\n\n"
+        "Return RAW JSON only: first character {, last character }. No ``` fences.\n\n"
+        "OUTPUT CONTRACT (top-level object):\n"
+        f"- Skills shape: the shape ALLOCATED_TERM_TABLE states (each term one {competencies_term_word_rule()} "
+        "executive capability noun phrase).\n"
+        "- categories: one object per competency_bundle_id in ALLOCATED_TERM_TABLE, each with:\n"
+        "  - competency_bundle_id: the table's bundle id\n"
+        "  - category_label: the category_label ALLOCATED_TERM_TABLE shows for the bundle\n"
+        "  - resume_display_label: the resume_display_label ALLOCATED_TERM_TABLE shows for the bundle (omit when none is shown)\n"
+        "  - terms: exactly the bundle's table rows, each an object with keys \"text\" (compact phrase), "
+        "\"allocation_claim_unit_id\", \"source_skill_ids\", \"source_fact_id\" and \"source_fact_ids\" "
+        "(non-empty array including the primary), copied from the row\n"
+        "  - source_fact_ids: non-empty array of the category's cited ids\n"
+        "  - graph_skill_node_ids: the category's source_skill_ids\n"
+        "  (Legacy read adapters may mirror categories[] to competencies[] after parse — do not emit competencies as the primary top-level key.)\n"
+        "- selected_fact_plan: stub only {section_id, selection_method, required_fact_ids}\n"
+        "- claim_ledger: one row per emitted term; claim_text non-empty; source_fact_ids [the term's primary id]\n"
+        "- jd_alignment must include: targeting_only: true, jd_used_as_proof: false, "
+        "briefing_used_as_proof: false, companion_context_used_as_proof: false\n"
+        "- excluded_jd_skills, removed_or_rewritten_terms, gap_notes, change_log, self_check\n\n"
+        "CORE RULES:\n"
+        + _COMPETENCIES_CORE_RULES
+        + _COMPETENCIES_CONTENT_LAWS
+    )
+
+
+_COMPETENCIES_CORE_RULES = (
+    "- Certifications and credentials are RESERVED for the dedicated CERTIFICATIONS & CREDENTIALS section. "
+    "Never emit category labels: Certifications, Credentials, Licenses, Accreditations, or Professional Certifications. "
+    "Never relist credential titles as competency terms (e.g. AWS Certified Solutions Architect, FSA). "
+    "Express AWS/Databricks as platform skills under Cloud and Data Platforms when needed.\n"
+    "- Do not invent tools, platforms, certifications, industries, metrics, or employers.\n"
+    "- Do not treat U-tier companion context as proof — tone/positioning only.\n"
+    "- No em dash (U+2014). No bullet markers in terms. No inline [source:] tags.\n"
+)
+
+# Wording laws every Skills prompt states (no counts and no headers: those are the shape rule's and
+# the header alignment's).
+_COMPETENCIES_CONTENT_LAWS = (
+    "ZERO UNVERIFIED ARCHITECTURE BUZZWORDS OR TARGET-BRIEFING LEAKAGE: NEVER emit infrastructure or data-architecture terms absent from ALLOWED_SOURCE_FACT_IDS / CANONICAL_EMPLOYMENT_BULLETS (such as 'lakehouse', 'data mesh', 'data fabric', 'data warehouse', literal 'MLOps', literal 'P&L', or 'across regulated lines'); NEVER copy target-company operating vocabulary from JD or briefing (such as 'field adoption', 'agent distribution', 'advisor copilot', 'field force') into candidate competency claims unless explicitly grounded in candidate evidence; and NEVER write narrative episode descriptions (never end a competency phrase with 'engagement', 'initiative', or 'project' — express exp_insurtech_001 cloud adoption cleanly as 'Cloud-native AWS modernization for regulated insurers' or 'Real-time ingestion and streaming underwriting analytics' in ccb_distributed_systems_engineering). "
+    "Every term's source_fact_id MUST directly support that term's claim text. "
+    "ZERO opaque internal pipeline, runtime, blueprint, or low-level indexing jargon: NEVER emit 'direct durable writes', 'Bounded execution without direct durable writes', 'Bounded L2 execution', 'LLM judge rubric', 'relationship grounding for knowledge synthesis', 'blueprint accelerators', 'reference blueprints', 'Runtime Control Gates', 'indexing', 'search indexing', 'chunking', 'Bounded execution spines', 'authority-ordered prompt context assembly pipelines', 'dense-sparse retrieval with relationship-aware ranking', 'Hybrid semantic and lexical search indexing', 'Automated LLM judge evaluation packet design', 'runtime spine', 'exit control', 'exit enforcement', 'x1/x2/x3', or C03 internal skill names (express bounded agent controls cleanly as 'Tool-sandboxed agent execution' or 'Governed agentic execution boundaries').\n"
+)
+
+
+def _legacy_selection_u0(is_non_partner_profile: bool) -> str:
+    """U0 for a Skills section the model selects and groups itself (no allocated term table)."""
+    return (
         "MODE: Competencies graph_8x8 — target-aware, fact-constrained SELECTION and GROUPING.\n"
         "Do NOT seed from locked base-resume competencies or facts.skills rows. Do NOT generate from JD/briefing alone.\n"
         "Rank the 8 executive capability category candidates using VERIFIED_SKILL_INVENTORY_PROJECTION "
-        "(augmented_skills_graph) plus ALLOWED_SOURCE_FACT_IDS; emit only the highest-signal 6-8 "
-        "categories that pass graph/fact reality. Do not pad with low-signal categories just to reach 8.\n"
+        "(augmented_skills_graph) plus ALLOWED_SOURCE_FACT_IDS; emit only the highest-signal "
+        "categories that pass graph/fact reality. Do not pad with low-signal categories.\n"
         "Build a professional Competencies section by selecting, grouping, and normalizing ONLY supported terms "
         "from graph projection and C0 employment facts.\n"
         "The professional Competencies section must be a scannable executive capability index, "
         "not a narrative impact section.\n"
         "Every emitted competency term must trace to allowed source_fact_ids from C0 candidate facts "
-        "(bul_* / fact_*); optional source_skill_ids must be graph-backed.\n"
+        "(ids in ALLOWED_SOURCE_FACT_IDS); optional source_skill_ids must be graph-backed.\n"
         "- Copy source_fact_id strings EXACTLY from ALLOWED_SOURCE_FACT_IDS / C0 (no typos such as fact_g_overnance_003).\n"
-        "- Skill taxonomy phrasing may be informed by VERIFIED_SKILL_INVENTORY_PROJECTION; claim ids remain bul_* / fact_* only.\n\n"
+        "- Skill taxonomy phrasing may be informed by VERIFIED_SKILL_INVENTORY_PROJECTION; claim ids remain ALLOWED_SOURCE_FACT_IDS only.\n\n"
         "DISPLAY PATTERN (resume-facing intent): Category Label: compact phrase, compact phrase, compact phrase\n"
         "Do NOT use full sentences, impact narratives, metrics, counts (team sizes, head counts, growth from one number to another), or accomplishment prose inside terms.\n\n"
         "Return RAW JSON only: first character {, last character }. No ``` fences.\n\n"
         "OUTPUT CONTRACT (top-level object):\n"
-        "- categories: array of 6-8 executive capability category objects (the graph-backed final category set), each with:\n"
+        f"- Skills shape: {competencies_shape_rule()}.\n"
+        "- categories: array of executive capability category objects (the graph-backed final category set), each with:\n"
         "  - category_id: stable taxonomy id when known\n"
         "  - category_label: crisp professional label (no colon, no newlines, not a sentence; not generic "
         '"Skills" / "Competency 1")\n'
-        "  - terms: array of EXACTLY 3 to 6 entries (MINIMUM 3 per category — a category with "
-        "fewer than 3 terms fails the deterministic min-items gate and BLOCKS the section); "
+        f"  - terms: array in the Skills shape above (a category with fewer than {COMPETENCIES_TERMS_PER_CATEGORY_MIN} "
+        "terms fails the deterministic min-items gate and BLOCKS the section); "
         "EACH entry MUST be an object with keys "
-        "\"text\" (compact phrase), \"source_fact_id\" (single bul_* or fact_* primary), "
+        "\"text\" (compact phrase), \"source_fact_id\" (single primary id from ALLOWED_SOURCE_FACT_IDS), "
         "\"source_fact_ids\" (non-empty array including the primary), "
         "optional \"source_skill_ids\" (array of graph skill_* ids), "
         "optional \"allocation_claim_unit_id\" (EXACT \"competencies:skill:NN\" id when fulfilling a row in MANDATORY_ALLOCATED_GRAPH_SKILLS), "
         "optional \"jd_signal_ids\" (ranking only).\n"
-        "    Phrasing: prefer 5-7 word executive noun phrases with specific mechanisms; "
+        "    Phrasing: executive noun phrases with specific mechanisms, in the Skills shape's term length; "
         "shorter terms are allowed only for resume-grounded technical names, "
         "acronyms, platforms, products, or credentials (for example GraphRAG, AWS, external model); "
         "never emit bare generic skills or commodity phrases without proof overlap.\n"
-        + (
-            "  ALLOCATED-ONLY MODE (overrides the term-count and optional-field rules above): the section is "
-            "EXACTLY the rows of ALLOCATED_TERM_TABLE. Emit one category per competency_bundle_id in that table "
-            "containing exactly its rows; every term MUST carry its row's allocation_claim_unit_id, "
-            "source_skill_ids and source_fact_id; emit NO other terms.\n"
-            if allocated_only_mode
-            else ""
-        )
-        +
-        "  - source_fact_ids: non-empty array of bul_* ids backing the category\n"
+        "  - source_fact_ids: non-empty array of ALLOWED_SOURCE_FACT_IDS ids backing the category\n"
         "  - competency_bundle_id: required when COMPETENCY_CAPABILITY_EVIDENCE_PACK is present\n"
         "  - capability_family: required bundle capability family\n"
         "  - capability_facets: array copied from the selected bundle when present\n"
         "  - graph_skill_node_ids: non-empty array from the selected competency bundle\n"
         "  (Legacy read adapters may mirror categories[] to competencies[] after parse — do not emit competencies as the primary top-level key.)\n"
         "- selected_fact_plan: stub only {section_id, selection_method, required_fact_ids}\n"
-        "- claim_ledger: one row per emitted term; claim_text non-empty; source_fact_ids [single bul_*]\n"
+        "- claim_ledger: one row per emitted term; claim_text non-empty; source_fact_ids [the term's primary id]\n"
         "- jd_alignment must include: targeting_only: true, jd_used_as_proof: false, "
         "briefing_used_as_proof: false, companion_context_used_as_proof: false\n"
         "- excluded_jd_skills, removed_or_rewritten_terms, gap_notes, change_log, self_check\n\n"
         "CORE RULES:\n"
-        "- Certifications and credentials are RESERVED for the dedicated CERTIFICATIONS & CREDENTIALS section. "
-        "Never emit category labels: Certifications, Credentials, Licenses, Accreditations, or Professional Certifications. "
-        "Never relist credential titles as competency terms (e.g. AWS Certified Solutions Architect, FSA). "
-        "Express AWS/Databricks as platform skills under Cloud and Data Platforms when needed.\n"
-        "- Do not invent tools, platforms, certifications, industries, metrics, or employers.\n"
-        "- Do not treat U-tier companion context as proof — tone/positioning only.\n"
-        "- No em dash (U+2014). No bullet markers in terms. No inline [source:] tags.\n"
-        "- When COMPETENCY_CAPABILITY_EVIDENCE_PACK is present: generate categories organically "
+        + _COMPETENCIES_CORE_RULES
+        + "- When COMPETENCY_CAPABILITY_EVIDENCE_PACK is present: generate categories organically "
         "from competency capability bundles. Each category must bind to a competency_bundle_id and "
         "its graph_skill_node_ids. Use each bundle's display_label_candidate VERBATIM as the "
         "category_label — do NOT substitute a generic taxonomy label (e.g. emit 'Platform "
         "Productization & Commercialization', NOT 'Commercial & Operating Impact'); generic "
         "labels trigger a stricter graph-backing gate that requires >=3 graph-backed terms. "
-        "Emit each competency_bundle_id at most once. The final 6-8 categories must represent "
+        "Emit each competency_bundle_id at most once. The final categories must represent "
         "distinct competency bundles and distinct target_taxonomy_category_ids; do not split one "
         "partner bundle into several differently named categories. "
         "Base resume and archive competencies are calibration/provenance only "
         "— never copy or paraphrase their prose. Preserve or exceed the base resume's rigor and "
         "senior executive engineering specificity.\n"
         "- HIGH-SIGNAL FAMILY COVERAGE: score all 8 SVP-Engineering capability families, then emit "
-        "the strongest 6-8 for this JD/briefing and graph bundle. Do not drop a target-critical family "
+        f"the strongest {COMPETENCIES_CATEGORY_COUNT_MIN}-{COMPETENCIES_CATEGORY_COUNT_MAX} for this JD/briefing and graph bundle. Do not drop a target-critical family "
         "when source facts support it; do not force a weak family into display only to preserve a static count. "
         "Use graph/fact-backed terms that name each selected family's mechanisms:\n"
         "    1. Agentic Platform (set \"resume_display_label\": \"Governed Agentic AI Platform Architecture\") — tool-sandboxed agent execution / governed agentic execution boundaries, deterministic workflow routing (NEVER emit repeated word-root tautologies like 'Policy-bound bounded' or opaque runtime shorthand like 'Bounded execution without direct durable writes' / 'direct durable writes' / 'Bounded L2 execution')\n"
@@ -559,47 +679,8 @@ def build_competencies_assembly_input(
         "Keep ccb_engineering_leadership with \"resume_display_label\": \"Executive AI & Engineering Leadership\" strictly on scaling ML/AI and data engineering organizations, enterprise AI operating models, executive technology strategy/advisory, and portfolio/operating-model delivery cited to executive/platform facts with ZERO cloud-infrastructure strategy ('public-versus-private cloud', 'cloud strategy', reb_insurtech_public_vs_private_cloud_strategy), ZERO insurer security/standards readiness ('insurer security', 'standards readiness', reb_insurtech_insurance_regulatory_cloud_adoption_standards), ZERO 'model-risk' or 'governance' overlap with ccb_runtime_governance, ZERO 'board-level' or 'board technology vision' unless literally in C0 facts, and ZERO 'across regulated lines' (NEVER reb_early_career_credentials_quantitative_pedigree). "
         "Frame ccb_retrieval_context_engineering with \"resume_display_label\": \"Enterprise AI, Analytics & Knowledge Systems\" combining verified predictive ML / credit-risk adjudication ('Credit adjudication and default risk analytics' cited to skill_credit_adjudication_default_risk) with executive enterprise knowledge graph and evidence-grounded AI decision workflows (fact_slalom_009 / fact_solutions_002 / skill_graph_aware_relationship_grounding) and NEVER emit 'Data Science', 'prompt assembly', 'relationship grounding for knowledge synthesis', 'indexing', 'search indexing', or 'chunking'. "
         "Frame ccb_distributed_systems_engineering with \"resume_display_label\": \"Cloud Architecture, Streaming & High-Performance Compute\" so insurer AWS cloud modernization, real-time ingestion and streaming analytics feeds, and high-performance stochastic capital compute sit cleanly under a coherent cloud/streaming/HPC header. "
-        "ZERO UNVERIFIED ARCHITECTURE BUZZWORDS OR TARGET-BRIEFING LEAKAGE: NEVER emit infrastructure or data-architecture terms absent from ALLOWED_SOURCE_FACT_IDS / CANONICAL_EMPLOYMENT_BULLETS (such as 'lakehouse', 'data mesh', 'data fabric', 'data warehouse', literal 'MLOps', literal 'P&L', or 'across regulated lines'); NEVER copy target-company operating vocabulary from JD or briefing (such as 'field adoption', 'agent distribution', 'advisor copilot', 'field force') into candidate competency claims unless explicitly grounded in candidate evidence; and NEVER write narrative episode descriptions (never end a competency phrase with 'engagement', 'initiative', or 'project' — express exp_insurtech_001 cloud adoption cleanly as 'Cloud-native AWS modernization for regulated insurers' or 'Real-time ingestion and streaming underwriting analytics' in ccb_distributed_systems_engineering). "
-        "Every term's source_fact_id MUST directly support that term's claim text. "
-        "ZERO opaque internal pipeline, runtime, blueprint, or low-level indexing jargon: NEVER emit 'direct durable writes', 'Bounded execution without direct durable writes', 'Bounded L2 execution', 'LLM judge rubric', 'relationship grounding for knowledge synthesis', 'blueprint accelerators', 'reference blueprints', 'Runtime Control Gates', 'indexing', 'search indexing', 'chunking', 'Bounded execution spines', 'authority-ordered prompt context assembly pipelines', 'dense-sparse retrieval with relationship-aware ranking', 'Hybrid semantic and lexical search indexing', 'Automated LLM judge evaluation packet design', 'runtime spine', 'exit control', 'exit enforcement', 'x1/x2/x3', or C03 internal skill names (express bounded agent controls cleanly as 'Tool-sandboxed agent execution' or 'Governed agentic execution boundaries').\n"
+        + _COMPETENCIES_CONTENT_LAWS
     )
-
-    from apps_rg.runtime.reasoning.CareerThesisAlignmentAgent import format_career_thesis_u0_block
-    thesis_block = format_career_thesis_u0_block(runtime_payload, section_id="competencies")
-    if thesis_block:
-        u0 = f"{u0}\n\n{thesis_block}\n"
-
-    return PromptAssemblyInput(
-        template_id="competency_selector_v2",
-        request_id=request_id,
-        run_id=run_id,
-        trace_root=trace_root,
-        s0_system_preamble=slots.get("S0", ""),
-        d0_fences=slots.get("D0"),
-        i0_instructions=slots.get("I0", ""),
-        e0_examples=resolve_e0_for_section("competencies", slots.get("E0")),
-        y0_style_preferences=slots.get("Y0"),
-        c0_candidate_facts=EvidenceSource(
-            source_type="candidate_facts",
-            content=c0_facts,
-            confidence=1.0,
-            source_tag="candidate_facts",
-        ),
-        c0_jd_requirements=EvidenceSource(
-            source_type="jd_requirements",
-            content=jd_block,
-            confidence=0.0,
-            source_tag="jd_requirements",
-        ),
-        u0_user_task=u0,
-        r0_response_schema=_COMPETENCIES_OUTPUT_SCHEMA_JSON,
-        render_context={
-            "target_title": t_title,
-            "target_company": t_company,
-            "section_id": "competencies",
-        },
-    )
-
 
 def compile_competencies_prompt(
     runtime_payload: dict[str, Any],

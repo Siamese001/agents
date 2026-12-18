@@ -25,6 +25,9 @@ from .constants import (
     SKILL_SENIORITY_CONFIRMED_BY_OPERATOR,
     SKILL_SENIORITY_TIER_FIELD,
     SKILL_SENIORITY_TIERS,
+    SKILLS_DISPLAY_NAME_CONFIRMED_AT_FIELD,
+    SKILLS_DISPLAY_NAME_CONFIRMED_BY_FIELD,
+    SKILLS_DISPLAY_NAME_FIELD,
     canonical_career_epoch_and_ordinal,
     project_registered_graph_node_type,
     skill_row_eligible_for_external_claim,
@@ -329,6 +332,23 @@ def confirmed_skill_seniority_tier(skill_row: Mapping[str, Any] | None) -> str:
     return confirmed_skill_seniority(skill_row)["tier"]
 
 
+def confirmed_skills_display_name(skill_row: Mapping[str, Any] | None) -> str:
+    """The operator-approved Skills-section display name of a skill row, or "" when none is approved.
+
+    A name counts only with the operator's provenance, the same contract as the seniority tier:
+    ``skills_display_name_confirmed_by`` equal to ``"operator"`` and a non-empty
+    ``skills_display_name_confirmed_at``. A proposed name, or one without provenance, is no name.
+    """
+    if not isinstance(skill_row, Mapping):
+        return ""
+    name = " ".join(str(skill_row.get(SKILLS_DISPLAY_NAME_FIELD) or "").split())
+    confirmed_by = str(skill_row.get(SKILLS_DISPLAY_NAME_CONFIRMED_BY_FIELD) or "").strip()
+    confirmed_at = str(skill_row.get(SKILLS_DISPLAY_NAME_CONFIRMED_AT_FIELD) or "").strip()
+    if not name or confirmed_by != SKILL_SENIORITY_CONFIRMED_BY_OPERATOR or not confirmed_at:
+        return ""
+    return name
+
+
 def _external_eligible_node(
     node: dict[str, Any],
     *,
@@ -549,6 +569,7 @@ __all__ = [
     '_external_eligible_node',
     'confirmed_skill_seniority',
     'confirmed_skill_seniority_tier',
+    'confirmed_skills_display_name',
     '_parse_section_id',
     '_ensure_fact_node',
     '_resolve_projection_pillar_hints',

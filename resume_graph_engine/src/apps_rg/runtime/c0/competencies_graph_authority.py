@@ -6,6 +6,10 @@ import re
 from typing import Any, Iterable, Mapping
 
 from apps_rg.runtime.c0.c03_resume_graph_contracts import stable_digest
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    COMPETENCIES_TERM_MAX_WORDS,
+    COMPETENCIES_TERM_MIN_WORDS,
+)
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 _IDENTITY_NOISE = frozenset({"skill", "p2", "sr", "w12", "tech", "the", "and", "for", "from", "with", "across"})
@@ -68,7 +72,6 @@ _ALLOCATION_VISIBLE_SURFACE_COMPOSITIONS: Mapping[tuple[str, str], str] = {
     ("reb_unify_agentic_platform_architecture", "skill_unify_agentic_l0_route_policy_dispatch"): "Agentic platform route-policy dispatch architecture",
     ("reb_unify_agentic_platform_architecture", "skill_unify_agentic_graphrag_context_pack_grounding"): "GraphRAG context pack grounding for governed execution",
     ("reb_ibm_aws_alliance_partner_cosell_gtm", "skill_partner_cloud_vendor_joint_gtm"): "Partner AI solution architecture and co-sell execution",
-    ("reb_slalom_agentic_client_delivery", "skill_runtime_gate_mesh_design"): "runtime gate mesh design for agentic execution",
     ("reb_ibm_customer_success_value_realization", "skill_partner_customer_deal_support"): "client value realization operating cadence for expansion",
     ("reb_ibm_customer_success_value_realization", "skill_p2_gtm_presales_delivery_handoff"): "Presales-to-delivery customer success operating handoff cadence",
     ("reb_insurtech_regulated_aws_control_implementation", "skill_pii_encryption_for_insurance_data"): "PII encryption controls for regulated data",
@@ -886,8 +889,8 @@ def materialize_unmatched_competencies_allocation_terms(
             or fact_id not in allowed_fact_ids
             or not skill_id
             or not phrase
-            or phrase_word_count < 5
-            or phrase_word_count > 7
+            or phrase_word_count < COMPETENCIES_TERM_MIN_WORDS
+            or phrase_word_count > COMPETENCIES_TERM_MAX_WORDS
         ):
             unresolved.append(claim_unit_id)
             continue
@@ -1225,8 +1228,8 @@ def project_insurance_it_strategy_competencies_from_frozen_allocation(
                     assignment=assignment,
                     root_fact=root_fact,
                 )
-                or phrase_word_count < 5
-                or phrase_word_count > 7
+                or phrase_word_count < COMPETENCIES_TERM_MIN_WORDS
+                or phrase_word_count > COMPETENCIES_TERM_MAX_WORDS
             ):
                 failure_rows.append(
                     {
