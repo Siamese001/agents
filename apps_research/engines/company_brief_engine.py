@@ -620,8 +620,16 @@ class CompanyBriefEngine(
                 t_card if (t_card is not None and not t_card.passed) else brief_scorecard
             )
             initial_status = str(getattr(initial_failed_card, "status", "") or "").upper()
+            # A frozen brief is reused unchanged or not at all: a failed judge fails the run closed
+            # instead of rewriting the job's frozen text (a refresh writes a new brief).
+            frozen_reuse = (
+                (synthesized.get("apps_rg_targeting_brief_sidecar") or {}).get("frozen_brief_reuse")
+                if isinstance(synthesized.get("apps_rg_targeting_brief_sidecar"), dict)
+                else None
+            )
             can_retry_repair = (
-                initial_status
+                not frozen_reuse
+                and initial_status
                 not in {
                     "BLOCKED_IDE_CLI_UNAVAILABLE",
                     JUDGE_VISIBLE_LEAK_STATUS,

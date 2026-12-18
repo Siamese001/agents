@@ -93,6 +93,25 @@ def _build_parser(prog: str = "python -m resume_engine") -> argparse.ArgumentPar
         default=None,
         help="Hard whole-run wall-clock timeout in seconds (default: 480s / 8 minutes).",
     )
+    run_parser.add_argument(
+        "--refresh-research-brief",
+        dest="refresh_research_brief",
+        action="store_true",
+        default=False,
+        help="Write a fresh research brief for this job and replace its frozen brief.",
+    )
+
+    freeze_parser = subparsers.add_parser(
+        "freeze-research-brief",
+        help="freeze a saved run's research brief for its job (no model call)",
+    )
+    freeze_parser.add_argument("--run-dir", required=True, help="Saved run directory.")
+    freeze_parser.add_argument(
+        "--replace",
+        action="store_true",
+        default=False,
+        help="Replace the job's existing frozen brief.",
+    )
 
     # 2. eval
     eval_parser = subparsers.add_parser(
@@ -185,6 +204,7 @@ def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
         "models",
         "cache",
         "doctor",
+        "freeze-research-brief",
     }
     if values[0] not in known_actions and values[0].startswith("-"):
         return ["run", *values]
@@ -279,6 +299,10 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             _run_product_from_cli,
         )
 
+        if getattr(args, "refresh_research_brief", False):
+            from apps_research.engines.company_brief.frozen_brief import REFRESH_FROZEN_BRIEF_ENV
+
+            os.environ[REFRESH_FROZEN_BRIEF_ENV] = "1"
         _t0 = _time.perf_counter()
         result = _run_product_from_cli(args)
         _elapsed_ms = round((_time.perf_counter() - _t0) * 1000.0, 2)
@@ -382,6 +406,13 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         from apps_rg.runtime.model_free_preflight.cli import run as run_model_free_preflight
 
         return int(run_model_free_preflight(args))
+
+    if action == "freeze-research-brief":
+        from apps_rg.integrations.frozen_research_brief import freeze_research_brief_from_run_dir
+
+        receipt = freeze_research_brief_from_run_dir(args.run_dir, replace=bool(args.replace))
+        print(json.dumps(receipt, indent=2, sort_keys=True))
+        return 0 if receipt.get("status") in {"FROZEN", "ALREADY_FROZEN", "REUSED"} else 1
 
     if action == "models":
         return _handle_models(args)

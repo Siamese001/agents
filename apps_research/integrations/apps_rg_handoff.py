@@ -723,6 +723,29 @@ def x2_judge_receipt_passes(receipt: Mapping[str, Any] | None) -> bool:
     return score >= threshold
 
 
+def _bound_frozen_brief_reuse(
+    record: Any,
+    *,
+    brief_sha256: str,
+    trace_root: str,
+    generation_trace_id: str,
+) -> dict[str, Any]:
+    """Bind a frozen-brief reuse record to this run; an empty record means no reuse."""
+    from apps_research.engines.company_brief.frozen_brief import validate_reuse_record  # noqa: PLC0415
+
+    if not isinstance(record, Mapping) or not record:
+        return {}
+    bound = {**dict(record), "reused_in_trace_root": trace_root}
+    if not validate_reuse_record(
+        bound,
+        brief_sha256=brief_sha256,
+        trace_root=trace_root,
+        generation_trace_id=generation_trace_id,
+    ):
+        raise RuntimeError("apps_research frozen brief reuse record does not bind this brief and run")
+    return bound
+
+
 def _provider_validation_receipt_passes(
     receipt: Mapping[str, Any] | None,
     *,
@@ -1501,11 +1524,25 @@ def persist_apps_rg_targeting_brief_artifacts(
         if isinstance(x2_sidecar.get("provider_evidence"), Mapping)
         else {}
     )
+    # A frozen brief reuses the generation receipt of the run that wrote it (another trace); the
+    # reuse record binds that receipt to this brief and this run. Without one, both receipts must
+    # come from this run.
+    frozen_brief_reuse = _bound_frozen_brief_reuse(
+        sidecar.get("frozen_brief_reuse"),
+        brief_sha256=exact_brief_sha256,
+        trace_root=trace_root,
+        generation_trace_id=str(generation_provider_evidence.get("trace_id") or ""),
+    )
     for label, evidence in (
         ("generation", generation_provider_evidence),
         ("judge", judge_provider_evidence),
     ):
-        if str(evidence.get("trace_id") or "") != trace_root:
+        expected_trace = (
+            frozen_brief_reuse["source_trace_root"]
+            if frozen_brief_reuse and label == "generation"
+            else trace_root
+        )
+        if str(evidence.get("trace_id") or "") != expected_trace:
             raise RuntimeError(
                 f"apps_research {label} provider evidence trace does not match handoff"
             )
@@ -1517,6 +1554,8 @@ def persist_apps_rg_targeting_brief_artifacts(
         "required_roles": [_GENERATION_PIN.role, _JUDGE_PIN.role],
         "attempts": [generation_provider_evidence, judge_provider_evidence],
     }
+    if frozen_brief_reuse:
+        provider_attempt_evidence["frozen_brief_reuse"] = frozen_brief_reuse
     provider_attempt_evidence_bytes = _canonical_json_bytes(provider_attempt_evidence)
     model_observations = {
         "generation": {

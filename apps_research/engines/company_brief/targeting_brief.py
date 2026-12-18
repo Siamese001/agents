@@ -63,6 +63,7 @@ class _CompanyBriefTargetingBriefMixin:
         )
 
         unavailable_err = _cbe("CompanyBriefUnavailableError", RuntimeError)
+        self._last_targeting_frozen_brief_reuse = None
         company_name = str(jd_context.get("company_name") or "").strip() or topic
         jd_text = extract_jd_text(jd_context=jd_context, jd_anchor=jd_anchor)
         research_notes = format_research_findings(findings)
@@ -74,147 +75,168 @@ class _CompanyBriefTargetingBriefMixin:
                 f"{gate_reason or ('c0_support_gate_failed' if gate_failed else 'no_grounded_research_for_company')}"
             )
 
-        if judge_v3_repair_guidance.strip() and prior_draft_markdown.strip():
-            markdown = self._repair_apps_rg_targeting_brief_markdown(
+        # One frozen brief per job: a job with a frozen brief reuses its sealed text (no model call,
+        # no text change); a repair turn or an explicit refresh writes a fresh brief.
+        repairing = bool(judge_v3_repair_guidance.strip() and prior_draft_markdown.strip())
+        frozen_entry = None if repairing else self._frozen_targeting_brief_for_job(
+            jd_text=jd_text,
+            jd_context=jd_context,
+        )
+        if frozen_entry is not None:
+            sealed = self._seal_frozen_targeting_brief(
+                frozen_entry,
                 company_name=company_name,
-                draft_markdown=prior_draft_markdown,
                 jd_text=jd_text,
-                research_notes=research_notes,
-                gate_verdict=gate_verdict,
-                gate_reason=gate_reason or "judge_v3_repair",
-                violations=("judge_v3_failed",),
-                extra_guidance=judge_v3_repair_guidance,
-            ).strip()
+                seal=seal_targeting_brief,
+            )
+            budget_repair = {
+                "applied": False,
+                "strategy": "frozen_brief_reused_unchanged",
+                "before_char_count": len(sealed.company_brief_text),
+                "after_char_count": len(sealed.company_brief_text),
+            }
         else:
-            prompt = build_targeting_brief_prompt(
-                jd_text=jd_text,
-                research_notes=research_notes,
-                target_entity=company_name,
-            )
-            if judge_v3_repair_guidance.strip():
-                prompt = f"{prompt}\n\n{judge_v3_repair_guidance.strip()}\n"
-            markdown = self._call_llm_plain_markdown(prompt).strip()
-            if (
-                has_research
-                and not gate_failed
-                and markdown.upper().startswith("BLOCKED: COMPANY_NOT_IDENTIFIABLE")
-            ):
-                disambig_prompt = (
-                    f"{prompt}\n\n"
-                    "HOMONYM DISAMBIGUATION NOTE: Grounded C0 research passed support gates for "
-                    f"{company_name!r}. When multiple homonym organizations share the name "
-                    f"{company_name!r} in VERIFIED RESEARCH NOTES, select the entity matching "
-                    "the JD CONTEXT industry and business model, ignore unrelated homonyms, and "
-                    "synthesize the complete markdown briefing packet unless zero facts in "
-                    "VERIFIED RESEARCH NOTES pertain to that organization.\n"
-                )
-                markdown = self._call_llm_plain_markdown(disambig_prompt).strip()
-
-        if not markdown or markdown.upper().startswith("BLOCKED:"):
-            raise unavailable_err(
-                f"{company_name}: apps_rg targeting brief synthesis returned "
-                f"{markdown[:120] if markdown else 'synthesis_returned_empty'}"
-            )
-
-        normalized = normalize_targeting_brief_text(
-            markdown,
-            jd_text=jd_text,
-            profile="apps_rg",
-        )
-        normalized = self._drop_unsupported_named_leadership_claims(
-            normalized,
-            research_notes=research_notes,
-        )
-        brief_for_seal = normalized
-        budget_repair: dict[str, Any] = {
-            "applied": False,
-            "strategy": "preserve_whole_bullets_per_section",
-            "before_char_count": len(brief_for_seal),
-            "after_char_count": len(brief_for_seal),
-        }
-        sealed = seal_targeting_brief(
-            brief_for_seal,
-            company_name=company_name,
-            jd_text=jd_text,
-            profile="apps_rg",
-        )
-        if not sealed.is_sealed:
-            scrubbed = self._drop_jd_restatement_bullets(brief_for_seal, sealed.violations)
-            if scrubbed != brief_for_seal:
-                brief_for_seal = scrubbed
-                sealed = seal_targeting_brief(
-                    brief_for_seal,
+            if judge_v3_repair_guidance.strip() and prior_draft_markdown.strip():
+                markdown = self._repair_apps_rg_targeting_brief_markdown(
                     company_name=company_name,
+                    draft_markdown=prior_draft_markdown,
                     jd_text=jd_text,
-                    profile="apps_rg",
+                    research_notes=research_notes,
+                    gate_verdict=gate_verdict,
+                    gate_reason=gate_reason or "judge_v3_repair",
+                    violations=("judge_v3_failed",),
+                    extra_guidance=judge_v3_repair_guidance,
+                ).strip()
+            else:
+                prompt = build_targeting_brief_prompt(
+                    jd_text=jd_text,
+                    research_notes=research_notes,
+                    target_entity=company_name,
                 )
-        if not sealed.is_sealed:
-            fitted = fit_targeting_brief_to_budget(
-                brief_for_seal,
+                if judge_v3_repair_guidance.strip():
+                    prompt = f"{prompt}\n\n{judge_v3_repair_guidance.strip()}\n"
+                markdown = self._call_llm_plain_markdown(prompt).strip()
+                if (
+                    has_research
+                    and not gate_failed
+                    and markdown.upper().startswith("BLOCKED: COMPANY_NOT_IDENTIFIABLE")
+                ):
+                    disambig_prompt = (
+                        f"{prompt}\n\n"
+                        "HOMONYM DISAMBIGUATION NOTE: Grounded C0 research passed support gates for "
+                        f"{company_name!r}. When multiple homonym organizations share the name "
+                        f"{company_name!r} in VERIFIED RESEARCH NOTES, select the entity matching "
+                        "the JD CONTEXT industry and business model, ignore unrelated homonyms, and "
+                        "synthesize the complete markdown briefing packet unless zero facts in "
+                        "VERIFIED RESEARCH NOTES pertain to that organization.\n"
+                    )
+                    markdown = self._call_llm_plain_markdown(disambig_prompt).strip()
+
+            if not markdown or markdown.upper().startswith("BLOCKED:"):
+                raise unavailable_err(
+                    f"{company_name}: apps_rg targeting brief synthesis returned "
+                    f"{markdown[:120] if markdown else 'synthesis_returned_empty'}"
+                )
+
+            normalized = normalize_targeting_brief_text(
+                markdown,
+                jd_text=jd_text,
                 profile="apps_rg",
             )
-            if fitted != brief_for_seal:
-                budget_repair = {
-                    "applied": True,
-                    "strategy": "preserve_whole_bullets_per_section",
-                    "before_char_count": len(brief_for_seal),
-                    "after_char_count": len(fitted),
-                }
-                brief_for_seal = fitted
-                sealed = seal_targeting_brief(
-                    brief_for_seal,
-                    company_name=company_name,
-                    jd_text=jd_text,
-                    profile="apps_rg",
-                )
-        if not sealed.is_sealed:
-            repaired = self._repair_apps_rg_targeting_brief_markdown(
-                company_name=company_name,
-                draft_markdown=brief_for_seal,
-                jd_text=jd_text,
+            normalized = self._drop_unsupported_named_leadership_claims(
+                normalized,
                 research_notes=research_notes,
-                gate_verdict=gate_verdict,
-                gate_reason=gate_reason,
-                violations=sealed.violations,
             )
-            if repaired.strip() and repaired.strip() != normalized:
-                repaired_normalized = normalize_targeting_brief_text(
-                    repaired,
-                    jd_text=jd_text,
-                    profile="apps_rg",
-                )
-                repaired_normalized = self._drop_unsupported_named_leadership_claims(
-                    repaired_normalized,
-                    research_notes=research_notes,
-                )
-                repaired_normalized = fit_targeting_brief_to_budget(
-                    repaired_normalized,
-                    profile="apps_rg",
-                )
-                sealed = seal_targeting_brief(
-                    repaired_normalized,
-                    company_name=company_name,
-                    jd_text=jd_text,
-                    profile="apps_rg",
-                )
-                if not sealed.is_sealed:
-                    scrubbed = self._drop_jd_restatement_bullets(
-                        repaired_normalized,
-                        sealed.violations,
+            brief_for_seal = normalized
+            budget_repair: dict[str, Any] = {
+                "applied": False,
+                "strategy": "preserve_whole_bullets_per_section",
+                "before_char_count": len(brief_for_seal),
+                "after_char_count": len(brief_for_seal),
+            }
+            sealed = seal_targeting_brief(
+                brief_for_seal,
+                company_name=company_name,
+                jd_text=jd_text,
+                profile="apps_rg",
+            )
+            if not sealed.is_sealed:
+                scrubbed = self._drop_jd_restatement_bullets(brief_for_seal, sealed.violations)
+                if scrubbed != brief_for_seal:
+                    brief_for_seal = scrubbed
+                    sealed = seal_targeting_brief(
+                        brief_for_seal,
+                        company_name=company_name,
+                        jd_text=jd_text,
+                        profile="apps_rg",
                     )
-                    if scrubbed != repaired_normalized:
-                        sealed = seal_targeting_brief(
-                            scrubbed,
-                            company_name=company_name,
-                            jd_text=jd_text,
-                            profile="apps_rg",
+            if not sealed.is_sealed:
+                fitted = fit_targeting_brief_to_budget(
+                    brief_for_seal,
+                    profile="apps_rg",
+                )
+                if fitted != brief_for_seal:
+                    budget_repair = {
+                        "applied": True,
+                        "strategy": "preserve_whole_bullets_per_section",
+                        "before_char_count": len(brief_for_seal),
+                        "after_char_count": len(fitted),
+                    }
+                    brief_for_seal = fitted
+                    sealed = seal_targeting_brief(
+                        brief_for_seal,
+                        company_name=company_name,
+                        jd_text=jd_text,
+                        profile="apps_rg",
+                    )
+            if not sealed.is_sealed:
+                repaired = self._repair_apps_rg_targeting_brief_markdown(
+                    company_name=company_name,
+                    draft_markdown=brief_for_seal,
+                    jd_text=jd_text,
+                    research_notes=research_notes,
+                    gate_verdict=gate_verdict,
+                    gate_reason=gate_reason,
+                    violations=sealed.violations,
+                )
+                if repaired.strip() and repaired.strip() != normalized:
+                    repaired_normalized = normalize_targeting_brief_text(
+                        repaired,
+                        jd_text=jd_text,
+                        profile="apps_rg",
+                    )
+                    repaired_normalized = self._drop_unsupported_named_leadership_claims(
+                        repaired_normalized,
+                        research_notes=research_notes,
+                    )
+                    repaired_normalized = fit_targeting_brief_to_budget(
+                        repaired_normalized,
+                        profile="apps_rg",
+                    )
+                    sealed = seal_targeting_brief(
+                        repaired_normalized,
+                        company_name=company_name,
+                        jd_text=jd_text,
+                        profile="apps_rg",
+                    )
+                    if not sealed.is_sealed:
+                        scrubbed = self._drop_jd_restatement_bullets(
+                            repaired_normalized,
+                            sealed.violations,
                         )
-        if not sealed.is_sealed:
-            violations = ",".join(sealed.violations) if sealed.violations else "none"
-            raise unavailable_err(
-                f"{company_name}: apps_rg targeting brief rejected: "
-                f"{sealed.block_reason or 'contract_validation_failed'}; violations={violations}"
-            )
+                        if scrubbed != repaired_normalized:
+                            sealed = seal_targeting_brief(
+                                scrubbed,
+                                company_name=company_name,
+                                jd_text=jd_text,
+                                profile="apps_rg",
+                            )
+            if not sealed.is_sealed:
+                violations = ",".join(sealed.violations) if sealed.violations else "none"
+                raise unavailable_err(
+                    f"{company_name}: apps_rg targeting brief rejected: "
+                    f"{sealed.block_reason or 'contract_validation_failed'}; violations={violations}"
+                )
         semantic_assessment = assess_targeting_brief_semantics(
             sealed.company_brief_text,
             jd_text=jd_text,
@@ -280,6 +302,62 @@ class _CompanyBriefTargetingBriefMixin:
             "targeting_brief_bullet_count": sealed.bullet_count,
             "targeting_brief_section_count": sealed.section_count,
         }
+
+    def _frozen_targeting_brief_for_job(
+        self,
+        *,
+        jd_text: str,
+        jd_context: Dict[str, Any],
+    ) -> Optional[Dict[str, Any]]:
+        """The frozen brief of this job, or ``None`` (no entry yet, or a refresh was asked for)."""
+        from apps_research.engines.company_brief.frozen_brief import (  # noqa: PLC0415
+            FrozenBriefError,
+            frozen_brief_key,
+            frozen_brief_key_material,
+            load_frozen_brief,
+            refresh_requested,
+        )
+
+        if refresh_requested():
+            return None
+        unavailable_err = _cbe("CompanyBriefUnavailableError", RuntimeError)
+        try:
+            material = frozen_brief_key_material(
+                jd_text=jd_text,
+                operator_briefing_text=str((jd_context or {}).get("operator_briefing_text") or ""),
+            )
+            return load_frozen_brief(frozen_brief_key(material))
+        except FrozenBriefError as exc:
+            raise unavailable_err(f"frozen research brief unusable: {exc}") from exc
+
+    def _seal_frozen_targeting_brief(
+        self,
+        entry: Dict[str, Any],
+        *,
+        company_name: str,
+        jd_text: str,
+        seal: Any,
+    ) -> Any:
+        """Seal the frozen text as is; a frozen brief the current contract would change fails closed."""
+        from apps_research.engines.company_brief.frozen_brief import reuse_record  # noqa: PLC0415
+
+        unavailable_err = _cbe("CompanyBriefUnavailableError", RuntimeError)
+        frozen_text = str(entry.get("brief_text") or "")
+        sealed = seal(frozen_text, company_name=company_name, jd_text=jd_text, profile="apps_rg")
+        if not sealed.is_sealed or sealed.company_brief_text != frozen_text:
+            violations = ",".join(getattr(sealed, "violations", ()) or ()) or "text_changed_by_seal"
+            raise unavailable_err(
+                f"{company_name}: frozen research brief no longer seals unchanged "
+                f"({violations}); rerun with a brief refresh"
+            )
+        receipt = dict(entry.get("generation_provider_receipt") or {})
+        self._last_targeting_generation_model_observed = str(
+            entry.get("generation_model_observed") or receipt.get("observed_model") or ""
+        )
+        self._last_targeting_generation_provider_receipt = receipt
+        # The run's own trace root is bound when the handoff is persisted.
+        self._last_targeting_frozen_brief_reuse = reuse_record(entry, reused_in_trace_root="")
+        return sealed
 
     def _repair_apps_rg_targeting_brief_markdown(
         self,
@@ -476,6 +554,7 @@ class _CompanyBriefTargetingBriefMixin:
                 getattr(self, "_last_targeting_generation_provider_receipt", {}) or {}
             ),
             "provider_call_attempted": True,
+            "frozen_brief_reuse": dict(getattr(self, "_last_targeting_frozen_brief_reuse", None) or {}),
             "generation_token_budget": max_tokens_fn(),
             "judge_name": judge_name,
             "judge_model": judge_model,
