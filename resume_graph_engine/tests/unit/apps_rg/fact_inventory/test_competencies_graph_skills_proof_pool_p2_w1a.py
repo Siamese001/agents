@@ -14,6 +14,7 @@ from apps_rg.fact_inventory.competencies_graph_skills_proof_pool import (
     CompetenciesGraphProofPoolError,
 )
 from apps_rg.fact_inventory.track_weighted_graph_expansion import ROOT
+from tests.helpers.frozen_allocation import bind_whole_resume_allocation, freeze_whole_resume_allocation
 from apps_rg.runtime.legacy_proof_sources import PROOF_SOURCE_BROAD_SKILLS_LEDGER
 from apps_rg.runtime.proof_pool_resolver import (
     PROOF_SOURCE_AUGMENTED_SKILLS_GRAPH,
@@ -28,6 +29,23 @@ HYBRID_JD = (
     "Also value actuarial rigor, derivatives risk, and Basel/CCAR lineage plus "
     "AWS cloud data platform and partner GTM co-sell experience."
 )
+
+
+@pytest.fixture(scope="module")
+def frozen_allocation_refs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
+    """The whole-resume allocation a full run would freeze for this targeting (real builder)."""
+    return freeze_whole_resume_allocation(
+        tmp_path_factory.mktemp("frozen_allocation"),
+        repo_root=REPO,
+        target_role="SVP Engineering Agentic AI",
+        jd_text=HYBRID_JD,
+    )
+
+
+@pytest.fixture
+def bound_allocation(monkeypatch: pytest.MonkeyPatch, frozen_allocation_refs: dict[str, str]) -> None:
+    """A lane pool binds only to a frozen whole-resume allocation; bind it as Phase 1 does."""
+    bind_whole_resume_allocation(monkeypatch, frozen_allocation_refs)
 
 
 def _write_test_upstream_receipts(base: Path) -> tuple[Path, Path]:
@@ -72,7 +90,7 @@ def _proof_pool_fixture_dev_bypass() -> None:
     deactivate_fixture_dev_bypass()
 
 
-def test_default_competencies_resolves_augmented_skills_graph() -> None:
+def test_default_competencies_resolves_augmented_skills_graph(bound_allocation: None) -> None:
     pool = resolve_section_proof_pool(
         section="competencies",
         repo_root=REPO,
@@ -85,7 +103,7 @@ def test_default_competencies_resolves_augmented_skills_graph() -> None:
     assert pool.proof_pool_metadata.get("broad_skills_ledger_used_as_authority") is False
 
 
-def test_graph_proof_pool_supports_graph_8x8_product_shape() -> None:
+def test_graph_proof_pool_supports_graph_8x8_product_shape(bound_allocation: None) -> None:
     from apps_rg.runtime.sections.competencies_rigor import (
         CANDIDATE_CATEGORY_COUNT,
         MAX_CATEGORY_COUNT,
@@ -106,7 +124,7 @@ def test_graph_proof_pool_supports_graph_8x8_product_shape() -> None:
     assert isinstance(pool.proof_pool_metadata.get("selected_skill_rows"), list)
 
 
-def test_no_path_selects_broad_skills_ledger_as_authority() -> None:
+def test_no_path_selects_broad_skills_ledger_as_authority(bound_allocation: None) -> None:
     pool = resolve_section_proof_pool(section="competencies", repo_root=REPO, jd_text=HYBRID_JD)
     assert pool.proof_source != PROOF_SOURCE_BROAD_SKILLS_LEDGER
     assert pool.proof_pool_metadata.get("proof_pool_type") != "broad_skills_ledger_competencies"

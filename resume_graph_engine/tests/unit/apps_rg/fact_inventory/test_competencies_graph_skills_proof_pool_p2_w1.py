@@ -15,6 +15,7 @@ from apps_rg.fact_inventory.competencies_graph_skills_proof_pool import (
     CompetenciesGraphProofPoolError,
 )
 from apps_rg.fact_inventory.track_weighted_graph_expansion import ROOT
+from tests.helpers.frozen_allocation import bind_whole_resume_allocation, freeze_whole_resume_allocation
 from apps_rg.runtime.proof_pool_resolver import (
     PROOF_SOURCE_AUGMENTED_SKILLS_GRAPH,
     resolve_section_proof_pool,
@@ -41,6 +42,23 @@ HYBRID_JD = (
     "Also value actuarial rigor, derivatives risk, and Basel/CCAR lineage plus "
     "AWS cloud data platform and partner GTM co-sell experience."
 )
+
+
+@pytest.fixture(scope="module")
+def frozen_allocation_refs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
+    """The whole-resume allocation a full run would freeze for this targeting (real builder)."""
+    return freeze_whole_resume_allocation(
+        tmp_path_factory.mktemp("frozen_allocation"),
+        repo_root=REPO,
+        target_role="SVP Engineering Agentic AI",
+        jd_text=HYBRID_JD,
+    )
+
+
+@pytest.fixture
+def bound_allocation(monkeypatch: pytest.MonkeyPatch, frozen_allocation_refs: dict[str, str]) -> None:
+    """A lane pool binds only to a frozen whole-resume allocation; bind it as Phase 1 does."""
+    bind_whole_resume_allocation(monkeypatch, frozen_allocation_refs)
 
 
 def _write_test_upstream_receipts(base: Path) -> tuple[Path, Path]:
@@ -73,7 +91,7 @@ def _write_test_upstream_receipts(base: Path) -> tuple[Path, Path]:
     return p1_w4, p1_w5
 
 
-def test_graph_proof_pool_resolves_augmented_skills_graph() -> None:
+def test_graph_proof_pool_resolves_augmented_skills_graph(bound_allocation: None) -> None:
     pool = resolve_section_proof_pool(
         section="competencies",
         repo_root=REPO,

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from apps_rg.runtime.c0.resume_graph_proof_pool import bound_whole_resume_graph_allocation
 from apps_rg.runtime.proof_pool_resolver import resolve_section_proof_pool
 from apps_rg.runtime.spine.front_contracts import (
     SectionFrontSpineBridge,
@@ -126,11 +127,13 @@ def test_fixture_bypass_requires_non_product_certified_kwarg():
 def test_fixture_dev_bypass_allows_resolve_without_front_spine():
     activate_fixture_dev_bypass(non_product_certified=True)
     try:
-        pool = resolve_section_proof_pool(
-            section="competencies",
-            repo_root=REPO,
-            product_visible=True,
-        )
+        # A lane pool binds only to a frozen whole-resume allocation; freeze and bind one as Phase 1 does.
+        with bound_whole_resume_graph_allocation(repo_root=REPO):
+            pool = resolve_section_proof_pool(
+                section="competencies",
+                repo_root=REPO,
+                product_visible=True,
+            )
         assert pool.section == "competencies"
     finally:
         deactivate_fixture_dev_bypass()

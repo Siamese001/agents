@@ -12,6 +12,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from apps_rg.runtime.c0.resume_graph_proof_pool import bound_whole_resume_graph_allocation
 from apps_rg.runtime.product_evidence_authority import (
     EVIDENCE_AUTHORITY_AUGMENTED_SKILLS_GRAPH,
     ProductEvidenceAuthorityError,
@@ -466,17 +467,24 @@ def test_product_evidence_error_is_section_cli_config_error() -> None:
 def test_all_product_sections_attach_evidence_authority(section_id: str) -> None:
     from apps_rg.runtime.proof_pool_resolver import resolve_section_proof_pool
 
-    pool = resolve_section_proof_pool(
-        section=section_id,
-        target_company="Acme",
+    # A lane pool binds only to a frozen whole-resume allocation; freeze and bind one as Phase 1 does.
+    with bound_whole_resume_graph_allocation(
+        repo_root=REPO,
         target_role="VP Engineering",
         jd_text="platform leadership",
         briefing_text="brief",
-        repo_root=REPO,
-        product_visible=True,
-        fixture_dev_only_bypass=True,
-        non_product_certified=True,
-    )
+    ):
+        pool = resolve_section_proof_pool(
+            section=section_id,
+            target_company="Acme",
+            target_role="VP Engineering",
+            jd_text="platform leadership",
+            briefing_text="brief",
+            repo_root=REPO,
+            product_visible=True,
+            fixture_dev_only_bypass=True,
+            non_product_certified=True,
+        )
     meta = pool.proof_pool_metadata
     assert meta["evidence_authority"]["authority"] == EVIDENCE_AUTHORITY_AUGMENTED_SKILLS_GRAPH
     assert meta["selection_scope"]["is_proof_authority"] is False

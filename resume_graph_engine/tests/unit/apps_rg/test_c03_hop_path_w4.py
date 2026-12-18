@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from apps_rg.runtime.c0.resume_graph_proof_pool import bound_whole_resume_graph_allocation
 from apps_rg.fact_inventory.track_weighted_graph_expansion import GRAPH_EXPANSION_MODE_TRACK_WEIGHTED
 from apps_rg.repository_layout import repository_root, resolve_apps_rg_path
 from apps_rg.runtime.c03_graphrag_bound import build_section_c03_graphrag_bound
@@ -187,14 +188,20 @@ def test_c0_graph_lane_receipt_from_bridge_includes_hop_paths() -> None:
 def test_brown_exec_summary_pool_materializes_hops_for_selected_role_episode_seeds(
     brown_jd: str,
 ) -> None:
-    pool = resolve_section_proof_pool(
-        section="executive_summary",
-        target_company="Brown & Brown",
+    # A lane pool binds only to a frozen whole-resume allocation; freeze and bind one as Phase 1 does.
+    with bound_whole_resume_graph_allocation(
+        repo_root=REPO,
         target_role="SVP IT Strategy & Innovation",
         jd_text=brown_jd,
-        repo_root=REPO,
-        product_visible=False,
-    )
+    ):
+        pool = resolve_section_proof_pool(
+            section="executive_summary",
+            target_company="Brown & Brown",
+            target_role="SVP IT Strategy & Innovation",
+            jd_text=brown_jd,
+            repo_root=REPO,
+            product_visible=False,
+        )
 
     metadata = pool.proof_pool_metadata
     c03 = metadata["c03_graphrag_bound"]
@@ -228,15 +235,22 @@ def test_anthropic_exec_summary_pool_materializes_hops_for_selected_role_episode
         / "anthropic_manager_applied_ai_architecture_partnerships_briefing.md"
     )
 
-    pool = resolve_section_proof_pool(
-        section="executive_summary",
-        target_company="Anthropic",
+    # A lane pool binds only to a frozen whole-resume allocation; freeze and bind one as Phase 1 does.
+    with bound_whole_resume_graph_allocation(
+        repo_root=REPO,
         target_role="Manager of Applied AI Architecture, Partnerships",
         jd_text=jd_path.read_text(encoding="utf-8"),
         briefing_text=briefing_path.read_text(encoding="utf-8"),
-        repo_root=REPO,
-        product_visible=False,
-    )
+    ):
+        pool = resolve_section_proof_pool(
+            section="executive_summary",
+            target_company="Anthropic",
+            target_role="Manager of Applied AI Architecture, Partnerships",
+            jd_text=jd_path.read_text(encoding="utf-8"),
+            briefing_text=briefing_path.read_text(encoding="utf-8"),
+            repo_root=REPO,
+            product_visible=False,
+        )
 
     metadata = pool.proof_pool_metadata
     c03 = metadata["c03_graphrag_bound"]

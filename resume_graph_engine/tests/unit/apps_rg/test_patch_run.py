@@ -29,6 +29,7 @@ from apps_rg.runtime.orchestration.patch_run import (
     parse_cli_command_flags,
     select_patch_lanes,
 )
+from tests.helpers.frozen_allocation import freeze_whole_resume_allocation, seed_frozen_allocation
 
 
 def test_patch_run_input_error_has_cli_config_exit_code() -> None:
@@ -46,13 +47,6 @@ def _test_harness_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APPS_RG_TEST_HARNESS", "1")
 
 
-_RGE_ROOT = Path(__file__).resolve().parents[3]
-_ALLOCATION_FILES = (
-    "resume_graph_allocation_plan.json",
-    "resume_graph_usage_ledger.json",
-    "section_final_graph_evidence_contracts.json",
-    "c03_section_graph_plans.json",
-)
 _FROZEN_ALLOCATION: dict[str, Path] = {}
 
 
@@ -67,19 +61,11 @@ def _frozen_allocation_source() -> Path:
     """One real whole-resume allocation bundle for the module (production builder and writer)."""
     built = _FROZEN_ALLOCATION.get("bundle_dir")
     if built is None:
-        from apps_rg.runtime.c0.resume_graph_allocation import (
-            build_whole_resume_graph_allocation,
-            write_whole_resume_graph_allocation_bundle,
-        )
-
-        bundle = build_whole_resume_graph_allocation(
-            repo_root=_RGE_ROOT,
+        refs = freeze_whole_resume_allocation(
+            _FROZEN_ALLOCATION["scratch"] / "resume_graph_allocation",
             target_role="VP Global Head of Agentic AI Solutions",
             jd_text="VP Global Head of Agentic AI Solutions JD body",
             briefing_text="AIG targeting brief",
-        )
-        refs = write_whole_resume_graph_allocation_bundle(
-            bundle, output_dir=_FROZEN_ALLOCATION["scratch"] / "resume_graph_allocation"
         )
         built = Path(refs["allocation_plan"]).parent
         _FROZEN_ALLOCATION["bundle_dir"] = built
@@ -88,12 +74,7 @@ def _frozen_allocation_source() -> Path:
 
 def _seed_frozen_allocation(run_dir: Path) -> Path:
     """Copy the module's real allocation bundle into the run, where Phase 1 writes it."""
-    source = _frozen_allocation_source()
-    allocation_dir = run_dir / "modular_r4" / "resume_graph_allocation"
-    allocation_dir.mkdir(parents=True, exist_ok=True)
-    for name in _ALLOCATION_FILES:
-        shutil.copyfile(source / name, allocation_dir / name)
-    return allocation_dir
+    return seed_frozen_allocation(run_dir, _frozen_allocation_source())
 
 
 def _write_json(path: Path, data: Any) -> None:

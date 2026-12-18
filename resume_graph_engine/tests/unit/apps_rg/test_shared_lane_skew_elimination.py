@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from apps_rg.runtime.c0.resume_graph_proof_pool import bound_whole_resume_graph_allocation
 from apps_rg.repository_layout import apps_rg_package_root
 from apps_rg.runtime.proof_pool_resolver import resolve_section_proof_pool
 from apps_rg.runtime.sections.competencies_pa import build_competencies_assembly_input
@@ -232,14 +233,21 @@ def test_competencies_proof_pool_exposes_pre_and_post_depth_reports() -> None:
 def test_competencies_proof_pool_binds_to_single_canonical_graph_plan() -> None:
     jd_text = ANTHROPIC_JD.read_text(encoding="utf-8")
     brief_text = ANTHROPIC_BRIEF.read_text(encoding="utf-8")
-    pool = resolve_section_proof_pool(
-        section="competencies",
+    # A lane pool binds only to a frozen whole-resume allocation; freeze and bind one as Phase 1 does.
+    with bound_whole_resume_graph_allocation(
         repo_root=REPO_ROOT,
         target_role=jd_text.split("\n", 1)[0],
         jd_text=jd_text,
         briefing_text=brief_text,
-        product_visible=False,
-    )
+    ):
+        pool = resolve_section_proof_pool(
+            section="competencies",
+            repo_root=REPO_ROOT,
+            target_role=jd_text.split("\n", 1)[0],
+            jd_text=jd_text,
+            briefing_text=brief_text,
+            product_visible=False,
+        )
 
     meta = pool.proof_pool_metadata
     plan = meta["selected_graph_evidence_plan"]
