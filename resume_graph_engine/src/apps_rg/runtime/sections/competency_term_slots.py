@@ -18,6 +18,7 @@ import yaml
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCIES_TERM_MAX_WORDS,
     COMPETENCIES_TERM_MIN_WORDS,
+    competencies_shape_rule,
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
     COMPETENCY_INTERNAL_NAME_RULE,
     COMPETENCY_SIBLING_PHRASE_RULE,
@@ -645,6 +646,8 @@ def allocated_competency_term_table(
     bundle_order: list[str] | None = None,
     evidence_text_by_id: Mapping[str, str] | None = None,
     detail_ownership: Mapping[str, Any] | None = None,
+    category_headers: Mapping[str, str] | None = None,
+    category_labels: Mapping[str, str] | None = None,
 ) -> str:
     """Prompt table for allocated-only competencies: one block per bundle, one row per term.
 
@@ -658,14 +661,16 @@ def allocated_competency_term_table(
     header states the sibling-phrase rule (``COMPETENCY_SIBLING_PHRASE_RULE``, X2 gate
     ``x2_competencies_no_shared_qualifying_phrase``) and the overlap gate's one-rare-signature-term
     rule with the overlap policy's cap and names the signature terms the overlap engine finds in the rows. The table overrides any free
-    placement guidance.
+    placement guidance. The table states the one Skills shape rule (``competencies_shape_rule``) and,
+    with ``category_labels`` (the bundle's governed taxonomy label) and ``category_headers``
+    (``allocated_competency_category_headers``), the label and header each bundle's category carries,
+    so no other prompt line restates counts or offers a label.
     """
     by_bundle: dict[str, list[Mapping[str, Any]]] = {}
     for row in allocation_rows:
         if isinstance(row, Mapping) and str(row.get("competency_bundle_id") or "").strip():
             by_bundle.setdefault(str(row["competency_bundle_id"]).strip(), []).append(row)
     order = [b for b in (bundle_order or []) if b in by_bundle] + sorted(b for b in by_bundle if b not in (bundle_order or []))
-    total = sum(len(rows) for rows in by_bundle.values())
     evidence_by_uid = {
         str(row.get("claim_unit_id") or ""): competency_unit_writer_evidence(row, evidence_text_by_id, detail_ownership)
         for rows in by_bundle.values()
@@ -680,17 +685,17 @@ def allocated_competency_term_table(
         signature_rule += " (rare signature terms in these rows: " + ", ".join(signature_terms[:12]) + ")"
     # The executive seniority layout can plan a category with fewer than MIN_ITEMS_PER_CATEGORY terms;
     # such a category is complete as planned (the X2 floor follows the plan, competency_category_min_items).
-    short_rule = (
-        f"A category below with fewer than {MIN_ITEMS_PER_CATEGORY} rows is complete as planned: never add a "
-        f"term to reach {MIN_ITEMS_PER_CATEGORY}. "
-        if any(len(rows) < MIN_ITEMS_PER_CATEGORY for rows in by_bundle.values())
+    shape_rule = competencies_shape_rule({bundle_id: len(by_bundle[bundle_id]) for bundle_id in order})
+    header_rule = (
+        ' Set each category\'s "category_label" and "resume_display_label" to the values shown for its '
+        'competency_bundle_id (its allocated skills back every area the header names); where no '
+        'resume_display_label is shown, omit it.'
+        if category_headers is not None or category_labels is not None
         else ""
     )
     lines = [
-        f"ALLOCATED_TERM_TABLE (the competencies section is EXACTLY these {total} terms in {len(order)} categories; "
-        "this table overrides any placement guidance above). For each competency_bundle_id below emit ONE category "
-        f"containing exactly its rows. {short_rule}Phrase each row as one {COMPETENCIES_TERM_MIN_WORDS}-{COMPETENCIES_TERM_MAX_WORDS} "
-        f"word executive capability noun phrase: {COMPETENCY_TERM_EVIDENCE_RULE}. Where a row shows verified evidence, "
+        f"ALLOCATED_TERM_TABLE (the competencies section is {shape_rule}; this table overrides any placement guidance "
+        f"above).{header_rule} Phrase each row from its own wording: {COMPETENCY_TERM_EVIDENCE_RULE}. Where a row shows verified evidence, "
         "prefer the evidence's resume-level wording over the skill's internal component names; do not add scope, "
         "scale, tools or domains the wording does not state; you may drop an industry or client qualifier the "
         "wording carries (e.g. 'for regulated financial services clients') when JD_TEXT does not name that "
@@ -700,7 +705,13 @@ def allocated_competency_term_table(
         "category:",
     ]
     for bundle_id in order:
-        lines.append(f"  competency_bundle_id={bundle_id}:")
+        label = str((category_labels or {}).get(bundle_id) or "").strip()
+        header = str((category_headers or {}).get(bundle_id) or "").strip()
+        notes = [f'category_label: "{label}"'] if label else []
+        if header:
+            notes.append(f'resume_display_label: "{header}"')
+        header_note = f" ({', '.join(notes)})" if notes else ""
+        lines.append(f"  competency_bundle_id={bundle_id}{header_note}:")
         for row in sorted(by_bundle[bundle_id], key=lambda r: str(r.get("claim_unit_id") or "")):
             evidence = evidence_by_uid.get(str(row.get("claim_unit_id") or ""), "")
             lines.append(

@@ -1,0 +1,206 @@
+"""Reader-facing Skills category headers that claim only what the category's own skills back.
+
+A governed header names several capability areas ("Cloud Architecture, Streaming & DevSecOps"). Each
+area is a facet with the words that back it; a facet appears in the header only when the graph
+wording of a skill the category holds (its capability, allowed phrases, source snippets and
+description, plus an operator-approved display name) carries one of those words. A header whose
+facets are all unbacked is dropped, so the category shows its governed taxonomy label instead.
+
+One function decides every header: the Skills writer prompt states it per allocated bundle, the
+post-generation label alignment sets it (``align_competency_category_display_labels``) and the judge
+packet shows it (``competencies_x1d``). The writer's own wording never backs a header: a term the
+writer phrased "streaming" does not make a streaming claim true.
+"""
+
+from __future__ import annotations
+
+import re
+from functools import lru_cache
+from typing import Any, Iterable, Mapping
+
+_FacetTable = tuple[tuple[str, tuple[str, ...]], ...]
+
+# A backing word matches a whole word of the skill wording (or its plural); a word ending in "*"
+# matches any word starting with it ("productiz*" backs "productization").
+_GOVERNANCE_WORDS = ("governance", "governed", "oversight", "human in the loop", "hitl", "escalation", "approval", "policy", "policies")
+_COMPLIANCE_WORDS = (
+    "compliance", "compliant", "regulator", "regulatory", "audit", "auditab*", "soc 2", "soc2", "gdpr", "ccpa", "finra",
+    "basel", "bcbs", "solvency",
+)
+_CLOUD_WORDS = ("cloud", "aws", "azure", "microservice*", "kubernetes", "container*")
+_STREAMING_WORDS = ("streaming", "stream processing", "kafka", "kinesis", "real time", "event driven")
+
+# Every header the Skills producer writes, split into facets with the words that back each facet.
+CATEGORY_HEADER_FACETS: Mapping[str, _FacetTable] = {
+    "Governed Agentic AI Platform Architecture": (
+        ("Governed Agentic AI Platform Architecture", ("agent*", "multi agent", "orchestrat*")),
+    ),
+    "AI Governance, Model Risk & Compliance": (
+        ("AI Governance", _GOVERNANCE_WORDS),
+        ("Model Risk", ("model risk", "explainab*")),
+        ("Compliance", _COMPLIANCE_WORDS),
+    ),
+    "AI Governance, Enterprise Risk & Compliance": (
+        ("AI Governance", _GOVERNANCE_WORDS),
+        ("Enterprise Risk", ("enterprise risk", "risk")),
+        ("Compliance", _COMPLIANCE_WORDS),
+    ),
+    "AI Evaluation, Observability & Production Reliability": (
+        ("AI Evaluation", ("evaluat*", "judge", "benchmark", "rubric")),
+        ("Observability", ("observab*", "trace", "tracing", "telemetry", "monitor*")),
+        ("Production Reliability", ("reliab*", "resilien*", "fail closed", "retry", "retries", "rollback", "failover")),
+    ),
+    "Enterprise AI, Analytics & Knowledge Systems": (
+        ("Enterprise AI", ("ai", "llm", "genai", "generative", "graphrag", "machine learning", "ml")),
+        ("Analytics", ("analytic*", "predictive", "scoring", "credit", "fraud", "insight*")),
+        ("Knowledge Systems", ("knowledge", "retrieval", "graphrag", "grounding", "context", "rag", "semantic", "search")),
+    ),
+    "Cloud Architecture, Streaming & High-Performance Compute": (
+        ("Cloud Architecture", _CLOUD_WORDS),
+        ("Streaming", _STREAMING_WORDS),
+        ("High-Performance Compute", ("hpc", "high performance", "stochastic", "grid computing")),
+    ),
+    "Cloud Architecture, Streaming & DevSecOps": (
+        ("Cloud Architecture", _CLOUD_WORDS),
+        ("Streaming", _STREAMING_WORDS),
+        ("DevSecOps", ("devsecops", "security scanning", "code scanning", "secure release*")),
+    ),
+    "Reusable AI Platforms & Workflow Automation": (
+        ("Reusable AI Platforms", ("reusable", "reuse", "platform*")),
+        ("Workflow Automation", ("workflow*", "automat*")),
+    ),
+    "Platform Productization & Commercialization": (
+        ("Platform Productization", ("productiz*", "product*")),
+        ("Commercialization", ("commercializ*", "revenue", "monetiz*", "go to market")),
+    ),
+    "Commercial AI Delivery & Business Impact": (
+        ("Commercial AI Delivery", ("commercial", "deliver*", "productiz*")),
+        ("Business Impact", ("revenue", "margin*", "roi", "value", "growth", "cost*", "impact")),
+    ),
+    "Executive AI & Engineering Leadership": (
+        ("Executive AI", ("executive", "strategy", "strategic", "c suite", "c level", "operating model", "board", "svp", "cito")),
+        ("Engineering Leadership", ("engineering", "organization*", "team*", "leader*")),
+    ),
+    "Actuarial, Quantitative & Risk Analytics": (
+        ("Actuarial", ("actuar*", "fsa", "reserv*", "solvency", "liabilit*", "insurance")),
+        (
+            "Quantitative",
+            (
+                "quant*", "stochastic", "derivativ*", "hedg*", "greek*", "pricing", "option*", "convexity", "delta",
+                "gamma", "vega", "theta", "rho",
+            ),
+        ),
+        ("Risk Analytics", ("risk", "stress test*", "value at risk")),
+    ),
+}
+
+
+def _normalize(text: str) -> str:
+    return " " + " ".join(re.sub(r"[^a-z0-9*]+", " ", str(text or "").lower().replace("*", " ")).split()) + " "
+
+
+def _word_backs(word: str, normalized_text: str) -> bool:
+    """Whether ``word`` (a whole word or plural, or a ``*`` prefix) occurs in the normalized text."""
+    prefix = word.endswith("*")
+    w = " ".join(re.sub(r"[^a-z0-9]+", " ", word.lower()).split())
+    if not w:
+        return False
+    if prefix:
+        return f" {w}" in normalized_text
+    return any(f" {w}{suffix} " in normalized_text for suffix in ("", "s", "es"))
+
+
+def join_header_facets(facets: Iterable[str]) -> str:
+    parts = [f for f in facets if f]
+    if len(parts) <= 1:
+        return "".join(parts)
+    return ", ".join(parts[:-1]) + " & " + parts[-1]
+
+
+def backed_category_header(header: str, backing_text: str) -> str:
+    """The header with only the facets ``backing_text`` backs ("" when none is backed).
+
+    A header outside ``CATEGORY_HEADER_FACETS`` is not one the producer writes and is returned as is.
+    """
+    facets = CATEGORY_HEADER_FACETS.get(str(header or "").strip())
+    if facets is None:
+        return str(header or "").strip()
+    text = _normalize(backing_text)
+    return join_header_facets(name for name, words in facets if any(_word_backs(w, text) for w in words))
+
+
+@lru_cache(maxsize=1)
+def _graph_wording_by_skill_id() -> dict[str, str]:
+    from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+    from apps_rg.fact_inventory.skills_graph.graph_builder import confirmed_skills_display_name
+
+    out: dict[str, str] = {}
+    for row in load_augmented_skills_graph().get("skill_rows") or ():
+        if not isinstance(row, dict) or not str(row.get("skill_id") or "").strip():
+            continue
+        parts = [confirmed_skills_display_name(row), str(row.get("capability") or "")]
+        for key in ("allowed_phrases", "source_snippets"):
+            parts.extend(str(v) for v in row.get(key) or () if str(v).strip())
+        parts.append(str(row.get("description") or ""))
+        out[str(row["skill_id"]).strip()] = " | ".join(p for p in parts if p.strip())
+    return out
+
+
+def skill_graph_wording(skill_id: Any) -> str:
+    """The skill's own graph wording, the only text that backs a Skills header ("" when unknown)."""
+    return _graph_wording_by_skill_id().get(str(skill_id or "").strip(), "")
+
+
+def _term_cited_ids(term: Mapping[str, Any]) -> list[str]:
+    ids: list[str] = []
+    for key in ("source_skill_ids", "graph_skill_node_ids", "source_fact_ids"):
+        ids.extend(str(v) for v in term.get(key) or () if str(v).strip())
+    if str(term.get("source_fact_id") or "").strip():
+        ids.append(str(term["source_fact_id"]))
+    return list(dict.fromkeys(ids))
+
+
+def category_backing_text(category: Mapping[str, Any]) -> str:
+    """Graph wording of every skill a category's terms cite (by skill id or cited id).
+
+    A term citing no skill the graph knows (an unallocated legacy term) is backed by its own text, the
+    only source it carries.
+    """
+    parts: list[str] = []
+    for term in category.get("terms") or ():
+        if not isinstance(term, Mapping):
+            continue
+        wordings = [w for w in (skill_graph_wording(sid) for sid in _term_cited_ids(term)) if w]
+        if wordings:
+            parts.extend(wordings)
+        else:
+            parts.append(str(term.get("text") or term.get("term") or ""))
+    return " | ".join(parts)
+
+
+def units_backing_text(units: Iterable[Mapping[str, Any]]) -> str:
+    """Graph wording of the skills a category's allocated units carry."""
+    return " | ".join(skill_graph_wording(u.get("skill_id")) for u in units if isinstance(u, Mapping))
+
+
+def apply_backed_category_header(category: dict[str, Any]) -> None:
+    """Keep only the backed facets of the category's ``resume_display_label`` (drop it when none)."""
+    header = str(category.get("resume_display_label") or "").strip()
+    if not header:
+        return
+    backed = backed_category_header(header, category_backing_text(category))
+    if backed:
+        category["resume_display_label"] = backed
+    else:
+        category.pop("resume_display_label", None)
+
+
+__all__ = [
+    "CATEGORY_HEADER_FACETS",
+    "apply_backed_category_header",
+    "backed_category_header",
+    "category_backing_text",
+    "join_header_facets",
+    "skill_graph_wording",
+    "units_backing_text",
+]

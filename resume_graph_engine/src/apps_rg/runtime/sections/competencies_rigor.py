@@ -10,13 +10,18 @@ from apps_rg.runtime.sections.competencies_certification_contract import (
     is_credential_competency_term,
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    COMPETENCIES_CATEGORY_COUNT_MAX,
+    COMPETENCIES_CATEGORY_COUNT_MIN,
+    COMPETENCIES_TERMS_PER_CATEGORY_MAX,
+    COMPETENCIES_TERMS_PER_CATEGORY_MIN,
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
     COMPETENCY_REPETITION_STOPWORDS,
 )
 from apps_rg.runtime.sections.competencies_term_phrase import term_phrase
 
-MIN_CATEGORY_COUNT = 6
-MAX_CATEGORY_COUNT = 8
+# The Skills shape numbers live in prompt_validator_vocab_ssot (one rule for producer, prompt, checks).
+MIN_CATEGORY_COUNT = COMPETENCIES_CATEGORY_COUNT_MIN
+MAX_CATEGORY_COUNT = COMPETENCIES_CATEGORY_COUNT_MAX
 CSUITE_CAPABILITY_CATEGORY_LABELS: tuple[str, ...] = (
     "Governed Agentic AI & Decision Intelligence",
     "Model Risk & Fail-Closed Governance",
@@ -34,8 +39,8 @@ CANDIDATE_CATEGORY_COUNT = 8
 # category, but a floor of 2 let the prompt request "2-6 terms", so the model emitted exactly 2
 # (both graph-backed) and failed x2_competencies_generic_category_blocked_without_graph. Aligning the
 # floor to 3 makes the prompt request 3-6 terms; this TIGHTENS the gate, never weakens it.
-MIN_ITEMS_PER_CATEGORY = 3
-MAX_ITEMS_PER_CATEGORY = 6
+MIN_ITEMS_PER_CATEGORY = COMPETENCIES_TERMS_PER_CATEGORY_MIN
+MAX_ITEMS_PER_CATEGORY = COMPETENCIES_TERMS_PER_CATEGORY_MAX
 
 
 def allocated_competency_term_counts(allocation_assignments: Iterable[Any] | None) -> dict[str, int]:

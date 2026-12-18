@@ -415,7 +415,7 @@ def test_the_writer_table_names_short_categories_only_when_the_plan_has_them() -
     full = allocated_competency_term_table(_assignments({"ccb_a": 3, "ccb_b": 3}), ["ccb_a", "ccb_b"])
     assert "complete as planned" not in full
     shrunk = allocated_competency_term_table(_assignments({"ccb_a": 3, "ccb_b": 1}), ["ccb_a", "ccb_b"])
-    assert "A category below with fewer than 3 rows is complete as planned: never add a term to reach 3." in shrunk
+    assert "a category with fewer than 3 rows is complete as planned: never add a term to reach 3" in shrunk
     assert "EXACTLY these 4 terms in 2 categories" in shrunk
 
 

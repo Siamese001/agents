@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import competencies_term_word_rule
 from apps_rg.runtime.sections.competencies_rigor import (
     CANDIDATE_CATEGORY_COUNT,
     MAX_CATEGORY_COUNT,
@@ -353,8 +354,9 @@ def _competencies_shape() -> SectionProductShape:
         display_field="competencies",
         shape_summary=(
             f"graph_8x8: adaptive {MIN_CATEGORY_COUNT}-{MAX_CATEGORY_COUNT} of {CANDIDATE_CATEGORY_COUNT} categories; "
-            f"{MIN_ITEMS_PER_CATEGORY}-{MAX_ITEMS_PER_CATEGORY} terms/category; "
-            "compact noun phrases; augmented_skills_graph authority"
+            f"{MIN_ITEMS_PER_CATEGORY}-{MAX_ITEMS_PER_CATEGORY} terms/category "
+            "(an ALLOCATED_TERM_TABLE, when present, fixes the exact shape); "
+            f"{competencies_term_word_rule()} compact noun phrases; augmented_skills_graph authority"
         ),
         bounds_gate_ids=(
             "x2_competencies_min_category_count",

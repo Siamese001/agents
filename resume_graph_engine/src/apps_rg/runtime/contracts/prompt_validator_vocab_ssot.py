@@ -10,7 +10,7 @@ that downstream X2 validators reject.
 from __future__ import annotations
 
 import re
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 from infrastructure.types.metric_lexical_primitives import COMMON_LEXICAL_STOPWORDS as _COMMON_LEXICAL_STOPWORDS
 
@@ -336,6 +336,47 @@ def headline_pillar_contract_block() -> str:
 
 COMPETENCIES_TERM_MIN_WORDS: int = 3
 COMPETENCIES_TERM_MAX_WORDS: int = 7
+
+# Skills section shape: the one category-count and terms-per-category rule. The allocation solver
+# and the X2 bounds read these numbers (competencies_rigor re-exports them), and every Skills prompt
+# states them through competencies_shape_rule, so no prompt line carries a count of its own. An
+# allocated Skills section is exactly its allocation: one category per allocated bundle (inside the
+# category band, which the solver enforces) holding exactly its allocated terms; the executive
+# seniority layout may plan a category with fewer than COMPETENCIES_TERMS_PER_CATEGORY_MIN terms.
+COMPETENCIES_CATEGORY_COUNT_MIN: int = 6
+COMPETENCIES_CATEGORY_COUNT_MAX: int = 8
+COMPETENCIES_TERMS_PER_CATEGORY_MIN: int = 3
+COMPETENCIES_TERMS_PER_CATEGORY_MAX: int = 6
+
+
+def competencies_term_word_rule() -> str:
+    """The Skills term length every prompt states and the X2 compact-phrase gate enforces."""
+    return f"{COMPETENCIES_TERM_MIN_WORDS}-{COMPETENCIES_TERM_MAX_WORDS} words"
+
+
+def competencies_shape_rule(allocated_terms_by_bundle: Mapping[str, int] | None = None) -> str:
+    """The one Skills shape sentence (category count, terms per category, term length).
+
+    With the allocation's planned term counts per bundle, the section is exactly that allocation.
+    """
+    counts = {str(k): int(v) for k, v in (allocated_terms_by_bundle or {}).items() if str(k).strip() and int(v) > 0}
+    term_rule = f"each term one {competencies_term_word_rule()} executive capability noun phrase"
+    if counts:
+        rule = (
+            f"EXACTLY these {sum(counts.values())} terms in {len(counts)} categories, one category per "
+            "competency_bundle_id holding exactly its rows"
+        )
+        if any(v < COMPETENCIES_TERMS_PER_CATEGORY_MIN for v in counts.values()):
+            rule += (
+                f"; a category with fewer than {COMPETENCIES_TERMS_PER_CATEGORY_MIN} rows is complete as planned: "
+                f"never add a term to reach {COMPETENCIES_TERMS_PER_CATEGORY_MIN}"
+            )
+        return f"{rule}; {term_rule}"
+    return (
+        f"{COMPETENCIES_CATEGORY_COUNT_MIN}-{COMPETENCIES_CATEGORY_COUNT_MAX} categories, each holding "
+        f"{COMPETENCIES_TERMS_PER_CATEGORY_MIN}-{COMPETENCIES_TERMS_PER_CATEGORY_MAX} terms; {term_rule}"
+    )
+
 
 # Skills keyword-repetition limit. The X2 gate and every repair prompt that cites it count the same
 # words: a content word may appear at most COMPETENCY_MAX_CONTENT_WORD_REPEAT times across the grid, and
@@ -1334,6 +1375,12 @@ __all__ = [
     "COMPETENCY_SIBLING_PHRASE_RULE",
     "COMPETENCY_TERM_EVIDENCE_RULE",
     "COMPETENCIES_TERM_MIN_WORDS",
+    "COMPETENCIES_CATEGORY_COUNT_MAX",
+    "COMPETENCIES_CATEGORY_COUNT_MIN",
+    "COMPETENCIES_TERMS_PER_CATEGORY_MAX",
+    "COMPETENCIES_TERMS_PER_CATEGORY_MIN",
+    "competencies_shape_rule",
+    "competencies_term_word_rule",
     "competency_qualifying_phrases",
     "competency_shared_qualifying_phrases",
     "competency_signature_term_rule",

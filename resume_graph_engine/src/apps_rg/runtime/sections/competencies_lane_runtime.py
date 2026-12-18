@@ -65,7 +65,11 @@ from apps_rg.runtime.sections.competencies_lane_defaults import (
     TARGET_TITLE_DEFAULT,
 )
 from apps_rg.runtime.section_cli_defaults import COMPETENCIES_DEFAULT_X1D_JUDGES
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import COMPETENCY_MAX_CONTENT_WORD_REPEAT
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    COMPETENCIES_TERM_MAX_WORDS,
+    COMPETENCIES_TERM_MIN_WORDS,
+    COMPETENCY_MAX_CONTENT_WORD_REPEAT,
+)
 from apps_rg.runtime.sections.competencies_term_phrase import term_phrase
 from apps_rg.runtime.sections.lane_artifact_io import sha16, write_json
 from apps_rg.runtime.sections.lane_base_resume import load_base_resume
@@ -1590,14 +1594,14 @@ def retry_provider_for_parse(
 # Offline SRFS stub: three distinct short phrases per category; no token may repeat >5× globally
 # (x2_no_keyword_stuffing) after deterministic repair — avoids ``governed capability cluster`` templates.
 _SRFS_STUB_TERM_TRIPLES: tuple[tuple[str, str, str], ...] = (
-    ("observability posture", "trace sampling", "metric cadence"),
-    ("routing policy", "mesh coordination", "budget caps"),
-    ("retrieval discipline", "index hygiene", "rank tuning"),
-    ("lifecycle standardization", "release cadence", "defect triage"),
-    ("platform tiers", "data planes", "gateway hardening"),
-    ("security baselines", "access reviews", "vault rotation"),
-    ("cost governance", "capacity planning", "quota envelopes"),
-    ("team leadership", "stakeholder alignment", "roadmap framing"),
+    ("observability posture design", "distributed trace sampling", "production metric cadence"),
+    ("model routing policy", "agent mesh coordination", "inference budget caps"),
+    ("retrieval quality discipline", "search index hygiene", "ranking relevance tuning"),
+    ("delivery lifecycle standardization", "software release cadence", "customer defect triage"),
+    ("tiered platform architecture", "enterprise data planes", "API gateway hardening"),
+    ("cloud security baselines", "periodic access reviews", "secrets vault rotation"),
+    ("cost governance programs", "infrastructure capacity planning", "service quota envelopes"),
+    ("engineering team leadership", "cross-functional stakeholder alignment", "product roadmap framing"),
 )
 
 
@@ -1622,16 +1626,16 @@ def build_mock_output(runtime_payload: dict[str, Any]) -> dict[str, Any]:
             if not t:
                 continue
             words = t.split()
-            if 2 <= len(words) <= 6:
+            if COMPETENCIES_TERM_MIN_WORDS <= len(words) <= COMPETENCIES_TERM_MAX_WORDS:
                 phrases.append(t)
-            elif len(words) > 6:
-                phrases.append(" ".join(words[:4]))
+            elif len(words) > COMPETENCIES_TERM_MAX_WORDS:
+                phrases.append(" ".join(words[:COMPETENCIES_TERM_MIN_WORDS + 1]))
         if len(phrases) < 2:
             claim = str(row.get("claim_text") or "").strip()
             for chunk in re.split(r"[,;]\s*|\s+and\s+", claim):
                 c = chunk.strip()
                 wc = len(c.split())
-                if 2 <= wc <= 6:
+                if COMPETENCIES_TERM_MIN_WORDS <= wc <= COMPETENCIES_TERM_MAX_WORDS:
                     phrases.append(c)
                 if len(phrases) >= 3:
                     break

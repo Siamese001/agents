@@ -39,7 +39,11 @@ def test_executive_summary_template_rejects_legacy_2_3_default_band():
 
 
 def test_competency_pa_slots_category_band_matches_x2():
-    """Competency pa_slots must state the adaptive category band the X2 rigor SSOT enforces."""
+    """The Skills category band is stated once, by the shape rule the X2 rigor SSOT reads; the static
+    pa_slots defer to it instead of restating a count of their own."""
+    import re
+
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import competencies_shape_rule
     from apps_rg.runtime.sections.competencies_rigor import (
         MAX_CATEGORY_COUNT,
         MIN_CATEGORY_COUNT,
@@ -47,8 +51,10 @@ def test_competency_pa_slots_category_band_matches_x2():
 
     assert MIN_CATEGORY_COUNT == 6
     assert MAX_CATEGORY_COUNT == 8
+    assert competencies_shape_rule().startswith(f"{MIN_CATEGORY_COUNT}-{MAX_CATEGORY_COUNT} categories")
     raw = PA_SLOTS.read_text(encoding="utf-8")
-    assert "6-8" in raw or "6 to 8" in raw or "6–8" in raw
+    assert "Skills shape the OUTPUT CONTRACT" in raw
+    assert not re.search(r"\b\d\s*(?:-|–|to|or)\s*\d\b", raw), "pa_slots restate a count range"
     assert "exactly 8" not in raw.lower()
 
 

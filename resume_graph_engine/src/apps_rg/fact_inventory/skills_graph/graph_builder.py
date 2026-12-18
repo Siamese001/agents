@@ -329,6 +329,35 @@ def confirmed_skill_seniority_tier(skill_row: Mapping[str, Any] | None) -> str:
     return confirmed_skill_seniority(skill_row)["tier"]
 
 
+# Skills-section display name of a skill: an operator-approved plain-English name the Skills section
+# shows instead of the skill's own label. A skill whose label spells a name coined inside the
+# candidate's engine (``runtime/sections/competency_skill_clarity.py``) stays out of the Skills section
+# unless the operator approves such a name. Like the seniority tier, the name counts only with the
+# operator's provenance (``confirmed_skills_display_name``); the ledger carries none today. These field
+# names live here, not in ``constants.py``: that module feeds the SQLite projection's scoring-code
+# digest, and the projection does not read this field.
+SKILLS_DISPLAY_NAME_FIELD = "skills_display_name"
+SKILLS_DISPLAY_NAME_CONFIRMED_BY_FIELD = "skills_display_name_confirmed_by"
+SKILLS_DISPLAY_NAME_CONFIRMED_AT_FIELD = "skills_display_name_confirmed_at"
+
+
+def confirmed_skills_display_name(skill_row: Mapping[str, Any] | None) -> str:
+    """The operator-approved Skills-section display name of a skill row, or "" when none is approved.
+
+    A name counts only with the operator's provenance, the same contract as the seniority tier:
+    ``skills_display_name_confirmed_by`` equal to ``"operator"`` and a non-empty
+    ``skills_display_name_confirmed_at``. A proposed name, or one without provenance, is no name.
+    """
+    if not isinstance(skill_row, Mapping):
+        return ""
+    name = " ".join(str(skill_row.get(SKILLS_DISPLAY_NAME_FIELD) or "").split())
+    confirmed_by = str(skill_row.get(SKILLS_DISPLAY_NAME_CONFIRMED_BY_FIELD) or "").strip()
+    confirmed_at = str(skill_row.get(SKILLS_DISPLAY_NAME_CONFIRMED_AT_FIELD) or "").strip()
+    if not name or confirmed_by != SKILL_SENIORITY_CONFIRMED_BY_OPERATOR or not confirmed_at:
+        return ""
+    return name
+
+
 def _external_eligible_node(
     node: dict[str, Any],
     *,
@@ -549,6 +578,10 @@ __all__ = [
     '_external_eligible_node',
     'confirmed_skill_seniority',
     'confirmed_skill_seniority_tier',
+    'confirmed_skills_display_name',
+    'SKILLS_DISPLAY_NAME_FIELD',
+    'SKILLS_DISPLAY_NAME_CONFIRMED_BY_FIELD',
+    'SKILLS_DISPLAY_NAME_CONFIRMED_AT_FIELD',
     '_parse_section_id',
     '_ensure_fact_node',
     '_resolve_projection_pillar_hints',
