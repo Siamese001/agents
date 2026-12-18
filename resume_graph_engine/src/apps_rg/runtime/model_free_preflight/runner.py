@@ -13,12 +13,20 @@ Stage map of a live run (``python -m apps_rg run``) and what the preflight does 
 | career thesis alignment | deterministic | replayed on both bundles |
 | lane proof stage: slice, authority projection | deterministic | replayed per lane on both bundles |
 | competencies layout | deterministic | planned layout checked by the structural X2 gates |
+| lane slice row counts | deterministic | each lane's slice against its budget and pool slots, both bundles |
 | prompt and contract compile | deterministic | replayed per lane from the lane's saved inputs |
+| writer contract | deterministic | each limit the compiled prompt states against the limit the check enforces |
+| held figures offered to the IBM writer | deterministic | the compiled IBM prompts' offered lines through the hold gates |
 | drafting, repair turns | model | saved drafts read as input |
-| X2 gates | deterministic | replayed on the saved drafts; plan-level gates on both bundles |
-| X2 overlap dense channel | embedding model | not replayed (lexical channels are) |
+| X2 gates | deterministic | replayed on every saved draft attempt; plan-level gates on both bundles |
+| X2 verdict flips | deterministic | a gate that failed live and passes today (or no longer runs) is a FAIL |
+| X2 overlap dense channel | embedding model | recorded dense values re-checked against today's ceilings |
 | X1D judges, coherence judge | model | not replayed |
-| X3 disposition, aggregation | deterministic over judge verdicts | not replayed (needs the judges) |
+| X3 lane finalize | deterministic over judge verdicts | replayed from the recorded judge disposition, plus a failed-X2 probe |
+| X3 cross-section aggregation | model-backed coherence judge | not replayed |
+
+``drafts_only`` replays only the drafts track. The readiness gate uses it for runs that were
+blocked live: their rejected drafts are the corpus for verdict flips.
 """
 
 from __future__ import annotations
@@ -62,9 +70,16 @@ MODEL_BACKED_STAGES: tuple[tuple[str, str], ...] = (
     ("research_brief", "model-backed (apps_research); the saved brief is the input"),
     ("jd_relevance_embeddings", "embedding model; the resolve track takes the code's no-embedding route"),
     ("drafting", "model-backed (Claude CLI); the saved drafts are the input"),
-    ("x2_overlap_dense_channel", DENSE_CHANNEL_NOTE),
+    (
+        "x2_overlap_dense_channel",
+        f"{DENSE_CHANNEL_NOTE}; recorded dense values are re-checked against today's ceilings (x2_dense_recorded)",
+    ),
     ("x1d_judges", "model-backed (agy judges)"),
-    ("x3_disposition_and_aggregation", "decided from judge verdicts and the coherence judge (model-backed)"),
+    (
+        "x3_aggregation",
+        "the cross-section aggregation needs the coherence judge (model-backed); each lane's X3 finalize "
+        "is replayed from its recorded judge disposition (x3_disposition)",
+    ),
 )
 
 
@@ -106,29 +121,52 @@ def _check_inputs(sink: RowSink, run: SavedRun) -> bool:
 
 
 def _check_graph_projection(sink: RowSink, repo_root: Path) -> None:
-    """A live run reads the skills graph projection; without it the replay takes a route no live run takes.
+    """A live run reads the skills graph projection; a missing or stale one sends the replay down a route no live run takes.
 
-    Allocation's JD relevance and every section's graph context read the gitignored projection, so a
-    checkout that lacks it replays different picks and context than any live run. That is an
-    environment fault, not a code finding, so it is a guard row: it fails the run whatever the base does.
+    Allocation's JD relevance and every section's graph context read the gitignored projection, and a
+    live run refuses a projection that is not current. The replay applies the same validation
+    (``require_c03_graph_sqlite``: schema, authority, materializer version, input manifest and ledger
+    digest), so a projection built from another ledger or materializer fails here instead of quietly
+    degrading the lane context. That is an environment fault, not a code finding, so it is a guard
+    row: it fails the run whatever the base does.
     """
     from apps_rg.fact_inventory.skills_graph.storage import default_graph_sqlite_path
+    from apps_rg.runtime.c03_graph_sqlite_context import (
+        C03GraphProjectionUnavailableError,
+        require_c03_graph_sqlite,
+    )
 
     graph_db = default_graph_sqlite_path(repo_root)
-    if graph_db.is_file():
-        sink.add(TRACK_GUARD, "graph_projection_present", "*", PASS, detail={"path": str(graph_db)})
+    if not graph_db.is_file():
+        sink.add(
+            TRACK_GUARD,
+            "graph_projection_present",
+            "*",
+            FAIL,
+            gate_ids=("graph_projection_missing",),
+            reasons=(
+                f"the skills graph projection is missing at {graph_db}; live runs read it. Seed the checkout "
+                "(tools/pr_governance.py bootstrap) or materialize the projection, then replay again",
+            ),
+        )
         return
-    sink.add(
-        TRACK_GUARD,
-        "graph_projection_present",
-        "*",
-        FAIL,
-        gate_ids=("graph_projection_missing",),
-        reasons=(
-            f"the skills graph projection is missing at {graph_db}; live runs read it. Seed the checkout "
-            "(tools/pr_governance.py bootstrap) or materialize the projection, then replay again",
-        ),
-    )
+    try:
+        require_c03_graph_sqlite(repo_root, graph_db)
+    except C03GraphProjectionUnavailableError as stale:
+        sink.add(
+            TRACK_GUARD,
+            "graph_projection_present",
+            "*",
+            FAIL,
+            gate_ids=("graph_projection_stale",),
+            reasons=(
+                f"the skills graph projection at {graph_db} is not current for this checkout's ledger and "
+                f"materializer: {stale}. Rebuild it (python -m apps_rg graph materialize) or let the readiness "
+                "gate rebuild it for this side, then replay again",
+            ),
+        )
+        return
+    sink.add(TRACK_GUARD, "graph_projection_present", "*", PASS, detail={"path": str(graph_db), "validated": True})
 
 
 # --------------------------------------------------------------------------- allocation tracks
@@ -221,18 +259,24 @@ def compare_x2(
     replayed: Iterable[Mapping[str, Any]],
     saved: Mapping[str, Mapping[str, Any]],
     not_replayed: Mapping[str, str],
+    *,
+    stage: str = "x2_saved_drafts",
+    rejected_draft: bool = False,
 ) -> None:
-    """One row per section: FAIL when today's X2 fails the saved draft, with each gate's live verdict."""
+    """One row per draft: FAIL when today's X2 fails it, with each gate's live verdict.
+
+    For a draft the run rejected (``rejected_draft``), a gate that failed live and fails today agrees
+    with the recorded verdict, so it is listed in the row's detail, not failed again. The other
+    direction (failed live, passes today) is reported by ``draft_checks.verdict_flips``.
+    """
     failed: list[tuple[str, str]] = []
-    now_passing: list[str] = []
+    still_failing: list[str] = []
     seen: set[str] = set()
     for gate in replayed:
         gate_id = str(gate.get("gate_id") or "")
         seen.add(gate_id)
         live = saved.get(gate_id)
         if _gate_passed(gate):
-            if live is not None and not _gate_passed(live):
-                now_passing.append(gate_id)
             continue
         if live is None:
             origin = "new gate since the run"
@@ -240,6 +284,9 @@ def compare_x2(
             origin = "passed live: validator drift"
         else:
             origin = "failed live too"
+            if rejected_draft:
+                still_failing.append(gate_id)
+                continue
         failed.append((gate_id, f"{gate_id} ({origin}): {gate.get('failure_reason') or gate.get('observed_value')}"))
     unreplayed = {gate_id: reason for gate_id, reason in not_replayed.items()}
     for gate_id in saved:
@@ -247,26 +294,17 @@ def compare_x2(
             unreplayed[gate_id] = "saved gate the replay did not produce"
     sink.add(
         TRACK_DRAFTS,
-        "x2_saved_drafts",
+        stage,
         section,
         FAIL if failed else PASS,
         gate_ids=[gate_id for gate_id, _ in failed],
         reasons=[reason for _, reason in failed],
-        detail={"replayed": len(seen), "saved": len(saved)},
+        detail={"replayed": len(seen), "saved": len(saved), "rejected_live_and_today": still_failing},
     )
-    if now_passing:
-        sink.add(
-            TRACK_DRAFTS,
-            "x2_saved_drafts",
-            section,
-            INFO,
-            gate_ids=now_passing,
-            reasons=("failed live, passes with today's code",),
-        )
     if unreplayed:
         sink.add(
             TRACK_DRAFTS,
-            "x2_saved_drafts",
+            stage,
             section,
             NOT_REPLAYED,
             gate_ids=sorted(unreplayed),
@@ -274,22 +312,91 @@ def compare_x2(
         )
 
 
-def _drafts_track(sink: RowSink, run: SavedRun, scratch: Path) -> None:
+def _x3_rows(sink: RowSink, lane: str, replay: Any) -> None:
+    from apps_rg.runtime.model_free_preflight.x3_replay import PROBE_GATE_ID, STAGE
+
+    def verdict(authorized: bool) -> str:
+        return "authorized" if authorized else "blocked"
+
+    rows = 0
+    if replay.recorded_authorized != replay.replayed_authorized:
+        rows += 1
+        sink.add(
+            TRACK_DRAFTS,
+            STAGE,
+            lane,
+            FAIL,
+            gate_ids=(
+                f"x3_disposition_changed:{verdict(replay.recorded_authorized)}->{verdict(replay.replayed_authorized)}"
+                + (f":{','.join(sorted(replay.replayed_failure_reasons))}" if replay.replayed_failure_reasons else ""),
+            ),
+            reasons=(
+                f"the live X3 {verdict(replay.recorded_authorized)} this lane; today's finalize, given the same "
+                f"judge disposition and files, {verdict(replay.replayed_authorized)} it "
+                f"({', '.join(replay.replayed_failure_reasons) or 'no acceptance failure'})",
+                *replay.notes,
+            ),
+        )
+    if replay.probe_authorized:
+        rows += 1
+        sink.add(
+            TRACK_DRAFTS,
+            STAGE,
+            lane,
+            FAIL,
+            gate_ids=(PROBE_GATE_ID,),
+            reasons=(
+                f"with saved X2 gate {replay.probe_gate_id} marked failed, today's finalize still authorizes the lane",
+                *replay.notes,
+            ),
+        )
+    if rows:
+        return
+    if not replay.probe_gate_id:
+        sink.add(TRACK_DRAFTS, STAGE, lane, INFO, reasons=("no passing saved X2 gate to probe with", *replay.notes))
+        return
+    sink.add(
+        TRACK_DRAFTS,
+        STAGE,
+        lane,
+        PASS,
+        reasons=replay.notes,
+        detail={"authorized": replay.replayed_authorized, "probe_gate_id": replay.probe_gate_id},
+    )
+
+
+def _drafts_track(sink: RowSink, run: SavedRun, scratch: Path, *, rejected_run: bool = False) -> None:
     from apps_rg.runtime.internal.generated_lane_contract import GENERATED_LANES
+    from apps_rg.runtime.model_free_preflight.draft_checks import (
+        CROSS_SECTION_X2,
+        check_recorded_dense,
+        draft_digest,
+        verdict_flips,
+    )
     from apps_rg.runtime.model_free_preflight.draft_x2_replay import LaneReplayUnavailable, replay_lane_x2
     from apps_rg.runtime.model_free_preflight.prompt_replay import PromptReplayUnavailable, replay_lane_prompt
+    from apps_rg.runtime.model_free_preflight.writer_contract import (
+        HELD_STAGE,
+        IBM_HOLD_GATE_BY_SECTION,
+        STAGE as WRITER_STAGE,
+        check_offered_held_figures,
+        check_writer_contract,
+    )
+    from apps_rg.runtime.model_free_preflight.x3_replay import STAGE as X3_STAGE
+    from apps_rg.runtime.model_free_preflight.x3_replay import X3ReplayUnavailable, replay_lane_x3
 
     for lane in GENERATED_LANES:
-        lane_dir = run.lane_dir(lane)
-        if lane_dir is None:
+        attempts = run.lane_attempt_dirs(lane)
+        if not attempts:
             fault = run.lane_pre_run_failure(lane)
             reason = f"the live lane stopped before drafting: {fault}" if fault else "the run saved no X2 output for this lane"
             for stage in ("prompt_compile", "x2_saved_drafts"):
                 sink.add(TRACK_DRAFTS, stage, lane, NOT_REPLAYED, reasons=(reason,))
             continue
+        lane_dir = attempts[0]
         lane_scratch = Path(tempfile.mkdtemp(prefix=f"{lane}_", dir=scratch))
-        ok, prompt = sink.run(TRACK_DRAFTS, "prompt_compile", lane, lambda: replay_lane_prompt(lane, lane_dir, lane_scratch))
-        if ok:
+        ok_prompt, prompt = sink.run(TRACK_DRAFTS, "prompt_compile", lane, lambda: replay_lane_prompt(lane, lane_dir, lane_scratch))
+        if ok_prompt:
             if prompt.matches_saved:
                 sink.add(TRACK_DRAFTS, "prompt_compile", lane, PASS, reasons=prompt.notes)
             else:
@@ -300,11 +407,63 @@ def _drafts_track(sink: RowSink, run: SavedRun, scratch: Path) -> None:
                     INFO,
                     reasons=(f"today's compiled prompt differs from the saved one: {prompt.first_difference}", *prompt.notes),
                 )
+        saved = _saved_gates(lane_dir)
         ok, replay = sink.run(TRACK_DRAFTS, "x2_saved_drafts", lane, lambda: replay_lane_x2(lane, lane_dir, lane_scratch))
-        if not ok:
-            continue
-        compare_x2(sink, lane, replay.gates, _saved_gates(lane_dir), replay.not_replayed)
-    _reclassify_unavailable(sink, (LaneReplayUnavailable, PromptReplayUnavailable))
+        replayed_gates = list(replay.gates) if ok else []
+        if ok:
+            compare_x2(sink, lane, replay.gates, saved, replay.not_replayed, rejected_draft=rejected_run)
+            verdict_flips(sink, lane, replay.gates, saved, replay.not_replayed)
+        if ok_prompt:
+            sink.run(
+                TRACK_DRAFTS,
+                WRITER_STAGE,
+                lane,
+                lambda: check_writer_contract(sink, lane, prompt.compiled_text, replayed_gates),
+            )
+            if lane in IBM_HOLD_GATE_BY_SECTION:
+                sink.run(TRACK_DRAFTS, HELD_STAGE, lane, lambda: check_offered_held_figures(sink, lane, prompt.compiled_text))
+        check_recorded_dense(sink, lane, list(saved.values()))
+        ok, x3 = sink.run(TRACK_DRAFTS, X3_STAGE, lane, lambda: replay_lane_x3(lane, lane_dir, lane_scratch))
+        if ok:
+            _x3_rows(sink, lane, x3)
+
+        seen = {draft_digest(lane_dir)}
+        for attempt in attempts[1:]:
+            digest = draft_digest(attempt)
+            if digest in seen:
+                continue
+            seen.add(digest)
+            label = f"{lane}@{attempt.name}"
+            attempt_scratch = Path(tempfile.mkdtemp(prefix=f"{lane}_{attempt.name}_", dir=scratch))
+            attempt_saved = _saved_gates(attempt)
+            ok, earlier = sink.run(
+                TRACK_DRAFTS,
+                "x2_saved_draft_attempts",
+                label,
+                lambda attempt=attempt, attempt_scratch=attempt_scratch: replay_lane_x2(lane, attempt, attempt_scratch),
+            )
+            if ok:
+                compare_x2(
+                    sink,
+                    label,
+                    earlier.gates,
+                    attempt_saved,
+                    earlier.not_replayed,
+                    stage="x2_saved_draft_attempts",
+                    rejected_draft=True,
+                )
+                verdict_flips(sink, label, earlier.gates, attempt_saved, earlier.not_replayed)
+            check_recorded_dense(sink, label, list(attempt_saved.values()))
+    cross = run.run_dir / CROSS_SECTION_X2
+    if cross.is_file():
+        doc = read_json(cross)
+        check_recorded_dense(
+            sink,
+            "cross_section",
+            [gate for gate in doc.get("gates") or [] if isinstance(gate, Mapping)],
+            cross_section=True,
+        )
+    _reclassify_unavailable(sink, (LaneReplayUnavailable, PromptReplayUnavailable, X3ReplayUnavailable))
 
 
 def _reclassify_unavailable(sink: RowSink, unavailable: tuple[type[BaseException], ...]) -> None:
@@ -324,7 +483,7 @@ def _reclassify_unavailable(sink: RowSink, unavailable: tuple[type[BaseException
 
 
 # --------------------------------------------------------------------------- one run
-def preflight_run(run_dir: Path, *, repo_root: Path, scratch_root: Path) -> RunResult:
+def preflight_run(run_dir: Path, *, repo_root: Path, scratch_root: Path, drafts_only: bool = False) -> RunResult:
     started = time.perf_counter()
     sink = RowSink(Path(run_dir).name)
     try:
@@ -341,13 +500,22 @@ def preflight_run(run_dir: Path, *, repo_root: Path, scratch_root: Path) -> RunR
         sink.add(TRACK_INPUTS, stage, "*", NOT_REPLAYED, reasons=(reason,))
     _check_graph_projection(sink, repo_root)
     with model_free_guard() as guard:
-        if _check_inputs(sink, run):
+        if drafts_only:
+            for track in (TRACK_RECORDED, TRACK_RESOLVE):
+                sink.add(
+                    track,
+                    "allocation",
+                    "*",
+                    NOT_REPLAYED,
+                    reasons=("drafts-only replay: the run is used for its saved drafts (it was blocked live)",),
+                )
+        elif _check_inputs(sink, run):
             _recorded_track(sink, run, repo_root, scratch)
             _resolve_track(sink, run, repo_root, scratch)
         else:
             for track in (TRACK_RECORDED, TRACK_RESOLVE):
                 sink.add(track, "allocation", "*", NOT_REPLAYED, reasons=("the saved targeting inputs are unusable (see inputs)",))
-        _drafts_track(sink, run, scratch)
+        _drafts_track(sink, run, scratch, rejected_run=drafts_only)
         attempts = guard_attempts(guard)
     sink.add(
         TRACK_GUARD,
@@ -370,7 +538,13 @@ def preflight_run(run_dir: Path, *, repo_root: Path, scratch_root: Path) -> RunR
     return RunResult(run.run_id, str(run.run_dir), sink.rows, time.perf_counter() - started, dict(sink.stage_seconds), list(run.notes))
 
 
-def preflight_runs(run_dirs: Iterable[Path], *, repo_root: Path | None = None, scratch_root: Path | None = None) -> list[RunResult]:
+def preflight_runs(
+    run_dirs: Iterable[Path],
+    *,
+    repo_root: Path | None = None,
+    scratch_root: Path | None = None,
+    drafts_only: bool = False,
+) -> list[RunResult]:
     dirs = [Path(path) for path in run_dirs]
     if not dirs:
         raise NoSavedRunsError(
@@ -384,7 +558,7 @@ def preflight_runs(run_dirs: Iterable[Path], *, repo_root: Path | None = None, s
     if scratch_root is None:
         scratch_root = Path(tempfile.mkdtemp(prefix="apps_rg_model_free_preflight_"))
     scratch_root.mkdir(parents=True, exist_ok=True)
-    return [preflight_run(path, repo_root=repo_root, scratch_root=scratch_root) for path in dirs]
+    return [preflight_run(path, repo_root=repo_root, scratch_root=scratch_root, drafts_only=drafts_only) for path in dirs]
 
 
 __all__ = [

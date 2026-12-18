@@ -12,13 +12,28 @@ import pytest
 from tools import resume_model_free_preflight_gate as gate
 
 
-def _finished_run(root: Path, name: str, mtime: float, *, authorized: bool = True) -> Path:
-    run = root / "resume_graph_engine/artifacts/apps_rg/runtime_proofs" / name
+def _finished_run(
+    root: Path,
+    name: str,
+    mtime: float,
+    *,
+    authorized: bool = True,
+    location: str = "resume_graph_engine/artifacts/apps_rg/runtime_proofs",
+    lanes: dict[str, bool] | None = None,
+) -> Path:
+    """A finished run; ``lanes`` maps lane -> whether its saved X2 passed (each lane keeps payload and X3)."""
+    run = root / location / name
     for marker in gate.REQUIRED_MARKERS:
         (run / marker).parent.mkdir(parents=True, exist_ok=True)
         (run / marker).write_text("{}", encoding="utf-8")
     summary = {"result_summary": {"outcome_authorized": authorized}}
     (run / gate.REQUIRED_MARKERS[0]).write_text(json.dumps(summary), encoding="utf-8")
+    for lane, passed in (lanes or {}).items():
+        lane_dir = run / "lanes" / lane
+        lane_dir.mkdir(parents=True, exist_ok=True)
+        (lane_dir / "x2_gate_outputs.json").write_text(json.dumps({"gates": [{"gate_id": "x2_a", "pass": passed}]}), encoding="utf-8")
+        (lane_dir / "runtime_payload.json").write_text("{}", encoding="utf-8")
+        (lane_dir / "x3_disposition.json").write_text("{}", encoding="utf-8")
     os.utime(run / gate.REQUIRED_MARKERS[0], (mtime, mtime))
     return run
 
@@ -35,6 +50,40 @@ def test_applies_only_to_resume_code() -> None:
     assert gate.applies(["docs/x.md", "resume_engine/cli.py"])
     assert not gate.applies(["outreach_engine/x.py", "tools/verify_commit.py"])
     assert not gate.applies([])
+
+
+def test_applies_to_shared_code_the_engine_imports() -> None:
+    """Plant P10: the engine's overlap stopwords live under infrastructure/, outside the old path filter."""
+    assert gate.applies(["infrastructure/types/metric_lexical_primitives.py"])
+
+
+def test_import_closure_follows_absolute_relative_and_from_imports(tmp_path: Path) -> None:
+    gate.engine_import_closure.cache_clear()
+    files = {
+        "resume_engine/__init__.py": "",
+        "resume_engine/cli.py": "from infrastructure.types import words\nfrom . import helpers\n",
+        "resume_engine/helpers.py": "import apps_eval.scoring as scoring\n",
+        "resume_graph_engine/src/apps_rg/__init__.py": "",
+        "resume_graph_engine/src/apps_rg/x.py": "from apps_rg.y import z\n",
+        "resume_graph_engine/src/apps_rg/y.py": "z = 1\n",
+        "infrastructure/__init__.py": "",
+        "infrastructure/types/__init__.py": "",
+        "infrastructure/types/words.py": "STOP = {'a'}\n",
+        "infrastructure/types/stopwords.json": "[]",
+        "apps_eval/__init__.py": "",
+        "apps_eval/scoring.py": "",
+        "outreach_engine/unrelated.py": "",
+    }
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text, encoding="utf-8")
+    closure = gate.engine_import_closure(tmp_path)
+    assert {"infrastructure/types/words.py", "apps_eval/scoring.py", "resume_graph_engine/src/apps_rg/y.py"} <= closure
+    assert "outreach_engine/unrelated.py" not in closure
+    assert gate.applies(["apps_eval/scoring.py"], tmp_path)
+    assert gate.applies(["infrastructure/types/stopwords.json"], tmp_path), "data beside an imported module"
+    assert not gate.applies(["outreach_engine/unrelated.py"], tmp_path)
+    gate.engine_import_closure.cache_clear()
 
 
 def test_not_applicable_branch_passes_with_an_explicit_message(
@@ -70,6 +119,78 @@ def test_discovery_skips_runs_that_failed_live(isolated: Path) -> None:
     assert runs == [authorized.resolve()]
 
 
+def test_discovery_searches_every_run_location_once_per_run(isolated: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Runs made in worktrees and saved-run archives count; the old globs never found them."""
+    lanes = {"headline": True}
+    wt = _finished_run(isolated, "full_resume_wt", 3_000, location=".worktrees/a/resume_graph_engine/artifacts/apps_rg/runtime_proofs", lanes=lanes)
+    archived = _finished_run(isolated, "full_resume_arch", 2_000, location=".worktrees/b/.run_inputs/run_archive", lanes=lanes)
+    saved = _finished_run(isolated, "full_resume_saved", 1_000, location="artifacts/archives/saved_runs/x/y/z", lanes=lanes)
+    _finished_run(isolated, "full_resume_wt", 500, location="artifacts/archives/saved_runs/copy")
+    runs, _ = gate.discover_run_dirs(isolated, limit=5)
+    assert runs == [wt.resolve(), archived.resolve(), saved.resolve()]
+    out = capsys.readouterr().out
+    assert "picked 3 live-authorized" in out and "1 duplicate copies" in out
+
+
+def test_discovery_prefers_runs_whose_saved_inputs_replay(isolated: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    complete = _finished_run(isolated, "full_resume_complete", 1_000, lanes={"headline": True})
+    _finished_run(isolated, "full_resume_newer_but_empty", 2_000)
+    runs, _ = gate.discover_run_dirs(isolated, limit=1)
+    assert runs == [complete.resolve()]
+    assert "skipped full_resume_newer_but_empty" in capsys.readouterr().out
+
+
+def test_blocked_runs_with_rejected_drafts_form_the_drafts_only_corpus(isolated: Path) -> None:
+    rejected = _finished_run(isolated, "full_resume_rejected", 2_000, authorized=False, lanes={"competencies": False})
+    _finished_run(isolated, "full_resume_blocked_clean", 3_000, authorized=False, lanes={"competencies": True})
+    assert gate.discover_rejected_draft_runs(isolated) == [rejected.resolve()]
+
+
+def _git_repo(path: Path) -> None:
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-C", str(path), *args], shell=False, timeout=30, check=True, capture_output=True)
+
+    path.mkdir()
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.invalid")
+    git("config", "user.name", "t")
+    for index in range(2):
+        (path / "f.txt").write_text(str(index), encoding="utf-8")
+        git("add", "f.txt")
+        git("commit", "-q", "-m", f"c{index}")
+    _git_repo.git = git  # type: ignore[attr-defined]
+
+
+def _rev(path: Path, ref: str) -> str:
+    return subprocess.run(["git", "-C", str(path), "rev-parse", ref], shell=False, timeout=30, capture_output=True, text=True).stdout.strip()
+
+
+def test_base_commit_on_a_clean_main_is_the_first_parent(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    _git_repo(repo)
+    assert gate.base_commit(repo) == _rev(repo, "HEAD^1")
+
+
+def test_base_commit_with_uncommitted_changes_and_no_commit_ahead_is_head(tmp_path: Path) -> None:
+    """ADV6-1: judging a dirty tree against HEAD^1 let a working-tree revert of HEAD's fix pass."""
+    repo = tmp_path / "repo"
+    _git_repo(repo)
+    (repo / "f.txt").write_text("reverted", encoding="utf-8")
+    assert gate.base_commit(repo) == _rev(repo, "HEAD")
+
+
+def test_base_commit_for_a_branch_with_commits_ahead_is_the_merge_base(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    _git_repo(repo)
+    fork = _rev(repo, "HEAD")
+    _git_repo.git("checkout", "-q", "-b", "feature")  # type: ignore[attr-defined]
+    (repo / "g.txt").write_text("x", encoding="utf-8")
+    _git_repo.git("add", "g.txt")  # type: ignore[attr-defined]
+    _git_repo.git("commit", "-q", "-m", "ahead")  # type: ignore[attr-defined]
+    (repo / "g.txt").write_text("dirty too", encoding="utf-8")
+    assert gate.base_commit(repo) == fork
+
+
 def test_env_override_wins_and_runs_the_preflight(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[list[str]] = []
 
@@ -81,6 +202,7 @@ def test_env_override_wins_and_runs_the_preflight(isolated: Path, monkeypatch: p
 
     monkeypatch.setenv(gate.RUN_DIRS_ENV, os.pathsep.join(["/runs/a", "/runs/b"]))
     monkeypatch.setattr(gate.subprocess, "run", fake_run)
+    monkeypatch.setattr(gate, "prepare_projection", lambda checkout, scratch, label: {})
     assert gate.main(["--repo-root", str(isolated), "--all"]) == 0
     assert len(calls) == 2, "one replay process per run"
     assert all(argv[1].endswith(gate.RUNNER) and argv[4] == "--json" for argv in calls)
@@ -89,7 +211,7 @@ def test_env_override_wins_and_runs_the_preflight(isolated: Path, monkeypatch: p
 
 
 def test_a_run_whose_replay_writes_no_report_fails_the_side_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def fake_replay(checkout, run, json_path):
+    def fake_replay(checkout, run, json_path, **_kwargs):
         return (0, _report([])) if run.name == "full_resume_a" else (124, None)
 
     monkeypatch.setattr(gate, "_replay_one", fake_replay)
@@ -149,12 +271,14 @@ def _flow(
     replays: list[list[str]] = []
     run_a, run_b = tmp_path / "full_resume_a", tmp_path / "full_resume_b"
     monkeypatch.setattr(gate, "discover_run_dirs", lambda repo_root: ([run_a, run_b], "test"))
+    monkeypatch.setattr(gate, "discover_rejected_draft_runs", lambda repo_root: [])
+    monkeypatch.setattr(gate, "prepare_projection", lambda checkout, scratch, label: {})
     monkeypatch.setattr(gate, "base_commit", lambda repo_root: "b" * 40)
     monkeypatch.setattr(gate, "materialize_base", lambda repo_root, commit, dest: True)
     removed: list[Path] = []
     monkeypatch.setattr(gate, "remove_base", lambda repo_root, dest: removed.append(dest))
 
-    def fake_preflight(checkout, runs, json_path):
+    def fake_preflight(checkout, runs, json_path, **_kwargs):
         replays.append([run.name for run in runs])
         rows = branch_rows if len(replays) == 1 else base_rows
         if rows is None:
@@ -250,3 +374,82 @@ def test_the_ops_runner_parses_arguments_and_fails_closed_on_no_runs(monkeypatch
     assert ops_runner.main([]) == EXIT_NO_RUNS
     with pytest.raises(SystemExit):
         ops_runner.main(["--help"])
+
+
+def test_drafts_only_runs_replay_with_the_flag_on_both_sides(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls: list[tuple[str, frozenset[str]]] = []
+    run_a, rejected = tmp_path / "full_resume_a", tmp_path / "full_resume_rejected"
+    monkeypatch.setattr(gate, "discover_run_dirs", lambda repo_root: ([run_a], "test"))
+    monkeypatch.setattr(gate, "discover_rejected_draft_runs", lambda repo_root: [rejected])
+    monkeypatch.setattr(gate, "prepare_projection", lambda checkout, scratch, label: {})
+    monkeypatch.setattr(gate, "base_commit", lambda repo_root: "b" * 40)
+    monkeypatch.setattr(gate, "materialize_base", lambda repo_root, commit, dest: True)
+    monkeypatch.setattr(gate, "remove_base", lambda repo_root, dest: None)
+    flip = _row("full_resume_rejected", "x2_verdict_flip", "x2_a:passes_now", track="drafts")
+
+    def fake_preflight(checkout, runs, json_path, *, env=None, drafts_only=frozenset()):
+        calls.append(("|".join(run.name for run in runs), drafts_only))
+        return 1, _report([flip] if len(calls) == 1 else [])
+
+    monkeypatch.setattr(gate, "run_preflight", fake_preflight)
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1, "a flip the base lacks blocks"
+    assert calls == [
+        ("full_resume_a|full_resume_rejected", frozenset({"full_resume_rejected"})),
+        ("full_resume_rejected", frozenset({"full_resume_rejected"})),
+    ]
+
+
+def test_replay_one_passes_the_drafts_only_flag_and_the_side_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    seen: dict = {}
+
+    def fake_run(argv, **kwargs):
+        seen["argv"], seen["env"] = list(argv), kwargs["env"]
+        Path(argv[argv.index("--json") + 1]).write_text(json.dumps(_report([])), encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(gate.subprocess, "run", fake_run)
+    rc, _ = gate._replay_one(tmp_path, tmp_path / "full_resume_x", tmp_path / "r.json", env={gate.PROJECTION_ENV: "/p.sqlite"}, drafts_only=True)
+    assert rc == 0 and seen["argv"][-1] == "--drafts-only" and seen["env"][gate.PROJECTION_ENV] == "/p.sqlite"
+
+
+def _fake_projection_runs(monkeypatch: pytest.MonkeyPatch, status_rc: int, build_rc: int | None) -> list[list[str]]:
+    calls: list[list[str]] = []
+
+    def fake_run(argv, **kwargs):
+        calls.append(list(argv))
+        assert kwargs["shell"] is False and kwargs["timeout"]
+        if "--projection-status" in argv:
+            return subprocess.CompletedProcess(argv, status_rc, "PROJECTION: NOT CURRENT x: ledger digest" if status_rc else "PROJECTION: CURRENT x", "")
+        target = Path(argv[argv.index("--materialize-projection") + 1])
+        assert kwargs["env"]["HF_HUB_OFFLINE"] == "1"
+        if build_rc == 0:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"rebuilt")
+        return subprocess.CompletedProcess(argv, build_rc, "", "materializer failed")
+
+    monkeypatch.setattr(gate.subprocess, "run", fake_run)
+    return calls
+
+
+def test_a_current_projection_needs_no_rebuild(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls = _fake_projection_runs(monkeypatch, 0, None)
+    assert gate.prepare_projection(tmp_path, tmp_path, "branch") == {}
+    assert len(calls) == 1
+
+
+def test_a_stale_projection_is_rebuilt_for_that_side(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """ADV5-1: a branch that changes the ledger or materializer replays on its own rebuilt projection."""
+    _fake_projection_runs(monkeypatch, 1, 0)
+    env = gate.prepare_projection(tmp_path, tmp_path, "branch")
+    assert env == {gate.PROJECTION_ENV: str(tmp_path / "branch_projection" / "augmented_skills_graph.sqlite")}
+
+
+def test_a_projection_that_cannot_be_rebuilt_fails_closed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _fake_projection_runs(monkeypatch, 1, 1)
+    assert gate.prepare_projection(tmp_path, tmp_path, "base") is None
+    assert "fail closed" in capsys.readouterr().err
+    monkeypatch.setattr(gate, "discover_run_dirs", lambda repo_root: ([tmp_path / "full_resume_a"], "test"))
+    monkeypatch.setattr(gate, "discover_rejected_draft_runs", lambda repo_root: [])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1

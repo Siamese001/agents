@@ -16,7 +16,8 @@ Downstream of each bundle, with today's code:
 * every generated lane's proof stage (``load_section_proof_for_lane``): the frozen source-plan
   checks, the slice of the allocation for the lane and its authority projection, the front spine
   and the product evidence authority. A lane whose proof stage raises is a FAIL row; this is where
-  run 43's unify_narrative failed live;
+  run 43's unify_narrative failed live. The slice itself is checked: as many rows as the lane's
+  budget (and, for bullet lanes, its pool slots), none repeated, none from another section;
 * plan-level X2: the competencies layout the allocation plans (one category per bundle, the
   taxonomy label, one graph-bound term per allocated unit) through the structural competencies
   gates, the IBM held-figure gates over every figure an IBM row asks the writer to state, and the
@@ -179,8 +180,50 @@ def run_career_thesis(sink: RowSink, track: str, run: SavedRun, bundle: Allocati
         sink.add(track, "career_thesis_alignment", "*", PASS)
 
 
+SLICE_STAGE = "lane_slice_rows"
+
+
+def check_lane_slice(
+    sink: RowSink,
+    track: str,
+    lane: str,
+    rows: list[Mapping[str, Any]],
+    *,
+    budget: int | None,
+    pool_slots: int | None,
+) -> None:
+    """The rows a lane's slice hands the writer: as many as its budget (and its pool's slots), each once, all its own.
+
+    The slice is what the lane's prompt and X2 are built from, so an extra, repeated or foreign row
+    reaches the writer even when the allocation itself is sound.
+    """
+    failures: list[tuple[str, str]] = []
+    count = len(rows)
+    if budget is not None and count != budget:
+        failures.append((f"slice_row_count:allocated={count}:budget={budget}", f"{count} rows sliced for a budget of {budget}"))
+    if pool_slots is not None and count != pool_slots:
+        failures.append(
+            (f"slice_pool_slots:allocated={count}:pool={pool_slots}", f"{count} rows sliced for {pool_slots} pool slots")
+        )
+    units = [str(row.get("claim_unit_id") or "") for row in rows]
+    repeated = sorted({unit for unit in units if unit and units.count(unit) > 1})
+    if repeated:
+        failures.append((f"slice_repeated_rows:{len(repeated)}", f"rows sliced more than once: {', '.join(repeated[:6])}"))
+    foreign = sorted(
+        {str(row.get("section_id")) for row in rows if str(row.get("section_id") or "") not in ("", lane)}
+    )
+    if foreign:
+        failures.append((f"slice_foreign_rows:{','.join(foreign)}", f"rows of other sections in the {lane} slice: {', '.join(foreign)}"))
+    detail = {"allocated": count, "budget": budget, "pool_slots": pool_slots}
+    if not failures:
+        sink.add(track, SLICE_STAGE, lane, PASS, detail=detail)
+        return
+    for gate_id, reason in failures:
+        sink.add(track, SLICE_STAGE, lane, FAIL, gate_ids=(gate_id,), reasons=(reason,), detail=detail)
+
+
 def run_lane_proof_stages(
-    sink: RowSink, track: str, run: SavedRun, repo_root: Path
+    sink: RowSink, track: str, run: SavedRun, repo_root: Path, bundle: AllocationBundle | None = None
 ) -> dict[str, dict[str, Any]]:
     """Each generated lane's proof stage against the bound bundle; returns the sliced plans."""
     from apps_rg.runtime.c0.section_proof_loader import load_section_proof_for_lane
@@ -194,6 +237,9 @@ def run_lane_proof_stages(
         target_role=run.target_role,
         base_resume_ref="",
     )
+    receipt = (bundle.allocation_plan.get("budget_receipt") or {}) if bundle is not None else {}
+    budgets = receipt.get("required_assignment_count_by_section") if isinstance(receipt, Mapping) else None
+    budgets = budgets if isinstance(budgets, Mapping) else {}
     sliced: dict[str, dict[str, Any]] = {}
     for lane in GENERATED_LANES:
         ok, result = sink.run(
@@ -207,12 +253,22 @@ def run_lane_proof_stages(
         pool = result[0]
         plan = dict(pool.selected_fact_plan or {})
         sliced[lane] = plan
+        rows = [row for row in plan.get("allocation_assignments") or [] if isinstance(row, Mapping)]
         sink.add(
             track,
             "lane_proof_slice_authority",
             lane,
             PASS,
-            detail={"allocation_assignments": len(plan.get("allocation_assignments") or [])},
+            detail={"allocation_assignments": len(rows)},
+        )
+        budget = budgets.get(lane)
+        check_lane_slice(
+            sink,
+            track,
+            lane,
+            rows,
+            budget=int(budget) if isinstance(budget, int) else None,
+            pool_slots=len(pool.bullet_rows or []) if lane.endswith("_bullets") else None,
         )
     return sliced
 
@@ -417,13 +473,15 @@ def run_bundle_downstream(
 ) -> None:
     with bundle_bound(bundle, scratch) as refs:
         run_career_thesis(sink, track, run, bundle, refs)
-        sliced = run_lane_proof_stages(sink, track, run, repo_root)
+        sliced = run_lane_proof_stages(sink, track, run, repo_root, bundle)
     run_plan_checks(sink, track, bundle, sliced)
 
 
 __all__ = [
     "AllocationBundle",
+    "SLICE_STAGE",
     "changed_sections",
+    "check_lane_slice",
     "planned_competencies",
     "rederive_recorded_bundle",
     "resolve_bundle",

@@ -1,0 +1,502 @@
+"""Writer contract: every limit the compiled writer prompt states must equal the limit the check enforces.
+
+The writer only sees the compiled prompt; X2 enforces its own constants. When the two disagree (the
+prompt says cosine <= 0.35, the gate fails at 0.34; the prompt never states a cap the gate applies),
+drafts fail for reasons the writer was never told. This module reads the limits the prompt states
+from the prompt today's code compiles for each lane, reads the limits today's checks enforce from
+the constants and policy those checks import (or from the lane's replayed X2 gates), and emits one
+row per (lane, clause).
+
+A disagreement is a FAIL row whose gate id carries both values
+(``writer_contract:<clause>:prompt=<stated|absent>:check=<enforced>``). Drift that already exists on
+the base fails there too, so it is reported as pre-existing; a branch that moves either side of a
+clause produces a new id, which the readiness gate reports as introduced. A branch that fixes a
+drift removes the row.
+
+The registry is ``CLAUSES``. To add a clause, append a ``WriterClause`` with the lanes it covers, a
+``stated`` reader over the prompt text and an ``enforced`` resolver; the resolver returns ``None``
+when the clause does not apply to a lane (no row is written then).
+
+The same compiled prompt is also scanned for IBM held figures that it offers the writer as allowed
+wording (``check_offered_held_figures``): a figure the IBM hold gate rejects may not appear on an
+offered line (allowed phrases, approved metrics, allowed metric outcomes, verbatim anchors).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from typing import Any, Callable, Iterable, Mapping
+
+from apps_rg.runtime.model_free_preflight.contracts import FAIL, PASS, TRACK_DRAFTS, RowSink
+
+STAGE = "writer_contract"
+HELD_STAGE = "prompt_held_figures"
+ABSENT = "absent"
+
+NARRATIVE_LANES: tuple[str, ...] = ("slalom_narrative", "insurtech_narrative", "unify_narrative", "ibm_narrative")
+ROLE_EPISODE_NARRATIVES: tuple[str, ...] = ("slalom_narrative", "insurtech_narrative")
+BULLET_LANES: tuple[str, ...] = ("slalom_bullets", "insurtech_bullets", "unify_bullets", "ibm_bullets")
+IBM_LANES: tuple[str, ...] = ("ibm_bullets", "ibm_narrative")
+
+Values = frozenset[str]
+StatedReader = Callable[[str], Values]
+EnforcedResolver = Callable[[str, list[Mapping[str, Any]]], "Values | None"]
+
+
+@dataclass(frozen=True)
+class WriterClause:
+    clause_id: str
+    sections: tuple[str, ...]
+    stated: StatedReader
+    enforced: EnforcedResolver
+    note: str = ""
+
+
+# --------------------------------------------------------------------------- prompt text
+def prompt_plain_text(compiled: str) -> str:
+    """The text the writer reads: message contents joined, or the prompt itself."""
+    text = str(compiled or "")
+    stripped = text.lstrip()
+    if not stripped.startswith("["):
+        return text
+    try:
+        messages = json.loads(stripped)
+    except ValueError:
+        return text
+    if not isinstance(messages, list):
+        return text
+    parts: list[str] = []
+    for message in messages:
+        if not isinstance(message, Mapping):
+            continue
+        content = message.get("content")
+        if isinstance(content, str):
+            parts.append(content)
+        elif isinstance(content, list):
+            parts.extend(str(block.get("text") or "") for block in content if isinstance(block, Mapping))
+    return "\n".join(parts)
+
+
+def _num(value: Any) -> str:
+    number = float(value)
+    return str(int(number)) if number.is_integer() else f"{number:g}"
+
+
+def _instruction_lines(text: str) -> list[str]:
+    # Lines that list gate ids (``- x2_ibm_bullet_count_5``) name checks; they are not stated limits.
+    return [line for line in text.splitlines() if not re.match(r"^\s*-\s*x2_\w+\s*$", line)]
+
+
+def _findall(patterns: Iterable[str], text: str) -> Values:
+    found: set[str] = set()
+    for line in _instruction_lines(text):
+        for pattern in patterns:
+            for match in re.finditer(pattern, line, flags=re.IGNORECASE):
+                groups = [group for group in match.groups() if group is not None]
+                if len(groups) == 1:
+                    found.add(_num(groups[0]))
+                elif len(groups) >= 2:
+                    found.add(f"{_num(groups[0])}-{_num(groups[1])}")
+    return frozenset(found)
+
+
+# --------------------------------------------------------------------------- stated readers
+def stated_bullet_cosine(text: str) -> Values:
+    """Every cosine ceiling the prompt states against companion bullets (pool cosine is a different check)."""
+    found: set[str] = set()
+    for line in _instruction_lines(text):
+        for match in re.finditer(r"cosine[^.;\n]{0,70}?(?:<=|≤|<|below|under|at most)\s*(0?\.\d+)", line, re.IGNORECASE):
+            if re.search(r"pool\s+$", line[: match.start()], re.IGNORECASE):
+                continue
+            found.add(_num(match.group(1)))
+    return frozenset(found)
+
+
+def stated_narrative_max_words(text: str) -> Values:
+    return _findall(
+        (
+            r"hard max\s*(\d+)\s*words",
+            r"\bmax(?:imum)?\s*(\d+)\s*words",
+            r"<=\s*(\d+)\s*words",
+            r"at most\s*(\d+)\s*words",
+        ),
+        text,
+    )
+
+
+def stated_narrative_max_chars(text: str) -> Values:
+    return _findall(
+        (
+            r"<=\s*(\d+)\s*(?:chars|characters)\b",
+            r"at most\s*(\d+)\s*(?:chars|characters)\b",
+            r"hard max\s*\d+\s*words\s*(?:and|/)\s*(\d+)\s*(?:chars|characters)\b",
+            r"max\s*\d+\s*words\s*/\s*(\d+)\s*(?:chars|characters)\b",
+        ),
+        text,
+    )
+
+
+def stated_bullet_max_chars(text: str) -> Values:
+    return _findall(
+        (
+            r"<=\s*(\d+)\s*(?:chars|characters)\b",
+            r"at most\s*(\d+)\s*(?:chars|characters)\b",
+            r"over\s*(\d+)\s*(?:chars|characters)\s*is\s*rejected",
+        ),
+        text,
+    )
+
+
+def stated_bullet_count(text: str) -> Values:
+    return _findall(
+        (
+            r"\bexactly\s*(\d+)\s*bullets\b",
+            r"\bbullets\[(\d+)\]",
+            r"\b(\d+)\s*bullets\s*from\b",
+        ),
+        text,
+    )
+
+
+def stated_gerund_cap(text: str) -> Values:
+    return _findall((r"at most\s*(\d+)\s*participial\s*'?-ing'?\s*words",), text)
+
+
+def stated_headline_word_band(text: str) -> Values:
+    return _findall(
+        (
+            r"(\d+)\s*<=\s*words\s*<=\s*(\d+)",
+            r"(\d+)\s*(?:-|–|to)\s*(\d+)\s*words\s*total",
+            r"total\s*MUST\s*be\s*in\s*\[(\d+),\s*(\d+)\]",
+        ),
+        text,
+    )
+
+
+def stated_headline_max_chars(text: str) -> Values:
+    return _findall((r"<=\s*(\d+)\s*(?:chars|characters)\b",), text)
+
+
+def stated_exec_sentence_band(text: str) -> Values:
+    return _findall((r"\b(\d+)\s*(?:to|-|–)\s*(\d+)\s*sentences?\b",), text)
+
+
+def stated_exec_char_band(text: str) -> Values:
+    return _findall((r"\b(\d{3,4})\s*(?:to|-|–)\s*(\d{3,4})\s*(?:chars|characters)\b",), text)
+
+
+def stated_exec_max_words(text: str) -> Values:
+    found: set[str] = set()
+    for line in _instruction_lines(text):
+        for match in re.finditer(r"\b(\d{2,3})\s*(?:to|-|–)\s*(\d{2,3})\s*words\b", line, re.IGNORECASE):
+            found.add(_num(match.group(2)))
+    return frozenset(found)
+
+
+def stated_exec_sentence_max_chars(text: str) -> Values:
+    return _findall((r"max\s*(\d+)\s*characters\s*(?:and\s*\d+\s*words\s*)?per\s*sentence",), text)
+
+
+_FIGURE_RE = re.compile(r"\$\s?\d+(?:\.\d+)?\s?[MBK]\b|\b\d+(?:\.\d+)?%", re.IGNORECASE)
+
+
+def _figures(text: str) -> set[str]:
+    out: set[str] = set()
+    for raw in _FIGURE_RE.findall(text):
+        out.add(re.sub(r"\s+", "", raw).upper())
+    for group in re.findall(r"\b(\d+(?:/\d+)+)%", text):
+        out.update(f"{part}%" for part in group.split("/"))
+    return out
+
+
+def stated_held_figures(text: str) -> Values:
+    """Figures the prompt's hold rule tells the writer never to state."""
+    found: set[str] = set()
+    for line in _instruction_lines(text):
+        for match in re.finditer(r"\bHOLD\b[^\n]{0,60}?\bforbidden\b[^\n]*?(?:\.\s|\.$|$)", line):
+            found.update(_figures(match.group(0)))
+    return frozenset(found)
+
+
+# --------------------------------------------------------------------------- enforced resolvers
+def _overlap_policy() -> Any:
+    from apps_rg.runtime.quality.overlap_engine import load_default_overlap_policy
+
+    return load_default_overlap_policy()
+
+
+def enforced_narrative_cosine(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    return frozenset({_num(_overlap_policy().max_narrative_to_bullet_idf_cosine)})
+
+
+def enforced_narrative_max_words(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_WORDS
+
+    return frozenset({_num(NARRATIVE_MAX_WORDS)})
+
+
+def enforced_narrative_max_chars(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_CHARS
+
+    return frozenset({_num(NARRATIVE_MAX_CHARS)})
+
+
+def enforced_bullet_max_chars(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    from apps_rg.runtime.validators.bullet_line_discipline_x2 import DEFAULT_BULLET_MAX_CHARS
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import BULLET_MAX_CHARS
+
+    return frozenset({_num(BULLET_MAX_CHARS), _num(DEFAULT_BULLET_MAX_CHARS)})
+
+
+_BULLET_COUNT_GATE_RE = re.compile(r"^x2_[a-z0-9_]*?bullet_count_(\d+)$")
+
+
+def enforced_bullet_count(section: str, gates: list[Mapping[str, Any]]) -> "Values | None":
+    """The count the lane's replayed X2 bullet-count gate applies (its threshold, else its id suffix)."""
+    counts: set[str] = set()
+    for gate in gates:
+        match = _BULLET_COUNT_GATE_RE.match(str(gate.get("gate_id") or ""))
+        if not match:
+            continue
+        threshold = gate.get("threshold")
+        counts.add(_num(threshold) if isinstance(threshold, (int, float)) else _num(match.group(1)))
+    return frozenset(counts) or None
+
+
+def enforced_gerund_cap(section: str, gates: list[Mapping[str, Any]]) -> "Values | None":
+    if not any("gerund" in str(gate.get("gate_id") or "") for gate in gates):
+        return None
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import BULLET_MAX_GERUNDS
+
+    return frozenset({_num(BULLET_MAX_GERUNDS)})
+
+
+def enforced_headline_word_band(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
+
+    return frozenset({f"{_num(HEADLINE_WORD_MIN)}-{_num(HEADLINE_WORD_MAX)}"})
+
+
+def enforced_headline_max_chars(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS
+
+    return frozenset({_num(HEADLINE_MAX_CHARS)})
+
+
+def _exec_invariants() -> Any:
+    from apps_rg.runtime.sections.executive_summary_v2 import x2_invariants
+
+    return x2_invariants
+
+
+def enforced_exec_sentence_band(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    inv = _exec_invariants()
+    return frozenset({f"{_num(inv.MIN_SENTENCES)}-{_num(inv.MAX_SENTENCES)}"})
+
+
+def enforced_exec_char_band(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    inv = _exec_invariants()
+    return frozenset({f"{_num(inv.MIN_CHARS)}-{_num(inv.MAX_CHARS)}"})
+
+
+def enforced_exec_max_words(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    return frozenset({_num(_exec_invariants().MAX_WORDS)})
+
+
+def enforced_exec_sentence_max_chars(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    return frozenset({_num(_exec_invariants().MAX_CHARS_PER_SENTENCE)})
+
+
+def held_figure_hits(section: str, text: str, *, bullet_id: str = "") -> list[str]:
+    """Held figures the lane's own IBM hold gate finds in ``text`` (bullet slot exemptions applied)."""
+    if section == "ibm_bullets":
+        from apps_rg.runtime.validators.ibm_x2.gate_evals import _eval_hold_metrics
+
+        hits, _ = _eval_hold_metrics([{"bullet_id": bullet_id, "bullet_text": text}])
+        return [str(hit) for hit in hits]
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import scan_forbidden_metrics_in_text
+
+    return [str(hit) for hit in scan_forbidden_metrics_in_text(text)]
+
+
+def _held_probe_figures(text: str) -> set[str]:
+    from apps_rg.runtime.contracts.metric_lexical_primitives import ibm_held_metric_figures_label
+
+    return _figures(text) | _figures(ibm_held_metric_figures_label()) | {"$30M", "50%"}
+
+
+def make_enforced_held_figures(prompt_text_by_lane: Mapping[str, str]) -> EnforcedResolver:
+    """Figures the lane's hold gate rejects, probed over every figure the prompt mentions."""
+
+    def resolve(section: str, gates: list[Mapping[str, Any]]) -> Values:
+        flagged: set[str] = set()
+        for figure in sorted(_held_probe_figures(prompt_text_by_lane.get(section, ""))):
+            if held_figure_hits(section, f"Delivered {figure} outcome.", bullet_id=""):
+                flagged.add(figure.upper())
+        return frozenset(flagged)
+
+    return resolve
+
+
+def base_clauses() -> list[WriterClause]:
+    return [
+        WriterClause(
+            "narrative_bullet_cosine",
+            NARRATIVE_LANES,
+            stated_bullet_cosine,
+            enforced_narrative_cosine,
+            "narrative vs companion bullet IDF cosine (overlap_policy max_narrative_to_bullet_idf_cosine)",
+        ),
+        WriterClause("narrative_max_words", NARRATIVE_LANES, stated_narrative_max_words, enforced_narrative_max_words),
+        WriterClause("narrative_max_chars", NARRATIVE_LANES, stated_narrative_max_chars, enforced_narrative_max_chars),
+        WriterClause("bullet_max_chars", BULLET_LANES, stated_bullet_max_chars, enforced_bullet_max_chars),
+        WriterClause("bullet_count", BULLET_LANES, stated_bullet_count, enforced_bullet_count),
+        WriterClause("bullet_max_gerunds", BULLET_LANES, stated_gerund_cap, enforced_gerund_cap),
+        WriterClause("headline_word_band", ("headline",), stated_headline_word_band, enforced_headline_word_band),
+        WriterClause("headline_max_chars", ("headline",), stated_headline_max_chars, enforced_headline_max_chars),
+        WriterClause("exec_sentence_band", ("executive_summary",), stated_exec_sentence_band, enforced_exec_sentence_band),
+        WriterClause("exec_char_band", ("executive_summary",), stated_exec_char_band, enforced_exec_char_band),
+        WriterClause("exec_max_words", ("executive_summary",), stated_exec_max_words, enforced_exec_max_words),
+        WriterClause(
+            "exec_sentence_max_chars",
+            ("executive_summary",),
+            stated_exec_sentence_max_chars,
+            enforced_exec_sentence_max_chars,
+        ),
+    ]
+
+
+# Extension point for later branches: append clauses here (they run after the base ones).
+EXTRA_CLAUSES: list[WriterClause] = []
+
+
+def clauses_for(prompt_text_by_lane: Mapping[str, str]) -> list[WriterClause]:
+    return [
+        *base_clauses(),
+        WriterClause(
+            "ibm_held_figures",
+            IBM_LANES,
+            stated_held_figures,
+            make_enforced_held_figures(prompt_text_by_lane),
+            "figures the prompt's hold rule names vs figures the lane's hold gate rejects",
+        ),
+        *EXTRA_CLAUSES,
+    ]
+
+
+def clause_gate_id(clause_id: str, stated: Values, enforced: Values) -> str:
+    return f"writer_contract:{clause_id}:prompt={','.join(sorted(stated)) or ABSENT}:check={','.join(sorted(enforced))}"
+
+
+def check_writer_contract(
+    sink: RowSink,
+    section: str,
+    compiled_prompt: str,
+    replayed_gates: list[Mapping[str, Any]],
+) -> None:
+    """One row per clause that covers ``section``: PASS when the prompt states exactly what the check enforces."""
+    text = prompt_plain_text(compiled_prompt)
+    for clause in clauses_for({section: text}):
+        if section not in clause.sections:
+            continue
+        enforced = clause.enforced(section, list(replayed_gates))
+        if enforced is None:
+            continue
+        stated = clause.stated(text)
+        detail = {"clause": clause.clause_id, "prompt": sorted(stated), "check": sorted(enforced)}
+        if stated == enforced:
+            sink.add(TRACK_DRAFTS, STAGE, section, PASS, detail=detail)
+            continue
+        sink.add(
+            TRACK_DRAFTS,
+            STAGE,
+            section,
+            FAIL,
+            gate_ids=(clause_gate_id(clause.clause_id, stated, enforced),),
+            reasons=(
+                f"{clause.clause_id}: the compiled prompt states {sorted(stated) or 'nothing'}, "
+                f"the check enforces {sorted(enforced)}" + (f" ({clause.note})" if clause.note else ""),
+            ),
+            detail=detail,
+        )
+
+
+# --------------------------------------------------------------------------- offered held figures
+_OFFERED_LINE_RE = re.compile(
+    r"allowed_phrases\s*:|approved_metric\s*:|allowed_metric_outcome_ids\s*:|verbatim_grounding_anchor|"
+    r"^\s*-\s*metric_ibm_\w+\s*\|",
+    re.IGNORECASE,
+)
+_SLOT_RE = re.compile(r"^\s*(bul_ibm_\d{3})\s*\|\s*compose_one_bullet_from", re.IGNORECASE)
+_GUIDANCE_HEADER_RE = re.compile(r"^\s*allowed_phrases\s*\(guidance\)\s*:\s*$", re.IGNORECASE)
+IBM_HOLD_GATE_BY_SECTION: Mapping[str, str] = {
+    "ibm_bullets": "x2_ibm_hold_metric_forbidden_in_output",
+    "ibm_narrative": "x2_ibm_narrative_hold_metric_forbidden",
+}
+
+
+def offered_lines(text: str) -> list[tuple[str, str]]:
+    """(bullet slot or "", line) for every line that offers the writer wording or a metric."""
+    out: list[tuple[str, str]] = []
+    slot = ""
+    in_guidance = False
+    for line in text.splitlines():
+        slot_match = _SLOT_RE.match(line)
+        if slot_match:
+            slot = slot_match.group(1).lower()
+        if _GUIDANCE_HEADER_RE.match(line):
+            in_guidance, slot = True, ""
+            continue
+        if in_guidance:
+            if re.match(r"^\s*-\s+\S", line):
+                out.append(("", line))
+                continue
+            in_guidance = False
+        if _OFFERED_LINE_RE.search(line):
+            out.append((slot, line))
+    return out
+
+
+def check_offered_held_figures(sink: RowSink, section: str, compiled_prompt: str) -> None:
+    """FAIL per held figure the lane's hold gate rejects that the prompt offers as allowed wording."""
+    gate_id = IBM_HOLD_GATE_BY_SECTION[section]
+    text = prompt_plain_text(compiled_prompt)
+    hits: dict[str, list[str]] = {}
+    lines = offered_lines(text)
+    for slot, line in lines:
+        for figure in held_figure_hits(section, line, bullet_id=slot):
+            hits.setdefault(figure.strip().lower(), []).append(f"{slot or 'shared'}: {line.strip()[:140]}")
+    if not hits:
+        sink.add(TRACK_DRAFTS, HELD_STAGE, section, PASS, detail={"offered_lines": len(lines)})
+        return
+    for figure, where in sorted(hits.items()):
+        sink.add(
+            TRACK_DRAFTS,
+            HELD_STAGE,
+            section,
+            FAIL,
+            gate_ids=(f"{gate_id}:{figure}",),
+            reasons=(
+                f"the compiled prompt offers held figure {figure!r} that {gate_id} rejects in the draft",
+                *where[:4],
+            ),
+            detail={"offered_lines_with_figure": len(where)},
+        )
+
+
+__all__ = [
+    "EXTRA_CLAUSES",
+    "HELD_STAGE",
+    "IBM_HOLD_GATE_BY_SECTION",
+    "STAGE",
+    "WriterClause",
+    "base_clauses",
+    "check_offered_held_figures",
+    "check_writer_contract",
+    "clause_gate_id",
+    "clauses_for",
+    "offered_lines",
+    "prompt_plain_text",
+]

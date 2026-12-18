@@ -34,120 +34,95 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _ALIGNMENT_MATRIX = _REPO_ROOT / "artifacts" / "apps_rg" / "prompt_authority" / "x2_x1d_alignment_matrix.json"
 _PA_CORE_LAW = _REPO_ROOT / "apps_rg" / "prompt_assembly" / "pa_core_law_v1.yaml"
 
-# Judge dimension id → prompt corpus patterns (OR). Fallback tokenizes unknown ids.
-DIMENSION_PROMPT_PATTERNS: dict[str, tuple[str, ...]] = {
-    "immediate_call_conviction": (r"immediate", r"hiring committee", r"executive", r"scale", r"hook"),
-    "spoken_executive_authenticity": (r"spoken", r"boardroom", r"bridge crutch", r"noun soup", r"third.?person"),
-    "differentiated_edge": (r"differentiator", r"proof", r"metric", r"scale", r"platform"),
-    "six_second_scannability": (r"six.?second", r"520", r"980", r"4 to 5", r"varied sentence"),
-    "strategic_mandate_resonance": (r"mandate", r"targeting", r"JD", r"briefing", r"role"),
-    "factual_truth_and_non_exaggeration": (r"source_fact", r"claim_ledger", r"allowed", r"proof", r"NO FABRICATION"),
-    "factual_support": (
-        r"source_fact",
-        r"claim_ledger",
-        r"proof",
-        r"unsupported",
-        r"ground truth",
-        r"allowed fact",
+# Words that appear in nearly every section prompt. A prompt that merely contains one of them says
+# nothing about whether it teaches a judge check, so no concept below may rest on them alone.
+GENERIC_PROMPT_TERMS: frozenset[str] = frozenset(
+    {
+        "proof", "role", "executive", "scale", "metric", "fact", "facts", "allowed", "bullet", "bullets",
+        "narrative", "word", "words", "sentence", "concise", "target", "title", "experience", "scope",
+        "platform", "voice", "prose", "human", "quality", "evidence", "jd", "targeting", "employer",
+        "outcome", "result", "senior", "leader", "resume", "specific", "clear", "label", "domain",
+    }
+)
+
+# Concept → specific prompt phrasings (OR). Each names an instruction a writer must receive for a
+# judge check to be fair; the phrasings are instruction vocabulary, never a bare generic word.
+PROMPT_CONCEPTS: dict[str, tuple[str, ...]] = {
+    "fact_grounding": (
+        r"source_fact", r"claim_ledger", r"allowed_fact", r"verbatim_grounding_anchor",
+        r"no fabricat", r"never (?:invent|fabricat)", r"do not invent",
     ),
-    "executive_signal": (r"executive", r"SVP", r"synthesis", r"platform", r"governance"),
-    "resume_voice": (r"third.?person", r"first.?person", r"resume voice", r"prose"),
-    "ats_alignment_without_stuffing": (
-        r"keyword",
-        r"stuffing",
-        r"targeting",
-        r"jd.*proof",
-        r"JD.*proof",
+    "target_not_proof": (
+        r"targeting[ _-]only", r"not proof", r"jd.?as.?proof", r"jd_used_as_proof", r"briefing.?as.?proof",
     ),
-    "ats_alignment_without_keyword_stuffing": (
-        r"keyword",
-        r"stuffing",
-        r"targeting",
-        r"jd.*proof",
+    "target_emphasis": (
+        r"mandate", r"target role", r"jd_targeting", r"jd emphasis", r"emphasis and order", r"targeting brief",
     ),
-    "anti_overfit": (r"overfit", r"target company", r"unsupported", r"JD.*proof"),
-    "synthesis_quality": (r"synthesis", r"six.?sentence", r"6 sentence", r"thesis", r"arc"),
-    "evidence_utilization": (r"evidence", r"utilization", r"unused", r"allowed_fact"),
-    "deterministic_alignment": (r"deterministic", r"gate", r"authoritative", r"X2"),
-    "fixed_prefix_compliance": (r"SVP Engineering", r"pipe", r"segment"),
-    "base_identity_fidelity": (
-        r"base resume",
-        r"anchor",
-        r"authentic",
-        r"fact-supported",
-        r"fact-grounded",
-        r"fact supported",
+    "episode_isolation": (
+        r"other employer", r"cross.?employer", r"another employer", r"other (?:career )?episode",
+        r"bul_[a-z]+_", r"role episode", r"not a candidate employer",
     ),
-    "anti_keyword_stuffing": (r"keyword", r"stuffing", r"laundry list"),
-    "JD targeting discipline": (r"targeting", r"JD", r"briefing"),
-    "executive_authenticity": (r"executive", r"senior", r"leader"),
-    "no_title_inflation": (r"title inflation", r"SVP Engineering", r"prefix"),
-    "natural human resume sound": (r"human", r"concise", r"resume"),
-    "executive_platform_signal": (r"platform", r"governance", r"operating model", r"engineering scale"),
-    "current_role_attention": (r"current", r"Unify", r"strongest", r"present"),
-    "bullet_impact_clarity": (r"impact", r"concise", r"bullet"),
-    "bullet_line_discipline": (r"bullet", r"one high-impact", r"no narrative"),
-    "claim_ledger_grounding": (r"claim_ledger", r"source_fact", r"bul_"),
-    "pool_variant_quality": (r"pool", r"self[- ]consistency", r"variant", r"min_selection_score"),
-    "jd_briefing_targeting_discipline": (r"targeting", r"jd", r"briefing", r"not proof"),
-    "keyword_discipline_without_stuffing": (r"keyword", r"stuffing", r"ATS"),
-    "cross_bullet_outcome_diversity": (r"distinct", r"outcome", r"redundan"),
-    "employer_scope_purity": (r"cross-employer", r"leakage", r"bul_unify_", r"bul_ibm_"),
-    "current_role_unify_platform_signal": (r"Unify", r"current", r"platform"),
-    "protected_metric_anchor": (r"bul_unify_006", r"\$22M", r"protected"),
-    "mechanism_inventory_cap": (r"mechanism", r"inventory", r"dense"),
-    "foundation_enterprise_credibility": (r"enterprise", r"foundation", r"IBM"),
-    "ibm_fact_scope_only": (r"bul_ibm_", r"IBM-only", r"scope"),
-    "no_unify_runtime_vocabulary": (r"GraphRAG", r"agentic", r"orchestration"),
-    "narrative_slot_reservation": (r"narrative", r"capstone", r"complement"),
-    "role_fit_targeting": (r"targeting", r"JD", r"briefing", r"role"),
-    "rewrite_quality": (r"bullet", r"rewrite", r"quality", r"pool"),
-    "bullet_semantic_distribution": (r"distinct", r"outcome", r"redundan", r"semantic"),
-    "narrative_complementarity": (r"narrative", r"complement", r"mechanism inventory"),
-    "fact_ledger_grounding": (r"claim_ledger", r"source_fact", r"bul_"),
-    "executive_brevity": (r"one sentence", r"word", r"brevity", r"58"),
-    "coherence": (r"coherence", r"integrated", r"flow"),
-    "usefulness": (r"useful", r"outcome", r"value"),
-    "clarity": (r"clarity", r"concise", r"readable"),
-    "impact_signal": (r"impact", r"outcome", r"measurable"),
-    "redundancy": (r"redundan", r"duplicate", r"distinct"),
-    "precision": (r"precise", r"specific", r"concise"),
-    "readability": (r"readable", r"clarity", r"compact"),
-    "seniority_executive_relevance": (r"executive", r"senior", r"SVP"),
-    "complementarity": (r"complement", r"executive summary", r"augments"),
-    "no_bullet_restatement": (r"bullet", r"restate", r"paste", r"laundry"),
-    "category_clarity": (r"category", r"label", r"compact", r"phrase"),
-    "svp_agentic_specificity": (r"SVP", r"agentic", r"specific", r"mechanism", r"generic", r"mundane"),
-    "executive_summary_quality": (r"executive", r"synthesis", r"quality"),
-    "alignment": (r"align", r"companion", r"bullet"),
-    "concision": (r"concise", r"word", r"brevity"),
-    "executive_presence": (r"executive", r"SVP", r"presence"),
-    "jd_fit_signal": (r"JD", r"targeting", r"fit"),
-    "cluster_coherence": (r"cluster", r"coherence", r"category"),
-    "seniority_signal": (r"senior", r"executive", r"SVP"),
-    # Clean-Slate Judge v3 atomic check IDs
-    "verified_claim_entailment": (r"source_fact", r"claim_ledger", r"allowed", r"proof", r"NO FABRICATION"),
-    "proof_boundary_integrity": (r"proof", r"targeting", r"JD", r"briefing", r"unsupported"),
-    "mandate_fit_without_clutter": (r"mandate", r"targeting", r"JD", r"role", r"executive"),
-    "distinct_mechanism_to_outcome": (r"mechanism", r"outcome", r"metric", r"scale", r"proof"),
-    "authentic_human_voice": (r"voice", r"third.?person", r"prose", r"executive", r"human"),
-    "source_fact_grounding": (r"source_fact", r"claim_ledger", r"proof", r"allowed", r"fact"),
-    "no_target_as_experience": (r"target", r"JD", r"proof", r"experience", r"title"),
-    "target_mandate_alignment": (r"targeting", r"JD", r"mandate", r"role", r"fit"),
-    "natural_executive_clarity": (r"concise", r"keyword", r"stuffing", r"executive", r"human"),
-    "competency_source_support": (r"source_fact", r"claim_ledger", r"proof", r"allowed", r"fact"),
-    "no_unverified_domain_stretch": (r"unsupported", r"proof", r"allowed", r"domain", r"fact"),
-    "target_role_relevance": (r"target", r"role", r"mandate", r"JD", r"executive"),
-    "non_redundant_category_clarity": (r"category", r"label", r"compact", r"concise", r"restate"),
-    "episode_fact_grounding": (r"source_fact", r"claim_ledger", r"bul_", r"proof", r"allowed"),
-    "cross_employer_scope_purity": (r"employer", r"scope", r"bul_", r"leakage", r"role"),
-    "mandate_relevant_selection": (r"targeting", r"JD", r"mandate", r"role", r"bullet"),
-    "crisp_active_bullet_voice": (r"executive", r"voice", r"concise", r"bullet", r"third.?person"),
-    "narrative_episode_grounding": (r"source_fact", r"claim_ledger", r"bul_", r"proof", r"narrative"),
-    "episode_boundary_isolation": (r"scope", r"employer", r"bul_", r"leakage", r"role"),
-    "remit_and_mandate_framing": (r"scope", r"mandate", r"targeting", r"narrative", r"bullet"),
-    "natural_narrative_flow": (r"sentence", r"word", r"concise", r"brevity", r"prose", r"narrative"),
+    "non_duplication": (
+        r"distinct", r"non.?duplicate", r"redundan", r"duplicat", r"\brepeat", r"overlap", r"restat",
+    ),
+    "active_ownership_voice": (
+        r"active voice", r"action verb", r"opens? with", r"starts? with", r"opening verb", r"gerund",
+        r"first.?person", r"pronoun",
+    ),
+    "natural_prose": (
+        r"spoken", r"noun soup", r"buzzword", r"boilerplate", r"robotic", r"jargon", r"filler",
+        r"plain[- ]english", r"readab", r"natural", r"crisp",
+    ),
+    "length_budget": (r"\d+\s*(?:to|-|–)\s*\d+\s*words", r"\d+\s*words", r"word.?budget", r"one sentence", r"exactly one"),
+    "category_structure": (r"categor",),
+    "unsupported_domain": (
+        r"unsupported", r"unverified", r"stretch", r"absent from (?:the )?(?:allowed|source)", r"only .{0,30}allowed",
+    ),
+    "seniority_altitude": (
+        r"altitude", r"seniority", r"executive (?:remit|scope|level|altitude|sentence|tone)", r"headcount",
+        r"span of control", r"leadership scope", r"svp",
+    ),
+    "anti_clutter": (r"clutter", r"stuffing", r"laundry", r"keyword (?:dump|inventory|list)", r"comma.?(?:stacked|packed)"),
+    "mechanism": (r"mechanism",),
+    "measured_outcome": (
+        r"business (?:outcome|result|impact)", r"measur", r"quantif", r"metric[_ ](?:id|outcome|anchor)",
+        r"allowed_metric", r"approved_metric", r"outcome[_ ]ids?", r"outcomes? (?:those|the) facts",
+    ),
 }
+
+# Judge v3 check id → the concepts the generation prompt must teach (all of them).
+# A check id with no entry is itself a violation: map it when the rubric gains it.
+DIMENSION_PROMPT_CONCEPTS: dict[str, tuple[str, ...]] = {
+    # competencies
+    "competency_source_support": ("fact_grounding",),
+    "no_unverified_domain_stretch": ("unsupported_domain", "fact_grounding"),
+    "target_role_relevance": ("target_emphasis", "seniority_altitude"),
+    "non_redundant_category_clarity": ("category_structure", "non_duplication", "anti_clutter"),
+    # role-episode bullets
+    "episode_fact_grounding": ("fact_grounding", "episode_isolation"),
+    "cross_employer_scope_purity": ("episode_isolation",),
+    "mandate_relevant_selection": ("target_emphasis", "target_not_proof"),
+    "crisp_active_bullet_voice": ("active_ownership_voice", "natural_prose"),
+    "cross_bullet_outcome_diversity": ("mechanism", "measured_outcome", "non_duplication"),
+    # role-episode narratives
+    "narrative_episode_grounding": ("fact_grounding", "episode_isolation"),
+    "episode_boundary_isolation": ("episode_isolation",),
+    "remit_and_mandate_framing": ("target_emphasis", "seniority_altitude"),
+    "natural_narrative_flow": ("natural_prose", "length_budget"),
+    # executive summary
+    "verified_claim_entailment": ("fact_grounding",),
+    "proof_boundary_integrity": ("target_not_proof",),
+    "executive_altitude_and_scope": ("seniority_altitude", "target_emphasis"),
+    "mandate_fit_without_clutter": ("target_emphasis", "anti_clutter"),
+    "authentic_human_voice": ("natural_prose",),
+    "distinct_mechanism_to_outcome": ("mechanism", "measured_outcome", "non_duplication"),
+    # headline
+    "source_fact_grounding": ("fact_grounding",),
+    "no_target_as_experience": ("target_not_proof",),
+    "target_mandate_alignment": ("target_emphasis",),
+    "natural_executive_clarity": ("natural_prose", "anti_clutter"),
+}
+
 
 # Product-shape required_all patterns → searchable aliases in prompt and judge corpora.
 PRODUCT_SHAPE_ALIGNMENT_ALIASES: dict[str, tuple[str, ...]] = {
@@ -225,18 +200,40 @@ def _alignment_row(section_id: str) -> dict[str, Any]:
     return {}
 
 
-def _dimension_patterns(dimension_id: str) -> tuple[str, ...]:
-    if dimension_id in DIMENSION_PROMPT_PATTERNS:
-        return DIMENSION_PROMPT_PATTERNS[dimension_id]
-    tokens = [re.escape(t) for t in dimension_id.split("_") if len(t) >= 4]
-    return tuple(tokens) if tokens else (re.escape(dimension_id),)
+def generic_only_concepts() -> list[str]:
+    """Concepts any of whose phrasings is a bare generic word (so it would match nearly any prompt)."""
+    bad: list[str] = []
+    for concept, patterns in PROMPT_CONCEPTS.items():
+        if any(pattern.strip("\\b").lower() in GENERIC_PROMPT_TERMS for pattern in patterns):
+            bad.append(concept)
+    return bad
+
+
+def missing_dimension_concepts(prompt_text: str, dimension_id: str) -> tuple[str, ...] | None:
+    """The concepts a check needs that the prompt never teaches; None when the check is unmapped."""
+    concepts = DIMENSION_PROMPT_CONCEPTS.get(dimension_id)
+    if concepts is None:
+        return None
+    return tuple(
+        concept
+        for concept in concepts
+        if not any(re.search(pattern, prompt_text, re.IGNORECASE) for pattern in PROMPT_CONCEPTS[concept])
+    )
 
 
 def extract_rubric_dimensions(rubric: str) -> tuple[str, ...]:
-    v3 = re.findall(r"^\s*-\s*([\w]+)\s*\[(?:CRITICAL|WEIGHTED)\b", rubric, flags=re.MULTILINE)
-    if v3:
-        return tuple(dict.fromkeys(v3))
-    return tuple(re.findall(r"^\s*\d+\.\s*([\w]+):", rubric, flags=re.MULTILINE))
+    """Check ids of a judge rubric, in order, once each.
+
+    Reads the Judge v3 ``CHECKS:`` block (``- check_id: question``) and the older
+    ``- id [CRITICAL|WEIGHTED]`` and ``1. id:`` layouts.
+    """
+    found: list[str] = []
+    for block in re.findall(r"^\s*CHECKS:\s*\n((?:\s*-\s*[a-z][a-z0-9_]*\s*:.*\n?)+)", rubric, flags=re.MULTILINE):
+        found.extend(re.findall(r"^\s*-\s*([a-z][a-z0-9_]*)\s*:", block, flags=re.MULTILINE))
+    found.extend(re.findall(r"^\s*-\s*([\w]+)\s*\[(?:CRITICAL|WEIGHTED)\b", rubric, flags=re.MULTILINE))
+    if not found:
+        found.extend(re.findall(r"^\s*\d+\.\s*([\w]+):", rubric, flags=re.MULTILINE))
+    return tuple(dict.fromkeys(found))
 
 
 def _load_judge_rubrics(section_id: str) -> tuple[str, ...]:
@@ -461,14 +458,33 @@ def audit_section_prompt_judge_alignment(shape: SectionProductShape) -> list[Pro
             )
         )
 
-    for dim in extract_rubric_dimensions(judge_text):
-        patterns = _dimension_patterns(dim)
-        if _patterns_missing(prompt_text, patterns):
+    dimensions = extract_rubric_dimensions(judge_text)
+    if not dimensions:
+        violations.append(
+            PromptJudgeViolation(
+                shape.section_id,
+                "judge_dimensions_unparsed",
+                "no check id could be read from the judge rubric, so no dimension was audited",
+                "apps_rg/runtime/judges",
+            )
+        )
+    for dim in dimensions:
+        missing = missing_dimension_concepts(prompt_text, dim)
+        if missing is None:
+            violations.append(
+                PromptJudgeViolation(
+                    shape.section_id,
+                    "judge_dimension_unmapped",
+                    f"judge check {dim!r} has no DIMENSION_PROMPT_CONCEPTS entry naming what the prompt must teach",
+                    "section_prompt_judge_alignment.DIMENSION_PROMPT_CONCEPTS",
+                )
+            )
+        elif missing:
             violations.append(
                 PromptJudgeViolation(
                     shape.section_id,
                     "judge_dimension_missing_in_prompt",
-                    f"dimension {dim!r} — no prompt alias match among {patterns}",
+                    f"judge check {dim!r}: the prompt never teaches {list(missing)}",
                     shape.template_ref,
                 )
             )
@@ -520,6 +536,9 @@ def assert_all_sections_prompt_judge_lockstep() -> None:
 
 
 __all__ = [
+    "DIMENSION_PROMPT_CONCEPTS",
+    "GENERIC_PROMPT_TERMS",
+    "PROMPT_CONCEPTS",
     "PromptJudgeViolation",
     "assert_all_sections_prompt_judge_lockstep",
     "audit_all_generated_sections_prompt_judge",
@@ -527,4 +546,6 @@ __all__ = [
     "collect_section_judge_corpus",
     "collect_section_prompt_corpus",
     "extract_rubric_dimensions",
+    "generic_only_concepts",
+    "missing_dimension_concepts",
 ]

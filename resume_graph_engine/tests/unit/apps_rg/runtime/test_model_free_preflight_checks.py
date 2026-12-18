@@ -1,0 +1,363 @@
+"""The preflight checks added to see what the model-free safety net used to miss.
+
+Each test pins a planted defect the preflight let through before: the plant's effect on the
+replayed data is reproduced here and the check must turn it into a FAIL row whose key changes,
+so the readiness gate (which blocks only FAIL keys the base does not have) blocks the plant.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from apps_rg.runtime.model_free_preflight import draft_checks, writer_contract
+from apps_rg.runtime.model_free_preflight import runner as runner_mod
+from apps_rg.runtime.model_free_preflight.contracts import FAIL, INFO, PASS, TRACK_DRAFTS, RowSink
+from apps_rg.runtime.model_free_preflight.draft_checks import check_recorded_dense, draft_digest, verdict_flips
+from apps_rg.runtime.model_free_preflight.plan_replay import SLICE_STAGE, check_lane_slice
+from apps_rg.runtime.model_free_preflight.saved_run import SavedRun
+from apps_rg.runtime.model_free_preflight.writer_contract import (
+    check_offered_held_figures,
+    check_writer_contract,
+    clause_gate_id,
+    offered_lines,
+    stated_bullet_cosine,
+    stated_bullet_count,
+    stated_bullet_max_chars,
+    stated_held_figures,
+    stated_narrative_max_words,
+)
+from apps_rg.runtime.model_free_preflight.x3_replay import PROBE_GATE_ID, LaneX3Replay
+
+
+def _rows(sink: RowSink, status: str, stage: str | None = None) -> list:
+    return [row for row in sink.rows if row.status == status and (stage is None or row.stage == stage)]
+
+
+def _fail_keys(sink: RowSink) -> set[tuple[str, tuple[str, ...]]]:
+    return {(row.stage, row.gate_ids) for row in sink.rows if row.status == FAIL}
+
+
+# --------------------------------------------------------------------------- writer contract (ADV6-3)
+NARRATIVE_PROMPT = """You write one sentence.
+- Keep the IDF cosine with companion bullets <= 0.34 (pool cosine 0.38 is a different limit).
+- at most 58 words and 360 characters.
+- x2_ibm_narrative_word_budget_58
+"""
+
+
+def test_stated_readers_find_the_limits_and_skip_gate_id_lines() -> None:
+    assert stated_bullet_cosine(NARRATIVE_PROMPT) == frozenset({"0.34"})
+    assert stated_narrative_max_words(NARRATIVE_PROMPT) == frozenset({"58"})
+    assert stated_bullet_max_chars("Each bullet <= 320 chars.") == frozenset({"320"})
+    assert stated_bullet_count("Write exactly 5 bullets.") == frozenset({"5"})
+    held = "- HOLD and DO_NOT_PROMOTE metrics are forbidden in output (25/30/35/40%, $15M)."
+    assert stated_held_figures(held) == frozenset({"25%", "30%", "35%", "40%", "$15M"})
+
+
+def test_writer_contract_passes_when_prompt_and_check_agree() -> None:
+    sink = RowSink("run")
+    check_writer_contract(sink, "slalom_narrative", NARRATIVE_PROMPT, [])
+    cosine = [row for row in sink.rows if row.detail.get("clause") == "narrative_bullet_cosine"]
+    assert [row.status for row in cosine] == [PASS]
+
+
+def test_a_prompt_limit_that_drifts_from_the_check_is_a_fail_keyed_by_both_values() -> None:
+    """Plant P5: the prompt's stated cosine changes (0.35 -> 0.30), so the FAIL key changes and blocks."""
+    sink = RowSink("run")
+    check_writer_contract(sink, "slalom_narrative", NARRATIVE_PROMPT.replace("0.34", "0.35"), [])
+    planted = RowSink("run")
+    check_writer_contract(planted, "slalom_narrative", NARRATIVE_PROMPT.replace("0.34", "0.30"), [])
+    assert (writer_contract.STAGE, (clause_gate_id("narrative_bullet_cosine", {"0.35"}, {"0.34"}),)) in _fail_keys(sink)
+    assert _fail_keys(planted) - _fail_keys(sink), "a changed prompt limit must produce a FAIL key the base lacks"
+
+
+def test_a_prompt_rule_that_disappears_is_reported_as_absent() -> None:
+    sink = RowSink("run")
+    check_writer_contract(sink, "slalom_narrative", "You write one sentence.", [])
+    ids = {gid for row in _rows(sink, FAIL) for gid in row.gate_ids}
+    assert "writer_contract:narrative_bullet_cosine:prompt=absent:check=0.34" in ids
+
+
+def test_a_check_constant_that_moves_changes_the_fail_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Plant P4a: the cosine gate tightens to 0.30 while the prompt still says 0.34."""
+    monkeypatch.setattr(
+        writer_contract,
+        "_overlap_policy",
+        lambda: SimpleNamespace(max_narrative_to_bullet_idf_cosine=0.30),
+    )
+    sink = RowSink("run")
+    check_writer_contract(sink, "slalom_narrative", NARRATIVE_PROMPT, [])
+    ids = {gid for row in _rows(sink, FAIL) for gid in row.gate_ids}
+    assert "writer_contract:narrative_bullet_cosine:prompt=0.34:check=0.3" in ids
+
+
+def test_bullet_count_follows_the_replayed_gate() -> None:
+    sink = RowSink("run")
+    gates = [{"gate_id": "x2_ibm_bullet_count_5", "pass": True, "threshold": 5}]
+    check_writer_contract(sink, "ibm_bullets", "Write exactly 4 bullets.", gates)
+    ids = {gid for row in _rows(sink, FAIL) for gid in row.gate_ids}
+    assert "writer_contract:bullet_count:prompt=4:check=5" in ids
+
+
+IBM_HOLD_LINE = "- HOLD and DO_NOT_PROMOTE metrics are forbidden in output (25/30/35/40%, $15M)."
+
+
+def _held_clause_key(sink: RowSink) -> str:
+    [gid] = [gid for row in _rows(sink, FAIL) for gid in row.gate_ids if gid.startswith("writer_contract:ibm_held")] or [""]
+    return gid
+
+
+def test_a_validator_that_re_holds_a_figure_changes_the_held_clause(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Plant P3a: only the validator re-holds $30M; the prompt still offers it, so the clause key moves."""
+    base = RowSink("run")
+    check_writer_contract(base, "ibm_narrative", IBM_HOLD_LINE, [])
+    real = writer_contract.held_figure_hits
+
+    def re_held(section: str, text: str, *, bullet_id: str = "") -> list[str]:
+        hits = real(section, text, bullet_id=bullet_id)
+        return hits + (["$30M"] if "$30M" in text else [])
+
+    monkeypatch.setattr(writer_contract, "held_figure_hits", re_held)
+    planted = RowSink("run")
+    check_writer_contract(planted, "ibm_narrative", IBM_HOLD_LINE, [])
+    assert "$30M" in _held_clause_key(planted) and "$30M" not in _held_clause_key(base).split(":check=")[1]
+
+
+def test_a_producer_that_un_holds_a_figure_changes_the_held_clause() -> None:
+    """Plant P3b: only the producer drops $15M from the hold rule the prompt states."""
+    base = RowSink("run")
+    check_writer_contract(base, "ibm_narrative", IBM_HOLD_LINE, [])
+    planted = RowSink("run")
+    check_writer_contract(planted, "ibm_narrative", IBM_HOLD_LINE.replace(", $15M", ""), [])
+    assert _held_clause_key(base) != _held_clause_key(planted)
+    assert "prompt=25%,30%,35%,40%:" in _held_clause_key(planted)
+
+
+# --------------------------------------------------------------------------- held figures offered (ADV6-7)
+def test_held_figures_offered_as_allowed_phrases_fail_per_figure() -> None:
+    prompt = "\n".join(
+        [
+            "allowed_phrases: led a $15M modernization program",
+            "approved_metric: 40% faster onboarding",
+            "Do not write 25% anywhere.",
+        ]
+    )
+    assert [line for _slot, line in offered_lines(prompt)] == prompt.splitlines()[:2]
+    sink = RowSink("run")
+    check_offered_held_figures(sink, "ibm_narrative", prompt)
+    ids = sorted(gid for row in _rows(sink, FAIL, writer_contract.HELD_STAGE) for gid in row.gate_ids)
+    assert ids == ["x2_ibm_narrative_hold_metric_forbidden:$15m", "x2_ibm_narrative_hold_metric_forbidden:40%"]
+
+
+def test_a_prompt_that_offers_no_held_figure_passes() -> None:
+    sink = RowSink("run")
+    check_offered_held_figures(sink, "ibm_narrative", "allowed_phrases: led cloud modernization for regulated banks")
+    assert [row.status for row in sink.rows] == [PASS]
+
+
+# --------------------------------------------------------------------------- recorded dense values (ADV6-5)
+def _dense_gate(value: float, *, passed: bool = True, reason: str = "") -> dict:
+    return {
+        "gate_id": "x2_overlap_engine",
+        "pass": passed,
+        "observed_value": {"max_dense_cosine": value},
+        "failure_reason": reason,
+    }
+
+
+def test_recorded_dense_values_pass_under_todays_ceiling() -> None:
+    sink = RowSink("run")
+    check_recorded_dense(sink, "unify_bullets", [_dense_gate(0.70)])
+    assert [row.status for row in sink.rows] == [PASS]
+
+
+def test_a_lowered_dense_ceiling_fails_a_recorded_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Plant P8: the within-section dense limit drops below a value the live run recorded."""
+    monkeypatch.setattr(draft_checks, "dense_limits", lambda: (0.60, 0.84))
+    sink = RowSink("run")
+    check_recorded_dense(sink, "unify_bullets", [_dense_gate(0.70)])
+    [row] = _rows(sink, FAIL)
+    assert row.gate_ids == ("x2_overlap_engine:dense=0.7>limit=0.6",)
+
+
+def test_a_raised_dense_ceiling_that_passes_a_live_dense_failure_is_a_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(draft_checks, "dense_limits", lambda: (0.95, 0.95))
+    sink = RowSink("run")
+    check_recorded_dense(sink, "unify_bullets", [_dense_gate(0.90, passed=False, reason="dense cosine 0.90 > 0.82")])
+    [row] = _rows(sink, FAIL)
+    assert row.gate_ids == ("x2_overlap_engine:dense=0.9<=limit=0.95",)
+
+
+def test_cross_section_values_use_the_lower_ceiling(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(draft_checks, "dense_limits", lambda: (0.82, 0.70))
+    sink = RowSink("run")
+    check_recorded_dense(sink, "cross_section", [{"gate_id": "x", "pass": True, "observed": {"max_dense_cosine": 0.72}}], cross_section=True)
+    assert _rows(sink, FAIL)[0].gate_ids == ("x:dense=0.72>limit=0.7",)
+
+
+def test_a_draft_without_dense_values_is_info() -> None:
+    sink = RowSink("run")
+    check_recorded_dense(sink, "headline", [{"gate_id": "x2_a", "pass": True}])
+    assert [row.status for row in sink.rows] == [INFO]
+
+
+# --------------------------------------------------------------------------- verdict flips (ADV6-4)
+def test_a_gate_that_failed_live_and_passes_today_is_a_blocking_flip() -> None:
+    """Plant P7b: a weakened check passes a draft the run rejected."""
+    sink = RowSink("run")
+    saved = {"x2_a": {"gate_id": "x2_a", "pass": False, "failure_reason": "generic category"}}
+    verdict_flips(sink, "competencies", [{"gate_id": "x2_a", "pass": True}], saved, {})
+    [row] = _rows(sink, FAIL, draft_checks.FLIP_STAGE)
+    assert row.gate_ids == ("x2_a:passes_now",)
+
+
+def test_a_gate_that_is_no_longer_run_is_a_blocking_flip() -> None:
+    """Plant P7b, replaced form: the rejecting gate is swapped for a new one the draft passes."""
+    sink = RowSink("run")
+    saved = {"x2_old": {"gate_id": "x2_old", "pass": False, "failure_reason": "too long"}}
+    verdict_flips(sink, "competencies", [{"gate_id": "x2_new", "pass": True}], saved, {})
+    assert _rows(sink, FAIL)[0].gate_ids == ("x2_old:no_longer_checked",)
+
+
+def test_a_live_failure_that_named_a_missing_input_is_info() -> None:
+    sink = RowSink("run")
+    saved = {"x2_a": {"gate_id": "x2_a", "pass": False, "failure_reason": "graph bundle not found"}}
+    verdict_flips(sink, "headline", [{"gate_id": "x2_a", "pass": True}], saved, {})
+    assert [row.status for row in sink.rows] == [INFO]
+
+
+def test_agreement_and_unreplayed_gates_are_not_flips() -> None:
+    sink = RowSink("run")
+    saved = {
+        "x2_a": {"gate_id": "x2_a", "pass": False, "failure_reason": "x"},
+        "x2_b": {"gate_id": "x2_b", "pass": False, "failure_reason": "y"},
+        "x2_c": {"gate_id": "x2_c", "pass": True},
+    }
+    verdict_flips(sink, "headline", [{"gate_id": "x2_a", "pass": False}], saved, {"x2_b": "raw draft redacted"})
+    assert [row.status for row in sink.rows] == [PASS]
+
+
+# --------------------------------------------------------------------------- slice row counts (ADV6-6)
+def _slice_rows(lane: str, n: int) -> list[dict]:
+    return [{"claim_unit_id": f"{lane}_{i}", "section_id": lane} for i in range(n)]
+
+
+def test_a_slice_that_matches_budget_and_pool_passes() -> None:
+    sink = RowSink("run")
+    check_lane_slice(sink, "resolve", "unify_bullets", _slice_rows("unify_bullets", 6), budget=6, pool_slots=6)
+    assert [row.status for row in sink.rows] == [PASS]
+
+
+def test_a_duplicated_row_fails_on_count_and_repetition() -> None:
+    """Plant P6a: one row is sliced twice into a bullet lane."""
+    rows = _slice_rows("unify_bullets", 6)
+    rows.append(dict(rows[0]))
+    sink = RowSink("run")
+    check_lane_slice(sink, "resolve", "unify_bullets", rows, budget=6, pool_slots=6)
+    ids = {row.gate_ids[0] for row in _rows(sink, FAIL, SLICE_STAGE)}
+    assert ids == {
+        "slice_row_count:allocated=7:budget=6",
+        "slice_pool_slots:allocated=7:pool=6",
+        "slice_repeated_rows:1",
+    }
+
+
+def test_a_foreign_row_fails() -> None:
+    """Plant P6b: another section's row leaks into a bullet lane."""
+    rows = _slice_rows("ibm_bullets", 4) + [{"claim_unit_id": "x", "section_id": "unify_bullets"}]
+    sink = RowSink("run")
+    check_lane_slice(sink, "resolve", "ibm_bullets", rows, budget=5, pool_slots=5)
+    ids = {row.gate_ids[0] for row in _rows(sink, FAIL, SLICE_STAGE)}
+    assert ids == {"slice_foreign_rows:unify_bullets"}
+
+
+# --------------------------------------------------------------------------- X3 disposition (ADV6-9)
+def _x3(recorded: bool, replayed: bool, probe: bool, probe_gate: str = "x2_a") -> LaneX3Replay:
+    return LaneX3Replay(
+        recorded_authorized=recorded,
+        replayed_authorized=replayed,
+        replayed_failure_reasons=() if replayed else ("x2_gate_outputs_failed",),
+        probe_gate_id=probe_gate,
+        probe_authorized=probe,
+        notes=(),
+    )
+
+
+def test_x3_replay_that_agrees_and_blocks_the_probe_passes() -> None:
+    sink = RowSink("run")
+    runner_mod._x3_rows(sink, "headline", _x3(True, True, False))
+    assert [row.status for row in sink.rows] == [PASS]
+
+
+def test_x3_that_authorizes_a_lane_with_a_failed_x2_gate_fails() -> None:
+    """Plant P9: finalize ignores failed X2 gates, so the probe (one saved gate marked failed) is authorized."""
+    sink = RowSink("run")
+    runner_mod._x3_rows(sink, "headline", _x3(True, True, True))
+    [row] = _rows(sink, FAIL)
+    assert row.gate_ids == (PROBE_GATE_ID,)
+
+
+def test_x3_disposition_change_is_keyed_by_both_verdicts() -> None:
+    sink = RowSink("run")
+    runner_mod._x3_rows(sink, "headline", _x3(True, False, False))
+    [row] = _rows(sink, FAIL)
+    assert row.gate_ids == ("x3_disposition_changed:authorized->blocked:x2_gate_outputs_failed",)
+
+
+def test_x3_without_a_passing_gate_to_probe_is_info() -> None:
+    sink = RowSink("run")
+    runner_mod._x3_rows(sink, "headline", _x3(False, False, False, probe_gate=""))
+    assert [row.status for row in sink.rows] == [INFO]
+
+
+# --------------------------------------------------------------------------- every saved draft (ADV6-4)
+def _draft(path: Path, gates: list[dict], text: str) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    (path / "x2_gate_outputs.json").write_text(json.dumps({"gates": gates}), encoding="utf-8")
+    (path / "l2_output.json").write_text(json.dumps({"text": text}), encoding="utf-8")
+    return path
+
+
+def test_lane_attempt_dirs_lists_the_final_draft_first_then_other_attempts(tmp_path: Path) -> None:
+    run = tmp_path / "full_resume_x"
+    final = _draft(run / "lanes" / "headline", [{"gate_id": "x2_a", "pass": True}], "final")
+    real = run / "modular_r4" / "sections" / "headline" / "real"
+    older = _draft(real / "p_old", [{"gate_id": "x2_a", "pass": False}], "older")
+    (real / "p_empty").mkdir(parents=True)
+    attempts = SavedRun(run).lane_attempt_dirs("headline")
+    assert attempts[0] == final and older in attempts and real / "p_empty" not in attempts
+    assert draft_digest(final) != draft_digest(older)
+
+
+def test_drafts_track_replays_earlier_attempts_and_reports_their_flips(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    run = tmp_path / "full_resume_x"
+    _draft(run / "lanes" / "headline", [{"gate_id": "x2_a", "pass": True}], "final")
+    _draft(
+        run / "modular_r4" / "sections" / "headline" / "real" / "p_old",
+        [{"gate_id": "x2_a", "pass": False, "failure_reason": "too long"}],
+        "older",
+    )
+    monkeypatch.setattr("apps_rg.runtime.internal.generated_lane_contract.GENERATED_LANES", ("headline",))
+
+    def fake_x2(section_id: str, lane_dir: Path, scratch_dir: Path) -> SimpleNamespace:
+        return SimpleNamespace(gates=[{"gate_id": "x2_a", "pass": True}], not_replayed={}, notes=())
+
+    def fake_prompt(section_id: str, lane_dir: Path, scratch_dir: Path) -> SimpleNamespace:
+        return SimpleNamespace(matches_saved=True, notes=(), first_difference="", compiled_text="")
+
+    monkeypatch.setattr("apps_rg.runtime.model_free_preflight.draft_x2_replay.replay_lane_x2", fake_x2)
+    monkeypatch.setattr("apps_rg.runtime.model_free_preflight.prompt_replay.replay_lane_prompt", fake_prompt)
+    monkeypatch.setattr(
+        "apps_rg.runtime.model_free_preflight.x3_replay.replay_lane_x3",
+        lambda section_id, lane_dir, scratch_dir: _x3(True, True, False),
+    )
+    sink = RowSink("full_resume_x")
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    runner_mod._drafts_track(sink, SavedRun(run), scratch)
+    flips = [row for row in _rows(sink, FAIL) if row.stage == draft_checks.FLIP_STAGE]
+    assert [(row.section, row.gate_ids) for row in flips] == [("headline@p_old", ("x2_a:passes_now",))]
