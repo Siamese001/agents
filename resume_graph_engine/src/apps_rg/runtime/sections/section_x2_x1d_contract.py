@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.repository_layout import repository_root
+from apps_rg.runtime.contracts.x2_gate_ids import RETIRED_GATE_ID_ALIASES
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 from apps_rg.runtime.sections.section_product_shape_parity import judge_rubric_shape_constraints
 from apps_rg.runtime.sections.section_product_shape_ssot import (
@@ -105,7 +106,8 @@ def _alignment_rows() -> dict[str, dict[str, Any]]:
 
 
 def retired_gate_ids_for_section(section_id: str) -> frozenset[str]:
-    retired: set[str] = set(RETIRED_PROOF_POOL_SLICE_X2_GATE_IDS)
+    # Ids that embedded a stale value or counted one check twice; today's ids replace them.
+    retired: set[str] = set(RETIRED_PROOF_POOL_SLICE_X2_GATE_IDS) | set(RETIRED_GATE_ID_ALIASES)
     if section_id == "executive_summary":
         retired |= RETIRED_EXEC_SUMMARY_X2_GATE_IDS
     if section_id == "unify_bullets":

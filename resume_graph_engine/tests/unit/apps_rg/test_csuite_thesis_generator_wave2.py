@@ -38,10 +38,7 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
     EXEC_SUMMARY_MIN_CHARS,
     EXEC_SUMMARY_MIN_SENTENCES,
     EXEC_SUMMARY_TARGET_SENTENCES,
-    check_exec_summary_sentence_band_3_to_4,
     check_exec_summary_sentence_band_4_to_5,
-    check_exec_summary_sentence_count_4_5,
-    check_exec_summary_sentence_count_6,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -102,9 +99,6 @@ def test_shape_ssot_constants_and_aliases_agree_on_4_to_5_band() -> None:
     three_sent = "One. Two. Three."
     for fn in (
         check_exec_summary_sentence_band_4_to_5,
-        check_exec_summary_sentence_band_3_to_4,
-        check_exec_summary_sentence_count_4_5,
-        check_exec_summary_sentence_count_6,
     ):
         assert fn(four_sent)[0] is True
         assert fn(five_sent)[0] is True

@@ -68,7 +68,7 @@ from apps_rg.runtime.validators.exec_summary_x2.sentence_metric_checks import (
     check_exec_summary_cross_sentence_metric_dedup,
     check_exec_summary_display_roundtrip_integrity,
     check_exec_summary_jd_alignment_proof_flags,
-    check_exec_summary_sentence_band_3_to_4,
+    check_exec_summary_sentence_band_4_to_5,
     check_self_check_claim_ledger_consistent,
 )
 from apps_rg.runtime.validators.exec_summary_x2.shape_and_credential_checks import (
@@ -361,9 +361,9 @@ def _run_x2_gates_impl(
         [],
         colon_stitch_reason,
     )
-    sent_band_ok, sent_band_reason = check_exec_summary_sentence_band_3_to_4(resume_display_text)
+    sent_band_ok, sent_band_reason = check_exec_summary_sentence_band_4_to_5(resume_display_text)
     add(
-        "x2_exec_summary_sentence_band_3_to_4",
+        "x2_exec_summary_sentence_band",
         sent_band_ok,
         sent_band_reason or "ok",
         f"{EXEC_SUMMARY_MIN_SENTENCES}_to_{EXEC_SUMMARY_MAX_SENTENCES}_sentences",

@@ -121,7 +121,7 @@ def test_product_shape_block_format() -> None:
     assert "Bounds gates" in block
     assert "Proof gates" in block
     assert "Style gates" in block
-    assert "x2_exec_summary_sentence_band_3_to_4" in block
+    assert "x2_exec_summary_sentence_band" in block
     assert "x2_exec_summary_visual_char_band" in block
     assert "x2_exec_summary_paragraph_max_words" in block
     assert "fit_to_evidence" in block
@@ -184,5 +184,16 @@ def test_compiled_prompt_includes_product_shape_block() -> None:
     content = str(out.artifact.messages[-1]["content"])
     assert "PRODUCT_SHAPE" in content
     assert "INPUT_AUTHORITY" in content
-    assert re.search(r"3\s*[-–to]+\s*4|3\s+to\s+4|420", content, re.IGNORECASE)
+    # The block states today's bands (sentence and character), read from the shape SSOT; it matched the
+    # retired 420 only through the stale gate id x2_v2_visual_char_band_420_to_680 (contracts/x2_gate_ids.py).
+    from apps_rg.runtime.sections.section_product_shape_ssot import (
+        EXEC_SUMMARY_MAX_CHARS,
+        EXEC_SUMMARY_MAX_SENTENCES,
+        EXEC_SUMMARY_MIN_CHARS,
+        EXEC_SUMMARY_MIN_SENTENCES,
+    )
+
+    assert f"sentence_band={EXEC_SUMMARY_MIN_SENTENCES}-{EXEC_SUMMARY_MAX_SENTENCES}" in content
+    assert f"char_band={EXEC_SUMMARY_MIN_CHARS}-{EXEC_SUMMARY_MAX_CHARS}" in content
+    assert not re.search(r"\b420\b|3\s+to\s+4\s+sentences", content, re.IGNORECASE)
     assert not re.search(r"2\s*[-–]\s*3\s+dense\s+sentences\s+by\s+default", content, re.IGNORECASE)

@@ -330,16 +330,6 @@ def check_exec_summary_sentence_band_4_to_5(resume_display_text: str) -> tuple[b
     return True, f"sentences={n}"
 
 
-def check_exec_summary_sentence_band_3_to_4(resume_display_text: str) -> tuple[bool, str | None]:
-    """Backward-compatible alias delegating to the 4-to-5 sentence SSOT band."""
-    return check_exec_summary_sentence_band_4_to_5(resume_display_text)
-
-
-def check_exec_summary_sentence_count_6(resume_display_text: str) -> tuple[bool, str | None]:
-    """Backward-compatible alias delegating to the 4-to-5 sentence SSOT band."""
-    return check_exec_summary_sentence_band_4_to_5(resume_display_text)
-
-
 def _collapse_display_whitespace(text: str) -> str:
     return COVERAGE_WS_RE.sub(" ", str(text or "")).strip()
 
@@ -405,16 +395,6 @@ def check_c03_selected_fact_ids_claimable_subset_allowed_fact_ids(
             f"missing={missing_from_filter}"
         )
     return True, None
-
-
-def check_exec_summary_sentence_count_5_6(resume_display_text: str) -> tuple[bool, str | None]:
-    """Deprecated alias — delegates to SSOT 4-to-5 sentence visual band."""
-    return check_exec_summary_sentence_band_4_to_5(resume_display_text)
-
-
-def check_exec_summary_sentence_count_4_5(resume_display_text: str) -> tuple[bool, str | None]:
-    """Alias — delegates to SSOT 4-to-5 sentence visual band."""
-    return check_exec_summary_sentence_band_4_to_5(resume_display_text)
 
 
 def check_exec_summary_jd_alignment_proof_flags(

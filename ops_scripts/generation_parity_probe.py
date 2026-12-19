@@ -31,6 +31,8 @@ from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_j
 from apps_rg.runtime.judges.x1d_ide_cli import call_ide_cli_judge, lane_writer_model
 from apps_rg.runtime.providers.external_provider import ExternalProvider
 from apps_rg.runtime.providers.provider_gateway import ProviderProfile
+from apps_rg.runtime.contracts.x2_gate_ids import HEADLINE_WORD_COUNT_GATE_ID
+from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
 from apps_rg.runtime.validators.executive_summary_x2 import (
     EXEC_SUMMARY_MAX_SENTENCES,
     EXEC_SUMMARY_MAX_WORDS,
@@ -175,13 +177,13 @@ def evaluate_lane_candidate_x2(
         gates["x2_headline_valid_exec_prefix"] = bool(segments) and any(
             segments[0].strip().startswith(pfx) for pfx in APPROVED_HEADLINE_PREFIXES
         )
-        gates["x2_headline_word_band_10_to_13"] = 10 <= words <= 13
+        gates[HEADLINE_WORD_COUNT_GATE_ID] = HEADLINE_WORD_MIN <= words <= HEADLINE_WORD_MAX
         gates["x2_headline_no_digits_or_metrics"] = re.search(r"\d", line) is None
         gates["x2_all_cited_facts_allowed"] = len(bad_ids) == 0 and len(cited_ids) >= 3
         gates["x2_first_person_zero"] = FIRST_PERSON_RE.search(line) is None
         gates["x2_no_em_dash"] = ("\u2014" not in line) and (" -- " not in line)
         gates["x2_no_target_company_in_prose"] = target_company.lower() not in line.lower()
-        word_band = (10, 13)
+        word_band = (HEADLINE_WORD_MIN, HEADLINE_WORD_MAX)
         margin = min(words - word_band[0], word_band[1] - words)
         primary_text = line
     else:

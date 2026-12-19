@@ -1011,7 +1011,7 @@ def all_weak_fail_cases() -> tuple[WeakFailCase, ...]:
             "x2_headline_claim_ledger_no_silent_row_drop",
             _headline_weak_silent_row_drop,
         ),
-        WeakFailCase("unify_bullets", "x2_unify_bullet_count_6", _unify_bullets_weak_count),
+        WeakFailCase("unify_bullets", "x2_unify_bullet_count", _unify_bullets_weak_count),
         WeakFailCase(
             "unify_bullets",
             "x2_unify_at_most_one_mechanism_dense_bullet",
@@ -1019,7 +1019,7 @@ def all_weak_fail_cases() -> tuple[WeakFailCase, ...]:
         ),
         WeakFailCase(
             "executive_summary",
-            "x2_exec_summary_sentence_band_3_to_4",
+            "x2_exec_summary_sentence_band",
             _executive_summary_weak_legacy_two_sentences,
         ),
         WeakFailCase(
@@ -1042,7 +1042,7 @@ def all_weak_fail_cases() -> tuple[WeakFailCase, ...]:
             "x2_unify_narrative_word_budget",
             _unify_narrative_weak_word_budget,
         ),
-        WeakFailCase("ibm_bullets", "x2_ibm_bullet_count_5", _ibm_bullets_weak_count),
+        WeakFailCase("ibm_bullets", "x2_ibm_bullet_count", _ibm_bullets_weak_count),
         WeakFailCase(
             "ibm_narrative",
             "x2_ibm_narrative_exactly_one_sentence",

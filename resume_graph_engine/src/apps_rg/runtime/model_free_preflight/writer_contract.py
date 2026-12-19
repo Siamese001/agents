@@ -85,7 +85,7 @@ def _num(value: Any) -> str:
 
 
 def _instruction_lines(text: str) -> list[str]:
-    # Lines that list gate ids (``- x2_ibm_bullet_count_5``) name checks; they are not stated limits.
+    # Lines that list gate ids (``- x2_ibm_bullet_count``) name checks; they are not stated limits.
     return [line for line in text.splitlines() if not re.match(r"^\s*-\s*x2_\w+\s*$", line)]
 
 
@@ -252,7 +252,9 @@ def enforced_bullet_max_chars(section: str, gates: list[Mapping[str, Any]]) -> V
     return frozenset({_num(BULLET_MAX_CHARS), _num(DEFAULT_BULLET_MAX_CHARS)})
 
 
-_BULLET_COUNT_GATE_RE = re.compile(r"^x2_[a-z0-9_]*?bullet_count_(\d+)$")
+# The IBM and Unify count gates name their rule (``x2_ibm_bullet_count``); the role-episode lanes still
+# carry the allocated count in the id (``x2_slalom_bullets_bullet_count_4``). Either way the threshold wins.
+_BULLET_COUNT_GATE_RE = re.compile(r"^x2_[a-z0-9_]*?bullet_count(?:_(\d+))?$")
 
 
 def enforced_bullet_count(section: str, gates: list[Mapping[str, Any]]) -> "Values | None":
@@ -263,7 +265,10 @@ def enforced_bullet_count(section: str, gates: list[Mapping[str, Any]]) -> "Valu
         if not match:
             continue
         threshold = gate.get("threshold")
-        counts.add(_num(threshold) if isinstance(threshold, (int, float)) else _num(match.group(1)))
+        if isinstance(threshold, (int, float)) and not isinstance(threshold, bool):
+            counts.add(_num(threshold))
+        elif match.group(1):
+            counts.add(_num(match.group(1)))
     return frozenset(counts) or None
 
 

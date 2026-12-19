@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates, role_scope_judge_evidence
+from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_max, within_section_cosine_max
+from apps_rg.runtime.contracts.x2_gate_ids import narrative_bullet_overlap_gate_id, within_section_bullet_overlap_gate_id
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     FINAL_BULLET_COUNT,
     employment_pool_x1d_judge_rows,
@@ -39,9 +41,6 @@ from apps_rg.runtime.validators.narrative_mechanical_x2 import check_narrative_e
 from apps_rg.runtime.quality.overlap_engine import (
     evaluate_bullets_section_overlap,
     evaluate_narrative_section_overlap,
-)
-from apps_rg.runtime.validators.narrative_quality_x2 import (
-    repair_narrative_bullet_echo_from_graph,
 )
 from ._parent import parent_attr
 from .bullet_normalization import _fact_id_from_row, _normalize_bullets
@@ -335,7 +334,20 @@ def _x2_gates(
         )
         b_ov = evaluate_bullets_section_overlap(bullets, section_id=cfg.section_id)
         gates.append(_x2_gate("x2_overlap_engine", b_ov.passed, b_ov.diagnostic_summary(section_id=cfg.section_id) if not b_ov.passed else "", b_ov.to_dict()))
-        gates.append(_x2_gate(f"x2_{cfg.section_id}_within_section_bullet_cosine_similarity", b_ov.passed, b_ov.diagnostic_summary(section_id=cfg.section_id) if not b_ov.passed else "", {"max_pairwise_content_cosine": b_ov.max_within_section_idf_cosine}))
+        # The overlap gate fails on any overlap channel; its detail names the channel (shared opener,
+        # repeated figure, cosine, ...) so the rewrite and the reports name the real problem.
+        gates.append(
+            _x2_gate(
+                within_section_bullet_overlap_gate_id(cfg.section_id),
+                b_ov.passed,
+                b_ov.diagnostic_summary(section_id=cfg.section_id) if not b_ov.passed else "",
+                {
+                    "max_pairwise_content_cosine": b_ov.max_within_section_idf_cosine,
+                    "cosine_limit": within_section_cosine_max(),
+                    "failing_channels": [] if b_ov.passed else list(b_ov.failing_channels(section_id=cfg.section_id)),
+                },
+            )
+        )
         gerund_violations = [
             {
                 "bullet_id": str(b.get("bullet_id") or f"B{idx}"),
@@ -429,7 +441,18 @@ def _x2_gates(
         n_ov = evaluate_narrative_section_overlap(sent, companion_text_for_x2, section_id=cfg.section_id)
         gates.append(_x2_gate("x2_overlap_engine", n_ov.passed, n_ov.diagnostic_summary(section_id=cfg.section_id) if not n_ov.passed else "", n_ov.to_dict()))
         if companion_text_for_x2:
-            gates.append(_x2_gate(f"x2_{cfg.section_id}_narrative_bullet_cosine_similarity", n_ov.passed, n_ov.diagnostic_summary(section_id=cfg.section_id) if not n_ov.passed else "", {"max_pairwise_content_cosine": n_ov.max_narrative_to_bullet_idf_cosine}))
+            gates.append(
+                _x2_gate(
+                    narrative_bullet_overlap_gate_id(cfg.section_id),
+                    n_ov.passed,
+                    n_ov.diagnostic_summary(section_id=cfg.section_id) if not n_ov.passed else "",
+                    {
+                        "max_pairwise_content_cosine": n_ov.max_narrative_to_bullet_idf_cosine,
+                        "cosine_limit": narrative_bullet_cosine_max(),
+                        "failing_channels": [] if n_ov.passed else list(n_ov.failing_channels(section_id=cfg.section_id)),
+                    },
+                )
+            )
     gates.extend(reserved_detail_gates(display_text, selected_plan_obj))
     return gates
 

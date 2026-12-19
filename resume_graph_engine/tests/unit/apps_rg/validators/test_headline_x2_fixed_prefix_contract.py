@@ -170,7 +170,7 @@ def test_missing_fixed_prefix_fails() -> None:
 def test_word_count_too_short_fails() -> None:
     hl = "AI Architect | Agentic AI Platforms | More Here | Extra Bit"
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
-    assert "x2_headline_word_count_10_to_13" in _failed_ids(gates)
+    assert "x2_headline_word_count" in _failed_ids(gates)
 
 
 def test_word_count_too_long_fails() -> None:
@@ -179,7 +179,7 @@ def test_word_count_too_long_fails() -> None:
         "Governed Enterprise Architecture And Scale Delivery"
     )
     gates = run_headline_x2_gates(headline_line=hl, **_base_kwargs(hl))
-    assert "x2_headline_word_count_10_to_13" in _failed_ids(gates)
+    assert "x2_headline_word_count" in _failed_ids(gates)
 
 
 def test_keyword_stuffing_heuristic_fails() -> None:

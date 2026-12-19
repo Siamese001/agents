@@ -7,6 +7,8 @@ from pathlib import Path
 import threading
 from typing import Any, Mapping, Sequence
 
+from apps_rg.runtime.c0.allocator_employer_weights import allocator_employer_weights
+
 _COLLECTION_SCAN_LOCK = threading.Lock()
 _COLLECTION_SCAN_CACHE: dict[tuple[str, int], dict[str, Any]] = {}
 _YAML_PROFILE_LOCK = threading.Lock()
@@ -382,105 +384,9 @@ def compute_career_band_filter(
     return employer_root_weights, employer_weights, enforce_career_band, primary_secondary_roots
 
 
-_ARCHETYPE_ROOT_BOOSTS: dict[str, tuple[tuple[str, ...], dict[str, float]]] = {
-    "cloud_arch": (
-        ("cloud architecture", "microservices", "event-driven", "kafka", "devsecops", "lakehouse", "databricks", "distributed systems", "aws", "gcp", "google cloud", "architected", "scaled"),
-        {
-            "reb_slalom_ecosystem_accelerators": 1.8, "reb_slalom_governed_runtime_scaling": 1.7, "reb_slalom_visual_asset_intelligence": 1.6, "reb_slalom_engineering_practice_leadership": 1.5,
-            "reb_unify_distributed_ecosystem_engineering": 1.8, "reb_unify_dependency_graph_accelerator": 1.7, "reb_unify_hyperscaler_joint_solution_architecture": 1.6, "reb_unify_production_adoption_lifecycle": 1.5,
-            "reb_unify_runtime_reliability_governance": 1.4, "reb_unify_platform_commercialization_leadership": 1.3, "reb_ibm_aws_modernization_architecture": 1.8, "reb_ibm_cognitive_business_decision_support": 1.7,
-            "reb_ibm_devsecops_release_resilience": 1.6, "reb_ibm_offering_accelerator_management": 1.5, "reb_ibm_aws_alliance_partner_cosell_gtm": 1.4, "reb_insurtech_aws_cloud_economics": 1.7, "reb_insurtech_public_vs_private_cloud_strategy": 1.6,
-            "reb_early_career_stochastic_capital_hpc": 1.5,
-        },
-    ),
-    "ai_ml_platform": (
-        ("agentic", "graphrag", "multi-agent", "llm", "mcp", "control plane", "copilot", "bitemporal", "vertex ai", "model armor", "anthropic", "claude", "openai", "codex", "engineered", "automated"),
-        {
-            "reb_slalom_bitemporal_graphrag_uwg": 2.1, "reb_slalom_bi_temporal_knowledge_graph_hybrid_retrieval": 1.9, "reb_slalom_autonomous_agentic_sdlc_mcp": 1.9, "reb_slalom_live_copilot_acoustic_airgap": 1.8,
-            "reb_slalom_dialectical_decision_bayesian_hitl": 1.7, "reb_slalom_ecosystem_accelerators": 1.6, "reb_unify_agentic_platform_architecture": 1.9, "reb_unify_runtime_reliability_governance": 1.8,
-            "reb_unify_regulated_enterprise_ai_governance": 1.7, "reb_unify_production_adoption_lifecycle": 1.6, "reb_unify_enterprise_adoption_revenue": 1.75, "reb_unify_platform_commercialization_leadership": 1.65,
-            "reb_unify_partner_channel_cosell": 1.7, "reb_unify_hyperscaler_joint_solution_architecture": 1.6, "reb_ibm_nlp_ml_decision_support": 1.8, "reb_ibm_data_modeling_bi_decision_support": 1.7,
-            "reb_ibm_presales_solution_engineering": 1.6, "reb_ibm_revenue_sales_target_execution": 1.4, "reb_insurtech_insurance_data_bi_decisioning": 1.7,
-            "reb_early_career_stochastic_capital_hpc": 1.5,
-        },
-    ),
-    "ai_partnerships_gtm": (
-        ("partner", "alliance", "co-sell", "cosell", "ecosystem", "hyperscaler", "gsi", "channel", "aws", "gcp", "google cloud", "vertex ai", "model armor", "anthropic", "claude", "openai", "codex", "commercialized", "directed"),
-        {
-            "reb_slalom_ecosystem_accelerators": 2.1, "reb_slalom_nextgen_ai_solutions": 1.8, "reb_slalom_agentic_client_delivery": 1.7, "reb_slalom_governed_runtime_scaling": 1.6,
-            "reb_unify_partner_channel_cosell": 2.1, "reb_unify_hyperscaler_joint_solution_architecture": 2.0, "reb_unify_enterprise_adoption_revenue": 1.9, "reb_unify_platform_commercialization_leadership": 1.8,
-            "reb_unify_agentic_platform_architecture": 1.7, "reb_ibm_aws_alliance_partner_cosell_gtm": 2.4, "reb_ibm_offering_accelerator_management": 2.2, "reb_ibm_presales_solution_engineering": 2.1,
-            "reb_ibm_customer_success_value_realization": 2.0, "reb_ibm_revenue_sales_target_execution": 2.1,
-        },
-    ),
-    "insurance_domain": (
-        ("insurance", "brokerage", "underwriting", "claims", "guidewire", "policy", "carrier", "modernization", "governance", "regulatory", "actuarial", "fsa", "reserving", "solvency", "aws"),
-        {
-            "reb_insurtech_aws_guidewire_core_modernization": 2.1, "reb_insurtech_regulated_aws_control_implementation": 2.0, "reb_insurtech_aws_migration_execution": 1.9,
-            "reb_insurtech_insurance_data_bi_decisioning": 1.9, "reb_insurtech_aws_shared_responsibility_operating_model": 1.7,
-            "reb_early_career_actuarial_pricing_reserving": 2.2, "reb_early_career_stochastic_capital_hpc": 1.9, "reb_early_career_derivatives_greeks_hedging": 1.8,
-            "reb_early_career_credentials_quantitative_pedigree": 2.0,
-            "reb_unify_regulated_enterprise_ai_governance": 2.2, "reb_unify_agentic_platform_architecture": 1.9, "reb_unify_distributed_ecosystem_engineering": 1.7,
-            "reb_ey_insurance_core_modernization": 2.1, "reb_ey_capital_optimization_solvency": 2.0, "reb_ey_erm_risk_governance": 1.8,
-            "reb_ibm_aws_modernization_architecture": 1.8, "reb_ibm_data_modeling_bi_decision_support": 1.7,
-        },
-    ),
-    "insurance_agentic_ai": (
-        ("insurance", "insurer", "underwriting", "claims", "actuarial", "fsa", "reserving", "policy", "agentic", "llm", "guidewire", "solvency", "capital", "pricing", "hpc"),
-        {
-            "reb_early_career_actuarial_pricing_reserving": 2.4, "reb_early_career_stochastic_capital_hpc": 2.1, "reb_early_career_derivatives_greeks_hedging": 1.9,
-            "reb_early_career_credentials_quantitative_pedigree": 2.2,
-            "reb_insurtech_aws_guidewire_core_modernization": 2.2, "reb_insurtech_regulated_aws_control_implementation": 2.1, "reb_insurtech_insurance_data_bi_decisioning": 2.0,
-            "reb_ey_insurance_core_modernization": 2.1, "reb_ey_capital_optimization_solvency": 2.0, "reb_ey_erm_risk_governance": 1.8,
-            "reb_slalom_agentic_client_delivery": 2.1, "reb_slalom_governed_runtime_scaling": 2.0, "reb_slalom_engineering_practice_leadership": 1.9,
-            "reb_unify_regulated_enterprise_ai_governance": 2.2, "reb_unify_agentic_platform_architecture": 2.0, "reb_unify_production_adoption_lifecycle": 1.9, "reb_unify_runtime_reliability_governance": 1.85, "reb_unify_platform_commercialization_leadership": 1.9,
-            "reb_ibm_cognitive_business_decision_support": 2.0, "reb_ibm_aws_modernization_architecture": 1.95, "reb_ibm_nlp_ml_decision_support": 1.85, "reb_ibm_devsecops_release_resilience": 1.8,
-        },
-    ),
-    "banking_model_risk_ai": (
-        ("sr 11-7", "bcbs 239", "model risk", "mrm", "erm", "banking", "solvency", "derivatives", "stress testing", "governance", "audit", "regulatory", "capital", "greeks"),
-        {
-            "reb_ey_erm_risk_governance": 2.4, "reb_ey_capital_optimization_solvency": 2.2, "reb_early_career_derivatives_greeks_hedging": 2.2,
-            "reb_early_career_actuarial_pricing_reserving": 2.0, "reb_early_career_stochastic_capital_hpc": 1.9,
-            "reb_unify_regulated_enterprise_ai_governance": 2.4, "reb_unify_runtime_reliability_governance": 2.1, "reb_unify_agentic_platform_architecture": 1.9,
-            "reb_slalom_governed_runtime_scaling": 2.2, "reb_slalom_bitemporal_graphrag_uwg": 2.0, "reb_slalom_dialectical_decision_bayesian_hitl": 1.9,
-            "reb_ibm_nlp_ml_decision_support": 2.1, "reb_ibm_cognitive_business_decision_support": 2.0, "reb_ibm_aws_modernization_architecture": 1.7,
-            "reb_insurtech_regulated_aws_control_implementation": 1.8,
-        },
-    ),
-    "healthcare_payer_data_ai": (
-        ("healthcare", "payer", "biostatistics", "columbia", "claims", "medical loss", "mlr", "clinical", "actuarial", "fsa", "hipaa", "reserving", "analytics", "population health"),
-        {
-            "reb_early_career_credentials_quantitative_pedigree": 2.6, "reb_early_career_actuarial_pricing_reserving": 2.3, "reb_early_career_stochastic_capital_hpc": 2.0,
-            "reb_ey_erm_risk_governance": 2.0, "reb_ey_insurance_core_modernization": 1.9,
-            "reb_insurtech_insurance_data_bi_decisioning": 2.1, "reb_insurtech_regulated_aws_control_implementation": 1.9,
-            "reb_unify_regulated_enterprise_ai_governance": 2.2, "reb_unify_agentic_platform_architecture": 2.0, "reb_unify_enterprise_adoption_revenue": 1.8,
-            "reb_slalom_bitemporal_graphrag_uwg": 2.1, "reb_slalom_governed_runtime_scaling": 2.0, "reb_slalom_engineering_practice_leadership": 1.9,
-            "reb_ibm_data_modeling_bi_decision_support": 2.0, "reb_ibm_nlp_ml_decision_support": 1.9,
-        },
-    ),
-    "quant_risk_hpc": (
-        ("stochastic", "monte carlo", "hpc", "high-performance", "derivatives", "greeks", "hedge", "actuarial", "biostatistics", "quant", "c++", "pricing", "solvency", "capital"),
-        {
-            "reb_early_career_stochastic_capital_hpc": 2.6, "reb_early_career_derivatives_greeks_hedging": 2.5,
-            "reb_early_career_actuarial_pricing_reserving": 2.3, "reb_early_career_credentials_quantitative_pedigree": 2.2,
-            "reb_ey_capital_optimization_solvency": 2.3, "reb_ey_erm_risk_governance": 2.0,
-            "reb_unify_distributed_ecosystem_engineering": 2.0, "reb_unify_runtime_reliability_governance": 1.9,
-            "reb_slalom_bitemporal_graphrag_uwg": 1.9, "reb_slalom_dialectical_decision_bayesian_hitl": 1.9,
-            "reb_ibm_cognitive_business_decision_support": 2.0, "reb_insurtech_aws_cloud_economics": 1.8,
-        },
-    ),
-    "executive_agentic_transformation": (
-        ("ebitda", "margin", "operating partner", "portfolio", "p&l", "value creation", "commercial", "transformation", "governance", "advisory", "revenue"),
-        {
-            "reb_unify_platform_commercialization_leadership": 2.3, "reb_unify_enterprise_adoption_revenue": 2.2, "reb_unify_regulated_enterprise_ai_governance": 2.0,
-            "reb_slalom_engineering_practice_leadership": 2.2, "reb_slalom_ecosystem_accelerators": 2.1, "reb_slalom_agentic_client_delivery": 2.0,
-            "reb_ey_erm_risk_governance": 2.1, "reb_ey_insurance_core_modernization": 2.0, "reb_ey_capital_optimization_solvency": 1.9,
-            "reb_ibm_revenue_sales_target_execution": 2.1, "reb_ibm_aws_alliance_partner_cosell_gtm": 2.0, "reb_ibm_customer_success_value_realization": 1.9,
-            "reb_early_career_actuarial_pricing_reserving": 1.8, "reb_insurtech_aws_cloud_economics": 1.9,
-        },
-    ),
-}
+# The per-archetype role-episode boosts, their trigger words, the forward-deployed boosts and the
+# profile-to-archetype map live in apps_rg/config/allocator_employer_weights.json (ADV4-4); the
+# allocator reads them through allocator_employer_weights() and fails closed when the file is bad.
 
 
 # Competencies terms are ranked inside their category; the mandate's career-track weights scale each
@@ -570,18 +476,9 @@ def compute_candidate_alignment_and_independence(
         ).lower()
         skill_text = f"{skill.get('candidate_id', '')} {skill.get('skill_label', '')}".lower()
         cand_blob = f"{root_text} {skill_text}"
-        _profile_to_arch = {
-            "svp_agentic_engineering": "ai_ml_platform",
-            "insurance_agentic_ai": "insurance_agentic_ai",
-            "ai_partnerships_gtm": "ai_partnerships_gtm",
-            "insurance_it_strategy": "insurance_domain",
-            "banking_model_risk_ai": "banking_model_risk_ai",
-            "healthcare_payer_data_ai": "healthcare_payer_data_ai",
-            "quant_risk_hpc": "quant_risk_hpc",
-            "executive_agentic_transformation": "executive_agentic_transformation",
-        }
-        active_arch = _profile_to_arch.get(profile, "cloud_arch")
-        triggers, root_boosts = _ARCHETYPE_ROOT_BOOSTS.get(active_arch, ((), {}))
+        weights = allocator_employer_weights()
+        active_arch = weights.archetype_for_profile(profile)
+        triggers, root_boosts = weights.archetype_root_boosts[active_arch]
         sec_id = str((sec_plan or {}).get("section_id") or "")
         sec_reqs = set((sec_plan or {}).get("canonical_jd_requirement_ids") or ())
         mandate_route = (sec_plan or {}).get("mandate_route") if isinstance((sec_plan or {}).get("mandate_route"), Mapping) else {}
@@ -590,30 +487,11 @@ def compute_candidate_alignment_and_independence(
         # (tuned for narrative sections) would let favored episodes crowd a category with off-mandate skills.
         if sec_id == "competencies":
             triggers = ()
-        elif active_arch == "ai_ml_platform" and is_fde:
-            fde_root_boosts = {
-                "reb_slalom_engineering_practice_leadership": 3.5, "reb_slalom_agentic_client_delivery": 3.4,
-                "reb_slalom_governed_runtime_scaling": 3.3, "reb_slalom_nextgen_ai_solutions": 3.1,
-                "reb_slalom_autonomous_agentic_sdlc_mcp": 2.8, "reb_slalom_bitemporal_graphrag_uwg": 2.6,
-                "reb_unify_regulated_enterprise_ai_governance": 3.0, "reb_unify_agentic_platform_architecture": 2.9,
-                "reb_unify_production_adoption_lifecycle": 2.7, "reb_unify_runtime_reliability_governance": 2.5,
-                "reb_ibm_offering_accelerator_management": 2.6, "reb_ibm_aws_modernization_architecture": 2.4,
-            }
-            if root_id in fde_root_boosts:
-                raw_align += fde_root_boosts[root_id]
-            fde_sec_roots = {
-                "executive_summary": {
-                    "reb_slalom_engineering_practice_leadership",
-                    "reb_unify_regulated_enterprise_ai_governance",
-                    "reb_slalom_nextgen_ai_solutions",
-                    "reb_unify_agentic_platform_architecture",
-                    "reb_unify_platform_commercialization_leadership",
-                },
-                "headline": {"reb_slalom_agentic_client_delivery", "reb_unify_agentic_platform_architecture", "reb_unify_regulated_enterprise_ai_governance", "reb_unify_runtime_reliability_governance", "reb_unify_production_adoption_lifecycle"},
-                "slalom_bullets": {"reb_slalom_engineering_practice_leadership", "reb_slalom_agentic_client_delivery", "reb_slalom_governed_runtime_scaling", "reb_slalom_autonomous_agentic_sdlc_mcp"},
-            }
-            if root_id in fde_sec_roots.get(sec_id, ()):
-                raw_align += 2.5
+        elif active_arch == weights.fde_archetype and is_fde:
+            if root_id in weights.fde_root_boosts:
+                raw_align += weights.fde_root_boosts[root_id]
+            if root_id in weights.fde_section_roots.get(sec_id, ()):
+                raw_align += weights.fde_section_root_boost
         elif root_id in root_boosts:
             raw_align += root_boosts[root_id]
         hit_count = sum(1 for t in triggers if t in cand_blob)

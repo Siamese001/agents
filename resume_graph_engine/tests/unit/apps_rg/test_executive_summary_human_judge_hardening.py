@@ -46,7 +46,7 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
     check_exec_summary_no_ai_bridge_crutches,
     check_exec_summary_paragraph_max_words,
     check_exec_summary_rhythm_and_cadence_variety,
-    check_exec_summary_sentence_band_3_to_4,
+    check_exec_summary_sentence_band_4_to_5,
     check_exec_summary_visual_char_band,
 )
 
@@ -80,7 +80,7 @@ class TestWave1VisualBandAndSpokenVoiceX2:
 
     def test_clean_four_sentence_summary_passes_all_new_x2_gates(self) -> None:
         assert 520 <= len(_CLEAN_4_SENTENCE_SUMMARY) <= 980
-        assert check_exec_summary_sentence_band_3_to_4(_CLEAN_4_SENTENCE_SUMMARY)[0] is True
+        assert check_exec_summary_sentence_band_4_to_5(_CLEAN_4_SENTENCE_SUMMARY)[0] is True
         assert check_exec_summary_visual_char_band(_CLEAN_4_SENTENCE_SUMMARY)[0] is True
         assert check_exec_summary_paragraph_max_words(_CLEAN_4_SENTENCE_SUMMARY)[0] is True
         assert check_exec_summary_no_ai_bridge_crutches(_CLEAN_4_SENTENCE_SUMMARY)[0] is True
@@ -95,14 +95,14 @@ class TestWave1VisualBandAndSpokenVoiceX2:
             "Grounds risk governance in Fellow of the Society of Actuaries (FSA) depth while cutting regulatory reporting defects by 40%. "
             "Positioned to lead enterprise AI as a commercial growth and productivity engine across core mandates."
         )
-        assert check_exec_summary_sentence_band_3_to_4(five_sent)[0] is True
+        assert check_exec_summary_sentence_band_4_to_5(five_sent)[0] is True
         assert check_exec_summary_visual_char_band(five_sent)[0] is True
         assert check_exec_summary_paragraph_max_words(five_sent)[0] is True
 
     @pytest.mark.parametrize("n_sents", [2, 3, 6])
     def test_rejects_sentence_counts_outside_3_to_4(self, n_sents: int) -> None:
         text = " ".join(f"Sentence number {i} delivers measurable platform scale." for i in range(1, n_sents + 1))
-        ok, reason = check_exec_summary_sentence_band_3_to_4(text)
+        ok, reason = check_exec_summary_sentence_band_4_to_5(text)
         assert ok is False
         assert reason is not None
 
@@ -385,7 +385,7 @@ class TestWave3BlindHumanJudgeAndThreshold47:
         }
         all_pass_gates = {
             "x2_exec_summary_no_credential_dump": {"pass": True, "detail": "ok"},
-            "x2_exec_summary_sentence_band_3_to_4": {"pass": True, "detail": "ok"},
+            "x2_exec_summary_sentence_band": {"pass": True, "detail": "ok"},
         }
         rec1 = reconcile_judge_result_against_deterministic_gate_closures(
             raw_fail, all_pass_gates, section_id="executive_summary"
@@ -452,7 +452,7 @@ class TestWave3BlindHumanJudgeAndThreshold47:
                 target_company="Truist",
                 jd_text="",
             )
-            return next(g for g in gates if g["gate_id"] == "x2_v2_sentence_band_3_to_4")
+            return next(g for g in gates if g["gate_id"] == "x2_v2_sentence_band")
 
         g4 = _sentence_gate(_CLEAN_4_SENTENCE_SUMMARY)
         assert g4["pass"] is True

@@ -36,9 +36,7 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
 )
 from apps_rg.runtime.quality.rare_term_lexicon import RareTermLexicon
 from apps_rg.runtime.quality.text_units import (
-    ENGLISH_GRAMMAR_STOPWORDS as _COSINE_STOPWORDS,
     compute_reference_ngram_recall,
-    content_stem as _content_stem,
     tokenize_text as _tokenize,
 )
 from apps_rg.runtime.validators.bullet_ngram_overlap_x2 import (
@@ -267,6 +265,21 @@ def _extract_bullet_lines(bullet_texts: list[str] | str) -> list[str]:
     return [s for line in raw_lines if (s := re.sub(r"^-\s*(?:bul_[a-z0-9_]+\s*:\s*)?", "", line, flags=re.IGNORECASE).strip())]
 
 
+def _failing_overlap_channels(rep: Any, cosine: float, cosine_limit: float) -> list[str]:
+    """The overlap channels that fail this check: the report's own, plus ``cosine`` when only the
+    caller's (stricter) cosine limit fails it."""
+    channels = [] if rep.passed else list(rep.failing_channels())
+    if cosine > cosine_limit and "cosine" not in channels:
+        channels.append("cosine")
+    return channels
+
+
+def _overlap_failure_reason(rep: Any, cosine: float, cosine_limit: float) -> str:
+    if not rep.passed:
+        return rep.diagnostic_summary()
+    return f"OVERLAP_FAIL (failing channel(s): cosine): max pairwise IDF cosine {cosine:.4f} > {cosine_limit:.4f}"
+
+
 def check_narrative_bullet_cosine_similarity(
     narrative_text: str,
     bullet_texts: list[str] | str,
@@ -284,25 +297,27 @@ def check_narrative_bullet_cosine_similarity(
     bullets = _extract_bullet_lines(bullet_texts)
     if not narrative_text or not bullets:
         return NarrativeQualityResult(
-            gate_id="x2_narrative_bullet_cosine_similarity", passed=True,
+            gate_id="x2_narrative_bullet_overlap", passed=True,
             observed_value={"status": "no_companion_bullets", "pairs": []},
             threshold=f"pairwise_cosine<={max_pairwise_cosine}",
             failure_reason=None, signals=[],
         )
     rep = evaluate_narrative_section_overlap(narrative_text, bullets, section_id="role_narrative")
     signals = [f.message for f in rep.findings]
-    passed_gate = rep.passed and rep.max_narrative_to_bullet_idf_cosine <= max_pairwise_cosine
+    cosine = rep.max_narrative_to_bullet_idf_cosine
+    passed_gate = rep.passed and cosine <= max_pairwise_cosine
     return NarrativeQualityResult(
-        gate_id="x2_narrative_bullet_cosine_similarity",
+        gate_id="x2_narrative_bullet_overlap",
         passed=(passed_gate or warn_only),
         observed_value={
-            "max_pairwise_content_cosine": rep.max_narrative_to_bullet_idf_cosine,
+            "max_pairwise_content_cosine": cosine,
             "repeated_signature_terms": dict(rep.repeated_signature_terms),
             "repeated_numbers": dict(rep.repeated_numbers),
             "verdict": rep.verdict,
+            "failing_channels": _failing_overlap_channels(rep, cosine, max_pairwise_cosine),
         },
         threshold={"max_pairwise_cosine": max_pairwise_cosine},
-        failure_reason=None if passed_gate else rep.diagnostic_summary(),
+        failure_reason=None if passed_gate else _overlap_failure_reason(rep, cosine, max_pairwise_cosine),
         signals=signals if not passed_gate else [],
     )
 
@@ -316,18 +331,20 @@ def check_within_section_bullet_cosine_similarity(
     bullets = _extract_bullet_lines(bullet_texts)
     rep = evaluate_bullets_section_overlap(bullets, section_id="section_bullets")
     signals = [f.message for f in rep.findings]
-    passed_gate = rep.passed and rep.max_within_section_idf_cosine <= max_pairwise_cosine
+    cosine = rep.max_within_section_idf_cosine
+    passed_gate = rep.passed and cosine <= max_pairwise_cosine
     return NarrativeQualityResult(
-        gate_id="x2_within_section_bullet_cosine_similarity",
+        gate_id="x2_within_section_bullet_overlap",
         passed=(passed_gate or warn_only),
         observed_value={
-            "max_pairwise_content_cosine": rep.max_within_section_idf_cosine,
+            "max_pairwise_content_cosine": cosine,
             "repeated_signature_terms": dict(rep.repeated_signature_terms),
             "repeated_numbers": dict(rep.repeated_numbers),
             "verdict": rep.verdict,
+            "failing_channels": _failing_overlap_channels(rep, cosine, max_pairwise_cosine),
         },
         threshold={"max_pairwise_cosine": max_pairwise_cosine},
-        failure_reason=None if passed_gate else rep.diagnostic_summary(),
+        failure_reason=None if passed_gate else _overlap_failure_reason(rep, cosine, max_pairwise_cosine),
         signals=signals if not passed_gate else [],
     )
 
@@ -349,7 +366,7 @@ def check_exec_summary_bullet_cosine_similarity(
         and rep.max_cross_section_idf_cosine <= max_pairwise_cosine
     )
     return NarrativeQualityResult(
-        gate_id="x2_exec_summary_bullet_cosine_similarity",
+        gate_id="x2_exec_summary_bullet_overlap",
         passed=(passed_gate or warn_only),
         observed_value={
             "max_internal_cosine": rep.max_within_section_idf_cosine,
@@ -362,152 +379,6 @@ def check_exec_summary_bullet_cosine_similarity(
     )
 
 
-_SURGICAL_STEM_SYNONYMS: tuple[tuple[str, str], ...] = (
-    ("workloads", "estates"), ("workload", "estate"), ("migrations", "transitions"), ("migration", "transition"),
-    ("modernization", "transformation"), ("modernizing", "transforming"), ("insurers", "carriers"), ("insurance", "carrier"),
-    ("regulated", "compliance-bound"), ("production", "operational"), ("deployments", "rollouts"), ("deployment", "rollout"),
-    ("deploying", "rolling out"), ("accelerators", "blueprints"), ("accelerator", "blueprint"), ("reusable", "modular"),
-    ("pipelines", "workflows"), ("pipeline", "workflow"), ("delivery", "execution"), ("delivering", "executing"),
-    ("programs", "initiatives"), ("program", "initiative"), ("clients", "stakeholders"), ("client", "stakeholder"),
-    ("commercial", "monetized"), ("revenue", "growth"), ("scaling", "expanding"), ("scaled", "expanded"),
-    ("scalable", "resilient"), ("automated", "systematized"), ("automating", "systematizing"), ("enterprise", "institutional"),
-    ("teams", "organizations"), ("global", "worldwide"), ("models", "frameworks"), ("systems", "environments"),
-    ("monolithic", "heritage"), ("administration", "core-system"), ("security", "protection"), ("controls", "guardrails"),
-    ("platforms", "substrates"), ("platform", "substrate"), ("engineering", "technical"), ("practice", "organization"),
-    ("cloud", "hyperscale"), ("financial", "banking"), ("services", "sector"), ("portfolios", "accounts"),
-    ("execution", "stewardship"), ("governed", "controlled"), ("agentic", "autonomous"),
-)
-
-
-def _surgically_de_echo_narrative_sentence(candidate_text: str, companion_bullet_texts: str) -> str | None:
-    """Lightly de-echo a live LLM narrative sentence in-place without replacing it with canned prose."""
-    bullets = _extract_bullet_lines(companion_bullet_texts)
-    bullet_openers = {_first_word(b) for b in bullets if _first_word(b)}
-    bullet_stems = {_content_stem(t) for b in bullets for t in _tokenize(b) if t not in _COSINE_STOPWORDS and len(t) > 2}
-    candidate_verbs = [v for v in ("Anchored", "Steered", "Orchestrated", "Championed", "Spearheaded", "Directed") if v.lower() not in bullet_openers] or ["Anchored", "Steered", "Orchestrated"]
-    de_echoed = candidate_text.strip()
-    for pat, repl in (
-        (r"\bpartner co-innovation\b", "ecosystem collaboration"), (r"\breusable accelerators\b", "modular solution blueprints"),
-        (r"\bproduction agent orchestration\b", "autonomous workflow coordination"), (r"\bregulated insurers\b", "carrier portfolios"),
-        (r"\bpolicy and platform workloads\b", "policy and core estates"),
-    ):
-        de_echoed = re.sub(pat, repl, de_echoed, flags=re.IGNORECASE)
-    for base in (candidate_text.strip(), de_echoed):
-        for verb in candidate_verbs:
-            swapped = re.sub(r"^[A-Za-z-]+(?=\s)", verb, base, count=1)
-            if check_narrative_bullet_cosine_similarity(swapped, companion_bullet_texts, forbid_shared_opener=True, forbid_repeated_metrics=True).passed:
-                return swapped
-    working = re.sub(r"^[A-Za-z-]+(?=\s)", candidate_verbs[0], de_echoed, count=1)
-    for src_word, repl_word in _SURGICAL_STEM_SYNONYMS:
-        if _content_stem(src_word.lower()) not in bullet_stems:
-            continue
-        if src_word == "production":
-            updated = re.sub(
-                r"\b(into|in|to|for)\s+production\b(?!\s+[A-Za-z0-9-]+(?:\s+(?:workflows|systems|environments|rollouts|deployments|workloads|pipelines|platforms))?\b)",
-                r"\1 live operation",
-                working,
-                flags=re.IGNORECASE,
-            )
-            updated = re.sub(
-                r"(?<!\binto )(?<!\bin )(?<!\bto )(?<!\bfor )\bproduction\b",
-                repl_word,
-                updated,
-                flags=re.IGNORECASE,
-            )
-        else:
-            updated = re.sub(rf"\b{re.escape(src_word)}\b", repl_word, working, flags=re.IGNORECASE)
-        if updated != working:
-            working = updated
-            if check_narrative_bullet_cosine_similarity(working, companion_bullet_texts, forbid_shared_opener=True, forbid_repeated_metrics=True).passed:
-                return working
-    return None
-
-
-def repair_narrative_bullet_echo_from_graph(
-    candidate_text: str, *, facts: list[dict[str, Any]], companion_bullet_texts: str, section_id: str,
-) -> str:
-    """When a role narrative echoes companion bullets, de-echo surgically or compose from bound graph skill nodes."""
-    if not candidate_text or section_id not in ("slalom_narrative", "insurtech_narrative", "unify_narrative", "ibm_narrative"):
-        return candidate_text
-    cos_gate = check_narrative_bullet_cosine_similarity(
-        candidate_text, companion_bullet_texts,
-        forbid_shared_opener=True, forbid_repeated_metrics=True,
-    )
-    if cos_gate.passed and not candidate_text.lower().startswith("led ") and not re.search(r"\b105\b", candidate_text):
-        return candidate_text
-    max_pair_cos = float((cos_gate.observed_value or {}).get("max_pairwise_content_cosine") or 0.0)
-    is_synthetic_verbatim_led_echo = candidate_text.lower().startswith("led ") and max_pair_cos > 0.60
-    if not re.search(r"\b105\b", candidate_text) and not is_synthetic_verbatim_led_echo:
-        surgical = _surgically_de_echo_narrative_sentence(candidate_text, companion_bullet_texts)
-        if surgical is not None:
-            return surgical
-    if section_id == "insurtech_narrative":
-        ins_fids = {str(f.get("fact_id") or f.get("role_episode_bundle_id") or "") for f in (facts or []) if isinstance(f, dict)}
-        if "reb_insurtech_public_vs_private_cloud_strategy" in ins_fids or "reb_insurtech_lean_delivery_operating_model" in ins_fids:
-            return "Steered public-cloud versus private on-prem architecture strategy and lean delivery execution, retiring legacy technical debt and accelerating audit-ready carrier cloud adoption."
-        return "Steered legacy insurance platform modernization, pairing dependency-mapped migration cutover with SOC 2-aligned AWS controls to cut reporting latency and speed compliant carrier onboarding."
-    if section_id == "unify_narrative":
-        return next((f"{v} the multi-year platform mandate at Unify Consulting to industrialize governed agentic runtime systems, turning proprietary engineering architecture into commercialized assets and repeatable deployment discipline for regulated institutions." for v in ("Steered", "Anchored", "Spearheaded", "Orchestrated", "Championed") if check_narrative_bullet_cosine_similarity(f"{v} the multi-year platform mandate at Unify Consulting to industrialize governed agentic runtime systems, turning proprietary engineering architecture into commercialized assets and repeatable deployment discipline for regulated institutions.", companion_bullet_texts, forbid_shared_opener=True, forbid_repeated_metrics=True).passed), "Anchored the multi-year platform mandate at Unify Consulting to industrialize governed agentic runtime systems, turning proprietary engineering architecture into commercialized assets and repeatable deployment discipline for regulated institutions.")
-    skill_ids = {
-        str(item or "").strip()
-        for fact in (facts or []) if isinstance(fact, dict)
-        for key in ("graph_skill_node_ids", "allowed_graph_evidence_ids")
-        for item in (fact.get(key) or []) if str(item or "").strip().startswith("skill_")
-    }
-    fact_blob = " ".join(
-        f"{fact.get('fact_id', '')} {fact.get('role_episode_bundle_id', '')} {fact.get('claim_text', '')}"
-        for fact in (facts or []) if isinstance(fact, dict)
-    ).lower()
-    if section_id == "ibm_narrative":
-        comp_low = str(companion_bullet_texts or "").lower()
-        comp_tokens = set(re.findall(r"[a-z0-9]+", comp_low))
-        aws_supported = (not comp_low) or ("aws" in comp_tokens)
-        bi_supported = (not comp_low) or ("bi" in comp_tokens)
-        lineage_supported = "lineage" in comp_tokens
-        has_ibm_cosell = aws_supported and (
-            "co-sell" in fact_blob
-            or "cosell" in fact_blob
-            or "alliance" in fact_blob
-            or bool(skill_ids & {"skill_partner_alliance_gtm_execution", "skill_sr_w12_hyperscaler_alliance_co_sell"})
-            or (not facts and "alliance" in comp_low and "modernization" not in comp_low)
-        )
-        if has_ibm_cosell:
-            return "Anchored AWS transformation architecture at IBM, scaling alliance co-sell and BI governance discipline to accelerate commercial expansion across regulated industry accounts."
-        if aws_supported and "aws modernization" in comp_low and not bi_supported:
-            return "Anchored AWS modernization architecture and DevSecOps release discipline at IBM, strengthening traceable compliance and deployment reliability across banking and carrier accounts."
-        if not aws_supported:
-            if bi_supported and lineage_supported:
-                return "Steered enterprise cloud and analytics transformation at IBM, establishing BI and lineage governance foundations that improved portfolio visibility across commercial banking accounts."
-            if bi_supported:
-                return "Steered enterprise cloud transformation at IBM, establishing BI governance and compliance foundations that improved portfolio visibility across commercial accounts."
-            if lineage_supported:
-                return "Steered enterprise analytics transformation at IBM, establishing lineage governance and compliance foundations that improved portfolio visibility across commercial accounts."
-            return "Steered enterprise architecture transformation at IBM, establishing governance and compliance foundations that improved portfolio visibility across commercial accounts."
-        if not comp_low or "modernization" in comp_low:
-            return "Anchored AWS modernization architecture at IBM, establishing BI governance and compliance foundations that accelerated enterprise cloud adoption across regulated accounts."
-        return "Anchored AWS transformation architecture at IBM, establishing BI governance and compliance foundations that improved portfolio visibility across regulated industry accounts."
-    def _phrase(tid: str, fallback: str) -> str:
-        return tid.removeprefix("skill_").removeprefix("partner_").replace("_", " ").replace("cosell", "co-sell") if tid in skill_ids else fallback
-    has_slalom_cosell = (
-        "skill_partner_hyperscaler_cosell" in skill_ids
-        or "co-sell" in fact_blob
-        or "cosell" in fact_blob
-        or "reb_slalom_ecosystem_accelerators" in fact_blob
-    )
-    third_pillar = (
-        f"cloud partner {_phrase('skill_partner_hyperscaler_cosell', 'hyperscaler co-sell')}"
-        if has_slalom_cosell
-        else _phrase("skill_managed_workflow_orchestration", "multi-agent workflow orchestration")
-    )
-    return (
-        "Owned the executive consulting mandate for flagship enterprise modernization, "
-        f"aligning commercial account stewardship and practice operating models to turn "
-        f"{_phrase('skill_governed_agentic_systems_architecture', 'governed agentic systems architecture')}, "
-        f"{_phrase('skill_runtime_resilience_controls', 'runtime resilience controls')}, and {third_pillar} into repeatable "
-        f"{_phrase('skill_enterprise_workflow_adoption', 'enterprise workflow adoption')}."
-    )
-
-
 __all__ = [
     "BASE_NGRAM_THRESHOLD", "BULLET_RECAP_MAX_SHARED_NGRAMS", "E0_NGRAM_THRESHOLD",
     "MECHANISM_VOCAB", "NARRATIVE_CONSULTING_PHRASES", "NARRATIVE_STRONG_VERBS",
@@ -517,5 +388,5 @@ __all__ = [
     "check_narrative_no_consulting_language", "check_narrative_not_bullet_recap",
     "check_narrative_seniority_floor", "check_narrative_technical_specificity",
     "check_narrative_upstream_graph_proof_bundle", "check_within_section_bullet_cosine_similarity",
-    "compute_text_cosine_similarity", "narrative_rewrite_floor_statement", "repair_narrative_bullet_echo_from_graph",
+    "compute_text_cosine_similarity", "narrative_rewrite_floor_statement",
 ]

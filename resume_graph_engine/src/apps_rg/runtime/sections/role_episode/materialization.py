@@ -18,7 +18,6 @@ from ._parent import parent_attr
 from .bullet_normalization import (
     _deterministic_graph_bullet_render,
     _normalize_bullets,
-    _repair_role_episode_bullet_evidence_density,
     _source_fact_ids_from_bullets,
 )
 from .lane_config import (
@@ -129,16 +128,8 @@ def _materialize_bullet_generation(
             if final_ok
             else ""
         )
-        if effective_allow_mutation:
-            bullets, density_repairs = _repair_role_episode_bullet_evidence_density(
-                bullets,
-                facts=facts,
-            )
-        else:
-            density_repairs = []
     else:
         bullets = []
-        density_repairs = []
         is_zero_expected = (resolved_expected_count == 0)
         final_contract = {
             "schema_version": "role_episode_final_materialized_selection_contract.v1",
@@ -191,7 +182,6 @@ def _materialize_bullet_generation(
         ),
         "allowed_graph_packet_fact_count": len(allowed_set),
         "rendered_source_fact_ids_within_allowed_packet": set(source_fact_ids).issubset(allowed_set),
-        "graph_bound_evidence_density_repairs": density_repairs,
         "final_materialized_selection_contract": final_contract,
         "final_materialized_acceptance_ok": bool(
             final_contract.get("final_materialized_acceptance_ok")

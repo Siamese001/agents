@@ -83,7 +83,7 @@ SECTION_CONSTRAINTS: dict[str, dict[str, int]] = {
         "max_words": EXEC_SUMMARY_MAX_WORDS,
         "max_words_per_sentence": EXEC_SUMMARY_MAX_WORDS_PER_SENTENCE,
         # W0-C invariant: x2_claim_ledger_row_count_matches_sentence_count -> one row per sentence (EXEC_SUMMARY_MIN_SENTENCES to EXEC_SUMMARY_MAX_SENTENCES, today 4-5; the
-        # gate id x2_v2_sentence_band_3_to_4 keeps its historical name because receipts and profiles key on it).
+        # gate id x2_v2_sentence_band names the rule; contracts/x2_gate_ids.py maps the retired x2_v2_sentence_band_3_to_4).
         "claim_ledger_rows": EXEC_SUMMARY_MAX_SENTENCES,
     },
     "headline": {
@@ -257,8 +257,8 @@ def _exec_summary_shape() -> SectionProductShape:
         ),
         bounds_gate_ids=(
             "x2_v2_non_empty_display_text",
-            "x2_v2_sentence_band_3_to_4",
-            "x2_v2_visual_char_band_420_to_680",
+            "x2_v2_sentence_band",
+            "x2_v2_visual_char_band",
         ),
         proof_gate_ids=(
             "x2_v2_claim_ledger_parity",
@@ -295,7 +295,7 @@ def _exec_summary_shape() -> SectionProductShape:
             f"sentence_band={EXEC_SUMMARY_MIN_SENTENCES}-{EXEC_SUMMARY_MAX_SENTENCES}",
             f"char_band={EXEC_SUMMARY_MIN_CHARS}-{EXEC_SUMMARY_MAX_CHARS}",
             f"max_words={EXEC_SUMMARY_MAX_WORDS}",
-            "x2_v2_visual_char_band_420_to_680",
+            "x2_v2_visual_char_band",
             "x2_v2_no_inanimate_subject_openers",
             "x2_v2_zero_unverified_numbers",
             "legacy 6-sentence wall-of-text retired",
@@ -322,7 +322,7 @@ def _headline_shape() -> SectionProductShape:
         bounds_gate_ids=(
             "x2_headline_exactly_one_line",
             "x2_headline_pipe_four_segments",
-            "x2_headline_word_count_10_to_13",
+            "x2_headline_word_count",
             "x2_headline_executive_length",
         ),
         proof_gate_ids=(
@@ -432,7 +432,7 @@ def _unify_bullets_shape() -> SectionProductShape:
             f"each bullet_text exactly 1 sentence, single line, <= {DEFAULT_BULLET_MAX_CHARS} chars"
         ),
         bounds_gate_ids=(
-            "x2_unify_bullet_count_6",
+            "x2_unify_bullet_count",
             "x2_unify_bullet_single_thought",
             "x2_unify_bullet_no_embedded_newline",
             "x2_unify_bullet_no_paragraph_block",
@@ -543,7 +543,7 @@ def _ibm_bullets_shape() -> SectionProductShape:
             f"each bullet_text exactly 1 sentence, single line, <= {DEFAULT_BULLET_MAX_CHARS} chars"
         ),
         bounds_gate_ids=(
-            "x2_ibm_bullet_count_5",
+            "x2_ibm_bullet_count",
             "x2_ibm_bullet_single_thought",
             "x2_ibm_bullet_no_embedded_newline",
             "x2_ibm_bullet_no_paragraph_block",

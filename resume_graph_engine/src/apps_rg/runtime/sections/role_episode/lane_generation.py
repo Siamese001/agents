@@ -13,7 +13,9 @@ from apps_rg.runtime.claim_ledger.canonical_exec_summary_v2 import (
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import RESERVED_DETAIL_GATE_IDS
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_figure_stacking_prompt_rule,
+    companion_bullet_lines,
     judge_quoted_span_rewrite_block,
+    text_opening_word,
 )
 from apps_rg.runtime.contracts.writer_limits_ssot import (
     limit_text,
@@ -89,6 +91,44 @@ def rewrite_critique(x2: list[dict[str, Any]], x1d: list[dict[str, Any]]) -> str
             x1d_fail_msgs.append(f"{j.get('provider_key')}(score={j.get('score')}): {f}")
     messages = (x2_fail_msgs + x1d_fail_msgs)[:REWRITE_CRITIQUE_MAX_MESSAGES]
     return "; ".join(messages) or "Ground every claim strictly in ALLOWED_SOURCE_FACT_IDS."
+
+_COSINE_CHANNELS = frozenset({"cosine", "dense_cosine", "phrase_echo"})
+
+
+def failing_overlap_channels(x2: list[dict[str, Any]]) -> tuple[str, ...]:
+    """The overlap channels the draft's failed overlap gates name (shared opener, repeated figure, cosine, ...)."""
+    channels: dict[str, None] = {}
+    for gate in x2:
+        gid = str(gate.get("gate_id") or "")
+        if gate.get("pass") or not (gid == "x2_overlap_engine" or gid.endswith("_overlap")):
+            continue
+        observed = gate.get("observed_value")
+        for channel in (observed.get("failing_channels") or []) if isinstance(observed, dict) else []:
+            channels[str(channel)] = None
+    return tuple(channels)
+
+
+def overlap_rewrite_hint(x2: list[dict[str, Any]], overlap_words: list[str], companion_text: Any) -> str:
+    """The narrative rewrite's overlap note, naming the channel that failed the draft: a shared opener and
+    a repeated figure need a different fix from a vocabulary (cosine) echo."""
+    channels = failing_overlap_channels(x2)
+    parts: list[str] = []
+    if "shared_opener" in channels:
+        openers = sorted({text_opening_word(line) for line in companion_bullet_lines(companion_text)} - {""})
+        parts.append(
+            " OVERLAP FIX (shared opener): open narrative_sentence with an executive action verb that no companion "
+            f"bullet opens with (companion openers: {openers})."
+        )
+    if "repeated_figure" in channels:
+        parts.append(
+            " OVERLAP FIX (repeated figure): state no figure a companion bullet already carries; the bullets own them."
+        )
+    if overlap_words and (not channels or _COSINE_CHANNELS & set(channels)):
+        parts.append(
+            f" CRITICAL COSINE ECHO FIX: replace/avoid these companion-bullet detail words {overlap_words} while keeping concrete enterprise AI and governed production delivery scope intact."
+        )
+    return "".join(parts)
+
 
 def run_role_episode_generation_stage(
     args: Any,
@@ -496,11 +536,7 @@ def run_role_episode_generation_stage(
                     "systems", "transformation", "client", "clients", "cloud",
                 }
                 overlap_words = sorted((comp_words & narr_words) - stop_ok)[:18]
-                overlap_hint = (
-                    f" CRITICAL COSINE ECHO FIX: replace/avoid these companion-bullet detail words {overlap_words} while keeping concrete enterprise AI and governed production delivery scope intact."
-                    if overlap_words
-                    else ""
-                )
+                overlap_hint = overlap_rewrite_hint(cur_x2, overlap_words, companion_text)
                 slalom_extra = (
                     " For slalom_narrative, synthesize the verified Slalom role charter in ONE natural, active executive sentence "
                     "(name only the programs, client types, and operating models the allowed Slalom facts state "

@@ -1,16 +1,13 @@
-"""Role-episode bullet normalization, density repair, and graph rendering helpers."""
+"""Role-episode bullet normalization and graph rendering helpers."""
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from apps_rg.runtime.reasoning.employment_bullet_pool import FINAL_BULLET_COUNT
-from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_experience_bullet_evidence_density
 from .lane_config import (
     ROLE_EPISODE_FINAL_BULLET_COUNT,
     ROLE_EPISODE_GRAPH_BULLET_RENDERER_VERSION,
     RoleEpisodeLaneConfig,
-    _ROLE_EPISODE_EVIDENCE_DENSITY_REPAIRS,
     _bullet_sentence,
     _compact_text,
     _facts_from_plan,
@@ -19,8 +16,6 @@ from .lane_config import (
     resolve_role_episode_expected_bullet_count,
 )
 from .narrative_binding import _strip_targeting_only_experience_claims
-
-ROLE_BULLET_DENSITY_MIN_WORDS = 14
 
 def _normalize_bullets(
     parsed: dict[str, Any],
@@ -89,74 +84,6 @@ def _normalize_bullets(
                 }
             )
     return out
-
-
-def _repair_role_episode_bullet_evidence_density(
-    bullets: list[dict[str, Any]],
-    *,
-    facts: list[dict[str, Any]],
-) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
-    """Complete a thin model bullet only with an approved graph-root outcome.
-
-    This is deliberately a repair, not a second renderer.  The model still
-    chooses the three graph-bound roots; a repair may replace only a selected
-    row whose current prose fails the shared action/detail/outcome quality
-    floor or omits the allocated numeric proof on ``reb_slalom_governed_runtime_scaling``.
-    """
-    fact_by_id = {
-        str(fact.get("fact_id") or "").strip(): fact
-        for fact in facts
-        if isinstance(fact, dict) and str(fact.get("fact_id") or "").strip()
-    }
-    repaired: list[dict[str, Any]] = []
-    repairs: list[dict[str, str]] = []
-    for row in bullets:
-        out = dict(row)
-        text = str(out.get("bullet_text") or "").strip()
-        source_ids = [str(fid).strip() for fid in (out.get("source_fact_ids") or [])]
-        fact = next((fact_by_id.get(fid) for fid in source_ids if fact_by_id.get(fid)), None)
-        root_id = str((fact or {}).get("role_episode_bundle_id") or "").strip()
-        replacement = _ROLE_EPISODE_EVIDENCE_DENSITY_REPAIRS.get(root_id)
-        density = check_experience_bullet_evidence_density(
-            str(out.get("bullet_id") or ""), text
-        )
-        alloc_metric = str((fact or {}).get("metric_text") or (fact or {}).get("metric_outcome_id") or "").strip()
-        requires_100pct = not alloc_metric or "100%" in alloc_metric or "conformance_pct" in alloc_metric
-        if replacement and not density.passed:
-            out["bullet_text"] = replacement
-            repairs.append(
-                {
-                    "bullet_id": str(out.get("bullet_id") or ""),
-                    "role_episode_bundle_id": root_id,
-                    "reason": "graph_bound_evidence_density_completion",
-                }
-            )
-        elif root_id == "reb_slalom_governed_runtime_scaling" and requires_100pct:
-            pct_matches = list(re.finditer(r"\b100(?:\s*%|\s+percent\b)", text, re.IGNORECASE))
-            if not pct_matches:
-                if density.passed and len(text.split()) >= ROLE_BULLET_DENSITY_MIN_WORDS:
-                    base_txt = text.rstrip(".!?").strip()
-                    out["bullet_text"] = f"{base_txt}, enforcing 100% conformance to enterprise governance controls."
-                else:
-                    out["bullet_text"] = _ROLE_EPISODE_EVIDENCE_DENSITY_REPAIRS["reb_slalom_governed_runtime_scaling"]
-                repairs.append(
-                    {
-                        "bullet_id": str(out.get("bullet_id") or ""),
-                        "role_episode_bundle_id": root_id,
-                        "reason": "allocated_metric_outcome_100pct_completion",
-                    }
-                )
-            elif len(pct_matches) > 1:
-                deduped = re.sub(
-                    r",\s*(?:enforcing|achieving|delivering|sustaining)\s+100(?:\s*%|\s+percent\b)[^.]*\.$",
-                    ".",
-                    text,
-                    flags=re.IGNORECASE,
-                )
-                if deduped != text and len(re.findall(r"\b100(?:\s*%|\s+percent\b)", deduped, re.IGNORECASE)) == 1:
-                    out["bullet_text"] = deduped
-        repaired.append(out)
-    return repaired, repairs
 
 
 def _source_fact_ids_from_bullets(bullets: list[dict[str, Any]]) -> list[str]:

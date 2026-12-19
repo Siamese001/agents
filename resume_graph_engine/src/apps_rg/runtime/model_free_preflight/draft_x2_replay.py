@@ -54,6 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from apps_rg.runtime.contracts.x2_gate_ids import canonical_gate_id, canonical_gate_rows
 from apps_rg.runtime.model_free_preflight.saved_run import X2_OUTPUTS_FILE
 
 BINDING_GATE_ID = "x2_resume_graph_claim_binding"
@@ -1042,12 +1043,15 @@ def replay_lane_x2(section_id: str, lane_dir: Path, scratch_dir: Path) -> LaneX2
         # binding later replaced; with the binding not replayed, neither version is reported.
         lane.not_replayed[BINDING_GATE_ID] = binding_lost
     final_gates = [g for g in final_gates if str(g.get("gate_id") or "") not in lane.not_replayed]
+    # Today's ids: a base checkout replaying its own validators reports the same ids as the branch.
+    final_gates = canonical_gate_rows(final_gates)
     gate_ids = [str(g.get("gate_id") or "") for g in final_gates]
     if any("overlap" in gid or "cosine" in gid for gid in gate_ids):
         from apps_rg.runtime.model_free_preflight.transport_guard import DENSE_CHANNEL_NOTE
 
         lane.notes.append(DENSE_CHANNEL_NOTE)
-    return LaneX2Replay(gates=final_gates, not_replayed=dict(lane.not_replayed), notes=list(lane.notes))
+    not_replayed = {canonical_gate_id(gid): reason for gid, reason in lane.not_replayed.items()}
+    return LaneX2Replay(gates=final_gates, not_replayed=not_replayed, notes=list(lane.notes))
 
 
 __all__ = [

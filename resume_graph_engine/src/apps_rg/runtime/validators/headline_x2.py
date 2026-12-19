@@ -1169,7 +1169,7 @@ def run_headline_x2_gates(
     wc = headline_word_count(h) if h else 0
     wc_ok = HEADLINE_WORD_MIN <= wc <= HEADLINE_WORD_MAX
     add(
-        "x2_headline_word_count_10_to_13",
+        "x2_headline_word_count",
         wc_ok,
         wc,
         f"{HEADLINE_WORD_MIN}..{HEADLINE_WORD_MAX}",

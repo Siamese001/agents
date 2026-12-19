@@ -1,7 +1,6 @@
-"""Output normalization, verbatim/seniority/metric repairs, and evidence-density checks."""
+"""Output normalization and seniority/metric repairs."""
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from apps_rg.runtime.validators.fact_id_typo_repair import (
@@ -23,8 +22,6 @@ from .metric_surfaces import (
     _unify_metric_outcome_nodes,
 )
 from .normalization import (
-    _UNIFY_ARCHIVE_PARAPHRASE_REPAIRS,
-    _UNIFY_EVIDENCE_DENSITY_REPAIRS,
     _UNIFY_SENIORITY_TENSE_REPAIRS,
     _clamp_unify_sources_to_slot,
     _legacy_unify_to_ledger_id_map,
@@ -35,80 +32,6 @@ from .normalization import (
     active_unify_bullet_slot_ids,
     partition_non_fact_graph_ids,
 )
-
-def _claim_text_by_unify_slot(plan: Any) -> dict[str, str]:
-    if not isinstance(plan, dict):
-        return {}
-    return {
-        str(f.get("fact_id") or ""): str(f.get("claim_text") or (f.get("fact_anchor") or {}).get("resolved_raw_chunk") or f.get("raw_chunk") or "")
-        for f in (plan.get("facts") or [])
-        if isinstance(f, dict) and str(f.get("fact_id") or "").startswith("bul_unify_")
-    }
-
-
-def _repair_unify_archive_verbatim_overlap(
-    out: dict[str, Any],
-    runtime_payload: dict[str, Any],
-) -> None:
-    from apps_rg.runtime.sections.unify_bullets_graph_evidence import max_consecutive_word_overlap
-
-    claims = _claim_text_by_unify_slot(out.get("selected_fact_plan")) or _claim_text_by_unify_slot(
-        runtime_payload.get("selected_fact_plan")
-    )
-    if not claims:
-        return
-    repairs: list[dict[str, Any]] = []
-    for bullet in [b for b in (out.get("bullets") or []) if isinstance(b, dict)]:
-        bid = str(bullet.get("bullet_id") or "")
-        archive = claims.get(bid, "")
-        text = str(bullet.get("bullet_text") or "")
-        if not archive or max_consecutive_word_overlap(archive, text) < 8:
-            continue
-        prev_overlap = max_consecutive_word_overlap(archive, text)
-        chosen_replacement: str | None = None
-        if text.strip().lower() != archive.strip().lower():
-            surgical = text
-            for src_w, dst_w in (
-                ("across", "spanning"),
-                ("through", "via"),
-                ("enterprise", "institutional"),
-                ("modernization", "transformation"),
-                ("workflows", "pipelines"),
-                ("production", "operational"),
-                ("regulated", "compliance-bound"),
-                ("accelerating", "advancing"),
-            ):
-                cand = re.sub(rf"\b{re.escape(src_w)}\b", dst_w, surgical, flags=re.IGNORECASE)
-                if cand != surgical and max_consecutive_word_overlap(archive, cand) < max_consecutive_word_overlap(archive, surgical):
-                    surgical = cand
-                    if max_consecutive_word_overlap(archive, surgical) < 8:
-                        chosen_replacement = surgical
-                        break
-        if chosen_replacement is None:
-            replacement = _UNIFY_ARCHIVE_PARAPHRASE_REPAIRS.get(bid)
-            if not replacement:
-                continue
-            if max_consecutive_word_overlap(archive, replacement) >= 8:
-                continue
-            chosen_replacement = replacement
-        repaired_overlap = max_consecutive_word_overlap(archive, chosen_replacement)
-        bullet["bullet_text"] = chosen_replacement
-        bullet["has_metric"] = bool(bullet.get("has_metric")) or bid in {"bul_unify_004", "bul_unify_006"}
-        repairs.append(
-            {
-                "operation": "repair_unify_archive_verbatim_overlap",
-                "target_bullet_id": bid,
-                "previous_max_overlap": prev_overlap,
-                "repaired_max_overlap": repaired_overlap,
-            }
-        )
-    if repairs:
-        change_log = out.setdefault("change_log", [])
-        if isinstance(change_log, list):
-            change_log.extend(repairs)
-        self_check = out.setdefault("self_check", {})
-        if isinstance(self_check, dict):
-            self_check["no_verbatim_archive_copy"] = True
 
 
 def _merge_stripped_graph_ids_into_change_log(
@@ -295,9 +218,6 @@ def normalize_unify_parsed_without_ledger_synthesis(
         runtime_payload,
         allow_prose_mutation=allow_prose_mutation,
     )
-    if allow_prose_mutation:
-        _repair_unify_archive_verbatim_overlap(out, runtime_payload)
-        _repair_unify_bullet_evidence_density(out)
     _sync_unify_claim_ledger_to_bullets(out, remap=legacy_remap, allowed=allowed)
     from apps_rg.runtime.reasoning.employment_bullet_output_sanitize import (
         strip_employment_bullet_intensity_model,
@@ -404,38 +324,3 @@ def _repair_unify_bullet_seniority_tense(out: dict[str, Any]) -> bool:
     return True
 
 
-def _repair_unify_bullet_evidence_density(out: dict[str, Any]) -> bool:
-    """Replace a vague graph-backed commercial slot with its approved mechanisms and outcome.
-
-    This is intentionally narrow: it applies only when the provider has emitted the
-    duplicated ``CFO-aligned ... motions`` form for the Unify adoption slot without
-    a named revops mechanism. The replacement names the approved consumption,
-    renewal-signal, and subscription forecasting mechanisms and retains the
-    graph-supported commercial outcome.
-    """
-    repairs: list[dict[str, Any]] = []
-    for bullet in out.get("bullets") or []:
-        if not isinstance(bullet, dict):
-            continue
-        bid = str(bullet.get("bullet_id") or "")
-        text = str(bullet.get("bullet_text") or "")
-        low = text.lower()
-        if bid != "bul_unify_002" or low.count("cfo-aligned") < 2:
-            continue
-        if "renewal-signal telemetry" in low or "subscription forecasting" in low:
-            continue
-        bullet["bullet_text"] = _UNIFY_EVIDENCE_DENSITY_REPAIRS[bid]
-        repairs.append(
-            {
-                "operation": "repair_unify_adoption_evidence_density",
-                "target_bullet_id": bid,
-                "reason": "duplicated_cfo_aligned_motion_without_named_revops_mechanism",
-            }
-        )
-    if not repairs:
-        return False
-    change_log = out.setdefault("change_log", [])
-    if isinstance(change_log, list):
-        change_log.extend(repairs)
-    _sync_unify_claim_ledger_to_bullets(out)
-    return True

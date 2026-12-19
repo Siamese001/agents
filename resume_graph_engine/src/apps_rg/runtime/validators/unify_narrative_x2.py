@@ -662,9 +662,13 @@ def run_unify_narrative_x2_gates(
     )
     if companion_bullets_list:
         add(
-            "x2_narrative_bullet_cosine_similarity",
+            "x2_narrative_bullet_overlap",
             unify_n_ov.passed,
-            {"max_pairwise_content_cosine": unify_n_ov.max_narrative_to_bullet_idf_cosine, "verdict": unify_n_ov.verdict},
+            {
+                "max_pairwise_content_cosine": unify_n_ov.max_narrative_to_bullet_idf_cosine,
+                "verdict": unify_n_ov.verdict,
+                "failing_channels": [] if unify_n_ov.passed else list(unify_n_ov.failing_channels(section_id="unify_narrative")),
+            },
             {"max_pairwise_cosine": narrative_bullet_cosine_max()},
             None if unify_n_ov.passed else unify_n_ov.diagnostic_summary(section_id="unify_narrative"),
         )

@@ -214,7 +214,7 @@ def test_canonical_exec_summary_synthesis_calibration_and_anti_past_title_gate(t
         check_exec_summary_no_credential_dump,
         check_exec_summary_no_mechanism_inventory,
         check_exec_summary_paragraph_max_words,
-        check_exec_summary_sentence_count_6,
+        check_exec_summary_sentence_band_4_to_5,
         check_exec_summary_stock_bridge_count,
         check_synthesis_quality,
     )
@@ -235,7 +235,7 @@ def test_canonical_exec_summary_synthesis_calibration_and_anti_past_title_gate(t
     thesis = exec_sec["l2_output_snapshot"]["resume_display_text"]
 
     for fn in (
-        check_exec_summary_sentence_count_6,
+        check_exec_summary_sentence_band_4_to_5,
         check_exec_summary_paragraph_max_words,
         check_exec_summary_meta_filler_patterns,
         check_exec_summary_no_credential_dump,

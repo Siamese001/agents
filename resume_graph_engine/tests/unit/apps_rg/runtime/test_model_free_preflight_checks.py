@@ -97,7 +97,7 @@ def test_a_check_constant_that_moves_changes_the_fail_key(monkeypatch: pytest.Mo
 
 def test_bullet_count_follows_the_replayed_gate() -> None:
     sink = RowSink("run")
-    gates = [{"gate_id": "x2_ibm_bullet_count_5", "pass": True, "threshold": 5}]
+    gates = [{"gate_id": "x2_ibm_bullet_count", "pass": True, "threshold": 5}]
     check_writer_contract(sink, "ibm_bullets", "Write exactly 4 bullets.", gates)
     ids = {gid for row in _rows(sink, FAIL) for gid in row.gate_ids}
     assert "writer_contract:bullet_count:prompt=4:check=5" in ids
