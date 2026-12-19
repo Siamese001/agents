@@ -118,14 +118,58 @@ def ibm_held_figure_slot_exemption_rule() -> str:
     )
 
 
+# Spellings a held figure can take. Each held figure is one canonical token ("30%", "$15M"); the
+# scanner normalizes the ways a writer or a fact row can spell it, so the hold cannot be passed by
+# rewording: "$15MM", "USD 15M", "US$15 million", "$15,000,000", "15 million", "fifteen million
+# dollars", "thirty percent", "30-percent", "30 pct", "30 per cent". A different number never
+# matches: "$150M", "150%", "$30M", "1.5M", "$15.5M", "13%" and "0.50%" are not held figures.
+_HELD_NUMBER_WORDS: Final[dict[str, str]] = {
+    "15": "fifteen",
+    "25": r"twenty[\s-]?five",
+    "30": "thirty",
+    "35": r"thirty[\s-]?five",
+    "40": "forty",
+    "50": "fifty",
+}
+_HELD_PERCENT_UNIT = r"(?:%|percent\b|per\s+cent\b)"
+_HELD_MILLION_UNIT = r"(?:mm|mn|mil|million|m)\b"
+_HELD_CURRENCY_PREFIX = r"(?:US\s*\$|\$|\bUSD\s*)"
+_HELD_CURRENCY_SUFFIX = r"(?:dollars|usd)\b"
+# A number word is not the held figure when it ends a larger number ("one hundred thirty percent").
+_NOT_AFTER_HUNDRED = r"(?<!hundred )(?<!hundred-)(?<!hundred and )"
+
+
 def _held_figure_pattern(figure: str) -> re.Pattern[str]:
-    number = re.escape(figure.strip("$%M"))
+    number = figure.strip("$%M")
+    digits = rf"{re.escape(number)}(?:\.0+)?"
+    word = _HELD_NUMBER_WORDS.get(number)
     if figure.endswith("%"):
         # A whole number only: "150%" and "0.50%" are not "50%".
-        return re.compile(rf"(?<![\d.]){number}(?:\.0+)?\s*(?:%|percent\b)", re.IGNORECASE)
-    alternatives = [rf"\$\s*{number}(?:\.0+)?\s*(?:m\b|million\b)"]
-    for word in IBM_HELD_SIGNLESS_DOLLAR_CONTEXT.get(figure, ()):
-        alternatives.append(rf"(?<![\d.$]){number}\s*(?:m|million)\s+{re.escape(word)}\b")
+        alternatives = [
+            rf"(?<![\d.]){digits}\s*-?\s*{_HELD_PERCENT_UNIT}",
+            # "30 pct" / "30pct" as prose, never inside an identifier such as skill_nps_25pct
+            rf"(?<![\w.]){digits}\s*-?\s*pct\b",
+        ]
+        if word:
+            alternatives.append(rf"{_NOT_AFTER_HUNDRED}\b{word}[\s-]*(?:{_HELD_PERCENT_UNIT}|pct\b)")
+        return re.compile("|".join(alternatives), re.IGNORECASE)
+    # Held dollar figures are whole millions ("$15M").
+    full = re.escape(f"{int(number) * 1_000_000:,}")
+    alternatives = [
+        # $15M, $15MM, $15 mn, $15-million, USD 15M, US$15 million
+        rf"{_HELD_CURRENCY_PREFIX}\s*{digits}\s*-?\s*{_HELD_MILLION_UNIT}",
+        # $15,000,000 / 15,000,000 dollars (never $15,000,000,000)
+        rf"{_HELD_CURRENCY_PREFIX}\s*{full}(?!,?\d)",
+        rf"(?<![\d.,]){full}(?!,?\d)\s*{_HELD_CURRENCY_SUFFIX}",
+        # 15 million, 15MM, 15mn (a bare "15M" is too ambiguous to hold without context)
+        rf"(?<![\d.,]){digits}\s*-?\s*(?:mm|mn|million)\b",
+        # 15M USD, 15M dollars
+        rf"(?<![\d.,]){digits}\s*(?:m|mil)\s*{_HELD_CURRENCY_SUFFIX}",
+    ]
+    if word:
+        alternatives.append(rf"{_NOT_AFTER_HUNDRED}\b{word}[\s-]+million\b")
+    for context in IBM_HELD_SIGNLESS_DOLLAR_CONTEXT.get(figure, ()):
+        alternatives.append(rf"(?<![\d.,$]){digits}\s*(?:m|million)\s+{re.escape(context)}\b")
     return re.compile("|".join(alternatives), re.IGNORECASE)
 
 
