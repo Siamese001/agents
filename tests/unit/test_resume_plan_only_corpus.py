@@ -2,20 +2,15 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-_PATH = Path(__file__).resolve().parents[2] / "ops_scripts" / "resume_plan_only_corpus.py"
-_spec = importlib.util.spec_from_file_location("resume_plan_only_corpus", _PATH)
-assert _spec and _spec.loader
-corpus = importlib.util.module_from_spec(_spec)
-sys.modules["resume_plan_only_corpus"] = corpus
-_spec.loader.exec_module(corpus)
+from ops_scripts import resume_plan_only_corpus as corpus
 
 _GATE = "x2_competencies_generic_category_blocked_without_graph"
 
@@ -144,3 +139,48 @@ def test_plan_only_argv_carries_the_job_and_the_plan_only_flags(tmp_path: Path) 
     assert argv[argv.index("--briefing") + 1] == str(tmp_path / "b.md")
     assert argv[argv.index("--artifact-dir") + 1] == str(tmp_path / "run")
     assert "--forbid-model-calls" in argv and "--refresh-research-brief" not in argv
+
+
+def test_exit_codes_map_to_the_plan_only_statuses() -> None:
+    assert corpus.EXIT_CODE_STATUS == {
+        0: "PLAN_CHECK_PASS",
+        10: "PLAN_CHECK_FAIL",
+        11: "PLAN_BUILD_FAIL",
+        12: "SETUP_FAIL",
+        13: "MODEL_CALL_BLOCKED",
+    }
+    assert corpus.SETUP_FAIL == "SETUP_FAIL" and corpus.MAX_SETUP_RETRIES == 1
+    assert corpus.RECEIPT_FILENAME == "plan_only_receipt.json"
+    assert corpus.PROCESS_TIMEOUT_MARGIN_S > 0 and corpus.DEFAULT_RUN_TIMEOUT_S >= 600
+
+
+def test_summary_rows_and_printed_lines_name_the_failing_gates(tmp_path: Path) -> None:
+    job = corpus.CorpusJob(slug="job_x", jd=tmp_path / "jd.txt", target_company="Co", target_role="Role")
+    receipt = _receipt(
+        "PLAN_CHECK_FAIL",
+        verdict="FAIL",
+        gates=[_GATE],
+        brief={"status": "GENERATED", "frozen": False, "key": "k" * 64},
+        attempts=[{"kind": "agy", "phase": "drafting", "target": "agy", "blocked": True}],
+    )
+    outcome = corpus.JobOutcome(job=job, exit_code=10, wall_time_seconds=12.34, receipt=receipt)
+    row = corpus.outcome_row(outcome)
+    assert row["status"] == "PLAN_CHECK_FAIL" and row["failing_gate_ids"] == [_GATE]
+    assert row["brief"] == "generated (not frozen)" and row["wall_time_seconds"] == 12.3
+    assert row["blocked_calls"] == [{"kind": "agy", "phase": "drafting", "target": "agy"}]
+    line = corpus.format_row(row)
+    assert line.startswith("job_x") and _GATE in line and "PLAN_CHECK_FAIL" in line
+    summary = corpus.build_summary([outcome], out_dir=tmp_path, started_utc="2026-12-18T00:00:00Z")
+    assert summary["schema_version"] == corpus.SUMMARY_SCHEMA
+    assert summary["plan_check_pass"] == 0 and summary["all_passed"] is False and summary["jobs"] == [row]
+    assert corpus.build_summary([], out_dir=tmp_path, started_utc="")["all_passed"] is False
+
+
+def test_child_run_puts_this_checkout_first_on_the_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PYTHONPATH", "/inherited")
+    env = corpus.checkout_env()
+    paths = env["PYTHONPATH"].split(os.pathsep)
+    assert paths[0] == str(corpus.RGE_ROOT / "src") and paths[-1] == "/inherited"
+    assert str(corpus.REPO_ROOT) in paths and env["PYTHONDONTWRITEBYTECODE"] == "1"
+    assert corpus.SAVED_RUNS_ARCHIVE_REL == Path("artifacts") / "archives" / "saved_runs"
+    assert sys.executable  # the child runs on this interpreter (plan_only_argv argv[0])
