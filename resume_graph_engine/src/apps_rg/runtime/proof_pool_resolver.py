@@ -611,7 +611,8 @@ def _resolve_executive_summary_graph_only_proof_pool(
     )
     meta["c03_filtered_out_fact_ids"] = list(allowlist_filter_receipt.get("c03_filtered_out_fact_ids") or [])
     meta["c03_context_fact_ids"] = list(allowlist_filter_receipt.get("c03_context_fact_ids") or [])
-    meta["c03_sqlite_attach_status"] = str(c03.get("c03_sqlite_attach_status") or "DEGRADED")
+    # The attach either binds the projection or raises (enrich_c03_bound_with_sqlite_context fails closed).
+    meta["c03_sqlite_attach_status"] = str(c03.get("c03_sqlite_attach_status") or "")
     meta["c03_sqlite_attach_reason"] = str(c03.get("c03_sqlite_attach_reason") or "")
     meta["canonical_c0_3_claimed"] = False
     meta["c03_graph_hop_paths_count"] = c03.get(

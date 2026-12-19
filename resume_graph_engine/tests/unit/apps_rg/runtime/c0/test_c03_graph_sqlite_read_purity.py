@@ -610,16 +610,14 @@ def test_path_index_operational_error_is_not_masked_as_available(
             db_path=sqlite_db,
         )
 
-    enriched = context_module.enrich_c03_bound_with_sqlite_context(
-        {"section_id": "executive_summary"},
-        role_family_key=ROLE_FAMILY,
-        selected_fact_ids=[FACT_ID],
-        repo_root=REPO,
-    )
-    assert enriched["c03_sqlite_attach_status"] == "DEGRADED"
-    assert enriched["c03_sqlite_context_status"] == "UNAVAILABLE"
-    assert "path index unavailable" in enriched["c03_sqlite_context_error"]
-    assert "SQLITE_CONTEXT_AVAILABLE" not in str(enriched)
+    # W5 re-attack ADV5-1: the lane attach fails closed, never a DEGRADED context a lane drafts from.
+    with pytest.raises(C03GraphProjectionUnavailableError, match="path index unavailable"):
+        context_module.enrich_c03_bound_with_sqlite_context(
+            {"section_id": "executive_summary"},
+            role_family_key=ROLE_FAMILY,
+            selected_fact_ids=[FACT_ID],
+            repo_root=REPO,
+        )
     assert _projection_state(sqlite_db) == before
 
 
@@ -652,14 +650,12 @@ def test_partner_view_operational_error_fails_typed_and_unavailable(
             db_path=sqlite_db,
         )
 
-    enriched = context_module.enrich_c03_bound_with_sqlite_context(
-        {"section_id": "executive_summary"},
-        role_family_key=ROLE_FAMILY,
-        selected_fact_ids=[FACT_ID],
-        repo_root=REPO,
-    )
-    assert enriched["c03_sqlite_attach_status"] == "DEGRADED"
-    assert enriched["c03_sqlite_context_status"] == "UNAVAILABLE"
-    assert "partner view unavailable" in enriched["c03_sqlite_context_error"]
-    assert "SQLITE_CONTEXT_AVAILABLE" not in str(enriched)
+    # W5 re-attack ADV5-1: the lane attach fails closed, never a DEGRADED context a lane drafts from.
+    with pytest.raises(C03GraphProjectionUnavailableError, match="partner view unavailable"):
+        context_module.enrich_c03_bound_with_sqlite_context(
+            {"section_id": "executive_summary"},
+            role_family_key=ROLE_FAMILY,
+            selected_fact_ids=[FACT_ID],
+            repo_root=REPO,
+        )
     assert _projection_state(sqlite_db) == before

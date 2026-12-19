@@ -12,7 +12,11 @@ preflight's plan-level checks (``model_free_preflight.plan_replay.run_plan_check
   allocated unit) through the structural competencies X2 gates: category count, the per-category
   term floor and the generic category's graph terms (run 45, ``c8fc36874cb9``, stopped on that
   class after drafting);
-* IBM held figures: no IBM row asks the writer to state a figure the IBM X2 hold gate forbids.
+* IBM held figures: no IBM row asks the writer to state a figure the IBM X2 hold gate forbids;
+* the skills graph projection (when the caller passes ``repo_root``): every lane's graph context
+  reads it, so a missing or stale projection stops the run here with gate
+  ``graph_projection_missing`` / ``graph_projection_stale`` (the model-free preflight's guard, from
+  the same ``c03_graph_projection_fault``) instead of a lane drafting without it.
 
 The competencies slice is cut from the frozen bundle with the production slicer, as the lane's
 proof stage does. A FAIL stops the run in seconds with a receipt naming each failing gate,
@@ -72,17 +76,49 @@ def _competencies_slice(bundle: Mapping[str, Any]) -> dict[str, Any]:
     )
 
 
-def run_pre_drafting_plan_check(bundle: Mapping[str, Any], *, run_id: str = "") -> dict[str, Any]:
+def _check_graph_projection(sink: Any, repo_root: Path) -> None:
+    from apps_rg.runtime.c03_graph_sqlite_context import c03_graph_projection_fault
+    from apps_rg.runtime.model_free_preflight.contracts import FAIL, PASS
+
+    fault = c03_graph_projection_fault(repo_root)
+    if fault is None:
+        sink.add(TRACK_LIVE_PLAN, "graph_projection_present", "*", PASS)
+        return
+    gate_id, path, detail = fault
+    sink.add(
+        TRACK_LIVE_PLAN,
+        "graph_projection_present",
+        "*",
+        FAIL,
+        gate_ids=(gate_id,),
+        reasons=(
+            f"the skills graph projection at {path} cannot be read ({detail}); every lane's graph context "
+            "reads it, so no lane drafts. PRE_RUN rebuilds a missing or stale projection: start a new run, "
+            "or rebuild it (python -m apps_rg graph materialize)",
+        ),
+        detail={"path": str(path)},
+    )
+
+
+def run_pre_drafting_plan_check(
+    bundle: Mapping[str, Any],
+    *,
+    run_id: str = "",
+    repo_root: Path | None = None,
+) -> dict[str, Any]:
     """Run the plan-side X2 checks over a frozen allocation bundle and return the receipt.
 
-    ``bundle`` has the four parts ``build_whole_resume_graph_allocation`` returns. Pure: no file
-    writes, no model, no network. A check that raises is a FAIL row naming the stage.
+    ``bundle`` has the four parts ``build_whole_resume_graph_allocation`` returns. With
+    ``repo_root`` the checkout's skills graph projection is checked too. Pure: no file writes, no
+    model, no network. A check that raises is a FAIL row naming the stage.
     """
     from apps_rg.runtime.model_free_preflight.contracts import FAIL, RowSink, run_verdict
     from apps_rg.runtime.model_free_preflight.plan_replay import AllocationBundle, run_plan_checks
 
     started = time.perf_counter()
     sink = RowSink(run_id or "live")
+    if repo_root is not None:
+        _check_graph_projection(sink, Path(repo_root))
     missing = [key for key in _BUNDLE_KEYS if not isinstance(bundle.get(key), Mapping)]
     if missing:
         sink.add(
@@ -124,9 +160,10 @@ def enforce_pre_drafting_plan_check(
     *,
     output_dir: Path,
     run_id: str = "",
+    repo_root: Path | None = None,
 ) -> dict[str, Any]:
     """Run the check, write its receipt next to the allocation, and stop the run on FAIL."""
-    receipt = run_pre_drafting_plan_check(bundle, run_id=run_id)
+    receipt = run_pre_drafting_plan_check(bundle, run_id=run_id, repo_root=repo_root)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     receipt_path = output_dir / PRE_DRAFTING_PLAN_CHECK_FILENAME

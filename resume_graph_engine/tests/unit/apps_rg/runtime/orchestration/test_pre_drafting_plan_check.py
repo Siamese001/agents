@@ -173,6 +173,11 @@ def phase1_repo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv(MODULAR_R4_SECTIONS_ROOT_ENV, str(tmp_path / "unused_sections_root"))
     monkeypatch.setenv("APPS_RG_GRAPH_SKILL_EMBEDDINGS_REQUIRED", "0")
     monkeypatch.setattr(sgs, "prewarm_lane_runtime", lambda *_a, **_k: {})
+    # The standalone view carries no skills graph projection and its builder (prewarm) is stubbed,
+    # so the pre-drafting projection check is stubbed with it: the projection reads as current.
+    from apps_rg.runtime import c03_graph_sqlite_context
+
+    monkeypatch.setattr(c03_graph_sqlite_context, "c03_graph_projection_fault", lambda *_a, **_k: None)
     return materialize_standalone_repo_view(tmp_path)
 
 
@@ -233,3 +238,40 @@ def test_full_run_with_a_healthy_plan_passes_the_check_and_goes_on(
         phase1_repo / "pre_drafting_run" / "modular_r4" / "resume_graph_allocation" / PRE_DRAFTING_PLAN_CHECK_FILENAME
     )
     assert json.loads(receipt_path.read_text(encoding="utf-8"))["verdict"] == "PASS"
+
+
+def test_full_run_without_a_current_projection_stops_before_any_lane(
+    phase1_repo: Path, monkeypatch: pytest.MonkeyPatch, healthy_bundle: dict[str, Any]
+) -> None:
+    """W5 re-attack ADV5-1: a missing projection stops the run here, with the preflight's gate id."""
+    from apps_rg.l2_recipe import section_generation_service as sgs
+    from apps_rg.runtime import c03_graph_sqlite_context
+    from apps_rg.runtime.c03_graph_sqlite_context import GRAPH_PROJECTION_MISSING_GATE_ID
+
+    events: list[str] = []
+    monkeypatch.setattr(
+        sgs,
+        "build_whole_resume_graph_allocation",
+        lambda **_kw: events.append("allocate") or copy.deepcopy(healthy_bundle),
+    )
+    monkeypatch.setattr(
+        c03_graph_sqlite_context,
+        "c03_graph_projection_fault",
+        lambda repo_root, *_a, **_k: (
+            GRAPH_PROJECTION_MISSING_GATE_ID,
+            Path(repo_root) / "augmented_skills_graph.sqlite",
+            "no projection file",
+        ),
+    )
+    _stop_at_career_thesis(monkeypatch, events)
+
+    with pytest.raises(PreDraftingPlanCheckError, match=GRAPH_PROJECTION_MISSING_GATE_ID):
+        _run_phase1(phase1_repo, events)
+
+    assert events == ["allocate"]
+    receipt_path = (
+        phase1_repo / "pre_drafting_run" / "modular_r4" / "resume_graph_allocation" / PRE_DRAFTING_PLAN_CHECK_FILENAME
+    )
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    assert receipt["verdict"] == "FAIL"
+    assert receipt["failing_gate_ids"] == [GRAPH_PROJECTION_MISSING_GATE_ID]

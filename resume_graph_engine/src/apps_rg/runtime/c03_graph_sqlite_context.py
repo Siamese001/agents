@@ -472,6 +472,30 @@ def require_c03_graph_sqlite(repo_root: Path, db_path: Path | None = None) -> Pa
     return path
 
 
+# The PRE_RUN projection check's gate ids, shared by the live pre-drafting plan check and the
+# model-free preflight's guard row.
+GRAPH_PROJECTION_MISSING_GATE_ID = "graph_projection_missing"
+GRAPH_PROJECTION_STALE_GATE_ID = "graph_projection_stale"
+
+
+def c03_graph_projection_fault(repo_root: Path, db_path: Path | None = None) -> tuple[str, Path, str] | None:
+    """Why the checkout's skills graph projection cannot be read, or ``None`` when it is current.
+
+    The one PRE_RUN projection check: ``(gate_id, path, detail)`` with gate id
+    ``graph_projection_missing`` (no file) or ``graph_projection_stale`` (``require_c03_graph_sqlite``
+    rejects it: schema, authority, materializer version, input manifest or ledger digest). Read only;
+    the live run's pre-drafting plan check and the model-free preflight both decide with it.
+    """
+    path = _projection_path(Path(repo_root), db_path)
+    if not path.is_file():
+        return GRAPH_PROJECTION_MISSING_GATE_ID, path, f"no projection file at {path}"
+    try:
+        require_c03_graph_sqlite(Path(repo_root), path)
+    except C03GraphProjectionUnavailableError as exc:
+        return GRAPH_PROJECTION_STALE_GATE_ID, path, str(exc)
+    return None
+
+
 def ensure_c03_graph_sqlite(repo_root: Path, db_path: Path | None = None) -> Path:
     """Explicitly materialize a missing/stale C0.3 projection, then verify it."""
     root = Path(repo_root)
@@ -998,7 +1022,13 @@ def enrich_c03_bound_with_sqlite_context(
     repo_root: Path | None = None,
     db_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Attach SQLite context receipt to an existing section graph binding shim document."""
+    """Attach SQLite context receipt to an existing section graph binding shim document.
+
+    Fails closed: a missing or stale projection raises ``C03GraphProjectionUnavailableError``
+    naming the section, never a DEGRADED context a lane would draft from. A live run checks the
+    projection before drafting (``c03_graph_projection_fault`` in the pre-drafting plan check), so
+    this raises only when the projection breaks after that check.
+    """
     sec = section_id or str(c03_doc.get("section_id") or "executive_summary")
     try:
         bundle = assemble_c03_graph_sqlite_context(
@@ -1033,23 +1063,19 @@ def enrich_c03_bound_with_sqlite_context(
             ),
         }
         return out
-    except (
-        C03GraphProjectionUnavailableError,
-        OSError,
-        ValueError,
-        FileNotFoundError,
-    ) as exc:
-        out = dict(c03_doc)
-        out["c03_sqlite_attach_status"] = "DEGRADED"
-        out["c03_sqlite_context_status"] = "UNAVAILABLE"
-        out["c03_sqlite_attach_reason"] = f"{type(exc).__name__}:{exc}"
-        out["c03_sqlite_context_error"] = f"{type(exc).__name__}:{exc}"
-        out["c03_sqlite_proof_classification"] = PROOF_CLASSIFICATION
-        return out
+    except (C03GraphProjectionUnavailableError, OSError, ValueError) as exc:
+        raise C03GraphProjectionUnavailableError(
+            f"{sec}: the C0.3 skills graph SQLite context cannot be attached ({type(exc).__name__}: {exc}); "
+            "no lane drafts without it. Rebuild the projection (python -m apps_rg graph materialize) or start "
+            "a new run, whose PRE_RUN step rebuilds it."
+        ) from exc
 
 
 __all__ = [
+    "GRAPH_PROJECTION_MISSING_GATE_ID",
+    "GRAPH_PROJECTION_STALE_GATE_ID",
     "PROOF_CLASSIFICATION",
+    "c03_graph_projection_fault",
     "assemble_c03_graph_sqlite_context",
     "ensure_c03_graph_sqlite",
     "enrich_c03_bound_with_sqlite_context",

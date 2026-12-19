@@ -378,11 +378,11 @@ class SectionGenerationService:
         resume_graph_allocation_refs["run_input_provenance"] = str(
             (alloc_out_dir / RUN_INPUT_PROVENANCE_FILENAME).resolve()
         )
-        # PRE_RUN, before any model call: the plan-side X2 gates on the frozen plan. A plan that
-        # breaks one stops the run here in seconds, with its receipt beside the allocation,
-        # instead of after every lane has drafted against it.
+        # PRE_RUN, before any model call: the plan-side X2 gates on the frozen plan and the skills
+        # graph projection every lane reads. A failure stops the run here in seconds, with its
+        # receipt beside the allocation, instead of after every lane has drafted.
         plan_check_receipt = enforce_pre_drafting_plan_check(
-            resume_graph_bundle, output_dir=alloc_out_dir, run_id=run_id
+            resume_graph_bundle, output_dir=alloc_out_dir, run_id=run_id, repo_root=repo
         )
         # A plan-only run (``resume_engine run --plan-only``) ends here, before any model call.
         stop_after_plan_check(

@@ -53,6 +53,16 @@ def _write_lane_product_bundle(
     ptr.write_text(json.dumps({"run_dir": run_rel.replace("\\", "/")}), encoding="utf-8")
 
 
+@pytest.fixture(autouse=True)
+def _standalone_view_projection_reads_current(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The standalone view carries no skills graph projection and prewarm (its builder) is skipped
+    under pytest; these tests are about lane dispatch, so the pre-drafting projection check reads
+    the projection as current."""
+    from apps_rg.runtime import c03_graph_sqlite_context
+
+    monkeypatch.setattr(c03_graph_sqlite_context, "c03_graph_projection_fault", lambda *_a, **_k: None)
+
+
 def test_phase1_resolves_executive_summary_despite_dispatch_exit_error(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
