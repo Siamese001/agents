@@ -192,6 +192,8 @@ def stated_exec_max_words(text: str) -> Values:
     for line in _instruction_lines(text):
         for match in re.finditer(r"\b(\d{2,3})\s*(?:to|-|–)\s*(\d{2,3})\s*words\b", line, re.IGNORECASE):
             found.add(_num(match.group(2)))
+        for match in re.finditer(r"\bat most\s*(\d{2,3})\s*words in total\b", line, re.IGNORECASE):
+            found.add(_num(match.group(1)))
     return frozenset(found)
 
 
@@ -419,6 +421,22 @@ def enforced_narrative_min_words(section: str, gates: list[Mapping[str, Any]]) -
     return frozenset({_num(floor)}) if floor else None
 
 
+def stated_exec_word_spread(text: str) -> Values:
+    return _findall((r">=\s*(\d+)-word spread",), text)
+
+
+def stated_exec_participle_tails(text: str) -> Values:
+    return _findall((r"at most\s*(\d+)\s*\", <verb>ing",), text)
+
+
+def enforced_exec_word_spread(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    return frozenset({_num(_exec_invariants().MIN_WORD_SPREAD)})
+
+
+def enforced_exec_participle_tails(section: str, gates: list[Mapping[str, Any]]) -> Values:
+    return frozenset({_num(_exec_invariants().MAX_PARTICIPLE_TAILS)})
+
+
 WRITER_LIMIT_CLAUSES: list[WriterClause] = [
     WriterClause(
         "bullet_within_section_cosine",
@@ -447,6 +465,20 @@ WRITER_LIMIT_CLAUSES: list[WriterClause] = [
         stated_narrative_word_band,
         enforced_narrative_word_band,
         "the one preferred narrative word band (section_product_shape_ssot NARRATIVE_PREFERRED_WORD_MIN/MAX)",
+    ),
+    WriterClause(
+        "exec_word_spread",
+        ("executive_summary",),
+        stated_exec_word_spread,
+        enforced_exec_word_spread,
+        "x2_v2_cadence_and_opener_variety word spread (executive_summary_v2/x2_invariants MIN_WORD_SPREAD)",
+    ),
+    WriterClause(
+        "exec_participle_tails",
+        ("executive_summary",),
+        stated_exec_participle_tails,
+        enforced_exec_participle_tails,
+        "x2_v2_cadence_and_opener_variety participle tails (executive_summary_v2/x2_invariants MAX_PARTICIPLE_TAILS)",
     ),
     WriterClause(
         "narrative_min_words",

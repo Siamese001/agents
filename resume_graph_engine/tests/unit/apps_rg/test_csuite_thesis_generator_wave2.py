@@ -146,7 +146,8 @@ def test_compiled_prompt_and_examples_enforce_thesis_first_csuite_arc_without_ba
     assert "executive_strategy_thesis" in compiled_blob
     assert "4 to 5 sentences" in low
     assert "520 to 980" in low
-    assert "95 to 145" in low
+    # The length rule is rendered from the X2 shape constants (audit ADV4-10): no word floor the gate lacks.
+    assert "at most 145 words in total" in low and "95 to 145" not in low
     assert "fellow of the society of actuaries (fsa)" in low
     assert "cert_aws_sa_pro_001" not in msgs[1]["content"]
     assert "abstention precision" not in low

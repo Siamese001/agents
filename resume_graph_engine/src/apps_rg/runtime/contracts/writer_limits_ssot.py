@@ -100,6 +100,42 @@ def narrative_length_rule(*, min_words: int | None = None) -> str:
     )
 
 
+# --------------------------------------------------------------------------- executive summary
+def _exec_invariants() -> Any:
+    from apps_rg.runtime.sections.executive_summary_v2 import x2_invariants
+
+    return x2_invariants
+
+
+def exec_summary_length_rule() -> str:
+    """The summary's length limits as its X2 shape gates apply them."""
+    inv = _exec_invariants()
+    return (
+        f"{limit_text(inv.MIN_SENTENCES)} to {limit_text(inv.MAX_SENTENCES)} sentences ({limit_text(inv.MIN_CHARS)} to "
+        f"{limit_text(inv.MAX_CHARS)} characters and at most {limit_text(inv.MAX_WORDS)} words in total, max "
+        f"{limit_text(inv.MAX_CHARS_PER_SENTENCE)} characters and {limit_text(inv.MAX_WORDS_PER_SENTENCE)} words per sentence)"
+    )
+
+
+def exec_summary_cadence_rule() -> str:
+    """The cadence the summary's x2_v2_cadence_and_opener_variety gate checks."""
+    inv = _exec_invariants()
+    return (
+        f"Vary sentence cadence (>= {limit_text(inv.MIN_WORD_SPREAD)}-word spread between longest and shortest sentence; "
+        f"distinct first words; at most {limit_text(inv.MAX_PARTICIPLE_TAILS)} \", <verb>ing...\" clauses across the "
+        "entire paragraph)."
+    )
+
+
+def exec_summary_roll_call_rule() -> str:
+    """The prior employers the summary's roll-call check looks for, as the writer is told them."""
+    names = ", ".join(f'"at {name}"' for name in _exec_invariants().ROLL_CALL_EMPLOYERS)
+    return (
+        "INTEGRATED CROSS-CAREER NARRATIVE (NO EMPLOYER ROLL-CALL): Synthesize capabilities by leadership theme "
+        f"without naming prior employers ({names}) in the Executive Summary."
+    )
+
+
 # --------------------------------------------------------------------------- bullet shape limits
 def bullet_max_chars() -> int:
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import BULLET_MAX_CHARS
@@ -142,6 +178,9 @@ __all__ = [
     "bullet_max_chars",
     "bullet_overlap_rule",
     "cross_section_cosine_max",
+    "exec_summary_cadence_rule",
+    "exec_summary_length_rule",
+    "exec_summary_roll_call_rule",
     "figure_max_per_resume",
     "limit_text",
     "narrative_bullet_cosine_max",
