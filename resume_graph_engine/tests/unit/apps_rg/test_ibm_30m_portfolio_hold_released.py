@@ -51,8 +51,8 @@ def test_the_overloaded_percentages_and_15m_stay_held_while_30m_is_released(figu
     assert figure in scan_forbidden_metrics_in_text(held)
     assert HOLD_METRIC_TEXT_RE.search("Grew revenue by $15M.")
     assert not HOLD_METRIC_TEXT_RE.search("Owned a $30M cloud and AI transformation portfolio.")
-    # The single-source "$30M Cloud Pak" revenue claim is a different, unconfirmed claim.
-    assert scan_forbidden_metrics_in_text("Grew $30M Cloud Pak partner revenue.") == ["30m cloud pak"]
+    # No $30M spelling is held: the hold gate holds figures, and the operator released $30M (audit ADV3-8).
+    assert scan_forbidden_metrics_in_text("Grew $30M Cloud Pak partner revenue.") == []
 
 
 def _proof_meta(section_id: str) -> dict:
@@ -214,7 +214,7 @@ def test_the_ibm_prompt_and_both_x2_gates_name_the_same_held_figures() -> None:
     from apps_rg.runtime.sections.ibm_role_episode_evidence import format_ibm_role_episode_evidence_pack
 
     label = ibm_held_metric_figures_label()
-    assert label == "25/30/35/40%, $15M"
+    assert label == "25/30/35/40/50%, $15M"
     pack = format_ibm_role_episode_evidence_pack({}, section_id="ibm_narrative")
     hold_lines = [line for line in pack.splitlines() if "HOLD and DO_NOT_PROMOTE" in line]
     assert hold_lines == [f"- HOLD and DO_NOT_PROMOTE metrics are forbidden in output ({label})."]

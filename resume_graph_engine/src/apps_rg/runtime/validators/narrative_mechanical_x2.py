@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from apps_rg.runtime.contracts.metric_lexical_primitives import ibm_held_figure_patterns
 from apps_rg.runtime.validators.executive_summary_sentence_utils import split_sentences
 from apps_rg.runtime.validators.executive_summary_x2 import EXEC_SUMMARY_MECHANICAL_OPENERS
 
@@ -83,12 +84,11 @@ UNIFY_NARRATIVE_METRIC_PATTERNS: tuple[tuple[str, re.Pattern[str] | str], ...] =
     ("cycle", re.compile(r"six\s+months.*three\s+weeks", re.I)),
 )
 
+# The IBM narrative's metric anchors: its 99.9% uptime figure plus every IBM-section held figure, matched
+# as the hold gate matches them (metric_lexical_primitives.ibm_held_figure_patterns, the one hold list).
 IBM_NARRATIVE_METRIC_PATTERNS: tuple[tuple[str, re.Pattern[str] | str], ...] = (
-    ("15m", re.compile(r"\$15\s*m", re.I)),
     ("999", "99.9%"),
-    ("30pct", re.compile(r"\b30\s*%")),
-    ("25pct", re.compile(r"\b25\s*%")),
-    ("50pct", re.compile(r"\b50\s*%")),
+    *ibm_held_figure_patterns(),
 )
 
 

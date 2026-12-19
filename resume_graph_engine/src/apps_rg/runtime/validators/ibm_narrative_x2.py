@@ -146,19 +146,13 @@ def ibm_narrative_mechanism_support_observation(
 
 
 def _count_metric_hits(narrative: str) -> int:
-    nl = narrative.lower()
-    hits = 0
-    if "$15m" in nl or re.search(r"\$15\s*m", narrative, re.I):
-        hits += 1
-    if "99.9%" in narrative:
-        hits += 1
-    if re.search(r"\b30\s*%", narrative):
-        hits += 1
-    if re.search(r"\b25\s*%", narrative):
-        hits += 1
-    if re.search(r"\b50\s*%", narrative):
-        hits += 1
-    return hits
+    """IBM metric anchors in the narrative, counted as the metric-cap gate counts them."""
+    from apps_rg.runtime.validators.narrative_mechanical_x2 import (
+        IBM_NARRATIVE_METRIC_PATTERNS,
+        count_narrative_metric_hits,
+    )
+
+    return count_narrative_metric_hits(narrative, metric_patterns=IBM_NARRATIVE_METRIC_PATTERNS)
 
 
 REAL_L2_MOCK_LANGUAGE_BANNED_SUBSTRINGS: tuple[str, ...] = (

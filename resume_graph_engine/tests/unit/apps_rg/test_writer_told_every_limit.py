@@ -204,3 +204,82 @@ def test_headline_prompt_offers_only_signal_words_the_gate_accepts() -> None:
         assert governance_signal_families_matched(word), word
     src = (RUNTIME_ROOT / "sections" / "headline_pa.py").read_text(encoding="utf-8")
     assert "10-14 words" not in src and "10 to 14 words" not in src
+
+
+# --------------------------------------------------------------------------- ADV3-8 / ADV4-6
+def _ibm_bullet_hold_hits(text: str, slot: str = "bul_ibm_003") -> list[str]:
+    from apps_rg.runtime.validators.ibm_x2.gate_evals import _eval_hold_metrics
+
+    hits, _ = _eval_hold_metrics([{"bullet_id": slot, "bullet_text": text}])
+    return hits
+
+
+def _ibm_narrative_hold_hits(text: str) -> list[str]:
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import scan_forbidden_metrics_in_text
+
+    return scan_forbidden_metrics_in_text(text)
+
+
+def test_ibm_hold_matches_whole_figures_so_150_percent_is_not_50_percent() -> None:
+    for scan in (_ibm_bullet_hold_hits, _ibm_narrative_hold_hits):
+        assert scan("Grew partner-sourced pipeline 150% year over year.") == []
+        assert scan("Held error rates under 0.50% in production.") == []
+        assert scan("Cut onboarding time by 50% across regulated accounts.") == ["50%"]
+
+
+def test_ibm_hold_releases_every_30m_spelling_and_keeps_every_other_held_figure() -> None:
+    # The operator's binding ruling: "$30M cloud and AI transformation portfolio" may be used.
+    for text in (
+        "Led architecture and commercial ownership of a $30M cloud and AI transformation portfolio.",
+        "Grew a $30M Cloud Pak partner portfolio across banking accounts.",
+    ):
+        assert _ibm_bullet_hold_hits(text) == [] and _ibm_narrative_hold_hits(text) == [], text
+    for text, figure in (
+        ("Cut costs 25% across the portfolio.", "25%"),
+        ("Cut costs 35 percent across the portfolio.", "35%"),
+        ("Lifted margin 40% for insurers.", "40%"),
+        ("Generated $15M in incremental revenue.", "$15M"),
+        ("Generated 15M incremental revenue through alliances.", "$15M"),
+    ):
+        assert _ibm_bullet_hold_hits(text) == [figure], text
+        assert _ibm_narrative_hold_hits(text) == [figure], text
+
+
+def test_ibm_prompt_states_every_figure_and_slot_exemption_the_hold_gates_apply() -> None:
+    from apps_rg.runtime.contracts.metric_lexical_primitives import (
+        IBM_HELD_FIGURE_SLOT_EXEMPTIONS,
+        ibm_held_figure_slot_exemption_rule,
+        ibm_held_metric_figures_label,
+        ibm_section_held_figures,
+    )
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import format_ibm_role_episode_evidence_pack
+
+    hold_line = f"- HOLD and DO_NOT_PROMOTE metrics are forbidden in output ({ibm_held_metric_figures_label()})."
+    probes = ("25%", "30%", "35%", "40%", "50%", "$15M", "$30M")
+    rejected = {fig for fig in probes if _ibm_narrative_hold_hits(f"Delivered {fig} outcome.")}
+    # 50% was enforced but never stated; the stated set is now exactly what the gates reject.
+    assert wc.stated_held_figures(hold_line) == rejected == set(ibm_section_held_figures())
+    narrative_pack = format_ibm_role_episode_evidence_pack({}, section_id="ibm_narrative")
+    assert hold_line in narrative_pack and ibm_held_figure_slot_exemption_rule() not in narrative_pack
+    bullets_pack = format_ibm_role_episode_evidence_pack({}, section_id="ibm_bullets")
+    assert hold_line in bullets_pack and ibm_held_figure_slot_exemption_rule() in bullets_pack
+    for slot, figures in IBM_HELD_FIGURE_SLOT_EXEMPTIONS.items():
+        for figure in figures:
+            assert f"{slot}: {figure}" in ibm_held_figure_slot_exemption_rule()
+            assert figure not in _ibm_bullet_hold_hits(f"Delivered {figure} outcome.", slot=slot)
+            assert figure in _ibm_bullet_hold_hits(f"Delivered {figure} outcome.", slot="bul_ibm_001")
+
+
+def test_ibm_writer_is_not_handed_a_held_figure_its_slot_may_not_state() -> None:
+    from apps_rg.runtime.contracts.metric_lexical_primitives import IBM_HELD_FIGURE_PLACEHOLDER, redact_ibm_held_figures
+
+    anchor = "Unified pipelines, cut release time 25%, and lifted adoption 30% across 150% pipeline growth."
+    shown = redact_ibm_held_figures(anchor, slot_id="bul_ibm_003")
+    assert _ibm_bullet_hold_hits(shown) == [] and IBM_HELD_FIGURE_PLACEHOLDER in shown and "150%" in shown
+    # The slot whose own metric is 30% keeps it; the gate exempts it there.
+    exempt = redact_ibm_held_figures(anchor, slot_id="bul_ibm_002")
+    assert "30%" in exempt and "25%" not in exempt and _ibm_bullet_hold_hits(exempt, slot="bul_ibm_002") == []
+    src = (RUNTIME_ROOT / "sections" / "ibm_role_episode_evidence.py").read_text(encoding="utf-8")
+    assert "redact_ibm_held_figures(_raw_chunk, slot_id=slot_id)" in src
+    gate_src = (RUNTIME_ROOT / "validators" / "ibm_x2" / "gate_evals.py").read_text(encoding="utf-8")
+    assert "bul_ibm_002" not in gate_src and "15m incremental" not in gate_src

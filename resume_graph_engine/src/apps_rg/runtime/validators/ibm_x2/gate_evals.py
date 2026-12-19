@@ -127,7 +127,8 @@ def _resolve_plan_facts_for_anchors(selected_plan: Any) -> list[dict[str, Any]]:
 def _eval_hold_metrics(
     bullets: list[dict[str, Any]],
 ) -> tuple[list[str], dict[str, Any]]:
-    """Scan bullets for HOLD/DO_NOT_PROMOTE metrics with slot exceptions."""
+    """Scan bullets for HOLD/DO_NOT_PROMOTE metrics with the slot exemptions the bullet prompt states
+    (``metric_lexical_primitives.IBM_HELD_FIGURE_SLOT_EXEMPTIONS``)."""
     from apps_rg.runtime.sections.ibm_role_episode_evidence import (
         PROMOTABLE_METRIC_OUTCOME_IDS,
         scan_forbidden_metrics_in_text,
@@ -137,15 +138,7 @@ def _eval_hold_metrics(
     for b in bullets:
         bid = str(b.get("bullet_id") or "")
         btext = str(b.get("bullet_text") or "")
-        hits = scan_forbidden_metrics_in_text(btext)
-        if bid == "bul_ibm_002":
-            hits = [h for h in hits if h.strip().lower() != "30%"]
-        elif bid == "bul_ibm_005":
-            hits = [
-                h for h in hits
-                if h.strip().lower() not in {"$15m", "$15 m", "15m", "15m incremental"}
-            ]
-        forbidden_hits.extend(hits)
+        forbidden_hits.extend(scan_forbidden_metrics_in_text(btext, slot_id=bid))
     metrics_obs = {
         "forbidden_absent": not forbidden_hits,
         "promotable_ids": list(PROMOTABLE_METRIC_OUTCOME_IDS),
