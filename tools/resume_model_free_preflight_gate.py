@@ -79,9 +79,12 @@ REQUIRED_MARKERS: tuple[str, ...] = (
 RUNNER = "ops_scripts/resume_model_free_preflight.py"
 GATE = "tools/resume_model_free_preflight_gate.py"
 # The harness is copied onto the base checkout so both sides run the same replay code and differ
-# only in the pipeline code under test.
+# only in the pipeline code under test. The retired-gate-id alias map travels with it: the harness maps
+# every saved and replayed X2 gate id through it, so a gate renamed on the branch compares as the same
+# gate on both sides (the base's validators never import it).
 HARNESS_PATHS: tuple[str, ...] = (
     "resume_graph_engine/src/apps_rg/runtime/model_free_preflight",
+    "resume_graph_engine/src/apps_rg/runtime/contracts/x2_gate_ids.py",
     RUNNER,
 )
 ALWAYS_BLOCKING_TRACKS: frozenset[str] = frozenset({"guard"})

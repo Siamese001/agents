@@ -140,7 +140,7 @@ def test_compiled_unify_bullets_lists_x2_only_under_product_shape():
     i0_end = content.find("<!-- SLOT: C0 -->", i0_idx)
     i0_seg = content[i0_idx:i0_end] if i0_idx >= 0 and i0_end > i0_idx else ""
     assert not _X2_UNIFY.search(i0_seg)
-    assert "x2_unify_bullet_count_6" in content[ps:]
+    assert "x2_unify_bullet_count" in content[ps:]
     deactivate_fixture_dev_bypass()
 
 

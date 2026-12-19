@@ -296,7 +296,7 @@ def run_x2_gates(
     add("x2_exec_summary_meta_filler_zero")
     add("x2_exec_summary_no_internal_plumbing_or_stutter")
     add("x2_exec_summary_colon_stitch_zero")
-    add("x2_exec_summary_sentence_band_3_to_4")
+    add("x2_exec_summary_sentence_band")
     add("x2_exec_summary_display_roundtrip_integrity")
     add("x2_exec_summary_cross_sentence_metric_dedup")
     add("x2_exec_summary_c03_selected_fact_ids_claimable_subset_allowed_fact_ids")

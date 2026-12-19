@@ -240,7 +240,7 @@ def audit_identical_judge_json_same_pass_all_providers() -> list[JudgePacketCohe
             for dim in EXEC_SUMMARY_RUBRIC_DIMENSION_IDS
         },
     }
-    gate_summary = {"x2_exec_summary_sentence_band_3_to_4": {"pass": True, "detail": "ok"}}
+    gate_summary = {"x2_exec_summary_sentence_band": {"pass": True, "detail": "ok"}}
     statuses: dict[str, str] = {}
     for key in ("gemini_pro", "openai_chatgpt"):
         out = _make_model_backed_output(

@@ -124,13 +124,13 @@ def _w5_fixture_bypass():
             "x2_competencies_min_category_count",
             re.compile(r"\bx2_competenc(?:y|ies)_[a-z0-9_]+\b"),
         ),
-        ("unify_bullets", "x2_unify_bullet_count_6", re.compile(r"\bx2_unify_[a-z0-9_]+\b")),
+        ("unify_bullets", "x2_unify_bullet_count", re.compile(r"\bx2_unify_[a-z0-9_]+\b")),
         (
             "unify_narrative",
             "x2_unify_narrative_exactly_one_sentence",
             re.compile(r"\bx2_unify_[a-z0-9_]+\b"),
         ),
-        ("ibm_bullets", "x2_ibm_bullet_count_5", re.compile(r"\bx2_ibm_[a-z0-9_]+\b")),
+        ("ibm_bullets", "x2_ibm_bullet_count", re.compile(r"\bx2_ibm_[a-z0-9_]+\b")),
         (
             "ibm_narrative",
             "x2_ibm_narrative_exactly_one_sentence",

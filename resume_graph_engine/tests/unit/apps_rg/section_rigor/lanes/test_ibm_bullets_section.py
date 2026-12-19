@@ -11,7 +11,7 @@ from apps_rg.runtime.validators.ibm_bullets_x2 import (
 
 IBM_BULLETS_CRITICAL_GATES = frozenset(
     {
-        "x2_ibm_bullet_count_5",
+        "x2_ibm_bullet_count",
         "x2_ibm_bullet_single_thought",
         "x2_ibm_bullet_no_embedded_newline",
         "x2_ibm_bullet_no_paragraph_block",

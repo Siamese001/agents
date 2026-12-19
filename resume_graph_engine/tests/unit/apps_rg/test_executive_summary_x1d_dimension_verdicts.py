@@ -15,7 +15,7 @@ from apps_rg.runtime.judges.executive_summary_x1d_dimension_verdicts import (
 
 def _all_pass_gates() -> dict[str, dict[str, object]]:
     return {
-        "x2_exec_summary_sentence_band_3_to_4": {"pass": True, "detail": "ok"},
+        "x2_exec_summary_sentence_band": {"pass": True, "detail": "ok"},
         "x2_exec_summary_evidence_utilization": {"pass": True, "detail": "ok"},
         "x2_exec_summary_no_credential_dump": {"pass": True, "detail": "ok"},
     }

@@ -67,7 +67,7 @@ def test_x3_blocking_computation_excludes_demoted_keeps_correctness() -> None:
         _fail("x2_no_em_dash"),  # demoted STYLE
         _fail("x2_no_first_person"),  # demoted STYLE
         _fail("x2_unify_only_fact_scope"),  # CORRECTNESS — must still block
-        _ok("x2_unify_bullet_count_6"),  # CORRECTNESS — passing
+        _ok("x2_unify_bullet_count"),  # CORRECTNESS — passing
     ]
     dicts = [g.to_dict() for g in soften_warn_only(raw)]
     # This is exactly what aggregate_x3 computes (executive_summary_x3.py:132).

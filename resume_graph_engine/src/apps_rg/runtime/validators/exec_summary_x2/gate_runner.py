@@ -363,7 +363,7 @@ def _run_x2_gates_impl(
     )
     sent_band_ok, sent_band_reason = check_exec_summary_sentence_band_3_to_4(resume_display_text)
     add(
-        "x2_exec_summary_sentence_band_3_to_4",
+        "x2_exec_summary_sentence_band",
         sent_band_ok,
         sent_band_reason or "ok",
         f"{EXEC_SUMMARY_MIN_SENTENCES}_to_{EXEC_SUMMARY_MAX_SENTENCES}_sentences",

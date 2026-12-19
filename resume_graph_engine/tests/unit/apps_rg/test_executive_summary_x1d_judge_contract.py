@@ -181,7 +181,7 @@ def test_make_model_backed_output_parity_explicit() -> None:
 def test_reconcile_strips_retired_criteria_findings_gemini_openai_class() -> None:
     """Non-exec-summary sections retain retired-criteria stripping; exec_summary never coerces scores upward."""
     gate_summary = {
-        "x2_exec_summary_sentence_band_3_to_4": {"pass": True, "detail": "ok"},
+        "x2_exec_summary_sentence_band": {"pass": True, "detail": "ok"},
         "x2_exec_summary_evidence_utilization": {"pass": True, "detail": "ok"},
     }
     body = {

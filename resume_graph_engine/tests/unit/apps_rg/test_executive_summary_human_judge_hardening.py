@@ -385,7 +385,7 @@ class TestWave3BlindHumanJudgeAndThreshold47:
         }
         all_pass_gates = {
             "x2_exec_summary_no_credential_dump": {"pass": True, "detail": "ok"},
-            "x2_exec_summary_sentence_band_3_to_4": {"pass": True, "detail": "ok"},
+            "x2_exec_summary_sentence_band": {"pass": True, "detail": "ok"},
         }
         rec1 = reconcile_judge_result_against_deterministic_gate_closures(
             raw_fail, all_pass_gates, section_id="executive_summary"
@@ -452,7 +452,7 @@ class TestWave3BlindHumanJudgeAndThreshold47:
                 target_company="Truist",
                 jd_text="",
             )
-            return next(g for g in gates if g["gate_id"] == "x2_v2_sentence_band_3_to_4")
+            return next(g for g in gates if g["gate_id"] == "x2_v2_sentence_band")
 
         g4 = _sentence_gate(_CLEAN_4_SENTENCE_SUMMARY)
         assert g4["pass"] is True

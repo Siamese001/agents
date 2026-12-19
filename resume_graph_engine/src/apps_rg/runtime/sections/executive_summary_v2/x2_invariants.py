@@ -20,7 +20,7 @@ ROLL_CALL_EMPLOYERS: tuple[str, ...] = ("Slalom", "Unify Consulting", "IBM", "Er
 ROLL_CALL_EMPLOYER_TOKENS: tuple[str, ...] = tuple(name.split()[0].lower() for name in ROLL_CALL_EMPLOYERS)
 
 EXEC_SUMMARY_V2_CORE_GATE_IDS: tuple[str, ...] = (
-    "x2_v2_non_empty_display_text", "x2_v2_sentence_band_3_to_4", "x2_v2_visual_char_band_420_to_680",
+    "x2_v2_non_empty_display_text", "x2_v2_sentence_band", "x2_v2_visual_char_band",
     "x2_v2_no_first_person_pronouns", "x2_v2_no_em_dash_or_ai_punctuation", "x2_v2_no_ai_bridge_crutches",
     "x2_v2_no_abstract_noun_soup", "x2_v2_no_inanimate_subject_openers", "x2_v2_cadence_and_opener_variety",
     "x2_v2_claim_ledger_parity", "x2_v2_zero_unverified_numbers", "x2_v2_zero_unverified_vendors_or_employers",
@@ -83,7 +83,7 @@ def evaluate_executive_summary_v2_x2(
     max_sent_chars = max((len(s) for s in sentences), default=0)
     gates: list[dict[str, Any]] = [
         _gate("x2_v2_non_empty_display_text", bool(text), char_len, "> 0 chars", "empty_resume_display_text"),
-        _gate("x2_v2_sentence_band_3_to_4", MIN_SENTENCES <= len(sentences) <= MAX_SENTENCES, len(sentences), f"{MIN_SENTENCES}-{MAX_SENTENCES} sentences", f"sentence_count={len(sentences)}"),
+        _gate("x2_v2_sentence_band", MIN_SENTENCES <= len(sentences) <= MAX_SENTENCES, len(sentences), f"{MIN_SENTENCES}-{MAX_SENTENCES} sentences", f"sentence_count={len(sentences)}"),
     ]
     char_reasons = [
         r for cond, r in (
@@ -92,7 +92,7 @@ def evaluate_executive_summary_v2_x2(
             (word_len > MAX_WORDS, f"word_count={word_len}>{MAX_WORDS}"),
         ) if cond
     ]
-    gates.append(_gate("x2_v2_visual_char_band_420_to_680", not char_reasons, {"chars": char_len, "max_sentence_chars": max_sent_chars, "words": word_len}, f"{MIN_CHARS}-{MAX_CHARS} chars", "; ".join(char_reasons)))
+    gates.append(_gate("x2_v2_visual_char_band", not char_reasons, {"chars": char_len, "max_sentence_chars": max_sent_chars, "words": word_len}, f"{MIN_CHARS}-{MAX_CHARS} chars", "; ".join(char_reasons)))
     for gid, rx, label in (
         ("x2_v2_no_first_person_pronouns", _FIRST_PERSON_RE, "0 first-person pronouns"),
         ("x2_v2_no_em_dash_or_ai_punctuation", _AI_PUNCT_RE, "0 em-dashes / inline source tags"),

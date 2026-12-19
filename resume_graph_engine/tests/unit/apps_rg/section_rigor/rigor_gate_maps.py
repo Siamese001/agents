@@ -75,8 +75,8 @@ def _build_retired_gate_refs() -> dict[str, RetiredGateRef]:
     for gid in RETIRED_EXEC_SUMMARY_X2_GATE_IDS:
         out[gid] = _retired(
             gid,
-            retired_reason="Legacy exec summary shape bands superseded by x2_exec_summary_sentence_band_3_to_4",
-            replacement_gate_id="x2_exec_summary_sentence_band_3_to_4",
+            retired_reason="Legacy exec summary shape bands superseded by x2_exec_summary_sentence_band",
+            replacement_gate_id="x2_exec_summary_sentence_band",
         )
     from apps_rg.runtime.sections.section_product_shape_ssot import (
         RETIRED_IBM_BULLETS_X2_GATE_IDS,
@@ -87,13 +87,13 @@ def _build_retired_gate_refs() -> dict[str, RetiredGateRef]:
         out[gid] = _retired(
             gid,
             retired_reason="Rewrite intensity model retired; pool selection + score floor governs bullets",
-            replacement_gate_id="x2_unify_bullet_count_6",
+            replacement_gate_id="x2_unify_bullet_count",
         )
     for gid in RETIRED_IBM_BULLETS_X2_GATE_IDS:
         out[gid] = _retired(
             gid,
             retired_reason="Rewrite intensity model retired; pool selection + score floor governs bullets",
-            replacement_gate_id="x2_ibm_bullet_count_5",
+            replacement_gate_id="x2_ibm_bullet_count",
         )
     for gid in RETIRED_PROOF_POOL_SLICE_X2_GATE_IDS:
         out[gid] = _retired(

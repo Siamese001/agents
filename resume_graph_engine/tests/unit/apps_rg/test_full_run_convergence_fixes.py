@@ -4811,7 +4811,7 @@ def test_wave21_unify_bullets_audit_proof_outcome_preserves_5_of_5_slots(
         runtime_payload={"selected_fact_plan": selected_plan},
     )
     gates_by_id = {g.gate_id: g for g in x2_gates}
-    assert gates_by_id["x2_unify_bullet_count_6"].pass_ is True
+    assert gates_by_id["x2_unify_bullet_count"].pass_ is True
     assert gates_by_id["x2_claim_ledger_coverage_100"].pass_ is True
     assert gates_by_id["x2_experience_bullet_evidence_density_required"].pass_ is True
 

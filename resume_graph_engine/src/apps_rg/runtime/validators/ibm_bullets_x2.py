@@ -153,21 +153,14 @@ def run_ibm_bullets_x2_gates(
 
     combined = _combined_bullet_text(bullets)
     expected_count = len(expected_bullet_ids)
+    # One gate, one id: the allocated count is the threshold, not part of the id (contracts/x2_gate_ids.py).
     add(
-        f"x2_ibm_bullet_count_{expected_count}",
+        "x2_ibm_bullet_count",
         len(bullets) == expected_count,
         len(bullets),
         expected_count,
-        f"Must output exactly {expected_count} IBM bullets.",
+        f"Must output exactly {expected_count} IBM bullets (allocated count).",
     )
-    if expected_count != 5:
-        add(
-            "x2_ibm_bullet_count_5",
-            len(bullets) == expected_count,
-            len(bullets),
-            expected_count,
-            f"Must output exactly {expected_count} IBM bullets (allocated count).",
-        )
 
     semantic_overlap = ibm_cross_bullet_semantic_overlap_violations(bullets)
     add(

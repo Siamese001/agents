@@ -211,7 +211,7 @@ def run_unify_bullets_x2_gates(
     )
     expected_unify_count = len(allocated_unify_ids) if allocated_unify_ids else 6
     add(
-        "x2_unify_bullet_count_6",
+        "x2_unify_bullet_count",
         len(bullets) == expected_unify_count,
         len(bullets),
         expected_unify_count,

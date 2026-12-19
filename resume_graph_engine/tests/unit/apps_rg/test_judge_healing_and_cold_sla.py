@@ -3975,7 +3975,7 @@ def test_bullet_rewrite_critique_names_why_a_dropped_slot_failed_the_pool(
         claim_ledger=[],
         parsed_for_x2={},
         x1d=[],
-        x2=[{"gate_id": "x2_unify_bullet_count_6", "pass": False, "failure_reason": "Must output exactly 6 bullets."}],
+        x2=[{"gate_id": "x2_unify_bullet_count", "pass": False, "failure_reason": "Must output exactly 6 bullets."}],
         usage_doc={},
         canon_doc={},
         runtime_generation_status="REAL_LLM",

@@ -12,7 +12,7 @@ from apps_rg.runtime.validators.unify_bullets_x2 import (
 
 UNIFY_BULLETS_CRITICAL_GATES = frozenset(
     {
-        "x2_unify_bullet_count_6",
+        "x2_unify_bullet_count",
         "x2_unify_bullet_single_thought",
         "x2_unify_bullet_no_embedded_newline",
         "x2_unify_bullet_no_paragraph_block",

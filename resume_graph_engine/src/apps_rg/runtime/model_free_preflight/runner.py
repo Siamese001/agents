@@ -241,11 +241,15 @@ def _resolve_track(sink: RowSink, run: SavedRun, repo_root: Path, scratch: Path)
 
 # --------------------------------------------------------------------------- saved drafts
 def _saved_gates(lane_dir: Path) -> dict[str, Mapping[str, Any]]:
+    """The lane's recorded X2 gates by today's id: a saved run keeps the ids it ran with, and a retired
+    id (``x2_ibm_bullet_count_5``) maps to the one that replaced it (``contracts/x2_gate_ids.py``)."""
+    from apps_rg.runtime.contracts.x2_gate_ids import canonical_gate_rows
+
     doc = read_json(lane_dir / X2_OUTPUTS_FILE)
     return {
         str(gate.get("gate_id") or ""): gate
-        for gate in (doc.get("gates") or [])
-        if isinstance(gate, Mapping) and str(gate.get("gate_id") or "")
+        for gate in canonical_gate_rows(g for g in (doc.get("gates") or []) if isinstance(g, Mapping))
+        if str(gate.get("gate_id") or "")
     }
 
 
