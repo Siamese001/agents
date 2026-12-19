@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
-from apps_rg.runtime.contracts.metric_lexical_primitives import HOLD_METRIC_TEXT_RE
+from apps_rg.runtime.contracts.metric_lexical_primitives import scan_held_figures
 from apps_rg.runtime.sections.ibm_role_episode_evidence import scan_forbidden_metrics_in_text
 
 PORTFOLIO_SKILL_ID = "skill_p2_tech_ibm_cloud_portfolio_anchor"
@@ -38,19 +38,19 @@ def _portfolio_skill_row_sections() -> list[str]:
 def test_the_shared_hold_releases_the_confirmed_portfolio_claim_and_keeps_15m() -> None:
     # The sections the runtime authority admits are exactly the sections the IBM hold guards.
     assert _portfolio_skill_row_sections() == ["executive_summary", "ibm_bullets", "ibm_narrative"]
-    assert not HOLD_METRIC_TEXT_RE.search(PORTFOLIO_CLAIM)
+    assert scan_held_figures(PORTFOLIO_CLAIM, section_id="executive_summary") == []
     assert scan_forbidden_metrics_in_text(PORTFOLIO_CLAIM) == []
-    assert HOLD_METRIC_TEXT_RE.search(HELD_CLAIM)
+    assert scan_held_figures(HELD_CLAIM, section_id="executive_summary") == ["$15M"]
     assert scan_forbidden_metrics_in_text(HELD_CLAIM)
 
 
 @pytest.mark.parametrize("figure", ["25%", "30%", "35%", "40%"])
 def test_the_overloaded_percentages_and_15m_stay_held_while_30m_is_released(figure: str) -> None:
     held = f"Cut platform costs by {figure} across the portfolio."
-    assert HOLD_METRIC_TEXT_RE.search(held)
+    assert scan_held_figures(held, section_id="executive_summary") == [figure]
     assert figure in scan_forbidden_metrics_in_text(held)
-    assert HOLD_METRIC_TEXT_RE.search("Grew revenue by $15M.")
-    assert not HOLD_METRIC_TEXT_RE.search("Owned a $30M cloud and AI transformation portfolio.")
+    assert scan_held_figures("Grew revenue by $15M.", section_id="executive_summary") == ["$15M"]
+    assert scan_held_figures("Owned a $30M cloud and AI transformation portfolio.", section_id="executive_summary") == []
     # No $30M spelling is held: the hold gate holds figures, and the operator released $30M (audit ADV3-8).
     assert scan_forbidden_metrics_in_text("Grew $30M Cloud Pak partner revenue.") == []
 

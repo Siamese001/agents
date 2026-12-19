@@ -403,7 +403,12 @@ def check_planned_competencies(
 
 
 def check_planned_held_figures(sink: RowSink, track: str, section: str, assignments: list[Mapping[str, Any]]) -> None:
-    """IBM rows may not ask the writer to state a held figure the IBM X2 hold gate forbids."""
+    """IBM rows may not ask the writer to state a held figure the IBM X2 hold gate forbids.
+
+    The allocator filters candidate metrics with the same predicate the gate calls
+    (``metric_lexical_primitives.planned_ibm_held_figures``), and derives the slot id the same way.
+    """
+    from apps_rg.runtime.contracts.metric_lexical_primitives import ibm_held_figure_slot_id
     from apps_rg.runtime.validators.ibm_x2.gate_evals import _eval_hold_metrics
 
     gate_id = IBM_HOLD_GATE_BY_SECTION[section]
@@ -415,8 +420,8 @@ def check_planned_held_figures(sink: RowSink, track: str, section: str, assignme
         if not text:
             continue
         unit = str(row.get("claim_unit_id") or "")
-        # The bullets gate exempts two slots by bullet id; the narrative gate exempts none.
-        bullet_id = unit.split(":", 1)[-1] if section == "ibm_bullets" else ""
+        # The bullets gate exempts by bullet id; the narrative gate exempts none.
+        bullet_id = ibm_held_figure_slot_id(section, unit)
         found, _ = _eval_hold_metrics([{"bullet_id": bullet_id, "bullet_text": text}])
         hits.extend(f"{unit}: {figure}" for figure in found)
     sink.add(

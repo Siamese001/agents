@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.c0.allocator_employer_weights import allocator_employer_weights
-from apps_rg.runtime.contracts.metric_lexical_primitives import HOLD_METRIC_TEXT_RE
+from apps_rg.runtime.contracts.metric_lexical_primitives import planned_ibm_held_figures
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS,
     filter_executive_summary_credential_elevation_ids,
@@ -443,6 +443,16 @@ def rank_candidate_pools(
     return out
 
 
+def slot_may_offer_metric(section_id: str, slot_id: str, metric_text: str) -> bool:
+    """False when ``metric_text`` states a figure the slot's section holds.
+
+    The allocator offers a slot only metrics the pre-drafting plan check accepts: both decide with
+    ``planned_ibm_held_figures`` (the IBM X2 hold gates' predicate), so a held figure in any spelling
+    the gate rejects never reaches an IBM bullet or narrative plan row.
+    """
+    return not planned_ibm_held_figures(section_id, metric_text, claim_unit_id=slot_id)
+
+
 def _raw_candidate_sets_from_section_plans(
     section_plans: Mapping[str, Mapping[str, Any]],
     slot_specs: Sequence[Mapping[str, Any]],
@@ -610,7 +620,7 @@ def _raw_candidate_sets_from_section_plans(
                 metric_options = []
                 for metric in metrics:
                     metric_raw_text = str(metric.get("metric") or "")
-                    if slot.section_id == "ibm_bullets" and HOLD_METRIC_TEXT_RE.search(metric_raw_text):
+                    if not slot_may_offer_metric(slot.section_id, slot.slot_id, metric_raw_text):
                         continue
                     value, unit = extract_exact_metric_value_unit(metric_raw_text)
                     if slot.metric_required and not (value and unit):
@@ -625,7 +635,7 @@ def _raw_candidate_sets_from_section_plans(
                 populated: list[dict[str, Any] | None] = []
                 for metric in metrics:
                     metric_raw_text = str(metric.get("metric") or "")
-                    if slot.section_id == "ibm_bullets" and HOLD_METRIC_TEXT_RE.search(metric_raw_text):
+                    if not slot_may_offer_metric(slot.section_id, slot.slot_id, metric_raw_text):
                         continue
                     value, unit = extract_exact_metric_value_unit(metric_raw_text)
                     populated.append({**metric, "metric_value": value, "metric_unit": unit})

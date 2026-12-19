@@ -38,8 +38,6 @@ from .lane_constants import (
 )
 from .metric_repairs import (
     IBM_LOCKED_METRIC_CANONICAL,
-    _HOLD_METRIC_TEXT_RE,
-    _IBM_FOREIGN_METRIC_SCRUB_RE,
     _plan_metric_display_token,
     _scrub_foreign_ibm_metric_tokens,
     align_ibm_claim_ledger_from_canonical_facts,

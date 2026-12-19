@@ -5,14 +5,12 @@ import re
 from typing import Any
 
 from apps_rg.runtime.contracts.metric_lexical_primitives import (
-    HOLD_METRIC_TEXT_RE,
-    IBM_FOREIGN_METRIC_SCRUB_RE,
+    ibm_held_figure_patterns,
+    scan_held_figures,
+    strip_held_figures,
 )
 from .frozen_allocation import _normalize_fact_id_list
 from .lane_constants import sha16
-
-_IBM_FOREIGN_METRIC_SCRUB_RE = IBM_FOREIGN_METRIC_SCRUB_RE
-_HOLD_METRIC_TEXT_RE = HOLD_METRIC_TEXT_RE
 
 IBM_LOCKED_METRIC_CANONICAL: dict[str, str] = {
     "bul_ibm_004": "20%",
@@ -36,7 +34,9 @@ def _scrub_foreign_ibm_metric_tokens(text: str, own_root: str, *, own_metric: st
             continue
         for needle in needles:
             out = re.sub(re.escape(needle), "", out, flags=re.IGNORECASE)
-    for pat in _IBM_FOREIGN_METRIC_SCRUB_RE:
+    # Held IBM figures from the one hold list (metric_lexical_primitives); the slot's own allocated
+    # metric is never scrubbed from its bullet.
+    for _figure, pat in ibm_held_figure_patterns():
         if own_metric_str and pat.search(own_metric_str):
             continue
         out = pat.sub("", out)
@@ -248,12 +248,12 @@ def demote_gated_ibm_metrics(parsed: dict[str, Any]) -> None:
 
 
 def demote_hold_metrics(parsed: dict[str, Any]) -> None:
-    """Strip the held IBM figures (the shared hold list in ``HOLD_METRIC_TEXT_RE``) to qualitative prose.
+    """Strip the held IBM figures (``metric_lexical_primitives.scan_held_figures``, the one hold list).
 
     W5 (plan apps-rg-aig-remaining-lanes-closeout-d4e1f7): sibling of
-    ``demote_gated_ibm_metrics`` — the PA forbids these figures, but when a generation path
-    still surfaces one, this deterministic backstop removes the unpromotable figure so the
-    bullet reads qualitatively. Graph-approved IBM metrics are never touched.
+    ``demote_gated_ibm_metrics``. Runs on mock-provider output only (the lane skips it for
+    REAL_LLM, where a held figure fails x2_ibm_hold_metric_forbidden_in_output instead); it removes
+    the unpromotable figure so the bullet reads qualitatively. Graph-approved IBM metrics are never touched.
     """
     if not isinstance(parsed, dict):
         return
@@ -263,23 +263,28 @@ def demote_hold_metrics(parsed: dict[str, Any]) -> None:
         if not isinstance(bullet, dict):
             continue
         text = str(bullet.get("bullet_text") or "")
-        if not _HOLD_METRIC_TEXT_RE.search(text):
+        slot_id = str(bullet.get("bullet_id") or "")
+        if not scan_held_figures(text, section_id="ibm_bullets", slot_id=slot_id):
             continue
         # Sentence-aware demotion: when the bullet has multiple sentences, DROP the sentence
-        # carrying the HOLD figure (also restores single-thought shape); when it is the only
+        # carrying the held figure (also restores single-thought shape); when it is the only
         # sentence, strip just the figure in place.
         sentences = split_sentences(text)
         if len(sentences) > 1:
-            kept = [s for s in sentences if not _HOLD_METRIC_TEXT_RE.search(s)]
-            new_text = " ".join(kept).strip() if kept else _HOLD_METRIC_TEXT_RE.sub("", text)
+            kept = [s for s in sentences if not scan_held_figures(s, section_id="ibm_bullets", slot_id=slot_id)]
+            new_text = (
+                " ".join(kept).strip()
+                if kept
+                else strip_held_figures(text, section_id="ibm_bullets", slot_id=slot_id)
+            )
         else:
-            new_text = _HOLD_METRIC_TEXT_RE.sub("", text)
+            new_text = strip_held_figures(text, section_id="ibm_bullets", slot_id=slot_id)
         new_text = re.sub(r"\s{2,}", " ", new_text).replace(" ,", ",").replace(" .", ".").strip()
         if new_text and not new_text.rstrip().endswith((".", "!", "?")):
             new_text = new_text.rstrip() + "."
         bullet["bullet_text"] = new_text
         mr = str(bullet.get("metric_raw") or "")
-        if _HOLD_METRIC_TEXT_RE.search(mr):
+        if scan_held_figures(mr, section_id="ibm_bullets", slot_id=slot_id):
             bullet["metric_raw"] = ""
             bullet["has_metric"] = bool(re.search(r"[\$\d]", new_text))
 

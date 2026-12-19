@@ -176,7 +176,7 @@ def run_ibm_generation_and_x2_stage(
             # unpromotable figure.
             parent_attr("demote_gated_ibm_metrics", demote_gated_ibm_metrics)(parsed)
             if runtime_generation_status != "REAL_LLM":
-                # W5 backstop: strip the held IBM figures (the shared hold list in HOLD_METRIC_TEXT_RE)
+                # W5 backstop: strip the held IBM figures (metric_lexical_primitives.scan_held_figures, the one hold list)
                 # any path still surfaced despite the PA ban.
                 parent_attr("demote_hold_metrics", demote_hold_metrics)(parsed)
                 # W4-residual: a bullet must not claim ANOTHER slot's plan metric; scrub deterministically.

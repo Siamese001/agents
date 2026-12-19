@@ -12,7 +12,7 @@ from apps_rg.runtime.bindings.l1_cognitive_treatment import (
     treatment_from_task_spec,
 )
 from apps_rg.runtime.c0.resume_graph_claim_binding import _binding_for_claim
-from apps_rg.runtime.contracts.metric_lexical_primitives import HOLD_METRIC_TEXT_RE
+from apps_rg.runtime.contracts.metric_lexical_primitives import scan_held_figures
 from apps_rg.runtime.final_resume_outputs import _ensure_jd_tailored_final_resume_json
 from apps_rg.runtime.reasoning.CareerThesisAlignmentAgent import (
     CareerThesisAlignmentAgent,
@@ -87,7 +87,7 @@ def test_final_resume_outputs_live_graph_synthesis_has_zero_hold_metrics_and_var
         by_sec = {s["section_id"]: s.get("l2_output_snapshot") or {} for s in doc["sections"] if s.get("section_kind") == "generated_lane"}
         exec_text = by_sec["executive_summary"]["resume_display_text"]
         assert exec_text
-        assert not HOLD_METRIC_TEXT_RE.search(exec_text), f"HOLD metric leaked into executive_summary: {exec_text}"
+        assert not scan_held_figures(exec_text, section_id="executive_summary"), f"HOLD metric leaked into executive_summary: {exec_text}"
         assert "$15M" not in exec_text and "$82M" not in exec_text
         # The released $30M figure may appear only as the confirmed IBM portfolio claim.
         assert exec_text.count("$30M") == exec_text.count("$30M cloud and AI transformation portfolio")

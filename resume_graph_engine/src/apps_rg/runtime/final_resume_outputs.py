@@ -550,16 +550,16 @@ def _synthesize_live_graph_section_snapshots(
 ) -> dict[str, dict[str, Any]]:
     """Synthesize all resume sections live from sealed graph allocations with scoped HOLD guards."""
     from apps_rg.runtime.contracts.metric_lexical_primitives import (
-        HOLD_METRIC_TEXT_RE,
-        section_allows_hold_metric_scrub,
+        scan_held_figures,
+        strip_held_figures,
     )
 
-    def _clean_text(text: str, *, section_id: str = "") -> str:
+    def _clean_text(text: str, *, section_id: str = "", slot_id: str = "") -> str:
         raw = re.sub(r"\s+", " ", str(text or "")).strip()
         if not raw:
             return ""
-        if section_allows_hold_metric_scrub(section_id) and HOLD_METRIC_TEXT_RE.search(raw):
-            raw = HOLD_METRIC_TEXT_RE.sub("", raw)
+        if scan_held_figures(raw, section_id=section_id, slot_id=slot_id):
+            raw = strip_held_figures(raw, section_id=section_id, slot_id=slot_id)
             raw = re.sub(r"\s{2,}", " ", raw).strip(" ,;:")
         return raw.rstrip(".") + "."
 
@@ -612,7 +612,7 @@ def _synthesize_live_graph_section_snapshots(
     for idx, row in enumerate(exec_rows[:4]):
         claim = str(row.get("root_claim_text") or row.get("root_claim_action") or "").strip()
         metric = str(row.get("metric_text") or "").strip()
-        if metric and HOLD_METRIC_TEXT_RE.search(metric):
+        if metric and scan_held_figures(metric, section_id="executive_summary"):
             metric = ""
         if idx == 0 and elevated_creds:
             cred_tag = " & ".join(elevated_creds[:2])
@@ -621,7 +621,7 @@ def _synthesize_live_graph_section_snapshots(
             sent = claim
         if metric and metric.lower() not in sent.lower():
             sent = f"{sent.rstrip('.')}, delivering {metric}"
-        cleaned = _clean_text(sent, section_id="ibm_bullets")
+        cleaned = _clean_text(sent, section_id="executive_summary")
         if cleaned:
             exec_sentences.append(cleaned)
     exec_summary_text = " ".join(exec_sentences)
@@ -642,11 +642,11 @@ def _synthesize_live_graph_section_snapshots(
             cid = str(r.get("claim_unit_id") or "").rsplit(":", 1)[-1]
             claim = str(r.get("root_claim_text") or r.get("root_claim_action") or "").strip()
             metric = str(r.get("metric_text") or "").strip()
-            if metric and section_allows_hold_metric_scrub(bullet_sec) and HOLD_METRIC_TEXT_RE.search(metric):
+            if metric and scan_held_figures(metric, section_id=bullet_sec, slot_id=cid):
                 metric = ""
             if metric and metric.lower() not in claim.lower():
                 claim = f"{claim.rstrip('.')}, delivering {metric}"
-            text = _clean_text(claim, section_id=bullet_sec)
+            text = _clean_text(claim, section_id=bullet_sec, slot_id=cid)
             if text:
                 bullets_out.append(
                     {
@@ -664,7 +664,7 @@ def _synthesize_live_graph_section_snapshots(
         if n_rows:
             first_n = n_rows[0]
             n_claim = str(first_n.get("root_claim_text") or first_n.get("root_claim_action") or "").strip()
-            narr_text = _clean_text(n_claim)
+            narr_text = _clean_text(n_claim, section_id=narr_sec)
         elif bullets_out:
             narr_text = bullets_out[0]["bullet_text"]
         return {"narrative_sentence": narr_text}, {"bullets": bullets_out}

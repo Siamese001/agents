@@ -22,7 +22,7 @@ from apps_rg.runtime.c0.resume_graph_allocation import (
     slice_section_plan_for_allocation,
     validate_resume_graph_allocation_plan,
 )
-from apps_rg.runtime.contracts.metric_lexical_primitives import HOLD_METRIC_TEXT_RE
+from apps_rg.runtime.contracts.metric_lexical_primitives import scan_held_figures
 from apps_rg.runtime.final_resume_outputs import _ensure_jd_tailored_final_resume_json
 from apps_rg.runtime.judges.executive_summary_judge_packet import (
     build_executive_summary_judge_packet,
@@ -218,7 +218,7 @@ def test_six_archetype_full_career_senior_resume_e2e(
     exec_text = str(by_sec["executive_summary"].get("resume_display_text") or "")
     headline_text = str(by_sec["headline"].get("headline_line") or "")
     assert exec_text and headline_text
-    assert not HOLD_METRIC_TEXT_RE.search(exec_text)
+    assert not scan_held_figures(exec_text, section_id="executive_summary")
     assert "$15M" not in exec_text and "$82M" not in exec_text
     # The released $30M figure may appear only as the confirmed IBM portfolio claim.
     assert exec_text.count("$30M") == exec_text.count("$30M cloud and AI transformation portfolio")

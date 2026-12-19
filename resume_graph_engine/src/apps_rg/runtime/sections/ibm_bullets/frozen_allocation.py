@@ -149,7 +149,7 @@ _IBM_FROZEN_ALLOCATION_DISPLAY_COMPOSITIONS: dict[tuple[str, str], str] = {}
 def _compose_live_graph_ibm_bullet(row: Mapping[str, Any], fallback_text: str) -> str:
     """Synthesize a single graph-grounded IBM bullet strictly from allocated graph fields (zero static prose)."""
     from apps_rg.runtime.c0.c0_fact_anchor import _default_repo_root, _load_canonical_fact_corpora
-    from apps_rg.runtime.contracts.metric_lexical_primitives import HOLD_METRIC_TEXT_RE
+    from apps_rg.runtime.contracts.metric_lexical_primitives import planned_ibm_held_figures
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_experience_bullet_evidence_density
 
     root_id = str(row.get("root_id") or "").strip()
@@ -169,7 +169,9 @@ def _compose_live_graph_ibm_bullet(row: Mapping[str, Any], fallback_text: str) -
     if not outcome:
         for sig in bundle.get("executive_scope_signals") or ():
             sig_text = str(sig or "").strip().rstrip(".")
-            if sig_text and not HOLD_METRIC_TEXT_RE.search(sig_text):
+            if sig_text and not planned_ibm_held_figures(
+                "ibm_bullets", sig_text, claim_unit_id=str(row.get("claim_unit_id") or "")
+            ):
                 outcome = sig_text
                 break
     skill_label = str(row.get("skill_label") or "").strip()
