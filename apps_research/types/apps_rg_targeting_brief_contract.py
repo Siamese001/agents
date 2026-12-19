@@ -746,6 +746,41 @@ def assess_targeting_brief_semantics(
     )
 
 
+# Trailing legal-form words that do not change which company a name means ("Acme Co." is "Acme").
+_COMPANY_LEGAL_SUFFIXES = frozenset({
+    "inc", "incorporated", "corp", "corporation", "co", "company", "llc", "ltd", "limited", "plc",
+    "lp", "llp", "sa", "ag", "nv", "gmbh",
+})
+_COMPANY_NAME_SPLIT_RE = re.compile(r"[\W_]+", re.UNICODE)
+
+
+def _company_name_tokens(text: str) -> list[str]:
+    return _COMPANY_NAME_SPLIT_RE.sub(" ", str(text or "").casefold().replace("&", " and ")).split()
+
+
+def normalize_target_company(company_name: str) -> str:
+    """The company a brief is for, as one comparable string.
+
+    Casefolded, "&" read as "and", punctuation dropped, a leading "the" and trailing legal-form words
+    dropped: "Brown & Brown, Inc." and "brown and brown" are one company. The frozen-brief key and the
+    seal both read the company through this, so a brief is never keyed or sealed for a different one.
+    """
+    tokens = _company_name_tokens(company_name)
+    if len(tokens) > 1 and tokens[0] == "the":
+        tokens = tokens[1:]
+    while len(tokens) > 1 and tokens[-1] in _COMPANY_LEGAL_SUFFIXES:
+        tokens.pop()
+    return " ".join(tokens)
+
+
+def brief_names_target_company(text: str, company_name: str) -> bool:
+    """True when ``text`` names ``company_name`` as whole words (after the same normalization)."""
+    company = normalize_target_company(company_name)
+    if not company:
+        return False
+    return f" {company} " in f" {' '.join(_company_name_tokens(text))} "
+
+
 def seal_targeting_brief(
     text: str,
     *,
@@ -767,7 +802,10 @@ def seal_targeting_brief(
             metadata=dict(metadata or {}),
         )
     result = validate_targeting_brief_text(body, jd_text=jd_text, profile=cfg.profile_id)
-    if not result.valid:
+    # A brief is sealed only for the company it names: a brief written for another company (or a
+    # frozen brief reused under the wrong job) never seals for this one.
+    company_violations = () if brief_names_target_company(body, company_name) else ("target_company_not_named",)
+    if not result.valid or company_violations:
         return AppsRgTargetingBrief(
             status=BriefStatus.REJECTED,
             company_name=company_name,
@@ -775,7 +813,7 @@ def seal_targeting_brief(
             bullet_count=result.bullet_count,
             section_count=result.section_count,
             profile=cfg.profile_id,
-            violations=result.violations,
+            violations=(*result.violations, *company_violations),
             block_reason="contract_validation_failed",
             metadata=dict(metadata or {}),
         )
@@ -825,9 +863,11 @@ __all__ = [
     "BriefingSemanticsAssessment",
     "TargetingBriefValidation",
     "blocked_targeting_brief",
+    "brief_names_target_company",
     "assess_targeting_brief_semantics",
     "fit_targeting_brief_to_budget",
     "normalize_markdown_brief_text",
+    "normalize_target_company",
     "normalize_targeting_brief_text",
     "seal_targeting_brief",
     "validate_targeting_brief_text",

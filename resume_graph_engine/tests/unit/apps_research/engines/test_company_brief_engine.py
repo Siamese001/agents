@@ -68,6 +68,8 @@ _FULL_SYNTHESIS_JSON = json.dumps(
 
 _TARGETING_BRIEF_MD = "\n".join(
     [
+        # The generation template titles every brief with the company it is for; the seal requires it.
+        "# Unify Consulting - SVP Technical Pre-Sales briefing packet",
         "## JD Complement",
         "- Partner ecosystem scale through repeatable architecture across enterprise accounts.",
         "",
@@ -628,6 +630,7 @@ class TestCuratedTargetingFallback:
     def test_jd_restatement_bullet_scrub_is_deterministic(self, monkeypatch, engine):
         draft = "\n".join(
             [
+                "# Anthropic - Partnerships Architect briefing packet",
                 "## JD Complement",
                 "- Partner ecosystem scale through repeatable architecture",
                 "",
@@ -671,6 +674,7 @@ class TestCuratedTargetingFallback:
     ):
         draft = "\n".join(
             [
+                "# Anthropic - Partnerships Architect briefing packet",
                 "## JD Complement",
                 "- Partner ecosystem scale through repeatable architecture",
                 "",
@@ -728,6 +732,7 @@ class TestCuratedTargetingFallback:
     def test_supported_named_leadership_claim_is_preserved(self, monkeypatch, engine):
         draft = "\n".join(
             [
+                "# Anthropic - Partnerships Architect briefing packet",
                 "## JD Complement",
                 "- Partner ecosystem scale through repeatable architecture",
                 "",
@@ -783,6 +788,7 @@ class TestCuratedTargetingFallback:
     ):
         incomplete_sections_md = "\n".join(
             [
+                "# Anthropic - Partnerships Architect briefing packet",
                 "## JD Complement",
                 "- Valid targeting brief text aligning company dna, operating model, strategy, leadership, and urgency.",
                 "",

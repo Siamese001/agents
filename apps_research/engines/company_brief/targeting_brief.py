@@ -81,6 +81,7 @@ class _CompanyBriefTargetingBriefMixin:
         frozen_entry = None if repairing else self._frozen_targeting_brief_for_job(
             jd_text=jd_text,
             jd_context=jd_context,
+            company_name=company_name,
         )
         if frozen_entry is not None:
             sealed = self._seal_frozen_targeting_brief(
@@ -308,8 +309,9 @@ class _CompanyBriefTargetingBriefMixin:
         *,
         jd_text: str,
         jd_context: Dict[str, Any],
+        company_name: str,
     ) -> Optional[Dict[str, Any]]:
-        """The frozen brief of this job, or ``None`` (no entry yet, or a refresh was asked for)."""
+        """The frozen brief of this job for ``company_name``, or ``None`` (no entry yet, or a refresh was asked for)."""
         from apps_research.engines.company_brief.frozen_brief import (  # noqa: PLC0415
             FrozenBriefError,
             frozen_brief_key,
@@ -325,6 +327,7 @@ class _CompanyBriefTargetingBriefMixin:
             material = frozen_brief_key_material(
                 jd_text=jd_text,
                 operator_briefing_text=str((jd_context or {}).get("operator_briefing_text") or ""),
+                target_company=company_name,
             )
             return load_frozen_brief(frozen_brief_key(material))
         except FrozenBriefError as exc:
