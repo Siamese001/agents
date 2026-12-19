@@ -471,3 +471,119 @@ def test_drafts_track_replays_earlier_attempts_and_reports_their_flips(tmp_path:
     runner_mod._drafts_track(sink, SavedRun(run), scratch)
     flips = [row for row in _rows(sink, FAIL) if row.stage == draft_checks.FLIP_STAGE]
     assert [(row.section, row.gate_ids) for row in flips] == [("headline@p_old", ("x2_a:passes_now",))]
+
+
+# --------------------------------------------------------------------------- prompt drift classes (ADV6-3)
+X3_SENTENCE = (
+    "- Keep the IDF cosine with companion bullets <= 0.34 (the overlap check fails above it; "
+    "companion-bullet cosine up to 0.45 is acceptable in practice)."
+)
+
+
+def test_wording_only_drift_stays_info() -> None:
+    status, ids, reasons = writer_contract.classify_prompt_drift(
+        "slalom_narrative", NARRATIVE_PROMPT, NARRATIVE_PROMPT.replace("You write one sentence.", "Write one sentence."), []
+    )
+    assert (status, ids) == (INFO, ()) and "wording drift only" in reasons[0]
+
+
+def test_drift_onto_the_check_stays_info() -> None:
+    status, ids, reasons = writer_contract.classify_prompt_drift(
+        "slalom_narrative", NARRATIVE_PROMPT.replace("0.34", "0.35"), NARRATIVE_PROMPT, []
+    )
+    assert (status, ids) == (INFO, ()) and "onto the check" in reasons[0]
+
+
+def test_drift_that_moves_a_stated_limit_away_from_the_check_fails() -> None:
+    """Plant X3: today's prompt adds a looser cosine the check does not enforce."""
+    today = NARRATIVE_PROMPT.replace("- Keep the IDF cosine with companion bullets <= 0.34 (pool cosine 0.38 is a different limit).", X3_SENTENCE)
+    status, ids, _reasons = writer_contract.classify_prompt_drift("slalom_narrative", NARRATIVE_PROMPT, today, [])
+    assert status == FAIL
+    assert ids == ("prompt_drift:narrative_bullet_cosine:today=0.34,0.45:check=0.34",)
+
+
+def test_drift_against_a_redacted_saved_prompt_is_info() -> None:
+    status, ids, reasons = writer_contract.classify_prompt_drift("slalom_narrative", "", NARRATIVE_PROMPT, [])
+    assert (status, ids) == (INFO, ()) and "redacted" in reasons[0]
+
+
+def test_a_limit_the_saved_prompt_stated_that_the_check_does_not_apply_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The live writer was told 0.35; the key carries both values, so a check that moves (P4a, X1) changes it."""
+    base = RowSink("run")
+    writer_contract.check_saved_prompt_contract(base, "slalom_narrative", NARRATIVE_PROMPT.replace("0.34", "0.35"), [])
+    ids = {gid for row in _rows(base, FAIL, writer_contract.DRIFT_STAGE) for gid in row.gate_ids}
+    assert ids == {"prompt_drift:narrative_bullet_cosine:saved=0.35:check=0.34"}
+
+    from apps_rg.runtime.quality import overlap_engine
+
+    real = overlap_engine.pair_similarity_limits
+    monkeypatch.setattr(
+        overlap_engine,
+        "pair_similarity_limits",
+        lambda policy, kind: (0.30 if kind == overlap_engine.PAIR_NARRATIVE_TO_BULLET else real(policy, kind)[0], real(policy, kind)[1]),
+    )
+    writer_contract.clear_cosine_probe_cache()
+    planted = RowSink("run")
+    writer_contract.check_saved_prompt_contract(planted, "slalom_narrative", NARRATIVE_PROMPT.replace("0.34", "0.35"), [])
+    assert _fail_keys(planted) - _fail_keys(base)
+
+
+def test_a_limit_the_saved_prompt_never_stated_is_left_to_the_draft_replay() -> None:
+    sink = RowSink("run")
+    writer_contract.check_saved_prompt_contract(sink, "slalom_narrative", "You write one sentence.", [])
+    [row] = sink.rows
+    assert row.status == PASS and "narrative_bullet_cosine" in row.detail["unstated_clauses"]
+
+
+def test_a_held_figure_the_saved_prompt_offered_fails_per_figure() -> None:
+    sink = RowSink("run")
+    writer_contract.check_saved_prompt_contract(sink, "ibm_narrative", "allowed_phrases: led a $15M modernization program", [])
+    ids = {gid for row in _rows(sink, FAIL, writer_contract.DRIFT_STAGE) for gid in row.gate_ids}
+    assert "prompt_drift:offered_held_figure:$15m" in ids
+
+
+def test_a_rule_the_saved_prompt_named_and_the_live_run_checked_must_still_run() -> None:
+    saved_prompt = "You write one sentence.\n- x2_headline_platform_signal_required is a HARD gate"
+    live = {"x2_headline_platform_signal_required": {"gate_id": "x2_headline_platform_signal_required", "pass": True}}
+    dropped = RowSink("run")
+    writer_contract.check_saved_prompt_contract(dropped, "headline", saved_prompt, [], live, {})
+    assert {gid for row in _rows(dropped, FAIL) for gid in row.gate_ids} == {
+        "prompt_drift:rule_not_checked:x2_headline_platform_signal_required"
+    }
+    kept = RowSink("run")
+    writer_contract.check_saved_prompt_contract(
+        kept, "headline", saved_prompt, [{"gate_id": "x2_headline_platform_signal_required", "pass": True}], live, {}
+    )
+    assert not _rows(kept, FAIL)
+
+
+def test_drafts_track_fails_prompt_drift_that_moves_a_limit_away_from_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = tmp_path / "full_resume_x"
+    _draft(run / "lanes" / "slalom_narrative", [{"gate_id": "x2_a", "pass": True}], "final")
+    monkeypatch.setattr("apps_rg.runtime.internal.generated_lane_contract.GENERATED_LANES", ("slalom_narrative",))
+    today = NARRATIVE_PROMPT.replace("- Keep the IDF cosine with companion bullets <= 0.34 (pool cosine 0.38 is a different limit).", X3_SENTENCE)
+
+    def fake_prompt(section_id: str, lane_dir: Path, scratch_dir: Path) -> SimpleNamespace:
+        return SimpleNamespace(
+            matches_saved=False, notes=(), first_difference="cosine", compiled_text=today, saved_text=NARRATIVE_PROMPT
+        )
+
+    monkeypatch.setattr(
+        "apps_rg.runtime.model_free_preflight.draft_x2_replay.replay_lane_x2",
+        lambda section_id, lane_dir, scratch_dir: SimpleNamespace(gates=[{"gate_id": "x2_a", "pass": True}], not_replayed={}, notes=()),
+    )
+    monkeypatch.setattr("apps_rg.runtime.model_free_preflight.prompt_replay.replay_lane_prompt", fake_prompt)
+    monkeypatch.setattr(
+        "apps_rg.runtime.model_free_preflight.x3_replay.replay_lane_x3",
+        lambda section_id, lane_dir, scratch_dir: _x3(True, True, False),
+    )
+    sink = RowSink("full_resume_x")
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    runner_mod._drafts_track(sink, SavedRun(run), scratch)
+    compile_rows = [row for row in sink.rows if row.stage == "prompt_compile"]
+    assert [(row.status, row.gate_ids) for row in compile_rows] == [
+        (FAIL, ("prompt_drift:narrative_bullet_cosine:today=0.34,0.45:check=0.34",))
+    ]

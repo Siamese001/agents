@@ -29,7 +29,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping
 
-from apps_rg.runtime.model_free_preflight.contracts import FAIL, PASS, TRACK_DRAFTS, RowSink
+from apps_rg.runtime.model_free_preflight.contracts import FAIL, INFO, PASS, TRACK_DRAFTS, RowSink
 
 STAGE = "writer_contract"
 HELD_STAGE = "prompt_held_figures"
@@ -743,10 +743,146 @@ def check_offered_held_figures(sink: RowSink, section: str, compiled_prompt: str
         )
 
 
+# --------------------------------------------------------------------------- prompt drift (ADV6-3)
+# Today's compiled prompt can differ from the one a saved run's writer got. Which drift may stay INFO
+# and which must FAIL was decided from saved run 45 (the only discovered live run whose saved prompts
+# are readable; the archived runs keep a redacted stub): its 11 prompts all differ from today's, and
+# every difference that carries contract content is one of three kinds the checks can be compared with.
+#
+# FAIL, always when the saved prompt is readable (stage ``prompt_drift``):
+#   * a limit the saved prompt states that today's check does not enforce (10 clause rows on run 45, all
+#     the prompts B2 moved toward their checks: 0.35 -> 0.34 cosine, 20-34 -> 22-36 word band, ...). A
+#     limit the saved prompt does not state at all (16 rows on run 45) is not a contradiction: whether
+#     the drafts meet it is what the X2 replay of the saved drafts reports;
+#   * a held figure the saved prompt offered as allowed wording that today's hold gate rejects;
+#   * a gate the saved prompt named and the live run checked that today's lane no longer runs.
+#   Each is keyed by the saved and the enforced value, so drift that predates a branch fails on the
+#   base too (pre-existing) and a branch that moves a check away from what the writer was told (plant
+#   P4a, X1) produces a new key.
+# FAIL on the prompt_compile row: today's prompt moves a clause's stated values away from what the check
+#   enforces (plant X3). INFO: drift that moves no clause, or moves it onto the check (a fix), and drift
+#   that cannot be classified because the saved prompt was redacted when the run was archived.
+DRIFT_STAGE = "prompt_drift"
+_NAMED_GATE_RE = re.compile(r"\bx2_[a-z0-9_]+\b")
+
+
+def _clause_values(section: str, text: str, gates: list[Mapping[str, Any]]) -> dict[str, tuple[Values, Values]]:
+    """clause id -> (stated in ``text``, enforced by today's check) for the clauses covering ``section``."""
+    out: dict[str, tuple[Values, Values]] = {}
+    for clause in clauses_for({section: text}):
+        if section not in clause.sections:
+            continue
+        enforced = clause.enforced(section, gates)
+        if enforced is None:
+            continue
+        out[clause.clause_id] = (clause.stated(text), enforced)
+    return out
+
+
+def _values_text(values: Values) -> str:
+    return ",".join(sorted(values)) or ABSENT
+
+
+def check_saved_prompt_contract(
+    sink: RowSink,
+    section: str,
+    saved_prompt: str,
+    replayed_gates: Iterable[Mapping[str, Any]],
+    saved_gates: Mapping[str, Mapping[str, Any]] | None = None,
+    not_replayed: Mapping[str, str] | None = None,
+) -> None:
+    """FAIL per limit, offered held figure or checked rule the live writer was told that today's checks do not apply."""
+    from apps_rg.runtime.contracts.x2_gate_ids import canonical_gate_id
+
+    text = prompt_plain_text(saved_prompt)
+    gates = list(replayed_gates)
+    failures: list[tuple[str, str]] = []
+    unstated: list[str] = []
+    for clause_id, (stated, enforced) in sorted(_clause_values(section, text, gates).items()):
+        if not stated:
+            # The live writer was not told this limit; whether its drafts meet it is the X2 replay's row.
+            unstated.append(clause_id)
+            continue
+        if stated != enforced:
+            failures.append(
+                (
+                    f"{DRIFT_STAGE}:{clause_id}:saved={_values_text(stated)}:check={_values_text(enforced)}",
+                    f"{clause_id}: the live writer was told {sorted(stated) or 'nothing'}; today's check enforces "
+                    f"{sorted(enforced)}, so the saved drafts were written to a limit today's check does not apply",
+                )
+            )
+    if section in IBM_HOLD_GATE_BY_SECTION:
+        held: dict[str, str] = {}
+        for slot, line in offered_lines(text):
+            for figure in held_figure_hits(section, line, bullet_id=slot):
+                held.setdefault(figure.strip().lower(), line.strip()[:140])
+        for figure, line in sorted(held.items()):
+            failures.append(
+                (
+                    f"{DRIFT_STAGE}:offered_held_figure:{figure}",
+                    f"the live writer was offered held figure {figure!r}, which today's hold gate rejects: {line}",
+                )
+            )
+    if saved_gates is not None:
+        today = {canonical_gate_id(str(g.get("gate_id") or "")) for g in gates}
+        skipped = {canonical_gate_id(gid) for gid in (not_replayed or {})}
+        checked_live = {canonical_gate_id(gid) for gid in saved_gates}
+        for gid in sorted({canonical_gate_id(g) for g in _NAMED_GATE_RE.findall(text)}):
+            if gid in checked_live and gid not in today and gid not in skipped:
+                failures.append(
+                    (
+                        f"{DRIFT_STAGE}:rule_not_checked:{gid}",
+                        f"the live writer was told rule {gid} and the live run checked it; today's lane no longer runs it",
+                    )
+                )
+    if not failures:
+        sink.add(TRACK_DRAFTS, DRIFT_STAGE, section, PASS, detail={"saved_prompt_compared": True, "unstated_clauses": unstated})
+        return
+    for gate_id, reason in failures:
+        sink.add(TRACK_DRAFTS, DRIFT_STAGE, section, FAIL, gate_ids=(gate_id,), reasons=(reason,))
+
+
+def classify_prompt_drift(
+    section: str,
+    saved_prompt: str,
+    compiled_prompt: str,
+    replayed_gates: Iterable[Mapping[str, Any]],
+) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+    """(status, gate ids, reasons) of the prompt_compile row when today's prompt differs from the saved one.
+
+    FAIL when the drift moves a clause's stated values and today's values are not what the check
+    enforces; INFO otherwise (wording only, a clause moved onto the check, or a redacted saved prompt).
+    """
+    if not saved_prompt:
+        return INFO, (), ("the saved prompt is missing or was redacted when the run was archived: contract content not compared",)
+    gates = list(replayed_gates)
+    saved = _clause_values(section, prompt_plain_text(saved_prompt), gates)
+    today = _clause_values(section, prompt_plain_text(compiled_prompt), gates)
+    moved = sorted(clause for clause in today if saved.get(clause, (frozenset(), frozenset()))[0] != today[clause][0])
+    away = [clause for clause in moved if today[clause][0] != today[clause][1]]
+    if away:
+        return (
+            FAIL,
+            tuple(
+                f"{DRIFT_STAGE}:{clause}:today={_values_text(today[clause][0])}:check={_values_text(today[clause][1])}"
+                for clause in away
+            ),
+            tuple(
+                f"contract drift away from the check: {clause} moved from {sorted(saved.get(clause, (frozenset(),))[0])} "
+                f"to {sorted(today[clause][0])}; the check enforces {sorted(today[clause][1])}"
+                for clause in away
+            ),
+        )
+    if moved:
+        return INFO, (), (f"contract drift onto the check (clauses {', '.join(moved)}): today's prompt states what the check enforces",)
+    return INFO, (), ("wording drift only: no stated limit, held figure or rule moved",)
+
+
 __all__ = [
     "COSINE_COMPANION",
     "COSINE_POOL",
     "COSINE_WITHIN_SECTION",
+    "DRIFT_STAGE",
     "EXTRA_CLAUSES",
     "HELD_STAGE",
     "IBM_HOLD_GATE_BY_SECTION",
@@ -756,7 +892,9 @@ __all__ = [
     "applied_cosine_limit",
     "base_clauses",
     "check_offered_held_figures",
+    "check_saved_prompt_contract",
     "check_writer_contract",
+    "classify_prompt_drift",
     "clause_gate_id",
     "clauses_for",
     "clear_cosine_probe_cache",
