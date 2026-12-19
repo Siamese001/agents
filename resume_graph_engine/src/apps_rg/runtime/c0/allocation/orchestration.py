@@ -237,6 +237,9 @@ def build_whole_resume_graph_allocation(
         "jd_sha256": hashlib.sha256(str(jd_text or "").encode("utf-8")).hexdigest() if jd_text else "",
         "briefing_sha256": hashlib.sha256(str(briefing_text or "").encode("utf-8")).hexdigest() if briefing_text else "",
     }
+    from apps_rg.runtime.c0.allocation.plan_input_provenance import build_plan_input_provenance
+
+    plan["plan_input_provenance"] = build_plan_input_provenance(Path(repo_root))
     plan["section_traversal_receipts"] = {
         section_id: {
             "plan_digest": str(section_plan.get("plan_digest") or ""),

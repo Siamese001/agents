@@ -18,6 +18,7 @@ from apps_rg.l2_recipe.modular_resume_generation import (
 from apps_rg.l2_recipe.steps import _phase1_allow_flag_from_recipe_context
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 from apps_rg.runtime.section_cli_defaults import resolve_phase1_lane_allow_non_allow_exit_zero
+from tests.helpers.research_brief import USABLE_RESEARCH_BRIEF as _RESEARCH_BRIEF
 
 
 def test_phase1_allow_flag_from_recipe_context_keys_and_env(
@@ -81,7 +82,7 @@ def test_phase1_dispatch_passes_lane_allow_when_harness_and_profile_intent(
         side_effect=_stub_lane_dispatch,
     ):
         run_modular_resume_generation(
-            ModularResumeInputPackage(repo_root=repo),
+            ModularResumeInputPackage(repo_root=repo, briefing_text=_RESEARCH_BRIEF),
             art,
             "pytest_allow_true",
             ModularResumeProfile(
@@ -122,7 +123,7 @@ def test_phase1_dispatch_lane_allow_false_on_product_despite_profile_intent(
         side_effect=_stub_lane_dispatch,
     ):
         run_modular_resume_generation(
-            ModularResumeInputPackage(repo_root=repo),
+            ModularResumeInputPackage(repo_root=repo, briefing_text=_RESEARCH_BRIEF),
             art,
             "pytest_allow_false",
             ModularResumeProfile(
@@ -170,7 +171,7 @@ def test_parallel_phase1_whole_run_uses_certified_dependency_scheduler(
         ),
     ):
         run_modular_resume_generation(
-            ModularResumeInputPackage(repo_root=repo),
+            ModularResumeInputPackage(repo_root=repo, briefing_text=_RESEARCH_BRIEF),
             art,
             "pytest_parallel_phase1",
             ModularResumeProfile(

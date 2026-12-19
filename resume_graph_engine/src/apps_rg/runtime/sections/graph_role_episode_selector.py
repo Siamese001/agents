@@ -31,10 +31,7 @@ from apps_rg.runtime.c0.c03_resume_graph_contracts import (
 from apps_rg.runtime.graph.graph_skill_concentration_policy import (
     build_graph_skill_concentration_policy,
 )
-from apps_rg.runtime.sections.executive_summary_briefing import (
-    briefing_signal_bonus,
-    extract_briefing_signal_packet,
-)
+from apps_rg.runtime.sections.executive_summary_briefing import extract_briefing_signal_packet
 from apps_rg.runtime.sections.graph_evidence_contract import (
     build_allowed_fact_ids_for_plan_facts,
     build_graph_evidence_depth_comparison_report,
@@ -396,6 +393,46 @@ def _root_requirement_ids(root: dict[str, Any]) -> tuple[str, ...]:
     return _canonical_requirement_ids("\n".join(parts))
 
 
+# Sections whose selected facts face the SVP evidence-depth floor on the facts packet
+# (proof_pool_resolver -> require_graph_evidence_depth): an item is rich only with a skill
+# and a metric of its own, so a root that the roots picked before it leave without either
+# must not take a slot while a rich root is still available.
+_FACT_DEPTH_FLOOR_SECTIONS = frozenset({"executive_summary"})
+
+
+def _root_claim_if_selected_next(
+    root: dict[str, Any],
+    *,
+    section_id: str,
+    employer_weights: dict[str, float],
+    claimed_skill_ids: set[str],
+    claimed_metric_ids: set[str],
+) -> tuple[list[str], list[str]]:
+    """The skills and metrics this root takes if selected next: the plan build's own caps, order and de-duplication."""
+    weight = employer_weights.get(root["employer_lane"], 0.0)
+    skill_cap, metric_cap, _band = _caps_for(section_id=section_id, weight=weight)
+    eligible_skills = sorted(
+        [row for row in root.get("skills") or [] if row["authority"]["authority_pass"]],
+        key=lambda row: (-float(row.get("ranking_score") or 0.0), row["candidate_id"]),
+    )
+    eligible_metrics = sorted(
+        [row for row in root.get("metrics") or [] if row["authority"]["authority_pass"]],
+        key=lambda row: (-float(row.get("ranking_score") or 0.0), row["candidate_id"]),
+    )
+    effective_metric_cap = min(len(eligible_metrics), max(metric_cap, _metric_floor_for_section(section_id)))
+    skills: list[str] = []
+    for row in eligible_skills:
+        if row["candidate_id"] in claimed_skill_ids:
+            continue
+        if len(skills) >= skill_cap:
+            break
+        skills.append(row["candidate_id"])
+    metrics = [
+        row["candidate_id"] for row in eligible_metrics if row["candidate_id"] not in claimed_metric_ids
+    ][:effective_metric_cap]
+    return skills, metrics
+
+
 def _select_shared_roots_with_requirement_coverage(
     *,
     eligible_roots: list[dict[str, Any]],
@@ -446,9 +483,25 @@ def _select_shared_roots_with_requirement_coverage(
             }
 
     selected_counts_by_lane: Counter[str] = Counter()
+    depth_floor = section_id in _FACT_DEPTH_FLOOR_SECTIONS
+    claimed_skill_ids: set[str] = set()
+    claimed_metric_ids: set[str] = set()
+    thin_roots_passed_over: set[str] = set()
+
+    def _claim(root: dict[str, Any]) -> tuple[list[str], list[str]]:
+        return _root_claim_if_selected_next(
+            root,
+            section_id=section_id,
+            employer_weights=employer_weights,
+            claimed_skill_ids=claimed_skill_ids,
+            claimed_metric_ids=claimed_metric_ids,
+        )
 
     def _pick_root(root: dict[str, Any], *, gained: set[str], selection_score: float, job_fit_score: float, employer_tiebreak: float) -> None:
         bundle_id = str(root["bundle"].get("role_episode_bundle_id") or "")
+        skills, metrics = _claim(root)
+        claimed_skill_ids.update(skills)
+        claimed_metric_ids.update(metrics)
         root["slot_selection_score"] = selection_score
         root["slot_requirement_gain"] = sorted(gained)
         root["slot_employer_tiebreak"] = round(employer_tiebreak, 6)
@@ -492,6 +545,16 @@ def _select_shared_roots_with_requirement_coverage(
                 and selected_counts_by_lane[r["employer_lane"]] >= 2
             )
         ] or remaining
+        if depth_floor:
+            rich_candidates = [r for r in pool_candidates if all(_claim(r))]
+            if rich_candidates:
+                rich_ids = {id(r) for r in rich_candidates}
+                thin_roots_passed_over.update(
+                    str(r["bundle"].get("role_episode_bundle_id") or "")
+                    for r in pool_candidates
+                    if id(r) not in rich_ids
+                )
+                pool_candidates = rich_candidates
         scored: list[tuple[float, float, float, str, dict[str, Any], set[str]]] = []
         for root in pool_candidates:
             requirement_ids = set(root.get("canonical_requirement_ids") or ())
@@ -539,6 +602,7 @@ def _select_shared_roots_with_requirement_coverage(
         "covered_requirement_ids": sorted(covered),
         "missing_requirement_ids": sorted(required - covered),
         "selected_root_ids": sorted(selected_ids),
+        "thin_root_ids_passed_over": sorted(thin_roots_passed_over - selected_ids),
         "slot_decisions": trace,
     }
 
@@ -548,15 +612,8 @@ def _alignment_score(target_blob: str, candidate_blob: str) -> float:
     return score_domain_aware_target_alignment(_normalized_text(target_blob), _normalized_text(candidate_blob), _TARGET_TERMS)
 
 
-def _bundle_target_score(
-    bundle: dict[str, Any],
-    *,
-    target_role: str,
-    jd_text: str,
-    briefing_text: str,
-    briefing_signal_packet: dict[str, Any],
-) -> float:
-    target_blob = f"{target_role}\n{jd_text}\n{briefing_text}"
+def _bundle_target_score(bundle: dict[str, Any], *, target_blob: str) -> float:
+    """Job-fit score of a root against the plan targeting text (role + job description)."""
     bundle_blob = " ".join(
         [
             str(bundle.get("role_episode_bundle_id") or ""),
@@ -567,13 +624,7 @@ def _bundle_target_score(
             str(bundle.get("operating_context") or ""),
         ]
     )
-    score = _alignment_score(target_blob, bundle_blob)
-    score += briefing_signal_bonus(
-        briefing_signal_packet,
-        bundle_blob=bundle_blob.lower(),
-        target_blob=target_blob.lower(),
-    )
-    return round(score, 6)
+    return round(_alignment_score(target_blob, bundle_blob), 6)
 
 
 def _confidence_score(value: str) -> float:
@@ -1013,11 +1064,13 @@ def build_selected_graph_evidence_plan_for_section(
             for root_id in ibm_slot_bundle_map.values()
             if str(root_id).strip()
         }
-    from apps_rg.runtime.c0.mandate_routing_engine import strip_negated_non_central_clauses
+    from apps_rg.runtime.c0.mandate_routing_engine import plan_targeting_text
 
-    positive_briefing = strip_negated_non_central_clauses(briefing_text)
-    target_blob = f"{target_role}\n{jd_text}\n{positive_briefing}"
-    jd_role_blob = f"{target_role}\n{jd_text}".lower()
+    # The plan targets the role and the job description only (denied clauses cut). The briefing adds
+    # no requirement, route, root or ranking score: it is reworded on every research run, and the
+    # same job must give the same plan. It is recorded below and reaches the writers' prompts.
+    target_blob = plan_targeting_text(target_role=target_role, jd_text=jd_text)
+    jd_role_blob = target_blob.lower()
     has_explicit_cosell = any(
         k in jd_role_blob
         for k in ("co-sell", "cosell", "hyperscaler alliance", "partner gtm", "channel partner", "joint gtm", "joint go-to-market")
@@ -1074,13 +1127,7 @@ def build_selected_graph_evidence_plan_for_section(
                 reason = "section_skill_cap_zero"
             root["structural_rejection_reason"] = reason
             continue
-        root_alignment = _bundle_target_score(
-            root["bundle"],
-            target_role=target_role,
-            jd_text=jd_text,
-            briefing_text=positive_briefing,
-            briefing_signal_packet=briefing_signal_packet,
-        )
+        root_alignment = _bundle_target_score(root["bundle"], target_blob=target_blob)
         bundle_id_str = str(root["bundle"].get("role_episode_bundle_id") or "")
         if (
             target_role_profile != "ai_partnerships_gtm"

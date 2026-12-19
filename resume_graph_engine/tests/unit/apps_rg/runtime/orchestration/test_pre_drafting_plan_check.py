@@ -31,6 +31,7 @@ from apps_rg.runtime.orchestration.pre_drafting_plan_check import (
 from apps_rg.runtime.validators.competencies_quality_x2 import (
     generic_category_label_requires_graph_terms,
 )
+from tests.helpers.research_brief import USABLE_RESEARCH_BRIEF as _RESEARCH_BRIEF
 
 RGE_ROOT = Path(__file__).resolve().parents[5]
 _GENERIC_GATE = "x2_competencies_generic_category_blocked_without_graph"
@@ -126,6 +127,8 @@ def test_incomplete_bundle_fails_closed(healthy_bundle: dict[str, Any]) -> None:
 # --------------------------------------------------------------- full-run wiring (Phase 1)
 
 
+
+
 class _StopAfterCheck(Exception):
     """Ends Phase 1 at the first step after the check; the lanes after it are out of scope."""
 
@@ -146,7 +149,7 @@ def _run_phase1(repo: Path, events: list[str]) -> Path:
         art=art,
         modular_root=modular_root,
         run_id="pytest_pre_drafting",
-        input_package=ModularResumeInputPackage(repo_root=repo),
+        input_package=ModularResumeInputPackage(repo_root=repo, briefing_text=_RESEARCH_BRIEF),
         profile=ModularResumeProfile(
             phase1_invoke_real_lanes=True,
             parallel_phase1_lanes=False,

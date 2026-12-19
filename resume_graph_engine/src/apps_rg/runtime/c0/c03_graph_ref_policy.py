@@ -81,6 +81,7 @@ def resolve_role_family_projection(
     repo_root: Any = None,
 ) -> dict[str, Any]:
     """Resolve SQLite role_family_projection, failing closed when missing."""
+    from apps_rg.fact_inventory.augmented_skills_graph import augmented_skills_graph_override_path
     from apps_rg.fact_inventory.augmented_skills_graph_sqlite import (
         default_graph_sqlite_path,
         inprocess_graph_sqlite_lock,
@@ -122,13 +123,15 @@ def resolve_role_family_projection(
             conn.close()
 
     row = None
+    # A rebuild reads (and records) the ledger an override names, not the default path.
+    ledger_source = augmented_skills_graph_override_path(repo_root)
     with inprocess_graph_sqlite_lock(db):
         if not db.is_file():
-            materialize_augmented_skills_graph_sqlite(repo_root=repo_root, db_path=db)
+            materialize_augmented_skills_graph_sqlite(repo_root=repo_root, db_path=db, json_source_path=ledger_source)
         if db.is_file():
             row = fetch_projection_row()
             if row is None:
-                materialize_augmented_skills_graph_sqlite(repo_root=repo_root, db_path=db)
+                materialize_augmented_skills_graph_sqlite(repo_root=repo_root, db_path=db, json_source_path=ledger_source)
                 row = fetch_projection_row()
     if row:
         out["sqlite_projection_row_found"] = True

@@ -147,36 +147,75 @@ def _hf_hub_bge_snapshot_dir(model_id: str) -> Path | None:
     return None
 
 
+def _bge_search_roots(repo: Path) -> list[Path]:
+    """The checkout, then (from a linked worktree) the primary checkout that holds the model bytes."""
+    roots = [repo]
+    try:
+        from infrastructure.config.env_loader import get_main_repo_root
+    except ImportError:
+        return roots
+    try:
+        main_root = get_main_repo_root(repo)
+    except (OSError, ValueError):
+        return roots
+    if main_root.is_dir() and main_root.resolve() not in roots:
+        roots.append(main_root.resolve())
+    return roots
+
+
+def _bge_dir_usable(path: Path) -> bool:
+    return path.is_dir() and any(path.iterdir())
+
+
+def resolve_bge_m3_model_dir(
+    model_path: Path | str | None = None,
+    *,
+    model_id: str = CANONICAL_BGE_HF_ID,
+    repo_root: Path | str | None = None,
+) -> tuple[Path | None, EmbeddingModelSource]:
+    """The one BGE-M3 folder resolver: every caller that loads, tags or hashes BGE uses this folder.
+
+    An explicit ``model_path`` and then ``APPS_RG_EMBEDDING_MODEL_PATH`` are authoritative: when
+    named and unusable the result is unavailable, never another folder. Otherwise the pre-provisioned
+    repo layouts of this checkout, then of the primary checkout, then the pinned Hugging Face
+    snapshot. No download.
+    """
+    explicit = str(model_path or "").strip() or os.environ.get("APPS_RG_EMBEDDING_MODEL_PATH", "").strip()
+    if explicit:
+        path = Path(explicit)
+        if _bge_dir_usable(path):
+            return path.resolve(), "local"
+        return None, "unavailable"
+
+    model_rel = (model_id or CANONICAL_BGE_HF_ID).replace("/", os.sep)
+    named = bool(model_id) and ("/" in model_id or model_id.startswith("BAAI"))
+    for repo in _bge_search_roots(_resolve_bootstrap_repo_root(repo_root)):
+        candidates: list[Path] = []
+        if named:
+            candidates.append(repo / "artifacts" / "models" / model_rel)
+            candidates.append(repo / "models" / model_rel)
+        candidates.append(repo / "artifacts" / "models" / "BAAI" / "bge-m3")
+        candidates.append(repo / "artifacts" / "models" / "bge-m3")
+        candidates.append(repo / "resume_graph_engine" / "artifacts" / "models" / "BAAI" / "bge-m3")
+        for cand in candidates:
+            if _bge_dir_usable(cand):
+                return cand.resolve(), "pre_provisioned"
+
+    hf_snap = _hf_hub_bge_snapshot_dir(model_id or CANONICAL_BGE_HF_ID)
+    if hf_snap is not None:
+        return hf_snap.resolve(), "pre_provisioned"
+    return None, "unavailable"
+
+
 def _resolve_local_bge_path(
     model_id: str,
     repo_root: Path | str | None = None,
 ) -> tuple[str | None, bool, EmbeddingModelSource]:
-    """Resolve BGE to an on-disk path only — no Hugging Face hub download."""
-    explicit = os.environ.get("APPS_RG_EMBEDDING_MODEL_PATH", "").strip()
-    if explicit:
-        path = Path(explicit)
-        if path.is_dir() and any(path.iterdir()):
-            return str(path.resolve()), True, "local"
+    """Resolve BGE to an on-disk path only (no download), through :func:`resolve_bge_m3_model_dir`."""
+    path, source = resolve_bge_m3_model_dir(model_id=model_id, repo_root=repo_root)
+    if path is None:
         return None, False, "unavailable"
-
-    # Pre-provisioned repo-relative layouts (operator must materialize weights).
-    repo = _resolve_bootstrap_repo_root(repo_root)
-    candidates: list[Path] = []
-    if model_id and ("/" in model_id or model_id.startswith("BAAI")):
-        candidates.append(repo / "artifacts" / "models" / model_id.replace("/", os.sep))
-        candidates.append(repo / "models" / model_id.replace("/", os.sep))
-    candidates.append(repo / "artifacts" / "models" / "BAAI" / "bge-m3")
-    candidates.append(repo / "artifacts" / "models" / "bge-m3")
-
-    for cand in candidates:
-        if cand.is_dir() and any(cand.iterdir()):
-            return str(cand.resolve()), True, "pre_provisioned"
-
-    hf_snap = _hf_hub_bge_snapshot_dir(model_id or CANONICAL_BGE_HF_ID)
-    if hf_snap is not None:
-        return str(hf_snap.resolve()), True, "pre_provisioned"
-
-    return None, False, "unavailable"
+    return str(path), True, source
 
 
 def _resolve_bootstrap_repo_root(repo_root: Path | str | None = None) -> Path:
@@ -556,6 +595,7 @@ __all__ = [
     "assert_dense_retrieval_allowed",
     "load_bge_sentence_transformer",
     "resolve_apps_rg_embedding_settings",
+    "resolve_bge_m3_model_dir",
     "semantic_cache_r1b_eligibility",
     "semantic_cache_r1b_eligible",
     "write_embedding_settings_receipt",

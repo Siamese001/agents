@@ -680,6 +680,26 @@ def _validate_v2_handoff(
     }
     if set(attempts_by_role) != set(expected_pins):
         failures.append("provider_attempt_evidence_roles_mismatch")
+    # A frozen research brief reuses the generation receipt of the run that wrote it; that row's
+    # trace is the frozen source trace, accepted only through a reuse record binding this brief and
+    # this run (``apps_research.engines.company_brief.frozen_brief``).
+    frozen_generation_trace = ""
+    frozen_reuse = provider_evidence.get("frozen_brief_reuse")
+    if frozen_reuse is not None:
+        from apps_research.engines.company_brief.frozen_brief import validate_reuse_record
+
+        generation_trace = str(
+            _as_mapping(attempts_by_role.get("company_brief_generation")).get("trace_id") or ""
+        )
+        if validate_reuse_record(
+            frozen_reuse,
+            brief_sha256=str(identity.get("brief_sha256") or ""),
+            trace_root=str(provider_evidence.get("trace_root") or ""),
+            generation_trace_id=generation_trace,
+        ):
+            frozen_generation_trace = generation_trace
+        else:
+            failures.append("provider_attempt_evidence_frozen_brief_reuse_invalid")
     for role, pin in expected_pins.items():
         row = _as_mapping(attempts_by_role.get(role))
         expected_values = {
@@ -699,9 +719,12 @@ def _validate_v2_handoff(
         for field, expected in expected_values.items():
             if row.get(field) != expected:
                 failures.append(f"provider_attempt_{role}_{field}_mismatch")
-        if str(row.get("trace_id") or "") != str(
-            provider_evidence.get("trace_root") or ""
-        ):
+        expected_trace = (
+            frozen_generation_trace
+            if frozen_generation_trace and role == "company_brief_generation"
+            else str(provider_evidence.get("trace_root") or "")
+        )
+        if str(row.get("trace_id") or "") != expected_trace:
             failures.append(f"provider_attempt_{role}_trace_mismatch")
         lifecycle = _as_mapping(row.get("lifecycle"))
         if lifecycle.get("local_dispatch_started") is not True:

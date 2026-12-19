@@ -7,6 +7,7 @@ import hashlib
 import inspect
 from pathlib import Path
 from unittest.mock import patch
+from tests.helpers.research_brief import USABLE_RESEARCH_BRIEF as _RESEARCH_BRIEF
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -277,6 +278,7 @@ def test_modular_replay_preserves_primary_errno_and_pointer_consequence(
         run_modular_resume_generation(
             ModularResumeInputPackage(
                 repo_root=repo,
+                briefing_text=_RESEARCH_BRIEF,
                 canonical_run_identity={
                     "request_id": "w1-replay-request",
                     "trace_root": "w1-replay-trace",

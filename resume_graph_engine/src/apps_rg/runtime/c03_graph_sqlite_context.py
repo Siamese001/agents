@@ -18,6 +18,7 @@ from typing import Any
 from apps_rg.runtime.core_sqlite import sqlite3_adapter as sqlite3
 from apps_rg.fact_inventory.augmented_skills_graph import (
     SOURCE_AUTHORITY_AUGMENTED_SKILLS_GRAPH,
+    augmented_skills_graph_override_path,
     load_augmented_skills_graph,
 )
 from apps_rg.fact_inventory.augmented_skills_graph_sqlite import (
@@ -302,9 +303,30 @@ def _validated_content_digests(conn: sqlite3.Connection, path: Path) -> tuple[st
     return digests
 
 
+_SEMANTIC_DIGEST_CACHE: dict[tuple[Any, ...], str] = {}
+
+
+def _validated_semantic_digest(conn: sqlite3.Connection, path: Path) -> str:
+    """Digest of the semantic unit and vector tables, computed once per unchanged file."""
+    key = _projection_file_identity(path)
+    if key is not None:
+        with _CONTENT_DIGEST_CACHE_LOCK:
+            cached = _SEMANTIC_DIGEST_CACHE.get(key)
+        if cached is not None:
+            return cached
+    digest = compute_sqlite_semantic_digest(conn)
+    if key is not None and key == _projection_file_identity(path):
+        with _CONTENT_DIGEST_CACHE_LOCK:
+            if len(_SEMANTIC_DIGEST_CACHE) >= _CONTENT_DIGEST_CACHE_MAX:
+                _SEMANTIC_DIGEST_CACHE.clear()
+            _SEMANTIC_DIGEST_CACHE[key] = digest
+    return digest
+
+
 def reset_content_digest_cache_for_testing() -> None:
     with _CONTENT_DIGEST_CACHE_LOCK:
         _CONTENT_DIGEST_CACHE.clear()
+        _SEMANTIC_DIGEST_CACHE.clear()
 
 
 def _validate_c03_graph_sqlite_connection(
@@ -398,6 +420,7 @@ def _validate_c03_graph_sqlite_connection(
         meta = dict(meta)
         meta["validated_sqlite_logical_digest"] = validated_sqlite_logical_digest
         meta["validated_sqlite_schema_digest"] = validated_sqlite_schema_digest
+        meta["validated_sqlite_semantic_digest"] = _validated_semantic_digest(conn, path)
     except C03GraphProjectionUnavailableError:
         raise
     except (OSError, RuntimeError, TypeError, ValueError, sqlite3.Error) as exc:
@@ -459,13 +482,18 @@ def ensure_c03_graph_sqlite(repo_root: Path, db_path: Path | None = None) -> Pat
         except C03UnauthorizedSourceAuthorityError:
             raise
         except C03GraphProjectionUnavailableError:
-            materialize_augmented_skills_graph_sqlite(repo_root=root, db_path=path)
+            materialize_augmented_skills_graph_sqlite(
+                repo_root=root,
+                db_path=path,
+                json_source_path=augmented_skills_graph_override_path(root),
+            )
         return require_c03_graph_sqlite(root, path)
 
 
 from apps_rg.fact_inventory.graph_sqlite_path_index import (  # noqa: E402
     compute_sqlite_graph_digest,
     compute_sqlite_schema_digest,
+    compute_sqlite_semantic_digest,
     query_best_metric_candidates,
     query_reverse_metric_paths,
     query_section_evidence_budget,
@@ -827,6 +855,7 @@ def assemble_c03_graph_sqlite_context(
         "canonical_ledger_hash": meta["ledger_hash"],
         "sqlite_logical_digest": meta["validated_sqlite_logical_digest"],
         "sqlite_schema_digest": meta["validated_sqlite_schema_digest"],
+        "sqlite_semantic_digest": meta.get("validated_sqlite_semantic_digest", ""),
         "resume_metric_usage_ranking_input_digest": ranking_input_digest,
         "ranking_input_run_id_scope": run_id_scope,
         "query_inputs": {

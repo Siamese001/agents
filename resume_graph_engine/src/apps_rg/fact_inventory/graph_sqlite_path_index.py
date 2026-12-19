@@ -740,6 +740,49 @@ def compute_sqlite_graph_digest(conn: sqlite3.Connection) -> str:
     return _digest(_json(payload))
 
 
+# The semantic tables feed dense retrieval: unit text (by its hash), the unit's eligibility, and each
+# unit's vector with the model tag it was embedded under. Build-run ids and timestamps are left out.
+# Content columns only: build ids and timestamps are left out, so one content gives one digest.
+_SEMANTIC_DIGEST_COLUMNS: dict[str, tuple[str, ...]] = {
+    "semantic_unit": (
+        "unit_id", "unit_type", "root_node_id", "template_version", "text_sha256", "unit_source_sha256",
+        "confidence_tier", "min_confidence", "allowed_sections_json", "external_eligible",
+    ),
+    "unit_vectors": ("unit_id", "model_manifest_sha", "vector_sha256", "vector"),
+}
+
+
+def compute_sqlite_semantic_digest(conn: sqlite3.Connection) -> str:
+    """Digest the semantic units and their vectors (the bytes, not only the recorded vector hashes).
+
+    ``compute_sqlite_graph_digest`` covers the graph nodes and edges only; this covers the tables
+    dense retrieval reads, so a changed unit text or vector changes a recorded digest. A projection
+    without a table digests it as empty; a column a projection does not have is left out (its list
+    of digested columns is part of the payload).
+    """
+    payload: dict[str, dict[str, list[Any]]] = {}
+    for table_name, wanted in _SEMANTIC_DIGEST_COLUMNS.items():
+        if _schema_object_type(conn, table_name) != "table":
+            payload[table_name] = {"columns": [], "rows": []}
+            continue
+        present = {str(row[1]) for row in conn.execute(f"PRAGMA table_info({table_name})").fetchall()}
+        columns = [column for column in wanted if column in present]
+        if not columns:
+            payload[table_name] = {"columns": [], "rows": []}
+            continue
+        canonical_rows: list[list[dict[str, str | None]]] = []
+        for row in conn.execute(f"SELECT {', '.join(columns)} FROM {table_name}").fetchall():
+            values = [
+                hashlib.sha256(bytes(value)).hexdigest()
+                if isinstance(value, (bytes, bytearray, memoryview))
+                else value
+                for value in row
+            ]
+            canonical_rows.append([_canonical_sqlite_digest_value(value) for value in values])
+        payload[table_name] = {"columns": columns, "rows": sorted(canonical_rows, key=_json)}
+    return _digest(_json(payload))
+
+
 def compute_sqlite_schema_digest(conn: sqlite3.Connection) -> str:
     """Digest every user-defined table, index, view, and trigger definition."""
     rows = conn.execute(
@@ -2614,6 +2657,7 @@ def query_best_metric_candidates(
 
 
 __all__ = [
+    "compute_sqlite_semantic_digest",
     "GRAPH_INDEX_CAPABILITY_VERSION",
     "GRAPH_INDEX_SCHEMA_VERSION",
     "METRIC_NODE_TYPES",

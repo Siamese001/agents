@@ -261,43 +261,6 @@ def extract_briefing_signal_packet(
     }
 
 
-_BRIEFING_SIGNAL_BONUS_WEIGHTS: dict[str, float] = {
-    "strategy": 0.40,
-    "operating_model": 0.35,
-    "commercial_motion": 0.30,
-    "partner_ecosystem": 0.35,
-    "adoption_motion": 0.25,
-    "leadership": 0.25,
-    "platform": 0.20,
-    "forward_looking": 0.15,
-    "urgency": 0.10,
-}
-
-
-def briefing_signal_bonus(
-    packet: dict[str, Any],
-    *,
-    bundle_blob: str,
-    target_blob: str = "",
-) -> float:
-    """Return a modest score bonus when the briefing packet and bundle align."""
-
-    # Match against the bundle content only; the target briefing already produced
-    # the packet, so including it here would self-match every theme and flatten the score.
-    blob = bundle_blob.lower()
-    theme_counts = dict(packet.get("theme_counts") or {})
-    total = 0.0
-    for theme, weight in _BRIEFING_SIGNAL_BONUS_WEIGHTS.items():
-        if theme_counts.get(theme, 0) <= 0:
-            continue
-        keywords = _BRIEFING_THEME_KEYWORDS.get(theme, ())
-        if not keywords:
-            continue
-        if any(keyword in blob for keyword in keywords):
-            total += min(float(theme_counts.get(theme, 0)), 2.0) * weight
-    return min(total, 1.0)
-
-
 def _rank_section(
     section_id: str,
     *,
@@ -416,6 +379,5 @@ def prepare_briefing_for_executive_summary(
 
 __all__ = [
     "extract_briefing_signal_packet",
-    "briefing_signal_bonus",
     "prepare_briefing_for_executive_summary",
 ]
