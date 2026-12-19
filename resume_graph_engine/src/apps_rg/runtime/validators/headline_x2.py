@@ -28,6 +28,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     INFLATED_HEADLINE_JOB_TITLE_RE,
     validate_headline_value_prop_segment1,
 )
+from apps_rg.runtime.contracts.stopword_vocab_ssot import HEADLINE_GROUNDING_FUNCTION_WORDS
 from apps_rg.runtime.sections.section_product_shape_ssot import (
     HEADLINE_WORD_MAX,
     HEADLINE_WORD_MIN,
@@ -123,7 +124,9 @@ def _ledger_fact_ids(claim_ledger: list[Any]) -> set[str]:
     return ids
 
 
-_HEADLINE_GENERIC_NOUN_STOPLIST: frozenset[str] = frozenset(
+# Generic nouns and modifiers that never count as grounding; the function words the grounding
+# tokenizer also drops come from the one stopword vocabulary (stopword_vocab_ssot).
+_HEADLINE_GENERIC_TERMS: frozenset[str] = frozenset(
     {
         # Role-family / executive filler words \u2014 not specific enough to count as grounding.
         "ai", "ml", "platforms", "platform", "infrastructure", "infra", "systems", "system",
@@ -133,15 +136,10 @@ _HEADLINE_GENERIC_NOUN_STOPLIST: frozenset[str] = frozenset(
         "runtime", "operations", "operational", "modern", "modernization", "transformation",
         "transformations", "transform", "lead", "leader", "led", "leading", "team", "teams",
         "team-based", "build", "built", "building", "manage", "managed", "managing",
-        "established", "established", "across", "with", "from", "into", "using", "via",
-        "and", "the", "for", "this", "that", "those", "these", "their", "they", "have", "has",
-        "had", "been", "being", "were", "was", "are", "all", "any", "some", "more", "most",
-        "less", "very", "such", "also", "while", "when", "where", "what", "which", "who",
-        "whom", "whose", "him", "her", "his", "hers", "ours", "yours", "theirs", "them",
-        "us", "we", "you", "i", "me", "my", "mine", "be", "do", "did", "does", "doing",
+        "established", "established",
         "based", "level", "levels", "wide", "broad", "high", "low", "small", "large",
         "great", "core", "key", "main", "common", "general", "specific", "various",
-        "different", "same", "other", "another", "first", "second", "third", "last",
+        "different", "same", "first", "second", "third", "last",
         "next", "new", "old", "early", "late", "current", "recent", "future", "past",
         "long", "short", "term", "terms",
         # Generic framing nouns that are legitimate filler in executive headlines but don't
@@ -167,6 +165,7 @@ _HEADLINE_GENERIC_NOUN_STOPLIST: frozenset[str] = frozenset(
         "automation", "automations", "automated", "automating",
     }
 )
+_HEADLINE_GENERIC_NOUN_STOPLIST: frozenset[str] = _HEADLINE_GENERIC_TERMS | HEADLINE_GROUNDING_FUNCTION_WORDS
 
 
 def _tokenize_for_grounding(text: str) -> set[str]:

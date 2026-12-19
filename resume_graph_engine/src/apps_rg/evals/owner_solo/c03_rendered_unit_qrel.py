@@ -16,6 +16,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Mapping, Sequence
+from apps_rg.runtime.contracts.stopword_vocab_ssot import RENDERED_UNIT_COMPETENCY_STOPWORDS
 from apps_rg.runtime.core_model_catalog import BGE_M3_MODEL_ID
 
 CONTRACT_PATH = Path("src/apps_rg/evals/owner_solo/c03_rendered_unit_qrel_contract.v1.json")
@@ -30,9 +31,7 @@ OWNER_IDENTITY = "human-reviewer://amit-owner"
 GRADES = frozenset({0, 1, 2, 3})
 _COMPETENCY_RENDERING_METHOD = "governed_competency_bundle_resume_surface.v3"
 _COMPETENCY_DEDUP_RENDERING_METHOD = "governed_competency_bundle_resume_surface_dedup.v4"
-_COMPETENCY_TOKEN_STOPWORDS = frozenset(
-    {"a", "ai", "and", "architecture", "capabilities", "capability", "design", "engineering", "enterprise", "for", "in", "of", "platform", "the", "to", "with"}
-)
+_COMPETENCY_TOKEN_STOPWORDS = RENDERED_UNIT_COMPETENCY_STOPWORDS
 
 
 class RenderedUnitQrelError(ValueError):
