@@ -104,6 +104,7 @@ def test_live_runtime_states_no_literal_cosine_ceiling_or_word_band() -> None:
         'NOTE = "one crisp sentence (28-52 words, <=355 chars)"\n',
         "gate = check(text, max_pairwise_cosine=0.35)\n",
         'THRESHOLD = {"max_pairwise_cosine": 0.34}\n',
+        "CAP = \"Keep at most 2 participial '-ing' words per bullet.\"\n",
     ],
 )
 def test_linter_detects_literal_writer_limits(tmp_path: Path, source: str) -> None:

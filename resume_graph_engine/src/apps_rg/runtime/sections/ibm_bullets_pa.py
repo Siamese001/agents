@@ -21,7 +21,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
-from apps_rg.runtime.contracts.writer_limits_ssot import bullet_overlap_rule
+from apps_rg.runtime.contracts.writer_limits_ssot import bullet_gerund_cap_text, bullet_gerund_stack_text, bullet_overlap_rule
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
     BULLETS_R0,
@@ -120,8 +120,8 @@ def _legacy_i0(
         "SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary sentence cadence across the "
         f"{bullet_count} bullets ({bullet_clause_cadence_rule()}, "
         "rather than ending every bullet with a ', <gerund>ing ...' participial tail). "
-        "Keep at most 2 participial '-ing' words per bullet (never stack 3+ '-ing' words such as "
-        "'offering ... packaging ... streaming' or 'orchestrating ... cutting ... achieving ...'; "
+        f"Keep {bullet_gerund_cap_text()} (never stack {bullet_gerund_stack_text()} such as "
+        "'orchestrating ... cutting ... achieving ...'; "
         f"use noun compounds or {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
         f"{bullet_result_as_achieved_rule()} "
         f"{bullet_cliche_opener_rule()} "

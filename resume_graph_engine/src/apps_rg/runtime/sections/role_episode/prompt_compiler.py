@@ -25,6 +25,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     narrative_opener_examples,
 )
 from apps_rg.runtime.contracts.writer_limits_ssot import (
+    bullet_gerund_cap_text,
     bullet_length_rule,
     bullet_overlap_rule,
     narrative_bullet_cosine_rule,
@@ -229,7 +230,7 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "such as a framework, service, or platform with no result is invalid.\n"
         f"- {bullet_result_as_achieved_rule()}\n"
         f"- {bullet_cliche_opener_rule()}\n"
-        "- HARD GERUND CAP: Keep at most 2 participial '-ing' words per bullet (never stack "
+        f"- HARD GERUND CAP: Keep {bullet_gerund_cap_text()} (never stack "
         "chains such as 'orchestrating ... cutting ... achieving ...'; use "
         f"{BULLET_GERUND_CAP_ALTERNATIVE} instead).\n"
         "- Narratives are the lightweight synthesis step above finalized bullets: turn accepted "
@@ -324,7 +325,7 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
             "OUTCOME TIE-BACK: Every bullet must prove what was concretely built or delivered AND what measurable business, commercial, accuracy, adoption, or risk-reduction outcome it produced; practice-leadership-only or capability-only bullets are invalid. "
             f"SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary clause structures across the bullet set ({bullet_clause_cadence_rule()}; "
             "do not end every bullet with an identical ', <gerund>ing ...' participial tail). "
-            f"Keep at most 2 participial '-ing' words per bullet (never stack chains such as 'orchestrating ... cutting ... achieving ...'; use {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
+            f"Keep {bullet_gerund_cap_text()} (never stack chains such as 'orchestrating ... cutting ... achieving ...'; use {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
             "EXECUTIVE REGISTER: Frame every bullet at C-suite/SVP engineering and client-delivery level; never list internal codebase package counts, "
             "MCP server counts, readiness gate counts, or low-level database file internals (e.g. SQLite WAL, FTS5, 119-package, 32 readiness gates, "
             "6 MCP servers, Dirichlet-Laplace, Universal Write Gateway). "

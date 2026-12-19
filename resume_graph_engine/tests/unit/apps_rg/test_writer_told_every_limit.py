@@ -283,3 +283,67 @@ def test_ibm_writer_is_not_handed_a_held_figure_its_slot_may_not_state() -> None
     assert "redact_ibm_held_figures(_raw_chunk, slot_id=slot_id)" in src
     gate_src = (RUNTIME_ROOT / "validators" / "ibm_x2" / "gate_evals.py").read_text(encoding="utf-8")
     assert "bul_ibm_002" not in gate_src and "15m incremental" not in gate_src
+
+
+# --------------------------------------------------------------------------- ADV3-11
+# Bullets the gerund gate failed live (runs 053b12379329, 9726f2147fcf, 0ead0a8baefb): each had two
+# participles plus a noun the gate counted ("offering", "scanning", "learning", "reasoning").
+RECORDED_NOUN_ING_FAILURES = (
+    "Directed AWS Partner offering and accelerator management, delivering BCBS 239-aligned AWS partner solution "
+    "blueprints and reusable migration accelerators sustaining 99.9% production uptime across regulated banking and "
+    "insurance accounts.",
+    "Led enterprise DevSecOps release resilience frameworks and automated release pipelines for containerized workloads "
+    "across regulated hybrid-cloud platforms, delivering 100% automated CI/CD security release-gate scanning across "
+    "regulated banking pipelines (sustaining 99.9% production uptime).",
+    "Built a production 7-layer modular agentic software delivery platform with 26 autonomous governance sidecar agents, "
+    "38 fail-closed release-readiness gates, warm in-process Model Context Protocol (MCP) tool servers, closed-loop "
+    "learning across 8 telemetry surfaces, and a 50-user executive intelligence portal, compressing engineering "
+    "turnaround and enforcing zero-drift governance.",
+    "Engineered a multi-stage strategic decision intelligence engine orchestrating 18 specialized reasoning roles across "
+    "6 analytical modalities with independent cross-provider LLM judge panels and confidence-calibrated Bayesian "
+    "human-in-the-loop (HITL) escalation, cutting executive review bottlenecks while achieving 99% policy-gate "
+    "auditability and 100% abstention precision.",
+)
+
+
+@pytest.mark.parametrize("text", RECORDED_NOUN_ING_FAILURES)
+def test_gerund_gate_does_not_count_ing_nouns(text: str) -> None:
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
+        BULLET_MAX_GERUNDS,
+        ING_NOUN_SENSE_WORDS,
+        count_participial_gerunds,
+    )
+
+    hits = count_participial_gerunds(text)
+    assert len(hits) <= BULLET_MAX_GERUNDS, hits
+    assert not set(hits) & ING_NOUN_SENSE_WORDS, hits
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Orchestrating pipelines, streamlining releases, and achieving uptime across regulated banks.",
+        # Noun-sense words still count where they open a verb phrase.
+        "Streaming claims data, learning from outcomes, and scanning code daily across insurers.",
+        "Built platforms by streaming claims data, while learning from outcomes and scanning code daily.",
+        "Delivered 9 ingestion feeds streaming policy and claim signals, compressing latency and enforcing controls.",
+    ],
+)
+def test_gerund_gate_still_fails_stacked_participles(text: str) -> None:
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import BULLET_MAX_GERUNDS, count_participial_gerunds
+
+    assert len(count_participial_gerunds(text)) > BULLET_MAX_GERUNDS, count_participial_gerunds(text)
+
+
+def test_bullet_prompts_state_the_participial_cap_the_gate_counts() -> None:
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import BULLET_MAX_GERUNDS
+
+    expected = {_num(BULLET_MAX_GERUNDS)}
+    assert wc.stated_gerund_cap(limits.bullet_gerund_cap_text()) == expected
+    for lane in ("slalom_bullets", "insurtech_bullets"):
+        assert wc.stated_gerund_cap(_role_prompt(lane, companion="")) == expected, lane
+    for rel in ("sections/unify_bullets_pa.py", "sections/ibm_bullets_pa.py"):
+        src = (RUNTIME_ROOT / rel).read_text(encoding="utf-8")
+        assert "bullet_gerund_cap_text()" in src and "at most 2 participial" not in src, rel
+        # The prompts used to name "-ing" nouns as words to avoid ("streaming ... bundling", "offering").
+        assert "'-ing' modifiers" not in src and "'offering ... packaging" not in src, rel

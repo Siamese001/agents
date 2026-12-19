@@ -11,7 +11,8 @@ Prevents prompt-vs-validator Catch-22 retry loops across apps_rg by enforcing:
 5. Mandatory prompt producers and X2 validators import from prompt_validator_vocab_ssot without
    shadowing canonical regexes or frozenset lexicons locally.
 6. Numeric drift: no runtime prompt string states a cosine ceiling or a word band as a literal, and no
-   call or threshold dict passes a literal ``max_*cosine`` (they render the check's own constant through
+   call or threshold dict passes a literal ``max_*cosine``, and no prompt states a literal participial
+   cap (they render the check's own constant through
    runtime/contracts/writer_limits_ssot.py or section_product_shape_ssot), and every headline signal-floor
    word the prompt offers passes the headline gate that enforces the floor.
 """
@@ -302,6 +303,7 @@ RUNTIME_REL_PATH = "resume_graph_engine/src/apps_rg/runtime"
 LIMIT_OWNER_EXCLUDES: tuple[str, ...] = ("model_free_preflight/", "quality/overlap_engine.py")
 _COSINE_CEILING_LITERAL_RE = re.compile(r"cosine[^.;\n]{0,70}?(?:<=|≤|<|at most|below|under)\s*0?\.\d+", re.IGNORECASE)
 _WORD_BAND_LITERAL_RE = re.compile(r"\b\d{2}\s*(?:-|–|to)\s*\d{2}\s*words\b", re.IGNORECASE)
+_GERUND_CAP_LITERAL_RE = re.compile(r"\b\d+\s*participial|\b\d+\+\s*'-ing'", re.IGNORECASE)
 
 
 def _docstring_constant_ids(tree: ast.AST) -> set[int]:
@@ -337,7 +339,11 @@ def audit_writer_limit_literals(repo_root: Path) -> list[str]:
         where = f"{RUNTIME_REL_PATH}/{rel}"
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
-                for regex, kind in ((_COSINE_CEILING_LITERAL_RE, "cosine ceiling"), (_WORD_BAND_LITERAL_RE, "word band")):
+                for regex, kind in (
+                    (_COSINE_CEILING_LITERAL_RE, "cosine ceiling"),
+                    (_WORD_BAND_LITERAL_RE, "word band"),
+                    (_GERUND_CAP_LITERAL_RE, "participial cap"),
+                ):
                     match = regex.search(node.value)
                     if match:
                         violations.append(

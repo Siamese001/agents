@@ -107,6 +107,25 @@ def bullet_max_chars() -> int:
     return int(BULLET_MAX_CHARS)
 
 
+def bullet_max_gerunds() -> int:
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import BULLET_MAX_GERUNDS
+
+    return int(BULLET_MAX_GERUNDS)
+
+
+def bullet_gerund_cap_text() -> str:
+    """The participial cap as the gerund gate counts it (an "-ing" noun after a modifier does not count)."""
+    return (
+        f"at most {limit_text(bullet_max_gerunds())} participial '-ing' words per bullet (an '-ing' noun after a "
+        "modifier, such as 'machine learning', 'code scanning' or 'specialized reasoning roles', is not one)"
+    )
+
+
+def bullet_gerund_stack_text() -> str:
+    """The smallest stack of participles the gerund gate rejects ("3+ '-ing' words")."""
+    return f"{limit_text(bullet_max_gerunds() + 1)}+ '-ing' words"
+
+
 def bullet_length_rule() -> str:
     """The one bullet length limit every bullet prompt states."""
     return (
@@ -116,7 +135,10 @@ def bullet_length_rule() -> str:
 
 
 __all__ = [
+    "bullet_gerund_cap_text",
+    "bullet_gerund_stack_text",
     "bullet_length_rule",
+    "bullet_max_gerunds",
     "bullet_max_chars",
     "bullet_overlap_rule",
     "cross_section_cosine_max",

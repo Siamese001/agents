@@ -1409,6 +1409,8 @@ __all__ = [
     "EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS",
     "EXECUTIVE_SUMMARY_ZERO_TOLERANCE_TOKENS",
     "BULLET_SIBLING_FIGURES_KEY",
+    "ING_NOUN_SENSE_WORDS",
+    "PARTICIPIAL_CLAUSE_OPENERS",
     "EXPERIENCE_CLICHE_OPENER_VERBS",
     "EXPERIENCE_STRONG_ACTION_VERBS",
     "EXPERIENCE_WEAK_ACTION_VERBS",
@@ -2263,6 +2265,27 @@ def role_scale_echo_rule(entries: Sequence[Any]) -> str:
     )
 
 
+# ---------------------------------------------------------------------------
+# Participial "-ing" words (validators/bullet_quality_floor_x2.count_participial_gerunds and the
+# gerund cap every bullet prompt states, contracts/writer_limits_ssot.bullet_gerund_cap_text)
+# ---------------------------------------------------------------------------
+# "-ing" words with an established noun sense ("machine learning", "code scanning", "a partner
+# offering", "18 specialized reasoning roles"). They are participial only where they open a verb phrase.
+# Recorded gerund failures counted these nouns: "closed-loop learning", "specialized reasoning roles",
+# "AWS Partner offering", "release-gate scanning" pushed bullets with two true participles over the cap.
+ING_NOUN_SENSE_WORDS: frozenset[str] = frozenset({
+    "learning", "reasoning", "streaming", "offering", "scanning", "bundling", "processing", "computing",
+    "networking", "messaging", "logging", "caching", "tracing", "tracking", "indexing", "clustering",
+    "ranking", "matching", "scoring", "hosting", "provisioning", "labeling", "labelling", "mapping",
+    "embedding", "versioning", "benchmarking", "profiling", "alerting", "auditing", "lending", "tuning",
+    "chunking", "retraining", "prompting",
+})
+# Words after which an "-ing" word opens a participial or gerund clause ("by packaging ...",
+# "while sustaining ..."), whatever noun sense it also has.
+PARTICIPIAL_CLAUSE_OPENERS: frozenset[str] = frozenset({
+    "by", "while", "whilst", "when", "after", "before", "thereby", "without", "then", "thus", "also",
+    "and", "or",
+})
 # ---------------------------------------------------------------------------
 # Experience-bullet figure stacking (role-episode, Unify and IBM bullet prompts,
 # the bullet rewrite turn, and validators/bullet_quality_floor_x2.py)

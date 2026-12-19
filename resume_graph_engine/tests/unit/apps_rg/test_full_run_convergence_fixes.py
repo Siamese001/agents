@@ -5418,10 +5418,23 @@ def test_wave23_all_bullet_lanes_gerund_rhythm_parity(tmp_path: Path) -> None:
         )
         assert "HARD GERUND CAP" in prompt_text
 
-    # 2. Exact cold-start failure witnesses from full_resume_3035b45d35a6
-    bad_unify_text = (
+    # 2. The full_resume_3035b45d35a6 witnesses counted "-ing" nouns ("streaming vendor", "co-sell
+    # bundling", "Partner offering"); the gate no longer counts a noun use (audit ADV3-11), so they
+    # pass, and the failing witnesses are true participle stacks.
+    noun_use_unify_text = (
         "Lifted enterprise upsell rates by 30% through cloud and streaming vendor co-sell bundling "
         "to pair partner-ready AI solutions with reusable cloud and streaming analytics frameworks."
+    )
+    noun_use_ibm_text = (
+        "Architected a cross-functional AWS Partner offering and accelerator portfolio packaging "
+        "BCBS 239-aligned reference architectures, streaming microservices, and reusable migration "
+        "accelerators to sustain 99.9% production uptime across regulated accounts."
+    )
+    assert len(count_participial_gerunds(noun_use_unify_text)) <= BULLET_MAX_GERUNDS
+    assert len(count_participial_gerunds(noun_use_ibm_text)) <= BULLET_MAX_GERUNDS
+    bad_unify_text = (
+        "Lifted enterprise upsell rates by 30%, bundling partner-ready AI solutions, streamlining "
+        "co-sell motions, and accelerating cloud analytics adoption."
     )
     good_unify_text = (
         "Lifted enterprise upsell rates by 30% through cloud and real-time data vendor co-sell bundles "
@@ -5431,9 +5444,9 @@ def test_wave23_all_bullet_lanes_gerund_rhythm_parity(tmp_path: Path) -> None:
     assert len(count_participial_gerunds(good_unify_text)) <= BULLET_MAX_GERUNDS
 
     bad_ibm_text = (
-        "Architected a cross-functional AWS Partner offering and accelerator portfolio packaging "
-        "BCBS 239-aligned reference architectures, streaming microservices, and reusable migration "
-        "accelerators to sustain 99.9% production uptime across regulated accounts."
+        "Architected a cross-functional AWS Partner accelerator portfolio, packaging reference "
+        "architectures, delivering event-driven microservices, and sustaining 99.9% production uptime "
+        "across regulated accounts."
     )
     good_ibm_text = (
         "Architected a cross-functional AWS Partner accelerator portfolio with BCBS 239-aligned "
