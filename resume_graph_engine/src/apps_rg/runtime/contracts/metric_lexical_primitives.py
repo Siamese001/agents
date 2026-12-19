@@ -64,12 +64,11 @@ IBM_SECTION_HELD_PERCENT_FIGURES: Final[tuple[str, ...]] = ("50%",)
 # Words that, after a held dollar figure written without its sign, still state that figure
 # ("15M incremental revenue" is the $15M alliance revenue). A bare "15M" is too ambiguous to hold.
 IBM_HELD_SIGNLESS_DOLLAR_CONTEXT: Final[dict[str, tuple[str, ...]]] = {"$15M": ("incremental",)}
-# A bullet slot whose own allocated metric states a held figure may state that figure, and only
-# that slot (the IBM bullet hold gate's exemptions; the bullet prompt states them).
-IBM_HELD_FIGURE_SLOT_EXEMPTIONS: Final[dict[str, tuple[str, ...]]] = {
-    "bul_ibm_002": ("30%",),
-    "bul_ibm_005": ("$15M",),
-}
+# No slot may state a held figure, not even a slot whose own approved metric is one. The operator
+# ruled on 12/18/2026 that $15M and 30% stay held everywhere, which retired the old exemptions for
+# bul_ibm_005 ($15M) and bul_ibm_002 (30%). The mapping stays as the one place a future operator
+# decision would list a slot; an empty mapping means the hold applies to every slot.
+IBM_HELD_FIGURE_SLOT_EXEMPTIONS: Final[dict[str, tuple[str, ...]]] = {}
 IBM_HELD_FIGURE_PLACEHOLDER = "[held figure]"
 
 
@@ -86,6 +85,12 @@ def ibm_held_metric_figures_label() -> str:
 
 def ibm_held_figure_slot_exemption_rule() -> str:
     """The bullet-prompt line naming the slots whose own approved metric may state a held figure."""
+    if not IBM_HELD_FIGURE_SLOT_EXEMPTIONS:
+        return (
+            "- Held figures have no slot exceptions: no bullet states a held figure, even when it is that slot's own "
+            "approved_metric; write that slot's outcome without the figure. Evidence anchors show held figures as "
+            f"{IBM_HELD_FIGURE_PLACEHOLDER}."
+        )
     shown = "; ".join(f"{slot}: {', '.join(figs)}" for slot, figs in IBM_HELD_FIGURE_SLOT_EXEMPTIONS.items())
     return (
         f"- Held-figure slot exceptions: only these slots may state a held figure, and only when it is that slot's "

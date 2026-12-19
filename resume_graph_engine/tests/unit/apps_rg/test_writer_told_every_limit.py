@@ -270,15 +270,38 @@ def test_ibm_prompt_states_every_figure_and_slot_exemption_the_hold_gates_apply(
             assert figure in _ibm_bullet_hold_hits(f"Delivered {figure} outcome.", slot="bul_ibm_001")
 
 
+def test_operator_holds_15m_and_30_percent_in_every_ibm_slot() -> None:
+    """12/18/2026 operator ruling: $15M and 30% stay held everywhere, including the two base-resume
+    slots (bul_ibm_005, bul_ibm_002) whose own approved metric states them; $30M stays released."""
+    from apps_rg.runtime.contracts.metric_lexical_primitives import (
+        IBM_HELD_FIGURE_PLACEHOLDER,
+        IBM_HELD_FIGURE_SLOT_EXEMPTIONS,
+        ibm_held_figure_slot_exemption_rule,
+        redact_ibm_held_figures,
+    )
+
+    assert IBM_HELD_FIGURE_SLOT_EXEMPTIONS == {}
+    for slot in ("bul_ibm_005", "bul_ibm_002", "bul_ibm_001"):
+        assert _ibm_bullet_hold_hits("Closed $15M incremental co-sell revenue.", slot=slot) == ["$15M"]
+        assert _ibm_bullet_hold_hits("Cut cycle time 30%.", slot=slot) == ["30%"]
+        assert _ibm_bullet_hold_hits("Owned a $30M cloud and AI transformation portfolio.", slot=slot) == []
+        assert redact_ibm_held_figures("$15M alliance revenue, 30% faster", slot_id=slot).count(
+            IBM_HELD_FIGURE_PLACEHOLDER
+        ) == 2
+    rule = ibm_held_figure_slot_exemption_rule()
+    assert "no slot exceptions" in rule and "bul_ibm_005" not in rule and "bul_ibm_002" not in rule
+
+
 def test_ibm_writer_is_not_handed_a_held_figure_its_slot_may_not_state() -> None:
     from apps_rg.runtime.contracts.metric_lexical_primitives import IBM_HELD_FIGURE_PLACEHOLDER, redact_ibm_held_figures
 
     anchor = "Unified pipelines, cut release time 25%, and lifted adoption 30% across 150% pipeline growth."
     shown = redact_ibm_held_figures(anchor, slot_id="bul_ibm_003")
     assert _ibm_bullet_hold_hits(shown) == [] and IBM_HELD_FIGURE_PLACEHOLDER in shown and "150%" in shown
-    # The slot whose own metric is 30% keeps it; the gate exempts it there.
-    exempt = redact_ibm_held_figures(anchor, slot_id="bul_ibm_002")
-    assert "30%" in exempt and "25%" not in exempt and _ibm_bullet_hold_hits(exempt, slot="bul_ibm_002") == []
+    # The slot whose own metric is 30% gets no exception either (operator ruling 12/18/2026).
+    own_metric_slot = redact_ibm_held_figures(anchor, slot_id="bul_ibm_002")
+    assert "30%" not in own_metric_slot and "25%" not in own_metric_slot and "150%" in own_metric_slot
+    assert _ibm_bullet_hold_hits(own_metric_slot, slot="bul_ibm_002") == []
     src = (RUNTIME_ROOT / "sections" / "ibm_role_episode_evidence.py").read_text(encoding="utf-8")
     assert "redact_ibm_held_figures(_raw_chunk, slot_id=slot_id)" in src
     gate_src = (RUNTIME_ROOT / "validators" / "ibm_x2" / "gate_evals.py").read_text(encoding="utf-8")
