@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from apps_rg.runtime.contracts.x2_gate_ids import canonical_gate_id, canonical_gate_rows
+from apps_rg.runtime.contracts.x2_gate_ids import canonical_gate_id, canonical_gate_rows, is_retired_gate_id
 from apps_rg.runtime.model_free_preflight.saved_run import X2_OUTPUTS_FILE
 
 BINDING_GATE_ID = "x2_resume_graph_claim_binding"
@@ -121,6 +121,9 @@ class LaneX2Replay:
     gates: list[dict[str, Any]]
     not_replayed: dict[str, str] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
+    # Retired ids (``contracts/x2_gate_ids.py``) today's code emitted for this draft: an alias that
+    # maps a live gate's id onto another id would merge two live gates (NEW-5).
+    emitted_retired_ids: tuple[str, ...] = ()
 
 
 class _RedactedText(Exception):
@@ -1043,6 +1046,9 @@ def replay_lane_x2(section_id: str, lane_dir: Path, scratch_dir: Path) -> LaneX2
         # binding later replaced; with the binding not replayed, neither version is reported.
         lane.not_replayed[BINDING_GATE_ID] = binding_lost
     final_gates = [g for g in final_gates if str(g.get("gate_id") or "") not in lane.not_replayed]
+    emitted_retired = tuple(
+        sorted({str(g.get("gate_id") or "") for g in final_gates if is_retired_gate_id(str(g.get("gate_id") or ""))})
+    )
     # Today's ids: a base checkout replaying its own validators reports the same ids as the branch.
     final_gates = canonical_gate_rows(final_gates)
     gate_ids = [str(g.get("gate_id") or "") for g in final_gates]
@@ -1051,7 +1057,9 @@ def replay_lane_x2(section_id: str, lane_dir: Path, scratch_dir: Path) -> LaneX2
 
         lane.notes.append(DENSE_CHANNEL_NOTE)
     not_replayed = {canonical_gate_id(gid): reason for gid, reason in lane.not_replayed.items()}
-    return LaneX2Replay(gates=final_gates, not_replayed=not_replayed, notes=list(lane.notes))
+    return LaneX2Replay(
+        gates=final_gates, not_replayed=not_replayed, notes=list(lane.notes), emitted_retired_ids=emitted_retired
+    )
 
 
 __all__ = [

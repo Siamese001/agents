@@ -369,6 +369,30 @@ def _x3_rows(sink: RowSink, lane: str, replay: Any) -> None:
     )
 
 
+RETIRED_IDS_STAGE = "retired_gate_id_emitted"
+
+
+def _retired_ids_guard(sink: RowSink, lane: str, replay: Any) -> None:
+    """A guard row (always blocking): today's code emitted an id the alias map retires.
+
+    The alias map may name only retired ids. An alias whose key a live lane still emits maps that live
+    gate onto another id, and the merged row hides one of the two gates on the saved and the replayed
+    side alike, so no comparison row can see it (plant X2).
+    """
+    emitted = tuple(getattr(replay, "emitted_retired_ids", ()) or ())
+    sink.add(
+        TRACK_GUARD,
+        RETIRED_IDS_STAGE,
+        lane,
+        FAIL if emitted else PASS,
+        gate_ids=tuple(f"alias_map_hides_live_gate:{gid}" for gid in emitted),
+        reasons=tuple(
+            f"today's {lane} X2 emitted {gid}, which contracts/x2_gate_ids.py retires; an alias key must never be a live id"
+            for gid in emitted
+        ),
+    )
+
+
 def _prompt_drift_rows(
     sink: RowSink,
     lane: str,
@@ -455,6 +479,7 @@ def _drafts_track(sink: RowSink, run: SavedRun, scratch: Path, *, rejected_run: 
         ok, replay = sink.run(TRACK_DRAFTS, "x2_saved_drafts", lane, lambda: replay_lane_x2(lane, lane_dir, lane_scratch))
         replayed_gates = list(replay.gates) if ok else []
         if ok:
+            _retired_ids_guard(sink, lane, replay)
             compare_x2(sink, lane, replay.gates, saved, replay.not_replayed, rejected_draft=rejected_run)
             verdict_flips(sink, lane, replay.gates, saved, replay.not_replayed)
         if ok_prompt:
