@@ -351,11 +351,15 @@ def test_wave24_exec_summary_attempt1_commercial_scale_and_900s_headroom(monkeyp
     )
 
     tpl = yaml.safe_load(TEMPLATE_PATH.read_text(encoding="utf-8"))
-    sys_prompt = str(tpl.get("system_prompt") or "")
+    from apps_rg.runtime.sections.executive_summary_v2.prompt_and_generate import render_v2_system_prompt
+
+    # The bands are rendered from the X2 shape constants into the {length_rule} slot (audit ADV4-10).
+    assert "{length_rule}" in str(tpl.get("system_prompt") or "")
+    sys_prompt = render_v2_system_prompt(tpl)
     assert "executive_strategy_thesis" in sys_prompt
     assert "4 to 5 sentences" in sys_prompt
     assert "520 to 980 characters" in sys_prompt
-    assert "95 to 145 words" in sys_prompt
+    assert "at most 145 words in total" in sys_prompt
     assert "Fellow of the Society of Actuaries (FSA)" in sys_prompt
     assert "abstention precision" not in sys_prompt.lower()
     assert "sow portfolio" not in sys_prompt.lower()
