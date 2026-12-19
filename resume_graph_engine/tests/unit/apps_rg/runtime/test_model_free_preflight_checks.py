@@ -7,6 +7,7 @@ so the readiness gate (which blocks only FAIL keys the base does not have) block
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -82,17 +83,126 @@ def test_a_prompt_rule_that_disappears_is_reported_as_absent() -> None:
     assert "writer_contract:narrative_bullet_cosine:prompt=absent:check=0.34" in ids
 
 
+@pytest.fixture(autouse=True)
+def _fresh_cosine_probe() -> None:
+    # The applied-cosine probe caches one measurement per process (one checkout's code); tests that
+    # plant a different engine must not read another test's measurement.
+    writer_contract.clear_cosine_probe_cache()
+    yield
+    writer_contract.clear_cosine_probe_cache()
+
+
 def test_a_check_constant_that_moves_changes_the_fail_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Plant P4a: the cosine gate tightens to 0.30 while the prompt still says 0.34."""
+    """Plant P4a: the cosine gate tightens to 0.30 (the engine's policy) while the prompt still says 0.34."""
+    from apps_rg.runtime.quality import overlap_engine
+
+    real = overlap_engine.load_default_overlap_policy
     monkeypatch.setattr(
-        writer_contract,
-        "_overlap_policy",
-        lambda: SimpleNamespace(max_narrative_to_bullet_idf_cosine=0.30),
+        overlap_engine,
+        "load_default_overlap_policy",
+        lambda policy_path=None: dataclasses.replace(real(policy_path), max_narrative_to_bullet_idf_cosine=0.30),
     )
     sink = RowSink("run")
     check_writer_contract(sink, "slalom_narrative", NARRATIVE_PROMPT, [])
     ids = {gid for row in _rows(sink, FAIL) for gid in row.gate_ids}
     assert "writer_contract:narrative_bullet_cosine:prompt=0.34:check=0.3" in ids
+
+
+# --------------------------------------------------------------------------- NEW-4: the check side is measured
+def test_the_engine_loop_applies_its_ceiling_through_the_one_accessor() -> None:
+    """The pairwise loop, the writer prompts and the reports read one per-pair accessor."""
+    import inspect
+
+    from apps_rg.runtime.contracts import writer_limits_ssot
+    from apps_rg.runtime.quality import overlap_engine
+
+    loop = inspect.getsource(overlap_engine.evaluate_resume_overlap)
+    for field in ("max_within_section_idf_cosine", "max_narrative_to_bullet_idf_cosine", "max_cross_section_idf_cosine"):
+        assert f"active_policy.{field}" not in loop, field
+    assert "pair_similarity_limits(active_policy, pair_kind)" in loop
+    policy = overlap_engine.load_default_overlap_policy()
+    assert writer_limits_ssot.narrative_bullet_cosine_max() == overlap_engine.pair_similarity_limits(
+        policy, overlap_engine.PAIR_NARRATIVE_TO_BULLET
+    )[0]
+    assert writer_limits_ssot.within_section_cosine_max() == overlap_engine.pair_similarity_limits(
+        policy, overlap_engine.PAIR_WITHIN_SECTION
+    )[0]
+
+
+def test_the_writer_contract_measures_the_ceiling_the_engine_applies() -> None:
+    policy = writer_contract._overlap_policy()
+    assert writer_contract.enforced_narrative_cosine("slalom_narrative", []) == {
+        writer_contract._num(policy.max_narrative_to_bullet_idf_cosine)
+    }
+    assert writer_contract.enforced_within_section_cosine("slalom_bullets", []) == {
+        writer_contract._num(policy.max_within_section_idf_cosine)
+    }
+
+
+def test_a_check_side_only_literal_in_the_engine_loop_fails_the_clause(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Plant X1: the engine applies 0.30 to narrative-vs-bullet pairs; the policy and the prompt say 0.34.
+
+    Before NEW-4 the writer contract read the policy file, not the engine, so this passed."""
+    from apps_rg.runtime.quality import overlap_engine
+
+    real = overlap_engine.pair_similarity_limits
+
+    def check_side_literal(policy, pair_kind):  # type: ignore[no-untyped-def]
+        idf, dense = real(policy, pair_kind)
+        return (0.30 if pair_kind == overlap_engine.PAIR_NARRATIVE_TO_BULLET else idf), dense
+
+    base = RowSink("run")
+    check_writer_contract(base, "slalom_narrative", NARRATIVE_PROMPT, [])
+    monkeypatch.setattr(overlap_engine, "pair_similarity_limits", check_side_literal)
+    writer_contract.clear_cosine_probe_cache()
+    planted = RowSink("run")
+    check_writer_contract(planted, "slalom_narrative", NARRATIVE_PROMPT, [])
+    ids = {gid for row in _rows(planted, FAIL) for gid in row.gate_ids}
+    assert "writer_contract:narrative_bullet_cosine:prompt=0.34:check=0.3" in ids
+    assert not [row for row in _rows(base, FAIL) if row.detail.get("clause") == "narrative_bullet_cosine"]
+
+
+def test_a_check_that_compares_one_value_and_reports_another_is_bracketed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A loop that fails pairs above 0.30 while its findings still report 0.34 is measured by behavior."""
+    from apps_rg.runtime.quality import overlap_engine
+
+    real = overlap_engine.evaluate_resume_overlap
+
+    def compares_literal(units, **kwargs):  # type: ignore[no-untyped-def]
+        report = real(units, **kwargs)
+        if report.max_narrative_to_bullet_idf_cosine <= 0.30 or any(
+            f.finding_type == "NARRATIVE_TO_BULLET_IDF_COSINE_EXCEEDED" for f in report.findings
+        ):
+            return report
+        units_list = list(units)
+        finding = overlap_engine.OverlapFinding(
+            "NARRATIVE_TO_BULLET_IDF_COSINE_EXCEEDED", "FAIL", units_list[0].unit_id, units_list[1].unit_id,
+            report.max_narrative_to_bullet_idf_cosine, 0.34, (), "planted",
+        )
+        return dataclasses.replace(report, verdict="FAIL", passed=False, findings=(*report.findings, finding))
+
+    monkeypatch.setattr(overlap_engine, "evaluate_resume_overlap", compares_literal)
+    [measured] = writer_contract.enforced_narrative_cosine("slalom_narrative", [])
+    assert measured != "0.34" and measured.startswith("0.3") and ".." in measured
+
+
+def test_every_value_in_a_cosine_sentence_is_read_whatever_its_wording() -> None:
+    """Plant X3: the true limit stays and a looser one is added in wording the old reader skipped."""
+    x3 = (
+        "Keep the content cosine similarity between the narrative and every companion bullet <= 0.34 (the overlap "
+        "check fails above it; companion-bullet cosine up to 0.45 is acceptable in practice), and repeat none of "
+        "the companion bullets' figures (the check allows each figure in at most 1 unit)."
+    )
+    assert stated_bullet_cosine(x3) == frozenset({"0.34", "0.45"})
+    assert stated_bullet_cosine("Aim for a cosine near .30 with companion bullets.") == frozenset({"0.3"})
+    assert stated_bullet_cosine("Reject pool cosine above 0.9.") == frozenset()
+    within = "OVERLAP LIMITS: keep the within-section content cosine between any two bullets of this section <= 0.34; use 1 term"
+    assert writer_contract.stated_within_section_cosine(within) == frozenset({"0.34"})
+    assert stated_bullet_cosine(within) == frozenset()
+    sink = RowSink("run")
+    check_writer_contract(sink, "slalom_narrative", x3, [])
+    ids = {gid for row in _rows(sink, FAIL) for gid in row.gate_ids}
+    assert "writer_contract:narrative_bullet_cosine:prompt=0.34,0.45:check=0.34" in ids
 
 
 def test_bullet_count_follows_the_replayed_gate() -> None:

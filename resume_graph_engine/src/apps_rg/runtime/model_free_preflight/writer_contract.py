@@ -103,15 +103,50 @@ def _findall(patterns: Iterable[str], text: str) -> Values:
 
 
 # --------------------------------------------------------------------------- stated readers
-def stated_bullet_cosine(text: str) -> Values:
-    """Every cosine ceiling the prompt states against companion bullets (pool cosine is a different check)."""
-    found: set[str] = set()
+# A cosine rule is read as a whole sentence, not as one "cosine <= N" phrase: every decimal in the
+# sentence that mentions cosine is a value the writer is told, whatever words carry it ("up to 0.45 is
+# acceptable", "keep it near 0.30"). Reading only the first phrase let a looser second number through.
+COSINE_POOL = "pool"
+COSINE_WITHIN_SECTION = "within_section"
+COSINE_COMPANION = "companion"
+_SENTENCE_BOUNDARY_RE = re.compile(r"(?<!\d)\.(?=\s|$)|[;\n]")
+_DECIMAL_RE = re.compile(r"(?<![\w.])(\d*\.\d+)(?!\d)")
+_WITHIN_SECTION_RE = re.compile(r"within[- ]section|between any two bullets|bullet[- ](?:to|vs\.?)[- ]bullet", re.IGNORECASE)
+
+
+def _cosine_kind(before: str, segment: str) -> str:
+    if re.search(r"\bpool\W{0,3}$", before, re.IGNORECASE):
+        return COSINE_POOL
+    if _WITHIN_SECTION_RE.search(segment):
+        return COSINE_WITHIN_SECTION
+    return COSINE_COMPANION
+
+
+def cosine_rule_values(text: str) -> dict[str, set[str]]:
+    """Every decimal stated in each sentence that mentions cosine, by the comparison it is about.
+
+    A sentence that names two cosines ("<= 0.34 (pool cosine 0.38 is another limit)") is split at the
+    second mention: each mention owns the decimals from itself to the next mention, and the first one
+    also owns the decimals before it.
+    """
+    found: dict[str, set[str]] = {COSINE_POOL: set(), COSINE_WITHIN_SECTION: set(), COSINE_COMPANION: set()}
     for line in _instruction_lines(text):
-        for match in re.finditer(r"cosine[^.;\n]{0,70}?(?:<=|≤|<|below|under|at most)\s*(0?\.\d+)", line, re.IGNORECASE):
-            if re.search(r"pool\s+$", line[: match.start()], re.IGNORECASE):
-                continue
-            found.add(_num(match.group(1)))
-    return frozenset(found)
+        bounds = [0, *(m.end() for m in _SENTENCE_BOUNDARY_RE.finditer(line)), len(line)]
+        for start, end in zip(bounds, bounds[1:]):
+            sentence = line[start:end]
+            mentions = [m.start() for m in re.finditer(r"cosine", sentence, re.IGNORECASE)]
+            for index, at in enumerate(mentions):
+                seg_start = 0 if index == 0 else at
+                seg_end = mentions[index + 1] if index + 1 < len(mentions) else len(sentence)
+                segment = sentence[seg_start:seg_end]
+                kind = _cosine_kind(sentence[:at], segment)
+                found[kind].update(_num(value) for value in _DECIMAL_RE.findall(segment))
+    return found
+
+
+def stated_bullet_cosine(text: str) -> Values:
+    """Every cosine value the prompt states against companion bullets (pool and within-section cosine are other checks)."""
+    return frozenset(cosine_rule_values(text)[COSINE_COMPANION])
 
 
 def stated_narrative_max_words(text: str) -> Values:
@@ -229,8 +264,102 @@ def _overlap_policy() -> Any:
     return load_default_overlap_policy()
 
 
+# The cosine limits are measured, not read: the probe below runs the overlap entry points the X2 gates
+# call on synthetic pairs whose cosine brackets the policy value, and reports the ceiling the engine
+# actually applied. A check-side edit (a literal in the engine's pairwise loop, another policy key) moves
+# the measured value while the prompt keeps stating the policy value, so the clause fails (NEW-4).
+PROBE_NARRATIVE_TO_BULLET = "NARRATIVE_TO_BULLET"
+PROBE_WITHIN_SECTION = "WITHIN_SECTION"
+_PROBE_WORDS: tuple[str, ...] = tuple(f"zor{c}{v}" for c in "bcdfghjklmnpqrst" for v in "aeiou")
+_PROBE_WINDOW = 0.04
+
+
+def _probe_shapes(targets: tuple[float, ...]) -> list[tuple[int, int, int]]:
+    """(narrative words, shared words, extra bullet words) whose uniform-weight cosine lands near a target,
+    plus a coarse sweep of the whole range so a limit far from every target is still bracketed."""
+    by_value: dict[float, tuple[int, int, int]] = {}
+    for n in range(2, 25):
+        for k in range(1, n + 1):
+            for m in range(0, 25):
+                by_value.setdefault(round(k / ((n * (k + m)) ** 0.5), 4), (n, k, m))
+    values = sorted(by_value)
+    picked = {v for v in values if any(abs(v - t) <= _PROBE_WINDOW for t in targets)}
+    for step in range(1, 50):
+        goal = step / 50
+        picked.add(min(values, key=lambda v: abs(v - goal)))
+    return [by_value[v] for v in sorted(picked)]
+
+
+def _probe_observation(pair_kind: str, n: int, k: int, m: int) -> tuple[float, bool, tuple[float, ...]]:
+    from apps_rg.runtime.quality.overlap_engine import (
+        evaluate_bullets_section_overlap,
+        evaluate_narrative_section_overlap,
+    )
+
+    words = _PROBE_WORDS
+    left = " ".join(words[:n])
+    right = " ".join([*words[:k], *words[40 : 40 + m]])
+    if pair_kind == PROBE_NARRATIVE_TO_BULLET:
+        report = evaluate_narrative_section_overlap(left, [right], section_id="probe_narrative", employer="probe")
+        observed = report.max_narrative_to_bullet_idf_cosine
+    else:
+        report = evaluate_bullets_section_overlap([left, right], section_id="probe_bullets", employer="probe")
+        observed = report.max_within_section_idf_cosine
+    hits = [f for f in report.findings if f.finding_type == f"{pair_kind}_IDF_COSINE_EXCEEDED"]
+    return float(observed), bool(hits), tuple(round(float(f.threshold), 4) for f in hits)
+
+
+def applied_cosine_limit(pair_kind: str, targets: tuple[float, ...]) -> str:
+    """The IDF cosine ceiling the overlap engine applies to ``pair_kind`` pairs, measured.
+
+    Returns the ceiling the engine's findings report when its pass/fail behavior agrees with it
+    (``0.34``); ``lo..hi`` when the behavior contradicts every reported ceiling (the applied ceiling
+    lies in [lo, hi)); ``>x`` when no probed pair failed; ``inconsistent`` when a pair passed above one
+    that failed.
+    """
+    from apps_rg.runtime.model_free_preflight.transport_guard import _dense_channel_substituted
+
+    with _dense_channel_substituted():
+        observations = [_probe_observation(pair_kind, *shape) for shape in _probe_shapes(targets)]
+    failed = sorted(value for value, hit, _ in observations if hit)
+    passed = sorted(value for value, hit, _ in observations if not hit)
+    if not failed:
+        return f">{_num(passed[-1])}" if passed else "unmeasured"
+    low, high = (passed[-1] if passed else 0.0), failed[0]
+    if passed and any(value > failed[0] for value in passed):
+        return "inconsistent"
+    reported = {threshold for _, hit, thresholds in observations if hit for threshold in thresholds}
+    if len(reported) == 1:
+        (threshold,) = reported
+        if low <= threshold < high:
+            return _num(threshold)
+    return f"{_num(low)}..{_num(high)}"
+
+
+def _probe_targets(policy_value: float) -> tuple[float, ...]:
+    return (round(float(policy_value), 4),)
+
+
+_APPLIED_LIMIT_CACHE: dict[tuple[str, tuple[float, ...]], str] = {}
+
+
+def clear_cosine_probe_cache() -> None:
+    """Forget the measured ceilings (a test that plants a different engine measures again)."""
+    _APPLIED_LIMIT_CACHE.clear()
+
+
+def _applied_cosine_limit_cached(pair_kind: str, targets: tuple[float, ...]) -> str:
+    # One process replays one checkout's code, so a measurement holds for the whole replay.
+    key = (pair_kind, targets)
+    if key not in _APPLIED_LIMIT_CACHE:
+        _APPLIED_LIMIT_CACHE[key] = applied_cosine_limit(pair_kind, targets)
+    return _APPLIED_LIMIT_CACHE[key]
+
+
 def enforced_narrative_cosine(section: str, gates: list[Mapping[str, Any]]) -> Values:
-    return frozenset({_num(_overlap_policy().max_narrative_to_bullet_idf_cosine)})
+    """The narrative-vs-companion-bullet ceiling the engine applies, probed around the policy value."""
+    policy = _overlap_policy().max_narrative_to_bullet_idf_cosine
+    return frozenset({_applied_cosine_limit_cached(PROBE_NARRATIVE_TO_BULLET, _probe_targets(policy))})
 
 
 def enforced_narrative_max_words(section: str, gates: list[Mapping[str, Any]]) -> Values:
@@ -379,7 +508,7 @@ def base_clauses() -> list[WriterClause]:
 # Limits the writer prompts state through ``contracts/writer_limits_ssot.py``; each reader matches the
 # wording that module renders, each resolver reads the constant the check itself applies.
 def stated_within_section_cosine(text: str) -> Values:
-    return _findall((r"within-section[^.;\n]{0,40}?cosine[^.;\n]{0,60}?(?:<=|≤|at most)\s*(0?\.\d+)",), text)
+    return frozenset(cosine_rule_values(text)[COSINE_WITHIN_SECTION])
 
 
 def stated_signature_term_cap(text: str) -> Values:
@@ -399,7 +528,9 @@ def stated_narrative_min_words(text: str) -> Values:
 
 
 def enforced_within_section_cosine(section: str, gates: list[Mapping[str, Any]]) -> Values:
-    return frozenset({_num(_overlap_policy().max_within_section_idf_cosine)})
+    """The bullet-vs-bullet ceiling the engine applies, probed around the policy value."""
+    policy = _overlap_policy().max_within_section_idf_cosine
+    return frozenset({_applied_cosine_limit_cached(PROBE_WITHIN_SECTION, _probe_targets(policy))})
 
 
 def enforced_signature_term_cap(section: str, gates: list[Mapping[str, Any]]) -> Values:
@@ -613,17 +744,23 @@ def check_offered_held_figures(sink: RowSink, section: str, compiled_prompt: str
 
 
 __all__ = [
+    "COSINE_COMPANION",
+    "COSINE_POOL",
+    "COSINE_WITHIN_SECTION",
     "EXTRA_CLAUSES",
     "HELD_STAGE",
     "IBM_HOLD_GATE_BY_SECTION",
     "STAGE",
     "WRITER_LIMIT_CLAUSES",
     "WriterClause",
+    "applied_cosine_limit",
     "base_clauses",
     "check_offered_held_figures",
     "check_writer_contract",
     "clause_gate_id",
     "clauses_for",
+    "clear_cosine_probe_cache",
+    "cosine_rule_values",
     "offered_lines",
     "prompt_plain_text",
 ]
