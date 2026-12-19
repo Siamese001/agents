@@ -4,15 +4,20 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import threading
+from typing import Any
 
 import pytest
 
+from infrastructure.sdks_mcps import codex_cli_transport as cx
+from infrastructure.sdks_mcps.drafting_model_ssot import APPROVED_CODEX_JUDGE_MODELS
+from tools import live_canary_release_auditor as canary
 from tools.audit_mock_reachability import audit_production_file, run_audit
 from tools.live_canary_release_auditor import (
+    CODEX_CANARY_PILLAR,
+    _codex_canary_candidates,
     _probe_graph_explorer_and_portal,
-    _probe_keyless_agy_transport_readiness,
+    _probe_keyless_codex_transport_and_canary,
     _probe_vector_db_mcp_stdio,
-    _resolve_live_canary_candidates,
     main as live_canary_main,
     run_live_canary_release_audit,
 )
@@ -39,19 +44,21 @@ def test_live_canary_release_auditor_explicit_offline_mode_passes() -> None:
     assert p2["plugin_gate_passed"] is True
     assert p2["standalone_gate_passed"] is True
 
-    p3 = report["pillars"]["pillar_3_keyless_agy_transport_and_canary"]
+    p3 = report["pillars"][CODEX_CANARY_PILLAR]
     assert p3["live_canary"]["executed"] is False
     assert p3["live_canary"]["mode"] == "OFFLINE_EXPLICIT"
+    assert p3["live_canary"]["transport"] == cx.TRANSPORT_ID
 
     assert live_canary_main(["--repo-root", str(REPO_ROOT), "--offline", "--json"]) == 0
 
 
-def test_live_canary_candidates_resolve_strictly_from_provider_profiles_ssot() -> None:
+def test_codex_canary_candidates_are_the_approved_judge_list_in_a_stable_order() -> None:
     from tools.hitl_governance import load_approved_provider_models
 
-    approved = load_approved_provider_models(REPO_ROOT)
-    candidates = _resolve_live_canary_candidates(REPO_ROOT, agy_bin="/nonexistent/agy")
+    candidates = _codex_canary_candidates()
+    assert candidates == sorted(APPROVED_CODEX_JUDGE_MODELS)
     assert len(candidates) >= 2
+    approved = load_approved_provider_models(REPO_ROOT)
     assert all(c in approved for c in candidates), f"Unregistered canary model(s): {set(candidates) - approved}"
 
 
@@ -67,13 +74,179 @@ def test_vector_mcp_probe_fails_closed_when_chroma_path_missing(tmp_path: Path) 
 
 
 def test_keyless_canary_fails_closed_when_cli_binary_unconfigured(monkeypatch: pytest.MonkeyPatch) -> None:
-    import infrastructure.sdks_mcps.agy_cli_transport as tr
+    calls: list[str] = []
+    monkeypatch.setenv(cx.CODEX_CLI_ENV_VAR, "/nonexistent/codex_cli_bin")
+    monkeypatch.setattr(canary, "run_codex", lambda *a, **k: calls.append(a[1]))
+    res = _probe_keyless_codex_transport_and_canary(live_canary=True, offline=False)
+    assert res["passed"] is False and res["codex_cli_ready"] is False
+    assert any("Live keyless Codex CLI not ready" in g for g in res["gaps"])
+    assert calls == [] and res["live_canary"]["executed"] is False
 
-    monkeypatch.setenv("AGY_CLI_BIN", "")
-    monkeypatch.setattr(tr, "DEFAULT_MACOS_AGY_HELPER_PATHS", ("/nonexistent/agy_helper_bin",))
-    res = _probe_keyless_agy_transport_readiness(REPO_ROOT, live_canary=True, offline=False)
+
+def test_offline_canary_needs_no_codex_cli_and_calls_no_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+    monkeypatch.setenv(cx.CODEX_CLI_ENV_VAR, "/nonexistent/codex_cli_bin")
+    monkeypatch.setattr(canary, "run_codex", lambda *a, **k: calls.append(a[1]))
+    res = _probe_keyless_codex_transport_and_canary(live_canary=False, offline=True)
+    assert res["passed"] is True and res["gaps"] == []
+    assert res["live_canary"] == {"executed": False, "mode": "OFFLINE_EXPLICIT", "transport": cx.TRANSPORT_ID}
+    assert calls == []
+
+
+# ---------------------------------------------------------------- live Codex canary decisions (run_codex replaced)
+
+
+def _codex_result(model: str, *, input_tokens: Any = 1674, output: Any = None, thread_id: str = "thread-1") -> cx.CodexResult:
+    usage: dict[str, Any] = {"output_tokens": 9, "reasoning_output_tokens": 0, "cached_input_tokens": 0}
+    if input_tokens is not None:
+        usage["input_tokens"] = input_tokens
+    structured = {"canary": "ok"} if output is None else output
+    return cx.CodexResult(
+        model_requested=model,
+        judge_model_label=model,
+        effort="low",
+        status="SUCCESS",
+        response=json.dumps(structured),
+        structured_output=structured,
+        usage=usage,
+        thread_id=thread_id,
+        duration_seconds=4.2,
+        queue_wait_seconds=0.0,
+    )
+
+
+class _Runner:
+    """Stands in for run_codex: plays one outcome per call and records what the canary asked for."""
+
+    def __init__(self, *outcomes: Any) -> None:
+        self.outcomes = list(outcomes)
+        self.calls: list[dict[str, Any]] = []
+
+    def __call__(self, prompt: str, model: str, **kwargs: Any) -> cx.CodexResult:
+        self.calls.append({"prompt": prompt, "model": model, **kwargs})
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome(model) if callable(outcome) else outcome
+
+
+def _live(monkeypatch: pytest.MonkeyPatch, runner: _Runner) -> dict[str, Any]:
+    monkeypatch.setattr(canary, "codex_cli_ready", lambda: (True, ""))
+    monkeypatch.setattr(canary, "run_codex", runner)
+    return _probe_keyless_codex_transport_and_canary(live_canary=True, offline=False)
+
+
+def test_live_codex_canary_passes_on_the_first_model_and_records_the_receipt(monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = _Runner(_codex_result)
+    res = _live(monkeypatch, runner)
+    first = _codex_canary_candidates()[0]
+    assert res["passed"] is True, res["gaps"]
+    assert len(runner.calls) == 1
+    call = runner.calls[0]
+    assert call["model"] == first and call["effort"] == "low"
+    assert call["json_schema"] == {
+        "type": "object",
+        "required": ["canary"],
+        "properties": {"canary": {"type": "string", "enum": ["ok"]}},
+        "additionalProperties": False,
+    }
+    assert cx.strict_schema_problems(call["json_schema"]) == []
+    assert 0 < call["timeout_s"] <= canary.LIVE_CODEX_CANARY_BUDGET_S
+    receipt = res["live_canary"]
+    assert receipt["executed"] is True and receipt["model_requested"] == first
+    assert receipt["tool_items"] == 0 and receipt["files_written"] == 0
+    assert receipt["input_tokens"] == 1674 and receipt["input_token_ceiling"] == cx.CODEX_TRIMMED_INPUT_TOKEN_CEILING
+    assert receipt["thread_id"] == "thread-1" and receipt["duration_seconds"] == 4.2
+    assert receipt["usage"]["output_tokens"] == 9
+    # The served model is not reported by Codex: the gap is stated, never faked as a match.
+    assert receipt["model_reported"] is None and receipt["served_model_verified"] is False
+    assert "cannot be confirmed" in receipt["served_model_gap"]
+    assert receipt["candidates_tried"] == [first] and receipt["quota_exhausted_candidates"] == []
+
+
+def test_input_tokens_above_the_trim_ceiling_fail_the_canary(monkeypatch: pytest.MonkeyPatch) -> None:
+    untrimmed = 15_600
+    assert cx.CODEX_TRIMMED_INPUT_TOKEN_CEILING < untrimmed
+    res = _live(monkeypatch, _Runner(lambda m: _codex_result(m, input_tokens=untrimmed)))
     assert res["passed"] is False
-    assert any("not ready" in g for g in res["gaps"])
+    assert any("15600 input tokens" in g and "CODEX_TRIMMED_INPUT_TOKEN_CEILING" in g for g in res["gaps"])
+    res = _live(monkeypatch, _Runner(lambda m: _codex_result(m, input_tokens=None)))
+    assert res["passed"] is False and any("no input token count" in g for g in res["gaps"])
+
+
+def test_trim_ceiling_sits_between_the_trimmed_and_untrimmed_measurements() -> None:
+    trimmed_measured, untrimmed_measured = 1_674, 15_600  # 12/18/2026, codex-cli 0.154.0
+    assert trimmed_measured < cx.CODEX_TRIMMED_INPUT_TOKEN_CEILING < untrimmed_measured
+
+
+def test_wrong_answer_or_missing_thread_id_fails_the_canary(monkeypatch: pytest.MonkeyPatch) -> None:
+    res = _live(monkeypatch, _Runner(lambda m: _codex_result(m, output={"canary": "no"})))
+    assert res["passed"] is False and any("unexpected structured_output" in g for g in res["gaps"])
+    res = _live(monkeypatch, _Runner(lambda m: _codex_result(m, thread_id="")))
+    assert res["passed"] is False and any("empty thread id" in g for g in res["gaps"])
+
+
+def test_quota_error_moves_to_the_next_approved_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    first, second = _codex_canary_candidates()[:2]
+    runner = _Runner(cx.CodexQuotaExhaustedError("codex exit=1: You've hit your usage limit"), _codex_result)
+    res = _live(monkeypatch, runner)
+    assert res["passed"] is True, res["gaps"]
+    assert [c["model"] for c in runner.calls] == [first, second]
+    receipt = res["live_canary"]
+    assert receipt["model_requested"] == second and receipt["candidates_tried"] == [first, second]
+    assert len(receipt["quota_exhausted_candidates"]) == 1 and receipt["quota_exhausted_candidates"][0].startswith(first)
+
+
+def test_quota_on_every_model_is_a_gap(monkeypatch: pytest.MonkeyPatch) -> None:
+    candidates = _codex_canary_candidates()
+    runner = _Runner(*[cx.CodexQuotaExhaustedError("429 Too Many Requests") for _ in candidates])
+    res = _live(monkeypatch, runner)
+    assert res["passed"] is False and len(runner.calls) == len(candidates)
+    assert any(f"quota-exhausted across all {len(candidates)} candidates" in g for g in res["gaps"])
+    assert res["live_canary"]["executed"] is False
+
+
+@pytest.mark.parametrize(
+    ("error", "field"),
+    [
+        (cx.CodexToolUseError("tool items in the codex stream despite every tool being off: ['command_execution:x']"), "tool_items"),
+        (cx.CodexStrayFileError("files appeared in the isolated working directory: ['.note']"), "files_written"),
+        (cx.CodexModelUnavailableError("model_not_in_accessible_catalog"), None),
+        (cx.CodexTimeoutError("codex exec timed out after 175s"), None),
+    ],
+)
+def test_any_other_codex_failure_fails_the_canary_without_trying_another_model(
+    monkeypatch: pytest.MonkeyPatch, error: Exception, field: str | None
+) -> None:
+    runner = _Runner(error, _codex_result)
+    res = _live(monkeypatch, runner)
+    assert res["passed"] is False and len(runner.calls) == 1
+    assert any(type(error).__name__ in g for g in res["gaps"])
+    if field is not None:
+        assert res["live_canary"][field] == "1+"
+
+
+def test_sidecar_parks_on_an_offline_codex_canary_but_not_on_a_trim_regression() -> None:
+    from tools.run_sidecar import AGENT_SPECS, _classify_preflight_result
+
+    spec = next(c for c in AGENT_SPECS["agents-live-canary-release-certification"].checks
+                if c.classifier == "live_canary_release")
+    ok = {"passed": True, "gaps": []}
+
+    def classify(p3: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        pillars = {"pillar_1_vector_db_mcp_stdio": ok, "pillar_2_graph_explorer_and_portal": ok,
+                   CODEX_CANARY_PILLAR: p3, "pillar_4_sequential_release_gate": ok}
+        row, parked, _ = _classify_preflight_result(
+            spec, {"exit_code": 1, "status": "FAIL", "payload": {"pillars": pillars}}, exec_root=REPO_ROOT
+        )
+        return row, parked
+
+    row, parked = classify({"passed": False, "codex_cli_ready": False, "codex_cli_reason": "Codex CLI not found",
+                            "gaps": ["Live keyless Codex CLI not ready: Codex CLI not found"]})
+    assert row["status"] == "PARKED" and parked[0]["reason"] == "CODEX_CLI_OFFLINE_OR_UNAVAILABLE"
+    row, parked = classify({"passed": False, "codex_cli_ready": True, "gaps": [
+        "Live keyless Codex canary used 15600 input tokens on m, above the 4000 ceiling"]})
+    assert row["status"] == "FAIL" and parked == []
 
 
 def test_mock_reachability_scanner_enforces_mr012_and_mr013_and_passes_live_repo(tmp_path: Path) -> None:
