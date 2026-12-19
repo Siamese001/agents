@@ -169,6 +169,15 @@ GRADE_ONLY_INSTRUCTION = (
     "Do NOT write replacement prose."
 )
 
+# The proof boundary every GRADE_ONLY judge packet carries (rendered as PROOF_BOUNDARY in the prompt).
+PROOF_BOUNDARY: dict[str, bool] = {
+    "jd_is_targeting_context_only": True,
+    "briefing_is_targeting_context_only": True,
+    "claims_must_be_supported_by_allowed_fact_packet": True,
+    "judges_must_not_rewrite": True,
+    "metadata_only_graph_context_is_insufficient": True,
+}
+
 REQUIRED_JUDGE_OUTPUT_SCHEMA = (
     '{"cold_read_takeaway":"...","checks":{"<check_id>":{"verdict":"YES|NO","evidence_span":"..."}},"failure_tags":[]}'
 )
@@ -248,13 +257,7 @@ def build_grade_only_judge_packet(
             "jd_text": targeting.get("jd_text", ""),
             "briefing": targeting.get("briefing", ""),
         },
-        "proof_boundary": {
-            "jd_is_targeting_context_only": True,
-            "briefing_is_targeting_context_only": True,
-            "claims_must_be_supported_by_allowed_fact_packet": True,
-            "judges_must_not_rewrite": True,
-            "metadata_only_graph_context_is_insufficient": True,
-        },
+        "proof_boundary": dict(PROOF_BOUNDARY),
         "graph_binding_materiality_summary": materiality,
         "deterministic_gate_summary": packet_gate_summary,
         "overlap_engine_report": ov_rep.to_dict(),
@@ -286,6 +289,21 @@ def write_judge_packet(path: Path, packet: dict[str, Any]) -> str:
         return path.as_posix()
 
 
+def render_judge_frame(section_id: str, section_rubric: str) -> str:
+    """The prompt a GRADE_ONLY judge of ``section_id`` reads around an empty candidate: the grading
+    instructions, the rubric, the output schema, the targeting-context label and the proof boundary.
+    Audits that ask what the judge is told read this, never a hand-written stand-in."""
+    return render_judge_prompt_from_packet(
+        {
+            "section": normalize_section_id(section_id),
+            "rubric_ref": "",
+            "section_specific_rubric": section_rubric,
+            "targeting_context": {"target_title": "", "target_company": "", "jd_text": "", "briefing": ""},
+            "proof_boundary": dict(PROOF_BOUNDARY),
+        }
+    )
+
+
 def render_judge_prompt_from_packet(packet: dict[str, Any]) -> str:
     """Render judge user message from JudgePacket — never the generator compiled_prompt.
 
@@ -314,6 +332,8 @@ def render_judge_prompt_from_packet(packet: dict[str, Any]) -> str:
 
 __all__ = [
     "GRADE_ONLY_INSTRUCTION",
+    "PROOF_BOUNDARY",
+    "render_judge_frame",
     "JUDGE_PACKET_VERSION",
     "attach_episode_evidence",
     "REQUIRED_JUDGE_OUTPUT_SCHEMA",

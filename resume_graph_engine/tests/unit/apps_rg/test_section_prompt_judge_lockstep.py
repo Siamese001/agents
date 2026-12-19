@@ -70,6 +70,40 @@ KNOWN_DRIFT: dict[tuple[str, str, str], str] = {
         "judge_dimension_missing_in_prompt",
         "judge check 'natural_executive_clarity': the prompt never teaches ['natural_prose']",
     ): "the judge rejects opaque jargon; the headline prompt names no plain-language or anti-jargon rule",
+    # ADV3-9: the judge-side field check used to search the rubric plus a hand-written suffix holding
+    # every alias word, so it always passed. Against the real judge prompt (rubric + packet frame) these
+    # boundaries the writer is told are never stated to the judge.
+    **{
+        (
+            section,
+            "product_shape_required_missing_in_judge",
+            f"required_all /{field}/ not in judge rubric (aliases={alignment.CONTRACT_FIELD_JUDGE_ALIASES[field]})",
+        ): why
+        for section, field, why in (
+            (
+                "competencies",
+                "companion_context_used_as_proof",
+                "the competencies prompt says companion context is not proof; its judge frame never says so",
+            ),
+            (
+                "headline",
+                "companion_used_as_proof",
+                "the headline prompt says companion sections are not proof; its judge frame never says so",
+            ),
+            (
+                "executive_summary",
+                "jd_used_as_proof",
+                "the summary judge packet carries no proof boundary: its rubric asks to keep history apart "
+                "from target aspirations but never says the JD is targeting context, not proof",
+            ),
+            (
+                "executive_summary",
+                "targeting_only",
+                "the summary judge packet labels nothing as targeting-only (the grade-only frame the other "
+                "lanes use does)",
+            ),
+        )
+    },
 }
 
 
@@ -163,3 +197,58 @@ def test_executive_summary_prompt_includes_judge_alignment_marker() -> None:
     assert "EXEC_SUMMARY_PROMPT_JUDGE_ALIGNED" in corpus or "judge_alignment" in corpus.lower()
     assert "fit_to_evidence" in corpus
     assert "targeting_only" in corpus
+
+
+# --------------------------------------------------------------------------- ADV3-9: real values, real judge prompt
+def test_an_empty_rubric_is_told_no_contract_field() -> None:
+    for field in alignment.CONTRACT_FIELD_JUDGE_ALIASES:
+        for section in ("headline", "executive_summary", "ibm_narrative"):
+            assert alignment.judge_field_missing(section, "", field), (section, field)
+            assert alignment.judge_field_missing(section, "   \n", field), (section, field)
+
+
+def test_a_topic_word_is_not_a_proof_boundary() -> None:
+    """The old aliases accepted any rubric that said 'briefing', 'companion' or 'targeting'."""
+    topic = "CHECKS:\n- tone_check: Does it read well next to the briefing, the companion bullets and the targeting?"
+    stated = topic + "\nThe briefing and the companion bullets are targeting context, not proof."
+    for field in ("briefing_used_as_proof", "companion_used_as_proof", "companion_context_used_as_proof"):
+        assert alignment._patterns_missing(topic, alignment.CONTRACT_FIELD_JUDGE_ALIASES[field]), field
+        assert not alignment._patterns_missing(stated, alignment.CONTRACT_FIELD_JUDGE_ALIASES[field]), field
+
+
+def test_the_judge_frame_is_the_packet_the_judge_reads() -> None:
+    from apps_rg.runtime.judges.grade_only_judge_packet import PROOF_BOUNDARY
+
+    frame = alignment.judge_prompt_frame("headline", "CHECKS:\n- a_check: ok?")
+    assert "a_check" in frame and "PROOF_BOUNDARY" in frame
+    assert all(key in frame for key in PROOF_BOUNDARY)
+    # The grade-only frame states the JD and briefing boundary; it says nothing about companions.
+    assert not alignment.judge_field_missing("headline", "CHECKS:\n- a_check: ok?", "jd_used_as_proof")
+    assert alignment.judge_field_missing("headline", "CHECKS:\n- a_check: ok?", "companion_used_as_proof")
+
+
+def test_a_prompt_must_state_the_narrative_limits_the_check_enforces() -> None:
+    """The old aliases took any 'word' for '58 words' and any 'char' for '360' (probe adv39_alignment)."""
+    from apps_rg.runtime.sections.section_product_shape_ssot import (
+        NARRATIVE_MAX_CHARS,
+        NARRATIVE_MAX_WORDS,
+        narrative_max_chars_pattern,
+        narrative_max_words_pattern,
+    )
+
+    words, chars = narrative_max_words_pattern(), narrative_max_chars_pattern()
+    assert alignment.stated_limit_mismatch("Keep it to roughly 95 words.", words) == ("narrative_max_words", frozenset(), NARRATIVE_MAX_WORDS)
+    assert alignment.stated_limit_mismatch("Write <= 95 words.", words) == ("narrative_max_words", frozenset({"95"}), NARRATIVE_MAX_WORDS)
+    assert alignment.stated_limit_mismatch("Stay under 900 characters.", chars) is not None
+    assert alignment.stated_limit_mismatch(f"<= {NARRATIVE_MAX_WORDS} words; <= {NARRATIVE_MAX_CHARS} chars", words) is None
+    assert alignment.stated_limit_mismatch(f"<= {NARRATIVE_MAX_WORDS} words; <= {NARRATIVE_MAX_CHARS} chars", chars) is None
+    assert alignment.stated_limit_mismatch("<= 58 words; <= 300 chars; <= 360 chars", chars) is not None
+
+
+def test_a_narrative_prompt_that_drifts_from_the_word_ceiling_is_flagged(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_WORDS
+
+    corpus = alignment.collect_section_prompt_corpus("ibm_narrative").replace(f"{NARRATIVE_MAX_WORDS} words", "95 words")
+    monkeypatch.setattr(alignment, "collect_section_prompt_corpus", lambda section_id: corpus)
+    details = {v.detail for v in audit_section_prompt_judge_alignment(section_product_shape("ibm_narrative"))}
+    assert f"narrative_max_words: the prompt states ['95']; the check enforces {NARRATIVE_MAX_WORDS}" in details

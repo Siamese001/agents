@@ -46,6 +46,16 @@ HEADLINE_PIPE_SEPARATORS = 3
 HEADLINE_SEGMENT_COUNT = 4
 
 NARRATIVE_MAX_WORDS, NARRATIVE_MAX_CHARS = 58, 360
+
+
+def narrative_max_words_pattern() -> str:
+    """The required-text pattern for the narrative word ceiling (follows ``NARRATIVE_MAX_WORDS``)."""
+    return rf"{NARRATIVE_MAX_WORDS}\s+words"
+
+
+def narrative_max_chars_pattern() -> str:
+    """The required-text pattern for the narrative character ceiling (follows ``NARRATIVE_MAX_CHARS``)."""
+    return rf"\b{NARRATIVE_MAX_CHARS}\s*(?:chars|characters)\b"
 # The one preferred word band every role-narrative prompt states (writer_limits_ssot.narrative_length_rule).
 # Saved runs' narratives ran 21 to 39 words at about 8 characters a word (170 to 306 characters); the
 # prompts had stated five bands (20-34, 22-36, 24-38, 28-52, 34-48), and 48 words at that rate is
@@ -513,8 +523,8 @@ def _unify_narrative_shape() -> SectionProductShape:
             r"exactly\s+one\s+(?:complete[,\s]+inspiring\s+executive\s+)?sentence",
         ),
         required_all_text_patterns=(
-            r"58\s+words",
-            r"360",
+            narrative_max_words_pattern(),
+            narrative_max_chars_pattern(),
             "bul_unify_",
             "targeting only",
         ),
@@ -609,7 +619,7 @@ def _ibm_narrative_shape() -> SectionProductShape:
             r"exactly one sentence",
             r"exactly\s+one\s+(?:complete[,\s]+inspiring\s+executive\s+)?sentence",
         ),
-        required_all_text_patterns=(r"58\s+words", r"360", "bul_ibm_"),
+        required_all_text_patterns=(narrative_max_words_pattern(), narrative_max_chars_pattern(), "bul_ibm_"),
         forbidden_text_patterns=FORBIDDEN_LEGACY_NARRATIVE + (r"bul_unify_", r"bul_insurtech_", r"bul_ey_"),
         jd_alignment_proof_fields=("targeting_only", "jd_used_as_proof"),
         compile_hints=(
@@ -840,6 +850,8 @@ __all__ = [
     "JD_ALIGNMENT_PROOF_FIELDS",
     "NARRATIVE_MAX_CHARS",
     "NARRATIVE_MAX_WORDS",
+    "narrative_max_chars_pattern",
+    "narrative_max_words_pattern",
     "NARRATIVE_PREFERRED_WORD_MAX",
     "NARRATIVE_PREFERRED_WORD_MIN",
     "ROLE_EPISODE_NARRATIVE_MIN_WORDS",
