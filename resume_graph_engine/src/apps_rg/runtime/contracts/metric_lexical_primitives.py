@@ -40,8 +40,11 @@ VISIBLE_METRIC_RE: Final[re.Pattern[str]] = re.compile(
     re.I,
 )
 
+# General figure shapes only. An employer figure phrase ("6 months to 3 weeks") and "99.9%" used to
+# be listed as their own alternatives; each sat behind an alternative that already matches at the
+# same position, so neither could ever match (ADV4-7, pinned by test_metric_pattern_has_no_employer_phrase).
 METRIC_PATTERN: Final[re.Pattern[str]] = re.compile(
-    r"(\d+(?:\.\d+)?%|\$[\d,.]+[MBK]?|\d+\s*(?:months?|weeks?|days?)|99\.9%|6 months to 3 weeks)",
+    r"(\d+(?:\.\d+)?%|\$[\d,.]+[MBK]?|\d+\s*(?:months?|weeks?|days?))",
     re.IGNORECASE,
 )
 
