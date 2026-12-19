@@ -17,12 +17,17 @@ from infrastructure.sdks_mcps import agy_cli_transport
 from infrastructure.sdks_mcps.client_wrappers import create_antigravity_agent_config
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     APPROVED_CLAUDE_DRAFTING_MODELS,
+    APPROVED_CODEX_JUDGE_MODELS,
     COMMERCIAL_LLM_KEY_NAMES,
     FAIL_CLOSED_NO_COMMERCIAL_LLM,
     HOST_DRAFTING_HANDOFF,
     UNAPPROVED_DRAFTING_MODEL,
+    UNAPPROVED_JUDGE_MODEL,
     CommercialLLMEgressBlocked,
     UnapprovedDraftingModelError,
+    UnapprovedJudgeModelError,
+    approved_codex_judge_model,
+    approved_codex_judge_model_label,
     approved_drafting_model_label,
     block_commercial_llm,
     is_commercial_llm_key,
@@ -183,6 +188,59 @@ def test_unreadable_transcript_fails_closed(tmp_path: Path) -> None:
     bad.write_bytes(b"\xff\xfe\x00not-utf8")
     with pytest.raises(UnapprovedDraftingModelError, match="unreadable"):
         resolve_host_drafting_model(bad)
+
+
+# ---------------------------------------------------------------------------
+# Approved Codex judge models (12/18/2026)
+# ---------------------------------------------------------------------------
+
+
+def test_codex_judge_set_is_exactly_the_operator_allowlist() -> None:
+    assert APPROVED_CODEX_JUDGE_MODELS == frozenset({"gpt-5.6-sol", "gpt-5.6-luna", "gpt-5.6-terra"})
+
+
+@pytest.mark.parametrize(
+    ("hint", "slug", "label"),
+    [
+        ("gpt-5.6-sol", "gpt-5.6-sol", "GPT-5.6 Sol"),
+        ("gpt-5.6-luna", "gpt-5.6-luna", "GPT-5.6 Luna"),
+        ("gpt-5.6-terra", "gpt-5.6-terra", "GPT-5.6 Terra"),
+        ("  GPT-5.6-SOL ", "gpt-5.6-sol", "GPT-5.6 Sol"),
+    ],
+)
+def test_approved_codex_judge_models_resolve(hint: str, slug: str, label: str) -> None:
+    assert approved_codex_judge_model(hint) == slug
+    assert approved_codex_judge_model_label(hint) == label
+
+
+@pytest.mark.parametrize(
+    "hint", ["gpt-5.6-sol-high", "gpt-5.6", "gpt-4o", "claude-opus-5-5", "gemini-4-carbon-medium", "", "  ", None, 7]
+)
+def test_unapproved_codex_judge_models_fail_closed(hint: object) -> None:
+    with pytest.raises(UnapprovedJudgeModelError) as excinfo:
+        approved_codex_judge_model(hint)
+    assert excinfo.value.code == UNAPPROVED_JUDGE_MODEL
+    assert str(excinfo.value).startswith(f"{UNAPPROVED_JUDGE_MODEL}:")
+    with pytest.raises(UnapprovedJudgeModelError):
+        approved_codex_judge_model_label(hint)
+
+
+def test_codex_judge_and_claude_drafting_lists_never_overlap() -> None:
+    for slug in APPROVED_CODEX_JUDGE_MODELS:
+        with pytest.raises(UnapprovedDraftingModelError):
+            approved_drafting_model_label(slug)
+    for family, version in APPROVED_CLAUDE_DRAFTING_MODELS:
+        with pytest.raises(UnapprovedJudgeModelError):
+            approved_codex_judge_model(f"claude-{family.lower()}-{version.replace('.', '-')}")
+
+
+def test_codex_judge_slugs_resolve_in_the_governance_model_registry() -> None:
+    from tools.hitl_governance import load_approved_provider_models, validate_model_token_registry
+
+    approved = load_approved_provider_models(REPO_ROOT)
+    assert APPROVED_CODEX_JUDGE_MODELS <= approved
+    ok, unapproved, _ = validate_model_token_registry(" ".join(sorted(APPROVED_CODEX_JUDGE_MODELS)), REPO_ROOT)
+    assert ok and unapproved == []
 
 
 # ---------------------------------------------------------------------------
