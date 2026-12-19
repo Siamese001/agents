@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Sequence
 
+from apps_rg.runtime.c0.allocator_employer_weights import allocator_employer_weights
 from apps_rg.runtime.contracts.metric_lexical_primitives import HOLD_METRIC_TEXT_RE
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS,
@@ -60,16 +61,8 @@ def _authority_rows_by_root(
     return grouped
 
 
-_TRACK1_CANDIDATES_BY_PROFILE: dict[str, tuple[str, ...]] = {
-    "insurance_it_strategy": ("insurtech", "ey", "early_career"),
-    "insurance_agentic_ai": ("early_career", "ey", "insurtech"),
-    "banking_model_risk_ai": ("ey", "early_career"),
-    "healthcare_payer_data_ai": ("early_career", "ey"),
-    "quant_risk_hpc": ("early_career", "ey"),
-    "executive_agentic_transformation": ("ey", "early_career", "insurtech"),
-    "ai_partnerships_gtm": ("early_career",),
-    "svp_agentic_engineering": ("early_career",),
-}
+# The early-career track ladder by selector profile lives in
+# apps_rg/config/allocator_employer_weights.json (track1_candidates_by_profile, ADV4-4).
 
 # A mandate whose single strongest career track carries at least this share of the route's
 # track weight is single-track-dominant: its executive-summary claim slots anchor on mandate
@@ -364,7 +357,7 @@ def _default_slot_specs(
             )
     slots.extend(_executive_summary_slot_specs(exec_plan, mandate_route=route))
     exec_profile = str(route.get("selector_profile") or exec_plan.get("target_role_profile") or "").strip()
-    preferred_t1 = _TRACK1_CANDIDATES_BY_PROFILE.get(exec_profile, ("early_career", "ey", "insurtech"))
+    preferred_t1 = allocator_employer_weights().track1_candidates_for_profile(exec_profile)
     track_weights = dict(route.get("track_weights") or {})
     actuarial_weight = float(track_weights.get("track_actuarial_risk_derivatives") or 0.0)
     headline_grouped = _authority_rows_by_root(section_plans.get("headline") or {})
@@ -469,6 +462,7 @@ def _raw_candidate_sets_from_section_plans(
         mandate_signal_families,
     )
 
+    metric_alignment_boost = allocator_employer_weights().metric_alignment_boost
     out: dict[str, list[dict[str, Any]]] = {}
     grouped_by_section = {
         section_id: _authority_rows_by_root(plan)
@@ -665,12 +659,11 @@ def _raw_candidate_sets_from_section_plans(
                             citation_refs=citation_refs, skill_sources=skill_sources,
                             sec_plan=section_plans.get(slot.section_id) or {},
                         )
-                        if (
-                            slot.section_id == "ibm_bullets"
-                            and metric_id == "metric_ibm_20pct_joint_revenue_growth"
-                            and sec_profile in {"insurance_it_strategy", "ai_partnerships_gtm"}
-                        ):
-                            align_score = round(align_score + 0.5, 6)
+                        metric_boost = metric_alignment_boost(
+                            section_id=slot.section_id, metric_outcome_id=metric_id, target_role_profile=sec_profile
+                        )
+                        if metric_boost:
+                            align_score = round(align_score + metric_boost, 6)
                         candidate: dict[str, Any] = {
                             "section_id": slot.section_id, "claim_unit_id": slot.slot_id,
                             "skill_id": skill_id, "skill_label": str(skill.get("skill_label") or ""),

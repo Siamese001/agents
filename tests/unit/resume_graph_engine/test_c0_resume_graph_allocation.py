@@ -12,7 +12,7 @@ from apps_rg.runtime.c0.c0_fact_anchor import (
     extract_partner_theme_tags,
     resolve_raw_chunk_text,
 )
-from apps_rg.runtime.c0.c0_perf_sync_helpers import _ARCHETYPE_ROOT_BOOSTS
+from apps_rg.runtime.c0.allocator_employer_weights import allocator_employer_weights
 from apps_rg.runtime.c0.resume_graph_allocation import (
     ALL_CLAIM_BEARING_SECTIONS,
     build_whole_resume_graph_allocation,
@@ -61,7 +61,7 @@ def test_stage_aware_query_diversity_tokens_and_archetype_boosts() -> None:
 
     all_boost_triggers = {
         trigger
-        for triggers, _ in _ARCHETYPE_ROOT_BOOSTS.values()
+        for triggers, _ in allocator_employer_weights().archetype_root_boosts.values()
         for trigger in triggers
     }
     assert required_partner_tokens.issubset(all_boost_triggers)
