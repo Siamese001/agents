@@ -100,6 +100,24 @@ def _build_parser(prog: str = "python -m resume_engine") -> argparse.ArgumentPar
         default=False,
         help="Write a fresh research brief for this job and replace its frozen brief.",
     )
+    run_parser.add_argument(
+        "--plan-only",
+        dest="plan_only",
+        action="store_true",
+        default=False,
+        help=(
+            "Run the live pipeline through the pre-drafting plan check, write the plan and the "
+            "check's receipt, and stop before any drafting (exit 0 pass, 10 plan check failed, "
+            "11 plan could not be built, 12 setup failed, 13 a model call was blocked)."
+        ),
+    )
+    run_parser.add_argument(
+        "--forbid-model-calls",
+        dest="forbid_model_calls",
+        action="store_true",
+        default=False,
+        help="With --plan-only: block every model call, research stage included.",
+    )
 
     freeze_parser = subparsers.add_parser(
         "freeze-research-brief",
@@ -285,6 +303,22 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
         origin_rc = _enforce_code_origin(action)
         if origin_rc is not None:
             return origin_rc
+
+    if action == "run" and getattr(args, "forbid_model_calls", False) and not getattr(args, "plan_only", False):
+        parser.error("--forbid-model-calls needs --plan-only")
+    if action == "run" and getattr(args, "plan_only", False):
+        # Plan-only drafts and judges nothing, so the drafting/judging provider preflight is skipped;
+        # the run's own e2e preflight and the model-call tripwire still apply.
+        gate_rc = _enforce_gate_order(prog, args, requires_preflight=False)
+        if gate_rc is not None:
+            return gate_rc
+        if getattr(args, "refresh_research_brief", False):
+            from apps_research.engines.company_brief.frozen_brief import REFRESH_FROZEN_BRIEF_ENV
+
+            os.environ[REFRESH_FROZEN_BRIEF_ENV] = "1"
+        from apps_rg.runtime.plan_only.cli import run_plan_only
+
+        return int(run_plan_only(args, prog=prog))
 
     gate_rc = _enforce_gate_order(prog, args, requires_preflight=is_provider_action)
     if gate_rc is not None:

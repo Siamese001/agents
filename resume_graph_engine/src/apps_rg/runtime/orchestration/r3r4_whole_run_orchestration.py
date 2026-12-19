@@ -388,7 +388,11 @@ def _run_r3r4_research_hop(
         request_receipt,
     )
 
-    outcome = dispatch_resume_research_briefing(req, bridge=bridge)
+    from apps_rg.runtime.plan_only.model_call_tripwire import research_phase
+
+    # A plan-only run's model-call tripwire attributes calls made here to the research stage.
+    with research_phase():
+        outcome = dispatch_resume_research_briefing(req, bridge=bridge)
 
     if isinstance(outcome, ResumeBriefingReady):
         producer_run_dir = Path(str(outcome.research_artifact_dir or ""))

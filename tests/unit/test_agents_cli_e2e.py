@@ -12,6 +12,22 @@ from agents.cli import _build_parser, run_e2e
 from agents.orchestration.primitives import WorkflowStatus
 
 
+@pytest.fixture(autouse=True)
+def _run_proofs_under_tmp_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Keep each test's run-scoped resume proofs folder under tmp_path.
+
+    ``agents e2e`` writes the resume run into the repo's ``runtime_proofs`` folder by design; the
+    tests used to inherit that and left ``full_resume_e2e_*`` folders behind in every checkout that
+    ran them, which the storage-hygiene drift scanner then reports as unretained runs.
+    """
+    proofs_root = tmp_path / "runtime_proofs"
+    monkeypatch.setattr(
+        "agents.e2e_artifacts.resolve_run_scoped_resume_proofs_dir",
+        lambda run_id: proofs_root / f"full_resume_{run_id}",
+    )
+    return proofs_root
+
+
 def test_cli_parser_e2e_flags():
     parser = _build_parser()
     args = parser.parse_args(["e2e", "--with-research", "--demo", "--json"])

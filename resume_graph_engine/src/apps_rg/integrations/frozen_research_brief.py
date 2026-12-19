@@ -49,4 +49,66 @@ def freeze_research_brief_from_run_dir(run_dir: Path | str, *, replace: bool = F
     return {**state, "run_dir": str(root), "producer_run_dir": str(producer)}
 
 
-__all__ = ["freeze_research_brief_from_run_dir"]
+def research_brief_state_for_run_dir(run_dir: Path | str) -> dict[str, Any]:
+    """Which brief a run planned from: its job's frozen brief (reused) or one it generated. No write.
+
+    Reads the run's research request and producer bundle. ``reused`` comes from the producer's own
+    reuse record; for a generated brief the key is derived the way freezing derives it (the job
+    description the producer read plus the operator briefing) and ``frozen`` says whether the
+    job's entry is in the store now.
+    """
+    root = Path(run_dir).expanduser().resolve()
+    state: dict[str, Any] = {"schema_version": "apps_rg.research_brief_run_state.v1"}
+    try:
+        request = json.loads((root / RESEARCH_BRIDGE_REQUEST).read_text(encoding="utf-8"))
+        producer = _producer_run_dir(root)
+        evidence = json.loads((producer / "provider_attempt_evidence.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, FileNotFoundError) as exc:
+        return {**state, "status": "NO_RESEARCH_BUNDLE", "detail": f"{type(exc).__name__}: {exc}"}
+    reuse = evidence.get("frozen_brief_reuse") if isinstance(evidence, dict) else None
+    if isinstance(reuse, dict) and reuse:
+        return {
+            **state,
+            "status": "REUSED",
+            "reused": True,
+            "key": str(reuse.get("key") or ""),
+            "frozen": True,
+            "producer_run_dir": str(producer),
+        }
+    from apps_research.engines.company_brief.frozen_brief import (
+        FrozenBriefError,
+        frozen_brief_key,
+        frozen_brief_key_material,
+        load_frozen_brief,
+    )
+
+    try:
+        jd_text = (producer / "job_description.normalized.txt").read_text(encoding="utf-8")
+        key = frozen_brief_key(
+            frozen_brief_key_material(
+                jd_text=jd_text,
+                operator_briefing_text=str(request.get("operator_briefing_text") or ""),
+            )
+        )
+        frozen = load_frozen_brief(key) is not None
+    except (OSError, FrozenBriefError) as exc:
+        return {
+            **state,
+            "status": "GENERATED",
+            "reused": False,
+            "key": "",
+            "frozen": False,
+            "detail": f"{type(exc).__name__}: {exc}",
+            "producer_run_dir": str(producer),
+        }
+    return {
+        **state,
+        "status": "GENERATED",
+        "reused": False,
+        "key": key,
+        "frozen": frozen,
+        "producer_run_dir": str(producer),
+    }
+
+
+__all__ = ["freeze_research_brief_from_run_dir", "research_brief_state_for_run_dir"]
