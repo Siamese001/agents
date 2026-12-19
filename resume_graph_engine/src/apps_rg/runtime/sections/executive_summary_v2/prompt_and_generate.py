@@ -14,6 +14,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     executive_summary_lower_bound_rule, executive_summary_s1_opener_rule, executive_summary_sentence_opener_rule,
     filter_executive_summary_credential_elevation_ids, reserved_details_prompt_block,
 )
+from apps_rg.runtime.contracts.writer_limits_ssot import exec_summary_cadence_rule, exec_summary_length_rule, exec_summary_roll_call_rule
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.section_model_limits import external_openai_generation_model, resolve_section_generation_model
 from apps_rg.runtime.sections.executive_summary_context_limits import resolve_scratch_max_output_tokens
@@ -52,11 +53,14 @@ def load_v2_prompt_template() -> dict[str, Any]:
     return data
 
 
-# System-prompt slots filled from the vocab SSOT, so the writer reads the opener rule the X2 agency gate applies.
+# System-prompt slots filled from the SSOTs, so the writer reads the opener, length, cadence and roll-call limits the X2 gates apply.
 SYSTEM_PROMPT_SSOT_SLOTS: dict[str, Callable[[], str]] = {
     "{s1_opener_rule}": executive_summary_s1_opener_rule,
     "{sentence_opener_rule}": executive_summary_sentence_opener_rule,
     "{lower_bound_rule}": executive_summary_lower_bound_rule,
+    "{length_rule}": exec_summary_length_rule,
+    "{cadence_rule}": exec_summary_cadence_rule,
+    "{roll_call_rule}": exec_summary_roll_call_rule,
 }
 
 
@@ -109,6 +113,7 @@ def build_v2_prompt_messages(
     if prior_draft and rejection_feedback:
         user_body += "\n" + str(tpl.get("rewrite_appendix_template") or "").strip().format(
             prior_draft=prior_draft.strip(), rejection_feedback=rejection_feedback.strip(),
+            length_rule=exec_summary_length_rule(),
         )
     return [{"role": "system", "content": render_v2_system_prompt(tpl)}, {"role": "user", "content": user_body}]
 

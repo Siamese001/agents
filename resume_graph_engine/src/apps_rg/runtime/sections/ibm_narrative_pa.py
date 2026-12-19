@@ -23,8 +23,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     narrative_opener_examples,
     reserved_details_prompt_block,
 )
+from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_rule, narrative_length_rule
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
-from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_WORDS
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
     NARRATIVE_R0,
     jd_non_proof_block,
@@ -151,7 +151,7 @@ def _theme_budget_block(companion_text: str = "") -> str:
         "title word 'Partner' in narrative_sentence) unless those exact mechanisms/themes appear "
         "in the finalized companion bullets below. Leave granular ML decision-support, compliance "
         "pipeline, and architecture implementations and metrics to the companion bullets. Keep it "
-        "crisp and readable on first pass (22-36 words preferred). FORBIDDEN PHRASES: NEVER write "
+        f"crisp and readable on first pass ({narrative_length_rule()}). FORBIDDEN PHRASES: NEVER write "
         "\"client leadership\", \"Stewarded IBM client leadership\", \"guide compliant enterprise "
         "decisions\", \"establishing governed decision visibility\", \"connect adoption with enterprise value\", "
         "redundant \"AWS and cloud architecture\", \"Owned IBM's Partner remit\", "
@@ -176,7 +176,7 @@ def _theme_budget_block(companion_text: str = "") -> str:
         "auditability foundations, and reusable cloud/ML delivery assets across regulated banking and insurance accounts, anchoring "
         "on AWS/cloud or NLP/ML decision support only where grounded), leaving granular bullet "
         "implementations to the companion bullets. Keep it crisp and readable on first pass "
-        "(22-36 words preferred). FORBIDDEN PHRASES: NEVER write \"client leadership\", "
+        f"({narrative_length_rule()}). FORBIDDEN PHRASES: NEVER write \"client leadership\", "
         "\"Stewarded IBM client leadership\", \"guide compliant enterprise decisions\", \"establishing governed decision visibility\", "
         "\"connect adoption with enterprise value\", redundant "
         "\"AWS and cloud architecture\", \"Owned IBM's Partner remit\", \"Partner remit\", or "
@@ -233,8 +233,8 @@ def _theme_budget_block(companion_text: str = "") -> str:
         )
     lines.append(
         "- ANTI-ECHO COSINE LAW: synthesize the executive role thesis at a higher altitude without "
-        "copying multi-word noun phrases from ACCEPTED_IBM_BULLETS (pairwise content cosine with "
-        "every bullet must stay <= 0.35 and pool cosine <= 0.38; never share a bullet's opening verb)."
+        "copying multi-word noun phrases from ACCEPTED_IBM_BULLETS, and never share a bullet's opening verb. "
+        f"{narrative_bullet_cosine_rule()}"
     )
     companion_rows = [
         line.strip()
@@ -379,7 +379,7 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
         "- Required JSON keys: narrative_sentence, selected_fact_plan, claim_ledger, jd_alignment, "
         "gap_notes, change_log, self_check.\n"
         "- narrative_sentence: exactly one crisp executive sentence; third person or implied subject; include the employer anchor "
-        f"\"IBM\" once; no em dash; no inline source tags; preferred 22–36 words, hard max {NARRATIVE_MAX_WORDS} words.\n"
+        f"\"IBM\" once; no em dash; no inline source tags; {narrative_length_rule()}.\n"
         "- claim_ledger: rows {claim_text, source_fact_ids}; claim_text non-empty after trim; "
         "source_fact_ids non-empty, ALLOWED_SOURCE_FACT_IDS only; each material theme needs matching bul_ibm_* "
         "(see claim_ledger_coverage_contract in spec).\n"
@@ -454,7 +454,7 @@ def _u0(companion_text: str, runtime_payload: dict[str, Any] | None = None) -> s
         "Write exactly one crisp narrative_sentence: frame the IBM regulated banking and insurance "
         f"architecture and delivery remit ({remit_focus}){mech_clause}, polished SVP-level "
         "executive prose readable on first pass, third person or implied subject, "
-        f"IBM as employer anchor once, one period, preferred 22-36 words and hard max {NARRATIVE_MAX_WORDS} words."
+        f"IBM as employer anchor once, one period, {narrative_length_rule()}."
         f"{opener_clause} "
         "NEVER write the literal word \"Partner\" / \"partner\" in narrative_sentence when absent "
         "from ACCEPTED_IBM_BULLETS (no \"Lead Client Partner remit\", \"Partner remit\", or "

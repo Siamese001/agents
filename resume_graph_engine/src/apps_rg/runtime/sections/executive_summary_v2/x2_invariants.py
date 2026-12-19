@@ -12,6 +12,12 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 from apps_rg.runtime.validators import executive_summary_x2 as _shape
 MIN_SENTENCES, MAX_SENTENCES, MAX_WORDS = _shape.EXEC_SUMMARY_MIN_SENTENCES, _shape.EXEC_SUMMARY_MAX_SENTENCES, _shape.EXEC_SUMMARY_MAX_WORDS
 MIN_CHARS, MAX_CHARS, MAX_CHARS_PER_SENTENCE = _shape.EXEC_SUMMARY_MIN_CHARS, _shape.EXEC_SUMMARY_MAX_CHARS, _shape.EXEC_SUMMARY_MAX_CHARS_PER_SENTENCE
+MAX_WORDS_PER_SENTENCE = _shape.EXEC_SUMMARY_MAX_WORDS_PER_SENTENCE
+# Cadence gate (min word spread, max ", <verb>ing" tails) and roll-call employers (base-resume names, first word
+# matched); the writer is told the same values (contracts/writer_limits_ssot.exec_summary_*_rule).
+MIN_WORD_SPREAD, MAX_PARTICIPLE_TAILS = 3, 2
+ROLL_CALL_EMPLOYERS: tuple[str, ...] = ("Slalom", "Unify Consulting", "IBM", "Ernst & Young")
+ROLL_CALL_EMPLOYER_TOKENS: tuple[str, ...] = tuple(name.split()[0].lower() for name in ROLL_CALL_EMPLOYERS)
 
 EXEC_SUMMARY_V2_CORE_GATE_IDS: tuple[str, ...] = (
     "x2_v2_non_empty_display_text", "x2_v2_sentence_band_3_to_4", "x2_v2_visual_char_band_420_to_680",
@@ -103,8 +109,8 @@ def evaluate_executive_summary_v2_x2(
     sw_counts = [len(s.split()) for s in sentences]
     spread = (max(sw_counts) - min(sw_counts)) if len(sw_counts) >= 2 else 0
     ptails = len(_PARTICIPLE_TAIL_RE.findall(text))
-    cad_reasons = [r for c, r in ((len(first_words) != len(set(first_words)), f"duplicate_openers:{first_words}"), (len(sentences) >= 3 and spread < 3, f"word_spread={spread}<3"), (ptails > 2, f"participle_tails={ptails}>2")) if c]
-    gates.append(_gate("x2_v2_cadence_and_opener_variety", bool(sentences) and not cad_reasons, {"first_words": first_words, "word_spread": spread}, "distinct openers, >=3w spread", "; ".join(cad_reasons) or "no_sentences"))
+    cad_reasons = [r for c, r in ((len(first_words) != len(set(first_words)), f"duplicate_openers:{first_words}"), (len(sentences) >= 3 and spread < MIN_WORD_SPREAD, f"word_spread={spread}<{MIN_WORD_SPREAD}"), (ptails > MAX_PARTICIPLE_TAILS, f"participle_tails={ptails}>{MAX_PARTICIPLE_TAILS}")) if c]
+    gates.append(_gate("x2_v2_cadence_and_opener_variety", bool(sentences) and not cad_reasons, {"first_words": first_words, "word_spread": spread}, f"distinct openers, >={MIN_WORD_SPREAD}w spread, <={MAX_PARTICIPLE_TAILS} participle tails", "; ".join(cad_reasons) or "no_sentences"))
 
     led_reasons: list[str] = [] if (sentences and len(claim_ledger) == len(sentences)) else [f"ledger_rows={len(claim_ledger)}!=sentences={len(sentences)}"]
     for i, row in enumerate(claim_ledger, 1):
@@ -123,8 +129,9 @@ def evaluate_executive_summary_v2_x2(
     co_head = (str(target_company or "").strip().lower().split() or [""])[0]
     if len(co_head) >= 4 and co_head not in {"slalom", "unify", "insurtech", "ernst", "synthetic", "enterprise"} and re.search(rf"\b(?:at|joined|employed\s+by)\s+{re.escape(co_head)}\b", low_text):
         vendor_v.append(f"target_company_claimed_as_employer:{co_head}")
-    prior_emp_hits = [emp for emp in ("ibm", "slalom", "unify", "ernst") if re.search(rf"\b{emp}\b", low_text) and not re.search(rf"\b{emp}-aws\b", low_text)]
-    if len(prior_emp_hits) >= 2 or any(re.match(r"^at\s+(?:ibm|slalom|unify)\b", s.strip(), re.I) for s in sentences):
+    prior_emp_hits = [emp for emp in ROLL_CALL_EMPLOYER_TOKENS if re.search(rf"\b{emp}\b", low_text) and not re.search(rf"\b{emp}-aws\b", low_text)]
+    opener_re = r"^at\s+(?:" + "|".join(map(re.escape, ROLL_CALL_EMPLOYER_TOKENS)) + r")\b"
+    if len(prior_emp_hits) >= 2 or any(re.match(opener_re, s.strip(), re.I) for s in sentences):
         vendor_v.append(f"chronological_employer_roll_call:{prior_emp_hits}. Synthesize cross-career capabilities without naming employers sentence-by-sentence.")
     if target_role or jd_text or briefing_text:
         from apps_rg.runtime.validators.allocation_jd_alignment_gate import find_off_domain_clutter_hits

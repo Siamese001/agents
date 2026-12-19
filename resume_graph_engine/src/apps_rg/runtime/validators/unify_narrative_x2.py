@@ -7,6 +7,7 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_max
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.section_proof.section_input_usage_ledger import (
     _is_forbidden_proof_source_fact_id,
@@ -664,7 +665,7 @@ def run_unify_narrative_x2_gates(
             "x2_narrative_bullet_cosine_similarity",
             unify_n_ov.passed,
             {"max_pairwise_content_cosine": unify_n_ov.max_narrative_to_bullet_idf_cosine, "verdict": unify_n_ov.verdict},
-            {"max_pairwise_cosine": 0.34},
+            {"max_pairwise_cosine": narrative_bullet_cosine_max()},
             None if unify_n_ov.passed else unify_n_ov.diagnostic_summary(section_id="unify_narrative"),
         )
 

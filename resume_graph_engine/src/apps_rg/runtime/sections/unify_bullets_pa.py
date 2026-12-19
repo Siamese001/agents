@@ -17,6 +17,14 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_details_prompt_block
+from apps_rg.runtime.contracts.writer_limits_ssot import (
+    bullet_gerund_cap_text,
+    bullet_gerund_stack_text,
+    bullet_length_rule,
+    bullet_max_gerunds,
+    bullet_overlap_rule,
+    limit_text,
+)
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.sections.executive_summary_pa import (
     _ordered_allowed_source_fact_ids,
@@ -131,8 +139,7 @@ def _legacy_i0(
         "# Bullets\n"
         f"Exactly {bullet_count} bullets; bullet_id values must be exactly {bullet_ids_str} (never B1/B2 and never unallocated slot IDs). "
         "Each bullet: bullet_id, bullet_text, has_metric, metric_raw, source_fact_ids. "
-        "LENGTH: bullet_text is ONE sentence of AT MOST 300 characters including spaces "
-        "(hard cap — any bullet over 320 characters is rejected as a paragraph block; keep it tight). "
+        f"{bullet_length_rule()} "
         "Organic generation: bullet_text must be newly written executive prose from bound_skills + "
         "proof_atoms only — do not reuse legacy base-resume bullet templates. "
         "Authenticity: material claims bind to allowed_source_fact_ids; use bound_skills allowed_phrases "
@@ -163,7 +170,7 @@ def _legacy_i0(
         "IP-led revenue figures explicitly appear in that slot's allowed_fact_packet and executive_scope_signals "
         "(such as on reb_unify_platform_commercialization_leadership); when those verified leadership-scale and "
         "IP-led revenue facts appear on the commercialization slot, weave them cleanly alongside the allocated "
-        "metric without dropping selected_metric_outcome_id or exceeding 2 participial -ing gerunds (state scaling "
+        f"metric without dropping selected_metric_outcome_id or exceeding {limit_text(bullet_max_gerunds())} participial -ing gerunds (state scaling "
         "the consulting AI/ML engineering team distinctly from deploying reusable platform IP across client lines of "
         "business — NEVER conflate them into 'scaled the enterprise AI organization across lines of business').\n"
         "QUALITY FLOOR: before returning each bullet, verify it states (1) a specific executive action, "
@@ -190,12 +197,12 @@ def _legacy_i0(
         "SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary sentence cadence "
         f"across the {bullet_count} bullets ({bullet_clause_cadence_rule()}, rather than ending "
         "every bullet with a ', <gerund>ing ...' participial tail). "
-        "Keep at most 2 participial '-ing' words per bullet (never stack 3+ '-ing' words such as "
-        "'orchestrating ... cutting ... achieving ...' or repeated '-ing' modifiers like 'streaming ... bundling ... streaming'; "
+        f"Keep {bullet_gerund_cap_text()} (never stack {bullet_gerund_stack_text()} such as "
+        "'orchestrating ... cutting ... achieving ...'; "
         f"use noun compounds or {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
         f"{bullet_result_as_achieved_rule()} "
         f"{bullet_cliche_opener_rule()} "
-        f"{bullet_figure_stacking_prompt_rule()} Dense mechanism "
+        f"{bullet_figure_stacking_prompt_rule()} {bullet_overlap_rule()} Dense mechanism "
         "inventory is allowed in at most one bullet (no comma-stack of routing/orchestration/gating/"
         "traces across bullets). CROSS-SECTION DIFFERENTIATION: Slalom owns bi-temporal knowledge-graph "
         "and 'GraphRAG' retrieval; NEVER emit the term 'GraphRAG' in Unify bullets (even if a graph skill ID "
@@ -209,7 +216,7 @@ def _legacy_i0(
         "'to accelerate commercial value realization', 'commercial value realization', or 'disciplined executive "
         "stakeholder alignment' (especially on bul_unify_005/bul_unify_006); instead state concrete CFO-aligned "
         "enterprise AI workflow adoption, consumption-based licensing, and verified revenue/scale outcomes in "
-        "crisp active executive voice while staying within <= 2 participial -ing gerunds. Never repeat a numeric "
+        f"crisp active executive voice while staying within <= {limit_text(bullet_max_gerunds())} participial -ing gerunds. Never repeat a numeric "
         "outcome already plainly stated in that bullet. "
         "SKILL_PHRASE_CAPSULE is lexical guidance only — supplements bound_skills, not proof. "
         "Upstream for unify_position_narrative — bullets only."

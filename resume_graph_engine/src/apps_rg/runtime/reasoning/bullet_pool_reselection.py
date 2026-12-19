@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from apps_rg.runtime.contracts.writer_limits_ssot import limit_text, within_section_cosine_max
 from apps_rg.runtime.exit.executive_summary_x3 import _is_model_backed_soft_fail
 from apps_rg.runtime.judges.bullet_pool_claude_selector import (
     _bullet_passes_line_discipline,
@@ -1060,7 +1061,8 @@ def run_bullet_judge_llm_rewrite(
                 f"Return all {len(required_bullet_ids)} required bullet slots ({', '.join(required_bullet_ids)}): "
                 "revise the bullets the review names or quotes so each named defect is gone, and keep every "
                 "other bullet exactly as drafted. Use ONLY each slot's assigned ALLOWED_SOURCE_FACT_IDS and "
-                "verified slot metrics, keeping pairwise within-section cosine <= 0.35 and zero generic "
+                f"verified slot metrics, keeping pairwise within-section cosine <= {limit_text(within_section_cosine_max())} "
+                "and zero generic "
                 f"consulting phrases. {_bullet_line_limits()} Return one compact JSON object only."
             ),
         },

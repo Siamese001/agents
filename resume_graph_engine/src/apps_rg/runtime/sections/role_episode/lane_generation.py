@@ -15,6 +15,12 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_figure_stacking_prompt_rule,
     judge_quoted_span_rewrite_block,
 )
+from apps_rg.runtime.contracts.writer_limits_ssot import (
+    limit_text,
+    narrative_bullet_cosine_max,
+    narrative_length_rule,
+    within_section_cosine_max,
+)
 from apps_rg.runtime.exit.executive_summary_x3 import aggregate_x3
 from apps_rg.runtime.providers import ProviderGatewayError
 from apps_rg.runtime.providers.provider_contract import ProviderResult
@@ -24,6 +30,7 @@ from apps_rg.runtime.reasoning.employment_bullet_pool import (
     is_employment_bullet_lane,
 )
 from apps_rg.runtime.runtime_proof_layout import rel_posix
+from apps_rg.runtime.sections.section_product_shape_ssot import role_episode_narrative_min_words
 from apps_rg.runtime.section_proof.section_input_usage_ledger import build_section_input_usage_ledger_v1
 from apps_rg.runtime.sections.lane_artifact_io import runtime_payload_for_json, write_json
 from apps_rg.runtime.sections.section_generation import build_section_request
@@ -472,7 +479,8 @@ def run_role_episode_generation_stage(
                 )
                 shape_note = (
                     f"Rewrite all required bullets ({', '.join(rewrite_slot_ids)}) as distinct proof-bearing achievements "
-                    "citing only ALLOWED_SOURCE_FACT_IDS with within-section pairwise cosine <= 0.35 and zero targeting-only buzzwords. "
+                    "citing only ALLOWED_SOURCE_FACT_IDS with within-section pairwise cosine "
+                    f"<= {limit_text(within_section_cosine_max())} and zero targeting-only buzzwords. "
                     f"{bullet_figure_stacking_prompt_rule()}"
                 )
                 span_evidence = ""
@@ -506,11 +514,13 @@ def run_role_episode_generation_stage(
                     else ""
                 )
                 shape_note = (
-                    "Rewrite narrative_sentence as ONE crisp, natural executive sentence (20 to 34 words, zero 'Operationalized' openers, "
+                    "Rewrite narrative_sentence as ONE crisp, natural executive sentence "
+                    f"({narrative_length_rule(min_words=role_episode_narrative_min_words(sid))}, zero 'Operationalized' openers, "
                     "zero vague consulting boilerplate like 'an AI transformation charter', 'demanding operating environments', "
                     "'complex technology programs', 'novel systems', 'durable client value', or 'reducing barriers', zero stacked "
                     "participial tails, zero 'frontier AI' / 'partner-led deployments' / target-company employment claims, zero "
-                    "companion bullet metric replay, pairwise cosine <= 0.30 against companion bullets) "
+                    f"companion bullet metric replay, pairwise cosine <= {limit_text(narrative_bullet_cosine_max())} "
+                    "against companion bullets) "
                     "that directly frames the role's distinct executive remit and operating scope from ROLE_HEADER, ROLE_EPISODE_CONTEXT, and ALLOWED_SOURCE_FACT_IDS "
                     f"while leaving granular delivery mechanics to the companion bullets.{slalom_extra}{overlap_hint}"
                 )

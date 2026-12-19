@@ -25,10 +25,13 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     EXPERIENCE_BULLET_NUMERIC_SIGNAL_RE,
     EXPERIENCE_STRONG_ACTION_VERBS,
     EXPERIENCE_WEAK_ACTION_VERBS,
+    ING_NOUN_SENSE_WORDS,
+    PARTICIPIAL_CLAUSE_OPENERS,
     experience_bullet_states_outcome,
     is_experience_cliche_opener,
     is_experience_strong_action_verb,
 )
+from apps_rg.runtime.validators.bullet_line_discipline_x2 import DEFAULT_BULLET_MAX_CHARS
 
 # ---------------------------------------------------------------------------
 # Seniority floor: strong action verbs and organizational scale signals
@@ -394,7 +397,8 @@ def check_experience_bullet_evidence_density(
 
 
 BULLET_MIN_WORDS = 18
-BULLET_MAX_CHARS = 320
+# One bullet length cap: the line-discipline check's (every bullet prompt states it via writer_limits_ssot).
+BULLET_MAX_CHARS = DEFAULT_BULLET_MAX_CHARS
 BULLET_MAX_GERUNDS = 2
 _GERUND_WORD_RE = re.compile(r"\b[a-z]{5,}ing\b", re.IGNORECASE)
 _NON_GERUND_ING_WORDS: frozenset[str] = frozenset({
@@ -407,13 +411,66 @@ _NON_GERUND_ING_WORDS: frozenset[str] = frozenset({
 })
 
 
+_PRECEDING_WORD_RE = re.compile(r"([A-Za-z0-9][\w'-]*)\s*$")
+_CLAUSE_BOUNDARY_RE = re.compile(r"(?:^|[,;:(\u2014\u2013]|\s-\s)\s*$")
+
+
+def _ing_word_is_noun_use(text: str, start: int, end: int, word: str, *, clause_has_participle: bool = False) -> bool:
+    """True when ``word`` (an "-ing" word at ``text[start:end]``) is a noun or noun modifier, not a participle.
+
+    Only words with an established noun sense qualify, and only when a modifier or a preposition
+    precedes them ("closed-loop learning", "with streaming data", "cloud and streaming vendors"). The
+    word is participial at the start of a sentence or clause (after a comma, semicolon, colon, dash or
+    parenthesis), after a clause opener ("by", "while", ", and"), after "and"/"or" that joins it to a
+    participle earlier in the same clause ("learning from outcomes and scanning code"), or after a
+    plural noun it follows as a reduced relative clause ("feeds streaming policy ... signals").
+    """
+    if word not in ING_NOUN_SENSE_WORDS:
+        return False
+    while start > 0 and text[start - 1] == "-":
+        compound = _PRECEDING_WORD_RE.search(text[: start - 1])
+        if not compound:
+            break
+        start = compound.start(1)
+    before = text[:start]
+    if _CLAUSE_BOUNDARY_RE.search(before):
+        return False
+    previous = _PRECEDING_WORD_RE.search(before)
+    if not previous:
+        return False
+    prev_word = previous.group(1)
+    prev_low = prev_word.lower()
+    if prev_low in PARTICIPIAL_CLAUSE_OPENERS:
+        if (
+            prev_low in {"and", "or"}
+            and not clause_has_participle
+            and not _CLAUSE_BOUNDARY_RE.search(before[: previous.start(1)])
+        ):
+            return True  # "cloud and streaming vendors": a coordinated modifier
+        return False
+    plural_noun = prev_low.endswith("s") and not prev_low.endswith("ss") and len(prev_low) > 3 and not prev_word.isupper()
+    following = re.match(r"\s+([A-Za-z][\w-]*)", text[end:])
+    if plural_noun and following and following.group(1).lower() not in _OUTCOME_PHRASE_STOPWORDS:
+        return False  # "feeds streaming policy": a reduced relative clause
+    return True
+
+
 def count_participial_gerunds(bullet_text: str) -> list[str]:
-    """Return participial -ing gerund tokens (excluding domain nouns like engineering/underwriting)."""
+    """Return participial -ing tokens: domain nouns (engineering, underwriting) never count, and an
+    -ing word with a noun sense counts only where it opens a verb phrase (``_ing_word_is_noun_use``)."""
+    text = str(bullet_text or "")
+    lower = text.lower()
     hits: list[str] = []
-    for match in _GERUND_WORD_RE.finditer(str(bullet_text or "").lower()):
+    last_hit_end = -1
+    for match in _GERUND_WORD_RE.finditer(lower):
         word = match.group(0)
-        if word not in _NON_GERUND_ING_WORDS:
-            hits.append(word)
+        if word in _NON_GERUND_ING_WORDS:
+            continue
+        clause_has_participle = last_hit_end >= 0 and not re.search(r"[,;:()]", text[last_hit_end : match.start()])
+        if _ing_word_is_noun_use(text, match.start(), match.end(), word, clause_has_participle=clause_has_participle):
+            continue
+        hits.append(word)
+        last_hit_end = match.end()
     return hits
 
 
@@ -425,7 +482,7 @@ def check_bullet_word_floor_and_gerund_rhythm(
     max_chars: int = BULLET_MAX_CHARS,
     max_gerunds: int = BULLET_MAX_GERUNDS,
 ) -> QualityFloorResult:
-    """Enforce >=18-word floor, single-sentence <=320-char cap, and <=2 participial -ing gerunds."""
+    """Enforce the word floor, the single-sentence character cap, and the participial -ing cap."""
     from apps_rg.runtime.validators.executive_summary_sentence_utils import split_sentences
 
     text = str(bullet_text or "").strip()
@@ -657,6 +714,7 @@ __all__ = [
     "check_bullet_technical_specificity_floor",
     "check_bullet_word_floor_and_gerund_rhythm",
     "check_experience_bullet_evidence_density",
+    "ING_NOUN_SENSE_WORDS",
     "count_participial_gerunds",
     "run_bullet_quality_floor_gates",
 ]

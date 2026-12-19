@@ -5,12 +5,17 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+import pytest
+
 from tools.lint_prompt_validator_vocab_symmetry import (
     ARSENAL_LEDGER_REL_PATH,
     HEADLINE_PA_REL_PATH,
     MANDATORY_CONSUMER_IMPORTS,
+    RUNTIME_REL_PATH,
     SSOT_REL_PATH,
+    audit_headline_signal_floor_words,
     audit_prompt_validator_vocab_symmetry,
+    audit_writer_limit_literals,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -82,3 +87,45 @@ def test_linter_detects_credential_leak_and_local_validator_shadow(tmp_path: Pat
     violations = audit_prompt_validator_vocab_symmetry(staged)
     assert any("leaks forbidden credential tokens" in v for v in violations)
     assert any("locally redefines _EXECUTIVE_ABSTRACTION_RE" in v for v in violations)
+
+
+def test_live_runtime_states_no_literal_cosine_ceiling_or_word_band() -> None:
+    """Precision gate: every runtime prompt renders cosine ceilings and word bands from the check's constant."""
+    assert audit_writer_limit_literals(REPO_ROOT) == []
+    from apps_rg.runtime.contracts import prompt_validator_vocab_ssot as vocab
+
+    assert audit_headline_signal_floor_words(vocab) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'RULE = "Keep pairwise cosine similarity against every companion bullet low (<= 0.35). "\n',
+        'NOTE = "one crisp sentence (28-52 words, <=355 chars)"\n',
+        "gate = check(text, max_pairwise_cosine=0.35)\n",
+        'THRESHOLD = {"max_pairwise_cosine": 0.34}\n',
+        "CAP = \"Keep at most 2 participial '-ing' words per bullet.\"\n",
+    ],
+)
+def test_linter_detects_literal_writer_limits(tmp_path: Path, source: str) -> None:
+    """Recall gate: a literal cosine ceiling or word band in runtime code fails (numeric drift)."""
+    target = tmp_path / RUNTIME_REL_PATH / "sections" / "drifted_prompt.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(source, encoding="utf-8")
+    violations = audit_writer_limit_literals(tmp_path)
+    assert len(violations) == 1 and "drifted_prompt.py:1" in violations[0], violations
+    # A docstring that quotes the old value is not a stated limit.
+    target.write_text('"""The prompt used to say cosine <= 0.35."""\n', encoding="utf-8")
+    assert audit_writer_limit_literals(tmp_path) == []
+
+
+def test_linter_detects_headline_signal_word_the_gate_rejects() -> None:
+    """Recall gate: a platform floor word the headline gate does not accept fails (run audit ADV3-7)."""
+    from types import SimpleNamespace
+
+    vocab = SimpleNamespace(
+        HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS=("Platforms", "Architecture"),
+        HEADLINE_SIGNAL_FLOOR_GOVERNANCE_TOKENS=("Governance",),
+    )
+    violations = audit_headline_signal_floor_words(vocab)
+    assert len(violations) == 1 and "'Platforms'" in violations[0], violations

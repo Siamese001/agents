@@ -10,8 +10,11 @@ from typing import Any
 
 from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
 from apps_rg.runtime.contracts.metric_lexical_primitives import (
+    ibm_held_figure_slot_exemption_rule,
     ibm_held_metric_figures_label,
     ibm_held_metric_spellings,
+    redact_ibm_held_figures,
+    scan_ibm_held_figures,
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_BUSINESS_OUTCOME,
@@ -24,7 +27,6 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 )
 from apps_rg.runtime.sections.ibm_graph_role_episode_registry import (
     BUNDLES_PATH as IBM_BUNDLES_PATH,
-    HOLD_AND_DO_NOT_PROMOTE_METRICS,
     IBM_EMPLOYER_ID,
     IBM_EMPLOYER_NODE_ID,
     IBM_TIME_WINDOW,
@@ -134,14 +136,11 @@ PROMOTABLE_METRIC_OUTCOME_IDS: tuple[str, ...] = approved_metric_outcome_ids_fro
     IBM_BUNDLES_PATH
 )
 
-# The shared IBM hold list, plus IBM-only guards: "15M incremental" revenue written without its sign,
-# the single-source "$30M Cloud Pak" revenue claim (not the released $30M portfolio), and 50%.
-FORBIDDEN_METRIC_SUBSTRINGS: tuple[str, ...] = (
-    *ibm_held_metric_spellings(),
-    "15m incremental",
-    "30m cloud pak",
-    "50%",
-)
+# Lower-case spellings of the IBM-section held figures (metric_lexical_primitives, the one hold list),
+# reported in the section packet. Matching goes through scan_ibm_held_figures, which matches whole
+# figures ("150%" is not "50%") and the "$15M" spelled without its sign ("15M incremental"). No $30M
+# spelling is held: the operator released the $30M portfolio figure on 12/16/2026.
+FORBIDDEN_METRIC_SUBSTRINGS: tuple[str, ...] = ibm_held_metric_spellings()
 
 
 def approved_promotable_metric_evidence(section_id: str) -> list[dict[str, Any]]:
@@ -165,8 +164,7 @@ def approved_promotable_metric_evidence(section_id: str) -> list[dict[str, Any]]
         if section_id not in (node.get("section_eligibility") or []):
             continue
         metric_text = str(node.get("metric") or "").strip()
-        low = metric_text.lower()
-        if any(f in low for f in FORBIDDEN_METRIC_SUBSTRINGS):
+        if scan_forbidden_metrics_in_text(metric_text):
             continue
         claim = str(node.get("claim_text") or metric_text).strip()
         if not claim:
@@ -450,6 +448,8 @@ def format_ibm_role_episode_evidence_pack(
         "- Do NOT copy, paraphrase, or lightly rewrite base-resume or archive bullet wording.",
         f"- HOLD and DO_NOT_PROMOTE metrics are forbidden in output ({ibm_held_metric_figures_label()}).",
     ]
+    if section_id == "ibm_bullets":
+        header_lines.append(ibm_held_figure_slot_exemption_rule())
     if allowed_fact_ids_raw:
         ordered = sorted(str(x) for x in allowed_fact_ids_raw)
         header_lines.append(
@@ -635,10 +635,14 @@ def format_ibm_role_episode_evidence_pack(
                 "mechanism token grounded verbatim below — a bullet with zero named tech fails "
                 "the deterministic specificity gate even when the story is faithful):"
             )
+            # The writer is never handed a held figure this slot may not state (the hold gate's own
+            # match and slot exemptions); the anchor shows the placeholder in its place.
             if _story:
-                lines.append(f"    activity: {_story[:400]}")
+                lines.append(f"    activity: {redact_ibm_held_figures(_story, slot_id=slot_id)[:400]}")
             if _raw_chunk:
-                lines.append(f"    verbatim_grounding_anchor (raw_chunk): {_raw_chunk[:600]}")
+                lines.append(
+                    f"    verbatim_grounding_anchor (raw_chunk): {redact_ibm_held_figures(_raw_chunk, slot_id=slot_id)[:600]}"
+                )
             _mr = str(_slot_fact.get("metric_raw") or "").strip()
             # Only a quantified allocated metric is the slot's mandatory metric proof (the C0.3
             # allocation froze the proof on the plan fact); a mechanism-label metric is a delivery detail.
@@ -660,7 +664,7 @@ def format_ibm_role_episode_evidence_pack(
             lines.append("  bound_skills (graph authority — verbatim allowed_phrases anchors only):")
             for sid in skill_ids:
                 sk = skill_index.get(sid) or {}
-                phrases = ", ".join(list(sk.get("allowed_phrases") or [])[:5])
+                phrases = redact_ibm_held_figures(", ".join(list(sk.get("allowed_phrases") or [])[:5]), slot_id=slot_id)
                 lines.append(f"    - {sid} | allowed_phrases: {phrases}")
         lines.append("  proof_atoms (structured tokens only — no prose):")
         if vocab:
@@ -710,24 +714,18 @@ def _format_narrative_bundle_block(
             if not isinstance(sk, dict):
                 continue
             sid = str(sk.get("skill_id") or "")
-            phrases = ", ".join(list(sk.get("allowed_phrases") or [])[:5])
+            phrases = redact_ibm_held_figures(", ".join(list(sk.get("allowed_phrases") or [])[:5]))
             lines.append(f"    - {sid} | allowed_phrases: {phrases}")
     return "\n".join(lines)
 
 
-def scan_forbidden_metrics_in_text(text: str) -> list[str]:
-    """Return forbidden metric substrings found in output text."""
-    lower = str(text or "").lower()
-    hits: list[str] = []
-    for forbidden in FORBIDDEN_METRIC_SUBSTRINGS:
-        if forbidden.lower() in lower:
-            hits.append(forbidden)
-    for held in HOLD_AND_DO_NOT_PROMOTE_METRICS:
-        if held.lower() in lower and held not in hits:
-            # Flag only the dollar and percent spellings; a bare "15M" is too ambiguous to scan for.
-            if "$" in held or "%" in held:
-                hits.append(held)
-    return hits
+def scan_forbidden_metrics_in_text(text: str, *, slot_id: str = "") -> list[str]:
+    """The held IBM figures ``text`` states (canonical spelling), minus ``slot_id``'s own exemptions.
+
+    The one matcher every IBM hold gate, the IBM prompt redaction and the model-free preflight use
+    (``metric_lexical_primitives.scan_ibm_held_figures``).
+    """
+    return scan_ibm_held_figures(text, slot_id=slot_id)
 
 
 # Backward-compatible alias used by ibm_bullets_graph_evidence / PA.

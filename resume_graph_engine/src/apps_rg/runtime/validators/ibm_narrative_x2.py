@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_max
 from apps_rg.runtime.contracts.metric_lexical_primitives import ibm_held_metric_figures_label
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.validators.executive_summary_x2 import (
@@ -145,19 +146,13 @@ def ibm_narrative_mechanism_support_observation(
 
 
 def _count_metric_hits(narrative: str) -> int:
-    nl = narrative.lower()
-    hits = 0
-    if "$15m" in nl or re.search(r"\$15\s*m", narrative, re.I):
-        hits += 1
-    if "99.9%" in narrative:
-        hits += 1
-    if re.search(r"\b30\s*%", narrative):
-        hits += 1
-    if re.search(r"\b25\s*%", narrative):
-        hits += 1
-    if re.search(r"\b50\s*%", narrative):
-        hits += 1
-    return hits
+    """IBM metric anchors in the narrative, counted as the metric-cap gate counts them."""
+    from apps_rg.runtime.validators.narrative_mechanical_x2 import (
+        IBM_NARRATIVE_METRIC_PATTERNS,
+        count_narrative_metric_hits,
+    )
+
+    return count_narrative_metric_hits(narrative, metric_patterns=IBM_NARRATIVE_METRIC_PATTERNS)
 
 
 REAL_L2_MOCK_LANGUAGE_BANNED_SUBSTRINGS: tuple[str, ...] = (
@@ -1156,7 +1151,7 @@ def run_ibm_narrative_x2_gates(
             "x2_narrative_bullet_cosine_similarity",
             ibm_n_ov.passed,
             {"max_pairwise_content_cosine": ibm_n_ov.max_narrative_to_bullet_idf_cosine, "verdict": ibm_n_ov.verdict},
-            {"max_pairwise_cosine": 0.34},
+            {"max_pairwise_cosine": narrative_bullet_cosine_max()},
             None if ibm_n_ov.passed else ibm_n_ov.diagnostic_summary(section_id="ibm_narrative"),
         )
 

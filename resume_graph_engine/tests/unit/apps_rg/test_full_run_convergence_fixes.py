@@ -1710,9 +1710,10 @@ def test_wave8_narrative_remit_framing_natural_voice_and_ibm_clause_chunking() -
     unify_src = Path(unify_narrative_pa.__file__).read_text(encoding="utf-8")
     ibm_src = Path(ibm_narrative_pa.__file__).read_text(encoding="utf-8")
     assert "REMIT & NATURAL VOICE LAW" in unify_src
-    assert "preferred 24–38 words" in unify_src
+    # One preferred band for every narrative, rendered from section_product_shape_ssot (audit ADV4-9).
+    assert "narrative_length_rule()" in unify_src and "24–38" not in unify_src
     assert "THESIS SHAPE & NATURAL EXECUTIVE VOICE" in ibm_src
-    assert "preferred 22–36 words" in ibm_src
+    assert "narrative_length_rule()" in ibm_src and "22–36" not in ibm_src
 
     # 2. InsurTech role_episode prompt includes ROLE_HEADER and bans 'Operationalized' / 'reducing barriers' AI filler
     ins_prompt = _compiled_prompt(
@@ -5417,10 +5418,23 @@ def test_wave23_all_bullet_lanes_gerund_rhythm_parity(tmp_path: Path) -> None:
         )
         assert "HARD GERUND CAP" in prompt_text
 
-    # 2. Exact cold-start failure witnesses from full_resume_3035b45d35a6
-    bad_unify_text = (
+    # 2. The full_resume_3035b45d35a6 witnesses counted "-ing" nouns ("streaming vendor", "co-sell
+    # bundling", "Partner offering"); the gate no longer counts a noun use (audit ADV3-11), so they
+    # pass, and the failing witnesses are true participle stacks.
+    noun_use_unify_text = (
         "Lifted enterprise upsell rates by 30% through cloud and streaming vendor co-sell bundling "
         "to pair partner-ready AI solutions with reusable cloud and streaming analytics frameworks."
+    )
+    noun_use_ibm_text = (
+        "Architected a cross-functional AWS Partner offering and accelerator portfolio packaging "
+        "BCBS 239-aligned reference architectures, streaming microservices, and reusable migration "
+        "accelerators to sustain 99.9% production uptime across regulated accounts."
+    )
+    assert len(count_participial_gerunds(noun_use_unify_text)) <= BULLET_MAX_GERUNDS
+    assert len(count_participial_gerunds(noun_use_ibm_text)) <= BULLET_MAX_GERUNDS
+    bad_unify_text = (
+        "Lifted enterprise upsell rates by 30%, bundling partner-ready AI solutions, streamlining "
+        "co-sell motions, and accelerating cloud analytics adoption."
     )
     good_unify_text = (
         "Lifted enterprise upsell rates by 30% through cloud and real-time data vendor co-sell bundles "
@@ -5430,9 +5444,9 @@ def test_wave23_all_bullet_lanes_gerund_rhythm_parity(tmp_path: Path) -> None:
     assert len(count_participial_gerunds(good_unify_text)) <= BULLET_MAX_GERUNDS
 
     bad_ibm_text = (
-        "Architected a cross-functional AWS Partner offering and accelerator portfolio packaging "
-        "BCBS 239-aligned reference architectures, streaming microservices, and reusable migration "
-        "accelerators to sustain 99.9% production uptime across regulated accounts."
+        "Architected a cross-functional AWS Partner accelerator portfolio, packaging reference "
+        "architectures, delivering event-driven microservices, and sustaining 99.9% production uptime "
+        "across regulated accounts."
     )
     good_ibm_text = (
         "Architected a cross-functional AWS Partner accelerator portfolio with BCBS 239-aligned "

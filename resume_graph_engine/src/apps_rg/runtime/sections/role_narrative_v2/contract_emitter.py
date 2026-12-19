@@ -44,6 +44,7 @@ from apps_rg.runtime.validators.companion_bullet_finalization import UPSTREAM_NO
 from apps_rg.runtime.validators.executive_summary_x2 import build_sentence_claim_coverage
 from apps_rg.runtime.validators.ibm_narrative_x2 import run_ibm_narrative_x2_gates
 from apps_rg.runtime.validators.narrative_quality_x2 import narrative_rewrite_floor_statement
+from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_rule
 from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_CHARS, NARRATIVE_MAX_WORDS
 from apps_rg.runtime.validators.proof_pool_source_fact_validation import write_x2_source_fact_pool_receipt
 from apps_rg.runtime.validators.unify_narrative_x2 import run_unify_narrative_x2_gates
@@ -280,7 +281,7 @@ def _finalize_ibm_narrative_v2(ctx: dict[str, Any]) -> dict[str, Any]:
         draft_raw, draft_parsed = raw_output, parsed
         cos_diag = cosine_echo_diagnostic_summary(narrative, companion_bullets_as_list(companion_text))
         floors = narrative_rewrite_floor_statement(max_words=NARRATIVE_MAX_WORDS, max_chars=NARRATIVE_MAX_CHARS)
-        pre_msgs = [*messages, {"role": "assistant", "content": raw_output}, {"role": "user", "content": f"DETERMINISTIC_X2_REVISION: the draft failed section invariants: [{_gate_reasons(pre_x2_fails)}]. Companion echo diagnostic: {cos_diag}. Rewrite narrative_sentence and claim_ledger from scratch in one crisp executive sentence at IBM synthesizing 2 to 4 concrete delivered technical capabilities attested in the companion IBM bullets using ', establishing' clause structure, cite ONLY literal bul_ibm_001..bul_ibm_005 IDs (max 2 per clause row), and keep pairwise content cosine <= 0.35 with each companion bullet. Return one JSON object only. {floors}"}]
+        pre_msgs = [*messages, {"role": "assistant", "content": raw_output}, {"role": "user", "content": f"DETERMINISTIC_X2_REVISION: the draft failed section invariants: [{_gate_reasons(pre_x2_fails)}]. Companion echo diagnostic: {cos_diag}. Rewrite narrative_sentence and claim_ledger from scratch in one crisp executive sentence at IBM synthesizing 2 to 4 concrete delivered technical capabilities attested in the companion IBM bullets using ', establishing' clause structure, cite ONLY literal bul_ibm_001..bul_ibm_005 IDs (max 2 per clause row). {narrative_bullet_cosine_rule()} Return one JSON object only. {floors}"}]
         pre_receipt: dict[str, Any] = {"attempted": True, "accepted": False, "initial_failed_gates": list(pre_x2_failed), "turns": []}
         # One rewrite turn plus one follow-up naming any invariant the rewrite itself broke.
         for turn in range(2):

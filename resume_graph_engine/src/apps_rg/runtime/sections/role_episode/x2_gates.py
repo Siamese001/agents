@@ -18,6 +18,7 @@ from apps_rg.runtime.sections.section_product_shape_ssot import (
     NARRATIVE_MAX_CHARS,
     NARRATIVE_MAX_WORDS,
     product_shape_gate_ids_for_lane,
+    role_episode_narrative_min_words,
 )
 from apps_rg.runtime.validators.bullet_line_discipline_x2 import check_bullet_single_thought
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
@@ -377,7 +378,8 @@ def _x2_gates(
         first_word = words[0].rstrip(",.:;") if words else ""
         _FORBIDDEN_OPENERS = {"senior", "director", "vp", "svp", "the", "he", "she", "amit", "candidate", "in", "as"}
         action_verb_ok = (not sent) or bool(first_word and first_word.lower() not in _FORBIDDEN_OPENERS)
-        min_words_ok = (len(words) == 0) if is_ey_narrative else (len(words) >= 15 if cfg.section_id in ("slalom_narrative", "insurtech_narrative") else len(words) >= 10)
+        lane_floor = role_episode_narrative_min_words(cfg.section_id)
+        min_words_ok = (len(words) == 0) if is_ey_narrative else (len(words) >= lane_floor if lane_floor else len(words) >= 10)
         word_budget_ok = (
             (len(words) == 0 or (8 <= len(words) <= NARRATIVE_MAX_WORDS))
             if is_ey_narrative
@@ -394,7 +396,7 @@ def _x2_gates(
                 _x2_gate(
                     f"x2_{cfg.section_id}_word_budget",
                     word_budget_ok,
-                    f"narrative outside word budget (min 15 words for {cfg.section_id}, max {NARRATIVE_MAX_WORDS})",
+                    f"narrative outside word budget (min {lane_floor or 10} words for {cfg.section_id}, max {NARRATIVE_MAX_WORDS})",
                     len(words),
                 ),
                 _x2_gate(

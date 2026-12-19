@@ -228,9 +228,15 @@ HEADLINE_FORBIDDEN_PLUMBING_LABELS: tuple[str, ...] = (
     "Compliance AI Governance",
 )
 
+# The words a headline prompt offers for its platform and governance floors. Each one, alone, must pass
+# the gate that enforces the floor (validators/headline_positioning_x2.py
+# x2_headline_platform_or_runtime_signal_required / x2_headline_governance_or_regulated_ai_signal_required);
+# tools/lint_prompt_validator_vocab_symmetry.py checks every word through the gate's own predicate. A bare
+# "Platform" or "Platforms" matches no positioning family, so the prompt offered words the gate rejected
+# ("Data Platforms" fails); "AI Platform(s)" is the platform wording the gate accepts.
 HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS: tuple[str, ...] = (
-    "Platforms",
-    "Platform",
+    "AI Platforms",
+    "AI Platform",
     "Architecture",
     "Runtime",
 )
@@ -1403,6 +1409,8 @@ __all__ = [
     "EXECUTIVE_SUMMARY_TEMPLATE_COPY_BAIT_OPENERS",
     "EXECUTIVE_SUMMARY_ZERO_TOLERANCE_TOKENS",
     "BULLET_SIBLING_FIGURES_KEY",
+    "ING_NOUN_SENSE_WORDS",
+    "PARTICIPIAL_CLAUSE_OPENERS",
     "EXPERIENCE_CLICHE_OPENER_VERBS",
     "EXPERIENCE_STRONG_ACTION_VERBS",
     "EXPERIENCE_WEAK_ACTION_VERBS",
@@ -2258,6 +2266,27 @@ def role_scale_echo_rule(entries: Sequence[Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Participial "-ing" words (validators/bullet_quality_floor_x2.count_participial_gerunds and the
+# gerund cap every bullet prompt states, contracts/writer_limits_ssot.bullet_gerund_cap_text)
+# ---------------------------------------------------------------------------
+# "-ing" words with an established noun sense ("machine learning", "code scanning", "a partner
+# offering", "18 specialized reasoning roles"). They are participial only where they open a verb phrase.
+# Recorded gerund failures counted these nouns: "closed-loop learning", "specialized reasoning roles",
+# "AWS Partner offering", "release-gate scanning" pushed bullets with two true participles over the cap.
+ING_NOUN_SENSE_WORDS: frozenset[str] = frozenset({
+    "learning", "reasoning", "streaming", "offering", "scanning", "bundling", "processing", "computing",
+    "networking", "messaging", "logging", "caching", "tracing", "tracking", "indexing", "clustering",
+    "ranking", "matching", "scoring", "hosting", "provisioning", "labeling", "labelling", "mapping",
+    "embedding", "versioning", "benchmarking", "profiling", "alerting", "auditing", "lending", "tuning",
+    "chunking", "retraining", "prompting",
+})
+# Words after which an "-ing" word opens a participial or gerund clause ("by packaging ...",
+# "while sustaining ..."), whatever noun sense it also has.
+PARTICIPIAL_CLAUSE_OPENERS: frozenset[str] = frozenset({
+    "by", "while", "whilst", "when", "after", "before", "thereby", "without", "then", "thus", "also",
+    "and", "or",
+})
+# ---------------------------------------------------------------------------
 # Experience-bullet figure stacking (role-episode, Unify and IBM bullet prompts,
 # the bullet rewrite turn, and validators/bullet_quality_floor_x2.py)
 # ---------------------------------------------------------------------------
@@ -2602,6 +2631,40 @@ def bullet_metric_detail_note() -> str:
     )
 
 
+_PROOF_LIST_SPLIT_RE = re.compile(r",\s+(?:and\s+)?|\s+and\s+")
+
+
+def figure_capped_proof(outcome: str) -> str:
+    """A stated result cut to the figure-stacking limits the bullet gate applies.
+
+    Each slot's mandatory result is handed to the writer as the bullet's proof. A result that lists
+    more same-figure or absolute outcomes than one bullet may state (run 44's bul_slalom_004:
+    "100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100%
+    provenance coverage with zero leakage", four 100% figures and five absolute outcomes against caps
+    of 2 and 3) keeps its leading outcomes, in the evidence's own words, up to the caps; the rest of the
+    list is dropped, never reworded. A result within the caps is returned unchanged.
+    """
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_bullet_figure_stacking
+
+    text = " ".join(str(outcome or "").split())
+    if not text or check_bullet_figure_stacking("", text).passed:
+        return text
+    items = [part for part in _PROOF_LIST_SPLIT_RE.split(text.rstrip(".")) if part.strip()]
+
+    def joined(parts: list[str]) -> str:
+        body = parts[0] if len(parts) == 1 else (
+            f"{parts[0]} and {parts[1]}" if len(parts) == 2 else ", ".join(parts[:-1]) + f", and {parts[-1]}"
+        )
+        return body + "."
+
+    kept: list[str] = []
+    for item in items:
+        if not check_bullet_figure_stacking("", joined([*kept, item])).passed:
+            break
+        kept.append(item)
+    return joined(kept) if kept else text
+
+
 def bullet_business_outcome_proof_rule(outcome: str) -> str:
     """The mandatory-result line for a bullet slot whose proof is its role episode's outcome.
 
@@ -2613,7 +2676,7 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
     openers = ", ".join(v.capitalize() for v in result_verbs[:4])
     results = ", ".join(result_verbs[:-1]) + f", or {result_verbs[-1]}"
     return (
-        f"mandatory_result: {' '.join(str(outcome or '').split())} (MANDATORY: this slot has no quantified "
+        f"mandatory_result: {figure_capped_proof(outcome)} (MANDATORY: this slot has no quantified "
         "metric, so this verified business or delivery result is its proof. Open the bullet with a specific "
         f"past-tense action verb such as {actions}, or a result verb such as {openers}; name what was built "
         f"or delivered; and state this result as achieved in the same sentence with a past-tense result verb "

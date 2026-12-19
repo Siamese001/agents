@@ -175,7 +175,7 @@ output_contract:
       type: "string"
       constraints:
         - "Exactly one sentence"
-        - "Preferred 34–48 words; hard maximum 58 words"
+        - "Preferred 22–36 words; hard maximum 58 words"
         - "Hard maximum ~360 characters (retired short-char cap; word budget is authoritative)"
         - "No bullet characters (•, -, *)"
         - "No line breaks"
@@ -298,7 +298,7 @@ validation_rules:
       message: "Must be exactly one sentence"
     - assert: "len([w for w in output.narrative_sentence.split() if w]) <= 58"
       error: "WORD_BUDGET_EXCEEDED"
-      message: "Must stay within 58 words (preferred 34-48)"
+      message: "Must stay within 58 words (preferred 22-36)"
     - assert: "len(output.narrative_sentence) <= 360"
       error: "CHAR_BUDGET_EXCEEDED"
       message: "Must stay within 360 characters"

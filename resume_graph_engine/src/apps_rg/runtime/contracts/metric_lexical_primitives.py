@@ -52,26 +52,97 @@ MATERIAL_METRIC_RE: Final[re.Pattern[str]] = re.compile(
 
 # The one IBM hold list. The operator holds the $15M figure and the overloaded 25/30/35/40%
 # percentages out of the IBM sections and the executive summary. Every IBM prompt that names the
-# hold, every X2 gate that enforces it, and HOLD_METRIC_TEXT_RE read these two tuples.
+# hold, every X2 gate that enforces it, and HOLD_METRIC_TEXT_RE read these tuples.
 # The $30M cloud and AI transformation portfolio is not held: the operator released it on
-# 12/16/2026 for the sections its skill row allows (executive_summary, ibm_narrative, ibm_bullets).
+# 12/16/2026 for the sections its skill row allows (executive_summary, ibm_narrative, ibm_bullets),
+# so no $30M spelling is held (the gate's old "30m cloud pak" substring blocked one).
 IBM_HELD_DOLLAR_FIGURES: Final[tuple[str, ...]] = ("$15M",)
 IBM_HELD_PERCENT_FIGURES: Final[tuple[str, ...]] = ("25%", "30%", "35%", "40%")
+# Held in the IBM sections only (the executive-summary scrub, HOLD_METRIC_TEXT_RE, leaves it): the
+# IBM evidence quarantines figures "mutated from verified 25%/50%", so 50% is held with 25%.
+IBM_SECTION_HELD_PERCENT_FIGURES: Final[tuple[str, ...]] = ("50%",)
+# Words that, after a held dollar figure written without its sign, still state that figure
+# ("15M incremental revenue" is the $15M alliance revenue). A bare "15M" is too ambiguous to hold.
+IBM_HELD_SIGNLESS_DOLLAR_CONTEXT: Final[dict[str, tuple[str, ...]]] = {"$15M": ("incremental",)}
+# No slot may state a held figure, not even a slot whose own approved metric is one. The operator
+# ruled on 12/18/2026 that $15M and 30% stay held everywhere, which retired the old exemptions for
+# bul_ibm_005 ($15M) and bul_ibm_002 (30%). The mapping stays as the one place a future operator
+# decision would list a slot; an empty mapping means the hold applies to every slot.
+IBM_HELD_FIGURE_SLOT_EXEMPTIONS: Final[dict[str, tuple[str, ...]]] = {}
+IBM_HELD_FIGURE_PLACEHOLDER = "[held figure]"
+
+
+def ibm_section_held_figures() -> tuple[str, ...]:
+    """Every figure the IBM bullet and narrative hold gates reject, in label order."""
+    return (*IBM_HELD_PERCENT_FIGURES, *IBM_SECTION_HELD_PERCENT_FIGURES, *IBM_HELD_DOLLAR_FIGURES)
 
 
 def ibm_held_metric_figures_label() -> str:
-    """The held IBM figures as the prompt and the X2 gate both name them: ``25/30/35/40%, $15M``."""
-    percents = "/".join(figure.rstrip("%") for figure in IBM_HELD_PERCENT_FIGURES) + "%"
+    """The held IBM figures as the prompt and the X2 gates both name them: ``25/30/35/40/50%, $15M``."""
+    percents = "/".join(figure.rstrip("%") for figure in (*IBM_HELD_PERCENT_FIGURES, *IBM_SECTION_HELD_PERCENT_FIGURES)) + "%"
     return ", ".join((percents, *IBM_HELD_DOLLAR_FIGURES))
 
 
+def ibm_held_figure_slot_exemption_rule() -> str:
+    """The bullet-prompt line naming the slots whose own approved metric may state a held figure."""
+    if not IBM_HELD_FIGURE_SLOT_EXEMPTIONS:
+        return (
+            "- Held figures have no slot exceptions: no bullet states a held figure, even when it is that slot's own "
+            "approved_metric; write that slot's outcome without the figure. Evidence anchors show held figures as "
+            f"{IBM_HELD_FIGURE_PLACEHOLDER}."
+        )
+    shown = "; ".join(f"{slot}: {', '.join(figs)}" for slot, figs in IBM_HELD_FIGURE_SLOT_EXEMPTIONS.items())
+    return (
+        f"- Held-figure slot exceptions: only these slots may state a held figure, and only when it is that slot's "
+        f"own approved_metric ({shown}); every other slot and the narrative never state one. Evidence anchors show "
+        f"other held figures as {IBM_HELD_FIGURE_PLACEHOLDER}."
+    )
+
+
+def _held_figure_pattern(figure: str) -> re.Pattern[str]:
+    number = re.escape(figure.strip("$%M"))
+    if figure.endswith("%"):
+        # A whole number only: "150%" and "0.50%" are not "50%".
+        return re.compile(rf"(?<![\d.]){number}(?:\.0+)?\s*(?:%|percent\b)", re.IGNORECASE)
+    alternatives = [rf"\$\s*{number}(?:\.0+)?\s*(?:m\b|million\b)"]
+    for word in IBM_HELD_SIGNLESS_DOLLAR_CONTEXT.get(figure, ()):
+        alternatives.append(rf"(?<![\d.$]){number}\s*(?:m|million)\s+{re.escape(word)}\b")
+    return re.compile("|".join(alternatives), re.IGNORECASE)
+
+
+_IBM_HELD_FIGURE_PATTERNS: Final[tuple[tuple[str, re.Pattern[str]], ...]] = tuple(
+    (figure, _held_figure_pattern(figure)) for figure in ibm_section_held_figures()
+)
+
+
+def ibm_held_figure_patterns() -> tuple[tuple[str, re.Pattern[str]], ...]:
+    """``(figure, pattern)`` for every IBM-section held figure, as the hold gates match them."""
+    return _IBM_HELD_FIGURE_PATTERNS
+
+
+def scan_ibm_held_figures(text: str, *, slot_id: str = "") -> list[str]:
+    """The held IBM figures ``text`` states (canonical spelling), minus ``slot_id``'s own exemptions."""
+    exempt = set(IBM_HELD_FIGURE_SLOT_EXEMPTIONS.get(str(slot_id or ""), ()))
+    body = str(text or "")
+    return [figure for figure, pattern in _IBM_HELD_FIGURE_PATTERNS if figure not in exempt and pattern.search(body)]
+
+
+def redact_ibm_held_figures(text: str, *, slot_id: str = "") -> str:
+    """``text`` with every held figure ``slot_id`` may not state replaced by the placeholder."""
+    exempt = set(IBM_HELD_FIGURE_SLOT_EXEMPTIONS.get(str(slot_id or ""), ()))
+    out = str(text or "")
+    for figure, pattern in _IBM_HELD_FIGURE_PATTERNS:
+        if figure not in exempt:
+            out = pattern.sub(IBM_HELD_FIGURE_PLACEHOLDER, out)
+    return out
+
+
 def ibm_held_metric_spellings() -> tuple[str, ...]:
-    """Lower-case spellings of each held figure for substring scans: ``$15m``, ``$15 m``, ``25%`` and so on."""
-    spellings: list[str] = []
+    """Lower-case spellings of each IBM-section held figure (``25%`` ... ``50%``, ``$15m``, ``$15 m``)."""
+    spellings: list[str] = [*IBM_HELD_PERCENT_FIGURES, *IBM_SECTION_HELD_PERCENT_FIGURES]
     for figure in IBM_HELD_DOLLAR_FIGURES:
         low = figure.lower()
         spellings.extend((low, f"{low[:-1]} {low[-1]}"))
-    spellings.extend(IBM_HELD_PERCENT_FIGURES)
     return tuple(spellings)
 
 
@@ -527,7 +598,9 @@ __all__ = [
     "CITATION_REPAIR_STOPWORDS", "COMMON_LEXICAL_STOPWORDS", "COVERAGE_WS_RE",
     "DIGIT_LETTER_RE", "ENTAILMENT_NORMALIZE_RE", "ENTAILMENT_NUMERIC_TOKEN_RE",
     "ENTAILMENT_SCALE_SUFFIXES", "EXACT_METRIC_PATTERNS", "HOLD_METRIC_TEXT_RE",
-    "IBM_FOREIGN_METRIC_SCRUB_RE", "IBM_HELD_DOLLAR_FIGURES", "IBM_HELD_PERCENT_FIGURES",
+    "IBM_FOREIGN_METRIC_SCRUB_RE", "IBM_HELD_DOLLAR_FIGURES", "IBM_HELD_FIGURE_PLACEHOLDER",
+    "IBM_HELD_FIGURE_SLOT_EXEMPTIONS", "IBM_HELD_PERCENT_FIGURES", "IBM_HELD_SIGNLESS_DOLLAR_CONTEXT",
+    "IBM_SECTION_HELD_PERCENT_FIGURES",
     "MATERIAL_METRIC_RE", "METRIC_DOLLAR_PAT",
     "METRIC_EQUIVALENTS", "METRIC_PATTERN", "METRIC_PERCENT_PAT", "METRIC_SCALE_PAT",
     "METRIC_STEM_STOPWORDS", "MODEL_SURFACE_NON_ANCHOR_TOKENS", "NARRATIVE_LEDGER_STOPWORDS",
@@ -538,7 +611,9 @@ __all__ = [
     "build_fact_anchor_lexical_tokens", "canonicalize_unify_gate_metric_text",
     "citation_repair_tokens", "extract_content_word_stems", "extract_entailment_numeric_tokens",
     "extract_exact_metric_value_unit", "extract_exact_metric_value_units", "extract_normalized_dollars",
-    "extract_numeric_tokens", "ibm_held_metric_figures_label", "ibm_held_metric_spellings",
+    "extract_numeric_tokens", "ibm_held_figure_patterns", "ibm_held_figure_slot_exemption_rule",
+    "ibm_held_metric_figures_label", "ibm_held_metric_spellings", "ibm_section_held_figures",
+    "redact_ibm_held_figures", "scan_ibm_held_figures",
     "is_quantified_metric_outcome_text", "one_significant_digit_lower_bound", "renders_sanctioned_lower_bound",
     "metric_surface_tokens", "metric_token_visible_in_text", "narrative_ledger_tokens",
     "normalize_dollar_token", "normalize_metric_signature", "normalize_numeric_token",

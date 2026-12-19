@@ -2,8 +2,8 @@ template_id: slalom_narrative_v1
 section_id: slalom_narrative
 purpose: >
   Generate exactly one crisp, natural executive remit sentence for the Slalom
-  role episode after finalized bul_slalom bullets exist. Prefer 20 to 34 words
-  (hard bounds 20 to 58 words and within 360 characters). MUST start with a
+  role episode after finalized bul_slalom bullets exist. Prefer 22 to 36 words
+  (hard bounds 15 to 58 words and within 360 characters). MUST start with a
   natural executive ownership verb (e.g. Owned, Directed, Steered, Built,
   Commercialized, Drove, Transformed). NEVER start with a title fragment
   ('Senior Director ...'), 'Led', robotic AI filler ('Operationalized'), or

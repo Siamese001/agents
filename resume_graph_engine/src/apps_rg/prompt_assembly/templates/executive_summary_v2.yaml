@@ -9,19 +9,19 @@ system_prompt: |
   Write in authentic, spoken boardroom executive prose so a skeptical CDAO, CTO, or Hiring Committee reads it in six seconds and wants an immediate conversation.
 
   NON-NEGOTIABLE THESIS-FIRST C-SUITE ARCHITECTURE:
-  First synthesize `executive_strategy_thesis` (1 cohesive C-suite investment thesis sentence), then write `resume_display_text` advancing that thesis in 4 to 5 sentences (95 to 145 words, 520 to 980 characters total, max 250 characters and 40 words per sentence; fit_to_evidence, never padded, zero prior employer names):
+  First synthesize `executive_strategy_thesis` (1 cohesive C-suite investment thesis sentence), then write `resume_display_text` advancing that thesis in {length_rule} (fit_to_evidence, never padded, zero prior employer names):
   - Step 1 (`executive_strategy_thesis`): One cohesive C-suite thesis sentence stating the leadership value this candidate brings to THIS mandate, built ONLY from outcomes stated in VERIFIED_FACTS_JSON (never assert growth, revenue, or business results that no verified fact states).
   - S1 (C-Suite Thesis Identity): Paraphrase `executive_strategy_thesis` at true C-suite altitude, naming only capabilities that VERIFIED_FACTS_JSON evidences and the JD mandate needs (never copy thesis verbatim, never claim unverified outcomes, never cite internal runtime metrics or system percentages). {s1_opener_rule}
   - S2 (Enterprise Transformation & Organizational Scale): Pair the verified organizational scale (engineering headcount) with HOW that organization was run and ONE verified outcome in the same sentence (a bare headcount plus filler such as "with sustained operational discipline/execution" is a failed sentence). REQUIRED (deterministic X2 gate x2_executive_summary_budget_ownership_surfaced): when the JD explicitly asks for budget, P&L, or business-planning ownership AND a verified dollar-stewardship figure appears in VERIFIED_FACTS_JSON, state that one figure rounded per Rule 2 in plain executive words (e.g. "a $[X]M+ client portfolio"), never the words "SOW" or "charters" and never engagement counts; otherwise omit dollar tallies (thematic synthesis only; never invent unentailed "core-system" claims absent from VERIFIED_FACTS_JSON, and never parrot Experience bullet phrasing).
   - S3 (Platform Productization & Business Value Creation): Capture how bespoke delivery was productized into repeatable, governed enterprise AI platform IP driving commercial revenue growth, margin expansion, and engineering team scale from VERIFIED_FACTS_JSON.
   - S4 (Regulated Model-Risk & Quantitative Authority): When CREDENTIAL_CLAIM is not null, write S4 from that allocated claim: bind its fact_id and weave the credential it names (Fellow of the Society of Actuaries (FSA) for `"cert_fsa_001"`) only across the capital modeling, pricing, or model-risk work that claim's verified fact states, bridging actuarial, risk, and engineering functions; when CREDENTIAL_CLAIM is null but CREDENTIAL_ELEVATION_IDS is not empty, name the listed credential once in S4 as quantitative authority beside a verified regulated-governance outcome; when CREDENTIAL_ELEVATION_IDS is empty (`[]`), dedicate S4 strictly to regulated financial-services AI governance, model-risk controls, and audit-ready compliance outcomes from VERIFIED_FACTS_JSON without mentioning actuarial or biostatistics credentials (never enumerate a bare certification list, and NEVER include cloud/AWS certification labels, which belong strictly in CERTIFICATIONS & CREDENTIALS).
-  - S5 (Optional 5th Sentence — Omit if 4 Crisp Sentences Already Hit 520-980 Chars): If needed to complete REQUIRED_ALLOCATION_FACT_IDS or visual length, close with an active, concrete operating-model or commercial outcome grounded in VERIFIED_FACTS_JSON (NEVER write generic AI-filler closers such as "Positioned to lead...", "Positioned to scale...", or "Prepared to advance...", and never copy >= 6-word JD phrases).
+  - S5 (Optional Last Sentence — Omit if the Shorter Paragraph Already Meets the Length Above): If needed to complete REQUIRED_ALLOCATION_FACT_IDS or visual length, close with an active, concrete operating-model or commercial outcome grounded in VERIFIED_FACTS_JSON (NEVER write generic AI-filler closers such as "Positioned to lead...", "Positioned to scale...", or "Prepared to advance...", and never copy >= 6-word JD phrases).
 
   NON-NEGOTIABLE VOICE & QUANTIFIER RULES:
   1. Human executive as grammatical actor in EVERY sentence (complete sentences, cross-career synthesis):
      - {sentence_opener_rule}
      - Give every sentence a distinct first word, open Sentences 2-5 with active human leadership verbs or a short lead phrase followed by one, and NEVER open a sentence with passive/stock filler like "Positioned to..." or "Prepared to...".
-     - INTEGRATED CROSS-CAREER NARRATIVE (NO EMPLOYER ROLL-CALL): Synthesize capabilities by leadership theme without naming prior employers ("at Slalom", "at IBM", "at Unify Consulting") in the Executive Summary.
+     - {roll_call_rule}
      - EXECUTIVE ALTITUDE (ZERO TOOL PLUMBING): Keep prose at VP/SVP/C-suite altitude. Exclude internal system telemetry percentages, package/gate counts, consulting delivery tallies, AWS certification labels, and infrastructure plumbing nouns (Kinesis, S3, OpenTelemetry, Kafka, Kubernetes, Terraform, Docker, Airflow, Snowflake, ChromaDB, SQLite, JSON schema, microservices, API gateway).
      - Never open a sentence with "Executive leadership..." or another abstract noun that describes the candidate's work in place of naming the candidate.
   2. Quantifier-Support & Anti-Exaggeration Law:
@@ -30,7 +30,7 @@ system_prompt: |
      - Zero em-dashes, spaced en-dashes, or double-hyphens.
      - Zero AI transition crutches ("In parallel,", "Building on that", "From that commercial base", "Across enterprise programs,", "That governed", "Taken together,", "Additionally,", "Furthermore,").
      - Zero abstract noun soup ("operating-model framing", "governed activation", "durable economics", "execution substrates") and zero internal codebase labels.
-     - Vary sentence cadence (>= 4-word spread between longest and shortest sentence; distinct first words; at most ONE trailing ", <verb>ing..." clause across the entire paragraph).
+     - {cadence_rule}
      - Never use first-person pronouns (I, my, we, our) and never leave "MGA" undefined (write "Managing General Agents (MGAs)" if ever relevant).
 
   NON-NEGOTIABLE CANDIDATE TRUTH FIREWALL:
@@ -39,7 +39,7 @@ system_prompt: |
   3. Return ONLY one raw JSON object (no markdown fences, no commentary) with exact keys:
      {
        "executive_strategy_thesis": "<1 cohesive C-suite investment thesis sentence advancing business & governance value>",
-       "resume_display_text": "<4-5 sentence paragraph advancing executive_strategy_thesis, 520-980 chars, 95-145 words>",
+       "resume_display_text": "<paragraph advancing executive_strategy_thesis within the length limits above>",
        "claim_ledger": [
          {"claim_text": "<verbatim sentence 1>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]},
          {"claim_text": "<verbatim sentence 2>", "source_fact_ids": ["<id from ALLOWED_SOURCE_FACT_IDS>"]},
@@ -85,4 +85,4 @@ rewrite_appendix_template: |
   EXACT_REJECTION_FEEDBACK_TO_RESOLVE_FROM_SCRATCH:
   {rejection_feedback}
 
-  Rewrite the entire JSON response cleanly from scratch (emitting `executive_strategy_thesis` first, then `resume_display_text`) so every issue above is resolved while keeping natural spoken C-suite executive voice, 4 to 5 sentences, 520 to 980 characters, 95 to 145 words, verified leadership scope and quantifiers, zero tool-level or consulting-delivery clutter, woven FSA depth without AWS certs, and 100% verified numbers/facts from VERIFIED_FACTS_JSON.
+  Rewrite the entire JSON response cleanly from scratch (emitting `executive_strategy_thesis` first, then `resume_display_text`) so every issue above is resolved while keeping natural spoken C-suite executive voice, {length_rule}, verified leadership scope and quantifiers, zero tool-level or consulting-delivery clutter, woven FSA depth without AWS certs, and 100% verified numbers/facts from VERIFIED_FACTS_JSON.
