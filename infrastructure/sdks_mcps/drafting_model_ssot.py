@@ -12,6 +12,12 @@ Operator policy (12/13/2026, mirrors the DIE 12/11/2026 policy) for ``resume_gra
    :class:`UnapprovedDraftingModelError` (code ``UNAPPROVED_DRAFTING_MODEL``).
 3. Judging runs only on the local, keyless headless agy CLI
    (``infrastructure.sdks_mcps.agy_cli_transport``).
+4. Operator decision 12/18/2026 (Gemini permanently unavailable): judge-style calls move to the
+   keyless headless OpenAI Codex CLI on the operator's ChatGPT sign-in
+   (``infrastructure.sdks_mcps.codex_cli_transport``), with only the models in
+   :data:`APPROVED_CODEX_JUDGE_MODELS`; anything else fails closed with
+   :class:`UnapprovedJudgeModelError` (code ``UNAPPROVED_JUDGE_MODEL``). The routing switch from
+   agy to Codex is a later wave; this list is the single approved set it will read.
 
 The module is stdlib only and deterministic: it never touches the network and never reads an
 environment variable. ``COMMERCIAL_LLM_KEY_NAMES`` is the single denylist of provider key names;
@@ -27,13 +33,18 @@ from typing import NoReturn
 
 __all__ = [
     "APPROVED_CLAUDE_DRAFTING_MODELS",
+    "APPROVED_CODEX_JUDGE_MODELS",
     "APPROVED_DRAFTING_MODEL_LABELS",
     "COMMERCIAL_LLM_KEY_NAMES",
     "CommercialLLMEgressBlocked",
     "FAIL_CLOSED_NO_COMMERCIAL_LLM",
     "HOST_DRAFTING_HANDOFF",
     "UNAPPROVED_DRAFTING_MODEL",
+    "UNAPPROVED_JUDGE_MODEL",
     "UnapprovedDraftingModelError",
+    "UnapprovedJudgeModelError",
+    "approved_codex_judge_model",
+    "approved_codex_judge_model_label",
     "approved_drafting_model_label",
     "block_commercial_llm",
     "is_commercial_llm_key",
@@ -123,6 +134,16 @@ APPROVED_DRAFTING_MODEL_LABELS: tuple[str, ...] = tuple(
     sorted(f"Claude {family} {version}" for family, version in APPROVED_CLAUDE_DRAFTING_MODELS)
 )
 
+#: Codex CLI model slugs the operator approved (12/18/2026) for judge-style calls. Bare slugs only:
+#: reasoning effort is a separate argument, never a slug suffix.
+APPROVED_CODEX_JUDGE_MODELS: frozenset[str] = frozenset(
+    {
+        "gpt-5.6-sol",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        "gpt-5.6-luna",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        "gpt-5.6-terra",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+    }
+)
+
 # "Claude Opus 5.5" style engine label.
 _ANTHROPIC_ENGINE_LABEL_RE = re.compile(r"^Claude (Opus|Sonnet|Haiku) (\d+\.\d+)$")
 # "claude-opus-5-5", "claude-haiku-4-5-20251001", "claude-opus-5-5[1m]" style model ids.
@@ -176,6 +197,54 @@ def approved_drafting_model_label(text: object) -> str:
         )
     family, version = parsed
     return f"Claude {family} {version}"
+
+
+# ---------------------------------------------------------------------------
+# Approved Codex judge models
+# ---------------------------------------------------------------------------
+
+UNAPPROVED_JUDGE_MODEL = "UNAPPROVED_JUDGE_MODEL"
+
+# "gpt-5.6-sol" style Codex slug: version, then one lowercase name word.
+_CODEX_SLUG_RE = re.compile(r"^gpt-(\d+(?:\.\d+)?)-([a-z]+)$")
+
+
+class UnapprovedJudgeModelError(RuntimeError):
+    """Raised when a Codex judge model is missing or not on :data:`APPROVED_CODEX_JUDGE_MODELS`."""
+
+    code = UNAPPROVED_JUDGE_MODEL
+
+    def __init__(self, detail: str, *, observed: str | None = None) -> None:
+        self.detail = str(detail)
+        self.observed = observed
+        super().__init__(
+            f"{UNAPPROVED_JUDGE_MODEL}: {self.detail}. Codex judge calls are allowed only with one of: "
+            f"{', '.join(sorted(APPROVED_CODEX_JUDGE_MODELS))}."
+        )
+
+
+def approved_codex_judge_model(text: object) -> str:
+    """Return the canonical approved Codex slug for ``text`` (trimmed, case-insensitive).
+
+    Raises :class:`UnapprovedJudgeModelError` for anything not in :data:`APPROVED_CODEX_JUDGE_MODELS`,
+    including effort-suffixed slugs (effort is passed separately).
+    """
+    raw = text.strip() if isinstance(text, str) else ""
+    if not raw:
+        raise UnapprovedJudgeModelError("no Codex judge model was given", observed=None)
+    slug = raw.lower()
+    if slug not in APPROVED_CODEX_JUDGE_MODELS:
+        raise UnapprovedJudgeModelError(f"Codex model {raw!r} is not approved", observed=raw)
+    return slug
+
+
+def approved_codex_judge_model_label(text: object) -> str:
+    """Display label of an approved Codex judge model (``"gpt-5.6-sol"`` -> ``"GPT-5.6 Sol"``)."""
+    slug = approved_codex_judge_model(text)
+    match = _CODEX_SLUG_RE.match(slug)
+    if match is None:  # an approved slug outside the gpt-<version>-<name> shape: show it as is
+        return slug
+    return f"GPT-{match.group(1)} {match.group(2).capitalize()}"
 
 
 def _latest_transcript_model(path: Path) -> str:
