@@ -44,8 +44,6 @@ from .metric_surfaces import (
     _unify_metric_raw_values,
 )
 from .normalization import (
-    _UNIFY_ARCHIVE_PARAPHRASE_REPAIRS,
-    _UNIFY_EVIDENCE_DENSITY_REPAIRS,
     _UNIFY_SENIORITY_TENSE_REPAIRS,
     _canonicalize_bul_w7_unify_source_fact_id,
     _clamp_unify_sources_to_slot,
@@ -66,10 +64,7 @@ from .provider_io import (
     retry_provider_for_parse,
 )
 from .repairs import (
-    _claim_text_by_unify_slot,
     _repair_protected_unify_bullet_metrics,
-    _repair_unify_archive_verbatim_overlap,
-    _repair_unify_bullet_evidence_density,
     _repair_unify_bullet_seniority_tense,
     _sync_unify_claim_ledger_to_bullets,
     normalize_unify_parsed_without_ledger_synthesis,

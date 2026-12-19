@@ -12,7 +12,6 @@ from apps_rg.runtime.contracts.metric_lexical_primitives import (
 )
 from apps_rg.runtime.reasoning.employment_bullet_pool import FINAL_BULLET_COUNT
 from apps_rg.runtime.sections.lane_artifact_io import write_json
-from apps_rg.runtime.validators.narrative_quality_x2 import repair_narrative_bullet_echo_from_graph
 from ._parent import parent_attr
 from .bullet_normalization import _fact_id_from_row, _normalize_bullets, _source_fact_ids_from_bullets
 from .lane_config import (
@@ -387,12 +386,6 @@ def _proof_authorized_narrative_from_selection(
                             ),
                             flags=re.IGNORECASE,
                         )
-            candidate_text = repair_narrative_bullet_echo_from_graph(
-                candidate_text,
-                facts=facts,
-                companion_bullet_texts=companion_bullet_texts,
-                section_id=section_id,
-            )
         for fid in source_ids:
             fact = proof_by_id.get(fid)
             if fact:
@@ -410,13 +403,6 @@ def _proof_authorized_narrative_from_selection(
         if fact:
             text = _sentence(_proof_fact_text(fact))
             if text:
-                if allow_prose_mutation:
-                    text = repair_narrative_bullet_echo_from_graph(
-                        text,
-                        facts=facts,
-                        companion_bullet_texts=companion_bullet_texts,
-                        section_id=section_id,
-                    )
                 return text, [fid], selected_source, False
     return "", [], selected_source, False
 

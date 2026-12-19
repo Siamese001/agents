@@ -24,7 +24,6 @@ from apps_rg.runtime.sections.competencies_lane_runtime import (
     load_base_resume,
 )
 from apps_rg.runtime.sections.role_episode_lane import (
-    _repair_role_episode_bullet_evidence_density,
     _role_episode_evidence_block,
 )
 from apps_rg.runtime.validators.competencies_x2 import _bullet_restatement
@@ -253,7 +252,7 @@ def test_executive_summary_prevents_duplicate_aws_migration_roots_and_unify_metr
     assert unify_by_slot["unify_bullets:bul_unify_002"]["metric_required"] is False
 
 
-def test_role_episode_evidence_block_and_slalom_100pct_metric_injection() -> None:
+def test_role_episode_evidence_block_names_the_slalom_100pct_metric() -> None:
     runtime_payload = {
         "proof_pool_metadata": {
             "role_episode_bundles": [
@@ -285,24 +284,6 @@ def test_role_episode_evidence_block_and_slalom_100pct_metric_injection() -> Non
     block = _role_episode_evidence_block(runtime_payload)
     assert "metric_slalom_validation_gate_mesh_conformance_pct" in block
     assert "100% deterministic gate mesh conformance for safety-critical agent decisions" in block
-
-    bullets, repairs = _repair_role_episode_bullet_evidence_density(
-        [
-            {
-                "bullet_id": "bul_slalom_003",
-                "bullet_text": "Designed a governed runtime scaling framework incorporating deterministic proof lineage and a safety validation mesh, establishing auditable controls.",
-                "source_fact_ids": ["bul_slalom_003"],
-            }
-        ],
-        facts=[
-            {
-                "fact_id": "bul_slalom_003",
-                "role_episode_bundle_id": "reb_slalom_governed_runtime_scaling",
-            }
-        ],
-    )
-    assert "100%" in bullets[0]["bullet_text"]
-    assert repairs
 
 
 def test_graph_authority_surface_compositions_pass_svp_richness_and_avoid_bullet_restatement() -> None:

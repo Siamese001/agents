@@ -166,30 +166,6 @@ def test_execution_fact_id_does_not_misclassify_as_b1_and_ai_partnerships_popula
     assert plan["sentence_arc"][0]["arc_role"] == "partnerships_thesis"
 
 
-def test_slalom_narrative_echo_repair_avoids_cosell() -> None:
-    from apps_rg.runtime.validators.narrative_quality_x2 import (
-        repair_narrative_bullet_echo_from_graph,
-    )
-
-    slalom_text = (
-        "Led a 105-person data and AI engineering organization at Slalom. "
-        "Delivered enterprise lakehouse platforms across Fortune 500 clients."
-    )
-    slalom_repaired = repair_narrative_bullet_echo_from_graph(
-        slalom_text,
-        facts=[
-            {
-                "fact_id": "reb_slalom_agentic_client_delivery",
-                "claim_text": "Directed forward-deployed multi-agent AI engineering delivery across 30+ Fortune 500 accounts.",
-            }
-        ],
-        companion_bullet_texts="Delivered enterprise lakehouse platforms across Fortune 500 clients.",
-        section_id="slalom_narrative",
-    )
-    assert "co-sell" not in slalom_repaired.lower()
-    assert "multi-agent workflow orchestration" in slalom_repaired.lower()
-
-
 def test_competencies_visible_graph_surface_svp_agentic_engineering_avoids_partner_label() -> None:
     from apps_rg.runtime.sections.competency_capability_evidence import (
         enrich_competencies_visible_graph_surface,

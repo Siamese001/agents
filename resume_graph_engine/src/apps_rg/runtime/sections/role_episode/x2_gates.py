@@ -42,9 +42,6 @@ from apps_rg.runtime.quality.overlap_engine import (
     evaluate_bullets_section_overlap,
     evaluate_narrative_section_overlap,
 )
-from apps_rg.runtime.validators.narrative_quality_x2 import (
-    repair_narrative_bullet_echo_from_graph,
-)
 from ._parent import parent_attr
 from .bullet_normalization import _fact_id_from_row, _normalize_bullets
 from .lane_config import (

@@ -198,7 +198,8 @@ def test_role_episode_ibm_and_unify_lanes_consume_fact_anchor() -> None:
         unify_runtime_payload,
     )
     assert unify_norm is not None
-    assert any(
+    # The canned archive-paraphrase repair was deleted (ADV4-11): normalization records none.
+    assert not any(
         isinstance(entry, dict) and entry.get("operation") == "repair_unify_archive_verbatim_overlap"
         for entry in (unify_norm.get("change_log") or [])
     )

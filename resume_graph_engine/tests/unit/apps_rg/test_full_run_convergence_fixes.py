@@ -4888,13 +4888,10 @@ def test_wave21_ibm_narrative_non_cosell_themes_mechanisms_and_opener_exclusion(
 def test_wave21_insurtech_bullet3_founded_verb_and_evidence_density_repair() -> None:
     """Wave 21 Fix 3: 'Founded'/'Co-founded' are strong action verbs in SSOT, founder bullets
     with AWS modernization + carrier conversion outcomes pass evidence density, and thin
-    fallback bullets repair cleanly via _ROLE_EPISODE_EVIDENCE_DENSITY_REPAIRS."""
+    fallback bullets fail the density floor (the canned repair map was deleted, ADV4-11)."""
     from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
         EXPERIENCE_STRONG_ACTION_VERBS,
         NARRATIVE_STRONG_VERBS,
-    )
-    from apps_rg.runtime.sections.role_episode.bullet_normalization import (
-        _repair_role_episode_bullet_evidence_density,
     )
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
         check_experience_bullet_evidence_density,
@@ -4913,35 +4910,13 @@ def test_wave21_insurtech_bullet3_founded_verb_and_evidence_density_repair() -> 
     assert res_rich.passed is True, res_rich.failure_reason
     assert "strong_verb:founded" in res_rich.signals
 
-    # Thin 12-word bullet without outcome must still fail density gate, then repair cleanly.
+    # A thin 12-word bullet without an outcome still fails the density gate.
     thin_founder_bullet = (
         "Founded and shaped a cloud-native engineering firm around early insurer AWS modernization demand."
     )
     res_thin = check_experience_bullet_evidence_density("bul_insurtech_003", thin_founder_bullet)
     assert res_thin.passed is False
     assert "business_or_delivery_outcome" in (res_thin.failure_reason or "")
-
-    repaired, repairs = _repair_role_episode_bullet_evidence_density(
-        [
-            {
-                "bullet_id": "bul_insurtech_003",
-                "bullet_text": thin_founder_bullet,
-                "source_fact_ids": ["bul_insurtech_003"],
-            }
-        ],
-        facts=[
-            {
-                "fact_id": "bul_insurtech_003",
-                "role_episode_bundle_id": "reb_insurtech_founder_led_market_creation",
-            }
-        ],
-    )
-    assert len(repairs) == 1
-    res_repaired = check_experience_bullet_evidence_density(
-        "bul_insurtech_003", repaired[0]["bullet_text"]
-    )
-    assert res_repaired.passed is True, res_repaired.failure_reason
-    assert "62%" in repaired[0]["bullet_text"]
 
 
 def test_wave21_slalom_narrative_anti_keyword_dump_header_grounding_and_420s_timeout() -> None:

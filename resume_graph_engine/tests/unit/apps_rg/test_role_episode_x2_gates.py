@@ -470,139 +470,6 @@ def test_ey_model_bullet_target_overwrite_is_discarded_before_display() -> None:
     assert gate["pass"] is True
 
 
-def test_ey_erm_model_surface_gets_graph_bound_outcome_completion_before_x2() -> None:
-    """A live-shaped ERM bullet cannot ship as a detail-only activity statement."""
-    cfg = role_episode_lane._ROLE_LANES["ey_bullets"]
-    facts = [
-        {
-            "fact_id": "bul_ey_001",
-            "claim_text": "Led capital and liquidity stress-testing work for regulated institutions.",
-        },
-        {
-            "fact_id": "bul_ey_002",
-            "claim_text": "Directed regulatory analytics modernization with traceable controls.",
-        },
-        {
-            "fact_id": "bul_ey_003",
-            "role_episode_bundle_id": "reb_ey_erm_risk_governance",
-            "claim_text": (
-                "Architected ERM operating models and BCBS 239-aligned risk-data aggregation "
-                "by defining three-lines-of-defense accountability, metadata standards, "
-                "and auditable risk metrics."
-            ),
-            "claim_scope": "Regulated banking and insurance clients.",
-            "allowed_graph_evidence_ids": [
-                "reb_ey_erm_risk_governance",
-                "metric_ey_risk_metric_definition_count",
-            ],
-        },
-    ]
-    parsed = {
-        "bullets": [
-            {
-                "bullet_id": "bul_ey_001",
-                "bullet_text": facts[0]["claim_text"],
-                "source_fact_ids": ["bul_ey_001"],
-            },
-            {
-                "bullet_id": "bul_ey_002",
-                "bullet_text": facts[1]["claim_text"],
-                "source_fact_ids": ["bul_ey_002"],
-            },
-            {
-                "bullet_id": "bul_ey_003",
-                "bullet_text": facts[2]["claim_text"],
-                "source_fact_ids": ["bul_ey_003"],
-            },
-        ]
-    }
-
-    bullets, receipt = role_episode_lane._materialize_bullet_generation(
-        cfg=cfg,
-        parsed=parsed,
-        parse_error="",
-        provider_runtime_generation_status="REAL_LLM",
-        facts=facts,
-        allowed=[str(fact["fact_id"]) for fact in facts],
-        graph_packet_digest="digest://ey-erm-outcome",
-        allow_prose_mutation=True,
-    )
-
-    repaired = bullets[2]["bullet_text"]
-    assert "regulated banking and insurance clients" in repaired
-    assert "standardized risk-metric definitions" in repaired
-    assert check_experience_bullet_evidence_density("bul_ey_003", repaired).passed
-    assert receipt["graph_bound_evidence_density_repairs"] == [
-        {
-            "bullet_id": "bul_ey_003",
-            "role_episode_bundle_id": "reb_ey_erm_risk_governance",
-            "reason": "graph_bound_evidence_density_completion",
-        }
-    ]
-
-
-def test_ey_capital_model_surface_gets_graph_bound_outcome_completion_before_x2() -> None:
-    """A late reselected EY bullet cannot bypass the experience-evidence floor."""
-    cfg = role_episode_lane._ROLE_LANES["ey_bullets"]
-    facts = [
-        {
-            "fact_id": "bul_ey_001",
-            "role_episode_bundle_id": "reb_ey_capital_optimization_solvency",
-            "claim_text": (
-                "Led quantitative derivatives, variable-annuity hedging, and insurance-capital "
-                "work using exotic pricing, liability Greeks, higher-order stress testing, "
-                "and hedge design."
-            ),
-            "claim_scope": "Regulated insurance portfolios.",
-            "allowed_graph_evidence_ids": [
-                "reb_ey_capital_optimization_solvency",
-                "metric_ey_greek_cross_greek_scenario_count",
-            ],
-        },
-        {
-            "fact_id": "bul_ey_002",
-            "claim_text": "Led CCAR model-validation work, establishing audit-ready evidence.",
-        },
-        {
-            "fact_id": "bul_ey_003",
-            "claim_text": "Architected BCBS 239 risk-data aggregation, enabling auditable controls.",
-        },
-    ]
-    parsed = {
-        "bullets": [
-            {
-                "bullet_id": fact["fact_id"],
-                "bullet_text": fact["claim_text"],
-                "source_fact_ids": [fact["fact_id"]],
-            }
-            for fact in facts
-        ]
-    }
-
-    bullets, receipt = role_episode_lane._materialize_bullet_generation(
-        cfg=cfg,
-        parsed=parsed,
-        parse_error="",
-        provider_runtime_generation_status="REAL_LLM",
-        facts=facts,
-        allowed=[str(fact["fact_id"]) for fact in facts],
-        graph_packet_digest="digest://ey-capital-outcome",
-        allow_prose_mutation=True,
-    )
-
-    repaired = bullets[0]["bullet_text"]
-    assert "higher-order stress scenarios" in repaired
-    assert "delivering risk visibility" in repaired
-    assert check_experience_bullet_evidence_density("bul_ey_001", repaired).passed
-    assert receipt["graph_bound_evidence_density_repairs"] == [
-        {
-            "bullet_id": "bul_ey_001",
-            "role_episode_bundle_id": "reb_ey_capital_optimization_solvency",
-            "reason": "graph_bound_evidence_density_completion",
-        }
-    ]
-
-
 def test_insurtech_graph_bound_model_surface_preserves_selected_outcome_detail() -> None:
     cfg = role_episode_lane._ROLE_LANES["insurtech_bullets"]
     facts = [
@@ -960,29 +827,6 @@ def test_narrative_sentence_truncation_snaps_to_word_boundary() -> None:
     assert not clamped.endswith(" es.")
 
 
-def test_surgical_narrative_de_echo_preserves_prepositional_production_grammar() -> None:
-    from apps_rg.runtime.validators.narrative_quality_x2 import repair_narrative_bullet_echo_from_graph
-
-    companion_bullets = (
-        "- Commercialized governed enterprise AI delivery and agentic workflows into production regulatory compliance.\n"
-        "- Architected a production bi-temporal enterprise knowledge graph with traceable retrieval and policy controls."
-    )
-    candidate = (
-        "Commercialized governed enterprise AI delivery by binding agentic workflows "
-        "to traceable retrieval and policy controls, moving complex client use cases "
-        "into production while accelerating engineering turnaround and expanding "
-        "repeatable commercial adoption."
-    )
-    repaired = repair_narrative_bullet_echo_from_graph(
-        candidate,
-        facts=[],
-        companion_bullet_texts=companion_bullets,
-        section_id="slalom_narrative",
-    )
-    assert "into operational while" not in repaired.lower()
-    assert "into live operation while" in repaired.lower() or "into production while" in repaired.lower()
-
-
 def test_role_episode_materialize_bullet_generation_skips_density_repair_on_real_llm() -> None:
     cfg = role_episode_lane._ROLE_LANES["ey_bullets"]
     thin_text = (
@@ -1026,7 +870,8 @@ def test_role_episode_materialize_bullet_generation_skips_density_repair_on_real
         graph_packet_digest="digest://ey-erm-real-llm",
     )
     assert bullets[2]["bullet_text"] == thin_text
-    assert receipt["graph_bound_evidence_density_repairs"] == []
+    # The canned density completion was deleted (ADV4-11): the receipt no longer reports one.
+    assert "graph_bound_evidence_density_repairs" not in receipt
 
 
 

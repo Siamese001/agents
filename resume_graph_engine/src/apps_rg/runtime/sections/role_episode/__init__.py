@@ -5,7 +5,6 @@ from .bullet_normalization import (
     _deterministic_graph_bullet_render,
     _fact_id_from_row,
     _normalize_bullets,
-    _repair_role_episode_bullet_evidence_density,
     _source_fact_ids_from_bullets,
 )
 from .lane_config import (
@@ -19,7 +18,6 @@ from .lane_config import (
     ROLE_EPISODE_X2_GATE_IDS_BY_RUN_FUNCTION,
     ROLE_EPISODE_X2_RUN_FUNCTION_BY_SECTION,
     RoleEpisodeLaneConfig,
-    _ROLE_EPISODE_EVIDENCE_DENSITY_REPAIRS,
     _ROLE_LANES,
     _X1D_WIRING_GATE_IDS,
     _bullet_sentence,

@@ -202,18 +202,6 @@ def _normalize_unify_claim_ledger(
             entry["source_fact_ids"] = fact_only
 
 
-_UNIFY_ARCHIVE_PARAPHRASE_REPAIRS: dict[str, str] = {
-    "bul_unify_004": (
-        "Established production-readiness gates for agentic AI delivery, moving lab concepts into "
-        "monitored release paths with six months to three weeks cycle compression."
-    ),
-    "bul_unify_006": (
-        "Commercialized reusable agentic AI services into platform IP, producing $22M in IP-led "
-        "revenue with 20% gross-margin expansion as the ML engineering team scaled from 8 to 28."
-    ),
-}
-
-
 _UNIFY_SENIORITY_TENSE_REPAIRS: dict[str, str] = {
     "Own ": "Owned ",
     "Drive ": "Directed ",
@@ -233,10 +221,3 @@ _UNIFY_SENIORITY_TENSE_REPAIRS: dict[str, str] = {
     "Compressed ": "Accelerated ",
 }
 
-_UNIFY_EVIDENCE_DENSITY_REPAIRS: dict[str, str] = {
-    "bul_unify_002": (
-        "Directed CFO-aligned adoption motions through consumption-based licensing, "
-        "renewal-signal instrumentation, and usage-based subscription forecasting, scaling "
-        "commercial revenue and renewals across enterprise AI accounts."
-    ),
-}

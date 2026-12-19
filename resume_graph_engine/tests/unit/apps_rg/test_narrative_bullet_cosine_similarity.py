@@ -117,7 +117,6 @@ def test_all_role_narratives_within_bullets_and_exec_summary_cosine_similarity()
     from apps_rg.runtime.validators.narrative_quality_x2 import (
         check_exec_summary_bullet_cosine_similarity,
         check_within_section_bullet_cosine_similarity,
-        repair_narrative_bullet_echo_from_graph,
     )
 
     insurtech_bullets = "\n".join(
@@ -126,30 +125,12 @@ def test_all_role_narratives_within_bullets_and_exec_summary_cosine_similarity()
             "- bul_insurtech_002: Implemented regulated AWS cloud security and compliance controls across insurance platform workloads, enforcing IAM least-privilege boundaries, KMS encryption, and audit-ready release gates.",
         ]
     )
-    ins_repaired = repair_narrative_bullet_echo_from_graph(
-        "Led AWS migration execution across monolithic policy administration and insurance platform workloads, paired with regulated cloud security and encryption controls.",
-        facts=[], companion_bullet_texts=insurtech_bullets, section_id="insurtech_narrative",
-    )
-    assert check_narrative_bullet_cosine_similarity(
-        ins_repaired, insurtech_bullets, max_pairwise_cosine=0.35, max_pool_cosine=0.38,
-        forbid_shared_opener=True, forbid_repeated_metrics=True,
-    ).passed is True
-
     unify_bullets = "\n".join(
         [
             "- bul_unify_001: Built and scaled Unify's AI consulting and platform engineering practice from 8 to 28 specialists while driving $22M in IP-led platform revenue and 20% gross margin expansion.",
             "- bul_unify_006: Designed and operated the control-plane architecture for an agentic AI platform, embedding governance directly into platform engineering to ensure safe, auditable execution across regulated enterprise deployments.",
         ]
     )
-    unify_repaired = repair_narrative_bullet_echo_from_graph(
-        "Built and scaled Unify Consulting's governed agentic AI platform and cloud engineering practice, converting reusable architecture IP into repeatable enterprise modernization.",
-        facts=[], companion_bullet_texts=unify_bullets, section_id="unify_narrative",
-    )
-    assert check_narrative_bullet_cosine_similarity(
-        unify_repaired, unify_bullets, max_pairwise_cosine=0.35, max_pool_cosine=0.38,
-        forbid_shared_opener=True, forbid_repeated_metrics=True,
-    ).passed is True
-
     ibm_bullets = "\n".join(
         [
             "- bul_ibm_001: Architected industry-specific AI, analytics, and cloud modernization reference architectures, establishing governed portfolio views and executive operating cadence for financial-services decision support.",
@@ -158,15 +139,6 @@ def test_all_role_narratives_within_bullets_and_exec_summary_cosine_similarity()
         ]
     )
     assert check_within_section_bullet_cosine_similarity(ibm_bullets, max_pairwise_cosine=0.35).passed is True
-    ibm_repaired = repair_narrative_bullet_echo_from_graph(
-        "Directed enterprise cloud modernization, DevSecOps release governance, and AWS alliance co-sell execution across regulated financial-services portfolios.",
-        facts=[], companion_bullet_texts=ibm_bullets, section_id="ibm_narrative",
-    )
-    assert check_narrative_bullet_cosine_similarity(
-        ibm_repaired, ibm_bullets, max_pairwise_cosine=0.35, max_pool_cosine=0.38,
-        forbid_shared_opener=True, forbid_repeated_metrics=True,
-    ).passed is True
-
     exec_sents = [
         "Technology Strategy Executive who aligns governed cloud transformation, enterprise risk discipline, and agentic AI architecture into one IT strategy and digital innovation agenda for regulated enterprises.",
         "Architected control-plane boundaries for multi-agent enterprise workflows, pairing policy-gate auditability with strict cross-family judge governance.",
