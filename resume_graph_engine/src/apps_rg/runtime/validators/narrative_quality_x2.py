@@ -267,6 +267,21 @@ def _extract_bullet_lines(bullet_texts: list[str] | str) -> list[str]:
     return [s for line in raw_lines if (s := re.sub(r"^-\s*(?:bul_[a-z0-9_]+\s*:\s*)?", "", line, flags=re.IGNORECASE).strip())]
 
 
+def _failing_overlap_channels(rep: Any, cosine: float, cosine_limit: float) -> list[str]:
+    """The overlap channels that fail this check: the report's own, plus ``cosine`` when only the
+    caller's (stricter) cosine limit fails it."""
+    channels = [] if rep.passed else list(rep.failing_channels())
+    if cosine > cosine_limit and "cosine" not in channels:
+        channels.append("cosine")
+    return channels
+
+
+def _overlap_failure_reason(rep: Any, cosine: float, cosine_limit: float) -> str:
+    if not rep.passed:
+        return rep.diagnostic_summary()
+    return f"OVERLAP_FAIL (failing channel(s): cosine): max pairwise IDF cosine {cosine:.4f} > {cosine_limit:.4f}"
+
+
 def check_narrative_bullet_cosine_similarity(
     narrative_text: str,
     bullet_texts: list[str] | str,
@@ -284,25 +299,27 @@ def check_narrative_bullet_cosine_similarity(
     bullets = _extract_bullet_lines(bullet_texts)
     if not narrative_text or not bullets:
         return NarrativeQualityResult(
-            gate_id="x2_narrative_bullet_cosine_similarity", passed=True,
+            gate_id="x2_narrative_bullet_overlap", passed=True,
             observed_value={"status": "no_companion_bullets", "pairs": []},
             threshold=f"pairwise_cosine<={max_pairwise_cosine}",
             failure_reason=None, signals=[],
         )
     rep = evaluate_narrative_section_overlap(narrative_text, bullets, section_id="role_narrative")
     signals = [f.message for f in rep.findings]
-    passed_gate = rep.passed and rep.max_narrative_to_bullet_idf_cosine <= max_pairwise_cosine
+    cosine = rep.max_narrative_to_bullet_idf_cosine
+    passed_gate = rep.passed and cosine <= max_pairwise_cosine
     return NarrativeQualityResult(
-        gate_id="x2_narrative_bullet_cosine_similarity",
+        gate_id="x2_narrative_bullet_overlap",
         passed=(passed_gate or warn_only),
         observed_value={
-            "max_pairwise_content_cosine": rep.max_narrative_to_bullet_idf_cosine,
+            "max_pairwise_content_cosine": cosine,
             "repeated_signature_terms": dict(rep.repeated_signature_terms),
             "repeated_numbers": dict(rep.repeated_numbers),
             "verdict": rep.verdict,
+            "failing_channels": _failing_overlap_channels(rep, cosine, max_pairwise_cosine),
         },
         threshold={"max_pairwise_cosine": max_pairwise_cosine},
-        failure_reason=None if passed_gate else rep.diagnostic_summary(),
+        failure_reason=None if passed_gate else _overlap_failure_reason(rep, cosine, max_pairwise_cosine),
         signals=signals if not passed_gate else [],
     )
 
@@ -316,18 +333,20 @@ def check_within_section_bullet_cosine_similarity(
     bullets = _extract_bullet_lines(bullet_texts)
     rep = evaluate_bullets_section_overlap(bullets, section_id="section_bullets")
     signals = [f.message for f in rep.findings]
-    passed_gate = rep.passed and rep.max_within_section_idf_cosine <= max_pairwise_cosine
+    cosine = rep.max_within_section_idf_cosine
+    passed_gate = rep.passed and cosine <= max_pairwise_cosine
     return NarrativeQualityResult(
-        gate_id="x2_within_section_bullet_cosine_similarity",
+        gate_id="x2_within_section_bullet_overlap",
         passed=(passed_gate or warn_only),
         observed_value={
-            "max_pairwise_content_cosine": rep.max_within_section_idf_cosine,
+            "max_pairwise_content_cosine": cosine,
             "repeated_signature_terms": dict(rep.repeated_signature_terms),
             "repeated_numbers": dict(rep.repeated_numbers),
             "verdict": rep.verdict,
+            "failing_channels": _failing_overlap_channels(rep, cosine, max_pairwise_cosine),
         },
         threshold={"max_pairwise_cosine": max_pairwise_cosine},
-        failure_reason=None if passed_gate else rep.diagnostic_summary(),
+        failure_reason=None if passed_gate else _overlap_failure_reason(rep, cosine, max_pairwise_cosine),
         signals=signals if not passed_gate else [],
     )
 
@@ -349,7 +368,7 @@ def check_exec_summary_bullet_cosine_similarity(
         and rep.max_cross_section_idf_cosine <= max_pairwise_cosine
     )
     return NarrativeQualityResult(
-        gate_id="x2_exec_summary_bullet_cosine_similarity",
+        gate_id="x2_exec_summary_bullet_overlap",
         passed=(passed_gate or warn_only),
         observed_value={
             "max_internal_cosine": rep.max_within_section_idf_cosine,

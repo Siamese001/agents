@@ -1148,9 +1148,13 @@ def run_ibm_narrative_x2_gates(
     )
     if companion_bullets_list:
         add(
-            "x2_narrative_bullet_cosine_similarity",
+            "x2_narrative_bullet_overlap",
             ibm_n_ov.passed,
-            {"max_pairwise_content_cosine": ibm_n_ov.max_narrative_to_bullet_idf_cosine, "verdict": ibm_n_ov.verdict},
+            {
+                "max_pairwise_content_cosine": ibm_n_ov.max_narrative_to_bullet_idf_cosine,
+                "verdict": ibm_n_ov.verdict,
+                "failing_channels": [] if ibm_n_ov.passed else list(ibm_n_ov.failing_channels(section_id="ibm_narrative")),
+            },
             {"max_pairwise_cosine": narrative_bullet_cosine_max()},
             None if ibm_n_ov.passed else ibm_n_ov.diagnostic_summary(section_id="ibm_narrative"),
         )

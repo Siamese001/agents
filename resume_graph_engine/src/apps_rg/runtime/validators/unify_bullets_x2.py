@@ -587,9 +587,13 @@ def run_unify_bullets_x2_gates(
         None if ub_ov.passed else ub_ov.diagnostic_summary(section_id="unify_bullets"),
     )
     add(
-        "x2_within_section_bullet_cosine_similarity",
+        "x2_within_section_bullet_overlap",
         ub_ov.passed,
-        {"max_pairwise_content_cosine": ub_ov.max_within_section_idf_cosine, "verdict": ub_ov.verdict},
+        {
+            "max_pairwise_content_cosine": ub_ov.max_within_section_idf_cosine,
+            "verdict": ub_ov.verdict,
+            "failing_channels": [] if ub_ov.passed else list(ub_ov.failing_channels(section_id="unify_bullets")),
+        },
         {"max_pairwise_cosine": within_section_cosine_max()},
         None if ub_ov.passed else ub_ov.diagnostic_summary(section_id="unify_bullets"),
     )

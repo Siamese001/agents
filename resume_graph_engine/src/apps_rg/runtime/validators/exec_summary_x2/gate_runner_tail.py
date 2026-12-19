@@ -309,9 +309,13 @@ def _append_runtime_and_artifact_x2_gates(
         None if exec_ov.passed else exec_ov.diagnostic_summary(section_id="executive_summary"),
     )
     add(
-        "x2_exec_summary_bullet_cosine_similarity",
+        "x2_exec_summary_bullet_overlap",
         exec_ov.passed,
-        {"max_internal_cosine": exec_ov.max_within_section_idf_cosine, "verdict": exec_ov.verdict},
+        {
+            "max_internal_cosine": exec_ov.max_within_section_idf_cosine,
+            "verdict": exec_ov.verdict,
+            "failing_channels": [] if exec_ov.passed else list(exec_ov.failing_channels(section_id="executive_summary")),
+        },
         {"max_pairwise_cosine": cross_section_cosine_max(), "max_internal_cosine": within_section_cosine_max()},
         None if exec_ov.passed else exec_ov.diagnostic_summary(section_id="executive_summary"),
     )

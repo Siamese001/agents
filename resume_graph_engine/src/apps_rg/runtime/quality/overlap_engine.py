@@ -49,6 +49,29 @@ class OverlapPolicy:
     max_base_reference_4gram_jaccard: float = 0.25
 
 
+# The channel each finding type belongs to: a gate that fails on overlap names the channel that failed it
+# (a narrative sharing a bullet's opener is not a cosine failure). Ordered: the first matching suffix wins.
+OVERLAP_CHANNEL_BY_FINDING_SUFFIX: tuple[tuple[str, str], ...] = (
+    ("_SHARED_OPENER", "shared_opener"),
+    ("REPEATED_NUMBER_UNIT", "repeated_figure"),
+    ("REPEATED_SIGNATURE_TERM", "repeated_signature_term"),
+    ("_IDF_COSINE_EXCEEDED", "cosine"),
+    ("_DENSE_COSINE_EXCEEDED", "dense_cosine"),
+    ("_TRIGRAM_ECHO", "phrase_echo"),
+    ("REFERENCE_4GRAM_COPYING", "reference_copying"),
+    ("DENSE_EMBEDDING_UNAVAILABLE", "dense_unavailable"),
+)
+
+
+def overlap_channel(finding_type: str) -> str:
+    """The overlap channel a finding type belongs to (``other`` for a type no channel claims)."""
+    ftype = str(finding_type or "")
+    for suffix, channel in OVERLAP_CHANNEL_BY_FINDING_SUFFIX:
+        if ftype.endswith(suffix):
+            return channel
+    return "other"
+
+
 @dataclass(frozen=True)
 class OverlapFinding:
     """One concrete fail-closed overlap violation with exact offending units and shared terms."""
@@ -92,20 +115,32 @@ class OverlapReport:
     evaluated_unit_count: int = 0
     lexicon_digest: str = ""
 
-    def diagnostic_summary(self, *, section_id: str | None = None, max_items: int = 6) -> str:
-        """Compact writer/judge diagnostic listing exact offending units and repeated terms/numbers."""
-        relevant = [
+    def _relevant_findings(self, section_id: str | None) -> list[OverlapFinding]:
+        return [
             f
             for f in self.findings
             if section_id is None
             or f.left_unit_id.startswith(section_id)
             or f.right_unit_id.startswith(section_id)
         ]
+
+    def failing_channels(self, *, section_id: str | None = None) -> tuple[str, ...]:
+        """The channels of the findings that failed this report (section-scoped when given), in finding order."""
+        target = self._relevant_findings(section_id) or list(self.findings)
+        return tuple(dict.fromkeys(overlap_channel(f.finding_type) for f in target))
+
+    def diagnostic_summary(self, *, section_id: str | None = None, max_items: int = 6) -> str:
+        """Compact writer/judge diagnostic naming the failing channels, then the exact offending units."""
+        relevant = self._relevant_findings(section_id)
         if not relevant and self.passed:
             return "OVERLAP_ENGINE_PASS: zero repeated signature terms, zero repeated figures, all pairwise similarities within bounds."
         target_findings = relevant or list(self.findings)
         parts = [f.message for f in target_findings[:max_items]]
-        return f"OVERLAP_ENGINE_{self.verdict} ({len(target_findings)} finding(s)): " + "; ".join(parts)
+        channels = ", ".join(dict.fromkeys(overlap_channel(f.finding_type) for f in target_findings))
+        return (
+            f"OVERLAP_ENGINE_{self.verdict} ({len(target_findings)} finding(s); failing channel(s): {channels or 'none'}): "
+            + "; ".join(parts)
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -121,6 +156,7 @@ class OverlapReport:
             "max_dense_cosine": round(self.max_dense_cosine, 4),
             "max_trigram_jaccard": round(self.max_trigram_jaccard, 4),
             "findings": [f.to_dict() for f in self.findings],
+            "failing_channels": list(self.failing_channels()) if not self.passed else [],
             "diagnostic_summary": self.diagnostic_summary(),
         }
 
@@ -140,6 +176,7 @@ class OverlapReport:
                 "max_dense_cosine": round(self.max_dense_cosine, 4),
                 "max_trigram_jaccard": round(self.max_trigram_jaccard, 4),
                 "findings": [f.to_dict() for f in self.findings[:10]],
+                "failing_channels": list(self.failing_channels(section_id=section_id)) if not self.passed else [],
             },
             "threshold": {
                 "max_signature_term_occurrences_per_resume": 1,
