@@ -10,7 +10,7 @@ import pytest
 from apps_rg.repository_layout import resolve_apps_rg_path
 from apps_rg.runtime.validators.executive_summary_x2 import (
     check_exec_summary_jd_alignment_proof_flags,
-    check_exec_summary_sentence_count_6,
+    check_exec_summary_sentence_band_4_to_5,
 )
 
 REPO = Path(__file__).resolve().parents[3]
@@ -121,5 +121,5 @@ def test_lane_registry_exec_summary_critical_gates_include_proof_flags():
     ],
 )
 def test_sentence_count_gates(text: str, expect_pass: bool):
-    ok, _ = check_exec_summary_sentence_count_6(text)
+    ok, _ = check_exec_summary_sentence_band_4_to_5(text)
     assert ok is expect_pass
