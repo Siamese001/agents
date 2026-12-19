@@ -16,7 +16,7 @@ preflight's plan-level checks (``model_free_preflight.plan_replay.run_plan_check
 * the skills graph projection (when the caller passes ``repo_root``): every lane's graph context
   reads it, so a missing or stale projection stops the run here with gate
   ``graph_projection_missing`` / ``graph_projection_stale`` (the model-free preflight's guard, from
-  the same ``c03_graph_projection_fault``) instead of a lane drafting without it.
+  the same ``model_free_preflight.graph_projection``) instead of a lane drafting without it.
 
 The competencies slice is cut from the frozen bundle with the production slicer, as the lane's
 proof stage does. A FAIL stops the run in seconds with a receipt naming each failing gate,
@@ -77,10 +77,10 @@ def _competencies_slice(bundle: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _check_graph_projection(sink: Any, repo_root: Path) -> None:
-    from apps_rg.runtime.c03_graph_sqlite_context import c03_graph_projection_fault
+    from apps_rg.runtime.model_free_preflight import graph_projection
     from apps_rg.runtime.model_free_preflight.contracts import FAIL, PASS
 
-    fault = c03_graph_projection_fault(repo_root)
+    fault = graph_projection.graph_projection_fault(repo_root)
     if fault is None:
         sink.add(TRACK_LIVE_PLAN, "graph_projection_present", "*", PASS)
         return

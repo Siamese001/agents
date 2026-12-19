@@ -131,13 +131,13 @@ def _check_graph_projection(sink: RowSink, repo_root: Path) -> None:
     row: it fails the run whatever the base does.
     """
     from apps_rg.fact_inventory.skills_graph.storage import default_graph_sqlite_path
-    from apps_rg.runtime.c03_graph_sqlite_context import (
+    from apps_rg.runtime.model_free_preflight.graph_projection import (
         GRAPH_PROJECTION_MISSING_GATE_ID,
-        c03_graph_projection_fault,
+        graph_projection_fault,
     )
 
     graph_db = default_graph_sqlite_path(repo_root)
-    fault = c03_graph_projection_fault(repo_root, graph_db)
+    fault = graph_projection_fault(repo_root, graph_db)
     if fault is not None and fault[0] == GRAPH_PROJECTION_MISSING_GATE_ID:
         sink.add(
             TRACK_GUARD,

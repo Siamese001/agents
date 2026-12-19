@@ -5,7 +5,7 @@ the same fault into ``c03_sqlite_attach_status = DEGRADED`` and drafted on
 (``enrich_c03_bound_with_sqlite_context``; ``proof_pool_resolver`` only copied the status). Now the
 attach raises, and the live pre-drafting plan check stops the run before any model call with a
 receipt naming ``graph_projection_missing`` / ``graph_projection_stale``, the gate ids the
-preflight's guard row uses, from the same ``c03_graph_projection_fault``.
+preflight's guard row uses, from the same ``model_free_preflight.graph_projection``.
 """
 from __future__ import annotations
 
@@ -15,13 +15,13 @@ from pathlib import Path
 import pytest
 
 from apps_rg.runtime.c0.c03_errors import C03GraphProjectionUnavailableError
-from apps_rg.runtime.c03_graph_sqlite_context import (
+from apps_rg.runtime.c03_graph_sqlite_context import enrich_c03_bound_with_sqlite_context
+from apps_rg.runtime.model_free_preflight.contracts import FAIL, RowSink
+from apps_rg.runtime.model_free_preflight.graph_projection import (
     GRAPH_PROJECTION_MISSING_GATE_ID,
     GRAPH_PROJECTION_STALE_GATE_ID,
-    c03_graph_projection_fault,
-    enrich_c03_bound_with_sqlite_context,
+    graph_projection_fault,
 )
-from apps_rg.runtime.model_free_preflight.contracts import FAIL, RowSink
 from apps_rg.runtime.model_free_preflight.runner import _check_graph_projection as preflight_guard
 from apps_rg.runtime.orchestration.pre_drafting_plan_check import (
     PRE_DRAFTING_PLAN_CHECK_FILENAME,
@@ -42,11 +42,11 @@ def test_lane_attach_raises_instead_of_degrading(tmp_path: Path) -> None:
 
 
 def test_projection_fault_names_missing_and_stale(tmp_path: Path) -> None:
-    gate, path, _detail = c03_graph_projection_fault(tmp_path, tmp_path / "missing.sqlite")
+    gate, path, _detail = graph_projection_fault(tmp_path, tmp_path / "missing.sqlite")
     assert gate == GRAPH_PROJECTION_MISSING_GATE_ID and path.name == "missing.sqlite"
     junk = tmp_path / "junk.sqlite"
     junk.write_bytes(b"not a sqlite projection")
-    gate, _path, _detail = c03_graph_projection_fault(tmp_path, junk)
+    gate, _path, _detail = graph_projection_fault(tmp_path, junk)
     assert gate == GRAPH_PROJECTION_STALE_GATE_ID
 
 
