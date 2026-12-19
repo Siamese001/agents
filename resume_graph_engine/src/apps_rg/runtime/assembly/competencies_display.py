@@ -320,72 +320,13 @@ def render_competencies(snapshot: dict[str, Any]) -> str:
     )
 
 
-def csuite_capability_display_rows(
-    base_or_snapshot: dict[str, Any],
-    *,
-    target_company: str = "",
-    target_role: str = "",
-) -> list[tuple[str, str]]:
-    """Return the 6 flagship-absorbed C-suite capability categories for Section 2, with JD-aware graph bundle routing."""
-    co_low = str(target_company or "").strip().lower()
-    role_low = str(target_role or "").strip().lower()
-    graph_plan = base_or_snapshot.get("_selected_graph_evidence_plan") if isinstance(base_or_snapshot, dict) else None
-    profile = str((graph_plan or {}).get("target_role_profile") or "").strip()
-    families = set((graph_plan or {}).get("selected_competency_families") or [])
-    if profile == "insurance_it_strategy" or ("strategy" in role_low and "innovation" in role_low):
-        return [
-            (
-                "Insurance Core & Cloud Modernization",
-                "P&C Core Modernization (Policy, Billing, Claims), Guidewire Core Platform Modernization, AWS Cloud Migration & SOC 2 Controls, Regulated Cloud & Shared-Responsibility Controls",
-            ),
-            (
-                "Enterprise Architecture & M&A Integration",
-                "Post-M&A Technology & Data Integration, Event-Driven Architecture & API Integration, Application Dependency & Cutover Planning, Hyperscaler Joint AI Solution Architecture",
-            ),
-            (
-                "Data Lakehouse, BI & Regulatory Lineage",
-                "Enterprise Data Lakehouse & BI Governance, Databricks Lakehouse Platform & Cataloging, BCBS 239 & CCAR Data Lineage, Enterprise Metadata & RBAC Governance",
-            ),
-            (
-                "Agentic AI & Runtime Governance",
-                "Multi-Agent Orchestration & Guardrails, AI Runtime Policy & Release Controls, Reusable AI Platform Accelerators, Regulated Banking & Insurance AI Compliance",
-            ),
-            (
-                "Retrieval, Context & Production LLMOps",
-                "GraphRAG & Hybrid Search Architecture, LLM Evaluation & Schema Validation, Audit-Grade Telemetry & Provider Failover, Governed Prompt & Context Engineering",
-            ),
-            (
-                "IT Strategy, Risk & Operating Model",
-                "AI Commercialization & Operating Model Design, Three-Lines-of-Defense Risk Governance, Actuarial & Solvency Risk Modeling, Global Engineering Organization Scale-Out",
-            ),
-        ]
-    if profile == "insurance_agentic_ai" or ("insurance_domain_modernization" in families and "agentic_platforms" in families) or ("agentic" in role_low and "global head" in role_low):
-        return [
-            (
-                "Governed Agentic AI & Decision Intelligence",
-                "18-role / 6-modality dialectical reasoning engines (W1 to W7 waves), A2A coordination, <250ms Dual-Track Live Executive Copilot, and 18-agent / 32-gate autonomous delivery.",
-            ),
-            (
-                "Insurance Underwriting, Claims & Actuarial Risk (FSA)",
-                "FSA-chartered actuarial foundation, Solvency II and AG43 capital modeling, P&C/life underwriting and claims workflow automation, and regulated-insurer ERM controls across InsurTech CTO and EY insurance advisory.",
-            ),
-            (
-                "Model Risk & Fail-Closed Runtime Governance",
-                "Bayesian 20%-margin / 65%-floor human-in-the-loop ambiguity gating, X1-to-X3 exit verification, orthogonal LLM judge panels, and 0% silent signal loss across regulated insurer workflows.",
-            ),
-            (
-                "Bi-Temporal Knowledge Graph & Hybrid Grounding",
-                "1024-d BGE-M3 dense + lexical fusion across 11 release qualification gates, Merkle subgraph prefix alignment, and <250ms 2-hop RAM graph retrieval.",
-            ),
-            (
-                "Distributed Systems & Single-Door Write Custody",
-                "Universal Write Gateway with 5-check physical disk proofs, generational atomic swaps, and cloud-native microservices across AWS, Azure, and Databricks lakehouses.",
-            ),
-            (
-                "Platform Commercialization & Hyperscaler Co-Sell ($82M+ P&L)",
-                "IP-led AI solution accelerators ($22M revenue, +20% gross margin), $15M AWS/Azure/Databricks alliances, and 105 software engineers and data leaders organization leadership.",
-            ),
-        ]
+def csuite_capability_display_rows(base_or_snapshot: dict[str, Any]) -> list[tuple[str, str]]:
+    """Return the 6 C-suite capability categories for Section 2, read from the verified base resume.
+
+    The rows come from the base resume's ``facts.csuite_capability_categories`` (or, without them,
+    from the snapshot's own competency clusters). There is no role- or company-keyed canned text:
+    every row is the candidate's source data, never prose written into the code.
+    """
     facts = base_or_snapshot.get("facts") if isinstance(base_or_snapshot.get("facts"), dict) else base_or_snapshot
     raw_csuite = facts.get("csuite_capability_categories") if isinstance(facts, dict) else None
     if isinstance(raw_csuite, list) and raw_csuite:

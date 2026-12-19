@@ -197,7 +197,6 @@ def test_live_synthesis_keeps_the_30m_portfolio_in_summary_and_ibm_sections_and_
         alloc_plan={"assignments": rows},
         comp_plan={},
         base={},
-        target_company="Example Bank",
         target_role="Chief Technology Officer",
     )
     exec_text = snaps["executive_summary"]["resume_display_text"]

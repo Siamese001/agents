@@ -545,7 +545,6 @@ def _synthesize_live_graph_section_snapshots(
     alloc_plan: dict[str, Any],
     comp_plan: dict[str, Any],
     base: dict[str, Any],
-    target_company: str,
     target_role: str,
 ) -> dict[str, dict[str, Any]]:
     """Synthesize all resume sections live from sealed graph allocations with scoped HOLD guards."""
@@ -626,7 +625,7 @@ def _synthesize_live_graph_section_snapshots(
             exec_sentences.append(cleaned)
     exec_summary_text = " ".join(exec_sentences)
 
-    cap_rows = csuite_capability_display_rows(base, target_company=target_company, target_role=target_role)
+    cap_rows = csuite_capability_display_rows(base)
     comp_categories = [
         {"category_label": label, "terms": [{"text": summary}]}
         for label, summary in cap_rows
@@ -733,7 +732,6 @@ def _ensure_jd_tailored_final_resume_json(
         alloc_plan=alloc_plan,
         comp_plan=comp_plan,
         base=base,
-        target_company=target_company,
         target_role=target_role,
     )
     generated_sections = [
