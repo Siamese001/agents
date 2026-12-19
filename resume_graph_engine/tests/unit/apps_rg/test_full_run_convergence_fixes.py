@@ -1709,7 +1709,7 @@ def test_wave8_narrative_remit_framing_natural_voice_and_ibm_clause_chunking() -
     # 1. Unify and IBM PA prompts drop 'Operationalized' from suggested openers and target crisp executive remit
     unify_src = Path(unify_narrative_pa.__file__).read_text(encoding="utf-8")
     ibm_src = Path(ibm_narrative_pa.__file__).read_text(encoding="utf-8")
-    assert "REMIT & NATURAL VOICE LAW" in unify_src
+    assert "ROLE SCOPE & NATURAL VOICE LAW" in unify_src
     # One preferred band for every narrative, rendered from section_product_shape_ssot (audit ADV4-9).
     assert "narrative_length_rule()" in unify_src and "24–38" not in unify_src
     assert "THESIS SHAPE & NATURAL EXECUTIVE VOICE" in ibm_src
@@ -1732,7 +1732,7 @@ def test_wave8_narrative_remit_framing_natural_voice_and_ibm_clause_chunking() -
     )
     assert "ROLE_HEADER" in ins_prompt
     assert "Co-Founder & VP of Engineering" in ins_prompt
-    assert "REMIT & MANDATE FRAMING" in ins_prompt
+    assert "ROLE SCOPE FRAMING" in ins_prompt
     assert "NEVER open with 'Operationalized'" in ins_prompt
 
     # 3. IBM claim_ledger clause decomposer chunks 3 grounded bul_ibm_* themes cleanly without requiring ', establishing'

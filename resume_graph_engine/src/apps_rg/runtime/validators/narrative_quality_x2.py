@@ -103,7 +103,7 @@ def check_narrative_seniority_floor(text: str) -> NarrativeQualityResult:
         failure_reason=None if passed else (
             f"Seniority floor failed: {', '.join(issues)}. "
             "Narrative must open with a senior executive ownership verb "
-            "(Owned, Drove, Scaled, Championed, etc.) and reference a platform/mandate/architecture scope."
+            "(Owned, Drove, Scaled, Championed, etc.) and reference a platform, architecture, or role scope an allowed fact states."
         ),
         signals=issues,
     )
@@ -194,7 +194,7 @@ def check_narrative_not_bullet_recap(
         gate_id="x2_narrative_not_bullet_recap", passed=(passed_gate or warn_only),
         observed_value={"max_5gram_overlap": round(overlap, 4), "est_shared_ngrams": shared_count},
         threshold=f"<={max_shared_ngrams} shared 5-grams (WARN={'Y' if warn_only else 'N'})",
-        failure_reason=None if passed_gate else f"Narrative shares ~{shared_count} 5-grams with bullets (threshold: {max_shared_ngrams}). Narrative must provide strategic mandate framing, not echo bullet content.",
+        failure_reason=None if passed_gate else f"Narrative shares ~{shared_count} 5-grams with bullets (threshold: {max_shared_ngrams}). Narrative must frame the role scope the allowed facts state, not echo bullet content.",
         signals=["warn_mode"] if (warn_only and not passed_gate) else [],
     )
 
