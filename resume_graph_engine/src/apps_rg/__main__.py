@@ -542,7 +542,8 @@ def _read_product_artifact(run_dir: Path, artifact: str) -> str:
     raise ValueError(f"artifact {artifact!r} was not written for {run_dir}")
 
 
-def _run_product_from_cli(args: argparse.Namespace) -> dict[str, Any]:
+def _dispatch_product_from_cli(args: argparse.Namespace) -> dict[str, Any]:
+    """Read the CLI inputs and run the whole-run dispatch; returns its raw result (no evaluation)."""
     sys.stderr.write(
         f"[resume_engine] Target Company: {args.target_company} | Role: {args.target_role}\n"
     )
@@ -593,7 +594,11 @@ def _run_product_from_cli(args: argparse.Namespace) -> dict[str, Any]:
         # so pre-U0 research latency never starves Phase 1 section generation.
         cache_env_updates[SECTION_RUN_BUDGET_ENV] = f"{whole_timeout_s:.6f}"
     with temporary_env_override(cache_env_updates):
-        result = run_canonical_apps_rg_from_cli_primitives(**dispatch_kwargs)
+        return dict(run_canonical_apps_rg_from_cli_primitives(**dispatch_kwargs))
+
+
+def _run_product_from_cli(args: argparse.Namespace) -> dict[str, Any]:
+    result = _dispatch_product_from_cli(args)
     sys.stderr.write("[resume_engine] Evaluating product output and receipts...\n")
     sys.stderr.flush()
     out = dict(result)

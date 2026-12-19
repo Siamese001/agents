@@ -26,10 +26,12 @@ from apps_rg.l2_recipe.modular_rg_output_builder import (
 )
 from apps_rg.l2_recipe.release_policy import ReleasePolicy
 from apps_rg.l2_recipe.section_generation_service import SectionGenerationService
+from apps_rg.runtime.c0.allocation.contracts_and_validation import ResumeGraphAllocationError
 from apps_rg.runtime.internal.generated_lane_rollup import (
     GENERATED_LANES,
     build_modular_lane_rollup,
 )
+from apps_rg.runtime.plan_only.mode import stop_on_planning_error
 from apps_rg.runtime.resume_resolution import load_lane_base_resume_json
 
 PHASE0_PATH_INVENTORY_NOTES: dict[str, Any] = {
@@ -142,25 +144,30 @@ class ResumeWorkflowCoordinator:
             dispatch_func = run_canonical_apps_rg_from_cli_primitives
 
         if profile.phase1_invoke_real_lanes:
-            (
-                lane_run_dirs,
-                lane_exec_status,
-                section_call_records,
-                resume_graph_allocation_digest,
-                resume_graph_allocation_refs,
-                graph_skill_embedding_required,
-                graph_skill_embedding_allowlists_digest,
-                graph_skill_embedding_runtime_refs,
-            ) = SectionGenerationService.execute_phase1_lanes(
-                repo=repo,
-                art=art,
-                modular_root=modular_root,
-                run_id=run_id,
-                input_package=input_package,
-                profile=profile,
-                lane_targeting=lane_targeting,
-                dispatch_fn=dispatch_func,
-            )
+            try:
+                (
+                    lane_run_dirs,
+                    lane_exec_status,
+                    section_call_records,
+                    resume_graph_allocation_digest,
+                    resume_graph_allocation_refs,
+                    graph_skill_embedding_required,
+                    graph_skill_embedding_allowlists_digest,
+                    graph_skill_embedding_runtime_refs,
+                ) = SectionGenerationService.execute_phase1_lanes(
+                    repo=repo,
+                    art=art,
+                    modular_root=modular_root,
+                    run_id=run_id,
+                    input_package=input_package,
+                    profile=profile,
+                    lane_targeting=lane_targeting,
+                    dispatch_fn=dispatch_func,
+                )
+            except ResumeGraphAllocationError as exc:
+                # A plan-only run stops on a planning-stage error with its outcome; a no-op otherwise.
+                stop_on_planning_error(art=art, run_id=run_id, error=exc)
+                raise
 
             if len(lane_run_dirs) == len(GENERATED_LANES):
                 rollup_blob = build_modular_lane_rollup(repo, lane_run_dirs)

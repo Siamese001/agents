@@ -210,6 +210,8 @@ def allocate_product_full_resume_artifact_dir(repo: Path, explicit: str = "") ->
     artifact argument into an exfiltration/write-redirection primitive.
     """
 
+    from apps_rg.runtime.plan_only.mode import PLAN_ONLY_RUNS_SUBPATH, plan_only_active
+
     repo = _canonical_runtime_repo_root(repo)
     allowed_root = (repo / "artifacts" / "apps_rg" / "runtime_proofs").resolve()
     if not str(explicit).strip():
@@ -222,6 +224,15 @@ def allocate_product_full_resume_artifact_dir(repo: Path, explicit: str = "") ->
         subpath="artifacts/apps_rg/runtime_proofs",
         reject_symlinks=True,
     )
+    if not ok and plan_only_active():
+        # A plan-only run writes beside the saved-run root, never into it (runtime/plan_only/mode.py).
+        allowed_root = (repo / PLAN_ONLY_RUNS_SUBPATH).resolve()
+        ok, _ = is_within_trusted_checkout(
+            candidate_raw,
+            repo,
+            subpath=PLAN_ONLY_RUNS_SUBPATH,
+            reject_symlinks=True,
+        )
     if not ok:
         raise ValueError(
             "product artifact_dir must resolve beneath checkout-owned "
