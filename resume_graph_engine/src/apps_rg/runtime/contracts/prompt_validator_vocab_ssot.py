@@ -2631,6 +2631,40 @@ def bullet_metric_detail_note() -> str:
     )
 
 
+_PROOF_LIST_SPLIT_RE = re.compile(r",\s+(?:and\s+)?|\s+and\s+")
+
+
+def figure_capped_proof(outcome: str) -> str:
+    """A stated result cut to the figure-stacking limits the bullet gate applies.
+
+    Each slot's mandatory result is handed to the writer as the bullet's proof. A result that lists
+    more same-figure or absolute outcomes than one bullet may state (run 44's bul_slalom_004:
+    "100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100%
+    provenance coverage with zero leakage", four 100% figures and five absolute outcomes against caps
+    of 2 and 3) keeps its leading outcomes, in the evidence's own words, up to the caps; the rest of the
+    list is dropped, never reworded. A result within the caps is returned unchanged.
+    """
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import check_bullet_figure_stacking
+
+    text = " ".join(str(outcome or "").split())
+    if not text or check_bullet_figure_stacking("", text).passed:
+        return text
+    items = [part for part in _PROOF_LIST_SPLIT_RE.split(text.rstrip(".")) if part.strip()]
+
+    def joined(parts: list[str]) -> str:
+        body = parts[0] if len(parts) == 1 else (
+            f"{parts[0]} and {parts[1]}" if len(parts) == 2 else ", ".join(parts[:-1]) + f", and {parts[-1]}"
+        )
+        return body + "."
+
+    kept: list[str] = []
+    for item in items:
+        if not check_bullet_figure_stacking("", joined([*kept, item])).passed:
+            break
+        kept.append(item)
+    return joined(kept) if kept else text
+
+
 def bullet_business_outcome_proof_rule(outcome: str) -> str:
     """The mandatory-result line for a bullet slot whose proof is its role episode's outcome.
 
@@ -2642,7 +2676,7 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
     openers = ", ".join(v.capitalize() for v in result_verbs[:4])
     results = ", ".join(result_verbs[:-1]) + f", or {result_verbs[-1]}"
     return (
-        f"mandatory_result: {' '.join(str(outcome or '').split())} (MANDATORY: this slot has no quantified "
+        f"mandatory_result: {figure_capped_proof(outcome)} (MANDATORY: this slot has no quantified "
         "metric, so this verified business or delivery result is its proof. Open the bullet with a specific "
         f"past-tense action verb such as {actions}, or a result verb such as {openers}; name what was built "
         f"or delivered; and state this result as achieved in the same sentence with a past-tense result verb "

@@ -347,3 +347,93 @@ def test_bullet_prompts_state_the_participial_cap_the_gate_counts() -> None:
         assert "bullet_gerund_cap_text()" in src and "at most 2 participial" not in src, rel
         # The prompts used to name "-ing" nouns as words to avoid ("streaming ... bundling", "offering").
         assert "'-ing' modifiers" not in src and "'offering ... packaging" not in src, rel
+
+
+# --------------------------------------------------------------------------- ADV4-10
+def _exec_system_prompt() -> str:
+    from apps_rg.runtime.sections.executive_summary_v2.prompt_and_generate import (
+        load_v2_prompt_template,
+        render_v2_system_prompt,
+    )
+
+    return render_v2_system_prompt(load_v2_prompt_template())
+
+
+def test_exec_summary_prompt_states_the_bands_and_cadence_the_v2_gates_apply() -> None:
+    from apps_rg.runtime.sections.executive_summary_v2 import x2_invariants as inv
+
+    prompt = _exec_system_prompt()
+    assert wc.stated_exec_sentence_band(prompt) == {f"{inv.MIN_SENTENCES}-{inv.MAX_SENTENCES}"}
+    assert wc.stated_exec_char_band(prompt) == {f"{inv.MIN_CHARS}-{inv.MAX_CHARS}"}
+    assert wc.stated_exec_max_words(prompt) == {_num(inv.MAX_WORDS)}
+    assert wc.stated_exec_sentence_max_chars(prompt) == {_num(inv.MAX_CHARS_PER_SENTENCE)}
+    # The prompt said a 4-word spread and one trailing "-ing" clause; the live gate checks 3 and 2.
+    assert wc.stated_exec_word_spread(prompt) == {_num(inv.MIN_WORD_SPREAD)}
+    assert wc.stated_exec_participle_tails(prompt) == {_num(inv.MAX_PARTICIPLE_TAILS)}
+    template = (Path(inv.__file__).resolve().parents[3] / "prompt_assembly" / "templates" / "executive_summary_v2.yaml").read_text(
+        encoding="utf-8"
+    )
+    for literal in ("520", "980", "145 words", "4-word spread", "ONE trailing"):
+        assert literal not in template, literal
+
+
+def test_exec_summary_cadence_gate_reads_the_stated_constants() -> None:
+    from apps_rg.runtime.sections.executive_summary_v2 import x2_invariants as inv
+
+    def cadence(text: str) -> dict[str, Any]:
+        gates = inv.evaluate_executive_summary_v2_x2(
+            resume_display_text=text, claim_ledger=[], parsed_output=None, allowed_fact_ids=set(),
+            verified_numbers=frozenset(), verified_corpus_lower="", target_company="", jd_text="",
+        )
+        return next(g for g in gates if g["gate_id"] == "x2_v2_cadence_and_opener_variety")
+
+    base = ["Directed {} platform delivery for regulated banks and insurers.", "Built {} engineering teams.", "Owned {} pricing models."]
+    short = " ".join(s.format("x") for s in base)
+    spread = max(len(s.split()) for s in short.split(". ")) - min(len(s.split()) for s in short.split(". "))
+    assert spread >= inv.MIN_WORD_SPREAD and "word_spread" not in str(cadence(short)["failure_reason"])
+    tails = "Directed delivery, building teams. Built platforms, scaling teams. Owned models, pricing risk across regulated insurers today."
+    assert f"participle_tails=3>{inv.MAX_PARTICIPLE_TAILS}" in str(cadence(tails)["failure_reason"])
+
+
+def test_exec_summary_roll_call_names_base_resume_employers_the_prompt_names() -> None:
+    import json
+
+    from apps_rg.runtime.sections.executive_summary_v2 import x2_invariants as inv
+
+    base = json.loads((RUNTIME_ROOT.parent / "resume" / "base" / "amit_ayer_base_resume_v1.json").read_text(encoding="utf-8"))
+    employers = [str(e.get("employer") or "") for e in (base.get("facts") or base).get("employment") or []]
+    for name in inv.ROLL_CALL_EMPLOYERS:
+        assert any(emp.startswith(name) for emp in employers), name
+        assert f'"at {name}"' in _exec_system_prompt()
+    src = Path(inv.__file__).read_text(encoding="utf-8")
+    assert '("ibm", "slalom", "unify", "ernst")' not in src and "(?:ibm|slalom|unify)" not in src
+
+
+# --------------------------------------------------------------------------- ADV4-8
+SLALOM_RUNTIME_SCALING_OUTCOME = (
+    "Achieved 100% deterministic gate conformance, 100% citation accuracy, 100% abstention precision, and 100% "
+    "provenance coverage with zero leakage across regulated production workflows."
+)
+
+
+def test_mandatory_result_hands_the_writer_no_more_same_figure_anchors_than_the_gate_permits() -> None:
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        BULLET_MAX_ABSOLUTE_OUTCOMES,
+        BULLET_MAX_SAME_FIGURE_REPEATS,
+        bullet_business_outcome_proof_rule,
+        figure_capped_proof,
+    )
+    from apps_rg.runtime.validators.bullet_quality_floor_x2 import bullet_figure_stack, check_bullet_figure_stacking
+
+    # The ledger's outcome alone breaks the per-bullet figure gate (four 100% figures, five absolute outcomes).
+    assert not check_bullet_figure_stacking("bul_slalom_004", SLALOM_RUNTIME_SCALING_OUTCOME).passed
+    capped = figure_capped_proof(SLALOM_RUNTIME_SCALING_OUTCOME)
+    stack = bullet_figure_stack(capped)
+    assert check_bullet_figure_stacking("bul_slalom_004", capped).passed
+    assert capped.count("100%") <= BULLET_MAX_SAME_FIGURE_REPEATS
+    assert stack["absolute_outcome_count"] <= BULLET_MAX_ABSOLUTE_OUTCOMES
+    # Kept in the evidence's own words, from the start of the list.
+    assert capped.startswith("Achieved 100% deterministic gate conformance")
+    assert f"mandatory_result: {capped} (MANDATORY" in bullet_business_outcome_proof_rule(SLALOM_RUNTIME_SCALING_OUTCOME)
+    within = "Cut reporting latency and accelerated pricing decisions."
+    assert figure_capped_proof(within) == within
