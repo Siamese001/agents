@@ -144,6 +144,41 @@ def attach_episode_evidence(
     return {**allowed_fact_packet, "facts": enriched}
 
 
+# Keys a section runner may use for another generated section shown to the judge (the bullets a
+# narrative sits on, the sections a headline is read with). That text is never part of the draft being
+# graded: the packet carries it only as labelled targeting context (targeting_context.companion_context),
+# so a judge's quote counts as a draft quote only when it comes from the draft itself
+# (v3_section_judge.judge_evidence_texts reads candidate_output as the draft).
+COMPANION_CONTEXT_KEYS: tuple[str, ...] = (
+    "companion_context",
+    "companion_bullets_context",
+    "companion_bullet_texts",
+)
+
+
+def _companion_text(value: Any) -> str:
+    if isinstance(value, (list, tuple)):
+        return "\n".join(str(item).strip() for item in value if str(item or "").strip())
+    return str(value or "").strip()
+
+
+def split_companion_context(
+    candidate_output: dict[str, Any], targeting_context: dict[str, Any] | None = None
+) -> tuple[dict[str, Any], str]:
+    """(the draft without companion text, the companion text) for a judge packet.
+
+    Companion text a runner put inside the candidate is moved out of it; companion text it passed as
+    targeting context (``companion_context``) is kept there.
+    """
+    draft = {key: value for key, value in candidate_output.items() if key not in COMPANION_CONTEXT_KEYS}
+    sources = [
+        (targeting_context or {}).get("companion_context"),
+        *(candidate_output.get(key) for key in COMPANION_CONTEXT_KEYS),
+    ]
+    companion = next((text for text in map(_companion_text, sources) if text), "")
+    return draft, companion
+
+
 def ensure_panel_gate_summary(
     deterministic_gate_summary: dict[str, Any] | None,
     *,
@@ -223,6 +258,7 @@ def build_grade_only_judge_packet(
     policy = get_section_judge_policy(sid)
 
     targeting = dict(targeting_context or {})
+    candidate_output, companion = split_companion_context(candidate_output, targeting)
     materiality = dict(graph_binding_materiality_summary or {})
     if not materiality and isinstance(proof_pool_metadata, dict):
         from apps_rg.runtime.graph_skills_utilization_scorer import (
@@ -251,7 +287,7 @@ def build_grade_only_judge_packet(
     elif candidate_output.get("narrative_sentence"):
         ov_rep = evaluate_narrative_section_overlap(
             str(candidate_output.get("narrative_sentence") or ""),
-            str(candidate_output.get("companion_bullets_context") or candidate_output.get("companion_bullet_texts") or ""),
+            companion,
             section_id=sid,
         )
     elif isinstance(candidate_output.get("competencies") or candidate_output.get("categories"), list):
@@ -277,6 +313,7 @@ def build_grade_only_judge_packet(
             "target_company": targeting.get("target_company", ""),
             "jd_text": targeting.get("jd_text", ""),
             "briefing": targeting.get("briefing", ""),
+            **({"companion_context": companion} if companion else {}),
         },
         "proof_boundary": dict(PROOF_BOUNDARY),
         "graph_binding_materiality_summary": materiality,
@@ -351,10 +388,12 @@ def render_judge_prompt_from_packet(packet: dict[str, Any]) -> str:
 
 
 __all__ = [
+    "COMPANION_CONTEXT_KEYS",
     "GRADE_ONLY_INSTRUCTION",
     "PROOF_BOUNDARY",
     "render_judge_frame",
     "render_proof_boundary",
+    "split_companion_context",
     "targeting_context_only_flag",
     "JUDGE_PACKET_VERSION",
     "attach_episode_evidence",

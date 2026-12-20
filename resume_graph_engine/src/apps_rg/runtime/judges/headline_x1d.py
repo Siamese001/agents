@@ -25,11 +25,9 @@ def run_headline_judges(
     deterministic_gate_summary: dict[str, Any] | None = None,
     allowed_fact_packet: dict[str, Any] | None = None,
 ) -> list[JudgeOutput]:
-    candidate = {
-        "headline_line": headline_line,
-        "resume_display_text": headline_line,
-        "companion_context": companion_context,
-    }
+    candidate = {"headline_line": headline_line, "resume_display_text": headline_line}
+    # Companion sections are targeting context the judge reads, never part of the draft it grades.
+    targeting_context = {**(targeting_context or {}), "companion_context": companion_context}
     packet_path = (artifact_base / "headline_judge_packet.json") if artifact_base else None
     outputs = run_policy_section_judges(
         "headline",
