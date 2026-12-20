@@ -79,6 +79,11 @@ IBM_HELD_FIGURE_PLACEHOLDER = "[held figure]"
 IBM_HELD_FIGURE_SECTIONS: Final[tuple[str, ...]] = ("ibm_bullets", "ibm_narrative")
 # The executive summary holds the IBM figures except the IBM-section-only 50%.
 EXECUTIVE_SUMMARY_HELD_FIGURES: Final[tuple[str, ...]] = (*IBM_HELD_PERCENT_FIGURES, *IBM_HELD_DOLLAR_FIGURES)
+# The value bar restates summary-level figures from the base resume ("$15M Cloud Co-Sell",
+# "30%-40% Cost Takeout"), so it holds the executive-summary set: the operator ruled on 12/18/2026
+# that $15M and 30% stay held everywhere.
+VALUE_BAR_SECTION_ID: Final[str] = "value_bar"
+SUMMARY_LEVEL_HELD_FIGURE_SECTIONS: Final[tuple[str, ...]] = ("executive_summary", VALUE_BAR_SECTION_ID)
 
 
 def ibm_section_held_figures() -> tuple[str, ...]:
@@ -91,7 +96,7 @@ def held_figures_for_section(section_id: str) -> tuple[str, ...]:
     section = str(section_id or "").strip().lower()
     if section in IBM_HELD_FIGURE_SECTIONS:
         return ibm_section_held_figures()
-    if section == "executive_summary":
+    if section in SUMMARY_LEVEL_HELD_FIGURE_SECTIONS:
         return EXECUTIVE_SUMMARY_HELD_FIGURES
     return ()
 
@@ -708,7 +713,7 @@ __all__ = [
     "extract_exact_metric_value_unit", "extract_exact_metric_value_units", "extract_normalized_dollars",
     "extract_numeric_tokens", "ibm_held_figure_patterns", "ibm_held_figure_slot_exemption_rule",
     "ibm_held_metric_figures_label", "ibm_held_metric_spellings", "ibm_section_held_figures",
-    "held_figures_for_section", "ibm_held_figure_slot_id", "planned_ibm_held_figures",
+    "held_figures_for_section", "SUMMARY_LEVEL_HELD_FIGURE_SECTIONS", "VALUE_BAR_SECTION_ID", "ibm_held_figure_slot_id", "planned_ibm_held_figures",
     "redact_ibm_held_figures", "scan_held_figures", "scan_ibm_held_figures", "strip_held_figures",
     "is_quantified_metric_outcome_text", "one_significant_digit_lower_bound", "renders_sanctioned_lower_bound",
     "metric_surface_tokens", "metric_token_visible_in_text", "narrative_ledger_tokens",

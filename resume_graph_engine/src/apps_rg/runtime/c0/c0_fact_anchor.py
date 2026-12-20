@@ -14,6 +14,7 @@ from apps_rg.runtime.contracts.metric_lexical_primitives import (
     WORD_TOKEN_RE as _WORD_TOKEN_RE,
     extract_content_word_stems,
     extract_numeric_tokens,
+    scan_ibm_held_figures,
     stem_token as _stem_token,
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
@@ -969,10 +970,12 @@ def _build_hydrated_fact_row(
         window = str(emp.get("time_window") or "").strip()
         if not window and (emp.get("start_date") or emp.get("end_date")):
             window = f"{emp.get('start_date') or ''} to {emp.get('end_date') or 'present'}".strip()
+        # A mandate line that states a held IBM figure (shared held-figure predicate) is left out.
+        mandate_line = str(emp.get("mandate_line") or "")
         summary = _join_unique_prose(
             [
                 emp.get("summary") or emp.get("role_summary") or emp.get("narrative") or emp.get("role_narrative"),
-                emp.get("mandate_line"),
+                None if scan_ibm_held_figures(mandate_line) else mandate_line,
             ]
         )
         header_desc = " ".join(p for p in (title, f"at {employer}" if employer else "", f"({window})" if window else "") if p).strip()
