@@ -3,7 +3,8 @@
 Enforces:
 1. Zero deterministic priming (anti-anchoring): strips deterministic gate summaries/metrics
    before building the blind judge bundle and fails closed if any forbidden priming key leaks.
-2. Strict cross-family orthogonality resolved from config/provider_profiles.yaml (zero self-grading).
+2. Strict cross-family orthogonality resolved from config/provider_profiles.yaml and the shared Codex
+   judge pairing (zero self-grading: a Codex-authored artifact has no orthogonal Codex judge).
 3. Rejection of NON_LLM_EVALUATOR_KINDS and SYNTHETIC_MODEL_TOKENS on LLM judge receipts.
 4. Exact SHA-256 content-hash binding against live disk artifacts.
 5. Borderline score escalation detection (8.5 <= overall < 9.4 or dimension near floor).
@@ -23,6 +24,8 @@ from apps_eval.graders.judge._core_governance_bridge import (
     get_judge_blind_protocol_v3,
     get_judge_ide_router_v3,
 )
+from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.drafting_model_ssot import model_family
 
 _ide_rtr = get_judge_ide_router_v3()
 _blind_v3 = get_judge_blind_protocol_v3()
@@ -44,12 +47,17 @@ def is_synthetic_model_id(model_id: str) -> bool:
 
 
 def infer_provider_family(model_id: str) -> str:
-    """Infer canonical Antigravity IDE family (`neon`, `carbon`, `hydrogen`) or keyed provider family."""
+    """Infer a judge/author vendor family: Codex and Claude models resolve in-repo (`openai` / `anthropic`);
+    historical Antigravity IDE (`neon`, `carbon`, `hydrogen`) and offline local labels go through the
+    centralized core-governance router."""
     norm = str(model_id or "").strip().lower()
     if not norm:
         return "unknown"
     if "argon" in norm:
         raise ValueError(f"Retired judge model family 'argon' is prohibited in Judge v3: {model_id!r}")
+    vendor = model_family(norm)
+    if vendor in {"anthropic", "openai"}:
+        return vendor
     try:
         return str(_ide_rtr.normalize_judge_model_family(norm))
     except Exception:  # guardian: allow-broad-exception -- fall back cleanly for catalog provider pins outside IDE family names
@@ -94,13 +102,25 @@ def load_approved_judge_families(repo_root: Path) -> dict[str, list[str]]:
     return families
 
 
+class NoOrthogonalJudgeFamilyError(ValueError):
+    """No approved judge family differs from the author's (e.g. Codex-written work: every judge is Codex)."""
+
+
+def _codex_judge_families(repo_root: Path | None) -> list[str]:
+    """Vendor families of the shared Codex judge pairing (every approved judge today: `openai`)."""
+    cfg = Path(repo_root).resolve() / "config" / "provider_profiles.yaml" if repo_root is not None else None
+    pairing = load_codex_judge_pairing(cfg if cfg is not None and cfg.is_file() else None)
+    return sorted({model_family(m) for m in pairing.judge_models()} - {""})
+
+
 def resolve_orthogonal_judge_family(
     author_model_family: str,
     *,
     repo_root: Path | None = None,
     available_families: Sequence[str] | None = None,
 ) -> str:
-    """Return an approved orthogonal IDE (`neon`/`carbon`/`hydrogen`) or provider family distinct from author."""
+    """Return an approved judge family distinct from the author's (Codex pairing families by default;
+    historical IDE authors keep the centralized IDE router)."""
     author_fam = infer_provider_family(author_model_family)
     if author_fam in {"neon", "carbon", "hydrogen"} and available_families is None:
         rtr = get_judge_ide_router_v3()
@@ -108,15 +128,14 @@ def resolve_orthogonal_judge_family(
     if available_families is not None:
         candidates = [infer_provider_family(f) for f in available_families]
     elif repo_root is not None:
-        loaded = sorted(load_approved_judge_families(repo_root).keys())
-        candidates = loaded or ["neon", "carbon", "hydrogen"]
+        candidates = sorted(load_approved_judge_families(repo_root).keys()) or _codex_judge_families(repo_root)
     else:
-        candidates = ["neon", "carbon", "hydrogen"]
+        candidates = _codex_judge_families(None)
 
     for fam in candidates:
         if fam and fam != author_fam and fam != "unknown":
             return fam
-    raise ValueError(
+    raise NoOrthogonalJudgeFamilyError(
         f"No orthogonal judge family available distinct from author_model_family={author_fam!r}"
     )
 

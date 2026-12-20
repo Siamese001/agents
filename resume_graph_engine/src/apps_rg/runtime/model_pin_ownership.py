@@ -28,6 +28,7 @@ MODEL_CATALOG_PATH = get_model_catalog_path()
 
 _PROVIDER_BY_KEY = {
     "anthropic_claude": "anthropic",
+    "claude_cli": "anthropic",
     "codex_cli": "openai",
     "external_claude": "anthropic",
     "external_openai": "openai",
@@ -285,7 +286,9 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                 "provider_key": pin.provider_key,
                 "model": pin.model,
                 "effort": pin.reasoning_effort,
-                "endpoint": _CODEX_ENDPOINT if pin.provider == _CODEX_ENDPOINT else "chat_completions",
+                # Research drafts on the Claude CLI and judges on the Codex CLI; any other provider is a
+                # keyed HTTP path, which the capability check and the drafting/judging guards reject.
+                "endpoint": pin.provider if pin.provider in {_CODEX_ENDPOINT, "claude_cli"} else "chat_completions",
                 "structured_output_required": True,
                 "owner": pin.owner,
                 "review_after": pin.review_after,

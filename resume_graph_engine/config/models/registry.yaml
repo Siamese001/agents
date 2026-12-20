@@ -352,6 +352,298 @@ models:
     hf_revision: null
     artifact_sha256: null
 
+  # Retired 12/20/2026 (operator decision: every judge role uses gpt-6.2-sol on the keyless Codex CLI;
+  # Gemini and the agy CLI are gone). Kept for pricing history of old receipts and plan references only;
+  # a role that names a retired model fails to resolve.
+  gpt-5.6-luna:
+    provider: openai
+    snapshot_id: gpt-5.6-luna
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 131072
+    tokenizer_family: o200k_base
+    pricing:
+      input_cost_per_mtok: 2.50
+      output_cost_per_mtok: 10.00
+      cached_input_cost_per_mtok: 1.25
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: openai_pricing_v2
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-3.8-flash:
+    provider: google_gemini
+    snapshot_id: gemini-3.8-flash
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: google_gemini_pricing_v2
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-4-carbon-medium:
+    provider: google_gemini
+    snapshot_id: gemini-4-carbon-medium
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: ide_carbon4_in_process
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-4-carbon-high:
+    provider: google_gemini
+    snapshot_id: gemini-4-carbon-high
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: ide_carbon4_in_process
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-4-neon-medium:
+    provider: google_gemini
+    snapshot_id: gemini-4-neon-medium
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+      - advisory_selector
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: ide_gemini4_in_process
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-4-neon-high:
+    provider: google_gemini
+    snapshot_id: gemini-4-neon-high
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+      - advisory_selector
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: ide_gemini4_in_process
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-4-hydrogen-medium:
+    provider: google_gemini
+    snapshot_id: gemini-4-hydrogen-medium
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: ide_gemini4_in_process
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-4-hydrogen-high:
+    provider: google_gemini
+    snapshot_id: gemini-4-hydrogen-high
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: ide_gemini4_in_process
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-3.8-flash-medium:
+    provider: google_gemini
+    snapshot_id: gemini-3.8-flash-medium
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: google_gemini_pricing_v2
+    hf_revision: null
+    artifact_sha256: null
+
+  gemini-3.8-flash-high:
+    provider: google_gemini
+    snapshot_id: gemini-3.8-flash-high
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 1048576
+    tokenizer_family: gemini_tokenizer
+    pricing:
+      input_cost_per_mtok: 0.15
+      output_cost_per_mtok: 0.60
+      cached_input_cost_per_mtok: 0.0375
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: google_gemini_pricing_v2
+    hf_revision: null
+    artifact_sha256: null
+
+  gpt-5.6-terra:
+    provider: openai
+    snapshot_id: gpt-5.6-terra
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+    context_window: 131072
+    tokenizer_family: o200k_base
+    pricing:
+      input_cost_per_mtok: 2.50
+      output_cost_per_mtok: 10.00
+      cached_input_cost_per_mtok: 1.25
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: openai_pricing_v2
+    hf_revision: null
+    artifact_sha256: null
+
+  gpt-5.6-sol:
+    provider: openai
+    snapshot_id: gpt-5.6-sol
+    status: retired
+    deprecated_on: "2026-12-20"
+    retire_after: "2026-12-20"
+    replacement: "gpt-6.2-sol"
+    capabilities:
+      - text_generation
+      - structured_json_generation
+      - judge_grade_only
+    context_window: 131072
+    tokenizer_family: o200k_base
+    pricing:
+      input_cost_per_mtok: 2.50
+      output_cost_per_mtok: 10.00
+      cached_input_cost_per_mtok: 1.25
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-10-01"
+      effective_date: "2026-10-01"
+      source: openai_pricing_v2
+    hf_revision: null
+    artifact_sha256: null
+
 model_tiers:
   frontier:
     description: High capability frontier reasoning and generation models

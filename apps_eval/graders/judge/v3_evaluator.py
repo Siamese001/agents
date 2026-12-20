@@ -17,6 +17,7 @@ import unicodedata
 from typing import Any, Mapping, Sequence
 
 from apps_eval.graders.judge._core_governance_bridge import get_judge_v3_rigor_engine
+from apps_eval.contracts.digests import canonical_sha256
 from apps_eval.graders.judge.blind_protocol import (
     BlindJudgeBundle,
     build_sealed_blind_judge_bundle,
@@ -224,6 +225,44 @@ def build_skipped_v3_scorecard(
         preflight_failed_gates=tuple(preflight_receipt.failed_gates) if preflight_receipt else (),
         deterministic_priming_stripped=bundle.deterministic_priming_stripped,
         judge_input_keys=tuple(bundle.judge_input_keys),
+    )
+
+
+def build_self_grading_refused_v3_scorecard(
+    *,
+    profile: JudgeProfileV3,
+    rubric_sha256: str,
+    artifact_id: str,
+    raw_input: Mapping[str, Any],
+    author_model_family: str,
+    reason: str,
+) -> JudgeV3Scorecard:
+    """Scorecard for an artifact no approved judge may grade (no judge family differs from the author's).
+
+    No blind bundle is sealed and no judge runs, so the bundle digest is empty and the score is ``None``.
+    """
+    return JudgeV3Scorecard(
+        schema_version=JUDGE_V3_SCORECARD_SCHEMA_VERSION,
+        profile_id=profile.profile_id,
+        cluster=profile.cluster,
+        rubric_sha256=rubric_sha256,
+        artifact_id=artifact_id,
+        artifact_sha256=canonical_sha256(dict(raw_input or {})),
+        bundle_digest="",
+        author_model_family=str(author_model_family or "unknown"),
+        judge_model_id="",
+        judge_model_family="",
+        evaluator_kind="skipped",
+        llm_judge_executed=False,
+        status=reason,
+        passed=False,
+        normalized_unit_score=None,
+        pass_threshold=profile.pass_threshold,
+        critical_veto_triggered=False,
+        cold_read_takeaway="",
+        preflight_failed_gates=(),
+        deterministic_priming_stripped=False,
+        judge_input_keys=(),
     )
 
 

@@ -144,7 +144,7 @@ def test_c0_bundle_records_retrieval_provenance_and_jd_intent(monkeypatch: pytes
     assert "regulatory_and_legal" in bundle["synthesis_guidance"]["ordered_sections"]
 
 
-def test_openai_synthesis_uses_pinned_model_and_output_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_claude_synthesis_uses_pinned_model_and_effort(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APPS_RESEARCH_MAX_OUTPUT_TOKENS", "777")
 
     captured: list[dict[str, object]] = []
@@ -162,8 +162,8 @@ def test_openai_synthesis_uses_pinned_model_and_output_tokens(monkeypatch: pytes
                     }
                 ),
                 structured_output=None,
-                usage={"prompt_tokens": 50, "completion_tokens": 20, "total_tokens": 70},
-                conversation_id="conv-test-1",
+                usage={"input_tokens": 50, "output_tokens": 20},
+                session_id="conv-test-1",
             ),
             types.SimpleNamespace(
                 model_requested=pins.RESEARCH_GENERATOR_MODEL,
@@ -171,16 +171,17 @@ def test_openai_synthesis_uses_pinned_model_and_output_tokens(monkeypatch: pytes
                 status="SUCCESS",
                 response="TestCo targeting brief",
                 structured_output=None,
-                usage={"prompt_tokens": 40, "completion_tokens": 10, "total_tokens": 50},
-                conversation_id="conv-test-2",
+                usage={"input_tokens": 40, "output_tokens": 10},
+                session_id="conv-test-2",
             ),
         ]
     )
 
-    def _fake_run_agy(prompt, *, model, json_schema=None, effort=None, timeout_s=None, **_kwargs):
+    def _fake_run_claude(prompt, *, model, system_prompt=None, json_schema=None, effort=None, timeout_s=None, **_kwargs):
         captured.append(
             {
                 "prompt": prompt,
+                "system_prompt": system_prompt,
                 "model": model,
                 "effort": effort,
                 "timeout_s": timeout_s,
@@ -189,19 +190,19 @@ def test_openai_synthesis_uses_pinned_model_and_output_tokens(monkeypatch: pytes
         return next(responses)
 
     monkeypatch.setattr(
-        "apps_research.integrations.ide_cli_research_gateway.ide_cli_ready",
-        lambda **_kwargs: (True, "mock-agy"),
+        "apps_research.integrations.ide_cli_research_gateway.claude_cli_ready",
+        lambda *_a, **_kwargs: (True, "fake claude"),
     )
     monkeypatch.setattr(
-        "apps_research.integrations.ide_cli_research_gateway.run_agy",
-        _fake_run_agy,
+        "apps_research.integrations.ide_cli_research_gateway.run_claude",
+        _fake_run_claude,
     )
 
     engine = CompanyBriefEngine()
-    json_out = engine._gemini_synthesize(
+    json_out = engine._draft_synthesize(
         prompt="prompt", topic="TestCo", jd_facets=["partnerships"]
     )
-    plain_out = engine._gemini_synthesize_plain(prompt="prompt")
+    plain_out = engine._draft_synthesize_plain(prompt="prompt")
 
     assert json_out is not None
     assert json_out["tagline"] == "TestCo"

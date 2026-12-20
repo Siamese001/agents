@@ -102,7 +102,7 @@ def _audit_pillar_2_search_endpoint_fail_closed(repo_root: Path) -> dict[str, An
             gaps.append("Retired paid fallback module must be absent: apps_research/integrations/tavily_retrieval.py")
         gw_path = repo_root / "apps_research" / "integrations" / "ide_cli_research_gateway.py"
         if not gw_path.is_file():
-            gaps.append("Missing keyless IDE gateway: apps_research/integrations/ide_cli_research_gateway.py")
+            gaps.append("Missing keyless CLI gateway: apps_research/integrations/ide_cli_research_gateway.py")
     except Exception as exc:  # guardian: allow-broad-exception -- report pillar failure deterministically
         gaps.append(f"Pillar 2 search endpoint fail-closed error: {type(exc).__name__}: {exc}")
 
@@ -204,17 +204,40 @@ def _audit_pillar_5_model_pins_and_domain_contracts(repo_root: Path) -> dict[str
         from apps_research.config import model_pins
         from tools.hitl_governance import load_approved_provider_models
 
+        from infrastructure.sdks_mcps.drafting_model_ssot import (
+            UnapprovedDraftingModelError,
+            UnapprovedJudgeModelError,
+            approved_drafting_model_label,
+            assert_codex_judge_model,
+            model_family,
+        )
+
         gen_pin = model_pins.company_brief_generation_pin()
-        judge_pin = model_pins.apps_rg_handoff_judge_pin()
+        judge_pins = (model_pins.apps_rg_handoff_judge_pin(), model_pins.research_brief_judge_pin())
         approved = load_approved_provider_models(repo_root)
-        if gen_pin.provider != "ide_cli":
-            gaps.append(f"company_brief_generation_pin provider must be ide_cli, got {gen_pin.provider!r}")
-        if judge_pin.provider != "ide_cli":
-            gaps.append(f"apps_rg_handoff_judge_pin provider must be ide_cli, got {judge_pin.provider!r}")
+        # The brief is drafting: an approved Claude model on the keyless Claude CLI.
+        if gen_pin.provider != "claude_cli":
+            gaps.append(f"company_brief_generation_pin provider must be claude_cli, got {gen_pin.provider!r}")
+        try:
+            approved_drafting_model_label(gen_pin.model)
+        except UnapprovedDraftingModelError as exc:
+            gaps.append(f"company_brief_generation_pin is not an approved Claude drafting model: {exc}")
         if not gen_pin.model or (approved and gen_pin.model.lower() not in approved):
             gaps.append(f"company_brief_generation_pin unapproved model: {gen_pin.model}")
-        if not judge_pin.model or (approved and judge_pin.model.lower() not in approved):
-            gaps.append(f"apps_rg_handoff_judge_pin unapproved model: {judge_pin.model}")
+        # Every research judge: an approved Codex model on the keyless Codex CLI, never the writer's family.
+        writer_family = model_family(gen_pin.model)
+        for judge_pin in judge_pins:
+            if judge_pin.provider != "codex_cli":
+                gaps.append(f"{judge_pin.role} provider must be codex_cli, got {judge_pin.provider!r}")
+            try:
+                assert_codex_judge_model(judge_pin.model, writer_family=writer_family, context=judge_pin.role)
+            except UnapprovedJudgeModelError as exc:
+                gaps.append(f"{judge_pin.role} is not an approved Codex judge outside the writer's family: {exc}")
+            if not judge_pin.model or (approved and judge_pin.model.lower() not in approved):
+                gaps.append(f"{judge_pin.role} unapproved model: {judge_pin.model}")
+        # Independent calls: each judge names its own pairing slot (both slots may use the same model).
+        if len({pin.pairing_role for pin in judge_pins}) != len(judge_pins):
+            gaps.append(f"research judges must name different pairing slots, got {[pin.pairing_role for pin in judge_pins]}")
 
         from apps_research.engines.judges.coverage_depth_judge import CoverageDepthJudge
 

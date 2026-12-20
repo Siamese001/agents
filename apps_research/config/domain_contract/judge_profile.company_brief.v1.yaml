@@ -5,19 +5,41 @@ profile_id: apps_research_company_brief_v1
 version: "W9.0.0"
 description: Judge profile for company brief evaluation
 
-# Executable model-backed judge used only for the governed apps_rg targeting
-# handoff. The generic W9 gateway below remains PROFILE_ONLY.
+# Executable model-backed research judges. Both run on the keyless headless Codex CLI
+# (`codex exec`, infrastructure/sdks_mcps/codex_cli_transport.py) and name a role of the shared Codex
+# judge pairing (codex_judge_pairing in config/provider_profiles.yaml) instead of a model slug, so a
+# pairing swap is one line there. Each must be an approved Codex model outside the brief writer's family
+# (the brief is drafted by Claude), and the two judges name different pairing slots (independent calls;
+# both use gpt-6.2-sol, operator decision 12/20/2026). No quota backup: there is no second approved model.
+# The Codex CLI does not report the served model, so a
+# receipt records the requested model as the observed model and says the served model is unconfirmed.
+# The generic W9 gateway below remains PROFILE_ONLY.
+#
+# X2 judge for the governed apps_rg targeting handoff: pairing Slot 1 at high effort.
 apps_rg_handoff_judge:
-  provider_key: ide_gemini_carbon
-  provider: ide_cli
-  model: gemini-4-carbon-medium
-  quota_failover_model: gemini-3.8-flash-high
+  provider_key: codex_cli
+  provider: codex_cli
+  pairing_role: slot1
   reasoning_effort: high
-  transport: ide_cli
-  cli_env_var: AGY_CLI_BIN
+  transport: codex_cli
+  cli_env_var: CODEX_CLI_BIN
   owner: apps_research.apps_rg_handoff
   review_after: "2026-11-07"
-  receipt_identity_source: observed_provider_response
+  receipt_identity_source: requested_model_codex_cli_unconfirmed
+
+# Judge v3 for the company and targeting briefs: pairing Slot 2. Each call uses its rubric profile's
+# reasoning effort (company brief synthesis: high; targeting handoff: medium); this effort is the
+# ceiling, and a rubric asking for more fails closed.
+research_brief_judge:
+  provider_key: codex_cli
+  provider: codex_cli
+  pairing_role: slot2
+  reasoning_effort: high
+  transport: codex_cli
+  cli_env_var: CODEX_CLI_BIN
+  owner: apps_research.company_brief_judge_v3
+  review_after: "2026-11-07"
+  receipt_identity_source: requested_model_codex_cli_unconfirmed
 
 # Dimensions to evaluate (deterministic graders in core)
 dimensions:

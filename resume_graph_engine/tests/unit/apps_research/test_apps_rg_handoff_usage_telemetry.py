@@ -106,24 +106,27 @@ def test_google_x2_usage_is_appended_to_a_bound_run_ledger(
         usage_artifact_dir=tmp_path,
     )
     monkeypatch.setattr(
-        "apps_research.integrations.ide_cli_research_gateway.ide_cli_ready",
-        lambda **_kwargs: (True, "mock-agy"),
+        "apps_research.integrations.ide_cli_research_gateway.codex_cli_ready",
+        lambda *_args, **_kwargs: (True, "fake codex"),
     )
+    # A CodexResult-shaped fake: Codex reports usage but never the served model.
     monkeypatch.setattr(
-        "apps_research.integrations.ide_cli_research_gateway.run_agy",
-        lambda *_args, **_kwargs: SimpleNamespace(
-            model_requested=_JUDGE_PIN.model,
-            model_reported=_JUDGE_PIN.model,
+        "apps_research.integrations.ide_cli_research_gateway.run_codex",
+        lambda _prompt, **kwargs: SimpleNamespace(
+            model_requested=kwargs["model"],
+            model_reported=None,
             status="SUCCESS",
             response='{"verdict": "PASS", "score": 0.91, "reasoning": "ok"}',
             structured_output=None,
             usage={
-                "promptTokenCount": 101,
-                "candidatesTokenCount": 21,
-                "thoughtsTokenCount": 13,
-                "totalTokenCount": 135,
+                "input_tokens": 101,
+                "cached_input_tokens": 40,
+                "output_tokens": 34,
+                "reasoning_output_tokens": 13,
+                "thinking_tokens": 13,
+                "total_tokens": 135,
             },
-            conversation_id="gemini-response-1",
+            thread_id="codex-thread-1",
             duration_seconds=0.4,
         ),
     )
@@ -156,6 +159,9 @@ def test_google_x2_usage_is_appended_to_a_bound_run_ledger(
     assert event["thought_tokens"] == 13
     assert event["total_tokens"] == 135
     assert "Company Thesis" not in json.dumps(event)
-    assert judge.provider_evidence["lifecycle"]["ide_cli_invoked"] is True
+    assert event["cached_tokens"] == 40
+    assert judge.provider_evidence["lifecycle"]["cli_invoked"] is True
+    assert judge.provider_evidence["observed_model"] == _JUDGE_PIN.model
+    assert judge.provider_evidence["served_model_confirmed"] is False
     assert judge.provider_evidence["lifecycle"]["remote_outcome"] == "PROVIDER_RESPONDED"
     assert judge.provider_evidence["lifecycle"]["sdk_response_returned"] is False

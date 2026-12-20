@@ -15,6 +15,9 @@ import pytest
 from apps_research.engines.company_brief_engine import CompanyBriefEngine
 from apps_research.engines.judges import v3_brief_judge
 from apps_research.engines.judges.v3_brief_judge import (
+    JUDGE_EFFORT_ABOVE_PIN_STATUS,
+    JUDGE_QUOTA_COOLDOWN_STATUS,
+    JUDGE_SELF_GRADING_STATUS,
     JUDGE_VISIBLE_LEAK_STATUS,
     TARGETING_BRIEF_DRAFT_KEYS,
     judge_safe_sidecar,
@@ -57,20 +60,139 @@ def test_leaking_payload_fails_closed_before_any_model_call(monkeypatch: pytest.
     def _no_model_calls(*_a: Any, **_kw: Any) -> Any:
         raise AssertionError("judge model must not be invoked for a leaking payload")
 
-    monkeypatch.setattr("infrastructure.sdks_mcps.agy_cli_transport.run_agy", _no_model_calls)
-    monkeypatch.setattr("infrastructure.sdks_mcps.agy_cli_transport.ide_cli_ready", _no_model_calls)
+    _forbid_codex(monkeypatch, _no_model_calls)
 
     _, card = run_research_brief_ide_cli_judge(
         artifact_id="targeting_brief:Northwind",
         brief_payload={"company_name": "Northwind", "targeting_brief_text": BRIEF_TEXT, "sidecar": PRIMING_SIDECAR},
         profile_token="company_research_brief:targeting_brief_handoff",
-        author_model_family="neon",
+        author_model_family="anthropic",
     )
 
     assert card.status == JUDGE_VISIBLE_LEAK_STATUS
     assert card.passed is False
     assert card.llm_judge_executed is False
     assert card.normalized_unit_score is None
+
+
+def _forbid_codex(monkeypatch: pytest.MonkeyPatch, guard: Any) -> None:
+    """Route every Codex readiness probe and call through ``guard`` (no test reaches the real CLI)."""
+    for name in ("run_codex_structured", "run_codex", "codex_cli_ready"):
+        monkeypatch.setattr(f"infrastructure.sdks_mcps.codex_cli_transport.{name}", guard)
+
+
+def _clean_payload() -> dict[str, Any]:
+    return {
+        "company_name": "Northwind",
+        "targeting_brief_text": BRIEF_TEXT,
+        "sidecar": judge_safe_sidecar(PRIMING_SIDECAR),
+    }
+
+
+def _no_call(*_a: Any, **_kw: Any) -> Any:
+    raise AssertionError("the Codex judge must not be invoked")
+
+
+@pytest.mark.parametrize("writer", ["openai", "gpt-5.6-sol", "unknown", ""])
+def test_a_judge_sharing_the_writer_family_is_refused_before_any_call(
+    monkeypatch: pytest.MonkeyPatch, writer: str
+) -> None:
+    _forbid_codex(monkeypatch, _no_call)
+    _, card = run_research_brief_ide_cli_judge(
+        artifact_id="targeting_brief:Northwind",
+        brief_payload=_clean_payload(),
+        profile_token="company_research_brief:targeting_brief_handoff",
+        author_model_family=writer,
+    )
+    assert card.status == JUDGE_SELF_GRADING_STATUS
+    assert card.passed is False
+    assert card.llm_judge_executed is False
+
+
+def test_a_profile_effort_above_the_pin_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    import dataclasses
+
+    from apps_research.config import model_pins
+
+    real = model_pins.research_brief_judge_pin()
+    monkeypatch.setattr(model_pins, "research_brief_judge_pin", lambda: dataclasses.replace(real, reasoning_effort="low"))
+    _forbid_codex(monkeypatch, _no_call)
+    _, card = run_research_brief_ide_cli_judge(
+        artifact_id="targeting_brief:Northwind",
+        brief_payload=_clean_payload(),
+        profile_token="company_research_brief:targeting_brief_handoff",
+        author_model_family="anthropic",
+    )
+    assert card.status == JUDGE_EFFORT_ABOVE_PIN_STATUS
+    assert card.llm_judge_executed is False
+
+
+def test_a_cooled_down_judge_model_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps_research.config.model_pins import research_brief_judge_pin
+    from infrastructure.sdks_mcps.codex_cli_transport import (
+        clear_codex_quota_cooldowns,
+        mark_codex_model_quota_exhausted,
+    )
+
+    _forbid_codex(monkeypatch, _no_call)
+    mark_codex_model_quota_exhausted(research_brief_judge_pin().model, "test quota")
+    try:
+        _, card = run_research_brief_ide_cli_judge(
+            artifact_id="targeting_brief:Northwind",
+            brief_payload=_clean_payload(),
+            profile_token="company_research_brief:targeting_brief_handoff",
+            author_model_family="anthropic",
+        )
+    finally:
+        clear_codex_quota_cooldowns()
+    assert card.status == JUDGE_QUOTA_COOLDOWN_STATUS
+
+
+def test_unavailable_codex_blocks_the_judge(monkeypatch: pytest.MonkeyPatch) -> None:
+    _forbid_codex(monkeypatch, _no_call)
+    monkeypatch.setattr(
+        "infrastructure.sdks_mcps.codex_cli_transport.codex_cli_ready", lambda *_a, **_k: (False, "no codex")
+    )
+    _, card = run_research_brief_ide_cli_judge(
+        artifact_id="targeting_brief:Northwind",
+        brief_payload=_clean_payload(),
+        profile_token="company_research_brief:targeting_brief_handoff",
+        author_model_family="anthropic",
+    )
+    assert card.status == "BLOCKED_IDE_CLI_UNAVAILABLE"
+
+
+def test_the_brief_judge_calls_the_pinned_codex_model_and_fails_closed_on_transport_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps_research.config.model_pins import effort_rank, research_brief_judge_pin
+    from infrastructure.sdks_mcps.codex_cli_transport import CodexTransportError, clear_codex_quota_cooldowns
+
+    calls: list[dict[str, Any]] = []
+
+    def _fake_codex(prompt: str, **kwargs: Any) -> Any:
+        calls.append(kwargs)
+        raise CodexTransportError("codex exited 1")
+
+    _forbid_codex(monkeypatch, _no_call)
+    monkeypatch.setattr(
+        "infrastructure.sdks_mcps.codex_cli_transport.codex_cli_ready", lambda *_a, **_k: (True, "fake codex")
+    )
+    monkeypatch.setattr("infrastructure.sdks_mcps.codex_cli_transport.run_codex_structured", _fake_codex)
+    clear_codex_quota_cooldowns()
+    _, card = run_research_brief_ide_cli_judge(
+        artifact_id="targeting_brief:Northwind",
+        brief_payload=_clean_payload(),
+        profile_token="company_research_brief:targeting_brief_handoff",
+        author_model_family="anthropic",
+    )
+    pin = research_brief_judge_pin()
+    assert len(calls) == 1
+    assert calls[0]["model"] == pin.model
+    assert 0 <= effort_rank(calls[0]["effort"]) <= effort_rank(pin.reasoning_effort)
+    assert calls[0]["json_schema"]["type"] == "object"
+    assert card.status == "BLOCKED_IDE_CLI_CALL_FAILED"
+    assert card.llm_judge_executed is False
 
 
 def _passing_card() -> MagicMock:

@@ -93,7 +93,7 @@ def _provider_evidence(pin, *, trace_id: str, suffix: str) -> dict:
         "lifecycle": {
             "local_dispatch_started": True,
             "request_bytes_sent": True,
-            "ide_cli_invoked": pin.provider == "ide_cli",
+            "cli_invoked": True,
             "sdk_response_returned": False,
             "remote_outcome": "PROVIDER_RESPONDED",
         },
