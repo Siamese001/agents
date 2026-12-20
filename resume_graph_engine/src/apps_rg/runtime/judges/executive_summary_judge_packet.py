@@ -222,8 +222,15 @@ def judge_contract_hash(packet: Mapping[str, Any]) -> str:
 
 
 def render_judge_prompt_from_packet(packet: Mapping[str, Any]) -> str:
-    """Render concise blind Judge v3 prompt (`<= 300`-word rubric + clean evidence JSON, zero gate priming)."""
-    rubric = render_section_v3_rubric(str(packet.get("section") or "executive_summary"))
+    """Render concise blind Judge v3 prompt (`<= 300`-word rubric + clean evidence JSON, zero gate priming).
+
+    The grading instructions (GRADE_ONLY_INSTRUCTION: grade only, the display-override proof union, no
+    rewrite) lead the prompt, as they lead every grade-only section judge's. The rubric is the one the
+    packet records (the builder defaults it to the Judge v3 profile), so packet and prompt agree.
+    """
+    rubric = str(packet.get("section_rubric") or "").strip() or render_section_v3_rubric(
+        str(packet.get("section") or "executive_summary")
+    )
     blind_payload = {
         "candidate_output": packet.get("candidate_output"),
         "claim_ledger": packet.get("claim_ledger"),
@@ -236,16 +243,20 @@ def render_judge_prompt_from_packet(packet: Mapping[str, Any]) -> str:
         ),
     }
     return (
-        f"{rubric}\n\nBLIND_EVALUATION_PACKET:\n{json.dumps(blind_payload, ensure_ascii=False, sort_keys=True)}"
+        f"{GRADE_ONLY_INSTRUCTION}\n\n{rubric}\n\n"
+        f"BLIND_EVALUATION_PACKET:\n{json.dumps(blind_payload, ensure_ascii=False, sort_keys=True)}"
         f"\n\n{render_proof_boundary(packet.get('proof_boundary'))}"
     )
 
 
-def render_judge_frame() -> str:
+def render_judge_frame(section_rubric: str | None = None) -> str:
     """The prompt the summary judge reads around an empty candidate, built by the real packet builder
-    and renderer. Audits that ask what the judge is told read this, never a hand-written stand-in."""
+    and renderer (with ``section_rubric``, or the packet's default rubric). Audits that ask what the
+    judge is told read this, never a hand-written stand-in."""
     return render_judge_prompt_from_packet(
-        build_executive_summary_judge_packet(candidate_output={}, claim_ledger=[], allowed_fact_packet=[])
+        build_executive_summary_judge_packet(
+            candidate_output={}, claim_ledger=[], allowed_fact_packet=[], section_rubric=section_rubric
+        )
     )
 
 

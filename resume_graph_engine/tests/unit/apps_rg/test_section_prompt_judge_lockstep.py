@@ -51,13 +51,13 @@ KNOWN_DRIFT: dict[tuple[str, str, str], str] = {
     },
     **{
         (section, "judge_dimension_missing_in_prompt", detail): (
-            "the Slalom and InsurTech bullet lanes are judged with the narrative rubric, but their bullet "
-            "prompt never teaches seniority framing, natural prose or a length budget"
+            "the Slalom and InsurTech bullet judges run the employment-bullets rubric (role_episode_x1d."
+            "judge_rubric_for); the audited bullet prompt never teaches natural prose or a distinct mechanism"
         )
         for section in ("slalom_bullets", "insurtech_bullets")
         for detail in (
-            "judge check 'remit_and_mandate_framing': the prompt never teaches ['seniority_altitude']",
-            "judge check 'natural_narrative_flow': the prompt never teaches ['natural_prose', 'length_budget']",
+            "judge check 'crisp_active_bullet_voice': the prompt never teaches ['natural_prose']",
+            "judge check 'cross_bullet_outcome_diversity': the prompt never teaches ['mechanism']",
         )
     },
     (
@@ -359,3 +359,65 @@ def test_a_judge_frame_that_drops_a_boundary_fails_the_audit(monkeypatch: pytest
         if v.kind == "product_shape_required_missing_in_judge"
     }
     assert found == set(_CLOSED_GAPS)
+
+
+def test_the_summary_judge_is_sent_its_grade_only_instruction(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The summary's grading instruction (grade only, the display-override proof union, no rewrite)
+    reaches the judge from the one constant, ahead of its rubric, as it does for every section judge."""
+    from apps_rg.runtime.judges.executive_summary_judge_packet import GRADE_ONLY_INSTRUCTION
+
+    prompt = _judge_panel_prompt("executive_summary", monkeypatch)
+    assert prompt.startswith(GRADE_ONLY_INSTRUCTION)
+    assert "DISPLAY_OVERRIDE PARITY" in prompt
+    assert prompt.index(GRADE_ONLY_INSTRUCTION) < prompt.index("BLIND_EVALUATION_PACKET:")
+
+
+def test_the_audit_never_reads_judge_module_text_the_judge_is_not_sent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A rubric-looking constant no renderer sends is not judge text: it can neither pass nor fail
+    the audit."""
+    import importlib
+
+    for _family, lane, mod_path in LANE_RUBRIC_MODULES:
+        if lane == "executive_summary":
+            monkeypatch.setattr(
+                importlib.import_module(mod_path),
+                "PLANTED_RUBRIC",
+                "CHECKS:\n- planted_unsent_check: is the planted check met?",
+                raising=False,
+            )
+    assert "planted_unsent_check" not in collect_section_judge_corpus("executive_summary")
+    found = _keys(audit_section_prompt_judge_alignment(section_product_shape("executive_summary")))
+    assert not any("planted_unsent_check" in detail for _s, _k, detail in found), found
+    assert found == {key for key in KNOWN_DRIFT if key[0] == "executive_summary"}
+
+
+@pytest.mark.parametrize("section_id", ["executive_summary", "headline", "slalom_bullets"])
+def test_the_audit_checks_the_prompt_the_judge_renders(
+    section_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The judge text the audit checks is the section's real renderer around the rubric its runner sends."""
+    seen: list[tuple[str, str]] = []
+    real_frame = alignment.judge_prompt_frame
+
+    def _spy(section: str, rubric_text: str) -> str:
+        seen.append((section, rubric_text))
+        return real_frame(section, rubric_text)
+
+    monkeypatch.setattr(alignment, "judge_prompt_frame", _spy)
+    audit_section_prompt_judge_alignment(section_product_shape(section_id))
+    assert seen and all(rubric == collect_section_judge_corpus(section_id) for _s, rubric in seen)
+    assert "PROOF_BOUNDARY:" in real_frame(section_id, seen[0][1])
+
+
+def test_role_episode_bullet_lanes_are_audited_with_the_rubric_their_judge_runs() -> None:
+    from apps_rg.runtime.judges.role_episode_x1d import ROLE_EPISODE_RUBRIC, judge_rubric_for
+    from apps_rg.runtime.judges.v3_section_judge import render_section_v3_rubric
+
+    for section_id in ("slalom_bullets", "insurtech_bullets"):
+        sent = render_section_v3_rubric(section_id)
+        assert judge_rubric_for(section_id) == sent
+        assert collect_section_judge_corpus(section_id) == sent.strip()
+        assert collect_section_judge_corpus(section_id) != ROLE_EPISODE_RUBRIC.strip()
+    assert collect_section_judge_corpus("slalom_narrative") == ROLE_EPISODE_RUBRIC.strip()
