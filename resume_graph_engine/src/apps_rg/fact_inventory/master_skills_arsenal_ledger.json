@@ -490,8 +490,8 @@
       "description_change_count": 0,
       "fact_missing_removed_count": 0,
       "edge_count": 2289,
-      "graph_edges_sha256_before": "1e9e91a66fcd66840d5fa5cd08307c11cd826d1ed1c2408403dc73e012da4701",
-      "graph_edges_sha256_after": "1e9e91a66fcd66840d5fa5cd08307c11cd826d1ed1c2408403dc73e012da4701",
+      "graph_edges_sha256_before": "b821037cf321b174c0fdb0a37fffda2110df793cbbf0132fc4f69993daabc6ef",
+      "graph_edges_sha256_after": "b821037cf321b174c0fdb0a37fffda2110df793cbbf0132fc4f69993daabc6ef",
       "skill_row_count": 246,
       "production_promotion_authorized": false
     },
@@ -521,33 +521,33 @@
         "HELD_NON_ACTIVE_ENDPOINT": 391,
         "INTERNAL_TRAVERSAL_ONLY": 431
       },
-      "source_graph_edges_sha256": "1e9e91a66fcd66840d5fa5cd08307c11cd826d1ed1c2408403dc73e012da4701",
-      "hardened_graph_edges_sha256": "1f940a4b6296998e8a72cfbd131ade810ae8263bee122634d2b6f77adcf43ac4",
-      "legacy_edge_payload_sha256_before": "1e9e91a66fcd66840d5fa5cd08307c11cd826d1ed1c2408403dc73e012da4701",
-      "legacy_edge_payload_sha256_after": "1e9e91a66fcd66840d5fa5cd08307c11cd826d1ed1c2408403dc73e012da4701",
+      "source_graph_edges_sha256": "b821037cf321b174c0fdb0a37fffda2110df793cbbf0132fc4f69993daabc6ef",
+      "hardened_graph_edges_sha256": "461088038febbcd90a7a65ffd2a4b76660a30ae08d717c6d448e8487affe8e82",
+      "legacy_edge_payload_sha256_before": "b821037cf321b174c0fdb0a37fffda2110df793cbbf0132fc4f69993daabc6ef",
+      "legacy_edge_payload_sha256_after": "b821037cf321b174c0fdb0a37fffda2110df793cbbf0132fc4f69993daabc6ef",
       "edge_identity_sha256_before": "1849fb206fa826607a0ec8ba91ae865e621cebf1b3e4884e2411737d616faae5",
       "edge_identity_sha256_after": "1849fb206fa826607a0ec8ba91ae865e621cebf1b3e4884e2411737d616faae5",
       "edge_topology_sha256_before": "5c1967feadf2b48036c09f0841314214b127e60e34f6e98f8669a023096aca86",
       "edge_topology_sha256_after": "5c1967feadf2b48036c09f0841314214b127e60e34f6e98f8669a023096aca86",
-      "graph_nodes_sha256_before": "cdcc20bcc8d2e42e374204adc150050af7ea28167043bd67baabfbab702beec4",
-      "graph_nodes_sha256_after": "cdcc20bcc8d2e42e374204adc150050af7ea28167043bd67baabfbab702beec4",
-      "skill_rows_sha256_before": "50455e243827dbdd7c3faddf59b2a4255aa620105358d74e3491a54a7142af7b",
-      "skill_rows_sha256_after": "50455e243827dbdd7c3faddf59b2a4255aa620105358d74e3491a54a7142af7b",
+      "graph_nodes_sha256_before": "d6eb117f41811c1fb26adfda402ab7bafd97d6eb9d685282bc72d7afacac5c72",
+      "graph_nodes_sha256_after": "d6eb117f41811c1fb26adfda402ab7bafd97d6eb9d685282bc72d7afacac5c72",
+      "skill_rows_sha256_before": "045a8c9ba9800abaad3bc99edadb27008d2d69de689e78f3b47c53023b55958d",
+      "skill_rows_sha256_after": "045a8c9ba9800abaad3bc99edadb27008d2d69de689e78f3b47c53023b55958d",
       "production_promotion_authorized": false
     },
     "authority_reconciliation": {
       "contract_version": "apps_rg.c03_graph_authority_reconciliation_contract.v1",
       "wave_id": "C03_CLUSTER_EMBEDDING_W3",
       "source_edge_count": 2289,
-      "source_graph_edges_sha256": "1f940a4b6296998e8a72cfbd131ade810ae8263bee122634d2b6f77adcf43ac4",
-      "source_graph_nodes_sha256": "cdcc20bcc8d2e42e374204adc150050af7ea28167043bd67baabfbab702beec4",
-      "source_skill_rows_sha256": "50455e243827dbdd7c3faddf59b2a4255aa620105358d74e3491a54a7142af7b",
-      "source_w1_marker_sha256": "bade029177df7cc7582e4f95823db57a03cff436045a050c27ad0c63aa5bd2b3",
-      "source_w2_marker_sha256": "c4aa974c469767f24d7c3bd607f6b625c9ee912809a9096c44700de744d29e3c",
+      "source_graph_edges_sha256": "461088038febbcd90a7a65ffd2a4b76660a30ae08d717c6d448e8487affe8e82",
+      "source_graph_nodes_sha256": "d6eb117f41811c1fb26adfda402ab7bafd97d6eb9d685282bc72d7afacac5c72",
+      "source_skill_rows_sha256": "045a8c9ba9800abaad3bc99edadb27008d2d69de689e78f3b47c53023b55958d",
+      "source_w1_marker_sha256": "0e43ebfc0496aa8b83cf8b74e7b381785c003b70ed9cdc7ef9ef0ccbedbc83ad",
+      "source_w2_marker_sha256": "9b5fd7fd39ba20db3a601edbd7ea21b62d71597bd528830385921d3690db60e2",
       "current_edge_count": 2737,
-      "current_graph_edges_sha256": "0e89bc34d2dd52f3bf346223f0c571b2e20def0bae27152a28e2872da037482d",
-      "current_graph_nodes_sha256": "cdcc20bcc8d2e42e374204adc150050af7ea28167043bd67baabfbab702beec4",
-      "current_skill_rows_sha256": "50455e243827dbdd7c3faddf59b2a4255aa620105358d74e3491a54a7142af7b",
+      "current_graph_edges_sha256": "f3f9e81af6369b0511a8477112dbcd86b57cba2a628d75418e10df8267e9cbee",
+      "current_graph_nodes_sha256": "d6eb117f41811c1fb26adfda402ab7bafd97d6eb9d685282bc72d7afacac5c72",
+      "current_skill_rows_sha256": "045a8c9ba9800abaad3bc99edadb27008d2d69de689e78f3b47c53023b55958d",
       "retired_edge_count": 0,
       "retired_edge_reason_counts": {},
       "retired_edge_inventory_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -557,7 +557,7 @@
         "skill_external_claim_eligible": 92,
         "skill_projection_only_internal": 29
       },
-      "added_edge_inventory_sha256": "522333986e11d1975bce228b131deb5c24acaf1f6f9ed8c8e7a8fbbfd0a387b5",
+      "added_edge_inventory_sha256": "8369488ef55a8e90ea1ff5f0fd2229a1cc0323055f3244632bf80790b3130210",
       "changed_hop_row_count": 0,
       "changed_hop_row_ids_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
       "retired_orphan_node_count": 0,
@@ -1398,7 +1398,7 @@
       "node_id": "pillar_insurer_it_strategy_ai_enablement",
       "node_type": "domain_pillar",
       "label": "Insurer IT Strategy & AI Enablement",
-      "description": "Insurer IT strategy, cloud data platforms, and AI enablement from InsurTech CTO and engineering platform facts — not brokerage distribution. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority.",
+      "description": "Insurer IT strategy, cloud data platforms, and AI enablement from InsurTech and engineering platform facts — not brokerage distribution. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -1412,7 +1412,7 @@
       "external_claim_policy": "skill_projection_not_proof",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "structural_definition",
-      "canonical_assertion_text": "Insurer IT strategy, cloud data platforms, and AI enablement from InsurTech CTO and engineering platform facts — not brokerage distribution. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority.",
+      "canonical_assertion_text": "Insurer IT strategy, cloud data platforms, and AI enablement from InsurTech and engineering platform facts — not brokerage distribution. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority. This pillar is a taxonomy boundary; external claims still require linked evidence authority.",
       "authority_refs": [
         "exp_insurtech_001",
         "fact_engineering_platform_001",
@@ -5100,7 +5100,7 @@
       "node_id": "skill_sr_insurtech_legacy_cloud_modernization",
       "node_type": "skill_row",
       "label": "Insurtech Legacy Cloud Modernization",
-      "description": "Led end-to-end modernization of monolithic policy administration systems into AWS-based architectures for middle-market insurers (InsurTech CTO).",
+      "description": "Led end-to-end modernization of monolithic policy administration systems into AWS-based architectures for middle-market insurers (InsurTech).",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -5116,7 +5116,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "Led end-to-end modernization of monolithic policy administration systems into AWS-based architectures for middle-market insurers (InsurTech CTO).",
+      "canonical_assertion_text": "Led end-to-end modernization of monolithic policy administration systems into AWS-based architectures for middle-market insurers (InsurTech).",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -5197,7 +5197,7 @@
     {
       "node_id": "skill_sr_insurtech_cto_it_enablement",
       "node_type": "skill_row",
-      "label": "Insurtech CTO IT Enablement",
+      "label": "Insurtech IT Enablement",
       "description": "Founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
@@ -8667,7 +8667,7 @@
     {
       "node_id": "employment_exp_insurtech_001",
       "node_type": "employment",
-      "label": "InsurTech Cloud Solutions — Chief Technology Officer",
+      "label": "InsurTech Cloud Solutions — Co-Founder & VP of Engineering",
       "description": "Founded and led a cloud-native engineering firm modernizing legacy insurance technology stacks for middle-market insurers, enabling faster delivery, stronger controls, and greater operating agility.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
@@ -8678,7 +8678,7 @@
       "external_claim_policy": "skill_projection_not_proof",
       "source_fact_id": "exp_insurtech_001",
       "employer": "InsurTech Cloud Solutions",
-      "title": "Chief Technology Officer",
+      "title": "Co-Founder & VP of Engineering",
       "location": "New York, NY",
       "start_date": "2014-04",
       "end_date": "2017-03",
@@ -9332,7 +9332,7 @@
       "node_id": "skill_cloud_aws_rehosting",
       "node_type": "skill_row",
       "label": "AWS Cloud Rehosting",
-      "description": "InsurTech CTO (2014-2017): first-wave AWS adoption; re-hosted legacy relational databases to AWS for insurance technology platforms.",
+      "description": "InsurTech (2014-2017): first-wave AWS adoption; re-hosted legacy relational databases to AWS for insurance technology platforms.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9348,7 +9348,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO (2014-2017): first-wave AWS adoption; re-hosted legacy relational databases to AWS for insurance technology platforms.",
+      "canonical_assertion_text": "InsurTech (2014-2017): first-wave AWS adoption; re-hosted legacy relational databases to AWS for insurance technology platforms.",
       "authority_refs": [
         "Chief AI Officer - Amit Ayer.docx",
         "fact_insurtech_aws_001"
@@ -9662,7 +9662,7 @@
       "node_id": "skill_agile_delivery_for_regulated_insurers",
       "node_type": "skill_row",
       "label": "Agile Delivery For Regulated Insurers",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Agile Delivery For Regulated Insurers.",
+      "description": "InsurTech 2014-2017 role episode skill: Agile Delivery For Regulated Insurers.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -9678,7 +9678,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Agile Delivery For Regulated Insurers.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Agile Delivery For Regulated Insurers.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9694,7 +9694,7 @@
       "node_id": "skill_application_dependency_mapping",
       "node_type": "skill_row",
       "label": "Application Dependency Mapping",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Application Dependency Mapping.",
+      "description": "InsurTech 2014-2017 role episode skill: Application Dependency Mapping.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -9710,7 +9710,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Application Dependency Mapping.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Application Dependency Mapping.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9726,7 +9726,7 @@
       "node_id": "skill_aws_config_change_auditability",
       "node_type": "skill_row",
       "label": "Aws Config Change Auditability",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Aws Config Change Auditability.",
+      "description": "InsurTech 2014-2017 role episode skill: Aws Config Change Auditability.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9743,7 +9743,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Aws Config Change Auditability.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Config Change Auditability.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -9759,7 +9759,7 @@
       "node_id": "skill_aws_iam_kms_cloudtrail_controls",
       "node_type": "skill_row",
       "label": "Aws Iam Kms Cloudtrail Controls",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Aws Iam Kms Cloudtrail Controls.",
+      "description": "InsurTech 2014-2017 role episode skill: Aws Iam Kms Cloudtrail Controls.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -9775,7 +9775,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Aws Iam Kms Cloudtrail Controls.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Iam Kms Cloudtrail Controls.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -9791,7 +9791,7 @@
       "node_id": "skill_aws_migration_readiness_assessment",
       "node_type": "skill_row",
       "label": "Aws Migration Readiness Assessment",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Aws Migration Readiness Assessment.",
+      "description": "InsurTech 2014-2017 role episode skill: Aws Migration Readiness Assessment.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9807,7 +9807,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Aws Migration Readiness Assessment.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Migration Readiness Assessment.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9823,7 +9823,7 @@
       "node_id": "skill_aws_modernization_pipeline_generation",
       "node_type": "skill_row",
       "label": "Aws Modernization Pipeline Generation",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Aws Modernization Pipeline Generation.",
+      "description": "InsurTech 2014-2017 role episode skill: Aws Modernization Pipeline Generation.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9840,7 +9840,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Aws Modernization Pipeline Generation.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Modernization Pipeline Generation.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -9856,7 +9856,7 @@
       "node_id": "skill_aws_shared_responsibility_model_framing",
       "node_type": "skill_row",
       "label": "Aws Shared Responsibility Model Framing",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Aws Shared Responsibility Model Framing.",
+      "description": "InsurTech 2014-2017 role episode skill: Aws Shared Responsibility Model Framing.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9873,7 +9873,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Aws Shared Responsibility Model Framing.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Shared Responsibility Model Framing.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -9889,7 +9889,7 @@
       "node_id": "skill_aws_tco_modeling_for_insurers",
       "node_type": "skill_row",
       "label": "Aws Tco Modeling For Insurers",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Aws Tco Modeling For Insurers.",
+      "description": "InsurTech 2014-2017 role episode skill: Aws Tco Modeling For Insurers.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9905,7 +9905,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Aws Tco Modeling For Insurers.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Aws Tco Modeling For Insurers.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9921,7 +9921,7 @@
       "node_id": "skill_capex_to_opex_cloud_business_case",
       "node_type": "skill_row",
       "label": "Capex To Opex Cloud Business Case",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Capex To Opex Cloud Business Case.",
+      "description": "InsurTech 2014-2017 role episode skill: Capex To Opex Cloud Business Case.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -9937,7 +9937,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Capex To Opex Cloud Business Case.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Capex To Opex Cloud Business Case.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9953,7 +9953,7 @@
       "node_id": "skill_claimcenter_billingcenter_integration",
       "node_type": "skill_row",
       "label": "Claimcenter Billingcenter Integration",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Claimcenter Billingcenter Integration.",
+      "description": "InsurTech 2014-2017 role episode skill: Claimcenter Billingcenter Integration.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -9970,7 +9970,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Claimcenter Billingcenter Integration.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Claimcenter Billingcenter Integration.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -9986,7 +9986,7 @@
       "node_id": "skill_cloud_control_ownership_mapping",
       "node_type": "skill_row",
       "label": "Cloud Control Ownership Mapping",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Cloud Control Ownership Mapping.",
+      "description": "InsurTech 2014-2017 role episode skill: Cloud Control Ownership Mapping.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10002,7 +10002,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Cloud Control Ownership Mapping.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Cloud Control Ownership Mapping.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10018,7 +10018,7 @@
       "node_id": "skill_cloudwatch_operational_monitoring",
       "node_type": "skill_row",
       "label": "Cloudwatch Operational Monitoring",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Cloudwatch Operational Monitoring.",
+      "description": "InsurTech 2014-2017 role episode skill: Cloudwatch Operational Monitoring.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10035,7 +10035,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Cloudwatch Operational Monitoring.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Cloudwatch Operational Monitoring.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10051,7 +10051,7 @@
       "node_id": "skill_cost_explorer_budget_forecasting",
       "node_type": "skill_row",
       "label": "Cost Explorer Budget Forecasting",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Cost Explorer Budget Forecasting.",
+      "description": "InsurTech 2014-2017 role episode skill: Cost Explorer Budget Forecasting.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10068,7 +10068,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Cost Explorer Budget Forecasting.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Cost Explorer Budget Forecasting.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10084,7 +10084,7 @@
       "node_id": "skill_customer_vs_aws_security_raci",
       "node_type": "skill_row",
       "label": "Customer Vs Aws Security Raci",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Customer Vs Aws Security Raci.",
+      "description": "InsurTech 2014-2017 role episode skill: Customer Vs Aws Security Raci.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10101,7 +10101,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Customer Vs Aws Security Raci.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Customer Vs Aws Security Raci.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10117,7 +10117,7 @@
       "node_id": "skill_database_migration_dms_sct",
       "node_type": "skill_row",
       "label": "Database Migration Dms Sct",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Database Migration Dms Sct.",
+      "description": "InsurTech 2014-2017 role episode skill: Database Migration Dms Sct.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10134,7 +10134,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Database Migration Dms Sct.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Database Migration Dms Sct.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10150,7 +10150,7 @@
       "node_id": "skill_early_adopter_insurer_customer_development",
       "node_type": "skill_row",
       "label": "Early Adopter Insurer Customer Development",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Early Adopter Insurer Customer Development.",
+      "description": "InsurTech 2014-2017 role episode skill: Early Adopter Insurer Customer Development.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10167,7 +10167,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Early Adopter Insurer Customer Development.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Early Adopter Insurer Customer Development.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -10183,7 +10183,7 @@
       "node_id": "skill_founder_led_insurtech_sales",
       "node_type": "skill_row",
       "label": "Founder Led Insurtech Sales",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Founder Led Insurtech Sales.",
+      "description": "InsurTech 2014-2017 role episode skill: Founder Led Insurtech Sales.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10200,7 +10200,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Founder Led Insurtech Sales.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Founder Led Insurtech Sales.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -10216,7 +10216,7 @@
       "node_id": "skill_founder_market_thesis_development",
       "node_type": "skill_row",
       "label": "Founder Market Thesis Development",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Founder Market Thesis Development.",
+      "description": "InsurTech 2014-2017 role episode skill: Founder Market Thesis Development.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10233,7 +10233,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Founder Market Thesis Development.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Founder Market Thesis Development.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -10249,7 +10249,7 @@
       "node_id": "skill_founder_resource_constraint_tradeoffs",
       "node_type": "skill_row",
       "label": "Founder Resource Constraint Tradeoffs",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Founder Resource Constraint Tradeoffs.",
+      "description": "InsurTech 2014-2017 role episode skill: Founder Resource Constraint Tradeoffs.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10265,7 +10265,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Founder Resource Constraint Tradeoffs.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Founder Resource Constraint Tradeoffs.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10281,7 +10281,7 @@
       "node_id": "skill_guidewire_datahub_infocenter_bi",
       "node_type": "skill_row",
       "label": "Guidewire Datahub Infocenter Bi",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Guidewire Datahub Infocenter Bi.",
+      "description": "InsurTech 2014-2017 role episode skill: Guidewire Datahub Infocenter Bi.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10298,7 +10298,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Guidewire Datahub Infocenter Bi.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Guidewire Datahub Infocenter Bi.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10314,7 +10314,7 @@
       "node_id": "skill_guidewire_insurancesuite_modernization",
       "node_type": "skill_row",
       "label": "Guidewire Insurancesuite Modernization",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Guidewire Insurancesuite Modernization.",
+      "description": "InsurTech 2014-2017 role episode skill: Guidewire Insurancesuite Modernization.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10331,7 +10331,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Guidewire Insurancesuite Modernization.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Guidewire Insurancesuite Modernization.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10347,7 +10347,7 @@
       "node_id": "skill_high_availability_underwriting_workflows",
       "node_type": "skill_row",
       "label": "High Availability Underwriting Workflows",
-      "description": "InsurTech CTO 2014-2017 role episode skill: High Availability Underwriting Workflows.",
+      "description": "InsurTech 2014-2017 role episode skill: High Availability Underwriting Workflows.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10363,7 +10363,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: High Availability Underwriting Workflows.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: High Availability Underwriting Workflows.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10379,7 +10379,7 @@
       "node_id": "skill_hybrid_cloud_transition_architecture",
       "node_type": "skill_row",
       "label": "Hybrid Cloud Transition Architecture",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Hybrid Cloud Transition Architecture.",
+      "description": "InsurTech 2014-2017 role episode skill: Hybrid Cloud Transition Architecture.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10395,7 +10395,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Hybrid Cloud Transition Architecture.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Hybrid Cloud Transition Architecture.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10411,7 +10411,7 @@
       "node_id": "skill_insurance_commissioner_exam_readiness",
       "node_type": "skill_row",
       "label": "Insurance Commissioner Exam Readiness",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Insurance Commissioner Exam Readiness.",
+      "description": "InsurTech 2014-2017 role episode skill: Insurance Commissioner Exam Readiness.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10428,7 +10428,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Insurance Commissioner Exam Readiness.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurance Commissioner Exam Readiness.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10444,7 +10444,7 @@
       "node_id": "skill_insurance_core_data_model_mapping",
       "node_type": "skill_row",
       "label": "Insurance Core Data Model Mapping",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Insurance Core Data Model Mapping.",
+      "description": "InsurTech 2014-2017 role episode skill: Insurance Core Data Model Mapping.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10460,7 +10460,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Insurance Core Data Model Mapping.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurance Core Data Model Mapping.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10476,7 +10476,7 @@
       "node_id": "skill_insurance_regulator_cloud_adoption_engagement",
       "node_type": "skill_row",
       "label": "Insurance Regulator Cloud Adoption Engagement",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Insurance Regulator Cloud Adoption Engagement.",
+      "description": "InsurTech 2014-2017 role episode skill: Insurance Regulator Cloud Adoption Engagement.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10493,7 +10493,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Insurance Regulator Cloud Adoption Engagement.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurance Regulator Cloud Adoption Engagement.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10509,7 +10509,7 @@
       "node_id": "skill_insurer_executive_buyer_discovery",
       "node_type": "skill_row",
       "label": "Insurer Executive Buyer Discovery",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Insurer Executive Buyer Discovery.",
+      "description": "InsurTech 2014-2017 role episode skill: Insurer Executive Buyer Discovery.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10526,7 +10526,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Insurer Executive Buyer Discovery.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Insurer Executive Buyer Discovery.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -10542,7 +10542,7 @@
       "node_id": "skill_lean_insurtech_mvp_to_production",
       "node_type": "skill_row",
       "label": "Lean Insurtech Mvp To Production",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Lean Insurtech Mvp To Production.",
+      "description": "InsurTech 2014-2017 role episode skill: Lean Insurtech Mvp To Production.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10558,7 +10558,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Lean Insurtech Mvp To Production.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Lean Insurtech Mvp To Production.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10574,7 +10574,7 @@
       "node_id": "skill_migration_wave_cutover_planning",
       "node_type": "skill_row",
       "label": "Migration Wave Cutover Planning",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Migration Wave Cutover Planning.",
+      "description": "InsurTech 2014-2017 role episode skill: Migration Wave Cutover Planning.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10590,7 +10590,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Migration Wave Cutover Planning.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Migration Wave Cutover Planning.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10606,7 +10606,7 @@
       "node_id": "skill_multi_az_insurance_workload_design",
       "node_type": "skill_row",
       "label": "Multi Az Insurance Workload Design",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Multi Az Insurance Workload Design.",
+      "description": "InsurTech 2014-2017 role episode skill: Multi Az Insurance Workload Design.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10622,7 +10622,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Multi Az Insurance Workload Design.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Multi Az Insurance Workload Design.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10638,7 +10638,7 @@
       "node_id": "skill_naic_data_security_model_law_readiness",
       "node_type": "skill_row",
       "label": "Naic Data Security Model Law Readiness",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Naic Data Security Model Law Readiness.",
+      "description": "InsurTech 2014-2017 role episode skill: Naic Data Security Model Law Readiness.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10655,7 +10655,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Naic Data Security Model Law Readiness.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Naic Data Security Model Law Readiness.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10671,7 +10671,7 @@
       "node_id": "skill_nydfs_23nycrr500_cloud_control_alignment",
       "node_type": "skill_row",
       "label": "Nydfs 23Nycrr500 Cloud Control Alignment",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Nydfs 23Nycrr500 Cloud Control Alignment.",
+      "description": "InsurTech 2014-2017 role episode skill: Nydfs 23Nycrr500 Cloud Control Alignment.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10688,7 +10688,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Nydfs 23Nycrr500 Cloud Control Alignment.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Nydfs 23Nycrr500 Cloud Control Alignment.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10704,7 +10704,7 @@
       "node_id": "skill_pc_insurance_data_warehouse_design",
       "node_type": "skill_row",
       "label": "Pc Insurance Data Warehouse Design",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Pc Insurance Data Warehouse Design.",
+      "description": "InsurTech 2014-2017 role episode skill: Pc Insurance Data Warehouse Design.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10720,7 +10720,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Pc Insurance Data Warehouse Design.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Pc Insurance Data Warehouse Design.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10736,7 +10736,7 @@
       "node_id": "skill_pii_encryption_for_insurance_data",
       "node_type": "skill_row",
       "label": "Pii Encryption For Insurance Data",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Pii Encryption For Insurance Data.",
+      "description": "InsurTech 2014-2017 role episode skill: Pii Encryption For Insurance Data.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10752,7 +10752,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Pii Encryption For Insurance Data.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Pii Encryption For Insurance Data.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10768,7 +10768,7 @@
       "node_id": "skill_policycenter_workflow_mapping",
       "node_type": "skill_row",
       "label": "Policycenter Workflow Mapping",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Policycenter Workflow Mapping.",
+      "description": "InsurTech 2014-2017 role episode skill: Policycenter Workflow Mapping.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10785,7 +10785,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Policycenter Workflow Mapping.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Policycenter Workflow Mapping.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10801,7 +10801,7 @@
       "node_id": "skill_pricing_loss_ratio_reporting",
       "node_type": "skill_row",
       "label": "Pricing Loss Ratio Reporting",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Pricing Loss Ratio Reporting.",
+      "description": "InsurTech 2014-2017 role episode skill: Pricing Loss Ratio Reporting.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10818,7 +10818,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Pricing Loss Ratio Reporting.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Pricing Loss Ratio Reporting.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -10834,7 +10834,7 @@
       "node_id": "skill_private_cloud_complexity_objection_handling",
       "node_type": "skill_row",
       "label": "Private Cloud Complexity Objection Handling",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Private Cloud Complexity Objection Handling.",
+      "description": "InsurTech 2014-2017 role episode skill: Private Cloud Complexity Objection Handling.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10851,7 +10851,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Private Cloud Complexity Objection Handling.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Private Cloud Complexity Objection Handling.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10867,7 +10867,7 @@
       "node_id": "skill_proposal_sow_development_for_insurers",
       "node_type": "skill_row",
       "label": "Proposal Sow Development For Insurers",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Proposal Sow Development For Insurers.",
+      "description": "InsurTech 2014-2017 role episode skill: Proposal Sow Development For Insurers.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10884,7 +10884,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Proposal Sow Development For Insurers.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Proposal Sow Development For Insurers.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -10900,7 +10900,7 @@
       "node_id": "skill_public_vs_private_cloud_tco_framing",
       "node_type": "skill_row",
       "label": "Public Vs Private Cloud Tco Framing",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Public Vs Private Cloud Tco Framing.",
+      "description": "InsurTech 2014-2017 role episode skill: Public Vs Private Cloud Tco Framing.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10917,7 +10917,7 @@
       "retrieval_ineligibility_reason": "LIFECYCLE_NOT_ACTIVE",
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Public Vs Private Cloud Tco Framing.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Public Vs Private Cloud Tco Framing.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -10933,7 +10933,7 @@
       "node_id": "skill_regulated_cloud_adoption_guardrails",
       "node_type": "skill_row",
       "label": "Regulated Cloud Adoption Guardrails",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Regulated Cloud Adoption Guardrails.",
+      "description": "InsurTech 2014-2017 role episode skill: Regulated Cloud Adoption Guardrails.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -10949,7 +10949,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Regulated Cloud Adoption Guardrails.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Regulated Cloud Adoption Guardrails.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -10965,7 +10965,7 @@
       "node_id": "skill_regulated_workload_placement_strategy",
       "node_type": "skill_row",
       "label": "Regulated Workload Placement Strategy",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Regulated Workload Placement Strategy.",
+      "description": "InsurTech 2014-2017 role episode skill: Regulated Workload Placement Strategy.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -10981,7 +10981,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Regulated Workload Placement Strategy.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Regulated Workload Placement Strategy.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_001"
@@ -11029,7 +11029,7 @@
       "node_id": "skill_rto_rpo_dr_planning",
       "node_type": "skill_row",
       "label": "Rto Rpo Dr Planning",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Rto Rpo Dr Planning.",
+      "description": "InsurTech 2014-2017 role episode skill: Rto Rpo Dr Planning.",
       "support_level": "DERIVED_SUPPORTED",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE",
@@ -11045,7 +11045,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Rto Rpo Dr Planning.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Rto Rpo Dr Planning.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -11061,7 +11061,7 @@
       "node_id": "skill_soc2_control_mapping_for_aws",
       "node_type": "skill_row",
       "label": "Soc2 Control Mapping For Aws",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Soc2 Control Mapping For Aws.",
+      "description": "InsurTech 2014-2017 role episode skill: Soc2 Control Mapping For Aws.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11077,7 +11077,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Soc2 Control Mapping For Aws.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Soc2 Control Mapping For Aws.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_002"
@@ -11093,7 +11093,7 @@
       "node_id": "skill_underwriting_analytics_enablement",
       "node_type": "skill_row",
       "label": "Underwriting Analytics Enablement",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Underwriting Analytics Enablement.",
+      "description": "InsurTech 2014-2017 role episode skill: Underwriting Analytics Enablement.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11109,7 +11109,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Underwriting Analytics Enablement.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Underwriting Analytics Enablement.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "bul_insurtech_003"
@@ -11125,7 +11125,7 @@
       "node_id": "skill_zero_to_one_insurtech_venture_building",
       "node_type": "skill_row",
       "label": "Zero To One Insurtech Venture Building",
-      "description": "InsurTech CTO 2014-2017 role episode skill: Zero To One Insurtech Venture Building.",
+      "description": "InsurTech 2014-2017 role episode skill: Zero To One Insurtech Venture Building.",
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
       "visibility_rule": "role_family_match",
       "activation_status": "ACTIVE_CONFIRMED",
@@ -11141,7 +11141,7 @@
       "retrieval_eligible": true,
       "semantic_contract_version": "apps_rg.c03_graph_node_semantic_contract.v1",
       "semantic_kind": "claim_assertion",
-      "canonical_assertion_text": "InsurTech CTO 2014-2017 role episode skill: Zero To One Insurtech Venture Building.",
+      "canonical_assertion_text": "InsurTech 2014-2017 role episode skill: Zero To One Insurtech Venture Building.",
       "authority_refs": [
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
         "exp_insurtech_001"
@@ -22276,7 +22276,7 @@
       "external_claim_policy": "skill_projection_not_proof",
       "validation_status": "validated",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "senior role w8 w11 classifies Insurtech CTO IT Enablement as a member capability for taxonomy traversal; membership is structural and does not independently prove a claim.",
+      "canonical_assertion_text": "senior role w8 w11 classifies Insurtech IT Enablement as a member capability for taxonomy traversal; membership is structural and does not independently prove a claim.",
       "assertion_basis": "source_field_derivation",
       "assertion_basis_refs": [
         "baseline:graph_edges/edge_domain_skill_skill_sr_insurtech_cto_it_enablement",
@@ -22299,7 +22299,7 @@
       "external_claim_policy": "skill_projection_not_proof",
       "validation_status": "validated",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "The Cloud & Data Platform Engineering epoch classifies Insurtech CTO IT Enablement within its career phase according to the canonical skill-row epoch field; membership does not prove a claim.",
+      "canonical_assertion_text": "The Cloud & Data Platform Engineering epoch classifies Insurtech IT Enablement within its career phase according to the canonical skill-row epoch field; membership does not prove a claim.",
       "assertion_basis": "source_field_derivation",
       "assertion_basis_refs": [
         "baseline:graph_edges/edge_epoch_skill_skill_sr_insurtech_cto_it_enablement",
@@ -22322,7 +22322,7 @@
       "external_claim_policy": "atomic_fact_default_external_proof",
       "validation_status": "validated",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Insurtech CTO IT Enablement may be supported by exp insurtech 001; external use is limited to the authorized content of that evidence record, not the skill label alone.",
+      "canonical_assertion_text": "Insurtech IT Enablement may be supported by exp insurtech 001; external use is limited to the authorized content of that evidence record, not the skill label alone.",
       "assertion_basis": "evidence_reference",
       "assertion_basis_refs": [
         "baseline:graph_edges/edge_skill_fact_skill_sr_insurtech_cto_it_enablement_exp_insurtech_001",
@@ -22346,7 +22346,7 @@
       "external_claim_policy": "skill_projection_not_proof",
       "validation_status": "validated",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Insurtech CTO IT Enablement is conditionally eligible under policy_external_claim_policy only when its current external-claim policy and linked active evidence both permit projection.",
+      "canonical_assertion_text": "Insurtech IT Enablement is conditionally eligible under policy_external_claim_policy only when its current external-claim policy and linked active evidence both permit projection.",
       "assertion_basis": "policy_predicate",
       "assertion_basis_refs": [
         "baseline:graph_edges/edge_external_eligible_skill_sr_insurtech_cto_it_enablement",
@@ -22369,7 +22369,7 @@
       "external_claim_policy": "skill_projection_not_proof",
       "validation_status": "validated",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Insurtech CTO IT Enablement is allowlisted for the executive summary section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
+      "canonical_assertion_text": "Insurtech IT Enablement is allowlisted for the executive summary section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
       "assertion_basis": "source_field_derivation",
       "assertion_basis_refs": [
         "baseline:graph_edges/edge_skill_section_skill_sr_insurtech_cto_it_enablement_executive_summary",
@@ -22392,7 +22392,7 @@
       "external_claim_policy": "skill_projection_not_proof",
       "validation_status": "validated",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Insurtech CTO IT Enablement is allowlisted for the competencies section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
+      "canonical_assertion_text": "Insurtech IT Enablement is allowlisted for the competencies section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
       "assertion_basis": "source_field_derivation",
       "assertion_basis_refs": [
         "baseline:graph_edges/edge_skill_section_skill_sr_insurtech_cto_it_enablement_competencies",
@@ -22415,7 +22415,7 @@
       "external_claim_policy": "skill_projection_not_proof",
       "validation_status": "validated",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Insurtech CTO IT Enablement is allowlisted for the ibm narrative section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
+      "canonical_assertion_text": "Insurtech IT Enablement is allowlisted for the ibm narrative section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
       "assertion_basis": "source_field_derivation",
       "assertion_basis_refs": [
         "baseline:graph_edges/edge_skill_section_skill_sr_insurtech_cto_it_enablement_ibm_narrative",
@@ -37736,7 +37736,7 @@
       "edge_type": "pillar_phase_bridge",
       "source_node_id": "pillar_actuarial_foundation",
       "target_node_id": "pillar_insurer_it_strategy_ai_enablement",
-      "rationale": "Actuarial foundation epoch precedes InsurTech CTO cloud/IT enablement (employment spine).",
+      "rationale": "Actuarial foundation epoch precedes InsurTech cloud/IT enablement (employment spine).",
       "projection_behavior": "graph_traversal_forward",
       "external_claim_policy": "internal_traversal_only",
       "validation_status": "validated",
@@ -39126,7 +39126,7 @@
       "validation_status": "validated",
       "primary": true,
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "InsurTech Cloud Solutions — Chief Technology Officer belongs to Track Data Tech Cloud Ml under the operator-confirmed date-overlap taxonomy; the assignment scopes chronology and is not a causal assertion.",
+      "canonical_assertion_text": "InsurTech Cloud Solutions — Co-Founder & VP of Engineering belongs to Track Data Tech Cloud Ml under the operator-confirmed date-overlap taxonomy; the assignment scopes chronology and is not a causal assertion.",
       "assertion_basis": "operator_confirmation",
       "assertion_basis_refs": [
         "baseline:graph_edges/edge_employment_track_exp_insurtech_001_track_data_tech_cloud_ml",
@@ -62342,7 +62342,7 @@
       "external_claim_policy": "internal_only",
       "validation_status": "validated",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Insurtech Regulated Insurer Controls is adjacent to Insurtech CTO IT Enablement for sibling and reverse traversal; this is a non-causal reinforcement link and cannot expand claim authority.",
+      "canonical_assertion_text": "Insurtech Regulated Insurer Controls is adjacent to Insurtech IT Enablement for sibling and reverse traversal; this is a non-causal reinforcement link and cannot expand claim authority.",
       "assertion_basis": "non_causal_bridge",
       "assertion_basis_refs": [
         "baseline:graph_edges/edge:skill_reinforces_skill:skill_sr_insurtech_regulated_insurer_controls->skill_sr_insurtech_cto_it_enablement",
@@ -77246,7 +77246,7 @@
       "validation_status": "validated",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Insurtech CTO IT Enablement is allowlisted for the insurtech bullets section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
+      "canonical_assertion_text": "Insurtech IT Enablement is allowlisted for the insurtech bullets section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
       "assertion_basis": "source_field_derivation",
       "assertion_basis_refs": [
         "authority_reconciliation:graph_edges/edge:w3:skill_allowed_in_section:skill_sr_insurtech_cto_it_enablement->section_insurtech_bullets",
@@ -77269,7 +77269,7 @@
       "validation_status": "validated",
       "hardening_wave": "C03_CLUSTER_EMBEDDING_W3",
       "edge_semantic_contract_version": "apps_rg.c03_graph_edge_semantic_contract.v1",
-      "canonical_assertion_text": "Insurtech CTO IT Enablement is allowlisted for the insurtech narrative section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
+      "canonical_assertion_text": "Insurtech IT Enablement is allowlisted for the insurtech narrative section by its canonical skill row; section eligibility narrows projection but does not authorize a claim.",
       "assertion_basis": "source_field_derivation",
       "assertion_basis_refs": [
         "authority_reconciliation:graph_edges/edge:w3:skill_allowed_in_section:skill_sr_insurtech_cto_it_enablement->section_insurtech_narrative",
@@ -83243,7 +83243,7 @@
     {
       "pillar_id": "pillar_insurer_it_strategy_ai_enablement",
       "name": "Insurer IT Strategy & AI Enablement",
-      "description": "Insurer IT strategy, cloud data platforms, and AI enablement from InsurTech CTO and engineering platform facts — not brokerage distribution.",
+      "description": "Insurer IT strategy, cloud data platforms, and AI enablement from InsurTech and engineering platform facts — not brokerage distribution.",
       "subskills": [
         "it_strategy",
         "cloud_enablement",
@@ -89044,7 +89044,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "Led end-to-end modernization of monolithic policy administration systems into AWS-based architectures for middle-market insurers (InsurTech CTO)."
+        "Led end-to-end modernization of monolithic policy administration systems into AWS-based architectures for middle-market insurers (InsurTech)."
       ],
       "user_confirmed": false,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -89285,12 +89285,12 @@
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "domain_id": "domain_senior_role_w8_w11",
       "domain": "Senior Role W8–W11 Graph",
-      "capability": "Insurtech CTO IT Enablement",
+      "capability": "Insurtech IT Enablement",
       "source_concepts": [],
       "repo_evidence_files": [],
       "node_type": "skill_row",
       "ats_keywords": [
-        "Insurtech CTO IT Enablement"
+        "Insurtech IT Enablement"
       ],
       "achievement_framing_guidance": "Frame insurtech_cto_it_enablement with scope, mechanism, and outcome; metrics only from linked fact_id.",
       "quantification_policy": "No invented numbers; require metric-bound fact_id or approved derivative.",
@@ -97284,7 +97284,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Agile Delivery For Regulated Insurers."
+        "InsurTech 2014-2017 role episode skill: Agile Delivery For Regulated Insurers."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -97359,7 +97359,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Application Dependency Mapping."
+        "InsurTech 2014-2017 role episode skill: Application Dependency Mapping."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -97434,7 +97434,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Aws Config Change Auditability."
+        "InsurTech 2014-2017 role episode skill: Aws Config Change Auditability."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -97510,7 +97510,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Aws Iam Kms Cloudtrail Controls."
+        "InsurTech 2014-2017 role episode skill: Aws Iam Kms Cloudtrail Controls."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -97585,7 +97585,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Aws Migration Readiness Assessment."
+        "InsurTech 2014-2017 role episode skill: Aws Migration Readiness Assessment."
       ],
       "user_confirmed": false,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -97660,7 +97660,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Aws Modernization Pipeline Generation."
+        "InsurTech 2014-2017 role episode skill: Aws Modernization Pipeline Generation."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -97736,7 +97736,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Aws Shared Responsibility Model Framing."
+        "InsurTech 2014-2017 role episode skill: Aws Shared Responsibility Model Framing."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -97812,7 +97812,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Aws Tco Modeling For Insurers."
+        "InsurTech 2014-2017 role episode skill: Aws Tco Modeling For Insurers."
       ],
       "user_confirmed": false,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -97887,7 +97887,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Capex To Opex Cloud Business Case."
+        "InsurTech 2014-2017 role episode skill: Capex To Opex Cloud Business Case."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -97962,7 +97962,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Claimcenter Billingcenter Integration."
+        "InsurTech 2014-2017 role episode skill: Claimcenter Billingcenter Integration."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98038,7 +98038,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Cloud Control Ownership Mapping."
+        "InsurTech 2014-2017 role episode skill: Cloud Control Ownership Mapping."
       ],
       "user_confirmed": false,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98113,7 +98113,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Cloudwatch Operational Monitoring."
+        "InsurTech 2014-2017 role episode skill: Cloudwatch Operational Monitoring."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98189,7 +98189,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Cost Explorer Budget Forecasting."
+        "InsurTech 2014-2017 role episode skill: Cost Explorer Budget Forecasting."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98265,7 +98265,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Customer Vs Aws Security Raci."
+        "InsurTech 2014-2017 role episode skill: Customer Vs Aws Security Raci."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98341,7 +98341,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Database Migration Dms Sct."
+        "InsurTech 2014-2017 role episode skill: Database Migration Dms Sct."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98417,7 +98417,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Early Adopter Insurer Customer Development."
+        "InsurTech 2014-2017 role episode skill: Early Adopter Insurer Customer Development."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98493,7 +98493,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Founder Led Insurtech Sales."
+        "InsurTech 2014-2017 role episode skill: Founder Led Insurtech Sales."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98569,7 +98569,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Founder Market Thesis Development."
+        "InsurTech 2014-2017 role episode skill: Founder Market Thesis Development."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98645,7 +98645,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Founder Resource Constraint Tradeoffs."
+        "InsurTech 2014-2017 role episode skill: Founder Resource Constraint Tradeoffs."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -98720,7 +98720,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Guidewire Datahub Infocenter Bi."
+        "InsurTech 2014-2017 role episode skill: Guidewire Datahub Infocenter Bi."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98796,7 +98796,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Guidewire Insurancesuite Modernization."
+        "InsurTech 2014-2017 role episode skill: Guidewire Insurancesuite Modernization."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98872,7 +98872,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: High Availability Underwriting Workflows."
+        "InsurTech 2014-2017 role episode skill: High Availability Underwriting Workflows."
       ],
       "user_confirmed": false,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -98947,7 +98947,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Hybrid Cloud Transition Architecture."
+        "InsurTech 2014-2017 role episode skill: Hybrid Cloud Transition Architecture."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -99022,7 +99022,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Insurance Commissioner Exam Readiness."
+        "InsurTech 2014-2017 role episode skill: Insurance Commissioner Exam Readiness."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -99098,7 +99098,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Insurance Core Data Model Mapping."
+        "InsurTech 2014-2017 role episode skill: Insurance Core Data Model Mapping."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -99173,7 +99173,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Insurance Regulator Cloud Adoption Engagement."
+        "InsurTech 2014-2017 role episode skill: Insurance Regulator Cloud Adoption Engagement."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -99249,7 +99249,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Insurer Executive Buyer Discovery."
+        "InsurTech 2014-2017 role episode skill: Insurer Executive Buyer Discovery."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -99325,7 +99325,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Lean Insurtech Mvp To Production."
+        "InsurTech 2014-2017 role episode skill: Lean Insurtech Mvp To Production."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -99400,7 +99400,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Migration Wave Cutover Planning."
+        "InsurTech 2014-2017 role episode skill: Migration Wave Cutover Planning."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -99475,7 +99475,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Multi Az Insurance Workload Design."
+        "InsurTech 2014-2017 role episode skill: Multi Az Insurance Workload Design."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -99550,7 +99550,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Naic Data Security Model Law Readiness."
+        "InsurTech 2014-2017 role episode skill: Naic Data Security Model Law Readiness."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -99626,7 +99626,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Nydfs 23Nycrr500 Cloud Control Alignment."
+        "InsurTech 2014-2017 role episode skill: Nydfs 23Nycrr500 Cloud Control Alignment."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -99702,7 +99702,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Pc Insurance Data Warehouse Design."
+        "InsurTech 2014-2017 role episode skill: Pc Insurance Data Warehouse Design."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -99777,7 +99777,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Pii Encryption For Insurance Data."
+        "InsurTech 2014-2017 role episode skill: Pii Encryption For Insurance Data."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -99852,7 +99852,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Policycenter Workflow Mapping."
+        "InsurTech 2014-2017 role episode skill: Policycenter Workflow Mapping."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -99928,7 +99928,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Pricing Loss Ratio Reporting."
+        "InsurTech 2014-2017 role episode skill: Pricing Loss Ratio Reporting."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -100004,7 +100004,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Private Cloud Complexity Objection Handling."
+        "InsurTech 2014-2017 role episode skill: Private Cloud Complexity Objection Handling."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -100080,7 +100080,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Proposal Sow Development For Insurers."
+        "InsurTech 2014-2017 role episode skill: Proposal Sow Development For Insurers."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -100156,7 +100156,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Public Vs Private Cloud Tco Framing."
+        "InsurTech 2014-2017 role episode skill: Public Vs Private Cloud Tco Framing."
       ],
       "user_confirmed": true,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -100232,7 +100232,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Regulated Cloud Adoption Guardrails."
+        "InsurTech 2014-2017 role episode skill: Regulated Cloud Adoption Guardrails."
       ],
       "user_confirmed": false,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -100307,7 +100307,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Regulated Workload Placement Strategy."
+        "InsurTech 2014-2017 role episode skill: Regulated Workload Placement Strategy."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -100382,7 +100382,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Reserved Instance Rightsizing Strategy."
+        "InsurTech 2014-2017 role episode skill: Reserved Instance Rightsizing Strategy."
       ],
       "user_confirmed": true,
       "support_level": "INTERNAL_ONLY",
@@ -100457,7 +100457,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Rto Rpo Dr Planning."
+        "InsurTech 2014-2017 role episode skill: Rto Rpo Dr Planning."
       ],
       "user_confirmed": false,
       "support_level": "DERIVED_SUPPORTED",
@@ -100532,7 +100532,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Soc2 Control Mapping For Aws."
+        "InsurTech 2014-2017 role episode skill: Soc2 Control Mapping For Aws."
       ],
       "user_confirmed": false,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -100607,7 +100607,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Underwriting Analytics Enablement."
+        "InsurTech 2014-2017 role episode skill: Underwriting Analytics Enablement."
       ],
       "user_confirmed": false,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -100682,7 +100682,7 @@
         "apps_rg/resume/base/amit_ayer_base_resume_v1.json"
       ],
       "source_snippets": [
-        "InsurTech CTO 2014-2017 role episode skill: Zero To One Insurtech Venture Building."
+        "InsurTech 2014-2017 role episode skill: Zero To One Insurtech Venture Building."
       ],
       "user_confirmed": false,
       "support_level": "DIRECT_FROM_RESUME_ARCHIVE",
@@ -105000,7 +105000,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "Led end-to-end modernization of monolithic policy administration systems into AWS-based architectures for middle-market insurers (InsurTech CTO).",
+      "source_evidence": "Led end-to-end modernization of monolithic policy administration systems into AWS-based architectures for middle-market insurers (InsurTech).",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
       "allowed_phrases": [
         "middle-market insurers",
@@ -105289,7 +105289,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Agile Delivery For Regulated Insurers.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Agile Delivery For Regulated Insurers.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Agile Delivery For Regulated Insurers",
@@ -105320,7 +105320,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Application Dependency Mapping.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Application Dependency Mapping.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Application Dependency Mapping",
@@ -105351,7 +105351,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Aws Config Change Auditability.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Aws Config Change Auditability.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Aws Config Change Auditability",
@@ -105382,7 +105382,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Aws Iam Kms Cloudtrail Controls.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Aws Iam Kms Cloudtrail Controls.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Aws Iam Kms Cloudtrail Controls",
@@ -105413,7 +105413,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Aws Migration Readiness Assessment.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Aws Migration Readiness Assessment.",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
       "allowed_phrases": [
         "Aws Migration Readiness Assessment",
@@ -105444,7 +105444,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Aws Modernization Pipeline Generation.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Aws Modernization Pipeline Generation.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Aws Modernization Pipeline Generation",
@@ -105475,7 +105475,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Aws Shared Responsibility Model Framing.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Aws Shared Responsibility Model Framing.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Aws Shared Responsibility Model Framing",
@@ -105506,7 +105506,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Aws Tco Modeling For Insurers.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Aws Tco Modeling For Insurers.",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
       "allowed_phrases": [
         "Aws Tco Modeling For Insurers",
@@ -105537,7 +105537,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Capex To Opex Cloud Business Case.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Capex To Opex Cloud Business Case.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Capex To Opex Cloud Business Case",
@@ -105568,7 +105568,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Claimcenter Billingcenter Integration.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Claimcenter Billingcenter Integration.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Claimcenter Billingcenter Integration",
@@ -105599,7 +105599,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Cloud Control Ownership Mapping.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Cloud Control Ownership Mapping.",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
       "allowed_phrases": [
         "Cloud Control Ownership Mapping",
@@ -105630,7 +105630,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Cloudwatch Operational Monitoring.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Cloudwatch Operational Monitoring.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Cloudwatch Operational Monitoring",
@@ -105661,7 +105661,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Cost Explorer Budget Forecasting.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Cost Explorer Budget Forecasting.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Cost Explorer Budget Forecasting",
@@ -105692,7 +105692,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Customer Vs Aws Security Raci.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Customer Vs Aws Security Raci.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Customer Vs Aws Security Raci",
@@ -105723,7 +105723,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Database Migration Dms Sct.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Database Migration Dms Sct.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Database Migration Dms Sct",
@@ -105754,7 +105754,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Early Adopter Insurer Customer Development.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Early Adopter Insurer Customer Development.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Early Adopter Insurer Customer Development",
@@ -105785,7 +105785,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Founder Led Insurtech Sales.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Founder Led Insurtech Sales.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Founder Led Insurtech Sales",
@@ -105816,7 +105816,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Founder Market Thesis Development.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Founder Market Thesis Development.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Founder Market Thesis Development",
@@ -105847,7 +105847,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Founder Resource Constraint Tradeoffs.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Founder Resource Constraint Tradeoffs.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Founder Resource Constraint Tradeoffs",
@@ -105878,7 +105878,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Guidewire Datahub Infocenter Bi.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Guidewire Datahub Infocenter Bi.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Guidewire Datahub Infocenter Bi",
@@ -105909,7 +105909,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Guidewire Insurancesuite Modernization.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Guidewire Insurancesuite Modernization.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Guidewire Insurancesuite Modernization",
@@ -105940,7 +105940,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: High Availability Underwriting Workflows.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: High Availability Underwriting Workflows.",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
       "allowed_phrases": [
         "High Availability Underwriting Workflows",
@@ -105971,7 +105971,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Hybrid Cloud Transition Architecture.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Hybrid Cloud Transition Architecture.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Hybrid Cloud Transition Architecture",
@@ -106002,7 +106002,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Insurance Commissioner Exam Readiness.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Insurance Commissioner Exam Readiness.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Insurance Commissioner Exam Readiness",
@@ -106033,7 +106033,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Insurance Core Data Model Mapping.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Insurance Core Data Model Mapping.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Insurance Core Data Model Mapping",
@@ -106064,7 +106064,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Insurance Regulator Cloud Adoption Engagement.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Insurance Regulator Cloud Adoption Engagement.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Insurance Regulator Cloud Adoption Engagement",
@@ -106095,7 +106095,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Insurer Executive Buyer Discovery.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Insurer Executive Buyer Discovery.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Insurer Executive Buyer Discovery",
@@ -106126,7 +106126,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Lean Insurtech Mvp To Production.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Lean Insurtech Mvp To Production.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Lean Insurtech Mvp To Production",
@@ -106157,7 +106157,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Migration Wave Cutover Planning.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Migration Wave Cutover Planning.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Migration Wave Cutover Planning",
@@ -106188,7 +106188,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Multi Az Insurance Workload Design.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Multi Az Insurance Workload Design.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Multi Az Insurance Workload Design",
@@ -106219,7 +106219,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Naic Data Security Model Law Readiness.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Naic Data Security Model Law Readiness.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Naic Data Security Model Law Readiness",
@@ -106250,7 +106250,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Nydfs 23Nycrr500 Cloud Control Alignment.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Nydfs 23Nycrr500 Cloud Control Alignment.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Nydfs 23Nycrr500 Cloud Control Alignment",
@@ -106281,7 +106281,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Pc Insurance Data Warehouse Design.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Pc Insurance Data Warehouse Design.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Pc Insurance Data Warehouse Design",
@@ -106312,7 +106312,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Pii Encryption For Insurance Data.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Pii Encryption For Insurance Data.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Pii Encryption For Insurance Data",
@@ -106343,7 +106343,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Policycenter Workflow Mapping.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Policycenter Workflow Mapping.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Policycenter Workflow Mapping",
@@ -106374,7 +106374,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Pricing Loss Ratio Reporting.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Pricing Loss Ratio Reporting.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Pricing Loss Ratio Reporting",
@@ -106405,7 +106405,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Private Cloud Complexity Objection Handling.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Private Cloud Complexity Objection Handling.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Private Cloud Complexity Objection Handling",
@@ -106436,7 +106436,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Proposal Sow Development For Insurers.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Proposal Sow Development For Insurers.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Proposal Sow Development For Insurers",
@@ -106467,7 +106467,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Public Vs Private Cloud Tco Framing.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Public Vs Private Cloud Tco Framing.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Public Vs Private Cloud Tco Framing",
@@ -106498,7 +106498,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Regulated Cloud Adoption Guardrails.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Regulated Cloud Adoption Guardrails.",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
       "allowed_phrases": [
         "Regulated Cloud Adoption Guardrails",
@@ -106529,7 +106529,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Regulated Workload Placement Strategy.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Regulated Workload Placement Strategy.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Regulated Workload Placement Strategy",
@@ -106560,7 +106560,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Reserved Instance Rightsizing Strategy.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Reserved Instance Rightsizing Strategy.",
       "support_status": "USER_CONFIRMED_PENDING_SOURCE",
       "allowed_phrases": [
         "Reserved Instance Rightsizing Strategy",
@@ -106600,7 +106600,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Rto Rpo Dr Planning.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Rto Rpo Dr Planning.",
       "support_status": "DERIVED_SUPPORTED",
       "allowed_phrases": [
         "Rto Rpo Dr Planning",
@@ -106631,7 +106631,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Soc2 Control Mapping For Aws.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Soc2 Control Mapping For Aws.",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
       "allowed_phrases": [
         "Soc2 Control Mapping For Aws",
@@ -106662,7 +106662,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Underwriting Analytics Enablement.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Underwriting Analytics Enablement.",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
       "allowed_phrases": [
         "Underwriting Analytics Enablement",
@@ -106693,7 +106693,7 @@
       "target_pillar": "pillar_insurance_carrier_transformation",
       "career_epoch": "epoch_cloud_data_platform_engineering",
       "source_resume_file": "apps_rg/resume/base/amit_ayer_base_resume_v1.json",
-      "source_evidence": "InsurTech CTO 2014-2017 role episode skill: Zero To One Insurtech Venture Building.",
+      "source_evidence": "InsurTech 2014-2017 role episode skill: Zero To One Insurtech Venture Building.",
       "support_status": "DIRECT_FROM_RESUME_ARCHIVE",
       "allowed_phrases": [
         "Zero To One Insurtech Venture Building",
@@ -106898,7 +106898,7 @@
       "evidence_sources": [
         "career_arc_actuarial_to_insurtech_cto"
       ],
-      "rationale": "Actuarial foundation epoch precedes InsurTech CTO cloud/IT enablement (employment spine).",
+      "rationale": "Actuarial foundation epoch precedes InsurTech cloud/IT enablement (employment spine).",
       "edge_id": "edge_bridge_actuarial_to_insurer_ai_strategy_pillar_actuarial_foundation_to_pillar_insurer_it_strategy_ai_enablement"
     },
     {

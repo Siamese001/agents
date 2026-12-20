@@ -189,10 +189,8 @@ def test_skills_ledger_has_one_employment_node_per_base_resume_entry() -> None:
         node = employment[employment_node_id(fid)]
         for field in ("employer", "start_date", "end_date"):
             assert node[field] == row[field], (fid, field)
-        # The InsurTech node's title ("Chief Technology Officer") differs from the base resume and
-        # awaits an operator ruling; every other employment node carries the base-resume title.
-        if fid != "exp_insurtech_001":
-            assert node["title"] == row["title"], fid
+        assert node["title"] == row["title"], fid
+        assert node["label"] == f"{row['employer']} — {row['title']}", fid
     edge_ends = {
         e[k] for e in ledger["graph_edges"] for k in ("source_node_id", "target_node_id")
     }
@@ -247,3 +245,23 @@ def test_hyperscaler_skills_category_states_no_withheld_alliance_figure() -> Non
         assert "$15M" not in text, text
     assert category["summary"].startswith("AWS, Azure, and Databricks co-sell motions, plus")
     assert category["terms"][0] == "AWS, Azure, and Databricks co-sell motions"
+
+
+def test_career_graph_states_no_withdrawn_insurtech_title() -> None:
+    """Ruling 7 (12/20): the InsurTech title is the base resume's; the graph keeps no CTO copy.
+
+    Source-document filenames ("Chief Technology Officer - Amit Ayer.docx") are provenance and stay.
+    """
+    import re
+
+    app = apps_rg_package_root()
+    role_cto = re.compile(r"\b(?:InsurTech|Insurtech) CTO\b")
+    for rel in (
+        "fact_inventory/master_skills_arsenal_ledger.json",
+        "fact_inventory/competency_capability_bundles.json",
+        "fact_inventory/skills_graph/skill_seniority_proposals.json",
+    ):
+        text = (app / rel).read_text(encoding="utf-8")
+        assert not role_cto.search(text), rel
+        without_filenames = re.sub(r"Chief Technology Officer - Amit Ayer\.(?:docx|txt)", "", text)
+        assert "Chief Technology Officer" not in without_filenames, rel
