@@ -165,9 +165,11 @@ def research_brief_freeze_state(
 ) -> dict[str, Any]:
     """Whether this run reused its job's frozen brief, and (when ``freeze``) freeze a fresh one.
 
-    A run that wrote a fresh, exit-authorized brief freezes it for its job (an existing entry is kept
-    unless a refresh was asked for). Freezing is a model-free copy of the sealed producer bundle; a
-    failure leaves the job unfrozen and is reported, never repaired.
+    A reused brief skipped retrieval and both judges; the state says so (``judges_skipped``) and
+    carries the reuse record's plain ``provenance_note`` citing the frozen verdicts. A run that wrote
+    a fresh, exit-authorized brief freezes it for its job with both judge verdicts (an existing entry
+    is kept unless a refresh was asked for). Freezing is a model-free copy of the sealed producer
+    bundle; a failure leaves the job unfrozen and is reported, never repaired.
     """
     from apps_research.engines.company_brief.frozen_brief import (
         FrozenBriefError,
@@ -188,7 +190,13 @@ def research_brief_freeze_state(
     state["reused"] = bool(reuse)
     state["refresh_requested"] = refresh_requested()
     if reuse:
-        return {**state, "status": "REUSED", "frozen_brief": dict(reuse)}
+        return {
+            **state,
+            "status": "REUSED",
+            "judges_skipped": reuse.get("judges_skipped") is True,
+            "provenance_note": str(reuse.get("provenance_note") or ""),
+            "frozen_brief": dict(reuse),
+        }
     if not freeze:
         return {**state, "status": "NOT_FROZEN"}
     try:

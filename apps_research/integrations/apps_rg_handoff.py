@@ -729,8 +729,13 @@ def _bound_frozen_brief_reuse(
     brief_sha256: str,
     trace_root: str,
     generation_trace_id: str,
+    judge_attempt: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Bind a frozen-brief reuse record to this run; an empty record means no reuse."""
+    """Bind a frozen-brief reuse record to this run; an empty record means no reuse.
+
+    A judges-skipped record must also cite the judge attempt this run hands off (the frozen run's
+    own attempt): its verdicts are cited from that run, never re-issued as this run's.
+    """
     from apps_research.engines.company_brief.frozen_brief import validate_reuse_record  # noqa: PLC0415
 
     if not isinstance(record, Mapping) or not record:
@@ -741,9 +746,16 @@ def _bound_frozen_brief_reuse(
         brief_sha256=brief_sha256,
         trace_root=trace_root,
         generation_trace_id=generation_trace_id,
+        judge_attempt=judge_attempt,
     ):
         raise RuntimeError("apps_research frozen brief reuse record does not bind this brief and run")
     return bound
+
+
+def _sidecar_reuse_skips_judges(sidecar: Mapping[str, Any]) -> bool:
+    from apps_research.engines.company_brief.frozen_brief import reuse_skips_judges  # noqa: PLC0415
+
+    return reuse_skips_judges(sidecar.get("frozen_brief_reuse"))
 
 
 def _provider_validation_receipt_passes(
@@ -975,7 +987,12 @@ def build_apps_rg_handoff_gate_mesh(
     x2_status = str(x2_map.get("status") or "UNKNOWN").upper()
     if x2_judge_receipt_passes(x2_map):
         x2_result = "PASS"
-        x2_reason = "model_backed_x2_pass"
+        # A reused frozen brief cites the X2 pass of the run that froze it; its judge did not run here.
+        x2_reason = (
+            "frozen_brief_model_backed_x2_pass"
+            if _sidecar_reuse_skips_judges(sidecar_map)
+            else "model_backed_x2_pass"
+        )
     elif x2_status == "UNKNOWN":
         x2_result = "UNKNOWN"
         x2_reason = "model_backed_x2_unknown"
@@ -1525,21 +1542,24 @@ def persist_apps_rg_targeting_brief_artifacts(
         else {}
     )
     # A frozen brief reuses the generation receipt of the run that wrote it (another trace); the
-    # reuse record binds that receipt to this brief and this run. Without one, both receipts must
-    # come from this run.
+    # reuse record binds that receipt to this brief and this run. A judges-skipped reuse (record v2)
+    # also hands off that run's judge receipt: both judges were skipped here and the record cites
+    # their frozen verdicts. Without a reuse record, both receipts must come from this run.
     frozen_brief_reuse = _bound_frozen_brief_reuse(
         sidecar.get("frozen_brief_reuse"),
         brief_sha256=exact_brief_sha256,
         trace_root=trace_root,
         generation_trace_id=str(generation_provider_evidence.get("trace_id") or ""),
+        judge_attempt=judge_provider_evidence,
     )
+    judges_skipped = _sidecar_reuse_skips_judges({"frozen_brief_reuse": frozen_brief_reuse})
     for label, evidence in (
         ("generation", generation_provider_evidence),
         ("judge", judge_provider_evidence),
     ):
         expected_trace = (
             frozen_brief_reuse["source_trace_root"]
-            if frozen_brief_reuse and label == "generation"
+            if frozen_brief_reuse and (label == "generation" or judges_skipped)
             else trace_root
         )
         if str(evidence.get("trace_id") or "") != expected_trace:

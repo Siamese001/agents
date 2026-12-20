@@ -121,7 +121,10 @@ def _build_parser(prog: str = "python -m resume_engine") -> argparse.ArgumentPar
 
     freeze_parser = subparsers.add_parser(
         "freeze-research-brief",
-        help="freeze a saved run's research brief for its job (no model call)",
+        help=(
+            "freeze a saved run's research brief and both of its judge verdicts for its job "
+            "(no model call); later runs reuse it and skip retrieval and both judges"
+        ),
     )
     freeze_parser.add_argument("--run-dir", required=True, help="Saved run directory.")
     freeze_parser.add_argument(

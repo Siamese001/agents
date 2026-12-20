@@ -272,8 +272,130 @@ class GovernedResearchRun(GovernedAppRunner):
         *,
         inject_chunks: list[Any] | None = None,
     ) -> GovernedE2ERunRecord:
-        """Run one governed end-to-end research pass.  Returns a frozen sealed record."""
+        """Run one governed end-to-end research pass.  Returns a frozen sealed record.
+
+        A job with a frozen research brief that recorded both judge passes reuses it: no substrate
+        search, no hop pipeline (retrieval, generation, judges). A job whose frozen entry cannot be
+        reused fails closed before any retrieval (see :meth:`_frozen_brief_record`).
+        """
         run_id = request.trace_id or str(uuid.uuid4())
+        record = self._frozen_brief_record(request, run_id=run_id)
+        if record is None:
+            record = self._fresh_record(request, run_id=run_id, inject_chunks=inject_chunks)
+        return self._commit_and_trace(record)
+
+    def _frozen_brief_record(
+        self,
+        request: ResearchRequest,
+        *,
+        run_id: str,
+    ) -> GovernedE2ERunRecord | None:
+        """The record of a run that reuses its job's frozen brief, or ``None`` to research afresh.
+
+        The reused record carries the frozen sealed text, the frozen handoff sidecar and grounding,
+        and the reuse record citing both frozen judge verdicts; it has no retrieval of its own
+        (``c0_raw_count`` 0, ``c0_collection`` ``frozen_research_brief``). An entry that exists but
+        cannot be reused (no recorded judge pass, tampered, no longer sealing) yields a blocked
+        record with ``hop_terminal_error`` set and no brief text: never a silent skip or re-judge.
+        """
+        from apps_research.engines.company_brief.frozen_brief import FrozenBriefError  # noqa: PLC0415
+        from apps_research.engines.company_brief.frozen_reuse import (  # noqa: PLC0415
+            REUSE_C0_COLLECTION,
+            REUSE_GATE_DISPOSITION,
+            frozen_brief_reuse_for_request,
+        )
+        from apps_research.engines.query_decomposer import _resolve_depth_profile  # noqa: PLC0415
+        from apps_research.integrations.evidence_lineage import evidence_from_company_brief  # noqa: PLC0415
+
+        jd_context = dict(getattr(request, "jd_context", {}) or {})
+        company = str(jd_context.get("company_name") or "").strip() or str(request.topic or "").strip()
+        depth_profile = _resolve_depth_profile(str(getattr(request, "depth_profile", "") or "standard"))
+        try:
+            reuse = frozen_brief_reuse_for_request(
+                topic=company,
+                jd_context=jd_context,
+                depth_profile=depth_profile,
+            )
+            blocked_reason = ""
+        except FrozenBriefError as exc:
+            reuse = None
+            blocked_reason = f"frozen_research_brief_unusable: {exc}"
+        if reuse is None and not blocked_reason:
+            return None
+        route = self._l0_route(request.topic)
+        # No retrieval plan runs for a frozen brief: it has no retrieval of its own.
+        common: dict[str, Any] = {
+            "run_id": run_id,
+            "topic": request.topic,
+            "l1_sub_queries": (),
+            "l1_fallback": False,
+            "l0_intent": route.intent,
+            "l0_target": route.target_name,
+            "l0_confidence": route.confidence,
+            "l0_fallback": route.fallback_used,
+            "c0_raw_count": 0,
+            "c0_shaped_count": 0,
+            "c0_collection": REUSE_C0_COLLECTION,
+            "l6_ingested": False,
+            "l2_executed": False,
+            "l0_error": route.error,
+            "research_depth_profile": depth_profile,
+        }
+        if reuse is None:
+            return GovernedE2ERunRecord(
+                **common,
+                disposition="abstain",
+                gate_disposition="abstain_frozen_brief_unusable",
+                grounded=False,
+                citation_count=0,
+                support_coverage=0.0,
+                error=blocked_reason,
+                hop_terminal_error=blocked_reason,
+                fec_run_context={"research_depth_profile": depth_profile},
+            )
+        grounding = reuse.grounding
+        support = float(grounding.get("support_coverage") or 0.0)
+        fec_context: dict[str, Any] = {
+            "company_brief": reuse.company_brief,
+            "research_depth_profile": depth_profile,
+            "c0_bundle": reuse.company_brief["_c0_bundle"],
+            "frozen_brief_reuse": reuse.reuse,
+        }
+        if reuse.company_brief.get("_jd_context"):
+            fec_context["jd_context"] = reuse.company_brief["_jd_context"]
+        return GovernedE2ERunRecord(
+            **common,
+            disposition="proceed",
+            gate_disposition=REUSE_GATE_DISPOSITION,
+            # Grounded by the frozen run's sources, which both judges saw; cited, not re-fetched.
+            grounded=True,
+            citation_count=len(reuse.source_urls),
+            support_coverage=support,
+            error="",
+            hop_checkpoints=(
+                {
+                    "stage_id": "frozen_brief_reuse",
+                    "stage_name": "frozen_research_brief_reuse",
+                    "status": "PASS",
+                    "duration_ms": 0.0,
+                    "error": "",
+                },
+            ),
+            hop_terminal_error="",
+            fec_run_context=fec_context,
+            evidence_items=evidence_from_company_brief(reuse.company_brief, default_confidence=support),
+            confidence_score=float(grounding.get("confidence_score") or 0.0),
+            company_brief_text=reuse.brief_text,
+        )
+
+    def _fresh_record(
+        self,
+        request: ResearchRequest,
+        *,
+        run_id: str,
+        inject_chunks: list[Any] | None,
+    ) -> GovernedE2ERunRecord:
+        """Research afresh: substrate search, then the hop pipeline (retrieval, generation, judges)."""
         core: GovernedAppRunRecord = self.run_governed_core(
             query=request.topic,
             run_id=run_id,
@@ -341,7 +463,10 @@ class GovernedResearchRun(GovernedAppRunner):
             confidence_score=effective_confidence,
             company_brief_text=company_brief_text,
         )
+        return record
 
+    def _commit_and_trace(self, record: GovernedE2ERunRecord) -> GovernedE2ERunRecord:
+        """Commit the provenance record (L4, best effort) and emit the post-run trace."""
         # ── L4 durable write path (DS-3) — fail-soft ──────────────────────────
         # Commit a provenance record through UWG.  Import is lazy so that the
         # substrate path is never broken by import-time failures in the writer.

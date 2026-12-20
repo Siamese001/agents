@@ -7,8 +7,9 @@ so it makes no drafting call and no judge call of its own; the tripwire blocks a
 the research stage and records every one inside it.
 
 Output: ``plan_only_receipt.json`` in the run directory (plan digest, check verdict and failing
-gates, the research brief's frozen key and whether it was reused, every model call by stage, wall
-time) and an exit status per outcome:
+gates, the research brief's frozen key, whether it was reused and, for a reuse, that both judges were
+skipped with the frozen verdicts it cites, every model call by stage, the research stage's network
+connections, wall time) and an exit status per outcome:
 
 * 0 ``PLAN_CHECK_PASS``: the check passed;
 * 10 ``PLAN_CHECK_FAIL``: the check ran and failed (the failing gate ids are in the receipt);
@@ -48,6 +49,7 @@ from apps_rg.runtime.plan_only.mode import (
     plan_only_runs_root,
 )
 from apps_rg.runtime.plan_only.model_call_tripwire import (
+    KIND_NETWORK,
     PHASE_APPS_RG,
     PHASE_RESEARCH,
     POLICY_BLOCK_ALL,
@@ -152,6 +154,7 @@ def build_plan_only_receipt(
             setup.update(_setup_detail(result, run_dir))
     research_calls = model_calls(ledger, phase=PHASE_RESEARCH)
     apps_rg_calls = model_calls(ledger, phase=PHASE_APPS_RG)
+    research_counts = (ledger.get("counts_by_phase") or {}).get(PHASE_RESEARCH) or {}
     return {
         "schema_version": PLAN_ONLY_RECEIPT_SCHEMA,
         "status": status,
@@ -177,6 +180,8 @@ def build_plan_only_receipt(
         "model_calls": {
             "policy": ledger.get("policy"),
             "research_stage": len(research_calls),
+            # Web fetches of the research stage (a reused frozen brief makes none).
+            "research_stage_network": int(research_counts.get(KIND_NETWORK) or 0),
             "before_check_outside_research": len(apps_rg_calls),
             "blocked": int(ledger.get("blocked_total") or 0),
         },
@@ -207,11 +212,14 @@ def _summary_lines(receipt: Mapping[str, Any]) -> list[str]:
         lines.append(f"[resume_engine]   setup: {json.dumps(receipt['setup'], sort_keys=True)[:600]}")
     lines.append(
         f"[resume_engine] research brief: {brief.get('status') or '-'} key={brief.get('key') or '-'} "
-        f"reused={brief.get('reused')}"
+        f"reused={brief.get('reused')} judges_skipped={bool(brief.get('judges_skipped'))}"
     )
+    if brief.get("provenance_note"):
+        lines.append(f"[resume_engine]   {brief['provenance_note']}")
     lines.append(
         f"[resume_engine] model calls: research stage {calls.get('research_stage')}, "
-        f"outside research {calls.get('before_check_outside_research')}, blocked {calls.get('blocked')}"
+        f"outside research {calls.get('before_check_outside_research')}, blocked {calls.get('blocked')}; "
+        f"research stage network connections {calls.get('research_stage_network')}"
     )
     lines.append(f"[resume_engine] receipt: {Path(receipt['run_dir']) / PLAN_ONLY_RECEIPT_FILENAME}")
     return lines

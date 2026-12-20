@@ -10,6 +10,11 @@ shared store.
 The key is the job description, the operator briefing and the target company (key schema v2), and
 the brief must name that company to be frozen. Entries frozen under the v1 key (no company) are no
 longer found; re-freeze a job's saved run with the same command to restore its reuse.
+
+The saved run must have judged its own brief: the entry records both judge verdicts (the handoff
+judge and the brief judge) so a reusing run skips both judge calls and cites them. A run that itself
+reused a frozen brief cannot be frozen. An entry frozen before judge verdicts were recorded (entry
+schema v1) is never reused; the run fails closed until the job is re-frozen with ``--replace``.
 """
 
 from __future__ import annotations
@@ -70,7 +75,8 @@ def research_brief_state_for_run_dir(run_dir: Path | str) -> dict[str, Any]:
     """Which brief a run planned from: its job's frozen brief (reused) or one it generated. No write.
 
     Reads the run's research request and producer bundle. ``reused`` comes from the producer's own
-    reuse record; for a generated brief the key is derived the way freezing derives it (the job
+    reuse record, with ``judges_skipped`` and the record's ``provenance_note`` citing the frozen
+    judge verdicts; for a generated brief the key is derived the way freezing derives it (the job
     description the producer read plus the operator briefing) and ``frozen`` says whether the
     job's entry is in the store now.
     """
@@ -90,6 +96,9 @@ def research_brief_state_for_run_dir(run_dir: Path | str) -> dict[str, Any]:
             "reused": True,
             "key": str(reuse.get("key") or ""),
             "frozen": True,
+            "judges_skipped": reuse.get("judges_skipped") is True,
+            "frozen_judge_verdicts": dict(reuse.get("frozen_judge_verdicts") or {}),
+            "provenance_note": str(reuse.get("provenance_note") or ""),
             "producer_run_dir": str(producer),
         }
     from apps_research.engines.company_brief.frozen_brief import (

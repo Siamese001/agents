@@ -68,7 +68,11 @@ from apps_rg.runtime.model_free_preflight.transport_guard import (
 )
 
 MODEL_BACKED_STAGES: tuple[tuple[str, str], ...] = (
-    ("research_brief", "model-backed (apps_research); the saved brief is the input"),
+    (
+        "research_brief",
+        "model-backed (apps_research) unless the job's frozen brief is reused (retrieval and both "
+        "judges skipped, frozen verdicts cited); the saved brief is the input",
+    ),
     ("jd_relevance_embeddings", "embedding model; the resolve track takes the code's no-embedding route"),
     ("drafting", "model-backed (Claude CLI); the saved drafts are the input"),
     (

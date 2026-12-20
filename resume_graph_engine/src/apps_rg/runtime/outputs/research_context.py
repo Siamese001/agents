@@ -146,6 +146,22 @@ def _apps_research_gate_context(
         else "MODEL_NOT_OBSERVED"
     )
     handoff_eligible = valid
+    # A reused frozen brief skipped both judges; its X2 verdict is cited from the run that froze it.
+    brief_reuse = next(
+        (
+            source.get("research_brief_reuse")
+            for source in (receipt, validation_receipt)
+            if isinstance(source, dict) and isinstance(source.get("research_brief_reuse"), dict)
+            and source.get("research_brief_reuse")
+        ),
+        {},
+    )
+    reuse_note = (
+        "; frozen_brief_reused=True; judges_skipped=True"
+        f" (verdicts cited from trace {brief_reuse.get('source_trace_root') or 'NOT_OBSERVED'})"
+        if brief_reuse.get("judges_skipped") is True
+        else ""
+    )
     summary = (
         f"handoff_observed={observed}; handoff_valid={valid}; reason={reason}; "
         f"run_id={str(identity.get('child_run_id') or route_decision.get('research_run_id') or 'NOT_OBSERVED')}; "
@@ -156,9 +172,11 @@ def _apps_research_gate_context(
         f"X3={x3_status}/{x3_disposition}; "
         f"brief_sha={_short_digest(identity.get('brief_sha256'))}; "
         f"jd_sha={_short_digest(identity.get('jd_sha256'))}"
+        f"{reuse_note}"
     )
     return {
         "summary": summary,
+        "research_brief_reuse": dict(brief_reuse),
         "observed": observed,
         "valid": valid,
         "reason": reason,
@@ -204,6 +222,9 @@ def _research_x2_cell(gates: dict[str, Any]) -> str:
         parts.append(score)
     if judge and judge != "NOT_OBSERVED":
         parts.append(f"judge={judge}")
+    reuse = gates.get("research_brief_reuse") if isinstance(gates.get("research_brief_reuse"), dict) else {}
+    if reuse.get("judges_skipped") is True:
+        parts.append("judge skipped: frozen brief reused, verdict cited from the run that froze it")
     return "; ".join(parts)
 
 
