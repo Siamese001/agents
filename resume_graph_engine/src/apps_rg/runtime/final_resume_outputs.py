@@ -15,7 +15,7 @@ from xml.etree import ElementTree
 from apps_rg.runtime.section_display_labels import ALLOWED_COMPETENCIES_HEADINGS, ENGINEERING_PLATFORM_COMPETENCIES_HEADING
 from apps_rg.runtime.assembly.competencies_display import csuite_capability_display_rows
 from apps_rg.runtime.assembly.full_resume_text import (
-    base_role_header_lines_from_final_resume, base_role_headers_from_final_resume,
+    BASE_ROLE_HEADER_KEYS, base_role_header_lines_from_final_resume, base_role_headers_from_final_resume,
     flatten_final_resume_to_text, format_cert, format_edu, rendered_resume_section_order,
 )
 from apps_rg.runtime.full_run_section_status import LANE_DISPLAY_TXT_CANDIDATES, collect_full_run_section_status
@@ -317,25 +317,14 @@ def _order_gate(text: str) -> tuple[bool, dict[str, int]]:
     return ok, positions
 
 
-def _is_ey_consolidated(final_resume: dict[str, Any]) -> bool:
-    sections = final_resume.get("sections") or []
-    by_id = {s.get("section_id"): s for s in sections if isinstance(s, dict)}
-    narr_snap = (by_id.get("ey_narrative") or {}).get("l2_output_snapshot") or {}
-    bullet_snap = (by_id.get("ey_bullets") or {}).get("l2_output_snapshot") or {}
-    narr = str(narr_snap.get("narrative_sentence") or "").strip()
-    bullets = list(bullet_snap.get("bullets") or [])
-    return not narr and not bullets
-
-
 def _base_header_gate(text: str, final_resume: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
     expected = base_role_header_lines_from_final_resume(final_resume)
     observed: dict[str, Any] = {"role_headers": {}, "positions": {}}
-    valid_keys = {"slalom", "unify", "ibm", "insurtech", "ey", "early_career"}
-    has_ey_or_early = bool({"ey", "early_career"} & set(expected))
-    if not set(expected).issubset(valid_keys) or not set(expected) >= {"unify", "ibm", "insurtech"} or not has_ey_or_early:
+    valid_keys = set(BASE_ROLE_HEADER_KEYS)
+    if not set(expected).issubset(valid_keys) or not set(expected) >= {"unify", "ibm", "insurtech", "early_career"}:
         observed["role_headers"] = expected
         return False, observed
-    canonical_order = ("slalom", "unify", "ibm", "insurtech", "ey", "early_career")
+    canonical_order = BASE_ROLE_HEADER_KEYS
     roles_to_check = [rk for rk in canonical_order if rk in expected]
     last = -1
     for role_key in roles_to_check:
@@ -359,7 +348,7 @@ def _base_header_gate(text: str, final_resume: dict[str, Any]) -> tuple[bool, di
 def _base_header_facts(final_resume: dict[str, Any]) -> list[dict[str, Any]]:
     headers = base_role_headers_from_final_resume(final_resume)
     rows: list[dict[str, Any]] = []
-    canonical_order = ("slalom", "unify", "ibm", "insurtech", "ey", "early_career")
+    canonical_order = BASE_ROLE_HEADER_KEYS
     for role_key in canonical_order:
         if role_key not in headers:
             continue

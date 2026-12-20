@@ -31,16 +31,16 @@ BUNDLES_PATH: Path = (
     / "ibm_role_episode_bundles.json"
 )
 
-# Immutable registry: employer and time window for all IBM role episode bundles.
+# Immutable registry: employer for all IBM role episode bundles. Employment dates are read from
+# the base resume (base_resume_employment.employment_time_window).
 IBM_EMPLOYER_ID: str = "IBM"
 IBM_EMPLOYER_NODE_ID: str = "employment_exp_ibm_001"
-IBM_TIME_WINDOW: str = "2017-04 to 2022-10"
 
-# Required fields for a valid role episode bundle.
+# Required fields for a valid role episode bundle. The IBM title is the base resume's
+# (base_resume_employment.role_episode_bundle_title); bundles do not restate it.
 REQUIRED_BUNDLE_FIELDS: frozenset[str] = frozenset({
     "role_episode_bundle_id",
     "employer",
-    "title",
     "employer_node_id",
     "executive_scope_signals",
     "architecture_scope_signals",

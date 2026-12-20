@@ -31,25 +31,22 @@ def _final_resume_blob() -> dict:
         "Unify Consulting",
         "IBM",
         "InsurTech Cloud Solutions",
-        "Ernst & Young",
-        "Early Career Roles",
+        "Ernst & Young / Early Career Roles",
     ]
     base_titles = [
         "Senior Director",
         "SVP Engineering, Agentic AI Platforms",
         "Partner",
-        "Chief Technology Officer",
-        "Principal",
-        "Actuarial Consultant and Quantitative Roles",
+        "Co-Founder & VP of Engineering",
+        "Principal / Actuarial & Quantitative Consultant",
     ]
-    base_locations = ["Boca Raton, FL", "Boca Raton, FL", "Edgewater, NJ", "New York, NY", "New York, NY", "Philadelphia, PA"]
+    base_locations = ["Boca Raton, FL", "Boca Raton, FL", "Edgewater, NJ", "New York, NY", "New York, NY / Philadelphia, PA"]
     base_dates = [
         {"start_date": "2026-06", "end_date": "present", "is_current": True},
         {"start_date": "2023-02", "end_date": "2026-06", "is_current": False},
         {"start_date": "2017-04", "end_date": "2022-10", "is_current": False},
         {"start_date": "2014-04", "end_date": "2017-03", "is_current": False},
-        {"start_date": "2009-10", "end_date": "2014-03", "is_current": False},
-        {"start_date": "2002-10", "end_date": "2009-09", "is_current": False},
+        {"start_date": "2002-10", "end_date": "2014-03", "is_current": False},
     ]
     wrong = {"employer": "WrongCo", "title": "WrongTitle", "location": "Nowhere", "start_date": "1900-01", "end_date": "1901-01"}
     education = [
@@ -142,6 +139,9 @@ def test_final_resume_outputs_preserve_base_facts_and_docx_order(tmp_path: Path)
     assert "Unify Consulting \u2014 SVP Engineering, Agentic AI Platforms" in text
     assert "IBM \u2014 Partner" in text
     assert "WrongCo" not in text
+    # Ernst & Young renders only inside the one combined early-career entry, never as its own job.
+    assert "Ernst & Young / Early Career Roles \u2014 Principal / Actuarial & Quantitative Consultant" in text
+    assert "Generated EY" not in text
     assert "Master of Science in Biostatistics, Columbia University" in text
     assert "Fellow of the Society of Actuaries, 2010" in text
     gate_ids = {g["gate_id"]: g["pass"] for g in contract["gates"]}

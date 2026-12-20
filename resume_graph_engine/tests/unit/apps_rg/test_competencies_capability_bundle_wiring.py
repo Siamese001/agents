@@ -896,7 +896,7 @@ def test_partner_applied_ai_architecture_bundle_is_root_bound_for_anthropic():
         "reb_slalom_ecosystem_accelerators",
     ]
     assert "employment_exp_insurtech_001" in bundle["forbidden_partner_roots"]
-    assert "employment_exp_ey_001" in bundle["forbidden_partner_roots"]
+    assert "employment_exp_early_career_001" in bundle["forbidden_partner_roots"]
 
     comps = [
         {

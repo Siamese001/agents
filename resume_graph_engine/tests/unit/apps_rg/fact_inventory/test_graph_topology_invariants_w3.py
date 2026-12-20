@@ -30,6 +30,7 @@ from apps_rg.fact_inventory.validate_graph_topology import (
     validate_graph_topology,
 )
 from apps_rg.repository_layout import repository_root
+from apps_rg.runtime.base_resume_employment import base_resume_employment_fact_ids, employment_node_id
 
 REPO = repository_root()
 LIVE_DB_PATH = (
@@ -123,7 +124,10 @@ def test_ac3_3_hosting_and_employment_hierarchy() -> None:
             WHERE node_type = 'employment'
         """)
         employments = cur.fetchall()
-        assert len(employments) == 6
+        # One employment node per base-resume entry (EY and early career are one combined entry).
+        assert {e[0] for e in employments} == {
+            employment_node_id(fid) for fid in base_resume_employment_fact_ids()
+        }
         for emp_id, title, start_date, is_current in employments:
             assert title, f"Empty title on {emp_id}"
             assert start_date, f"Empty start_date on {emp_id}"

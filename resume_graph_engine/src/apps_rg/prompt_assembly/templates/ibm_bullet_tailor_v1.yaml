@@ -63,22 +63,19 @@ sovereign_oath: |
   regulated claims from JD alone. Out-of-slice IDs fail deterministic X2 SRFS gates.
 
 role_header_fields:
+  # Read-only header, injected at runtime from the base resume entry named by each source.
   company:
     source: "canonical_json.employment[exp_ibm_001].employer"
     writable: false
-    value: "IBM"
   location:
     source: "canonical_json.employment[exp_ibm_001].location"
     writable: false
-    value: "Edgewater, NJ"
   historical_title:
     source: "canonical_json.employment[exp_ibm_001].title"
     writable: false
-    value: "Lead Client Partner"
   dates:
     source: "canonical_json.employment[exp_ibm_001].start_date / end_date"
     writable: false
-    value: "2017-04 to 2022-10"
 
 input_contract:
   required_fields:

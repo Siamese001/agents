@@ -80,7 +80,7 @@ BARE_PIPELINE_L2_SYSTEM_PROMPT: Final[str] = (
 
 BARE_PIPELINE_CSUITE_FIVE_SECTION_ADDENDUM: Final[str] = (
     "### CSUITE FIVE-SECTION EXECUTIVE DOSSIER CONTRACT\n"
-    "1. Section 1: EXECUTIVE INVESTMENT THESIS & $82M+ ENTERPRISE VALUE BAR (6-sentence thesis + 4-column Value Bar).\n"
+    "1. Section 1: EXECUTIVE INVESTMENT THESIS & ENTERPRISE VALUE BAR (6-sentence thesis + 4-column Value Bar).\n"
     "2. Section 2: EXECUTIVE & AGENTIC PLATFORM CAPABILITIES (6 capability categories absorbing flagship platforms; zero standalone projects section).\n"
     "3. Section 3: EXECUTIVE EXPERIENCE (2017 TO PRESENT) (Slalom, Unify Consulting, IBM with Mandate lines at 85% space allocation).\n"
     "4. Section 4: PRIOR C-SUITE & PRINCIPAL LEADERSHIP (InsurTech Cloud Solutions and Ernst & Young compact capsule + Earlier Quantitative Foundation at 15% space).\n"

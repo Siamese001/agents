@@ -18,7 +18,8 @@ SUMMARY_SECTION_ID = "executive_summary"
 
 # Employer lane -> career track (era). Mirrors the graph's employment_in_career_track edges
 # (fact_inventory/skills_graph/topology_hierarchy.build_employment_hierarchy_edges); a test keeps
-# the two in step.
+# the two in step. The ey lane's role episodes sit under the combined Ernst & Young / Early Career
+# Roles employment entry, so it shares that entry's era.
 EMPLOYER_LANE_CAREER_TRACK: dict[str, str] = {
     "early_career": "track_actuarial_risk_derivatives",
     "ey": "track_actuarial_risk_derivatives",

@@ -321,20 +321,19 @@ def _load_judge_rubrics(section_id: str) -> tuple[str, ...]:
 
 
 def _append_pa_runtime_snippet(section_id: str, parts: list[str]) -> None:
-    """Include runtime I0 bodies that are not fully duplicated in YAML specs."""
+    """Include runtime I0 bodies that are not fully duplicated in YAML specs.
+
+    Role headers are the base resume's entries (employer, title, location, dates), never restated.
+    """
+    from apps_rg.runtime.base_resume_employment import employment_header
+
     if section_id == "unify_bullets":
         from apps_rg.runtime.sections.unify_bullets_pa import _legacy_i0
 
         parts.append(
             _legacy_i0(
                 {
-                    "unify_header": {
-                        "employer": "Unify Consulting",
-                        "title": "SVP Engineering",
-                        "location": "Boca Raton, FL",
-                        "start_date": "2023-02",
-                        "end_date": "present",
-                    },
+                    "unify_header": employment_header("exp_unify_001"),
                     "selected_fact_plan": {"facts": [{"fact_id": "bul_unify_001", "claim_text": "x"}]},
                 }
             )
@@ -345,13 +344,7 @@ def _append_pa_runtime_snippet(section_id: str, parts: list[str]) -> None:
         parts.append(
             _legacy_i0(
                 {
-                    "ibm_header": {
-                        "employer": "IBM",
-                        "title": "Lead Client Partner",
-                        "location": "Edgewater, NJ",
-                        "start_date": "2017-04",
-                        "end_date": "2022-10",
-                    },
+                    "ibm_header": employment_header("exp_ibm_001"),
                     "selected_fact_plan": {"facts": [{"fact_id": "bul_ibm_001", "claim_text": "x"}]},
                 }
             )
@@ -362,13 +355,7 @@ def _append_pa_runtime_snippet(section_id: str, parts: list[str]) -> None:
         parts.append(
             _legacy_i0(
                 {
-                    "unify_header": {
-                        "employer": "Unify Consulting",
-                        "title": "SVP Engineering",
-                        "location": "Boca Raton, FL",
-                        "start_date": "2023-02",
-                        "end_date": "present",
-                    },
+                    "unify_header": employment_header("exp_unify_001"),
                     "finalized_unify_bullets": [{"bullet_text": "Platform scale outcome."}],
                 }
             )

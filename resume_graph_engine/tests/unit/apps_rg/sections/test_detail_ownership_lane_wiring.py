@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from apps_rg.runtime.base_resume_employment import employment_header
 from apps_rg.runtime.c0.allocation.detail_ownership import DETAIL_OWNERSHIP_KEY
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import ROLE_SECTION_RESERVED_DETAIL_GATE_ID
 from apps_rg.runtime.sections.ibm_bullets_pa import _legacy_i0 as ibm_bullets_i0
@@ -107,11 +108,11 @@ def test_role_episode_x2_fails_on_the_summary_owned_detail(section_id: str) -> N
 
 
 def _unify_header() -> dict[str, str]:
-    return {"employer": "Unify Consulting", "title": "SVP Engineering", "location": "Boca Raton, FL", "start_date": "2023-02", "end_date": "present"}
+    return employment_header("exp_unify_001")
 
 
 def _ibm_header() -> dict[str, str]:
-    return {"employer": "IBM", "title": "Partner", "location": "Edgewater, NJ", "start_date": "2017-04", "end_date": "2022-10"}
+    return employment_header("exp_ibm_001")
 
 
 def test_unify_and_ibm_bullet_prompts_name_the_summary_owned_detail() -> None:

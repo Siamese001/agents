@@ -22,7 +22,6 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
 )
 from apps_rg.runtime.validators.unify_x2 import (
     FORBIDDEN_FACT_PREFIXES,
-    METRIC_ANCHOR_BULLET_004,
     PROTECTED_BULLET_DEFAULT,
     REQUIRED_TOP_LEVEL,
     UNIFY_BULLET_IDS,
@@ -254,13 +253,21 @@ def run_unify_bullets_x2_gates(
     else:
         protected = next((b for b in bullets if b.get("bullet_id") == PROTECTED_BULLET_DEFAULT), None)
         protected_text = (protected or {}).get("bullet_text", "")
-        metrics_ok = all(token in protected_text for token in ("$22M", "20%", "8", "28"))
+        # The protected slot's figures are its anchor rules in Unify's slot contract.
+        protected_rules = [r for r in UNIFY_METRIC_ANCHOR_RULES if r.slot_id == PROTECTED_BULLET_DEFAULT]
+        metrics_ok = all(
+            all(n in protected_text for n in r.needles) if r.match_all else r.needles[0] in protected_text
+            for r in protected_rules
+        )
+        protected_figures = ", ".join(
+            "-to-".join(r.needles) if r.match_all else r.needles[0] for r in protected_rules
+        )
         add(
             "x2_unify_protected_bullet_metrics_preserved",
             bool(protected) and metrics_ok,
             {"bullet_id": PROTECTED_BULLET_DEFAULT, "metrics_present": metrics_ok},
-            "$22M, 20%, 8-to-28 scale on bul_unify_006 (legacy non-graph fallback)",
-            "Protected bul_unify_006 must preserve $22M, 20%, and 8-to-28 scale.",
+            f"{protected_figures} on {PROTECTED_BULLET_DEFAULT} (legacy non-graph fallback)",
+            f"Protected {PROTECTED_BULLET_DEFAULT} must preserve {protected_figures}.",
         )
         metrics_preserved = all(
             phrase in combined for phrase in ("$22M", "20%", "six months to three weeks")
@@ -277,7 +284,7 @@ def run_unify_bullets_x2_gates(
             "x2_unify_metric_anchor_bullet_ownership",
             anchor_ok,
             anchor_fail or "ok",
-            "REQUIRED_ANCHOR per bul_unify_004/006 (legacy non-graph fallback)",
+            f"REQUIRED_ANCHOR per {'/'.join(sorted({r.slot_id for r in UNIFY_METRIC_ANCHOR_RULES}))} (legacy non-graph fallback)",
             None if anchor_ok else f"Metric anchor ownership failed: {anchor_fail}",
         )
 
@@ -333,7 +340,7 @@ def run_unify_bullets_x2_gates(
         "x2_metric_fact_id_granularity",
         metric_granular_ok,
         len(claim_ledger),
-        "metric claims map to bul_unify_004/006",
+        f"metric claims map to {'/'.join(sorted({r.slot_id for r in UNIFY_METRIC_ANCHOR_RULES}))}",
         "Metric claims lack granular source_fact_ids.",
     )
     add("x2_no_inline_source_tags", not INLINE_SOURCE_PATTERN.search(combined), "inline tags", "absent", "Inline source tags found in bullet text.")
@@ -647,7 +654,6 @@ __all__ = [
     "FORBIDDEN_FACT_PREFIXES",
     "GENERIC_FILLER",
     "INLINE_SOURCE_PATTERN",
-    "METRIC_ANCHOR_BULLET_004",
     "PROTECTED_BULLET_DEFAULT",
     "REQUIRED_JUDGE_PROVIDERS",
     "REQUIRED_TOP_LEVEL",

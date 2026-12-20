@@ -41,18 +41,19 @@ def _unify_metric_anchors_on_assigned_bullets(
 ) -> tuple[bool, list[str]]:
     by_id = {str(b.get("bullet_id")): b for b in bullets if b.get("bullet_id")}
     failures: list[str] = []
-    for needles, root in UNIFY_METRIC_ANCHOR_RULES:
+    for rule in UNIFY_METRIC_ANCHOR_RULES:
+        root, needles = rule.slot_id, rule.needles
         bullet = by_id.get(root)
         if bullet is None:
             failures.append(f"missing_bullet:{root}")
             continue
         tl = str(bullet.get("bullet_text") or "").lower()
-        if root == "bul_unify_006" and needles[0] in ("8", "28"):
-            if not ("8" in tl and "28" in tl):
-                failures.append("bul_unify_006_missing_8_to_28_scale")
+        if rule.match_all:
+            if not all(n.lower() in tl for n in needles):
+                failures.append(f"{root}_missing_{needles[0]}_to_{needles[-1]}_scale")
             continue
         if not any(n.lower() in tl for n in needles):
-            failures.append(f"{root}_missing_{needles[0]}")
+            failures.append(f"{root}_missing_{needles[0].lower()}")
     return (not failures, failures)
 
 

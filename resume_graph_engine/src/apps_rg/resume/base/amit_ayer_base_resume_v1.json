@@ -635,9 +635,9 @@
       {
         "category_key": "regulated_enterprise_hyperscaler_ecosystems",
         "category": "Regulated Enterprise & Hyperscaler Ecosystems",
-        "summary": "AWS, Azure, and Databricks co-sell motions ($15M alliances), plus FSA actuarial, Solvency II, and CCAR risk.",
+        "summary": "AWS, Azure, and Databricks co-sell motions, plus FSA actuarial, Solvency II, and CCAR risk.",
         "terms": [
-          "AWS, Azure, and Databricks co-sell motions ($15M incremental alliances)",
+          "AWS, Azure, and Databricks co-sell motions",
           "FSA actuarial charter, Solvency II, and AG43 capital optimization",
           "Basel / CCAR regulatory lineage and SOC 2 cloud control frameworks"
         ],

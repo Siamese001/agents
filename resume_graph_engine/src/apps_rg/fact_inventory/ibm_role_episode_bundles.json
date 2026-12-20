@@ -4,7 +4,6 @@
   "generated_by": "codex_ibm_graph_metric_differentiation",
   "employer": "IBM",
   "employer_node_id": "employment_exp_ibm_001",
-  "time_window": "2017-04 to 2022-10",
   "invariants": {
     "archive_prose_excluded": true,
     "base_resume_hydration_excluded": true,
@@ -755,7 +754,6 @@
     {
       "role_episode_bundle_id": "reb_ibm_aws_modernization_architecture",
       "employer": "IBM",
-      "title": "Lead Client Partner",
       "employer_node_id": "employment_exp_ibm_001",
       "root_capability_node_id": "aws_modernization_architecture",
       "bundle_theme": "AWS modernization architecture from on-prem estate constraints",
@@ -817,7 +815,6 @@
     {
       "role_episode_bundle_id": "reb_ibm_cognitive_business_decision_support",
       "employer": "IBM",
-      "title": "Lead Client Partner",
       "employer_node_id": "employment_exp_ibm_001",
       "root_capability_node_id": "cognitive_business_decision_support",
       "bundle_theme": "Cognitive business decision support for regulated risk and portfolio decisions",
@@ -873,7 +870,6 @@
     {
       "role_episode_bundle_id": "reb_ibm_presales_solution_engineering",
       "employer": "IBM",
-      "title": "Lead Client Partner",
       "employer_node_id": "employment_exp_ibm_001",
       "root_capability_node_id": "presales_solution_engineering",
       "bundle_theme": "AWS Partner pre-sales solution engineering, executive architecture workshops, and commercial pilot ROI validation",
@@ -932,7 +928,6 @@
     {
       "role_episode_bundle_id": "reb_ibm_offering_accelerator_management",
       "employer": "IBM",
-      "title": "Lead Client Partner",
       "employer_node_id": "employment_exp_ibm_001",
       "root_capability_node_id": "offering_accelerator_management",
       "bundle_theme": "AWS Partner offering management, reusable migration accelerators, and streaming data co-sell blueprints",
@@ -995,7 +990,6 @@
     {
       "role_episode_bundle_id": "reb_ibm_revenue_sales_target_execution",
       "employer": "IBM",
-      "title": "Lead Client Partner",
       "employer_node_id": "employment_exp_ibm_001",
       "root_capability_node_id": "revenue_sales_target_execution",
       "bundle_theme": "Revenue target execution and quota-aligned solution leadership",
@@ -1056,7 +1050,6 @@
     {
       "role_episode_bundle_id": "reb_ibm_nlp_ml_decision_support",
       "employer": "IBM",
-      "title": "Lead Client Partner",
       "employer_node_id": "employment_exp_ibm_001",
       "root_capability_node_id": "nlp_ml_decision_support",
       "bundle_theme": "NLP and ML-enabled workflow support for financial-services operations",
@@ -1114,7 +1107,6 @@
     {
       "role_episode_bundle_id": "reb_ibm_data_modeling_bi_decision_support",
       "employer": "IBM",
-      "title": "Lead Client Partner",
       "employer_node_id": "employment_exp_ibm_001",
       "root_capability_node_id": "data_modeling_bi_decision_support",
       "bundle_theme": "Data warehousing, modeling, and BI decision support",
@@ -1173,7 +1165,6 @@
     {
       "role_episode_bundle_id": "reb_ibm_customer_success_value_realization",
       "employer": "IBM",
-      "title": "Lead Client Partner",
       "employer_node_id": "employment_exp_ibm_001",
       "root_capability_node_id": "customer_success_value_realization",
       "bundle_theme": "Customer success and value-realization operating cadence",
@@ -1231,7 +1222,6 @@
     {
       "role_episode_bundle_id": "reb_ibm_aws_alliance_partner_cosell_gtm",
       "employer": "IBM",
-      "title": "Lead Client Partner",
       "employer_node_id": "employment_exp_ibm_001",
       "root_capability_node_id": "aws_alliance_partner_cosell_gtm",
       "bundle_theme": "IBM-AWS strategic alliance, partner solution architecture, SI/ISV co-selling, and joint GTM execution",
@@ -1305,7 +1295,6 @@
     {
       "role_episode_bundle_id": "reb_ibm_devsecops_release_resilience",
       "employer": "IBM",
-      "title": "Lead Client Partner",
       "employer_node_id": "employment_exp_ibm_001",
       "root_capability_node_id": "devsecops_release_resilience",
       "bundle_theme": "DevSecOps release resilience and governed delivery automation",

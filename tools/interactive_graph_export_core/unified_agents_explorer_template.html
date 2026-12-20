@@ -494,8 +494,7 @@
           <option value="emp_unify">Unify Consulting — SVP Engineering (2023-2026)</option>
           <option value="emp_ibm">IBM — Partner (2017-2022)</option>
           <option value="emp_insurtech">InsurTech Cloud Solutions — CTO (2014-2017)</option>
-          <option value="emp_ey">Ernst &amp; Young — Principal (2009-2014)</option>
-          <option value="emp_early">Early Career Roles — Actuarial &amp; Quant (2002-2009)</option>
+          <option value="emp_early">Ernst &amp; Young / Early Career Roles</option>
         </optgroup>
       </select>
       <span id="activeScopeBadge" class="chip chip-fte hidden">Scope: Full Graph</span>
@@ -788,8 +787,7 @@
             <button type="button" data-eng-emp="emp_unify" class="eng-emp-btn pill">Unify Consulting</button>
             <button type="button" data-eng-emp="emp_ibm" class="eng-emp-btn pill">IBM</button>
             <button type="button" data-eng-emp="emp_insurtech" class="eng-emp-btn pill">InsurTech Cloud</button>
-            <button type="button" data-eng-emp="emp_ey" class="eng-emp-btn pill">Ernst &amp; Young</button>
-            <button type="button" data-eng-emp="emp_early" class="eng-emp-btn pill">Early Career</button>
+            <button type="button" data-eng-emp="emp_early" class="eng-emp-btn pill">Ernst &amp; Young / Early Career</button>
           </div>
           <div class="toolbar">
             <span id="engRowTelemetry" class="legend-chip font-mono">Showing 47 of 47</span>
@@ -1081,7 +1079,6 @@
       emp_unify: "employment_exp_unify_001",
       emp_ibm: "employment_exp_ibm_001",
       emp_insurtech: "employment_exp_insurtech_001",
-      emp_ey: "employment_exp_ey_001",
       emp_early: "employment_exp_early_career_001"
     };
 
@@ -2860,7 +2857,7 @@
       document.getElementById("kpiArchGov").textContent = `${ROLE_PROJECTIONS.length} Role Projections · ${nodes.filter((n) => n.type === "policy").length} Policies`;
 
       const tracks = [
-        { id: "track_actuarial_risk_derivatives", title: "Track 1: Actuarial, Risk & Derivatives", sub: "2002 - 2010 · Quant & Risk Foundation", x: 20, w: 368, fill: "var(--opm-lane-t1)", stroke: "#1d4ed8", epochs: ["epoch_actuarial_financial_engineering", "epoch_enterprise_risk_governance"], emps: ["emp_early", "emp_ey"] },
+        { id: "track_actuarial_risk_derivatives", title: "Track 1: Actuarial, Risk & Derivatives", sub: "2002 - 2010 · Quant & Risk Foundation", x: 20, w: 368, fill: "var(--opm-lane-t1)", stroke: "#1d4ed8", epochs: ["epoch_actuarial_financial_engineering", "epoch_enterprise_risk_governance"], emps: ["emp_early"] },
         { id: "track_data_tech_cloud_ml", title: "Track 2: Data, Cloud, ML & Partner GTM", sub: "2010 - 2022 · Cloud Scale & Partnerships", x: 416, w: 368, fill: "var(--opm-lane-t2)", stroke: "#c2410c", epochs: ["epoch_cloud_data_platform_engineering", "epoch_partner_gtm_revenue_leadership"], emps: ["emp_insurtech", "emp_ibm"] },
         { id: "track_genai_agentic", title: "Track 3: GenAI & Agentic AI Platforms", sub: "2022 - Present · Governed Agentic Runtime", x: 812, w: 368, fill: "var(--opm-lane-t3)", stroke: "#047857", epochs: ["epoch_agentic_ai_runtime_architecture", "epoch_ai_platform_commercialization"], emps: ["emp_unify", "emp_slalom"] }
       ];

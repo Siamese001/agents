@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from apps_rg.runtime.base_resume_employment import employment_header
 from apps_rg.runtime.dispatch.headline_pa import compile_headline_prompt
 from apps_rg.runtime.dispatch.ibm_bullets_pa import compile_ibm_bullets_prompt
 from apps_rg.runtime.dispatch.ibm_narrative_pa import compile_ibm_narrative_prompt
@@ -88,23 +89,11 @@ def _minimal_proof_metadata(section_id: str | None = None) -> dict[str, Any]:
 
 
 def _unify_header() -> dict[str, Any]:
-    return {
-        "employer": "Unify Consulting",
-        "title": "SVP Engineering, Agentic AI Platforms",
-        "location": "Boca Raton, FL",
-        "start_date": "2023-02",
-        "end_date": "present",
-    }
+    return employment_header("exp_unify_001")
 
 
 def _ibm_header() -> dict[str, Any]:
-    return {
-        "employer": "IBM",
-        "title": "Lead Client Partner",
-        "location": "Edgewater, NJ",
-        "start_date": "2017-04",
-        "end_date": "2022-10",
-    }
+    return employment_header("exp_ibm_001")
 
 
 @pytest.fixture(autouse=True)

@@ -25,11 +25,11 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
 )
+from apps_rg.runtime.base_resume_employment import employment_time_window, role_episode_bundle_title
 from apps_rg.runtime.sections.ibm_graph_role_episode_registry import (
     BUNDLES_PATH as IBM_BUNDLES_PATH,
     IBM_EMPLOYER_ID,
     IBM_EMPLOYER_NODE_ID,
-    IBM_TIME_WINDOW,
     assert_role_episode_bundle_id_present,
     get_bundle_by_id,
     get_bundles_for_section,
@@ -317,8 +317,8 @@ def build_ibm_role_episode_section_packet(
                 "role_episode_bundle_id": bundle["role_episode_bundle_id"],
                 "employer": bundle["employer"],
                 "employer_node_id": bundle["employer_node_id"],
-                "title": bundle.get("title"),
-                "time_window": IBM_TIME_WINDOW,
+                "title": role_episode_bundle_title(bundle),
+                "time_window": employment_time_window(IBM_EMPLOYER_NODE_ID),
                 "graph_skill_node_ids": list(bundle.get("graph_skill_node_ids") or []),
                 "linked_source_fact_ids": list(bundle.get("linked_source_fact_ids") or []),
                 "linked_archive_signal_ids": list(bundle.get("linked_archive_signal_ids") or []),
@@ -345,7 +345,7 @@ def build_ibm_role_episode_section_packet(
         "section_id": section_id,
         "employer": IBM_EMPLOYER_ID,
         "employer_node_id": IBM_EMPLOYER_NODE_ID,
-        "time_window": IBM_TIME_WINDOW,
+        "time_window": employment_time_window(IBM_EMPLOYER_NODE_ID),
         "role_episode_bundles": bundle_records,
         "role_episode_bundle_ids": [b["role_episode_bundle_id"] for b in bundle_records],
         "consumption_mode": "role_episode_bundle_required",
@@ -564,8 +564,8 @@ def format_ibm_role_episode_evidence_pack(
         lines = [
             f"{slot_id} | compose_one_bullet_from:",
             f"  role_episode_bundle_id: {bundle_id}",
-            f"  employer: {bundle.get('employer')} | time_window: {IBM_TIME_WINDOW}",
-            f"  title: {bundle.get('title')}",
+            f"  employer: {bundle.get('employer')} | time_window: {employment_time_window(IBM_EMPLOYER_NODE_ID)}",
+            f"  title: {role_episode_bundle_title(bundle)}",
             f"  allowed_source_fact_ids: {list(bundle.get('linked_source_fact_ids') or []) + [slot_id]}",
             f"  allowed_metric_outcome_ids: {slot_metric_display}",
             f"  graph_business_outcome: {_slot_outcome}",
@@ -697,7 +697,7 @@ def _format_narrative_bundle_block(
     bid = bundle_record.get("role_episode_bundle_id", "")
     lines = [
         f"ROLE_EPISODE_BUNDLE {bid}:",
-        f"  employer: {bundle_record.get('employer')} | time_window: {bundle_record.get('time_window') or IBM_TIME_WINDOW}",
+        f"  employer: {bundle_record.get('employer')} | time_window: {bundle_record.get('time_window') or employment_time_window(IBM_EMPLOYER_NODE_ID)}",
         f"  title: {bundle_record.get('title')}",
         f"  graph_skill_node_ids: {bundle_record.get('graph_skill_node_ids')}",
         f"  linked_source_fact_ids: {bundle_record.get('linked_source_fact_ids')}",

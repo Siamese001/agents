@@ -383,7 +383,7 @@
       ],
       "forbidden_partner_roots": [
         "employment_exp_insurtech_001",
-        "employment_exp_ey_001",
+        "employment_exp_early_career_001",
         "reb_insurtech_cloud_modernization",
         "reb_ey_data_governance",
         "reb_slalom_agentic_client_delivery"
@@ -451,7 +451,7 @@
       ],
       "forbidden_partner_roots": [
         "employment_exp_insurtech_001",
-        "employment_exp_ey_001"
+        "employment_exp_early_career_001"
       ],
       "root_binding_policy": "Partnership ecosystem execution binds to IBM alliance GTM and Slalom partner ecosystem evidence. Do not bind it to InsurTech or EY roots.",
       "vocabulary_anchors": [
@@ -613,7 +613,7 @@
       ],
       "employer_bindings": [
         "employment_exp_unify_001",
-        "employment_exp_ey_001",
+        "employment_exp_early_career_001",
         "employment_exp_insurtech_001"
       ],
       "role_episode_bindings": [
@@ -630,8 +630,8 @@
       "base_rigor_family_match": "governance_risk_compliance",
       "seniority_signal": "FSA-chartered actuarial foundation; enterprise risk and regulatory capital leadership across insurer engagements",
       "technical_density_signal": "capital modeling, Solvency II/AG43 reserving, derivatives pricing, regulated-insurer platform controls",
-      "commercial_or_operating_scope_signal": "insurance carrier modernization and ERM advisory across EY and InsurTech CTO tenure",
-      "target_relevance_rationale": "Insurance-domain + ERM expertise (actuarial career through EY, InsurTech CTO) is a first-class differentiator for insurer targets (e.g. AIG); fills the sanctioned-but-unused insurance_domain_modernization family.",
+      "commercial_or_operating_scope_signal": "insurance carrier modernization and ERM advisory across EY and InsurTech tenure",
+      "target_relevance_rationale": "Insurance-domain + ERM expertise (actuarial career through EY, InsurTech) is a first-class differentiator for insurer targets (e.g. AIG); fills the sanctioned-but-unused insurance_domain_modernization family.",
       "vocabulary_anchors": [
         "enterprise risk management",
         "regulatory capital",

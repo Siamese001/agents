@@ -234,7 +234,6 @@ domain_threshold_owners:
       - "resume_graph_engine/src/apps_rg/runtime/"
       - "resume_graph_engine/src/apps_rg/l2_recipe/"
     canonical_symbols:
-      ROLE_BULLET_DENSITY_MIN_WORDS: 14
       JD_BRIEFING_MIN_LINE_CHARS: 15
       C0_FACT_ANCHOR_MIN_WORDS: 18
       BARE_OUTREACH_EMAIL_MIN_CHARS: 80
@@ -296,6 +295,7 @@ exempt_bound_literals:
   3: "Three-vote recurrence escalation floor for P1 findings severity classification."
   8: "Minimum non-trivial identifier/chunk token length floor (len(chunk) >= 8) in lexical tokenizers."
   12: "Truncated 12-hex deterministic ID prefix (stable_id length=12) and 12-slot review UI grid arity."
+  14: "Fixed W5 RCA evidence artifact set size (len(rows) != 14 in runtime/single_run_rca_w4.py); structural arity, not a tunable threshold."
   16: "Truncated 64-bit SHA-256 hex digest prefix length (hexdigest()[:16], length=16)."
   20: "Generic low-water word/token floor and pagination split step (minimum_split_count=20)."
   32: "Power-of-two Python @lru_cache(maxsize=32) YAML template memoization cache slot count."

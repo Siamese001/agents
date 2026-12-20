@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any, Sequence
 
 from apps_rg.runtime.graph_skill_phrase_capsule import resolve_skill_rows_for_capsule
+from apps_rg.runtime.sections.unify_graph_role_episode_registry import load_unify_bullet_slot_contract
 from apps_rg.runtime.validators.unify_bullets_x2 import UNIFY_BULLET_IDS
 
 GRAPH_BULLET_EVIDENCE_PACK_MARKER = "GRAPH_BULLET_EVIDENCE_PACK"
@@ -38,11 +39,11 @@ FORBIDDEN_SELECTION_METHOD_MARKERS: tuple[str, ...] = (
     "canonical_json_all_unify",
 )
 
-# Metric-anchor ledger rows must land on these canonical bullet slots (X2 ownership).
-UNIFY_LEDGER_METRIC_ANCHOR_SLOTS: dict[str, str] = {
-    "fact_engineering_platform_004": "bul_unify_004",
-    "fact_engineering_platform_006": "bul_unify_006",
-}
+# Metric-anchor ledger rows must land on these canonical bullet slots (X2 ownership); read from
+# Unify's slot contract in its career data file.
+UNIFY_LEDGER_METRIC_ANCHOR_SLOTS: dict[str, str] = dict(
+    load_unify_bullet_slot_contract().ledger_metric_anchor_slots
+)
 
 
 def max_consecutive_word_overlap(left: str, right: str) -> int:

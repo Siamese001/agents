@@ -11,13 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_graph
+from apps_rg.runtime.base_resume_employment import employment_time_window
 from apps_rg.runtime.sections.ey_graph_role_episode_registry import (
     BUNDLES_PATH as EY_BUNDLES_PATH,
 )
 from apps_rg.runtime.sections.ey_graph_role_episode_registry import (
     EY_EMPLOYER_ID,
     EY_EMPLOYER_NODE_ID,
-    EY_TIME_WINDOW,
     get_bundles_for_section,
     validate_bundle,
 )
@@ -135,7 +135,7 @@ def build_ey_role_episode_section_packet(
                 "employer": bundle["employer"],
                 "employer_node_id": bundle["employer_node_id"],
                 "title": bundle.get("title"),
-                "time_window": EY_TIME_WINDOW,
+                "time_window": employment_time_window(EY_EMPLOYER_NODE_ID),
                 "bundle_theme": bundle.get("bundle_theme"),
                 "claim_text": bundle.get("claim_text"),
                 "support_level": bundle.get("support_level"),
@@ -158,7 +158,7 @@ def build_ey_role_episode_section_packet(
         "section_id": section_id,
         "employer": EY_EMPLOYER_ID,
         "employer_node_id": EY_EMPLOYER_NODE_ID,
-        "time_window": EY_TIME_WINDOW,
+        "time_window": employment_time_window(EY_EMPLOYER_NODE_ID),
         "role_episode_bundles": bundle_records,
         "role_episode_bundle_ids": [b["role_episode_bundle_id"] for b in bundle_records],
         "consumption_mode": "role_episode_bundle_required",

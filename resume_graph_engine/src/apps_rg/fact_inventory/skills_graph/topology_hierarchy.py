@@ -167,7 +167,6 @@ def build_employment_hierarchy_edges(
     # 3. Attach unattached employments to track
     emp_track_map = {
         "employment_exp_early_career_001": "track_actuarial_risk_derivatives",
-        "employment_exp_ey_001": "track_actuarial_risk_derivatives",
         "employment_exp_insurtech_001": "track_data_tech_cloud_ml",
         "employment_exp_ibm_001": "track_data_tech_cloud_ml",
         "employment_exp_unify_001": "track_genai_agentic",
@@ -265,7 +264,6 @@ def build_employment_hierarchy_edges(
 
     emp_sequence = (
         "employment_exp_early_career_001",
-        "employment_exp_ey_001",
         "employment_exp_insurtech_001",
         "employment_exp_ibm_001",
         "employment_exp_unify_001",

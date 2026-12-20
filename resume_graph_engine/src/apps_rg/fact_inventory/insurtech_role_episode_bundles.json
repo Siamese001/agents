@@ -4,7 +4,6 @@
   "generated_by": "codex_graph_metric_ssot_upgrade",
   "employer": "InsurTech Cloud Solutions",
   "employer_node_id": "employment_exp_insurtech_001",
-  "time_window": "2014-04 to 2017-03",
   "invariants": {
     "archive_prose_excluded": true,
     "base_resume_hydration_excluded": true,

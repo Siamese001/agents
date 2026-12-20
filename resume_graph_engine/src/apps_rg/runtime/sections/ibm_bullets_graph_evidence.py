@@ -4,6 +4,8 @@ from __future__ import annotations
 from typing import Any
 
 from apps_rg.fact_inventory.track_weighted_graph_expansion import _skill_rows_by_id
+from apps_rg.runtime.base_resume_employment import employment_time_window
+from apps_rg.runtime.sections.ibm_graph_role_episode_registry import IBM_EMPLOYER_NODE_ID
 
 # Phase 2 (Data / tech / Cloud / ML) — IBM stint 2017-04..2022-10 lies entirely in this track.
 IBM_PHASE2_CAREER_TRACK = "track_data_tech_cloud_ml"
@@ -160,9 +162,10 @@ def format_ibm_graph_bullet_evidence_pack(
     return format_ibm_role_episode_evidence_pack(runtime_payload, section_id="ibm_bullets")
 IBM_PHASE2_CAREER_TRACK_ID = "TRACK_DATA_TECH_CLOUD_ML"
 
-IBM_EMPLOYMENT_START = "2017-04"
-IBM_EMPLOYMENT_END = "2022-10"
-IBM_EMPLOYMENT_WINDOW_LABEL = f"{IBM_EMPLOYMENT_START} to {IBM_EMPLOYMENT_END}"
+def ibm_employment_window_label() -> str:
+    """IBM's employment window, read from the base resume (``<start> to <end>``)."""
+    return employment_time_window(IBM_EMPLOYER_NODE_ID)
+
 
 IBM_PHASE2_TRACK_WEIGHT_OVERRIDE: dict[str, float] = {
     "track_actuarial_risk_derivatives": 0.0,
@@ -301,11 +304,12 @@ def check_ibm_bullets_phase2_career_track_scope(
         }
 
     window = str(observed.get("employment_window") or "")
-    if window != IBM_EMPLOYMENT_WINDOW_LABEL:
+    expected_window = ibm_employment_window_label()
+    if window != expected_window:
         return False, {
             **observed,
             "reason": "employment_window_mismatch",
-            "expected": IBM_EMPLOYMENT_WINDOW_LABEL,
+            "expected": expected_window,
             "actual": window,
         }
 
@@ -366,12 +370,10 @@ __all__ = [
     "IBM_BULLET_SLOT_IDS",
     "IBM_BULLET_SLOT_SKILL_MAP",
     "IBM_BULLETS_MIN_PHASE2_FACTS",
-    "IBM_EMPLOYMENT_END",
-    "IBM_EMPLOYMENT_START",
-    "IBM_EMPLOYMENT_WINDOW_LABEL",
     "IBM_FORBIDDEN_C0_PROMPT_SUBSTRINGS",
     "IBM_PHASE2_CAREER_TRACK",
     "IBM_PHASE2_CAREER_TRACK_ID",
     "IBM_PHASE2_TRACK_WEIGHT_OVERRIDE",
     "IBM_TRACK_RANKED_SELECTION_METHOD",
+    "ibm_employment_window_label",
 ]

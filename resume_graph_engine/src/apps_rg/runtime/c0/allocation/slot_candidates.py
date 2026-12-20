@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.c0.allocator_employer_weights import allocator_employer_weights
+from apps_rg.runtime.sections.unify_graph_role_episode_registry import load_unify_bullet_slot_contract
 from apps_rg.runtime.contracts.metric_lexical_primitives import planned_ibm_held_figures
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     EXEC_SUMMARY_INTERNAL_PLUMBING_ROOTS,
@@ -287,8 +288,10 @@ def _default_slot_specs(
         if active_count == 0:
             continue
         if section_id == "unify_bullets" and active_count < len(all_claim_units):
-            # Keep numeric-outcome tail slots (bul_unify_005, bul_unify_006) prioritized alongside leading slots.
-            tail_numeric = [cid for cid in ("bul_unify_005", "bul_unify_006") if cid in all_claim_units]
+            # Keep numeric-outcome tail slots (Unify slot contract) prioritized alongside leading slots.
+            tail_numeric = [
+                cid for cid in load_unify_bullet_slot_contract().numeric_tail_slot_ids if cid in all_claim_units
+            ]
             head_slots = [cid for cid in all_claim_units if cid not in tail_numeric][: max(0, active_count - len(tail_numeric))]
             claim_units = tuple(sorted(head_slots + tail_numeric[:active_count]))
         else:
@@ -325,7 +328,10 @@ def _default_slot_specs(
                             if row.get("authority_pass") is True
                         )
                     )
-                    or (claim_unit in ("bul_unify_005", "bul_unify_006") and numeric_unify_roots_count >= 2)
+                    or (
+                        claim_unit in load_unify_bullet_slot_contract().numeric_tail_slot_ids
+                        and numeric_unify_roots_count >= 2
+                    )
                 )
             )
             slots.append(

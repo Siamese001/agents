@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from apps_rg.repository_layout import apps_rg_package_root
+from apps_rg.runtime.base_resume_employment import employment_time_window
 
 REPO = Path(__file__).resolve().parents[3]
 APP_ROOT = apps_rg_package_root(REPO)
@@ -49,9 +50,10 @@ CASES = [
     {
         "file": FI / "ey_role_episode_bundles.json",
         "employer": "Ernst & Young",
-        "node_id": "employment_exp_ey_001",
+        # Ernst & Young is part of the base resume's one combined early-career entry.
+        "node_id": "employment_exp_early_career_001",
         "lanes": {"ey_bullets", "ey_narrative"},
-        "source_fact": "exp_ey_001",
+        "source_fact": "exp_early_career_001",
         "bundle_count": 5,
         "extra_required": {"claim_text", "support_level", "metric_candidates"},
     },
@@ -106,7 +108,7 @@ def _base_employment(fact_id: str) -> dict:
         nonlocal found
         if isinstance(o, dict):
             fid = o.get("fact_id")
-            if (fid == fact_id or (fact_id == "exp_ey_001" and fid == "exp_early_career_001")) and o.get("employer"):
+            if fid == fact_id and o.get("employer"):
                 found = o
             for v in o.values():
                 walk(v)
@@ -126,12 +128,9 @@ def test_bundles_wellformed_and_identity_verbatim() -> None:
         assert doc["bundles"], "no bundles"
         emp = _base_employment(c["source_fact"])
         assert emp, f"base-resume employment {c['source_fact']} not found"
-        # Identity must be verbatim from the base resume (dates window endpoints present).
-        if c["source_fact"] == "exp_ey_001" and "early_career" in emp.get("fact_id", ""):
-            assert emp["end_date"] in doc["time_window"]
-        else:
-            assert emp["start_date"] in doc["time_window"]
-            assert emp["end_date"] in doc["time_window"]
+        # The bundle file restates no dates: the window is read from the base resume.
+        assert "time_window" not in doc
+        assert employment_time_window(doc["employer_node_id"]) == f"{emp['start_date']} to {emp['end_date']}"
         assert doc["employer"] in emp["employer"]
 
 

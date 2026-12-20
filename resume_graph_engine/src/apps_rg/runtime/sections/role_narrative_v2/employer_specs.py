@@ -6,12 +6,12 @@ from typing import Mapping
 
 from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_CHARS, NARRATIVE_MAX_WORDS
 from apps_rg.runtime.validators.ibm_bullets_x2 import IBM_BULLET_IDS
+from apps_rg.runtime.sections.unify_graph_role_episode_registry import load_unify_bullet_slot_contract
 from apps_rg.runtime.validators.unify_bullets_x2 import UNIFY_BULLET_IDS
 
 UNIFY_NARRATIVE_BASE_FACT_ID = "unify_narrative_base_001"
-UNIFY_NARRATIVE_C0_BULLET_PRIORITY: tuple[str, ...] = (
-    "bul_unify_006", "bul_unify_001", "bul_unify_003", "bul_unify_002", "bul_unify_005", "bul_unify_004",
-)
+# Order in which the Unify narrative draws on its bullet slots (Unify's slot contract).
+UNIFY_NARRATIVE_C0_BULLET_PRIORITY: tuple[str, ...] = load_unify_bullet_slot_contract().narrative_priority_slot_ids
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,7 @@ EMPLOYER_NARRATIVE_SPECS: Mapping[str, EmployerNarrativeSpec] = {
         "insurtech_header", 0.40, (0.30, 0.55), 2400, NARRATIVE_MAX_WORDS, NARRATIVE_MAX_CHARS, True,
     ),
     "ey_narrative": EmployerNarrativeSpec(
-        "ey_narrative", "ey", "Ernst & Young", "ernst", "exp_ey_001", "ey_bullets", "bul_ey_",
+        "ey_narrative", "ey", "Ernst & Young", "ernst", "exp_early_career_001", "ey_bullets", "bul_ey_",
         ("bul_ey_001", "bul_ey_002", "bul_ey_003"),
         "ey_narrative_v1", "apps_rg/prompt_assembly/templates/ey_narrative_v1.yaml", "ey_narrative_output.txt",
         "ey_header", 0.40, (0.30, 0.55), 1600, NARRATIVE_MAX_WORDS, NARRATIVE_MAX_CHARS, True, False,

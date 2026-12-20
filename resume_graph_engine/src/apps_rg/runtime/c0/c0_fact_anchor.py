@@ -14,6 +14,7 @@ from apps_rg.runtime.contracts.metric_lexical_primitives import (
     WORD_TOKEN_RE as _WORD_TOKEN_RE,
     extract_content_word_stems,
     extract_numeric_tokens,
+    scan_ibm_held_figures,
     stem_token as _stem_token,
 )
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
@@ -691,7 +692,7 @@ def _load_full_judge_evidence_corpora(
             continue
         emp_node_id = str(doc.get("employer_node_id") or "").strip()
         emp_name = str(doc.get("employer") or employer_lane).strip()
-        time_window = str(doc.get("time_window") or "").strip()
+        # Stub only; the base-resume employment rows below replace it (dates and title included).
         if emp_node_id.startswith("employment_"):
             short_emp_id = emp_node_id[len("employment_") :]
             if short_emp_id and short_emp_id not in employment_by_id:
@@ -699,7 +700,6 @@ def _load_full_judge_evidence_corpora(
                     "fact_id": short_emp_id,
                     "employer": emp_name,
                     "employer_lane": employer_lane,
-                    "time_window": time_window,
                 }
         mn = doc.get("metric_outcome_nodes")
         if isinstance(mn, Mapping):
@@ -970,10 +970,12 @@ def _build_hydrated_fact_row(
         window = str(emp.get("time_window") or "").strip()
         if not window and (emp.get("start_date") or emp.get("end_date")):
             window = f"{emp.get('start_date') or ''} to {emp.get('end_date') or 'present'}".strip()
+        # A mandate line that states a held IBM figure (shared held-figure predicate) is left out.
+        mandate_line = str(emp.get("mandate_line") or "")
         summary = _join_unique_prose(
             [
                 emp.get("summary") or emp.get("role_summary") or emp.get("narrative") or emp.get("role_narrative"),
-                emp.get("mandate_line"),
+                None if scan_ibm_held_figures(mandate_line) else mandate_line,
             ]
         )
         header_desc = " ".join(p for p in (title, f"at {employer}" if employer else "", f"({window})" if window else "") if p).strip()

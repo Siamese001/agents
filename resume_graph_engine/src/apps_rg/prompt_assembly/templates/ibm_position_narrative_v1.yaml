@@ -84,22 +84,19 @@ claim_ledger_coverage_contract: |
   unless an explicit career-bridge fact id exists in ALLOWED_SOURCE_FACT_IDS (default: omit such framing).
 
 role_header_fields:
+  # Read-only header, injected at runtime from the base resume entry named by each source.
   company:
     source: "canonical_json.employment[exp_ibm_001].employer"
     writable: false
-    value: "IBM"
   location:
     source: "canonical_json.employment[exp_ibm_001].location"
     writable: false
-    value: "Edgewater, NJ"
   historical_title:
     source: "canonical_json.employment[exp_ibm_001].title"
     writable: false
-    value: "Lead Client Partner"
   dates:
     source: "canonical_json.employment[exp_ibm_001].start_date / end_date"
     writable: false
-    value: "2017-04 to 2022-10"
 
 input_contract:
   required_fields:
@@ -213,7 +210,7 @@ narrative_complement_guidance:
     - "Weak abstract stacks: concentrated enterprise…, tightening reliability posture, migration cadence (as jargon),
       client-facing instrumentation (as filler), so delivery stayed predictable"
     - "Echoing bullet sentence structure (Subject-Verb-Object stacked achievements)"
-    - "Claiming 'Owned IBM's Partner remit', 'Partner remit', or 'Owned IBM's Partner role' (misread as owning IBM's corporate partner program rather than leading client accounts as Lead Client Partner)"
+    - "Claiming 'Owned IBM's Partner remit', 'Partner remit', or 'Owned IBM's Partner role' (misread as owning IBM's corporate partner program rather than leading client accounts)"
     - "Awkward synthetic 'client leadership' phrasing (e.g., 'Championed regulated banking and insurance client leadership', 'Stewarded IBM client leadership'), vague endings like 'guide compliant enterprise decisions', printing the literal word 'Partner' (such as 'IBM's Lead Client Partner remit' or 'Partner remit') when 'partner' is absent from finalized companion bullets, or redundant 'AWS and cloud architecture' / ML decision-support recaps of companion bullets — frame the IBM client-account operating remit concretely (executive workshops, commercial pilot validation, reusable AWS/AI accelerators, and enterprise value realization / client adoption across regulated banking and insurance accounts)"
     - "Comma-stacked participial bullet mashups (', uniting ..., establishing ...') — write one crisp, fluid executive sentence grounded in C0 IBM evidence without repeating bullet lists"
     - "Vague AI filler endings such as 'toward durable operating outcomes', 'durable operating outcomes', 'across complex transformation mandates', or 'complex transformation mandates'"
@@ -243,7 +240,7 @@ narrative_complement_guidance:
     - bad: "Steered regulated banking and insurance client portfolios at IBM, aligning ML decision support with AWS cloud architecture and data-lineage governance across complex transformation mandates."
       reason: "Restates a three-item companion bullet mechanism inventory and trails off into vague AI filler ('across complex transformation mandates') instead of framing executive modernization and AI/ML decision-support remit"
     - bad: "Championed regulated banking and insurance client leadership at IBM, connecting ML decision support with AWS and cloud architecture to guide compliant enterprise decisions."
-      reason: "Uses synthetic AI filler ('client leadership', 'guide compliant enterprise decisions') and duplicates companion bullet ML decision-support and redundant 'AWS and cloud architecture' themes instead of framing the Lead Client Partner operating remit (executive workshops, commercial pilot validation, reusable AWS/AI accelerators, and enterprise value realization / client adoption)"
+      reason: "Uses synthetic AI filler ('client leadership', 'guide compliant enterprise decisions') and duplicates companion bullet ML decision-support and redundant 'AWS and cloud architecture' themes instead of framing the IBM client-account operating remit (executive workshops, commercial pilot validation, reusable AWS/AI accelerators, and enterprise value realization / client adoption)"
     - good: "Drove governed AWS reference-architecture work for regulated financial-services clients at IBM, establishing cloud and data delivery discipline that made modernization programs more repeatable across enterprise operating environments."
       reason: "Capstone synthesis stays IBM-scoped; one executive thesis; no bullet-topic inventory or metric replay"
 
@@ -294,7 +291,7 @@ forbidden_terms_in_narrative:
   - term: "UWG"
     action: "REJECT — layer reference"
   - term: "client leadership"
-    action: "REJECT — awkward synthetic AI phrasing; frame the Lead Client Partner operating remit concretely around executive workshops, commercial pilot validation, reusable AWS/AI accelerators, and enterprise value realization / client adoption"
+    action: "REJECT — awkward synthetic AI phrasing; frame the IBM client-account operating remit concretely around executive workshops, commercial pilot validation, reusable AWS/AI accelerators, and enterprise value realization / client adoption"
   - term: "guide compliant enterprise decisions"
     action: "REJECT — vague synthetic filler; anchor on concrete client adoption and enterprise value realization grounded in IBM evidence"
   - term: "AWS and cloud architecture"

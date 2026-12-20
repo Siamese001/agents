@@ -530,11 +530,11 @@ def _graph_ranked_ibm_bullets_plan(
     from apps_rg.runtime.proof_pool_resolver import _stamp_unify_canonical_bullet_ids
     from apps_rg.runtime.sections.ibm_bullets_graph_evidence import (
         IBM_BULLETS_MIN_PHASE2_FACTS,
-        IBM_EMPLOYMENT_WINDOW_LABEL,
         IBM_PHASE2_CAREER_TRACK,
         IBM_PHASE2_TRACK_WEIGHT_OVERRIDE,
         IBM_TRACK_RANKED_SELECTION_METHOD,
         build_ibm_phase2_graph_plan_fact,
+        ibm_employment_window_label,
     )
 
     root = repo_root or Path(__file__).resolve().parents[2]
@@ -648,7 +648,7 @@ def _graph_ranked_ibm_bullets_plan(
         "facts": facts,
         "required_fact_ids": [str(f["fact_id"]) for f in facts],
         "career_track_scope_allowed": [IBM_PHASE2_CAREER_TRACK],
-        "employment_window": IBM_EMPLOYMENT_WINDOW_LABEL,
+        "employment_window": ibm_employment_window_label(),
         "career_track_scope_policy": "phase2_data_tech_cloud_ml_only",
         "_graph_expansion_role_family_key": role_key,
     }

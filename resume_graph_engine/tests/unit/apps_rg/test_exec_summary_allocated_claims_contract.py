@@ -19,6 +19,7 @@ from apps_rg.runtime.sections.executive_summary_allocated_claims import (
     summary_spans_three_eras,
 )
 from apps_rg.runtime.sections.executive_summary_v2.prompt_and_generate import build_v2_prompt_messages
+from apps_rg.runtime.sections.ey_graph_role_episode_registry import EY_EMPLOYER_NODE_ID
 
 _JD = "Chief AI Officer for a regulated insurer. Own enterprise AI strategy, model risk, and actuarial pricing."
 
@@ -67,12 +68,19 @@ def _packet(plan: dict | None) -> dict:
     )
 
 
+def _lane(employment_node_id: str) -> str:
+    return employment_node_id.removeprefix("employment_exp_").removesuffix("_001")
+
+
 def test_lane_eras_match_the_graph_employment_track_edges() -> None:
     graph_map = {
-        edge["source_node_id"].removeprefix("employment_exp_").removesuffix("_001"): edge["target_node_id"]
+        _lane(edge["source_node_id"]): edge["target_node_id"]
         for edge in build_employment_hierarchy_edges()
         if edge.get("edge_type") == "employment_in_career_track"
     }
+    # The ey lane's role episodes sit under the base resume's one combined Ernst & Young / Early
+    # Career Roles entry (operator ruling 12/20/2026), so the lane takes that entry's era.
+    graph_map["ey"] = graph_map[_lane(EY_EMPLOYER_NODE_ID)]
     assert graph_map == EMPLOYER_LANE_CAREER_TRACK
 
 

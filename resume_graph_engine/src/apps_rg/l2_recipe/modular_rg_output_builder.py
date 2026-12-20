@@ -16,6 +16,12 @@ from pathlib import Path
 from typing import Any, Final, Mapping
 
 from apps_rg.l2_recipe.rg_output_jsonschema_validate import validate_rg_output_object
+from apps_rg.runtime.contracts.metric_lexical_primitives import (
+    METRIC_PATTERN,
+    VALUE_BAR_SECTION_ID,
+    scan_held_figures,
+    scan_ibm_held_figures,
+)
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 from apps_rg.runtime.reasoning.employment_bullet_pool import FINAL_BULLET_COUNT
 from apps_rg.runtime.sections.section_product_shape_export_bounds import (
@@ -160,6 +166,62 @@ def _competencies_to_skills(competencies: Any) -> dict[str, Any] | None:
     if not categories:
         return None
     return {"categories": categories}
+
+
+def _figures(text: str) -> set[str]:
+    return {m.group(0).lower() for m in METRIC_PATTERN.finditer(str(text or ""))}
+
+
+def value_bar_column_header(header: str, *, shown_items: list[str], held_any: bool) -> str:
+    """A value-bar column header whose figures are backed by what the column still shows.
+
+    A header figure renders only if a shown item in the column states the same figure, or if none
+    of the column's items was held. Otherwise the header renders without that figure, so a total
+    that folds in a held item ("$82M+ COMMERCIAL P&L" over a held "$15M Cloud Co-Sell") never
+    renders. No figure is recomputed or added.
+    """
+    text = str(header or "")
+    if not held_any:
+        return text
+    shown = set().union(*(_figures(item) for item in shown_items)) if shown_items else set()
+    for match in list(METRIC_PATTERN.finditer(text)):
+        figure = match.group(0)
+        if figure.lower() not in shown:
+            text = re.sub(r"[+~]?" + re.escape(figure) + r"\+?\s*", "", text, count=1)
+    return re.sub(r"\s{2,}", " ", text).strip(" &|:-")
+
+
+def value_bar_from_base(base: dict[str, Any]) -> list[dict[str, Any]] | None:
+    """The base value bar minus every item that states a held figure (the shared held-figure predicate).
+
+    Column headers follow ``value_bar_column_header``: a header figure that no shown item backs
+    is dropped once one of the column's items was held.
+    """
+    raw = _facts(base).get("value_bar")
+    if not isinstance(raw, list):
+        return None
+    out: list[dict[str, Any]] = []
+    for column in raw:
+        if not isinstance(column, dict):
+            continue
+        items = [str(item) for item in column.get("items") or []]
+        shown = [item for item in items if not scan_held_figures(item, section_id=VALUE_BAR_SECTION_ID)]
+        header = value_bar_column_header(
+            str(column.get("header") or ""), shown_items=shown, held_any=len(shown) < len(items)
+        )
+        out.append({**column, "header": header, "items": shown})
+    return out
+
+
+def experience_header_extras(emp: Mapping[str, Any]) -> dict[str, str]:
+    """A role's optional header lines; a mandate line that states a held IBM figure is left out."""
+    extras: dict[str, str] = {}
+    for key in ("mandate_line", "experience_tier", "earlier_quantitative_foundation"):
+        value = str(emp.get(key) or "").strip()
+        if not value or (key == "mandate_line" and scan_ibm_held_figures(value)):
+            continue
+        extras[key] = value
+    return extras
 
 
 def _education_from_base(base: dict[str, Any]) -> list[dict[str, Any]]:
@@ -515,11 +577,6 @@ def build_rg_output_from_modular_sections(
         elif fact_id == "exp_insurtech_001":
             bullets = insurtech_lane_bullets
             role_narrative = insurtech_narrative_sentence
-        elif fact_id == "exp_ey_001":
-            if not ey_lane_bullets and not ey_narrative_sentence:
-                continue
-            bullets = ey_lane_bullets
-            role_narrative = ey_narrative_sentence
         else:
             bullets = _locked_bullet_rows(emp)
             locked_rn = str(emp.get("role_narrative") or "").strip()
@@ -533,9 +590,7 @@ def build_rg_output_from_modular_sections(
         row: dict[str, Any] = {"title": title or "Role", "company": company or "Company", "location": location, "dates": dates, "bullets": bullets}
         if role_narrative:
             row["role_narrative"] = role_narrative
-        for k in ("mandate_line", "experience_tier", "earlier_quantitative_foundation"):
-            if emp.get(k):
-                row[k] = str(emp[k]).strip()
+        row.update(experience_header_extras(emp))
         if emp.get("is_pedigree_capsule") is not None:
             row["is_pedigree_capsule"] = bool(emp["is_pedigree_capsule"])
         experience_out.append(row)
@@ -584,7 +639,7 @@ def build_rg_output_from_modular_sections(
             "skills": skills,
             "education": edu,
             "certifications": _certs_from_base(base_resume),
-            **({"value_bar": list(_facts(base_resume)["value_bar"])} if isinstance(_facts(base_resume).get("value_bar"), list) else {}),
+            **({"value_bar": value_bar} if (value_bar := value_bar_from_base(base_resume)) is not None else {}),
             **({"prior_leadership_capsule": [r for r in experience_out if r.get("is_pedigree_capsule")]} if any(r.get("is_pedigree_capsule") for r in experience_out) else {}),
             **({"dateless_credentials": dict(_facts(base_resume)["csuite_credentials_footer"])} if isinstance(_facts(base_resume).get("csuite_credentials_footer"), dict) else {}),
         },

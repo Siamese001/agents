@@ -265,8 +265,9 @@ def test_unify_graph_gap_fill_classifies_all_signals():
 
 def test_unify_role_episode_bundles_validate_with_bindings():
     from apps_rg.runtime.sections.unify_graph_role_episode_registry import (
-        UNIFY_EMPLOYER_NODE_ID, UNIFY_TIME_WINDOW, get_all_bundles, validate_bundle,
+        UNIFY_EMPLOYER_NODE_ID, get_all_bundles, validate_bundle,
     )
+    from apps_rg.runtime.base_resume_employment import employment_identity, employment_time_window
 
     bundles = get_all_bundles()
     assert len(bundles) == 10
@@ -282,8 +283,12 @@ def test_unify_role_episode_bundles_validate_with_bindings():
         ok, violations = validate_bundle(b)
         assert ok, f"{b['role_episode_bundle_id']}: {violations}"
         assert b["employer_node_id"] == UNIFY_EMPLOYER_NODE_ID and "time_window" not in b
-        assert UNIFY_TIME_WINDOW == "2023-02 to present" and b["graph_skill_node_ids"]
+        assert b["graph_skill_node_ids"]
         assert b["activation_status"] == "ACTIVE_CONFIRMED" and not b.get("held_metrics")
+    # Unify's window is the base resume's (it ended; it is not "to present").
+    unify = employment_identity(UNIFY_EMPLOYER_NODE_ID)
+    assert unify["is_current"] is False
+    assert employment_time_window(UNIFY_EMPLOYER_NODE_ID) == f"{unify['start_date']} to {unify['end_date']}"
     partner_bundle = next(b for b in bundles if b["role_episode_bundle_id"] == "reb_unify_partner_channel_cosell")
     assert "executive_summary" in partner_bundle["section_eligibility"]
 
