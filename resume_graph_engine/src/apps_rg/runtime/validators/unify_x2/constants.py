@@ -8,17 +8,12 @@ from apps_rg.runtime.contracts.metric_lexical_primitives import (
     COVERAGE_WS_RE as _COVERAGE_WS_RE,
     unify_metric_raw_values as _metric_raw_values,
 )
+from apps_rg.runtime.sections.unify_graph_role_episode_registry import load_bullet_slot_contract
 
 TEXT_COVERAGE_INTEGRITY_GATE_ID = "x2_text_claim_coverage_integrity"
 
-UNIFY_BULLET_IDS = (
-    "bul_unify_001",
-    "bul_unify_002",
-    "bul_unify_003",
-    "bul_unify_004",
-    "bul_unify_005",
-    "bul_unify_006",
-)
+# The Unify bullet slots are read from Unify's career data file (bullet_slot_contract).
+UNIFY_BULLET_IDS: tuple[str, ...] = load_bullet_slot_contract()[0]
 PROTECTED_BULLET_DEFAULT = "bul_unify_006"
 METRIC_ANCHOR_BULLET_004 = "bul_unify_004"
 UNIFY_ROLE_EPISODE_METRIC_LINEAGE_GATE_ID = "x2_unify_each_bullet_approved_metric_outcome_lineage"

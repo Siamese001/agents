@@ -15,7 +15,7 @@ from apps_rg.runtime.sections.graph_evidence_contract import require_section_pac
 from apps_rg.runtime.sections.unify_graph_role_episode_registry import (
     APPROVED_METRIC_OUTCOME_IDS, BUNDLES_PATH as UNIFY_BUNDLES_PATH, UNIFY_EMPLOYER_ID,
     UNIFY_EMPLOYER_NODE_ID, assert_role_episode_bundle_id_present,
-    get_bundle_by_id, get_bundles_for_section, validate_bundle,
+    get_bundle_by_id, get_bundles_for_section, load_bullet_slot_contract, validate_bundle,
 )
 from apps_rg.runtime.base_resume_employment import employment_time_window
 from apps_rg.runtime.sections.role_episode_metric_registry import metric_outcome_nodes_from_path
@@ -30,18 +30,12 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 )
 
 UNIFY_ROLE_EPISODE_EVIDENCE_MARKER = "UNIFY_ROLE_EPISODE_EVIDENCE_PACK"
-UNIFY_BULLET_SLOT_IDS: tuple[str, ...] = (
-    "bul_unify_001", "bul_unify_002", "bul_unify_003", "bul_unify_004", "bul_unify_005", "bul_unify_006",
-)
-UNIFY_BULLET_SLOT_BUNDLE_MAP: dict[str, str] = {
-    "bul_unify_001": "reb_unify_agentic_platform_architecture",
-    "bul_unify_002": "reb_unify_enterprise_adoption_revenue",
-    "bul_unify_003": "reb_unify_runtime_reliability_governance",
-    "bul_unify_004": "reb_unify_production_adoption_lifecycle",
-    "bul_unify_005": "reb_unify_distributed_ecosystem_engineering",
-    "bul_unify_006": "reb_unify_platform_commercialization_leadership",
-}
-UNIFY_METRIC_PROTECTED_BULLET_SLOT_IDS: set[str] = {"bul_unify_004", "bul_unify_006"}
+# Unify's bullet slots (which bundle backs which base-resume bullet, and which slots keep their
+# verified figure) are career data in unify_role_episode_bundles.json ``bullet_slot_contract``.
+_SLOT_IDS, _SLOT_BUNDLE_MAP, _METRIC_PROTECTED_SLOT_IDS = load_bullet_slot_contract()
+UNIFY_BULLET_SLOT_IDS: tuple[str, ...] = _SLOT_IDS
+UNIFY_BULLET_SLOT_BUNDLE_MAP: dict[str, str] = dict(_SLOT_BUNDLE_MAP)
+UNIFY_METRIC_PROTECTED_BULLET_SLOT_IDS: set[str] = set(_METRIC_PROTECTED_SLOT_IDS)
 
 
 def active_unify_bullet_slot_ids(

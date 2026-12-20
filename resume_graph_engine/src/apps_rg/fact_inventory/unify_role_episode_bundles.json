@@ -4,6 +4,21 @@
   "generated_by": "codex_graph_metric_ssot_upgrade",
   "employer": "Unify Consulting",
   "employer_node_id": "employment_exp_unify_001",
+  "bullet_slot_contract": {
+    "contract_role": "Unify bullet slots: the role episode bundle that backs each base-resume Unify bullet (slot order is the order below) and the slots whose verified figure is protected. The engine reads these from here; code restates none of them.",
+    "slot_bundle_map": {
+      "bul_unify_001": "reb_unify_agentic_platform_architecture",
+      "bul_unify_002": "reb_unify_enterprise_adoption_revenue",
+      "bul_unify_003": "reb_unify_runtime_reliability_governance",
+      "bul_unify_004": "reb_unify_production_adoption_lifecycle",
+      "bul_unify_005": "reb_unify_distributed_ecosystem_engineering",
+      "bul_unify_006": "reb_unify_platform_commercialization_leadership"
+    },
+    "metric_protected_slot_ids": [
+      "bul_unify_004",
+      "bul_unify_006"
+    ]
+  },
   "invariants": {
     "archive_prose_excluded": true,
     "base_resume_hydration_excluded": true,

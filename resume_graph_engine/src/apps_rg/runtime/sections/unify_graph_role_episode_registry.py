@@ -120,6 +120,40 @@ def validate_bundle(bundle: dict[str, Any]) -> tuple[bool, list[str]]:
     return len(violations) == 0, violations
 
 
+def load_bullet_slot_contract(
+    path: Path = BUNDLES_PATH,
+) -> tuple[tuple[str, ...], dict[str, str], frozenset[str]]:
+    """Return Unify's bullet slot contract from its career data file (fail closed).
+
+    ``bullet_slot_contract`` in unify_role_episode_bundles.json names, in slot order, the role
+    episode bundle that backs each base-resume Unify bullet and the slots whose verified figure is
+    protected. Returns ``(slot_ids, slot_bundle_map, metric_protected_slot_ids)``.
+    """
+    doc = _load_bundles(path)
+    contract = doc.get("bullet_slot_contract")
+    if not isinstance(contract, dict):
+        raise ValueError(f"{path.name}: bullet_slot_contract is missing")
+    slot_map = contract.get("slot_bundle_map")
+    if not isinstance(slot_map, dict) or not slot_map:
+        raise ValueError(f"{path.name}: bullet_slot_contract.slot_bundle_map is missing or empty")
+    resolved = {str(slot).strip(): str(bundle_id).strip() for slot, bundle_id in slot_map.items()}
+    bundle_ids = {str(b.get("role_episode_bundle_id") or "") for b in doc.get("bundles") or []}
+    problems = [f"slot {slot!r} names unknown bundle {bid!r}" for slot, bid in resolved.items() if bid not in bundle_ids]
+    if any(not slot for slot in resolved) or len(resolved) != len(slot_map):
+        problems.append("slot ids must be non-empty and unique")
+    if len(set(resolved.values())) != len(resolved):
+        problems.append("each slot must name a distinct bundle")
+    protected_raw = contract.get("metric_protected_slot_ids")
+    if not isinstance(protected_raw, list):
+        problems.append("metric_protected_slot_ids must be a list")
+        protected_raw = []
+    protected = frozenset(str(slot).strip() for slot in protected_raw)
+    problems.extend(f"protected slot {slot!r} is not a slot" for slot in sorted(protected - set(resolved)))
+    if problems:
+        raise ValueError(f"{path.name}: invalid bullet_slot_contract: {'; '.join(problems)}")
+    return tuple(resolved), resolved, protected
+
+
 def assert_role_episode_bundle_id_present(context: dict[str, Any]) -> None:
     """Raise if Unify graph context lacks a role_episode_bundle_id binding."""
     rid = context.get("role_episode_bundle_id") or context.get("role_episode_bundle_ids")
@@ -141,5 +175,6 @@ __all__ = [
     "get_all_bundles",
     "get_bundle_by_id",
     "get_bundles_for_section",
+    "load_bullet_slot_contract",
     "validate_bundle",
 ]
