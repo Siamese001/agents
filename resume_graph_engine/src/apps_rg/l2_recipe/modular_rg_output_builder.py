@@ -17,6 +17,7 @@ from typing import Any, Final, Mapping
 
 from apps_rg.l2_recipe.rg_output_jsonschema_validate import validate_rg_output_object
 from apps_rg.runtime.contracts.metric_lexical_primitives import (
+    METRIC_PATTERN,
     VALUE_BAR_SECTION_ID,
     scan_held_figures,
     scan_ibm_held_figures,
@@ -167,23 +168,49 @@ def _competencies_to_skills(competencies: Any) -> dict[str, Any] | None:
     return {"categories": categories}
 
 
+def _figures(text: str) -> set[str]:
+    return {m.group(0).lower() for m in METRIC_PATTERN.finditer(str(text or ""))}
+
+
+def value_bar_column_header(header: str, *, shown_items: list[str], held_any: bool) -> str:
+    """A value-bar column header whose figures are backed by what the column still shows.
+
+    A header figure renders only if a shown item in the column states the same figure, or if none
+    of the column's items was held. Otherwise the header renders without that figure, so a total
+    that folds in a held item ("$82M+ COMMERCIAL P&L" over a held "$15M Cloud Co-Sell") never
+    renders. No figure is recomputed or added.
+    """
+    text = str(header or "")
+    if not held_any:
+        return text
+    shown = set().union(*(_figures(item) for item in shown_items)) if shown_items else set()
+    for match in list(METRIC_PATTERN.finditer(text)):
+        figure = match.group(0)
+        if figure.lower() not in shown:
+            text = re.sub(r"[+~]?" + re.escape(figure) + r"\+?\s*", "", text, count=1)
+    return re.sub(r"\s{2,}", " ", text).strip(" &|:-")
+
+
 def value_bar_from_base(base: dict[str, Any]) -> list[dict[str, Any]] | None:
-    """The base value bar minus every item that states a held figure (the shared held-figure predicate)."""
+    """The base value bar minus every item that states a held figure (the shared held-figure predicate).
+
+    Column headers follow ``value_bar_column_header``: a header figure that no shown item backs
+    is dropped once one of the column's items was held.
+    """
     raw = _facts(base).get("value_bar")
     if not isinstance(raw, list):
         return None
-    return [
-        {
-            **column,
-            "items": [
-                item
-                for item in column.get("items") or []
-                if not scan_held_figures(str(item), section_id=VALUE_BAR_SECTION_ID)
-            ],
-        }
-        for column in raw
-        if isinstance(column, dict)
-    ]
+    out: list[dict[str, Any]] = []
+    for column in raw:
+        if not isinstance(column, dict):
+            continue
+        items = [str(item) for item in column.get("items") or []]
+        shown = [item for item in items if not scan_held_figures(item, section_id=VALUE_BAR_SECTION_ID)]
+        header = value_bar_column_header(
+            str(column.get("header") or ""), shown_items=shown, held_any=len(shown) < len(items)
+        )
+        out.append({**column, "header": header, "items": shown})
+    return out
 
 
 def experience_header_extras(emp: Mapping[str, Any]) -> dict[str, str]:
