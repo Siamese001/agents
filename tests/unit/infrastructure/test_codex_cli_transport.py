@@ -92,7 +92,8 @@ _FAKE = textwrap.dedent(
     if mode == "stray":
         open(".hidden_note", "w").close()
     answer = {{"bad_json": "not json",
-              "schema_mismatch": '{{"verdict":"maybe","reason":"x"}}', "empty": ""}}.get(mode)
+              "schema_mismatch": '{{"verdict":"maybe","reason":"x"}}', "empty": "",
+              "answer_env": os.environ.get("FAKE_CODEX_ANSWER", "")}}.get(mode)
     if answer is None:
         answer = '{{"verdict":"pass","reason":"states a size"}}' if "--output-schema" in args else "plain text"
     emit({{"type": "item.completed", "item": {{"id": "item_9", "type": "agent_message", "text": answer}}}})
@@ -523,3 +524,84 @@ def test_apps_rg_wrapper_honours_the_lane_cancel_event(fake_codex: Path) -> None
         with pytest.raises(rg_t.CodexCancelledError):
             rg_t.run_codex("x", "gpt-5.6-terra", json_schema=SCHEMA, timeout_s=30)
     assert len(_starts(fake_codex)) == 1
+
+
+# --- lenient schemas (run_codex_structured) and quota cooldown -----------------------------------------
+
+LENIENT = {
+    "type": "object",
+    "properties": {
+        "verdict": {"type": "string", "enum": ["pass", "fail"]},
+        "reason": {"type": "string", "minLength": 3},
+        "note": {"type": "string"},
+        "checks": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"id": {"type": "string"}, "span": {"type": "string"}}, "required": ["id"]},
+        },
+    },
+    "required": ["verdict", "reason"],
+}
+
+
+def test_to_strict_schema_closes_objects_and_makes_optional_properties_nullable() -> None:
+    strict = cx.to_strict_schema(LENIENT)
+    assert cx.strict_schema_problems(strict) == []
+    assert strict["required"] == ["verdict", "reason", "note", "checks"]
+    assert strict["properties"]["note"]["type"] == ["string", "null"]
+    assert strict["properties"]["verdict"] == {"type": "string", "enum": ["pass", "fail"]}  # required: unchanged
+    assert "minLength" not in strict["properties"]["reason"]  # validation-only keyword, enforced after the call
+    item = strict["properties"]["checks"]["type"] and strict["properties"]["checks"]
+    assert item["type"] == ["array", "null"]
+    assert item["items"]["additionalProperties"] is False
+    assert item["items"]["properties"]["span"]["type"] == ["string", "null"]
+    assert LENIENT["required"] == ["verdict", "reason"]  # the caller's schema is not mutated
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        {"type": "object", "additionalProperties": {"type": "string"}},
+        {"type": "object"},
+        {"type": "array", "items": {"type": "string"}},
+    ],
+)
+def test_to_strict_schema_refuses_shapes_strict_mode_cannot_express(schema: dict) -> None:
+    with pytest.raises(cx.CodexSchemaError):
+        cx.to_strict_schema(schema)
+
+
+def test_run_codex_structured_sends_strict_schema_and_strips_forced_nulls(
+    fake_codex: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_CODEX_MODE", "answer_env")
+    monkeypatch.setenv(
+        "FAKE_CODEX_ANSWER",
+        json.dumps({"verdict": "fail", "reason": "too vague", "note": None, "checks": [{"id": "a", "span": None}]}),
+    )
+    result = cx.run_codex_structured("Judge.", model="gpt-5.6-terra", json_schema=LENIENT, effort="low", timeout_s=30)
+    assert result.structured_output == {"verdict": "fail", "reason": "too vague", "checks": [{"id": "a"}]}
+    assert json.loads(result.response) == result.structured_output
+    (call,) = _starts(fake_codex)
+    sent = call["argv"][call["argv"].index("--output-schema") + 1]
+    assert sent  # the strict copy went to the CLI, not the lenient original
+
+
+def test_run_codex_structured_enforces_dropped_keywords_after_the_call(
+    fake_codex: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_CODEX_MODE", "answer_env")
+    monkeypatch.setenv("FAKE_CODEX_ANSWER", json.dumps({"verdict": "pass", "reason": "ok", "note": None, "checks": None}))
+    with pytest.raises(cx.CodexOutputInvalidError, match="caller's schema"):
+        cx.run_codex_structured("Judge.", model="gpt-5.6-sol", json_schema=LENIENT, timeout_s=30)
+
+
+def test_quota_cooldown_marks_and_expires() -> None:
+    cx.clear_codex_quota_cooldowns()
+    assert not cx.is_codex_model_quota_cooled_down("gpt-5.6-sol")
+    cx.mark_codex_model_quota_exhausted("GPT-5.6-Sol", "usage limit", ttl_s=60)
+    assert cx.is_codex_model_quota_cooled_down("gpt-5.6-sol")
+    assert not cx.is_codex_model_quota_cooled_down("gpt-5.6-luna")
+    cx.mark_codex_model_quota_exhausted("gpt-5.6-luna", ttl_s=0)
+    assert not cx.is_codex_model_quota_cooled_down("gpt-5.6-luna")
+    cx.clear_codex_quota_cooldowns()
+    assert not cx.is_codex_model_quota_cooled_down("gpt-5.6-sol")

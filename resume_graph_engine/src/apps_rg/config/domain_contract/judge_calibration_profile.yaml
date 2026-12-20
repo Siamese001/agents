@@ -30,10 +30,27 @@ heuristic_sanity:
   maximum_p_value: 1.0
   promotion_eligible: false
 
-ide_cli_panel_baseline:
-  calibrated_at: "2026-11-19"
+# The live judge panel since 12/18/2026: two different approved Codex models on the keyless Codex CLI,
+# named only in codex_judge_pairing (config/provider_profiles.yaml; PROVISIONAL, operator decision D2).
+# This panel has NOT been calibrated yet: no pilot has measured it against the thresholds below.
+codex_panel_baseline:
+  calibrated_at: null
+  calibration_status: "uncalibrated"
   transport: "ide_cli"
-  cli_env_var: "AGY_CLI_BIN"
+  cli_env_var: "CODEX_CLI_BIN"
+  models_ref: "config/provider_profiles.yaml#codex_judge_pairing"
+  pilot_thresholds:
+    negative_control_catch_rate_min: 1.00
+    historical_verdict_agreement_min: 0.95
+    spearman_rho_min: 0.60
+    mean_abs_score_gap_historical_max: 0.30
+
+# Historical record only: the 11/19/2026 pilot of the retired agy (Gemini) panel. Gemini and the agy CLI
+# are permanently unavailable (12/18/2026); nothing reads these model names as routing.
+retired_agy_panel_baseline:
+  calibrated_at: "2026-11-19"
+  retired_at: "2026-12-18"
+  transport: "ide_cli"
   slot_1_enhanced_model: "gemini-4-carbon-high"
   slot_1_standard_model: "gemini-4-carbon-medium"
   slot_2_by_writer_maker:

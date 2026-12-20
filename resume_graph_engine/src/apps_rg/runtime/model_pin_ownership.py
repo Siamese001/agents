@@ -10,33 +10,39 @@ from typing import Any
 import yaml
 
 from apps_research.config.model_pins import active_model_manifest as research_model_manifest
-from apps_rg.runtime.judges.section_judge_profile import slug_reasoning_effort
 from apps_rg.runtime.model_capabilities import ModelCapabilityError, assert_model_request_capabilities
 from apps_rg.runtime.section_judge_policy import REQUIRED_JUDGE_PROVIDER_KEYS
 
 from apps_rg.config_root import get_model_catalog_path, get_provider_profiles_path
+from infrastructure.sdks_mcps.codex_judge_pairing import parse_codex_judge_pairing
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     UnapprovedDraftingModelError,
+    UnapprovedJudgeModelError,
     approved_drafting_model_label,
+    assert_codex_judge_model,
+    assert_codex_judge_panel,
 )
 
 PROVIDER_PROFILES_PATH = get_provider_profiles_path()
 MODEL_CATALOG_PATH = get_model_catalog_path()
 
 _PROVIDER_BY_KEY = {
-    "agy_ide_cli": "google_gemini",
     "anthropic_claude": "anthropic",
+    "codex_cli": "openai",
     "external_claude": "anthropic",
     "external_openai": "openai",
     "gemini_pro": "google_gemini",
     "google_gemini": "google_gemini",
-    "ide_gemini_carbon": "google_gemini",
     "openai_chatgpt": "openai",
 }
 
 
 _KEYLESS_CLI_TRANSPORTS = frozenset({"ide_cli", "claude_cli"})
-_DEFAULT_AGY_FORBIDDEN_FAMILIES = frozenset({"anthropic", "openai"})
+#: Families no judge, selector or reviewer may use, whatever the config says: the writer's family (Claude
+#: drafts) and Gemini (permanently unavailable since 12/18/2026).
+_DEFAULT_JUDGE_FORBIDDEN_FAMILIES = frozenset({"anthropic", "google_gemini"})
+#: Endpoint of every non-drafting pin on the keyless Codex CLI.
+_CODEX_ENDPOINT = "codex_cli"
 _GENERATOR_ROLE_TYPES = frozenset({"generator", "generator_backup"})
 
 
@@ -50,13 +56,13 @@ def _generator_endpoint(
     """Endpoint a generator pin actually reaches.
 
     ``ExternalProvider._default_transport`` routes approved Claude drafting pins through the headless
-    Claude CLI (``claude_cli``) and ``ide_models`` pins through ``agy`` (``ide_cli``) whatever the
-    provider profile label; any other pin would need a keyed HTTP transport, which fails closed.
+    Claude CLI (``claude_cli``) and ``ide_models`` pins through the keyless Codex CLI (``codex_cli``)
+    whatever the provider profile label; any other pin would need a keyed HTTP transport, which fails closed.
     """
     if use_ide_cli and drafting_models and model in drafting_models:
         return "claude_cli"
     if use_ide_cli and model in ide_models:
-        return "ide_cli"
+        return _CODEX_ENDPOINT
     if provider_key == "external_claude":
         return "anthropic_messages"
     return "responses"
@@ -165,11 +171,24 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
         "gemini_pro": str(judge_limits.get("gemini_proof_thinking_level") or ""),
         "openai_chatgpt": str(judge_limits.get("openai_proof_reasoning_effort") or ""),
     }
+    try:
+        pairing = parse_codex_judge_pairing(profiles, source="apps_rg/config/provider_profiles.yaml")
+    except UnapprovedJudgeModelError:
+        pairing = None  # audit_model_pin_ownership reports the broken pairing
     for tier, tier_models in (profiles.get("judge_models") or {}).items():
         if not isinstance(tier_models, dict):
             continue
         for provider_key, model in tier_models.items():
             on_ide_cli = use_ide_judges and str(model) in ide_models
+            # A Codex judge runs at the effort the pairing gives its slot, as section_judge_profile resolves it.
+            pairing_effort = ""
+            if on_ide_cli and pairing is not None:
+                try:
+                    pairing_effort = (
+                        pairing.slot1(str(tier)).effort if provider_key == "gemini_pro" else pairing.slot2().effort
+                    )
+                except UnapprovedJudgeModelError:
+                    pairing_effort = ""
             rows.append(
                 {
                     "app_id": "apps_rg",
@@ -177,13 +196,9 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                     "role_id": f"{tier}.{provider_key}",
                     "provider_key": str(provider_key),
                     "model": str(model),
-                    # An agy judge runs at the effort its slug carries, as section_judge_profile resolves it.
-                    "effort": (
-                        slug_reasoning_effort(str(model)) if on_ide_cli else None
-                    )
-                    or judge_effort_by_provider.get(str(provider_key), ""),
+                    "effort": pairing_effort or judge_effort_by_provider.get(str(provider_key), ""),
                     "endpoint": (
-                        "ide_cli"
+                        _CODEX_ENDPOINT
                         if on_ide_cli
                         else "responses"
                         if provider_key == "openai_chatgpt"
@@ -206,7 +221,7 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
         sel_model = str(selector.get("model") or "")
         sel_provider_key = str(selector.get("provider_key") or "")
         if use_ide_cli and sel_model in ide_models:
-            sel_endpoint = "ide_cli"
+            sel_endpoint = _CODEX_ENDPOINT
         elif sel_provider_key == "anthropic_claude":
             sel_endpoint = "anthropic_messages"
         else:
@@ -242,7 +257,7 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                     "model": str(backup.get("model") or ""),
                     "effort": str(backup.get("reasoning_effort") or ""),
                     "endpoint": (
-                        "ide_cli"
+                        _CODEX_ENDPOINT
                         if use_ide_cli and str(backup.get("model") or "") in ide_models
                         else "anthropic_messages"
                         if backup_provider_key == "anthropic_claude"
@@ -270,11 +285,7 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                 "provider_key": pin.provider_key,
                 "model": pin.model,
                 "effort": pin.reasoning_effort,
-                "endpoint": (
-                    "gemini_generate_content_v1beta"
-                    if pin.provider == "google_gemini"
-                    else ("ide_cli" if pin.provider == "ide_cli" else "chat_completions")
-                ),
+                "endpoint": _CODEX_ENDPOINT if pin.provider == _CODEX_ENDPOINT else "chat_completions",
                 "structured_output_required": True,
                 "owner": pin.owner,
                 "review_after": pin.review_after,
@@ -349,7 +360,8 @@ def audit_model_pin_ownership() -> tuple[ModelPinOwnershipViolation, ...]:
 
     required = set(REQUIRED_JUDGE_PROVIDER_KEYS)
     for tier in ("enhanced", "standard"):
-        actual = set(((profiles.get("judge_models") or {}).get(tier) or {}))
+        tier_models = (profiles.get("judge_models") or {}).get(tier) or {}
+        actual = set(tier_models)
         if actual != required:
             violations.append(
                 ModelPinOwnershipViolation(
@@ -357,6 +369,18 @@ def audit_model_pin_ownership() -> tuple[ModelPinOwnershipViolation, ...]:
                     f"judge_models.{tier} expected {sorted(required)!r}, got {sorted(actual)!r}",
                 )
             )
+        elif isinstance(tier_models, dict):
+            # INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING: two different approved Codex models, neither Claude.
+            try:
+                assert_codex_judge_panel(
+                    [tier_models[key] for key in sorted(required)], context=f"judge_models.{tier}"
+                )
+            except UnapprovedJudgeModelError as exc:
+                violations.append(ModelPinOwnershipViolation("codex_judge_panel_violation", str(exc)))
+    try:
+        parse_codex_judge_pairing(profiles, source="apps_rg/config/provider_profiles.yaml")
+    except UnapprovedJudgeModelError as exc:
+        violations.append(ModelPinOwnershipViolation("codex_judge_pairing_invalid", str(exc)))
 
     manifest = build_active_model_manifest()
     gen_transport, _ide_models, _drafting_models = _transport_pins(profiles)
@@ -396,8 +420,8 @@ def audit_model_pin_ownership() -> tuple[ModelPinOwnershipViolation, ...]:
             )
             continue
         expected_provider = _PROVIDER_BY_KEY.get(str(row.get("provider_key") or ""))
-        if row.get("endpoint") == "ide_cli":
-            expected_provider = "google_gemini"
+        if row.get("endpoint") == _CODEX_ENDPOINT:
+            expected_provider = "openai"
         elif row.get("endpoint") == "claude_cli":
             expected_provider = "anthropic"
         if expected_provider and capability.get("provider") != expected_provider:
@@ -417,8 +441,14 @@ def audit_model_pin_ownership() -> tuple[ModelPinOwnershipViolation, ...]:
                 if str(item).strip()
             }
         else:
-            # Judges, selectors and reviewers run on agy: never Claude or OpenAI, whatever the config says.
-            forbid_families = set(_DEFAULT_AGY_FORBIDDEN_FAMILIES) | {
+            # Judges, selectors and reviewers run on Codex: never Claude (the writer) or Gemini, whatever the
+            # config says, and only an approved Codex model (INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING).
+            if row.get("endpoint") == _CODEX_ENDPOINT:
+                try:
+                    assert_codex_judge_model(model, context=f"{identity!r}")
+                except UnapprovedJudgeModelError as exc:
+                    violations.append(ModelPinOwnershipViolation("unapproved_codex_judge_model", str(exc)))
+            forbid_families = set(_DEFAULT_JUDGE_FORBIDDEN_FAMILIES) | {
                 str(item).strip().lower()
                 for item in (
                     (judge_cfg_row.get("forbid_vendor_families") if isinstance(judge_cfg_row, dict) else None) or []

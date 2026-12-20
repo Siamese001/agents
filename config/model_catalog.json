@@ -197,7 +197,8 @@
       "capability_class": "text_generation",
       "endpoints": [
         "responses",
-        "chat_completions"
+        "chat_completions",
+        "codex_cli"
       ],
       "reasoning_efforts": [
         "none",
@@ -220,7 +221,8 @@
       "capability_class": "text_generation_and_judging",
       "endpoints": [
         "responses",
-        "chat_completions"
+        "chat_completions",
+        "codex_cli"
       ],
       "reasoning_efforts": [
         "none",
@@ -243,7 +245,8 @@
       "capability_class": "text_generation_and_judging",
       "endpoints": [
         "responses",
-        "chat_completions"
+        "chat_completions",
+        "codex_cli"
       ],
       "reasoning_efforts": [
         "none",

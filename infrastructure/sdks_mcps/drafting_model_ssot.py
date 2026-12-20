@@ -10,14 +10,16 @@ Operator policy (12/13/2026, mirrors the DIE 12/11/2026 policy) for ``resume_gra
    approved model: Claude Haiku 4.5, Sonnet 5.5 or Opus 5.5. Any other model (Fable, Gemini, an
    unapproved Claude version, unknown or missing) fails closed with
    :class:`UnapprovedDraftingModelError` (code ``UNAPPROVED_DRAFTING_MODEL``).
-3. Judging runs only on the local, keyless headless agy CLI
-   (``infrastructure.sdks_mcps.agy_cli_transport``).
-4. Operator decision 12/18/2026 (Gemini permanently unavailable): judge-style calls move to the
-   keyless headless OpenAI Codex CLI on the operator's ChatGPT sign-in
-   (``infrastructure.sdks_mcps.codex_cli_transport``), with only the models in
+3. Judging, selecting and auditing run only on the keyless headless OpenAI Codex CLI
+   (``infrastructure.sdks_mcps.codex_cli_transport``) on the operator's ChatGPT sign-in (operator
+   decision 12/18/2026: Gemini and the agy CLI are permanently unavailable), with only the models in
    :data:`APPROVED_CODEX_JUDGE_MODELS`; anything else fails closed with
-   :class:`UnapprovedJudgeModelError` (code ``UNAPPROVED_JUDGE_MODEL``). The routing switch from
-   agy to Codex is a later wave; this list is the single approved set it will read.
+   :class:`UnapprovedJudgeModelError` (code ``UNAPPROVED_JUDGE_MODEL``).
+4. ``INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING`` (enforced here by :func:`assert_codex_judge_model` and
+   :func:`assert_codex_judge_panel`): every judge is an approved Codex model, the judges of one panel are
+   distinct models, and no judge shares the writer's family (``anthropic``). The pairing of models to
+   judge slots lives in one config place (``codex_judge_pairing`` in ``config/provider_profiles.yaml``,
+   read by ``infrastructure.sdks_mcps.codex_judge_pairing``).
 
 The module is stdlib only and deterministic: it never touches the network and never reads an
 environment variable. ``COMMERCIAL_LLM_KEY_NAMES`` is the single denylist of provider key names;
@@ -38,16 +40,22 @@ __all__ = [
     "COMMERCIAL_LLM_KEY_NAMES",
     "CommercialLLMEgressBlocked",
     "FAIL_CLOSED_NO_COMMERCIAL_LLM",
+    "CODEX_JUDGE_FAMILY",
     "HOST_DRAFTING_HANDOFF",
+    "INV_CLAUDE_DRAFTING_CODEX_JUDGING",
     "UNAPPROVED_DRAFTING_MODEL",
     "UNAPPROVED_JUDGE_MODEL",
     "UnapprovedDraftingModelError",
     "UnapprovedJudgeModelError",
+    "WRITER_MODEL_FAMILY",
     "approved_codex_judge_model",
     "approved_codex_judge_model_label",
     "approved_drafting_model_label",
+    "assert_codex_judge_model",
+    "assert_codex_judge_panel",
     "block_commercial_llm",
     "is_commercial_llm_key",
+    "model_family",
     "resolve_host_drafting_model",
     "strip_commercial_llm_keys",
 ]
@@ -74,7 +82,7 @@ COMMERCIAL_LLM_KEY_NAMES: frozenset[str] = frozenset(
 
 FAIL_CLOSED_NO_COMMERCIAL_LLM = "FAIL_CLOSED_NO_COMMERCIAL_LLM"
 HOST_DRAFTING_HANDOFF = (
-    "Draft in the host Claude chat instead (--host-drafts DIR); judging runs only on the local agy CLI."
+    "Draft in the host Claude chat instead (--host-drafts DIR); judging runs only on the local Codex CLI."
 )
 
 
@@ -245,6 +253,65 @@ def approved_codex_judge_model_label(text: object) -> str:
     if match is None:  # an approved slug outside the gpt-<version>-<name> shape: show it as is
         return slug
     return f"GPT-{match.group(1)} {match.group(2).capitalize()}"
+
+
+# ---------------------------------------------------------------------------
+# Claude drafts, Codex judges (INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING)
+# ---------------------------------------------------------------------------
+
+#: Policy invariant this module enforces (``config/governance/policy_registry.yaml``).
+INV_CLAUDE_DRAFTING_CODEX_JUDGING = "INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING"  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+#: The only family that drafts. A judge, selector or auditor may never share it (no self-grading).
+WRITER_MODEL_FAMILY = "anthropic"
+#: Family of every approved Codex judge model.
+CODEX_JUDGE_FAMILY = "openai"
+
+
+def model_family(model: object) -> str:
+    """Vendor family of a model slug: ``anthropic``, ``openai``, ``google`` or ``""`` when unknown."""
+    low = model.strip().lower() if isinstance(model, str) else ""
+    if not low:
+        return ""
+    if low.startswith("claude") or "anthropic" in low:
+        return "anthropic"
+    if low.startswith(("gpt", "o1", "o3", "o4")):
+        return "openai"
+    if low.startswith("gemini"):
+        return "google"
+    return ""
+
+
+def assert_codex_judge_model(model: object, *, writer_family: str = WRITER_MODEL_FAMILY, context: str = "") -> str:
+    """Return the canonical slug of one judge-style model, or fail closed.
+
+    The model must be on :data:`APPROVED_CODEX_JUDGE_MODELS` and must not belong to the writer's family.
+    """
+    where = f" ({context})" if context else ""
+    slug = approved_codex_judge_model(model)
+    writer = str(writer_family or "").strip().lower()
+    if writer and model_family(slug) == writer:
+        raise UnapprovedJudgeModelError(f"judge {slug!r} shares the writer's family {writer!r}{where}", observed=slug)
+    return slug
+
+
+def assert_codex_judge_panel(
+    models: object, *, writer_family: str = WRITER_MODEL_FAMILY, context: str = ""
+) -> tuple[str, ...]:
+    """Enforcer of ``INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING`` for a judge panel.
+
+    Every judge is an approved Codex model (:func:`assert_codex_judge_model`), no two judges are the same
+    model, and none belongs to the writer's family. Returns the canonical slugs in order.
+    """
+    where = f" ({context})" if context else ""
+    if isinstance(models, (str, bytes)) or not hasattr(models, "__iter__"):
+        raise UnapprovedJudgeModelError(f"a judge panel must be a sequence of models{where}")
+    slugs = tuple(assert_codex_judge_model(m, writer_family=writer_family, context=context) for m in models)  # type: ignore[union-attr]
+    if not slugs:
+        raise UnapprovedJudgeModelError(f"empty judge panel{where}")
+    dupes = sorted({s for s in slugs if slugs.count(s) > 1})
+    if dupes:
+        raise UnapprovedJudgeModelError(f"judges must be distinct models; repeated {dupes}{where}", observed=dupes[0])
+    return slugs
 
 
 def _latest_transcript_model(path: Path) -> str:

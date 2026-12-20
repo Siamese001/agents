@@ -1,8 +1,10 @@
 """Keyless headless OpenAI Codex CLI transport for judge-style calls (``codex exec``).
 
 Operator decision 12/18/2026: Gemini (reached through ``agy``) is permanently unavailable, so judge-style
-calls move to the headless Codex CLI signed in with the operator's ChatGPT account. This module is the
-transport only; no routing uses it yet.
+calls move to the headless Codex CLI signed in with the operator's ChatGPT account. Every judge, selector,
+auditor and research call reaches the CLI through this module (:func:`run_codex` for a strict schema,
+:func:`run_codex_structured` for an ordinary one); the model pairing per role is
+``infrastructure.sdks_mcps.codex_judge_pairing``.
 
 Guarantees enforced here (each one is checked, not assumed):
   * The model must be on ``drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS``, checked before launch.
@@ -51,7 +53,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -677,6 +679,196 @@ def _verify_run(
     )
 
 
+# ---------------------------------------------------------------------------------------------------
+# Lenient schemas (the shape every judge and selector already uses)
+# ---------------------------------------------------------------------------------------------------
+#: Validation-only keywords dropped from the strict copy sent to Codex. They stay enforced: the answer is
+#: validated against the caller's original schema after the call (``run_codex_structured``).
+STRICT_MODE_DROPPED_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "$schema",
+        "$id",
+        "default",
+        "examples",
+        "format",
+        "pattern",
+        "minLength",
+        "maxLength",
+        "minProperties",
+        "maxProperties",
+        "uniqueItems",
+        "contains",
+        "minContains",
+        "maxContains",
+        "not",
+        "if",
+        "then",
+        "else",
+        "dependentRequired",
+        "dependentSchemas",
+        "propertyNames",
+        "unevaluatedProperties",
+        "unevaluatedItems",
+    }
+)
+
+
+def _is_object_node(node: dict[str, Any]) -> bool:
+    kind = node.get("type")
+    return kind == "object" or (isinstance(kind, list) and "object" in kind) or isinstance(node.get("properties"), dict)
+
+
+def _nullable(node: dict[str, Any]) -> dict[str, Any]:
+    kind = node.get("type")
+    out = dict(node)
+    if isinstance(kind, str):
+        out["type"] = [kind, "null"] if kind != "null" else "null"
+    elif isinstance(kind, list):
+        out["type"] = list(kind) if "null" in kind else [*kind, "null"]
+    else:
+        return {"anyOf": [node, {"type": "null"}]}
+    if isinstance(out.get("enum"), list) and None not in out["enum"]:
+        out["enum"] = [*out["enum"], None]
+    return out
+
+
+def to_strict_schema(schema: Any) -> dict[str, Any]:
+    """Strict-mode copy of a JSON schema for ``codex exec --output-schema``.
+
+    Every object is closed (``additionalProperties: false``) and lists every property in ``required``; a
+    property the caller left optional becomes nullable, and :func:`run_codex_structured` removes the nulls
+    again before validating the answer against the original schema. Validation-only keywords
+    (``STRICT_MODE_DROPPED_KEYWORDS``) are dropped here and enforced by that final validation. An object
+    whose ``additionalProperties`` is itself a schema (a free-form map) cannot be expressed in strict mode
+    and raises :class:`CodexSchemaError`.
+    """
+    if not isinstance(schema, dict):
+        raise CodexSchemaError("output schema must be a JSON object")
+
+    def _walk(node: Any, path: str) -> Any:
+        if isinstance(node, list):
+            return [_walk(item, f"{path}[{idx}]") for idx, item in enumerate(node)]
+        if not isinstance(node, dict):
+            return node
+        out: dict[str, Any] = {}
+        for key, value in node.items():
+            if key in STRICT_MODE_DROPPED_KEYWORDS:
+                continue
+            if key == "properties" and isinstance(value, dict):
+                out[key] = {name: _walk(sub, f"{path}.properties.{name}") for name, sub in value.items()}
+            elif key in ("items", "anyOf", "oneOf", "allOf", "prefixItems"):
+                out[key] = _walk(value, f"{path}.{key}")
+            elif key in ("$defs", "definitions") and isinstance(value, dict):
+                out[key] = {name: _walk(sub, f"{path}.{key}.{name}") for name, sub in value.items()}
+            else:
+                out[key] = value
+        if _is_object_node(node):
+            extra = node.get("additionalProperties")
+            listed = isinstance(node.get("properties"), dict) and bool(node.get("properties"))
+            if (isinstance(extra, dict) and extra) or (not listed and extra is not False):
+                raise CodexSchemaError(f"{path}: a free-form object (no listed properties) has no strict-mode form")
+            props = out.get("properties") if isinstance(out.get("properties"), dict) else {}
+            required = set(node.get("required") or [])
+            out["properties"] = {
+                name: (sub if name in required else _nullable(sub)) for name, sub in props.items()
+            }
+            out["required"] = list(props)
+            out["additionalProperties"] = False
+        return out
+
+    strict = _walk(schema, "$")
+    if strict.get("type") != "object":
+        raise CodexSchemaError("$: the root schema must have type 'object'")
+    return strict
+
+
+def _drop_optional_nulls(value: Any, schema: Any) -> Any:
+    """Remove the nulls :func:`to_strict_schema` forced onto optional properties (inverse of that step)."""
+    if isinstance(value, list) and isinstance(schema, dict) and isinstance(schema.get("items"), dict):
+        return [_drop_optional_nulls(item, schema["items"]) for item in value]
+    if not isinstance(value, dict) or not isinstance(schema, dict):
+        return value
+    props = schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
+    required = set(schema.get("required") or [])
+    out: dict[str, Any] = {}
+    for key, item in value.items():
+        if key in props and key not in required and item is None:
+            continue
+        out[key] = _drop_optional_nulls(item, props.get(key)) if key in props else item
+    return out
+
+
+def run_codex_structured(
+    prompt: str,
+    *,
+    model: str,
+    json_schema: dict[str, Any],
+    effort: str | None = None,
+    timeout_s: int = DEFAULT_CODEX_TIMEOUT_S,
+    codex_bin: str | os.PathLike[str] | None = None,
+    should_cancel: Callable[[], bool] | None = None,
+    _resolver: Callable[[str | os.PathLike[str] | None], str] | None = None,
+) -> CodexResult:
+    """:func:`run_codex` for a caller's ordinary (lenient) JSON schema.
+
+    Sends :func:`to_strict_schema` of ``json_schema``, then removes the nulls it forced onto optional
+    properties and validates the answer against ``json_schema`` itself, so every keyword the strict copy
+    dropped is still enforced. A model that is cooling down after a quota error is not skipped here; callers
+    order their candidates with :func:`is_codex_model_quota_cooled_down`.
+    """
+    strict = to_strict_schema(json_schema)
+    result = run_codex(
+        prompt,
+        model,
+        json_schema=strict,
+        effort=effort,
+        timeout_s=timeout_s,
+        codex_bin=codex_bin,
+        should_cancel=should_cancel,
+        _resolver=_resolver,
+    )
+    structured = _drop_optional_nulls(result.structured_output, json_schema)
+    problem = _validate_against_schema(structured, json_schema)
+    if problem:
+        raise CodexOutputInvalidError(f"final message does not match the caller's schema: {problem}")
+    return replace(result, structured_output=structured, response=json.dumps(structured, ensure_ascii=False))
+
+
+# ---------------------------------------------------------------------------------------------------
+# Quota cooldown (shared by every caller that fails over between approved models)
+# ---------------------------------------------------------------------------------------------------
+DEFAULT_CODEX_QUOTA_COOLDOWN_S = 300.0
+_QUOTA_COOLDOWN_LOCK = threading.Lock()
+_QUOTA_COOLDOWN_UNTIL: dict[str, float] = {}
+
+
+def mark_codex_model_quota_exhausted(model: str, detail: str = "", *, ttl_s: float | None = None) -> float:
+    """Record that ``model`` hit a quota error; callers try other approved models first until it expires."""
+    _ = detail
+    until = time.monotonic() + float(DEFAULT_CODEX_QUOTA_COOLDOWN_S if ttl_s is None else ttl_s)
+    with _QUOTA_COOLDOWN_LOCK:
+        _QUOTA_COOLDOWN_UNTIL[str(model or "").strip().lower()] = until
+    return until
+
+
+def is_codex_model_quota_cooled_down(model: str) -> bool:
+    """True while ``model`` is inside the cooldown set by :func:`mark_codex_model_quota_exhausted`."""
+    key = str(model or "").strip().lower()
+    with _QUOTA_COOLDOWN_LOCK:
+        until = _QUOTA_COOLDOWN_UNTIL.get(key)
+        if until is None:
+            return False
+        if until <= time.monotonic():
+            _QUOTA_COOLDOWN_UNTIL.pop(key, None)
+            return False
+        return True
+
+
+def clear_codex_quota_cooldowns() -> None:
+    with _QUOTA_COOLDOWN_LOCK:
+        _QUOTA_COOLDOWN_UNTIL.clear()
+
+
 __all__ = [
     "ALLOWED_ITEM_TYPES",
     "CANCEL_POLL_INTERVAL_S",
@@ -697,20 +889,27 @@ __all__ = [
     "CodexToolUseError",
     "CodexTransportError",
     "DEFAULT_CODEX_EFFORT",
+    "DEFAULT_CODEX_QUOTA_COOLDOWN_S",
     "DEFAULT_CODEX_MAX_CONCURRENCY",
     "DEFAULT_CODEX_TIMEOUT_S",
     "DISABLED_FEATURES",
     "HARDENING_ARGS",
     "JUDGE_BASE_INSTRUCTIONS",
+    "STRICT_MODE_DROPPED_KEYWORDS",
     "TRANSPORT_ID",
     "build_codex_argv",
     "classify_codex_failure",
+    "clear_codex_quota_cooldowns",
     "codex_cli_ready",
     "default_codex_bin_candidates",
+    "is_codex_model_quota_cooled_down",
     "is_codex_quota_error",
+    "mark_codex_model_quota_exhausted",
     "parse_codex_events",
     "resolve_codex_bin",
     "resolve_codex_max_concurrency",
     "run_codex",
+    "run_codex_structured",
     "strict_schema_problems",
+    "to_strict_schema",
 ]

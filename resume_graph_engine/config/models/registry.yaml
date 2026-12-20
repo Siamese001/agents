@@ -133,13 +133,13 @@ models:
     context_window: 131072
     tokenizer_family: o200k_base
     pricing:
-      input_cost_per_mtok: 2.50
-      output_cost_per_mtok: 10.00
-      cached_input_cost_per_mtok: 1.25
+      input_cost_per_mtok: 0.00
+      output_cost_per_mtok: 0.00
+      cached_input_cost_per_mtok: 0.00
       cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: openai_pricing_v2
+      pricing_version: "2026-12-20"
+      effective_date: "2026-12-20"
+      source: codex_cli_subscription_keyless
     hf_revision: null
     artifact_sha256: null
 
@@ -261,224 +261,6 @@ models:
     hf_revision: null
     artifact_sha256: null
 
-  gemini-3.8-flash:
-    provider: google_gemini
-    snapshot_id: gemini-3.8-flash
-    status: active
-    deprecated_on: null
-    retire_after: null
-    replacement: gemini-4-carbon-medium
-    capabilities:
-      - text_generation
-      - structured_json_generation
-      - judge_grade_only
-    context_window: 1048576
-    tokenizer_family: gemini_tokenizer
-    pricing:
-      input_cost_per_mtok: 0.15
-      output_cost_per_mtok: 0.60
-      cached_input_cost_per_mtok: 0.0375
-      cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: google_gemini_pricing_v2
-    hf_revision: null
-    artifact_sha256: null
-
-  gemini-4-carbon-medium:
-    provider: google_gemini
-    snapshot_id: gemini-4-carbon-medium
-    status: active
-    deprecated_on: null
-    retire_after: null
-    replacement: null
-    capabilities:
-      - text_generation
-      - structured_json_generation
-      - judge_grade_only
-    context_window: 1048576
-    tokenizer_family: gemini_tokenizer
-    pricing:
-      input_cost_per_mtok: 0.15
-      output_cost_per_mtok: 0.60
-      cached_input_cost_per_mtok: 0.0375
-      cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: ide_carbon4_in_process
-    hf_revision: null
-    artifact_sha256: null
-
-  gemini-4-carbon-high:
-    provider: google_gemini
-    snapshot_id: gemini-4-carbon-high
-    status: active
-    deprecated_on: null
-    retire_after: null
-    replacement: null
-    capabilities:
-      - text_generation
-      - structured_json_generation
-      - judge_grade_only
-    context_window: 1048576
-    tokenizer_family: gemini_tokenizer
-    pricing:
-      input_cost_per_mtok: 0.15
-      output_cost_per_mtok: 0.60
-      cached_input_cost_per_mtok: 0.0375
-      cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: ide_carbon4_in_process
-    hf_revision: null
-    artifact_sha256: null
-
-  gemini-4-neon-medium:
-    provider: google_gemini
-    snapshot_id: gemini-4-neon-medium
-    status: active
-    deprecated_on: null
-    retire_after: null
-    replacement: null
-    capabilities:
-      - text_generation
-      - structured_json_generation
-      - judge_grade_only
-      - advisory_selector
-    context_window: 1048576
-    tokenizer_family: gemini_tokenizer
-    pricing:
-      input_cost_per_mtok: 0.15
-      output_cost_per_mtok: 0.60
-      cached_input_cost_per_mtok: 0.0375
-      cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: ide_gemini4_in_process
-    hf_revision: null
-    artifact_sha256: null
-
-  gemini-4-neon-high:
-    provider: google_gemini
-    snapshot_id: gemini-4-neon-high
-    status: active
-    deprecated_on: null
-    retire_after: null
-    replacement: null
-    capabilities:
-      - text_generation
-      - structured_json_generation
-      - judge_grade_only
-      - advisory_selector
-    context_window: 1048576
-    tokenizer_family: gemini_tokenizer
-    pricing:
-      input_cost_per_mtok: 0.15
-      output_cost_per_mtok: 0.60
-      cached_input_cost_per_mtok: 0.0375
-      cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: ide_gemini4_in_process
-    hf_revision: null
-    artifact_sha256: null
-
-  gemini-4-hydrogen-medium:
-    provider: google_gemini
-    snapshot_id: gemini-4-hydrogen-medium
-    status: active
-    deprecated_on: null
-    retire_after: null
-    replacement: null
-    capabilities:
-      - text_generation
-      - structured_json_generation
-      - judge_grade_only
-    context_window: 1048576
-    tokenizer_family: gemini_tokenizer
-    pricing:
-      input_cost_per_mtok: 0.15
-      output_cost_per_mtok: 0.60
-      cached_input_cost_per_mtok: 0.0375
-      cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: ide_gemini4_in_process
-    hf_revision: null
-    artifact_sha256: null
-
-  gemini-4-hydrogen-high:
-    provider: google_gemini
-    snapshot_id: gemini-4-hydrogen-high
-    status: active
-    deprecated_on: null
-    retire_after: null
-    replacement: null
-    capabilities:
-      - text_generation
-      - structured_json_generation
-      - judge_grade_only
-    context_window: 1048576
-    tokenizer_family: gemini_tokenizer
-    pricing:
-      input_cost_per_mtok: 0.15
-      output_cost_per_mtok: 0.60
-      cached_input_cost_per_mtok: 0.0375
-      cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: ide_gemini4_in_process
-    hf_revision: null
-    artifact_sha256: null
-
-  gemini-3.8-flash-medium:
-    provider: google_gemini
-    snapshot_id: gemini-3.8-flash-medium
-    status: active
-    deprecated_on: null
-    retire_after: null
-    replacement: null
-    capabilities:
-      - text_generation
-      - structured_json_generation
-      - judge_grade_only
-    context_window: 1048576
-    tokenizer_family: gemini_tokenizer
-    pricing:
-      input_cost_per_mtok: 0.15
-      output_cost_per_mtok: 0.60
-      cached_input_cost_per_mtok: 0.0375
-      cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: google_gemini_pricing_v2
-    hf_revision: null
-    artifact_sha256: null
-
-  gemini-3.8-flash-high:
-    provider: google_gemini
-    snapshot_id: gemini-3.8-flash-high
-    status: active
-    deprecated_on: null
-    retire_after: null
-    replacement: null
-    capabilities:
-      - text_generation
-      - structured_json_generation
-      - judge_grade_only
-    context_window: 1048576
-    tokenizer_family: gemini_tokenizer
-    pricing:
-      input_cost_per_mtok: 0.15
-      output_cost_per_mtok: 0.60
-      cached_input_cost_per_mtok: 0.0375
-      cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: google_gemini_pricing_v2
-    hf_revision: null
-    artifact_sha256: null
-
   gpt-5.6-terra:
     provider: openai
     snapshot_id: gpt-5.6-terra
@@ -492,13 +274,13 @@ models:
     context_window: 131072
     tokenizer_family: o200k_base
     pricing:
-      input_cost_per_mtok: 2.50
-      output_cost_per_mtok: 10.00
-      cached_input_cost_per_mtok: 1.25
+      input_cost_per_mtok: 0.00
+      output_cost_per_mtok: 0.00
+      cached_input_cost_per_mtok: 0.00
       cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: openai_pricing_v2
+      pricing_version: "2026-12-20"
+      effective_date: "2026-12-20"
+      source: codex_cli_subscription_keyless
     hf_revision: null
     artifact_sha256: null
 
@@ -516,13 +298,13 @@ models:
     context_window: 131072
     tokenizer_family: o200k_base
     pricing:
-      input_cost_per_mtok: 2.50
-      output_cost_per_mtok: 10.00
-      cached_input_cost_per_mtok: 1.25
+      input_cost_per_mtok: 0.00
+      output_cost_per_mtok: 0.00
+      cached_input_cost_per_mtok: 0.00
       cache_write_multiplier: 1.00
-      pricing_version: "2026-10-01"
-      effective_date: "2026-10-01"
-      source: openai_pricing_v2
+      pricing_version: "2026-12-20"
+      effective_date: "2026-12-20"
+      source: codex_cli_subscription_keyless
     hf_revision: null
     artifact_sha256: null
 
@@ -796,22 +578,10 @@ roles:
       effort: high
       temperature: null
 
-  # Proof judges
+  # Proof judges (Codex; parity-tested against provider_profiles.yaml codex_judge_pairing)
   proof_judge.enhanced.gemini_pro:
-    model: gemini-4-carbon-high
+    model: gpt-5.6-sol
     provider: gemini_pro
-    tier: frontier
-    proof_eligible: true
-    owner: apps_rg.section_proof_judges
-    review_after: "2026-11-07"
-    backup_role: null
-    params:
-      thinking_level: high
-      max_output_tokens: 8192
-
-  proof_judge.enhanced.openai_chatgpt:
-    model: gemini-4-hydrogen-medium
-    provider: openai_chatgpt
     tier: frontier
     proof_eligible: true
     owner: apps_rg.section_proof_judges
@@ -821,8 +591,20 @@ roles:
       reasoning_effort: high
       max_output_tokens: 8192
 
+  proof_judge.enhanced.openai_chatgpt:
+    model: gpt-5.6-luna
+    provider: openai_chatgpt
+    tier: frontier
+    proof_eligible: true
+    owner: apps_rg.section_proof_judges
+    review_after: "2026-11-07"
+    backup_role: null
+    params:
+      reasoning_effort: medium
+      max_output_tokens: 8192
+
   proof_judge.standard.gemini_pro:
-    model: gemini-4-carbon-medium
+    model: gpt-5.6-sol
     provider: gemini_pro
     tier: mid
     proof_eligible: true
@@ -830,11 +612,11 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      thinking_level: medium
+      reasoning_effort: medium
       max_output_tokens: 4096
 
   proof_judge.standard.openai_chatgpt:
-    model: gemini-4-hydrogen-medium
+    model: gpt-5.6-luna
     provider: openai_chatgpt
     tier: frontier
     proof_eligible: true
@@ -847,7 +629,7 @@ roles:
 
   # Selectors
   selector.competencies_graph_pool_selector:
-    model: gemini-4-neon-medium
+    model: gpt-5.6-terra
     provider: anthropic_claude
     tier: mid
     proof_eligible: false
@@ -858,7 +640,7 @@ roles:
       reasoning_effort: low
 
   selector.employment_bullet_pool_selector:
-    model: gemini-4-neon-medium
+    model: gpt-5.6-terra
     provider: anthropic_claude
     tier: mid
     proof_eligible: false
@@ -894,8 +676,8 @@ roles:
       max_tokens: 1024
 
   reasoning.career_thesis_alignment:
-    model: gemini-4-neon-high
-    provider: external_claude
+    model: gpt-5.6-sol
+    provider: external_openai
     tier: frontier
     proof_eligible: true
     owner: apps_rg.career_thesis_alignment
@@ -906,8 +688,8 @@ roles:
       temperature: null
 
   reasoning.l1_cognitive_planner:
-    model: gemini-4-neon-high
-    provider: external_claude
+    model: gpt-5.6-terra
+    provider: external_openai
     tier: frontier
     proof_eligible: false
     owner: apps_rg.l1_cognitive_planner
@@ -920,8 +702,8 @@ roles:
       temperature: null
 
   reasoning.l1_post_c0_strategist:
-    model: gemini-4-neon-high
-    provider: external_claude
+    model: gpt-5.6-sol
+    provider: external_openai
     tier: frontier
     proof_eligible: true
     owner: apps_rg.l1_post_c0_strategist
@@ -934,8 +716,8 @@ roles:
       temperature: null
 
   reasoning.l1_post_l2_reviewer:
-    model: gemini-4-hydrogen-medium
-    provider: external_claude
+    model: gpt-5.6-luna
+    provider: external_openai
     tier: frontier
     proof_eligible: true
     owner: apps_rg.l1_post_l2_reviewer
@@ -945,13 +727,13 @@ roles:
       effort: low
       reasoning_effort: low
       ide_dual_mode_role: medium_reasoning_roles
-      orthogonal_to_drafter_family: gemini_neon
+      orthogonal_to_drafter_family: anthropic
       temperature: null
 
   # Research
   apps_research.company_brief:
-    model: gemini-4-neon-medium
-    provider: google_gemini
+    model: gpt-5.6-terra
+    provider: openai
     tier: frontier
     proof_eligible: false
     owner: apps_research.company_brief
@@ -961,8 +743,8 @@ roles:
       reasoning_effort: medium
 
   apps_research.company_brief_generation:
-    model: gemini-4-neon-medium
-    provider: google_gemini
+    model: gpt-5.6-terra
+    provider: openai
     tier: frontier
     proof_eligible: false
     owner: apps_research.company_brief
@@ -972,8 +754,8 @@ roles:
       reasoning_effort: medium
 
   apps_research.apps_rg_handoff_judge:
-    model: gemini-4-carbon-medium
-    provider: google_gemini
+    model: gpt-5.6-sol
+    provider: openai
     tier: frontier
     proof_eligible: false
     owner: apps_research.apps_rg_handoff

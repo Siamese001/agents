@@ -390,3 +390,45 @@ def test_no_production_module_reads_a_commercial_key() -> None:
         "Commercial key readers changed. New readers must route through block_commercial_llm; cleaned "
         f"files must leave _REMAINING_ENGINE_KEY_READERS. Found: {offenders}"
     )
+
+
+# --- INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING enforcer ---------------------------------------------------
+
+
+def test_codex_judge_panel_accepts_two_distinct_approved_models() -> None:
+    from infrastructure.sdks_mcps.drafting_model_ssot import assert_codex_judge_panel
+
+    assert assert_codex_judge_panel(["GPT-5.6-Sol", " gpt-5.6-luna "]) == ("gpt-5.6-sol", "gpt-5.6-luna")
+
+
+@pytest.mark.parametrize(
+    "panel, match",
+    [
+        (["gpt-5.6-sol", "gpt-5.6-sol"], "distinct models"),
+        (["gpt-5.6-sol", "claude-sonnet-5-5"], "not approved"),
+        (["gemini-4-carbon-high", "gpt-5.6-luna"], "not approved"),
+        (["gpt-5.6-sol-high"], "not approved"),
+        ([], "empty judge panel"),
+        ("gpt-5.6-sol", "sequence"),
+    ],
+)
+def test_codex_judge_panel_fails_closed(panel: object, match: str) -> None:
+    from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError, assert_codex_judge_panel
+
+    with pytest.raises(UnapprovedJudgeModelError, match=match):
+        assert_codex_judge_panel(panel)
+
+
+def test_codex_judge_never_shares_the_writer_family() -> None:
+    from infrastructure.sdks_mcps.drafting_model_ssot import (
+        UnapprovedJudgeModelError,
+        assert_codex_judge_model,
+        model_family,
+    )
+
+    assert model_family("gpt-5.6-terra") == "openai"
+    assert model_family("claude-opus-5-5") == "anthropic"
+    assert model_family("gemini-4-carbon-high") == "google"
+    assert assert_codex_judge_model("gpt-5.6-terra") == "gpt-5.6-terra"
+    with pytest.raises(UnapprovedJudgeModelError, match="writer's family"):
+        assert_codex_judge_model("gpt-5.6-terra", writer_family="openai")
