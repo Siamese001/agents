@@ -36,11 +36,11 @@ BUNDLES_PATH: Path = (
 IBM_EMPLOYER_ID: str = "IBM"
 IBM_EMPLOYER_NODE_ID: str = "employment_exp_ibm_001"
 
-# Required fields for a valid role episode bundle.
+# Required fields for a valid role episode bundle. The IBM title is the base resume's
+# (base_resume_employment.role_episode_bundle_title); bundles do not restate it.
 REQUIRED_BUNDLE_FIELDS: frozenset[str] = frozenset({
     "role_episode_bundle_id",
     "employer",
-    "title",
     "employer_node_id",
     "executive_scope_signals",
     "architecture_scope_signals",

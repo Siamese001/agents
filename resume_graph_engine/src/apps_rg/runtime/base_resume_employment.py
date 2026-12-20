@@ -97,6 +97,18 @@ def employment_header(employment_id: str, *, repo_root: Path | None = None) -> d
     }
 
 
+def role_episode_bundle_title(bundle: dict[str, Any], *, repo_root: Path | None = None) -> str:
+    """A role-episode bundle's title: its own role label, else the base résumé title of its employer.
+
+    A bundle file names its employer (``employer_node_id``); it does not restate the employment
+    title. Only a bundle that labels a distinct role inside one employment entry carries a title.
+    """
+    own = str(bundle.get("title") or "").strip()
+    if own:
+        return own
+    return str(employment_identity(str(bundle.get("employer_node_id") or ""), repo_root=repo_root)["title"])
+
+
 __all__ = [
     "EMPLOYMENT_NODE_PREFIX",
     "IDENTITY_FIELDS",
@@ -110,4 +122,5 @@ __all__ = [
     "employment_is_current",
     "employment_node_id",
     "employment_time_window",
+    "role_episode_bundle_title",
 ]

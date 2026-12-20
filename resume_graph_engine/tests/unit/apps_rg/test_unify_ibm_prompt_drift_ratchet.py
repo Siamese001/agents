@@ -6,6 +6,7 @@ import os
 import re
 from pathlib import Path
 
+from apps_rg.runtime.base_resume_employment import employment_header
 from apps_rg.repository_layout import resolve_apps_rg_path
 from apps_rg.runtime.dispatch.ibm_narrative_pa import compile_ibm_narrative_prompt
 from apps_rg.runtime.dispatch.unify_bullets_pa import compile_unify_bullets_prompt
@@ -55,23 +56,11 @@ def _unify_compile_proof_meta() -> dict:
 
 
 def _unify_header() -> dict:
-    return {
-        "employer": "Unify Consulting",
-        "title": "SVP Engineering, Agentic AI Platforms",
-        "location": "Boca Raton, FL",
-        "start_date": "2023-02",
-        "end_date": "present",
-    }
+    return employment_header("exp_unify_001")
 
 
 def _ibm_header() -> dict:
-    return {
-        "employer": "IBM",
-        "title": "Lead Client Partner",
-        "location": "Edgewater, NJ",
-        "start_date": "2017-04",
-        "end_date": "2022-10",
-    }
+    return employment_header("exp_ibm_001")
 
 
 def test_runtime_i0_modules_contain_core_law_marker_no_x2_literals():

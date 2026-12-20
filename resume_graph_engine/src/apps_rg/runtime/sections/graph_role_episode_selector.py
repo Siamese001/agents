@@ -20,6 +20,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     filter_executive_summary_credential_elevation_ids,
 )
 from apps_rg.repository_layout import resolve_apps_rg_path
+from apps_rg.runtime.base_resume_employment import role_episode_bundle_title
 from apps_rg.runtime.c0.c03_resume_graph_contracts import (
     TraversalRecorder,
     build_candidate_decision,
@@ -1317,7 +1318,7 @@ def build_selected_graph_evidence_plan_for_section(
             ranking_score=float(root.get("ranking_score") or 0.0),
             extra={
                 "employer": str(bundle.get("employer") or ""),
-                "title": str(bundle.get("title") or ""),
+                "title": role_episode_bundle_title(bundle),
                 # Preserve the graph-authored role-episode theme in the frozen
                 # C0.3 candidate record. A later whole-resume allocation can
                 # use this exact, human-readable surface without re-reading a

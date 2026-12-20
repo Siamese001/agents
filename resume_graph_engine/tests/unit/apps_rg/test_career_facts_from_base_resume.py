@@ -110,6 +110,8 @@ def test_c0_fact_anchor_employment_rows_are_the_base_resume_rows() -> None:
     [
         "unify_bullet_tailor_v1.yaml",
         "unify_position_narrative_v1.yaml",
+        "ibm_bullet_tailor_v1.yaml",
+        "ibm_position_narrative_v1.yaml",
     ],
 )
 def test_template_role_headers_name_the_base_resume_field_and_restate_no_value(template: str) -> None:
@@ -127,3 +129,25 @@ def test_prompt_authority_stub_headers_are_the_base_resume_headers() -> None:
     assert _legacy_i0_stub("unify_bullets")["unify_header"] == employment_header("exp_unify_001")
     assert _legacy_i0_stub("unify_narrative")["unify_header"] == employment_header("exp_unify_001")
     assert _legacy_i0_stub("ibm_bullets")["ibm_header"] == employment_header("exp_ibm_001")
+
+
+def test_ibm_title_is_the_base_resume_title_everywhere_it_is_rendered() -> None:
+    from apps_rg.runtime.base_resume_employment import role_episode_bundle_title
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import build_ibm_role_episode_section_packet
+
+    title = _base_rows()["exp_ibm_001"]["title"]
+    doc = json.loads((FACT_INVENTORY / "ibm_role_episode_bundles.json").read_text(encoding="utf-8"))
+    assert all("title" not in b for b in doc["bundles"])  # the bundle file restates no title
+    assert {role_episode_bundle_title(b) for b in doc["bundles"]} == {title}
+    packet = build_ibm_role_episode_section_packet("ibm_bullets")
+    assert {r["title"] for r in packet["role_episode_bundles"]} == {title}
+    for name in ("ibm_bullet_tailor_v1.yaml", "ibm_position_narrative_v1.yaml"):
+        assert "Lead Client Partner operating remit" not in (TEMPLATES / name).read_text(encoding="utf-8")
+
+
+def test_bundle_without_title_and_unknown_employer_fails_closed() -> None:
+    from apps_rg.runtime.base_resume_employment import role_episode_bundle_title
+
+    assert role_episode_bundle_title({"title": "Own role label", "employer_node_id": "x"}) == "Own role label"
+    with pytest.raises(BaseResumeEmploymentError):
+        role_episode_bundle_title({"employer_node_id": "employment_exp_not_in_base_001"})

@@ -10,6 +10,8 @@ from typing import Any
 import pytest
 import yaml
 
+from apps_rg.runtime.base_resume_employment import employment_header
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
@@ -1025,13 +1027,7 @@ def test_wave4_ibm_3slot_selector_gate_density_and_episode_grounding(tmp_path: P
 
     # 3. IBM evidence pack suppresses unanchored dimensional/semantic-view/lineage jargon when absent from raw_chunk
     ibm_payload = {
-        "ibm_header": {
-            "employer": "IBM",
-            "title": "Lead Client Partner",
-            "location": "Edgewater, NJ",
-            "start_date": "2017-04",
-            "end_date": "2022-10",
-        },
+        "ibm_header": employment_header("exp_ibm_001"),
         "allowed_fact_ids": ["bul_ibm_003", "fact_governance_003"],
         "selected_fact_plan": {
             "section_id": "ibm_bullets",

@@ -25,7 +25,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
 )
-from apps_rg.runtime.base_resume_employment import employment_time_window
+from apps_rg.runtime.base_resume_employment import employment_time_window, role_episode_bundle_title
 from apps_rg.runtime.sections.ibm_graph_role_episode_registry import (
     BUNDLES_PATH as IBM_BUNDLES_PATH,
     IBM_EMPLOYER_ID,
@@ -317,7 +317,7 @@ def build_ibm_role_episode_section_packet(
                 "role_episode_bundle_id": bundle["role_episode_bundle_id"],
                 "employer": bundle["employer"],
                 "employer_node_id": bundle["employer_node_id"],
-                "title": bundle.get("title"),
+                "title": role_episode_bundle_title(bundle),
                 "time_window": employment_time_window(IBM_EMPLOYER_NODE_ID),
                 "graph_skill_node_ids": list(bundle.get("graph_skill_node_ids") or []),
                 "linked_source_fact_ids": list(bundle.get("linked_source_fact_ids") or []),
@@ -565,7 +565,7 @@ def format_ibm_role_episode_evidence_pack(
             f"{slot_id} | compose_one_bullet_from:",
             f"  role_episode_bundle_id: {bundle_id}",
             f"  employer: {bundle.get('employer')} | time_window: {employment_time_window(IBM_EMPLOYER_NODE_ID)}",
-            f"  title: {bundle.get('title')}",
+            f"  title: {role_episode_bundle_title(bundle)}",
             f"  allowed_source_fact_ids: {list(bundle.get('linked_source_fact_ids') or []) + [slot_id]}",
             f"  allowed_metric_outcome_ids: {slot_metric_display}",
             f"  graph_business_outcome: {_slot_outcome}",
