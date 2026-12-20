@@ -246,3 +246,4 @@ def test_hyperscaler_skills_category_states_no_withheld_alliance_figure() -> Non
     for text in [category["summary"], *category["terms"]]:
         assert "$15M" not in text, text
     assert category["summary"].startswith("AWS, Azure, and Databricks co-sell motions, plus")
+    assert category["terms"][0] == "AWS, Azure, and Databricks co-sell motions"
