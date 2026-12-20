@@ -171,10 +171,22 @@ def _forbidden_markers(rubric: str) -> list[str]:
     return [m for m in FORBIDDEN_RELAXATION_MARKERS if m in lower]
 
 
+def lane_judge_rubric(lane_id: str, module_path: str) -> str:
+    """The rubric ``lane_id``'s judge runner hands its prompt renderer.
+
+    A runner module that serves several lanes (role_episode_x1d) names it per lane with
+    ``judge_rubric_for``; other modules hold it in their ``RUBRIC_TEXT_ATTR`` constant.
+    """
+    mod = importlib.import_module(module_path)
+    rubric_for = getattr(mod, "judge_rubric_for", None)
+    if callable(rubric_for):
+        return str(rubric_for(lane_id) or "").strip()
+    return str(getattr(mod, RUBRIC_TEXT_ATTR.get(module_path, "RUBRIC"), "") or "").strip()
+
+
 def load_lane_rubric_source(family: str, lane_id: str, module_path: str) -> LaneRubricSource:
     mod = importlib.import_module(module_path)
-    attr = RUBRIC_TEXT_ATTR.get(module_path, "RUBRIC")
-    rubric = str(getattr(mod, attr, "") or "").strip()
+    rubric = lane_judge_rubric(lane_id, module_path)
     version = str(getattr(mod, "JUDGE_RUBRIC_VERSION", "") or "")
     threshold = float(getattr(mod, "DEFAULT_THRESHOLD", MIN_PASS_THRESHOLD))
     missing = _missing_markers(rubric, lane_family=family)
@@ -344,4 +356,5 @@ __all__ = [
     "build_rubric_port_diff",
     "collect_current_rubric_snapshots",
     "default_baseline_path",
+    "lane_judge_rubric",
 ]

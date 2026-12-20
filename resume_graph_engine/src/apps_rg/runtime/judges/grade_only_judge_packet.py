@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from apps_rg.runtime.section_judge_policy import get_section_judge_policy, normalize_section_id
+from apps_rg.runtime.sections.section_product_shape_ssot import JD_ALIGNMENT_PROOF_FIELDS
 
 JUDGE_PACKET_VERSION = "apps_rg_grade_only_judge_packet_v2"
 _PRE_X2_PENDING_GATE_KEY = "x2_judge_snapshot_pending"
@@ -143,6 +144,41 @@ def attach_episode_evidence(
     return {**allowed_fact_packet, "facts": enriched}
 
 
+# Keys a section runner may use for another generated section shown to the judge (the bullets a
+# narrative sits on, the sections a headline is read with). That text is never part of the draft being
+# graded: the packet carries it only as labelled targeting context (targeting_context.companion_context),
+# so a judge's quote counts as a draft quote only when it comes from the draft itself
+# (v3_section_judge.judge_evidence_texts reads candidate_output as the draft).
+COMPANION_CONTEXT_KEYS: tuple[str, ...] = (
+    "companion_context",
+    "companion_bullets_context",
+    "companion_bullet_texts",
+)
+
+
+def _companion_text(value: Any) -> str:
+    if isinstance(value, (list, tuple)):
+        return "\n".join(str(item).strip() for item in value if str(item or "").strip())
+    return str(value or "").strip()
+
+
+def split_companion_context(
+    candidate_output: dict[str, Any], targeting_context: dict[str, Any] | None = None
+) -> tuple[dict[str, Any], str]:
+    """(the draft without companion text, the companion text) for a judge packet.
+
+    Companion text a runner put inside the candidate is moved out of it; companion text it passed as
+    targeting context (``companion_context``) is kept there.
+    """
+    draft = {key: value for key, value in candidate_output.items() if key not in COMPANION_CONTEXT_KEYS}
+    sources = [
+        (targeting_context or {}).get("companion_context"),
+        *(candidate_output.get(key) for key in COMPANION_CONTEXT_KEYS),
+    ]
+    companion = next((text for text in map(_companion_text, sources) if text), "")
+    return draft, companion
+
+
 def ensure_panel_gate_summary(
     deterministic_gate_summary: dict[str, Any] | None,
     *,
@@ -169,14 +205,34 @@ GRADE_ONLY_INSTRUCTION = (
     "Do NOT write replacement prose."
 )
 
-# The proof boundary every GRADE_ONLY judge packet carries (rendered as PROOF_BOUNDARY in the prompt).
+def targeting_context_only_flag(proof_field: str) -> str:
+    """The judge's PROOF_BOUNDARY flag for a writer ``jd_alignment`` field the writer must keep false:
+    ``jd_used_as_proof`` -> ``jd_is_targeting_context_only``."""
+    return proof_field.removesuffix("_used_as_proof") + "_is_targeting_context_only"
+
+
+# The proof boundary every section judge reads (rendered as PROOF_BOUNDARY in the prompt). Each source
+# the writer's jd_alignment contract keeps out of proof (JD_ALIGNMENT_PROOF_FIELDS, the list every writer
+# prompt names: JD, briefing, companion sections) is targeting context only for the judge, so writer and
+# judge share one list of non-proof sources and a source added there reaches every judge.
 PROOF_BOUNDARY: dict[str, bool] = {
-    "jd_is_targeting_context_only": True,
-    "briefing_is_targeting_context_only": True,
+    **{
+        targeting_context_only_flag(field): True
+        for field in JD_ALIGNMENT_PROOF_FIELDS
+        if field.endswith("_used_as_proof")
+    },
     "claims_must_be_supported_by_allowed_fact_packet": True,
     "judges_must_not_rewrite": True,
     "metadata_only_graph_context_is_insufficient": True,
 }
+
+
+def render_proof_boundary(boundary: Mapping[str, Any] | None) -> str:
+    """The PROOF_BOUNDARY block of a section judge prompt (grade-only and executive-summary renderers).
+
+    A packet that carries no boundary is shown the shared PROOF_BOUNDARY: no judge grades without it.
+    """
+    return "PROOF_BOUNDARY:\n" + json.dumps(dict(boundary or PROOF_BOUNDARY), ensure_ascii=False, indent=2)
 
 REQUIRED_JUDGE_OUTPUT_SCHEMA = (
     '{"cold_read_takeaway":"...","checks":{"<check_id>":{"verdict":"YES|NO","evidence_span":"..."}},"failure_tags":[]}'
@@ -202,6 +258,7 @@ def build_grade_only_judge_packet(
     policy = get_section_judge_policy(sid)
 
     targeting = dict(targeting_context or {})
+    candidate_output, companion = split_companion_context(candidate_output, targeting)
     materiality = dict(graph_binding_materiality_summary or {})
     if not materiality and isinstance(proof_pool_metadata, dict):
         from apps_rg.runtime.graph_skills_utilization_scorer import (
@@ -230,7 +287,7 @@ def build_grade_only_judge_packet(
     elif candidate_output.get("narrative_sentence"):
         ov_rep = evaluate_narrative_section_overlap(
             str(candidate_output.get("narrative_sentence") or ""),
-            str(candidate_output.get("companion_bullets_context") or candidate_output.get("companion_bullet_texts") or ""),
+            companion,
             section_id=sid,
         )
     elif isinstance(candidate_output.get("competencies") or candidate_output.get("categories"), list):
@@ -256,6 +313,7 @@ def build_grade_only_judge_packet(
             "target_company": targeting.get("target_company", ""),
             "jd_text": targeting.get("jd_text", ""),
             "briefing": targeting.get("briefing", ""),
+            **({"companion_context": companion} if companion else {}),
         },
         "proof_boundary": dict(PROOF_BOUNDARY),
         "graph_binding_materiality_summary": materiality,
@@ -324,16 +382,19 @@ def render_judge_prompt_from_packet(packet: dict[str, Any]) -> str:
             + json.dumps(packet.get("allowed_fact_packet"), ensure_ascii=False, indent=2),
             "TARGETING_CONTEXT (not proof):\n"
             + json.dumps(packet.get("targeting_context") or {}, ensure_ascii=False, indent=2),
-            "PROOF_BOUNDARY:\n"
-            + json.dumps(packet.get("proof_boundary") or {}, ensure_ascii=False, indent=2),
+            render_proof_boundary(packet.get("proof_boundary")),
         ]
     )
 
 
 __all__ = [
+    "COMPANION_CONTEXT_KEYS",
     "GRADE_ONLY_INSTRUCTION",
     "PROOF_BOUNDARY",
     "render_judge_frame",
+    "render_proof_boundary",
+    "split_companion_context",
+    "targeting_context_only_flag",
     "JUDGE_PACKET_VERSION",
     "attach_episode_evidence",
     "REQUIRED_JUDGE_OUTPUT_SCHEMA",

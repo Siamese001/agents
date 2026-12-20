@@ -25,11 +25,9 @@ def run_unify_narrative_judges(
     deterministic_gate_summary: dict[str, Any] | None = None,
     allowed_fact_packet: dict[str, Any] | None = None,
 ) -> list[JudgeOutput]:
-    candidate = {
-        "narrative_sentence": narrative_sentence,
-        "resume_display_text": narrative_sentence,
-        "companion_bullets_context": companion_bullets_context,
-    }
+    candidate = {"narrative_sentence": narrative_sentence, "resume_display_text": narrative_sentence}
+    # The bullets are targeting context the judge reads, never part of the draft it grades.
+    targeting_context = {**(targeting_context or {}), "companion_context": companion_bullets_context}
     packet_path = (artifact_base / "unify_narrative_judge_packet.json") if artifact_base else None
     outputs = run_policy_section_judges(
         "unify_narrative",

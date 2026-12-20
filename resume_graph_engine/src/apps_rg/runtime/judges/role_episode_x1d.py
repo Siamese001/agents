@@ -14,6 +14,12 @@ JUDGE_RUBRIC_REF = "config/governance/judge_rubrics_v3.json#resume_sections:role
 ROLE_EPISODE_RUBRIC = render_section_v3_rubric("role_episode")
 
 
+def judge_rubric_for(section_id: str) -> str:
+    """The rubric a role-episode lane's judge reads: the bullets profile for a bullet lane, the
+    narrative profile for a narrative lane (``ROLE_EPISODE_RUBRIC`` is the narrative one only)."""
+    return render_section_v3_rubric(section_id)
+
+
 def run_role_episode_judges(
     *,
     section_id: str,
@@ -35,7 +41,7 @@ def run_role_episode_judges(
             if isinstance(row, dict)
         )
     )
-    rubric = render_section_v3_rubric(section_id)
+    rubric = judge_rubric_for(section_id)
     r_ref = (
         "config/governance/judge_rubrics_v3.json#resume_sections:employment_bullets"
         if str(section_id).endswith("_bullets")
@@ -68,5 +74,6 @@ __all__ = [
     "JUDGE_RUBRIC_REF",
     "JUDGE_RUBRIC_VERSION",
     "ROLE_EPISODE_RUBRIC",
+    "judge_rubric_for",
     "run_role_episode_judges",
 ]

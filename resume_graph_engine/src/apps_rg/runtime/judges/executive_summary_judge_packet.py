@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
+from apps_rg.runtime.judges.grade_only_judge_packet import PROOF_BOUNDARY, render_proof_boundary
 from apps_rg.runtime.judges.v3_section_judge import render_section_v3_rubric
 
 JUDGE_PACKET_VERSION = "executive_summary_judge_packet_v3_blind"
@@ -185,14 +186,20 @@ def build_executive_summary_judge_packet(
         "targeting_context": targeting,
         "candidate_mandate_differentiators": differentiators,
         "deterministic_gate_summary": gate_summary,
-        "proof_boundary": dict(
-            proof_boundary
-            or {
-                "jd_used_as_proof": False,
-                "briefing_used_as_proof": False,
-                "companion_used_as_proof": False,
-            }
-        ),
+        # The summary judge reads the same PROOF_BOUNDARY the other section judges do (JD, briefing and
+        # companion sections are targeting context only; claims need the allowed fact packet). It is
+        # merged last, so a caller's boundary can add flags but never relax one.
+        "proof_boundary": {
+            **dict(
+                proof_boundary
+                or {
+                    "jd_used_as_proof": False,
+                    "briefing_used_as_proof": False,
+                    "companion_used_as_proof": False,
+                }
+            ),
+            **PROOF_BOUNDARY,
+        },
     }
 
 
@@ -215,8 +222,15 @@ def judge_contract_hash(packet: Mapping[str, Any]) -> str:
 
 
 def render_judge_prompt_from_packet(packet: Mapping[str, Any]) -> str:
-    """Render concise blind Judge v3 prompt (`<= 300`-word rubric + clean evidence JSON, zero gate priming)."""
-    rubric = render_section_v3_rubric(str(packet.get("section") or "executive_summary"))
+    """Render concise blind Judge v3 prompt (`<= 300`-word rubric + clean evidence JSON, zero gate priming).
+
+    The grading instructions (GRADE_ONLY_INSTRUCTION: grade only, the display-override proof union, no
+    rewrite) lead the prompt, as they lead every grade-only section judge's. The rubric is the one the
+    packet records (the builder defaults it to the Judge v3 profile), so packet and prompt agree.
+    """
+    rubric = str(packet.get("section_rubric") or "").strip() or render_section_v3_rubric(
+        str(packet.get("section") or "executive_summary")
+    )
     blind_payload = {
         "candidate_output": packet.get("candidate_output"),
         "claim_ledger": packet.get("claim_ledger"),
@@ -228,7 +242,22 @@ def render_judge_prompt_from_packet(packet: Mapping[str, Any]) -> str:
             else {}
         ),
     }
-    return f"{rubric}\n\nBLIND_EVALUATION_PACKET:\n{json.dumps(blind_payload, ensure_ascii=False, sort_keys=True)}"
+    return (
+        f"{GRADE_ONLY_INSTRUCTION}\n\n{rubric}\n\n"
+        f"BLIND_EVALUATION_PACKET:\n{json.dumps(blind_payload, ensure_ascii=False, sort_keys=True)}"
+        f"\n\n{render_proof_boundary(packet.get('proof_boundary'))}"
+    )
+
+
+def render_judge_frame(section_rubric: str | None = None) -> str:
+    """The prompt the summary judge reads around an empty candidate, built by the real packet builder
+    and renderer (with ``section_rubric``, or the packet's default rubric). Audits that ask what the
+    judge is told read this, never a hand-written stand-in."""
+    return render_judge_prompt_from_packet(
+        build_executive_summary_judge_packet(
+            candidate_output={}, claim_ledger=[], allowed_fact_packet=[], section_rubric=section_rubric
+        )
+    )
 
 
 def write_executive_summary_judge_packet(path: Path, packet: Mapping[str, Any]) -> str:

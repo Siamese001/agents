@@ -7,7 +7,6 @@ and ``section_x2_x1d_contract`` (X2 gate vs rubric bounds).
 
 from __future__ import annotations
 
-import importlib
 import json
 import re
 from dataclasses import dataclass
@@ -18,7 +17,7 @@ from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 from apps_rg.runtime.judges.graph_skills_x1d_rubric_contract import (
     FAMILY_MARKER_GROUPS,
     LANE_RUBRIC_MODULES,
-    RUBRIC_TEXT_ATTR,
+    lane_judge_rubric,
 )
 from apps_rg.runtime.sections.section_product_shape_ssot import (
     SectionProductShape,
@@ -158,9 +157,11 @@ CONTRACT_FIELD_JUDGE_ALIASES: dict[str, tuple[str, ...]] = {
     ),
     "companion_used_as_proof": (
         r"companion_used_as_proof", r"companion[^\n]{0,60}(?:\bnot proof|targeting context|context only)",
+        r"companion(?:_context)?_is_targeting_context_only",
     ),
     "companion_context_used_as_proof": (
         r"companion_context_used_as_proof", r"companion[^\n]{0,60}(?:\bnot proof|targeting context|context only)",
+        r"companion(?:_context)?_is_targeting_context_only",
     ),
     "targeting_only": (
         r"targeting[_ -]only", r"targeting_context_only", r"targeting_context[^\n]{0,10}\(not proof\)", r"\bnot proof\b",
@@ -177,18 +178,9 @@ def judge_prompt_frame(section_id: str, rubric_text: str) -> str:
     passed whatever the rubric said, empty included (ADV3-9).
     """
     if section_id == "executive_summary":
-        from apps_rg.runtime.judges.executive_summary_judge_packet import render_judge_prompt_from_packet
+        from apps_rg.runtime.judges.executive_summary_judge_packet import render_judge_frame as render_summary_frame
 
-        frame = render_judge_prompt_from_packet(
-            {
-                "section": section_id,
-                "candidate_output": {},
-                "claim_ledger": [],
-                "allowed_fact_packet": [],
-                "targeting_context": {"target_title": "", "target_company": "", "jd_text": "", "briefing": ""},
-            }
-        )
-        return f"{rubric_text}\n\n{frame}"
+        return render_summary_frame(rubric_text)
     from apps_rg.runtime.judges.grade_only_judge_packet import render_judge_frame
 
     return render_judge_frame(section_id, rubric_text)
@@ -314,27 +306,18 @@ def extract_rubric_dimensions(rubric: str) -> tuple[str, ...]:
 
 
 def _load_judge_rubrics(section_id: str) -> tuple[str, ...]:
-    texts: list[str] = []
-    for _family, lane, mod_path in LANE_RUBRIC_MODULES:
-        if lane != section_id:
-            continue
-        mod = importlib.import_module(mod_path)
-        attr = RUBRIC_TEXT_ATTR.get(mod_path, "RUBRIC")
-        primary = str(getattr(mod, attr, "") or "").strip()
-        if primary:
-            texts.append(primary)
-        for name in sorted(dir(mod)):
-            if name.endswith("_RUBRIC") and name != attr:
-                val = getattr(mod, name, None)
-                if isinstance(val, str) and val.strip():
-                    texts.append(val.strip())
-    if section_id == "executive_summary":
-        pkt = importlib.import_module("apps_rg.runtime.judges.executive_summary_judge_packet")
-        for attr in ("SRFS_GRADE_ONLY_RUBRIC", "GRAPH_ONLY_GRADE_ONLY_RUBRIC", "GRADE_ONLY_INSTRUCTION"):
-            val = getattr(pkt, attr, None)
-            if isinstance(val, str) and val.strip():
-                texts.append(val.strip())
-    return tuple(texts)
+    """The rubric the section's judge runner hands its renderer, and nothing else.
+
+    Module constants the runner never renders (other ``*_RUBRIC`` names, the summary packet's
+    instruction text) are not read here: an audit that read them could pass on text the judge
+    never sees. Instructions the judge does see arrive through ``judge_prompt_frame``.
+    """
+    texts = [
+        lane_judge_rubric(lane, mod_path)
+        for _family, lane, mod_path in LANE_RUBRIC_MODULES
+        if lane == section_id
+    ]
+    return tuple(text for text in texts if text)
 
 
 def _append_pa_runtime_snippet(section_id: str, parts: list[str]) -> None:
@@ -501,8 +484,8 @@ def audit_section_prompt_judge_alignment(shape: SectionProductShape) -> list[Pro
     violations.extend(audit_contract_judge_refs(shape))
 
     prompt_text = collect_section_prompt_corpus(shape.section_id)
-    judge_text = collect_section_judge_corpus(shape.section_id)
-    if not judge_text.strip():
+    rubric_text = collect_section_judge_corpus(shape.section_id)
+    if not rubric_text.strip():
         violations.append(
             PromptJudgeViolation(
                 shape.section_id,
@@ -512,6 +495,9 @@ def audit_section_prompt_judge_alignment(shape: SectionProductShape) -> list[Pro
             )
         )
         return violations
+    # Every judge-side check reads the prompt the judge is sent (its real packet renderer around the
+    # rubric), never module text the renderer leaves out.
+    judge_text = judge_prompt_frame(shape.section_id, rubric_text)
 
     family = _lane_family(shape.section_id)
     missing_prompt_markers = _markers_missing(prompt_text, lane_family=family, for_prompt=True)
@@ -596,7 +582,7 @@ def audit_section_prompt_judge_alignment(shape: SectionProductShape) -> list[Pro
         # only semantic proof-boundary contract fields are checked in judge corpus.
         if pattern in CONTRACT_FIELD_JUDGE_ALIASES:
             judge_aliases = CONTRACT_FIELD_JUDGE_ALIASES[pattern]
-            if judge_field_missing(shape.section_id, judge_text, pattern):
+            if judge_field_missing(shape.section_id, rubric_text, pattern):
                 violations.append(
                     PromptJudgeViolation(
                         shape.section_id,
