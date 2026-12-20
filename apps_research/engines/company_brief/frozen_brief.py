@@ -592,11 +592,33 @@ def validate_reuse_record(
     )
 
 
-def _producer_jd_text(run_dir: Path) -> str:
-    jd_path = Path(run_dir) / "job_description.normalized.txt"
-    if not jd_path.is_file():
-        raise FrozenBriefError(f"producer run is missing job_description.normalized.txt: {run_dir}")
-    return jd_path.read_text(encoding="utf-8")
+def frozen_brief_job_text(
+    *,
+    jd_context: Mapping[str, Any] | None = None,
+    jd_anchor: Path | None = None,
+    producer_run_dir: Path | None = None,
+) -> str:
+    """The one job text a frozen-brief key (and its re-seal) is built from, on every side of the store.
+
+    It is the whole job description, never the prompt-budget copy: brief generation trims its prompt
+    copy (12,000 characters), and a key over that copy never matched the entry frozen from the same
+    long posting. A request reads it as brief generation does (``jd_context``, else the ``jd_anchor``
+    file) but uncut; a saved producer run reads the copy its handoff recorded
+    (``job_description.normalized.txt``, written from the same request text). Both are
+    newline-normalized and stripped exactly like that handoff copy.
+    """
+    if producer_run_dir is not None:
+        if jd_context is not None or jd_anchor is not None:
+            raise FrozenBriefError("frozen brief job text comes from a request or a producer run, not both")
+        jd_path = Path(producer_run_dir) / "job_description.normalized.txt"
+        if not jd_path.is_file():
+            raise FrozenBriefError(f"producer run is missing job_description.normalized.txt: {producer_run_dir}")
+        raw = jd_path.read_text(encoding="utf-8")
+    else:
+        from apps_research.prompt_assembly.consumer_briefs import extract_jd_text  # noqa: PLC0415
+
+        raw = extract_jd_text(jd_context=dict(jd_context or {}), jd_anchor=jd_anchor, max_chars=0)
+    return str(raw or "").replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
 def producer_run_key_material(
@@ -615,7 +637,7 @@ def producer_run_key_material(
         raise FrozenBriefError(f"producer handoff unreadable: {handoff_path}: {type(exc).__name__}") from exc
     identity = handoff.get("identity") if isinstance(handoff, Mapping) and isinstance(handoff.get("identity"), Mapping) else {}
     return frozen_brief_key_material(
-        jd_text=_producer_jd_text(run_dir) if jd_text is None else jd_text,
+        jd_text=frozen_brief_job_text(producer_run_dir=run_dir) if jd_text is None else jd_text,
         operator_briefing_text=operator_briefing_text,
         target_company=str(identity.get("target_company") or ""),
     )
@@ -779,7 +801,7 @@ def freeze_brief_from_producer_run(
         raise FrozenBriefError("producer briefing.md is not one sealed brief text plus a newline")
     material = producer_run_key_material(run_dir, operator_briefing_text=operator_briefing_text, jd_text=jd_text)
     target_company = str(identity.get("target_company") or "").strip()
-    jd_text = _producer_jd_text(run_dir) if jd_text is None else jd_text
+    jd_text = frozen_brief_job_text(producer_run_dir=run_dir) if jd_text is None else jd_text
     from apps_research.types.apps_rg_targeting_brief_contract import seal_targeting_brief  # noqa: PLC0415
 
     resealed = seal_targeting_brief(brief_text, company_name=target_company, jd_text=jd_text, profile="apps_rg")
@@ -844,6 +866,7 @@ __all__ = [
     "briefing_file_sha256",
     "build_frozen_brief_entry",
     "freeze_brief_from_producer_run",
+    "frozen_brief_job_text",
     "frozen_brief_key",
     "frozen_brief_key_material",
     "frozen_brief_store_dir",

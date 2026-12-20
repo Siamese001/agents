@@ -22,6 +22,7 @@ from typing import Any, Mapping
 from apps_research.engines.company_brief.c0_bundle import _CompanyBriefC0BundleMixin
 from apps_research.engines.company_brief.frozen_brief import (
     FrozenBriefError,
+    frozen_brief_job_text,
     frozen_brief_key,
     frozen_brief_key_material,
     load_frozen_brief,
@@ -85,7 +86,6 @@ def frozen_brief_reuse_for_request(
     """
     from apps_research.prompt_assembly.apps_rg_targeting_brief import (  # noqa: PLC0415
         apps_rg_targeting_brief_enabled,
-        extract_jd_text,
     )
     from apps_research.types.apps_rg_targeting_brief_contract import seal_targeting_brief  # noqa: PLC0415
 
@@ -94,8 +94,9 @@ def frozen_brief_reuse_for_request(
         return None
     started = time.perf_counter()
     company_name = str(context.get("company_name") or "").strip() or str(topic or "").strip()
-    jd_text = extract_jd_text(jd_context=context, jd_anchor=jd_anchor)
-    if not jd_text.strip():
+    # The same uncut job text the freeze keyed and re-sealed (never the prompt-budget copy).
+    jd_text = frozen_brief_job_text(jd_context=context, jd_anchor=jd_anchor)
+    if not jd_text:
         return None
     material = frozen_brief_key_material(
         jd_text=jd_text,

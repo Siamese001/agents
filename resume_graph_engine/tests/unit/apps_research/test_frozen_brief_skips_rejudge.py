@@ -117,12 +117,13 @@ def judged_producer_run(
     with_scorecard: bool = True,
     reuse_record: dict | None = None,
     target_company: str = COMPANY,
+    jd: str = JD,
 ) -> Path:
     """A saved, exit-authorized producer bundle whose run judged its own brief."""
     run = root / "producer_run"
     run.mkdir(parents=True)
     (run / "briefing.md").write_text(BRIEF + "\n", encoding="utf-8")
-    (run / "job_description.normalized.txt").write_text(JD + "\n", encoding="utf-8")
+    (run / "job_description.normalized.txt").write_text(jd + "\n", encoding="utf-8")
     company_brief = judged_company_brief(judge_v3_passed=judge_v3_passed, with_scorecard=with_scorecard)
     sidecar = company_brief["fec_run_context"]["company_brief"]["apps_rg_targeting_brief_sidecar"]
     evidence: dict = {
@@ -160,7 +161,7 @@ def job_key() -> str:
     )
 
 
-def _request() -> ResearchRequest:
+def _request(jd: str = JD) -> ResearchRequest:
     return ResearchRequest(
         topic=COMPANY,
         mode="brief",
@@ -169,7 +170,7 @@ def _request() -> ResearchRequest:
         jd_context={
             "company_name": COMPANY,
             "output_format": "apps_rg_targeting_brief_v1",
-            "content": JD,
+            "content": jd,
             "operator_briefing_text": OPERATOR,
             "trace_root": REUSE_TRACE,
         },
@@ -466,3 +467,32 @@ def test_a_request_without_job_text_has_nothing_to_reuse_and_makes_a_new_brief(s
     anchor.write_text(JD, encoding="utf-8")
     reused = frozen_brief_reuse_for_request(topic=COMPANY, jd_context=context, jd_anchor=anchor)
     assert reused is not None and reused.brief_text == BRIEF
+
+
+def test_a_long_job_description_reuses_the_brief_frozen_from_its_own_run(
+    store: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Freeze and reuse key the same uncut job text: a posting over the 12,000-character prompt budget
+    still finds the entry frozen from its own run (keying the prompt copy never matched it)."""
+    from apps_research.prompt_assembly.consumer_briefs import extract_jd_text
+
+    long_jd = JD + "\n" + "\n".join(
+        f"Responsibility {index}: own partner architecture outcomes for region {index}." for index in range(400)
+    )
+    assert len(long_jd) > 12000
+    receipt = fb.freeze_brief_from_producer_run(
+        judged_producer_run(tmp_path, jd=long_jd), operator_briefing_text=OPERATOR
+    )
+    request = _request(jd=long_jd)
+    called = _forbid_retrieval_and_judges(monkeypatch)
+    record = GovernedResearchRun().run_governed_e2e(request)
+    assert called == [] and record.hop_terminal_error == ""
+    assert record.company_brief_text == BRIEF
+    assert record.fec_run_context["frozen_brief_reuse"]["key"] == receipt["key"]
+    assert fb.frozen_brief_job_text(jd_context=request.jd_context) == long_jd
+    prompt_copy = extract_jd_text(jd_context=request.jd_context)
+    assert len(prompt_copy) == 12000
+    prompt_copy_key = fb.frozen_brief_key(
+        fb.frozen_brief_key_material(jd_text=prompt_copy, operator_briefing_text=OPERATOR, target_company=COMPANY)
+    )
+    assert prompt_copy_key != receipt["key"]
