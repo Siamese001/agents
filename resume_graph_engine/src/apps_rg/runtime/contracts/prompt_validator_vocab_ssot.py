@@ -13,6 +13,7 @@ import re
 from typing import Any, Mapping, Sequence
 
 from infrastructure.types.metric_lexical_primitives import COMMON_LEXICAL_STOPWORDS as _COMMON_LEXICAL_STOPWORDS
+from apps_rg.runtime.contracts.stopword_vocab_ssot import COPY_GUARD_STOPWORDS, JUDGE_SPAN_FUNCTION_WORDS
 
 # ---------------------------------------------------------------------------
 # Headline shared vocabulary (headline_pa, ExecutiveVoiceRepairAgent, headline_x2)
@@ -893,10 +894,7 @@ def _sentence_containing(text: str, start: int) -> str:
     return text[(left + 2 if left != -1 else 0):right + 1]
 
 
-_COPY_GUARD_STOPWORDS: frozenset[str] = frozenset({
-    "a", "an", "the", "and", "or", "of", "in", "to", "for", "with", "from", "into",
-    "who", "that", "on", "at", "by", "across", "as", "is", "are",
-})
+_COPY_GUARD_STOPWORDS: frozenset[str] = COPY_GUARD_STOPWORDS
 
 
 def find_executive_summary_implementation_jargon(text: str) -> list[str]:
@@ -2793,10 +2791,7 @@ def narrative_unsupported_segment_qualifiers(narrative: str, evidence_text: str)
 
 _JUDGE_FINDING_SPAN_RE = re.compile(r"^(?P<check>[a-z0-9_]+) \[(?P<tag>[A-Z0-9_]+)\]: (?P<span>.+)$", re.DOTALL)
 _SPAN_WORD_RE = re.compile(r"[A-Za-z][A-Za-z']+")
-_SPAN_FUNCTION_WORDS: frozenset[str] = frozenset({
-    "that", "this", "with", "from", "into", "across", "over", "under", "through", "while", "which",
-    "their", "them", "then", "than", "were", "was", "have", "been", "and", "for", "the", "its",
-})
+_SPAN_FUNCTION_WORDS: frozenset[str] = JUDGE_SPAN_FUNCTION_WORDS
 
 
 def judge_quoted_failure_spans(x1d_rows: Sequence[Any]) -> list[dict[str, Any]]:

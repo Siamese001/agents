@@ -87,6 +87,8 @@ class LanePromptReplay:
 
     ``compiled_text`` is the prompt today's code compiles (the message list as JSON for the lanes
     that send messages); the writer-contract checks read the limits it states from it.
+    ``saved_text`` is the prompt the live writer got ("" when the lane saved none or the archive
+    redacted it); the prompt-drift checks compare its contract content with today's checks.
     """
 
     compiled_sha256: str
@@ -95,6 +97,7 @@ class LanePromptReplay:
     first_difference: str
     notes: list[str] = field(default_factory=list)
     compiled_text: str = ""
+    saved_text: str = ""
 
 
 def _sha256(data: bytes) -> str:
@@ -537,7 +540,7 @@ def replay_lane_prompt(section_id: str, lane_dir: Path, scratch_dir: Path) -> La
         lane.notes.append("the saved prompt shows a diagnostic focus block the replay could not rebuild")
     matches = compiled_sha == saved_sha
     difference = "" if matches else _first_difference(saved_text, replayed)
-    return LanePromptReplay(compiled_sha, saved_sha, matches, difference, lane.notes, replayed)
+    return LanePromptReplay(compiled_sha, saved_sha, matches, difference, lane.notes, replayed, saved_text)
 
 
 __all__ = [

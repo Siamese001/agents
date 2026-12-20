@@ -4,9 +4,9 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Mapping
 
-_SURFACE_COMPOSITION_CONNECTIVES = frozenset(
-    {"and", "for", "of", "the", "to", "with", "through", "across", "via"}
-)
+from apps_rg.runtime.contracts.stopword_vocab_ssot import SURFACE_COMPOSITION_CONNECTIVES
+
+_SURFACE_COMPOSITION_CONNECTIVES = SURFACE_COMPOSITION_CONNECTIVES
 
 _MECH_ORDER = (
     "agentic",

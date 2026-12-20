@@ -71,6 +71,36 @@ def narrative_bullet_overlap_gate_id(section_id: str | None = None) -> str:
     return f"x2_{section_id}_narrative_bullet{OVERLAP_GATE_SUFFIX}" if section_id else f"x2_narrative_bullet{OVERLAP_GATE_SUFFIX}"
 
 
+def _regex_retired(gate_id: str) -> bool:
+    return bool(_RETIRED_COUNT_ID_RE.match(gate_id) or _RETIRED_COSINE_OVERLAP_ID_RE.match(gate_id))
+
+
+def validate_retired_aliases(aliases: Mapping[str, str]) -> None:
+    """An alias retires an id: it maps one retired id to the one id that replaced it.
+
+    Fails (ValueError) when an alias maps an id to itself, when its target is itself retired (an alias
+    chain, or a target the retired-id patterns rewrite again), or when two ids would canonicalise in a
+    loop. A key that a live lane still emits is the other half of the rule; it needs the lanes, so it
+    is checked by the drift audit (``section_x2_x1d_contract``, ``alias_key_emitted_by_live_lane``) and
+    by the model-free preflight on every replayed draft (``retired_gate_id_emitted``).
+    """
+    problems: list[str] = []
+    for retired, today in aliases.items():
+        if not retired.startswith("x2_") or not today.startswith("x2_"):
+            problems.append(f"{retired!r} -> {today!r}: both ids must be x2 gate ids")
+        if retired == today:
+            problems.append(f"{retired!r} maps to itself")
+        if today in aliases:
+            problems.append(f"{retired!r} -> {today!r} chains: the target is itself retired")
+        if _regex_retired(today):
+            problems.append(f"{retired!r} -> {today!r}: the target has a retired shape")
+    if problems:
+        raise ValueError("RETIRED_GATE_ID_ALIASES is not a map of retired ids: " + "; ".join(problems))
+
+
+validate_retired_aliases(RETIRED_GATE_ID_ALIASES)
+
+
 def canonical_gate_id(gate_id: str) -> str:
     """Today's id for ``gate_id`` (itself when it was never retired)."""
     gid = str(gate_id or "")
@@ -87,22 +117,42 @@ def is_retired_gate_id(gate_id: str) -> bool:
     return canonical_gate_id(gate_id) != str(gate_id or "")
 
 
+def _row_passed(row: Mapping[str, Any]) -> bool:
+    return bool(row.get("pass", row.get("passed")))
+
+
 def canonical_gate_rows(gates: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Gate rows with every id mapped to today's; a later row whose id maps to one already seen is
-    dropped (a saved IBM draft recorded its count twice, under two ids, for one check)."""
+    """Gate rows with every id mapped to today's, one row per id (a saved IBM draft recorded its count
+    twice, under two ids, for one check).
+
+    Rows that map to one id merge fail-closed: the first failing row wins, so an alias can never turn a
+    failing gate into a passing one by dropping it behind a passing row with the target id. The kept
+    row lists every raw id it stands for under ``canonical_from`` when it merged more than one.
+    """
     out: list[dict[str, Any]] = []
-    seen: set[str] = set()
+    index: dict[str, int] = {}
+    raw_ids: dict[str, list[str]] = {}
     for gate in gates:
         if not isinstance(gate, Mapping):
             continue
         row = dict(gate)
-        gid = canonical_gate_id(str(row.get("gate_id") or ""))
-        if gid:
-            if gid in seen:
-                continue
-            seen.add(gid)
-            row["gate_id"] = gid
-        out.append(row)
+        raw = str(row.get("gate_id") or "")
+        gid = canonical_gate_id(raw)
+        if not gid:
+            out.append(row)
+            continue
+        row["gate_id"] = gid
+        if gid not in index:
+            index[gid] = len(out)
+            raw_ids[gid] = [raw]
+            out.append(row)
+            continue
+        raw_ids[gid].append(raw)
+        if _row_passed(out[index[gid]]) and not _row_passed(row):
+            out[index[gid]] = row
+    for gid, position in index.items():
+        if len(set(raw_ids[gid])) > 1:
+            out[position] = {**out[position], "canonical_from": sorted(set(raw_ids[gid]))}
     return out
 
 
@@ -118,5 +168,6 @@ __all__ = [
     "canonical_gate_rows",
     "is_retired_gate_id",
     "narrative_bullet_overlap_gate_id",
+    "validate_retired_aliases",
     "within_section_bullet_overlap_gate_id",
 ]

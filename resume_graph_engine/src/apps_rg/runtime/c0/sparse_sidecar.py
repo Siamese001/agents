@@ -23,6 +23,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from apps_rg.runtime.contracts.stopword_vocab_ssot import CODE_SEARCH_STOPWORDS
 from apps_rg.runtime.local_retrieval import (
     HybridSearchResult,
     SparseLexicalHit,
@@ -39,11 +40,7 @@ BATCH_SIZE = 500
 SPARSE_PATH = repository_root(Path(__file__)) / "data" / "cache" / "sparse"
 
 _COLLECTION_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
-_STOP = frozenset(
-    "self cls none true false return if else elif for while try except finally with "
-    "as import from def class pass break continue and or not in is lambda yield raise "
-    "assert del global nonlocal async await the a an of to".split()
-)
+_STOP = CODE_SEARCH_STOPWORDS
 _SPLIT_RE = re.compile(r"[^A-Za-z0-9_]+")
 _CAMEL_RE = re.compile(r"([a-z0-9])([A-Z])")
 

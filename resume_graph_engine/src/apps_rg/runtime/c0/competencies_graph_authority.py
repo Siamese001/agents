@@ -10,9 +10,10 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCIES_TERM_MAX_WORDS,
     COMPETENCIES_TERM_MIN_WORDS,
 )
+from apps_rg.runtime.contracts.stopword_vocab_ssot import COMPETENCY_IDENTITY_NOISE, SURFACE_COMPOSITION_CONNECTIVES
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
-_IDENTITY_NOISE = frozenset({"skill", "p2", "sr", "w12", "tech", "the", "and", "for", "from", "with", "across"})
+_IDENTITY_NOISE = COMPETENCY_IDENTITY_NOISE
 _ROLE_AXIS_SIGNALS: Mapping[str, tuple[str, ...]] = {
     "partner_motions": ("partner", "partnership", "alliance"),
     "co_sell": ("co_sell", "cosell", "co-selling", "co_selling"),
@@ -229,7 +230,7 @@ _ALLOCATION_SURFACE_CATEGORY_OVERRIDES: Mapping[tuple[str, str], str] = {
     ("reb_ibm_presales_solution_engineering", "skill_p2_gtm_executive_buyer_alignment"): "Cloud & Partner Ecosystems",
     **{("reb_unify_enterprise_adoption_revenue", s): "Commercial & Operating Impact" for s in ("skill_partner_customer_deal_support", "skill_enterprise_workflow_adoption", "skill_partner_sales_revenue_targets", "skill_revops_usage_based_subscription_forecasting")},
 }
-_SURFACE_COMPOSITION_CONNECTIVES = frozenset({"and", "for", "of", "the", "to", "with", "through", "across", "via"})
+_SURFACE_COMPOSITION_CONNECTIVES = SURFACE_COMPOSITION_CONNECTIVES
 
 _INSURANCE_IT_STRATEGY_FROZEN_ALLOCATION_LAYOUT: tuple[Mapping[str, Any], ...] = (
     {"category_id": "cloud_partner_ecosystems", "category_label": "Cloud & Partner Ecosystems", "resume_display_label": "Partner Applied AI Architecture", "competency_bundle_id": "ccb_partner_applied_ai_architecture", "assignment_keys": (("reb_ibm_offering_accelerator_management", "skill_sr_w12_industry_reference_architecture"), ("reb_unify_partner_channel_cosell", "skill_partner_partner_led_ai_solutions"), ("reb_unify_partner_channel_cosell", "skill_partner_cloud_vendor_joint_gtm"))},

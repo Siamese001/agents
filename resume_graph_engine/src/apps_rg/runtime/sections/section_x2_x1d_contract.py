@@ -375,6 +375,45 @@ def _audit_lane_execution_wiring(spec: LaneX2X1dSpec) -> list[X2X1dDriftViolatio
     return out
 
 
+def _audit_lane_emitted_ids(spec: LaneX2X1dSpec) -> list[X2X1dDriftViolation]:
+    """Retired ids reachable from the lane's whole emission closure, not only its ``add(...)`` literals.
+
+    ``x2_gate_emission_scan`` follows the run function's calls (helpers that build ``gate_id=`` rows,
+    templated ids, the post-X2 stamping every lane shares). An alias key that a live lane can emit maps
+    a live gate onto another id: ``canonical_gate_rows`` then merges two live gates into one row.
+    """
+    from apps_rg.runtime.contracts.x2_gate_ids import is_retired_gate_id
+    from apps_rg.runtime.sections.x2_gate_emission_scan import lane_emitted_gate_ids
+
+    emitted = lane_emitted_gate_ids(spec.section_id)
+    out: list[X2X1dDriftViolation] = []
+    alias_hits = sorted(key for key in RETIRED_GATE_ID_ALIASES if emitted.may_emit(key, spec.section_id))
+    if alias_hits:
+        out.append(
+            X2X1dDriftViolation(
+                spec.section_id,
+                "alias_key_emitted_by_live_lane",
+                f"RETIRED_GATE_ID_ALIASES keys a live emission path still produces: {alias_hits}",
+                spec.x2_module_ref,
+            )
+        )
+    retired = sorted(
+        gid
+        for gid in emitted.literals
+        if (gid in spec.retired_gate_ids or is_retired_gate_id(gid)) and gid not in alias_hits
+    )
+    if retired:
+        out.append(
+            X2X1dDriftViolation(
+                spec.section_id,
+                "retired_gate_in_emission_closure",
+                f"retired gates reachable from {spec.x2_run_function}: {retired}",
+                spec.x2_module_ref,
+            )
+        )
+    return out
+
+
 def audit_lane_x2_x1d_drift(section_id: str) -> list[X2X1dDriftViolation]:
     """Run generic X2/X1D drift checks for one generated lane."""
     spec = lane_x2_x1d_spec(section_id)
@@ -384,6 +423,7 @@ def audit_lane_x2_x1d_drift(section_id: str) -> list[X2X1dDriftViolation]:
     )
     violations: list[X2X1dDriftViolation] = []
     violations.extend(_audit_lane_ssot_runtime(spec, runtime_gates))
+    violations.extend(_audit_lane_emitted_ids(spec))
     violations.extend(_audit_lane_judge_rubric(spec))
     violations.extend(_audit_lane_execution_wiring(spec))
     if section_id == "executive_summary":

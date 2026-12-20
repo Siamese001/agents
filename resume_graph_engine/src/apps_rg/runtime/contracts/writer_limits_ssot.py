@@ -5,7 +5,8 @@ check owns its limit: the overlap engine reads ``resume_graph_engine/config/qual
 (``quality.overlap_engine.load_default_overlap_policy``), and the bullet quality floor owns its
 character and gerund caps (``validators/bullet_quality_floor_x2.py``). Every prompt that states one
 of those limits renders it through a function here, so the writer is told the number the check
-applies. The model-free preflight's writer contract (``model_free_preflight/writer_contract.py``)
+applies. The cosine ceilings are read through the engine's own per-pair accessor
+(``quality.overlap_engine.pair_similarity_limits``), the one the engine's pairwise loop uses. The model-free preflight's writer contract (``model_free_preflight/writer_contract.py``)
 reads both sides from saved runs and fails when they differ.
 
 Saved runs showed what drift costs: the narrative-to-bullet gate failed at 0.34 while the prompts
@@ -32,16 +33,29 @@ def limit_text(value: float | int) -> str:
 
 
 # --------------------------------------------------------------------------- overlap limits
+def _pair_idf_cosine_max(pair_kind: str) -> float:
+    """The IDF cosine ceiling the overlap engine's pairwise loop applies to ``pair_kind`` (its own accessor)."""
+    from apps_rg.runtime.quality.overlap_engine import pair_similarity_limits
+
+    return pair_similarity_limits(overlap_limits(), pair_kind)[0]
+
+
 def narrative_bullet_cosine_max() -> float:
-    return float(overlap_limits().max_narrative_to_bullet_idf_cosine)
+    from apps_rg.runtime.quality.overlap_engine import PAIR_NARRATIVE_TO_BULLET
+
+    return _pair_idf_cosine_max(PAIR_NARRATIVE_TO_BULLET)
 
 
 def within_section_cosine_max() -> float:
-    return float(overlap_limits().max_within_section_idf_cosine)
+    from apps_rg.runtime.quality.overlap_engine import PAIR_WITHIN_SECTION
+
+    return _pair_idf_cosine_max(PAIR_WITHIN_SECTION)
 
 
 def cross_section_cosine_max() -> float:
-    return float(overlap_limits().max_cross_section_idf_cosine)
+    from apps_rg.runtime.quality.overlap_engine import PAIR_CROSS_SECTION
+
+    return _pair_idf_cosine_max(PAIR_CROSS_SECTION)
 
 
 def signature_term_max_per_resume() -> int:

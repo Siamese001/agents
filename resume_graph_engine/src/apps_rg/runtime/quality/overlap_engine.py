@@ -49,6 +49,28 @@ class OverlapPolicy:
     max_base_reference_4gram_jaccard: float = 0.25
 
 
+# The pair kinds the engine scores, and the one place each kind's similarity ceilings are read. The
+# engine's pairwise loop, the writer prompts (``contracts/writer_limits_ssot``) and every report read a
+# kind's limits here, so a limit the prompt states is the limit the loop applies (NEW-4). The model-free
+# preflight's writer contract measures the limit the loop actually applies (it does not trust this map).
+PAIR_WITHIN_SECTION = "WITHIN_SECTION"
+PAIR_NARRATIVE_TO_BULLET = "NARRATIVE_TO_BULLET"
+PAIR_CROSS_SECTION = "CROSS_SECTION"
+PAIR_KINDS: tuple[str, ...] = (PAIR_WITHIN_SECTION, PAIR_NARRATIVE_TO_BULLET, PAIR_CROSS_SECTION)
+
+
+def pair_similarity_limits(policy: OverlapPolicy, pair_kind: str) -> tuple[float, float]:
+    """(IDF cosine ceiling, dense cosine ceiling) the engine applies to a pair of ``pair_kind``."""
+    if pair_kind == PAIR_WITHIN_SECTION:
+        return float(policy.max_within_section_idf_cosine), float(policy.max_within_section_dense_cosine)
+    if pair_kind == PAIR_NARRATIVE_TO_BULLET:
+        # A narrative and its companion bullets share one role, so the within-section dense ceiling applies.
+        return float(policy.max_narrative_to_bullet_idf_cosine), float(policy.max_within_section_dense_cosine)
+    if pair_kind == PAIR_CROSS_SECTION:
+        return float(policy.max_cross_section_idf_cosine), float(policy.max_cross_section_dense_cosine)
+    raise ValueError(f"unknown overlap pair kind {pair_kind!r}; expected one of {PAIR_KINDS}")
+
+
 # The channel each finding type belongs to: a gate that fails on overlap names the channel that failed it
 # (a narrative sharing a bullet's opener is not a cosine failure). Ordered: the first matching suffix wins.
 OVERLAP_CHANNEL_BY_FINDING_SUFFIX: tuple[tuple[str, str], ...] = (
@@ -518,19 +540,14 @@ def evaluate_resume_overlap(
 
             if same_section:
                 max_within_idf = max(max_within_idf, idf_cos)
-                idf_limit = active_policy.max_within_section_idf_cosine
-                dense_limit = active_policy.max_within_section_dense_cosine
-                pair_kind = "WITHIN_SECTION"
+                pair_kind = PAIR_WITHIN_SECTION
             elif companion_nb:
                 max_narr_bullet_idf = max(max_narr_bullet_idf, idf_cos)
-                idf_limit = active_policy.max_narrative_to_bullet_idf_cosine
-                dense_limit = active_policy.max_within_section_dense_cosine
-                pair_kind = "NARRATIVE_TO_BULLET"
+                pair_kind = PAIR_NARRATIVE_TO_BULLET
             else:
                 max_cross_idf = max(max_cross_idf, idf_cos)
-                idf_limit = active_policy.max_cross_section_idf_cosine
-                dense_limit = active_policy.max_cross_section_dense_cosine
-                pair_kind = "CROSS_SECTION"
+                pair_kind = PAIR_CROSS_SECTION
+            idf_limit, dense_limit = pair_similarity_limits(active_policy, pair_kind)
 
             if idf_cos > idf_limit:
                 findings.append(

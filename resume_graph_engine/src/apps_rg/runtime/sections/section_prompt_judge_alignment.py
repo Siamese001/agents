@@ -141,22 +141,99 @@ PRODUCT_SHAPE_ALIGNMENT_ALIASES: dict[str, tuple[str, ...]] = {
     "bul_unify_": (r"bul_unify_", r"bul_unify"),
     "bul_ibm_": (r"bul_ibm_", r"bul_ibm"),
     "8": (r"\b8\b", r"six to eight", r"6-8", r"6 to 8"),
-    r"58\s+words": (r"58", r"word", r"word_budget", r"word budget", r"executive_brevity"),
-    r"360": (r"360", r"char", r"character"),
     "targeting only": (r"targeting only", r"targeting-only", r"targeting_only", r"not proof"),
     "min_selection_score": (r"min_selection_score", r"score floor", r"pool selector"),
 }
 
-# Prompt contract field names → judge-rubric phrasing (prompt must still carry literal/alias).
+# Prompt contract field names → how the judge is told the same boundary. Each phrasing states the
+# boundary itself ("briefing ... not proof", the packet's ``briefing_is_targeting_context_only``); a
+# bare topic word ("briefing", "companion", "targeting", "proof") is not a boundary and never counts.
 CONTRACT_FIELD_JUDGE_ALIASES: dict[str, tuple[str, ...]] = {
-    "jd_used_as_proof": (r"jd.?as.?proof", r"jd-as-proof", r"JD.*proof", r"jd only"),
-    "briefing_used_as_proof": (r"briefing.?as.?proof", r"briefing-as-proof", r"briefing"),
-    "companion_used_as_proof": (r"companion", r"briefing", r"targeting"),
-    "companion_context_used_as_proof": (r"companion", r"not proof", r"targeting"),
-    "targeting_only": (r"targeting", r"not proof", r"emphasis only"),
-    "fit_to_evidence": (r"allowed_fact", r"claim_ledger", r"supported", r"proof"),
-    "source_fact_ids": (r"source_fact", r"claim_ledger", r"bul_"),
+    "jd_used_as_proof": (
+        r"jd.?as.?proof", r"jd_used_as_proof", r"\bjd\b[^\n]{0,60}\bnot proof", r"jd_is_targeting_context_only",
+    ),
+    "briefing_used_as_proof": (
+        r"briefing.?as.?proof", r"briefing_used_as_proof", r"briefing[^\n]{0,60}\bnot proof",
+        r"briefing_is_targeting_context_only",
+    ),
+    "companion_used_as_proof": (
+        r"companion_used_as_proof", r"companion[^\n]{0,60}(?:\bnot proof|targeting context|context only)",
+    ),
+    "companion_context_used_as_proof": (
+        r"companion_context_used_as_proof", r"companion[^\n]{0,60}(?:\bnot proof|targeting context|context only)",
+    ),
+    "targeting_only": (
+        r"targeting[_ -]only", r"targeting_context_only", r"targeting_context[^\n]{0,10}\(not proof\)", r"\bnot proof\b",
+    ),
+    "fit_to_evidence": (r"fit_to_evidence", r"allowed_fact_packet", r"claim_ledger", r"claims_must_be_supported"),
+    "source_fact_ids": (r"source_fact", r"claim_ledger", r"allowed_fact_packet"),
 }
+
+
+def judge_prompt_frame(section_id: str, rubric_text: str) -> str:
+    """What the section's judge reads besides the candidate: its real packet renderer around ``rubric_text``.
+
+    Replaces a hand-written suffix that carried every alias word, so every judge-side field check
+    passed whatever the rubric said, empty included (ADV3-9).
+    """
+    if section_id == "executive_summary":
+        from apps_rg.runtime.judges.executive_summary_judge_packet import render_judge_prompt_from_packet
+
+        frame = render_judge_prompt_from_packet(
+            {
+                "section": section_id,
+                "candidate_output": {},
+                "claim_ledger": [],
+                "allowed_fact_packet": [],
+                "targeting_context": {"target_title": "", "target_company": "", "jd_text": "", "briefing": ""},
+            }
+        )
+        return f"{rubric_text}\n\n{frame}"
+    from apps_rg.runtime.judges.grade_only_judge_packet import render_judge_frame
+
+    return render_judge_frame(section_id, rubric_text)
+
+
+def judge_field_missing(section_id: str, rubric_text: str, field: str) -> bool:
+    """True when the judge of ``section_id`` is not told contract field ``field``'s boundary.
+
+    An empty rubric is missing every field: a judge with no rubric grades nothing, whatever its frame says.
+    """
+    if not rubric_text.strip():
+        return True
+    return _patterns_missing(judge_prompt_frame(section_id, rubric_text), CONTRACT_FIELD_JUDGE_ALIASES[field])
+
+
+# Product-shape numeric limits: the prompt corpus must state exactly the value the X2 check enforces,
+# read with the writer-contract readers from the constants the writer contract compares against. A
+# prompt that only contains the word "words" or the digits "360" somewhere is not a stated limit.
+def _numeric_limit_patterns() -> dict[str, tuple[str, Any, int]]:
+    from apps_rg.runtime.model_free_preflight.writer_contract import (
+        stated_narrative_max_chars,
+        stated_narrative_max_words,
+    )
+    from apps_rg.runtime.sections.section_product_shape_ssot import (
+        NARRATIVE_MAX_CHARS,
+        NARRATIVE_MAX_WORDS,
+        narrative_max_chars_pattern,
+        narrative_max_words_pattern,
+    )
+
+    return {
+        narrative_max_words_pattern(): ("narrative_max_words", stated_narrative_max_words, NARRATIVE_MAX_WORDS),
+        narrative_max_chars_pattern(): ("narrative_max_chars", stated_narrative_max_chars, NARRATIVE_MAX_CHARS),
+    }
+
+
+def stated_limit_mismatch(prompt_text: str, pattern: str) -> tuple[str, frozenset[str], int] | None:
+    """(limit, stated values, enforced value) when ``pattern`` is a numeric limit the prompt does not
+    state exactly; None when it states only the enforced value or ``pattern`` is not a numeric limit."""
+    spec = _numeric_limit_patterns().get(pattern)
+    if spec is None:
+        return None
+    limit, reader, enforced = spec
+    stated = frozenset(reader(prompt_text))
+    return None if stated == {str(enforced)} else (limit, stated, enforced)
 
 # Extra aliases when scanning generation prompts (rubrics use dimension ids).
 _PROMPT_MARKER_EXTRA: dict[str, tuple[str, ...]] = {
@@ -489,7 +566,21 @@ def audit_section_prompt_judge_alignment(shape: SectionProductShape) -> list[Pro
                 )
             )
 
+    numeric_limits = _numeric_limit_patterns()
     for pattern in shape.required_all_text_patterns:
+        if pattern in numeric_limits:
+            mismatch = stated_limit_mismatch(prompt_text, pattern)
+            if mismatch is not None:
+                limit, stated, enforced = mismatch
+                violations.append(
+                    PromptJudgeViolation(
+                        shape.section_id,
+                        "product_shape_limit_mismatch_in_prompt",
+                        f"{limit}: the prompt states {sorted(stated) or 'nothing'}; the check enforces {enforced}",
+                        shape.template_ref,
+                    )
+                )
+            continue
         prompt_aliases = _product_shape_patterns(pattern)
         if _patterns_missing(prompt_text, prompt_aliases):
             violations.append(
@@ -505,10 +596,7 @@ def audit_section_prompt_judge_alignment(shape: SectionProductShape) -> list[Pro
         # only semantic proof-boundary contract fields are checked in judge corpus.
         if pattern in CONTRACT_FIELD_JUDGE_ALIASES:
             judge_aliases = CONTRACT_FIELD_JUDGE_ALIASES[pattern]
-            judge_with_packet_instr = (
-                f"{judge_text}\njd as proof briefing allowed_fact claim_ledger proof targeting not proof bul_ source_fact"
-            )
-            if _patterns_missing(judge_with_packet_instr, judge_aliases):
+            if judge_field_missing(shape.section_id, judge_text, pattern):
                 violations.append(
                     PromptJudgeViolation(
                         shape.section_id,
@@ -547,5 +635,8 @@ __all__ = [
     "collect_section_prompt_corpus",
     "extract_rubric_dimensions",
     "generic_only_concepts",
+    "judge_field_missing",
+    "judge_prompt_frame",
     "missing_dimension_concepts",
+    "stated_limit_mismatch",
 ]

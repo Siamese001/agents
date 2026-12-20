@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from apps_rg.runtime.contracts.x2_gate_ids import (
     EXEC_SUMMARY_V2_SENTENCE_BAND_GATE_ID,
     EXEC_SUMMARY_V2_VISUAL_CHAR_BAND_GATE_ID,
@@ -20,6 +22,7 @@ from apps_rg.runtime.contracts.x2_gate_ids import (
     UNIFY_BULLET_COUNT_GATE_ID,
     canonical_gate_id,
     canonical_gate_rows,
+    is_retired_gate_id,
 )
 from apps_rg.runtime.model_free_preflight import runner as runner_mod
 from apps_rg.runtime.model_free_preflight.contracts import FAIL, PASS, RowSink
@@ -97,8 +100,100 @@ def test_retired_ids_map_to_todays_and_are_never_emitted() -> None:
     # Role-episode count ids carry the allocated count and are not retired.
     assert canonical_gate_id("x2_slalom_bullets_bullet_count_4") == "x2_slalom_bullets_bullet_count_4"
     assert canonical_gate_id("x2_overlap_engine") == "x2_overlap_engine"
-    for section_id in ("executive_summary", "headline", "ibm_bullets", "unify_bullets"):
-        assert set(RETIRED_GATE_ID_ALIASES) <= retired_gate_ids_for_section(section_id)
+
+
+# --------------------------------------------------------------------------- NEW-5: aliases name retired ids only
+# The two v1 executive-summary gates were retired with their lane: no live lane emits the target id.
+_ALIAS_TARGETS_OF_RETIRED_LANES = frozenset({"x2_exec_summary_sentence_band", "x2_exec_summary_bullet_overlap"})
+
+
+def _live_emission() -> dict[str, object]:
+    from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
+    from apps_rg.runtime.sections.x2_gate_emission_scan import lane_emitted_gate_ids
+
+    return {lane: lane_emitted_gate_ids(lane) for lane in GENERATED_LANES}
+
+
+def test_no_live_lane_can_emit_an_alias_key_or_a_retired_id() -> None:
+    """Every id a generated lane's X2 path can emit (its whole call closure) is today's id.
+
+    Replaces a tautology that compared the alias keys with a retired set built from the alias keys."""
+    for lane, emitted in _live_emission().items():
+        assert not [key for key in RETIRED_GATE_ID_ALIASES if emitted.may_emit(key, lane)], lane
+        assert not sorted(gid for gid in emitted.literals if is_retired_gate_id(gid)), lane
+        assert not (emitted.literals & retired_gate_ids_for_section(lane)), lane
+
+
+def test_every_alias_target_is_a_live_id_or_belongs_to_a_retired_lane() -> None:
+    live = set().union(*(emitted.literals for emitted in _live_emission().values()))
+    not_live = {target for target in RETIRED_GATE_ID_ALIASES.values() if target not in live}
+    assert not_live == _ALIAS_TARGETS_OF_RETIRED_LANES
+
+
+def test_the_emission_scan_sees_gates_a_helper_builds() -> None:
+    """The generic-category gate is emitted as ``add(gen_r.gate_id, ...)`` from a helper's
+    ``CompQualityResult(gate_id=...)``: the old ``add()``-literal reader missed it (plant X2)."""
+    from apps_rg.runtime.sections.section_x2_x1d_contract import extract_runtime_x2_gate_ids, lane_x2_x1d_spec
+    from apps_rg.runtime.sections.x2_gate_emission_scan import lane_emitted_gate_ids
+
+    gid = "x2_competencies_generic_category_blocked_without_graph"
+    spec = lane_x2_x1d_spec("competencies")
+    assert gid not in extract_runtime_x2_gate_ids(x2_module_ref=spec.x2_module_ref, x2_run_function=spec.x2_run_function)
+    assert gid in lane_emitted_gate_ids("competencies").literals
+    # Templated and concatenated ids resolve too.
+    assert lane_emitted_gate_ids("unify_bullets").may_emit("x2_base_resume_ngram_overlap_unify", "unify_bullets")
+    assert lane_emitted_gate_ids("slalom_bullets").may_emit("x2_slalom_bullets_word_budget", "slalom_bullets")
+    assert not lane_emitted_gate_ids("slalom_bullets").may_emit("x2_ibm_bullet_count_5", "slalom_bullets")
+
+
+def test_the_drift_audit_reports_an_alias_whose_key_a_live_lane_emits(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from apps_rg.runtime.sections import section_x2_x1d_contract as audit
+
+    planted = {**RETIRED_GATE_ID_ALIASES, "x2_competencies_generic_category_blocked_without_graph": "x2_competencies_min_category_count"}
+    monkeypatch.setattr(audit, "RETIRED_GATE_ID_ALIASES", planted)
+    kinds = {v.kind for v in audit._audit_lane_emitted_ids(audit.lane_x2_x1d_spec("competencies"))}
+    assert "alias_key_emitted_by_live_lane" in kinds
+    monkeypatch.setattr(audit, "RETIRED_GATE_ID_ALIASES", RETIRED_GATE_ID_ALIASES)
+    assert audit._audit_lane_emitted_ids(audit.lane_x2_x1d_spec("competencies")) == []
+
+
+def test_the_alias_map_rejects_self_maps_chains_and_retired_targets() -> None:
+    from apps_rg.runtime.contracts.x2_gate_ids import validate_retired_aliases
+
+    validate_retired_aliases(RETIRED_GATE_ID_ALIASES)
+    for bad in (
+        {"x2_a": "x2_a"},
+        {"x2_a": "x2_b", "x2_b": "x2_c"},
+        {"x2_a": "x2_ibm_bullet_count_4"},
+    ):
+        with pytest.raises(ValueError):
+            validate_retired_aliases(bad)
+
+
+def test_rows_that_merge_under_one_id_keep_the_failing_row() -> None:
+    """Plant X2's mechanism: a live failing gate aliased onto a passing one must not disappear."""
+    rows = canonical_gate_rows(
+        [
+            {"gate_id": "x2_ibm_bullet_count_5", "pass": True},
+            {"gate_id": "x2_ibm_bullet_count_4", "pass": False, "failure_reason": "3 of 4"},
+        ]
+    )
+    assert len(rows) == 1 and rows[0]["pass"] is False and rows[0]["failure_reason"] == "3 of 4"
+    assert rows[0]["canonical_from"] == ["x2_ibm_bullet_count_4", "x2_ibm_bullet_count_5"]
+
+
+def test_the_preflight_blocks_a_replay_that_emits_a_retired_id() -> None:
+    from types import SimpleNamespace
+
+    from apps_rg.runtime.model_free_preflight.contracts import TRACK_GUARD
+
+    sink = RowSink("run")
+    runner_mod._retired_ids_guard(sink, "competencies", SimpleNamespace(emitted_retired_ids=("x2_unify_bullet_count_6",)))
+    runner_mod._retired_ids_guard(sink, "headline", SimpleNamespace(emitted_retired_ids=()))
+    assert [(r.track, r.section, r.status, r.gate_ids) for r in sink.rows] == [
+        (TRACK_GUARD, "competencies", FAIL, ("alias_map_hides_live_gate:x2_unify_bullet_count_6",)),
+        (TRACK_GUARD, "headline", PASS, ()),
+    ]
 
 
 def test_canonical_rows_keep_one_row_for_a_check_recorded_twice() -> None:

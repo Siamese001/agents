@@ -93,6 +93,22 @@ def run_gate_subprocess(
     return res
 
 
+# Source roots, relative to the reviewed checkout, that every stage must import first. The shared
+# venv's `repo_sources.pth` points at the ROOT checkout's sources, so without this a review run from
+# the root (as governed merges are) would import main's `apps_rg` while checking a branch's files.
+STAGE_SOURCE_ROOTS: tuple[str, ...] = ("resume_graph_engine/src", "outreach_engine/src", ".")
+
+
+def stage_env(repo_root: Path, base_env: dict[str, str] | None = None) -> dict[str, str]:
+    """Environment for one readiness stage: the reviewed checkout's sources lead PYTHONPATH."""
+    env = dict(os.environ if base_env is None else base_env)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    lead = [str((repo_root / rel).resolve()) for rel in STAGE_SOURCE_ROOTS if (repo_root / rel).is_dir()]
+    rest = [part for part in env.get("PYTHONPATH", "").split(os.pathsep) if part and part not in lead]
+    env["PYTHONPATH"] = os.pathsep.join(lead + rest)
+    return env
+
+
 def run_cmd(argv: list[str], cwd: Path, desc: str, timeout: int = 180, dry_run: bool = False) -> tuple[bool, str]:
     """Run one stage under `run_bounded`: own process group, nested deadline, stack dump on expiry (rc 124)."""
     ok, out, meta = _run_stage_cmd(argv, cwd=cwd, desc=desc, timeout=timeout, dry_run=dry_run)
@@ -115,8 +131,7 @@ def _run_stage_cmd(
         exhausted: dict[str, Any] = {"rc": 124, "timed_out": True, "budget_s": round(budget, 1), "duration_s": 0.0}
         exhausted.update(_failure_classification("stage_timeout", [msg], [], 0.0, budget, load_start, load_start))
         return False, msg, exhausted
-    sub_env = dict(os.environ)
-    sub_env["PYTHONDONTWRITEBYTECODE"] = "1"
+    sub_env = stage_env(cwd)
     res = run_bounded(argv, timeout_s=budget, label=desc, cwd=cwd, env=sub_env, tail_bytes=65536)
     load_end = host_load_snapshot()
     meta: dict[str, Any] = {

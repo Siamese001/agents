@@ -31,6 +31,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     is_experience_cliche_opener,
     is_experience_strong_action_verb,
 )
+from apps_rg.runtime.contracts.stopword_vocab_ssot import OUTCOME_PHRASE_BOUNDARY_WORDS
 from apps_rg.runtime.validators.bullet_line_discipline_x2 import DEFAULT_BULLET_MAX_CHARS
 
 # ---------------------------------------------------------------------------
@@ -528,11 +529,7 @@ _QUANTIFIED_OUTCOME_RE = re.compile(
     + r")\s+(?=((?:[A-Za-z][\w-]*)(?:\s+[A-Za-z][\w-]*){0,3}))",
     re.IGNORECASE,
 )
-_OUTCOME_PHRASE_STOPWORDS: frozenset[str] = frozenset({
-    "and", "with", "across", "for", "while", "via", "in", "of", "to", "on", "by", "that", "which",
-    "under", "through", "from", "into", "at", "the", "a", "an", "or", "over", "per", "as", "within",
-    "against",
-})
+_OUTCOME_PHRASE_STOPWORDS: frozenset[str] = OUTCOME_PHRASE_BOUNDARY_WORDS
 
 
 def bullet_figure_stack(bullet_text: str) -> dict[str, Any]:

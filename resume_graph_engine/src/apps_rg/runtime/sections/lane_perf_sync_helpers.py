@@ -5,32 +5,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-_STOPWORDS = frozenset(
-    {
-        "a",
-        "an",
-        "and",
-        "are",
-        "as",
-        "at",
-        "be",
-        "by",
-        "for",
-        "from",
-        "in",
-        "into",
-        "is",
-        "it",
-        "of",
-        "on",
-        "or",
-        "that",
-        "the",
-        "this",
-        "to",
-        "with",
-    }
-)
+from apps_rg.runtime.contracts.stopword_vocab_ssot import TOKEN_OVERLAP_STOPWORDS
+
+_STOPWORDS = TOKEN_OVERLAP_STOPWORDS
 _INSURANCE_CONTEXT_TOKENS = frozenset(
     {"insurance", "brokerage", "underwriting", "claims", "guidewire", "actuarial", "carrier", "solvency"}
 )

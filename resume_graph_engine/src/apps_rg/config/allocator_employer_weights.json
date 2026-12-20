@@ -71,7 +71,6 @@
       ],
       "root_boosts": {
         "reb_slalom_bitemporal_graphrag_uwg": 2.1,
-        "reb_slalom_bi_temporal_knowledge_graph_hybrid_retrieval": 1.9,
         "reb_slalom_autonomous_agentic_sdlc_mcp": 1.9,
         "reb_slalom_live_copilot_acoustic_airgap": 1.8,
         "reb_slalom_dialectical_decision_bayesian_hitl": 1.7,
@@ -373,9 +372,7 @@
     "headline": [
       "reb_slalom_agentic_client_delivery",
       "reb_unify_agentic_platform_architecture",
-      "reb_unify_production_adoption_lifecycle",
-      "reb_unify_regulated_enterprise_ai_governance",
-      "reb_unify_runtime_reliability_governance"
+      "reb_unify_regulated_enterprise_ai_governance"
     ],
     "slalom_bullets": [
       "reb_slalom_agentic_client_delivery",

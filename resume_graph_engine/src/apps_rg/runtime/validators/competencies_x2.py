@@ -17,6 +17,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCY_MAX_UNSUPPORTED_TERM_TOKEN_SHARE,
     competency_shared_qualifying_phrases,
 )
+from apps_rg.runtime.contracts.stopword_vocab_ssot import COMPETENCY_TERM_STOPWORDS
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.validators.competencies_proof_markers import scan_mock_fixture_markers
 from apps_rg.runtime.validators.executive_summary_x2 import (
@@ -36,48 +37,7 @@ COMPETENCY_CANDIDATE_PHRASE_MAX_CHARS = 56
 COMPETENCY_CATEGORY_LABEL_MAX_CHARS = 72
 COMPETENCY_SOURCE_FRAGMENT_MAX_CHARS = 96
 
-_STOPWORDS = frozenset(
-    {
-        "and",
-        "or",
-        "the",
-        "a",
-        "an",
-        "of",
-        "for",
-        "to",
-        "in",
-        "on",
-        "with",
-        "via",
-        "per",
-        "by",
-        "at",
-        "from",
-        "into",
-        "across",
-        "over",
-        "under",
-        "between",
-        "within",
-        "without",
-        "using",
-        "based",
-        "enterprise",
-        "platform",
-        "systems",
-        "engineering",
-        "delivery",
-        "quality",
-        "data",
-        "ai",
-        "ml",
-        "execution",
-        "operations",
-        "architecture",
-        "management",
-    }
-)
+_STOPWORDS = COMPETENCY_TERM_STOPWORDS
 
 # Common ATS hallucinations unless they appear in resume/support blob.
 _TOOL_HALLUCINATION_TOKENS = (

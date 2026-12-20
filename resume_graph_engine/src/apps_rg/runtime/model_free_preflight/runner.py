@@ -15,6 +15,7 @@ Stage map of a live run (``python -m apps_rg run``) and what the preflight does 
 | competencies layout | deterministic | planned layout checked by the structural X2 gates |
 | lane slice row counts | deterministic | each lane's slice against its budget and pool slots, both bundles |
 | prompt and contract compile | deterministic | replayed per lane from the lane's saved inputs |
+| prompt drift | deterministic | the saved prompt's limits, offered figures and named rules against today's checks |
 | writer contract | deterministic | each limit the compiled prompt states against the limit the check enforces |
 | held figures offered to the IBM writer | deterministic | the compiled IBM prompts' offered lines through the hold gates |
 | drafting, repair turns | model | saved drafts read as input |
@@ -368,6 +369,81 @@ def _x3_rows(sink: RowSink, lane: str, replay: Any) -> None:
     )
 
 
+RETIRED_IDS_STAGE = "retired_gate_id_emitted"
+
+
+def _retired_ids_guard(sink: RowSink, lane: str, replay: Any) -> None:
+    """A guard row (always blocking): today's code emitted an id the alias map retires.
+
+    The alias map may name only retired ids. An alias whose key a live lane still emits maps that live
+    gate onto another id, and the merged row hides one of the two gates on the saved and the replayed
+    side alike, so no comparison row can see it (plant X2).
+    """
+    emitted = tuple(getattr(replay, "emitted_retired_ids", ()) or ())
+    sink.add(
+        TRACK_GUARD,
+        RETIRED_IDS_STAGE,
+        lane,
+        FAIL if emitted else PASS,
+        gate_ids=tuple(f"alias_map_hides_live_gate:{gid}" for gid in emitted),
+        reasons=tuple(
+            f"today's {lane} X2 emitted {gid}, which contracts/x2_gate_ids.py retires; an alias key must never be a live id"
+            for gid in emitted
+        ),
+    )
+
+
+def _prompt_drift_rows(
+    sink: RowSink,
+    lane: str,
+    prompt: Any,
+    replayed_gates: list[Mapping[str, Any]],
+    saved: Mapping[str, Mapping[str, Any]],
+    not_replayed: Mapping[str, str],
+) -> None:
+    """The prompt_compile row, and the saved prompt's contract against today's checks (ADV6-3).
+
+    PASS when today's prompt is byte-identical to the saved one. Otherwise the drift is classified
+    (``writer_contract.classify_prompt_drift``): FAIL when it moves a stated limit or held figure away
+    from what the check enforces, INFO for wording-only drift or drift onto the check. Whenever the saved
+    prompt is readable, each limit, offered held figure and checked rule it told the live writer that
+    today's checks do not apply is a FAIL row (``prompt_drift``).
+    """
+    from apps_rg.runtime.model_free_preflight.writer_contract import (
+        DRIFT_STAGE,
+        check_saved_prompt_contract,
+        classify_prompt_drift,
+    )
+
+    saved_text = str(getattr(prompt, "saved_text", "") or "")
+    if prompt.matches_saved:
+        sink.add(TRACK_DRAFTS, "prompt_compile", lane, PASS, reasons=prompt.notes)
+    else:
+        ok, verdict = sink.run(
+            TRACK_DRAFTS,
+            "prompt_compile",
+            lane,
+            lambda: classify_prompt_drift(lane, saved_text, prompt.compiled_text, replayed_gates),
+        )
+        if ok:
+            status, gate_ids, reasons = verdict
+            sink.add(
+                TRACK_DRAFTS,
+                "prompt_compile",
+                lane,
+                status,
+                gate_ids=gate_ids,
+                reasons=(f"today's compiled prompt differs from the saved one: {prompt.first_difference}", *reasons, *prompt.notes),
+            )
+    if saved_text:
+        sink.run(
+            TRACK_DRAFTS,
+            DRIFT_STAGE,
+            lane,
+            lambda: check_saved_prompt_contract(sink, lane, saved_text, replayed_gates, saved, not_replayed),
+        )
+
+
 def _drafts_track(sink: RowSink, run: SavedRun, scratch: Path, *, rejected_run: bool = False) -> None:
     from apps_rg.runtime.internal.generated_lane_contract import GENERATED_LANES
     from apps_rg.runtime.model_free_preflight.draft_checks import (
@@ -399,24 +475,15 @@ def _drafts_track(sink: RowSink, run: SavedRun, scratch: Path, *, rejected_run: 
         lane_dir = attempts[0]
         lane_scratch = Path(tempfile.mkdtemp(prefix=f"{lane}_", dir=scratch))
         ok_prompt, prompt = sink.run(TRACK_DRAFTS, "prompt_compile", lane, lambda: replay_lane_prompt(lane, lane_dir, lane_scratch))
-        if ok_prompt:
-            if prompt.matches_saved:
-                sink.add(TRACK_DRAFTS, "prompt_compile", lane, PASS, reasons=prompt.notes)
-            else:
-                sink.add(
-                    TRACK_DRAFTS,
-                    "prompt_compile",
-                    lane,
-                    INFO,
-                    reasons=(f"today's compiled prompt differs from the saved one: {prompt.first_difference}", *prompt.notes),
-                )
         saved = _saved_gates(lane_dir)
         ok, replay = sink.run(TRACK_DRAFTS, "x2_saved_drafts", lane, lambda: replay_lane_x2(lane, lane_dir, lane_scratch))
         replayed_gates = list(replay.gates) if ok else []
         if ok:
+            _retired_ids_guard(sink, lane, replay)
             compare_x2(sink, lane, replay.gates, saved, replay.not_replayed, rejected_draft=rejected_run)
             verdict_flips(sink, lane, replay.gates, saved, replay.not_replayed)
         if ok_prompt:
+            _prompt_drift_rows(sink, lane, prompt, replayed_gates, saved, dict(replay.not_replayed) if ok else {})
             sink.run(
                 TRACK_DRAFTS,
                 WRITER_STAGE,

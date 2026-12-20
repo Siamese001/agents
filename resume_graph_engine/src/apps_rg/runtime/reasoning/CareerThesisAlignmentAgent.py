@@ -9,35 +9,13 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Sequence
+
+from apps_rg.runtime.contracts.stopword_vocab_ssot import REQUIREMENT_TERM_STOPWORDS
+
 logger = logging.getLogger(__name__)
 CAREER_THESIS_ALIGNMENT_SCHEMA = "apps_rg_l15_strategic_fit_v1"
 CAREER_THESIS_ALIGNMENT_FILENAME = "l15_strategic_fit_plan.json"
-_STOPWORDS = frozenset(
-    {
-        "of",
-        "and",
-        "in",
-        "to",
-        "for",
-        "the",
-        "with",
-        "from",
-        "at",
-        "by",
-        "on",
-        "a",
-        "an",
-        "is",
-        "are",
-        "as",
-        "or",
-        "be",
-        "has",
-        "have",
-        "had",
-        "will",
-    }
-)
+_STOPWORDS = REQUIREMENT_TERM_STOPWORDS
 @dataclass
 class EvidenceGapMitigation:
     requirement_text: str
