@@ -31,6 +31,7 @@ from apps_rg.runtime.spine.front_contracts import (
     activate_fixture_dev_bypass,
     deactivate_fixture_dev_bypass,
 )
+from apps_rg.runtime.base_resume_employment import employment_header
 
 REPO = Path(__file__).resolve().parents[3]
 ANTHROPIC_JD = (
@@ -95,13 +96,7 @@ def _unify_compile_proof_meta(*, skill_rows: list[dict[str, Any]] | None = None)
 
 
 def _unify_header() -> dict[str, str]:
-    return {
-        "employer": "Unify Consulting",
-        "title": "SVP Engineering, Agentic AI Platforms",
-        "location": "Boca Raton, FL",
-        "start_date": "2023-02",
-        "end_date": "present",
-    }
+    return employment_header("exp_unify_001")
 
 
 def _six_slot_facts() -> list[dict[str, Any]]:

@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from apps_rg.runtime.base_resume_employment import employment_header
 from apps_rg.runtime.sections.executive_summary_pa import compile_executive_summary_prompt
 from apps_rg.runtime.dispatch.headline_pa import compile_headline_prompt
 from apps_rg.runtime.dispatch.ibm_bullets_pa import compile_ibm_bullets_prompt
@@ -162,11 +163,11 @@ def test_compiled_prompt_contains_skill_phrase_capsule_marker(section_id: str) -
             run_id=base["run_id"],
         )
     elif section_id == "unify_bullets":
-        base["unify_header"] = {"employer": "Unify Consulting", "title": "SVP", "location": "FL", "start_date": "2023", "end_date": "present"}
+        base["unify_header"] = employment_header("exp_unify_001")
         base["selected_fact_plan"] = {"facts": [{"fact_id": "bul_unify_001", "claim_text": "Platform.", "metric_raw": ""}]}
         out = compile_unify_bullets_prompt(base, run_id=base["run_id"])
     elif section_id == "unify_narrative":
-        base["unify_header"] = base.get("unify_header") or {"employer": "Unify Consulting", "title": "SVP", "location": "FL", "start_date": "2023", "end_date": "present"}
+        base["unify_header"] = base.get("unify_header") or employment_header("exp_unify_001")
         base["companion_unify_bullets_status"] = "ACCEPTED_FINALIZED"
         base["selected_fact_plan"] = {"facts": [{"fact_id": "bul_unify_001", "claim_text": "Platform.", "metric_raw": ""}]}
         out = compile_unify_narrative_prompt(base, "", run_id=base["run_id"])

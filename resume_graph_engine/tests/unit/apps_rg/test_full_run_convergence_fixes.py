@@ -476,13 +476,7 @@ def test_wave3_unify_5slot_normalization_drops_unallocated_004_and_strips_graph_
         "fact_partnerships_gtm_001", "fact_engineering_platform_006",
     }
     runtime_payload = {
-        "unify_header": {
-            "employer": "Unify Consulting",
-            "title": "SVP Engineering, Agentic AI Platforms",
-            "location": "Boca Raton, FL",
-            "start_date": "2023-02",
-            "end_date": "present",
-        },
+        "unify_header": employment_header("exp_unify_001"),
         "selected_fact_plan": {
             "section_id": "unify_bullets",
             "facts": plan_facts,
