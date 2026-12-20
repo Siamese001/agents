@@ -31,7 +31,7 @@ BUNDLES_PATH: Path = (
 
 SLALOM_EMPLOYER_ID: str = "Slalom"
 SLALOM_EMPLOYER_NODE_ID: str = "employment_exp_slalom_001"
-SLALOM_TIME_WINDOW: str = "2026-06 to present"
+# Employment dates are read from the base resume: base_resume_employment.employment_time_window.
 
 _VALID_EMPLOYER_LABELS: frozenset[str] = frozenset({"Slalom"})
 
@@ -105,7 +105,6 @@ __all__ = [
     "REQUIRED_BUNDLE_FIELDS",
     "SLALOM_EMPLOYER_ID",
     "SLALOM_EMPLOYER_NODE_ID",
-    "SLALOM_TIME_WINDOW",
     "VALID_ACTIVATION_STATUS",
     "get_all_bundles",
     "get_bundle_by_id",

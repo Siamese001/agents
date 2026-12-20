@@ -31,7 +31,7 @@ BUNDLES_PATH: Path = (
 
 UNIFY_EMPLOYER_ID: str = "Unify"
 UNIFY_EMPLOYER_NODE_ID: str = "employment_exp_unify_001"
-UNIFY_TIME_WINDOW: str = "2023-02 to present"
+# Employment dates are read from the base resume: base_resume_employment.employment_time_window.
 
 # Accept either canonical short label or full firm label on bundle.employer.
 _VALID_EMPLOYER_LABELS: frozenset[str] = frozenset({"Unify", "Unify Consulting"})
@@ -136,7 +136,6 @@ __all__ = [
     "REQUIRED_BUNDLE_FIELDS",
     "UNIFY_EMPLOYER_ID",
     "UNIFY_EMPLOYER_NODE_ID",
-    "UNIFY_TIME_WINDOW",
     "VALID_ACTIVATION_STATUS",
     "assert_role_episode_bundle_id_present",
     "get_all_bundles",

@@ -54,39 +54,28 @@ def _read_repo_ref(ref: str) -> str:
     return resolve_repo_template_path(ref).read_text(encoding="utf-8")
 
 
-# Minimal stub payloads for runtime I0 snippets (lockstep / authority corpus only).
-_LEGACY_I0_STUBS: dict[str, dict[str, Any]] = {
-    "unify_bullets": {
-        "unify_header": {
-            "employer": "Unify Consulting",
-            "title": "SVP Engineering",
-            "location": "Boca Raton, FL",
-            "start_date": "2023-02",
-            "end_date": "present",
-        },
-        "selected_fact_plan": {"facts": [{"fact_id": "bul_unify_001", "claim_text": "x"}]},
-    },
-    "ibm_bullets": {
-        "ibm_header": {
-            "employer": "IBM",
-            "title": "Lead Client Partner",
-            "location": "Edgewater, NJ",
-            "start_date": "2017-04",
-            "end_date": "2022-10",
-        },
-        "selected_fact_plan": {"facts": [{"fact_id": "bul_ibm_001", "claim_text": "x"}]},
-    },
-    "unify_narrative": {
-        "unify_header": {
-            "employer": "Unify Consulting",
-            "title": "SVP Engineering",
-            "location": "Boca Raton, FL",
-            "start_date": "2023-02",
-            "end_date": "present",
-        },
-        "finalized_unify_bullets": [{"bullet_text": "Platform scale outcome."}],
-    },
-}
+# Minimal stub payloads for runtime I0 snippets (lockstep / authority corpus only). The role headers
+# are read from the base resume (the single source of employer, title, location and dates).
+def _legacy_i0_stub(section_id: str) -> dict[str, Any]:
+    from apps_rg.runtime.base_resume_employment import employment_header
+
+    if section_id == "unify_bullets":
+        return {
+            "unify_header": employment_header("exp_unify_001"),
+            "selected_fact_plan": {"facts": [{"fact_id": "bul_unify_001", "claim_text": "x"}]},
+        }
+    if section_id == "ibm_bullets":
+        return {
+            "ibm_header": employment_header("exp_ibm_001"),
+            "selected_fact_plan": {"facts": [{"fact_id": "bul_ibm_001", "claim_text": "x"}]},
+        }
+    if section_id == "unify_narrative":
+        return {
+            "unify_header": employment_header("exp_unify_001"),
+            "finalized_unify_bullets": [{"bullet_text": "Platform scale outcome."}],
+        }
+    raise KeyError(section_id)
+
 
 _HEADLINE_STUB: dict[str, Any] = {
     "target_title": "SVP Engineering",
@@ -254,7 +243,7 @@ EXECUTABLE_PROMPT_SOURCES: dict[str, list[dict[str, str]]] = {
 def _legacy_i0_corpus(section_id: str) -> str:
     mod = importlib.import_module(f"apps_rg.runtime.sections.{section_id}_pa")
     fn: Callable[[dict[str, Any]], str] = getattr(mod, "_legacy_i0")
-    return fn(_LEGACY_I0_STUBS[section_id])
+    return fn(_legacy_i0_stub(section_id))
 
 
 def _executive_summary_extra_corpus() -> str:

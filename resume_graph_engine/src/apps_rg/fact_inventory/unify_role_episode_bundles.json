@@ -4,7 +4,6 @@
   "generated_by": "codex_graph_metric_ssot_upgrade",
   "employer": "Unify Consulting",
   "employer_node_id": "employment_exp_unify_001",
-  "time_window": "2023-02 to present",
   "invariants": {
     "archive_prose_excluded": true,
     "base_resume_hydration_excluded": true,

@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from apps_rg.repository_layout import apps_rg_package_root
+from apps_rg.runtime.base_resume_employment import employment_time_window
 
 REPO = Path(__file__).resolve().parents[3]
 APP_ROOT = apps_rg_package_root(REPO)
@@ -130,8 +131,9 @@ def test_bundles_wellformed_and_identity_verbatim() -> None:
         if c["source_fact"] == "exp_ey_001" and "early_career" in emp.get("fact_id", ""):
             assert emp["end_date"] in doc["time_window"]
         else:
-            assert emp["start_date"] in doc["time_window"]
-            assert emp["end_date"] in doc["time_window"]
+            # The bundle file restates no dates: the window is read from the base resume.
+            assert "time_window" not in doc
+            assert employment_time_window(doc["employer_node_id"]) == f"{emp['start_date']} to {emp['end_date']}"
         assert doc["employer"] in emp["employer"]
 
 

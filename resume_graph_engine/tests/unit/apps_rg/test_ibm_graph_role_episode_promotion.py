@@ -24,7 +24,6 @@ APPS_RG_ROOT = apps_rg_package_root(REPO)
 LEDGER_PATH = APPS_RG_ROOT / "fact_inventory" / "master_skills_arsenal_ledger.json"
 BUNDLES_PATH = APPS_RG_ROOT / "fact_inventory" / "ibm_role_episode_bundles.json"
 PROFILE_PATH = APPS_RG_ROOT / "config" / "domain_contract" / "section_retrieval_profile.yaml"
-IBM_TIME_WINDOW = "2017-04 to 2022-10"
 
 # Skill IDs promoted in this wave
 NEWLY_PROMOTED_IBM_SKILLS: tuple[str, ...] = (
@@ -216,7 +215,6 @@ class TestRoleEpisodeBundleSchema:
         b = next((x for x in bundles if x.get("role_episode_bundle_id") == bundle_id), None)
         assert b is not None
         assert "time_window" not in b
-        assert IBM_TIME_WINDOW == "2017-04 to 2022-10"
 
     @pytest.mark.parametrize("bundle_id", EXPECTED_BUNDLE_IDS)
     def test_bundle_has_graph_skill_nodes(self, bundles: list[dict], bundle_id: str) -> None:

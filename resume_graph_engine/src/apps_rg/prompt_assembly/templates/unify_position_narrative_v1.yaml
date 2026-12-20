@@ -44,22 +44,19 @@ north_star_semantic_contract: |
   commercial platform roadmap distinctly from the granular bullet mechanisms below.
 
 role_header_fields:
+  # Read-only header, injected at runtime from the base resume entry named by each source.
   company:
     source: "canonical_json.employment[exp_unify_001].employer"
     writable: false
-    value: "Unify Consulting"
   location:
     source: "canonical_json.employment[exp_unify_001].location"
     writable: false
-    value: "Boca Raton, FL"
   historical_title:
     source: "canonical_json.employment[exp_unify_001].title"
     writable: false
-    value: "SVP Engineering, Agentic AI Platforms"
   dates:
     source: "canonical_json.employment[exp_unify_001].start_date / end_date"
     writable: false
-    value: "2023-02 to present"
 
 input_contract:
   required_fields:

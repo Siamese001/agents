@@ -4,7 +4,6 @@
   "generated_by": "codex_ibm_graph_metric_differentiation",
   "employer": "IBM",
   "employer_node_id": "employment_exp_ibm_001",
-  "time_window": "2017-04 to 2022-10",
   "invariants": {
     "archive_prose_excluded": true,
     "base_resume_hydration_excluded": true,

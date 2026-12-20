@@ -14,9 +14,10 @@ from apps_rg.fact_inventory.augmented_skills_graph import load_augmented_skills_
 from apps_rg.runtime.sections.graph_evidence_contract import require_section_packet, require_selected_graph_evidence_plan
 from apps_rg.runtime.sections.unify_graph_role_episode_registry import (
     APPROVED_METRIC_OUTCOME_IDS, BUNDLES_PATH as UNIFY_BUNDLES_PATH, UNIFY_EMPLOYER_ID,
-    UNIFY_EMPLOYER_NODE_ID, UNIFY_TIME_WINDOW, assert_role_episode_bundle_id_present,
+    UNIFY_EMPLOYER_NODE_ID, assert_role_episode_bundle_id_present,
     get_bundle_by_id, get_bundles_for_section, validate_bundle,
 )
+from apps_rg.runtime.base_resume_employment import employment_time_window
 from apps_rg.runtime.sections.role_episode_metric_registry import metric_outcome_nodes_from_path
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_BUSINESS_OUTCOME,
@@ -432,7 +433,7 @@ def build_unify_role_episode_section_packet(
                 "employer": bundle["employer"],
                 "employer_node_id": bundle["employer_node_id"],
                 "title": bundle.get("title"),
-                "time_window": UNIFY_TIME_WINDOW,
+                "time_window": employment_time_window(UNIFY_EMPLOYER_NODE_ID),
                 "root_capability_node_id": bundle.get("root_capability_node_id"),
                 "bundle_theme": bundle.get("bundle_theme"),
                 "claim_text": bundle.get("claim_text"),
@@ -457,7 +458,7 @@ def build_unify_role_episode_section_packet(
         "section_id": section_id,
         "employer": UNIFY_EMPLOYER_ID,
         "employer_node_id": UNIFY_EMPLOYER_NODE_ID,
-        "time_window": UNIFY_TIME_WINDOW,
+        "time_window": employment_time_window(UNIFY_EMPLOYER_NODE_ID),
         "role_episode_bundles": bundle_records,
         "role_episode_bundle_ids": [b["role_episode_bundle_id"] for b in bundle_records],
         "consumption_mode": "role_episode_bundle_required",
@@ -729,7 +730,7 @@ def format_unify_role_episode_evidence_pack(
         lines = [
             f"{slot_id} | compose_one_bullet_from:",
             f"  role_episode_bundle_id: {bundle_id}",
-            f"  employer: {bundle.get('employer')} | time_window: {UNIFY_TIME_WINDOW}",
+            f"  employer: {bundle.get('employer')} | time_window: {employment_time_window(UNIFY_EMPLOYER_NODE_ID)}",
             f"  allowed_source_fact_ids: {list(bundle.get('linked_source_fact_ids') or []) + [slot_id]}",
             f"  selected_metric_outcome_id: {_metric_option_label(allowed_metrics[0]) if len(allowed_metrics) == 1 else ''}",
             f"  allowed_metric_outcome_ids: {[_metric_option_label(mid) for mid in allowed_metrics]}",
@@ -772,7 +773,7 @@ def _format_narrative_bundle_block(bundle_record: dict[str, Any]) -> str:
     bid = bundle_record.get("role_episode_bundle_id", "")
     lines = [
         f"ROLE_EPISODE_BUNDLE {bid}:",
-        f"  employer: {bundle_record.get('employer')} | time_window: {bundle_record.get('time_window') or UNIFY_TIME_WINDOW}",
+        f"  employer: {bundle_record.get('employer')} | time_window: {bundle_record.get('time_window') or employment_time_window(UNIFY_EMPLOYER_NODE_ID)}",
         f"  graph_skill_node_ids: {bundle_record.get('graph_skill_node_ids')}",
         f"  linked_source_fact_ids: {bundle_record.get('linked_source_fact_ids')}",
         f"  allowed_metric_outcome_ids: {[_metric_option_label(mid) for mid in (bundle_record.get('linked_metric_outcome_ids') or [])]}",

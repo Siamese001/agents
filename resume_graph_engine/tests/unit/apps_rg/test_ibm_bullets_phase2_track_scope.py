@@ -13,10 +13,10 @@ from apps_rg.fact_inventory.candidate_fact_ledger import (
 )
 from apps_rg.runtime.section_graph_skills_proof_pool import allocate_section_facts_from_graph_substrate
 from apps_rg.runtime.sections.ibm_bullets_graph_evidence import (
-    IBM_EMPLOYMENT_WINDOW_LABEL,
     IBM_PHASE2_CAREER_TRACK,
     IBM_TRACK_RANKED_SELECTION_METHOD,
     check_ibm_bullets_phase2_career_track_scope,
+    ibm_employment_window_label,
 )
 from apps_rg.runtime.validators.ibm_bullets_x2 import run_ibm_bullets_x2_gates
 
@@ -40,7 +40,7 @@ def test_allocate_ibm_bullets_phase2_track_ranked_only() -> None:
     )
     assert plan["selection_method"] == IBM_TRACK_RANKED_SELECTION_METHOD
     assert plan["career_track_scope_allowed"] == [IBM_PHASE2_CAREER_TRACK]
-    assert plan["employment_window"] == IBM_EMPLOYMENT_WINDOW_LABEL
+    assert plan["employment_window"] == ibm_employment_window_label()
     facts = plan.get("facts") or []
     assert len(facts) >= 5
     assert all(str(f.get("career_track") or "") == IBM_PHASE2_CAREER_TRACK for f in facts)
@@ -81,13 +81,13 @@ def test_phase2_scope_gate_rejects_genai_track_fact() -> None:
         proof_pool_metadata={
             "selection_method": IBM_TRACK_RANKED_SELECTION_METHOD,
             "career_track_scope_allowed": [IBM_PHASE2_CAREER_TRACK],
-            "employment_window": IBM_EMPLOYMENT_WINDOW_LABEL,
+            "employment_window": ibm_employment_window_label(),
             "selected_tracks": ["track_genai_agentic"],
         },
         selected_fact_plan={
             "selection_method": IBM_TRACK_RANKED_SELECTION_METHOD,
             "career_track_scope_allowed": [IBM_PHASE2_CAREER_TRACK],
-            "employment_window": IBM_EMPLOYMENT_WINDOW_LABEL,
+            "employment_window": ibm_employment_window_label(),
             "facts": [
                 {
                     "fact_id": "bul_ibm_001",

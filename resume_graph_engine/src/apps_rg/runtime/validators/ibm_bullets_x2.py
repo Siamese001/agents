@@ -123,6 +123,7 @@ def run_ibm_bullets_x2_gates(
     from apps_rg.runtime.sections.ibm_bullets_graph_evidence import (
         IBM_TRACK_RANKED_SELECTION_METHOD,
         check_ibm_bullets_phase2_career_track_scope,
+        ibm_employment_window_label,
     )
 
     graph_ok, graph_obs, graph_exp, graph_detail = x2_gate_graph_only_proof_pool(
@@ -139,7 +140,7 @@ def run_ibm_bullets_x2_gates(
             "x2_ibm_phase2_career_track_scope",
             phase2_ok,
             phase2_obs,
-            "track_data_tech_cloud_ml_only; employment 2017-04 to 2022-10",
+            f"track_data_tech_cloud_ml_only; employment {ibm_employment_window_label()}",
             None if phase2_ok else str(phase2_obs.get("reason") or phase2_obs),
         )
 

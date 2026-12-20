@@ -30,10 +30,10 @@ BUNDLES_PATH: Path = (
     / "insurtech_role_episode_bundles.json"
 )
 
-# Immutable registry: employer and time window for all InsurTech role episode bundles.
+# Immutable registry: employer for all InsurTech role episode bundles. Employment dates are read
+# from the base resume (base_resume_employment.employment_time_window).
 INSURTECH_EMPLOYER_ID: str = "InsurTech Cloud Solutions"
 INSURTECH_EMPLOYER_NODE_ID: str = "employment_exp_insurtech_001"
-INSURTECH_TIME_WINDOW: str = "2014-04 to 2017-03"
 
 # Required fields for a valid role episode bundle (mirrors IBM registry).
 REQUIRED_BUNDLE_FIELDS: frozenset[str] = frozenset({
