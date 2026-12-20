@@ -13,13 +13,16 @@ Operator policy (12/13/2026, mirrors the DIE 12/11/2026 policy) for ``resume_gra
 3. Judging, selecting and auditing run only on the keyless headless OpenAI Codex CLI
    (``infrastructure.sdks_mcps.codex_cli_transport``) on the operator's ChatGPT sign-in (operator
    decision 12/18/2026: Gemini and the agy CLI are permanently unavailable), with only the models in
-   :data:`APPROVED_CODEX_JUDGE_MODELS`; anything else fails closed with
-   :class:`UnapprovedJudgeModelError` (code ``UNAPPROVED_JUDGE_MODEL``).
+   :data:`APPROVED_CODEX_JUDGE_MODELS` (operator decision 12/20/2026: ``gpt-6.2-sol`` only; the gpt-5.6
+   models are retired); anything else fails closed with :class:`UnapprovedJudgeModelError`
+   (code ``UNAPPROVED_JUDGE_MODEL``).
 4. ``INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING`` (enforced here by :func:`assert_codex_judge_model` and
-   :func:`assert_codex_judge_panel`): every judge is an approved Codex model, the judges of one panel are
-   distinct models, and no judge shares the writer's family (``anthropic``). The pairing of models to
-   judge slots lives in one config place (``codex_judge_pairing`` in ``config/provider_profiles.yaml``,
-   read by ``infrastructure.sdks_mcps.codex_judge_pairing``).
+   :func:`assert_codex_judge_panel`): every judge is an approved Codex model and no judge shares the
+   writer's family (``anthropic`` for every Claude draft; ``openai`` for anything a gpt or Codex model
+   wrote, which therefore no Codex judge may grade). The two judge slots of a panel are two independent
+   calls (separate ephemeral ``codex exec`` threads); they may use the same approved model. The pairing of
+   models and efforts to judge slots lives in one config place (``codex_judge_pairing`` in
+   ``config/provider_profiles.yaml``, read by ``infrastructure.sdks_mcps.codex_judge_pairing``).
 
 The module is stdlib only and deterministic: it never touches the network and never reads an
 environment variable. ``COMMERCIAL_LLM_KEY_NAMES`` is the single denylist of provider key names;
@@ -142,13 +145,12 @@ APPROVED_DRAFTING_MODEL_LABELS: tuple[str, ...] = tuple(
     sorted(f"Claude {family} {version}" for family, version in APPROVED_CLAUDE_DRAFTING_MODELS)
 )
 
-#: Codex CLI model slugs the operator approved (12/18/2026) for judge-style calls. Bare slugs only:
-#: reasoning effort is a separate argument, never a slug suffix.
+#: Codex CLI model slugs the operator approved for judge-style calls (12/20/2026: every judge, selector,
+#: auditor and research judge uses gpt-6.2-sol; the 12/18 gpt-5.6 sol/luna/terra approvals are retired).
+#: Bare slugs only: reasoning effort is a separate argument, never a slug suffix.
 APPROVED_CODEX_JUDGE_MODELS: frozenset[str] = frozenset(
     {
-        "gpt-5.6-sol",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
-        "gpt-5.6-luna",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
-        "gpt-5.6-terra",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        "gpt-6.2-sol",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
     }
 )
 
@@ -213,7 +215,7 @@ def approved_drafting_model_label(text: object) -> str:
 
 UNAPPROVED_JUDGE_MODEL = "UNAPPROVED_JUDGE_MODEL"
 
-# "gpt-5.6-sol" style Codex slug: version, then one lowercase name word.
+# "gpt-6.2-sol" style Codex slug: version, then one lowercase name word.
 _CODEX_SLUG_RE = re.compile(r"^gpt-(\d+(?:\.\d+)?)-([a-z]+)$")
 
 
@@ -247,7 +249,7 @@ def approved_codex_judge_model(text: object) -> str:
 
 
 def approved_codex_judge_model_label(text: object) -> str:
-    """Display label of an approved Codex judge model (``"gpt-5.6-sol"`` -> ``"GPT-5.6 Sol"``)."""
+    """Display label of an approved Codex judge model (``"gpt-6.2-sol"`` -> ``"GPT-6.2 Sol"``)."""
     slug = approved_codex_judge_model(text)
     match = _CODEX_SLUG_RE.match(slug)
     if match is None:  # an approved slug outside the gpt-<version>-<name> shape: show it as is
@@ -268,15 +270,19 @@ CODEX_JUDGE_FAMILY = "openai"
 
 
 def model_family(model: object) -> str:
-    """Vendor family of a model slug: ``anthropic``, ``openai``, ``google`` or ``""`` when unknown."""
+    """Vendor family of a model slug or author label: ``anthropic``, ``openai``, ``google`` or ``""``.
+
+    Every gpt model, approved or not, and anything labelled Codex, OpenAI or ChatGPT is ``openai``: the
+    family of every Codex judge, so Codex-written work can never be graded by a Codex judge.
+    """
     low = model.strip().lower() if isinstance(model, str) else ""
     if not low:
         return ""
     if low.startswith("claude") or "anthropic" in low:
         return "anthropic"
-    if low.startswith(("gpt", "o1", "o3", "o4")):
+    if low.startswith(("gpt", "o1", "o3", "o4", "chatgpt")) or "openai" in low or "codex" in low:
         return "openai"
-    if low.startswith("gemini"):
+    if low.startswith("gemini") or "google" in low:
         return "google"
     return ""
 
@@ -285,10 +291,13 @@ def assert_codex_judge_model(model: object, *, writer_family: str = WRITER_MODEL
     """Return the canonical slug of one judge-style model, or fail closed.
 
     The model must be on :data:`APPROVED_CODEX_JUDGE_MODELS` and must not belong to the writer's family.
+    ``writer_family`` may be a family (``anthropic``, ``openai``, ``google_gemini``) or the writer's model
+    or author label (``gpt-5.6-sol``, ``codex``); both normalise through :func:`model_family`.
     """
     where = f" ({context})" if context else ""
     slug = approved_codex_judge_model(model)
-    writer = str(writer_family or "").strip().lower()
+    raw_writer = str(writer_family or "").strip().lower()
+    writer = model_family(raw_writer) or raw_writer
     if writer and model_family(slug) == writer:
         raise UnapprovedJudgeModelError(f"judge {slug!r} shares the writer's family {writer!r}{where}", observed=slug)
     return slug
@@ -299,8 +308,9 @@ def assert_codex_judge_panel(
 ) -> tuple[str, ...]:
     """Enforcer of ``INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING`` for a judge panel.
 
-    Every judge is an approved Codex model (:func:`assert_codex_judge_model`), no two judges are the same
-    model, and none belongs to the writer's family. Returns the canonical slugs in order.
+    Every judge is an approved Codex model (:func:`assert_codex_judge_model`) and none belongs to the
+    writer's family. The slots are independent calls, so two slots may name the same approved model
+    (operator decision 12/20/2026). Returns the canonical slugs in order.
     """
     where = f" ({context})" if context else ""
     if isinstance(models, (str, bytes)) or not hasattr(models, "__iter__"):
@@ -308,9 +318,6 @@ def assert_codex_judge_panel(
     slugs = tuple(assert_codex_judge_model(m, writer_family=writer_family, context=context) for m in models)  # type: ignore[union-attr]
     if not slugs:
         raise UnapprovedJudgeModelError(f"empty judge panel{where}")
-    dupes = sorted({s for s in slugs if slugs.count(s) > 1})
-    if dupes:
-        raise UnapprovedJudgeModelError(f"judges must be distinct models; repeated {dupes}{where}", observed=dupes[0])
     return slugs
 
 

@@ -191,21 +191,19 @@ def test_unreadable_transcript_fails_closed(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Approved Codex judge models (12/18/2026)
+# Approved Codex judge models (12/20/2026: gpt-6.2-sol only; the 12/18 gpt-5.6 approvals are retired)
 # ---------------------------------------------------------------------------
 
 
 def test_codex_judge_set_is_exactly_the_operator_allowlist() -> None:
-    assert APPROVED_CODEX_JUDGE_MODELS == frozenset({"gpt-5.6-sol", "gpt-5.6-luna", "gpt-5.6-terra"})
+    assert APPROVED_CODEX_JUDGE_MODELS == frozenset({"gpt-6.2-sol"})
 
 
 @pytest.mark.parametrize(
     ("hint", "slug", "label"),
     [
-        ("gpt-5.6-sol", "gpt-5.6-sol", "GPT-5.6 Sol"),
-        ("gpt-5.6-luna", "gpt-5.6-luna", "GPT-5.6 Luna"),
-        ("gpt-5.6-terra", "gpt-5.6-terra", "GPT-5.6 Terra"),
-        ("  GPT-5.6-SOL ", "gpt-5.6-sol", "GPT-5.6 Sol"),
+        ("gpt-6.2-sol", "gpt-6.2-sol", "GPT-6.2 Sol"),
+        ("  GPT-6.2-SOL ", "gpt-6.2-sol", "GPT-6.2 Sol"),
     ],
 )
 def test_approved_codex_judge_models_resolve(hint: str, slug: str, label: str) -> None:
@@ -214,7 +212,21 @@ def test_approved_codex_judge_models_resolve(hint: str, slug: str, label: str) -
 
 
 @pytest.mark.parametrize(
-    "hint", ["gpt-5.6-sol-high", "gpt-5.6", "gpt-4o", "claude-opus-5-5", "gemini-4-carbon-medium", "", "  ", None, 7]
+    "hint",
+    [
+        "gpt-6.2-sol-high",
+        "gpt-5.6-sol",
+        "gpt-5.6-luna",
+        "gpt-5.6-terra",
+        "gpt-6.2",
+        "gpt-4o",
+        "claude-opus-5-5",
+        "gemini-4-carbon-medium",
+        "",
+        "  ",
+        None,
+        7,
+    ],
 )
 def test_unapproved_codex_judge_models_fail_closed(hint: object) -> None:
     with pytest.raises(UnapprovedJudgeModelError) as excinfo:
@@ -395,21 +407,22 @@ def test_no_production_module_reads_a_commercial_key() -> None:
 # --- INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING enforcer ---------------------------------------------------
 
 
-def test_codex_judge_panel_accepts_two_distinct_approved_models() -> None:
+def test_codex_judge_panel_accepts_two_independent_slots_on_one_approved_model() -> None:
+    """Operator decision 12/20/2026: both slots are independent calls and may use the same model."""
     from infrastructure.sdks_mcps.drafting_model_ssot import assert_codex_judge_panel
 
-    assert assert_codex_judge_panel(["GPT-5.6-Sol", " gpt-5.6-luna "]) == ("gpt-5.6-sol", "gpt-5.6-luna")
+    assert assert_codex_judge_panel(["GPT-6.2-Sol", " gpt-6.2-sol "]) == ("gpt-6.2-sol", "gpt-6.2-sol")
 
 
 @pytest.mark.parametrize(
     "panel, match",
     [
-        (["gpt-5.6-sol", "gpt-5.6-sol"], "distinct models"),
-        (["gpt-5.6-sol", "claude-sonnet-5-5"], "not approved"),
-        (["gemini-4-carbon-high", "gpt-5.6-luna"], "not approved"),
-        (["gpt-5.6-sol-high"], "not approved"),
+        (["gpt-6.2-sol", "gpt-5.6-luna"], "not approved"),
+        (["gpt-6.2-sol", "claude-sonnet-5-5"], "not approved"),
+        (["gemini-4-carbon-high", "gpt-6.2-sol"], "not approved"),
+        (["gpt-6.2-sol-high"], "not approved"),
         ([], "empty judge panel"),
-        ("gpt-5.6-sol", "sequence"),
+        ("gpt-6.2-sol", "sequence"),
     ],
 )
 def test_codex_judge_panel_fails_closed(panel: object, match: str) -> None:
@@ -429,6 +442,27 @@ def test_codex_judge_never_shares_the_writer_family() -> None:
     assert model_family("gpt-5.6-terra") == "openai"
     assert model_family("claude-opus-5-5") == "anthropic"
     assert model_family("gemini-4-carbon-high") == "google"
-    assert assert_codex_judge_model("gpt-5.6-terra") == "gpt-5.6-terra"
+    assert assert_codex_judge_model("gpt-6.2-sol") == "gpt-6.2-sol"
     with pytest.raises(UnapprovedJudgeModelError, match="writer's family"):
-        assert_codex_judge_model("gpt-5.6-terra", writer_family="openai")
+        assert_codex_judge_model("gpt-6.2-sol", writer_family="openai")
+
+
+@pytest.mark.parametrize(
+    "writer",
+    ["gpt-5.6-sol", "gpt-4o", "o4-mini", "codex", "codex-cli", "Codex (gpt-6.2-sol)", "OpenAI", "chatgpt", "openai_codex"],
+)
+def test_codex_or_gpt_written_work_is_never_graded_by_a_codex_judge(writer: str) -> None:
+    """Any gpt model, approved or not, and any Codex/OpenAI author label maps to the Codex judge's family."""
+    from infrastructure.sdks_mcps.drafting_model_ssot import (
+        CODEX_JUDGE_FAMILY,
+        UnapprovedJudgeModelError,
+        assert_codex_judge_model,
+        assert_codex_judge_panel,
+        model_family,
+    )
+
+    assert model_family(writer) == CODEX_JUDGE_FAMILY
+    with pytest.raises(UnapprovedJudgeModelError, match="writer's family"):
+        assert_codex_judge_model("gpt-6.2-sol", writer_family=writer)
+    with pytest.raises(UnapprovedJudgeModelError, match="writer's family"):
+        assert_codex_judge_panel(["gpt-6.2-sol", "gpt-6.2-sol"], writer_family=writer)

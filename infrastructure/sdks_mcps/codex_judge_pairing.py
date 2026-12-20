@@ -1,21 +1,21 @@
 """The Codex judge pairing: which approved Codex model fills each non-drafting role, at which effort.
 
-PROVISIONAL (operator decision D2 pending, 12/20/2026). The operator wants the same judges as another
-repository that has not been read yet, so the pairing is kept in ONE config place: the
+Operator decision 12/20/2026 (D2): every role uses ``gpt-6.2-sol`` (Slot 1 high, Slot 2 medium, selectors
+and backups low), on the ChatGPT app's bundled Codex CLI. The pairing is kept in ONE config place: the
 ``codex_judge_pairing`` block of ``config/provider_profiles.yaml`` (the apps_rg copy
 ``resume_graph_engine/src/apps_rg/config/provider_profiles.yaml`` is its byte-identical mirror). Every
 apps_rg pin in that file aliases the block's YAML anchors, and every other subsystem (outreach, research,
 eval, graph hygiene) reads its judge models through :func:`load_codex_judge_pairing`, so swapping a judge
-is a one-line change to one anchor.
+is a one-line change to one role's anchor.
 
 Roles:
   * ``slot1``: the first proof judge, effort by judge tier (``enhanced``: executive summary and the
     coherence review; ``standard``: every other section).
-  * ``slot2``: the second proof judge; a different model from Slot 1.
+  * ``slot2``: the second proof judge: a second, independent call (it may use Slot 1's model).
   * ``selector``: selectors, quota backups and the other non-proof reasoning roles.
 
-Every model must be on ``drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS`` and Slot 1 and Slot 2 must
-differ (``assert_codex_judge_panel``); anything else fails closed with ``UnapprovedJudgeModelError``.
+Every model must be on ``drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS`` and none may share the writer's
+family (``assert_codex_judge_panel``); anything else fails closed with ``UnapprovedJudgeModelError``.
 """
 
 from __future__ import annotations
@@ -124,7 +124,10 @@ def parse_codex_judge_pairing(doc: Mapping[str, Any], *, source: str = "provider
         selector_model=approved_codex_judge_model(selector.get("model")),
         selector_effort=_effort(selector.get("effort"), "selector.effort"),
     )
-    assert_codex_judge_panel((pairing.slot1_model, pairing.slot2_model), context=f"{source}:{CODEX_JUDGE_PAIRING_KEY}")
+    assert_codex_judge_panel(
+        (pairing.slot1_model, pairing.slot2_model, pairing.selector_model),
+        context=f"{source}:{CODEX_JUDGE_PAIRING_KEY}",
+    )
     return pairing
 
 

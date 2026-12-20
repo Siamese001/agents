@@ -2,7 +2,7 @@
 
 The ``codex`` binary is faked with a small Python script (no network, no sign-in, no model call). The fake
 logs what it received (argv, stdin prompt, leaked key names, cwd) and plays back event streams shaped like
-the ones codex-cli 0.154.0 printed in the 12/18/2026 live probes.
+the ones codex-cli 0.154.0 printed in the 12/18/2026 live probes (0.177.3 prints the same shapes, 12/20).
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ _FAKE = textwrap.dedent(
     import json, os, sys, time
     args = sys.argv[1:]
     if args == ["--version"]:
-        print("codex-cli 0.154.0")
+        print("codex-cli 0.177.3")
         sys.exit(0)
     prompt = sys.stdin.read()
     mode = os.environ.get("FAKE_CODEX_MODE", "ok")
@@ -140,12 +140,12 @@ def _starts(log: Path) -> list[dict]:
 
 
 def test_run_codex_returns_a_checked_receipt(fake_codex: Path) -> None:
-    result = cx.run_codex("Judge this claim.", "gpt-5.6-sol", json_schema=SCHEMA, effort="medium", timeout_s=30)
+    result = cx.run_codex("Judge this claim.", "gpt-6.2-sol", json_schema=SCHEMA, effort="medium", timeout_s=30)
     assert isinstance(result, cx.CodexResult)
     assert result.structured_output == {"verdict": "pass", "reason": "states a size"}
     assert result.status == "SUCCESS"
-    assert result.model_requested == "gpt-5.6-sol"
-    assert result.judge_model_label == "GPT-5.6 Sol"
+    assert result.model_requested == "gpt-6.2-sol"
+    assert result.judge_model_label == "GPT-6.2 Sol"
     assert result.model_reported is None  # the Codex CLI does not report the served model
     assert result.effort == "medium"
     assert result.thread_id == "thread-123"
@@ -158,10 +158,10 @@ def test_run_codex_returns_a_checked_receipt(fake_codex: Path) -> None:
 
 
 def test_argv_is_read_only_ephemeral_stdin_and_every_tool_is_off(fake_codex: Path) -> None:
-    cx.run_codex("Judge this claim.", "gpt-5.6-luna", json_schema=SCHEMA, timeout_s=30)
+    cx.run_codex("Judge this claim.", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
     (call,) = _starts(fake_codex)
     argv = call["argv"]
-    assert argv[:3] == ["exec", "-m", "gpt-5.6-luna"]
+    assert argv[:3] == ["exec", "-m", "gpt-6.2-sol"]
     assert argv[-1] == "-", "the prompt must be read from stdin, not argv"
     assert f"model_reasoning_effort={cx.DEFAULT_CODEX_EFFORT}" in argv
     assert argv[argv.index("-s") + 1] == "read-only"
@@ -183,7 +183,7 @@ def test_argv_is_read_only_ephemeral_stdin_and_every_tool_is_off(fake_codex: Pat
 
 def test_build_codex_argv_without_schema_omits_output_schema() -> None:
     argv = cx.build_codex_argv(
-        "/bin/codex", model="gpt-5.6-terra", effort="low", workdir="/w", output_file="/o", instructions_file="/i"
+        "/bin/codex", model="gpt-6.2-sol", effort="low", workdir="/w", output_file="/o", instructions_file="/i"
     )
     assert "--output-schema" not in argv
     assert argv[0] == "/bin/codex" and argv[-3:] == ["-C", "/w", "-"]
@@ -192,20 +192,20 @@ def test_build_codex_argv_without_schema_omits_output_schema() -> None:
 
 
 def test_every_commercial_key_is_stripped_from_the_child(fake_codex: Path) -> None:
-    cx.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=30)
+    cx.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
     (call,) = _starts(fake_codex)
     assert call["leaked"] == []
 
 
 def test_long_prompt_travels_on_stdin_uncapped(fake_codex: Path) -> None:
     prompt = "evidence " * 250_000  # ~2.25 MB, beyond macOS ARG_MAX
-    cx.run_codex(prompt, "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=60)
+    cx.run_codex(prompt, "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=60)
     (call,) = _starts(fake_codex)
     assert call["prompt_len"] == len(prompt)
 
 
 def test_without_a_schema_the_raw_text_is_returned(fake_codex: Path) -> None:
-    result = cx.run_codex("Say something.", "gpt-5.6-terra", timeout_s=30)
+    result = cx.run_codex("Say something.", "gpt-6.2-sol", timeout_s=30)
     assert result.response == "plain text"
     assert result.structured_output is None
     assert "--output-schema" not in _starts(fake_codex)[0]["argv"]
@@ -213,7 +213,7 @@ def test_without_a_schema_the_raw_text_is_returned(fake_codex: Path) -> None:
 
 def test_reasoning_items_are_not_tool_use(fake_codex: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FAKE_CODEX_MODE", "reasoning")
-    result = cx.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=30)
+    result = cx.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
     assert result.structured_output["verdict"] == "pass"
     assert "reasoning" in cx.ALLOWED_ITEM_TYPES
 
@@ -222,7 +222,7 @@ def test_last_agent_message_is_used_when_the_output_file_is_missing(
     fake_codex: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("FAKE_CODEX_MODE", "no_out_file")
-    result = cx.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=30)
+    result = cx.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
     assert result.structured_output["verdict"] == "pass"
 
 
@@ -230,7 +230,7 @@ def test_last_agent_message_is_used_when_the_output_file_is_missing(
 
 
 @pytest.mark.parametrize(
-    "model", ["gpt-5.6-sol-high", "gpt-4o", "claude-sonnet-5-5", "gemini-4-carbon-medium", "", "  "]
+    "model", ["gpt-6.2-sol-high", "gpt-4o", "claude-sonnet-5-5", "gemini-4-carbon-medium", "", "  "]
 )
 def test_unapproved_model_is_refused_before_launch(fake_codex: Path, model: str) -> None:
     with pytest.raises(UnapprovedJudgeModelError):
@@ -247,20 +247,20 @@ def test_every_approved_model_is_accepted_case_insensitively(fake_codex: Path) -
 @pytest.mark.parametrize("effort", ["ultra", "minimal", "extreme"])
 def test_unsupported_effort_is_refused_before_launch(fake_codex: Path, effort: str) -> None:
     with pytest.raises(cx.CodexTransportError, match="unsupported reasoning effort"):
-        cx.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, effort=effort, timeout_s=30)
+        cx.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, effort=effort, timeout_s=30)
     assert _starts(fake_codex) == []
 
 
 def test_empty_prompt_is_refused(fake_codex: Path) -> None:
     with pytest.raises(cx.CodexTransportError, match="empty prompt"):
-        cx.run_codex("   ", "gpt-5.6-sol", timeout_s=30)
+        cx.run_codex("   ", "gpt-6.2-sol", timeout_s=30)
     assert _starts(fake_codex) == []
 
 
 def test_non_strict_schema_is_refused_before_launch(fake_codex: Path) -> None:
     loose = {"type": "object", "properties": {"verdict": {"type": "string"}}, "required": []}
     with pytest.raises(cx.CodexSchemaError, match="strict-mode"):
-        cx.run_codex("x", "gpt-5.6-sol", json_schema=loose, timeout_s=30)
+        cx.run_codex("x", "gpt-6.2-sol", json_schema=loose, timeout_s=30)
     assert _starts(fake_codex) == []
 
 
@@ -286,7 +286,7 @@ def test_strict_schema_problems_walks_nested_objects() -> None:
 def test_exhausted_call_budget_fails_before_launch(fake_codex: Path) -> None:
     with call_deadline(0.0):
         with pytest.raises(cx.CodexTimeoutError, match="no time left"):
-            cx.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=30)
+            cx.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
     assert _starts(fake_codex) == []
 
 
@@ -313,7 +313,7 @@ def test_post_call_checks_fail_closed(
 ) -> None:
     monkeypatch.setenv("FAKE_CODEX_MODE", mode)
     with pytest.raises(error, match=match):
-        cx.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=30)
+        cx.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
 
 
 # --- error mapping -------------------------------------------------------------------------------------
@@ -335,7 +335,7 @@ def test_failed_calls_map_to_typed_errors(
 ) -> None:
     monkeypatch.setenv("FAKE_CODEX_MODE", mode)
     with pytest.raises(error) as excinfo:
-        cx.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=30)
+        cx.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
     if error is cx.CodexTransportError:
         assert type(excinfo.value) is cx.CodexTransportError
     assert "exit=" in str(excinfo.value)
@@ -381,7 +381,7 @@ def test_timeout_kills_the_call(fake_codex: Path, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("FAKE_CODEX_SLEEP", "10")
     started = time.monotonic()
     with pytest.raises(cx.CodexTimeoutError, match="timed out"):
-        cx.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=1)
+        cx.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=1)
     assert time.monotonic() - started < 6
     assert not any(c["event"] == "end" for c in _calls(fake_codex))
 
@@ -392,7 +392,7 @@ def test_cancel_kills_an_in_flight_call(fake_codex: Path, monkeypatch: pytest.Mo
     started = time.monotonic()
     with pytest.raises(cx.CodexCancelledError, match="cancelled by caller"):
         cx.run_codex(
-            "x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=30, should_cancel=lambda: time.monotonic() - started > 0.5
+            "x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30, should_cancel=lambda: time.monotonic() - started > 0.5
         )
     assert time.monotonic() - started < 6
     assert cx.CANCEL_POLL_INTERVAL_S <= 1.0
@@ -400,7 +400,7 @@ def test_cancel_kills_an_in_flight_call(fake_codex: Path, monkeypatch: pytest.Mo
 
 def test_cancel_before_dispatch_never_launches(fake_codex: Path) -> None:
     with pytest.raises(cx.CodexCancelledError, match="before dispatch"):
-        cx.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=30, should_cancel=lambda: True)
+        cx.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30, should_cancel=lambda: True)
     assert _starts(fake_codex) == []
 
 
@@ -412,7 +412,7 @@ def test_concurrency_cap_limits_parallel_cli_processes(fake_codex: Path, monkeyp
 
     def _one() -> None:
         try:
-            cx.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=60)
+            cx.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=60)
         except cx.CodexTransportError as exc:  # recorded, asserted below
             errors.append(exc)
 
@@ -448,22 +448,51 @@ def test_missing_binary_is_unavailable(tmp_path: Path, monkeypatch: pytest.Monke
     monkeypatch.delenv(cx.CODEX_CLI_ENV_VAR, raising=False)
     monkeypatch.setenv("PATH", "/nonexistent")
     monkeypatch.setenv("HOME", str(tmp_path))
-    assert cx.default_codex_bin_candidates() == (str(tmp_path / ".local" / "bin" / "codex"),)
+    monkeypatch.setattr(cx, "CHATGPT_APP_CODEX_BIN", str(tmp_path / "ChatGPT.app" / "codex"))
+    assert cx.default_codex_bin_candidates() == (str(tmp_path / "ChatGPT.app" / "codex"),)
     ready, reason = cx.codex_cli_ready()
     assert not ready and cx.CODEX_CLI_ENV_VAR in reason
     with pytest.raises(cx.CodexCliUnavailable):
-        cx.run_codex("x", "gpt-5.6-sol", timeout_s=30)
+        cx.run_codex("x", "gpt-6.2-sol", timeout_s=30)
 
 
-def test_home_local_bin_is_the_default(fake_codex: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    home_bin = tmp_path / "home" / ".local" / "bin"
-    home_bin.mkdir(parents=True)
-    (home_bin / "codex").symlink_to(Path(str(fake_codex.parent / "bin" / "codex")))
+def test_chatgpt_app_bundled_cli_is_the_default(
+    fake_codex: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app_bin = tmp_path / "ChatGPT.app" / "Contents" / "Resources" / "codex-cli" / "bin"
+    app_bin.mkdir(parents=True)
+    (app_bin / "codex").symlink_to(Path(str(fake_codex.parent / "bin" / "codex")))
     monkeypatch.delenv(cx.CODEX_CLI_ENV_VAR, raising=False)
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(cx, "CHATGPT_APP_CODEX_BIN", str(app_bin / "codex"))
     monkeypatch.setenv("PATH", "/nonexistent")
-    assert cx.resolve_codex_bin() == str(home_bin / "codex")
+    assert cx.default_codex_bin_candidates()[0] == str(app_bin / "codex")
+    assert cx.resolve_codex_bin() == str(app_bin / "codex")
     assert cx.codex_cli_ready() == (True, "")
+
+
+@pytest.mark.parametrize("banner", ["codex-cli 0.154.0", "codex-cli 0.177.2", "codex-cli"])
+def test_codex_cli_older_than_the_floor_is_refused(
+    banner: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A CLI whose catalog lacks the approved judge model (the old ~/.local/bin/codex 0.154.0) never judges."""
+    old = tmp_path / "codex"
+    old.write_text(f"#!{sys.executable}\nprint({banner!r})\n", encoding="utf-8")
+    old.chmod(old.stat().st_mode | stat.S_IXUSR)
+    cx._version_problem.cache_clear()
+    monkeypatch.setenv(cx.CODEX_CLI_ENV_VAR, str(old))
+    ready, reason = cx.codex_cli_ready()
+    assert not ready and ("older than 0.177.3" in reason or "does not report a Codex CLI version" in reason)
+    with pytest.raises(cx.CodexCliUnavailable):
+        cx.run_codex("x", "gpt-6.2-sol", timeout_s=30)
+    cx._version_problem.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "banner, version",
+    [("codex-cli 0.177.3", (0, 177, 3)), ("codex-cli 1.2.10\n", (1, 2, 10)), ("2.1.345 (Claude Code)", None)],
+)
+def test_parse_codex_cli_version(banner: str, version: tuple[int, int, int] | None) -> None:
+    assert cx.parse_codex_cli_version(banner) == version
 
 
 def test_non_codex_binary_is_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -503,10 +532,10 @@ def test_ops_scripts_wrapper_delegates_to_the_canonical_transport(fake_codex: Pa
     assert ops_t.strict_schema_problems is cx.strict_schema_problems
     assert ops_t.codex_cli_ready is cx.codex_cli_ready and ops_t.is_codex_quota_error is cx.is_codex_quota_error
     assert ops_t.resolve_codex_max_concurrency is cx.resolve_codex_max_concurrency
-    result = ops_t.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=30)
+    result = ops_t.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
     assert result.structured_output["verdict"] == "pass"
     with pytest.raises(ops_t.CodexCancelledError):
-        ops_t.run_codex("x", "gpt-5.6-sol", json_schema=SCHEMA, timeout_s=30, should_cancel=lambda: True)
+        ops_t.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30, should_cancel=lambda: True)
     assert len(_starts(fake_codex)) == 1
 
 
@@ -516,13 +545,13 @@ def test_apps_rg_wrapper_honours_the_lane_cancel_event(fake_codex: Path) -> None
 
     assert rg_t.CodexResult is cx.CodexResult and rg_t.CodexQuotaExhaustedError is cx.CodexQuotaExhaustedError
     assert rg_t.resolve_codex_bin is cx.resolve_codex_bin
-    result = rg_t.run_codex("x", "gpt-5.6-terra", json_schema=SCHEMA, timeout_s=30)
-    assert result.model_requested == "gpt-5.6-terra"
+    result = rg_t.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
+    assert result.model_requested == "gpt-6.2-sol"
     cancelled = threading.Event()
     cancelled.set()
     with lane_cancellation_scope(cancelled):
         with pytest.raises(rg_t.CodexCancelledError):
-            rg_t.run_codex("x", "gpt-5.6-terra", json_schema=SCHEMA, timeout_s=30)
+            rg_t.run_codex("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
     assert len(_starts(fake_codex)) == 1
 
 
@@ -578,7 +607,7 @@ def test_run_codex_structured_sends_strict_schema_and_strips_forced_nulls(
         "FAKE_CODEX_ANSWER",
         json.dumps({"verdict": "fail", "reason": "too vague", "note": None, "checks": [{"id": "a", "span": None}]}),
     )
-    result = cx.run_codex_structured("Judge.", model="gpt-5.6-terra", json_schema=LENIENT, effort="low", timeout_s=30)
+    result = cx.run_codex_structured("Judge.", model="gpt-6.2-sol", json_schema=LENIENT, effort="low", timeout_s=30)
     assert result.structured_output == {"verdict": "fail", "reason": "too vague", "checks": [{"id": "a"}]}
     assert json.loads(result.response) == result.structured_output
     (call,) = _starts(fake_codex)
@@ -592,16 +621,17 @@ def test_run_codex_structured_enforces_dropped_keywords_after_the_call(
     monkeypatch.setenv("FAKE_CODEX_MODE", "answer_env")
     monkeypatch.setenv("FAKE_CODEX_ANSWER", json.dumps({"verdict": "pass", "reason": "ok", "note": None, "checks": None}))
     with pytest.raises(cx.CodexOutputInvalidError, match="caller's schema"):
-        cx.run_codex_structured("Judge.", model="gpt-5.6-sol", json_schema=LENIENT, timeout_s=30)
+        cx.run_codex_structured("Judge.", model="gpt-6.2-sol", json_schema=LENIENT, timeout_s=30)
 
 
 def test_quota_cooldown_marks_and_expires() -> None:
     cx.clear_codex_quota_cooldowns()
-    assert not cx.is_codex_model_quota_cooled_down("gpt-5.6-sol")
-    cx.mark_codex_model_quota_exhausted("GPT-5.6-Sol", "usage limit", ttl_s=60)
-    assert cx.is_codex_model_quota_cooled_down("gpt-5.6-sol")
-    assert not cx.is_codex_model_quota_cooled_down("gpt-5.6-luna")
-    cx.mark_codex_model_quota_exhausted("gpt-5.6-luna", ttl_s=0)
+    assert not cx.is_codex_model_quota_cooled_down("gpt-6.2-sol")
+    cx.mark_codex_model_quota_exhausted("GPT-6.2-Sol", "usage limit", ttl_s=60)
+    assert cx.is_codex_model_quota_cooled_down("gpt-6.2-sol")
     assert not cx.is_codex_model_quota_cooled_down("gpt-5.6-luna")
     cx.clear_codex_quota_cooldowns()
-    assert not cx.is_codex_model_quota_cooled_down("gpt-5.6-sol")
+    cx.mark_codex_model_quota_exhausted("gpt-6.2-sol", ttl_s=0)
+    assert not cx.is_codex_model_quota_cooled_down("gpt-6.2-sol")
+    cx.clear_codex_quota_cooldowns()
+    assert not cx.is_codex_model_quota_cooled_down("gpt-6.2-sol")

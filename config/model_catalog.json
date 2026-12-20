@@ -197,8 +197,7 @@
       "capability_class": "text_generation",
       "endpoints": [
         "responses",
-        "chat_completions",
-        "codex_cli"
+        "chat_completions"
       ],
       "reasoning_efforts": [
         "none",
@@ -221,8 +220,7 @@
       "capability_class": "text_generation_and_judging",
       "endpoints": [
         "responses",
-        "chat_completions",
-        "codex_cli"
+        "chat_completions"
       ],
       "reasoning_efforts": [
         "none",
@@ -245,8 +243,7 @@
       "capability_class": "text_generation_and_judging",
       "endpoints": [
         "responses",
-        "chat_completions",
-        "codex_cli"
+        "chat_completions"
       ],
       "reasoning_efforts": [
         "none",
@@ -263,6 +260,24 @@
         "responses": "max_output_tokens",
         "chat_completions": "max_completion_tokens"
       }
+    },
+    "gpt-6.2-sol": {
+      "provider": "openai",
+      "capability_class": "text_generation_and_judging",
+      "endpoints": [
+        "codex_cli"
+      ],
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "temperature_parameter": "omit",
+      "structured_output": true,
+      "proof_eligible": true,
+      "max_output_tokens_parameters": {}
     },
     "claude-opus-5-5-high": {
       "provider": "anthropic",

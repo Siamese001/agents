@@ -119,9 +119,9 @@ providers:
     production_permitted: false
 
 models:
-  gpt-5.6-luna:
+  gpt-6.2-sol:
     provider: openai
-    snapshot_id: gpt-5.6-luna
+    snapshot_id: gpt-6.2-sol
     status: active
     deprecated_on: null
     retire_after: null
@@ -258,53 +258,6 @@ models:
       pricing_version: "2026-12-13"
       effective_date: "2026-12-13"
       source: claude_cli_subscription_keyless
-    hf_revision: null
-    artifact_sha256: null
-
-  gpt-5.6-terra:
-    provider: openai
-    snapshot_id: gpt-5.6-terra
-    status: active
-    deprecated_on: null
-    retire_after: null
-    replacement: null
-    capabilities:
-      - text_generation
-      - structured_json_generation
-    context_window: 131072
-    tokenizer_family: o200k_base
-    pricing:
-      input_cost_per_mtok: 0.00
-      output_cost_per_mtok: 0.00
-      cached_input_cost_per_mtok: 0.00
-      cache_write_multiplier: 1.00
-      pricing_version: "2026-12-20"
-      effective_date: "2026-12-20"
-      source: codex_cli_subscription_keyless
-    hf_revision: null
-    artifact_sha256: null
-
-  gpt-5.6-sol:
-    provider: openai
-    snapshot_id: gpt-5.6-sol
-    status: active
-    deprecated_on: null
-    retire_after: null
-    replacement: null
-    capabilities:
-      - text_generation
-      - structured_json_generation
-      - judge_grade_only
-    context_window: 131072
-    tokenizer_family: o200k_base
-    pricing:
-      input_cost_per_mtok: 0.00
-      output_cost_per_mtok: 0.00
-      cached_input_cost_per_mtok: 0.00
-      cache_write_multiplier: 1.00
-      pricing_version: "2026-12-20"
-      effective_date: "2026-12-20"
-      source: codex_cli_subscription_keyless
     hf_revision: null
     artifact_sha256: null
 
@@ -578,9 +531,9 @@ roles:
       effort: high
       temperature: null
 
-  # Proof judges (Codex; parity-tested against provider_profiles.yaml codex_judge_pairing)
+  # Proof judges (Codex gpt-6.2-sol, operator 12/20/2026; parity-tested against provider_profiles.yaml codex_judge_pairing)
   proof_judge.enhanced.gemini_pro:
-    model: gpt-5.6-sol
+    model: gpt-6.2-sol
     provider: gemini_pro
     tier: frontier
     proof_eligible: true
@@ -592,7 +545,7 @@ roles:
       max_output_tokens: 8192
 
   proof_judge.enhanced.openai_chatgpt:
-    model: gpt-5.6-luna
+    model: gpt-6.2-sol
     provider: openai_chatgpt
     tier: frontier
     proof_eligible: true
@@ -604,7 +557,7 @@ roles:
       max_output_tokens: 8192
 
   proof_judge.standard.gemini_pro:
-    model: gpt-5.6-sol
+    model: gpt-6.2-sol
     provider: gemini_pro
     tier: mid
     proof_eligible: true
@@ -612,11 +565,11 @@ roles:
     review_after: "2026-11-07"
     backup_role: null
     params:
-      reasoning_effort: medium
+      reasoning_effort: high
       max_output_tokens: 4096
 
   proof_judge.standard.openai_chatgpt:
-    model: gpt-5.6-luna
+    model: gpt-6.2-sol
     provider: openai_chatgpt
     tier: frontier
     proof_eligible: true
@@ -629,7 +582,7 @@ roles:
 
   # Selectors
   selector.competencies_graph_pool_selector:
-    model: gpt-5.6-terra
+    model: gpt-6.2-sol
     provider: anthropic_claude
     tier: mid
     proof_eligible: false
@@ -640,7 +593,7 @@ roles:
       reasoning_effort: low
 
   selector.employment_bullet_pool_selector:
-    model: gpt-5.6-terra
+    model: gpt-6.2-sol
     provider: anthropic_claude
     tier: mid
     proof_eligible: false
@@ -676,7 +629,7 @@ roles:
       max_tokens: 1024
 
   reasoning.career_thesis_alignment:
-    model: gpt-5.6-sol
+    model: gpt-6.2-sol
     provider: external_openai
     tier: frontier
     proof_eligible: true
@@ -688,7 +641,7 @@ roles:
       temperature: null
 
   reasoning.l1_cognitive_planner:
-    model: gpt-5.6-terra
+    model: gpt-6.2-sol
     provider: external_openai
     tier: frontier
     proof_eligible: false
@@ -702,7 +655,7 @@ roles:
       temperature: null
 
   reasoning.l1_post_c0_strategist:
-    model: gpt-5.6-sol
+    model: gpt-6.2-sol
     provider: external_openai
     tier: frontier
     proof_eligible: true
@@ -716,7 +669,7 @@ roles:
       temperature: null
 
   reasoning.l1_post_l2_reviewer:
-    model: gpt-5.6-luna
+    model: gpt-6.2-sol
     provider: external_openai
     tier: frontier
     proof_eligible: true
@@ -730,10 +683,11 @@ roles:
       orthogonal_to_drafter_family: anthropic
       temperature: null
 
-  # Research
+  # Research (apps_research/config/domain_contract profiles are the source of truth; these rows mirror them).
+  # The brief is drafting, so a Claude model writes it on the Claude CLI; both research judges run on Codex.
   apps_research.company_brief:
-    model: gpt-5.6-terra
-    provider: openai
+    model: claude-sonnet-5-5
+    provider: claude_cli
     tier: frontier
     proof_eligible: false
     owner: apps_research.company_brief
@@ -743,8 +697,8 @@ roles:
       reasoning_effort: medium
 
   apps_research.company_brief_generation:
-    model: gpt-5.6-terra
-    provider: openai
+    model: claude-sonnet-5-5
+    provider: claude_cli
     tier: frontier
     proof_eligible: false
     owner: apps_research.company_brief
@@ -754,11 +708,22 @@ roles:
       reasoning_effort: medium
 
   apps_research.apps_rg_handoff_judge:
-    model: gpt-5.6-sol
-    provider: openai
+    model: gpt-6.2-sol
+    provider: codex_cli
     tier: frontier
     proof_eligible: false
     owner: apps_research.apps_rg_handoff
+    review_after: "2026-11-07"
+    backup_role: null
+    params:
+      reasoning_effort: high
+
+  apps_research.research_brief_judge:
+    model: gpt-6.2-sol
+    provider: codex_cli
+    tier: frontier
+    proof_eligible: false
+    owner: apps_research.company_brief_judge_v3
     review_after: "2026-11-07"
     backup_role: null
     params:

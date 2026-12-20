@@ -23,6 +23,10 @@ prompt): plain ``codex exec`` sends about 15,600 input tokens of Codex's own har
 skills/apps/permissions/environment instructions, the multi-agent hint and the tool features cut it to
 about 5,950; ignoring the user config to about 5,180; replacing Codex's built-in coding-agent instructions
 with the short neutral ``JUDGE_BASE_INSTRUCTIONS`` (``model_instructions_file``) to about 1,660.
+Re-measured 12/20/2026 on the ChatGPT app's codex-cli 0.177.3 (the judging binary, see
+``CHATGPT_APP_CODEX_BIN``), gpt-6.2-sol, low effort, the same prompt: every ``DISABLED_FEATURES`` name
+still exists and the trimmed call used 2,690 input tokens (an untrimmed probe used 16,316), under
+``CODEX_TRIMMED_INPUT_TOKEN_CEILING``.
 
 Known gaps (stated, not hidden):
   * The served model cannot be confirmed. ``codex exec --json`` events (``thread.started``,
@@ -66,6 +70,12 @@ from infrastructure.sdks_mcps.drafting_model_ssot import (
 )
 
 CODEX_CLI_ENV_VAR = "CODEX_CLI_BIN"
+#: The Codex CLI bundled with the ChatGPT desktop app: the operator's judging binary (12/20/2026). Older
+#: standalone installs (``~/.local/bin/codex`` 0.154.0) lack the approved judge model in their catalog.
+CHATGPT_APP_CODEX_BIN = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
+#: Oldest Codex CLI accepted for judging: the first build verified to serve ``gpt-6.2-sol`` with the trims
+#: in ``HARDENING_ARGS``. An older binary is refused before any call.
+MIN_CODEX_CLI_VERSION: tuple[int, int, int] = (0, 177, 3)
 CODEX_MAX_CONCURRENCY_ENV_VAR = "CODEX_CLI_MAX_CONCURRENCY"
 DEFAULT_CODEX_MAX_CONCURRENCY = 4
 DEFAULT_CODEX_EFFORT = "low"
@@ -83,7 +93,7 @@ JUDGE_BASE_INSTRUCTIONS = (
     "files, browse, or call any tool."
 )
 
-#: Features turned off for every call (each name exists in ``codex features list`` on 0.154.0; an unknown
+#: Features turned off for every call (each name exists in ``codex features list`` on 0.154.0 and 0.177.3; an unknown
 #: name makes the CLI exit non-zero, so a renamed feature fails loudly instead of silently re-enabling).
 DISABLED_FEATURES: tuple[str, ...] = (
     "apps",
@@ -252,9 +262,13 @@ def _acquire_cli_slot(timeout_s: float, max_concurrency: int | None = None) -> I
 # Binary resolution
 # ---------------------------------------------------------------------------------------------------
 def default_codex_bin_candidates() -> tuple[str, ...]:
-    """Where the Codex CLI is looked for when neither ``codex_bin=`` nor ``CODEX_CLI_BIN`` is set."""
+    """Where the Codex CLI is looked for when neither ``codex_bin=`` nor ``CODEX_CLI_BIN`` is set.
+
+    The ChatGPT desktop app's bundled CLI comes first; ``PATH`` is a later candidate, and any candidate
+    older than :data:`MIN_CODEX_CLI_VERSION` is still refused by :func:`resolve_codex_bin`.
+    """
     found = shutil.which("codex") or ""
-    return tuple(p for p in (str(Path.home() / ".local" / "bin" / "codex"), found) if p)
+    return tuple(dict.fromkeys(p for p in (CHATGPT_APP_CODEX_BIN, found) if p))
 
 
 def _candidate_bin(codex_bin: str | os.PathLike[str] | None) -> str:
@@ -287,7 +301,28 @@ def _version_problem(path: str) -> str:
     banner = f"{out.stdout or ''}{out.stderr or ''}".strip()
     if out.returncode != 0 or _VERSION_MARKER not in banner:
         return f"{path} is not the Codex CLI (no '{_VERSION_MARKER}' in --version output)"
+    version = parse_codex_cli_version(banner)
+    floor = ".".join(str(part) for part in MIN_CODEX_CLI_VERSION)
+    if version is None:
+        return f"{path} does not report a Codex CLI version (need {floor} or newer)"
+    if version < MIN_CODEX_CLI_VERSION:
+        shown = ".".join(str(part) for part in version)
+        return (
+            f"{path} is Codex CLI {shown}, older than {floor}: its model catalog lacks the approved judge "
+            f"model. Use the ChatGPT app's bundled CLI ({CHATGPT_APP_CODEX_BIN}) or set {CODEX_CLI_ENV_VAR}"
+        )
     return ""
+
+
+_VERSION_RE = re.compile(r"codex-cli\s+(\d+)\.(\d+)\.(\d+)")
+
+
+def parse_codex_cli_version(banner: str) -> tuple[int, int, int] | None:
+    """``(major, minor, patch)`` from ``codex --version`` output (``"codex-cli 0.177.3"``), else ``None``."""
+    match = _VERSION_RE.search(str(banner or ""))
+    if match is None:
+        return None
+    return int(match.group(1)), int(match.group(2)), int(match.group(3))
 
 
 def resolve_codex_bin(codex_bin: str | os.PathLike[str] | None = None) -> str:
@@ -872,6 +907,7 @@ def clear_codex_quota_cooldowns() -> None:
 __all__ = [
     "ALLOWED_ITEM_TYPES",
     "CANCEL_POLL_INTERVAL_S",
+    "CHATGPT_APP_CODEX_BIN",
     "CODEX_CLI_ENV_VAR",
     "CODEX_EFFORTS",
     "CODEX_MAX_CONCURRENCY_ENV_VAR",
@@ -895,6 +931,7 @@ __all__ = [
     "DISABLED_FEATURES",
     "HARDENING_ARGS",
     "JUDGE_BASE_INSTRUCTIONS",
+    "MIN_CODEX_CLI_VERSION",
     "STRICT_MODE_DROPPED_KEYWORDS",
     "TRANSPORT_ID",
     "build_codex_argv",
@@ -905,6 +942,7 @@ __all__ = [
     "is_codex_model_quota_cooled_down",
     "is_codex_quota_error",
     "mark_codex_model_quota_exhausted",
+    "parse_codex_cli_version",
     "parse_codex_events",
     "resolve_codex_bin",
     "resolve_codex_max_concurrency",

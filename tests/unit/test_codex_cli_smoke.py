@@ -57,7 +57,7 @@ def test_smoke_schema_is_strict_and_the_prompt_has_a_known_answer() -> None:
 
 def test_smoke_one_records_usage_and_passes() -> None:
     runner = _runner({})
-    record = codex_cli_smoke.smoke_one("gpt-5.6-sol", effort="low", timeout_s=90, runner=runner)
+    record = codex_cli_smoke.smoke_one("gpt-6.2-sol", effort="low", timeout_s=90, runner=runner)
     assert record["ok"] is True and record["error"] is None
     assert record["latency_s"] == 3.68
     assert (record["input_tokens"], record["output_tokens"]) == (1659, 32)
@@ -77,7 +77,7 @@ def test_smoke_one_records_usage_and_passes() -> None:
     ],
 )
 def test_smoke_one_fails_on_any_failed_check(outcome: Any, field: str, value: Any) -> None:
-    record = codex_cli_smoke.smoke_one("gpt-5.6-luna", runner=_runner({"gpt-5.6-luna": outcome}))
+    record = codex_cli_smoke.smoke_one("gpt-6.2-sol", runner=_runner({"gpt-6.2-sol": outcome}))
     assert record["ok"] is False and record["error"]
     assert record[field] == value
 
@@ -88,32 +88,30 @@ def test_smoke_one_reports_an_unapproved_model() -> None:
 
 
 def test_format_smoke_line() -> None:
-    ok = codex_cli_smoke.smoke_one("gpt-5.6-sol", runner=_runner({}))
+    ok = codex_cli_smoke.smoke_one("gpt-6.2-sol", runner=_runner({}))
     line = codex_cli_smoke.format_smoke_line(ok)
-    assert line.startswith("PASS model=gpt-5.6-sol effort=low latency=3.68s input_tokens=1659")
+    assert line.startswith("PASS model=gpt-6.2-sol effort=low latency=3.68s input_tokens=1659")
     assert "tool_items=0 files_written=0 verdict=pass" in line and "error=" not in line
-    bad = codex_cli_smoke.smoke_one("gpt-5.6-sol", runner=_runner({"gpt-5.6-sol": CodexQuotaExhaustedError("429")}))
+    bad = codex_cli_smoke.smoke_one("gpt-6.2-sol", runner=_runner({"gpt-6.2-sol": CodexQuotaExhaustedError("429")}))
     bad_line = codex_cli_smoke.format_smoke_line(bad)
-    assert bad_line.startswith("FAIL model=gpt-5.6-sol") and "latency=n/a" in bad_line
+    assert bad_line.startswith("FAIL model=gpt-6.2-sol") and "latency=n/a" in bad_line
     assert "error=CodexQuotaExhaustedError: 429" in bad_line
 
 
 def test_main_exit_codes_and_receipt(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     out = tmp_path / "wave_1" / "smoke.json"
     rc = codex_cli_smoke.main(
-        ["--model", "gpt-5.6-sol", "--model", "gpt-5.6-luna", "--json-out", str(out)], runner=_runner({})
+        ["--model", "gpt-6.2-sol", "--model", "gpt-6.2-sol", "--json-out", str(out)], runner=_runner({})
     )
     assert rc == 0
     printed = capsys.readouterr().out
     assert printed.count("PASS model=") == 2 and "SUMMARY: 2/2 passed" in printed
     receipt = json.loads(out.read_text(encoding="utf-8"))
-    assert [r["model"] for r in receipt["records"]] == ["gpt-5.6-sol", "gpt-5.6-luna"]
+    assert [r["model"] for r in receipt["records"]] == ["gpt-6.2-sol", "gpt-6.2-sol"]
 
-    rc = codex_cli_smoke.main(
-        ["--model", "gpt-5.6-sol", "--model", "gpt-5.6-luna"], runner=_runner({"gpt-5.6-luna": "fail"})
-    )
+    rc = codex_cli_smoke.main(["--model", "gpt-6.2-sol"], runner=_runner({"gpt-6.2-sol": "fail"}))
     assert rc == 1
-    assert "failed: ['gpt-5.6-luna']" in capsys.readouterr().out
+    assert "failed: ['gpt-6.2-sol']" in capsys.readouterr().out
 
 
 def test_main_requires_a_model_and_a_known_effort() -> None:
@@ -122,5 +120,5 @@ def test_main_requires_a_model_and_a_known_effort() -> None:
         parser.parse_args([])
     assert no_model.value.code == 2
     with pytest.raises(SystemExit) as bad_effort:
-        codex_cli_smoke.main(["--model", "gpt-5.6-sol", "--effort", "ultra"], runner=_runner({}))
+        codex_cli_smoke.main(["--model", "gpt-6.2-sol", "--effort", "ultra"], runner=_runner({}))
     assert bad_effort.value.code == 2
