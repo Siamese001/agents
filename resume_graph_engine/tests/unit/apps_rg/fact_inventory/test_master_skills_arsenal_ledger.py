@@ -67,7 +67,8 @@ def _has_issue(issues: list[str], code: str) -> bool:
 def test_canonical_graph_issue_collector_accepts_reconciled_authority(ledger: dict) -> None:
     issues = collect_canonical_graph_issues(ledger)
     assert issues == []
-    assert ledger["graph_metadata"]["node_count"] == len(ledger["graph_nodes"]) == 366
+    # 365: ruling 3 (12/20) folded the separate EY employment node into the combined early-career entry.
+    assert ledger["graph_metadata"]["node_count"] == len(ledger["graph_nodes"]) == 365
     assert ledger["graph_metadata"]["edge_count"] == len(ledger["graph_edges"]) >= 2508
 
 
