@@ -221,3 +221,28 @@ def test_final_resume_renders_no_separate_ernst_and_young_job() -> None:
 
     assert "ey" not in BASE_ROLE_HEADER_KEYS
     assert len(BASE_ROLE_HEADER_KEYS) == len(_base_rows())
+
+
+# Ruling 5 (12/20/2026): the withheld $15M alliance figure is not part of the Skills category.
+
+
+def test_hyperscaler_skills_category_states_no_withheld_alliance_figure() -> None:
+    doc = json.loads(BASE_RESUME.read_text(encoding="utf-8"))
+    found = []
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            if node.get("category") == "Regulated Enterprise & Hyperscaler Ecosystems":
+                found.append(node)
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(doc)
+    assert len(found) == 1
+    category = found[0]
+    for text in [category["summary"], *category["terms"]]:
+        assert "$15M" not in text, text
+    assert category["summary"].startswith("AWS, Azure, and Databricks co-sell motions, plus")
