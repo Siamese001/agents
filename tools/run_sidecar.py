@@ -37,7 +37,7 @@ from tools.pr_governance_core.common import (  # noqa: E402
     slugify_branch,
 )
 from tools.bounded_execution import failure_tail, run_bounded  # noqa: E402
-from tools.live_canary_release_auditor import VECTOR_DB_PROBE_TIMEOUT_S  # noqa: E402
+from tools.live_canary_release_auditor import CODEX_CANARY_PILLAR, VECTOR_DB_PROBE_TIMEOUT_S  # noqa: E402
 from tools.run_drift_gate import DRIFT_CHECK_BUDGETS_S  # noqa: E402
 from tools.verify_main_readiness import READINESS_STAGE_BUDGETS_S  # noqa: E402
 
@@ -1065,19 +1065,19 @@ def _classify_preflight_result(
         pillars = payload.get("pillars") if isinstance(payload.get("pillars"), Mapping) else {}
         p1 = bool((pillars.get("pillar_1_vector_db_mcp_stdio") or {}).get("passed"))
         p2 = bool((pillars.get("pillar_2_graph_explorer_and_portal") or {}).get("passed"))
-        p3 = pillars.get("pillar_3_keyless_agy_transport_and_canary") or {}
+        p3 = pillars.get(CODEX_CANARY_PILLAR) or {}
         p4 = bool((pillars.get("pillar_4_sequential_release_gate") or {}).get("passed"))
         if p1 and p2 and p4 and not p3.get("passed"):
             p3_gaps = " ".join(str(g) for g in (p3.get("gaps") or [])).lower()
             offline_tokens = ("not ready", "quota", "offline", "unauthenticated", "timed out", "not found")
-            if p3.get("ide_cli_ready") is False or any(tok in p3_gaps for tok in offline_tokens):
+            if p3.get("codex_cli_ready") is False or any(tok in p3_gaps for tok in offline_tokens):
                 row["status"] = "PARKED"
                 parked.append(
                     {
-                        "studio": "Live Keyless Canary (interactive agy session)",
-                        "queue_path": "config/provider_profiles.yaml",
-                        "reason": "AGY_CLI_OFFLINE_OR_UNAVAILABLE",
-                        "detail": p3.get("ide_cli_reason") or p3_gaps[:200],
+                        "studio": "Live Keyless Canary (headless Codex CLI on the ChatGPT sign-in)",
+                        "queue_path": "infrastructure/sdks_mcps/drafting_model_ssot.py",
+                        "reason": "CODEX_CLI_OFFLINE_OR_UNAVAILABLE",
+                        "detail": p3.get("codex_cli_reason") or p3_gaps[:200],
                     }
                 )
                 return row, parked, skipped

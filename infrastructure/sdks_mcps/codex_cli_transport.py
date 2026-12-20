@@ -30,7 +30,9 @@ Known gaps (stated, not hidden):
     CLI's own unknown-model warning, which fails the call.
   * Codex ignores unknown ``-c`` keys silently, so a CLI update could quietly stop a harness trim from
     working (the call still succeeds, just with more input tokens). ``ops_scripts/codex_cli_smoke.py``
-    prints input tokens per model to catch that. Unknown ``--disable`` features fail the call loudly.
+    prints input tokens per model, and the readiness stage 11 canary (``tools/live_canary_release_auditor.py``)
+    fails when a call uses more than ``CODEX_TRIMMED_INPUT_TOKEN_CEILING`` input tokens. Unknown ``--disable``
+    features fail the call loudly.
   * Codex sends the output schema in strict mode: every object needs ``additionalProperties: false`` and
     every property listed in ``required``. :func:`strict_schema_problems` rejects other schemas before launch.
 """
@@ -117,6 +119,12 @@ HARDENING_ARGS: tuple[str, ...] = (
     *(arg for name in DISABLED_FEATURES for arg in ("--disable", name)),
     *(arg for kv in CONFIG_OVERRIDES for arg in ("-c", kv)),
 )
+
+#: Input-token ceiling for a small call made with the trims above (``HARDENING_ARGS`` plus
+#: ``JUDGE_BASE_INSTRUCTIONS``). Measured 12/18/2026: about 1,660 to 1,674 input tokens trimmed, about 15,600
+#: untrimmed. Codex ignores unknown ``-c`` keys silently, so a call above this ceiling means a CLI update
+#: stopped honouring a trim; the readiness stage 11 canary fails on it.
+CODEX_TRIMMED_INPUT_TOKEN_CEILING = 4_000
 
 #: Stream item types that are not tool use: the answer, reasoning summaries and CLI warnings.
 ALLOWED_ITEM_TYPES: frozenset[str] = frozenset({"agent_message", "reasoning", "error"})
@@ -675,6 +683,7 @@ __all__ = [
     "CODEX_CLI_ENV_VAR",
     "CODEX_EFFORTS",
     "CODEX_MAX_CONCURRENCY_ENV_VAR",
+    "CODEX_TRIMMED_INPUT_TOKEN_CEILING",
     "CONFIG_OVERRIDES",
     "CodexCancelledError",
     "CodexCliUnavailable",

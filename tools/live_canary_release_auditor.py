@@ -4,7 +4,13 @@
 Executes unmocked, fail-closed certification across 4 pillars:
 1. Vector DB MCP Stdio Server (`tools/mcp/vector_db_server.py`): live ChromaDB 1024-d collections + local BGE-M3 search + unknown-tool rejection.
 2. Interactive Graph Explorer Portal (`scripts/serve_agents_graph_portal.py` & `tools/verify_graph_explorer_gate.py`): live ephemeral localhost HTTP route verification + active port-8081 verification + plugin/standalone WCAG & firewall parity.
-3. Keyless IDE CLI (`agy`) Transport & Live `$0.00` Model Canary (`config/provider_profiles.yaml` SSOT): executed by default unless `--offline` is explicitly set.
+3. Keyless headless Codex CLI Transport & Live Model Canary (`infrastructure/sdks_mcps/codex_cli_transport.py`
+   `run_codex`, ChatGPT sign-in, no API key; models from `drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS`):
+   executed by default unless `--offline` is explicitly set. One strict-schema call at low effort, passing on the
+   first approved model that answers (quota and rate-limit errors move to the next model). The receipt records model
+   requested, usage, latency, thread id, tool items (must be 0) and files written (must be 0); input tokens above
+   `CODEX_TRIMMED_INPUT_TOKEN_CEILING` fail the canary. The served model cannot be confirmed through Codex, so the
+   receipt states that gap instead of comparing a reported model.
 4. Sequential Authoritative Release Gate (`tools/verify_release_gate.py --no-write --json`).
 """
 from __future__ import annotations
@@ -40,6 +46,21 @@ from tools.bounded_execution import (  # noqa: E402
     run_bounded,
 )
 from tools.verify_release_gate import release_gate_inner_sum_s  # noqa: E402
+from infrastructure.sdks_mcps.codex_cli_transport import (  # noqa: E402
+    CODEX_TRIMMED_INPUT_TOKEN_CEILING,
+    TRANSPORT_ID as CODEX_TRANSPORT_ID,
+    CodexQuotaExhaustedError,
+    CodexResult,
+    CodexStrayFileError,
+    CodexToolUseError,
+    CodexTransportError,
+    codex_cli_ready,
+    run_codex,
+)
+from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: E402
+    APPROVED_CODEX_JUDGE_MODELS,
+    UnapprovedJudgeModelError,
+)
 
 # Timeout SSOT for the canary (R-SSOT, R-NEST). Every bounded call is min(cap, inherited deadline - margin), and a
 # timeout becomes a pillar gap with a stack tail (R-CONTAIN) instead of an uncaught TimeoutExpired.
@@ -47,12 +68,33 @@ from tools.verify_release_gate import release_gate_inner_sum_s  # noqa: E402
 # must hold the server's full model-load cap plus the search step, or a slow load starves the search.
 VECTOR_DB_PROBE_TIMEOUT_S = 210
 GRAPH_EXPLORER_GATE_TIMEOUT_S = 60
-LIVE_AGY_CANARY_BUDGET_S = 180
+# Whole live Codex canary, every candidate included (one trimmed call took about 5s on 12/18).
+LIVE_CODEX_CANARY_BUDGET_S = 180
+# A candidate is not started with less time than this left in the canary budget.
+CODEX_CANARY_MIN_CALL_BUDGET_S = 5
 RELEASE_GATE_TIMEOUT_MARGIN_S = 60
 RELEASE_GATE_PROBE_TIMEOUT_S = release_gate_inner_sum_s() + RELEASE_GATE_TIMEOUT_MARGIN_S
 CANARY_REPORT_MARGIN_S = 10
 FAILURE_TAIL_CHARS = 4000
 HOST_GATE_LEASE_NAME = "agents-live-canary"
+
+# Pillar 3 report key, read by tools/run_sidecar.py to park the sidecar when Codex is offline.
+CODEX_CANARY_PILLAR = "pillar_3_keyless_codex_transport_and_canary"
+CODEX_CANARY_PROMPT = 'Return strictly valid JSON: {"canary": "ok"}.'
+CODEX_CANARY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": ["canary"],
+    "properties": {"canary": {"type": "string", "enum": ["ok"]}},
+    "additionalProperties": False,
+}
+CODEX_CANARY_EXPECTED_OUTPUT: dict[str, str] = {"canary": "ok"}
+CODEX_CANARY_EFFORT = "low"
+# Recorded in every live receipt in place of a served-model check (see codex_cli_transport "Known gaps").
+CODEX_SERVED_MODEL_GAP = (
+    "not verified: codex exec --json events carry no model id and --ephemeral writes no session file, so the "
+    "served model cannot be confirmed; only the approved-list check before launch and the CLI's unknown-model "
+    "warning (which fails the call) apply"
+)
 
 
 def _bounded_cap(cap_s: float) -> float:
@@ -502,159 +544,139 @@ def _probe_graph_explorer_and_portal(repo_root: Path, *, active_port: int = 8081
     }
 
 
-def _resolve_live_canary_candidates(repo_root: Path, agy_bin: str) -> list[str]:
-    """Resolve ordered, live-available keyless `agy` canary model pins strictly from config/provider_profiles.yaml."""
-    from infrastructure.sdks_mcps.agy_cli_transport import AgyTransportError, list_agy_models
-
-    configured: list[str] = []
-    for rel_cfg in ("config/provider_profiles.yaml", "resume_graph_engine/src/apps_rg/config/provider_profiles.yaml"):
-        cfg_path = repo_root / rel_cfg
-        if not cfg_path.is_file():
-            continue
-        try:
-            import yaml
-
-            doc = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-            ide_gen = doc.get("ide_cli_generation") or {}
-            for key in ("quota_backup_models", "ide_models"):
-                for item in ide_gen.get(key) or []:
-                    slug = str(item or "").strip()
-                    if slug and slug not in configured:
-                        configured.append(slug)
-            for mapped in (ide_gen.get("model_map") or {}).values():
-                slug = str(mapped or "").strip()
-                if slug and slug not in configured:
-                    configured.append(slug)
-        except (ImportError, OSError, ValueError):
-            continue
-
-    # Prioritize lower-latency approved flash/neon pins from config/provider_profiles.yaml first
-    fast_configured = [s for s in configured if "flash" in s or "neon" in s]
-    other_configured = [s for s in configured if s not in fast_configured]
-    ordered_approved = [*fast_configured, *other_configured]
-
-    try:
-        available = list_agy_models(agy_bin)
-    except AgyTransportError:
-        return ordered_approved
-
-    available_set = set(available)
-    matched = [slug for slug in ordered_approved if slug in available_set]
-    return matched or ordered_approved
+def _codex_canary_candidates() -> list[str]:
+    """Approved Codex judge models in a stable (sorted) order: the only models the canary may call."""
+    return sorted(APPROVED_CODEX_JUDGE_MODELS)
 
 
-def _probe_keyless_agy_transport_readiness(
-    repo_root: Path,
-    *,
-    live_canary: bool = True,
-    offline: bool = False,
-) -> dict[str, Any]:
+def _codex_canary_receipt(res: CodexResult, *, tried: list[str], quota_exhausted: list[str]) -> dict[str, Any]:
+    usage = dict(res.usage or {})
+    return {
+        "executed": True,
+        "mode": "LIVE_KEYLESS_DEFAULT",
+        "transport": res.transport,
+        "status": res.status,
+        "model_requested": res.model_requested,
+        "judge_model_label": res.judge_model_label,
+        "effort": res.effort,
+        "model_reported": res.model_reported,
+        "served_model_verified": False,
+        "served_model_gap": CODEX_SERVED_MODEL_GAP,
+        "structured_output": res.structured_output,
+        "thread_id": res.thread_id,
+        "usage": usage,
+        "input_tokens": usage.get("input_tokens"),
+        "input_token_ceiling": CODEX_TRIMMED_INPUT_TOKEN_CEILING,
+        "duration_seconds": res.duration_seconds,
+        "queue_wait_seconds": res.queue_wait_seconds,
+        "tool_items": 0,  # run_codex raises CodexToolUseError on any tool item in the stream
+        "files_written": 0,  # run_codex raises CodexStrayFileError on any file in its working directory
+        "warnings": list(res.warnings),
+        "candidates_tried": list(tried),
+        "quota_exhausted_candidates": list(quota_exhausted),
+        "marginal_api_cost_usd": 0.0,
+    }
+
+
+def _codex_canary_receipt_gaps(receipt: dict[str, Any]) -> list[str]:
+    """Checks on a call run_codex accepted: the expected answer, a thread id, and input tokens under the ceiling."""
     gaps: list[str] = []
-    from infrastructure.sdks_mcps.agy_cli_transport import (
-        AgyQuotaExhaustedError,
-        clear_agy_quota_cooldowns,
-        discover_agy_bin,
-        ide_cli_ready,
-        is_agy_model_quota_cooled_down,
-        is_agy_quota_error,
-        mark_agy_model_quota_exhausted,
-        run_agy,
-    )
+    model = receipt.get("model_requested")
+    if receipt.get("status") != "SUCCESS":
+        gaps.append(f"Live keyless Codex canary returned non-SUCCESS status on {model}: {receipt.get('status')}")
+    if receipt.get("structured_output") != CODEX_CANARY_EXPECTED_OUTPUT:
+        gaps.append(
+            f"Live keyless Codex canary returned unexpected structured_output on {model}: "
+            f"{receipt.get('structured_output')!r}"
+        )
+    if not str(receipt.get("thread_id") or "").strip():
+        gaps.append(f"Live keyless Codex canary returned an empty thread id on {model}")
+    input_tokens = receipt.get("input_tokens")
+    if not isinstance(input_tokens, int) or isinstance(input_tokens, bool):
+        gaps.append(f"Live keyless Codex canary usage has no input token count on {model}: {receipt.get('usage')!r}")
+    elif input_tokens > CODEX_TRIMMED_INPUT_TOKEN_CEILING:
+        gaps.append(
+            f"Live keyless Codex canary used {input_tokens} input tokens on {model}, above the "
+            f"{CODEX_TRIMMED_INPUT_TOKEN_CEILING} ceiling (CODEX_TRIMMED_INPUT_TOKEN_CEILING): this Codex CLI "
+            "probably ignores a harness trim setting"
+        )
+    return gaps
 
-    ready, reason = ide_cli_ready(allow_default_app_bundle=True)
-    clear_agy_quota_cooldowns()
-    try:
-        if not is_agy_quota_error("HTTP 429 RESOURCE_EXHAUSTED: quota exceeded"):
-            gaps.append("is_agy_quota_error failed to classify HTTP 429 RESOURCE_EXHAUSTED")
-        mark_agy_model_quota_exhausted("canary-probe-model", ttl_s=60.0)
-        if not is_agy_model_quota_cooled_down("canary-probe-model"):
-            gaps.append("mark_agy_model_quota_exhausted failed to activate cooldown")
-    finally:
-        clear_agy_quota_cooldowns()
 
+def _run_live_codex_canary(candidates: list[str]) -> tuple[dict[str, Any], list[str]]:
+    """One strict-schema call per candidate until one answers; quota and rate-limit errors move to the next."""
+    receipt: dict[str, Any] = {"executed": False, "mode": "LIVE_KEYLESS_DEFAULT", "transport": CODEX_TRANSPORT_ID}
+    gaps: list[str] = []
+    tried: list[str] = []
+    quota_exhausted: list[str] = []
+    deadline = time.monotonic() + _bounded_cap(LIVE_CODEX_CANARY_BUDGET_S)
+    for model in candidates:
+        call_budget = int(deadline - time.monotonic())
+        if call_budget < CODEX_CANARY_MIN_CALL_BUDGET_S:
+            gaps.append(
+                f"Live keyless Codex canary budget ({LIVE_CODEX_CANARY_BUDGET_S}s) exhausted before candidate {model!r}"
+            )
+            break
+        tried.append(model)
+        try:
+            res = run_codex(
+                CODEX_CANARY_PROMPT,
+                model,
+                json_schema=CODEX_CANARY_SCHEMA,
+                effort=CODEX_CANARY_EFFORT,
+                timeout_s=call_budget,
+            )
+        except CodexQuotaExhaustedError as exc:
+            quota_exhausted.append(f"{model}: {exc}")
+            continue
+        except (CodexTransportError, UnapprovedJudgeModelError) as exc:
+            receipt.update(model_requested=model, error=f"{type(exc).__name__}: {exc}")
+            if isinstance(exc, CodexToolUseError):
+                receipt["tool_items"] = "1+"
+            if isinstance(exc, CodexStrayFileError):
+                receipt["files_written"] = "1+"
+            gaps.append(f"Live keyless Codex canary failed on {model}: {type(exc).__name__}: {exc}")
+            break
+        receipt = _codex_canary_receipt(res, tried=tried, quota_exhausted=quota_exhausted)
+        gaps.extend(_codex_canary_receipt_gaps(receipt))
+        break
+    else:
+        if quota_exhausted:
+            gaps.append(
+                f"Live keyless Codex canary quota-exhausted across all {len(quota_exhausted)} candidates: "
+                + "; ".join(quota_exhausted)
+            )
+    receipt.setdefault("candidates_tried", tried)
+    receipt.setdefault("quota_exhausted_candidates", quota_exhausted)
+    return receipt, gaps
+
+
+def _probe_keyless_codex_transport_and_canary(*, live_canary: bool = True, offline: bool = False) -> dict[str, Any]:
+    """Pillar 3: a genuine Codex CLI is configured and, unless offline, one live keyless judge-style call passes."""
+    gaps: list[str] = []
+    ready, reason = codex_cli_ready()
+    candidates = _codex_canary_candidates()
+    if not candidates:
+        gaps.append("Zero approved Codex judge models in drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS")
     execute_live = bool(live_canary and not offline)
     live_probe_result: dict[str, Any] = {
         "executed": False,
-        "mode": "OFFLINE_EXPLICIT" if not execute_live else "LIVE_KEYLESS_DEFAULT",
+        "mode": "LIVE_KEYLESS_DEFAULT" if execute_live else "OFFLINE_EXPLICIT",
+        "transport": CODEX_TRANSPORT_ID,
     }
     if execute_live:
         if not ready:
-            gaps.append(f"Live keyless agy CLI not ready: {reason}")
-        else:
-            try:
-                agy_bin = discover_agy_bin(allow_default_app_bundle=True)
-                candidates = _resolve_live_canary_candidates(repo_root, agy_bin)
-                if not candidates:
-                    gaps.append("Zero approved keyless agy canary models resolved from config/provider_profiles.yaml")
-                active_candidates = [m for m in candidates if not is_agy_model_quota_cooled_down(m)]
-                if candidates and not active_candidates:
-                    gaps.append(f"All approved live canary candidates are in quota cooldown: {candidates}")
-                last_quota_err: str | None = None
-                canary_deadline = time.monotonic() + _bounded_cap(LIVE_AGY_CANARY_BUDGET_S)
-                for candidate_model in active_candidates:
-                    candidate_budget = int(canary_deadline - time.monotonic())
-                    if candidate_budget < 5:
-                        gaps.append(
-                            f"Live keyless agy canary budget ({LIVE_AGY_CANARY_BUDGET_S}s) exhausted before "
-                            f"candidate {candidate_model!r}"
-                        )
-                        break
-                    try:
-                        res = run_agy(
-                            'Return strictly valid JSON: {"canary": "ok"}.',
-                            model=candidate_model,
-                            json_schema={
-                                "type": "object",
-                                "required": ["canary"],
-                                "properties": {"canary": {"type": "string", "enum": ["ok"]}},
-                                "additionalProperties": False,
-                            },
-                            timeout_s=candidate_budget,
-                            agy_bin=agy_bin,
-                        )
-                    except AgyQuotaExhaustedError as exc:
-                        last_quota_err = f"{candidate_model}: {exc}"
-                        continue
-                    live_probe_result = {
-                        "executed": True,
-                        "mode": "LIVE_KEYLESS_DEFAULT",
-                        "status": res.status,
-                        "model_requested": res.model_requested,
-                        "model_reported": res.model_reported,
-                        "structured_output": res.structured_output,
-                        "conversation_id": res.conversation_id,
-                        "usage": dict(res.usage or {}),
-                        "duration_seconds": res.duration_seconds,
-                        "marginal_api_cost_usd": 0.0,
-                    }
-                    if res.status != "SUCCESS":
-                        gaps.append(f"Live keyless canary returned non-SUCCESS status: {res.status}")
-                    elif res.structured_output != {"canary": "ok"}:
-                        gaps.append(
-                            f"Live keyless canary returned unexpected structured_output: {res.structured_output!r}"
-                        )
-                    if res.model_reported != res.model_requested:
-                        gaps.append(
-                            f"Live keyless canary model mismatch: requested={res.model_requested!r}, reported={res.model_reported!r}"
-                        )
-                    if not (res.conversation_id and str(res.conversation_id).strip()):
-                        gaps.append("Live keyless canary returned empty conversation_id")
-                    if not res.usage:
-                        gaps.append("Live keyless canary returned empty token usage receipt")
-                    break
-                else:
-                    if active_candidates and last_quota_err:
-                        gaps.append(f"Live keyless agy canary quota-exhausted across candidates: {last_quota_err}")
-                if last_quota_err and not live_probe_result.get("executed") and not any("quota" in g for g in gaps):
-                    gaps.append(f"Live keyless agy canary quota-exhausted before budget ran out: {last_quota_err}")
-            except Exception as exc:  # guardian: allow-broad-exception -- surface live canary failure cleanly in audit report
-                gaps.append(f"Live keyless agy canary failed: {type(exc).__name__}: {exc}")
+            gaps.append(f"Live keyless Codex CLI not ready: {reason}")
+        elif candidates:
+            live_probe_result, live_gaps = _run_live_codex_canary(candidates)
+            gaps.extend(live_gaps)
 
     return {
         "passed": len(gaps) == 0,
         "gaps": gaps,
-        "ide_cli_ready": ready,
-        "ide_cli_reason": reason,
+        "codex_cli_ready": ready,
+        "codex_cli_reason": reason,
+        "candidates": candidates,
         "live_canary": live_probe_result,
     }
 
@@ -735,10 +757,9 @@ def run_live_canary_release_audit(
         "pillar_2_graph_explorer_and_portal": _contained_pillar(
             "pillar_2_graph_explorer_and_portal", lambda: _probe_graph_explorer_and_portal(root)
         ),
-        "pillar_3_keyless_agy_transport_and_canary": _contained_pillar(
-            "pillar_3_keyless_agy_transport_and_canary",
-            lambda: _probe_keyless_agy_transport_readiness(
-                root,
+        CODEX_CANARY_PILLAR: _contained_pillar(
+            CODEX_CANARY_PILLAR,
+            lambda: _probe_keyless_codex_transport_and_canary(
                 live_canary=effective_live,
                 offline=not effective_live,
             ),
@@ -755,7 +776,7 @@ def run_live_canary_release_audit(
     passing = sum(1 for p in pillars.values() if p.get("passed"))
     is_clean = len(all_gaps) == 0
     return {
-        "schema_version": "agents.live_canary_release_audit.v2",
+        "schema_version": "agents.live_canary_release_audit.v3",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "repo_root": str(root),
         "live_canary_requested": effective_live,
@@ -783,12 +804,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--live-canary",
         action="store_true",
         default=True,
-        help="Execute live keyless agy CLI canary ($0.00 API spend; enabled by default).",
+        help="Execute the live keyless Codex CLI canary (ChatGPT sign-in, no API key; enabled by default).",
     )
     parser.add_argument(
         "--offline",
         action="store_true",
-        help="Explicitly skip live keyless agy model invocation in headless/unauthenticated CI environments.",
+        help="Explicitly skip the live keyless Codex model call in headless/unauthenticated CI environments.",
     )
     parser.add_argument("--run-release-gate", action="store_true", help="Execute sequential verify_release_gate.py --no-write.")
     parser.add_argument("--json", action="store_true", help="Emit JSON report.")
