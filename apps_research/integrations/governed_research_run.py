@@ -398,6 +398,8 @@ class GovernedResearchRun(GovernedAppRunner):
         """Research afresh: substrate search, then the hop pipeline (retrieval, generation, judges)."""
         core: GovernedAppRunRecord = self.run_governed_core(
             query=request.topic,
+            depth_profile=request.depth_profile,
+            jd_context=request.jd_context,
             run_id=run_id,
             inject_chunks=inject_chunks,
         )

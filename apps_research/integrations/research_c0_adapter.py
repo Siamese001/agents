@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -263,7 +264,14 @@ class ResearchC0Adapter:
         )
 
         raw_chunks: list[dict[str, Any]] = list(inject_chunks or [])
-        raw_chunks.extend(self._delegate_retrieval(topic, query_plans))
+        raw_chunks.extend(
+            self._delegate_retrieval(
+                topic,
+                query_plans,
+                depth_profile=resolved,
+                jd_context=getattr(request, "jd_context", None),
+            )
+        )
 
         return self._assemble_bundle(
             resolved=resolved,
@@ -275,6 +283,9 @@ class ResearchC0Adapter:
         self,
         topic: str,
         query_plans: list[Any],
+        *,
+        depth_profile: str,
+        jd_context: Mapping[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         """Delegate to apps_rg C0 engine; degrade gracefully on failure."""
         try:
@@ -284,6 +295,8 @@ class ResearchC0Adapter:
             for plan in query_plans:
                 result = runner.run_governed_core(
                     query=plan.query,
+                    depth_profile=depth_profile,
+                    jd_context=jd_context,
                     run_id="",
                 )
                 raw = getattr(result, "c0_chunks", None) or []

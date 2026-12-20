@@ -118,14 +118,25 @@ class GovernedAppRunner:
         self._hitl_run_state_store: Any = None
         self._cached_router: Any = None
 
-    def _l1_plan(self, topic: str) -> _PlanOutput:
+    def _l1_plan(
+        self,
+        topic: str,
+        *,
+        depth_profile: str,
+        jd_context: Mapping[str, Any] | None = None,
+    ) -> _PlanOutput:
+        """L1: the coverage families of ``topic`` at ``depth_profile``, the same plan retrieval runs.
+
+        The families are the denominator of ``support_coverage``; a fallback to the bare topic is an
+        honest, recorded degradation (``fallback_used`` and ``error``), never the normal path.
+        """
         cleaned = str(topic or "").strip()
         if not cleaned:
             return _PlanOutput(sub_queries=(), fallback_used=True, error="empty topic rejected")
         try:
             from apps_research.engines.query_decomposer import decompose_coverage_families  # noqa: PLC0415
 
-            plans = decompose_coverage_families(cleaned)
+            plans = decompose_coverage_families(cleaned, depth_profile, dict(jd_context or {}) or None)
             queries = tuple(p.query for p in plans if getattr(p, "query", "").strip())
             if queries:
                 return _PlanOutput(sub_queries=queries, fallback_used=False, error="")
@@ -137,8 +148,14 @@ class GovernedAppRunner:
             )
         return _PlanOutput(sub_queries=(cleaned,), fallback_used=True, error="no coverage families generated")
 
-    async def _l1_plan_async(self, topic: str) -> _PlanOutput:
-        return self._l1_plan(topic)
+    async def _l1_plan_async(
+        self,
+        topic: str,
+        *,
+        depth_profile: str,
+        jd_context: Mapping[str, Any] | None = None,
+    ) -> _PlanOutput:
+        return self._l1_plan(topic, depth_profile=depth_profile, jd_context=jd_context)
 
     def _l0_route(self, query: str) -> _RouteOutput:
         low = str(query or "").lower()
@@ -212,12 +229,16 @@ class GovernedAppRunner:
         self,
         query: str,
         *,
+        depth_profile: str,
+        jd_context: Mapping[str, Any] | None = None,
         run_id: str = "",
         inject_chunks: list[Any] | None = None,
     ) -> GovernedAppRunRecord:
         return await asyncio.to_thread(
             self.run_governed_core,
             query,
+            depth_profile=depth_profile,
+            jd_context=jd_context,
             run_id=run_id,
             inject_chunks=inject_chunks,
         )
@@ -226,12 +247,16 @@ class GovernedAppRunner:
         self,
         query: str,
         *,
+        depth_profile: str,
+        jd_context: Mapping[str, Any] | None = None,
         run_id: str = "",
         inject_chunks: list[Any] | None = None,
     ) -> GovernedAppRunRecord:
+        """Run L1 to L6 for ``query``. ``depth_profile`` (and ``jd_context``) shape the L1 plan, whose
+        family count is the ``support_coverage`` denominator, so every caller states its depth."""
         run_id = run_id or str(uuid.uuid4())
 
-        plan = self._l1_plan(query)
+        plan = self._l1_plan(query, depth_profile=depth_profile, jd_context=jd_context)
         route = self._l0_route(query)
         self._last_c0_error = ""
         c0_raw_count, bundle = self._c0_retrieve(query, inject_chunks=inject_chunks)
