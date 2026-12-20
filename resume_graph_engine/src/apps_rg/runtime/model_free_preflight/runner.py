@@ -131,37 +131,36 @@ def _check_graph_projection(sink: RowSink, repo_root: Path) -> None:
     row: it fails the run whatever the base does.
     """
     from apps_rg.fact_inventory.skills_graph.storage import default_graph_sqlite_path
-    from apps_rg.runtime.c03_graph_sqlite_context import (
-        C03GraphProjectionUnavailableError,
-        require_c03_graph_sqlite,
+    from apps_rg.runtime.model_free_preflight.graph_projection import (
+        GRAPH_PROJECTION_MISSING_GATE_ID,
+        graph_projection_fault,
     )
 
     graph_db = default_graph_sqlite_path(repo_root)
-    if not graph_db.is_file():
+    fault = graph_projection_fault(repo_root, graph_db)
+    if fault is not None and fault[0] == GRAPH_PROJECTION_MISSING_GATE_ID:
         sink.add(
             TRACK_GUARD,
             "graph_projection_present",
             "*",
             FAIL,
-            gate_ids=("graph_projection_missing",),
+            gate_ids=(fault[0],),
             reasons=(
                 f"the skills graph projection is missing at {graph_db}; live runs read it. Seed the checkout "
                 "(tools/pr_governance.py bootstrap) or materialize the projection, then replay again",
             ),
         )
         return
-    try:
-        require_c03_graph_sqlite(repo_root, graph_db)
-    except C03GraphProjectionUnavailableError as stale:
+    if fault is not None:
         sink.add(
             TRACK_GUARD,
             "graph_projection_present",
             "*",
             FAIL,
-            gate_ids=("graph_projection_stale",),
+            gate_ids=(fault[0],),
             reasons=(
                 f"the skills graph projection at {graph_db} is not current for this checkout's ledger and "
-                f"materializer: {stale}. Rebuild it (python -m apps_rg graph materialize) or let the readiness "
+                f"materializer: {fault[2]}. Rebuild it (python -m apps_rg graph materialize) or let the readiness "
                 "gate rebuild it for this side, then replay again",
             ),
         )

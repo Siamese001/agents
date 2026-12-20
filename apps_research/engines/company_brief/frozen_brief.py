@@ -4,8 +4,10 @@ The targeting brief is model-written, so every research run of one job used to g
 A frozen brief is keyed by the job, not the run:
 
 - ``key`` = SHA-256 of the canonical JSON of the job description digest, the operator briefing digest
-  (both whitespace-collapsed) and the research code version (a digest of the source files that shape
-  the brief and of the model pins).
+  (both whitespace-collapsed), the normalized target company and the research code version (a digest
+  of the source files that shape the brief and of the model pins). The role is not a separate input:
+  the brief is generated from the job description, the research notes and the company only, so the
+  role is already in the job description digest.
 - An entry stores the sealed brief text, its digest, and the generation provider receipt of the run
   that wrote it (with that run's trace root), so the reuse is traceable to a real, observed model
   response. Each entry carries ``entry_sha256``; a tampered entry is refused, never repaired.
@@ -29,10 +31,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from apps_research.types.apps_rg_targeting_brief_contract import normalize_target_company
 from infrastructure.config.env_loader import get_env_bool, get_env_str, get_main_repo_root
 
 FROZEN_BRIEF_SCHEMA = "apps_research.frozen_research_brief.v1"
-FROZEN_BRIEF_KEY_SCHEMA = "apps_research.frozen_research_brief_key.v1"
+FROZEN_BRIEF_KEY_SCHEMA = "apps_research.frozen_research_brief_key.v2"
 FROZEN_BRIEF_REUSE_SCHEMA = "apps_research.frozen_research_brief_reuse.v1"
 FROZEN_BRIEF_DIR_ENV = "APPS_RESEARCH_FROZEN_BRIEF_DIR"
 REFRESH_FROZEN_BRIEF_ENV = "APPS_RESEARCH_REFRESH_FROZEN_BRIEF"
@@ -94,16 +97,26 @@ def frozen_brief_key_material(
     *,
     jd_text: str,
     operator_briefing_text: str,
+    target_company: str,
     code_version: str | None = None,
 ) -> dict[str, str]:
-    """The inputs a frozen brief is keyed on; the role and company live in the job description."""
+    """The inputs a frozen brief is keyed on: the job description, the operator briefing, the company.
+
+    The one key derivation: every reader and writer of the store (the brief producer, the freeze
+    command, the run-state reader) builds the key here. The target company is part of the key, so
+    one job description reused under another company never finds that company's brief.
+    """
     jd = _collapse(jd_text)
     if not jd:
         raise FrozenBriefError("frozen brief key needs the job description text")
+    company = normalize_target_company(target_company)
+    if not company:
+        raise FrozenBriefError("frozen brief key needs the target company")
     return {
         "schema_version": FROZEN_BRIEF_KEY_SCHEMA,
         "jd_sha256": _sha256_text(jd),
         "operator_briefing_sha256": _sha256_text(_collapse(operator_briefing_text)),
+        "target_company": company,
         "research_code_version": code_version if code_version is not None else research_code_version(),
     }
 
@@ -276,6 +289,35 @@ def validate_reuse_record(
     )
 
 
+def _producer_jd_text(run_dir: Path) -> str:
+    jd_path = Path(run_dir) / "job_description.normalized.txt"
+    if not jd_path.is_file():
+        raise FrozenBriefError(f"producer run is missing job_description.normalized.txt: {run_dir}")
+    return jd_path.read_text(encoding="utf-8")
+
+
+def producer_run_key_material(
+    producer_run_dir: Path,
+    *,
+    operator_briefing_text: str,
+    jd_text: str | None = None,
+) -> dict[str, str]:
+    """The key material of a saved producer run's job: the job description it read (unless ``jd_text``
+    is given), the operator briefing, and its handoff identity's target company."""
+    run_dir = Path(producer_run_dir)
+    handoff_path = run_dir / "apps_research_apps_rg_handoff_v2.json"
+    try:
+        handoff = json.loads(handoff_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise FrozenBriefError(f"producer handoff unreadable: {handoff_path}: {type(exc).__name__}") from exc
+    identity = handoff.get("identity") if isinstance(handoff, Mapping) and isinstance(handoff.get("identity"), Mapping) else {}
+    return frozen_brief_key_material(
+        jd_text=_producer_jd_text(run_dir) if jd_text is None else jd_text,
+        operator_briefing_text=operator_briefing_text,
+        target_company=str(identity.get("target_company") or ""),
+    )
+
+
 def freeze_brief_from_producer_run(
     producer_run_dir: Path,
     *,
@@ -287,7 +329,8 @@ def freeze_brief_from_producer_run(
     """Freeze the sealed brief of a saved, exit-authorized producer run. No model call.
 
     The key uses the job description the producer read (its ``job_description.normalized.txt``)
-    unless ``jd_text`` is given. Requires the run's ``briefing.md`` to hash to the handoff identity's ``brief_sha256``, the exit
+    unless ``jd_text`` is given, and the target company of the handoff identity; the brief must name
+    that company (it is sealed again here under the current contract). Requires the run's ``briefing.md`` to hash to the handoff identity's ``brief_sha256``, the exit
     disposition ``X3D_ALLOW_FINISH``, and a successful generation receipt in its provider evidence.
     Returns a receipt with the key, the entry path and whether an entry was written.
     """
@@ -318,12 +361,15 @@ def freeze_brief_from_producer_run(
         "brief_sha256"
     ):
         raise FrozenBriefError("producer briefing.md is not one sealed brief text plus a newline")
-    if jd_text is None:
-        jd_path = run_dir / "job_description.normalized.txt"
-        if not jd_path.is_file():
-            raise FrozenBriefError(f"producer run is missing job_description.normalized.txt: {run_dir}")
-        jd_text = jd_path.read_text(encoding="utf-8")
-    material = frozen_brief_key_material(jd_text=jd_text, operator_briefing_text=operator_briefing_text)
+    material = producer_run_key_material(run_dir, operator_briefing_text=operator_briefing_text, jd_text=jd_text)
+    target_company = str(identity.get("target_company") or "").strip()
+    jd_text = _producer_jd_text(run_dir) if jd_text is None else jd_text
+    from apps_research.types.apps_rg_targeting_brief_contract import seal_targeting_brief  # noqa: PLC0415
+
+    resealed = seal_targeting_brief(brief_text, company_name=target_company, jd_text=jd_text, profile="apps_rg")
+    if not resealed.is_sealed or resealed.company_brief_text != brief_text:
+        violations = ",".join(resealed.violations) or "text_changed_by_seal"
+        raise FrozenBriefError(f"producer brief does not seal unchanged for {target_company!r}: {violations}")
     entry = build_frozen_brief_entry(
         material=material,
         brief_text=brief_text,
@@ -366,6 +412,7 @@ __all__ = [
     "frozen_brief_key_material",
     "frozen_brief_store_dir",
     "load_frozen_brief",
+    "producer_run_key_material",
     "refresh_requested",
     "research_code_version",
     "reuse_record",

@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import pytest
+
 from apps_research.types.apps_rg_targeting_brief_contract import (
     BRIEFING_PROFILES,
     MAX_BULLETS,
     BriefStatus,
     assess_targeting_brief_semantics,
     blocked_targeting_brief,
+    brief_names_target_company,
     fit_targeting_brief_to_budget,
+    normalize_target_company,
     normalize_targeting_brief_text,
     seal_targeting_brief,
     validate_targeting_brief_text,
@@ -186,6 +190,34 @@ def test_seal_valid_brief() -> None:
     assert sealed.is_sealed
     assert sealed.status is BriefStatus.SEALED
     assert sealed.company_brief_text
+
+
+@pytest.mark.parametrize(
+    "company,named",
+    [
+        ("Acme Co", True),
+        ("ACME CO.", True),
+        ("Acme Corporation", True),
+        ("The Acme Co", True),
+        ("Citi", False),
+        ("SteerSuite", False),
+        ("Acm", False),
+        ("", False),
+    ],
+)
+def test_seal_requires_the_brief_to_name_the_target_company(company: str, named: bool) -> None:
+    # W5 re-attack NEW-1: the SteerSuite brief sealed for "Citi" with zero violations.
+    sealed = seal_targeting_brief(_VALID_BRIEF, company_name=company)
+    assert sealed.is_sealed is named
+    if not named:
+        assert "target_company_not_named" in sealed.violations
+
+
+def test_company_normalization_reads_ampersand_and_legal_forms() -> None:
+    assert normalize_target_company("Brown & Brown, Inc.") == "brown and brown"
+    assert brief_names_target_company("# Brown & Brown - SVP briefing packet", "Brown and Brown")
+    assert brief_names_target_company("Citi's AI strategy", "Citi")
+    assert not brief_names_target_company("Citizens Bank strategy", "Citi")
 
 
 def test_apps_lic_profile_keeps_compact_packet_budget() -> None:

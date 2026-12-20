@@ -14,7 +14,7 @@ from apps_rg.fact_inventory.skills_graph.edge_evidence import (
 )
 from apps_rg.runtime.contracts.metric_lexical_primitives import (
     extract_exact_metric_value_unit,
-    section_allows_hold_metric_scrub,
+    held_figures_for_section,
 )
 from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
     _has_technical_specificity,
@@ -87,9 +87,9 @@ def test_w3_metric_bucket_reordering_hold_scoping_and_actuarial_quality_floor() 
     """Insurance/financial metrics classify accurately, HOLD scrubs only IBM, and actuarial/latency primitives pass."""
     assert infer_metric_bucket("Optimized Solvency II and AG43 actuarial capital reserves by 12%") == "insurance_risk"
     assert infer_metric_bucket("Directed Basel BCBS 239 and CCAR derivatives risk program") == "financial_services"
-    assert section_allows_hold_metric_scrub("ibm_bullets") is True
-    assert section_allows_hold_metric_scrub("unify_bullets") is False
-    assert section_allows_hold_metric_scrub("insurtech_bullets") is False
+    assert held_figures_for_section("ibm_bullets")
+    assert held_figures_for_section("unify_bullets") == ()
+    assert held_figures_for_section("insurtech_bullets") == ()
 
     assert extract_exact_metric_value_unit("<250ms Live Copilot latency") == ("250", "LATENCY_MS")
     assert extract_exact_metric_value_unit("Migrated 14TB Oracle/SQL Server databases") == ("14", "DATA_VOLUME_TB")

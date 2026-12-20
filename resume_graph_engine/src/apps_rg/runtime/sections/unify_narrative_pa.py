@@ -88,7 +88,7 @@ UNIFY_NARRATIVE_SUBSTANTIVE_OPENERS: tuple[str, ...] = (
 _UNIFY_NARRATIVE_GOOD_EXAMPLES: tuple[tuple[str, str], ...] = (
     (
         "Good",
-        "Owned Unify Consulting's SVP Engineering mandate for its governed agentic AI platform, guiding "
+        "Owned Unify Consulting's governed agentic AI platform as SVP Engineering, guiding "
         "roadmap direction, engineering organization growth, and commercial adoption across regulated financial institutions.",
     ),
     (
@@ -118,7 +118,7 @@ def _legacy_i0(runtime_payload: dict[str, Any], companion_text: str = "") -> str
         "The narrative states why the role mattered; the bullets prove what was delivered. "
         "pa_proof_binding_v1 + pa_targeting_only_v1 (pa_core_law_v1.yaml).\n\n"
         "# North star (summarize accepted bullets; stay inside C0 unify_narrative_base_* and bul_unify_*)\n"
-        "Executive remit and mandate ownership: SVP Engineering ownership of Unify Consulting's agentic AI "
+        "Executive role scope, as ROLE_HEADER and the allowed facts state it: SVP Engineering ownership of Unify Consulting's agentic AI "
         "platform roadmap, engineering organization growth, and commercial operating charter for regulated "
         "financial institutions — framing the leadership scope above the granular mechanisms proved in the bullets.\n\n"
         "# Output\n"
@@ -154,8 +154,8 @@ def _legacy_i0(runtime_payload: dict[str, Any], companion_text: str = "") -> str
         "with distinct word order.\n\n"
         "# Shape\n"
         f"One crisp sentence; {narrative_length_rule()}; no bullets; third person; no em dash; no inline tags.\n"
-        "REMIT & NATURAL VOICE LAW: Open directly with natural executive remit and mandate ownership at Unify "
-        "Consulting (leadership charter, engineering organization scope, regulated financial-services domain, and "
+        "ROLE SCOPE & NATURAL VOICE LAW: Open directly with the role's executive scope at Unify "
+        "Consulting as the allowed facts state it, never a mandate or purpose no allowed fact states (leadership charter, engineering organization scope, regulated financial-services domain, and "
         "commercial platform direction) readable on first pass. NEVER open with AI filler verbs like 'Operationalized', "
         "'Industrialized', 'Leveraged', or 'Catalyzed'; NEVER stack participial tails (', using ... that strengthened ... "
         "across ...'); and NEVER repeat the word 'enterprise' twice in one sentence.\n"
@@ -190,7 +190,7 @@ def _legacy_i0(runtime_payload: dict[str, Any], companion_text: str = "") -> str
 
 def _u0(companion_nonempty: bool, dependency_status: str) -> str:
     closing = (
-        "Write one crisp narrative_sentence only: open directly with executive remit and mandate ownership for "
+        "Write one crisp narrative_sentence only: open directly with the executive role scope the allowed facts state for "
         "Unify Consulting (SVP Engineering platform roadmap, engineering organization growth, commercial charter, "
         "and regulated financial-services scope grounded in allowed facts) paired with at least one concrete "
         "platform mechanism (such as agentic or runtime) without repeating bullet metrics, copying bul_unify_005's "

@@ -130,6 +130,11 @@ def _build_parser(prog: str = "python -m resume_engine") -> argparse.ArgumentPar
         default=False,
         help="Replace the job's existing frozen brief.",
     )
+    freeze_parser.add_argument(
+        "--store-dir",
+        default=None,
+        help="Write the entry to this folder instead of the shared frozen-brief store.",
+    )
 
     # 2. eval
     eval_parser = subparsers.add_parser(
@@ -444,7 +449,9 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if action == "freeze-research-brief":
         from apps_rg.integrations.frozen_research_brief import freeze_research_brief_from_run_dir
 
-        receipt = freeze_research_brief_from_run_dir(args.run_dir, replace=bool(args.replace))
+        receipt = freeze_research_brief_from_run_dir(
+            args.run_dir, replace=bool(args.replace), store_dir=args.store_dir
+        )
         print(json.dumps(receipt, indent=2, sort_keys=True))
         return 0 if receipt.get("status") in {"FROZEN", "ALREADY_FROZEN", "REUSED"} else 1
 

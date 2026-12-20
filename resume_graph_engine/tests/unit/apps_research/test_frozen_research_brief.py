@@ -1,6 +1,6 @@
 """B4: one frozen research brief per job, reused on every run of that job (no model call).
 
-Pins the key (job, operator briefing, research code version), the tamper-evident store, the
+Pins the key (job, operator briefing, target company, research code version), the tamper-evident store, the
 model-free freeze from a saved producer run, the producer's reuse path (sealed unchanged, no repair),
 and the handoff and apps_rg validators accepting a reused generation receipt only through a reuse
 record that binds the brief and the run.
@@ -28,6 +28,7 @@ from tests.unit.apps_research.test_apps_rg_handoff_canonical_exit import (
 
 _JD = "Lead partner solution architecture for Claude.\nOwn the agent platform roadmap."
 _OPERATOR = "# Company briefing\nThe company builds agent platforms."
+_COMPANY = "Anthropic"
 
 
 @pytest.fixture
@@ -43,7 +44,7 @@ def _generation_receipt(trace_id: str) -> dict:
 
 
 def _entry(text: str = _VALID_BRIEF.strip(), *, trace_id: str = "trace-source-run") -> dict:
-    material = fb.frozen_brief_key_material(jd_text=_JD, operator_briefing_text=_OPERATOR)
+    material = fb.frozen_brief_key_material(jd_text=_JD, operator_briefing_text=_OPERATOR, target_company=_COMPANY)
     return fb.build_frozen_brief_entry(
         material=material,
         brief_text=text,
@@ -53,18 +54,29 @@ def _entry(text: str = _VALID_BRIEF.strip(), *, trace_id: str = "trace-source-ru
     )
 
 
+def _key(**overrides) -> str:
+    kwargs = {"jd_text": _JD, "operator_briefing_text": _OPERATOR, "target_company": _COMPANY, **overrides}
+    return fb.frozen_brief_key(fb.frozen_brief_key_material(**kwargs))
+
+
 def test_key_is_the_job_not_the_run_layout() -> None:
-    base = fb.frozen_brief_key(fb.frozen_brief_key_material(jd_text=_JD, operator_briefing_text=_OPERATOR))
-    respaced = fb.frozen_brief_key(
-        fb.frozen_brief_key_material(jd_text="  Lead partner  solution architecture for Claude.\r\n\nOwn the agent platform roadmap. ", operator_briefing_text=_OPERATOR + "\n")
+    base = _key()
+    respaced = _key(
+        jd_text="  Lead partner  solution architecture for Claude.\r\n\nOwn the agent platform roadmap. ",
+        operator_briefing_text=_OPERATOR + "\n",
+        target_company="  anthropic, Inc. ",
     )
-    other_job = fb.frozen_brief_key(fb.frozen_brief_key_material(jd_text=_JD + " Travel 20%.", operator_briefing_text=_OPERATOR))
-    other_operator = fb.frozen_brief_key(fb.frozen_brief_key_material(jd_text=_JD, operator_briefing_text="other"))
-    other_code = fb.frozen_brief_key(
-        fb.frozen_brief_key_material(jd_text=_JD, operator_briefing_text=_OPERATOR, code_version="0" * 64)
-    )
+    other_job = _key(jd_text=_JD + " Travel 20%.")
+    other_operator = _key(operator_briefing_text="other")
+    other_code = _key(code_version="0" * 64)
+    other_company = _key(target_company="Citi")
     assert base == respaced
-    assert len({base, other_job, other_operator, other_code}) == 4
+    assert len({base, other_job, other_operator, other_code, other_company}) == 5
+
+
+def test_key_needs_the_target_company() -> None:
+    with pytest.raises(fb.FrozenBriefError, match="target company"):
+        _key(target_company="  ")
 
 
 def test_entry_round_trips_and_is_tamper_evident(store: Path) -> None:
@@ -96,7 +108,7 @@ def test_shared_store_is_off_under_pytest_without_an_explicit_dir(monkeypatch: p
         fb.write_frozen_brief(_entry())
 
 
-def _producer_run(tmp_path: Path, *, x3_code: str = "X3D_ALLOW_FINISH") -> Path:
+def _producer_run(tmp_path: Path, *, x3_code: str = "X3D_ALLOW_FINISH", target_company: str = _COMPANY) -> Path:
     run = tmp_path / "producer_run"
     run.mkdir()
     text = _VALID_BRIEF.strip()
@@ -105,7 +117,11 @@ def _producer_run(tmp_path: Path, *, x3_code: str = "X3D_ALLOW_FINISH") -> Path:
     (run / "apps_research_apps_rg_handoff_v2.json").write_text(
         json.dumps(
             {
-                "identity": {"brief_sha256": fb.briefing_file_sha256(text), "trace_root": "trace-source-run"},
+                "identity": {
+                    "brief_sha256": fb.briefing_file_sha256(text),
+                    "trace_root": "trace-source-run",
+                    "target_company": target_company,
+                },
                 "exit_authorization": {"x3_code": x3_code},
             }
         ),
@@ -127,6 +143,21 @@ def test_freeze_from_a_saved_producer_run_needs_no_model(store: Path, tmp_path: 
     assert receipt["key"] == _entry()["key"]
 
 
+def test_freeze_refuses_a_brief_that_does_not_name_the_target_company(store: Path, tmp_path: Path) -> None:
+    # W5 re-attack NEW-1: a brief written for one company is never frozen (or sealed) for another.
+    with pytest.raises(fb.FrozenBriefError, match="target_company_not_named"):
+        fb.freeze_brief_from_producer_run(_producer_run(tmp_path, target_company="Citi"), operator_briefing_text=_OPERATOR)
+
+
+def test_one_job_description_under_two_companies_never_shares_a_frozen_brief(store: Path) -> None:
+    entry = _entry()
+    fb.write_frozen_brief(entry)
+    engine = _Engine()
+    same = {"operator_briefing_text": _OPERATOR}
+    assert engine._frozen_targeting_brief_for_job(jd_text=_JD, jd_context=same, company_name=_COMPANY) == entry
+    assert engine._frozen_targeting_brief_for_job(jd_text=_JD, jd_context=same, company_name="Citi") is None
+
+
 def test_freeze_refuses_a_run_that_was_not_exit_authorized(store: Path, tmp_path: Path) -> None:
     with pytest.raises(fb.FrozenBriefError, match="not exit-authorized"):
         fb.freeze_brief_from_producer_run(_producer_run(tmp_path, x3_code="X3_BLOCK"), operator_briefing_text=_OPERATOR)
@@ -140,7 +171,9 @@ def test_producer_reuses_the_frozen_text_unchanged_and_records_the_reuse(store: 
     entry = _entry()
     fb.write_frozen_brief(entry)
     engine = _Engine()
-    found = engine._frozen_targeting_brief_for_job(jd_text=_JD, jd_context={"operator_briefing_text": _OPERATOR})
+    found = engine._frozen_targeting_brief_for_job(
+        jd_text=_JD, jd_context={"operator_briefing_text": _OPERATOR}, company_name=_COMPANY
+    )
     assert found == entry
 
     def seal(text: str, **_kw):
@@ -162,7 +195,12 @@ def test_refresh_flag_skips_the_frozen_brief(store: Path, monkeypatch: pytest.Mo
     fb.write_frozen_brief(_entry())
     monkeypatch.setenv(fb.REFRESH_FROZEN_BRIEF_ENV, "1")
     engine = _Engine()
-    assert engine._frozen_targeting_brief_for_job(jd_text=_JD, jd_context={"operator_briefing_text": _OPERATOR}) is None
+    assert (
+        engine._frozen_targeting_brief_for_job(
+            jd_text=_JD, jd_context={"operator_briefing_text": _OPERATOR}, company_name=_COMPANY
+        )
+        is None
+    )
 
 
 def _reused_record(run_id: str, *, brief_sha256: str | None = None):
@@ -222,3 +260,36 @@ def test_handoff_refuses_a_reuse_record_for_another_brief(tmp_path: Path) -> Non
             jd_text=_JD,
             runs_root=tmp_path / "runs",
         )
+
+
+def _saved_apps_rg_run(tmp_path: Path, producer: Path) -> Path:
+    run = tmp_path / "saved_run"
+    (run / "research").mkdir(parents=True)
+    (run / "research_bridge_request.json").write_text(
+        json.dumps({"operator_briefing_text": _OPERATOR, "company_name": _COMPANY}), encoding="utf-8"
+    )
+    (run / "research" / "research_artifact_ref.json").write_text(
+        json.dumps({"research_artifact_dir": str(producer)}), encoding="utf-8"
+    )
+    return run
+
+
+def test_freeze_command_writes_to_an_explicit_store_and_the_state_reader_finds_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps_rg.integrations.frozen_research_brief import (
+        freeze_research_brief_from_run_dir,
+        research_brief_state_for_run_dir,
+    )
+
+    monkeypatch.delenv(fb.FROZEN_BRIEF_DIR_ENV, raising=False)
+    run = _saved_apps_rg_run(tmp_path, _producer_run(tmp_path))
+    explicit = tmp_path / "explicit_store"
+    receipt = freeze_research_brief_from_run_dir(run, store_dir=explicit)
+    assert receipt["status"] == "FROZEN"
+    key = receipt["frozen_brief"]["key"]
+    assert receipt["frozen_brief"]["key_material"]["target_company"] == "anthropic"
+    assert (explicit / f"{key}.json").is_file()
+    monkeypatch.setenv(fb.FROZEN_BRIEF_DIR_ENV, str(explicit))
+    state = research_brief_state_for_run_dir(run)
+    assert state["key"] == key and state["frozen"] is True

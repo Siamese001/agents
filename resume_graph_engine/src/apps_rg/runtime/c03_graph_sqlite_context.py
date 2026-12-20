@@ -998,7 +998,14 @@ def enrich_c03_bound_with_sqlite_context(
     repo_root: Path | None = None,
     db_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Attach SQLite context receipt to an existing section graph binding shim document."""
+    """Attach SQLite context receipt to an existing section graph binding shim document.
+
+    Fails closed: a missing or stale projection raises ``C03GraphProjectionUnavailableError``
+    naming the section, never a DEGRADED context a lane would draft from. A live run checks the
+    projection before drafting (``model_free_preflight.graph_projection`` in the pre-drafting plan
+    check), so
+    this raises only when the projection breaks after that check.
+    """
     sec = section_id or str(c03_doc.get("section_id") or "executive_summary")
     try:
         bundle = assemble_c03_graph_sqlite_context(
@@ -1033,19 +1040,12 @@ def enrich_c03_bound_with_sqlite_context(
             ),
         }
         return out
-    except (
-        C03GraphProjectionUnavailableError,
-        OSError,
-        ValueError,
-        FileNotFoundError,
-    ) as exc:
-        out = dict(c03_doc)
-        out["c03_sqlite_attach_status"] = "DEGRADED"
-        out["c03_sqlite_context_status"] = "UNAVAILABLE"
-        out["c03_sqlite_attach_reason"] = f"{type(exc).__name__}:{exc}"
-        out["c03_sqlite_context_error"] = f"{type(exc).__name__}:{exc}"
-        out["c03_sqlite_proof_classification"] = PROOF_CLASSIFICATION
-        return out
+    except (C03GraphProjectionUnavailableError, OSError, ValueError) as exc:
+        raise C03GraphProjectionUnavailableError(
+            f"{sec}: the C0.3 skills graph SQLite context cannot be attached ({type(exc).__name__}: {exc}); "
+            "no lane drafts without it. Rebuild the projection (python -m apps_rg graph materialize) or start "
+            "a new run, whose PRE_RUN step rebuilds it."
+        ) from exc
 
 
 __all__ = [

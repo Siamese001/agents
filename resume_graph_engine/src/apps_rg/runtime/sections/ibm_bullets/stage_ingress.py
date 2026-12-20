@@ -38,7 +38,7 @@ from .lane_constants import (
     sha16,
     write_json,
 )
-from .metric_repairs import _HOLD_METRIC_TEXT_RE
+from apps_rg.runtime.contracts.metric_lexical_primitives import scan_ibm_held_figures
 
 
 def run_ibm_ingress_stage(
@@ -68,9 +68,12 @@ def run_ibm_ingress_stage(
     # "30% cost optimization"), which made the prompt's METRIC SURFACING and the anchor gate
     # demand the very token x2_ibm_hold_metric_forbidden_in_output bans — unsatisfiable by
     # construction. Demote the fact to qualitative at the plan seam so prompt, anchor gate, and
-    # HOLD gate agree; the fact's qualitative claim_text is unchanged.
+    # HOLD gate agree; the fact's qualitative claim_text is unchanged. The test is the gate's own
+    # predicate (scan_ibm_held_figures), so every figure the gate rejects is demoted here.
     for _f in ibm_facts:
-        if isinstance(_f, dict) and _HOLD_METRIC_TEXT_RE.search(str(_f.get("metric_raw") or "")):
+        if isinstance(_f, dict) and scan_ibm_held_figures(
+            str(_f.get("metric_raw") or ""), slot_id=str(_f.get("fact_id") or "")
+        ):
             _f["metric_raw"] = ""
             _f["has_metric"] = False
             _f["metric_demoted_hold"] = True
@@ -167,7 +170,9 @@ def run_ibm_prompt_compile_stage(
         key=lambda r: IBM_BULLET_IDS.index(r["fact_id"]) if r.get("fact_id") in IBM_BULLET_IDS else 99,
     )
     for _f in ibm_facts:
-        if isinstance(_f, dict) and _HOLD_METRIC_TEXT_RE.search(str(_f.get("metric_raw") or "")):
+        if isinstance(_f, dict) and scan_ibm_held_figures(
+            str(_f.get("metric_raw") or ""), slot_id=str(_f.get("fact_id") or "")
+        ):
             _f["metric_raw"] = ""
             _f["has_metric"] = False
             _f["metric_demoted_hold"] = True

@@ -116,6 +116,11 @@ def phase1_repo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv(MODULAR_R4_SECTIONS_ROOT_ENV, str(tmp_path / "unused_sections_root"))
     monkeypatch.setenv("APPS_RG_GRAPH_SKILL_EMBEDDINGS_REQUIRED", "0")
     monkeypatch.setattr(sgs, "prewarm_lane_runtime", lambda *_a, **_k: {})
+    # The standalone view carries no skills graph projection and its builder (prewarm) is stubbed,
+    # so the pre-drafting projection check is stubbed with it: the projection reads as current.
+    from apps_rg.runtime.model_free_preflight import graph_projection
+
+    monkeypatch.setattr(graph_projection, "graph_projection_fault", lambda *_a, **_k: None)
     return materialize_standalone_repo_view(tmp_path)
 
 

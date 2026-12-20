@@ -4,7 +4,12 @@
 (the operator briefing) and its producer bundle (``apps_research/runs/<id>``: the sealed brief, the
 handoff manifest, the provider evidence and the job description the producer read), and writes the
 job's frozen brief entry. Every later run of that job reuses the brief until a run is started with
-``--refresh-research-brief``.
+``--refresh-research-brief``. ``--store-dir <folder>`` writes the entry to that folder instead of the
+shared store.
+
+The key is the job description, the operator briefing and the target company (key schema v2), and
+the brief must name that company to be frozen. Entries frozen under the v1 key (no company) are no
+longer found; re-freeze a job's saved run with the same command to restore its reuse.
 """
 
 from __future__ import annotations
@@ -33,14 +38,26 @@ def _producer_run_dir(run_dir: Path) -> Path:
     raise FileNotFoundError(f"producer bundle not found for {run_dir}: {recorded}")
 
 
-def freeze_research_brief_from_run_dir(run_dir: Path | str, *, replace: bool = False) -> dict[str, Any]:
-    """Freeze the run's sealed brief for its job; returns the freeze state receipt."""
+def freeze_research_brief_from_run_dir(
+    run_dir: Path | str,
+    *,
+    replace: bool = False,
+    store_dir: Path | str | None = None,
+) -> dict[str, Any]:
+    """Freeze the run's sealed brief for its job; returns the freeze state receipt.
+
+    ``store_dir`` writes the entry to that folder instead of the shared store (the same folder a
+    later run reads when started with ``APPS_RESEARCH_FROZEN_BRIEF_DIR`` set to it).
+    """
     root = Path(run_dir).expanduser().resolve()
     request = json.loads((root / RESEARCH_BRIDGE_REQUEST).read_text(encoding="utf-8"))
     producer = _producer_run_dir(root)
-    from apps_research.engines.company_brief.frozen_brief import REFRESH_FROZEN_BRIEF_ENV
+    from apps_research.engines.company_brief.frozen_brief import FROZEN_BRIEF_DIR_ENV, REFRESH_FROZEN_BRIEF_ENV
 
-    with temporary_env_override({REFRESH_FROZEN_BRIEF_ENV: "1"} if replace else {}):
+    overrides: dict[str, str] = {REFRESH_FROZEN_BRIEF_ENV: "1"} if replace else {}
+    if store_dir is not None:
+        overrides[FROZEN_BRIEF_DIR_ENV] = str(Path(store_dir).expanduser().resolve())
+    with temporary_env_override(overrides):
         state = research_brief_freeze_state(
             producer,
             operator_briefing_text=str(request.get("operator_briefing_text") or ""),
@@ -78,15 +95,14 @@ def research_brief_state_for_run_dir(run_dir: Path | str) -> dict[str, Any]:
     from apps_research.engines.company_brief.frozen_brief import (
         FrozenBriefError,
         frozen_brief_key,
-        frozen_brief_key_material,
         load_frozen_brief,
+        producer_run_key_material,
     )
 
     try:
-        jd_text = (producer / "job_description.normalized.txt").read_text(encoding="utf-8")
         key = frozen_brief_key(
-            frozen_brief_key_material(
-                jd_text=jd_text,
+            producer_run_key_material(
+                producer,
                 operator_briefing_text=str(request.get("operator_briefing_text") or ""),
             )
         )

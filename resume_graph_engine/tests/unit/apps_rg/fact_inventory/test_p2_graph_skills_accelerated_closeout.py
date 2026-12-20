@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -103,10 +105,24 @@ def _assert_test_only_output(path: Path) -> None:
         assert "Certification eligible:** False" in markdown
 
 
+@pytest.fixture(scope="module")
+def _module_graph_projection(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A module copy of the session's skills graph projection.
+
+    Every lane pool attaches the projection, and a missing one fails closed (W5 re-attack ADV5-1),
+    so the module reads its own copy instead of a path with no file behind it.
+    """
+    source = Path(os.environ["APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_PATH"])
+    target = tmp_path_factory.mktemp("closeout_graph_projection") / "augmented_skills_graph.sqlite"
+    shutil.copy2(source, target)
+    return target
+
+
 @pytest.fixture(autouse=True)
 def _proof_pool_fixture_dev_bypass(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    _module_graph_projection: Path,
 ) -> None:
     from apps_rg.runtime.spine.front_contracts import (
         activate_fixture_dev_bypass,
@@ -117,10 +133,7 @@ def _proof_pool_fixture_dev_bypass(
     for name in _CLOSEOUT_OUTPUT_NAMES:
         original = Path(getattr(closeout_module, name))
         monkeypatch.setattr(closeout_module, name, tmp_path / original.name)
-    monkeypatch.setenv(
-        "APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_PATH",
-        str(tmp_path / "augmented_skills_graph.sqlite"),
-    )
+    monkeypatch.setenv("APPS_RG_AUGMENTED_SKILLS_GRAPH_SQLITE_PATH", str(_module_graph_projection))
     monkeypatch.setenv(
         "APPS_RG_C03_GRAPH_SQLITE_CONTEXT_RECEIPT_DIR",
         str(tmp_path / "c03_context_receipts"),

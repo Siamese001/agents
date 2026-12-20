@@ -143,7 +143,7 @@ def run_unify_narrative_v2_healing_loop(
             f"Suggestions: {cur_suggestions[:5]}\n"
             f"Companion echo diagnostic: {cosine_echo_diagnostic_summary(cur_narr, comp_list)}\n"
             f"Rewrite narrative_sentence and claim_ledger as ONE crisp, natural executive sentence ({narrative_length_rule()}, zero digits/$/%) "
-            "at Unify Consulting that opens directly with SVP Engineering remit and mandate ownership (platform roadmap, ML engineering organization "
+            "at Unify Consulting that opens directly with the SVP Engineering role scope ALLOWED_FACT_PACKET states (platform roadmap, ML engineering organization "
             "growth, regulated financial-services charter, and commercial stewardship grounded in ALLOWED_FACT_PACKET), names at least one concrete "
             "platform mechanism (such as agentic or runtime), avoids duplicating bul_unify_005's bespoke-to-reusable-services recap, cuts AI filler "
             "('Operationalized', 'industrialized', 'commercial engine', stacked participial tails, repeated 'enterprise'). "
