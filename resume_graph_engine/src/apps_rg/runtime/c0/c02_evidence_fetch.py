@@ -78,8 +78,9 @@ def _resolve_career_phase_refs(label_or_section: str) -> tuple[list[str], list[s
     if "ey" in norm or "ernst" in norm or "young" in norm:
         if "epoch_enterprise_risk_governance" not in phases:
             phases.append("epoch_enterprise_risk_governance")
-        if "employment_exp_ey_001" not in nodes:
-            nodes.append("employment_exp_ey_001")
+        # Ernst & Young is part of the one combined early-career employment entry.
+        if "employment_exp_early_career_001" not in nodes:
+            nodes.append("employment_exp_early_career_001")
     if "early" in norm or "actuarial" in norm:
         if "epoch_actuarial_financial_engineering" not in phases:
             phases.append("epoch_actuarial_financial_engineering")

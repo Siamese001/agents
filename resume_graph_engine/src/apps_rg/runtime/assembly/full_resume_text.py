@@ -26,12 +26,13 @@ CANONICAL_RENDERED_RESUME_ORDER: tuple[str, ...] = (
     "certifications",
 )
 
+# One header per base-resume employment entry, in base order. Ernst & Young and the early-career
+# roles are ONE entry (operator ruling 12/20/2026); EY is never rendered as a separate job.
 BASE_ROLE_HEADER_KEYS: tuple[str, ...] = (
     "slalom",
     "unify",
     "ibm",
     "insurtech",
-    "ey",
     "early_career",
 )
 
@@ -162,11 +163,11 @@ def base_role_headers_from_final_resume(final_resume: dict[str, Any]) -> dict[st
         return {}
 
     out: dict[str, dict[str, Any]] = {}
-    role_keys = (
-        ("slalom", "unify", "ibm", "insurtech", "early_career")
-        if len(employers) == 5
-        else BASE_ROLE_HEADER_KEYS
-    )
+    role_keys = BASE_ROLE_HEADER_KEYS
+    if len(employers) != len(role_keys):
+        # The locked invariants do not hold the base resume's employment entries; never guess
+        # which header belongs to which role.
+        return {}
     for idx, role_key in enumerate(role_keys):
         if idx >= len(employers) or idx >= len(titles) or idx >= len(locations) or idx >= len(dates):
             continue
@@ -237,8 +238,6 @@ def _append_generated_role(
     )
     if missing_label == "insurtech":
         bullets = bullets[:2]
-    if missing_label == "ey" and not narr and not bullets:
-        return
     hdr = base_header or narr_snap.get(header_key) or bullet_snap.get(header_key) or {}
     if hdr:
         lines.extend(exp_header(hdr))
@@ -401,15 +400,6 @@ def flatten_final_resume_to_text(final_resume: dict[str, Any]) -> str:
         header_key="insurtech_header",
         base_header=base_headers.get("insurtech"),
         missing_label="insurtech",
-    )
-    _append_generated_role(
-        lines=lines,
-        by_id=by_id,
-        narrative_id="ey_narrative",
-        bullets_id="ey_bullets",
-        header_key="ey_header",
-        base_header=base_headers.get("ey"),
-        missing_label="ey",
     )
 
     for sid in ("early_career",):

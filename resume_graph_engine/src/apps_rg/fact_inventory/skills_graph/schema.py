@@ -112,8 +112,8 @@ LEGACY_SKILL_EPOCHS: dict[str, str] = {
 }
 
 EMPLOYMENT_PHASES: dict[str, tuple[int, int]] = {
-    "employment_exp_early_career_001": (1, 1),
-    "employment_exp_ey_001": (2, 2),
+    # One combined Ernst & Young / Early Career Roles entry spans phases 1-2 (ruling 12/20/2026).
+    "employment_exp_early_career_001": (1, 2),
     "employment_exp_insurtech_001": (3, 3),
     "employment_exp_ibm_001": (3, 4),
     "employment_exp_unify_001": (5, 6),

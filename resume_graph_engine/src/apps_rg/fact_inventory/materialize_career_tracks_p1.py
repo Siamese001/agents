@@ -95,7 +95,6 @@ CAREER_STAGE_TO_EMPLOYMENT: dict[str, str] = {
     "early_career": "exp_early_career_001",
     "ibm_partner": "exp_ibm_001",
     "insurtech": "exp_insurtech_001",
-    "ey": "exp_ey_001",
     "unify": "exp_unify_001",
     "slalom": "exp_slalom_001",
 }
@@ -117,19 +116,11 @@ def _stint_months(start: str, end: str, *, is_current: bool) -> tuple[int, int, 
 
 
 EMPLOYMENT_PRIMARY_TRACK: dict[str, tuple[str, list[dict[str, Any]]]] = {
+    # One combined Ernst & Young / Early Career Roles entry (ruling 12/20/2026); its dates are the
+    # base resume's, and it stays on the actuarial track it and the EY era were assigned.
     "exp_early_career_001": (
         "track_actuarial_risk_derivatives",
-        [{"type": "stint_end_at_track1_track2_boundary", "end": "2009-09"}],
-    ),
-    "exp_ey_001": (
-        "track_actuarial_risk_derivatives",
-        [
-            {
-                "type": "stint_start_before_track2_official_year",
-                "start": "2009-10",
-                "track2_start_year": 2010,
-            }
-        ],
+        [{"type": "combined_entry_spans_track1_track2_boundary", "track2_start_year": 2010}],
     ),
     "exp_insurtech_001": ("track_data_tech_cloud_ml", []),
     "exp_ibm_001": (

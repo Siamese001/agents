@@ -882,7 +882,7 @@ def check_partner_terms_source_roots(
                 root_id in forbidden_roots
                 or lane in FORBIDDEN_PARTNER_EMPLOYER_LANES
                 or "insurtech" in low
-                or low in {"employment_exp_ey_001", "reb_ey_data_governance"}
+                or low in {"employment_exp_early_career_001", "reb_ey_data_governance"}
             ):
                 violations.append(f"{label}:{root_id}:{lane or 'root_hint'}")
                 break

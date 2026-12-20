@@ -1,10 +1,13 @@
 """Topology ID normalization and polymorphic edge splitting (Wave 3)."""
 from __future__ import annotations
 
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 EMPLOYMENT_ALIAS_MAP: dict[str, str] = {
-    "exp_ey_001": "employment_exp_ey_001",
+    # Ernst & Young is part of the base resume's one combined early-career entry (ruling 12/20/2026).
+    "exp_ey_001": "employment_exp_early_career_001",
+    "employment_exp_ey_001": "employment_exp_early_career_001",
     "exp_insurtech_001": "employment_exp_insurtech_001",
     "exp_unify_001": "employment_exp_unify_001",
     "exp_ibm_001": "employment_exp_ibm_001",
@@ -18,63 +21,66 @@ PILLAR_ALIAS_MAP: dict[str, str] = {
 
 CANONICAL_EMPLOYMENT_EPOCHS: dict[str, str] = {
     "employment_exp_early_career_001": "epoch_actuarial_financial_engineering",
-    "employment_exp_ey_001": "epoch_enterprise_risk_governance",
     "employment_exp_insurtech_001": "epoch_cloud_data_platform_engineering",
     "employment_exp_ibm_001": "epoch_partner_gtm_revenue_leadership",
     "employment_exp_unify_001": "epoch_agentic_ai_runtime_architecture",
     "employment_exp_slalom_001": "epoch_ai_platform_commercialization",
 }
 
-EMPLOYMENT_DATES_AND_TITLES: dict[str, dict[str, Any]] = {
-    "employment_exp_early_career_001": {
-        "title": "Actuarial Consultant and Quantitative Roles",
-        "employer": "Early Career Roles",
-        "start_date": "2002-10",
-        "end_date": "2009-09",
-        "is_current": 0,
-        "operating_context": "Financial and actuarial quantitative consulting roles",
-    },
-    "employment_exp_ey_001": {
-        "title": "Principal",
-        "employer": "Ernst & Young",
-        "start_date": "2009-10",
-        "end_date": "2014-03",
-        "is_current": 0,
-        "operating_context": "Regulatory analytics modernization program for global banks",
-    },
-    "employment_exp_insurtech_001": {
-        "title": "Co-Founder & VP of Engineering",
-        "employer": "InsurTech Cloud Solutions",
-        "start_date": "2014-04",
-        "end_date": "2017-03",
-        "is_current": 0,
-        "operating_context": "Stealth 8-person cloud-native engineering firm modernizing legacy Guidewire and insurance technology stacks across 3 regional P&C carrier design partners",
-    },
-    "employment_exp_ibm_001": {
-        "title": "Partner",
-        "employer": "IBM",
-        "start_date": "2017-04",
-        "end_date": "2022-10",
-        "is_current": 0,
-        "operating_context": "Cloud and AI transformation portfolio for Fortune 500 financial institutions",
-    },
-    "employment_exp_unify_001": {
-        "title": "SVP Engineering, Agentic AI Platforms",
-        "employer": "Unify Consulting",
-        "start_date": "2023-02",
-        "end_date": "2026-06",
-        "is_current": 0,
-        "operating_context": "Generative AI Solution Accelerator and multi-agent production platforms",
-    },
-    "employment_exp_slalom_001": {
-        "title": "Senior Director",
-        "employer": "Slalom",
-        "start_date": "2026-06",
-        "end_date": "",
-        "is_current": 1,
-        "operating_context": "Next-generation agentic AI client delivery and systems architecture practice",
-    },
+# Engine-authored one-line operating context per employment node (graph node descriptions). It is
+# not employment identity: employer, title and dates are read from the base resume below.
+EMPLOYMENT_OPERATING_CONTEXT: dict[str, str] = {
+    "employment_exp_early_career_001": (
+        "Financial and actuarial quantitative consulting roles; "
+        "regulatory analytics modernization program for global banks"
+    ),
+    "employment_exp_insurtech_001": "Stealth 8-person cloud-native engineering firm modernizing legacy Guidewire and insurance technology stacks across 3 regional P&C carrier design partners",
+    "employment_exp_ibm_001": "Cloud and AI transformation portfolio for Fortune 500 financial institutions",
+    "employment_exp_unify_001": "Generative AI Solution Accelerator and multi-agent production platforms",
+    "employment_exp_slalom_001": "Next-generation agentic AI client delivery and systems architecture practice",
 }
+
+
+class _BaseResumeEmploymentTable(Mapping[str, dict[str, Any]]):
+    """``employment_exp_*`` node id -> title, employer, dates and operating context.
+
+    Employer, title and dates come from the base resume's ``facts.employment[]`` through
+    ``apps_rg.runtime.base_resume_employment`` (the one loader), oldest role first. A current role
+    has ``end_date`` ``""`` and ``is_current`` ``1``. Nothing here restates the candidate's history.
+    """
+
+    def _rows(self) -> dict[str, dict[str, Any]]:
+        from apps_rg.runtime.base_resume_employment import (
+            base_resume_employment,
+            employment_is_current,
+            employment_node_id,
+        )
+
+        rows: dict[str, dict[str, Any]] = {}
+        for row in sorted(base_resume_employment(), key=lambda r: str(r.get("start_date") or "")):
+            node_id = employment_node_id(str(row["fact_id"]))
+            current = employment_is_current(row)
+            rows[node_id] = {
+                "title": str(row.get("title") or ""),
+                "employer": str(row.get("employer") or ""),
+                "start_date": str(row.get("start_date") or ""),
+                "end_date": "" if current else str(row.get("end_date") or ""),
+                "is_current": 1 if current else 0,
+                "operating_context": EMPLOYMENT_OPERATING_CONTEXT.get(node_id, ""),
+            }
+        return rows
+
+    def __getitem__(self, key: str) -> dict[str, Any]:
+        return dict(self._rows()[key])
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._rows())
+
+    def __len__(self) -> int:
+        return len(self._rows())
+
+
+EMPLOYMENT_DATES_AND_TITLES: Mapping[str, dict[str, Any]] = _BaseResumeEmploymentTable()
 
 FACT_TO_EMPLOYMENT_MAP: dict[str, str] = {
     # Early Career
@@ -85,16 +91,16 @@ FACT_TO_EMPLOYMENT_MAP: dict[str, str] = {
     "fact_quant_act_003": "employment_exp_early_career_001",
     "fact_quant_act_004": "employment_exp_early_career_001",
     "fact_quant_hpc_003": "employment_exp_early_career_001",
-    # Ernst & Young
-    "fact_bcbs239_001": "employment_exp_ey_001",
-    "fact_consulting_001": "employment_exp_ey_001",
-    "fact_consulting_002": "employment_exp_ey_001",
-    "fact_credit_001": "employment_exp_ey_001",
-    "fact_ey_guidewire_001": "employment_exp_ey_001",
-    "fact_governance_004": "employment_exp_ey_001",
-    "fact_insurance_software_001": "employment_exp_ey_001",
-    "fact_solvency_001": "employment_exp_ey_001",
-    "fact_three_lines_001": "employment_exp_ey_001",
+    # Ernst & Young (part of the combined early-career entry)
+    "fact_bcbs239_001": "employment_exp_early_career_001",
+    "fact_consulting_001": "employment_exp_early_career_001",
+    "fact_consulting_002": "employment_exp_early_career_001",
+    "fact_credit_001": "employment_exp_early_career_001",
+    "fact_ey_guidewire_001": "employment_exp_early_career_001",
+    "fact_governance_004": "employment_exp_early_career_001",
+    "fact_insurance_software_001": "employment_exp_early_career_001",
+    "fact_solvency_001": "employment_exp_early_career_001",
+    "fact_three_lines_001": "employment_exp_early_career_001",
     # InsurTech Cloud Solutions
     "fact_insurtech_aws_001": "employment_exp_insurtech_001",
     # IBM
@@ -151,15 +157,15 @@ FACT_TO_EMPLOYMENT_MAP: dict[str, str] = {
 }
 
 MULTI_EMPLOYMENT_FACTS_MAP: dict[str, set[str]] = {
-    "fact_consulting_001": {"employment_exp_ey_001", "employment_exp_ibm_001"},
-    "fact_governance_003": {"employment_exp_ey_001", "employment_exp_ibm_001"},
+    "fact_consulting_001": {"employment_exp_early_career_001", "employment_exp_ibm_001"},
+    "fact_governance_003": {"employment_exp_early_career_001", "employment_exp_ibm_001"},
     "fact_solutions_002": {
         "employment_exp_ibm_001",
-        "employment_exp_ey_001",
+        "employment_exp_early_career_001",
         "employment_exp_unify_001",
     },
     "fact_partnerships_gtm_003": {"employment_exp_ibm_001", "employment_exp_unify_001"},
-    "fact_quant_hpc_004": {"employment_exp_ey_001", "employment_exp_unify_001"},
+    "fact_quant_hpc_004": {"employment_exp_early_career_001", "employment_exp_unify_001"},
     "fact_governance_005": {"employment_exp_unify_001"},
 }
 
@@ -226,6 +232,7 @@ __all__ = [
     "PILLAR_ALIAS_MAP",
     "CANONICAL_EMPLOYMENT_EPOCHS",
     "EMPLOYMENT_DATES_AND_TITLES",
+    "EMPLOYMENT_OPERATING_CONTEXT",
     "FACT_TO_EMPLOYMENT_MAP",
     "MULTI_EMPLOYMENT_FACTS_MAP",
     "fact_supports_employment",

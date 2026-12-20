@@ -141,7 +141,7 @@ def c02_atom_to_fact_vector_chunk(
             elif "_insurtech_" in fl or fl.startswith(("reb_insurtech", "bul_insurtech")):
                 emp_id = "employment_exp_insurtech_001"
             elif "_ey_" in fl or fl.startswith(("reb_ey", "bul_ey")):
-                emp_id = "employment_exp_ey_001"
+                emp_id = "employment_exp_early_career_001"  # EY is part of the combined entry
         emp_meta = EMPLOYMENT_DATES_AND_TITLES.get(emp_id) or {}
         if not company:
             company = str(emp_meta.get("employer") or "Slalom")

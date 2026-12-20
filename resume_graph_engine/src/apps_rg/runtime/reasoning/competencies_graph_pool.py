@@ -242,7 +242,7 @@ def is_competencies_pool_generation(gen_meta: dict[str, Any] | None) -> bool:
 
 _FORBIDDEN_PARTNER_ROOT_EXACT = frozenset(
     {
-        "employment_exp_ey_001",
+        "employment_exp_early_career_001",
         "reb_ey_data_governance",
         "fact_consulting_001",
     }
@@ -308,7 +308,7 @@ _EARLY_CAREER_OR_HEADER_EXACT = frozenset(
     {
         "skill_capital_pricing_actuarial",
         "exp_insurtech_001",
-        "exp_ey_001",
+        "exp_early_career_001",
     }
 )
 

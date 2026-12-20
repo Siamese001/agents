@@ -4315,22 +4315,11 @@ def test_wave19_optional_ey_bullets_builder_validation_and_nonempty_enforcement(
     assert res_nonlist.ok is False
     assert res_nonlist.failure_reason == "ey_bullets_invalid:lane_bullets_not_list"
 
-    # 5) Valid non-empty ey_bullets (>= 2 bullets) succeeds and populates exp_ey_001 when present
+    # 5) Valid EY lanes never become a separate Ernst & Young job: the base resume holds EY inside its
+    #    one combined early-career entry (operator ruling 12/20/2026).
     art5 = tmp_path / "run_valid_ey"
     mod5 = art5 / "modular_r4"
     mod5.mkdir(parents=True)
-    base_with_ey = json.loads(json.dumps(base))
-    base_with_ey["facts"]["employment"].append(
-        {
-            "fact_id": "exp_ey_001",
-            "employer": "Ernst & Young",
-            "title": "Principal",
-            "location": "New York, NY",
-            "start_date": "2009-01",
-            "end_date": "2014-06",
-            "is_current": False,
-        }
-    )
     lanes_valid_ey = {
         **eleven_lanes,
         "ey_bullets": {
@@ -4350,7 +4339,7 @@ def test_wave19_optional_ey_bullets_builder_validation_and_nonempty_enforcement(
     }
     res_valid = build_rg_output_from_modular_sections(
         lane_l2_by_id=lanes_valid_ey,
-        base_resume=base_with_ey,
+        base_resume=base,
         input_package=pkg,
         modular_root=mod5,
         artifact_dir=art5,
@@ -4360,8 +4349,8 @@ def test_wave19_optional_ey_bullets_builder_validation_and_nonempty_enforcement(
     assert res_valid.ok is True, res_valid.failure_reason
     assert res_valid.schema_valid is True
     assert res_valid.rg_output is not None
-    assert any(
-        e.get("company") == "Ernst & Young" and len(e.get("bullets") or []) == 2
+    assert not any(
+        e.get("company") == "Ernst & Young"
         for e in res_valid.rg_output["sections"]["experience"]
     )
 

@@ -515,11 +515,6 @@ def build_rg_output_from_modular_sections(
         elif fact_id == "exp_insurtech_001":
             bullets = insurtech_lane_bullets
             role_narrative = insurtech_narrative_sentence
-        elif fact_id == "exp_ey_001":
-            if not ey_lane_bullets and not ey_narrative_sentence:
-                continue
-            bullets = ey_lane_bullets
-            role_narrative = ey_narrative_sentence
         else:
             bullets = _locked_bullet_rows(emp)
             locked_rn = str(emp.get("role_narrative") or "").strip()

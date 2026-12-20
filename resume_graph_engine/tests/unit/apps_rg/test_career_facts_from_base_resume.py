@@ -64,7 +64,7 @@ def test_unify_window_is_the_base_resume_window_not_present() -> None:
     assert not employment_time_window("employment_exp_unify_001").endswith("present")
 
 
-@pytest.mark.parametrize("employer", ["unify", "ibm", "slalom", "insurtech"])
+@pytest.mark.parametrize("employer", ["unify", "ibm", "slalom", "insurtech", "ey", "early_career"])
 def test_role_episode_bundle_files_restate_no_dates(employer: str) -> None:
     doc = json.loads((FACT_INVENTORY / f"{employer}_role_episode_bundles.json").read_text(encoding="utf-8"))
     assert "time_window" not in doc
@@ -151,3 +151,73 @@ def test_bundle_without_title_and_unknown_employer_fails_closed() -> None:
     assert role_episode_bundle_title({"title": "Own role label", "employer_node_id": "x"}) == "Own role label"
     with pytest.raises(BaseResumeEmploymentError):
         role_episode_bundle_title({"employer_node_id": "employment_exp_not_in_base_001"})
+
+
+# Ruling 3 (12/20/2026): Ernst & Young and the early-career roles are ONE combined base-resume entry.
+
+
+def test_ernst_and_young_is_not_a_separate_base_resume_job() -> None:
+    rows = _base_rows()
+    assert "exp_ey_001" not in rows
+    combined = rows["exp_early_career_001"]
+    assert combined["employer"].startswith("Ernst & Young")
+    with pytest.raises(BaseResumeEmploymentError):
+        employment_identity("employment_exp_ey_001")
+
+
+def test_ey_role_episodes_bind_to_the_combined_early_career_entry() -> None:
+    doc = json.loads((FACT_INVENTORY / "ey_role_episode_bundles.json").read_text(encoding="utf-8"))
+    assert doc["employer_node_id"] == employment_node_id("exp_early_career_001")
+    for bundle in doc["bundles"]:
+        assert bundle["employer_node_id"] == employment_node_id("exp_early_career_001")
+        assert "exp_ey_001" not in bundle["linked_source_fact_ids"]
+        assert "exp_early_career_001" in bundle["linked_source_fact_ids"]
+
+
+def test_skills_ledger_has_one_employment_node_per_base_resume_entry() -> None:
+    from apps_rg.fact_inventory.master_skills_arsenal_ledger import (
+        default_arsenal_ledger_path,
+        load_master_skills_arsenal_ledger,
+    )
+
+    ledger = load_master_skills_arsenal_ledger(path=default_arsenal_ledger_path(REPO))
+    employment = {
+        n["node_id"]: n for n in ledger["graph_nodes"] if n.get("node_type") == "employment"
+    }
+    assert set(employment) == {employment_node_id(fid) for fid in _base_rows()}
+    for fid, row in _base_rows().items():
+        node = employment[employment_node_id(fid)]
+        for field in ("employer", "start_date", "end_date"):
+            assert node[field] == row[field], (fid, field)
+        # The InsurTech node's title ("Chief Technology Officer") differs from the base resume and
+        # awaits an operator ruling; every other employment node carries the base-resume title.
+        if fid != "exp_insurtech_001":
+            assert node["title"] == row["title"], fid
+    edge_ends = {
+        e[k] for e in ledger["graph_edges"] for k in ("source_node_id", "target_node_id")
+    }
+    assert "employment_exp_ey_001" not in edge_ends
+
+
+def test_topology_employment_table_is_derived_from_the_base_resume() -> None:
+    from apps_rg.fact_inventory.skills_graph.topology_normalization import (
+        EMPLOYMENT_DATES_AND_TITLES,
+        FACT_TO_EMPLOYMENT_MAP,
+        normalize_employment_id,
+    )
+
+    assert set(EMPLOYMENT_DATES_AND_TITLES) == {employment_node_id(fid) for fid in _base_rows()}
+    for fid, row in _base_rows().items():
+        entry = EMPLOYMENT_DATES_AND_TITLES[employment_node_id(fid)]
+        assert entry["title"] == row["title"]
+        assert entry["employer"] == row["employer"]
+        assert entry["start_date"] == row["start_date"]
+    assert normalize_employment_id("exp_ey_001") == "employment_exp_early_career_001"
+    assert "employment_exp_ey_001" not in set(FACT_TO_EMPLOYMENT_MAP.values())
+
+
+def test_final_resume_renders_no_separate_ernst_and_young_job() -> None:
+    from apps_rg.runtime.assembly.full_resume_text import BASE_ROLE_HEADER_KEYS
+
+    assert "ey" not in BASE_ROLE_HEADER_KEYS
+    assert len(BASE_ROLE_HEADER_KEYS) == len(_base_rows())

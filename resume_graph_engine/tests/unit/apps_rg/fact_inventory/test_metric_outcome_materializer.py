@@ -203,7 +203,7 @@ def test_metric_outcome_edges_emit_only_canonical_edge_types(repo_root: Path) ->
     """W2.0: all emitted edges use one of the 3 canonical metric_outcome edge_types."""
     # Provide employer node IDs in known_node_ids so employer-bound edges materialize.
     known = {
-        "employment_exp_ey_001",
+        "employment_exp_early_career_001",
         "employment_exp_ibm_001",
         "employment_exp_unify_001",
         "employment_exp_insurtech_001",

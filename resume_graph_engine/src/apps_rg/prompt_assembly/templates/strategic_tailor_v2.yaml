@@ -233,8 +233,7 @@ slot_bodies:
     # - exp_ibm_001: IBM employment
     #   - bul_ibm_001, bul_ibm_003, bul_ibm_004 (3 bullets)
     # - exp_insurtech_001: Brown & Brown employment (2 bullets)
-    # - exp_ey_001: EY employment (consolidated into Early Career foundation; 0 standalone bullets)
-    # - exp_early_001: Early career employment
+    # - exp_early_career_001: Ernst & Young / Early Career Roles (one combined employment entry)
     
     # Skill facts with skill_* fact_ids
     # Education facts with edu_* fact_ids

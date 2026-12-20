@@ -68,7 +68,6 @@ _MISBOUND_ECOSYSTEM_FALLBACK_FIDS: tuple[str, ...] = (
 _BARE_ROLE_HEADER_FIDS: tuple[str, ...] = (
     "exp_insurtech_001",
     "exp_early_career_001",
-    "exp_ey_001",
 )
 _MISBOUND_EARLY_OR_QUANT_FIDS: tuple[str, ...] = (
     "exp_early_career_001",
@@ -77,7 +76,6 @@ _MISBOUND_EARLY_OR_QUANT_FIDS: tuple[str, ...] = (
     "reb_early_career_credentials_quantitative_pedigree",
     "skill_capital_pricing_actuarial",
     "exp_insurtech_001",
-    "exp_ey_001",
 )
 
 

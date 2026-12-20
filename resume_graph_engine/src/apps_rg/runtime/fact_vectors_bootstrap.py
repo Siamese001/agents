@@ -608,7 +608,7 @@ def build_base_resume_employment_atoms(
             graph_node_refs = ["employment_exp_insurtech_001"]
         elif any(n in label for n in ("ernst", "young", "ey")):
             career_phase_refs = ["epoch_enterprise_risk_governance"]
-            graph_node_refs = ["employment_exp_ey_001"]
+            graph_node_refs = ["employment_exp_early_career_001"]  # EY is part of the combined entry
         elif any(n in label for n in ("early", "actuarial")):
             career_phase_refs = ["epoch_actuarial_financial_engineering"]
             graph_node_refs = ["employment_exp_early_career_001"]

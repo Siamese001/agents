@@ -761,7 +761,8 @@ def test_legacy_approve_inference_cli_single_item_and_alias_edge_cases(tmp_path:
     shutil.copy2(REPO_ROOT / DEFAULT_LEDGER_REL, sandbox_ledger)
 
     # Single-item partial cluster apply via CLI --decisions-file + legacy "APPROVE" without action_kind
-    # plus raw alias IDs (exp_ey_001, pillar_agentic_runtime_governance) and skill_risk_enterprise_risk_controls
+    # plus raw alias IDs (exp_ey_001 -> the combined early-career entry, pillar_agentic_runtime_governance)
+    # and skill_risk_enterprise_risk_controls
     decisions_path.write_text(
         json.dumps(
             {
@@ -817,7 +818,7 @@ def test_legacy_approve_inference_cli_single_item_and_alias_edge_cases(tmp_path:
     conn = open_readonly_sqlite(sandbox_db)
     try:
         ey_status = conn.execute(
-            "SELECT activation_status FROM graph_nodes WHERE node_id = 'employment_exp_ey_001'"
+            "SELECT activation_status FROM graph_nodes WHERE node_id = 'employment_exp_early_career_001'"
         ).fetchone()[0]
         assert ey_status == "ACTIVE"
         pil_status = conn.execute(
@@ -995,7 +996,7 @@ def test_counterfactual_failing_promotion_judge_and_draft_veto_fail_closed(tmp_p
                     "cluster_id": "CLUSTER-05-DRAFT-STRUCTURAL-PROMOTIONS",
                     "action_kind": "promote_structural_node",
                     "decision": "APPROVE",
-                    "params": {"node_id": "employment_exp_ey_001"},
+                    "params": {"node_id": "employment_exp_early_career_001"},
                 }
             }
         },

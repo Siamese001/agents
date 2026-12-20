@@ -4,7 +4,6 @@
   "generated_by": "wave1_full_career_graph_materialization",
   "employer": "Early Career Roles (Towers Perrin, ING, Aetna)",
   "employer_node_id": "employment_exp_early_career_001",
-  "time_window": "2002-10 to 2009-09",
   "invariants": {
     "archive_prose_excluded": true,
     "base_resume_hydration_excluded": true,

@@ -691,7 +691,7 @@ def _load_full_judge_evidence_corpora(
             continue
         emp_node_id = str(doc.get("employer_node_id") or "").strip()
         emp_name = str(doc.get("employer") or employer_lane).strip()
-        time_window = str(doc.get("time_window") or "").strip()
+        # Stub only; the base-resume employment rows below replace it (dates and title included).
         if emp_node_id.startswith("employment_"):
             short_emp_id = emp_node_id[len("employment_") :]
             if short_emp_id and short_emp_id not in employment_by_id:
@@ -699,7 +699,6 @@ def _load_full_judge_evidence_corpora(
                     "fact_id": short_emp_id,
                     "employer": emp_name,
                     "employer_lane": employer_lane,
-                    "time_window": time_window,
                 }
         mn = doc.get("metric_outcome_nodes")
         if isinstance(mn, Mapping):

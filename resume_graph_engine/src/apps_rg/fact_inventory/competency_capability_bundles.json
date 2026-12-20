@@ -383,7 +383,7 @@
       ],
       "forbidden_partner_roots": [
         "employment_exp_insurtech_001",
-        "employment_exp_ey_001",
+        "employment_exp_early_career_001",
         "reb_insurtech_cloud_modernization",
         "reb_ey_data_governance",
         "reb_slalom_agentic_client_delivery"
@@ -451,7 +451,7 @@
       ],
       "forbidden_partner_roots": [
         "employment_exp_insurtech_001",
-        "employment_exp_ey_001"
+        "employment_exp_early_career_001"
       ],
       "root_binding_policy": "Partnership ecosystem execution binds to IBM alliance GTM and Slalom partner ecosystem evidence. Do not bind it to InsurTech or EY roots.",
       "vocabulary_anchors": [
@@ -613,7 +613,7 @@
       ],
       "employer_bindings": [
         "employment_exp_unify_001",
-        "employment_exp_ey_001",
+        "employment_exp_early_career_001",
         "employment_exp_insurtech_001"
       ],
       "role_episode_bindings": [

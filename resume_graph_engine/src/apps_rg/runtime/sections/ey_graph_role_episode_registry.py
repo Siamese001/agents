@@ -29,10 +29,11 @@ BUNDLES_PATH: Path = (
     / "ey_role_episode_bundles.json"
 )
 
-# Immutable registry: employer and time window for all EY role episode bundles.
+# Immutable registry: the firm of every EY role episode bundle. The base resume holds Ernst & Young
+# and the early-career roles as ONE employment entry (operator ruling 12/20/2026), so EY episodes
+# bind to that entry; its dates are read from the base resume (base_resume_employment).
 EY_EMPLOYER_ID: str = "Ernst & Young"
-EY_EMPLOYER_NODE_ID: str = "employment_exp_ey_001"
-EY_TIME_WINDOW: str = "2009-10 to 2014-03"
+EY_EMPLOYER_NODE_ID: str = "employment_exp_early_career_001"
 
 REQUIRED_BUNDLE_FIELDS: frozenset[str] = frozenset({
     "role_episode_bundle_id",
