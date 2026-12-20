@@ -16,6 +16,7 @@ from typing import Any, Sequence
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from infrastructure.config.core_governance_paths import core_governance_mcp_dir, core_governance_plugin_root  # noqa: E402
 
 from tools.pr_governance_core.common import bootstrap_shared_venv
 
@@ -54,7 +55,7 @@ def validate_pre_turn_gate(repo_root: Path | None = None, *, skip_active_plan_ch
     # Check 1: Governance hooks presence (centralized core-governance/hooks.json or local .agents/hooks.json)
     hooks_path = root / ".agents" / "hooks.json"
     if not hooks_path.is_file():
-        central_hooks = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "hooks.json"
+        central_hooks = core_governance_plugin_root() / "hooks.json"
         if central_hooks.is_file():
             hooks_path = central_hooks
         elif (root / "tools" / "run_hook_gates.py").is_file():
@@ -649,7 +650,7 @@ def validate_post_turn_gate(
                 if claims_wave_completion and not has_table:
                     issues.append("Response claims wave completion but does not include the mandatory Wave Summary Table with check marks.")
                 closeout_errs: list[str] = []
-                _core_mcp = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
+                _core_mcp = core_governance_mcp_dir()
                 if (_core_mcp / "closeout_checkmark_contract.py").is_file():
                     if str(_core_mcp) not in sys.path:
                         sys.path.insert(0, str(_core_mcp))

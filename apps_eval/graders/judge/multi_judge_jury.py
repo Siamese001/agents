@@ -4,9 +4,8 @@ Implements 2025-2026 Anthropic multi-judge consensus ("Demystifying Evals for AI
 Agents") and OpenAI HealthBench (2025) meta-evaluation alignment across disjoint jury
 members with zero commercial API egress (`$0.00`).
 
-Members are keyless Codex CLI judges (jury family ``openai``) or, for historical receipts,
-Antigravity IDE families (`neon`, `carbon`, `hydrogen`). No member may share the author's vendor
-family. Every family needs a second, distinct family to make a jury, except the families the
+Members are keyless OpenAI CLI judges (jury family ``openai``); a member of a retired agy family is
+refused, never counted. No member may share the author's vendor family. Every family needs a second, distinct family to make a jury, except the families the
 core-governance router lists in ``SAME_FAMILY_SECOND_OPINION_FAMILIES`` (``openai`` from plugin 1.4.2,
 operator decision 12/20/2026): two ``openai`` verdicts count as two opinions only when they name their
 approved model ids and come from two separate calls (distinct call or attempt ids, distinct raw responses)
@@ -36,7 +35,7 @@ from apps_eval.graders.judge.ide_judge_drift_evaluator import (
 )
 from apps_eval.graders.judge.blind_protocol import (
     OPENAI_CLI_EVALUATOR_KIND,
-    judge_evaluator_kind,
+    plugin_openai_cli_evaluator_kind,
     same_family_second_opinion_families,
 )
 from infrastructure.sdks_mcps.drafting_model_ssot import (
@@ -231,10 +230,9 @@ def aggregate_disjoint_ide_jury_verdicts(
     shas: set[str] = set()
     any_crit_veto = False
     bundle_digests: set[str] = set()
-    canonical_ide_set = (
-        set(getattr(_ide_rtr, "APPROVED_JUDGE_FAMILIES", _ide_rtr.APPROVED_IDE_FAMILIES))
-        | set(_ide_rtr.APPROVED_IDE_FAMILIES)
-        | set(_ide_rtr.APPROVED_OFFLINE_LOCAL_FAMILIES)
+    # Central core-governance approves the judge families; it retired local (offline) jurors.
+    canonical_ide_set = set(getattr(_ide_rtr, "APPROVED_JUDGE_FAMILIES", _ide_rtr.APPROVED_IDE_FAMILIES)) | set(
+        _ide_rtr.APPROVED_IDE_FAMILIES
     )
     same_family_pairs: list[str] = []
 
@@ -279,9 +277,7 @@ def aggregate_disjoint_ide_jury_verdicts(
     ):
         central_members = [
             {
-                "evaluator_kind": str(
-                    mv.get("evaluator_kind") or judge_evaluator_kind(fam, other_kind="antigravity_headless_blind_judge")
-                ),
+                "evaluator_kind": str(mv.get("evaluator_kind") or plugin_openai_cli_evaluator_kind()),
                 "requested_model_id": str(mv.get("requested_model_id") or mv.get("judge_model_id") or ""),
                 "raw_response_sha256": str(mv.get("raw_response_sha256") or ""),
                 "runner_invocation_record": mv.get("runner_invocation_record"),

@@ -54,6 +54,21 @@ def _resolve_openai_cli_evaluator_kind() -> str:
 OPENAI_CLI_EVALUATOR_KIND: str = _resolve_openai_cli_evaluator_kind()
 
 
+def plugin_openai_cli_evaluator_kind() -> str:
+    """core-governance's own OpenAI CLI verdict kind (1.4.2 exports it); fail closed when the plugin has none.
+
+    The jury stamps this on a member that states no kind, so a plugin that cannot name the kind it accepts
+    never gets a guessed one.
+    """
+    exported = getattr(_blind_v3, "OPENAI_CLI_EVALUATOR_KIND", None) or getattr(_ide_rtr, "OPENAI_CLI_EVALUATOR_KIND", None)
+    if not exported:
+        raise ValueError(
+            "JUDGE_KIND_UNAVAILABLE: the loaded core-governance plugin exports no OPENAI_CLI_EVALUATOR_KIND, so it "
+            "cannot accept an OpenAI CLI verdict; load the 1.4.2 plugin (CORE_GOVERNANCE_PLUGIN_ROOT)"
+        )
+    return str(exported)
+
+
 def judge_evaluator_kind(judge_model_or_family: object, *, other_kind: str) -> str:
     """The OpenAI CLI kind for an OpenAI judge's verdict, ``other_kind`` for any other family's."""
     return OPENAI_CLI_EVALUATOR_KIND if model_family(judge_model_or_family) == "openai" else other_kind

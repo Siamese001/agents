@@ -22,6 +22,7 @@ from typing import Any, Sequence
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
+from infrastructure.config.core_governance_paths import core_governance_mcp_dir, core_governance_plugin_root  # noqa: E402
 
 from tools.audit_skills_budget import audit_skills_budget
 from tools.validate_turn_gates import load_policy_registry
@@ -52,7 +53,7 @@ def _resolve_governed_doc_ref(repo_root: Path, rel_ref: str) -> bool:
     """Resolve .agents/rules/ and .agents/skills/ references across both workspace and centralized core-governance."""
     if (repo_root / rel_ref).is_file():
         return True
-    core_plugin = Path.home() / ".gemini" / "config" / "plugins" / "core-governance"
+    core_plugin = core_governance_plugin_root()
     if rel_ref.startswith(".agents/skills/"):
         return (core_plugin / rel_ref.removeprefix(".agents/")).is_file()
     if rel_ref.startswith(".agents/rules/"):
@@ -256,7 +257,7 @@ def _check_broken_script_refs(repo_root: Path) -> tuple[list[dict[str, Any]], li
 def _check_hooks_parity(repo_root: Path) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     local_hooks_path = repo_root / ".agents" / "hooks.json"
-    central_hooks_path = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "hooks.json"
+    central_hooks_path = core_governance_plugin_root() / "hooks.json"
     using_centralized = not local_hooks_path.is_file()
     hooks_path = central_hooks_path if using_centralized else local_hooks_path
     dispatch_path = repo_root / "tools" / "hook_dispatch.py"
@@ -339,7 +340,7 @@ def audit_governance_harmonization(repo_root: Path) -> dict[str, Any]:
     findings.extend(ref_findings)
     findings.extend(_check_hooks_parity(root))
 
-    core_mcp = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
+    core_mcp = core_governance_mcp_dir()
     if (core_mcp / "policy_ssot_parity_engine.py").is_file() and (root / "config" / "governance" / "policy_registry.yaml").is_file():
         if str(core_mcp) not in sys.path:
             sys.path.insert(0, str(core_mcp))

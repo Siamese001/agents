@@ -16,6 +16,7 @@ from typing import Any, List, Optional, Sequence, Union
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from infrastructure.config.core_governance_paths import core_governance_plugin_root  # noqa: E402
 
 MANDATORY_DELEGATION_FIELDS = (
     "task_id",
@@ -372,7 +373,7 @@ def validate_unified_architecture_governance(repo_root: Path | None = None) -> l
     # 1. Hooks configuration (centralized core-governance/hooks.json when repo has tools/run_hook_gates.py)
     hooks_file = root / ".agents" / "hooks.json"
     if not hooks_file.is_file() and (root / "tools" / "run_hook_gates.py").is_file():
-        central_hooks = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "hooks.json"
+        central_hooks = core_governance_plugin_root() / "hooks.json"
         if central_hooks.is_file():
             hooks_file = central_hooks
     if not hooks_file.is_file():

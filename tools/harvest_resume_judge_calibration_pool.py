@@ -620,7 +620,8 @@ def _validate_with_repo_graders(items: Sequence[Mapping[str, Any]], root: Path) 
 
 def _verify_with_session_contract(pool_path: Path, ledger_path: Path, *, item_count: int = 14) -> list[str]:
     errors: list[str] = []
-    sc_path = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp" / "session_contract.py"
+    from infrastructure.config.core_governance_paths import core_governance_mcp_dir
+    sc_path = core_governance_mcp_dir() / "session_contract.py"
     if not sc_path.is_file():
         return errors
     sc_dir = str(sc_path.parent)

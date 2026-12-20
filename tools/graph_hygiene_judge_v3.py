@@ -985,7 +985,9 @@ def evaluate_hygiene_promotion_jury_v3(
         try:
             # Hash-chained judge attempt ledger owned by the core-governance plugin; the Studio promotion
             # verifier (governed_branch_promoter.verify_studio_promotion_judge_receipt) reads it back.
-            core_mcp = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
+            from infrastructure.config.core_governance_paths import core_governance_mcp_dir
+
+            core_mcp = core_governance_mcp_dir()
             if str(core_mcp) not in sys.path:
                 sys.path.insert(0, str(core_mcp))
             from judge_attempt_ledger_v3 import append_judge_attempt

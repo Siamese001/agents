@@ -53,7 +53,8 @@ class FullAuditSpec:
 
 
 def _load_core_parity_module() -> Any | None:
-    core_root = Path.home() / ".gemini" / "config" / "plugins" / "core-governance"
+    from infrastructure.config.core_governance_paths import core_governance_plugin_root
+    core_root = core_governance_plugin_root()
     for cand in (
         core_root / ".worktrees" / "graph-hygiene-optional-full-audit" / "mcp" / "graph_hygiene_contract_parity.py",
         core_root / "mcp" / "graph_hygiene_contract_parity.py",
