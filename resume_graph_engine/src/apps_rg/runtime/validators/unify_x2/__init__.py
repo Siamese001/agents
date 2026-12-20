@@ -10,7 +10,6 @@ from apps_rg.runtime.validators.unify_x2.anchor_and_role_checks import (
 )
 from apps_rg.runtime.validators.unify_x2.constants import (
     FORBIDDEN_FACT_PREFIXES,
-    METRIC_ANCHOR_BULLET_004,
     PROTECTED_BULLET_DEFAULT,
     REQUIRED_TOP_LEVEL,
     TEXT_COVERAGE_INTEGRITY_GATE_ID,
@@ -36,7 +35,6 @@ from apps_rg.runtime.validators.unify_x2.coverage_checks import (
 
 __all__ = [
     "FORBIDDEN_FACT_PREFIXES",
-    "METRIC_ANCHOR_BULLET_004",
     "PROTECTED_BULLET_DEFAULT",
     "REQUIRED_TOP_LEVEL",
     "TEXT_COVERAGE_INTEGRITY_GATE_ID",

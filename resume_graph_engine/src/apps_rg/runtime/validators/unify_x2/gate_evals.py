@@ -11,8 +11,16 @@ from apps_rg.runtime.validators.executive_summary_x2 import (
 from apps_rg.runtime.validators.unify_x2.constants import (
     FORBIDDEN_FACT_PREFIXES,
     UNIFY_BULLET_IDS,
+    UNIFY_SLOT_CONTRACT,
     _metric_raw_values,
 )
+
+
+def _cites_anchor_slot(ids: list[Any], needle: str) -> bool:
+    """True when a claim cites the slot (or its ledger fact) that Unify's slot contract binds ``needle`` to."""
+    slot = UNIFY_SLOT_CONTRACT.anchor_slot_for(needle)
+    owners = (slot, *UNIFY_SLOT_CONTRACT.ledger_facts_for(slot))
+    return any(owner in str(i) for i in ids for owner in owners)
 from apps_rg.runtime.validators.unify_x2.coverage_checks import _all_source_fact_ids
 
 
@@ -212,15 +220,9 @@ def _eval_unify_scope_and_leakage(
         text = str(claim.get("claim_text", "")).lower()
         ids = claim.get("source_fact_ids") or []
         if "$22m" in text or "margin" in text:
-            metric_granular_ok = metric_granular_ok and any(
-                ("bul_unify_006" in str(i) or "fact_engineering_platform_006" in str(i))
-                for i in ids
-            )
+            metric_granular_ok = metric_granular_ok and _cites_anchor_slot(ids, "$22m")
         if "six months" in text or "three weeks" in text:
-            metric_granular_ok = metric_granular_ok and any(
-                ("bul_unify_004" in str(i) or "fact_engineering_platform_004" in str(i))
-                for i in ids
-            )
+            metric_granular_ok = metric_granular_ok and _cites_anchor_slot(ids, "six months")
 
     return (
         scope_ok,

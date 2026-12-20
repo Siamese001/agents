@@ -5,7 +5,7 @@
   "employer": "Unify Consulting",
   "employer_node_id": "employment_exp_unify_001",
   "bullet_slot_contract": {
-    "contract_role": "Unify bullet slots: the role episode bundle that backs each base-resume Unify bullet (slot order is the order below) and the slots whose verified figure is protected. The engine reads these from here; code restates none of them.",
+    "contract_role": "Unify bullet slots: the role episode bundle that backs each base-resume Unify bullet (slot order is the order of slot_bundle_map), the slots whose verified figure is protected, which figure each protected slot anchors, and the slot roles the allocator, narrative and mock writer use. The engine reads all of these from here; code restates none of them.",
     "slot_bundle_map": {
       "bul_unify_001": "reb_unify_agentic_platform_architecture",
       "bul_unify_002": "reb_unify_enterprise_adoption_revenue",
@@ -16,6 +16,61 @@
     },
     "metric_protected_slot_ids": [
       "bul_unify_004",
+      "bul_unify_006"
+    ],
+    "protected_figure_slot_id": "bul_unify_006",
+    "metric_anchor_rules": [
+      {
+        "slot_id": "bul_unify_004",
+        "needles": [
+          "six months",
+          "three weeks"
+        ],
+        "match": "any"
+      },
+      {
+        "slot_id": "bul_unify_006",
+        "needles": [
+          "$22M",
+          "$22 M"
+        ],
+        "match": "any"
+      },
+      {
+        "slot_id": "bul_unify_006",
+        "needles": [
+          "20%",
+          "20 %"
+        ],
+        "match": "any"
+      },
+      {
+        "slot_id": "bul_unify_006",
+        "needles": [
+          "8",
+          "28"
+        ],
+        "match": "all"
+      }
+    ],
+    "ledger_metric_anchor_slots": {
+      "fact_engineering_platform_004": "bul_unify_004",
+      "fact_engineering_platform_006": "bul_unify_006"
+    },
+    "numeric_tail_slot_ids": [
+      "bul_unify_005",
+      "bul_unify_006"
+    ],
+    "narrative_priority_slot_ids": [
+      "bul_unify_006",
+      "bul_unify_001",
+      "bul_unify_003",
+      "bul_unify_002",
+      "bul_unify_005",
+      "bul_unify_004"
+    ],
+    "narrative_base_proof_slot_ids": [
+      "bul_unify_001",
       "bul_unify_006"
     ]
   },

@@ -176,13 +176,17 @@ def _bullet_audit(lane_key: str, pkt: Mapping[str, Any]) -> tuple[dict[str, bool
         if not pol_ok:
             incomplete = True
 
+        from apps_rg.runtime.sections.unify_graph_role_episode_registry import load_unify_bullet_slot_contract
+
+        # The protected-figure slot is read from Unify's slot contract (its career data file).
+        protected_slot = load_unify_bullet_slot_contract().protected_figure_slot_id
         unify_prot = False
         if isinstance(brm, list):
             for row in brm:
-                if isinstance(row, dict) and str(row.get("bullet_id")) == "bul_unify_006":
+                if isinstance(row, dict) and str(row.get("bullet_id")) == protected_slot:
                     unify_prot = bool(row.get("metrics_preserved") is True)
                     break
-        out["x3_l6_unify_protects_bul_unify_006"] = unify_prot
+        out[f"x3_l6_unify_protects_{protected_slot}"] = unify_prot
         if not unify_prot:
             incomplete = True
 

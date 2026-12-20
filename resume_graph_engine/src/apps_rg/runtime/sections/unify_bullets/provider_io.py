@@ -11,6 +11,7 @@ from apps_rg.runtime.section_proof.mock_runtime_proof_policy import infer_produc
 from apps_rg.runtime.sections.section_generation import generate_section, tag_reasoning_lane
 from apps_rg.runtime.sections.unify_bullets_pa import compile_unify_bullets_prompt
 from apps_rg.runtime.validators.unify_bullets_x2 import UNIFY_BULLET_IDS
+from apps_rg.runtime.validators.unify_x2.constants import UNIFY_SLOT_CONTRACT
 from ._parent import parent_attr
 from .lane_constants import (
     LANE_KEY,
@@ -53,9 +54,9 @@ def retry_provider_for_parse(
             "role": "user",
             "content": (
                 f"JSON INVALID: {parse_error}. Return a NEW complete compact JSON object only. "
-                "Use bullet_id values bul_unify_001..bul_unify_006 exactly. "
+                f"Use bullet_id values {UNIFY_BULLET_IDS[0]}..{UNIFY_BULLET_IDS[-1]} exactly. "
                 "Include a non-empty claim_ledger: every row must have non-empty claim_text and valid source_fact_ids. "
-                "Include all six bullets bul_unify_001..bul_unify_006. "
+                f"Include all {len(UNIFY_BULLET_IDS)} bullets {UNIFY_BULLET_IDS[0]}..{UNIFY_BULLET_IDS[-1]}. "
                 "Do NOT emit rewrite_intensity, rewrite_distribution, or HEAVY/MODERATE/LIGHT_PROTECTED fields."
             ),
         },
@@ -94,19 +95,9 @@ def build_mock_output(runtime_payload: dict[str, Any]) -> dict[str, Any]:
         text = str(fact["claim_text"] or "")
         if ": " in text:
             text = text.split(": ", 1)[-1].strip()
-        if bid == "bul_unify_001":
-            text = (
-                "Designed and operationalized a governed agentic AI platform for regulated enterprise "
-                "workflows, combining policy gating and validation controls for traceable production delivery."
-            )
-        elif bid == "bul_unify_006":
-            text = (
-                "Productized agentic AI platform services, generating $22M IP-led revenue and 20% "
-                "gross-margin expansion while scaling the ML organization from 8 to 28 engineers and "
-                "compressing delivery from six months to three weeks."
-            )
-        else:
+        if bid not in UNIFY_SLOT_CONTRACT.metric_protected_slot_ids:
             text = _clamp_mock_bullet_text(text, max_chars=DEFAULT_BULLET_MAX_CHARS)
+        # Metric-protected slots keep their verified claim text whole so the anchored figures survive.
         metric_ids = [bid]
         if fact.get("metric_raw"):
             metric_ids.append(f"{bid}_metric_{parent_attr("sha16", sha16)(fact['metric_raw'])[:8]}")

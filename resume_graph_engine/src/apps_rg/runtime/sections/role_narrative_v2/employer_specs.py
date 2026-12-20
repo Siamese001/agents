@@ -6,12 +6,12 @@ from typing import Mapping
 
 from apps_rg.runtime.sections.section_product_shape_ssot import NARRATIVE_MAX_CHARS, NARRATIVE_MAX_WORDS
 from apps_rg.runtime.validators.ibm_bullets_x2 import IBM_BULLET_IDS
+from apps_rg.runtime.sections.unify_graph_role_episode_registry import load_unify_bullet_slot_contract
 from apps_rg.runtime.validators.unify_bullets_x2 import UNIFY_BULLET_IDS
 
 UNIFY_NARRATIVE_BASE_FACT_ID = "unify_narrative_base_001"
-UNIFY_NARRATIVE_C0_BULLET_PRIORITY: tuple[str, ...] = (
-    "bul_unify_006", "bul_unify_001", "bul_unify_003", "bul_unify_002", "bul_unify_005", "bul_unify_004",
-)
+# Order in which the Unify narrative draws on its bullet slots (Unify's slot contract).
+UNIFY_NARRATIVE_C0_BULLET_PRIORITY: tuple[str, ...] = load_unify_bullet_slot_contract().narrative_priority_slot_ids
 
 
 @dataclass(frozen=True)

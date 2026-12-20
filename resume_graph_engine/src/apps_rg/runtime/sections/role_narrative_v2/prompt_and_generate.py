@@ -10,6 +10,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
 )
 from apps_rg.runtime.sections.ibm_narrative_pa import compile_ibm_narrative_prompt
 from apps_rg.runtime.sections.unify_bullets_lane import _legacy_unify_to_ledger_id_map
+from apps_rg.runtime.sections.unify_graph_role_episode_registry import load_unify_bullet_slot_contract
 from apps_rg.runtime.sections.unify_narrative_pa import compile_unify_narrative_prompt
 from apps_rg.runtime.validators.ibm_bullets_x2 import IBM_BULLET_IDS
 from .employer_specs import UNIFY_NARRATIVE_BASE_FACT_ID, get_employer_narrative_spec
@@ -94,7 +95,11 @@ def normalize_unify_narrative_parsed(
                 elif base in legacy_remap:
                     remapped.append(legacy_remap[base])
                 elif base.startswith("unify_narrative_base"):
-                    remapped.extend(pid for bid in ("bul_unify_001", "bul_unify_006") if (pid := legacy_remap.get(bid, bid)) in allowed)
+                    remapped.extend(
+                        pid
+                        for bid in load_unify_bullet_slot_contract().narrative_base_proof_slot_ids
+                        if (pid := legacy_remap.get(bid, bid)) in allowed
+                    )
             entry["source_fact_ids"] = sorted(set(remapped or sorted(x for x in allowed if x.startswith(("bul_unify_", "fact_")))[:3]))
             out.setdefault("change_log", [])
             if isinstance(out["change_log"], list):
@@ -162,7 +167,7 @@ def build_narrative_mock_output(section_id: str, runtime_payload: dict[str, Any]
     if section_id == "unify_narrative":
         narrative = "Drove the platform roadmap, core architecture, and commercialization of a production-grade generative AI Solution Accelerator in a consulting firm context at Unify Consulting, serving Fortune 500 financial institutions and converting bespoke programs into reusable intellectual property deployed across enterprise lines of business."
         facts = list((runtime_payload.get("selected_fact_plan") or {}).get("facts") or [])
-        cite_ids = [str(f.get("fact_id") or "").strip() for f in facts if isinstance(f, dict) and f.get("fact_id")] or allowed_sorted[:4] or [UNIFY_NARRATIVE_BASE_FACT_ID, "bul_unify_006", "bul_unify_001"]
+        cite_ids = [str(f.get("fact_id") or "").strip() for f in facts if isinstance(f, dict) and f.get("fact_id")] or allowed_sorted[:4] or [UNIFY_NARRATIVE_BASE_FACT_ID, *load_unify_bullet_slot_contract().narrative_base_proof_slot_ids]
         return {"narrative_sentence": narrative, "selected_fact_plan": runtime_payload.get("selected_fact_plan") or {"section_id": "unify_narrative", "facts": []}, "claim_ledger": [{"claim_text": narrative, "source_fact_ids": cite_ids}], "jd_alignment": {"targeting_only": True, "jd_used_as_proof": False, "briefing_used_as_proof": False, "selected_jd_themes": ["agentic AI platform leadership", "runtime governance and evaluation discipline", "regulated enterprise delivery"], "selected_briefing_themes": ["LLMOps and production reliability", "retrieval and context assembly", "scalable modernization"], "targeting_rationale": "Prioritize roadmap, architecture, and commercialization framing to match JD emphasis on governed agentic platforms without using JD language as proof; briefing tilts toward operational reliability and retrieval rigor as supporting tone only."}, "gap_notes": [], "change_log": [{"operation": "offline_contract_stub", "reason": "APPS_RG_PROVIDER_MODEL_OFFLINE_CONTRACT_STUB"}], "self_check": {"one_sentence": True, "third_person": True}}
     narrative_ibm = "At IBM, led enterprise-scale cloud, data, lineage, and observability foundations for regulated financial services, establishing reliability and governance discipline for governed analytics delivery."
     bases = allowed_sorted[:6]

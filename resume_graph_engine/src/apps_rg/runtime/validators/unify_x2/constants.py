@@ -8,14 +8,19 @@ from apps_rg.runtime.contracts.metric_lexical_primitives import (
     COVERAGE_WS_RE as _COVERAGE_WS_RE,
     unify_metric_raw_values as _metric_raw_values,
 )
-from apps_rg.runtime.sections.unify_graph_role_episode_registry import load_bullet_slot_contract
+from apps_rg.runtime.sections.unify_graph_role_episode_registry import (
+    MetricAnchorRule,
+    UnifyBulletSlotContract,
+    load_unify_bullet_slot_contract,
+)
 
 TEXT_COVERAGE_INTEGRITY_GATE_ID = "x2_text_claim_coverage_integrity"
 
-# The Unify bullet slots are read from Unify's career data file (bullet_slot_contract).
-UNIFY_BULLET_IDS: tuple[str, ...] = load_bullet_slot_contract()[0]
-PROTECTED_BULLET_DEFAULT = "bul_unify_006"
-METRIC_ANCHOR_BULLET_004 = "bul_unify_004"
+# The Unify bullet slots, the protected-figure slot and which figure each protected slot anchors are
+# read from Unify's career data file (unify_role_episode_bundles.json ``bullet_slot_contract``).
+UNIFY_SLOT_CONTRACT: UnifyBulletSlotContract = load_unify_bullet_slot_contract()
+UNIFY_BULLET_IDS: tuple[str, ...] = UNIFY_SLOT_CONTRACT.slot_ids
+PROTECTED_BULLET_DEFAULT: str = UNIFY_SLOT_CONTRACT.protected_figure_slot_id
 UNIFY_ROLE_EPISODE_METRIC_LINEAGE_GATE_ID = "x2_unify_each_bullet_approved_metric_outcome_lineage"
 UNIFY_ROLE_EPISODE_METRIC_VISIBLE_GATE_ID = "x2_unify_each_bullet_metric_outcome_surface_visible"
 UNIFY_ROLE_EPISODE_METRIC_DISTRIBUTION_GATE_ID = "x2_unify_metric_outcomes_distributed_by_slot"
@@ -43,12 +48,7 @@ UNIFY_MECHANISM_STACK_TERMS: tuple[str, ...] = (
 )
 
 # Metric ownership: REQUIRED_ANCHOR on canonical bullet; SUPPRESS_IF_DUPLICATIVE applies to narrative lane.
-UNIFY_METRIC_ANCHOR_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
-    (("six months", "three weeks"), "bul_unify_004"),
-    (("$22m", "$22 m"), "bul_unify_006"),
-    (("20%", "20 %"), "bul_unify_006"),
-    (("8", "28"), "bul_unify_006"),
-)
+UNIFY_METRIC_ANCHOR_RULES: tuple[MetricAnchorRule, ...] = UNIFY_SLOT_CONTRACT.metric_anchor_rules
 
 REQUIRED_TOP_LEVEL = {
     "bullets",
@@ -82,7 +82,6 @@ class X2GateResult:
 
 __all__ = [
     "FORBIDDEN_FACT_PREFIXES",
-    "METRIC_ANCHOR_BULLET_004",
     "PROTECTED_BULLET_DEFAULT",
     "REQUIRED_TOP_LEVEL",
     "TEXT_COVERAGE_INTEGRITY_GATE_ID",
@@ -94,6 +93,7 @@ __all__ = [
     "UNIFY_ROLE_EPISODE_METRIC_DISTRIBUTION_GATE_ID",
     "UNIFY_ROLE_EPISODE_METRIC_LINEAGE_GATE_ID",
     "UNIFY_ROLE_EPISODE_METRIC_VISIBLE_GATE_ID",
+    "UNIFY_SLOT_CONTRACT",
     "X2GateResult",
     "_COVERAGE_WS_RE",
     "_metric_raw_values",
