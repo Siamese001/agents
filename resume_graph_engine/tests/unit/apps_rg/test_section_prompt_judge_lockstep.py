@@ -70,40 +70,9 @@ KNOWN_DRIFT: dict[tuple[str, str, str], str] = {
         "judge_dimension_missing_in_prompt",
         "judge check 'natural_executive_clarity': the prompt never teaches ['natural_prose']",
     ): "the judge rejects opaque jargon; the headline prompt names no plain-language or anti-jargon rule",
-    # ADV3-9: the judge-side field check used to search the rubric plus a hand-written suffix holding
-    # every alias word, so it always passed. Against the real judge prompt (rubric + packet frame) these
-    # boundaries the writer is told are never stated to the judge.
-    **{
-        (
-            section,
-            "product_shape_required_missing_in_judge",
-            f"required_all /{field}/ not in judge rubric (aliases={alignment.CONTRACT_FIELD_JUDGE_ALIASES[field]})",
-        ): why
-        for section, field, why in (
-            (
-                "competencies",
-                "companion_context_used_as_proof",
-                "the competencies prompt says companion context is not proof; its judge frame never says so",
-            ),
-            (
-                "headline",
-                "companion_used_as_proof",
-                "the headline prompt says companion sections are not proof; its judge frame never says so",
-            ),
-            (
-                "executive_summary",
-                "jd_used_as_proof",
-                "the summary judge packet carries no proof boundary: its rubric asks to keep history apart "
-                "from target aspirations but never says the JD is targeting context, not proof",
-            ),
-            (
-                "executive_summary",
-                "targeting_only",
-                "the summary judge packet labels nothing as targeting-only (the grade-only frame the other "
-                "lanes use does)",
-            ),
-        )
-    },
+    # No proof-boundary field drift is accepted: every boundary a writer is told (JD, briefing and
+    # companion sections are not proof; targeting context is targeting only) is stated to its judge, so a
+    # judge-side boundary that drifts away fails test_audit_reports_exactly_the_known_drift.
 }
 
 
@@ -222,9 +191,9 @@ def test_the_judge_frame_is_the_packet_the_judge_reads() -> None:
     frame = alignment.judge_prompt_frame("headline", "CHECKS:\n- a_check: ok?")
     assert "a_check" in frame and "PROOF_BOUNDARY" in frame
     assert all(key in frame for key in PROOF_BOUNDARY)
-    # The grade-only frame states the JD and briefing boundary; it says nothing about companions.
-    assert not alignment.judge_field_missing("headline", "CHECKS:\n- a_check: ok?", "jd_used_as_proof")
-    assert alignment.judge_field_missing("headline", "CHECKS:\n- a_check: ok?", "companion_used_as_proof")
+    # The grade-only frame states the JD, briefing and companion boundaries whatever the rubric says.
+    for field in ("jd_used_as_proof", "briefing_used_as_proof", "companion_used_as_proof", "targeting_only"):
+        assert not alignment.judge_field_missing("headline", "CHECKS:\n- a_check: ok?", field), field
 
 
 def test_a_prompt_must_state_the_narrative_limits_the_check_enforces() -> None:
@@ -252,3 +221,141 @@ def test_a_narrative_prompt_that_drifts_from_the_word_ceiling_is_flagged(monkeyp
     monkeypatch.setattr(alignment, "collect_section_prompt_corpus", lambda section_id: corpus)
     details = {v.detail for v in audit_section_prompt_judge_alignment(section_product_shape("ibm_narrative"))}
     assert f"narrative_max_words: the prompt states ['95']; the check enforces {NARRATIVE_MAX_WORDS}" in details
+
+
+# --------------------------------------------------------------------------- the four closed judge-side gaps
+# Each (section, writer contract field) was pinned in KNOWN_DRIFT: the writer is told the boundary, the
+# judge was not. The prompt below is the one the judge panel is handed (captured at the panel call),
+# built by the section's real judge runner and packet renderer.
+_CLOSED_GAPS = (
+    ("competencies", "companion_context_used_as_proof"),
+    ("headline", "companion_used_as_proof"),
+    ("executive_summary", "jd_used_as_proof"),
+    ("executive_summary", "targeting_only"),
+)
+_TARGETING = {
+    "target_title": "SVP Engineering",
+    "target_company": "Example Co",
+    "jd_text": "Lead the platform group.",
+    "briefing": "The board wants scale.",
+}
+
+
+def _judge_panel_prompt(section_id: str, monkeypatch: pytest.MonkeyPatch) -> str:
+    from apps_rg.runtime.judges import x1d_panel_bridge
+
+    captured: list[str] = []
+
+    def _capture(**kwargs):
+        captured.append(kwargs["user_prompt"])
+        return []
+
+    monkeypatch.setattr(x1d_panel_bridge, "run_grade_only_judges_via_core_panel", _capture)
+    if section_id == "competencies":
+        from apps_rg.runtime.judges.competencies_x1d import run_competencies_judges
+
+        run_competencies_judges(
+            competency_categories=[{"category_label": "Platform Engineering", "terms": []}],
+            claim_ledger=[],
+            judge_keys=["gemini_pro"],
+            targeting_context=dict(_TARGETING),
+        )
+    elif section_id == "headline":
+        from apps_rg.runtime.judges.headline_x1d import run_headline_judges
+
+        run_headline_judges(
+            headline_line="Platform Leader | Cloud Delivery | Data Products | Reliability",
+            claim_ledger=[],
+            judge_keys=["gemini_pro"],
+            companion_context="Built the delivery platform for four regions.",
+            targeting_context=dict(_TARGETING),
+        )
+    else:
+        from apps_rg.runtime.judges.executive_summary_judge_packet import build_executive_summary_judge_packet
+        from apps_rg.runtime.judges.executive_summary_x1d import run_llm_judges
+
+        packet = build_executive_summary_judge_packet(
+            resume_display_text="Led the platform group.",
+            claim_ledger=[],
+            allowed_fact_packet=[],
+            allowed_fact_ids=set(),
+            target_title=_TARGETING["target_title"],
+            target_company=_TARGETING["target_company"],
+            jd_text=_TARGETING["jd_text"],
+            briefing_text=_TARGETING["briefing"],
+        )
+        run_llm_judges(
+            resume_display_text="Led the platform group.",
+            claim_ledger=[],
+            judge_keys=["gemini_pro"],
+            judge_packet=packet,
+            section_id="executive_summary",
+        )
+    assert len(captured) == 1, captured
+    return captured[0]
+
+
+@pytest.mark.parametrize(("section_id", "field"), _CLOSED_GAPS)
+def test_each_closed_gap_is_stated_in_the_prompt_the_judge_reads(
+    section_id: str, field: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    from apps_rg.runtime.judges.grade_only_judge_packet import targeting_context_only_flag
+    from apps_rg.runtime.sections.section_product_shape_ssot import JD_ALIGNMENT_PROOF_FIELDS
+
+    prompt = _judge_panel_prompt(section_id, monkeypatch)
+    assert field in section_product_shape(section_id).required_all_text_patterns
+    assert not alignment._patterns_missing(prompt, alignment.CONTRACT_FIELD_JUDGE_ALIASES[field]), field
+    boundary = json.loads(prompt.split("PROOF_BOUNDARY:\n", 1)[1])
+    if field == "targeting_only":
+        # Targeting context is emphasis only: every non-proof source is named, and claims need facts.
+        sources = [f for f in JD_ALIGNMENT_PROOF_FIELDS if f.endswith("_used_as_proof")]
+        assert all(boundary[targeting_context_only_flag(f)] is True for f in sources), boundary
+        assert boundary["claims_must_be_supported_by_allowed_fact_packet"] is True
+    else:
+        assert boundary[targeting_context_only_flag(field)] is True, boundary
+
+
+def test_the_judge_boundary_names_every_source_the_writer_keeps_out_of_proof() -> None:
+    """One list: a source added to the writer's jd_alignment fields reaches every judge's PROOF_BOUNDARY."""
+    from apps_rg.runtime.judges.grade_only_judge_packet import PROOF_BOUNDARY, targeting_context_only_flag
+    from apps_rg.runtime.sections.section_product_shape_ssot import JD_ALIGNMENT_PROOF_FIELDS
+
+    sources = [f for f in JD_ALIGNMENT_PROOF_FIELDS if f.endswith("_used_as_proof")]
+    assert {"jd_used_as_proof", "briefing_used_as_proof", "companion_used_as_proof"} <= set(sources)
+    assert all(PROOF_BOUNDARY[targeting_context_only_flag(f)] is True for f in sources)
+    assert targeting_context_only_flag("jd_used_as_proof") == "jd_is_targeting_context_only"
+
+
+def test_a_summary_packet_keeps_the_shared_boundary_and_cannot_relax_it() -> None:
+    from apps_rg.runtime.judges.executive_summary_judge_packet import build_executive_summary_judge_packet
+    from apps_rg.runtime.judges.grade_only_judge_packet import PROOF_BOUNDARY
+
+    default = build_executive_summary_judge_packet(candidate_output={}, claim_ledger=[], allowed_fact_packet=[])
+    assert default["proof_boundary"]["jd_used_as_proof"] is False
+    assert all(default["proof_boundary"][flag] is value for flag, value in PROOF_BOUNDARY.items())
+    relaxed = build_executive_summary_judge_packet(
+        candidate_output={},
+        claim_ledger=[],
+        allowed_fact_packet=[],
+        proof_boundary={"jd_is_targeting_context_only": False, "extra_flag": True},
+    )
+    assert relaxed["proof_boundary"]["jd_is_targeting_context_only"] is True
+    assert relaxed["proof_boundary"]["extra_flag"] is True
+
+
+def test_a_judge_frame_that_drops_a_boundary_fails_the_audit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The four gaps cannot come back silently: the audit reports each one when its boundary is gone."""
+    from apps_rg.runtime.judges import executive_summary_judge_packet, grade_only_judge_packet
+
+    no_companion = {k: v for k, v in grade_only_judge_packet.PROOF_BOUNDARY.items() if "companion" not in k}
+    monkeypatch.setattr(grade_only_judge_packet, "PROOF_BOUNDARY", no_companion)
+    monkeypatch.setattr(executive_summary_judge_packet, "render_proof_boundary", lambda boundary: "")
+    found = {
+        (v.section_id, v.detail.split("/")[1])
+        for section in ("competencies", "headline", "executive_summary")
+        for v in audit_section_prompt_judge_alignment(section_product_shape(section))
+        if v.kind == "product_shape_required_missing_in_judge"
+    }
+    assert found == set(_CLOSED_GAPS)

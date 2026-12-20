@@ -158,9 +158,11 @@ CONTRACT_FIELD_JUDGE_ALIASES: dict[str, tuple[str, ...]] = {
     ),
     "companion_used_as_proof": (
         r"companion_used_as_proof", r"companion[^\n]{0,60}(?:\bnot proof|targeting context|context only)",
+        r"companion(?:_context)?_is_targeting_context_only",
     ),
     "companion_context_used_as_proof": (
         r"companion_context_used_as_proof", r"companion[^\n]{0,60}(?:\bnot proof|targeting context|context only)",
+        r"companion(?:_context)?_is_targeting_context_only",
     ),
     "targeting_only": (
         r"targeting[_ -]only", r"targeting_context_only", r"targeting_context[^\n]{0,10}\(not proof\)", r"\bnot proof\b",
@@ -177,18 +179,11 @@ def judge_prompt_frame(section_id: str, rubric_text: str) -> str:
     passed whatever the rubric said, empty included (ADV3-9).
     """
     if section_id == "executive_summary":
-        from apps_rg.runtime.judges.executive_summary_judge_packet import render_judge_prompt_from_packet
+        # The summary renderer draws its rubric from the Judge v3 profile, so the audited rubric is
+        # put in front of the frame the real packet builder and renderer produce.
+        from apps_rg.runtime.judges.executive_summary_judge_packet import render_judge_frame as render_summary_frame
 
-        frame = render_judge_prompt_from_packet(
-            {
-                "section": section_id,
-                "candidate_output": {},
-                "claim_ledger": [],
-                "allowed_fact_packet": [],
-                "targeting_context": {"target_title": "", "target_company": "", "jd_text": "", "briefing": ""},
-            }
-        )
-        return f"{rubric_text}\n\n{frame}"
+        return f"{rubric_text}\n\n{render_summary_frame()}"
     from apps_rg.runtime.judges.grade_only_judge_packet import render_judge_frame
 
     return render_judge_frame(section_id, rubric_text)

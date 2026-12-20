@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
+from apps_rg.runtime.judges.grade_only_judge_packet import PROOF_BOUNDARY, render_proof_boundary
 from apps_rg.runtime.judges.v3_section_judge import render_section_v3_rubric
 
 JUDGE_PACKET_VERSION = "executive_summary_judge_packet_v3_blind"
@@ -185,14 +186,20 @@ def build_executive_summary_judge_packet(
         "targeting_context": targeting,
         "candidate_mandate_differentiators": differentiators,
         "deterministic_gate_summary": gate_summary,
-        "proof_boundary": dict(
-            proof_boundary
-            or {
-                "jd_used_as_proof": False,
-                "briefing_used_as_proof": False,
-                "companion_used_as_proof": False,
-            }
-        ),
+        # The summary judge reads the same PROOF_BOUNDARY the other section judges do (JD, briefing and
+        # companion sections are targeting context only; claims need the allowed fact packet). It is
+        # merged last, so a caller's boundary can add flags but never relax one.
+        "proof_boundary": {
+            **dict(
+                proof_boundary
+                or {
+                    "jd_used_as_proof": False,
+                    "briefing_used_as_proof": False,
+                    "companion_used_as_proof": False,
+                }
+            ),
+            **PROOF_BOUNDARY,
+        },
     }
 
 
@@ -228,7 +235,18 @@ def render_judge_prompt_from_packet(packet: Mapping[str, Any]) -> str:
             else {}
         ),
     }
-    return f"{rubric}\n\nBLIND_EVALUATION_PACKET:\n{json.dumps(blind_payload, ensure_ascii=False, sort_keys=True)}"
+    return (
+        f"{rubric}\n\nBLIND_EVALUATION_PACKET:\n{json.dumps(blind_payload, ensure_ascii=False, sort_keys=True)}"
+        f"\n\n{render_proof_boundary(packet.get('proof_boundary'))}"
+    )
+
+
+def render_judge_frame() -> str:
+    """The prompt the summary judge reads around an empty candidate, built by the real packet builder
+    and renderer. Audits that ask what the judge is told read this, never a hand-written stand-in."""
+    return render_judge_prompt_from_packet(
+        build_executive_summary_judge_packet(candidate_output={}, claim_ledger=[], allowed_fact_packet=[])
+    )
 
 
 def write_executive_summary_judge_packet(path: Path, packet: Mapping[str, Any]) -> str:

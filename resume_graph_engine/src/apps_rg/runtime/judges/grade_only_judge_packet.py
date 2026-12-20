@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from apps_rg.runtime.section_judge_policy import get_section_judge_policy, normalize_section_id
+from apps_rg.runtime.sections.section_product_shape_ssot import JD_ALIGNMENT_PROOF_FIELDS
 
 JUDGE_PACKET_VERSION = "apps_rg_grade_only_judge_packet_v2"
 _PRE_X2_PENDING_GATE_KEY = "x2_judge_snapshot_pending"
@@ -169,14 +170,34 @@ GRADE_ONLY_INSTRUCTION = (
     "Do NOT write replacement prose."
 )
 
-# The proof boundary every GRADE_ONLY judge packet carries (rendered as PROOF_BOUNDARY in the prompt).
+def targeting_context_only_flag(proof_field: str) -> str:
+    """The judge's PROOF_BOUNDARY flag for a writer ``jd_alignment`` field the writer must keep false:
+    ``jd_used_as_proof`` -> ``jd_is_targeting_context_only``."""
+    return proof_field.removesuffix("_used_as_proof") + "_is_targeting_context_only"
+
+
+# The proof boundary every section judge reads (rendered as PROOF_BOUNDARY in the prompt). Each source
+# the writer's jd_alignment contract keeps out of proof (JD_ALIGNMENT_PROOF_FIELDS, the list every writer
+# prompt names: JD, briefing, companion sections) is targeting context only for the judge, so writer and
+# judge share one list of non-proof sources and a source added there reaches every judge.
 PROOF_BOUNDARY: dict[str, bool] = {
-    "jd_is_targeting_context_only": True,
-    "briefing_is_targeting_context_only": True,
+    **{
+        targeting_context_only_flag(field): True
+        for field in JD_ALIGNMENT_PROOF_FIELDS
+        if field.endswith("_used_as_proof")
+    },
     "claims_must_be_supported_by_allowed_fact_packet": True,
     "judges_must_not_rewrite": True,
     "metadata_only_graph_context_is_insufficient": True,
 }
+
+
+def render_proof_boundary(boundary: Mapping[str, Any] | None) -> str:
+    """The PROOF_BOUNDARY block of a section judge prompt (grade-only and executive-summary renderers).
+
+    A packet that carries no boundary is shown the shared PROOF_BOUNDARY: no judge grades without it.
+    """
+    return "PROOF_BOUNDARY:\n" + json.dumps(dict(boundary or PROOF_BOUNDARY), ensure_ascii=False, indent=2)
 
 REQUIRED_JUDGE_OUTPUT_SCHEMA = (
     '{"cold_read_takeaway":"...","checks":{"<check_id>":{"verdict":"YES|NO","evidence_span":"..."}},"failure_tags":[]}'
@@ -324,8 +345,7 @@ def render_judge_prompt_from_packet(packet: dict[str, Any]) -> str:
             + json.dumps(packet.get("allowed_fact_packet"), ensure_ascii=False, indent=2),
             "TARGETING_CONTEXT (not proof):\n"
             + json.dumps(packet.get("targeting_context") or {}, ensure_ascii=False, indent=2),
-            "PROOF_BOUNDARY:\n"
-            + json.dumps(packet.get("proof_boundary") or {}, ensure_ascii=False, indent=2),
+            render_proof_boundary(packet.get("proof_boundary")),
         ]
     )
 
@@ -334,6 +354,8 @@ __all__ = [
     "GRADE_ONLY_INSTRUCTION",
     "PROOF_BOUNDARY",
     "render_judge_frame",
+    "render_proof_boundary",
+    "targeting_context_only_flag",
     "JUDGE_PACKET_VERSION",
     "attach_episode_evidence",
     "REQUIRED_JUDGE_OUTPUT_SCHEMA",
