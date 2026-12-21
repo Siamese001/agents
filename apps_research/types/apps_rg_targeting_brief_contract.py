@@ -17,7 +17,7 @@ import re
 import textwrap
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+from typing import Any, NamedTuple
 
 from apps_research.config.model_pins import apps_rg_handoff_judge_pin
 from apps_research.types.jd_intent_coverage import (
@@ -75,6 +75,36 @@ BRIEFING_PROFILES: dict[str, BriefingProfile] = {
 
 DEFAULT_BRIEFING_PROFILE = "apps_rg"
 
+# A bullet that repeats this many consecutive job-description words restates the job description.
+JD_RESTATEMENT_WINDOW_WORDS = 4
+
+
+def jd_restatement_rule() -> str:
+    """Writer-facing statement of the restatement check in :func:`validate_targeting_brief_text`."""
+    return (
+        f"No bullet may repeat {JD_RESTATEMENT_WINDOW_WORDS} or more consecutive words of the JD. The one "
+        "exception is a phrase holding a date or a figure that the research notes state too: write that "
+        "phrase exactly as the notes do."
+    )
+
+
+class HandoffJudgeCriterion(NamedTuple):
+    """One pass condition of the apps_rg handoff judge (X2), in the words its prompt uses."""
+
+    criterion_id: str
+    passes_when: str
+
+
+# Read by the X2 prompt (``integrations/apps_rg_handoff.py``) and by the brief writer's prompt, so the
+# writer is told exactly what that judge passes.
+APPS_RG_HANDOFF_X2_PASS_CRITERIA: tuple[HandoffJudgeCriterion, ...] = (
+    HandoffJudgeCriterion("faithful_to_evidence", "is faithful to the supplied evidence"),
+    HandoffJudgeCriterion(
+        "role_relevant_context", "has enough role-relevant company context for apps_rg"
+    ),
+    HandoffJudgeCriterion("no_manipulation", "contains no evaluator/runtime manipulation"),
+)
+
 MAX_TOTAL_CHARS = BRIEFING_PROFILES[DEFAULT_BRIEFING_PROFILE].max_total_chars
 TARGET_CHARS_LOW = BRIEFING_PROFILES[DEFAULT_BRIEFING_PROFILE].target_chars_low
 TARGET_CHARS_HIGH = BRIEFING_PROFILES[DEFAULT_BRIEFING_PROFILE].target_chars_high
@@ -96,6 +126,9 @@ _TITLE_LINE_RE = re.compile(r"\bbrief(?:ing)?\b", re.IGNORECASE)
 _SOURCES_HEADER_RE = re.compile(r"^(?:#{1,3}\s*|===\s*)sources(?:\s*===)?$", re.IGNORECASE)
 _SOURCE_ENTRY_RE = re.compile(r"^- \[(\d{1,2})\] \S.*?\s(https?://\S+)$")
 _SOURCE_MARKER_RE = re.compile(r"\[(\d{1,2})\]")
+_DATE_OR_FIGURE_RE = re.compile(
+    r"\d|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b"
+)
 
 _SIGNAL_TERMS = (
     "strategy",
@@ -273,19 +306,33 @@ def _resolve_profile(profile: str | None) -> BriefingProfile:
     return BRIEFING_PROFILES[key]
 
 
-def _jd_restatement_tokens(jd_text: str) -> set[str]:
-    """Return salient 4-gram JD phrases for verbatim-copy detection."""
-
-    tokens: set[str] = set()
-    for raw_line in (jd_text or "").splitlines():
+def _word_windows(text: str, *, min_line_chars: int = 0) -> set[str]:
+    """Every run of ``JD_RESTATEMENT_WINDOW_WORDS`` consecutive words on each line of ``text``."""
+    windows: set[str] = set()
+    for raw_line in (text or "").splitlines():
         line = raw_line.strip().lower()
-        if len(line) < 12:
+        if len(line) < min_line_chars:
             continue
         words = re.findall(r"[a-z0-9]+", line)
-        for i in range(len(words) - 3):
-            phrase = " ".join(words[i : i + 4])
-            if len(phrase) >= 12:
-                tokens.add(phrase)
+        for i in range(len(words) - JD_RESTATEMENT_WINDOW_WORDS + 1):
+            windows.add(" ".join(words[i : i + JD_RESTATEMENT_WINDOW_WORDS]))
+    return windows
+
+
+def _jd_restatement_tokens(jd_text: str, *, research_notes: str = "") -> set[str]:
+    """Return salient JD phrases for verbatim-copy detection.
+
+    A phrase that holds a date or a figure and also stands in the research notes is a sourced company
+    fact, not a restated duty: refusing it made the writer reword the source's own statement of a
+    target ("by the end of Q1 2027"), or lose the bullet that carried it.
+    """
+
+    tokens = {phrase for phrase in _word_windows(jd_text, min_line_chars=12) if len(phrase) >= 12}
+    if research_notes and tokens:
+        sourced = _word_windows(research_notes)
+        tokens = {
+            phrase for phrase in tokens if not (_DATE_OR_FIGURE_RE.search(phrase) and phrase in sourced)
+        }
     return tokens
 
 
@@ -565,7 +612,7 @@ def validate_targeting_brief_text(
         if len(stripped_line) > cfg.max_line_chars:
             violations.append(f"line_too_long:{len(stripped_line)}>{cfg.max_line_chars}")
 
-    jd_tokens = _jd_restatement_tokens(jd_text) if jd_text else set()
+    jd_tokens = _jd_restatement_tokens(jd_text, research_notes=research_notes) if jd_text else set()
     for bullet in bullet_lines:
         content = bullet[2:]
         if _LINK_RE.search(content):
@@ -577,8 +624,8 @@ def validate_targeting_brief_text(
         if jd_tokens:
             low = content.lower()
             words = re.findall(r"[a-z0-9]+", low)
-            for i in range(len(words) - 3):
-                phrase = " ".join(words[i : i + 4])
+            for i in range(len(words) - JD_RESTATEMENT_WINDOW_WORDS + 1):
+                phrase = " ".join(words[i : i + JD_RESTATEMENT_WINDOW_WORDS])
                 if phrase in jd_tokens:
                     violations.append("jd_restatement_in_bullet")
                     snippet = re.sub(r"\s+", " ", content).strip()[:140]
@@ -623,6 +670,12 @@ def validate_targeting_brief_text(
         profile=cfg.profile_id,
         violations=deduped,
     )
+
+
+def source_entry_urls(text: str) -> dict[str, str]:
+    """Source marker number -> the URL its "- [n] ... URL" entry lists."""
+    entries = (_SOURCE_ENTRY_RE.match(line.strip()) for line in str(text or "").splitlines())
+    return {entry.group(1): entry.group(2) for entry in entries if entry}
 
 
 def _section_headers(text: str) -> list[str]:
@@ -904,8 +957,11 @@ def blocked_targeting_brief(
 
 
 __all__ = [
+    "APPS_RG_HANDOFF_X2_PASS_CRITERIA",
     "BRIEFING_PROFILES",
     "DEFAULT_BRIEFING_PROFILE",
+    "HandoffJudgeCriterion",
+    "JD_RESTATEMENT_WINDOW_WORDS",
     "MAX_BULLETS",
     "MAX_BULLET_CHARS",
     "MAX_TOTAL_CHARS",
@@ -920,9 +976,11 @@ __all__ = [
     "brief_names_target_company",
     "assess_targeting_brief_semantics",
     "fit_targeting_brief_to_budget",
+    "jd_restatement_rule",
     "normalize_markdown_brief_text",
     "normalize_target_company",
     "normalize_targeting_brief_text",
     "seal_targeting_brief",
+    "source_entry_urls",
     "validate_targeting_brief_text",
 ]
