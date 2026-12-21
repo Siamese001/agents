@@ -58,10 +58,24 @@ def evidence_from_c0_bundle(bundle: Any, *, default_confidence: float = 0.0) -> 
     return tuple(items)
 
 
+def company_brief_coverage(brief: Any) -> float | None:
+    """The share of its required topics that the brief's own evidence covers, or None when it states none.
+
+    ``CompanyBriefEngine`` seals this number with the brief and its own evidence gate reads it. It counts
+    topics, so a search that returns many or few pages does not move it.
+    """
+    c0_bundle = brief.get("_c0_bundle") if isinstance(brief, dict) else None
+    matrix = c0_bundle.get("briefing_coverage_matrix") if isinstance(c0_bundle, dict) else None
+    score = matrix.get("overall_coverage_score") if isinstance(matrix, dict) else None
+    if isinstance(score, bool) or not isinstance(score, (int, float)):
+        return None
+    return max(0.0, min(1.0, float(score)))
+
+
 def evidence_from_company_brief(
     brief: dict[str, Any],
     *,
-    default_confidence: float = 0.75,
+    default_confidence: float = 0.0,
 ) -> tuple[ResearchEvidenceLineageItem, ...]:
     """Build lineage items from CompanyBriefEngine ``_c0_bundle`` source portfolio."""
     c0_bundle = brief.get("_c0_bundle") if isinstance(brief, dict) else {}
@@ -119,16 +133,19 @@ def materialize_research_evidence(
     have produced a source-grounded CompanyBriefEngine ``_c0_bundle``.  Reusing
     that sealed bundle preserves the exact sources that supported the brief;
     it must be preferred over issuing a second, unbound retrieval.
+
+    An item without a score of its own carries ``support_coverage``, zero included: evidence nobody
+    measured is never given a passing confidence.
     """
     default_conf = max(0.0, min(1.0, float(support_coverage or 0.0)))
-    items = evidence_from_c0_bundle(bundle, default_confidence=default_conf or 0.5)
+    items = evidence_from_c0_bundle(bundle, default_confidence=default_conf)
     if items:
         return items
 
     if isinstance(company_brief, dict):
         sealed_brief_items = evidence_from_company_brief(
             company_brief,
-            default_confidence=default_conf or 0.75,
+            default_confidence=default_conf,
         )
         if sealed_brief_items:
             return sealed_brief_items
@@ -172,4 +189,4 @@ def materialize_research_evidence(
 
     if not isinstance(brief, dict):
         return ()
-    return evidence_from_company_brief(brief, default_confidence=default_conf or 0.75)
+    return evidence_from_company_brief(brief, default_confidence=default_conf)
