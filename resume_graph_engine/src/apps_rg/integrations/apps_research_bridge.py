@@ -229,6 +229,7 @@ class AppsResearchBridge:
             )
             if key in brief
         }
+        research_dir = self._artifact_runs_root.resolve().parent
         payload = {
             "schema_version": "apps_research.blocked_run_forensics.v1",
             "run_id": str(getattr(raw, "run_id", run_id) or run_id),
@@ -244,8 +245,10 @@ class AppsResearchBridge:
             "company_brief_text_present": bool(
                 str(getattr(raw, "company_brief_text", "") or "").strip()
             ),
+            # Every draft of the brief, in full, with each judge's verdict check by check.
+            "brief_attempts_refs": [str(path) for path in sorted(research_dir.glob("brief_attempts*.json"))],
         }
-        output = self._artifact_runs_root.resolve().parent / "apps_research_blocked_run_forensics.json"
+        output = research_dir / "apps_research_blocked_run_forensics.json"
         try:
             output.parent.mkdir(parents=True, exist_ok=True)
             temporary = output.with_name(f".{uuid.uuid4().hex[:12]}.tmp")

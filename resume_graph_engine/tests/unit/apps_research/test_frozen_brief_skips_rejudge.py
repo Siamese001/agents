@@ -496,3 +496,13 @@ def test_a_long_job_description_reuses_the_brief_frozen_from_its_own_run(
         fb.frozen_brief_key_material(jd_text=prompt_copy, operator_briefing_text=OPERATOR, target_company=COMPANY)
     )
     assert prompt_copy_key != receipt["key"]
+
+
+def test_the_key_covers_the_prompt_text_the_writer_is_sent() -> None:
+    """The prompt template was left out of the key, so a brief written from an older prompt was reused."""
+    from apps_research.prompt_assembly.apps_rg_targeting_brief import APPS_RG_TARGETING_BRIEF_PROMPT_PATH
+
+    package_root = Path(fb.__file__).resolve().parents[2]
+    keyed = [package_root / rel for rel in fb._RESEARCH_CODE_FILES]
+    assert APPS_RG_TARGETING_BRIEF_PROMPT_PATH.resolve() in keyed
+    assert [path for path in keyed if not path.is_file()] == []

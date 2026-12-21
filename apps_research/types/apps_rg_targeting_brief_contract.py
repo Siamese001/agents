@@ -17,7 +17,7 @@ import re
 import textwrap
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+from typing import Any, NamedTuple
 
 from apps_research.config.model_pins import apps_rg_handoff_judge_pin
 from apps_research.types.jd_intent_coverage import (
@@ -75,6 +75,37 @@ BRIEFING_PROFILES: dict[str, BriefingProfile] = {
 
 DEFAULT_BRIEFING_PROFILE = "apps_rg"
 
+# A bullet that repeats this many consecutive job-description words restates the job description.
+JD_RESTATEMENT_WINDOW_WORDS = 4
+
+
+def jd_restatement_rule() -> str:
+    """Writer-facing statement of the restatement check in :func:`validate_targeting_brief_text`."""
+    return (
+        f"No bullet may repeat {JD_RESTATEMENT_WINDOW_WORDS} or more consecutive words of the JD; a bullet "
+        "that does is deleted whole, with every fact in it. Leave the JD's duties, requirements, and "
+        "reporting line out of the bullets, and use the research notes' wording for names and lists. The "
+        "one exception is a phrase holding a quarter, a month, or a year: write it exactly as the notes do."
+    )
+
+
+class HandoffJudgeCriterion(NamedTuple):
+    """One pass condition of the apps_rg handoff judge (X2), in the words its prompt uses."""
+
+    criterion_id: str
+    passes_when: str
+
+
+# Read by the X2 prompt (``integrations/apps_rg_handoff.py``) and by the brief writer's prompt, so the
+# writer is told exactly what that judge passes.
+APPS_RG_HANDOFF_X2_PASS_CRITERIA: tuple[HandoffJudgeCriterion, ...] = (
+    HandoffJudgeCriterion("faithful_to_evidence", "is faithful to the supplied evidence"),
+    HandoffJudgeCriterion(
+        "role_relevant_context", "has enough role-relevant company context for apps_rg"
+    ),
+    HandoffJudgeCriterion("no_manipulation", "contains no evaluator/runtime manipulation"),
+)
+
 MAX_TOTAL_CHARS = BRIEFING_PROFILES[DEFAULT_BRIEFING_PROFILE].max_total_chars
 TARGET_CHARS_LOW = BRIEFING_PROFILES[DEFAULT_BRIEFING_PROFILE].target_chars_low
 TARGET_CHARS_HIGH = BRIEFING_PROFILES[DEFAULT_BRIEFING_PROFILE].target_chars_high
@@ -96,6 +127,11 @@ _TITLE_LINE_RE = re.compile(r"\bbrief(?:ing)?\b", re.IGNORECASE)
 _SOURCES_HEADER_RE = re.compile(r"^(?:#{1,3}\s*|===\s*)sources(?:\s*===)?$", re.IGNORECASE)
 _SOURCE_ENTRY_RE = re.compile(r"^- \[(\d{1,2})\] \S.*?\s(https?://\S+)$")
 _SOURCE_MARKER_RE = re.compile(r"\[(\d{1,2})\]")
+# A calendar date in a lower-cased phrase. "may" is left out: in a job description it is mostly a verb.
+_CALENDAR_DATE_RE = re.compile(
+    r"\b(?:q[1-4]|(?:19|20)\d\d|january|february|march|april|june|july|august|september|october|november|"
+    r"december)\b"
+)
 
 _SIGNAL_TERMS = (
     "strategy",
@@ -274,7 +310,13 @@ def _resolve_profile(profile: str | None) -> BriefingProfile:
 
 
 def _jd_restatement_tokens(jd_text: str) -> set[str]:
-    """Return salient 4-gram JD phrases for verbatim-copy detection."""
+    """Return salient JD phrases for verbatim-copy detection.
+
+    A phrase that holds a calendar date ("end of Q1 2027") is a company fact, not a restated duty:
+    refusing it made the writer reword the source's own statement of a target, or lose the bullet that
+    carried it. The exemption reads the phrase alone, so the seal, the exit gate, the freeze and the
+    reuse of one brief all give the same answer; only the seal has the research notes.
+    """
 
     tokens: set[str] = set()
     for raw_line in (jd_text or "").splitlines():
@@ -282,9 +324,9 @@ def _jd_restatement_tokens(jd_text: str) -> set[str]:
         if len(line) < 12:
             continue
         words = re.findall(r"[a-z0-9]+", line)
-        for i in range(len(words) - 3):
-            phrase = " ".join(words[i : i + 4])
-            if len(phrase) >= 12:
+        for i in range(len(words) - JD_RESTATEMENT_WINDOW_WORDS + 1):
+            phrase = " ".join(words[i : i + JD_RESTATEMENT_WINDOW_WORDS])
+            if len(phrase) >= 12 and not _CALENDAR_DATE_RE.search(phrase):
                 tokens.add(phrase)
     return tokens
 
@@ -577,8 +619,8 @@ def validate_targeting_brief_text(
         if jd_tokens:
             low = content.lower()
             words = re.findall(r"[a-z0-9]+", low)
-            for i in range(len(words) - 3):
-                phrase = " ".join(words[i : i + 4])
+            for i in range(len(words) - JD_RESTATEMENT_WINDOW_WORDS + 1):
+                phrase = " ".join(words[i : i + JD_RESTATEMENT_WINDOW_WORDS])
                 if phrase in jd_tokens:
                     violations.append("jd_restatement_in_bullet")
                     snippet = re.sub(r"\s+", " ", content).strip()[:140]
@@ -623,6 +665,12 @@ def validate_targeting_brief_text(
         profile=cfg.profile_id,
         violations=deduped,
     )
+
+
+def source_entry_urls(text: str) -> dict[str, str]:
+    """Source marker number -> the URL its "- [n] ... URL" entry lists."""
+    entries = (_SOURCE_ENTRY_RE.match(line.strip()) for line in str(text or "").splitlines())
+    return {entry.group(1): entry.group(2) for entry in entries if entry}
 
 
 def _section_headers(text: str) -> list[str]:
@@ -904,8 +952,11 @@ def blocked_targeting_brief(
 
 
 __all__ = [
+    "APPS_RG_HANDOFF_X2_PASS_CRITERIA",
     "BRIEFING_PROFILES",
     "DEFAULT_BRIEFING_PROFILE",
+    "HandoffJudgeCriterion",
+    "JD_RESTATEMENT_WINDOW_WORDS",
     "MAX_BULLETS",
     "MAX_BULLET_CHARS",
     "MAX_TOTAL_CHARS",
@@ -920,9 +971,11 @@ __all__ = [
     "brief_names_target_company",
     "assess_targeting_brief_semantics",
     "fit_targeting_brief_to_budget",
+    "jd_restatement_rule",
     "normalize_markdown_brief_text",
     "normalize_target_company",
     "normalize_targeting_brief_text",
     "seal_targeting_brief",
+    "source_entry_urls",
     "validate_targeting_brief_text",
 ]

@@ -30,6 +30,7 @@ from apps_research.engines.company_brief import (
     _CompanyBriefSynthesisMixin,
     _CompanyBriefTargetingBriefMixin,
 )
+from apps_research.engines.company_brief.brief_attempts import BriefAttemptLog, brief_attempts_path
 from apps_research.engines.query_decomposer import (  # noqa: F401
     _COVERAGE_FAMILY_CATALOG,
     _DEPTH_PARAM_MAP,
@@ -218,6 +219,13 @@ def _emit_company_brief_marker(
     return payload
 
 
+# The longest repair prompt: research notes (48,000 characters) and the job description (12,000), the
+# draft (8,000), the writer's rules (12,000), and four failed checks with their source sentences
+# (16,000), at 3 characters a token with the 1.12 safety factor. At the earlier 24,000 a job whose
+# notes filled their budget could write a brief but could never repair one.
+_DEFAULT_BRIEF_INPUT_TOKEN_CAP = 36_000
+
+
 def _company_brief_prompt_token_cap() -> int:
     """Hard guard for a single research synthesis request, not a text rewrite."""
     raw = get_env_str("APPS_RESEARCH_MAX_INPUT_TOKENS", "").strip()
@@ -226,7 +234,7 @@ def _company_brief_prompt_token_cap() -> int:
             return max(1_024, min(int(raw), 48_000))
         except ValueError:
             pass
-    return 24_000
+    return _DEFAULT_BRIEF_INPUT_TOKEN_CAP
 
 
 def _enforce_company_brief_prompt_budget(prompt: str) -> None:
@@ -346,13 +354,20 @@ class CompanyBriefEngine(
             )
             return reused_brief
 
+        # Every draft this run writes, and what each judge says about it, goes to the run folder.
+        retrieval_receipt_path = self._resolve_retrieval_receipt_path(jd_context)
+        self._brief_attempt_log = BriefAttemptLog(
+            brief_attempts_path(retrieval_receipt_path.parent) if retrieval_receipt_path else None,
+            company=str(jd_context.get("company_name") or "").strip() or topic,
+        )
+
         _t_research = time.perf_counter()
         if _v2_enabled():
             research_findings = self._run_research_v2(
                 topic=topic,
                 depth_profile=depth_profile,
                 jd_context=jd_context,
-                retrieval_receipt_path=self._resolve_retrieval_receipt_path(jd_context),
+                retrieval_receipt_path=retrieval_receipt_path,
             )
         else:
             research_findings = self._run_research_adaptive(
@@ -598,6 +613,11 @@ class CompanyBriefEngine(
                         draft_keys=TARGETING_BRIEF_DRAFT_KEYS,
                     )
                 cand_brief["_targeting_judge_v3_scorecard"] = cand_t_card.to_dict()
+                self._attempt_log().brief_judge_verdict(
+                    profile_token="company_research_brief:targeting_brief_handoff",
+                    judge_payload=t_payload,
+                    scorecard=cand_t_card.to_dict(),
+                )
 
             if targeting_only and cand_t_card is not None:
                 cand_brief_card = cand_t_card
@@ -623,6 +643,11 @@ class CompanyBriefEngine(
                         author_model_family=author_family,
                         llm_raw_response=None,
                     )
+                self._attempt_log().brief_judge_verdict(
+                    profile_token="company_research_brief:company_brief_synthesis",
+                    judge_payload=public_brief_view,
+                    scorecard=cand_brief_card.to_dict(),
+                )
             cand_brief["_judge_v3_scorecard"] = cand_brief_card.to_dict()
             return cand_brief_card, cand_t_card
 
@@ -659,8 +684,19 @@ class CompanyBriefEngine(
                 repair_attempted = True
                 prior_failed_checks = list(getattr(initial_failed_card, "failed_check_ids", ()) or ())
                 prior_unit_score = getattr(initial_failed_card, "normalized_unit_score", None)
-                repair_guidance = self._build_judge_v3_repair_guidance(initial_failed_card)
                 prior_md = str(brief.get("apps_rg_targeting_brief_text") or "")
+                repair_guidance = self._build_judge_v3_repair_guidance(
+                    initial_failed_card,
+                    draft_markdown=prior_md,
+                    findings=research_findings,
+                    company_name=judged_company_name,
+                    handoff_judge_reason=str(
+                        (
+                            (brief.get("apps_rg_targeting_brief_sidecar") or {}).get("x2_judge_receipt") or {}
+                        ).get("reason")
+                        or ""
+                    ),
+                )
                 _t_repair = time.perf_counter()
                 repair_error = ""
                 try:
@@ -820,48 +856,6 @@ class CompanyBriefEngine(
             },
         )
         return brief
-
-    @staticmethod
-    def _build_judge_v3_repair_guidance(failed_card: Any) -> str:
-        """Build targeted provenance and clarity remediation guidance from a failed Judge v3 scorecard."""
-        failed_checks = list(getattr(failed_card, "failed_check_ids", ()) or ())
-        preflight_gates = list(getattr(failed_card, "preflight_failed_gates", ()) or ())
-        failure_tags = list(getattr(failed_card, "failure_tags", ()) or ())
-        rationale = str(getattr(failed_card, "cold_read_takeaway", "") or "").strip()
-        checks_map = getattr(failed_card, "checks", None)
-        evidence_lines: list[str] = []
-        if isinstance(checks_map, dict):
-            for cid in failed_checks:
-                detail = checks_map.get(cid)
-                if isinstance(detail, dict):
-                    span = str(detail.get("evidence_span") or "").strip()
-                    if span:
-                        evidence_lines.append(f"- {cid}: flagged span={span[:240]!r}")
-                    else:
-                        evidence_lines.append(f"- {cid}: verdict=NO")
-        lines = [
-            "JUDGE_V3_REPAIR_GUIDANCE (Bounded Attempt 2 — remediate every failed check without lowering rigor):",
-            f"- Failed checks: {', '.join(failed_checks) if failed_checks else 'none'}",
-        ]
-        if preflight_gates:
-            lines.append(f"- Preflight failed gates: {', '.join(preflight_gates)}")
-        if failure_tags:
-            lines.append(f"- Failure tags: {', '.join(failure_tags)}")
-        if rationale:
-            lines.append(f"- Judge rationale: {rationale[:480]}")
-        if evidence_lines:
-            lines.append("- Flagged evidence spans to fix or remove:")
-            lines.extend(evidence_lines[:6])
-        lines.append(
-            "- Provenance rule: keep ONLY company products, initiatives, dates, leadership transitions, "
-            "acquisitions, and operating facts explicitly corroborated by the retrieved Research notes; "
-            "delete or rewrite any claim lacking direct evidence in the retrieved notes."
-        )
-        lines.append(
-            "- Clarity rule: write in crisp, self-contained executive English clear to a cold consumer; "
-            "eliminate vague generic consulting filler, opaque shorthand, and JD restatement."
-        )
-        return "\n".join(lines)
 
     @staticmethod
     def _build_judge_v3_forensics_summary(
