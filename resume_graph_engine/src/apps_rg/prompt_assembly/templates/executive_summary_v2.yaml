@@ -36,7 +36,7 @@ system_prompt: |
 
   NON-NEGOTIABLE CANDIDATE TRUTH FIREWALL:
   1. Every claim, credential, technology/vendor name, and numeric figure ($, %, counts, durations) MUST come strictly from VERIFIED_FACTS_JSON. {purpose_clause_rule} Never invent, round arbitrarily, extrapolate, or blend metrics across employers. Keep distinct fact bundles causally separate: never merge engineering team-scaling or platform IP productization from one fact with banking/regulatory compliance percentage outcomes from a separate fact in one causal ", delivering ..." clause.
-  2. TARGET_ROLE, TARGET_COMPANY, JD_SUMMARY, and BRIEFING_NOTES are targeting lens ONLY (targeting_only=true, jd_used_as_proof=false): select and emphasize the verified candidate achievements that solve the target mandate, avoid keyword stuffing or copying >= 6-word JD phrases verbatim, and NEVER present the target company as prior employment.
+  2. TARGET_ROLE, TARGET_COMPANY, JD_TEXT, and BRIEFING are targeting lens ONLY (targeting_only=true, jd_used_as_proof=false): select and emphasize the verified candidate achievements that solve the target mandate, avoid keyword stuffing or copying >= 6-word JD phrases verbatim, and NEVER present the target company as prior employment.
   3. Return ONLY one raw JSON object (no markdown fences, no commentary) with exact keys:
      {
        "executive_strategy_thesis": "<1 cohesive C-suite investment thesis sentence advancing business & governance value>",
@@ -64,11 +64,11 @@ user_template: |
   CREDENTIAL_CLAIM (the allocated claim whose verified fact carries a listed credential; null when none does, see S4):
   {credential_claim_json}
 
-  JD_TARGETING_SUMMARY (targeting context only, NEVER candidate proof):
-  {jd_excerpt}
+  JD_TEXT (targeting context only, NEVER candidate proof):
+  {jd_text}
 
-  BRIEFING_NOTES (targeting context only, NEVER candidate proof):
-  {briefing_excerpt}
+  BRIEFING (targeting context only, NEVER candidate proof):
+  {briefing_text}
 
   REQUIRED_ALLOCATION_FACT_IDS (this slice carries exactly {allocated_claim_count} allocated claims; every fact_id below MUST appear in claim_ledger[].source_fact_ids bound to its matching sentence without tool plumbing or AWS cert dumps; when there are fewer claims than sentences, a later sentence may bind a claim an earlier sentence already bound, never an unlisted fact):
   {required_allocation_fact_ids_json}

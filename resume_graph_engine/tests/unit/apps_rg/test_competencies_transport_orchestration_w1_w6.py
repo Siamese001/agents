@@ -560,7 +560,10 @@ def test_competencies_self_consistency_compacts_system_prompt_for_provider():
     assert "skill_partner_joint_solution_development" in compact_system
     assert "target_relevance_rationale" not in compact_system
     assert "Manager of Applied AI Architecture, Partnerships" in compact_system
-    assert len(compact_system) < 5000
+    # The saving comes from the evidence, examples and schema; the job text goes in whole.
+    jd_block = compiled_system[compiled_system.index("<jd_requirements>") : compiled_system.index("</jd_requirements>")]
+    assert jd_block in compact_system
+    assert len(compact_system) - len(jd_block) < 3000
     assert "too_large" not in compact_system
     assert "large_schema" not in compact_system
     assert "SELF_CONSISTENCY_CANDIDATE_CONTRACT" in user_request

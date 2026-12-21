@@ -172,8 +172,8 @@ def _build_headline_repair_prompt(
     tc = dict(targeting_context or {})
     t_role = str(tc.get("target_title") or tc.get("target_role") or "Executive").strip()
     t_company = str(tc.get("target_company") or "Enterprise").strip()
-    jd_excerpt = str(tc.get("jd_text") or "").strip()[:1200]
-    briefing_excerpt = str(tc.get("briefing") or "").strip()[:600]
+    jd_text = str(tc.get("jd_text") or "").strip()
+    briefing = str(tc.get("briefing") or "").strip()
     facts_summary = _format_allowed_facts_for_prompt(allowed_facts, limit=20, include_capability_theme=True)
 
     approved_prefixes_str = ", ".join(APPROVED_HEADLINE_SENIORITY_PREFIXES)
@@ -187,8 +187,8 @@ def _build_headline_repair_prompt(
 TARGETING CONTEXT ONLY — NOT PROOF (evaluate alignment, never cite JD/briefing as candidate experience):
 - Target Role: {t_role}
 - Target Company: {t_company}
-- JD Excerpt: {jd_excerpt or "(none)"}
-- Briefing Excerpt: {briefing_excerpt or "(none)"}
+- Job Description: {jd_text or "(none)"}
+- Briefing: {briefing or "(none)"}
 
 ALLOWED GROUNDED FACTS (Every headline claim must trace to these verified candidate facts):
 {chr(10).join(facts_summary) if facts_summary else "Preserve only facts already supported in the current draft."}
@@ -235,8 +235,8 @@ def _build_competencies_repair_prompt(
     tc = dict(targeting_context or {})
     t_role = str(tc.get("target_title") or tc.get("target_role") or "Executive").strip()
     t_company = str(tc.get("target_company") or "Enterprise").strip()
-    jd_excerpt = str(tc.get("jd_text") or "").strip()[:1500]
-    briefing_excerpt = str(tc.get("briefing") or "").strip()[:800]
+    jd_text = str(tc.get("jd_text") or "").strip()
+    briefing = str(tc.get("briefing") or "").strip()
     from apps_rg.runtime.reasoning.competencies_graph_pool import REQUIRED_COMPETENCY_BUNDLE_BY_FAMILY
 
     role_bundle_map = tc.get("required_competency_bundle_by_family")
@@ -268,8 +268,8 @@ def _build_competencies_repair_prompt(
 TARGETING CONTEXT ONLY — NOT PROOF (use for ATS/label prioritization only, never treat JD/briefing as candidate experience):
 - Target Role: {t_role}
 - Target Company: {t_company}
-- JD Excerpt: {jd_excerpt or "(none)"}
-- Briefing Excerpt: {briefing_excerpt or "(none)"}
+- Job Description: {jd_text or "(none)"}
+- Briefing: {briefing or "(none)"}
 
 ALLOWED GROUNDED FACTS (All competency terms MUST remain strictly grounded in these facts):
 {chr(10).join(facts_summary) if facts_summary else "Preserve only capabilities grounded in the current competencies."}
@@ -327,7 +327,7 @@ def _build_competency_unit_rewrite_prompt(
     tc = dict(targeting_context or {})
     t_role = str(tc.get("target_title") or tc.get("target_role") or "Executive").strip()
     t_company = str(tc.get("target_company") or "Enterprise").strip()
-    jd_excerpt = str(tc.get("jd_text") or "").strip()[:1500]
+    jd_text = str(tc.get("jd_text") or "").strip()
     findings = [str(f) for f in diagnostic.get("findings") or []][:12]
     suggestions = [str(s) for s in diagnostic.get("remediation_suggestions") or []][:6]
     forbidden_cred_str = ", ".join(f"'{tok.capitalize()}'" for tok in COMPETENCIES_FORBIDDEN_CREDENTIAL_TOKENS)
@@ -362,7 +362,7 @@ def _build_competency_unit_rewrite_prompt(
 TARGETING CONTEXT ONLY (NOT PROOF; use for relevance, never as candidate experience):
 - Target Role: {t_role}
 - Target Company: {t_company}
-- JD Excerpt: {jd_excerpt or "(none)"}
+- Job Description: {jd_text or "(none)"}
 
 FROZEN TERMS (read-only context: they stay exactly as written; never return them):
 {chr(10).join(frozen_lines) if frozen_lines else "(none)"}

@@ -119,37 +119,6 @@ def _compact_allowed_fact_ids_block(block: str) -> str:
     return "ALLOWED_SOURCE_FACT_IDS_COMPACT:\n" + ", ".join(seen)
 
 
-def _compact_jd_requirements_block(block: str) -> str:
-    text = _normalize_compact_prompt_newlines(block)
-    if not text:
-        return ""
-    keep: list[str] = ["<jd_requirements_compact>"]
-    for raw in text.splitlines():
-        line = re.sub(r"\s+", " ", raw.strip())
-        if not line:
-            continue
-        lower = line.lower()
-        if line.startswith(("TARGET_TITLE", "TARGET_COMPANY")):
-            keep.append(line[:220])
-            continue
-        if any(
-            marker in lower
-            for marker in (
-                "applied ai architecture",
-                "partnership",
-                "solutions architect",
-                "claude",
-                "safe",
-                "reliable",
-            )
-        ):
-            keep.append(line[:280])
-        if len(keep) >= 10:
-            break
-    keep.append("</jd_requirements_compact>")
-    return "\n".join(keep)
-
-
 def _compact_competencies_sc_evidence(evidence: str) -> str:
     """Reduce verbose C0 evidence to the fields needed for SC candidate generation."""
     evidence = _normalize_compact_prompt_newlines(evidence)
@@ -215,7 +184,7 @@ def _compact_competencies_sc_evidence(evidence: str) -> str:
 
 
 def _compact_competencies_sc_system_content(content: str) -> str:
-    """Keep proof-bearing evidence for SC generation, drop examples/schema repetition."""
+    """Keep proof-bearing evidence and the whole targeting block for SC generation, drop examples/schema repetition."""
     content = _normalize_compact_prompt_newlines(content)
     evidence = _slice_prompt_block(content, "<candidate_facts", "</candidate_facts>")
     jd_requirements = _slice_prompt_block(content, "<jd_requirements", "</jd_requirements>")
@@ -239,7 +208,9 @@ def _compact_competencies_sc_system_content(content: str) -> str:
         compact_evidence,
     ]
     if jd_requirements:
-        parts.append(_compact_jd_requirements_block(jd_requirements))
+        # The job description and briefing go in whole: a keyword or line filter keeps nothing for
+        # some target roles, and this path would then draft without seeing the job.
+        parts.append(jd_requirements)
     return "\n\n".join(parts)
 
 
