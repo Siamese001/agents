@@ -904,6 +904,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.max_calls < 1:
         print("REHEARSAL: --max-calls must be at least 1", file=sys.stderr)
         return EXIT_BAD_INPUT
+    # The rehearsal stands in for a production run, whose judges are the keyless OpenAI CLI. Any other
+    # transport routes the slots differently, so both the token table and the verdicts would be someone else's.
+    transport = x1d_ide_cli.judge_transport()
+    if transport != "ide_cli":
+        print(
+            f"REHEARSAL: refused, the judge transport is {transport!r}; production judges run on the keyless "
+            f"OpenAI CLI ({x1d_ide_cli.JUDGE_TRANSPORT_ENV}=ide_cli)",
+            file=sys.stderr,
+        )
+        return EXIT_BAD_INPUT
     out_dir.mkdir(parents=True, exist_ok=True)
     receipt: dict[str, Any] = {
         "schema": "resume_judge_rehearsal.v1",

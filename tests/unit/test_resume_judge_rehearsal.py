@@ -20,6 +20,8 @@ from infrastructure.sdks_mcps import openai_cli_transport as cx
 from infrastructure.sdks_mcps.drafting_model_ssot import COMMERCIAL_LLM_KEY_NAMES
 from ops_scripts import resume_judge_rehearsal as rh
 
+x1d_ide_cli = rh.x1d_ide_cli
+
 SPAN = "Built the shared evaluation platform"
 SECTIONS = ("headline", "executive_summary", "ibm_bullets", "unify_narrative")
 
@@ -92,6 +94,13 @@ def _grade_only_packet(section: str, candidate: dict[str, Any], rubric: str = "o
         "deterministic_gate_summary": {"x2_judge_snapshot_pending": {"pass": True}, "x2_overlap_engine": {}},
         "section_specific_rubric": rubric,
     }
+
+
+@pytest.fixture(autouse=True)
+def _production_judge_transport(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Production judges run on the keyless OpenAI CLI. Pinned here because another package's conftest sets the
+    process-wide default to ``external_api`` at import, which reroutes the slots when the suites run together."""
+    monkeypatch.setenv(x1d_ide_cli.JUDGE_TRANSPORT_ENV, "ide_cli")
 
 
 @pytest.fixture()
@@ -281,6 +290,12 @@ def test_live_refuses_without_the_enterprise_sign_in(
 def test_output_folder_inside_the_saved_run_is_refused(saved_run: Path) -> None:
     assert rh.main(["--run-dir", str(saved_run), "--out-dir", str(saved_run / "rehearsal")]) == rh.EXIT_BAD_INPUT
     assert not (saved_run / "rehearsal").exists()
+
+
+def test_a_non_cli_judge_transport_is_refused(saved_run: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(x1d_ide_cli.JUDGE_TRANSPORT_ENV, "external_api")
+    assert rh.main(["--run-dir", str(saved_run), "--out-dir", str(tmp_path / "out")]) == rh.EXIT_BAD_INPUT
+    assert not (tmp_path / "out" / "dry_token_table.json").exists()
 
 
 def test_coherence_context_is_found_inside_the_moved_run(saved_run: Path) -> None:
