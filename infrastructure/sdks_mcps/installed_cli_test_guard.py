@@ -1,10 +1,11 @@
-"""Under pytest, an OpenAI CLI installed on this machine is never started.
+"""Under pytest, a model CLI installed on this machine is never started.
 
-An installed OpenAI CLI carries the operator's own ChatGPT sign-in, so starting one from a test is a live model
-call (or a live account probe) billed to that account. Tests drive the transport with fake CLIs (a script in a
-temporary folder, named by ``openai_cli_bin=`` or ``OPENAI_CLI_BIN``); those keep working. Only a binary whose
-real path is an installed OpenAI CLI is refused, before any process starts, with an error that names the test
-and the binary.
+Two CLIs carry the operator's own sign-in: the OpenAI CLI that judges (a ChatGPT sign-in) and the Claude CLI
+that drafts (a Claude subscription sign-in). Starting either from a test is a live model call (or a live account
+probe) billed to that account. Tests drive the transports with fake CLIs (a script in a temporary folder, named
+by ``openai_cli_bin=`` / ``OPENAI_CLI_BIN`` or ``claude_bin=`` / ``CLAUDE_CLI_BIN``); those keep working. Only a
+binary whose real path is an installed CLI is refused, before any process starts, with an error that names the
+test and the binary.
 
 "Under pytest" is ``PYTEST_CURRENT_TEST`` in the environment: pytest sets it while a test runs, and a process a
 test launches inherits it, so a CLI command a test runs is covered too.
@@ -59,8 +60,8 @@ def _binary_realpath(binary: str | os.PathLike[str]) -> str:
     return os.path.realpath(text) if text else ""
 
 
-def installed_cli_refusal(binary: str | os.PathLike[str] | None, *, installed: frozenset[str]) -> str:
-    """Why ``binary`` must not start (empty when it may): it is an installed OpenAI CLI and a test is running."""
+def installed_cli_refusal(binary: str | os.PathLike[str] | None, *, cli: str, installed: frozenset[str]) -> str:
+    """Why ``binary`` must not start (empty when it may): it is an installed ``cli`` and a test is running."""
     if not binary or not running_under_pytest():
         return ""
     real = _binary_realpath(binary)
@@ -68,7 +69,7 @@ def installed_cli_refusal(binary: str | os.PathLike[str] | None, *, installed: f
         return ""
     test = os.environ.get(PYTEST_ENV_VAR, "").split(" (")[0]
     return (
-        f"refused to start the installed OpenAI CLI under pytest ({os.fspath(binary)} -> {real}) in {test}: "
-        "it is signed in to a real account, so this would be a live call; give the test a fake OpenAI CLI "
+        f"refused to start the installed {cli} under pytest ({os.fspath(binary)} -> {real}) in {test}: "
+        f"it is signed in to a real account, so this would be a live call; give the test a fake {cli} "
         "binary or stub the transport"
     )

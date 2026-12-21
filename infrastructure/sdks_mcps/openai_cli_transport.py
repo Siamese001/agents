@@ -324,7 +324,7 @@ def installed_openai_cli_realpaths() -> frozenset[str]:
 
 def _installed_openai_cli_refusal(binary: str | os.PathLike[str]) -> str:
     """Checked before every OpenAI CLI process start: a test may run a fake CLI, never an installed one."""
-    return installed_cli_refusal(binary, installed=installed_openai_cli_realpaths())
+    return installed_cli_refusal(binary, cli="OpenAI CLI", installed=installed_openai_cli_realpaths())
 
 
 def default_openai_cli_bin_candidates() -> tuple[str, ...]:

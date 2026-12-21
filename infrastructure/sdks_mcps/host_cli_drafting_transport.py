@@ -37,6 +37,12 @@ from infrastructure.sdks_mcps.drafting_model_ssot import (
     approved_drafting_model_label,
     strip_commercial_llm_keys,
 )
+from infrastructure.sdks_mcps.installed_cli_test_guard import (
+    account_home,
+    installed_cli_refusal,
+    installed_realpaths,
+    path_lookup_at_import,
+)
 
 CLAUDE_CLI_ENV_VAR = "CLAUDE_CLI_BIN"
 CLAUDE_MAX_CONCURRENCY_ENV_VAR = "CLAUDE_CLI_MAX_CONCURRENCY"
@@ -107,6 +113,9 @@ def _acquire_slot(timeout_s: float) -> Iterator[float]:
 
 @lru_cache(maxsize=8)
 def _version_banner(path: str) -> str:
+    refusal = _installed_claude_cli_refusal(path)
+    if refusal:
+        return refusal
     try:
         out = subprocess.run(
             [path, "--version"],
@@ -133,6 +142,35 @@ def _desktop_bundle_candidates() -> list[str]:
         anchor = Path(expanded.anchor)
         found.extend(str(p) for p in sorted(anchor.glob(str(expanded.relative_to(anchor))), reverse=True))
     return [p for p in found if os.access(p, os.X_OK)]
+
+
+#: The Claude CLIs installed when this process started: ``claude`` on ``PATH``, ``CLAUDE_CLI_BIN`` and the
+#: desktop app's bundled builds. A fake a test later puts on ``PATH`` or names in ``CLAUDE_CLI_BIN`` is therefore
+#: not "installed".
+_CLAUDE_ON_PATH_AT_IMPORT = path_lookup_at_import("claude")
+_CLAUDE_CLI_BIN_AT_IMPORT = os.environ.get(CLAUDE_CLI_ENV_VAR, "")
+_DESKTOP_BUNDLES_AT_IMPORT = tuple(_desktop_bundle_candidates())
+
+
+def installed_claude_cli_realpaths() -> frozenset[str]:
+    """Real paths of the Claude CLIs installed on this machine; each carries a real Claude subscription sign-in.
+
+    The standalone install under ``~/.local/bin`` (the home folder comes from the user database, so a test that
+    moves ``HOME`` does not hide it), and the ``PATH``, ``CLAUDE_CLI_BIN`` and desktop-bundle builds found at import.
+    """
+    return installed_realpaths(
+        (
+            str(account_home() / ".local" / "bin" / "claude"),
+            _CLAUDE_ON_PATH_AT_IMPORT,
+            _CLAUDE_CLI_BIN_AT_IMPORT,
+            *_DESKTOP_BUNDLES_AT_IMPORT,
+        )
+    )
+
+
+def _installed_claude_cli_refusal(binary: str | os.PathLike[str]) -> str:
+    """Checked before every Claude CLI process start: a test may run a fake CLI, never an installed one."""
+    return installed_cli_refusal(binary, cli="Claude CLI", installed=installed_claude_cli_realpaths())
 
 
 def _candidate_bin(claude_bin: str | os.PathLike[str] | None, *, allow_desktop_bundle: bool) -> str:
@@ -279,6 +317,9 @@ def run_claude(
     else:
         binary = resolve_claude_bin(claude_bin, allow_desktop_bundle=allow_desktop_bundle)
     argv = build_claude_argv(binary, model=model, json_schema=json_schema, effort=effort, system_prompt=system_prompt)
+    refusal = _installed_claude_cli_refusal(argv[0])
+    if refusal:
+        raise ClaudeCliUnavailable(refusal)
     env = strip_commercial_llm_keys(os.environ)
     deadline = time.monotonic() + float(timeout_s)
     started = time.monotonic()
@@ -366,6 +407,7 @@ __all__ = [
     "build_claude_argv",
     "claude_cli_ready",
     "parse_claude_json",
+    "installed_claude_cli_realpaths",
     "resolve_claude_bin",
     "run_claude",
 ]
