@@ -36,7 +36,7 @@ def _headline() -> None:
     run_headline_judges(
         headline_line=_DRAFT,
         claim_ledger=[],
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         companion_context=_COMPANION,
         targeting_context=dict(_TARGETING),
     )
@@ -48,7 +48,7 @@ def _ibm_narrative() -> None:
     run_ibm_narrative_judges(
         narrative_sentence=_DRAFT,
         claim_ledger=[],
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         companion_bullets_context=_COMPANION,
         targeting_context=dict(_TARGETING),
     )
@@ -60,7 +60,7 @@ def _unify_narrative() -> None:
     run_unify_narrative_judges(
         narrative_sentence=_DRAFT,
         claim_ledger=[],
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         companion_bullets_context=_COMPANION,
         targeting_context=dict(_TARGETING),
     )
@@ -79,7 +79,7 @@ def _role_episode_narrative() -> None:
             "companion_bullet_texts": _COMPANION,
         },
         claim_ledger=[],
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         targeting_context=dict(_TARGETING),
     )
 
