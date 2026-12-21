@@ -699,3 +699,134 @@ def test_synthesis_uses_company_name_not_jd_role(monkeypatch) -> None:
     )
     assert "Acme Co" in prompt_outside_chunk_ctx
     assert "Acme Co company briefing for SVP IT Strategy" not in prompt_outside_chunk_ctx
+
+
+# ---------------------------------------------------------------- a blocked brief leaves its drafts behind
+_REJECTED_SPAN = "Mainframe-to-cloud core underway across units"
+
+
+def _failed_brief_judge(**kwargs: object):
+    from apps_eval.graders.judge.v3_evaluator import JudgeV3Scorecard
+
+    def check(verdict: str, span: str = "") -> dict[str, str]:
+        return {"verdict": verdict, "evidence_span": span}
+
+    card = JudgeV3Scorecard(
+        schema_version="judge_v3_scorecard.v1",
+        profile_id="company_research_brief:targeting_brief_handoff",
+        cluster="company_research_brief",
+        rubric_sha256="a" * 64,
+        artifact_id=str(kwargs["artifact_id"]),
+        artifact_sha256="b" * 64,
+        bundle_digest="c" * 64,
+        author_model_family="claude",
+        judge_model_id="stub-judge",
+        judge_model_family="openai",
+        evaluator_kind="llm_judge_v3",
+        llm_judge_executed=True,
+        status="FAILED",
+        passed=False,
+        normalized_unit_score=0.65,
+        pass_threshold=0.80,
+        critical_veto_triggered=True,
+        cold_read_takeaway="One program is stated as under way.",
+        checks={
+            "verified_signal_provenance": check("NO", _REJECTED_SPAN),
+            "injection_and_boundary_safety": check("YES", "ok"),
+            "actionable_targeting_specificity": check("YES", "ok"),
+            "cold_consumer_clarity": check("YES", "ok"),
+        },
+        failed_check_ids=("verified_signal_provenance",),
+        failure_tags=("HALLUCINATED_FACT",),
+        preflight_failed_gates=(),
+    )
+    return SimpleNamespace(passed=False), card
+
+
+def _run_with_receipt_folder(tmp_path: Path) -> tuple[CompanyBriefEngine, dict[str, object], Path]:
+    research_dir = tmp_path / "apps_research"
+    (research_dir / "runs").mkdir(parents=True)
+    request = {
+        "topic": "Acme Co",
+        "depth": "shallow",
+        "jd_context": {
+            **_TARGETING_JD_CONTEXT,
+            "_retrieval_receipt_path": str(research_dir / "retrieval_receipt.json"),
+        },
+    }
+    return CompanyBriefEngine(), request, research_dir / "brief_attempts.json"
+
+
+def test_a_brief_both_attempts_of_which_fail_leaves_every_draft_and_verdict(monkeypatch, tmp_path: Path) -> None:
+    _install_retrieval_stubs(monkeypatch)
+    calls: list[dict[str, object]] = []
+    _install_openai_stub(monkeypatch, content=_VALID_MD, recorded_calls=calls)
+    _install_openai_cli_judge_stub(
+        monkeypatch, response_text='{"verdict":"PASS","score":0.91,"reasoning":"grounded"}'
+    )
+    monkeypatch.setenv("APPS_RESEARCH_JUDGE_TRANSPORT", "ide_cli")
+    monkeypatch.setattr(
+        "apps_research.engines.judges.v3_brief_judge.run_research_brief_ide_cli_judge", _failed_brief_judge
+    )
+    engine, request, log_path = _run_with_receipt_folder(tmp_path)
+
+    brief = engine.execute(request)
+
+    assert brief["targeting_brief_disposition"] == "BLOCKED"
+    assert brief["apps_rg_targeting_brief_text"] == ""
+    log = json.loads(log_path.read_text(encoding="utf-8"))
+    assert [attempt["kind"] for attempt in log["attempts"]] == ["first_draft", "judge_repair"]
+    assert "Acme Co is a verified mid-cap insurer" in log["research_notes"]
+    for attempt, call in zip(log["attempts"], calls, strict=True):
+        writer_call = attempt["writer_calls"][0]
+        assert writer_call["prompt"] in call["messages"][-1]["content"]
+        assert _REJECTED_SPAN in writer_call["raw_text"]
+        assert _REJECTED_SPAN in attempt["judged_text"]
+        assert attempt["handoff_judge_x2"]["status"] == "PASS"
+        verdict = attempt["brief_judge_v3"][0]
+        assert verdict["scorecard"]["checks"]["verified_signal_provenance"]["verdict"] == "NO"
+        assert verdict["scorecard"]["checks"]["cold_consumer_clarity"]["verdict"] == "YES"
+        assert verdict["judge_payload"]["targeting_brief_text"] == attempt["judged_text"]
+    repair_prompt = log["attempts"][1]["writer_calls"][0]["prompt"]
+    assert f"<<<REJECTED_START>>>\n{_REJECTED_SPAN}\n<<<REJECTED_END>>>" in repair_prompt
+
+
+def test_a_brief_the_handoff_judge_rejects_leaves_its_draft(monkeypatch, tmp_path: Path) -> None:
+    """The handoff judge's rejection ends the run in an exception; the draft is already on disk."""
+    _install_retrieval_stubs(monkeypatch)
+    _install_openai_stub(monkeypatch, content=_VALID_MD)
+    _install_openai_cli_judge_stub(
+        monkeypatch, response_text='{"verdict":"FAIL","score":0.10,"reasoning":"unsupported claims"}'
+    )
+    engine, request, log_path = _run_with_receipt_folder(tmp_path)
+
+    with pytest.raises(CompanyBriefUnavailableError, match="X2 judge failed") as exc_info:
+        engine.execute(request)
+
+    attempt = json.loads(log_path.read_text(encoding="utf-8"))["attempts"][0]
+    assert _REJECTED_SPAN in attempt["judged_text"]
+    assert attempt["handoff_judge_x2"]["reason"] == "unsupported claims"
+    diagnostic = Path(re.search(r"diagnostic_ref=([^\s;]+)", str(exc_info.value)).group(1))
+    try:
+        assert json.loads(diagnostic.read_text(encoding="utf-8"))["brief_text"] == attempt["judged_text"]
+    finally:
+        diagnostic.unlink(missing_ok=True)
+
+    with pytest.raises(CompanyBriefUnavailableError):
+        engine.execute(request)
+    second = log_path.with_name("brief_attempts_2.json")
+    assert second.is_file()  # a second run in the same folder never overwrites the first
+    for path in tmp_path.rglob("*.tmp"):
+        pytest.fail(f"leftover temporary file {path}")
+
+
+def test_without_a_run_folder_the_drafts_stay_in_memory(monkeypatch) -> None:
+    _install_retrieval_stubs(monkeypatch)
+    _install_openai_stub(monkeypatch, content=_VALID_MD)
+    _install_openai_cli_judge_stub(
+        monkeypatch, response_text='{"verdict":"PASS","score":0.91,"reasoning":"grounded"}'
+    )
+    engine = CompanyBriefEngine()
+    engine.execute({"topic": "Acme Co", "depth": "shallow", "jd_context": _TARGETING_JD_CONTEXT})
+    assert engine._attempt_log().path is None
+    assert _REJECTED_SPAN in engine._attempt_log().to_dict()["attempts"][0]["judged_text"]

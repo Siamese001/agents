@@ -75,6 +75,9 @@ def test_bridge_persists_inner_dag_failure_forensics_for_missing_brief(
     tmp_path: Path,
 ) -> None:
     runs_root = tmp_path / "apps_research" / "runs"
+    drafts = tmp_path / "apps_research" / "brief_attempts.json"
+    drafts.parent.mkdir(parents=True)
+    drafts.write_text("{}", encoding="utf-8")
     raw = SimpleNamespace(
         run_id="research-run-1",
         is_blocked=False,
@@ -125,6 +128,7 @@ def test_bridge_persists_inner_dag_failure_forensics_for_missing_brief(
     assert forensic["hop_terminal_error"] == "required stage company_brief failed"
     assert forensic["hop_checkpoints"][1]["status"] == "FAILED"
     assert forensic["hop_checkpoints"][1]["error"].endswith("X2 judge failed")
+    assert forensic["brief_attempts_refs"] == [str(drafts.resolve())]
 
 
 def test_bridge_rejects_contract_invalid_brief() -> None:
