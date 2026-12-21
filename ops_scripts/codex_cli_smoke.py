@@ -27,10 +27,12 @@ if _REPO_ROOT not in sys.path:
 from infrastructure.sdks_mcps.codex_cli_transport import (  # noqa: E402
     CODEX_EFFORTS,
     DEFAULT_CODEX_EFFORT,
+    CodexCliUnavailable,
     CodexResult,
     CodexStrayFileError,
     CodexToolUseError,
     CodexTransportError,
+    codex_cli_identity,
     run_codex,
 )
 from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: E402
@@ -153,7 +155,13 @@ def main(argv: Sequence[str] | None = None, *, runner: Runner = run_codex) -> in
     print(f"SUMMARY: {len(records) - len(failed)}/{len(records)} passed" + (f"; failed: {failed}" if failed else ""))
     if args.json_out is not None:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
-        receipt = {"generated_at": datetime.now(timezone.utc).isoformat(), "records": records}
+        receipt: dict[str, Any] = {"generated_at": datetime.now(timezone.utc).isoformat(), "records": records}
+        if runner is run_codex:
+            # The CLI that ran: the real executable behind the ChatGPT app's wrapper (version and SHA-256).
+            try:
+                receipt["cli_identity"] = codex_cli_identity()
+            except (CodexCliUnavailable, OSError) as exc:
+                receipt["cli_identity"] = {"error": f"{type(exc).__name__}: {exc}"}
         args.json_out.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     return 1 if failed else 0
 

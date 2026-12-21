@@ -45,11 +45,11 @@ Known gaps (stated, not hidden):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
 import re
-import shutil
 import signal
 import subprocess
 import tempfile
@@ -71,7 +71,10 @@ from infrastructure.sdks_mcps.drafting_model_ssot import (
 
 CODEX_CLI_ENV_VAR = "CODEX_CLI_BIN"
 #: The Codex CLI bundled with the ChatGPT desktop app: the operator's judging binary (12/20/2026). Older
-#: standalone installs (``~/.local/bin/codex`` 0.154.0) lack the approved judge model in their catalog.
+#: standalone installs (``~/.local/bin/codex`` 0.154.0) lack the approved judge model in their catalog, and
+#: ``PATH`` still resolves ``codex`` to one, so ``PATH`` is never searched. This path is a small ``sh`` wrapper
+#: that execs ``../CodexCLI.app/Contents/MacOS/codex``; :func:`resolve_codex_executable` follows it, and the
+#: CLI's identity (version, SHA-256) is always taken from that real executable.
 CHATGPT_APP_CODEX_BIN = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
 #: Oldest Codex CLI accepted for judging: the first build verified to serve ``gpt-6.2-sol`` with the trims
 #: in ``HARDENING_ARGS``. An older binary is refused before any call.
@@ -264,16 +267,21 @@ def _acquire_cli_slot(timeout_s: float, max_concurrency: int | None = None) -> I
 def default_codex_bin_candidates() -> tuple[str, ...]:
     """Where the Codex CLI is looked for when neither ``codex_bin=`` nor ``CODEX_CLI_BIN`` is set.
 
-    The ChatGPT desktop app's bundled CLI comes first; ``PATH`` is a later candidate, and any candidate
-    older than :data:`MIN_CODEX_CLI_VERSION` is still refused by :func:`resolve_codex_bin`.
+    Only the ChatGPT desktop app's bundled CLI. ``PATH`` is never searched: it still resolves ``codex`` to an
+    old standalone install whose catalog lacks the approved judge model.
     """
-    found = shutil.which("codex") or ""
-    return tuple(dict.fromkeys(p for p in (CHATGPT_APP_CODEX_BIN, found) if p))
+    return (CHATGPT_APP_CODEX_BIN,)
 
 
 def _candidate_bin(codex_bin: str | os.PathLike[str] | None) -> str:
     path = str(codex_bin or os.environ.get(CODEX_CLI_ENV_VAR) or "")
     if path:
+        if not os.path.isabs(path):
+            # A bare name would be looked up on PATH by the OS; PATH is never used to find the CLI.
+            raise CodexCliUnavailable(
+                f"Codex CLI path {path!r} is not absolute; give the full path (PATH is never searched), "
+                f"e.g. {CHATGPT_APP_CODEX_BIN}"
+            )
         return path
     for cand in default_codex_bin_candidates():
         if Path(cand).is_file() and os.access(cand, os.X_OK):
@@ -281,9 +289,39 @@ def _candidate_bin(codex_bin: str | os.PathLike[str] | None) -> str:
     return ""
 
 
+# The ChatGPT app's ``bin/codex`` wrapper ends with: exec "$bin_dir/../CodexCLI.app/Contents/MacOS/codex" "$@"
+_WRAPPER_EXEC_RE = re.compile(r'^\s*exec\s+"\$bin_dir/([^"\s]+)"\s+"\$@"\s*$', re.MULTILINE)
+_WRAPPER_MAX_BYTES = 4096
+
+
+def resolve_codex_executable(path: str | os.PathLike[str]) -> str:
+    """The real Codex CLI executable behind ``path`` (symlinks and the ChatGPT app's wrapper followed).
+
+    The ChatGPT app ships ``bin/codex`` as a small ``sh`` script that execs
+    ``$bin_dir/../CodexCLI.app/Contents/MacOS/codex "$@"``. A script of that shape resolves to its target, so the
+    version check, the identity hash and every call use the executable that actually runs. Any other file is its
+    own executable. A wrapper whose target is not an executable file raises :class:`CodexCliUnavailable`.
+    """
+    real = os.path.realpath(os.fspath(path))
+    try:
+        with open(real, "rb") as fh:
+            head = fh.read(_WRAPPER_MAX_BYTES + 1)
+    except OSError as exc:
+        raise CodexCliUnavailable(f"cannot read Codex CLI {path}: {exc}") from exc
+    if not head.startswith(b"#!") or len(head) > _WRAPPER_MAX_BYTES:
+        return real
+    match = _WRAPPER_EXEC_RE.search(head.decode("utf-8", errors="replace"))
+    if match is None:
+        return real
+    target = os.path.realpath(os.path.join(os.path.dirname(real), match.group(1)))
+    if not (Path(target).is_file() and os.access(target, os.X_OK)):
+        raise CodexCliUnavailable(f"Codex CLI wrapper {path} execs {target}, which is not an executable file")
+    return target
+
+
 @lru_cache(maxsize=8)
-def _version_problem(path: str) -> str:
-    """Empty when ``path --version`` names the Codex CLI; otherwise why it does not."""
+def _version_banner(path: str) -> tuple[int, str]:
+    """``(returncode, output)`` of ``path --version``; ``(-1, reason)`` when it cannot run."""
     try:
         out = subprocess.run(
             [path, "--version"],
@@ -297,9 +335,16 @@ def _version_problem(path: str) -> str:
             env=strip_commercial_llm_keys(os.environ),
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return f"cannot run {path}: {exc}"
-    banner = f"{out.stdout or ''}{out.stderr or ''}".strip()
-    if out.returncode != 0 or _VERSION_MARKER not in banner:
+        return -1, f"cannot run {path}: {exc}"
+    return out.returncode, f"{out.stdout or ''}{out.stderr or ''}".strip()
+
+
+def _version_problem(path: str) -> str:
+    """Empty when ``path --version`` names the Codex CLI at or above the floor; otherwise why it does not."""
+    returncode, banner = _version_banner(path)
+    if returncode == -1:
+        return banner
+    if returncode != 0 or _VERSION_MARKER not in banner:
         return f"{path} is not the Codex CLI (no '{_VERSION_MARKER}' in --version output)"
     version = parse_codex_cli_version(banner)
     floor = ".".join(str(part) for part in MIN_CODEX_CLI_VERSION)
@@ -326,17 +371,51 @@ def parse_codex_cli_version(banner: str) -> tuple[int, int, int] | None:
 
 
 def resolve_codex_bin(codex_bin: str | os.PathLike[str] | None = None) -> str:
-    """Return a verified Codex CLI path or raise :class:`CodexCliUnavailable` (never calls a model)."""
+    """Return the verified real Codex CLI executable or raise :class:`CodexCliUnavailable` (calls no model).
+
+    The candidate (``codex_bin=``, else ``CODEX_CLI_BIN``, else the ChatGPT app's CLI; never ``PATH``) is
+    resolved to the executable behind it (:func:`resolve_codex_executable`), and that file's ``--version`` must
+    be at or above :data:`MIN_CODEX_CLI_VERSION`. The returned path is what every call runs.
+    """
     path = _candidate_bin(codex_bin)
     if not path:
         raise CodexCliUnavailable(
-            f"Codex CLI not found: set {CODEX_CLI_ENV_VAR} or install `codex` and sign in with ChatGPT "
-            "(`codex login`; no API key is used)"
+            f"Codex CLI not found: install the ChatGPT app ({CHATGPT_APP_CODEX_BIN}) or set {CODEX_CLI_ENV_VAR} "
+            "to an absolute path, and sign in with ChatGPT (`codex login`; no API key is used)"
         )
-    problem = _version_problem(path)
+    executable = resolve_codex_executable(path)
+    problem = _version_problem(executable)
     if problem:
         raise CodexCliUnavailable(problem)
-    return path
+    return executable
+
+
+@lru_cache(maxsize=8)
+def _file_sha256(path: str, size: int, mtime_ns: int) -> str:
+    """SHA-256 of a file's bytes (keyed by size and mtime so a replaced binary is re-hashed)."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def codex_cli_identity(codex_bin: str | os.PathLike[str] | None = None) -> dict[str, str]:
+    """Identity of the Codex CLI a call would run: entry path, real executable, its SHA-256 and version.
+
+    Hash and version come from the real executable behind the ChatGPT app's wrapper, never the wrapper.
+    Raises :class:`CodexCliUnavailable` like :func:`resolve_codex_bin`. Calls no model.
+    """
+    entry = _candidate_bin(codex_bin)
+    executable = resolve_codex_bin(codex_bin)
+    stat = os.stat(executable)
+    version = parse_codex_cli_version(_version_banner(executable)[1])
+    return {
+        "entry_path": entry,
+        "executable_path": executable,
+        "executable_sha256": _file_sha256(executable, stat.st_size, stat.st_mtime_ns),
+        "version": ".".join(str(part) for part in version) if version else "",
+    }
 
 
 def codex_cli_ready(codex_bin: str | os.PathLike[str] | None = None) -> tuple[bool, str]:
@@ -938,6 +1017,7 @@ __all__ = [
     "classify_codex_failure",
     "clear_codex_quota_cooldowns",
     "codex_cli_ready",
+    "codex_cli_identity",
     "default_codex_bin_candidates",
     "is_codex_model_quota_cooled_down",
     "is_codex_quota_error",
@@ -945,6 +1025,7 @@ __all__ = [
     "parse_codex_cli_version",
     "parse_codex_events",
     "resolve_codex_bin",
+    "resolve_codex_executable",
     "resolve_codex_max_concurrency",
     "run_codex",
     "run_codex_structured",

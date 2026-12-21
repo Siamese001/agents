@@ -122,7 +122,7 @@ def fake_codex(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.delenv(cx.CODEX_MAX_CONCURRENCY_ENV_VAR, raising=False)
     for key in COMMERCIAL_LLM_KEY_NAMES:
         monkeypatch.setenv(key, "sk-test-not-real")
-    cx._version_problem.cache_clear()
+    cx._version_banner.cache_clear()
     return log
 
 
@@ -465,9 +465,84 @@ def test_chatgpt_app_bundled_cli_is_the_default(
     monkeypatch.delenv(cx.CODEX_CLI_ENV_VAR, raising=False)
     monkeypatch.setattr(cx, "CHATGPT_APP_CODEX_BIN", str(app_bin / "codex"))
     monkeypatch.setenv("PATH", "/nonexistent")
-    assert cx.default_codex_bin_candidates()[0] == str(app_bin / "codex")
-    assert cx.resolve_codex_bin() == str(app_bin / "codex")
+    assert cx.default_codex_bin_candidates() == (str(app_bin / "codex"),)
+    # The symlink is followed: the version check and every call use the real file behind it.
+    real = str((fake_codex.parent / "bin" / "codex").resolve())
+    assert cx.resolve_codex_bin() == real
     assert cx.codex_cli_ready() == (True, "")
+
+
+# The ChatGPT app's bin/codex, byte for byte as shipped (12/11/2026 build): a wrapper that execs the real CLI.
+_CHATGPT_WRAPPER = (
+    '#!/bin/sh\nset -eu\nentry="$0"\nwhile [ -L "$entry" ]; do\n'
+    '  parent=$(CDPATH= cd -P -- "$(dirname -- "$entry")" && pwd)\n  entry=$(readlink "$entry")\n'
+    '  case "$entry" in /*) ;; *) entry="$parent/$entry" ;; esac\ndone\n'
+    'bin_dir=$(CDPATH= cd -P -- "$(dirname -- "$entry")" && pwd)\n'
+    'exec "$bin_dir/../CodexCLI.app/Contents/MacOS/codex" "$@"\n'
+)
+
+
+def _chatgpt_app(tmp_path: Path, *, banner: str = "codex-cli 0.177.3", with_target: bool = True) -> tuple[Path, Path]:
+    root = tmp_path / "ChatGPT.app" / "Contents" / "Resources" / "codex-cli"
+    wrapper = root / "bin" / "codex"
+    target = root / "CodexCLI.app" / "Contents" / "MacOS" / "codex"
+    wrapper.parent.mkdir(parents=True)
+    wrapper.write_text(_CHATGPT_WRAPPER, encoding="utf-8")
+    wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
+    if with_target:
+        target.parent.mkdir(parents=True)
+        target.write_text(f"#!{sys.executable}\nprint({banner!r})\n", encoding="utf-8")
+        target.chmod(target.stat().st_mode | stat.S_IXUSR)
+    return wrapper, target
+
+
+def test_the_chatgpt_wrapper_resolves_to_the_real_cli_and_its_identity_is_the_real_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import hashlib
+
+    wrapper, target = _chatgpt_app(tmp_path)
+    assert len(_CHATGPT_WRAPPER.encode("utf-8")) == 328, "same size as the shipped wrapper"
+    monkeypatch.delenv(cx.CODEX_CLI_ENV_VAR, raising=False)
+    monkeypatch.setattr(cx, "CHATGPT_APP_CODEX_BIN", str(wrapper))
+    cx._version_banner.cache_clear()
+    assert cx.resolve_codex_executable(wrapper) == str(target.resolve())
+    assert cx.resolve_codex_bin() == str(target.resolve())
+    ident = cx.codex_cli_identity()
+    assert ident["entry_path"] == str(wrapper)
+    assert ident["executable_path"] == str(target.resolve())
+    assert ident["executable_sha256"] == hashlib.sha256(target.read_bytes()).hexdigest()
+    assert ident["executable_sha256"] != hashlib.sha256(wrapper.read_bytes()).hexdigest()
+    assert ident["version"] == "0.177.3"
+    cx._version_banner.cache_clear()
+
+
+def test_a_wrapper_whose_real_cli_is_old_or_missing_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    wrapper, _ = _chatgpt_app(tmp_path / "old", banner="codex-cli 0.154.0")
+    monkeypatch.setenv(cx.CODEX_CLI_ENV_VAR, str(wrapper))
+    cx._version_banner.cache_clear()
+    with pytest.raises(cx.CodexCliUnavailable, match="older than 0.177.3"):
+        cx.resolve_codex_bin()
+    broken, _ = _chatgpt_app(tmp_path / "broken", with_target=False)
+    monkeypatch.setenv(cx.CODEX_CLI_ENV_VAR, str(broken))
+    with pytest.raises(cx.CodexCliUnavailable, match="not an executable file"):
+        cx.resolve_codex_bin()
+    cx._version_banner.cache_clear()
+
+
+def test_path_is_never_searched_for_the_cli(fake_codex: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """PATH still resolves `codex` to the old 0.154.0 install, so neither the default nor a bare name uses it."""
+    path_dir = tmp_path / "pathbin"
+    path_dir.mkdir()
+    (path_dir / "codex").symlink_to(fake_codex.parent / "bin" / "codex")
+    monkeypatch.setenv("PATH", str(path_dir))
+    monkeypatch.delenv(cx.CODEX_CLI_ENV_VAR, raising=False)
+    monkeypatch.setattr(cx, "CHATGPT_APP_CODEX_BIN", str(tmp_path / "no-app" / "codex"))
+    assert cx.default_codex_bin_candidates() == (str(tmp_path / "no-app" / "codex"),)
+    assert cx.codex_cli_ready()[0] is False
+    monkeypatch.setenv(cx.CODEX_CLI_ENV_VAR, "codex")
+    with pytest.raises(cx.CodexCliUnavailable, match="not absolute"):
+        cx.resolve_codex_bin()
 
 
 @pytest.mark.parametrize("banner", ["codex-cli 0.154.0", "codex-cli 0.177.2", "codex-cli"])
@@ -478,13 +553,13 @@ def test_codex_cli_older_than_the_floor_is_refused(
     old = tmp_path / "codex"
     old.write_text(f"#!{sys.executable}\nprint({banner!r})\n", encoding="utf-8")
     old.chmod(old.stat().st_mode | stat.S_IXUSR)
-    cx._version_problem.cache_clear()
+    cx._version_banner.cache_clear()
     monkeypatch.setenv(cx.CODEX_CLI_ENV_VAR, str(old))
     ready, reason = cx.codex_cli_ready()
     assert not ready and ("older than 0.177.3" in reason or "does not report a Codex CLI version" in reason)
     with pytest.raises(cx.CodexCliUnavailable):
         cx.run_codex("x", "gpt-6.2-sol", timeout_s=30)
-    cx._version_problem.cache_clear()
+    cx._version_banner.cache_clear()
 
 
 @pytest.mark.parametrize(
@@ -499,7 +574,7 @@ def test_non_codex_binary_is_rejected(tmp_path: Path, monkeypatch: pytest.Monkey
     impostor = tmp_path / "codex"
     impostor.write_text(f"#!{sys.executable}\nprint('2.1.345 (Claude Code)')\n", encoding="utf-8")
     impostor.chmod(impostor.stat().st_mode | stat.S_IXUSR)
-    cx._version_problem.cache_clear()
+    cx._version_banner.cache_clear()
     monkeypatch.setenv(cx.CODEX_CLI_ENV_VAR, str(impostor))
     with pytest.raises(cx.CodexCliUnavailable, match="not the Codex CLI"):
         cx.resolve_codex_bin()

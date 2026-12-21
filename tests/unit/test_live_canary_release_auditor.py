@@ -57,7 +57,7 @@ def test_codex_canary_candidates_are_the_approved_judge_list_in_a_stable_order()
 
     candidates = _codex_canary_candidates()
     assert candidates == sorted(APPROVED_CODEX_JUDGE_MODELS)
-    assert len(candidates) >= 2
+    assert len(candidates) >= 1  # one approved judge model since 12/20/2026
     approved = load_approved_provider_models(REPO_ROOT)
     assert all(c in approved for c in candidates), f"Unregistered canary model(s): {set(candidates) - approved}"
 
@@ -130,10 +130,36 @@ class _Runner:
         return outcome(model) if callable(outcome) else outcome
 
 
+_IDENTITY = {
+    "entry_path": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+    "executable_path": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+    "executable_sha256": "d" * 64,
+    "version": "0.177.3",
+}
+
+
 def _live(monkeypatch: pytest.MonkeyPatch, runner: _Runner) -> dict[str, Any]:
     monkeypatch.setattr(canary, "codex_cli_ready", lambda: (True, ""))
+    monkeypatch.setattr(canary, "codex_cli_identity", lambda: dict(_IDENTITY))
     monkeypatch.setattr(canary, "run_codex", runner)
     return _probe_keyless_codex_transport_and_canary(live_canary=True, offline=False)
+
+
+def test_the_canary_records_the_real_cli_behind_the_wrapper(monkeypatch: pytest.MonkeyPatch) -> None:
+    res = _live(monkeypatch, _Runner(_codex_result))
+    assert res["codex_cli_identity"] == _IDENTITY
+    assert res["codex_cli_identity"]["executable_path"].endswith("CodexCLI.app/Contents/MacOS/codex")
+
+
+def test_an_unresolvable_cli_identity_is_a_gap(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _broken() -> dict[str, str]:
+        raise cx.CodexCliUnavailable("wrapper execs a missing file")
+
+    monkeypatch.setattr(canary, "codex_cli_ready", lambda: (True, ""))
+    monkeypatch.setattr(canary, "codex_cli_identity", _broken)
+    monkeypatch.setattr(canary, "run_codex", _Runner(_codex_result))
+    res = _probe_keyless_codex_transport_and_canary(live_canary=True, offline=False)
+    assert res["passed"] is False and any("identity unavailable" in g for g in res["gaps"])
 
 
 def test_live_codex_canary_passes_on_the_first_model_and_records_the_receipt(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -187,7 +213,10 @@ def test_wrong_answer_or_missing_thread_id_fails_the_canary(monkeypatch: pytest.
 
 
 def test_quota_error_moves_to_the_next_approved_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    first, second = _codex_canary_candidates()[:2]
+    """With a second approved model listed, a quota error moves on (one model is approved today: see below)."""
+    first = _codex_canary_candidates()[0]
+    second = "gpt-6.2-backup-for-test"  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+    monkeypatch.setattr(canary, "_codex_canary_candidates", lambda: [first, second])
     runner = _Runner(cx.CodexQuotaExhaustedError("codex exit=1: You've hit your usage limit"), _codex_result)
     res = _live(monkeypatch, runner)
     assert res["passed"] is True, res["gaps"]

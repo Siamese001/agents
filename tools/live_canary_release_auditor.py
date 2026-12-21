@@ -53,7 +53,9 @@ from infrastructure.sdks_mcps.codex_cli_transport import (  # noqa: E402
     CodexResult,
     CodexStrayFileError,
     CodexToolUseError,
+    CodexCliUnavailable,
     CodexTransportError,
+    codex_cli_identity,
     codex_cli_ready,
     run_codex,
 )
@@ -655,6 +657,13 @@ def _probe_keyless_codex_transport_and_canary(*, live_canary: bool = True, offli
     """Pillar 3: a genuine Codex CLI is configured and, unless offline, one live keyless judge-style call passes."""
     gaps: list[str] = []
     ready, reason = codex_cli_ready()
+    # Identity of the CLI the canary runs: the real executable behind the ChatGPT app's wrapper, never PATH.
+    cli_identity: dict[str, str] = {}
+    if ready:
+        try:
+            cli_identity = codex_cli_identity()
+        except (CodexCliUnavailable, OSError) as exc:
+            gaps.append(f"Codex CLI identity unavailable: {type(exc).__name__}: {exc}")
     candidates = _codex_canary_candidates()
     if not candidates:
         gaps.append("Zero approved Codex judge models in drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS")
@@ -676,6 +685,7 @@ def _probe_keyless_codex_transport_and_canary(*, live_canary: bool = True, offli
         "gaps": gaps,
         "codex_cli_ready": ready,
         "codex_cli_reason": reason,
+        "codex_cli_identity": cli_identity,
         "candidates": candidates,
         "live_canary": live_probe_result,
     }
