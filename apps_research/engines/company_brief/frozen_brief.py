@@ -67,11 +67,16 @@ FROZEN_BRIEF_MIN_CONFIDENCE = 0.6
 _CHECKOUT_ROOT = Path(__file__).resolve().parents[3]
 
 # Source files whose change can change the brief for the same job: the prompt (its template and the
-# rules built into it), the brief contract (normalization, sealing, budget), the synthesis and repair
-# code and the model pins.
+# rules built into it), how the notes become facts, how the writer's plan is checked and printed, the
+# brief contract (normalization, sealing, limits), the synthesis and repair code and the model pins.
 _RESEARCH_CODE_FILES = (
     "config/model_pins.py",
     "config/prompts/apps_rg_targeting_brief_v1.md",
+    "engines/company_brief/brief_facts.py",
+    "engines/company_brief/brief_plan.py",
+    "engines/company_brief/brief_wording.py",
+    "engines/company_brief/operator_briefing.py",
+    "engines/company_brief/source_provenance.py",
     "engines/company_brief/synthesis.py",
     "engines/company_brief/targeting_brief.py",
     "prompt_assembly/apps_rg_targeting_brief.py",

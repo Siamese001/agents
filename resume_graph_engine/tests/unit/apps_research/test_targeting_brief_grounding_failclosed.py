@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -36,7 +37,7 @@ from apps_research.prompt_assembly.apps_rg_targeting_brief import (
 )
 from apps_research.reasoning.ResearchHopOrchestrator import ResearchHopOrchestrator
 from apps_research.types.research_types import ResearchRequest
-from resume_graph_engine.tests.support.attributed_brief import attribute_stub_brief
+from resume_graph_engine.tests.support.stub_brief_plan import stub_brief_plan
 from apps_rg.runtime.apps_runtime_compat import GraderError, JudgeResponse
 
 _TARGETING_JD_CONTEXT = {
@@ -122,10 +123,10 @@ def _install_retrieval_stubs(
 def _install_openai_stub(
     monkeypatch: pytest.MonkeyPatch,
     *,
-    content: str,
+    content: str | Callable[[str], str] = stub_brief_plan,
     recorded_calls: list[dict[str, object]] | None = None,
 ) -> None:
-    """Stub the keyless Claude CLI drafting transport used by CompanyBriefEngine."""
+    """Stub the keyless Claude CLI drafting transport; ``content`` is its answer, or makes it from the prompt."""
     from apps_research.integrations.ide_cli_research_gateway import (
         invoke_ide_cli_company_brief as real_invoke_company_brief,
     )
@@ -148,7 +149,7 @@ def _install_openai_stub(
             model_requested=model,
             model_reported=_GENERATION_PIN.model,
             status="SUCCESS",
-            response=attribute_stub_brief(content, prompt),
+            response=content(prompt) if callable(content) else content,
             structured_output=None,
             usage={"input_tokens": 20, "output_tokens": 30},
             session_id="resp-claude-cli-1",
@@ -230,7 +231,7 @@ def test_synthesis_fails_closed_without_research(monkeypatch) -> None:
 def test_synthesis_fails_closed_on_gate_fail(monkeypatch) -> None:
     # Even with non-empty research, a failing C0 support gate must block the brief.
     _install_retrieval_stubs(monkeypatch, sparse_only=True)
-    _install_openai_stub(monkeypatch, content=_VALID_MD)
+    _install_openai_stub(monkeypatch)
     _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"PASS","score":0.91,"reasoning":"grounded"}',
@@ -252,7 +253,7 @@ def test_synthesis_fails_closed_on_gate_fail(monkeypatch) -> None:
 
 def test_synthesis_seals_valid_markdown(monkeypatch) -> None:
     _install_retrieval_stubs(monkeypatch)
-    _install_openai_stub(monkeypatch, content=_VALID_MD)
+    _install_openai_stub(monkeypatch)
     _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"PASS","score":0.91,"reasoning":"grounded"}',
@@ -280,7 +281,7 @@ def test_synthesis_seals_valid_markdown(monkeypatch) -> None:
 def test_apps_rg_targeting_route_skips_unused_legacy_json_synthesis(monkeypatch) -> None:
     _install_retrieval_stubs(monkeypatch)
     openai_calls: list[dict[str, object]] = []
-    _install_openai_stub(monkeypatch, content=_VALID_MD, recorded_calls=openai_calls)
+    _install_openai_stub(monkeypatch, recorded_calls=openai_calls)
     _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"PASS","score":0.91,"reasoning":"grounded"}',
@@ -305,7 +306,7 @@ def test_apps_rg_targeting_route_skips_unused_legacy_json_synthesis(monkeypatch)
 
 def test_synthesis_fails_closed_on_missing_model_backed_x2(monkeypatch) -> None:
     _install_retrieval_stubs(monkeypatch)
-    _install_openai_stub(monkeypatch, content=_VALID_MD)
+    _install_openai_stub(monkeypatch)
     _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"FAIL","score":0.10,"reasoning":"unsupported claims"}',
@@ -676,13 +677,13 @@ def test_synthesis_uses_company_name_not_jd_role(monkeypatch) -> None:
     openai_calls: list[dict[str, object]] = []
     _install_openai_stub(
         monkeypatch,
-        content="BLOCKED: verify company identity",
+        content=lambda prompt: stub_brief_plan(prompt, company_identified=False),
         recorded_calls=openai_calls,
     )
     engine = CompanyBriefEngine()
     with pytest.raises(
         CompanyBriefUnavailableError,
-        match=r"Acme Co: apps_rg targeting brief synthesis",
+        match=r"Acme Co: apps_rg targeting brief synthesis returned BLOCKED: COMPANY_NOT_IDENTIFIABLE",
     ) as exc_info:
         engine.execute(
             {
@@ -692,17 +693,24 @@ def test_synthesis_uses_company_name_not_jd_role(monkeypatch) -> None:
             }
         )
     assert str(exc_info.value).startswith("Acme Co: ")
-    assert len(openai_calls) == 1
-    user_prompt = str(openai_calls[0]["messages"][-1]["content"])
-    prompt_outside_chunk_ctx = re.sub(
-        r"<chunk_context>.*?</chunk_context>", "", user_prompt, flags=re.DOTALL
-    )
-    assert "Acme Co" in prompt_outside_chunk_ctx
-    assert "Acme Co company briefing for SVP IT Strategy" not in prompt_outside_chunk_ctx
+    first, correction = (str(call["messages"][-1]["content"]) for call in openai_calls)
+    for user_prompt in (first, correction):
+        assert "Acme Co" in user_prompt
+        assert "Acme Co company briefing for SVP IT Strategy" not in user_prompt
+    # Retrieval has shown the notes cover the company, so the one correction says so and asks again.
+    assert "The research passed the check that it covers 'Acme Co'" in correction
+    assert "The research passed the check" not in first
 
 
 # ---------------------------------------------------------------- a blocked brief leaves its drafts behind
-_REJECTED_SPAN = "Mainframe-to-cloud core underway across units"
+_REJECTED_SPAN = "Acme Co is a verified mid-cap insurer scaling cloud-core and partner channels."
+
+
+def _plan_that_changes_on_repair(prompt: str) -> str:
+    """The first draft, and on the judge repair the same facts under one other topic."""
+    if "JUDGE_V3_REPAIR_GUIDANCE" not in prompt:
+        return stub_brief_plan(prompt)
+    return stub_brief_plan(prompt, resume_emphasis=[{"topic": "cloud-core scaling", "fact_ids": [1]}])
 
 
 def _failed_brief_judge(**kwargs: object):
@@ -760,7 +768,7 @@ def _run_with_receipt_folder(tmp_path: Path) -> tuple[CompanyBriefEngine, dict[s
 def test_a_brief_both_attempts_of_which_fail_leaves_every_draft_and_verdict(monkeypatch, tmp_path: Path) -> None:
     _install_retrieval_stubs(monkeypatch)
     calls: list[dict[str, object]] = []
-    _install_openai_stub(monkeypatch, content=_VALID_MD, recorded_calls=calls)
+    _install_openai_stub(monkeypatch, content=_plan_that_changes_on_repair, recorded_calls=calls)
     _install_openai_cli_judge_stub(
         monkeypatch, response_text='{"verdict":"PASS","score":0.91,"reasoning":"grounded"}'
     )
@@ -777,10 +785,12 @@ def test_a_brief_both_attempts_of_which_fail_leaves_every_draft_and_verdict(monk
     log = json.loads(log_path.read_text(encoding="utf-8"))
     assert [attempt["kind"] for attempt in log["attempts"]] == ["first_draft", "judge_repair"]
     assert "Acme Co is a verified mid-cap insurer" in log["research_notes"]
+    assert [fact["text"] for fact in log["facts"]][0] == _REJECTED_SPAN
+    assert log["facts_left_out"] == []
     for attempt, call in zip(log["attempts"], calls, strict=True):
         writer_call = attempt["writer_calls"][0]
         assert writer_call["prompt"] in call["messages"][-1]["content"]
-        assert _REJECTED_SPAN in writer_call["raw_text"]
+        assert json.loads(writer_call["raw_text"])["sections"]["beyond_the_job_description"] == [1]
         assert _REJECTED_SPAN in attempt["judged_text"]
         assert attempt["handoff_judge_x2"]["status"] == "PASS"
         verdict = attempt["brief_judge_v3"][0]
@@ -790,12 +800,15 @@ def test_a_brief_both_attempts_of_which_fail_leaves_every_draft_and_verdict(monk
     repair_prompt = log["attempts"][1]["writer_calls"][0]["prompt"]
     assert f"<<<REJECTED_START>>>\n{_REJECTED_SPAN}\n<<<REJECTED_END>>>" in repair_prompt
     assert "What the second reviewer said of the same draft: grounded" in repair_prompt
+    assert 'It was printed from: fact 1 in section "beyond_the_job_description"' in repair_prompt
+    assert log["attempts"][0]["judged_text"] in repair_prompt
+    assert log["attempts"][1]["judged_text"] != log["attempts"][0]["judged_text"]
 
 
 def test_a_brief_the_handoff_judge_rejects_leaves_its_draft(monkeypatch, tmp_path: Path) -> None:
     """The handoff judge's rejection ends the run in an exception; the draft is already on disk."""
     _install_retrieval_stubs(monkeypatch)
-    _install_openai_stub(monkeypatch, content=_VALID_MD)
+    _install_openai_stub(monkeypatch)
     _install_openai_cli_judge_stub(
         monkeypatch, response_text='{"verdict":"FAIL","score":0.10,"reasoning":"unsupported claims"}'
     )
@@ -823,7 +836,7 @@ def test_a_brief_the_handoff_judge_rejects_leaves_its_draft(monkeypatch, tmp_pat
 
 def test_without_a_run_folder_the_drafts_stay_in_memory(monkeypatch) -> None:
     _install_retrieval_stubs(monkeypatch)
-    _install_openai_stub(monkeypatch, content=_VALID_MD)
+    _install_openai_stub(monkeypatch)
     _install_openai_cli_judge_stub(
         monkeypatch, response_text='{"verdict":"PASS","score":0.91,"reasoning":"grounded"}'
     )

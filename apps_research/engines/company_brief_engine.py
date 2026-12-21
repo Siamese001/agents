@@ -574,11 +574,14 @@ class CompanyBriefEngine(
                 cand_brief.get("targeting_brief_disposition") == "SEALED"
                 and cand_brief.get("apps_rg_targeting_brief_text")
             ):
+                # The judge is always shown the source of each fact the brief prints word for word.
+                shown_facts = (cand_brief.get("apps_rg_targeting_brief_sidecar") or {}).get("facts_shown") or ()
                 source_scope = scope_sources_to_brief(
                     research_findings,
                     brief_text=str(cand_brief.get("apps_rg_targeting_brief_text") or ""),
                     company_name=judged_company_name,
                     jd_text=judged_jd_text,
+                    shown_facts=shown_facts,
                 )
                 t_payload = {
                     "company_name": topic,
@@ -587,7 +590,9 @@ class CompanyBriefEngine(
                     "verified_source_urls": list(
                         (cand_c0_bundle.get("source_portfolio_summary") or {}).get("source_urls") or []
                     )[:30],
-                    "verified_external_sources": scoped_verified_external_sources(source_scope),
+                    "verified_external_sources": scoped_verified_external_sources(
+                        source_scope, shown_facts=shown_facts
+                    ),
                 }
                 if judged_jd_text:
                     # Source evidence travels as structured entries (like verified_external_sources)
@@ -684,12 +689,10 @@ class CompanyBriefEngine(
                 repair_attempted = True
                 prior_failed_checks = list(getattr(initial_failed_card, "failed_check_ids", ()) or ())
                 prior_unit_score = getattr(initial_failed_card, "normalized_unit_score", None)
-                prior_md = str(brief.get("apps_rg_targeting_brief_text") or "")
+                prior_plan = synthesized.get("apps_rg_targeting_brief_plan")
                 repair_guidance = self._build_judge_v3_repair_guidance(
                     initial_failed_card,
-                    draft_markdown=prior_md,
-                    findings=research_findings,
-                    company_name=judged_company_name,
+                    brief_plan=prior_plan,
                     handoff_judge_reason=str(
                         (
                             (brief.get("apps_rg_targeting_brief_sidecar") or {}).get("x2_judge_receipt") or {}
@@ -708,7 +711,7 @@ class CompanyBriefEngine(
                         jd_context=jd_context,
                         jd_anchor=jd_anchor,
                         judge_v3_repair_guidance=repair_guidance,
-                        prior_draft_markdown=prior_md,
+                        prior_brief_plan=prior_plan,
                     )
                     repaired_c0 = self._build_c0_bundle(
                         topic=topic,

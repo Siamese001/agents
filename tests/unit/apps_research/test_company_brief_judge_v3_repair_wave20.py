@@ -83,6 +83,11 @@ def _stub_engine(
             "targeting_brief_disposition": "SEALED",
             "apps_rg_targeting_brief_markdown": f"# Acme Insurer targeting brief attempt {attempt_idx}\n- Verified signal.",
             "apps_rg_targeting_brief_sidecar": {"company_name": "Acme Insurer", "handoff_eligible": True},
+            "apps_rg_targeting_brief_plan": {
+                "answer": {"attempt": attempt_idx},
+                "text": f"# Acme Insurer targeting brief attempt {attempt_idx}",
+                "items": [{"place": 'fact 3 in section "leadership"', "text": "Unverified initiative claim. [1]"}],
+            },
         }
 
     monkeypatch.setattr(engine, "_synthesize", _fake_synthesize)
@@ -139,7 +144,9 @@ def test_wave20_judge_v3_bounded_repair_retry_recovers_on_attempt_2(
     assert "verified_signal_provenance" in synth_calls[1]["judge_v3_repair_guidance"]
     assert "cold_consumer_clarity" in synth_calls[1]["judge_v3_repair_guidance"]
     assert "Unverified initiative claim" in synth_calls[1]["judge_v3_repair_guidance"]
-    assert synth_calls[1]["prior_draft_markdown"].startswith("# Acme Insurer targeting brief attempt 1")
+    assert 'It was printed from: fact 3 in section "leadership"' in synth_calls[1]["judge_v3_repair_guidance"]
+    assert synth_calls[1]["prior_brief_plan"]["answer"] == {"attempt": 1}
+    assert "prior_brief_plan" not in synth_calls[0]
 
     assert brief["targeting_brief_disposition"] == "SEALED"
     assert "attempt 2" in brief["apps_rg_targeting_brief_text"]

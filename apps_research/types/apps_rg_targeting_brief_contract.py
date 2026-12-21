@@ -13,6 +13,7 @@ final brief text, and JD text alone cannot satisfy sourced evidence.
 
 from __future__ import annotations
 
+import functools
 import re
 import textwrap
 from dataclasses import dataclass, field
@@ -82,10 +83,11 @@ JD_RESTATEMENT_WINDOW_WORDS = 4
 def jd_restatement_rule() -> str:
     """Writer-facing statement of the restatement check in :func:`validate_targeting_brief_text`."""
     return (
-        f"No bullet may repeat {JD_RESTATEMENT_WINDOW_WORDS} or more consecutive words of the JD; a bullet "
-        "that does is deleted whole, with every fact in it. Leave the JD's duties, requirements, and "
-        "reporting line out of the bullets, and use the research notes' wording for names and lists. The "
-        "one exception is a phrase holding a quarter, a month, or a year: write it exactly as the notes do."
+        f"No bullet may repeat {JD_RESTATEMENT_WINDOW_WORDS} or more consecutive words of the JD. Facts that "
+        "do were already taken off the list, so this binds your own words: an advice topic or a term's "
+        f"meaning that repeats {JD_RESTATEMENT_WINDOW_WORDS} or more JD words in a row is refused, and small "
+        "words ('a', 'where', 'and') count. The one exception is a phrase holding a quarter, a month, or a "
+        "year."
     )
 
 
@@ -309,7 +311,8 @@ def _resolve_profile(profile: str | None) -> BriefingProfile:
     return BRIEFING_PROFILES[key]
 
 
-def _jd_restatement_tokens(jd_text: str) -> set[str]:
+@functools.lru_cache(maxsize=8)
+def _jd_restatement_tokens(jd_text: str) -> frozenset[str]:
     """Return salient JD phrases for verbatim-copy detection.
 
     A phrase that holds a calendar date ("end of Q1 2027") is a company fact, not a restated duty:
@@ -328,7 +331,20 @@ def _jd_restatement_tokens(jd_text: str) -> set[str]:
             phrase = " ".join(words[i : i + JD_RESTATEMENT_WINDOW_WORDS])
             if len(phrase) >= 12 and not _CALENDAR_DATE_RE.search(phrase):
                 tokens.add(phrase)
-    return tokens
+    return frozenset(tokens)
+
+
+def jd_restatement_phrases(text: str, jd_text: str) -> list[str]:
+    """The runs of consecutive JD words that ``text`` repeats, in the order they stand in ``text``."""
+    if not jd_text:
+        return []
+    jd_tokens = _jd_restatement_tokens(jd_text)
+    words = re.findall(r"[a-z0-9]+", str(text or "").lower())
+    runs = (
+        " ".join(words[i : i + JD_RESTATEMENT_WINDOW_WORDS])
+        for i in range(len(words) - JD_RESTATEMENT_WINDOW_WORDS + 1)
+    )
+    return [phrase for phrase in runs if phrase in jd_tokens]
 
 
 def _plain_header_text(line: str) -> str:
@@ -357,6 +373,20 @@ def _squash_blank_lines(lines: list[str]) -> list[str]:
     while squashed and not squashed[-1].strip():
         squashed.pop()
     return squashed
+
+
+def _wrapped_lines(text: str, *, width: int, initial_indent: str = "", subsequent_indent: str = "") -> list[str]:
+    """``text`` wrapped to ``width``; a dash or star between words never opens a line, where it reads as a bullet."""
+    held = re.sub(r" (?=[-*] )", "\u00a0", text)
+    wrapped = textwrap.fill(
+        held,
+        width=width,
+        initial_indent=initial_indent,
+        subsequent_indent=subsequent_indent,
+        break_long_words=False,
+        break_on_hyphens=False,
+    )
+    return wrapped.replace("\u00a0", " ").splitlines()
 
 
 def _normalize_brief_lines(body: str, *, cfg: BriefingProfile) -> str:
@@ -390,26 +420,13 @@ def _normalize_brief_lines(body: str, *, cfg: BriefingProfile) -> str:
             normalized.append(stripped)
             continue
         if line.startswith("- "):
-            bullet = line[2:].strip()
-            wrapped = textwrap.fill(
-                bullet,
-                width=cfg.max_line_chars,
-                initial_indent="- ",
-                subsequent_indent="  ",
-                break_long_words=False,
-                break_on_hyphens=False,
+            normalized.extend(
+                _wrapped_lines(line[2:].strip(), width=cfg.max_line_chars, initial_indent="- ", subsequent_indent="  ")
             )
-            normalized.extend(wrapped.splitlines())
             previous_was_bullet = True
             continue
         if len(line) > cfg.max_line_chars:
-            wrapped = textwrap.fill(
-                line,
-                width=cfg.max_line_chars,
-                break_long_words=False,
-                break_on_hyphens=False,
-            )
-            normalized.extend(wrapped.splitlines())
+            normalized.extend(_wrapped_lines(line, width=cfg.max_line_chars))
         else:
             normalized.append(line)
         previous_was_bullet = False
@@ -434,83 +451,6 @@ def normalize_targeting_brief_text(
 
     cfg = _resolve_profile(profile)
     return _normalize_brief_lines(text, cfg=cfg)
-
-
-def fit_targeting_brief_to_budget(
-    text: str,
-    *,
-    profile: str = DEFAULT_BRIEFING_PROFILE,
-) -> str:
-    """Remove whole excess bullets while preserving section coverage.
-
-    This is a bounded fallback for a repaired model response that narrowly
-    misses the consumer character budget.  It never truncates prose in place,
-    never removes headers, and retains at least one bullet in every section.
-    The caller must still run the normal contract and semantic gates.
-    """
-
-    cfg = _resolve_profile(profile)
-    normalized = _normalize_brief_lines(text, cfg=cfg)
-    if len(normalized) <= cfg.max_total_chars:
-        return normalized
-
-    lines = normalized.splitlines()
-    section_id = -1
-    bullet_blocks: list[dict[str, int]] = []
-    index = 0
-    while index < len(lines):
-        stripped = lines[index].strip()
-        if _HEADER_RE.match(stripped):
-            section_id += 1
-            index += 1
-            continue
-        if lines[index].startswith("- ") and not _SOURCE_ENTRY_RE.match(lines[index].rstrip()):
-            end = index + 1
-            while end < len(lines) and lines[end][:1].isspace() and lines[end].strip():
-                end += 1
-            bullet_blocks.append(
-                {
-                    "start": index,
-                    "end": end,
-                    "section": section_id,
-                    "size": len("\n".join(lines[index:end])),
-                }
-            )
-            index = end
-            continue
-        index += 1
-
-    remaining_by_section: dict[int, int] = {}
-    for block in bullet_blocks:
-        section = block["section"]
-        remaining_by_section[section] = remaining_by_section.get(section, 0) + 1
-    removed_starts: set[int] = set()
-
-    def render() -> str:
-        removed_lines = {
-            line_index
-            for block in bullet_blocks
-            if block["start"] in removed_starts
-            for line_index in range(block["start"], block["end"])
-        }
-        kept = [line for line_index, line in enumerate(lines) if line_index not in removed_lines]
-        return "\n".join(_squash_blank_lines(kept)).strip()
-
-    compacted = normalized
-    while len(compacted) > cfg.max_total_chars:
-        candidates = [
-            block
-            for block in bullet_blocks
-            if block["start"] not in removed_starts
-            and remaining_by_section.get(block["section"], 0) > 1
-        ]
-        if not candidates:
-            break
-        selected = max(candidates, key=lambda block: (block["size"], block["start"]))
-        removed_starts.add(selected["start"])
-        remaining_by_section[selected["section"]] -= 1
-        compacted = render()
-    return compacted
 
 
 def validate_targeting_brief_text(
@@ -607,7 +547,6 @@ def validate_targeting_brief_text(
         if len(stripped_line) > cfg.max_line_chars:
             violations.append(f"line_too_long:{len(stripped_line)}>{cfg.max_line_chars}")
 
-    jd_tokens = _jd_restatement_tokens(jd_text) if jd_text else set()
     for bullet in bullet_lines:
         content = bullet[2:]
         if _LINK_RE.search(content):
@@ -616,17 +555,11 @@ def validate_targeting_brief_text(
             violations.append("citation_present")
         if _BRACKET_PLACEHOLDER_RE.search(content):
             violations.append("bracket_placeholder_present")
-        if jd_tokens:
-            low = content.lower()
-            words = re.findall(r"[a-z0-9]+", low)
-            for i in range(len(words) - JD_RESTATEMENT_WINDOW_WORDS + 1):
-                phrase = " ".join(words[i : i + JD_RESTATEMENT_WINDOW_WORDS])
-                if phrase in jd_tokens:
-                    violations.append("jd_restatement_in_bullet")
-                    snippet = re.sub(r"\s+", " ", content).strip()[:140]
-                    if snippet:
-                        violations.append(f"jd_restatement_in_bullet_text:{snippet}")
-                    break
+        if jd_restatement_phrases(content, jd_text):
+            violations.append("jd_restatement_in_bullet")
+            snippet = re.sub(r"\s+", " ", content).strip()[:140]
+            if snippet:
+                violations.append(f"jd_restatement_in_bullet_text:{snippet}")
 
     bullet_count = len(bullet_lines)
     if bullet_count > cfg.max_bullets:
@@ -665,12 +598,6 @@ def validate_targeting_brief_text(
         profile=cfg.profile_id,
         violations=deduped,
     )
-
-
-def source_entry_urls(text: str) -> dict[str, str]:
-    """Source marker number -> the URL its "- [n] ... URL" entry lists."""
-    entries = (_SOURCE_ENTRY_RE.match(line.strip()) for line in str(text or "").splitlines())
-    return {entry.group(1): entry.group(2) for entry in entries if entry}
 
 
 def _section_headers(text: str) -> list[str]:
@@ -970,12 +897,11 @@ __all__ = [
     "blocked_targeting_brief",
     "brief_names_target_company",
     "assess_targeting_brief_semantics",
-    "fit_targeting_brief_to_budget",
+    "jd_restatement_phrases",
     "jd_restatement_rule",
     "normalize_markdown_brief_text",
     "normalize_target_company",
     "normalize_targeting_brief_text",
     "seal_targeting_brief",
-    "source_entry_urls",
     "validate_targeting_brief_text",
 ]

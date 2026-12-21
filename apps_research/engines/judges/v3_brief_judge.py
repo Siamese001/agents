@@ -103,11 +103,15 @@ def _default_research_judge_model_id() -> str:
     return research_brief_judge_pin().model
 
 
+#: Most words the preflight allows across the authored strings of a brief payload.
+RESEARCH_BRIEF_MAX_WORDS = 1200
+
+
 def run_research_brief_preflight(
     brief_payload: Mapping[str, Any] | str,
     *,
     required_sources: Sequence[str] = (),
-    max_words: int | None = 1200,
+    max_words: int | None = RESEARCH_BRIEF_MAX_WORDS,
 ) -> PreflightLintReceipt:
     """Stage A zero-token deterministic preflight for Research company/targeting briefs."""
     return run_preflight_lint(
