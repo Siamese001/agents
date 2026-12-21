@@ -206,6 +206,12 @@ codex_judge_pairing:
   selector:
     model: &codex_selector gpt-6.2-sol
     effort: &codex_selector_effort low
+  # Whose ChatGPT sign-in may judge (operator decision 12/20/2026): the Slalom enterprise sign-in only.
+  # Checked before every judge call from the id token's plan type and email domain; anything else, an
+  # API-key sign-in, or no sign-in fails closed (infrastructure/sdks_mcps/openai_cli_sign_in_gate.py).
+  sign_in:
+    allowed_plan_types: [ent26, enterprise]
+    allowed_email_domains: [slalom.com]
 
 # Per-tier x slot proof-judge models. SSOT-of-record for the apps_rg judge model per tier;
 # section_judge_profile resolves this block directly and fails closed when the SSOT is unreadable or

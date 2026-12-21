@@ -566,6 +566,8 @@ def _codex_canary_receipt(res: CodexResult, *, tried: list[str], quota_exhausted
         "served_model_gap": CODEX_SERVED_MODEL_GAP,
         "structured_output": res.structured_output,
         "thread_id": res.thread_id,
+        # The judge sign-in the call ran on: plan type, email domain and pass/fail only.
+        "sign_in": dict(res.sign_in),
         "usage": usage,
         "input_tokens": usage.get("input_tokens"),
         "input_token_ceiling": CODEX_TRIMMED_INPUT_TOKEN_CEILING,

@@ -49,6 +49,36 @@ def pytest_configure(config: object) -> None:
 _STACK_DUMP_STREAMS: list[object] = []
 
 
+def _synthetic_openai_cli_home(root: Path) -> Path:
+    """A CLI home holding a synthetic sign-in file on an allowed enterprise account (no real token)."""
+    import base64
+    import json
+
+    def _b64(obj: dict) -> str:
+        return base64.urlsafe_b64encode(json.dumps(obj).encode("utf-8")).decode("ascii").rstrip("=")
+
+    claims = {"email": "judge@slalom.com", "https://api.openai.com/auth": {"chatgpt_plan_type": "enterprise"}}
+    token = f"{_b64({'alg': 'none'})}.{_b64(claims)}.synthetic-signature"
+    home = root / "openai_cli_home"
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "auth.json").write_text(json.dumps({"tokens": {"id_token": token}}), encoding="utf-8")
+    return home
+
+
+@pytest.fixture(scope="session")
+def _openai_cli_home_for_tests(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return _synthetic_openai_cli_home(tmp_path_factory.mktemp("openai_cli_sign_in"))
+
+
+@pytest.fixture(autouse=True)
+def _never_read_the_real_openai_cli_sign_in(monkeypatch: pytest.MonkeyPatch, _openai_cli_home_for_tests: Path) -> None:
+    """Point the judge sign-in gate (and any CLI child) at a synthetic CLI home, never the operator's real one.
+
+    Tests of the gate set CODEX_HOME to their own synthetic homes.
+    """
+    monkeypatch.setenv("CODEX_HOME", str(_openai_cli_home_for_tests))
+
+
 @pytest.fixture(autouse=True)
 def _no_host_agy_account_pool(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep tests off the agy builds installed on this machine: the agy account pool holds only the binary

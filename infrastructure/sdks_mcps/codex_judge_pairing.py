@@ -14,6 +14,10 @@ Roles:
   * ``slot2``: the second proof judge: a second, independent call (it may use Slot 1's model).
   * ``selector``: selectors, quota backups and the other non-proof reasoning roles.
 
+The block's ``sign_in`` entry lists the ChatGPT plan types and email domains whose sign-in may judge
+(operator decision 12/20/2026: the Slalom enterprise sign-in only); ``openai_cli_sign_in_gate`` enforces it
+before every judge call.
+
 Every model must be on ``drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS`` and none may share the writer's
 family (``assert_codex_judge_panel``); anything else fails closed with ``UnapprovedJudgeModelError``.
 """
@@ -64,6 +68,8 @@ class CodexJudgePairing:
     slot2_effort: str
     selector_model: str
     selector_effort: str
+    sign_in_plan_types: tuple[str, ...]
+    sign_in_email_domains: tuple[str, ...]
 
     @property
     def provisional(self) -> bool:
@@ -97,6 +103,14 @@ def _effort(raw: Any, where: str) -> str:
     return value
 
 
+def _names(raw: Any, where: str) -> tuple[str, ...]:
+    values = raw if isinstance(raw, (list, tuple)) else []
+    names = tuple(dict.fromkeys(str(v).strip().lower() for v in values if str(v or "").strip()))
+    if not names:
+        raise UnapprovedJudgeModelError(f"{where} must list at least one value")
+    return names
+
+
 def parse_codex_judge_pairing(doc: Mapping[str, Any], *, source: str = "provider_profiles") -> CodexJudgePairing:
     """Validate a ``codex_judge_pairing`` block (fail closed on anything missing or unapproved)."""
     block = doc.get(CODEX_JUDGE_PAIRING_KEY) if isinstance(doc, Mapping) else None
@@ -109,7 +123,7 @@ def parse_codex_judge_pairing(doc: Mapping[str, Any], *, source: str = "provider
             raise UnapprovedJudgeModelError(f"{source}: {CODEX_JUDGE_PAIRING_KEY}.{name} is missing")
         return row
 
-    slot1, slot2, selector = _role("slot1"), _role("slot2"), _role("selector")
+    slot1, slot2, selector, sign_in = _role("slot1"), _role("slot2"), _role("selector"), _role("sign_in")
     raw_tiers = slot1.get("effort_by_tier")
     if not isinstance(raw_tiers, Mapping) or set(raw_tiers) != set(CODEX_JUDGE_TIERS):
         raise UnapprovedJudgeModelError(
@@ -123,6 +137,8 @@ def parse_codex_judge_pairing(doc: Mapping[str, Any], *, source: str = "provider
         slot2_effort=_effort(slot2.get("effort"), "slot2.effort"),
         selector_model=approved_codex_judge_model(selector.get("model")),
         selector_effort=_effort(selector.get("effort"), "selector.effort"),
+        sign_in_plan_types=_names(sign_in.get("allowed_plan_types"), f"{source}: sign_in.allowed_plan_types"),
+        sign_in_email_domains=_names(sign_in.get("allowed_email_domains"), f"{source}: sign_in.allowed_email_domains"),
     )
     assert_codex_judge_panel(
         (pairing.slot1_model, pairing.slot2_model, pairing.selector_model),

@@ -68,6 +68,7 @@ from infrastructure.sdks_mcps.drafting_model_ssot import (
     approved_codex_judge_model_label,
     strip_commercial_llm_keys,
 )
+from infrastructure.sdks_mcps.openai_cli_sign_in_gate import JudgeSignInError, check_judge_sign_in
 
 CODEX_CLI_ENV_VAR = "CODEX_CLI_BIN"
 #: The Codex CLI bundled with the ChatGPT desktop app: the operator's judging binary (12/20/2026). Older
@@ -165,6 +166,26 @@ class CodexCliUnavailable(CodexTransportError):
     """No genuine Codex CLI binary is configured on this machine."""
 
 
+class CodexSignInRefused(CodexCliUnavailable):
+    """The CLI's sign-in may not judge (no sign-in, an API key, or another plan or domain): fail closed.
+
+    ``code`` is the gate's ``JUDGE_SIGN_IN_*`` code; ``sign_in`` holds only plan type, domain and pass/fail.
+    """
+
+    def __init__(self, exc: JudgeSignInError) -> None:
+        self.code = exc.code
+        self.sign_in = exc.receipt()
+        super().__init__(str(exc))
+
+
+def check_openai_cli_sign_in() -> dict[str, Any]:
+    """The judge sign-in receipt (plan type, email domain, passed), or raise :class:`CodexSignInRefused`."""
+    try:
+        return check_judge_sign_in().receipt()
+    except JudgeSignInError as exc:
+        raise CodexSignInRefused(exc) from exc
+
+
 class CodexModelUnavailableError(CodexTransportError):
     """The ChatGPT account cannot use the requested model (or the CLI does not know it)."""
 
@@ -219,6 +240,8 @@ class CodexResult:
     warnings: tuple[str, ...] = ()
     model_reported: str | None = None
     transport: str = TRANSPORT_ID
+    # The judge sign-in that ran the call: plan type, email domain and pass/fail only.
+    sign_in: dict[str, Any] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -419,9 +442,10 @@ def codex_cli_identity(codex_bin: str | os.PathLike[str] | None = None) -> dict[
 
 
 def codex_cli_ready(codex_bin: str | os.PathLike[str] | None = None) -> tuple[bool, str]:
-    """Cheap preflight: a genuine Codex CLI is configured (does not call a model)."""
+    """Cheap preflight: a genuine Codex CLI is configured and signed in on an allowed account (no model call)."""
     try:
         resolve_codex_bin(codex_bin)
+        check_openai_cli_sign_in()
     except CodexCliUnavailable as exc:
         return False, str(exc)
     return True, ""
@@ -672,6 +696,8 @@ def run_codex(
         if problems:
             raise CodexSchemaError(f"output schema is not strict-mode compatible: {problems[:5]}")
     binary = (_resolver or resolve_codex_bin)(codex_bin)
+    # The enterprise sign-in gate runs before every call; a refused sign-in never reaches the CLI.
+    sign_in = check_openai_cli_sign_in()
     env = strip_commercial_llm_keys(os.environ)
     total_budget_s = remaining_call_budget(float(timeout_s))
     deadline = time.monotonic() + total_budget_s
@@ -711,7 +737,7 @@ def run_codex(
             raise CodexTransportError(f"codex failed to start: {exc}") from exc
         stray = _stray_files(workdir)
         last_message = out_file.read_text(encoding="utf-8") if out_file.is_file() else None
-    return _verify_run(
+    result = _verify_run(
         proc,
         slug=slug,
         label=label,
@@ -722,6 +748,7 @@ def run_codex(
         queue_wait_s=queue_wait_s,
         duration_s=round(time.monotonic() - started, 3),
     )
+    return replace(result, sign_in=dict(sign_in))
 
 
 def _verify_run(
@@ -998,6 +1025,7 @@ __all__ = [
     "CodexOutputInvalidError",
     "CodexQuotaExhaustedError",
     "CodexResult",
+    "CodexSignInRefused",
     "CodexSchemaError",
     "CodexStrayFileError",
     "CodexTimeoutError",
@@ -1017,6 +1045,7 @@ __all__ = [
     "classify_codex_failure",
     "clear_codex_quota_cooldowns",
     "codex_cli_ready",
+    "check_openai_cli_sign_in",
     "codex_cli_identity",
     "default_codex_bin_candidates",
     "is_codex_model_quota_cooled_down",

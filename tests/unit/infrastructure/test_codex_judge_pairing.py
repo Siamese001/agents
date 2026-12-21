@@ -28,6 +28,7 @@ def _block(**overrides: object) -> dict:
         "slot1": {"model": "gpt-6.2-sol", "effort_by_tier": {"enhanced": "high", "standard": "high"}},
         "slot2": {"model": "gpt-6.2-sol", "effort": "medium"},
         "selector": {"model": "gpt-6.2-sol", "effort": "low"},
+        "sign_in": {"allowed_plan_types": ["enterprise"], "allowed_email_domains": ["example.com"]},
     }
     block.update(overrides)
     return {CODEX_JUDGE_PAIRING_KEY: block}
@@ -81,6 +82,8 @@ def test_pairing_lives_in_one_place_and_every_apps_rg_judge_pin_aliases_it() -> 
         ({"slot2": {"model": "gpt-6.2-sol", "effort": "turbo"}}, "reasoning effort"),
         ({"slot1": {"model": "gpt-6.2-sol", "effort_by_tier": {"enhanced": "high"}}}, "effort_by_tier"),
         ({"selector": None}, "selector is missing"),
+        ({"sign_in": None}, "sign_in is missing"),
+        ({"sign_in": {"allowed_plan_types": ["enterprise"], "allowed_email_domains": []}}, "at least one"),
     ],
 )
 def test_bad_pairings_fail_closed(overrides: dict, match: str) -> None:

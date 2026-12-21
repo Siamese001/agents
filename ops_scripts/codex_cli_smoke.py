@@ -79,6 +79,7 @@ def smoke_one(
         "files_written": None,
         "verdict": None,
         "thread_id": None,
+        "sign_in": {},
         "warnings": [],
         "error": None,
     }
@@ -92,6 +93,8 @@ def smoke_one(
         return record
     except (CodexTransportError, UnapprovedJudgeModelError) as exc:
         record["error"] = f"{type(exc).__name__}: {exc}"
+        # A refused judge sign-in records only its plan type, domain, pass/fail and code.
+        record["sign_in"] = dict(getattr(exc, "sign_in", {}) or {})
         return record
     usage = result.usage
     verdict = (result.structured_output or {}).get("verdict") if isinstance(result.structured_output, dict) else None
@@ -105,6 +108,7 @@ def smoke_one(
         files_written=0,  # run_codex raises CodexStrayFileError on any file in its working directory
         verdict=verdict,
         thread_id=result.thread_id,
+        sign_in=dict(result.sign_in),
         warnings=list(result.warnings),
     )
     if verdict != SMOKE_EXPECTED_VERDICT:
