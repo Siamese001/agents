@@ -168,21 +168,25 @@ def _install_openai_stub(
     )
 
 
-def _install_gemini_urlopen_stub(
+def _install_openai_cli_judge_stub(
     monkeypatch: pytest.MonkeyPatch,
     *,
     response_text: str,
-    recorded_requests: list[tuple[dict[str, str], dict[str, object]]] | None = None,
-    ensure_api_key: bool = True,
+    recorded_requests: list[dict[str, object]] | None = None,
 ) -> None:
-    """Stub the keyless OpenAI CLI judge transport used by X2 handoff judge calls."""
-    del ensure_api_key
+    """Stub the keyless OpenAI CLI judge transport used by X2 handoff judge calls.
+
+    Each recorded request is the keyword arguments the X2 judge passed to ``invoke_ide_cli_judge``, plus the
+    prompt and reasoning effort the OpenAI CLI runner received (``cli_prompt``, ``cli_effort``).
+    """
     from apps_research.integrations.ide_cli_research_gateway import (
         invoke_ide_cli_judge as real_invoke_judge,
     )
 
     def _fake_judge_runner(prompt: str, *, model: str, json_schema=None, effort=None, timeout_s=None, **_kwargs):
-        del prompt, json_schema, effort, timeout_s
+        del json_schema, timeout_s
+        if recorded_requests:
+            recorded_requests[-1].update({"cli_prompt": prompt, "cli_effort": effort})
         # OpenAI CLI never reports the served model; the gateway records the requested approved model.
         return SimpleNamespace(
             model_requested=model,
@@ -196,13 +200,7 @@ def _install_gemini_urlopen_stub(
 
     def _wrapped_judge(**kwargs: object):
         if recorded_requests is not None:
-            raw_body = kwargs.get("body")
-            payload = (
-                json.loads(raw_body.decode("utf-8"))
-                if isinstance(raw_body, (bytes, bytearray))
-                else {}
-            )
-            recorded_requests.append(({}, payload))
+            recorded_requests.append(dict(kwargs))
         return real_invoke_judge(**kwargs, openai_cli_runner=_fake_judge_runner)
 
     monkeypatch.setattr(
@@ -232,7 +230,7 @@ def test_synthesis_fails_closed_on_gate_fail(monkeypatch) -> None:
     # Even with non-empty research, a failing C0 support gate must block the brief.
     _install_retrieval_stubs(monkeypatch, sparse_only=True)
     _install_openai_stub(monkeypatch, content=_VALID_MD)
-    _install_gemini_urlopen_stub(
+    _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"PASS","score":0.91,"reasoning":"grounded"}',
     )
@@ -254,7 +252,7 @@ def test_synthesis_fails_closed_on_gate_fail(monkeypatch) -> None:
 def test_synthesis_seals_valid_markdown(monkeypatch) -> None:
     _install_retrieval_stubs(monkeypatch)
     _install_openai_stub(monkeypatch, content=_VALID_MD)
-    _install_gemini_urlopen_stub(
+    _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"PASS","score":0.91,"reasoning":"grounded"}',
     )
@@ -271,7 +269,8 @@ def test_synthesis_seals_valid_markdown(monkeypatch) -> None:
     assert md.strip()
     assert len(re.findall(r"(?m)^- ", md)) <= 17
     sidecar = synthesized["apps_rg_targeting_brief_sidecar"]
-    assert sidecar["generation_provider"] == "ide_cli"
+    # The brief writer is the keyless headless Claude CLI (its pinned provider), not the retired IDE route.
+    assert sidecar["generation_provider"] == _GENERATION_PIN.provider == "claude_cli"
     assert sidecar["generation_model"] == _GENERATION_PIN.model
     assert sidecar["generation_model_observation_status"] == "OBSERVED_PROVIDER_RESPONSE"
     assert sidecar["x2_judge_receipt"]["model_backed"] is True
@@ -281,7 +280,7 @@ def test_apps_rg_targeting_route_skips_unused_legacy_json_synthesis(monkeypatch)
     _install_retrieval_stubs(monkeypatch)
     openai_calls: list[dict[str, object]] = []
     _install_openai_stub(monkeypatch, content=_VALID_MD, recorded_calls=openai_calls)
-    _install_gemini_urlopen_stub(
+    _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"PASS","score":0.91,"reasoning":"grounded"}',
     )
@@ -306,7 +305,7 @@ def test_apps_rg_targeting_route_skips_unused_legacy_json_synthesis(monkeypatch)
 def test_synthesis_fails_closed_on_missing_model_backed_x2(monkeypatch) -> None:
     _install_retrieval_stubs(monkeypatch)
     _install_openai_stub(monkeypatch, content=_VALID_MD)
-    _install_gemini_urlopen_stub(
+    _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"FAIL","score":0.10,"reasoning":"unsupported claims"}',
     )
@@ -339,8 +338,8 @@ def test_synthesis_fails_closed_on_missing_model_backed_x2(monkeypatch) -> None:
 def test_synthesis_rejects_invalid_markdown(monkeypatch) -> None:
     _install_retrieval_stubs(monkeypatch)
     _install_openai_stub(monkeypatch, content='{"company": "Acme"}')
-    judge_calls: list[tuple[dict[str, str], dict[str, object]]] = []
-    _install_gemini_urlopen_stub(
+    judge_calls: list[dict[str, object]] = []
+    _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"PASS","score":0.91,"reasoning":"unused"}',
         recorded_requests=judge_calls,
@@ -472,15 +471,12 @@ def test_apps_rg_x2_judge_does_not_retry_semantic_fail() -> None:
 
 
 def test_apps_rg_x2_judge_runs_keyless_without_provider_api_keys(monkeypatch) -> None:
-    recorded_requests: list[tuple[dict[str, str], dict[str, object]]] = []
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    recorded_requests: list[dict[str, object]] = []
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    _install_gemini_urlopen_stub(
+    _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"PASS","score":0.91,"reasoning":"supported"}',
         recorded_requests=recorded_requests,
-        ensure_api_key=False,
     )
 
     receipt = run_apps_rg_handoff_x2_judge(
@@ -490,8 +486,7 @@ def test_apps_rg_x2_judge_runs_keyless_without_provider_api_keys(monkeypatch) ->
     )
 
     assert len(recorded_requests) == 1
-    headers, _ = recorded_requests[0]
-    assert headers == {}
+    assert not any("key" in name.lower() for name in recorded_requests[0])
     assert receipt["judge_provider"] == "openai_cli"
     assert receipt["status"] == "PASS"
 
@@ -516,7 +511,7 @@ def test_apps_rg_x2_prompt_treats_required_evidence_boundary_as_content(monkeypa
     assert "<<<TARGETING_BRIEF_START>>>" in user
     assert "Do Not Use As Proof" in user
 
-    _install_gemini_urlopen_stub(
+    _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"PASS","score":0.9,"reasoning":"evidence boundary allowed"}',
     )
@@ -530,9 +525,9 @@ def test_apps_rg_x2_prompt_treats_required_evidence_boundary_as_content(monkeypa
     assert receipt["model_backed"] is True
 
 
-def test_apps_rg_x2_google_request_uses_high_thinking_without_temperature(monkeypatch) -> None:
-    recorded_requests: list[tuple[dict[str, str], dict[str, object]]] = []
-    _install_gemini_urlopen_stub(
+def test_apps_rg_x2_judge_sends_plain_prompts_at_high_effort(monkeypatch) -> None:
+    recorded_requests: list[dict[str, object]] = []
+    _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='{"verdict":"PASS","score":0.91,"reasoning":"grounded"}',
         recorded_requests=recorded_requests,
@@ -546,19 +541,19 @@ def test_apps_rg_x2_google_request_uses_high_thinking_without_temperature(monkey
     )
 
     assert len(recorded_requests) == 1
-    _, payload = recorded_requests[0]
-    generation_config = payload["generationConfig"]
-    assert generation_config["responseMimeType"] == "application/json"
-    assert generation_config["thinkingConfig"] == {
-        "thinkingLevel": APPS_RG_HANDOFF_JUDGE_THINKING_LEVEL
-    }
-    assert APPS_RG_HANDOFF_JUDGE_THINKING_LEVEL == "high"
-    assert "temperature" not in generation_config
+    request = recorded_requests[0]
+    # The system and user prompts go to the OpenAI CLI as text: no provider request body is built.
+    assert "body" not in request
+    assert "<<<TARGETING_BRIEF_START>>>" in str(request["user_prompt"])
+    assert str(request["system_prompt"]).strip()
+    assert str(request["cli_prompt"]).startswith("[SYSTEM]\n")
+    assert request["thinking_level"] == APPS_RG_HANDOFF_JUDGE_THINKING_LEVEL == "high"
+    assert request["cli_effort"] == "high"
     assert receipt["thinking_level"] == "high"
 
 
-def test_apps_rg_x2_google_judge_accepts_one_fenced_json_object(monkeypatch) -> None:
-    _install_gemini_urlopen_stub(
+def test_apps_rg_x2_judge_accepts_one_fenced_json_object(monkeypatch) -> None:
+    _install_openai_cli_judge_stub(
         monkeypatch,
         response_text='```json\n{"verdict":"PASS","score":0.91,"reasoning":"grounded"}\n```',
     )

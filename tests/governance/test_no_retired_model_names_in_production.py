@@ -49,7 +49,6 @@ PATTERNS: dict[str, re.Pattern[str]] = {
 _REFUSAL = "refusal: recognises a retired Gemini/agy name or key in order to refuse it"
 _HISTORY = "history: reads or records saved runs from before the retirement; calls no model"
 _HARNESS = "Antigravity harness env var (not a model); retired in the follow-up branch"
-_FROZEN_BRIEF = "owned by fix/frozen-brief-skips-rejudge; renamed or deleted after that branch lands"
 _WORD = "an ordinary English word in eval data, not a judge family"
 
 #: path -> ({pattern: exact count}, reason)
@@ -65,9 +64,6 @@ ALLOWED: dict[str, tuple[dict[str, int], str]] = {
         {"gemini_id_or_key": 2},
         "domain content: QRELS query ids about the candidate's Gemini/Claude/Codex adoption work",
     ),
-    "apps_research/engines/company_brief/synthesis.py": ({"gemini_id_or_key": 2}, _FROZEN_BRIEF),
-    "apps_research/engines/company_brief/targeting_brief.py": ({"gemini_id_or_key": 1}, _FROZEN_BRIEF),
-    "apps_research/engines/company_brief_engine.py": ({"gemini_id_or_key": 1}, _FROZEN_BRIEF),
     "config/governance/judge_archetypes_v3.json": ({"agy_judge_family": 4}, _REFUSAL),
     "infrastructure/sdks_mcps/drafting_model_ssot.py": ({"gemini_id_or_key": 1}, _REFUSAL),
     "ops_scripts/generation_parity_probe.py": ({"gemini_id_or_key": 2}, _HISTORY),
@@ -85,10 +81,6 @@ ALLOWED: dict[str, tuple[dict[str, int], str]] = {
     "resume_graph_engine/src/apps_rg/config/fixtures/historical_qualification_expectations.json": (
         {"gemini_id_or_key": 3},
         _HISTORY,
-    ),
-    "resume_graph_engine/src/apps_rg/runtime/apps_runtime_compat.py": (
-        {"gemini_http_api": 1},
-        "GoogleJudge request shape, used only by the frozen-brief-owned apps_rg_handoff; " + _FROZEN_BRIEF,
     ),
     "resume_graph_engine/src/apps_rg/runtime/model_free_preflight/draft_x2_replay.py": (
         {"gemini_id_or_key": 1},

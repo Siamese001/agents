@@ -178,7 +178,6 @@ class MockAppsResearchBridge(AppsResearchBridge):
             "generation_model_observation_status": "OBSERVED_PROVIDER_RESPONSE",
             "generation_provider_evidence": generation_evidence,
             "provider_call_attempted": True,
-            "generation_token_budget": 2048,
             "judge_name": judge_pin.provider_key,
             "judge_model": judge_pin.model,
             "briefing_semantic_score": 0.91,

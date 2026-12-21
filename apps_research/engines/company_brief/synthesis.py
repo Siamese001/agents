@@ -111,7 +111,6 @@ class _CompanyBriefSynthesisMixin:
         model_name = _cbe("APPS_RESEARCH_BRIEF_MODEL")
         invoke_brief = _cbe("invoke_ide_cli_company_brief")
         system_prompt = _cbe("COMPANY_BRIEF_STATIC_SYSTEM_PROMPT")
-        max_tokens_fn = _cbe("_resolved_gemini_max_output_tokens")
         emit_marker = _cbe("_emit_company_brief_marker")
         gateway_err = _cbe("AppsResearchProviderGatewayError")
         unavailable_err = _cbe("CompanyBriefUnavailableError", RuntimeError)
@@ -124,7 +123,6 @@ class _CompanyBriefSynthesisMixin:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": prompt},
                 ],
-                max_completion_tokens=max_tokens_fn(),
                 application_validator=lambda text: self._parse_synthesis(
                     text,
                     topic=topic,
@@ -226,7 +224,6 @@ class _CompanyBriefSynthesisMixin:
         enforce_budget = _cbe("_enforce_company_brief_prompt_budget")
         model_name = _cbe("APPS_RESEARCH_BRIEF_MODEL")
         invoke_brief = _cbe("invoke_ide_cli_company_brief")
-        max_tokens_fn = _cbe("_resolved_gemini_max_output_tokens")
         gateway_err = _cbe("AppsResearchProviderGatewayError")
         unavailable_err = _cbe("CompanyBriefUnavailableError", RuntimeError)
 
@@ -237,7 +234,6 @@ class _CompanyBriefSynthesisMixin:
                     {"role": "system", "content": CONSUMER_BRIEF_STATIC_SYSTEM_PROMPT},
                     {"role": "user", "content": prompt},
                 ],
-                max_completion_tokens=max_tokens_fn(),
                 application_validator=lambda text: text,
             )
         except gateway_err as exc:

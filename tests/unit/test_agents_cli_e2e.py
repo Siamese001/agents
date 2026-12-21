@@ -543,7 +543,23 @@ def test_e2e_stage4_fails_closed_on_missing_required_deliverable(tmp_path):
         (tmp_path / "resume" / "FINAL_RESUME_OUTPUT.txt").unlink()
         return 0
 
+    from apps_rg.integrations.managed_research_delegation import ResearchDispatchFailure
+
+    # Research is not under test here and must never reach a live model: it fails as a stub.
+    research_failure = ResearchDispatchFailure(
+        request_id="req-stage4",
+        run_id="run-stage4",
+        trace_id="tr-stage4",
+        r5_reason_code="APPS_RESEARCH_FAILED",
+        detail="Simulated research failure (no model call in a unit test)",
+        dispatch_duration_ms=10.0,
+    )
+
     with patch("agents.live_preflight.assert_engine_live_preflight"), \
+         patch(
+             "apps_rg.integrations.managed_research_delegation.dispatch_resume_research_briefing",
+             return_value=research_failure,
+         ), \
          patch("apps_rg.__main__.main", side_effect=fake_resume_main), \
          patch("apps_lic.__main__.main", side_effect=fake_outreach_mutates_prior_stage):
 

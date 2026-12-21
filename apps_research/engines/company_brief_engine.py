@@ -260,17 +260,6 @@ class CompanyBriefUnavailableError(RuntimeError):
     """Raised when company brief synthesis cannot produce a real brief."""
 
 
-def _resolved_gemini_max_output_tokens() -> int:
-    """Canonical apps_research output-token budget for synthesis calls."""
-    raw = get_env_str("APPS_RESEARCH_MAX_OUTPUT_TOKENS", "").strip()
-    if raw:
-        try:
-            return max(512, int(raw))
-        except ValueError:
-            pass
-    return 4096
-
-
 class CompanyBriefEngine(
     _CompanyBriefRetrievalV2Mixin,
     _CompanyBriefRetrievalLegacyMixin,
@@ -325,6 +314,37 @@ class CompanyBriefEngine(
             "duration_ms": round((time.perf_counter() - _t_intake) * 1000, 3),
             "meta": {"topic": topic, "depth": depth_profile},
         })
+
+        # A job with a frozen brief that recorded both judge passes reuses it: no retrieval, no
+        # generation and no judge call. An entry that cannot be reused fails closed here.
+        from apps_research.engines.company_brief.frozen_brief import FrozenBriefError  # noqa: PLC0415
+        from apps_research.engines.company_brief.frozen_reuse import (  # noqa: PLC0415
+            frozen_brief_reuse_for_request,
+        )
+
+        raw_reuse_anchor = self._extract(input_data, "jd_anchor", default=None)
+        try:
+            frozen = frozen_brief_reuse_for_request(
+                topic=topic,
+                jd_context=jd_context,
+                depth_profile=depth_profile,
+                jd_anchor=Path(raw_reuse_anchor) if raw_reuse_anchor else None,
+            )
+        except FrozenBriefError as exc:
+            raise CompanyBriefUnavailableError(f"{topic}: frozen research brief unusable: {exc}") from exc
+        if frozen is not None:
+            reused_brief = frozen.company_brief
+            reused_brief["_sub_stages"] = _sub_stages + list(reused_brief.get("_sub_stages") or [])
+            self.record_pass(
+                f"CompanyBrief reused the frozen brief for {topic} [{depth_profile}]; judges skipped",
+                data={
+                    "depth_profile": depth_profile,
+                    "frozen_brief_key": frozen.reuse["key"],
+                    "judges_skipped": True,
+                    "total_ms": round((time.perf_counter() - _t0) * 1000, 1),
+                },
+            )
+            return reused_brief
 
         _t_research = time.perf_counter()
         if _v2_enabled():
@@ -620,16 +640,9 @@ class CompanyBriefEngine(
                 t_card if (t_card is not None and not t_card.passed) else brief_scorecard
             )
             initial_status = str(getattr(initial_failed_card, "status", "") or "").upper()
-            # A frozen brief is reused unchanged or not at all: a failed judge fails the run closed
-            # instead of rewriting the job's frozen text (a refresh writes a new brief).
-            frozen_reuse = (
-                (synthesized.get("apps_rg_targeting_brief_sidecar") or {}).get("frozen_brief_reuse")
-                if isinstance(synthesized.get("apps_rg_targeting_brief_sidecar"), dict)
-                else None
-            )
+            # A frozen brief never reaches this judge: it is reused (judges skipped) above.
             can_retry_repair = (
-                not frozen_reuse
-                and initial_status
+                initial_status
                 not in {
                     "BLOCKED_IDE_CLI_UNAVAILABLE",
                     JUDGE_VISIBLE_LEAK_STATUS,

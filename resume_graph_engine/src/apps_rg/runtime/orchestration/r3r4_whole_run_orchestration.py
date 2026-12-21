@@ -425,6 +425,8 @@ def _run_r3r4_research_hop(
                 "research_briefing_path": outcome.research_briefing_path,
                 "artifact_runs_root": str(producer_run_dir.parent.resolve()),
                 "apps_research_handoff_v2": outcome.apps_research_handoff_envelope,
+                # REUSED (judges skipped, frozen verdicts cited), FROZEN, ALREADY_FROZEN or FREEZE_FAILED.
+                "research_brief_freeze": dict(outcome.research_brief_freeze or {}),
             },
         )
         brief_path = artifact_dir / sr.FILENAME_DELEGATED_BRIEFING

@@ -68,6 +68,12 @@ from infrastructure.sdks_mcps.drafting_model_ssot import (
     approved_openai_cli_judge_model_label,
     strip_commercial_llm_keys,
 )
+from infrastructure.sdks_mcps.installed_cli_test_guard import (
+    account_home,
+    installed_cli_refusal,
+    installed_realpaths,
+    path_lookup_at_import,
+)
 from infrastructure.sdks_mcps.openai_cli_sign_in_gate import JudgeSignInError, check_judge_sign_in
 
 OPENAI_CLI_ENV_VAR = "OPENAI_CLI_BIN"
@@ -287,6 +293,40 @@ def _acquire_cli_slot(timeout_s: float, max_concurrency: int | None = None) -> I
 # ---------------------------------------------------------------------------------------------------
 # Binary resolution
 # ---------------------------------------------------------------------------------------------------
+#: ``codex`` (the OpenAI CLI's binary name) on ``PATH`` as this process started, and the ChatGPT app's CLI path as
+#: this module defined it: a fake a test later puts on ``PATH`` or names in ``CHATGPT_APP_OPENAI_CLI_BIN`` is
+#: therefore not "installed".
+_OPENAI_CLI_ON_PATH_AT_IMPORT = path_lookup_at_import("codex")
+_CHATGPT_APP_OPENAI_CLI_BIN_AT_IMPORT = CHATGPT_APP_OPENAI_CLI_BIN
+
+
+def installed_openai_cli_realpaths() -> frozenset[str]:
+    """Real paths of the OpenAI CLIs installed on this machine; each carries a real ChatGPT sign-in.
+
+    The ChatGPT app's bundled CLI (its wrapper and the executable the wrapper execs, which is what every call
+    runs), the older standalone install under ``~/.local/bin`` and the ``codex`` ``PATH`` found at import. The
+    home folder comes from the user database, so a test that moves ``HOME`` does not hide an install.
+    """
+    candidates = (
+        _CHATGPT_APP_OPENAI_CLI_BIN_AT_IMPORT,
+        str(account_home() / ".local" / "bin" / "codex"),
+        _OPENAI_CLI_ON_PATH_AT_IMPORT,
+    )
+    found = set(installed_realpaths(candidates))
+    for cand in candidates:
+        if cand and os.path.exists(cand):
+            try:
+                found.add(resolve_openai_cli_executable(cand))
+            except OpenAICliUnavailable:
+                continue  # a broken wrapper runs nothing; its own real path is already in the set
+    return frozenset(found)
+
+
+def _installed_openai_cli_refusal(binary: str | os.PathLike[str]) -> str:
+    """Checked before every OpenAI CLI process start: a test may run a fake CLI, never an installed one."""
+    return installed_cli_refusal(binary, cli="OpenAI CLI", installed=installed_openai_cli_realpaths())
+
+
 def default_openai_cli_bin_candidates() -> tuple[str, ...]:
     """Where the OpenAI CLI is looked for when neither ``openai_cli_bin=`` nor ``OPENAI_CLI_BIN`` is set.
 
@@ -345,6 +385,9 @@ def resolve_openai_cli_executable(path: str | os.PathLike[str]) -> str:
 @lru_cache(maxsize=8)
 def _version_banner(path: str) -> tuple[int, str]:
     """``(returncode, output)`` of ``path --version``; ``(-1, reason)`` when it cannot run."""
+    refusal = _installed_openai_cli_refusal(path)
+    if refusal:
+        return -1, refusal
     try:
         out = subprocess.run(
             [path, "--version"],
@@ -626,6 +669,9 @@ def _run_process(
 
     Own process group: killing only the CLI could leave helper children holding the pipes open.
     """
+    refusal = _installed_openai_cli_refusal(argv[0])
+    if refusal:
+        raise OpenAICliUnavailable(refusal)
     proc = subprocess.Popen(
         argv,
         cwd=cwd,
@@ -1044,6 +1090,7 @@ __all__ = [
     "build_openai_cli_argv",
     "classify_openai_cli_failure",
     "clear_openai_cli_quota_cooldowns",
+    "installed_openai_cli_realpaths",
     "openai_cli_ready",
     "check_openai_cli_sign_in",
     "openai_cli_identity",

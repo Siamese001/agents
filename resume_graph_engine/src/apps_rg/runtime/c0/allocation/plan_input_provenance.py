@@ -83,6 +83,7 @@ def research_brief_provenance(run_dir: Path, briefing_text: str) -> dict[str, An
     out: dict[str, Any] = {
         "brief_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest() if text else "",
         "reused_frozen_brief": False,
+        "judges_skipped": False,
         "frozen_brief": {},
         "producer_run_dir": "",
     }
@@ -96,6 +97,8 @@ def research_brief_provenance(run_dir: Path, briefing_text: str) -> dict[str, An
     out["producer_run_dir"] = str(producer_dir)
     if isinstance(reuse, Mapping) and reuse:
         out["reused_frozen_brief"] = True
+        # A reused brief skipped both judges; the record cites the frozen verdicts.
+        out["judges_skipped"] = reuse.get("judges_skipped") is True
         out["frozen_brief"] = dict(reuse)
     return out
 

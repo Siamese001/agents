@@ -303,7 +303,7 @@ def test_resume_graph_spine_envelopes_l6_and_exit_contracts() -> None:
         rt_compat.GraderClass,
         rt_compat.Dimension,
         rt_compat.JudgeResponse,
-        rt_compat.GoogleJudge,
+        rt_compat.parse_judge_response,
         rt_compat.AuthorityLevel,
         rt_compat.AuthoritySlot,
         rt_compat.SynthesisProvenance,

@@ -20,8 +20,8 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from apps_rg.runtime.apps_runtime_compat import (
-    Dimension, GoogleJudge, GraderClass, GraderError, SealedWorkflowPackage,
-    exit_bind_and_finalize_apps_research,
+    Dimension, GraderClass, GraderError, JudgeResponse, SealedWorkflowPackage,
+    exit_bind_and_finalize_apps_research, parse_judge_response,
 )
 from apps_rg.runtime.apps_runtime_compat import (
     X3D_ALLOW_FINISH,
@@ -60,7 +60,6 @@ APPS_RG_HANDOFF_JUDGE_PROVIDER = _JUDGE_PIN.provider
 APPS_RG_HANDOFF_JUDGE_MODEL = _JUDGE_PIN.model
 APPS_RG_HANDOFF_JUDGE_THINKING_LEVEL = _JUDGE_PIN.reasoning_effort
 APPS_RG_HANDOFF_X2_THRESHOLD = 0.75
-APPS_RG_HANDOFF_JUDGE_MAX_TOKENS = 4096
 APPS_RG_HANDOFF_X2_MAX_ATTEMPTS = 2
 APPS_RG_HANDOFF_EXIT_PROFILE_ID = "apps_research.apps_rg_handoff.exit.v1"
 APPS_RG_HANDOFF_GATE_MESH_SCHEMA = "apps_research.apps_rg_handoff_gate_mesh.v1"
@@ -428,20 +427,24 @@ def build_apps_rg_targeting_brief_x2_prompt(
     return system, user
 
 
-class _AppsRgTargetingBriefGoogleJudge(GoogleJudge):
-    """Google judge with an X2 prompt tailored to the briefing contract."""
+class _AppsRgTargetingBriefJudge:
+    """The X2 briefing-contract judge: the pinned apps_rg handoff judge on the keyless headless OpenAI CLI."""
 
-    def __init__(self, *args: Any, usage_artifact_dir: Path | None = None, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(self, *, model: str, timeout: float = 120.0, usage_artifact_dir: Path | None = None) -> None:
+        self._model = model
+        self._timeout = timeout
         self._usage_artifact_dir = usage_artifact_dir
+        self.observed_model = ""
+        self.provider_evidence: dict[str, Any] = {}
         self.model_usage_attempts: list[dict[str, Any]] = []
 
-    def _call_http(self, request: Any) -> str:  # type: ignore[override]
-        """Invoke the pinned X2 judge through keyless Antigravity IDE CLI transport."""
+    def _invoke(self, system: str, user: str) -> str:
+        """One OpenAI CLI judge call; usage and provider evidence are recorded on success and failure."""
 
         try:
             result = invoke_ide_cli_judge(
-                body=request.body,
+                system_prompt=system,
+                user_prompt=user,
                 timeout=self._timeout,
                 thinking_level=APPS_RG_HANDOFF_JUDGE_THINKING_LEVEL,
                 artifact_dir=str(self._usage_artifact_dir or "") or None,
@@ -479,42 +482,15 @@ class _AppsRgTargetingBriefGoogleJudge(GoogleJudge):
         )
         return str(result.output)
 
-    def _build_request(self, system: str, user: str):  # type: ignore[override]
-        request = super()._build_request(system, user)
-        payload = json.loads(request.body.decode("utf-8"))
-        generation_config = payload.setdefault("generationConfig", {})
-        generation_config.pop("temperature", None)
-        generation_config["responseMimeType"] = "application/json"
-        generation_config["thinkingConfig"] = {
-            "thinkingLevel": APPS_RG_HANDOFF_JUDGE_THINKING_LEVEL
-        }
-        generation_config["responseMimeType"] = "application/json"
-        return dataclasses.replace(
-            request,
-            body=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
-        )
-
-    def _extract_text(self, response_json: Any) -> str:
-        observed_model = (
-            str(response_json.get("modelVersion") or "").strip()
-            if isinstance(response_json, dict)
-            else ""
-        )
-        if not observed_model:
-            raise GraderError("Gemini judge response did not report modelVersion")
-        self.observed_model = observed_model
-        return super()._extract_text(response_json)
-
-    def judge(self, dimension: Dimension, context: Mapping[str, Any]) -> Any:  # type: ignore[override]
+    def judge(self, dimension: Dimension, context: Mapping[str, Any]) -> JudgeResponse:
+        _ = dimension
         system, user = build_apps_rg_targeting_brief_x2_prompt(
             brief_text=str(context.get("brief_text") or ""),
             jd_text=str(context.get("jd_text") or ""),
             research_notes=str(context.get("research_notes") or ""),
             source_register=tuple(context.get("source_register") or ()),
         )
-        request = self._build_request(system, user)
-        raw_text = self._call_http(request)
-        return self._parse_response(dimension, raw_text)
+        return parse_judge_response(self._invoke(system, user))
 
 
 def run_apps_rg_handoff_x2_judge(
@@ -595,11 +571,9 @@ def run_apps_rg_handoff_x2_judge(
         "research_notes": research_notes,
         "source_register": list(source_register),
     }
-    resolved_judge = judge or _AppsRgTargetingBriefGoogleJudge(
+    resolved_judge = judge or _AppsRgTargetingBriefJudge(
         model=APPS_RG_HANDOFF_JUDGE_MODEL,
-        api_key="ide_cli",
         timeout=120.0,
-        max_tokens=APPS_RG_HANDOFF_JUDGE_MAX_TOKENS,
         usage_artifact_dir=usage_artifact_dir,
     )
     response = None
@@ -729,8 +703,13 @@ def _bound_frozen_brief_reuse(
     brief_sha256: str,
     trace_root: str,
     generation_trace_id: str,
+    judge_attempt: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Bind a frozen-brief reuse record to this run; an empty record means no reuse."""
+    """Bind a frozen-brief reuse record to this run; an empty record means no reuse.
+
+    A judges-skipped record must also cite the judge attempt this run hands off (the frozen run's
+    own attempt): its verdicts are cited from that run, never re-issued as this run's.
+    """
     from apps_research.engines.company_brief.frozen_brief import validate_reuse_record  # noqa: PLC0415
 
     if not isinstance(record, Mapping) or not record:
@@ -741,9 +720,16 @@ def _bound_frozen_brief_reuse(
         brief_sha256=brief_sha256,
         trace_root=trace_root,
         generation_trace_id=generation_trace_id,
+        judge_attempt=judge_attempt,
     ):
         raise RuntimeError("apps_research frozen brief reuse record does not bind this brief and run")
     return bound
+
+
+def _sidecar_reuse_skips_judges(sidecar: Mapping[str, Any]) -> bool:
+    from apps_research.engines.company_brief.frozen_brief import reuse_skips_judges  # noqa: PLC0415
+
+    return reuse_skips_judges(sidecar.get("frozen_brief_reuse"))
 
 
 def _provider_validation_receipt_passes(
@@ -975,7 +961,12 @@ def build_apps_rg_handoff_gate_mesh(
     x2_status = str(x2_map.get("status") or "UNKNOWN").upper()
     if x2_judge_receipt_passes(x2_map):
         x2_result = "PASS"
-        x2_reason = "model_backed_x2_pass"
+        # A reused frozen brief cites the X2 pass of the run that froze it; its judge did not run here.
+        x2_reason = (
+            "frozen_brief_model_backed_x2_pass"
+            if _sidecar_reuse_skips_judges(sidecar_map)
+            else "model_backed_x2_pass"
+        )
     elif x2_status == "UNKNOWN":
         x2_result = "UNKNOWN"
         x2_reason = "model_backed_x2_unknown"
@@ -1525,21 +1516,24 @@ def persist_apps_rg_targeting_brief_artifacts(
         else {}
     )
     # A frozen brief reuses the generation receipt of the run that wrote it (another trace); the
-    # reuse record binds that receipt to this brief and this run. Without one, both receipts must
-    # come from this run.
+    # reuse record binds that receipt to this brief and this run. A judges-skipped reuse (record v2)
+    # also hands off that run's judge receipt: both judges were skipped here and the record cites
+    # their frozen verdicts. Without a reuse record, both receipts must come from this run.
     frozen_brief_reuse = _bound_frozen_brief_reuse(
         sidecar.get("frozen_brief_reuse"),
         brief_sha256=exact_brief_sha256,
         trace_root=trace_root,
         generation_trace_id=str(generation_provider_evidence.get("trace_id") or ""),
+        judge_attempt=judge_provider_evidence,
     )
+    judges_skipped = _sidecar_reuse_skips_judges({"frozen_brief_reuse": frozen_brief_reuse})
     for label, evidence in (
         ("generation", generation_provider_evidence),
         ("judge", judge_provider_evidence),
     ):
         expected_trace = (
             frozen_brief_reuse["source_trace_root"]
-            if frozen_brief_reuse and label == "generation"
+            if frozen_brief_reuse and (label == "generation" or judges_skipped)
             else trace_root
         )
         if str(evidence.get("trace_id") or "") != expected_trace:

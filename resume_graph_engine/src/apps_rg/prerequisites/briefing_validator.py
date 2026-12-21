@@ -690,22 +690,42 @@ def _validate_v2_handoff(
         failures.append("provider_attempt_evidence_roles_mismatch")
     # A frozen research brief reuses the generation receipt of the run that wrote it; that row's
     # trace is the frozen source trace, accepted only through a reuse record binding this brief and
-    # this run (``apps_research.engines.company_brief.frozen_brief``).
+    # this run (``apps_research.engines.company_brief.frozen_brief``). A judges-skipped record (v2)
+    # also hands off that run's judge receipt: the judge row's trace is the frozen trace too, and the
+    # record must cite exactly that judge attempt and its passing verdict.
     frozen_generation_trace = ""
+    frozen_judge_trace = ""
+    research_brief_reuse: dict[str, Any] = {}
     frozen_reuse = provider_evidence.get("frozen_brief_reuse")
     if frozen_reuse is not None:
-        from apps_research.engines.company_brief.frozen_brief import validate_reuse_record
+        from apps_research.engines.company_brief.frozen_brief import (
+            reuse_skips_judges,
+            validate_reuse_record,
+        )
 
         generation_trace = str(
             _as_mapping(attempts_by_role.get("company_brief_generation")).get("trace_id") or ""
         )
+        judge_row = _as_mapping(attempts_by_role.get("apps_rg_handoff_judge"))
         if validate_reuse_record(
             frozen_reuse,
             brief_sha256=str(identity.get("brief_sha256") or ""),
             trace_root=str(provider_evidence.get("trace_root") or ""),
             generation_trace_id=generation_trace,
+            judge_attempt=judge_row,
         ):
             frozen_generation_trace = generation_trace
+            judges_skipped = reuse_skips_judges(frozen_reuse)
+            if judges_skipped:
+                frozen_judge_trace = generation_trace
+            research_brief_reuse = {
+                "reused": True,
+                "judges_skipped": judges_skipped,
+                "key": str(frozen_reuse.get("key") or ""),
+                "source_trace_root": generation_trace,
+                "frozen_judge_verdicts": dict(frozen_reuse.get("frozen_judge_verdicts") or {}),
+                "provenance_note": str(frozen_reuse.get("provenance_note") or ""),
+            }
         else:
             failures.append("provider_attempt_evidence_frozen_brief_reuse_invalid")
     for role, pin in expected_pins.items():
@@ -727,11 +747,12 @@ def _validate_v2_handoff(
         for field, expected in expected_values.items():
             if row.get(field) != expected:
                 failures.append(f"provider_attempt_{role}_{field}_mismatch")
-        expected_trace = (
-            frozen_generation_trace
-            if frozen_generation_trace and role == "company_brief_generation"
-            else str(provider_evidence.get("trace_root") or "")
-        )
+        if frozen_generation_trace and role == "company_brief_generation":
+            expected_trace = frozen_generation_trace
+        elif frozen_judge_trace and role == "apps_rg_handoff_judge":
+            expected_trace = frozen_judge_trace
+        else:
+            expected_trace = str(provider_evidence.get("trace_root") or "")
         if str(row.get("trace_id") or "") != expected_trace:
             failures.append(f"provider_attempt_{role}_trace_mismatch")
         lifecycle = _as_mapping(row.get("lifecycle"))
@@ -1125,6 +1146,8 @@ def _validate_v2_handoff(
         },
         "status": "BLOCKED" if failures else "PASS",
         "failure_reasons": sorted(set(failures)),
+        # Empty unless the brief is a validated reuse of its job's frozen brief.
+        "research_brief_reuse": research_brief_reuse,
         "validated_at_utc": observed_now.isoformat(),
     }
     try:
