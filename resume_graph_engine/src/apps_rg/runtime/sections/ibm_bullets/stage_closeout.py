@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.selector_skip_contract import judge_row_verdict
 from apps_rg.runtime.core_io import write_gateway as _wg
 from apps_rg.runtime.exit.ibm_bullets_x3 import aggregate_x3 as _aggregate_ibm_bullets_x3
 from apps_rg.runtime.runtime_proof_layout import finalize_runtime_proof_run, rel_posix
@@ -187,8 +188,9 @@ def run_ibm_closeout_stage(
     ]
     for judge in x1d:
         lines.append(
-            f"| {judge['provider_name']} | {judge['evaluator_mode']} | {judge.get('provider_status')} | "
-            f"{judge.get('score')} | {judge.get('pass')} | {judge.get('decisive_failure')} |"
+            f"| {judge['provider_name'] or judge.get('judge_role')} | {judge['evaluator_mode']} | "
+            f"{judge.get('provider_status')} | {judge.get('score')} | {judge_row_verdict(judge)} | "
+            f"{judge.get('decisive_failure')} |"
         )
     lines.extend(["", "X2_DETERMINISTIC_GATE_OUTPUTS:"])
     for gate in x2:

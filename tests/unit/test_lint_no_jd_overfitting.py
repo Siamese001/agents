@@ -55,3 +55,58 @@ def test_repository_passes_with_baseline_ratchet() -> None:
     report = scan_files(files, REPO_ROOT, use_baseline=True)
     assert report["status"] == "PASS", f"Unbaselined overfitting violations: {report['violations']}"
     assert report["unbaselined_count"] == 0
+
+
+def _write(path: Path, body: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body, encoding="utf-8")
+    return path
+
+
+def test_flags_literal_money_and_percent_figures_in_agent_code(tmp_path: Path) -> None:
+    """A lane theme with a candidate figure written in an agent's code is caught (the thesis-agent defect)."""
+    agent = _write(
+        tmp_path / "resume_graph_engine" / "src" / "apps_rg" / "runtime" / "reasoning" / "ThemeAgent.py",
+        "def themes() -> dict:\n"
+        "    return {'lane_a': ['Platform commercialization ($22M IP, 20% margin expansion)']}\n",
+    )
+    hits = check_file_no_jd_overfitting(agent, tmp_path)
+    assert {(h["code"], h["token"]) for h in hits} == {
+        ("AGENT_CODE_LITERAL_FIGURE", "$22M"),
+        ("AGENT_CODE_LITERAL_FIGURE", "20%"),
+    }
+    assert scan_files([agent], tmp_path, use_baseline=False)["status"] == "FAIL"
+
+
+def test_flags_figures_in_any_reasoning_module_and_agent_module(tmp_path: Path) -> None:
+    reasoning = _write(
+        tmp_path / "resume_graph_engine" / "src" / "apps_rg" / "runtime" / "reasoning" / "planner.py",
+        "ANCHOR = f'Delivered $3,500,000 in savings for {1}'\n",
+    )
+    agent = _write(
+        tmp_path / "resume_graph_engine" / "src" / "apps_rg" / "runtime" / "sections" / "RepairAgent.py",
+        "HINT = 'scaled revenue to $1.5 billion'\n",
+    )
+    assert [h["token"] for h in check_file_no_jd_overfitting(reasoning, tmp_path)] == ["$3,500,000"]
+    assert [h["token"] for h in check_file_no_jd_overfitting(agent, tmp_path)] == ["$1.5 billion"]
+
+
+def test_figure_rule_spares_docstrings_non_agent_code_and_figure_free_literals(tmp_path: Path) -> None:
+    agent = _write(
+        tmp_path / "resume_graph_engine" / "src" / "apps_rg" / "runtime" / "reasoning" / "CleanAgent.py",
+        '"""Module doc may cite an incident such as $22M or 20% for context."""\n'
+        "def label(theme: str, share: float) -> str:\n"
+        '    """Function doc: 20% is fine here."""\n'
+        "    return f'{theme} ({share:.0%}) %d%%' + 'Version 2 of 3'\n",
+    )
+    validator = _write(
+        tmp_path / "resume_graph_engine" / "src" / "apps_rg" / "runtime" / "validators" / "held.py",
+        "HELD = ('$15M', '30%')\n",
+    )
+    assert check_file_no_jd_overfitting(agent, tmp_path) == []
+    assert check_file_no_jd_overfitting(validator, tmp_path) == []
+
+
+def test_live_thesis_agent_carries_no_literal_figure() -> None:
+    agent = REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "runtime" / "reasoning" / "CareerThesisAlignmentAgent.py"
+    assert check_file_no_jd_overfitting(agent, REPO_ROOT) == []

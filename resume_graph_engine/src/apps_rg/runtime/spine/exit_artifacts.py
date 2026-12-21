@@ -15,6 +15,7 @@ from typing import Any
 
 from apps_rg.runtime.core_io import write_gateway as _wg
 
+from apps_rg.runtime.contracts.selector_skip_contract import judge_row_verdict
 from apps_rg.runtime.spine.front_contracts import fixture_dev_bypass_active
 from apps_rg.runtime.section_l2_spine_receipt import (
     L2_EXECUTION_PACKET_ARTIFACT,
@@ -184,6 +185,9 @@ def build_section_exit_x1_result(
     judges = x1d_doc.get("judges") if isinstance(x1d_doc.get("judges"), list) else []
     if not judges and isinstance(x1d_doc.get("judge_results"), list):
         judges = x1d_doc["judge_results"]
+    # A pool selector picks between drafts before any judge reads the text, so it never counts as a judge.
+    no_verdict = [j for j in judges if isinstance(j, dict) and judge_row_verdict(j) in {"SKIPPED", "NO_VERDICT"}]
+    judges = [j for j in judges if not (isinstance(j, dict) and j.get("advisory_only"))]
     blocked = [j for j in judges if isinstance(j, dict) and j.get("provider_blocked")]
     mocked = [
         j for j in judges if isinstance(j, dict) and j.get("evaluator_mode") == "MOCKED"
@@ -201,6 +205,7 @@ def build_section_exit_x1_result(
         "judge_count": len(judges),
         "blocked_judge_count": len(blocked),
         "mocked_judge_count": len(mocked),
+        "selector_without_verdict_count": len(no_verdict),
         "checkout_status": "PASS"
         if judges and not blocked
         else ("PARTIAL" if judges else "UNKNOWN"),

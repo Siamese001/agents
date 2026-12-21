@@ -474,7 +474,7 @@ def test_socratic_maieutic_loop_and_pct_verifier_reject_unentailed_metrics(tmp_p
     )
 
 
-def test_select_from_bullet_pool_with_claude_emits_runner_up_and_selection_margin() -> None:
+def test_mocked_pool_selection_emits_no_score_runner_up_or_model() -> None:
     from apps_rg.runtime.judges.bullet_pool_claude_selector import select_from_bullet_pool_with_claude
     from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
 
@@ -524,13 +524,54 @@ def test_select_from_bullet_pool_with_claude_emits_runner_up_and_selection_margi
         mode="mocked",
     )
     sel = res["selections"]["bul_unify_001"]
-    assert "runner_up" in sel
-    assert isinstance(sel["runner_up"], dict)
-    assert sel["runner_up"]["path_index"] == 1
-    assert isinstance(sel["runner_up"]["score"], float)
-    assert "runner_up_score" in sel
-    assert "selection_margin" in sel
-    assert sel["selection_margin"] == pytest.approx(abs(sel["score"] - sel["runner_up_score"]))
+    assert sel["selection_status"] == "skipped"
+    assert sel["score"] is None and sel["passes"] is None
+    assert not {"runner_up", "runner_up_score", "selection_margin"} & sel.keys()
+    # The other candidate is still on record, so the panel looks at a slot nothing compared.
+    assert sel["unranked_alternative_paths"] == 1
+    assert res["judge_output"] is None
+    assert res["selector_skip"]["skip_reason"] == "mocked_mode_no_model_call"
+    decision = evaluate_bullet_adjudicator_trigger(
+        section_id="unify_bullets",
+        composite_judges=[_judge(0.95)],
+        x2_failed_gate_ids=[],
+        bullets=[{"bullet_id": "bul_unify_001"}],
+        selector_selections=res["selection_list"],
+    )
+    assert decision.triggers == ("SELECTOR_LEFT_ALTERNATIVES_UNRANKED",)
+
+
+def test_model_scored_rows_get_runner_up_and_selection_margin() -> None:
+    from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
+    from apps_rg.runtime.reasoning.bullet_pool_sync_helpers import normalize_bullet_selection_margins
+
+    paths = [
+        SelfConsistencyPath(
+            path_index=index,
+            temperature=0.4,
+            runtime_generation_status="REAL_LLM",
+            raw_output="",
+            parsed={"bullets": [{"bullet_id": "bul_unify_001", "bullet_text": f"Draft {index}."}]},
+            parse_error="",
+            provider_result=None,
+        )
+        for index in range(2)
+    ]
+    (sel,) = normalize_bullet_selection_margins(
+        paths,
+        [
+            {
+                "bullet_id": "bul_unify_001",
+                "path_index": 0,
+                "score": 0.9,
+                "passes": True,
+                "runner_up": {"path_index": 1, "score": 0.8},
+            }
+        ],
+    )
+    assert sel["runner_up"] == {"path_index": 1, "score": 0.8}
+    assert sel["runner_up_score"] == 0.8
+    assert sel["selection_margin"] == pytest.approx(0.1)
 
 
 def test_select_from_bullet_pool_with_claude_parses_explicit_runner_up(

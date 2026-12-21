@@ -11,6 +11,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Mapping, Sequence
 
+from apps_rg.runtime.contracts.selector_skip_contract import is_selector_skipped
 from apps_rg.runtime.qualification_expectations import load_historical_qualification_expectations
 
 _HISTORICAL_EXP = load_historical_qualification_expectations()
@@ -289,6 +290,7 @@ def _saved_judge_inventory(source: Path) -> dict[str, Any]:
                 ),
                 "provider_status": str(judge.get("provider_status") or ""),
                 "pass": judge.get("pass") is True,
+                "selector_skipped": is_selector_skipped(judge),
                 "legacy_filename_only": True,
             }
         )

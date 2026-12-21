@@ -88,7 +88,8 @@ def test_empty_selection_emits_blocked_diagnostic_row(tmp_path: Path) -> None:
     assert row.get("empty_selection") is True
     assert row.get("provider_status") == "BLOCKED_NO_SELECTION"
     assert row.get("diagnostic_reason") == "no_selection_input_artifact"
-    assert row.get("pass") is False and row.get("pass_") is False
+    # No selector was called, so the row blocks without a verdict and names no model.
+    assert row["pass"] is None and not row["model_name"]
     # The finding must name the upstream cause, not read as a model-quality failure.
     joined = " ".join(str(f) for f in (row.get("findings") or []))
     assert "selector" in joined.lower() and "not a model-quality" in joined.lower()

@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.selector_skip_contract import judge_row_verdict
+
 from .constants import *
 from .helpers import *
 from .judge_parsers import *
@@ -261,7 +263,7 @@ def _render_mandatory_markdown(doc: dict[str, Any]) -> str:
             )
             continue
         for judge in judges:
-            passed = "PASS" if judge.get("pass") is True else "FAIL" if judge.get("pass") is False else "UNKNOWN"
+            passed = judge_row_verdict(judge)
             lines.append(
                 "| "
                 f"`{section.get('section')}` | `{_markdown_table_escape(judge.get('provider'))}` | "

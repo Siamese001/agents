@@ -560,16 +560,10 @@ def _synthesize_live_graph_section_snapshots(
 
     mandate_route = alloc_plan.get("mandate_route") if isinstance(alloc_plan.get("mandate_route"), dict) else {}
     cred_ids = list(alloc_plan.get("credential_elevation_ids") or mandate_route.get("credential_elevation_ids") or [])
-    cred_labels: dict[str, str] = {
-        "cert_fsa_001": "Fellow of the Society of Actuaries (FSA)",
-        "edu_columbia_ms_001": "M.S. Biostatistics, Columbia University",
-        "edu_columbia_ms_biostat_001": "M.S. Biostatistics, Columbia University",
-        "cert_aws_sa_pro_001": "AWS Solutions Architect Professional",
-        "cert_aws_sap_001": "AWS Solutions Architect Professional",
-        "cert_aws_cml_001": "AWS Machine Learning Engineer Associate",
-        "edu_brown_ba_001": "Brown University",
-    }
-    elevated_creds = [cred_labels[cid] for cid in cred_ids if cid in cred_labels]
+    # Credential labels are the verified base resume's own entries, never a label written here.
+    from apps_rg.runtime.resume_resolution import verified_credential_labels
+
+    elevated_creds = verified_credential_labels(cred_ids, resume=base)
 
     role_label = str(target_role or "Enterprise AI & Technology Executive").strip()
     headline_rows = by_section.get("headline") or []

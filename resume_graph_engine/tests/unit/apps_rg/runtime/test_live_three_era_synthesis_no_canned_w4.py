@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import asdict
 from pathlib import Path
 
 from apps_rg.runtime.bindings.l1_cognitive_treatment import (
@@ -103,16 +104,33 @@ def test_final_resume_outputs_live_graph_synthesis_has_zero_hold_metrics_and_var
 
 def test_career_thesis_three_era_synthesis_and_u0_injection() -> None:
     agent = CareerThesisAlignmentAgent()
+    assignments = [
+        {"section_id": "headline", "claim_unit_id": "headline:01", "skill_id": "skill_a",
+         "root_bundle_theme": "Governed agentic platform leadership"},
+        {"section_id": "early_career_bullets", "claim_unit_id": "early_career_bullets:01", "skill_id": "skill_b",
+         "root_bundle_theme": "Stochastic capital modeling"},
+        {"section_id": "early_career_narrative", "claim_unit_id": "early_career_narrative:01", "skill_id": "skill_b",
+         "root_bundle_theme": "Stochastic capital modeling"},
+        {"section_id": "ey_bullets", "claim_unit_id": "ey_bullets:01", "skill_id": "skill_c",
+         "root_bundle_theme": "Platform revenue of $40M and 15% margin lift"},
+    ]
     plan = agent.synthesize(
         target_company="Digital Insurer",
         target_role="Lead Engineer CTO",
         job_description_text="Digital life insurer CTO leading underwriting, actuarial reserving, AWS cloud, and agentic AI.",
+        c0_evidence_items=assignments,
+        mandate_route={"credential_elevation_ids": ["cert_fsa_001"]},
     )
-    assert "FSA" in plan.career_thesis.primary_positioning
-    assert "early_career_bullets" in plan.thematic_allocation.bullet_lanes_focus
-    assert "ey_bullets" in plan.thematic_allocation.bullet_lanes_focus
-
-    from dataclasses import asdict
+    # The credential reads as the verified base resume names it; lane themes are the assigned bundles'.
+    assert "Fellow of the Society of Actuaries" in plan.career_thesis.primary_positioning
+    lanes = plan.thematic_allocation.bullet_lanes_focus
+    assert lanes["early_career_bullets"] == ["Stochastic capital modeling"]
+    assert lanes["ey_bullets"] == ["Platform revenue of $40M and 15% margin lift"]
+    assert "unify_bullets" not in lanes
+    # A theme stating a figure stays on its own lane and never enters the fields every lane reads.
+    shared = json.dumps(asdict(plan.career_thesis)) + json.dumps(plan.thematic_allocation.headline_focus)
+    assert "$40M" not in shared and "15%" not in shared
+    assert "Stochastic capital modeling" in plan.career_thesis.narrative_arc
 
     block = format_career_thesis_u0_block({"career_thesis_plan": asdict(plan)}, section_id="executive_summary")
     assert "CAREER_THESIS_GUIDANCE" in block

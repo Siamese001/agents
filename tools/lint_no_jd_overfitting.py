@@ -4,6 +4,12 @@
 Detects hardcoded target-company or single-JD conditional branches in production runtime
 code outside explicitly allowlisted targeting config/profile registries, with optional
 ratchet baseline enforcement so legacy debt can only burn down and never grow.
+
+It also flags a literal money or percentage figure in agent code (``AGENT_CODE_LITERAL_FIGURE``):
+any string literal, other than a docstring, in an ``*Agent.py`` module or under a ``runtime/reasoning/``
+package that states a figure such as "$22M" or "20%". A candidate figure in a theme, plan or prompt an
+agent writes must come from the verified fact inventory at runtime, never from code
+(``INV-FACT-GRAPH-NO-AGENT-SYNTHESIS``).
 """
 
 from __future__ import annotations
@@ -54,10 +60,48 @@ ALLOWLISTED_PATH_FRAGMENTS: tuple[str, ...] = (
 
 DEFAULT_BASELINE_RELPATH = "config/governance/jd_overfitting_baseline.json"
 
+# Agent code: modules named ``*Agent.py`` and the reasoning package agents live in.
+AGENT_MODULE_SUFFIX = "Agent.py"
+AGENT_CODE_PATH_FRAGMENTS: tuple[str, ...] = ("/runtime/reasoning/",)
+# A money figure ("$22M", "$1.5 billion", "$3,500,000") or a percentage ("20%", "12.5 %").
+LITERAL_FIGURE_RE = re.compile(
+    r"\$\s?\d[\d,]*(?:\.\d+)?\s?(?:[kmb]n?\b|million\b|billion\b|thousand\b)"
+    r"|\$\s?\d{1,3}(?:,\d{3})+"
+    r"|(?<![\w%.])\d+(?:\.\d+)?\s?%",
+    re.IGNORECASE,
+)
+
 
 def _is_allowlisted(relpath: str) -> bool:
     norm = "/" + relpath.replace("\\", "/").strip("/") + "/"
     return any(frag in norm for frag in ALLOWLISTED_PATH_FRAGMENTS)
+
+
+def is_agent_code(relpath: str) -> bool:
+    """True for an agent module (``*Agent.py``) or a module of the agents' reasoning package."""
+    norm = "/" + relpath.replace("\\", "/").strip("/")
+    return norm.endswith(AGENT_MODULE_SUFFIX) or any(frag in norm for frag in AGENT_CODE_PATH_FRAGMENTS)
+
+
+def _docstring_constants(tree: ast.AST) -> set[int]:
+    ids: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                ids.add(id(first.value))
+    return ids
+
+
+def literal_figures_in_agent_code(tree: ast.AST) -> list[tuple[int, str]]:
+    """(line, figure) for each string literal (docstrings aside) that states a money or percent figure."""
+    docstrings = _docstring_constants(tree)
+    hits: list[tuple[int, str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+            for match in LITERAL_FIGURE_RE.finditer(node.value):
+                hits.append((getattr(node, "lineno", 1), match.group(0).strip()))
+    return hits
 
 
 def _extract_string_literals(node: ast.AST) -> list[tuple[int, str]]:
@@ -110,7 +154,7 @@ def check_file_no_jd_overfitting(file_path: Path, repo_root: Path) -> list[dict[
     violations: list[dict[str, Any]] = []
     seen: set[tuple[int, str]] = set()
 
-    def _record(lineno: int, token: str, code: str = "JD_COMPANY_OVERFITTING_BRANCH") -> None:
+    def _record(lineno: int, token: str, code: str = "JD_COMPANY_OVERFITTING_BRANCH", message: str = "") -> None:
         key = (lineno, token)
         if key in seen:
             return
@@ -121,12 +165,25 @@ def check_file_no_jd_overfitting(file_path: Path, repo_root: Path) -> list[dict[
                 "file": rel,
                 "line": lineno,
                 "token": token,
-                "message": (
+                "message": message
+                or (
                     f"Hardcoded target-company conditional or dispatch on '{token}' in production code "
                     "(use generalizable role profiles / targeting config instead)."
                 ),
             }
         )
+
+    if is_agent_code(rel):
+        for lineno, figure in literal_figures_in_agent_code(tree):
+            _record(
+                lineno,
+                figure,
+                code="AGENT_CODE_LITERAL_FIGURE",
+                message=(
+                    f"Literal figure '{figure}' in agent code: derive candidate figures from the verified "
+                    "fact inventory at runtime, never from code (INV-FACT-GRAPH-NO-AGENT-SYNTHESIS)."
+                ),
+            )
 
     for node in ast.walk(tree):
         cond: ast.AST | None = None

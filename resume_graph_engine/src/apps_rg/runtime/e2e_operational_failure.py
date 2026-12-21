@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.selector_skip_contract import judge_row_key, judge_row_verdict
 from apps_rg.runtime.e2e_baseline import validate_pinned_baseline
 
 OPERATIONAL_FAILURE_GATE_ID = "APPS_RG_OPERATIONAL_FAILURE_RCA_INCOMPLETE"
@@ -117,7 +118,7 @@ def _prior_attempts(baseline: dict[str, str]) -> tuple[list[dict[str, Any]], lis
             )
         )
         for judge in section_judges:
-            key = str(judge.get("provider_key") or judge.get("provider") or "configured_panel")
+            key = judge_row_key(judge) or str(judge.get("provider") or "configured_panel")
             judges[key] = judge
     judge_matrix = []
     for key, judge in sorted(judges.items()):
@@ -125,8 +126,7 @@ def _prior_attempts(baseline: dict[str, str]) -> tuple[list[dict[str, Any]], lis
             {
                 "judge": key,
                 "prior": (
-                    f"{judge.get('score')}/{judge.get('threshold')} "
-                    f"{'PASS' if judge.get('pass') is True else 'FAIL'}"
+                    f"{judge.get('score')}/{judge.get('threshold')} {judge_row_verdict(judge)}"
                 ),
                 "current": "JUDGES_NOT_REACHED",
                 "reason": "Current run stopped at signing preflight before research, generation, or judge dispatch.",

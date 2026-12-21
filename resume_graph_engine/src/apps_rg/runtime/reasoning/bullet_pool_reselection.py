@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from apps_rg.runtime.contracts.selector_skip_contract import is_skipped_selection_row
 from apps_rg.runtime.contracts.writer_limits_ssot import limit_text, within_section_cosine_max
 from apps_rg.runtime.exit.executive_summary_x3 import _is_model_backed_soft_fail
 from apps_rg.runtime.judges.bullet_pool_claude_selector import (
@@ -209,6 +210,8 @@ def load_pool_alternates(
         slot = str(row.get("bullet_id") or "").strip()
         if not slot:
             continue
+        if is_skipped_selection_row(row) and row.get("score") is None:
+            continue  # no selector scored this slot, so it cannot be the one with the lowest selector score
         try:
             selection_scores_by_slot[slot] = float(row.get("score") or 0.0)
         except (TypeError, ValueError):
@@ -842,7 +845,7 @@ def run_bullet_judge_reselection(
     )
 
     # bullet_pool_selection.json: preserve the original, rewrite the post-swap slot map
-    # (swapped slots: new path_index, score=null, reselection_applied=true).
+    # (swapped slots: new path_index, score and passes null, reselection_applied=true).
     if pool.selection_doc:
         _write_json(artifact_dir / PRE_RESELECTION_SELECTION_FILENAME, pool.selection_doc)
     new_selection_doc = dict(pool.selection_doc or {})
@@ -854,6 +857,7 @@ def run_bullet_judge_reselection(
         if slot in swap_by_slot:
             row["path_index"] = swap_by_slot[slot].new_path_index
             row["score"] = None
+            row["passes"] = None  # the selector's pass was for the text this one replaced
             row["reselection_applied"] = True
         new_selections.append(row)
     new_selection_doc["selections"] = new_selections

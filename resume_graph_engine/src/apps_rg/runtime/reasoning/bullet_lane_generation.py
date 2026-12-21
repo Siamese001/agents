@@ -141,7 +141,7 @@ def summarize_selector_emptiness(*, pool: PoolSelectionResult, gate: Any) -> dic
     empty = (not selections) or bullets_in_merged == 0 or selection_mode == "fallback_empty"
     subthreshold_scores: list[float] = []
     for s in selections:
-        if isinstance(s, dict):
+        if isinstance(s, dict) and s.get("score") is not None:
             try:
                 subthreshold_scores.append(round(float(s.get("score") or 0.0), 4))
             except (TypeError, ValueError):  # guardian: allow-silent-swallow -- non-numeric score is skipped, not fatal

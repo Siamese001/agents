@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError
 
-from apps_rg.runtime.section_model_limits import runtime_limit_float
+from apps_rg.runtime.section_model_limits import SectionModelSSOTError, runtime_limit_float
 
 _LANE_CANCEL_TLS = threading.local()
 _CANCELLED_DIRS_LOCK = threading.Lock()
@@ -510,6 +510,22 @@ def resolve_section_lane_timeout_s(override: float | None = None, *, lane: str |
     if rem is not None and rem > 0:
         return min(base, max(5.0, rem))
     return base
+
+
+WHOLE_RUN_TIMEOUT_SSOT_PATH = "section_dispatch.run_timeout_seconds"
+
+
+def configured_whole_run_timeout_s() -> float:
+    """The whole-run wall-clock default a run uses when no ``--timeout`` or env override is set.
+
+    Same source and fallback as ``resolve_section_run_timeout_s`` (the governed
+    ``section_dispatch.run_timeout_seconds``, else ``DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS``), read without
+    env overrides or a running deadline, so help text states the real default.
+    """
+    try:
+        return max(0.05, runtime_limit_float(WHOLE_RUN_TIMEOUT_SSOT_PATH))
+    except SectionModelSSOTError:
+        return DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS
 
 
 def resolve_section_run_timeout_s(override: float | None = None) -> float:

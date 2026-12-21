@@ -14,6 +14,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.selector_skip_contract import judge_row_key, judge_row_verdict
+
 OUTPUT_BISECT_SCHEMA_VERSION = "apps_rg.output_bisect.v1"
 OUTPUT_BISECT_GATE_ID = "APPS_RG_OUTPUT_BISECT_INCOMPLETE"
 
@@ -348,22 +350,26 @@ def _attempt_timeline(run_label: str, lane: Path | None) -> list[dict[str, Any]]
         for judge in judges:
             score = judge.get("score")
             threshold = judge.get("threshold")
+            verdict = judge_row_verdict(judge)
+            no_grade = verdict in {"SKIPPED", "NO_VERDICT"}
             timeline.append(
                 {
                     "run": run_label,
                     "sequence": len(timeline) + 1,
                     "phase": "judge_panel",
-                    "attempt": str(judge.get("provider_key") or judge.get("judge_id") or "judge"),
+                    "attempt": judge_row_key(judge) or "judge",
                     "candidate_digest": str(judge.get("input_hash") or ""),
                     "word_count": 0,
                     "trigger_or_input": "; ".join(str(x) for x in judge.get("findings") or []),
-                    "repair_or_action": "grade candidate",
-                    "gate_scope": "X1D_MODEL_BACKED_JUDGE",
-                    "gate_result": "PASS" if judge.get("pass") is True else "FAIL",
+                    "repair_or_action": "pool selection without a model verdict" if no_grade else "grade candidate",
+                    "gate_scope": "X1D_SELECTOR_NO_MODEL_VERDICT" if no_grade else "X1D_MODEL_BACKED_JUDGE",
+                    "gate_result": verdict if no_grade or verdict == "PASS" else "FAIL",
                     "failed_gate_ids": [str(x) for x in judge.get("fail_reasons") or []],
                     "judge_result": f"{score}/{threshold} {judge.get('provider_status') or ''}".strip(),
-                    "disposition": "JUDGE_PASS" if judge.get("pass") is True else "JUDGE_FAIL",
-                    "acceptance_scope": "MODEL_BACKED_GRADE",
+                    "disposition": (
+                        f"SELECTOR_{verdict}" if no_grade else "JUDGE_PASS" if verdict == "PASS" else "JUDGE_FAIL"
+                    ),
+                    "acceptance_scope": "NO_MODEL_GRADE" if no_grade else "MODEL_BACKED_GRADE",
                     "evidence_ref": str(
                         judge.get("raw_response_ref")
                         or lane
@@ -373,10 +379,13 @@ def _attempt_timeline(run_label: str, lane: Path | None) -> list[dict[str, Any]]
                             else "x1d_llm_judge_outputs.json"
                         )
                     ),
-                    "complete": bool(judge.get("judge_id") and score is not None and threshold is not None),
+                    "complete": bool(
+                        judge.get("judge_id") and (no_grade or (score is not None and threshold is not None))
+                    ),
                 }
             )
-        if all(row.get("pass") is True for row in judges):
+        graded = [row for row in judges if judge_row_verdict(row) not in {"SKIPPED", "NO_VERDICT"}]
+        if graded and all(row.get("pass") is True for row in graded):
             timeline.append(
                 {
                     "run": run_label,
@@ -765,8 +774,8 @@ def _gate_matrix(baseline_lane: Path | None, current_lane: Path | None) -> list[
 
 
 def _judge_matrix(baseline_lane: Path | None, current_lane: Path | None) -> list[dict[str, Any]]:
-    prior = {str(row.get("provider_key") or row.get("judge_id") or ""): row for row in _judge_rows(baseline_lane)}
-    current = {str(row.get("provider_key") or row.get("judge_id") or ""): row for row in _judge_rows(current_lane)}
+    prior = {judge_row_key(row): row for row in _judge_rows(baseline_lane)}
+    current = {judge_row_key(row): row for row in _judge_rows(current_lane)}
     keys = sorted(set(prior) | set(current))
     if not keys:
         return [
@@ -781,12 +790,12 @@ def _judge_matrix(baseline_lane: Path | None, current_lane: Path | None) -> list
         {
             "judge": key,
             "prior": (
-                f"{prior[key].get('score')}/{prior[key].get('threshold')} {'PASS' if prior[key].get('pass') is True else 'FAIL'}"
+                f"{prior[key].get('score')}/{prior[key].get('threshold')} {judge_row_verdict(prior[key])}"
                 if key in prior
                 else "NOT_OBSERVED"
             ),
             "current": (
-                f"{current[key].get('score')}/{current[key].get('threshold')} {'PASS' if current[key].get('pass') is True else 'FAIL'}"
+                f"{current[key].get('score')}/{current[key].get('threshold')} {judge_row_verdict(current[key])}"
                 if key in current
                 else "JUDGES_NOT_REACHED"
             ),

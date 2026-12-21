@@ -5,6 +5,12 @@ import json
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.selector_skip_contract import (
+    is_selector_skipped,
+    judge_row_verdict,
+    skipped_selector_cell,
+)
+
 from .constants import *
 from .helpers import *
 
@@ -15,7 +21,9 @@ def _judge_rows_from_blob(blob: dict[str, Any]) -> list[dict[str, Any]]:
     for judge in _as_list(blob.get("judges")):
         if not isinstance(judge, dict):
             continue
-        provider = str(judge.get("provider_name") or judge.get("provider_key") or "judge")
+        provider = str(
+            judge.get("provider_name") or judge.get("provider_key") or judge.get("judge_role") or "judge"
+        )
         rows.append(
             {
                 "provider": provider,
@@ -42,6 +50,7 @@ def _judge_rows_from_blob(blob: dict[str, Any]) -> list[dict[str, Any]]:
                 "advisory_only": judge.get("advisory_only"),
                 "judge_role": judge.get("judge_role"),
                 "judge_id": judge.get("judge_id"),
+                "skip_reason": judge.get("skip_reason"),
             }
         )
     return rows
@@ -52,6 +61,7 @@ def _normalize_judge_record(judge: dict[str, Any]) -> dict[str, Any]:
         judge.get("provider")
         or judge.get("provider_name")
         or judge.get("provider_key")
+        or judge.get("judge_role")
         or "judge"
     )
     return {
@@ -79,6 +89,7 @@ def _normalize_judge_record(judge: dict[str, Any]) -> dict[str, Any]:
         "advisory_only": judge.get("advisory_only"),
         "judge_role": judge.get("judge_role"),
         "judge_id": judge.get("judge_id"),
+        "skip_reason": judge.get("skip_reason"),
     }
 
 
@@ -193,11 +204,14 @@ def _judge_model_score_cell(section: dict[str, Any]) -> str:
     for judge in judges:
         if not isinstance(judge, dict):
             continue
+        if is_selector_skipped(judge):
+            cells.append(skipped_selector_cell(judge))
+            continue
         provider = str(judge.get("provider") or judge.get("provider_key") or "judge")
         model = str(judge.get("model") or "NOT_OBSERVED")
         score = _score_text(judge.get("score"))
         threshold = _score_text(judge.get("threshold"))
-        passed = "PASS" if judge.get("pass") is True else "FAIL" if judge.get("pass") is False else "UNKNOWN"
+        passed = judge_row_verdict(judge)
         cells.append(f"{provider} / {model}: {score} vs {threshold} {passed}")
     return "; ".join(cells) if cells else "NOT_OBSERVED"
 
