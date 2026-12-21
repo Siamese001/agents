@@ -257,6 +257,12 @@ def _saved_gates(lane_dir: Path) -> dict[str, Mapping[str, Any]]:
     }
 
 
+# Where a FAIL on a saved draft comes from, named in the row's reasons and its ``gate_origins`` detail.
+GATE_ORIGIN_NEW = "new gate since the run"
+GATE_ORIGIN_DRIFT = "passed live: validator drift"
+GATE_ORIGIN_FAILED_LIVE = "failed live too"
+
+
 def _gate_passed(gate: Mapping[str, Any]) -> bool:
     return bool(gate.get("pass", gate.get("passed")))
 
@@ -276,8 +282,14 @@ def compare_x2(
     For a draft the run rejected (``rejected_draft``), a gate that failed live and fails today agrees
     with the recorded verdict, so it is listed in the row's detail, not failed again. The other
     direction (failed live, passes today) is reported by ``draft_checks.verdict_flips``.
+
+    The row's detail names each failed gate's origin (``gate_origins``: ``GATE_ORIGIN_NEW``,
+    ``GATE_ORIGIN_DRIFT`` or ``GATE_ORIGIN_FAILED_LIVE``) and every gate id today's X2 produced for the
+    draft (``replayed_gate_ids``), so readiness stage 13 can prove a FAIL comes from a check the saved
+    run never had and that the base code does not define.
     """
     failed: list[tuple[str, str]] = []
+    origins: dict[str, str] = {}
     still_failing: list[str] = []
     seen: set[str] = set()
     for gate in replayed:
@@ -287,14 +299,15 @@ def compare_x2(
         if _gate_passed(gate):
             continue
         if live is None:
-            origin = "new gate since the run"
+            origin = GATE_ORIGIN_NEW
         elif _gate_passed(live):
-            origin = "passed live: validator drift"
+            origin = GATE_ORIGIN_DRIFT
         else:
-            origin = "failed live too"
+            origin = GATE_ORIGIN_FAILED_LIVE
             if rejected_draft:
                 still_failing.append(gate_id)
                 continue
+        origins[gate_id] = origin
         failed.append((gate_id, f"{gate_id} ({origin}): {gate.get('failure_reason') or gate.get('observed_value')}"))
     unreplayed = {gate_id: reason for gate_id, reason in not_replayed.items()}
     for gate_id in saved:
@@ -307,7 +320,13 @@ def compare_x2(
         FAIL if failed else PASS,
         gate_ids=[gate_id for gate_id, _ in failed],
         reasons=[reason for _, reason in failed],
-        detail={"replayed": len(seen), "saved": len(saved), "rejected_live_and_today": still_failing},
+        detail={
+            "replayed": len(seen),
+            "saved": len(saved),
+            "rejected_live_and_today": still_failing,
+            "gate_origins": origins,
+            "replayed_gate_ids": sorted(gate_id for gate_id in seen if gate_id),
+        },
     )
     if unreplayed:
         sink.add(
@@ -636,6 +655,9 @@ def preflight_runs(
 
 
 __all__ = [
+    "GATE_ORIGIN_DRIFT",
+    "GATE_ORIGIN_FAILED_LIVE",
+    "GATE_ORIGIN_NEW",
     "MODEL_BACKED_STAGES",
     "NoSavedRunsError",
     "RunResult",

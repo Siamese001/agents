@@ -37,6 +37,16 @@ closed with the reason.
 It fails closed: no saved run, a replay that writes no report, a replay that exits non-zero with no
 FAIL row, a projection that cannot be made current, or a base that cannot be replayed all fail the
 stage. It never passes on nothing.
+
+A branch that adds an X2 check which rightly fails an older saved draft introduces a FAIL row the base
+cannot have. Such a row is non-blocking only when it is acknowledged in ``ACK_LEDGER_REL`` (one entry
+per run, track, stage, section and gate id, with the defect quoted from the draft) and the gate proves
+three things for each of its gate ids the base does not also fail there: the id is acknowledged, the
+replay names its origin "new gate since the run" (so drift on a gate the run had is never
+acknowledgeable), and the base does not define it (the base replay of the same draft did not produce
+it and no base engine source spells it; when either cannot be shown, the row blocks). An entry that
+matches no FAIL row of a replayed run fails the stage, an invalid ledger fails the stage, and guard
+rows always block. Acknowledged rows are listed on their own, never passed silently.
 """
 
 from __future__ import annotations
@@ -104,6 +114,17 @@ EXIT_NO_SAVED_RUNS = 3
 LOG_PREFIX = "[resume-model-free-preflight]"
 
 FailKey = tuple[str, str, str, str, tuple[str, ...]]
+Place = tuple[str, str, str, str]
+
+# Acknowledged FAIL rows: a new X2 check that rightly fails an older saved draft (see the module docstring).
+ACK_LEDGER_REL = "config/governance/resume_preflight_new_gate_acknowledgments.json"
+ACK_SCHEMA = "resume_preflight_new_gate_acknowledgments.v1"
+ACK_FIELDS: tuple[str, ...] = ("run_id", "track", "stage", "section", "gate_id", "defect")
+# The replay's origin for a gate the saved run never ran (``model_free_preflight.runner.GATE_ORIGIN_NEW``).
+NEW_GATE_ORIGIN = "new gate since the run"
+# Where a base checkout's gate definitions live (the harness copied onto it is excluded).
+GATE_DEFINITION_SUFFIXES: tuple[str, ...] = (".py", ".yaml", ".yml")
+MIN_DEFECT_QUOTE_CHARS = 8
 
 
 def changed_paths(repo_root: Path) -> list[str]:
@@ -179,7 +200,7 @@ def engine_import_closure(repo_root: Path) -> frozenset[str]:
 def applies(paths: Sequence[str], repo_root: Path | None = None) -> bool:
     """True when a changed path is engine code, a module the engine imports, or a data file beside one."""
     normalized = [str(path).replace("\\", "/") for path in paths]
-    if any(path.startswith(APPLIES_TO_PREFIXES) for path in normalized):
+    if any(path.startswith(APPLIES_TO_PREFIXES) or path == ACK_LEDGER_REL for path in normalized):
         return True
     if not normalized:
         return False
@@ -505,6 +526,209 @@ def classify(
     return introduced, pre_existing, fixed
 
 
+@dataclass(frozen=True)
+class Acknowledgment:
+    """One acknowledged gate on one FAIL row: a new check that rightly fails an older saved draft."""
+
+    run_id: str
+    track: str
+    stage: str
+    section: str
+    gate_id: str
+    defect: str
+
+    @property
+    def place(self) -> Place:
+        return (self.run_id, self.track, self.stage, self.section)
+
+    @property
+    def quote(self) -> str:
+        """The draft words the defect line quotes (the first double-quoted span)."""
+        parts = self.defect.split('"')
+        return parts[1].strip() if len(parts) >= 3 else ""
+
+    def describe(self) -> str:
+        return f"{self.run_id} {self.track}/{self.stage} {self.section} [{self.gate_id}]"
+
+
+def load_acknowledgments(repo_root: Path) -> tuple[list[Acknowledgment], list[str]]:
+    """The acknowledged rows of ``ACK_LEDGER_REL`` and every reason the ledger is invalid (no file: none)."""
+    path = repo_root / ACK_LEDGER_REL
+    if not path.is_file():
+        return [], []
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [], [f"{ACK_LEDGER_REL} is not readable JSON: {exc}"]
+    if not isinstance(doc, dict) or doc.get("schema") != ACK_SCHEMA or not isinstance(doc.get("acknowledgments"), list):
+        return [], [f"{ACK_LEDGER_REL} must be an object with schema {ACK_SCHEMA!r} and an 'acknowledgments' list"]
+    acks: list[Acknowledgment] = []
+    errors: list[str] = []
+    seen: set[tuple[str, ...]] = set()
+    for index, entry in enumerate(doc["acknowledgments"]):
+        values = {name: entry.get(name) if isinstance(entry, dict) else None for name in ACK_FIELDS}
+        missing = [name for name, value in values.items() if not isinstance(value, str) or not value.strip()]
+        if missing or (isinstance(entry, dict) and set(entry) - set(ACK_FIELDS)):
+            extra = sorted(set(entry) - set(ACK_FIELDS)) if isinstance(entry, dict) else []
+            errors.append(f"entry {index}: needs exactly {', '.join(ACK_FIELDS)} as non-empty strings (missing {missing}, extra {extra})")
+            continue
+        ack = Acknowledgment(**{name: str(value).strip() for name, value in values.items()})
+        if ack.track in ALWAYS_BLOCKING_TRACKS:
+            errors.append(f"entry {index}: {ack.describe()}: a {ack.track} row always blocks and cannot be acknowledged")
+        elif len(ack.quote) < MIN_DEFECT_QUOTE_CHARS:
+            errors.append(f"entry {index}: {ack.describe()}: the defect line must quote the draft's words in double quotes")
+        elif (key := (*ack.place, ack.gate_id)) in seen:
+            errors.append(f"entry {index}: {ack.describe()} is listed twice")
+        else:
+            seen.add(key)
+            acks.append(ack)
+    return acks, errors
+
+
+def replayed_gates_at(report: Mapping[str, Any]) -> dict[Place, set[str]]:
+    """Every gate id a replay produced at each place (any status), from the rows' ``replayed_gate_ids``."""
+    at: dict[Place, set[str]] = {}
+    for run in report.get("runs") or []:
+        for row in run.get("rows") or []:
+            ids = (row.get("detail") or {}).get("replayed_gate_ids") if isinstance(row.get("detail"), dict) else None
+            if not isinstance(ids, list):
+                continue
+            place = (
+                str(row.get("run_id") or run.get("run_id") or ""),
+                str(row.get("track") or ""),
+                str(row.get("stage") or ""),
+                str(row.get("section") or ""),
+            )
+            at.setdefault(place, set()).update(str(gate) for gate in ids)
+    return at
+
+
+def base_defined_gate_ids(base_dir: Path, gate_ids: Iterable[str]) -> set[str] | None:
+    """Which of ``gate_ids`` the base checkout's engine sources spell, or None when it has no engine source.
+
+    The branch's harness copied onto the base (``HARNESS_PATHS``) is not the base's code and is skipped.
+    """
+    wanted = {gate for gate in gate_ids if gate}
+    harness = tuple((base_dir / rel).resolve() for rel in HARNESS_PATHS)
+    files = [
+        path
+        for root in ENGINE_SOURCE_ROOTS
+        for path in (base_dir / root).rglob("*")
+        if path.suffix in GATE_DEFINITION_SUFFIXES
+        and path.is_file()
+        and not any(path.resolve() == h or h in path.resolve().parents for h in harness)
+    ]
+    if not files:
+        return None
+    found: set[str] = set()
+    for path in files:
+        if not wanted - found:
+            break
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
+        found.update(gate for gate in wanted - found if gate in text)
+    return found
+
+
+@dataclass(frozen=True)
+class AcknowledgmentVerdict:
+    acknowledged: list[tuple[FailKey, list[Acknowledgment]]]
+    blocking: list[FailKey]
+    refusals: dict[FailKey, list[str]]
+    stale: list[Acknowledgment]
+    unchecked: list[Acknowledgment]
+
+
+def settle_acknowledgments(
+    introduced: Sequence[FailKey],
+    branch: Mapping[FailKey, Mapping[str, Any]],
+    base: Mapping[FailKey, Mapping[str, Any]],
+    acks: Sequence[Acknowledgment],
+    *,
+    replayed_runs: Iterable[str],
+    base_replayed: Mapping[Place, set[str]] | None,
+    base_defined: set[str] | None,
+) -> AcknowledgmentVerdict:
+    """Split the introduced rows into acknowledged and blocking, and find stale and unchecked entries.
+
+    An introduced row is acknowledged when each gate id the base does not also fail at that place is
+    acknowledged there, its replay origin is ``NEW_GATE_ORIGIN``, the base replay of that place
+    produced no such gate, no base engine source spells it, and the entry's quote is in the row's
+    reasons. Anything unproven blocks. An entry for a replayed run that matches no branch FAIL row is
+    stale; an entry for a run this replay did not include is unchecked.
+    """
+    by_place: dict[Place, dict[str, Acknowledgment]] = {}
+    for ack in acks:
+        by_place.setdefault(ack.place, {})[ack.gate_id] = ack
+    base_failing: dict[Place, set[str]] = {}
+    for key in base:
+        base_failing.setdefault(key[:4], set()).update(key[4])
+    acknowledged: list[tuple[FailKey, list[Acknowledgment]]] = []
+    blocking: list[FailKey] = []
+    refusals: dict[FailKey, list[str]] = {}
+    for key in introduced:
+        row = branch[key]
+        place, gates = key[:4], key[4]
+        new_gates = [gate for gate in gates if gate not in base_failing.get(place, set())]
+        if key[1] in ALWAYS_BLOCKING_TRACKS or not new_gates:
+            blocking.append(key)
+            continue
+        detail = row.get("detail") if isinstance(row.get("detail"), dict) else {}
+        origins = detail.get("gate_origins") if isinstance(detail.get("gate_origins"), dict) else {}
+        reasons = " ".join(str(reason) for reason in row.get("reasons") or [])
+        why: list[str] = []
+        used: list[Acknowledgment] = []
+        for gate in new_gates:
+            ack = by_place.get(place, {}).get(gate)
+            if ack is None:
+                why.append(f"{gate} is not acknowledged")
+                continue
+            if origins.get(gate) != NEW_GATE_ORIGIN:
+                why.append(f"{gate} has origin {origins.get(gate)!r}, not {NEW_GATE_ORIGIN!r}: only a check the saved run never had can be acknowledged")
+            elif base_replayed is None or place not in base_replayed:
+                why.append(f"{gate}: the base replay names no gate it ran at this place, so the base cannot be shown not to define it")
+            elif gate in base_replayed[place]:
+                why.append(f"{gate}: the base replay produced it here, so the base defines it")
+            elif base_defined is None:
+                why.append(f"{gate}: the base checkout's engine sources could not be read, so the base cannot be shown not to define it")
+            elif gate in base_defined:
+                why.append(f"{gate}: a base engine source spells it, so the base defines it")
+            elif ack.quote not in reasons:
+                why.append(f"{gate}: the acknowledged quote \"{ack.quote}\" is not in the row's failure reasons")
+            else:
+                used.append(ack)
+        if why:
+            blocking.append(key)
+            if by_place.get(place):
+                refusals[key] = why
+        else:
+            acknowledged.append((key, used))
+    replayed = set(replayed_runs)
+    failing_at: dict[Place, set[str]] = {}
+    for key in branch:
+        failing_at.setdefault(key[:4], set()).update(key[4])
+    stale = [ack for ack in acks if ack.run_id in replayed and ack.gate_id not in failing_at.get(ack.place, set())]
+    unchecked = [ack for ack in acks if ack.run_id not in replayed]
+    return AcknowledgmentVerdict(acknowledged, blocking, refusals, stale, unchecked)
+
+
+def report_ledger_problems(errors: Sequence[str], stale: Sequence[Acknowledgment], unchecked: Sequence[Acknowledgment]) -> bool:
+    """Print the ledger's problems; True when any of them fails the stage."""
+    for error in errors:
+        print(f"{LOG_PREFIX} FAIL: invalid acknowledgment ledger: {error}", file=sys.stderr)
+    if stale:
+        print(f"{LOG_PREFIX} FAIL: acknowledgments that match no FAIL row on the branch (remove them) ({len(stale)}):", file=sys.stderr)
+        for ack in stale:
+            print(f"  {ack.describe()}", file=sys.stderr)
+    if unchecked:
+        print(f"{LOG_PREFIX} acknowledgments not checked: their run was not replayed ({len(unchecked)}):")
+        for ack in unchecked:
+            print(f"  {ack.describe()}")
+    return bool(errors or stale)
+
+
 def materialize_base(repo_root: Path, commit: str, dest: Path) -> bool:
     """Check ``commit`` out at ``dest`` (detached) and copy the branch's harness onto it."""
     proc = _git(repo_root, "worktree", "add", "--detach", str(dest), commit)
@@ -649,9 +873,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{LOG_PREFIX} FAIL (fail closed): the branch replay wrote no report (exit {rc})", file=sys.stderr)
             return 1
         branch_fails = fail_rows(branch_report)
+        acks, ledger_errors = load_acknowledgments(repo_root)
+        replayed_runs = [run.name for run in all_runs]
         if not branch_fails:
             if rc != 0:
                 print(f"{LOG_PREFIX} FAIL (fail closed): the replay exited {rc} with no FAIL row", file=sys.stderr)
+                return 1
+            empty = settle_acknowledgments(
+                [], {}, {}, acks, replayed_runs=replayed_runs, base_replayed=None, base_defined=None
+            )
+            if report_ledger_problems(ledger_errors, empty.stale, empty.unchecked):
                 return 1
             print(f"{LOG_PREFIX} PASS: no FAIL row on {len(all_runs)} run(s) ({time.perf_counter() - started:.0f}s)")
             return 0
@@ -672,6 +903,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             base_rc, base_report = run_preflight(
                 base_dir, base_runs, scratch / "base.json", env=base_env, drafts_only=drafts_only
             )
+            base_defined = base_defined_gate_ids(base_dir, {ack.gate_id for ack in acks}) if acks else set()
         finally:
             remove_base(repo_root, base_dir)
         if base_report is None:
@@ -685,14 +917,40 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     base_fails = fail_rows(base_report)
     introduced, pre_existing, fixed = classify(branch_fails, base_fails)
+    verdict = settle_acknowledgments(
+        introduced,
+        branch_fails,
+        base_fails,
+        acks,
+        replayed_runs=replayed_runs,
+        base_replayed=replayed_gates_at(base_report),
+        base_defined=base_defined,
+    )
     _print_rows(f"pre-existing on base {commit[:10]}, not blocking", pre_existing, branch_fails, stream=sys.stdout)
     _print_rows("fixed by this branch", fixed, base_fails, stream=sys.stdout)
-    if introduced:
-        _print_rows(f"FAIL: introduced by this branch (base {commit[:10]} passes them)", introduced, branch_fails, stream=sys.stderr)
+    if verdict.acknowledged:
+        print(
+            f"{LOG_PREFIX} acknowledged, not blocking: a new check catches a saved-draft defect "
+            f"({len(verdict.acknowledged)}; {ACK_LEDGER_REL}):"
+        )
+        for key, used in verdict.acknowledged:
+            print(_describe(key, branch_fails[key]))
+            for ack in used:
+                print(f"      {ack.gate_id}: {ack.defect}")
+    ledger_failed = report_ledger_problems(ledger_errors, verdict.stale, verdict.unchecked)
+    if verdict.blocking:
+        _print_rows(
+            f"FAIL: introduced by this branch (base {commit[:10]} passes them)", verdict.blocking, branch_fails, stream=sys.stderr
+        )
+        for key in verdict.blocking:
+            for why in verdict.refusals.get(key, []):
+                print(f"{LOG_PREFIX}   not acknowledgeable: {key[0]} {key[3]}: {why}", file=sys.stderr)
+        return 1
+    if ledger_failed:
         return 1
     print(
-        f"{LOG_PREFIX} PASS: the branch introduces no FAIL row against base {commit[:10]} on {len(all_runs)} run(s) "
-        f"({time.perf_counter() - started:.0f}s)"
+        f"{LOG_PREFIX} PASS: the branch introduces no unacknowledged FAIL row against base {commit[:10]} on "
+        f"{len(all_runs)} run(s) ({time.perf_counter() - started:.0f}s)"
     )
     return 0
 

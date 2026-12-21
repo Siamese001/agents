@@ -152,6 +152,32 @@ def test_saved_draft_comparison_names_each_gate_and_its_live_verdict() -> None:
     assert unreplayed.gate_ids == ("x2_lost", "x2_redacted")
 
 
+def test_a_draft_row_names_each_failed_gates_origin_and_every_gate_it_replayed() -> None:
+    """Readiness stage 13 reads these to prove a FAIL comes from a check the saved run never had."""
+    from apps_rg.runtime.model_free_preflight.runner import (
+        GATE_ORIGIN_DRIFT,
+        GATE_ORIGIN_FAILED_LIVE,
+        GATE_ORIGIN_NEW,
+    )
+
+    sink = RowSink("run_x")
+    replayed = [
+        {"gate_id": "x2_a", "pass": False, "failure_reason": "drifted"},
+        {"gate_id": "x2_b", "pass": False, "failure_reason": "still"},
+        {"gate_id": "x2_c", "pass": True},
+        {"gate_id": "x2_new", "pass": False, "failure_reason": "added since"},
+    ]
+    saved = {g: {"gate_id": g, "pass": g != "x2_b"} for g in ("x2_a", "x2_b", "x2_c")}
+    compare_x2(sink, "headline", replayed, saved, {})
+    [failed] = _rows(sink, FAIL)
+    assert failed.detail["gate_origins"] == {
+        "x2_a": GATE_ORIGIN_DRIFT,
+        "x2_b": GATE_ORIGIN_FAILED_LIVE,
+        "x2_new": GATE_ORIGIN_NEW,
+    }
+    assert failed.detail["replayed_gate_ids"] == ["x2_a", "x2_b", "x2_c", "x2_new"]
+
+
 def test_a_rejected_draft_that_still_fails_agrees_with_its_live_verdict() -> None:
     """Replaying a draft the run rejected, a gate that failed live and fails today is agreement, not a FAIL."""
     sink = RowSink("run_x")
