@@ -1,8 +1,8 @@
-"""Vendor guard and writer routing under the 12/18/2026 policy (models 12/20/2026): Claude drafts, Codex judges.
+"""Vendor guard and writer routing under the 12/18/2026 policy (models 12/20/2026): Claude drafts, OpenAI CLI judges.
 
 Approved Claude models draft every section through the headless Claude CLI (Opus 5.5 for the executive
-summary, Sonnet 5.5 elsewhere); judges, selectors and reasoning roles run on the keyless Codex CLI with an
-approved Codex model and may never be a Claude (writer-family) or Gemini model. A Codex model never drafts.
+summary, Sonnet 5.5 elsewhere); judges, selectors and reasoning roles run on the keyless OpenAI CLI with an
+approved OpenAI CLI model and may never be a Claude (writer-family) or Gemini model. An OpenAI CLI model never drafts.
 Also covers no -low call-site downgrades, degraded_writer telemetry, and provenance auditing.
 """
 from __future__ import annotations
@@ -20,10 +20,10 @@ from apps_rg.runtime.judges import x1d_ide_cli as ide_judge
 from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_judge_model
 from apps_rg.runtime.providers import ide_cli_generation as icg
 from apps_rg.runtime.providers import section_provider_call as spc
-from apps_rg.runtime.providers.codex_cli_transport import (
-    CodexQuotaExhaustedError,
-    CodexResult,
-    clear_codex_quota_cooldowns,
+from apps_rg.runtime.providers.openai_cli_transport import (
+    OpenAICliQuotaExhaustedError,
+    OpenAICliResult,
+    clear_openai_cli_quota_cooldowns,
 )
 from apps_rg.runtime.providers.external_provider import ExternalProvider
 from apps_rg.runtime.providers.provider_contract import ProviderResult
@@ -34,14 +34,14 @@ from apps_rg.runtime.section_model_limits import (
 )
 from apps_model_telemetry.external_model_usage import current_external_model_usage_context
 from apps_rg.runtime.sections.section_generation import build_section_request
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
-from infrastructure.sdks_mcps.drafting_model_ssot import APPROVED_CODEX_JUDGE_MODELS
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
+from infrastructure.sdks_mcps.drafting_model_ssot import APPROVED_OPENAI_CLI_JUDGE_MODELS
 from infrastructure.sdks_mcps.host_cli_drafting_transport import ClaudeCliError, ClaudeResult
 from tools.audit_model_provenance import audit_run_provenance
 
 EXEC_WRITER = "claude-opus-5-5"
 LANE_WRITER = "claude-sonnet-5-5"
-_PAIRING = load_codex_judge_pairing()
+_PAIRING = load_openai_cli_judge_pairing()
 SLOT_ONE_JUDGE = _PAIRING.slot1("enhanced").model
 SLOT_TWO_JUDGE = _PAIRING.slot2().model
 
@@ -60,7 +60,7 @@ def _fake_claude_result(model: str, effort: str | None) -> ClaudeResult:
     )
 
 
-def test_ssot_pins_claude_drafting_and_codex_only_judging() -> None:
+def test_ssot_pins_claude_drafting_and_openai_cli_only_judging() -> None:
     profiles_path = get_provider_profiles_path()
     data = yaml.safe_load(profiles_path.read_text(encoding="utf-8"))
 
@@ -69,8 +69,8 @@ def test_ssot_pins_claude_drafting_and_codex_only_judging() -> None:
     assert gen_cfg["forbid_vendor_families"] == ["openai"]
     assert gen_cfg["forbid_external_api"] is True
     assert sorted(gen_cfg["drafting_models"]) == [EXEC_WRITER, LANE_WRITER]
-    assert set(gen_cfg["ide_models"]) <= APPROVED_CODEX_JUDGE_MODELS
-    assert set(gen_cfg["quota_backup_models"]) <= APPROVED_CODEX_JUDGE_MODELS
+    assert set(gen_cfg["ide_models"]) <= APPROVED_OPENAI_CLI_JUDGE_MODELS
+    assert set(gen_cfg["quota_backup_models"]) <= APPROVED_OPENAI_CLI_JUDGE_MODELS
     assert not (gen_cfg.get("model_map") or {})
     assert "quota_backup_models_by_section" not in gen_cfg
     judging_forbidden = set(data["ide_cli_judging"]["forbid_vendor_families"])
@@ -157,7 +157,7 @@ def test_exec_summary_never_steps_down_from_high_effort_even_on_downgrade_or_low
     calls: list[dict[str, object]] = []
     monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
     monkeypatch.setattr(icg, "cli_drafting_unavailable_reason", lambda environ=None, claude_bin=None: "")
-    monkeypatch.setattr(icg, "run_codex", lambda *_a, **_k: pytest.fail("drafting must never reach Codex"))
+    monkeypatch.setattr(icg, "run_openai_cli", lambda *_a, **_k: pytest.fail("drafting must never reach the OpenAI CLI"))
 
     def _fake_claude(prompt: str, *, model: str, effort=None, system_prompt=None, timeout_s=600, claude_bin=None, **_kw):
         calls.append({"model": model, "effort": effort})
@@ -188,24 +188,24 @@ def test_exec_summary_never_steps_down_from_high_effort_even_on_downgrade_or_low
         "claude-haiku-4-5-20251001",
     ],
 )
-def test_claude_slug_never_runs_on_codex_and_unlisted_claude_slug_never_drafts(
+def test_claude_slug_never_runs_on_openai_cli_and_unlisted_claude_slug_never_drafts(
     monkeypatch: pytest.MonkeyPatch,
     claude_slug: str,
 ) -> None:
-    monkeypatch.setattr(icg, "run_codex", lambda *_a, **_k: pytest.fail("run_codex must never execute for Claude slug"))
+    monkeypatch.setattr(icg, "run_openai_cli", lambda *_a, **_k: pytest.fail("run_openai_cli must never execute for Claude slug"))
     monkeypatch.setattr(
         icg._cli_drafting, "run_claude", lambda *_a, **_k: pytest.fail("an unlisted Claude slug must never draft")
     )
 
-    # Codex (judges, selectors, reasoning roles) refuses every Claude slug: no self-grading by the writer's family.
+    # OpenAI CLI (judges, selectors, reasoning roles) refuses every Claude slug: no self-grading by the writer's family.
     with pytest.raises(ProviderGatewayError, match="forbidden vendor family"):
-        icg.assert_codex_vendor_family_allowed(claude_slug, context="negative_witness")
+        icg.assert_openai_cli_vendor_family_allowed(claude_slug, context="negative_witness")
 
     with pytest.raises(ProviderGatewayError, match="forbidden vendor family"):
         icg.call_ide_cli_generation(
             request={"model": claude_slug, "section_id": "executive_summary"},
             body={"model": claude_slug, "messages": [{"role": "user", "content": "Draft"}]},
-            environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "CODEX_CLI_BIN": "/fake/codex"},
+            environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "OPENAI_CLI_BIN": "/fake/codex"},
         )
 
     with pytest.raises(ProviderGatewayError, match="forbidden vendor family"):
@@ -231,7 +231,7 @@ def test_claude_slug_never_runs_on_codex_and_unlisted_claude_slug_never_drafts(
         prov = ExternalProvider(
             provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
             model=claude_slug,
-            environ={"APPS_RG_GENERATION_TRANSPORT": transport, "CODEX_CLI_BIN": "/fake/codex"},
+            environ={"APPS_RG_GENERATION_TRANSPORT": transport, "OPENAI_CLI_BIN": "/fake/codex"},
         )
         res = prov.generate(SimpleNamespace(user_instruction="Draft summary"), token_budget=600)
         assert res.runtime_generation_status == "BLOCKED"
@@ -239,21 +239,21 @@ def test_claude_slug_never_runs_on_codex_and_unlisted_claude_slug_never_drafts(
         assert "FAIL_CLOSED" in (res.exact_provider_error or "")
 
 
-def test_openai_never_drafts_but_only_approved_codex_models_judge() -> None:
+def test_openai_never_drafts_but_only_approved_openai_cli_models_judge() -> None:
     """Gap #1: the judge guard forbids the writer's family and Gemini, never OpenAI; drafting still forbids OpenAI."""
     for gpt in (SLOT_TWO_JUDGE, "gpt-5.6-luna"):
         with pytest.raises(ProviderGatewayError, match="forbidden vendor family"):
             icg.assert_vendor_family_allowed(gpt, context="drafting")
-        icg.assert_codex_vendor_family_allowed(gpt, context="judge")  # family is fine for a judge
-    assert icg.assert_codex_reasoning_model(SLOT_TWO_JUDGE, context="judge") == SLOT_TWO_JUDGE
+        icg.assert_openai_cli_vendor_family_allowed(gpt, context="judge")  # family is fine for a judge
+    assert icg.assert_openai_cli_reasoning_model(SLOT_TWO_JUDGE, context="judge") == SLOT_TWO_JUDGE
     with pytest.raises(ProviderGatewayError, match="not approved"):
-        icg.assert_codex_reasoning_model("gpt-5.6-luna", context="judge")
+        icg.assert_openai_cli_reasoning_model("gpt-5.6-luna", context="judge")
     with pytest.raises(ProviderGatewayError, match="forbidden vendor family"):
-        icg.assert_codex_vendor_family_allowed("gemini-4-carbon-high", context="judge")
+        icg.assert_openai_cli_vendor_family_allowed("gemini-4-carbon-high", context="judge")
     icg.assert_vendor_family_allowed(EXEC_WRITER, context="drafting")
 
 
-def test_exec_summary_judges_are_two_independent_codex_slots_with_fail_closed_non_claude_writer(
+def test_exec_summary_judges_are_two_independent_openai_cli_slots_with_fail_closed_non_claude_writer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")
@@ -273,9 +273,9 @@ def test_exec_summary_judges_are_two_independent_codex_slots_with_fail_closed_no
     for provider_key, primary in (("slot1_judge", slot1.model_actual), ("openai_chatgpt", slot2.model_actual)):
         backups = ide_judge._governed_judge_quota_backups("executive_summary", provider_key, primary)
         assert primary not in backups
-        assert set(backups) <= APPROVED_CODEX_JUDGE_MODELS
+        assert set(backups) <= APPROVED_OPENAI_CLI_JUDGE_MODELS
 
-    # Only Claude work is judged: a Codex-written executive summary has no orthogonal judge and fails closed.
+    # Only Claude work is judged: an OpenAI CLI-written executive summary has no orthogonal judge and fails closed.
     monkeypatch.setattr(ide_judge, "lane_writer_model", lambda *_a, **_k: SLOT_ONE_JUDGE)
     monkeypatch.setattr(ide_judge, "actual_lane_writer_model", lambda *_a, **_k: SLOT_ONE_JUDGE)
     for provider_key in ("slot1_judge", "openai_chatgpt"):
@@ -284,10 +284,10 @@ def test_exec_summary_judges_are_two_independent_codex_slots_with_fail_closed_no
         assert "only claude" in (blocked.block_reason or "").lower()
 
 
-def test_claude_cli_failure_blocks_without_codex_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_claude_cli_failure_blocks_without_openai_cli_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
     monkeypatch.setattr(icg, "cli_drafting_unavailable_reason", lambda environ=None, claude_bin=None: "")
-    monkeypatch.setattr(icg, "run_codex", lambda *_a, **_k: pytest.fail("drafting has no Codex fallback"))
+    monkeypatch.setattr(icg, "run_openai_cli", lambda *_a, **_k: pytest.fail("drafting has no OpenAI CLI fallback"))
 
     def _limited(*_a, **_k):
         raise ClaudeCliError("usage limit reached")
@@ -309,24 +309,24 @@ def test_claude_cli_failure_blocks_without_codex_fallback(monkeypatch: pytest.Mo
 
 
 def test_quota_fallback_stamps_degraded_writer_flag_and_reason(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A Codex reasoning call that falls over to a different approved model on quota is stamped degraded."""
+    """An OpenAI CLI reasoning call that falls over to a different approved model on quota is stamped degraded."""
     from infrastructure.sdks_mcps import drafting_model_ssot as dms
 
     backup = "gpt-6.2-sol-backup-test"  # test-only second approved model; never a production pin
     primary = icg.ide_cli_generation_models()[0]
     monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "ide_cli")
-    monkeypatch.setattr(dms, "APPROVED_CODEX_JUDGE_MODELS", frozenset({*dms.APPROVED_CODEX_JUDGE_MODELS, backup}))
+    monkeypatch.setattr(dms, "APPROVED_OPENAI_CLI_JUDGE_MODELS", frozenset({*dms.APPROVED_OPENAI_CLI_JUDGE_MODELS, backup}))
     monkeypatch.setattr(icg, "ide_cli_generation_models", lambda: (primary, backup))
     monkeypatch.setattr(icg, "ide_cli_generation_quota_backups", lambda section_id=None: [backup])
-    monkeypatch.setattr(icg, "ide_cli_generation_unavailable_reason", lambda environ=None, codex_bin=None: "")
-    clear_codex_quota_cooldowns()
+    monkeypatch.setattr(icg, "ide_cli_generation_unavailable_reason", lambda environ=None, openai_cli_bin=None: "")
+    clear_openai_cli_quota_cooldowns()
     cooled: list[str] = []
-    monkeypatch.setattr(icg, "mark_codex_model_quota_exhausted", lambda m, _msg="": cooled.append(m))
+    monkeypatch.setattr(icg, "mark_openai_cli_model_quota_exhausted", lambda m, _msg="": cooled.append(m))
 
-    def _fake_codex(prompt: str, model: str, json_schema=None, effort=None, timeout_s=300, codex_bin=None):
+    def _fake_openai_cli(prompt: str, model: str, json_schema=None, effort=None, timeout_s=300, openai_cli_bin=None):
         if model == primary:
-            raise CodexQuotaExhaustedError("usage limit reached (429)")
-        return CodexResult(
+            raise OpenAICliQuotaExhaustedError("usage limit reached (429)")
+        return OpenAICliResult(
             model_requested=model,
             judge_model_label=model,
             effort=effort or "low",
@@ -338,11 +338,11 @@ def test_quota_fallback_stamps_degraded_writer_flag_and_reason(monkeypatch: pyte
             duration_seconds=2.0,
         )
 
-    monkeypatch.setattr(icg, "run_codex", _fake_codex)
+    monkeypatch.setattr(icg, "run_openai_cli", _fake_openai_cli)
     prov = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_OPENAI,
         model=primary,
-        environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "CODEX_CLI_BIN": "/fake/codex"},
+        environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "OPENAI_CLI_BIN": "/fake/codex"},
     )
     compiled = SimpleNamespace(
         reasoning_effort="high",

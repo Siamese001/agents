@@ -30,7 +30,7 @@ cli_routing_policy:
     - ExecutiveOutreachJudgePanel
     - sanitize_briefing_content
 
-# Operator policy (12/18/2026): Claude models draft, Codex models judge, no commercial API.
+# Operator policy (12/18/2026): Claude models draft, OpenAI CLI models judge, no commercial API.
 # Drafts are written by an approved Claude model (Haiku 4.5, Sonnet 5.5, Opus 5.5) through the
 # operator's signed-in Claude Code CLI run headlessly (keyless, infrastructure/sdks_mcps/
 # host_cli_drafting_transport.py). The deterministic template composer runs ONLY for
@@ -43,23 +43,23 @@ cli_drafting:
   allow_desktop_bundle: true
   forbid_external_api: true
 
-# Keyless headless OpenAI Codex CLI (`codex exec` on the operator's ChatGPT sign-in,
-# infrastructure/sdks_mcps/codex_cli_transport.py) for the Outreach proof and rubric judges: no API key,
+# Keyless headless OpenAI CLI (`codex exec` on the operator's ChatGPT sign-in,
+# infrastructure/sdks_mcps/openai_cli_transport.py) for the Outreach proof and rubric judges: no API key,
 # every tool off, fails closed to BLOCKED with zero synthetic fallback. The transport value ide_cli keeps its
 # historical name for "keyless local CLI judging".
 # Env override: APPS_LIC_JUDGE_TRANSPORT=ide_cli|deterministic (external_api fails closed: no commercial API).
-# No judge model is spelled in this file. Each judge profile below names a role of the shared Codex judge
-# pairing (codex_judge_pairing in config/provider_profiles.yaml, read by
-# infrastructure/sdks_mcps/codex_judge_pairing.py), which supplies its model and reasoning effort, so a pairing
+# No judge model is spelled in this file. Each judge profile below names a role of the shared OpenAI CLI judge
+# pairing (openai_cli_judge_pairing in config/provider_profiles.yaml, read by
+# infrastructure/sdks_mcps/openai_cli_judge_pairing.py), which supplies its model and reasoning effort, so a pairing
 # swap is one line there. Roles: slot1 (first proof judge, effort by judge_tier), slot2 (second proof judge,
 # its own independent call), selector (quota backups). Only a Claude (anthropic) writer is judged; every judge
-# is an approved Codex model outside the writer's family (INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING), and the two
-# X1D judges are two separate Codex threads that may use the same model (operator decision 12/20/2026). A quota
+# is an approved OpenAI CLI model outside the writer's family (INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING), and the two
+# X1D judges are two separate OpenAI CLI threads that may use the same model (operator decision 12/20/2026). A quota
 # backup keeps the reasoning effort of the slot it stands in for and is used only when it is a different
 # model; with one approved model there is no backup, so a quota-exhausted judge blocks.
 ide_cli_judging:
   transport: ide_cli
-  cli_env_var: CODEX_CLI_BIN
+  cli_env_var: OPENAI_CLI_BIN
   timeout_seconds: 420
   quota_backup_roles:
     - selector
@@ -101,8 +101,8 @@ profiles:
   rubric_judge_panel:
     profile_id: outreach_engine::provider::rubric_judge_panel::v3
     provider: openai
-    provider_class: codex_cli
-    transport: codex_cli
+    provider_class: openai_cli
+    transport: openai_cli
     pairing_role: slot1
     judge_tier: standard
     thinking_budget_tokens: 1024
@@ -111,13 +111,13 @@ profiles:
     proof_eligible: false
     pin_owner: outreach_engine.judges.panel
     pin_review_after: "2027-02-25"
-    description: "Multi-lens executive outreach rubric judge on the keyless Codex CLI (pairing Slot 1, standard tier)"
+    description: "Multi-lens executive outreach rubric judge on the keyless OpenAI CLI (pairing Slot 1, standard tier)"
 
   x1d_proof_judge_primary:
     profile_id: outreach_engine::provider::x1d_proof_judge_primary::v3
     provider: openai
-    provider_class: codex_cli
-    transport: codex_cli
+    provider_class: openai_cli
+    transport: openai_cli
     pairing_role: slot1
     judge_tier: enhanced
     thinking_budget_tokens: 1024
@@ -127,13 +127,13 @@ profiles:
     orthogonal_to_drafter_family: anthropic
     pin_owner: outreach_engine.judges.x1d_primary
     pin_review_after: "2027-02-25"
-    description: "Primary cross-family X1D proof judge on the keyless Codex CLI (pairing Slot 1, enhanced tier)"
+    description: "Primary cross-family X1D proof judge on the keyless OpenAI CLI (pairing Slot 1, enhanced tier)"
 
   x1d_proof_judge_secondary:
     profile_id: outreach_engine::provider::x1d_proof_judge_secondary::v3
     provider: openai
-    provider_class: codex_cli
-    transport: codex_cli
+    provider_class: openai_cli
+    transport: openai_cli
     pairing_role: slot2
     thinking_budget_tokens: 1024
     max_output_tokens: 4096
@@ -142,7 +142,7 @@ profiles:
     orthogonal_to_drafter_family: anthropic
     pin_owner: outreach_engine.judges.x1d_secondary
     pin_review_after: "2027-02-25"
-    description: "Secondary cross-family X1D proof judge on the keyless Codex CLI (pairing Slot 2, an independent call)"
+    description: "Secondary cross-family X1D proof judge on the keyless OpenAI CLI (pairing Slot 2, an independent call)"
 
   # The company brief writer and the research handoff judge run in apps_research, which owns their pins
   # (apps_research/config/model_pins.py); outreach_engine executes neither, so it keeps no copy of them.

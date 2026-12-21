@@ -52,12 +52,12 @@ JUDGE_COMPACT_OUTPUT = JUDGE_SCORE_SCHEMA
 RUBRIC = render_section_v3_rubric("executive_summary")
 JUDGE_USER_PROMPT_RUBRIC = RUBRIC
 
-# Judge slots: slot1_judge is Slot 1 and openai_chatgpt is Slot 2. Both run keyless on the headless Codex CLI
-# (one caller, _call_openai) as two independent calls with models from codex_judge_pairing.
-# No provider key is named or read here (policy 12/18/2026: Claude drafts, Codex judges).
+# Judge slots: slot1_judge is Slot 1 and openai_chatgpt is Slot 2. Both run keyless on the headless OpenAI CLI
+# (one caller, _call_openai) as two independent calls with models from openai_cli_judge_pairing.
+# No provider key is named or read here (policy 12/18/2026: Claude drafts, OpenAI CLI judges).
 PROVIDERS = {
-    "slot1_judge": {"provider_name": "Codex CLI judge (Slot 1)", "transport": "ide_cli"},
-    "openai_chatgpt": {"provider_name": "Codex CLI judge (Slot 2)", "transport": "ide_cli"},
+    "slot1_judge": {"provider_name": "OpenAI CLI judge (Slot 1)", "transport": "ide_cli"},
+    "openai_chatgpt": {"provider_name": "OpenAI CLI judge (Slot 2)", "transport": "ide_cli"},
 }
 _ARTIFACT_ALIASES = {"openai_chatgpt": "openai"}
 
@@ -124,8 +124,8 @@ def resolve_x1d_provider_credentials(provider_key: str, environ: Mapping[str, st
     if uses_ide_cli_judges(environ):
         reason = ide_cli_unavailable_reason(environ)
         return ("" if reason else IDE_CLI_SESSION_MARKER), [reason or "ide_cli"]
-    # Keyed judge HTTP is retired: judges run only on the Codex CLI, so no credential is ever read.
-    return "", [f"{FAIL_CLOSED_NO_COMMERCIAL_LLM}: judges run only on the keyless Codex CLI (ide_cli)"]
+    # Keyed judge HTTP is retired: judges run only on the OpenAI CLI, so no credential is ever read.
+    return "", [f"{FAIL_CLOSED_NO_COMMERCIAL_LLM}: judges run only on the keyless OpenAI CLI (ide_cli)"]
 
 
 def _extract_json_from_text(text: str) -> dict[str, Any] | None:
@@ -256,7 +256,7 @@ def _infer_judge_vendor_family(row: Mapping[str, Any]) -> str:
 def classify_judge_family_orthogonality(judges: list[Mapping[str, Any]] | tuple[Mapping[str, Any], ...]) -> str:
     """Reporting-only classification of the active (unblocked) judges; it gates nothing.
 
-    'orthogonal' (>=2 vendor families), 'independent_calls' (>=2 judges of one family: two independent Codex
+    'orthogonal' (>=2 vendor families), 'independent_calls' (>=2 judges of one family: two independent OpenAI CLI
     calls, the operator-approved 12/20/2026 panel shape), or 'single_or_unknown'.
     """
     active = [

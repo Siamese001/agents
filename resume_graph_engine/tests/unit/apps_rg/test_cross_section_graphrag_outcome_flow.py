@@ -76,11 +76,11 @@ def test_ibm_frozen_allocation_covers_all_bundle_skill_leaves() -> None:
 
 @pytest.mark.unit
 def test_judging_cli_dynamic_concurrency_budget_and_queue_wait(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Wave 1: the headless judging CLI transport honors dynamic CODEX_CLI_MAX_CONCURRENCY and measures queue wait."""
-    from infrastructure.sdks_mcps import codex_cli_transport as mod
+    """Wave 1: the headless judging CLI transport honors dynamic OPENAI_CLI_MAX_CONCURRENCY and measures queue wait."""
+    from infrastructure.sdks_mcps import openai_cli_transport as mod
 
-    monkeypatch.setenv("CODEX_CLI_MAX_CONCURRENCY", "2")
-    assert mod.resolve_codex_max_concurrency() == 2
+    monkeypatch.setenv("OPENAI_CLI_MAX_CONCURRENCY", "2")
+    assert mod.resolve_openai_cli_max_concurrency() == 2
 
     active = 0
     peak = 0

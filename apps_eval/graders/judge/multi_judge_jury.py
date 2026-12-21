@@ -42,7 +42,7 @@ from apps_eval.graders.judge.blind_protocol import (
 )
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     UnapprovedJudgeModelError,
-    approved_codex_verdict_model,
+    approved_openai_cli_verdict_model,
     model_family,
 )
 
@@ -83,7 +83,7 @@ def _jury_family(case_id: str, family: str, verdict_obj: Mapping[str, Any]) -> s
         return family
     model_id = str(verdict_obj.get("requested_model_id") or verdict_obj.get("judge_model_id") or "").strip()
     try:
-        approved_codex_verdict_model(model_id)
+        approved_openai_cli_verdict_model(model_id)
     except UnapprovedJudgeModelError as exc:
         raise ValueError(
             f"Jury member for '{case_id}' in the openai family must name its approved model id "

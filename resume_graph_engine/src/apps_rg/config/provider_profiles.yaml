@@ -18,7 +18,7 @@ model_pin_ownership:
 
 wave10a_policy:
   default_provider: external_claude
-  external_default_status: claude_cli_drafting_codex_judging_for_apps_rg_e2e
+  external_default_status: claude_cli_drafting_openai_cli_judging_for_apps_rg_e2e
 
 cli_routing_policy:
   interactive_ide_enabled: true
@@ -47,7 +47,7 @@ cli_routing_policy:
     - repair.executive_voice
     - reasoning.l1_post_l2_reviewer
   external_api_retained_only_for: []
-  frontier_external_retention_defense: "No external retention: every section is drafted by an approved Claude model through the operator's signed-in headless Claude CLI (executive_summary on Claude Opus 5.5, every other section on Claude Sonnet 5.5), and every judge, selector and reviewer runs on the headless Codex CLI on the operator's ChatGPT sign-in; both are keyless subprocesses at $0.00 marginal API cost, and ide_cli_generation.forbid_external_api fails closed on every keyed HTTP path."
+  frontier_external_retention_defense: "No external retention: every section is drafted by an approved Claude model through the operator's signed-in headless Claude CLI (executive_summary on Claude Opus 5.5, every other section on Claude Sonnet 5.5), and every judge, selector and reviewer runs on the headless OpenAI CLI on the operator's ChatGPT sign-in; both are keyless subprocesses at $0.00 marginal API cost, and ide_cli_generation.forbid_external_api fails closed on every keyed HTTP path."
   executive_summary_synthesis_calibration:
     prompt_assembler_ref: apps_rg/runtime/sections/executive_summary_pa.py#compile_executive_summary_prompt
     template_ref: apps_rg/prompt_assembly/templates/executive_summary.generate_scratch_v1.yaml
@@ -179,32 +179,32 @@ profiles:
     default: false
     production_permitted: false
 
-# Codex judge pairing (operator decision D2, 12/20/2026): every judge role uses one model (the role anchors
-# below) on the ChatGPT app's bundled Codex CLI (infrastructure.sdks_mcps.codex_cli_transport.CHATGPT_APP_CODEX_BIN);
-# Slot 1 high, Slot 2 medium, selectors and backups low. This block is the ONE place to swap a Codex model:
+# OpenAI CLI judge pairing (operator decision D2, 12/20/2026): every judge role uses one model (the role anchors
+# below) on the ChatGPT app's bundled OpenAI CLI (infrastructure.sdks_mcps.openai_cli_transport.CHATGPT_APP_OPENAI_CLI_BIN);
+# Slot 1 high, Slot 2 medium, selectors and backups low. This block is the ONE place to swap an OpenAI CLI model:
 # every judge, selector, reviewer and quota-backup pin in this file aliases one role's anchor, and the
 # outreach, research, eval and graph-hygiene judges read it through
-# infrastructure.sdks_mcps.codex_judge_pairing. Swapping a role is a one-line change to its anchor (then
+# infrastructure.sdks_mcps.openai_cli_judge_pairing. Swapping a role is a one-line change to its anchor (then
 # copy this file to its byte-identical mirror; resume_graph_engine/config/models/registry.yaml carries
 # parity-tested copies of the judge and selector roles). Every model must be on
-# drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS and no judge may share the writer's family (anthropic).
+# drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS and no judge may share the writer's family (anthropic).
 # Slot 1 and Slot 2 are two independent calls and may use the same model
-# (INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING).
-codex_judge_pairing:
+# (INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING).
+openai_cli_judge_pairing:
   status: approved
   slot1:
-    model: &codex_slot1 gpt-6.2-sol
+    model: &openai_cli_slot1 gpt-6.2-sol
     # enhanced: executive summary and the full-resume coherence review; standard: every other section.
     effort_by_tier:
       enhanced: high
       standard: high
   slot2:
-    model: &codex_slot2 gpt-6.2-sol
+    model: &openai_cli_slot2 gpt-6.2-sol
     effort: medium
   # Selectors, quota backups and the non-proof reasoning roles.
   selector:
-    model: &codex_selector gpt-6.2-sol
-    effort: &codex_selector_effort low
+    model: &openai_cli_selector gpt-6.2-sol
+    effort: &openai_cli_selector_effort low
   # Whose ChatGPT sign-in may judge (operator decision 12/20/2026): the Slalom enterprise sign-in only.
   # Checked before every judge call from the id token's plan type and email domain; anything else, an
   # API-key sign-in, or no sign-in fails closed (infrastructure/sdks_mcps/openai_cli_sign_in_gate.py).
@@ -214,31 +214,31 @@ codex_judge_pairing:
 
 # Per-tier x slot proof-judge models. SSOT-of-record for the apps_rg judge model per tier;
 # section_judge_profile resolves this block directly and fails closed when the SSOT is unreadable or
-# incomplete. slot1_judge is Slot 1 and openai_chatgpt is Slot 2; both slots run on the keyless Codex CLI.
+# incomplete. slot1_judge is Slot 1 and openai_chatgpt is Slot 2; both slots run on the keyless OpenAI CLI.
 judge_models:
   enhanced:
-    slot1_judge: *codex_slot1
-    openai_chatgpt: *codex_slot2
+    slot1_judge: *openai_cli_slot1
+    openai_chatgpt: *openai_cli_slot2
   standard:
-    slot1_judge: *codex_slot1
-    openai_chatgpt: *codex_slot2
+    slot1_judge: *openai_cli_slot1
+    openai_chatgpt: *openai_cli_slot2
 
-# Judging transport: the keyless headless OpenAI Codex CLI (`codex exec` on the operator's ChatGPT sign-in,
-# infrastructure.sdks_mcps.codex_cli_transport): no API key, read-only sandbox, every tool off, an empty
+# Judging transport: the keyless headless OpenAI CLI (`codex exec` on the operator's ChatGPT sign-in,
+# infrastructure.sdks_mcps.openai_cli_transport): no API key, read-only sandbox, every tool off, an empty
 # working directory, fails closed to BLOCKED with no canned or synthetic fallback. The transport value
 # ide_cli keeps its historical name for "keyless local CLI judging" (external_api is the retired keyed HTTP
 # path and fails closed). The CLI binary comes from the environment variable named by cli_env_var, else the
 # ChatGPT app's bundled CLI, else PATH; a CLI older than codex-cli 0.177.3 is refused (its catalog lacks the
 # judge model). Env overrides: APPS_RG_JUDGE_TRANSPORT / APPS_RG_GENERATION_TRANSPORT.
-# Operator policy (12/18/2026; models 12/20/2026): Claude drafts, Codex judges. A Claude-drafted section is
+# Operator policy (12/18/2026; models 12/20/2026): Claude drafts, OpenAI CLI judges. A Claude-drafted section is
 # judged in Slot 1 (judge_models.*.slot1_judge) and Slot 2 (second_judge_by_writer_maker.anthropic) by two
-# independent Codex calls from codex_judge_pairing; no judge, selector or reviewer may share the writer's
-# family (anthropic) or be a Google model (forbid_vendor_families refuses it on every Codex call). A quota backup must be a
+# independent OpenAI CLI calls from openai_cli_judge_pairing; no judge, selector or reviewer may share the writer's
+# family (anthropic) or be a Google model (forbid_vendor_families refuses it on every OpenAI CLI call). A quota backup must be a
 # different, proof-eligible model than the judge it backs; with one approved model there is none, so a
 # quota-exhausted judge blocks.
 ide_cli_judging:
   transport: ide_cli
-  cli_env_var: CODEX_CLI_BIN
+  cli_env_var: OPENAI_CLI_BIN
   timeout_seconds: 420
   coherence_timeout_seconds: 480
   forbid_vendor_families:
@@ -246,24 +246,24 @@ ide_cli_judging:
     - google_gemini
   # Only Claude (anthropic) drafts; any other writer maker has no Slot 2 judge and fails closed.
   second_judge_by_writer_maker:
-    anthropic: *codex_slot2
+    anthropic: *openai_cli_slot2
   quota_backup_second_judge_by_writer_maker:
     anthropic:
-      - *codex_selector
+      - *openai_cli_selector
   quota_backup_first_judge_by_tier:
     enhanced:
-      - *codex_selector
+      - *openai_cli_selector
     standard:
-      - *codex_selector
+      - *openai_cli_selector
 
 # Generation transport. claude_cli: every section draft runs on an approved Claude model through the
 # operator's signed-in headless Claude Code CLI (`claude -p`, binary from drafting_cli_env_var, PATH, or the desktop app bundle):
 # provider keys stripped from the child env, no tools, no MCP servers, no session persistence, bounded
-# timeout. ide_models are the Codex pins for non-drafting reasoning roles only (selectors, reviewers),
-# reached through the keyless Codex CLI (binary from cli_env_var); a drafting section never reaches Codex.
+# timeout. ide_models are the OpenAI CLI pins for non-drafting reasoning roles only (selectors, reviewers),
+# reached through the keyless OpenAI CLI (binary from cli_env_var); a drafting section never reaches the OpenAI CLI.
 ide_cli_generation:
   transport: claude_cli
-  cli_env_var: CODEX_CLI_BIN
+  cli_env_var: OPENAI_CLI_BIN
   drafting_cli_env_var: CLAUDE_CLI_BIN
   # With neither CLAUDE_CLI_BIN nor `claude` on PATH, fall back to the Claude Code build bundled with
   # the Claude desktop app (macOS), as outreach_engine cli_drafting does.
@@ -278,11 +278,11 @@ ide_cli_generation:
   drafting_models:
     - claude-opus-5-5
     - claude-sonnet-5-5
-  # Codex pins for non-drafting reasoning roles (reasoning_models, selectors); zero Claude slugs permitted.
+  # OpenAI CLI pins for non-drafting reasoning roles (reasoning_models, selectors); zero Claude slugs permitted.
   ide_models:
-    - *codex_slot1
-    - *codex_slot2
-    - *codex_selector
+    - *openai_cli_slot1
+    - *openai_cli_slot2
+    - *openai_cli_selector
   model_map: null
   expected_models_by_section:
     executive_summary: claude-opus-5-5
@@ -298,10 +298,10 @@ ide_cli_generation:
     ibm_narrative: claude-sonnet-5-5
     insurtech_narrative: claude-sonnet-5-5
     ey_narrative: claude-sonnet-5-5
-  # Codex quota backup for the non-drafting reasoning roles only (Claude drafting has no Codex or keyed
+  # OpenAI CLI quota backup for the non-drafting reasoning roles only (Claude drafting has no OpenAI CLI or keyed
   # fallback).
   quota_backup_models:
-    - *codex_selector
+    - *openai_cli_selector
 
 judge_model_governance:
   owner: apps_rg.section_proof_judges
@@ -313,18 +313,18 @@ judge_model_governance:
 selector_models:
   competencies_graph_pool_selector:
     provider_key: anthropic_claude
-    model: *codex_selector
+    model: *openai_cli_selector
     # The selector has the same 4096-token governed output room and must leave
     # capacity for its compact JSON selection payload.
-    reasoning_effort: *codex_selector_effort
+    reasoning_effort: *openai_cli_selector_effort
     role: advisory_selector
     owner: apps_rg.competencies_graph_pool
     review_after: "2026-11-07"
     proof_eligible: false
   employment_bullet_pool_selector:
     provider_key: anthropic_claude
-    model: *codex_selector
-    reasoning_effort: *codex_selector_effort
+    model: *openai_cli_selector
+    reasoning_effort: *openai_cli_selector_effort
     role: advisory_selector
     owner: apps_rg.employment_bullet_pool
     review_after: "2026-11-07"
@@ -333,7 +333,7 @@ selector_models:
 reasoning_models:
   reasoning.l1_cognitive_planner:
     provider_key: external_claude
-    model: *codex_selector
+    model: *openai_cli_selector
     reasoning_effort: high
     ide_dual_mode_role: high_reasoning_roles
     owner: apps_rg.l1_cognitive_planner
@@ -341,8 +341,8 @@ reasoning_models:
     proof_eligible: false
   reasoning.l1_post_c0_strategist:
     provider_key: external_claude
-    # Proof-eligible role: a proof-eligible Codex model (Slot 1).
-    model: *codex_slot1
+    # Proof-eligible role: a proof-eligible OpenAI CLI model (Slot 1).
+    model: *openai_cli_slot1
     reasoning_effort: high
     ide_dual_mode_role: high_reasoning_roles
     owner: apps_rg.l1_post_c0_strategist
@@ -350,8 +350,8 @@ reasoning_models:
     proof_eligible: true
   reasoning.l1_post_l2_reviewer:
     provider_key: external_claude
-    # Proof-eligible role: a proof-eligible Codex model (Slot 2), never the drafter's family.
-    model: *codex_slot2
+    # Proof-eligible role: a proof-eligible OpenAI CLI model (Slot 2), never the drafter's family.
+    model: *openai_cli_slot2
     reasoning_effort: low
     ide_dual_mode_role: medium_reasoning_roles
     orthogonal_to_drafter_family: anthropic
@@ -388,8 +388,8 @@ runtime_limits:
       - headline
       - competencies
     # Live ide_cli worker caps (env APPS_RG_PHASE1_MAX_PARALLEL /
-    # APPS_RG_PATCH_MAX_PARALLEL still pin explicitly).  The Codex transport
-    # semaphore (CODEX_CLI_MAX_CONCURRENCY=4) already bounds concurrent calls.
+    # APPS_RG_PATCH_MAX_PARALLEL still pin explicitly).  The OpenAI CLI transport
+    # semaphore (OPENAI_CLI_MAX_CONCURRENCY=4) already bounds concurrent calls.
     ide_cli_phase1_max_parallel: 3
     ide_cli_patch_max_parallel: 4
     # Maximum patch_run rounds per run dir (X3 auto-recovery counts as round

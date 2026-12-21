@@ -64,7 +64,7 @@ def run_ibm_narrative_judge_credentials_preflight(
         if not api_key:
             detail = (
                 f"Keyless ide_cli judge transport unavailable ({consulted}); "
-                "run `python -m apps_rg doctor` (headless Codex CLI; no API key)."
+                "run `python -m apps_rg doctor` (headless OpenAI CLI; no API key)."
             )
             rows[key] = {
                 "provider_key": key,

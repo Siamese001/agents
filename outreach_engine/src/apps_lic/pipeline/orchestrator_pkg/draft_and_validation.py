@@ -45,9 +45,9 @@ from apps_lic.runtime.whole_run_exit import evaluate_whole_run_exit
 
 
 def summarize_ide_cli_judge(payload: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Compact, receipt-ready record of the Codex Judge v3 verdict (raw payload stays in evaluation_report.json).
+    """Compact, receipt-ready record of the OpenAI CLI Judge v3 verdict (raw payload stays in evaluation_report.json).
 
-    Codex never reports the served model, so the receipt names the requested model, its effort and the thread id.
+    OpenAI CLI never reports the served model, so the receipt names the requested model, its effort and the thread id.
     """
     if not isinstance(payload, Mapping):
         return {"llm_judge_executed": False, "status": "NOT_RUN"}
@@ -70,7 +70,7 @@ def summarize_ide_cli_judge(payload: Mapping[str, Any] | None) -> dict[str, Any]
 
 
 def apply_ide_cli_judge_to_report(report: EvaluationReport, payload: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Fold the Codex judge verdict into the rubric report so it is persisted, never overwritten by the deterministic pass."""
+    """Fold the OpenAI CLI judge verdict into the rubric report so it is persisted, never overwritten by the deterministic pass."""
     if isinstance(payload, Mapping):
         report.llm_judge_executed = bool(payload.get("llm_judge_executed"))
         if report.llm_judge_executed:
@@ -221,7 +221,7 @@ class OutreachDraftAndValidationBase:
 
         from apps_lic.domain.repair import DeterministicDraftRepairer
 
-        # Bounded redraft loop: a failed deterministic gate or a failed Codex Judge v3 verdict is fed back to the
+        # Bounded redraft loop: a failed deterministic gate or a failed OpenAI CLI Judge v3 verdict is fed back to the
         # model drafter as diagnostic critique (no post-LLM prose edits); the offline template never retries.
         max_redrafts = int(getattr(self.sequence_planner, "MAX_TOUCH_RETRIES", 2))
         feedback: list[str] = []
@@ -500,7 +500,7 @@ class OutreachDraftAndValidationBase:
     ) -> EvaluationReport:
         """Evaluates draft against the canonical rubric judges."""
         report = self.judge.evaluate(draft, candidate, opportunity)
-        # The Codex Judge v3 verdict computed by evaluate_authoritative_draft lives on the draft; carry it into
+        # The OpenAI CLI Judge v3 verdict computed by evaluate_authoritative_draft lives on the draft; carry it into
         # this report so the raw judge result survives in the run directory instead of being overwritten.
         report_dict = apply_ide_cli_judge_to_report(report, (draft.metadata or {}).get("ide_cli_judge"))
         if artifact_dir is not None:

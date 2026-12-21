@@ -134,12 +134,12 @@ def test_remediation_defect4_resolver_bounded_cache_and_eviction():
 def test_remediation_defect5_model_registry_backup_model_and_approved_list():
     """Defect 5: approved models come only from registered lanes; no keyed backup lane survives.
 
-    Policy 12/18/2026: Claude drafts; the judges and their quota backup are the shared Codex pairing's models.
+    Policy 12/18/2026: Claude drafts; the judges and their quota backup are the shared OpenAI CLI pairing's models.
     """
-    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
     OutreachModelRegistry.clear_cache()
-    pairing = load_codex_judge_pairing()
+    pairing = load_openai_cli_judge_pairing()
 
     approved = OutreachModelRegistry.list_approved_models()
     assert approved == {"claude-sonnet-5-5", *pairing.judge_models()}

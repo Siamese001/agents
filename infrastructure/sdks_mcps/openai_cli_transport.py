@@ -1,13 +1,13 @@
-"""Keyless headless OpenAI Codex CLI transport for judge-style calls (``codex exec``).
+"""Keyless headless OpenAI CLI transport for judge-style calls (``codex exec``).
 
-Operator decision 12/18/2026: judge-style calls run only on the headless Codex CLI signed in with the
+Operator decision 12/18/2026: judge-style calls run only on the headless OpenAI CLI signed in with the
 operator's ChatGPT account. Every judge, selector,
-auditor and research call reaches the CLI through this module (:func:`run_codex` for a strict schema,
-:func:`run_codex_structured` for an ordinary one); the model pairing per role is
-``infrastructure.sdks_mcps.codex_judge_pairing``.
+auditor and research call reaches the CLI through this module (:func:`run_openai_cli` for a strict schema,
+:func:`run_openai_cli_structured` for an ordinary one); the model pairing per role is
+``infrastructure.sdks_mcps.openai_cli_judge_pairing``.
 
 Guarantees enforced here (each one is checked, not assumed):
-  * The model must be on ``drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS``, checked before launch.
+  * The model must be on ``drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS``, checked before launch.
   * Every commercial provider key (``COMMERCIAL_LLM_KEY_NAMES``) is removed from the child environment,
     so the CLI can only use the ChatGPT sign-in; this module never reads a key or a credential file.
   * The prompt goes on stdin (``-``), so prompt size is not capped by argv limits.
@@ -19,27 +19,27 @@ Guarantees enforced here (each one is checked, not assumed):
     and validates against it; ``output_tokens > 0`` and a thread id are present.
 
 Harness prompt (measured 12/18/2026 on codex-cli 0.154.0, gpt-5.6-sol, low effort, the same small judge
-prompt): plain ``codex exec`` sends about 15,600 input tokens of Codex's own harness. Turning off the
+prompt): plain ``codex exec`` sends about 15,600 input tokens of the OpenAI CLI's own harness. Turning off the
 skills/apps/permissions/environment instructions, the multi-agent hint and the tool features cut it to
-about 5,950; ignoring the user config to about 5,180; replacing Codex's built-in coding-agent instructions
+about 5,950; ignoring the user config to about 5,180; replacing the OpenAI CLI's built-in coding-agent instructions
 with the short neutral ``JUDGE_BASE_INSTRUCTIONS`` (``model_instructions_file``) to about 1,660.
 Re-measured 12/20/2026 on the ChatGPT app's codex-cli 0.177.3 (the judging binary, see
-``CHATGPT_APP_CODEX_BIN``), gpt-6.2-sol, low effort, the same prompt: every ``DISABLED_FEATURES`` name
+``CHATGPT_APP_OPENAI_CLI_BIN``), gpt-6.2-sol, low effort, the same prompt: every ``DISABLED_FEATURES`` name
 still exists and the trimmed call used 2,690 input tokens (an untrimmed probe used 16,316), under
-``CODEX_TRIMMED_INPUT_TOKEN_CEILING``.
+``OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING``.
 
 Known gaps (stated, not hidden):
   * The served model cannot be confirmed. ``codex exec --json`` events (``thread.started``,
     ``turn.started``, ``item.*``, ``turn.completed``) carry no model id, ``--ephemeral`` writes no session
-    file, and ``codex debug models`` lists the catalog, not what served a call. ``CodexResult.model_reported``
+    file, and ``codex debug models`` lists the catalog, not what served a call. ``OpenAICliResult.model_reported``
     is therefore always ``None``; the only model checks are the approved-list check before launch and the
     CLI's own unknown-model warning, which fails the call.
-  * Codex ignores unknown ``-c`` keys silently, so a CLI update could quietly stop a harness trim from
-    working (the call still succeeds, just with more input tokens). ``ops_scripts/codex_cli_smoke.py``
+  * OpenAI CLI ignores unknown ``-c`` keys silently, so a CLI update could quietly stop a harness trim from
+    working (the call still succeeds, just with more input tokens). ``ops_scripts/openai_cli_smoke.py``
     prints input tokens per model, and the readiness stage 11 canary (``tools/live_canary_release_auditor.py``)
-    fails when a call uses more than ``CODEX_TRIMMED_INPUT_TOKEN_CEILING`` input tokens. Unknown ``--disable``
+    fails when a call uses more than ``OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING`` input tokens. Unknown ``--disable``
     features fail the call loudly.
-  * Codex sends the output schema in strict mode: every object needs ``additionalProperties: false`` and
+  * OpenAI CLI sends the output schema in strict mode: every object needs ``additionalProperties: false`` and
     every property listed in ``required``. :func:`strict_schema_problems` rejects other schemas before launch.
 """
 
@@ -64,33 +64,33 @@ from typing import Any
 
 from infrastructure.runtime.call_deadline import remaining_call_budget
 from infrastructure.sdks_mcps.drafting_model_ssot import (
-    approved_codex_judge_model,
-    approved_codex_judge_model_label,
+    approved_openai_cli_judge_model,
+    approved_openai_cli_judge_model_label,
     strip_commercial_llm_keys,
 )
 from infrastructure.sdks_mcps.openai_cli_sign_in_gate import JudgeSignInError, check_judge_sign_in
 
-CODEX_CLI_ENV_VAR = "CODEX_CLI_BIN"
-#: The Codex CLI bundled with the ChatGPT desktop app: the operator's judging binary (12/20/2026). Older
+OPENAI_CLI_ENV_VAR = "OPENAI_CLI_BIN"
+#: The OpenAI CLI bundled with the ChatGPT desktop app: the operator's judging binary (12/20/2026). Older
 #: standalone installs (``~/.local/bin/codex`` 0.154.0) lack the approved judge model in their catalog, and
 #: ``PATH`` still resolves ``codex`` to one, so ``PATH`` is never searched. This path is a small ``sh`` wrapper
-#: that execs ``../CodexCLI.app/Contents/MacOS/codex``; :func:`resolve_codex_executable` follows it, and the
+#: that execs ``../CodexCLI.app/Contents/MacOS/codex``; :func:`resolve_openai_cli_executable` follows it, and the
 #: CLI's identity (version, SHA-256) is always taken from that real executable.
-CHATGPT_APP_CODEX_BIN = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
-#: Oldest Codex CLI accepted for judging: the first build verified to serve ``gpt-6.2-sol`` with the trims
+CHATGPT_APP_OPENAI_CLI_BIN = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
+#: Oldest OpenAI CLI accepted for judging: the first build verified to serve ``gpt-6.2-sol`` with the trims
 #: in ``HARDENING_ARGS``. An older binary is refused before any call.
-MIN_CODEX_CLI_VERSION: tuple[int, int, int] = (0, 177, 3)
-CODEX_MAX_CONCURRENCY_ENV_VAR = "CODEX_CLI_MAX_CONCURRENCY"
-DEFAULT_CODEX_MAX_CONCURRENCY = 4
-DEFAULT_CODEX_EFFORT = "low"
-DEFAULT_CODEX_TIMEOUT_S = 600
-TRANSPORT_ID = "codex_cli"
+MIN_OPENAI_CLI_VERSION: tuple[int, int, int] = (0, 177, 3)
+OPENAI_CLI_MAX_CONCURRENCY_ENV_VAR = "OPENAI_CLI_MAX_CONCURRENCY"
+DEFAULT_OPENAI_CLI_MAX_CONCURRENCY = 4
+DEFAULT_OPENAI_CLI_EFFORT = "low"
+DEFAULT_OPENAI_CLI_TIMEOUT_S = 600
+TRANSPORT_ID = "openai_cli"
 #: Reasoning efforts every approved model accepts (from ``codex debug models``, 12/18/2026).
-CODEX_EFFORTS: frozenset[str] = frozenset({"low", "medium", "high", "xhigh", "max"})
+OPENAI_CLI_EFFORTS: frozenset[str] = frozenset({"low", "medium", "high", "xhigh", "max"})
 _VERSION_MARKER = "codex-cli"
 CANCEL_POLL_INTERVAL_S = 0.5
 
-#: Neutral replacement for Codex's built-in coding-agent instructions (``model_instructions_file``).
+#: Neutral replacement for OpenAI CLI's built-in coding-agent instructions (``model_instructions_file``).
 JUDGE_BASE_INSTRUCTIONS = (
     "You are a careful evaluator running without tools. Answer the user's request directly and completely "
     "in your final message, following any output format it specifies. Do not run commands, read or write "
@@ -117,7 +117,7 @@ DISABLED_FEATURES: tuple[str, ...] = (
     "view_image",
 )
 
-#: Config overrides that drop harness instructions and remaining tools (unknown keys are ignored by Codex).
+#: Config overrides that drop harness instructions and remaining tools (unknown keys are ignored by the OpenAI CLI).
 CONFIG_OVERRIDES: tuple[str, ...] = (
     "skills.include_instructions=false",
     "include_permissions_instructions=false",
@@ -138,9 +138,9 @@ HARDENING_ARGS: tuple[str, ...] = (
 
 #: Input-token ceiling for a small call made with the trims above (``HARDENING_ARGS`` plus
 #: ``JUDGE_BASE_INSTRUCTIONS``). Measured 12/18/2026: about 1,660 to 1,674 input tokens trimmed, about 15,600
-#: untrimmed. Codex ignores unknown ``-c`` keys silently, so a call above this ceiling means a CLI update
+#: untrimmed. OpenAI CLI ignores unknown ``-c`` keys silently, so a call above this ceiling means a CLI update
 #: stopped honouring a trim; the readiness stage 11 canary fails on it.
-CODEX_TRIMMED_INPUT_TOKEN_CEILING = 4_000
+OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING = 4_000
 
 #: Stream item types that are not tool use: the answer, reasoning summaries and CLI warnings.
 ALLOWED_ITEM_TYPES: frozenset[str] = frozenset({"agent_message", "reasoning", "error"})
@@ -158,15 +158,15 @@ _SCHEMA_REJECTED_RE = re.compile(r"invalid_json_schema|invalid schema for respon
 _UNKNOWN_MODEL_WARNING_RE = re.compile(r"model metadata for `[^`]*` not found", re.IGNORECASE)
 
 
-class CodexTransportError(RuntimeError):
+class OpenAICliTransportError(RuntimeError):
     """Raised for any violated guarantee or failed call; the message states which one."""
 
 
-class CodexCliUnavailable(CodexTransportError):
-    """No genuine Codex CLI binary is configured on this machine."""
+class OpenAICliUnavailable(OpenAICliTransportError):
+    """No genuine OpenAI CLI binary is configured on this machine."""
 
 
-class CodexSignInRefused(CodexCliUnavailable):
+class OpenAICliSignInRefused(OpenAICliUnavailable):
     """The CLI's sign-in may not judge (no sign-in, an API key, or another plan or domain): fail closed.
 
     ``code`` is the gate's ``JUDGE_SIGN_IN_*`` code; ``sign_in`` holds only plan type, domain and pass/fail.
@@ -179,50 +179,50 @@ class CodexSignInRefused(CodexCliUnavailable):
 
 
 def check_openai_cli_sign_in() -> dict[str, Any]:
-    """The judge sign-in receipt (plan type, email domain, passed), or raise :class:`CodexSignInRefused`."""
+    """The judge sign-in receipt (plan type, email domain, passed), or raise :class:`OpenAICliSignInRefused`."""
     try:
         return check_judge_sign_in().receipt()
     except JudgeSignInError as exc:
-        raise CodexSignInRefused(exc) from exc
+        raise OpenAICliSignInRefused(exc) from exc
 
 
-class CodexModelUnavailableError(CodexTransportError):
+class OpenAICliModelUnavailableError(OpenAICliTransportError):
     """The ChatGPT account cannot use the requested model (or the CLI does not know it)."""
 
 
-class CodexQuotaExhaustedError(CodexTransportError):
+class OpenAICliQuotaExhaustedError(OpenAICliTransportError):
     """The ChatGPT account hit a usage limit, rate limit or quota (429)."""
 
 
-class CodexTimeoutError(CodexTransportError):
+class OpenAICliTimeoutError(OpenAICliTransportError):
     """The call (slot wait plus run) did not finish within its budget."""
 
 
-class CodexCancelledError(CodexTransportError):
+class OpenAICliCancelledError(OpenAICliTransportError):
     """The caller cancelled an in-flight call (e.g. its lane hit its wall-clock deadline)."""
 
 
-class CodexToolUseError(CodexTransportError):
+class OpenAICliToolUseError(OpenAICliTransportError):
     """The stream shows a tool item (command, file change, MCP, web search, plan, ...)."""
 
 
-class CodexStrayFileError(CodexTransportError):
+class OpenAICliStrayFileError(OpenAICliTransportError):
     """Files appeared in the isolated working directory."""
 
 
-class CodexSchemaError(CodexTransportError):
+class OpenAICliSchemaError(OpenAICliTransportError):
     """The output schema is not strict-mode compatible (rejected before launch or by the service)."""
 
 
-class CodexOutputInvalidError(CodexTransportError):
+class OpenAICliOutputInvalidError(OpenAICliTransportError):
     """The final message is missing, not JSON, or does not validate against the schema."""
 
 
 @dataclass(frozen=True)
-class CodexResult:
+class OpenAICliResult:
     """Receipt of one successful ``codex exec`` call.
 
-    ``model_reported`` is always ``None``: the Codex CLI does not report the served model (see module doc).
+    ``model_reported`` is always ``None``: the OpenAI CLI does not report the served model (see module doc).
     ``usage`` holds the CLI's ``turn.completed`` usage plus ``total_tokens`` (input + output) and
     ``thinking_tokens`` (reasoning tokens, already counted inside ``output_tokens``).
     """
@@ -248,28 +248,28 @@ class CodexResult:
 # Concurrency
 # ---------------------------------------------------------------------------------------------------
 _CONCURRENCY_LOCK = threading.Lock()
-_CONCURRENCY_LIMIT = DEFAULT_CODEX_MAX_CONCURRENCY
-_CLI_SEMAPHORE = threading.BoundedSemaphore(DEFAULT_CODEX_MAX_CONCURRENCY)
+_CONCURRENCY_LIMIT = DEFAULT_OPENAI_CLI_MAX_CONCURRENCY
+_CLI_SEMAPHORE = threading.BoundedSemaphore(DEFAULT_OPENAI_CLI_MAX_CONCURRENCY)
 
 
-def resolve_codex_max_concurrency(explicit: int | None = None) -> int:
-    """Concurrency cap for ``codex exec`` calls (explicit > ``CODEX_CLI_MAX_CONCURRENCY`` > default 4)."""
+def resolve_openai_cli_max_concurrency(explicit: int | None = None) -> int:
+    """Concurrency cap for ``codex exec`` calls (explicit > ``OPENAI_CLI_MAX_CONCURRENCY`` > default 4)."""
     if explicit is not None:
         return max(1, int(explicit))
-    raw = str(os.environ.get(CODEX_MAX_CONCURRENCY_ENV_VAR) or "").strip()
+    raw = str(os.environ.get(OPENAI_CLI_MAX_CONCURRENCY_ENV_VAR) or "").strip()
     if raw:
         try:
             return max(1, int(raw))
         except ValueError:
-            return DEFAULT_CODEX_MAX_CONCURRENCY
-    return DEFAULT_CODEX_MAX_CONCURRENCY
+            return DEFAULT_OPENAI_CLI_MAX_CONCURRENCY
+    return DEFAULT_OPENAI_CLI_MAX_CONCURRENCY
 
 
 @contextmanager
 def _acquire_cli_slot(timeout_s: float, max_concurrency: int | None = None) -> Iterator[float]:
     """Hold one process-wide CLI slot; yields the queue wait. Waiting past ``timeout_s`` raises a timeout."""
     global _CONCURRENCY_LIMIT, _CLI_SEMAPHORE
-    target = resolve_codex_max_concurrency(max_concurrency)
+    target = resolve_openai_cli_max_concurrency(max_concurrency)
     with _CONCURRENCY_LOCK:
         if target != _CONCURRENCY_LIMIT:
             _CONCURRENCY_LIMIT = target
@@ -277,7 +277,7 @@ def _acquire_cli_slot(timeout_s: float, max_concurrency: int | None = None) -> I
         sem = _CLI_SEMAPHORE
     start = time.monotonic()
     if not sem.acquire(timeout=max(0.0, float(timeout_s))):
-        raise CodexTimeoutError(f"no Codex CLI slot free within {timeout_s:.0f}s")
+        raise OpenAICliTimeoutError(f"no OpenAI CLI slot free within {timeout_s:.0f}s")
     try:
         yield round(time.monotonic() - start, 4)
     finally:
@@ -287,26 +287,26 @@ def _acquire_cli_slot(timeout_s: float, max_concurrency: int | None = None) -> I
 # ---------------------------------------------------------------------------------------------------
 # Binary resolution
 # ---------------------------------------------------------------------------------------------------
-def default_codex_bin_candidates() -> tuple[str, ...]:
-    """Where the Codex CLI is looked for when neither ``codex_bin=`` nor ``CODEX_CLI_BIN`` is set.
+def default_openai_cli_bin_candidates() -> tuple[str, ...]:
+    """Where the OpenAI CLI is looked for when neither ``openai_cli_bin=`` nor ``OPENAI_CLI_BIN`` is set.
 
     Only the ChatGPT desktop app's bundled CLI. ``PATH`` is never searched: it still resolves ``codex`` to an
     old standalone install whose catalog lacks the approved judge model.
     """
-    return (CHATGPT_APP_CODEX_BIN,)
+    return (CHATGPT_APP_OPENAI_CLI_BIN,)
 
 
-def _candidate_bin(codex_bin: str | os.PathLike[str] | None) -> str:
-    path = str(codex_bin or os.environ.get(CODEX_CLI_ENV_VAR) or "")
+def _candidate_bin(openai_cli_bin: str | os.PathLike[str] | None) -> str:
+    path = str(openai_cli_bin or os.environ.get(OPENAI_CLI_ENV_VAR) or "")
     if path:
         if not os.path.isabs(path):
             # A bare name would be looked up on PATH by the OS; PATH is never used to find the CLI.
-            raise CodexCliUnavailable(
-                f"Codex CLI path {path!r} is not absolute; give the full path (PATH is never searched), "
-                f"e.g. {CHATGPT_APP_CODEX_BIN}"
+            raise OpenAICliUnavailable(
+                f"OpenAI CLI path {path!r} is not absolute; give the full path (PATH is never searched), "
+                f"e.g. {CHATGPT_APP_OPENAI_CLI_BIN}"
             )
         return path
-    for cand in default_codex_bin_candidates():
+    for cand in default_openai_cli_bin_candidates():
         if Path(cand).is_file() and os.access(cand, os.X_OK):
             return cand
     return ""
@@ -317,20 +317,20 @@ _WRAPPER_EXEC_RE = re.compile(r'^\s*exec\s+"\$bin_dir/([^"\s]+)"\s+"\$@"\s*$', r
 _WRAPPER_MAX_BYTES = 4096
 
 
-def resolve_codex_executable(path: str | os.PathLike[str]) -> str:
-    """The real Codex CLI executable behind ``path`` (symlinks and the ChatGPT app's wrapper followed).
+def resolve_openai_cli_executable(path: str | os.PathLike[str]) -> str:
+    """The real OpenAI CLI executable behind ``path`` (symlinks and the ChatGPT app's wrapper followed).
 
     The ChatGPT app ships ``bin/codex`` as a small ``sh`` script that execs
     ``$bin_dir/../CodexCLI.app/Contents/MacOS/codex "$@"``. A script of that shape resolves to its target, so the
     version check, the identity hash and every call use the executable that actually runs. Any other file is its
-    own executable. A wrapper whose target is not an executable file raises :class:`CodexCliUnavailable`.
+    own executable. A wrapper whose target is not an executable file raises :class:`OpenAICliUnavailable`.
     """
     real = os.path.realpath(os.fspath(path))
     try:
         with open(real, "rb") as fh:
             head = fh.read(_WRAPPER_MAX_BYTES + 1)
     except OSError as exc:
-        raise CodexCliUnavailable(f"cannot read Codex CLI {path}: {exc}") from exc
+        raise OpenAICliUnavailable(f"cannot read OpenAI CLI {path}: {exc}") from exc
     if not head.startswith(b"#!") or len(head) > _WRAPPER_MAX_BYTES:
         return real
     match = _WRAPPER_EXEC_RE.search(head.decode("utf-8", errors="replace"))
@@ -338,7 +338,7 @@ def resolve_codex_executable(path: str | os.PathLike[str]) -> str:
         return real
     target = os.path.realpath(os.path.join(os.path.dirname(real), match.group(1)))
     if not (Path(target).is_file() and os.access(target, os.X_OK)):
-        raise CodexCliUnavailable(f"Codex CLI wrapper {path} execs {target}, which is not an executable file")
+        raise OpenAICliUnavailable(f"OpenAI CLI wrapper {path} execs {target}, which is not an executable file")
     return target
 
 
@@ -363,21 +363,21 @@ def _version_banner(path: str) -> tuple[int, str]:
 
 
 def _version_problem(path: str) -> str:
-    """Empty when ``path --version`` names the Codex CLI at or above the floor; otherwise why it does not."""
+    """Empty when ``path --version`` names the OpenAI CLI at or above the floor; otherwise why it does not."""
     returncode, banner = _version_banner(path)
     if returncode == -1:
         return banner
     if returncode != 0 or _VERSION_MARKER not in banner:
-        return f"{path} is not the Codex CLI (no '{_VERSION_MARKER}' in --version output)"
-    version = parse_codex_cli_version(banner)
-    floor = ".".join(str(part) for part in MIN_CODEX_CLI_VERSION)
+        return f"{path} is not the OpenAI CLI (no '{_VERSION_MARKER}' in --version output)"
+    version = parse_openai_cli_version(banner)
+    floor = ".".join(str(part) for part in MIN_OPENAI_CLI_VERSION)
     if version is None:
-        return f"{path} does not report a Codex CLI version (need {floor} or newer)"
-    if version < MIN_CODEX_CLI_VERSION:
+        return f"{path} does not report an OpenAI CLI version (need {floor} or newer)"
+    if version < MIN_OPENAI_CLI_VERSION:
         shown = ".".join(str(part) for part in version)
         return (
-            f"{path} is Codex CLI {shown}, older than {floor}: its model catalog lacks the approved judge "
-            f"model. Use the ChatGPT app's bundled CLI ({CHATGPT_APP_CODEX_BIN}) or set {CODEX_CLI_ENV_VAR}"
+            f"{path} is OpenAI CLI {shown}, older than {floor}: its model catalog lacks the approved judge "
+            f"model. Use the ChatGPT app's bundled CLI ({CHATGPT_APP_OPENAI_CLI_BIN}) or set {OPENAI_CLI_ENV_VAR}"
         )
     return ""
 
@@ -385,7 +385,7 @@ def _version_problem(path: str) -> str:
 _VERSION_RE = re.compile(r"codex-cli\s+(\d+)\.(\d+)\.(\d+)")
 
 
-def parse_codex_cli_version(banner: str) -> tuple[int, int, int] | None:
+def parse_openai_cli_version(banner: str) -> tuple[int, int, int] | None:
     """``(major, minor, patch)`` from ``codex --version`` output (``"codex-cli 0.177.3"``), else ``None``."""
     match = _VERSION_RE.search(str(banner or ""))
     if match is None:
@@ -393,23 +393,23 @@ def parse_codex_cli_version(banner: str) -> tuple[int, int, int] | None:
     return int(match.group(1)), int(match.group(2)), int(match.group(3))
 
 
-def resolve_codex_bin(codex_bin: str | os.PathLike[str] | None = None) -> str:
-    """Return the verified real Codex CLI executable or raise :class:`CodexCliUnavailable` (calls no model).
+def resolve_openai_cli_bin(openai_cli_bin: str | os.PathLike[str] | None = None) -> str:
+    """Return the verified real OpenAI CLI executable or raise :class:`OpenAICliUnavailable` (calls no model).
 
-    The candidate (``codex_bin=``, else ``CODEX_CLI_BIN``, else the ChatGPT app's CLI; never ``PATH``) is
-    resolved to the executable behind it (:func:`resolve_codex_executable`), and that file's ``--version`` must
-    be at or above :data:`MIN_CODEX_CLI_VERSION`. The returned path is what every call runs.
+    The candidate (``openai_cli_bin=``, else ``OPENAI_CLI_BIN``, else the ChatGPT app's CLI; never ``PATH``) is
+    resolved to the executable behind it (:func:`resolve_openai_cli_executable`), and that file's ``--version`` must
+    be at or above :data:`MIN_OPENAI_CLI_VERSION`. The returned path is what every call runs.
     """
-    path = _candidate_bin(codex_bin)
+    path = _candidate_bin(openai_cli_bin)
     if not path:
-        raise CodexCliUnavailable(
-            f"Codex CLI not found: install the ChatGPT app ({CHATGPT_APP_CODEX_BIN}) or set {CODEX_CLI_ENV_VAR} "
+        raise OpenAICliUnavailable(
+            f"OpenAI CLI not found: install the ChatGPT app ({CHATGPT_APP_OPENAI_CLI_BIN}) or set {OPENAI_CLI_ENV_VAR} "
             "to an absolute path, and sign in with ChatGPT (`codex login`; no API key is used)"
         )
-    executable = resolve_codex_executable(path)
+    executable = resolve_openai_cli_executable(path)
     problem = _version_problem(executable)
     if problem:
-        raise CodexCliUnavailable(problem)
+        raise OpenAICliUnavailable(problem)
     return executable
 
 
@@ -423,16 +423,16 @@ def _file_sha256(path: str, size: int, mtime_ns: int) -> str:
     return digest.hexdigest()
 
 
-def codex_cli_identity(codex_bin: str | os.PathLike[str] | None = None) -> dict[str, str]:
-    """Identity of the Codex CLI a call would run: entry path, real executable, its SHA-256 and version.
+def openai_cli_identity(openai_cli_bin: str | os.PathLike[str] | None = None) -> dict[str, str]:
+    """Identity of the OpenAI CLI a call would run: entry path, real executable, its SHA-256 and version.
 
     Hash and version come from the real executable behind the ChatGPT app's wrapper, never the wrapper.
-    Raises :class:`CodexCliUnavailable` like :func:`resolve_codex_bin`. Calls no model.
+    Raises :class:`OpenAICliUnavailable` like :func:`resolve_openai_cli_bin`. Calls no model.
     """
-    entry = _candidate_bin(codex_bin)
-    executable = resolve_codex_bin(codex_bin)
+    entry = _candidate_bin(openai_cli_bin)
+    executable = resolve_openai_cli_bin(openai_cli_bin)
     stat = os.stat(executable)
-    version = parse_codex_cli_version(_version_banner(executable)[1])
+    version = parse_openai_cli_version(_version_banner(executable)[1])
     return {
         "entry_path": entry,
         "executable_path": executable,
@@ -441,12 +441,12 @@ def codex_cli_identity(codex_bin: str | os.PathLike[str] | None = None) -> dict[
     }
 
 
-def codex_cli_ready(codex_bin: str | os.PathLike[str] | None = None) -> tuple[bool, str]:
-    """Cheap preflight: a genuine Codex CLI is configured and signed in on an allowed account (no model call)."""
+def openai_cli_ready(openai_cli_bin: str | os.PathLike[str] | None = None) -> tuple[bool, str]:
+    """Cheap preflight: a genuine OpenAI CLI is configured and signed in on an allowed account (no model call)."""
     try:
-        resolve_codex_bin(codex_bin)
+        resolve_openai_cli_bin(openai_cli_bin)
         check_openai_cli_sign_in()
-    except CodexCliUnavailable as exc:
+    except OpenAICliUnavailable as exc:
         return False, str(exc)
     return True, ""
 
@@ -455,7 +455,7 @@ def codex_cli_ready(codex_bin: str | os.PathLike[str] | None = None) -> tuple[bo
 # Schema checks
 # ---------------------------------------------------------------------------------------------------
 def strict_schema_problems(schema: Any, path: str = "$") -> list[str]:
-    """Strict-mode problems Codex would reject: the root must be an object schema, and every object
+    """Strict-mode problems the OpenAI CLI would reject: the root must be an object schema, and every object
     needs ``additionalProperties: false`` and every property in ``required``."""
     problems: list[str] = []
     if not isinstance(schema, dict):
@@ -490,7 +490,7 @@ def _validate_against_schema(obj: Any, schema: dict[str, Any]) -> str:
     try:
         import jsonschema
     except ImportError as exc:  # fail closed: an unvalidated verdict must never pass
-        raise CodexTransportError("jsonschema is not installed; cannot validate Codex output") from exc
+        raise OpenAICliTransportError("jsonschema is not installed; cannot validate OpenAI CLI output") from exc
     validator = jsonschema.Draft202012Validator(schema)
     errors = sorted(validator.iter_errors(obj), key=lambda e: list(e.absolute_path))
     if not errors:
@@ -507,7 +507,7 @@ def _toml_string(value: str) -> str:
     return json.dumps(str(value))
 
 
-def build_codex_argv(
+def build_openai_cli_argv(
     binary: str,
     *,
     model: str,
@@ -540,7 +540,7 @@ def build_codex_argv(
     return argv
 
 
-def parse_codex_events(jsonl: str) -> dict[str, Any]:
+def parse_openai_cli_events(jsonl: str) -> dict[str, Any]:
     """Reduce ``codex exec --json`` output to thread id, usage, messages, warnings, tool items and errors."""
     thread_id = ""
     usage: dict[str, Any] | None = None
@@ -556,9 +556,9 @@ def parse_codex_events(jsonl: str) -> dict[str, Any]:
         try:
             evt = json.loads(line)
         except ValueError as exc:
-            raise CodexTransportError(f"non-JSON line in codex stream: {line[:120]!r}") from exc
+            raise OpenAICliTransportError(f"non-JSON line in OpenAI CLI stream: {line[:120]!r}") from exc
         if not isinstance(evt, dict):
-            raise CodexTransportError(f"non-object event in codex stream: {line[:120]!r}")
+            raise OpenAICliTransportError(f"non-object event in OpenAI CLI stream: {line[:120]!r}")
         kind = str(evt.get("type") or "")
         if kind == "thread.started":
             thread_id = str(evt.get("thread_id") or "")
@@ -592,22 +592,22 @@ def parse_codex_events(jsonl: str) -> dict[str, Any]:
     }
 
 
-def is_codex_quota_error(text: BaseException | str) -> bool:
+def is_openai_cli_quota_error(text: BaseException | str) -> bool:
     """True when an exception or CLI message reports a usage limit, rate limit or quota (429)."""
-    if isinstance(text, CodexQuotaExhaustedError):
+    if isinstance(text, OpenAICliQuotaExhaustedError):
         return True
     return bool(_QUOTA_RE.search(str(text or "")))
 
 
-def classify_codex_failure(detail: str) -> type[CodexTransportError]:
+def classify_openai_cli_failure(detail: str) -> type[OpenAICliTransportError]:
     """Map a failed call's error text to the most specific typed error."""
     if _MODEL_UNAVAILABLE_RE.search(detail):
-        return CodexModelUnavailableError
+        return OpenAICliModelUnavailableError
     if _SCHEMA_REJECTED_RE.search(detail):
-        return CodexSchemaError
-    if is_codex_quota_error(detail):
-        return CodexQuotaExhaustedError
-    return CodexTransportError
+        return OpenAICliSchemaError
+    if is_openai_cli_quota_error(detail):
+        return OpenAICliQuotaExhaustedError
+    return OpenAICliTransportError
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -651,11 +651,11 @@ def _run_process(
     while True:
         if should_cancel is not None and should_cancel():
             _kill_group()
-            raise CodexCancelledError("codex cancelled by caller")
+            raise OpenAICliCancelledError("OpenAI CLI cancelled by caller")
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             _kill_group()
-            raise CodexTimeoutError(f"codex exec timed out after {timeout_s:.0f}s")
+            raise OpenAICliTimeoutError(f"codex exec timed out after {timeout_s:.0f}s")
         try:
             stdout, stderr = proc.communicate(input=pending_input, timeout=min(CANCEL_POLL_INTERVAL_S, remaining))
         except subprocess.TimeoutExpired:
@@ -672,38 +672,38 @@ def _stray_files(workdir: str) -> list[str]:
 # ---------------------------------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------------------------------
-def run_codex(
+def run_openai_cli(
     prompt: str,
     model: str,
     json_schema: dict[str, Any] | None = None,
     effort: str | None = None,
-    timeout_s: int = DEFAULT_CODEX_TIMEOUT_S,
-    codex_bin: str | os.PathLike[str] | None = None,
+    timeout_s: int = DEFAULT_OPENAI_CLI_TIMEOUT_S,
+    openai_cli_bin: str | os.PathLike[str] | None = None,
     should_cancel: Callable[[], bool] | None = None,
     *,
     _resolver: Callable[[str | os.PathLike[str] | None], str] | None = None,
-) -> CodexResult:
+) -> OpenAICliResult:
     """One keyless ``codex exec`` call with an approved model; every guarantee in the module doc is checked."""
     if not str(prompt or "").strip():
-        raise CodexTransportError("empty prompt")
-    slug = approved_codex_judge_model(model)
-    label = approved_codex_judge_model_label(slug)
-    norm_effort = str(effort or DEFAULT_CODEX_EFFORT).strip().lower()
-    if norm_effort not in CODEX_EFFORTS:
-        raise CodexTransportError(f"unsupported reasoning effort {effort!r}; use one of {sorted(CODEX_EFFORTS)}")
+        raise OpenAICliTransportError("empty prompt")
+    slug = approved_openai_cli_judge_model(model)
+    label = approved_openai_cli_judge_model_label(slug)
+    norm_effort = str(effort or DEFAULT_OPENAI_CLI_EFFORT).strip().lower()
+    if norm_effort not in OPENAI_CLI_EFFORTS:
+        raise OpenAICliTransportError(f"unsupported reasoning effort {effort!r}; use one of {sorted(OPENAI_CLI_EFFORTS)}")
     if json_schema is not None:
         problems = strict_schema_problems(json_schema)
         if problems:
-            raise CodexSchemaError(f"output schema is not strict-mode compatible: {problems[:5]}")
-    binary = (_resolver or resolve_codex_bin)(codex_bin)
+            raise OpenAICliSchemaError(f"output schema is not strict-mode compatible: {problems[:5]}")
+    binary = (_resolver or resolve_openai_cli_bin)(openai_cli_bin)
     # The enterprise sign-in gate runs before every call; a refused sign-in never reaches the CLI.
     sign_in = check_openai_cli_sign_in()
     env = strip_commercial_llm_keys(os.environ)
     total_budget_s = remaining_call_budget(float(timeout_s))
     deadline = time.monotonic() + total_budget_s
     started = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix="codex_io_") as io_dir, tempfile.TemporaryDirectory(
-        prefix="codex_cwd_"
+    with tempfile.TemporaryDirectory(prefix="openai_cli_io_") as io_dir, tempfile.TemporaryDirectory(
+        prefix="openai_cli_cwd_"
     ) as workdir:
         io = Path(io_dir)
         instructions = io / "instructions.md"
@@ -713,7 +713,7 @@ def run_codex(
             schema_file = io / "output_schema.json"
             schema_file.write_text(json.dumps(json_schema), encoding="utf-8")
         out_file = io / "last_message.txt"
-        argv = build_codex_argv(
+        argv = build_openai_cli_argv(
             binary,
             model=slug,
             effort=norm_effort,
@@ -724,17 +724,17 @@ def run_codex(
         )
         slot_budget_s = deadline - time.monotonic()
         if slot_budget_s <= 0:
-            raise CodexTimeoutError(f"no time left for the codex call (budget {total_budget_s:.0f}s)")
+            raise OpenAICliTimeoutError(f"no time left for the OpenAI CLI call (budget {total_budget_s:.0f}s)")
         try:
             with _acquire_cli_slot(slot_budget_s) as queue_wait_s:
                 if should_cancel is not None and should_cancel():
-                    raise CodexCancelledError("codex cancelled by caller before dispatch")
+                    raise OpenAICliCancelledError("OpenAI CLI cancelled by caller before dispatch")
                 run_timeout = max(1.0, math.ceil(deadline - time.monotonic()))
                 proc = _run_process(
                     argv, prompt=prompt, cwd=workdir, env=env, timeout_s=run_timeout, should_cancel=should_cancel
                 )
         except OSError as exc:
-            raise CodexTransportError(f"codex failed to start: {exc}") from exc
+            raise OpenAICliTransportError(f"OpenAI CLI failed to start: {exc}") from exc
         stray = _stray_files(workdir)
         last_message = out_file.read_text(encoding="utf-8") if out_file.is_file() else None
     result = _verify_run(
@@ -762,32 +762,32 @@ def _verify_run(
     last_message: str | None,
     queue_wait_s: float,
     duration_s: float,
-) -> CodexResult:
+) -> OpenAICliResult:
     """Apply every post-call check; raise the most specific typed error for the first one that fails."""
     try:
-        parsed = parse_codex_events(proc.stdout)
-    except CodexTransportError as exc:
+        parsed = parse_openai_cli_events(proc.stdout)
+    except OpenAICliTransportError as exc:
         if proc.returncode == 0:
             raise
         detail = (proc.stderr or "").strip()[-600:] or str(exc)
-        raise classify_codex_failure(detail)(f"codex exit={proc.returncode}: {detail}") from exc
+        raise classify_openai_cli_failure(detail)(f"OpenAI CLI exit={proc.returncode}: {detail}") from exc
     if proc.returncode != 0 or parsed["errors"] or parsed["turn_failed"] or parsed["usage"] is None:
         detail = " | ".join(parsed["errors"]) or (proc.stderr or "").strip()[-600:] or "no turn.completed event"
-        error_type = classify_codex_failure(f"{detail} {proc.stderr or ''}")
-        raise error_type(f"codex exit={proc.returncode}: {detail[:600]}")
+        error_type = classify_openai_cli_failure(f"{detail} {proc.stderr or ''}")
+        raise error_type(f"OpenAI CLI exit={proc.returncode}: {detail[:600]}")
     if parsed["tool_items"]:
-        raise CodexToolUseError(f"tool items in the codex stream despite every tool being off: {parsed['tool_items']}")
+        raise OpenAICliToolUseError(f"tool items in the OpenAI CLI stream despite every tool being off: {parsed['tool_items']}")
     if stray:
-        raise CodexStrayFileError(f"files appeared in the isolated working directory: {stray[:20]}")
+        raise OpenAICliStrayFileError(f"files appeared in the isolated working directory: {stray[:20]}")
     unknown_model = [w for w in parsed["warnings"] if _UNKNOWN_MODEL_WARNING_RE.search(w)]
     if unknown_model:
-        raise CodexModelUnavailableError(f"the Codex CLI does not know model {slug!r}: {unknown_model[0][:300]}")
+        raise OpenAICliModelUnavailableError(f"the OpenAI CLI does not know model {slug!r}: {unknown_model[0][:300]}")
     if not parsed["thread_id"]:
-        raise CodexTransportError("no thread id in the codex stream (missing receipt)")
+        raise OpenAICliTransportError("no thread id in the OpenAI CLI stream (missing receipt)")
     usage = dict(parsed["usage"] or {})
     output_tokens = usage.get("output_tokens")
     if not isinstance(output_tokens, int) or isinstance(output_tokens, bool) or output_tokens <= 0:
-        raise CodexTransportError("no real output token usage in the codex stream (missing receipt)")
+        raise OpenAICliTransportError("no real output token usage in the OpenAI CLI stream (missing receipt)")
     input_tokens = usage.get("input_tokens") if isinstance(usage.get("input_tokens"), int) else 0
     usage["total_tokens"] = int(input_tokens) + int(output_tokens)
     reasoning = usage.get("reasoning_output_tokens")
@@ -795,17 +795,17 @@ def _verify_run(
         usage["thinking_tokens"] = reasoning
     response = last_message if last_message is not None else (parsed["messages"][-1] if parsed["messages"] else "")
     if not response.strip():
-        raise CodexOutputInvalidError("codex returned no final message")
+        raise OpenAICliOutputInvalidError("OpenAI CLI returned no final message")
     structured: Any = None
     if json_schema is not None:
         try:
             structured = json.loads(response)
         except ValueError as exc:
-            raise CodexOutputInvalidError(f"final message is not JSON: {response[:200]!r}") from exc
+            raise OpenAICliOutputInvalidError(f"final message is not JSON: {response[:200]!r}") from exc
         problem = _validate_against_schema(structured, json_schema)
         if problem:
-            raise CodexOutputInvalidError(f"final message does not match the output schema: {problem}")
-    return CodexResult(
+            raise OpenAICliOutputInvalidError(f"final message does not match the output schema: {problem}")
+    return OpenAICliResult(
         model_requested=slug,
         judge_model_label=label,
         effort=effort,
@@ -823,8 +823,8 @@ def _verify_run(
 # ---------------------------------------------------------------------------------------------------
 # Lenient schemas (the shape every judge and selector already uses)
 # ---------------------------------------------------------------------------------------------------
-#: Validation-only keywords dropped from the strict copy sent to Codex. They stay enforced: the answer is
-#: validated against the caller's original schema after the call (``run_codex_structured``).
+#: Validation-only keywords dropped from the strict copy sent to the OpenAI CLI. They stay enforced: the answer is
+#: validated against the caller's original schema after the call (``run_openai_cli_structured``).
 STRICT_MODE_DROPPED_KEYWORDS: frozenset[str] = frozenset(
     {
         "$schema",
@@ -877,14 +877,14 @@ def to_strict_schema(schema: Any) -> dict[str, Any]:
     """Strict-mode copy of a JSON schema for ``codex exec --output-schema``.
 
     Every object is closed (``additionalProperties: false``) and lists every property in ``required``; a
-    property the caller left optional becomes nullable, and :func:`run_codex_structured` removes the nulls
+    property the caller left optional becomes nullable, and :func:`run_openai_cli_structured` removes the nulls
     again before validating the answer against the original schema. Validation-only keywords
     (``STRICT_MODE_DROPPED_KEYWORDS``) are dropped here and enforced by that final validation. An object
     whose ``additionalProperties`` is itself a schema (a free-form map) cannot be expressed in strict mode
-    and raises :class:`CodexSchemaError`.
+    and raises :class:`OpenAICliSchemaError`.
     """
     if not isinstance(schema, dict):
-        raise CodexSchemaError("output schema must be a JSON object")
+        raise OpenAICliSchemaError("output schema must be a JSON object")
 
     def _walk(node: Any, path: str) -> Any:
         if isinstance(node, list):
@@ -907,7 +907,7 @@ def to_strict_schema(schema: Any) -> dict[str, Any]:
             extra = node.get("additionalProperties")
             listed = isinstance(node.get("properties"), dict) and bool(node.get("properties"))
             if (isinstance(extra, dict) and extra) or (not listed and extra is not False):
-                raise CodexSchemaError(f"{path}: a free-form object (no listed properties) has no strict-mode form")
+                raise OpenAICliSchemaError(f"{path}: a free-form object (no listed properties) has no strict-mode form")
             props = out.get("properties") if isinstance(out.get("properties"), dict) else {}
             required = set(node.get("required") or [])
             out["properties"] = {
@@ -919,7 +919,7 @@ def to_strict_schema(schema: Any) -> dict[str, Any]:
 
     strict = _walk(schema, "$")
     if strict.get("type") != "object":
-        raise CodexSchemaError("$: the root schema must have type 'object'")
+        raise OpenAICliSchemaError("$: the root schema must have type 'object'")
     return strict
 
 
@@ -939,61 +939,61 @@ def _drop_optional_nulls(value: Any, schema: Any) -> Any:
     return out
 
 
-def run_codex_structured(
+def run_openai_cli_structured(
     prompt: str,
     *,
     model: str,
     json_schema: dict[str, Any],
     effort: str | None = None,
-    timeout_s: int = DEFAULT_CODEX_TIMEOUT_S,
-    codex_bin: str | os.PathLike[str] | None = None,
+    timeout_s: int = DEFAULT_OPENAI_CLI_TIMEOUT_S,
+    openai_cli_bin: str | os.PathLike[str] | None = None,
     should_cancel: Callable[[], bool] | None = None,
     _resolver: Callable[[str | os.PathLike[str] | None], str] | None = None,
-) -> CodexResult:
-    """:func:`run_codex` for a caller's ordinary (lenient) JSON schema.
+) -> OpenAICliResult:
+    """:func:`run_openai_cli` for a caller's ordinary (lenient) JSON schema.
 
     Sends :func:`to_strict_schema` of ``json_schema``, then removes the nulls it forced onto optional
     properties and validates the answer against ``json_schema`` itself, so every keyword the strict copy
     dropped is still enforced. A model that is cooling down after a quota error is not skipped here; callers
-    order their candidates with :func:`is_codex_model_quota_cooled_down`.
+    order their candidates with :func:`is_openai_cli_model_quota_cooled_down`.
     """
     strict = to_strict_schema(json_schema)
-    result = run_codex(
+    result = run_openai_cli(
         prompt,
         model,
         json_schema=strict,
         effort=effort,
         timeout_s=timeout_s,
-        codex_bin=codex_bin,
+        openai_cli_bin=openai_cli_bin,
         should_cancel=should_cancel,
         _resolver=_resolver,
     )
     structured = _drop_optional_nulls(result.structured_output, json_schema)
     problem = _validate_against_schema(structured, json_schema)
     if problem:
-        raise CodexOutputInvalidError(f"final message does not match the caller's schema: {problem}")
+        raise OpenAICliOutputInvalidError(f"final message does not match the caller's schema: {problem}")
     return replace(result, structured_output=structured, response=json.dumps(structured, ensure_ascii=False))
 
 
 # ---------------------------------------------------------------------------------------------------
 # Quota cooldown (shared by every caller that fails over between approved models)
 # ---------------------------------------------------------------------------------------------------
-DEFAULT_CODEX_QUOTA_COOLDOWN_S = 300.0
+DEFAULT_OPENAI_CLI_QUOTA_COOLDOWN_S = 300.0
 _QUOTA_COOLDOWN_LOCK = threading.Lock()
 _QUOTA_COOLDOWN_UNTIL: dict[str, float] = {}
 
 
-def mark_codex_model_quota_exhausted(model: str, detail: str = "", *, ttl_s: float | None = None) -> float:
+def mark_openai_cli_model_quota_exhausted(model: str, detail: str = "", *, ttl_s: float | None = None) -> float:
     """Record that ``model`` hit a quota error; callers try other approved models first until it expires."""
     _ = detail
-    until = time.monotonic() + float(DEFAULT_CODEX_QUOTA_COOLDOWN_S if ttl_s is None else ttl_s)
+    until = time.monotonic() + float(DEFAULT_OPENAI_CLI_QUOTA_COOLDOWN_S if ttl_s is None else ttl_s)
     with _QUOTA_COOLDOWN_LOCK:
         _QUOTA_COOLDOWN_UNTIL[str(model or "").strip().lower()] = until
     return until
 
 
-def is_codex_model_quota_cooled_down(model: str) -> bool:
-    """True while ``model`` is inside the cooldown set by :func:`mark_codex_model_quota_exhausted`."""
+def is_openai_cli_model_quota_cooled_down(model: str) -> bool:
+    """True while ``model`` is inside the cooldown set by :func:`mark_openai_cli_model_quota_exhausted`."""
     key = str(model or "").strip().lower()
     with _QUOTA_COOLDOWN_LOCK:
         until = _QUOTA_COOLDOWN_UNTIL.get(key)
@@ -1005,7 +1005,7 @@ def is_codex_model_quota_cooled_down(model: str) -> bool:
         return True
 
 
-def clear_codex_quota_cooldowns() -> None:
+def clear_openai_cli_quota_cooldowns() -> None:
     with _QUOTA_COOLDOWN_LOCK:
         _QUOTA_COOLDOWN_UNTIL.clear()
 
@@ -1013,51 +1013,51 @@ def clear_codex_quota_cooldowns() -> None:
 __all__ = [
     "ALLOWED_ITEM_TYPES",
     "CANCEL_POLL_INTERVAL_S",
-    "CHATGPT_APP_CODEX_BIN",
-    "CODEX_CLI_ENV_VAR",
-    "CODEX_EFFORTS",
-    "CODEX_MAX_CONCURRENCY_ENV_VAR",
-    "CODEX_TRIMMED_INPUT_TOKEN_CEILING",
+    "CHATGPT_APP_OPENAI_CLI_BIN",
+    "OPENAI_CLI_ENV_VAR",
+    "OPENAI_CLI_EFFORTS",
+    "OPENAI_CLI_MAX_CONCURRENCY_ENV_VAR",
+    "OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING",
     "CONFIG_OVERRIDES",
-    "CodexCancelledError",
-    "CodexCliUnavailable",
-    "CodexModelUnavailableError",
-    "CodexOutputInvalidError",
-    "CodexQuotaExhaustedError",
-    "CodexResult",
-    "CodexSignInRefused",
-    "CodexSchemaError",
-    "CodexStrayFileError",
-    "CodexTimeoutError",
-    "CodexToolUseError",
-    "CodexTransportError",
-    "DEFAULT_CODEX_EFFORT",
-    "DEFAULT_CODEX_QUOTA_COOLDOWN_S",
-    "DEFAULT_CODEX_MAX_CONCURRENCY",
-    "DEFAULT_CODEX_TIMEOUT_S",
+    "OpenAICliCancelledError",
+    "OpenAICliUnavailable",
+    "OpenAICliModelUnavailableError",
+    "OpenAICliOutputInvalidError",
+    "OpenAICliQuotaExhaustedError",
+    "OpenAICliResult",
+    "OpenAICliSignInRefused",
+    "OpenAICliSchemaError",
+    "OpenAICliStrayFileError",
+    "OpenAICliTimeoutError",
+    "OpenAICliToolUseError",
+    "OpenAICliTransportError",
+    "DEFAULT_OPENAI_CLI_EFFORT",
+    "DEFAULT_OPENAI_CLI_QUOTA_COOLDOWN_S",
+    "DEFAULT_OPENAI_CLI_MAX_CONCURRENCY",
+    "DEFAULT_OPENAI_CLI_TIMEOUT_S",
     "DISABLED_FEATURES",
     "HARDENING_ARGS",
     "JUDGE_BASE_INSTRUCTIONS",
-    "MIN_CODEX_CLI_VERSION",
+    "MIN_OPENAI_CLI_VERSION",
     "STRICT_MODE_DROPPED_KEYWORDS",
     "TRANSPORT_ID",
-    "build_codex_argv",
-    "classify_codex_failure",
-    "clear_codex_quota_cooldowns",
-    "codex_cli_ready",
+    "build_openai_cli_argv",
+    "classify_openai_cli_failure",
+    "clear_openai_cli_quota_cooldowns",
+    "openai_cli_ready",
     "check_openai_cli_sign_in",
-    "codex_cli_identity",
-    "default_codex_bin_candidates",
-    "is_codex_model_quota_cooled_down",
-    "is_codex_quota_error",
-    "mark_codex_model_quota_exhausted",
-    "parse_codex_cli_version",
-    "parse_codex_events",
-    "resolve_codex_bin",
-    "resolve_codex_executable",
-    "resolve_codex_max_concurrency",
-    "run_codex",
-    "run_codex_structured",
+    "openai_cli_identity",
+    "default_openai_cli_bin_candidates",
+    "is_openai_cli_model_quota_cooled_down",
+    "is_openai_cli_quota_error",
+    "mark_openai_cli_model_quota_exhausted",
+    "parse_openai_cli_version",
+    "parse_openai_cli_events",
+    "resolve_openai_cli_bin",
+    "resolve_openai_cli_executable",
+    "resolve_openai_cli_max_concurrency",
+    "run_openai_cli",
+    "run_openai_cli_structured",
     "strict_schema_problems",
     "to_strict_schema",
 ]

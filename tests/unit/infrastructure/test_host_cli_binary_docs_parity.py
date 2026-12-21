@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from infrastructure.sdks_mcps import codex_cli_transport as judging
+from infrastructure.sdks_mcps import openai_cli_transport as judging
 from infrastructure.sdks_mcps import host_cli_drafting_transport as drafting
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -33,10 +33,10 @@ def _bundle_paths(text: str) -> list[str]:
 @pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.name)
 def test_docs_name_both_env_vars_and_the_stable_judging_path(doc: Path) -> None:
     text = doc.read_text(encoding="utf-8")
-    assert judging.CODEX_CLI_ENV_VAR in text
+    assert judging.OPENAI_CLI_ENV_VAR in text
     assert drafting.CLAUDE_CLI_ENV_VAR in text
-    assert all(path in text for path in judging.default_codex_bin_candidates()), (
-        f"{doc.name} does not document the judging CLI path the resolver uses: {judging.default_codex_bin_candidates()}"
+    assert all(path in text for path in judging.default_openai_cli_bin_candidates()), (
+        f"{doc.name} does not document the judging CLI path the resolver uses: {judging.default_openai_cli_bin_candidates()}"
     )
     assert "auth login" in text, "the one-time Claude CLI sign-in step must stay documented"
     assert "codex login" in text, "the judging CLI's enterprise sign-in step must stay documented"

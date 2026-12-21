@@ -591,7 +591,7 @@ def run_full_resume_coherence_judges(
         if not api_key:
             detail = (
                 f"Keyless ide_cli judge transport unavailable ({env_checked}); "
-                "run `python -m apps_rg doctor` (headless Codex CLI; no API key)."
+                "run `python -m apps_rg doctor` (headless OpenAI CLI; no API key)."
             )
             out = _make_blocked_output(
                 key,
@@ -624,7 +624,7 @@ def run_full_resume_coherence_judges(
 
         try:
             def _dispatch(attempt_no: int) -> JudgeOutput:
-                # Both judge slots run the same keyless Codex CLI judge call.
+                # Both judge slots run the same keyless OpenAI CLI judge call.
                 return _call_openai(
                     api_key,
                     prompt,

@@ -22,7 +22,7 @@ from apps_rg.runtime.judges.bullet_pool_claude_selector import (
 from apps_rg.runtime.judges.executive_summary_x1d import JudgeOutput
 from apps_rg.runtime.orchestration.ResumeRunRecoveryAgent import ResumeRunRecoveryAgent
 from apps_rg.runtime.providers import ide_cli_generation as icg
-from apps_rg.runtime.providers.codex_cli_transport import CodexResult
+from apps_rg.runtime.providers.openai_cli_transport import OpenAICliResult
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.bullet_pool_reselection import (
     LaneRebuildState,
@@ -358,14 +358,14 @@ def test_recovery_agent_identifies_12th_stage_coherence_and_cross_section_failur
 def test_ide_cli_effort_forwarding_is_an_argument_never_a_slug_step(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Codex takes reasoning effort as an argument: the approved slug is sent unchanged at every effort."""
+    """OpenAI CLI takes reasoning effort as an argument: the approved slug is sent unchanged at every effort."""
     assert HEADLINE_MAX_OUTPUT_TOKENS == 2400
     judge_pin, _ = ide_judge.second_judge_model("headline")
 
     # 1. Judge effort forwarding
     judge_calls: list[dict[str, Any]] = []
 
-    def _fake_judge_codex(prompt: str, *, model: str, json_schema: Any, effort: str | None = None, **_kw: Any) -> CodexResult:
+    def _fake_judge_openai_cli(prompt: str, *, model: str, json_schema: Any, effort: str | None = None, **_kw: Any) -> OpenAICliResult:
         judge_calls.append({"model": model, "effort": effort})
         good = {
             "score_scale": "0_to_5",
@@ -377,7 +377,7 @@ def test_ide_cli_effort_forwarding_is_an_argument_never_a_slug_step(
             "cited_sentence_indexes": [1],
             "remediation_suggestions": [],
         }
-        return CodexResult(
+        return OpenAICliResult(
             model_requested=model,
             judge_model_label=model,
             effort=effort or "low",
@@ -389,7 +389,7 @@ def test_ide_cli_effort_forwarding_is_an_argument_never_a_slug_step(
             duration_seconds=2.1,
         )
 
-    monkeypatch.setattr(ide_judge, "run_codex_structured", _fake_judge_codex)
+    monkeypatch.setattr(ide_judge, "run_openai_cli_structured", _fake_judge_openai_cli)
     out = ide_judge.call_ide_cli_judge(
         prompt="Grade headline",
         model=judge_pin,
@@ -403,15 +403,15 @@ def test_ide_cli_effort_forwarding_is_an_argument_never_a_slug_step(
     assert judge_calls == [{"model": judge_pin, "effort": "low"}]
     req = json.loads(next(p for p in tmp_path.iterdir() if "provider_request" in p.name).read_text(encoding="utf-8"))
     assert req["reasoning_effort"] == "low" and req["resolved_model"] == judge_pin
-    assert req["cli_transport"] == "codex_cli"
+    assert req["cli_transport"] == "openai_cli"
 
-    # 2. Generation keeps the approved Codex slug and forwards the low effort (no sibling slug stepping)
+    # 2. Generation keeps the approved OpenAI CLI slug and forwards the low effort (no sibling slug stepping)
     gen_calls: list[dict[str, Any]] = []
     gen_pin = icg.ide_cli_generation_models()[0]
 
-    def _fake_gen_codex(prompt: str, model: str, json_schema: Any = None, effort: str | None = None, **_kw: Any) -> CodexResult:
+    def _fake_gen_openai_cli(prompt: str, model: str, json_schema: Any = None, effort: str | None = None, **_kw: Any) -> OpenAICliResult:
         gen_calls.append({"model": model, "effort": effort})
-        return CodexResult(
+        return OpenAICliResult(
             model_requested=model,
             judge_model_label=model,
             effort=effort or "low",
@@ -423,11 +423,11 @@ def test_ide_cli_effort_forwarding_is_an_argument_never_a_slug_step(
             duration_seconds=3.1,
         )
 
-    monkeypatch.setattr(icg, "run_codex", _fake_gen_codex)
+    monkeypatch.setattr(icg, "run_openai_cli", _fake_gen_openai_cli)
     resp = icg.call_ide_cli_generation(
         request={"model": gen_pin, "reasoning_effort": "low"},
         body={"model": gen_pin, "messages": [{"role": "user", "content": "Review the plan"}]},
-        environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "CODEX_CLI_BIN": "/fake/codex"},
+        environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "OPENAI_CLI_BIN": "/fake/codex"},
     )
     assert gen_calls == [{"model": gen_pin, "effort": "low"}]
     assert resp["model"] == gen_pin and resp["reasoning_effort"] == "low"
@@ -3587,11 +3587,11 @@ def test_whole_resume_480s_timeout_hierarchy_and_recovery_budget_guard(
 _TEST_BACKUP_JUDGE = "gpt-6.2-sol-backup-test"  # test-only approved slug; never a production pin
 
 
-def _approve_a_second_codex_judge(monkeypatch: pytest.MonkeyPatch, ide_j: Any) -> str:
-    """Approve a test-only second Codex model and make it every slot's quota backup (failover mechanics)."""
+def _approve_a_second_openai_cli_judge(monkeypatch: pytest.MonkeyPatch, ide_j: Any) -> str:
+    """Approve a test-only second OpenAI CLI model and make it every slot's quota backup (failover mechanics)."""
     from infrastructure.sdks_mcps import drafting_model_ssot as dms
 
-    monkeypatch.setattr(dms, "APPROVED_CODEX_JUDGE_MODELS", frozenset({*dms.APPROVED_CODEX_JUDGE_MODELS, _TEST_BACKUP_JUDGE}))
+    monkeypatch.setattr(dms, "APPROVED_OPENAI_CLI_JUDGE_MODELS", frozenset({*dms.APPROVED_OPENAI_CLI_JUDGE_MODELS, _TEST_BACKUP_JUDGE}))
     monkeypatch.setattr(ide_j, "_governed_judge_quota_backups", lambda section_id, provider_key, primary: [_TEST_BACKUP_JUDGE])
     return _TEST_BACKUP_JUDGE
 
@@ -3600,11 +3600,11 @@ def test_ide_cli_429_quota_circuit_breaker_and_orthogonal_failover(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     from apps_rg.runtime.judges import x1d_ide_cli as ide_j
-    from apps_rg.runtime.providers import codex_cli_transport as codex_t
+    from apps_rg.runtime.providers import openai_cli_transport as openai_cli_t
     from apps_rg.runtime.providers import ide_cli_generation as ide_g
     from apps_rg.runtime.validators.narrative_quality_x2 import check_narrative_seniority_floor
 
-    codex_t.clear_codex_quota_cooldowns()
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
     primary_slot2, _ = ide_j.second_judge_model("unify_bullets")
     good = {
         "score_scale": "0_to_5",
@@ -3617,8 +3617,8 @@ def test_ide_cli_429_quota_circuit_breaker_and_orthogonal_failover(
         "remediation_suggestions": [],
     }
 
-    def _result(model: str, effort: str | None) -> CodexResult:
-        return CodexResult(
+    def _result(model: str, effort: str | None) -> OpenAICliResult:
+        return OpenAICliResult(
             model_requested=model,
             judge_model_label=model,
             effort=effort or "low",
@@ -3634,38 +3634,38 @@ def test_ide_cli_429_quota_circuit_breaker_and_orthogonal_failover(
     assert ide_j._governed_judge_quota_backups("unify_bullets", "openai_chatgpt", primary_slot2) == []
     seen_single: list[str] = []
 
-    def _quota_run(prompt: str, *, model: str, json_schema: Any, effort: str | None = None, **_kw: Any) -> CodexResult:
+    def _quota_run(prompt: str, *, model: str, json_schema: Any, effort: str | None = None, **_kw: Any) -> OpenAICliResult:
         seen_single.append(model)
-        raise codex_t.CodexQuotaExhaustedError("usage limit reached (429); try again in 1h47m")
+        raise openai_cli_t.OpenAICliQuotaExhaustedError("usage limit reached (429); try again in 1h47m")
 
-    monkeypatch.setattr(ide_j, "run_codex_structured", _quota_run)
+    monkeypatch.setattr(ide_j, "run_openai_cli_structured", _quota_run)
     blocked = ide_j.call_ide_cli_judge(
         prompt="Grade unify_bullets", model=primary_slot2, input_hash="h429", provider_key="openai_chatgpt",
         artifact_base=tmp_path, reasoning_effort="low", section_id="unify_bullets",
     )
     assert blocked.provider_blocked and blocked.provider_status == "BLOCKED_RATE_LIMIT" and blocked.pass_ is False
     assert seen_single == [primary_slot2]
-    assert codex_t.is_codex_model_quota_cooled_down(primary_slot2) is True
-    codex_t.clear_codex_quota_cooldowns()
+    assert openai_cli_t.is_openai_cli_model_quota_cooled_down(primary_slot2) is True
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
 
     # 2. With a second approved model, a quota error fails over to it and the primary is cooled down.
-    backup = _approve_a_second_codex_judge(monkeypatch, ide_j)
+    backup = _approve_a_second_openai_cli_judge(monkeypatch, ide_j)
     seen_judge_models: list[tuple[str, str | None]] = []
 
-    def _fake_judge_run(prompt: str, *, model: str, json_schema: Any, effort: str | None = None, **_kw: Any) -> CodexResult:
+    def _fake_judge_run(prompt: str, *, model: str, json_schema: Any, effort: str | None = None, **_kw: Any) -> OpenAICliResult:
         seen_judge_models.append((model, effort))
         if len(seen_judge_models) == 1:
-            raise codex_t.CodexQuotaExhaustedError("usage limit reached (429)")
+            raise openai_cli_t.OpenAICliQuotaExhaustedError("usage limit reached (429)")
         return _result(model, effort)
 
-    monkeypatch.setattr(ide_j, "run_codex_structured", _fake_judge_run)
+    monkeypatch.setattr(ide_j, "run_openai_cli_structured", _fake_judge_run)
     out1 = ide_j.call_ide_cli_judge(
         prompt="Grade unify_bullets", model=primary_slot2, input_hash="h429b", provider_key="openai_chatgpt",
         artifact_base=tmp_path, reasoning_effort="low", section_id="unify_bullets",
     )
     assert out1.pass_ is True and out1.model_name == backup
     assert [m for m, _ in seen_judge_models] == [primary_slot2, backup]
-    assert codex_t.is_codex_model_quota_cooled_down(primary_slot2) is True
+    assert openai_cli_t.is_openai_cli_model_quota_cooled_down(primary_slot2) is True
 
     # Subsequent call tries the backup first while the primary is cooling down.
     out2 = ide_j.call_ide_cli_judge(
@@ -3674,17 +3674,17 @@ def test_ide_cli_429_quota_circuit_breaker_and_orthogonal_failover(
     )
     assert out2.pass_ is True
     assert len(seen_judge_models) == 3 and seen_judge_models[2][0] == backup
-    codex_t.clear_codex_quota_cooldowns()
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
 
     # 3. Generation: the configured quota backup is the same model, so a quota error fails closed.
     seen_gen_models: list[str] = []
     gen_pin = ide_g.ide_cli_generation_models()[0]
 
-    def _fake_gen_run(prompt: str, model: str, json_schema: Any = None, effort: str | None = None, **_kw: Any) -> CodexResult:
+    def _fake_gen_run(prompt: str, model: str, json_schema: Any = None, effort: str | None = None, **_kw: Any) -> OpenAICliResult:
         seen_gen_models.append(model)
-        raise codex_t.CodexQuotaExhaustedError("usage limit reached (429)")
+        raise openai_cli_t.OpenAICliQuotaExhaustedError("usage limit reached (429)")
 
-    monkeypatch.setattr(ide_g, "run_codex", _fake_gen_run)
+    monkeypatch.setattr(ide_g, "run_openai_cli", _fake_gen_run)
     with pytest.raises(ide_g.ProviderGatewayError, match="IDE CLI generation failed"):
         ide_g.call_ide_cli_generation(
             request={"model": gen_pin, "reasoning_effort": "low"},
@@ -3692,7 +3692,7 @@ def test_ide_cli_429_quota_circuit_breaker_and_orthogonal_failover(
             environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli"},
         )
     assert seen_gen_models == [gen_pin]
-    codex_t.clear_codex_quota_cooldowns()
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
 
     # 4. Plural authority signals satisfy check_narrative_seniority_floor
     sen = check_narrative_seniority_floor(
@@ -3889,26 +3889,26 @@ def test_bullet_rewrite_restates_the_draft_without_the_lane_owned_fact_plan(
     assert res.receipt["provider_error"] == "INPUT_ATTEMPT_CAP_EXCEEDED"
 
 
-def test_judge_failover_skips_a_backup_codex_does_not_offer_and_reports_the_quota_block(
+def test_judge_failover_skips_a_backup_openai_cli_does_not_offer_and_reports_the_quota_block(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A backup the installed CLI does not offer must not end the failover as a config error: the block
     reports the real cause (quota)."""
     from apps_rg.runtime.judges import x1d_ide_cli as ide_j
-    from apps_rg.runtime.providers import codex_cli_transport as codex_t
+    from apps_rg.runtime.providers import openai_cli_transport as openai_cli_t
 
-    codex_t.clear_codex_quota_cooldowns()
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
     primary, _ = ide_j.second_judge_model("unify_bullets")
-    retired = _approve_a_second_codex_judge(monkeypatch, ide_j)
+    retired = _approve_a_second_openai_cli_judge(monkeypatch, ide_j)
     seen: list[str] = []
 
-    def _fake_run(prompt: str, *, model: str, json_schema: Any, **_kw: Any) -> CodexResult:
+    def _fake_run(prompt: str, *, model: str, json_schema: Any, **_kw: Any) -> OpenAICliResult:
         seen.append(model)
         if model == retired:
-            raise codex_t.CodexModelUnavailableError(f"model {model} is not supported when using Codex with a ChatGPT account")
-        raise codex_t.CodexQuotaExhaustedError("usage limit reached (429)")
+            raise openai_cli_t.OpenAICliModelUnavailableError(f"model {model} is not supported when using Codex with a ChatGPT account")
+        raise openai_cli_t.OpenAICliQuotaExhaustedError("usage limit reached (429)")
 
-    monkeypatch.setattr(ide_j, "run_codex_structured", _fake_run)
+    monkeypatch.setattr(ide_j, "run_openai_cli_structured", _fake_run)
     out = ide_j.call_ide_cli_judge(
         prompt="Grade unify_bullets",
         model=primary,
@@ -3918,10 +3918,10 @@ def test_judge_failover_skips_a_backup_codex_does_not_offer_and_reports_the_quot
         reasoning_effort="low",
         section_id="unify_bullets",
     )
-    codex_t.clear_codex_quota_cooldowns()
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
     assert seen == [primary, retired], "failover stopped before the backup"
     assert out.provider_status == "BLOCKED_RATE_LIMIT"
-    assert "CodexQuotaExhaustedError" in str(out.exact_provider_error)
+    assert "OpenAICliQuotaExhaustedError" in str(out.exact_provider_error)
 
 
 def test_bullet_rewrite_critique_names_why_a_dropped_slot_failed_the_pool(
@@ -4002,13 +4002,13 @@ def test_bullet_rewrite_critique_names_why_a_dropped_slot_failed_the_pool(
 def test_judge_preflight_never_calls_a_model_or_reads_account_allowance(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The Codex CLI has no account pool or model listing: preflight checks the CLI and the approved pins only."""
+    """The OpenAI CLI has no account pool or model listing: preflight checks the CLI and the approved pins only."""
     from apps_rg.runtime.judges import x1d_ide_cli as ide_j
 
     assert not hasattr(ide_j, "agy_account_allowance_for_preflight")
-    monkeypatch.setattr(ide_j, "codex_cli_ready", lambda b=None: (True, ""))
-    monkeypatch.setattr(ide_j, "resolve_codex_bin", lambda b=None: "/fake/codex")
-    monkeypatch.setattr(ide_j, "run_codex_structured", lambda *a, **k: pytest.fail("preflight must not call a model"))
+    monkeypatch.setattr(ide_j, "openai_cli_ready", lambda b=None: (True, ""))
+    monkeypatch.setattr(ide_j, "resolve_openai_cli_bin", lambda b=None: "/fake/codex")
+    monkeypatch.setattr(ide_j, "run_openai_cli_structured", lambda *a, **k: pytest.fail("preflight must not call a model"))
     receipt = ide_j.verify_ide_cli_preflight({"APPS_RG_JUDGE_TRANSPORT": "ide_cli"})
     assert receipt["ide_cli_active"] is True and receipt["cli_bin"] == "/fake/codex"
 

@@ -208,7 +208,7 @@ def _rollup_proof_provider_notes(
         "not certify live quota, RPM/RPD tiers, billing, model allowlists, or network reachability."
     )
     fixes.append(
-        "A Codex CLI judge quota failure is classified as BLOCKED_RATE_LIMIT "
+        "An OpenAI CLI judge quota failure is classified as BLOCKED_RATE_LIMIT "
         "(apps_rg.runtime.judges.x1d_ide_cli); a quota backup runs only when it is a different approved model."
     )
     return {

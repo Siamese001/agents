@@ -98,7 +98,7 @@ def test_anti_bloat_validator_rejects_bloated_checks_employer_nouns_and_tampered
     assert any("Slalom" in e or "BCBS 239" in e for e in errs_contam)
 
 
-def test_blind_protocol_orthogonality_routes_claude_work_to_codex_and_refuses_agy_authors() -> None:
+def test_blind_protocol_orthogonality_routes_claude_work_to_openai_cli_and_refuses_agy_authors() -> None:
     from apps_eval.graders.judge.blind_protocol import RetiredJudgeFamilyError, build_sealed_blind_judge_bundle
 
     bundle = build_sealed_blind_judge_bundle(

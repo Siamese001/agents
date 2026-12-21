@@ -300,11 +300,11 @@ def test_canary_release_gate_cap_covers_release_inner_sum_and_nests_under_stage_
     stage = READINESS_STAGE_BUDGETS_S[CANARY_STAGE]
     monkeypatch.setenv(DEADLINE_ENV, f"{clock.now + stage:.3f}")
     for cap in (canary.VECTOR_DB_PROBE_TIMEOUT_S, canary.GRAPH_EXPLORER_GATE_TIMEOUT_S,
-                canary.LIVE_CODEX_CANARY_BUDGET_S, canary.RELEASE_GATE_PROBE_TIMEOUT_S):
+                canary.LIVE_OPENAI_CLI_CANARY_BUDGET_S, canary.RELEASE_GATE_PROBE_TIMEOUT_S):
         assert canary._bounded_cap(cap) <= stage - canary.CANARY_REPORT_MARGIN_S
     # The pillars run in sequence and the release gate takes what is left, so the fixed pillar caps must leave it a
     # floor well above its measured run (76s on 12/09) when every earlier pillar runs to its cap.
-    fixed = canary.VECTOR_DB_PROBE_TIMEOUT_S + canary.GRAPH_EXPLORER_GATE_TIMEOUT_S + canary.LIVE_CODEX_CANARY_BUDGET_S
+    fixed = canary.VECTOR_DB_PROBE_TIMEOUT_S + canary.GRAPH_EXPLORER_GATE_TIMEOUT_S + canary.LIVE_OPENAI_CLI_CANARY_BUDGET_S
     assert stage - fixed - canary.CANARY_REPORT_MARGIN_S >= 400
 
 
@@ -387,11 +387,11 @@ def test_research_boundary_outlives_gateway_and_never_retries_a_timeout() -> Non
 
 
 def test_judging_cli_slot_wait_is_bounded_and_charged_to_the_call_budget() -> None:
-    from infrastructure.sdks_mcps import codex_cli_transport as tr
+    from infrastructure.sdks_mcps import openai_cli_transport as tr
 
     with tr._acquire_cli_slot(30.0, max_concurrency=1):
         t0 = time.monotonic()
-        with pytest.raises(tr.CodexTimeoutError):
+        with pytest.raises(tr.OpenAICliTimeoutError):
             with tr._acquire_cli_slot(0.2, max_concurrency=1):
                 pass
         assert time.monotonic() - t0 < 2.0
@@ -440,7 +440,7 @@ def test_one_crashed_pillar_does_not_lose_the_other_pillars(monkeypatch: pytest.
     ok = {"passed": True, "gaps": []}
     monkeypatch.setattr(canary, "_probe_vector_db_mcp_stdio", boom)
     monkeypatch.setattr(canary, "_probe_graph_explorer_and_portal", lambda _r: dict(ok))
-    monkeypatch.setattr(canary, "_probe_keyless_codex_transport_and_canary", lambda **_k: dict(ok))
+    monkeypatch.setattr(canary, "_probe_keyless_openai_cli_transport_and_canary", lambda **_k: dict(ok))
     monkeypatch.setattr(canary, "_probe_sequential_release_gate", lambda _r, **_k: dict(ok))
     report = canary.run_live_canary_release_audit(REPO_ROOT, live_canary=False, offline=True)
     assert report["total_pillars"] == 4 and report["passing_pillars"] == 3

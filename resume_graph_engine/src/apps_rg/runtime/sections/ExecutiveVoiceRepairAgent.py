@@ -590,10 +590,10 @@ def _call_llm_repair(
     prompt: str,
     model: str = DEFAULT_REPAIR_MODEL,
 ) -> dict[str, Any] | None:
-    """Run one bounded repair pass: Claude drafts via the headless Claude CLI, Codex audits.
+    """Run one bounded repair pass: Claude drafts via the headless Claude CLI, OpenAI CLI audits.
 
     The drafter is an approved Claude model on the operator's signed-in, keyless Claude CLI; the
-    cross-family factual auditor (``DEFAULT_AUDITOR_MODEL``) runs on the keyless headless Codex CLI with
+    cross-family factual auditor (``DEFAULT_AUDITOR_MODEL``) runs on the keyless headless OpenAI CLI with
     the section's Slot 2 judge model and effort. There is no keyed HTTP fallback: an unavailable CLI or an
     unparsable answer returns ``None`` and the caller keeps the original section.
     """
@@ -610,20 +610,20 @@ def _call_llm_repair(
         if not uses_ide_cli_judges(get_runtime_environ()) or ide_cli_unavailable_reason(get_runtime_environ()):
             return None
         try:
-            from apps_rg.runtime.providers.codex_cli_transport import run_codex
+            from apps_rg.runtime.providers.openai_cli_transport import run_openai_cli
             from apps_rg.runtime.providers.ide_cli_generation import (
-                _resolved_codex_bin,
-                assert_codex_reasoning_model,
+                _resolved_openai_cli_bin,
+                assert_openai_cli_reasoning_model,
             )
 
             auditor_slug, _ = second_judge_model(section_id)
-            auditor_slug = assert_codex_reasoning_model(auditor_slug, context="executive_voice_repair.auditor")
-            cli_res = run_codex(
+            auditor_slug = assert_openai_cli_reasoning_model(auditor_slug, context="executive_voice_repair.auditor")
+            cli_res = run_openai_cli(
                 f"{prompt}\n\nReturn ONLY valid JSON with no markdown fences and no tool calls.",
                 auditor_slug,
                 effort=judge_slot_effort("openai_chatgpt", judge_tier_label(section_id)),
                 timeout_s=REPAIR_CLI_TIMEOUT_S,
-                codex_bin=_resolved_codex_bin(),
+                openai_cli_bin=_resolved_openai_cli_bin(),
             )
             return _parse_ide_cli_json_response(cli_res)
         except Exception:  # guardian: allow-broad-exception -- optional voice repair auditor returns None on CLI or parse failure

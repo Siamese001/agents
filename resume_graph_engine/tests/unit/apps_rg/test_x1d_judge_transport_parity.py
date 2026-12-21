@@ -301,7 +301,7 @@ def test_proof_provider_omits_sampling_temperature(provider_key: str) -> None:
 
 
 def test_proof_judge_slots_declare_no_vendor_thinking_level() -> None:
-    """Both slots run the Codex CLI judge: effort travels as reasoning_effort, never a vendor thinking level."""
+    """Both slots run the OpenAI CLI judge: effort travels as reasoning_effort, never a vendor thinking level."""
     for provider_key in PROOF_JUDGE_PROVIDER_KEYS:
         assert build_provider_transport_profile(provider_key).thinking_level is None, provider_key
 

@@ -60,7 +60,7 @@ def test_leaking_payload_fails_closed_before_any_model_call(monkeypatch: pytest.
     def _no_model_calls(*_a: Any, **_kw: Any) -> Any:
         raise AssertionError("judge model must not be invoked for a leaking payload")
 
-    _forbid_codex(monkeypatch, _no_model_calls)
+    _forbid_openai_cli(monkeypatch, _no_model_calls)
 
     _, card = run_research_brief_ide_cli_judge(
         artifact_id="targeting_brief:Northwind",
@@ -75,10 +75,10 @@ def test_leaking_payload_fails_closed_before_any_model_call(monkeypatch: pytest.
     assert card.normalized_unit_score is None
 
 
-def _forbid_codex(monkeypatch: pytest.MonkeyPatch, guard: Any) -> None:
-    """Route every Codex readiness probe and call through ``guard`` (no test reaches the real CLI)."""
-    for name in ("run_codex_structured", "run_codex", "codex_cli_ready"):
-        monkeypatch.setattr(f"infrastructure.sdks_mcps.codex_cli_transport.{name}", guard)
+def _forbid_openai_cli(monkeypatch: pytest.MonkeyPatch, guard: Any) -> None:
+    """Route every OpenAI CLI readiness probe and call through ``guard`` (no test reaches the real CLI)."""
+    for name in ("run_openai_cli_structured", "run_openai_cli", "openai_cli_ready"):
+        monkeypatch.setattr(f"infrastructure.sdks_mcps.openai_cli_transport.{name}", guard)
 
 
 def _clean_payload() -> dict[str, Any]:
@@ -90,14 +90,14 @@ def _clean_payload() -> dict[str, Any]:
 
 
 def _no_call(*_a: Any, **_kw: Any) -> Any:
-    raise AssertionError("the Codex judge must not be invoked")
+    raise AssertionError("the OpenAI CLI judge must not be invoked")
 
 
 @pytest.mark.parametrize("writer", ["openai", "gpt-5.6-sol", "unknown", ""])
 def test_a_judge_sharing_the_writer_family_is_refused_before_any_call(
     monkeypatch: pytest.MonkeyPatch, writer: str
 ) -> None:
-    _forbid_codex(monkeypatch, _no_call)
+    _forbid_openai_cli(monkeypatch, _no_call)
     _, card = run_research_brief_ide_cli_judge(
         artifact_id="targeting_brief:Northwind",
         brief_payload=_clean_payload(),
@@ -116,7 +116,7 @@ def test_a_profile_effort_above_the_pin_is_refused(monkeypatch: pytest.MonkeyPat
 
     real = model_pins.research_brief_judge_pin()
     monkeypatch.setattr(model_pins, "research_brief_judge_pin", lambda: dataclasses.replace(real, reasoning_effort="low"))
-    _forbid_codex(monkeypatch, _no_call)
+    _forbid_openai_cli(monkeypatch, _no_call)
     _, card = run_research_brief_ide_cli_judge(
         artifact_id="targeting_brief:Northwind",
         brief_payload=_clean_payload(),
@@ -129,13 +129,13 @@ def test_a_profile_effort_above_the_pin_is_refused(monkeypatch: pytest.MonkeyPat
 
 def test_a_cooled_down_judge_model_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     from apps_research.config.model_pins import research_brief_judge_pin
-    from infrastructure.sdks_mcps.codex_cli_transport import (
-        clear_codex_quota_cooldowns,
-        mark_codex_model_quota_exhausted,
+    from infrastructure.sdks_mcps.openai_cli_transport import (
+        clear_openai_cli_quota_cooldowns,
+        mark_openai_cli_model_quota_exhausted,
     )
 
-    _forbid_codex(monkeypatch, _no_call)
-    mark_codex_model_quota_exhausted(research_brief_judge_pin().model, "test quota")
+    _forbid_openai_cli(monkeypatch, _no_call)
+    mark_openai_cli_model_quota_exhausted(research_brief_judge_pin().model, "test quota")
     try:
         _, card = run_research_brief_ide_cli_judge(
             artifact_id="targeting_brief:Northwind",
@@ -144,14 +144,14 @@ def test_a_cooled_down_judge_model_is_refused(monkeypatch: pytest.MonkeyPatch) -
             author_model_family="anthropic",
         )
     finally:
-        clear_codex_quota_cooldowns()
+        clear_openai_cli_quota_cooldowns()
     assert card.status == JUDGE_QUOTA_COOLDOWN_STATUS
 
 
-def test_unavailable_codex_blocks_the_judge(monkeypatch: pytest.MonkeyPatch) -> None:
-    _forbid_codex(monkeypatch, _no_call)
+def test_unavailable_openai_cli_blocks_the_judge(monkeypatch: pytest.MonkeyPatch) -> None:
+    _forbid_openai_cli(monkeypatch, _no_call)
     monkeypatch.setattr(
-        "infrastructure.sdks_mcps.codex_cli_transport.codex_cli_ready", lambda *_a, **_k: (False, "no codex")
+        "infrastructure.sdks_mcps.openai_cli_transport.openai_cli_ready", lambda *_a, **_k: (False, "no OpenAI CLI")
     )
     _, card = run_research_brief_ide_cli_judge(
         artifact_id="targeting_brief:Northwind",
@@ -162,24 +162,24 @@ def test_unavailable_codex_blocks_the_judge(monkeypatch: pytest.MonkeyPatch) -> 
     assert card.status == "BLOCKED_IDE_CLI_UNAVAILABLE"
 
 
-def test_the_brief_judge_calls_the_pinned_codex_model_and_fails_closed_on_transport_error(
+def test_the_brief_judge_calls_the_pinned_openai_cli_model_and_fails_closed_on_transport_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from apps_research.config.model_pins import effort_rank, research_brief_judge_pin
-    from infrastructure.sdks_mcps.codex_cli_transport import CodexTransportError, clear_codex_quota_cooldowns
+    from infrastructure.sdks_mcps.openai_cli_transport import OpenAICliTransportError, clear_openai_cli_quota_cooldowns
 
     calls: list[dict[str, Any]] = []
 
-    def _fake_codex(prompt: str, **kwargs: Any) -> Any:
+    def _fake_openai_cli(prompt: str, **kwargs: Any) -> Any:
         calls.append(kwargs)
-        raise CodexTransportError("codex exited 1")
+        raise OpenAICliTransportError("OpenAI CLI exited 1")
 
-    _forbid_codex(monkeypatch, _no_call)
+    _forbid_openai_cli(monkeypatch, _no_call)
     monkeypatch.setattr(
-        "infrastructure.sdks_mcps.codex_cli_transport.codex_cli_ready", lambda *_a, **_k: (True, "fake codex")
+        "infrastructure.sdks_mcps.openai_cli_transport.openai_cli_ready", lambda *_a, **_k: (True, "fake OpenAI CLI")
     )
-    monkeypatch.setattr("infrastructure.sdks_mcps.codex_cli_transport.run_codex_structured", _fake_codex)
-    clear_codex_quota_cooldowns()
+    monkeypatch.setattr("infrastructure.sdks_mcps.openai_cli_transport.run_openai_cli_structured", _fake_openai_cli)
+    clear_openai_cli_quota_cooldowns()
     _, card = run_research_brief_ide_cli_judge(
         artifact_id="targeting_brief:Northwind",
         brief_payload=_clean_payload(),

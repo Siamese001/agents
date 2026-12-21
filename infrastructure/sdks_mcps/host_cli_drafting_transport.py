@@ -1,6 +1,6 @@
 """Keyless headless Claude Code CLI transport for drafting (shared by apps_rg and apps_lic).
 
-Operator policy (12/18/2026): Claude models draft, Codex models judge. Drafting runs through the
+Operator policy (12/18/2026): Claude models draft, OpenAI CLI models judge. Drafting runs through the
 operator's signed-in Claude Code CLI (``claude -p``), never through a keyed HTTP API:
 
 - the model must be an approved drafting model (``drafting_model_ssot.APPROVED_CLAUDE_DRAFTING_MODELS``),

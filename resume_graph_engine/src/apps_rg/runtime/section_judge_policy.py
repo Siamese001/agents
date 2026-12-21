@@ -172,7 +172,7 @@ def _enhanced_providers() -> tuple[str, ...]:
 
 def _standard_providers() -> tuple[str, ...]:
     # bullets + narratives: single cross-family backstop by default (bullet lanes support the dual
-    # panel via env); on the Codex CLI transport every proof section runs the dual panel.
+    # panel via env); on the OpenAI CLI transport every proof section runs the dual panel.
     import os
 
     if get_runtime_env_str("APPS_RG_DUAL_BULLET_JUDGES", "").strip().lower() in ("1", "true", "yes"):

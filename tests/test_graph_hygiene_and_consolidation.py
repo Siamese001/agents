@@ -13,9 +13,9 @@ from apps_rg.fact_inventory.skills_graph.materializer import (
     materialize_augmented_skills_graph_sqlite,
 )
 
-from infrastructure.sdks_mcps.codex_cli_transport import CodexResult
+from infrastructure.sdks_mcps.openai_cli_transport import OpenAICliResult
 from infrastructure.sdks_mcps.drafting_model_ssot import (
-    approved_codex_judge_model_label,
+    approved_openai_cli_judge_model_label,
     approved_drafting_model_label,
 )
 from infrastructure.sdks_mcps.host_cli_drafting_transport import ClaudeResult
@@ -216,7 +216,7 @@ def _hermetic_draft_fn(prompt: str, *, model: str, json_schema: dict, effort: st
     )
 
 
-# Every fake judge call is its own Codex thread (two independent calls per jury).
+# Every fake judge call is its own OpenAI CLI thread (two independent calls per jury).
 _THREADS = itertools.count(1)
 
 
@@ -224,17 +224,17 @@ _THREADS = itertools.count(1)
 def _plugin_1_4_2_jury_rule(monkeypatch: pytest.MonkeyPatch) -> None:
     """Run under the core-governance 1.4.2 jury rule: a second, separate openai call is a second opinion.
 
-    Until 1.4.2 is live the loaded router allows no same-family pair, so a Codex-only jury fails closed; see
-    test_codex_only_promotion_jury_follows_the_plugin_same_family_rule.
+    Until 1.4.2 is live the loaded router allows no same-family pair, so an OpenAI CLI-only jury fails closed; see
+    test_openai_cli_only_promotion_jury_follows_the_plugin_same_family_rule.
     """
     monkeypatch.setattr(_bp._ide_rtr, "SAME_FAMILY_SECOND_OPINION_FAMILIES", ("openai",), raising=False)
     monkeypatch.setattr(_bp._ide_rtr, "SAME_FAMILY_SECOND_OPINION_KIND", "same_family_openai_call", raising=False)
 
 
-def _codex_judge_result(model: str, effort: str, out: dict, *, thread_id: str, total_tokens: int) -> CodexResult:
-    return CodexResult(
+def _openai_cli_judge_result(model: str, effort: str, out: dict, *, thread_id: str, total_tokens: int) -> OpenAICliResult:
+    return OpenAICliResult(
         model_requested=model,
-        judge_model_label=approved_codex_judge_model_label(model),
+        judge_model_label=approved_openai_cli_judge_model_label(model),
         effort=effort,
         status="SUCCESS",
         response=json.dumps(out),
@@ -244,7 +244,7 @@ def _codex_judge_result(model: str, effort: str, out: dict, *, thread_id: str, t
     )
 
 
-def _hermetic_pass_judge_fn(prompt: str, *, model: str, json_schema: dict, effort: str, timeout_s: int) -> CodexResult:
+def _hermetic_pass_judge_fn(prompt: str, *, model: str, json_schema: dict, effort: str, timeout_s: int) -> OpenAICliResult:
     schema = json_schema
     checks_spec = ((schema.get("properties") or {}).get("checks") or {}).get("properties") or {}
     checks = {cid: {"verdict": "YES", "evidence_span": ""} for cid in checks_spec}
@@ -258,7 +258,7 @@ def _hermetic_pass_judge_fn(prompt: str, *, model: str, json_schema: dict, effor
     if "recommended_option_id" in (schema.get("properties") or {}):
         out["recommended_option_id"] = "accept_grounded_drafts"
         out["forensic_rationale"] = "Grounded in verified evidence with zero fabrication."
-    return _codex_judge_result(model, effort, out, thread_id=thread_id, total_tokens=310)
+    return _openai_cli_judge_result(model, effort, out, thread_id=thread_id, total_tokens=310)
 
 
 @pytest.mark.usefixtures("_plugin_1_4_2_jury_rule")
@@ -538,7 +538,7 @@ def test_item_granular_decisions_file_end_to_end_across_clusters_in_sandbox(tmp_
     assert dry["mutated"] is False
     assert len(dry["skipped_or_held_items"]) == 1
 
-    # Full unmocked apply + SQLite rebuild + pre-promotion regression gates + two-model Codex judge gate
+    # Full unmocked apply + SQLite rebuild + pre-promotion regression gates + two-model OpenAI CLI judge gate
     receipt = apply_graph_hygiene_remediation(
         repo_root=REPO_ROOT,
         db_path=sandbox_db,
@@ -936,7 +936,7 @@ def test_promote_skill_external_rejects_unbacked_skill_and_uses_real_locked_bull
     )
     assert receipt["status"] == "PASS"
     assert receipt["judge_promotion_gate"]["independent_judge_calls"] == 2
-    assert receipt["judge_promotion_gate"]["judge_transport"] == "codex_cli"
+    assert receipt["judge_promotion_gate"]["judge_transport"] == "openai_cli"
     assert receipt["judge_promotion_gate"]["provenance_verified"] is True
 
     updated_ledger = json.loads(sandbox_ledger.read_text(encoding="utf-8"))
@@ -971,7 +971,7 @@ def test_counterfactual_failing_promotion_judge_and_draft_veto_fail_closed(tmp_p
     shutil.copy2(src_db, sandbox_db)
     shutil.copy2(REPO_ROOT / DEFAULT_LEDGER_REL, sandbox_ledger)
 
-    def _veto_judge_fn(prompt: str, *, model: str, json_schema: dict, effort: str, timeout_s: int) -> CodexResult:
+    def _veto_judge_fn(prompt: str, *, model: str, json_schema: dict, effort: str, timeout_s: int) -> OpenAICliResult:
         schema = json_schema
         checks_spec = ((schema.get("properties") or {}).get("checks") or {}).get("properties") or {}
         first_cid = next(iter(checks_spec))
@@ -990,7 +990,7 @@ def test_counterfactual_failing_promotion_judge_and_draft_veto_fail_closed(tmp_p
         if "recommended_option_id" in (schema.get("properties") or {}):
             out["recommended_option_id"] = ""
             out["forensic_rationale"] = "Rejected due to ungrounded claim."
-        return _codex_judge_result(model, effort, out, thread_id=f"thread-veto-{next(_THREADS)}", total_tokens=220)
+        return _openai_cli_judge_result(model, effort, out, thread_id=f"thread-veto-{next(_THREADS)}", total_tokens=220)
 
     # 1. Judge veto during grounded clone rewrite fails closed before writing ledger
     with pytest.raises(ValueError, match="Judge v3 vetoed drafted skill descriptions"):
@@ -1015,7 +1015,7 @@ def test_counterfactual_failing_promotion_judge_and_draft_veto_fail_closed(tmp_p
             judge_call_fn=_veto_judge_fn,
         )
 
-    # 2. Failing two-model Codex promotion jury flips receipt status to FAIL fail-closed
+    # 2. Failing two-model OpenAI CLI promotion jury flips receipt status to FAIL fail-closed
     receipt = apply_graph_hygiene_remediation(
         repo_root=REPO_ROOT,
         db_path=sandbox_db,
@@ -1293,10 +1293,10 @@ def test_seniority_apply_writes_operator_provenance_to_ledger_and_graph(tmp_path
 
 
 @pytest.mark.parametrize(("allowed", "passes"), [((), False), (("openai",), True)], ids=["plugin_1_4_1", "plugin_1_4_2"])
-def test_codex_only_promotion_jury_follows_the_plugin_same_family_rule(
+def test_openai_cli_only_promotion_jury_follows_the_plugin_same_family_rule(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, allowed: tuple[str, ...], passes: bool
 ) -> None:
-    """Two independent Codex calls PASS only when core-governance counts a second openai call as an opinion."""
+    """Two independent OpenAI CLI calls PASS only when core-governance counts a second openai call as an opinion."""
     assert _ghj.MIN_JURY_OPINIONS == 2
     monkeypatch.setattr(_bp._ide_rtr, "SAME_FAMILY_SECOND_OPINION_FAMILIES", allowed, raising=False)
     receipt = _ghj.evaluate_hygiene_promotion_jury_v3(

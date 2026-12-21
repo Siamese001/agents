@@ -1,4 +1,4 @@
-"""Keyless CLI provider gateway tests for apps_research (Claude CLI drafts, Codex CLI judges).
+"""Keyless CLI provider gateway tests for apps_research (Claude CLI drafts, OpenAI CLI judges).
 
 Every runner is a fake: no test launches the claude or codex binaries.
 """
@@ -28,10 +28,10 @@ from apps_research.integrations.provider_gateway import (
     is_retryable_ide_cli_transport_error,
     redact_sensitive_mapping,
 )
-from infrastructure.sdks_mcps.codex_cli_transport import (
-    CodexQuotaExhaustedError,
-    clear_codex_quota_cooldowns,
-    is_codex_model_quota_cooled_down,
+from infrastructure.sdks_mcps.openai_cli_transport import (
+    OpenAICliQuotaExhaustedError,
+    clear_openai_cli_quota_cooldowns,
+    is_openai_cli_model_quota_cooled_down,
 )
 from infrastructure.sdks_mcps.host_cli_drafting_transport import ClaudeCliError
 
@@ -43,8 +43,8 @@ def _boom(exc: BaseException):
     return _runner
 
 
-def _codex_result(model: str, response: str = '{"verdict": "PASS"}', **extra) -> SimpleNamespace:
-    """A CodexResult-shaped fake: the Codex CLI never reports the served model."""
+def _openai_cli_result(model: str, response: str = '{"verdict": "PASS"}', **extra) -> SimpleNamespace:
+    """A OpenAICliResult-shaped fake: the OpenAI CLI never reports the served model."""
     fields = {
         "model_requested": model,
         "model_reported": None,
@@ -66,11 +66,11 @@ def _no_live_cli(monkeypatch: pytest.MonkeyPatch):
     def _forbidden(*_a, **_k):
         raise AssertionError("a test reached a real CLI")
 
-    for name in ("claude_cli_ready", "codex_cli_ready", "run_claude", "run_codex", "run_codex_structured"):
+    for name in ("claude_cli_ready", "openai_cli_ready", "run_claude", "run_openai_cli", "run_openai_cli_structured"):
         monkeypatch.setattr(gateway, name, _forbidden)
-    clear_codex_quota_cooldowns()
+    clear_openai_cli_quota_cooldowns()
     yield
-    clear_codex_quota_cooldowns()
+    clear_openai_cli_quota_cooldowns()
 
 
 def test_invoke_ide_cli_company_brief_drafts_on_claude_and_seals_receipt_and_ledger(tmp_path: Path) -> None:
@@ -163,11 +163,11 @@ def test_company_brief_has_no_quota_backup_model() -> None:
         invoke_ide_cli_company_brief(prompt="Generate brief", claude_runner=_quota)
     assert attempted == [company_brief_generation_pin().model]
     assert exc_info.value.receipt["terminal_status"] in {"QUOTA_EXHAUSTED", "TRANSPORT_ERROR"}
-    # A Claude failure never cools down a Codex judge model.
-    assert not is_codex_model_quota_cooled_down(company_brief_generation_pin().model)
+    # A Claude failure never cools down an OpenAI CLI judge model.
+    assert not is_openai_cli_model_quota_cooled_down(company_brief_generation_pin().model)
 
 
-def test_invoke_ide_cli_judge_runs_codex_and_says_the_served_model_is_unconfirmed() -> None:
+def test_invoke_ide_cli_judge_runs_openai_cli_and_says_the_served_model_is_unconfirmed() -> None:
     judge_pin = apps_rg_handoff_judge_pin()
     calls: list[dict[str, object]] = []
     gemini_schema = {
@@ -176,9 +176,9 @@ def test_invoke_ide_cli_judge_runs_codex_and_says_the_served_model_is_unconfirme
         "required": ["verdict", "score"],
     }
 
-    def _fake_codex(prompt: str, **kwargs):
+    def _fake_openai_cli(prompt: str, **kwargs):
         calls.append({"prompt": prompt, **kwargs})
-        return _codex_result(kwargs["model"], '{"verdict": "PASS", "score": 0.9}')
+        return _openai_cli_result(kwargs["model"], '{"verdict": "PASS", "score": 0.9}')
 
     body = json.dumps(
         {
@@ -192,7 +192,7 @@ def test_invoke_ide_cli_judge_runs_codex_and_says_the_served_model_is_unconfirme
         thinking_level="high",
         run_id="r-judge",
         trace_id="t-judge",
-        codex_runner=_fake_codex,
+        openai_cli_runner=_fake_openai_cli,
     )
     assert len(calls) == 1
     assert calls[0]["model"] == judge_pin.model
@@ -201,10 +201,10 @@ def test_invoke_ide_cli_judge_runs_codex_and_says_the_served_model_is_unconfirme
     assert calls[0]["json_schema"]["properties"]["verdict"]["type"] == "string"
     assert "Judge rules" in calls[0]["prompt"] and "Brief to judge" in calls[0]["prompt"]
     receipt = result.receipt
-    assert receipt["provider"] == receipt["provider_key"] == JUDGE_PROVIDER == "codex_cli"
+    assert receipt["provider"] == receipt["provider_key"] == JUDGE_PROVIDER == "openai_cli"
     assert receipt["requested_model"] == receipt["observed_model"] == judge_pin.model
     assert receipt["served_model_confirmed"] is False
-    assert receipt["model_observation_source"] == gateway.CODEX_MODEL_OBSERVATION
+    assert receipt["model_observation_source"] == gateway.OPENAI_CLI_MODEL_OBSERVATION
     assert receipt["provider_response_id"] == "thread-1"
     assert receipt["terminal_status"] == "SUCCESS"
     assert result.parsed == {"verdict": "PASS", "score": 0.9}
@@ -218,7 +218,7 @@ def test_invoke_ide_cli_judge_fails_closed_on_timeout_empty_and_pin_mismatch() -
             prompt="Evaluate brief",
             run_id="r1",
             trace_id="t1",
-            codex_runner=_boom(TimeoutError("hung subprocess")),
+            openai_cli_runner=_boom(TimeoutError("hung subprocess")),
         )
     assert timeout_exc.value.receipt["terminal_status"] == "TRANSPORT_TIMEOUT"
     assert is_retryable_ide_cli_transport_error(timeout_exc.value)
@@ -228,7 +228,7 @@ def test_invoke_ide_cli_judge_fails_closed_on_timeout_empty_and_pin_mismatch() -
             prompt="Evaluate brief",
             run_id="r2",
             trace_id="t2",
-            codex_runner=lambda _p, **k: _codex_result("unexpected-model"),
+            openai_cli_runner=lambda _p, **k: _openai_cli_result("unexpected-model"),
         )
     assert mismatch_exc.value.receipt["terminal_status"] == "MODEL_PIN_MISMATCH"
     assert not is_retryable_ide_cli_transport_error(mismatch_exc.value)
@@ -238,7 +238,7 @@ def test_invoke_ide_cli_judge_fails_closed_on_timeout_empty_and_pin_mismatch() -
             prompt="Evaluate brief",
             run_id="r3",
             trace_id="t3",
-            codex_runner=lambda _p, **k: _codex_result(judge_pin.model, "   "),
+            openai_cli_runner=lambda _p, **k: _openai_cli_result(judge_pin.model, "   "),
         )
     assert empty_exc.value.receipt["terminal_status"] == "EMPTY_RESPONSE"
 
@@ -248,25 +248,25 @@ def test_judge_quota_cools_the_model_down_and_the_next_call_never_runs() -> None
     with pytest.raises(AppsResearchProviderGatewayError) as quota_exc:
         invoke_ide_cli_judge(
             prompt="Evaluate brief",
-            codex_runner=_boom(CodexQuotaExhaustedError("usage limit reached")),
+            openai_cli_runner=_boom(OpenAICliQuotaExhaustedError("usage limit reached")),
         )
     assert quota_exc.value.receipt["terminal_status"] == "QUOTA_EXHAUSTED"
-    assert is_codex_model_quota_cooled_down(judge_pin.model)
+    assert is_openai_cli_model_quota_cooled_down(judge_pin.model)
 
     attempted: list[str] = []
 
     def _runner(_p, **k):
         attempted.append(k["model"])
-        return _codex_result(k["model"])
+        return _openai_cli_result(k["model"])
 
     with pytest.raises(AppsResearchProviderGatewayError) as cooldown_exc:
-        invoke_ide_cli_judge(prompt="Evaluate brief", codex_runner=_runner)
+        invoke_ide_cli_judge(prompt="Evaluate brief", openai_cli_runner=_runner)
     assert cooldown_exc.value.receipt["terminal_status"] == "QUOTA_COOLDOWN"
     assert attempted == []
 
 
 def test_unavailable_cli_fails_closed_without_fake_bypass(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(gateway, "codex_cli_ready", lambda *_a, **_k: (False, "codex binary not found"))
+    monkeypatch.setattr(gateway, "openai_cli_ready", lambda *_a, **_k: (False, "OpenAI CLI binary not found"))
     with pytest.raises(AppsResearchProviderGatewayError) as judge_exc:
         invoke_ide_cli_judge(prompt="Evaluate brief", run_id="r-unavail", trace_id="t-unavail")
     assert judge_exc.value.receipt["terminal_status"] == "CLI_UNAVAILABLE"
@@ -281,7 +281,7 @@ def test_unavailable_cli_fails_closed_without_fake_bypass(monkeypatch: pytest.Mo
 
 def test_empty_prompt_is_refused_before_any_call() -> None:
     with pytest.raises(AppsResearchProviderGatewayError) as exc_info:
-        invoke_ide_cli_judge(prompt="   ", codex_runner=_boom(AssertionError("must not run")))
+        invoke_ide_cli_judge(prompt="   ", openai_cli_runner=_boom(AssertionError("must not run")))
     assert exc_info.value.receipt["terminal_status"] == "EMPTY_PROMPT"
 
 

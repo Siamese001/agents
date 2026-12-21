@@ -17,11 +17,11 @@ from apps_rg.runtime.model_pin_ownership import (
     build_active_model_manifest,
 )
 from apps_rg.runtime.section_judge_policy import REQUIRED_JUDGE_PROVIDER_KEYS
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
-_PAIRING = load_codex_judge_pairing(PROVIDER_PROFILES_PATH)
+_PAIRING = load_openai_cli_judge_pairing(PROVIDER_PROFILES_PATH)
 
 _MODEL_LITERAL_CONTRACT_TESTS = {
     "tests/end_to_end/test_judge_v3_resume_sections_and_coherence_e2e.py",
@@ -110,7 +110,7 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
     assert competency_selector["effort"] == _PAIRING.selector().effort == "low"
     assert competency_selector["owner"] == "apps_rg.competencies_graph_pool"
     assert competency_selector["proof_eligible"] is False
-    assert competency_selector["endpoint"] == "codex_cli"
+    assert competency_selector["endpoint"] == "openai_cli"
     # Keyless: the keyed Anthropic-limit backup pins (OpenAI HTTP) are retired.
     assert not [
         key
@@ -129,8 +129,8 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
     assert research_generator["model"] == "claude-sonnet-5-5"
     assert research_generator["effort"] == "medium"
     assert research_generator["endpoint"] == "claude_cli"
-    # Both research judges and both apps_rg judge slots come from the one Codex pairing (operator 12/20/2026:
-    # gpt-6.2-sol everywhere; Slot 1 high on both tiers, Slot 2 medium), on the Codex CLI.
+    # Both research judges and both apps_rg judge slots come from the one OpenAI CLI pairing (operator 12/20/2026:
+    # gpt-6.2-sol everywhere; Slot 1 high on both tiers, Slot 2 medium), on the OpenAI CLI.
     judges = {
         (row["app_id"], row["role_id"]): (row["model"], row["effort"], row["endpoint"])
         for row in manifest
@@ -138,22 +138,22 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
     }
     slot1, slot2 = _PAIRING.slot1("enhanced"), _PAIRING.slot2()
     assert judges == {
-        ("apps_rg", "enhanced.slot1_judge"): (slot1.model, "high", "codex_cli"),
-        ("apps_rg", "standard.slot1_judge"): (_PAIRING.slot1("standard").model, "high", "codex_cli"),
-        ("apps_rg", "enhanced.openai_chatgpt"): (slot2.model, "medium", "codex_cli"),
-        ("apps_rg", "standard.openai_chatgpt"): (slot2.model, "medium", "codex_cli"),
-        ("apps_research", "apps_rg_handoff_judge"): (slot1.model, "high", "codex_cli"),
-        ("apps_research", "research_brief_judge"): (slot2.model, "high", "codex_cli"),
+        ("apps_rg", "enhanced.slot1_judge"): (slot1.model, "high", "openai_cli"),
+        ("apps_rg", "standard.slot1_judge"): (_PAIRING.slot1("standard").model, "high", "openai_cli"),
+        ("apps_rg", "enhanced.openai_chatgpt"): (slot2.model, "medium", "openai_cli"),
+        ("apps_rg", "standard.openai_chatgpt"): (slot2.model, "medium", "openai_cli"),
+        ("apps_research", "apps_rg_handoff_judge"): (slot1.model, "high", "openai_cli"),
+        ("apps_research", "research_brief_judge"): (slot2.model, "high", "openai_cli"),
     }
 
 
 def test_every_active_apps_rg_pin_is_keyless_cli() -> None:
     """Generators draft on the headless Claude CLI with an approved Claude pin; every other role is an
-    approved Codex model on the Codex CLI, never the writer's family (INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING)."""
+    approved OpenAI CLI model on the OpenAI CLI, never the writer's family (INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING)."""
     from infrastructure.sdks_mcps.drafting_model_ssot import (
         UnapprovedJudgeModelError,
         approved_drafting_model_label,
-        assert_codex_judge_model,
+        assert_openai_cli_judge_model,
     )
 
     rows = [row for row in build_active_model_manifest() if row["app_id"] == "apps_rg"]
@@ -168,11 +168,11 @@ def test_every_active_apps_rg_pin_is_keyless_cli() -> None:
         if row["role_type"] == "generator":
             continue
         try:
-            assert_codex_judge_model(row["model"], writer_family="anthropic")
+            assert_openai_cli_judge_model(row["model"], writer_family="anthropic")
         except UnapprovedJudgeModelError:
             offenders.append((row["role_type"], row["role_id"], row["model"], row["endpoint"]))
             continue
-        if row["endpoint"] != "codex_cli":
+        if row["endpoint"] != "openai_cli":
             offenders.append((row["role_type"], row["role_id"], row["model"], row["endpoint"]))
     assert offenders == []
     # The legacy openai_chatgpt judge slot label carries the pairing's Slot 2 model.

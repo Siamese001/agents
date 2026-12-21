@@ -186,9 +186,9 @@ def run_grade_only_judges_via_core_panel(
             if uses_ide_cli_judges():
                 block_message = f"IDE CLI judge transport unavailable: {env_checked[0] if env_checked else 'unknown'}"
             else:
-                # Judges run only on the keyless Codex CLI; no provider key is ever consulted.
+                # Judges run only on the keyless OpenAI CLI; no provider key is ever consulted.
                 block_message = (
-                    f"Judge {key} blocked: {env_checked[0] if env_checked else 'keyless Codex CLI required'}"
+                    f"Judge {key} blocked: {env_checked[0] if env_checked else 'keyless OpenAI CLI required'}"
                 )
             outputs.append(
                 _make_blocked_output(

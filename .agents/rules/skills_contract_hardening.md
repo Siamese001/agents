@@ -3,7 +3,7 @@ trigger: model_decision
 description: Repository skill contract gates, frontmatter schema, description token budget, and link integrity.
 ---
 
-# Codex Skill-Contract Hardening
+# OpenAI CLI Skill-Contract Hardening
 
 Date: 2026-07-13 (Updated: 2026-11-08)
 

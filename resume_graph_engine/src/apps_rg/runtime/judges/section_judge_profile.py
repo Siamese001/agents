@@ -1,8 +1,8 @@
 """Section-tier proof judge model resolution (apps_rg only).
 
-Judges resolve only to approved Codex models on the keyless Codex CLI: Slot 1 from judge_models per tier,
+Judges resolve only to approved OpenAI CLI models on the keyless OpenAI CLI: Slot 1 from judge_models per tier,
 Slot 2 by writer maker (``ide_cli_judging.second_judge_by_writer_maker``), both aliasing the
-``codex_judge_pairing`` block, with each slot's reasoning effort from that block (Slot 1 by tier, Slot 2 fixed).
+``openai_cli_judge_pairing`` block, with each slot's reasoning effort from that block (Slot 1 by tier, Slot 2 fixed).
 The two slots are independent calls and may use the same model. A judge in the writer's family (anthropic) or a
 Google model is refused, and only Claude-written work is judged.
 """
@@ -122,7 +122,7 @@ def _resolve_ide_cli_judge(
     tier: JudgeTier,
     tier_label: str,
 ) -> "SectionJudgeModelResolution":
-    """Resolve a proof judge for the Codex CLI transport (slot one: judge_models by tier; slot two: by writer maker)."""
+    """Resolve a proof judge for the OpenAI CLI transport (slot one: judge_models by tier; slot two: by writer maker)."""
     from apps_rg.runtime.judges.x1d_ide_cli import (
         JUDGE_CLI_TRANSPORT,
         IdeCliJudgeConfigError,
@@ -130,7 +130,7 @@ def _resolve_ide_cli_judge(
         judge_slot_effort,
         second_judge_model,
     )
-    from apps_rg.runtime.providers.ide_cli_generation import assert_codex_vendor_family_allowed
+    from apps_rg.runtime.providers.ide_cli_generation import assert_openai_cli_vendor_family_allowed
     from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 
     def _blocked(model_id: str, source: str, reason: str, effort: str | None = None) -> "SectionJudgeModelResolution":
@@ -166,7 +166,7 @@ def _resolve_ide_cli_judge(
 
     effort: str | None = judge_slot_effort(provider_key, tier_label)
     try:
-        assert_codex_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
+        assert_openai_cli_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
     except ProviderGatewayError as exc:
         return _blocked(model_id, source, str(exc), effort)
     try:
@@ -274,26 +274,26 @@ def resolve_section_proof_judge_model(
     if provider_key == "slot1_judge":
         from apps_rg.runtime.judges.x1d_ide_cli import judge_slot_effort
 
-        # Slot 1's effort is the pairing's tier effort (``codex_judge_pairing``), as on the Codex CLI path.
+        # Slot 1's effort is the pairing's tier effort (``openai_cli_judge_pairing``), as on the OpenAI CLI path.
         reasoning_effort = judge_slot_effort(provider_key, tier_label) or runtime_limit_str(
             "judge.openai_proof_reasoning_effort"
         )
     elif provider_key == "openai_chatgpt":
         reasoning_effort = runtime_limit_str("judge.openai_proof_reasoning_effort")
 
-    # Both slots are OpenAI judges; the keyed endpoint is replaced by the Codex CLI endpoint below.
+    # Both slots are OpenAI judges; the keyed endpoint is replaced by the OpenAI CLI endpoint below.
     provider, endpoint = ("openai", "responses")
     from apps_rg.runtime.judges.x1d_ide_cli import JUDGE_CLI_TRANSPORT
-    from apps_rg.runtime.providers.ide_cli_generation import assert_codex_vendor_family_allowed, model_vendor_family
+    from apps_rg.runtime.providers.ide_cli_generation import assert_openai_cli_vendor_family_allowed, model_vendor_family
     from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 
-    # Keyless: both slots carry a Codex pin; validate it against its own catalog entry (the Codex CLI endpoint)
+    # Keyless: both slots carry an OpenAI CLI pin; validate it against its own catalog entry (the OpenAI CLI endpoint)
     # instead of the retired keyed endpoints. A keyed judge call itself still fails closed (no commercial egress).
     if model_vendor_family(model_id) == "openai":
         provider, endpoint = ("openai", JUDGE_CLI_TRANSPORT)
 
     try:
-        assert_codex_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
+        assert_openai_cli_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
         assert_model_request_capabilities(
             model_id,
             provider=provider,

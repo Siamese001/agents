@@ -28,11 +28,11 @@ from apps_eval.graders.judge import (
     verify_verbatim_failure_span,
 )
 from apps_eval.graders.judge.blind_protocol import OPENAI_CLI_EVALUATOR_KIND, RetiredJudgeFamilyError
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-# The approved Codex judge (pairing Slot 1); every judge runs on the keyless OpenAI CLI.
-SOL = load_codex_judge_pairing().slot1().model
+# The approved OpenAI CLI judge (pairing Slot 1); every judge runs on the keyless OpenAI CLI.
+SOL = load_openai_cli_judge_pairing().slot1().model
 
 
 def test_stage_a_preflight_lint_emits_null_unit_score_and_blocks_buzzwords_links_and_injection() -> None:

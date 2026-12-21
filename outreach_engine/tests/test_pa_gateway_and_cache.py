@@ -5,7 +5,7 @@ Covers:
    with breakout neutralization, untagged/unallocated C0 fact rejection, R0 JSON schema, and deterministic prompt_hash.
 2. Zero synthetic placeholder PII ("Jane Doe", "Sarah Jenkins", "WidgetCorp") in outreach_engine/config/prompt_templates/*.yaml.
 3. OutreachProviderGateway model pin resolution (Claude Sonnet 5.5 on the keyless Claude CLI with no keyed backup,
-   Codex advisory panel, dual Codex proof judges) and thinking_budget_tokens cap enforcement.
+   OpenAI CLI advisory panel, dual OpenAI CLI proof judges) and thinking_budget_tokens cap enforcement.
 4. R1AExactCacheAdapter exact hit/miss/--no-cache bypass and R1BSemanticCacheAdapter opt-in gate, >=0.95 cosine threshold,
    and mandatory allocation_plan_digest + candidate_graph_db_sha256 + model_id match check.
 """
@@ -191,10 +191,10 @@ def test_prompt_templates_zero_synthetic_pii() -> None:
 
 
 def test_provider_gateway_model_pins_and_judge_orthogonality() -> None:
-    """Verify the CLI drafter pin (no backup), the Codex advisory panel, and the dual Codex proof judge pins."""
-    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+    """Verify the CLI drafter pin (no backup), the OpenAI CLI advisory panel, and the dual OpenAI CLI proof judge pins."""
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-    pairing = load_codex_judge_pairing()
+    pairing = load_openai_cli_judge_pairing()
     gateway = OutreachProviderGateway()
 
     # Drafter: Claude Sonnet 5.5 through the keyless Claude CLI; no keyed backup lane (policy 12/13/2026)
@@ -206,7 +206,7 @@ def test_provider_gateway_model_pins_and_judge_orthogonality() -> None:
     assert drafter_pin.backup_provider == ""
     assert drafter_pin.thinking_budget_tokens == 2048
 
-    # Advisory rubric panel on Codex (advisory_only=True, proof_eligible=False): pairing Slot 1, standard tier
+    # Advisory rubric panel on the OpenAI CLI (advisory_only=True, proof_eligible=False): pairing Slot 1, standard tier
     selector_pin = gateway.resolve_lane_pin("rubric_judge_panel")
     assert selector_pin.model == pairing.slot1("standard").model
     assert selector_pin.provider_family == "openai"
@@ -215,11 +215,11 @@ def test_provider_gateway_model_pins_and_judge_orthogonality() -> None:
     assert selector_pin.reasoning_effort == pairing.slot1("standard").effort
     assert selector_pin.thinking_budget_tokens == 1024
 
-    # Dual X1D proof judges on Codex (proof_eligible=True): Slot 1 enhanced and Slot 2, two independent calls
+    # Dual X1D proof judges on the OpenAI CLI (proof_eligible=True): Slot 1 enhanced and Slot 2, two independent calls
     judge_primary = gateway.resolve_lane_pin("x1d_proof_judge_primary")
     assert judge_primary.model == pairing.slot1("enhanced").model
     assert judge_primary.provider == "openai"
-    assert judge_primary.transport == "codex_cli"
+    assert judge_primary.transport == "openai_cli"
     assert judge_primary.proof_eligible is True
     assert judge_primary.advisory_only is False
     assert judge_primary.reasoning_effort == pairing.slot1("enhanced").effort
@@ -227,7 +227,7 @@ def test_provider_gateway_model_pins_and_judge_orthogonality() -> None:
     judge_secondary = gateway.resolve_lane_pin("x1d_proof_judge_secondary")
     assert judge_secondary.model == pairing.slot2().model
     assert judge_secondary.provider == "openai"
-    assert judge_secondary.transport == "codex_cli"
+    assert judge_secondary.transport == "openai_cli"
     assert judge_secondary.proof_eligible is True
     assert judge_secondary.advisory_only is False
     assert judge_secondary.reasoning_effort == pairing.slot2().effort

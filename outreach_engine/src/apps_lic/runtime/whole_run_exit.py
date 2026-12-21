@@ -8,8 +8,8 @@ Enforces `INV-LIC-REAL-LLM-FOR-FINISH`:
 - When fallback drafter (`used_fallback == True` or `drafter_family == "openai"`) drafted
   the sequence, routes to `X3B_ESCALATE_HITL` rather than allowing same-family self-judging.
 - Operator policy 12/18/2026: an approved Claude model (anthropic family) drafts through the keyless
-  Claude CLI and every judge runs on the keyless Codex CLI, so the default judge families come from the
-  X1D proof-judge pins (OpenAI family, from the shared Codex judge pairing); there is no keyed backup drafter.
+  Claude CLI and every judge runs on the keyless OpenAI CLI, so the default judge families come from the
+  X1D proof-judge pins (OpenAI family, from the shared OpenAI CLI judge pairing); there is no keyed backup drafter.
 """
 
 from __future__ import annotations
@@ -131,7 +131,7 @@ def evaluate_whole_run_exit(
     if judge_families:
         configured_judges: Sequence[str] = judge_families
     else:
-        # Every Outreach judge runs on the keyless Codex CLI: the default families come from the X1D pins.
+        # Every Outreach judge runs on the keyless OpenAI CLI: the default families come from the X1D pins.
         primary_judge, secondary_judge = OutreachModelRegistry.get_x1d_proof_judge_pins()
         configured_judges = (primary_judge.provider_family, secondary_judge.provider_family)
     active_judges = {OutreachModelRegistry.normalize_provider_family(jf) for jf in configured_judges}

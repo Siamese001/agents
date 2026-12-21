@@ -106,12 +106,12 @@ def test_google_x2_usage_is_appended_to_a_bound_run_ledger(
         usage_artifact_dir=tmp_path,
     )
     monkeypatch.setattr(
-        "apps_research.integrations.ide_cli_research_gateway.codex_cli_ready",
-        lambda *_args, **_kwargs: (True, "fake codex"),
+        "apps_research.integrations.ide_cli_research_gateway.openai_cli_ready",
+        lambda *_args, **_kwargs: (True, "fake OpenAI CLI"),
     )
-    # A CodexResult-shaped fake: Codex reports usage but never the served model.
+    # A OpenAICliResult-shaped fake: OpenAI CLI reports usage but never the served model.
     monkeypatch.setattr(
-        "apps_research.integrations.ide_cli_research_gateway.run_codex",
+        "apps_research.integrations.ide_cli_research_gateway.run_openai_cli",
         lambda _prompt, **kwargs: SimpleNamespace(
             model_requested=kwargs["model"],
             model_reported=None,
@@ -126,7 +126,7 @@ def test_google_x2_usage_is_appended_to_a_bound_run_ledger(
                 "thinking_tokens": 13,
                 "total_tokens": 135,
             },
-            thread_id="codex-thread-1",
+            thread_id="openai-cli-thread-1",
             duration_seconds=0.4,
         ),
     )

@@ -1,18 +1,18 @@
-"""Keyless Codex CLI Judge v3 adapter for the Outreach Engine single-draft and multi-touch judges.
+"""Keyless OpenAI CLI Judge v3 adapter for the Outreach Engine single-draft and multi-touch judges.
 
 Enforces Clean-Slate Judge v3 across Outreach single-draft and multi-touch sequence judging:
 1. Cold-read takeaway generated FIRST before atomic `YES` / `NO` checks.
 2. Mandatory non-empty verbatim `evidence_span` on every `NO` check.
 3. Mechanical `passed` (`all(critical == YES) and sum(passed_weights) >= pass_threshold`)
    and `normalized_unit_score` in `[0.0, 1.0]` (`None` when `llm_judge_executed=False`).
-4. Claude drafts, Codex judges (`INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING`): every judge is an approved Codex model
+4. Claude drafts, OpenAI CLI judges (`INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING`): every judge is an approved OpenAI CLI model
    taken from the shared judge pairing (through the outreach profiles' ``pairing_role``), never the writer's
-   family. The two X1D judges are two independent calls (separate ephemeral Codex threads) and may use the same
-   approved model (operator decision 12/20/2026). Calls run on the keyless headless Codex CLI (``codex exec``)
+   family. The two X1D judges are two independent calls (separate ephemeral OpenAI CLI threads) and may use the same
+   approved model (operator decision 12/20/2026). Calls run on the keyless headless OpenAI CLI (``codex exec``)
    and fail closed to BLOCKED; the reasoning effort is the pairing's effort for the judge's slot and tier (a
    quota backup keeps it, and is used only when it is a different model from the slot's own).
 
-Receipts record the requested model, effort, Codex thread id, usage and transport ``codex_cli``. The Codex CLI
+Receipts record the requested model, effort, OpenAI CLI thread id, usage and transport ``openai_cli``. The OpenAI CLI
 does not report the served model, so no receipt claims one.
 """
 from __future__ import annotations
@@ -31,23 +31,23 @@ from apps_eval.graders.judge.v3_evaluator import (
 )
 from apps_eval.graders.judge.v3_registry import JudgeProfileV3, JudgeRubricRegistryV3, render_v3_judge_visible_rubric
 from apps_lic.runtime.model_registry import OutreachModelPin, OutreachModelRegistry, OutreachModelRegistryError
-from infrastructure.sdks_mcps.codex_cli_transport import (
-    CODEX_CLI_ENV_VAR,
-    TRANSPORT_ID as CODEX_TRANSPORT_ID,
-    CodexOutputInvalidError,
-    CodexTransportError,
-    codex_cli_ready,
-    is_codex_model_quota_cooled_down,
-    is_codex_quota_error,
-    mark_codex_model_quota_exhausted,
-    run_codex_structured,
+from infrastructure.sdks_mcps.openai_cli_transport import (
+    OPENAI_CLI_ENV_VAR,
+    TRANSPORT_ID as OPENAI_CLI_TRANSPORT_ID,
+    OpenAICliOutputInvalidError,
+    OpenAICliTransportError,
+    openai_cli_ready,
+    is_openai_cli_model_quota_cooled_down,
+    is_openai_cli_quota_error,
+    mark_openai_cli_model_quota_exhausted,
+    run_openai_cli_structured,
 )
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     WRITER_MODEL_FAMILY,
     CommercialLLMEgressBlocked,
     UnapprovedJudgeModelError,
-    assert_codex_judge_model,
-    assert_codex_judge_panel,
+    assert_openai_cli_judge_model,
+    assert_openai_cli_judge_panel,
 )
 
 LIC_JUDGE_TRANSPORT_ENV = "APPS_LIC_JUDGE_TRANSPORT"
@@ -60,7 +60,7 @@ RUBRIC_PANEL_ROLE = "rubric_judge_panel"
 
 
 class LicIdeCliJudgeConfigError(RuntimeError):
-    """Raised when Outreach Codex judge configuration is missing or invalid (fail closed)."""
+    """Raised when Outreach OpenAI CLI judge configuration is missing or invalid (fail closed)."""
 
 
 def _sequence_v3_profile() -> JudgeProfileV3:
@@ -77,7 +77,7 @@ OUTREACH_PANEL_JUDGE_SCHEMA: dict[str, Any] = build_v3_response_schema(_single_d
 
 @dataclass(frozen=True)
 class LicIdeCliJudgeResult:
-    """Model-backed or fail-closed BLOCKED Judge v3 receipt from one keyless Codex CLI judge slot.
+    """Model-backed or fail-closed BLOCKED Judge v3 receipt from one keyless OpenAI CLI judge slot.
 
     ``slot_model`` is the pairing model configured for the slot; ``model_requested`` is the model sent on the
     call whose verdict this is (a quota backup after failover), or the slot model when no call ran.
@@ -88,7 +88,7 @@ class LicIdeCliJudgeResult:
     model_requested: str
     effort: str
     provider_family: str
-    transport: str = CODEX_TRANSPORT_ID
+    transport: str = OPENAI_CLI_TRANSPORT_ID
     evaluator_mode: str = "MODEL_BACKED"
     llm_judge_executed: bool = True
     provider_blocked: bool = False
@@ -153,9 +153,9 @@ def resolve_lic_judge_transport(
             val = str(_judging_cfg(config_path).get("transport") or "deterministic").strip().lower()
         else:
             in_pytest = bool(env.get("PYTEST_CURRENT_TEST") or "pytest" in sys.modules)
-            cli_var = str(_judging_cfg(None).get("cli_env_var") or CODEX_CLI_ENV_VAR)
+            cli_var = str(_judging_cfg(None).get("cli_env_var") or OPENAI_CLI_ENV_VAR)
             cli_bin = str(env.get(cli_var) or "").strip()
-            if not in_pytest or (cli_bin and codex_cli_ready(cli_bin)[0]):
+            if not in_pytest or (cli_bin and openai_cli_ready(cli_bin)[0]):
                 val = str(_judging_cfg(None).get("transport") or "deterministic").strip().lower()
             else:
                 val = "deterministic"
@@ -171,10 +171,10 @@ def _writer_family(drafter_family: str) -> str:
 
 
 def assert_outreach_judge_models(models: Sequence[str], *, drafter_family: str = WRITER_MODEL_FAMILY) -> tuple[str, ...]:
-    """Fail closed unless every judge is an approved Codex model outside the drafter's family."""
+    """Fail closed unless every judge is an approved OpenAI CLI model outside the drafter's family."""
     maker = _writer_family(drafter_family)
     try:
-        return tuple(assert_codex_judge_model(m, writer_family=maker, context="outreach_engine judge") for m in models)
+        return tuple(assert_openai_cli_judge_model(m, writer_family=maker, context="outreach_engine judge") for m in models)
     except UnapprovedJudgeModelError as exc:
         raise LicIdeCliJudgeConfigError(f"Outreach judge rejected: {exc}") from exc
 
@@ -186,7 +186,7 @@ def _judge_pin(role: str, config_path: Path | str | None) -> OutreachModelPin:
         raise LicIdeCliJudgeConfigError(str(exc)) from exc
     if not pin.pairing_role:
         raise LicIdeCliJudgeConfigError(
-            f"Outreach judge profile {role!r} must name a Codex judge pairing_role, not a model slug."
+            f"Outreach judge profile {role!r} must name an OpenAI CLI judge pairing_role, not a model slug."
         )
     return pin
 
@@ -194,7 +194,7 @@ def _judge_pin(role: str, config_path: Path | str | None) -> OutreachModelPin:
 def _quota_backup_models(key: str, config_path: Path | str | None) -> list[str]:
     roles = _judging_cfg(config_path).get(key) or []
     if not isinstance(roles, Sequence) or isinstance(roles, (str, bytes)):
-        raise LicIdeCliJudgeConfigError(f"ide_cli_judging.{key} must be a list of Codex pairing roles.")
+        raise LicIdeCliJudgeConfigError(f"ide_cli_judging.{key} must be a list of OpenAI CLI pairing roles.")
     try:
         models = [OutreachModelRegistry.resolve_pairing_pin(str(r), context=f"ide_cli_judging.{key}").model for r in roles]
     except OutreachModelRegistryError as exc:
@@ -209,7 +209,7 @@ def resolve_lic_ide_judge_slots(
 ) -> tuple[OutreachModelPin, OutreachModelPin, list[str], list[str]]:
     """Primary and secondary X1D judge pins plus each slot's quota backups (fail closed).
 
-    Only an approved Claude writer is judged. Both judges and every backup are approved Codex models outside the
+    Only an approved Claude writer is judged. Both judges and every backup are approved OpenAI CLI models outside the
     writer's family; the two judges are independent calls and may share a model. A backup equal to the slot's own
     model is no backup (the same model's quota is already spent), so it is dropped.
     """
@@ -222,7 +222,7 @@ def resolve_lic_ide_judge_slots(
     secondary = _judge_pin(X1D_SECONDARY_ROLE, config_path)
     backups = _quota_backup_models("quota_backup_roles", config_path)
     try:
-        assert_codex_judge_panel((primary.model, secondary.model), writer_family=maker, context="outreach X1D proof judges")
+        assert_openai_cli_judge_panel((primary.model, secondary.model), writer_family=maker, context="outreach X1D proof judges")
     except UnapprovedJudgeModelError as exc:
         raise LicIdeCliJudgeConfigError(f"Outreach X1D judges rejected: {exc}") from exc
     assert_outreach_judge_models(backups, drafter_family=maker)
@@ -300,7 +300,7 @@ def _run_with_failover(
     slot: str,
     pass_threshold: float,
     drafter_family: str = WRITER_MODEL_FAMILY,
-    codex_bin: str | os.PathLike[str] | None = None,
+    openai_cli_bin: str | os.PathLike[str] | None = None,
     environ: Mapping[str, str] | None = None,
     config_path: Path | str | None = None,
 ) -> LicIdeCliJudgeResult:
@@ -316,12 +316,12 @@ def _run_with_failover(
     candidates = list(dict.fromkeys([primary_model, *backups]))
 
     env = snapshot_process_env() if environ is None else environ
-    cli_var = str(_judging_cfg(config_path).get("cli_env_var") or CODEX_CLI_ENV_VAR)
-    bin_path = str(codex_bin or env.get(cli_var) or "").strip()
-    ok, why = codex_cli_ready(bin_path or None)
+    cli_var = str(_judging_cfg(config_path).get("cli_env_var") or OPENAI_CLI_ENV_VAR)
+    bin_path = str(openai_cli_bin or env.get(cli_var) or "").strip()
+    ok, why = openai_cli_ready(bin_path or None)
     if not ok:
-        return _blocked("BLOCKED_PROVIDER_UNAVAILABLE", primary_model, f"Codex CLI judge unavailable: {why}", f"CODEX_CLI_UNAVAILABLE:{why}", why)
-    ordered = [m for m in candidates if not is_codex_model_quota_cooled_down(m)] or list(candidates)
+        return _blocked("BLOCKED_PROVIDER_UNAVAILABLE", primary_model, f"OpenAI CLI judge unavailable: {why}", f"OPENAI_CLI_UNAVAILABLE:{why}", why)
+    ordered = [m for m in candidates if not is_openai_cli_model_quota_cooled_down(m)] or list(candidates)
     attempted: list[str] = []
     last_err = ""
     timeout_s = _judge_timeout_s(env, config_path)
@@ -330,25 +330,25 @@ def _run_with_failover(
     for model_slug in ordered:
         attempted.append(model_slug)
         try:
-            res = run_codex_structured(prompt, model=model_slug, json_schema=schema, effort=effort, timeout_s=timeout_s, codex_bin=bin_path or None)
-        except CodexOutputInvalidError as exc:
-            return _blocked("BLOCKED_SCHEMA_INVALID", model_slug, f"Malformed Judge v3 output: {exc}", f"CODEX_SCHEMA_INVALID:{str(exc)[:160]}", str(exc), executed=True, attempted=attempted)
-        except CodexTransportError as exc:
+            res = run_openai_cli_structured(prompt, model=model_slug, json_schema=schema, effort=effort, timeout_s=timeout_s, openai_cli_bin=bin_path or None)
+        except OpenAICliOutputInvalidError as exc:
+            return _blocked("BLOCKED_SCHEMA_INVALID", model_slug, f"Malformed Judge v3 output: {exc}", f"OPENAI_CLI_SCHEMA_INVALID:{str(exc)[:160]}", str(exc), executed=True, attempted=attempted)
+        except OpenAICliTransportError as exc:
             last_err = str(exc)
-            if is_codex_quota_error(exc):
-                mark_codex_model_quota_exhausted(model_slug, last_err)
+            if is_openai_cli_quota_error(exc):
+                mark_openai_cli_model_quota_exhausted(model_slug, last_err)
                 continue
-            return _blocked("BLOCKED_PROVIDER_UNAVAILABLE", model_slug, f"Codex CLI judge call failed: {last_err}", f"CODEX_CLI_CALL_FAILED:{last_err[:160]}", last_err, attempted=attempted)
+            return _blocked("BLOCKED_PROVIDER_UNAVAILABLE", model_slug, f"OpenAI CLI judge call failed: {last_err}", f"OPENAI_CLI_CALL_FAILED:{last_err[:160]}", last_err, attempted=attempted)
         usage = dict(res.usage)
         try:
             if not isinstance(res.structured_output, Mapping):
-                raise JudgeV3SchemaError("Codex judge answer is not a JSON object.")
+                raise JudgeV3SchemaError("OpenAI CLI judge answer is not a JSON object.")
             unit, passed_flag, dims, checks, takeaway, viols = _score_v3_payload(res.structured_output, profile, pass_threshold, candidate_text=candidate_text)
         except (ValueError, TypeError, JudgeV3SchemaError) as exc:
-            return _blocked("BLOCKED_SCHEMA_INVALID", res.model_requested, f"Malformed Judge v3 output: {exc}", f"CODEX_SCHEMA_INVALID:{exc}", str(exc), executed=True, attempted=attempted, thread_id=res.thread_id or None, usage=usage)
+            return _blocked("BLOCKED_SCHEMA_INVALID", res.model_requested, f"Malformed Judge v3 output: {exc}", f"OPENAI_CLI_SCHEMA_INVALID:{exc}", str(exc), executed=True, attempted=attempted, thread_id=res.thread_id or None, usage=usage)
         return LicIdeCliJudgeResult(slot, primary_model, res.model_requested, res.effort, OutreachModelRegistry.normalize_provider_family(res.model_requested), transport=res.transport, evaluator_mode="MODEL_BACKED", llm_judge_executed=True, provider_blocked=False, score=unit, normalized_unit_score=unit, passed=passed_flag, dimension_scores=dims, checks=checks, rationale=takeaway, violations=viols, thread_id=res.thread_id or None, usage=usage, quota_failover_attempts=tuple(attempted))
 
-    return _blocked("BLOCKED_QUOTA_EXHAUSTED", attempted[-1] if attempted else primary_model, f"All Codex judge pins exhausted quota: {last_err}", f"CODEX_QUOTA_EXHAUSTED:{last_err[:160]}", last_err or "quota exhausted", attempted=attempted)
+    return _blocked("BLOCKED_QUOTA_EXHAUSTED", attempted[-1] if attempted else primary_model, f"All OpenAI CLI judge pins exhausted quota: {last_err}", f"OPENAI_CLI_QUOTA_EXHAUSTED:{last_err[:160]}", last_err or "quota exhausted", attempted=attempted)
 
 
 def _sealed_prompt(profile: JudgeProfileV3, draft_part: Mapping[str, Any], source_part: Mapping[str, Any]) -> str:
@@ -356,8 +356,8 @@ def _sealed_prompt(profile: JudgeProfileV3, draft_part: Mapping[str, Any], sourc
     return f"{render_v3_judge_visible_rubric(profile)}\n\n<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n{envelope_json}\n</sealed_blind_evaluation_envelope>\n"
 
 
-def call_outreach_x1d_ide_cli_judge(*, packet_dict: Mapping[str, Any], rubric: Mapping[str, Any] | None = None, slot: str, drafter_family: str = WRITER_MODEL_FAMILY, pass_threshold: float = 0.85, codex_bin: str | os.PathLike[str] | None = None, environ: Mapping[str, str] | None = None, config_path: Path | str | None = None) -> LicIdeCliJudgeResult:
-    """One X1D proof-judge slot: its own independent Codex call (a fresh ephemeral thread)."""
+def call_outreach_x1d_ide_cli_judge(*, packet_dict: Mapping[str, Any], rubric: Mapping[str, Any] | None = None, slot: str, drafter_family: str = WRITER_MODEL_FAMILY, pass_threshold: float = 0.85, openai_cli_bin: str | os.PathLike[str] | None = None, environ: Mapping[str, str] | None = None, config_path: Path | str | None = None) -> LicIdeCliJudgeResult:
+    """One X1D proof-judge slot: its own independent OpenAI CLI call (a fresh ephemeral thread)."""
     _ = rubric
     primary, secondary, p_backups, s_backups = resolve_lic_ide_judge_slots(drafter_family=drafter_family, config_path=config_path)
     if slot == "primary":
@@ -373,10 +373,10 @@ def call_outreach_x1d_ide_cli_judge(*, packet_dict: Mapping[str, Any], rubric: M
     source_part = {k: v for k, v in pkt.items() if k not in draft_part}
     draft_json = json.dumps(draft_part if draft_part else pkt, ensure_ascii=False)
     prompt = _sealed_prompt(prof, draft_part if draft_part else pkt, source_part if draft_part else {})
-    return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, pin=target, backup_models=backups, slot=slot, pass_threshold=pass_threshold, drafter_family=drafter_family, codex_bin=codex_bin, environ=environ, config_path=config_path)
+    return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, pin=target, backup_models=backups, slot=slot, pass_threshold=pass_threshold, drafter_family=drafter_family, openai_cli_bin=openai_cli_bin, environ=environ, config_path=config_path)
 
 
-def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, recipient_class: str, verified_facts: Sequence[str], company_name: str, opportunity_context: str = "", rubric: Mapping[str, Any] | None = None, pass_threshold: float = 0.80, drafter_family: str = WRITER_MODEL_FAMILY, codex_bin: str | os.PathLike[str] | None = None, environ: Mapping[str, str] | None = None, config_path: Path | str | None = None) -> LicIdeCliJudgeResult:
+def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, recipient_class: str, verified_facts: Sequence[str], company_name: str, opportunity_context: str = "", rubric: Mapping[str, Any] | None = None, pass_threshold: float = 0.80, drafter_family: str = WRITER_MODEL_FAMILY, openai_cli_bin: str | os.PathLike[str] | None = None, environ: Mapping[str, str] | None = None, config_path: Path | str | None = None) -> LicIdeCliJudgeResult:
     _ = rubric
     pin = _judge_pin(RUBRIC_PANEL_ROLE, config_path)
     backups = _quota_backup_models("rubric_panel_quota_backup_roles", config_path)
@@ -391,4 +391,4 @@ def call_outreach_panel_ide_cli_judge(*, subject: str, body: str, channel: str, 
     if str(opportunity_context or "").strip():
         source_evidence["opportunity_context"] = str(opportunity_context).strip()
     prompt = _sealed_prompt(prof, draft_obj, source_evidence)
-    return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, pin=pin, backup_models=[m for m in backups if m != pin.model], slot="rubric_panel", pass_threshold=pass_threshold, drafter_family=drafter_family, codex_bin=codex_bin, environ=environ, config_path=config_path)
+    return _run_with_failover(prompt=prompt, candidate_text=draft_json, profile=prof, pin=pin, backup_models=[m for m in backups if m != pin.model], slot="rubric_panel", pass_threshold=pass_threshold, drafter_family=drafter_family, openai_cli_bin=openai_cli_bin, environ=environ, config_path=config_path)

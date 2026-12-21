@@ -12,7 +12,7 @@ schema_version: "1.0"
 approved_model_lanes:
   # Primary lane: the research brief is drafting, so an approved Claude model writes it through the
   # operator's signed-in headless Claude CLI (`claude -p`, infrastructure/sdks_mcps/host_cli_drafting_transport.py):
-  # no API key, no tools, no MCP servers, no session persistence. Both research judges run on Codex
+  # no API key, no tools, no MCP servers, no session persistence. Both research judges run on the OpenAI CLI
   # (judge_profile.company_brief.v1.yaml), a different family from this writer.
   # No quota backup: Claude drafting has no fallback model (fail closed).
   primary:

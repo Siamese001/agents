@@ -242,7 +242,7 @@ def _validate_judge_rubrics_and_profiles(repo_root: Path) -> list[str]:
             if (odoc.get("ide_cli_judging") or {}).get(key):
                 violations.append(
                     f"outreach_engine/config/provider_profiles.yaml::ide_cli_judging.{key}: judge slugs live only in "
-                    "the shared Codex judge pairing (name pairing roles instead)"
+                    "the shared OpenAI CLI judge pairing (name pairing roles instead)"
                 )
 
     for rel_p, top_key in (
@@ -272,44 +272,44 @@ def _validate_judge_rubrics_and_profiles(repo_root: Path) -> list[str]:
 
 
 def _outreach_judge_violations(repo_root: Path, kname: str, kcfg: dict[str, Any]) -> list[str]:
-    """An outreach judge profile names a Codex pairing slot (never a slug) on the Codex CLI, outside the
+    """An outreach judge profile names an OpenAI CLI pairing slot (never a slug) on the OpenAI CLI, outside the
     Claude writer's family."""
-    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing  # noqa: PLC0415
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing  # noqa: PLC0415
     from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: PLC0415
         WRITER_MODEL_FAMILY,
         UnapprovedJudgeModelError,
-        assert_codex_judge_model,
+        assert_openai_cli_judge_model,
     )
 
     where = f"outreach_engine/config/provider_profiles.yaml::{kname}"
     if kcfg.get("model"):
         return [f"{where}: names model '{kcfg['model']}'; an outreach judge names a pairing_role"]
-    if str(kcfg.get("transport") or "").strip().lower() != "codex_cli":
-        return [f"{where}: judge must run on the Codex CLI (codex_cli), got {kcfg.get('transport')!r}"]
+    if str(kcfg.get("transport") or "").strip().lower() != "openai_cli":
+        return [f"{where}: judge must run on the OpenAI CLI (openai_cli), got {kcfg.get('transport')!r}"]
     slot = str(kcfg.get("pairing_role") or "").strip().lower()
     tier = str(kcfg.get("judge_tier") or "standard").strip().lower()
     try:
-        pairing = load_codex_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
+        pairing = load_openai_cli_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
         pins = {"slot1": lambda: pairing.slot1(tier), "slot2": pairing.slot2, "selector": pairing.selector}
         if slot not in pins:
             return [f"{where}: pairing_role must be one of {sorted(pins)}, got {slot!r}"]
-        assert_codex_judge_model(pins[slot]().model, writer_family=WRITER_MODEL_FAMILY, context=where)
+        assert_openai_cli_judge_model(pins[slot]().model, writer_family=WRITER_MODEL_FAMILY, context=where)
     except UnapprovedJudgeModelError as exc:
         return [f"{where}: {exc}"]
     return []
 
 
 def _research_judge_violations(repo_root: Path, res_jprof: Path) -> list[str]:
-    """apps_research judges: a Codex pairing slot (never a slug) on the Codex CLI, outside the writer's family.
+    """apps_research judges: an OpenAI CLI pairing slot (never a slug) on the OpenAI CLI, outside the writer's family.
 
     The brief writer is the drafting lane of the research provider profile; both judges must resolve to
-    approved Codex models from ``config/provider_profiles.yaml`` under ``repo_root``, on different pairing
+    approved OpenAI CLI models from ``config/provider_profiles.yaml`` under ``repo_root``, on different pairing
     slots (two independent calls; both slots may use the same model, operator decision 12/20/2026).
     """
-    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing  # noqa: PLC0415
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing  # noqa: PLC0415
     from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: PLC0415
         UnapprovedJudgeModelError,
-        assert_codex_judge_model,
+        assert_openai_cli_judge_model,
         model_family,
     )
 
@@ -329,16 +329,16 @@ def _research_judge_violations(repo_root: Path, res_jprof: Path) -> list[str]:
             continue
         if row.get("model"):
             violations.append(f"{where}: names model '{row['model']}'; a research judge names a pairing_role")
-        if (row.get("provider"), row.get("provider_key")) != ("codex_cli", "codex_cli"):
-            violations.append(f"{where}: judge must run on the Codex CLI (codex_cli), got {row.get('provider')!r}")
+        if (row.get("provider"), row.get("provider_key")) != ("openai_cli", "openai_cli"):
+            violations.append(f"{where}: judge must run on the OpenAI CLI (openai_cli), got {row.get('provider')!r}")
         slot = str(row.get("pairing_role") or "").strip().lower()
         if slot not in {"slot1", "slot2"}:
             violations.append(f"{where}: pairing_role must be slot1 or slot2, got {slot!r}")
             continue
         try:
-            pairing = load_codex_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
+            pairing = load_openai_cli_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
             model = pairing.slot1().model if slot == "slot1" else pairing.slot2().model
-            assert_codex_judge_model(model, writer_family=writer, context=str(where))
+            assert_openai_cli_judge_model(model, writer_family=writer, context=str(where))
             judge_slots.append(slot)
         except UnapprovedJudgeModelError as exc:
             violations.append(f"{where}: {exc}")

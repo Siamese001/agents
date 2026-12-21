@@ -185,7 +185,7 @@ def test_model_pins_and_scratch_secret_scanner_fail_closed(tmp_path: Path) -> No
     # Every judge pairing and judging-map pin must be an approved OpenAI CLI judge model (no effort suffix).
     judge_path = tmp_path / "judge_profiles.yaml"
     judge_path.write_text(
-        "codex_judge_pairing:\n"
+        "openai_cli_judge_pairing:\n"
         "  slot1: {model: gpt-6.2-sol-high}\n"
         "  slot2: {model: gemini-4-carbon-medium}\n"
         "  selector: {model: gpt-6.2-sol}\n"
@@ -196,13 +196,13 @@ def test_model_pins_and_scratch_secret_scanner_fail_closed(tmp_path: Path) -> No
     )
     judge_keys = {f["key"] for f in scan_provider_profiles_yaml(judge_path) if f["category"] == "UNAPPROVED_JUDGE_PIN"}
     assert judge_keys == {
-        "codex_judge_pairing.slot1.model",
-        "codex_judge_pairing.slot2.model",
+        "openai_cli_judge_pairing.slot1.model",
+        "openai_cli_judge_pairing.slot2.model",
         "ide_cli_judging.second_judge_by_writer_maker.anthropic[0]",
     }
     # Gemini is a retired vendor family: a Gemini pin or catalog model is refused by family, not by an id table.
     retired_pins = {f["key"] for f in scan_provider_profiles_yaml(judge_path) if f["category"] == "RETIRED_VENDOR_PIN"}
-    assert retired_pins == {"codex_judge_pairing.slot2.model"}
+    assert retired_pins == {"openai_cli_judge_pairing.slot2.model"}
     retired_cat_path = tmp_path / "retired_catalog.json"
     retired_cat_path.write_text(
         json.dumps({"models": {"gemini-9-future-pro": {"provider": "google_gemini"}, "gpt-6.2-sol": {"provider": "openai"}}}),

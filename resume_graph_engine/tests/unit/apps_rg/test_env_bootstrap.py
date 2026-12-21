@@ -97,7 +97,7 @@ def test_bootstrap_never_loads_commercial_llm_keys(tmp_path: Path, monkeypatch) 
 
 
 def test_assert_live_credentials_present_blocks_commercial_providers() -> None:
-    """Only the keyless Codex CLI (``ide_cli``) is a live provider; keyed providers and retired CLIs fail closed."""
+    """Only the keyless OpenAI CLI (``ide_cli``) is a live provider; keyed providers and retired CLIs fail closed."""
     for provider in ("openai", "anthropic", "gemini", "google", "agy", "antigravity_ide"):
         with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
             env_bootstrap.assert_live_credentials_present(providers=(provider,), environ={})

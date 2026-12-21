@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Live smoke for the keyless Codex CLI judge transport: one small schema-bound judge call per model.
+"""Live smoke for the keyless OpenAI CLI judge transport: one small schema-bound judge call per model.
 
 Usage:
-  .venv/bin/python ops_scripts/codex_cli_smoke.py --model <approved slug> [--model <approved slug> ...]
+  .venv/bin/python ops_scripts/openai_cli_smoke.py --model <approved slug> [--model <approved slug> ...]
       [--effort low] [--timeout 180] [--json-out receipt.json]
 
-Each call goes through ``infrastructure.sdks_mcps.codex_cli_transport.run_codex``, which already fails
+Each call goes through ``infrastructure.sdks_mcps.openai_cli_transport.run_openai_cli``, which already fails
 closed on a tool item, a file written into its working directory, a schema mismatch or zero output tokens.
 The smoke also checks the verdict on a claim whose answer is known. It prints model, latency, token usage,
 tool items and files written per model, and exits 1 when any check fails (2 on bad arguments).
@@ -24,19 +24,19 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[1])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from infrastructure.sdks_mcps.codex_cli_transport import (  # noqa: E402
-    CODEX_EFFORTS,
-    DEFAULT_CODEX_EFFORT,
-    CodexCliUnavailable,
-    CodexResult,
-    CodexStrayFileError,
-    CodexToolUseError,
-    CodexTransportError,
-    codex_cli_identity,
-    run_codex,
+from infrastructure.sdks_mcps.openai_cli_transport import (  # noqa: E402
+    OPENAI_CLI_EFFORTS,
+    DEFAULT_OPENAI_CLI_EFFORT,
+    OpenAICliUnavailable,
+    OpenAICliResult,
+    OpenAICliStrayFileError,
+    OpenAICliToolUseError,
+    OpenAICliTransportError,
+    openai_cli_identity,
+    run_openai_cli,
 )
 from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: E402
-    APPROVED_CODEX_JUDGE_MODELS,
+    APPROVED_OPENAI_CLI_JUDGE_MODELS,
     UnapprovedJudgeModelError,
 )
 
@@ -55,15 +55,15 @@ SMOKE_PROMPT = (
 )
 SMOKE_EXPECTED_VERDICT = "pass"
 
-Runner = Callable[..., CodexResult]
+Runner = Callable[..., OpenAICliResult]
 
 
 def smoke_one(
     model: str,
     *,
-    effort: str = DEFAULT_CODEX_EFFORT,
+    effort: str = DEFAULT_OPENAI_CLI_EFFORT,
     timeout_s: int = 180,
-    runner: Runner = run_codex,
+    runner: Runner = run_openai_cli,
 ) -> dict[str, Any]:
     """Run one judge call and return its receipt; ``ok`` is False when any check failed."""
     record: dict[str, Any] = {
@@ -85,13 +85,13 @@ def smoke_one(
     }
     try:
         result = runner(SMOKE_PROMPT, model, json_schema=SMOKE_SCHEMA, effort=effort, timeout_s=timeout_s)
-    except CodexToolUseError as exc:
+    except OpenAICliToolUseError as exc:
         record.update(error=f"{type(exc).__name__}: {exc}", tool_items="1+")
         return record
-    except CodexStrayFileError as exc:
+    except OpenAICliStrayFileError as exc:
         record.update(error=f"{type(exc).__name__}: {exc}", files_written="1+")
         return record
-    except (CodexTransportError, UnapprovedJudgeModelError) as exc:
+    except (OpenAICliTransportError, UnapprovedJudgeModelError) as exc:
         record["error"] = f"{type(exc).__name__}: {exc}"
         # A refused judge sign-in records only its plan type, domain, pass/fail and code.
         record["sign_in"] = dict(getattr(exc, "sign_in", {}) or {})
@@ -104,8 +104,8 @@ def smoke_one(
         cached_input_tokens=usage.get("cached_input_tokens"),
         output_tokens=usage.get("output_tokens"),
         reasoning_output_tokens=usage.get("reasoning_output_tokens"),
-        tool_items=0,  # run_codex raises CodexToolUseError on any tool item
-        files_written=0,  # run_codex raises CodexStrayFileError on any file in its working directory
+        tool_items=0,  # run_openai_cli raises OpenAICliToolUseError on any tool item
+        files_written=0,  # run_openai_cli raises OpenAICliStrayFileError on any file in its working directory
         verdict=verdict,
         thread_id=result.thread_id,
         sign_in=dict(result.sign_in),
@@ -135,20 +135,20 @@ def format_smoke_line(record: dict[str, Any]) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Live smoke for the keyless Codex CLI judge transport.")
+    parser = argparse.ArgumentParser(description="Live smoke for the keyless OpenAI CLI judge transport.")
     parser.add_argument(
         "--model",
         action="append",
         required=True,
-        help=f"approved Codex judge model (repeatable): {', '.join(sorted(APPROVED_CODEX_JUDGE_MODELS))}",
+        help=f"approved OpenAI CLI judge model (repeatable): {', '.join(sorted(APPROVED_OPENAI_CLI_JUDGE_MODELS))}",
     )
-    parser.add_argument("--effort", default=DEFAULT_CODEX_EFFORT, choices=sorted(CODEX_EFFORTS))
+    parser.add_argument("--effort", default=DEFAULT_OPENAI_CLI_EFFORT, choices=sorted(OPENAI_CLI_EFFORTS))
     parser.add_argument("--timeout", type=int, default=180, help="per-call timeout in seconds")
     parser.add_argument("--json-out", type=Path, default=None, help="also write the receipts to this JSON file")
     return parser
 
 
-def main(argv: Sequence[str] | None = None, *, runner: Runner = run_codex) -> int:
+def main(argv: Sequence[str] | None = None, *, runner: Runner = run_openai_cli) -> int:
     args = build_parser().parse_args(argv)
     records = []
     for model in args.model:
@@ -160,11 +160,11 @@ def main(argv: Sequence[str] | None = None, *, runner: Runner = run_codex) -> in
     if args.json_out is not None:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
         receipt: dict[str, Any] = {"generated_at": datetime.now(timezone.utc).isoformat(), "records": records}
-        if runner is run_codex:
+        if runner is run_openai_cli:
             # The CLI that ran: the real executable behind the ChatGPT app's wrapper (version and SHA-256).
             try:
-                receipt["cli_identity"] = codex_cli_identity()
-            except (CodexCliUnavailable, OSError) as exc:
+                receipt["cli_identity"] = openai_cli_identity()
+            except (OpenAICliUnavailable, OSError) as exc:
                 receipt["cli_identity"] = {"error": f"{type(exc).__name__}: {exc}"}
         args.json_out.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     return 1 if failed else 0

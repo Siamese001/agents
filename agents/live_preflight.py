@@ -1,4 +1,4 @@
-"""Unified preflight validator for keyless live execution (Claude CLI drafting, Codex CLI judging)."""
+"""Unified preflight validator for keyless live execution (Claude CLI drafting, OpenAI CLI judging)."""
 
 from __future__ import annotations
 

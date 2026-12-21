@@ -1,7 +1,7 @@
 """Section generation provider for apps_rg: keyless CLI transports only.
 
 Operator policy (12/18/2026, models 12/20/2026): Claude models draft through the signed-in headless Claude
-CLI; Codex models judge, select and review through the keyless headless Codex CLI. ``ExternalProvider`` keeps its historical name and profile labels, but its default transport is
+CLI; OpenAI CLI models judge, select and review through the keyless headless OpenAI CLI. ``ExternalProvider`` keeps its historical name and profile labels, but its default transport is
 keyless CLI generation (``ide_cli_generation.call_ide_cli_generation``); every keyed commercial HTTP path
 fails closed with ``FAIL_CLOSED_NO_COMMERCIAL_LLM`` and no provider key is ever read.
 """
@@ -304,7 +304,7 @@ class ExternalProvider:
     def _default_transport(self, request: dict[str, Any]) -> dict[str, Any]:
         """Route every pin through a keyless CLI whatever the provider profile label.
 
-        Approved Claude drafting pins go to the headless Claude CLI and Codex reasoning pins to ``codex exec``.
+        Approved Claude drafting pins go to the headless Claude CLI and OpenAI CLI reasoning pins to ``codex exec``.
         Any other model would need a keyed commercial HTTP API, which fails closed.
         """
         from apps_rg.runtime.providers.ide_cli_generation import block_keyed_llm, uses_ide_cli_generation
@@ -374,7 +374,7 @@ class ExternalProvider:
         )
 
     def _ide_cli_transport(self, request: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
-        """Keyless generation: headless Claude CLI for drafting pins, headless Codex CLI for reasoning pins."""
+        """Keyless generation: headless Claude CLI for drafting pins, headless OpenAI CLI for reasoning pins."""
         from apps_rg.runtime.providers.ide_cli_generation import (
             assert_generation_model_allowed,
             call_ide_cli_generation,
@@ -749,7 +749,7 @@ class ExternalProvider:
         elif self.transport is None:
             error = (
                 f"{EXTERNAL_API_FORBIDDEN_MESSAGE}: {FAIL_CLOSED_NO_COMMERCIAL_LLM} (model {self.model!r} is "
-                "neither an approved Claude drafting pin nor a Codex ide_models pin; no keyed API is called)"
+                "neither an approved Claude drafting pin nor an OpenAI CLI ide_models pin; no keyed API is called)"
             )
             _record_usage(outcome="FAIL_CLOSED_EXTERNAL_API", provider_status="BLOCKED")
             return ProviderResult(

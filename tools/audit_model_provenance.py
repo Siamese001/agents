@@ -3,7 +3,7 @@
 
 Policy (operator decision 12/20/2026): approved Claude models draft through the headless Claude CLI
 (``ide_cli_generation.drafting_models``); every judge and selector runs on the keyless OpenAI CLI with a model on
-``drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS`` and may never be an Anthropic model (nor a family named in
+``drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS`` and may never be an Anthropic model (nor a family named in
 ``ide_cli_judging.forbid_vendor_families``). Two judges of one family count only as two separate calls (distinct
 ``conversation_id``) and only for a family the core-governance plugin allows a same-family second opinion;
 otherwise they are a ``DUPLICATE_JUDGE_FAMILY_COLLISION``.
@@ -26,7 +26,7 @@ if str(REPO_ROOT) not in sys.path:
 from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: E402
     UnapprovedDraftingModelError,
     UnapprovedJudgeModelError,
-    approved_codex_judge_model,
+    approved_openai_cli_judge_model,
     approved_drafting_model_label,
 )
 
@@ -61,7 +61,7 @@ def _check_judge_model_approved(
     if not slug or _vendor_family(slug) != "openai":
         return
     try:
-        approved_codex_judge_model(slug)
+        approved_openai_cli_judge_model(slug)
     except UnapprovedJudgeModelError:
         violations.append(
             {

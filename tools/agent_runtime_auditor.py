@@ -415,7 +415,7 @@ def audit_pillar_5_exception_hygiene(repo_root: Path) -> dict[str, Any]:
     sdks_dir = repo_root / "infrastructure" / "sdks_mcps"
     if sdks_dir.is_dir():
         scan_targets.extend(sorted(sdks_dir.rglob("*.py")))
-    ops_transport = repo_root / "ops_scripts" / "codex_cli_transport.py"
+    ops_transport = repo_root / "ops_scripts" / "openai_cli_transport.py"
     if ops_transport.is_file():
         scan_targets.append(ops_transport)
 
@@ -459,46 +459,46 @@ def audit_pillar_6_provider_resilience_and_sla_hierarchy(repo_root: Path) -> dic
     checked_surfaces = 0
     behavioral_probes_passed = 0
 
-    # 1. Live behavioral probes on infrastructure.sdks_mcps.codex_cli_transport (the keyless judge transport)
+    # 1. Live behavioral probes on infrastructure.sdks_mcps.openai_cli_transport (the keyless judge transport)
     try:
-        from infrastructure.sdks_mcps import codex_cli_transport as tr
+        from infrastructure.sdks_mcps import openai_cli_transport as tr
         from infrastructure.sdks_mcps.drafting_model_ssot import strip_commercial_llm_keys
 
         checked_surfaces += 1
-        if not tr.is_codex_quota_error("HTTP 429 Too Many Requests: usage limit reached"):
-            gaps.append("codex_cli_transport.is_codex_quota_error failed to detect a 429 usage limit")
-        if tr.is_codex_quota_error("SyntaxError: invalid JSON"):
-            gaps.append("codex_cli_transport.is_codex_quota_error false-positived on non-quota error")
+        if not tr.is_openai_cli_quota_error("HTTP 429 Too Many Requests: usage limit reached"):
+            gaps.append("openai_cli_transport.is_openai_cli_quota_error failed to detect a 429 usage limit")
+        if tr.is_openai_cli_quota_error("SyntaxError: invalid JSON"):
+            gaps.append("openai_cli_transport.is_openai_cli_quota_error false-positived on non-quota error")
 
-        tr.clear_codex_quota_cooldowns()
+        tr.clear_openai_cli_quota_cooldowns()
         try:
-            wait_s = tr.mark_codex_model_quota_exhausted("audit-probe-model", "resets in 2m", ttl_s=60.0)
-            if wait_s <= 0 or not tr.is_codex_model_quota_cooled_down("audit-probe-model"):
-                gaps.append("codex_cli_transport quota cooldown failed to activate")
-            tr.clear_codex_quota_cooldowns()
-            if tr.is_codex_model_quota_cooled_down("audit-probe-model"):
-                gaps.append("codex_cli_transport.clear_codex_quota_cooldowns failed to reset state")
+            wait_s = tr.mark_openai_cli_model_quota_exhausted("audit-probe-model", "resets in 2m", ttl_s=60.0)
+            if wait_s <= 0 or not tr.is_openai_cli_model_quota_cooled_down("audit-probe-model"):
+                gaps.append("openai_cli_transport quota cooldown failed to activate")
+            tr.clear_openai_cli_quota_cooldowns()
+            if tr.is_openai_cli_model_quota_cooled_down("audit-probe-model"):
+                gaps.append("openai_cli_transport.clear_openai_cli_quota_cooldowns failed to reset state")
         finally:
-            tr.clear_codex_quota_cooldowns()
+            tr.clear_openai_cli_quota_cooldowns()
 
-        if tr.resolve_codex_max_concurrency(4) != 4:
-            gaps.append("codex_cli_transport.resolve_codex_max_concurrency did not honor explicit cap")
+        if tr.resolve_openai_cli_max_concurrency(4) != 4:
+            gaps.append("openai_cli_transport.resolve_openai_cli_max_concurrency did not honor explicit cap")
         probe_env = {"GEMINI_API_KEY": "x", "ANTHROPIC_API_KEY": "x", "OPENAI_API_KEY": "x", "HOME": "/h"}
         if strip_commercial_llm_keys(probe_env) != {"HOME": "/h"}:
             gaps.append("strip_commercial_llm_keys left a commercial API key in the CLI child environment")
-        argv = tr.build_codex_argv(
+        argv = tr.build_openai_cli_argv(
             "/probe/codex", model="probe", effort="low", workdir="/probe/cwd", output_file="/probe/out",
             instructions_file="/probe/instructions.md", schema_file=None,
         )
         for flag in ("--ignore-user-config", "--ignore-rules"):
             if flag not in argv:
-                gaps.append(f"codex_cli_transport.build_codex_argv is missing the hardening flag {flag}")
+                gaps.append(f"openai_cli_transport.build_openai_cli_argv is missing the hardening flag {flag}")
         for feature in ("shell_tool", "unified_exec", "plugins"):
             if feature not in argv:
-                gaps.append(f"codex_cli_transport.build_codex_argv does not disable the {feature} feature")
+                gaps.append(f"openai_cli_transport.build_openai_cli_argv does not disable the {feature} feature")
         behavioral_probes_passed += 1
     except Exception as exc:  # guardian: allow-broad-exception -- report transport probe failure
-        gaps.append(f"codex_cli_transport behavioral probe failed: {type(exc).__name__}: {exc}")
+        gaps.append(f"openai_cli_transport behavioral probe failed: {type(exc).__name__}: {exc}")
 
     # 2. Behavioral route characterization & live_preflight import integrity
     for mod_rel in ("agents/health.py", "agents/live_preflight.py"):

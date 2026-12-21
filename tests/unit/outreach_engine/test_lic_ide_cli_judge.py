@@ -1,4 +1,4 @@
-"""Unit tests for Outreach Engine keyless Codex CLI proof-judge wiring, failover, and fail-closed blocks."""
+"""Unit tests for Outreach Engine keyless OpenAI CLI proof-judge wiring, failover, and fail-closed blocks."""
 from __future__ import annotations
 
 import json
@@ -8,16 +8,16 @@ import pytest
 
 from apps_lic.judges import ide_cli_judge as lic_ide
 from apps_lic.judges.evaluator import GradeOnlyJudgePacket, evaluate_x1d_judge_quorum
-from infrastructure.sdks_mcps.codex_cli_transport import (
-    CodexOutputInvalidError,
-    CodexQuotaExhaustedError,
-    CodexResult,
-    CodexTransportError,
-    clear_codex_quota_cooldowns,
+from infrastructure.sdks_mcps.openai_cli_transport import (
+    OpenAICliOutputInvalidError,
+    OpenAICliQuotaExhaustedError,
+    OpenAICliResult,
+    OpenAICliTransportError,
+    clear_openai_cli_quota_cooldowns,
 )
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-PAIRING = load_codex_judge_pairing()
+PAIRING = load_openai_cli_judge_pairing()
 SLOT1, SLOT2, SELECTOR = PAIRING.slot1("enhanced"), PAIRING.slot2(), PAIRING.selector()
 
 
@@ -49,8 +49,8 @@ def _all_yes_payload(takeaway: str) -> dict[str, Any]:
     }
 
 
-def _codex_result(model: str, effort: str | None, payload: dict[str, Any], *, thread: str, tokens: int) -> CodexResult:
-    return CodexResult(
+def _openai_cli_result(model: str, effort: str | None, payload: dict[str, Any], *, thread: str, tokens: int) -> OpenAICliResult:
+    return OpenAICliResult(
         model_requested=model,
         judge_model_label=model,
         effort=str(effort),
@@ -65,22 +65,22 @@ def _codex_result(model: str, effort: str | None, payload: dict[str, Any], *, th
 
 @pytest.fixture(autouse=True)
 def _clean_cooldowns() -> Any:
-    clear_codex_quota_cooldowns()
+    clear_openai_cli_quota_cooldowns()
     yield
-    clear_codex_quota_cooldowns()
+    clear_openai_cli_quota_cooldowns()
 
 
-def test_x1d_codex_dual_quorum_passes_with_real_receipts(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Two independent Codex calls (one thread each) from the pairing's two slots, at each slot's effort."""
+def test_x1d_openai_cli_dual_quorum_passes_with_real_receipts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two independent OpenAI CLI calls (one thread each) from the pairing's two slots, at each slot's effort."""
     calls: list[tuple[str, str | None]] = []
-    monkeypatch.setattr(lic_ide, "codex_cli_ready", lambda b=None: (True, ""))
+    monkeypatch.setattr(lic_ide, "openai_cli_ready", lambda b=None: (True, ""))
 
-    def fake_run_codex(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, timeout_s: int = 0, codex_bin: Any = None, **_: Any) -> CodexResult:
+    def fake_run_openai_cli(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, timeout_s: int = 0, openai_cli_bin: Any = None, **_: Any) -> OpenAICliResult:
         calls.append((model, effort))
-        return _codex_result(model, effort, _all_yes_payload("Grounded peer-level sequence with clean low-friction CTA."), thread=f"thread_{len(calls)}", tokens=512)
+        return _openai_cli_result(model, effort, _all_yes_payload("Grounded peer-level sequence with clean low-friction CTA."), thread=f"thread_{len(calls)}", tokens=512)
 
-    monkeypatch.setattr(lic_ide, "run_codex_structured", fake_run_codex)
-    report = evaluate_x1d_judge_quorum(_sample_packet(), transport="ide_cli", codex_bin="/fake/codex")
+    monkeypatch.setattr(lic_ide, "run_openai_cli_structured", fake_run_openai_cli)
+    report = evaluate_x1d_judge_quorum(_sample_packet(), transport="ide_cli", openai_cli_bin="/fake/codex")
     assert report.quorum_passed is True
     assert report.recommended_x3_disposition == "X3D_ALLOW_FINISH"
     # Slot 1 at the enhanced tier's effort (high), Slot 2 at its own effort (medium); both the approved model.
@@ -88,7 +88,7 @@ def test_x1d_codex_dual_quorum_passes_with_real_receipts(monkeypatch: pytest.Mon
     assert (SLOT1.effort, SLOT2.effort) == ("high", "medium")
     assert [v.model_id for v in report.votes] == [SLOT1.model, SLOT2.model]
     assert [v.reasoning_effort for v in report.votes] == [SLOT1.effort, SLOT2.effort]
-    assert all(v.transport == "codex_cli" for v in report.votes)
+    assert all(v.transport == "openai_cli" for v in report.votes)
     assert all(v.provider_family == "openai" for v in report.votes)
     assert all(v.evaluator_mode == "MODEL_BACKED" for v in report.votes)
     assert all(v.llm_judge_executed is True for v in report.votes)
@@ -97,8 +97,8 @@ def test_x1d_codex_dual_quorum_passes_with_real_receipts(monkeypatch: pytest.Mon
     assert "model_reported" not in report.votes[0].to_dict()
 
 
-def test_x1d_codex_fails_closed_when_cli_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(lic_ide, "codex_cli_ready", lambda b=None: (False, "CODEX_CLI_BIN not set"))
+def test_x1d_openai_cli_fails_closed_when_cli_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(lic_ide, "openai_cli_ready", lambda b=None: (False, "OPENAI_CLI_BIN not set"))
     report = evaluate_x1d_judge_quorum(_sample_packet(), transport="ide_cli")
     assert report.quorum_passed is False
     assert report.recommended_x3_disposition == "X3E_SAFE_ABSTAIN"
@@ -106,45 +106,45 @@ def test_x1d_codex_fails_closed_when_cli_unavailable(monkeypatch: pytest.MonkeyP
     assert all(v.evaluator_mode == "BLOCKED_PROVIDER_UNAVAILABLE" for v in report.votes)
 
 
-def test_x1d_codex_quota_blocks_when_no_other_approved_model_exists(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_x1d_openai_cli_quota_blocks_when_no_other_approved_model_exists(monkeypatch: pytest.MonkeyPatch) -> None:
     """With one approved model there is no quota backup: a 429 marks the cooldown and the slot blocks."""
-    from infrastructure.sdks_mcps.codex_cli_transport import is_codex_model_quota_cooled_down
+    from infrastructure.sdks_mcps.openai_cli_transport import is_openai_cli_model_quota_cooled_down
 
     attempted: list[tuple[str, str | None]] = []
-    monkeypatch.setattr(lic_ide, "codex_cli_ready", lambda b=None: (True, ""))
+    monkeypatch.setattr(lic_ide, "openai_cli_ready", lambda b=None: (True, ""))
 
-    def fake_run_codex(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> CodexResult:
+    def fake_run_openai_cli(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> OpenAICliResult:
         attempted.append((model, effort))
-        raise CodexQuotaExhaustedError("429 usage limit reached; resets in 2m")
+        raise OpenAICliQuotaExhaustedError("429 usage limit reached; resets in 2m")
 
-    monkeypatch.setattr(lic_ide, "run_codex_structured", fake_run_codex)
+    monkeypatch.setattr(lic_ide, "run_openai_cli_structured", fake_run_openai_cli)
     primary, secondary, p_backups, s_backups = lic_ide.resolve_lic_ide_judge_slots("anthropic")
     assert p_backups == [] and s_backups == []  # a backup equal to the slot's own model is no backup
     res = lic_ide.call_outreach_x1d_ide_cli_judge(
-        packet_dict=_sample_packet().to_dict(), slot="primary", drafter_family="anthropic", codex_bin="/fake/codex"
+        packet_dict=_sample_packet().to_dict(), slot="primary", drafter_family="anthropic", openai_cli_bin="/fake/codex"
     )
     assert attempted == [(SLOT1.model, SLOT1.effort)]
     assert res.provider_blocked is True and res.passed is False
     assert res.evaluator_mode == "BLOCKED_QUOTA_EXHAUSTED"
-    assert is_codex_model_quota_cooled_down(SLOT1.model)
+    assert is_openai_cli_model_quota_cooled_down(SLOT1.model)
 
 
-def test_x1d_codex_routes_429_quota_to_a_different_approved_backup_at_the_slot_effort(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_x1d_openai_cli_routes_429_quota_to_a_different_approved_backup_at_the_slot_effort(monkeypatch: pytest.MonkeyPatch) -> None:
     """Failover mechanics, should a second model ever be approved: the backup keeps the slot's effort."""
     from infrastructure.sdks_mcps import drafting_model_ssot as ssot
 
     backup = "gpt-9.9-testbackup"
-    monkeypatch.setattr(ssot, "APPROVED_CODEX_JUDGE_MODELS", ssot.APPROVED_CODEX_JUDGE_MODELS | {backup})
+    monkeypatch.setattr(ssot, "APPROVED_OPENAI_CLI_JUDGE_MODELS", ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS | {backup})
     attempted: list[tuple[str, str | None]] = []
-    monkeypatch.setattr(lic_ide, "codex_cli_ready", lambda b=None: (True, ""))
+    monkeypatch.setattr(lic_ide, "openai_cli_ready", lambda b=None: (True, ""))
 
-    def fake_run_codex(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> CodexResult:
+    def fake_run_openai_cli(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> OpenAICliResult:
         attempted.append((model, effort))
         if model == SLOT1.model:
-            raise CodexQuotaExhaustedError("429 usage limit reached; resets in 2m")
-        return _codex_result(model, effort, _all_yes_payload("Passed via failover pin."), thread="thread_backup", tokens=300)
+            raise OpenAICliQuotaExhaustedError("429 usage limit reached; resets in 2m")
+        return _openai_cli_result(model, effort, _all_yes_payload("Passed via failover pin."), thread="thread_backup", tokens=300)
 
-    monkeypatch.setattr(lic_ide, "run_codex_structured", fake_run_codex)
+    monkeypatch.setattr(lic_ide, "run_openai_cli_structured", fake_run_openai_cli)
     res = lic_ide._run_with_failover(
         prompt="p",
         candidate_text="c",
@@ -153,7 +153,7 @@ def test_x1d_codex_routes_429_quota_to_a_different_approved_backup_at_the_slot_e
         backup_models=[backup],
         slot="primary",
         pass_threshold=0.85,
-        codex_bin="/fake/codex",
+        openai_cli_bin="/fake/codex",
     )
     assert res.provider_blocked is False and res.passed is True
     assert res.slot_model == SLOT1.model and res.model_requested == backup
@@ -162,24 +162,24 @@ def test_x1d_codex_routes_429_quota_to_a_different_approved_backup_at_the_slot_e
 
 
 def test_x1d_slots_are_two_independent_calls_on_one_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Operator decision 12/20/2026: both slots may run the same approved model, as separate Codex threads."""
+    """Operator decision 12/20/2026: both slots may run the same approved model, as separate OpenAI CLI threads."""
     threads: list[str] = []
-    monkeypatch.setattr(lic_ide, "codex_cli_ready", lambda b=None: (True, ""))
+    monkeypatch.setattr(lic_ide, "openai_cli_ready", lambda b=None: (True, ""))
 
-    def fake_run_codex(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> CodexResult:
+    def fake_run_openai_cli(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> OpenAICliResult:
         threads.append(f"thread_{len(threads) + 1}")
-        return _codex_result(model, effort, _all_yes_payload("Independent verdict."), thread=threads[-1], tokens=300)
+        return _openai_cli_result(model, effort, _all_yes_payload("Independent verdict."), thread=threads[-1], tokens=300)
 
-    monkeypatch.setattr(lic_ide, "run_codex_structured", fake_run_codex)
-    r1 = lic_ide.call_outreach_x1d_ide_cli_judge(packet_dict=_sample_packet().to_dict(), slot="primary", codex_bin="/fake/codex")
-    r2 = lic_ide.call_outreach_x1d_ide_cli_judge(packet_dict=_sample_packet().to_dict(), slot="secondary", codex_bin="/fake/codex")
+    monkeypatch.setattr(lic_ide, "run_openai_cli_structured", fake_run_openai_cli)
+    r1 = lic_ide.call_outreach_x1d_ide_cli_judge(packet_dict=_sample_packet().to_dict(), slot="primary", openai_cli_bin="/fake/codex")
+    r2 = lic_ide.call_outreach_x1d_ide_cli_judge(packet_dict=_sample_packet().to_dict(), slot="secondary", openai_cli_bin="/fake/codex")
     assert r1.model_requested == r2.model_requested == SLOT1.model == SLOT2.model
     assert (r1.effort, r2.effort) == (SLOT1.effort, SLOT2.effort)
     assert r1.thread_id and r2.thread_id and r1.thread_id != r2.thread_id
 
 
 def test_x1d_quorum_blocks_two_verdicts_from_one_thread(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Defense in depth: two verdicts that do not come from two separate Codex threads fail closed."""
+    """Defense in depth: two verdicts that do not come from two separate OpenAI CLI threads fail closed."""
 
     def same_thread(**kwargs: Any) -> lic_ide.LicIdeCliJudgeResult:
         return lic_ide.LicIdeCliJudgeResult(kwargs["slot"], SLOT1.model, SLOT1.model, SLOT1.effort, "openai", passed=True, score=0.95, normalized_unit_score=0.95, thread_id="t", usage={"total_tokens": 9})
@@ -199,22 +199,22 @@ def test_x1d_quorum_blocks_a_verdict_from_an_unapproved_model(monkeypatch: pytes
     monkeypatch.setattr(lic_ide, "call_outreach_x1d_ide_cli_judge", retired_model)
     report = evaluate_x1d_judge_quorum(_sample_packet(), transport="ide_cli")
     assert report.quorum_passed is False
-    assert "X1D_JUDGES_NOT_APPROVED_CODEX_MODELS" in report.reason_codes
+    assert "X1D_JUDGES_NOT_APPROVED_OPENAI_CLI_MODELS" in report.reason_codes
 
 
-def test_x1d_codex_blocks_on_non_quota_transport_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(lic_ide, "codex_cli_ready", lambda b=None: (True, ""))
+def test_x1d_openai_cli_blocks_on_non_quota_transport_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(lic_ide, "openai_cli_ready", lambda b=None: (True, ""))
 
-    def fake_run_codex(*args: Any, **kwargs: Any) -> CodexResult:
-        raise CodexTransportError("codex timed out after 420s")
+    def fake_run_openai_cli(*args: Any, **kwargs: Any) -> OpenAICliResult:
+        raise OpenAICliTransportError("OpenAI CLI timed out after 420s")
 
-    monkeypatch.setattr(lic_ide, "run_codex_structured", fake_run_codex)
+    monkeypatch.setattr(lic_ide, "run_openai_cli_structured", fake_run_openai_cli)
     res = lic_ide.call_outreach_x1d_ide_cli_judge(
         packet_dict=_sample_packet().to_dict(),
         rubric={"rubric_id": "lic_x1d_v1"},
         slot="secondary",
         drafter_family="anthropic",
-        codex_bin="/fake/codex",
+        openai_cli_bin="/fake/codex",
     )
     assert res.provider_blocked is True
     assert res.passed is False
@@ -222,27 +222,27 @@ def test_x1d_codex_blocks_on_non_quota_transport_error(monkeypatch: pytest.Monke
     assert res.quota_failover_attempts == (SLOT2.model,)
 
 
-def test_x1d_codex_schema_invalid_answer_blocks_without_failover(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(lic_ide, "codex_cli_ready", lambda b=None: (True, ""))
+def test_x1d_openai_cli_schema_invalid_answer_blocks_without_failover(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(lic_ide, "openai_cli_ready", lambda b=None: (True, ""))
     attempted: list[str] = []
 
-    def fake_run_codex(prompt: str, *, model: str, **_: Any) -> CodexResult:
+    def fake_run_openai_cli(prompt: str, *, model: str, **_: Any) -> OpenAICliResult:
         attempted.append(model)
-        raise CodexOutputInvalidError("final message does not match the caller's schema")
+        raise OpenAICliOutputInvalidError("final message does not match the caller's schema")
 
-    monkeypatch.setattr(lic_ide, "run_codex_structured", fake_run_codex)
-    res = lic_ide.call_outreach_x1d_ide_cli_judge(packet_dict=_sample_packet().to_dict(), slot="primary", codex_bin="/fake/codex")
+    monkeypatch.setattr(lic_ide, "run_openai_cli_structured", fake_run_openai_cli)
+    res = lic_ide.call_outreach_x1d_ide_cli_judge(packet_dict=_sample_packet().to_dict(), slot="primary", openai_cli_bin="/fake/codex")
     assert attempted == [SLOT1.model]
     assert res.evaluator_mode == "BLOCKED_SCHEMA_INVALID" and res.provider_blocked is True and res.llm_judge_executed is True
 
 
 @pytest.mark.parametrize("model", ["claude-sonnet-5-5", "claude-opus-5-5", "gemini-4-carbon-high", "gpt-5.6-sol-high", "gpt-4o"])
-def test_only_approved_codex_models_outside_the_writer_family_may_judge(model: str) -> None:
+def test_only_approved_openai_cli_models_outside_the_writer_family_may_judge(model: str) -> None:
     with pytest.raises(lic_ide.LicIdeCliJudgeConfigError):
         lic_ide.assert_outreach_judge_models([model], drafter_family="anthropic")
 
 
-def test_a_codex_writer_may_not_be_judged_by_codex() -> None:
+def test_a_openai_cli_writer_may_not_be_judged_by_openai_cli() -> None:
     with pytest.raises(lic_ide.LicIdeCliJudgeConfigError):
         lic_ide.assert_outreach_judge_models([SLOT1.model], drafter_family="openai")
     with pytest.raises(lic_ide.LicIdeCliJudgeConfigError):
@@ -250,7 +250,7 @@ def test_a_codex_writer_may_not_be_judged_by_codex() -> None:
 
 
 def test_offline_smoke_orchestrator_skips_ide_cli_judge_transport(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verify OutreachOrchestrator(offline_smoke=True) runs deterministically without invoking the Codex CLI."""
+    """Verify OutreachOrchestrator(offline_smoke=True) runs deterministically without invoking the OpenAI CLI."""
     from apps_lic.domain.models import CandidateProfileLoader, ChannelType, TargetOpportunity
     from apps_lic.pipeline.orchestrator import OutreachOrchestrator
 

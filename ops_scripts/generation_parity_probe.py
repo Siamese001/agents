@@ -3,7 +3,7 @@
 run-to-run variance, non-canned provenance, and compares against real pre-stub keyed outputs on disk.
 
 Drafts run on the keyless headless Claude CLI (``claude_cli`` transport; ``CLAUDE_CLI_BIN`` picks the binary) and
-the proof judges on the keyless Codex CLI (the ChatGPT app's bundled CLI; ``CODEX_CLI_BIN`` overrides it).
+the proof judges on the keyless OpenAI CLI (the ChatGPT app's bundled CLI; ``OPENAI_CLI_BIN`` overrides it).
 
 Usage:
   .venv/bin/python ops_scripts/generation_parity_probe.py run \

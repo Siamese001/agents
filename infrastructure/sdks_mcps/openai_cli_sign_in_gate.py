@@ -1,8 +1,8 @@
 """The OpenAI CLI judges only on the operator's enterprise ChatGPT sign-in (operator decision 12/20/2026).
 
 Before any judge call the transport checks which account the CLI is signed in with. The allowed plan types and
-email domains are configuration, kept beside the judge pairing in the ``codex_judge_pairing.sign_in`` block of
-``config/provider_profiles.yaml`` (``codex_judge_pairing.load_codex_judge_pairing``), never in code.
+email domains are configuration, kept beside the judge pairing in the ``openai_cli_judge_pairing.sign_in`` block of
+``config/provider_profiles.yaml`` (``openai_cli_judge_pairing.load_openai_cli_judge_pairing``), never in code.
 
 What is read, and nothing else:
   * the CLI home: ``CODEX_HOME`` (the variable the CLI itself reads), else ``~/.codex``; the sign-in file there
@@ -28,7 +28,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError, is_commercial_llm_key
 
 __all__ = [
@@ -127,11 +127,11 @@ def check_judge_sign_in(
 ) -> JudgeSignIn:
     """Return the allowed sign-in, or raise :class:`JudgeSignInError` (fail closed, no fallback).
 
-    The allowed lists default to the ``codex_judge_pairing.sign_in`` configuration.
+    The allowed lists default to the ``openai_cli_judge_pairing.sign_in`` configuration.
     """
     if allowed_plan_types is None or allowed_email_domains is None:
         try:
-            pairing = load_codex_judge_pairing()
+            pairing = load_openai_cli_judge_pairing()
         except UnapprovedJudgeModelError as exc:
             raise JudgeSignInError(JUDGE_SIGN_IN_UNAVAILABLE, f"the judge sign-in policy is unreadable: {exc}") from exc
         allowed_plan_types = pairing.sign_in_plan_types if allowed_plan_types is None else allowed_plan_types

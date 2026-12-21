@@ -75,7 +75,7 @@ MODEL_BACKED_STAGES: tuple[tuple[str, str], ...] = (
         "x2_overlap_dense_channel",
         f"{DENSE_CHANNEL_NOTE}; recorded dense values are re-checked against today's ceilings (x2_dense_recorded)",
     ),
-    ("x1d_judges", "model-backed (Codex CLI judges)"),
+    ("x1d_judges", "model-backed (OpenAI CLI judges)"),
     (
         "x3_aggregation",
         "the cross-section aggregation needs the coherence judge (model-backed); each lane's X3 finalize "

@@ -321,9 +321,9 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
         candidate: CandidateProfile,
         opportunity: TargetOpportunity,
         *,
-        codex_bin: str | None = None,
+        openai_cli_bin: str | None = None,
     ) -> dict[str, object]:
-        """Two-stage evaluation: Stage A deterministic preflight first, Stage B Judge v3 on the keyless Codex CLI second."""
+        """Two-stage evaluation: Stage A deterministic preflight first, Stage B Judge v3 on the keyless OpenAI CLI second."""
         from apps_lic.judges.ide_cli_judge import call_outreach_panel_ide_cli_judge
 
         det_verdict = self.evaluate_authoritative(draft, candidate, opportunity)
@@ -362,7 +362,7 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
             rubric=self._active_rubric,
             pass_threshold=self.get_min_composite_score(0.80),
             drafter_family=drafter_family,
-            codex_bin=codex_bin,
+            openai_cli_bin=openai_cli_bin,
         )
         combined_passed = bool(cli_res.passed and not cli_res.provider_blocked)
         return {

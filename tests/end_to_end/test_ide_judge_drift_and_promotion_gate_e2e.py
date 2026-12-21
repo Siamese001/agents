@@ -154,11 +154,11 @@ def test_e2e_stale_receipt_and_unqualified_backup_pin_block_promotion_gate(tmp_p
     assert ok_stale is False
     assert any("DRIFT_RECEIPT_STALE" in v for v in viols_stale)
 
-    # Also test a missing quota-backup model: the outreach quota backup is the Codex pairing's selector, and
+    # Also test a missing quota-backup model: the outreach quota backup is the OpenAI CLI pairing's selector, and
     # dropping its predictions must leave the receipt unqualified.
-    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-    backup = load_codex_judge_pairing().selector_model
+    backup = load_openai_cli_judge_pairing().selector_model
     active_bases = extract_active_ide_judge_bases(REPO_ROOT)
     assert backup in active_bases["outreach_engine"]
     pruned_preds = json.loads(json.dumps(preds_by_eng))

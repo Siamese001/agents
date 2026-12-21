@@ -337,14 +337,14 @@ def test_non_critical_v3_checks_preserve_weights_floors_priming_and_writer_ortho
     assert "overlap_engine_report" not in coh_prompt
     assert "claim_binding_pass" not in coh_prompt
 
-    # 4. Codex judges and quota backups never self-grade: Claude writes, both slots are Codex calls
+    # 4. OpenAI CLI judges and quota backups never self-grade: Claude writes, both slots are OpenAI CLI calls
     prev_gen = os.environ.get("APPS_RG_GENERATION_TRANSPORT")
     prev_judge = os.environ.get("APPS_RG_JUDGE_TRANSPORT")
     try:
-        from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+        from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
         from infrastructure.sdks_mcps.drafting_model_ssot import model_family
 
-        pairing = load_codex_judge_pairing()
+        pairing = load_openai_cli_judge_pairing()
         os.environ["APPS_RG_GENERATION_TRANSPORT"] = "claude_cli"
         os.environ["APPS_RG_JUDGE_TRANSPORT"] = "ide_cli"
         writer = actual_lane_writer_model("executive_summary")

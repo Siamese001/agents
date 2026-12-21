@@ -257,11 +257,11 @@ def test_x1d_dual_cross_family_quorum_pass_and_openai_fallback_anti_self_grading
     assert pass_report.spread <= 0.20
     assert pass_report.self_grading_blocked is False
     assert pass_report.recommended_x3_disposition == "X3D_ALLOW_FINISH"
-    # Both proof judges run on the keyless Codex CLI (OpenAI family, the shared judge pairing's two slots: two
+    # Both proof judges run on the keyless OpenAI CLI (OpenAI family, the shared judge pairing's two slots: two
     # independent calls that may use the same approved model), orthogonal to the Claude writer.
-    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-    pairing = load_codex_judge_pairing()
+    pairing = load_openai_cli_judge_pairing()
     slot1, slot2 = pairing.slot1("enhanced"), pairing.slot2()
     assert [v.model_id for v in pass_report.votes] == [slot1.model, slot2.model]
     assert {v.provider_family for v in pass_report.votes} == {"openai"}

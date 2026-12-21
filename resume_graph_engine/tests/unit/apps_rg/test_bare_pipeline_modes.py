@@ -25,7 +25,7 @@ def _prepare_live_x3_failure(monkeypatch, tmp_path: Path) -> tuple[dict[str, obj
 
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, codex_bin=None: "",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     monkeypatch.setattr(
         bare_pipeline,
@@ -165,7 +165,7 @@ def test_live_provider_timeout_is_recorded_as_a_failed_attempt(monkeypatch, tmp_
     """A dispatched provider call must remain observable when it raises."""
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, codex_bin=None: "",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     monkeypatch.setattr(
         bare_pipeline,
@@ -212,7 +212,7 @@ def test_live_x3_provider_receipt_preserves_terminal_identity(monkeypatch, tmp_p
     """X3 must store the raw gateway receipt exactly once before summarizing it."""
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, codex_bin=None: "",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     monkeypatch.setattr(
         bare_pipeline,
@@ -300,7 +300,7 @@ def test_live_x3_provider_receipt_preserves_terminal_identity(monkeypatch, tmp_p
 def test_x3_uses_the_bounded_transport_retry_policy(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, codex_bin=None: "",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     captured: dict[str, object] = {}
 
@@ -489,15 +489,15 @@ def test_direct_bare_live_x3_resume_fails_without_governed_context(monkeypatch) 
 @pytest.mark.parametrize(
     "check, message",
     [
-        ("_require_live_provider_credentials", "Codex CLI unavailable"),
-        ("_require_x3_provider_credential", "Codex CLI is required for X3 evaluation resume"),
+        ("_require_live_provider_credentials", "OpenAI CLI unavailable"),
+        ("_require_x3_provider_credential", "OpenAI CLI is required for X3 evaluation resume"),
     ],
 )
-def test_live_readiness_fails_closed_when_the_codex_cli_is_missing(monkeypatch, check: str, message: str) -> None:
+def test_live_readiness_fails_closed_when_the_openai_cli_is_missing(monkeypatch, check: str, message: str) -> None:
     monkeypatch.setattr(bare_pipeline, "bootstrap_apps_rg_env", lambda: None)
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, codex_bin=None: "Codex CLI not found",
+        lambda environ=None, openai_cli_bin=None: "OpenAI CLI not found",
     )
     with pytest.raises(bare_pipeline.BarePipelineError, match=message):
         getattr(bare_pipeline, check)()

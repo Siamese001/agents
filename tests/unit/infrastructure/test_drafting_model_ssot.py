@@ -15,7 +15,7 @@ import pytest
 from infrastructure import live_execution
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     APPROVED_CLAUDE_DRAFTING_MODELS,
-    APPROVED_CODEX_JUDGE_MODELS,
+    APPROVED_OPENAI_CLI_JUDGE_MODELS,
     COMMERCIAL_LLM_KEY_NAMES,
     FAIL_CLOSED_NO_COMMERCIAL_LLM,
     HOST_DRAFTING_HANDOFF,
@@ -24,8 +24,8 @@ from infrastructure.sdks_mcps.drafting_model_ssot import (
     CommercialLLMEgressBlocked,
     UnapprovedDraftingModelError,
     UnapprovedJudgeModelError,
-    approved_codex_judge_model,
-    approved_codex_judge_model_label,
+    approved_openai_cli_judge_model,
+    approved_openai_cli_judge_model_label,
     approved_drafting_model_label,
     block_commercial_llm,
     is_commercial_llm_key,
@@ -189,12 +189,12 @@ def test_unreadable_transcript_fails_closed(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Approved Codex judge models (12/20/2026: gpt-6.2-sol only; the 12/18 gpt-5.6 approvals are retired)
+# Approved OpenAI CLI judge models (12/20/2026: gpt-6.2-sol only; the 12/18 gpt-5.6 approvals are retired)
 # ---------------------------------------------------------------------------
 
 
-def test_codex_judge_set_is_exactly_the_operator_allowlist() -> None:
-    assert APPROVED_CODEX_JUDGE_MODELS == frozenset({"gpt-6.2-sol"})
+def test_openai_cli_judge_set_is_exactly_the_operator_allowlist() -> None:
+    assert APPROVED_OPENAI_CLI_JUDGE_MODELS == frozenset({"gpt-6.2-sol"})
 
 
 @pytest.mark.parametrize(
@@ -204,9 +204,9 @@ def test_codex_judge_set_is_exactly_the_operator_allowlist() -> None:
         ("  GPT-6.2-SOL ", "gpt-6.2-sol", "GPT-6.2 Sol"),
     ],
 )
-def test_approved_codex_judge_models_resolve(hint: str, slug: str, label: str) -> None:
-    assert approved_codex_judge_model(hint) == slug
-    assert approved_codex_judge_model_label(hint) == label
+def test_approved_openai_cli_judge_models_resolve(hint: str, slug: str, label: str) -> None:
+    assert approved_openai_cli_judge_model(hint) == slug
+    assert approved_openai_cli_judge_model_label(hint) == label
 
 
 @pytest.mark.parametrize(
@@ -226,30 +226,30 @@ def test_approved_codex_judge_models_resolve(hint: str, slug: str, label: str) -
         7,
     ],
 )
-def test_unapproved_codex_judge_models_fail_closed(hint: object) -> None:
+def test_unapproved_openai_cli_judge_models_fail_closed(hint: object) -> None:
     with pytest.raises(UnapprovedJudgeModelError) as excinfo:
-        approved_codex_judge_model(hint)
+        approved_openai_cli_judge_model(hint)
     assert excinfo.value.code == UNAPPROVED_JUDGE_MODEL
     assert str(excinfo.value).startswith(f"{UNAPPROVED_JUDGE_MODEL}:")
     with pytest.raises(UnapprovedJudgeModelError):
-        approved_codex_judge_model_label(hint)
+        approved_openai_cli_judge_model_label(hint)
 
 
-def test_codex_judge_and_claude_drafting_lists_never_overlap() -> None:
-    for slug in APPROVED_CODEX_JUDGE_MODELS:
+def test_openai_cli_judge_and_claude_drafting_lists_never_overlap() -> None:
+    for slug in APPROVED_OPENAI_CLI_JUDGE_MODELS:
         with pytest.raises(UnapprovedDraftingModelError):
             approved_drafting_model_label(slug)
     for family, version in APPROVED_CLAUDE_DRAFTING_MODELS:
         with pytest.raises(UnapprovedJudgeModelError):
-            approved_codex_judge_model(f"claude-{family.lower()}-{version.replace('.', '-')}")
+            approved_openai_cli_judge_model(f"claude-{family.lower()}-{version.replace('.', '-')}")
 
 
-def test_codex_judge_slugs_resolve_in_the_governance_model_registry() -> None:
+def test_openai_cli_judge_slugs_resolve_in_the_governance_model_registry() -> None:
     from tools.hitl_governance import load_approved_provider_models, validate_model_token_registry
 
     approved = load_approved_provider_models(REPO_ROOT)
-    assert APPROVED_CODEX_JUDGE_MODELS <= approved
-    ok, unapproved, _ = validate_model_token_registry(" ".join(sorted(APPROVED_CODEX_JUDGE_MODELS)), REPO_ROOT)
+    assert APPROVED_OPENAI_CLI_JUDGE_MODELS <= approved
+    ok, unapproved, _ = validate_model_token_registry(" ".join(sorted(APPROVED_OPENAI_CLI_JUDGE_MODELS)), REPO_ROOT)
     assert ok and unapproved == []
 
 
@@ -275,15 +275,15 @@ def test_commercial_key_denylist_and_helpers() -> None:
     for name in COMMERCIAL_LLM_KEY_NAMES:
         assert is_commercial_llm_key(name)
         assert is_commercial_llm_key(f" {name.lower()} ")
-    for name in ("LOCAL_OPENAI_API_KEY", "HF_TOKEN", "GITHUB_TOKEN", "CODEX_CLI_BIN", "", None, 7):
+    for name in ("LOCAL_OPENAI_API_KEY", "HF_TOKEN", "GITHUB_TOKEN", "OPENAI_CLI_BIN", "", None, 7):
         assert not is_commercial_llm_key(name)
-    env = {"OPENAI_API_KEY": "x", "ANTHROPIC_API_KEY": "y", "HF_TOKEN": "z", "CODEX_CLI_BIN": "/bin/codex"}
-    assert strip_commercial_llm_keys(env) == {"HF_TOKEN": "z", "CODEX_CLI_BIN": "/bin/codex"}
+    env = {"OPENAI_API_KEY": "x", "ANTHROPIC_API_KEY": "y", "HF_TOKEN": "z", "OPENAI_CLI_BIN": "/bin/codex"}
+    assert strip_commercial_llm_keys(env) == {"HF_TOKEN": "z", "OPENAI_CLI_BIN": "/bin/codex"}
 
 
 def test_judging_transport_strips_every_commercial_key(monkeypatch: pytest.MonkeyPatch) -> None:
     """The OpenAI CLI child never sees a provider key, even when the parent environment holds every one."""
-    from infrastructure.sdks_mcps import codex_cli_transport as cx
+    from infrastructure.sdks_mcps import openai_cli_transport as cx
 
     for name in COMMERCIAL_LLM_KEY_NAMES:
         monkeypatch.setenv(name, "live-looking-value")
@@ -294,8 +294,8 @@ def test_judging_transport_strips_every_commercial_key(monkeypatch: pytest.Monke
         raise OSError("stop after capturing the child environment")
 
     monkeypatch.setattr(cx, "_run_process", _capture)
-    with pytest.raises(cx.CodexTransportError, match="failed to start"):
-        cx.run_codex("Return {}.", sorted(APPROVED_CODEX_JUDGE_MODELS)[0], _resolver=lambda _b: "/fake/codex")
+    with pytest.raises(cx.OpenAICliTransportError, match="failed to start"):
+        cx.run_openai_cli("Return {}.", sorted(APPROVED_OPENAI_CLI_JUDGE_MODELS)[0], _resolver=lambda _b: "/fake/codex")
     assert seen and not (set(seen) & set(COMMERCIAL_LLM_KEY_NAMES))
 
 
@@ -312,10 +312,10 @@ def test_live_execution_blocks_commercial_providers_and_keeps_keyless() -> None:
 
 @pytest.mark.parametrize("provider", ["agy", "antigravity_ide", "gemini"])
 def test_live_pipeline_refuses_retired_agy_provider_names(provider: str) -> None:
-    # agy and the Antigravity IDE are gone: their names are no longer aliases of the Codex CLI readiness
+    # agy and the Antigravity IDE are gone: their names are no longer aliases of the OpenAI CLI readiness
     # check, so asking for one fails closed instead of passing as a judge transport.
     with pytest.raises(CommercialLLMEgressBlocked):
-        live_execution.require_live_pipeline([provider], environ={"CODEX_CLI_BIN": "/mock/bin/codex"})
+        live_execution.require_live_pipeline([provider], environ={"OPENAI_CLI_BIN": "/mock/bin/codex"})
 
 
 def test_load_agent_environment_skips_commercial_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -417,14 +417,14 @@ def test_no_production_module_reads_a_commercial_key() -> None:
     )
 
 
-# --- INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING enforcer ---------------------------------------------------
+# --- INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING enforcer ---------------------------------------------------
 
 
-def test_codex_judge_panel_accepts_two_independent_slots_on_one_approved_model() -> None:
+def test_openai_cli_judge_panel_accepts_two_independent_slots_on_one_approved_model() -> None:
     """Operator decision 12/20/2026: both slots are independent calls and may use the same model."""
-    from infrastructure.sdks_mcps.drafting_model_ssot import assert_codex_judge_panel
+    from infrastructure.sdks_mcps.drafting_model_ssot import assert_openai_cli_judge_panel
 
-    assert assert_codex_judge_panel(["GPT-6.2-Sol", " gpt-6.2-sol "]) == ("gpt-6.2-sol", "gpt-6.2-sol")
+    assert assert_openai_cli_judge_panel(["GPT-6.2-Sol", " gpt-6.2-sol "]) == ("gpt-6.2-sol", "gpt-6.2-sol")
 
 
 @pytest.mark.parametrize(
@@ -438,44 +438,44 @@ def test_codex_judge_panel_accepts_two_independent_slots_on_one_approved_model()
         ("gpt-6.2-sol", "sequence"),
     ],
 )
-def test_codex_judge_panel_fails_closed(panel: object, match: str) -> None:
-    from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError, assert_codex_judge_panel
+def test_openai_cli_judge_panel_fails_closed(panel: object, match: str) -> None:
+    from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError, assert_openai_cli_judge_panel
 
     with pytest.raises(UnapprovedJudgeModelError, match=match):
-        assert_codex_judge_panel(panel)
+        assert_openai_cli_judge_panel(panel)
 
 
-def test_codex_judge_never_shares_the_writer_family() -> None:
+def test_openai_cli_judge_never_shares_the_writer_family() -> None:
     from infrastructure.sdks_mcps.drafting_model_ssot import (
         UnapprovedJudgeModelError,
-        assert_codex_judge_model,
+        assert_openai_cli_judge_model,
         model_family,
     )
 
     assert model_family("gpt-5.6-terra") == "openai"
     assert model_family("claude-opus-5-5") == "anthropic"
     assert model_family("gemini-4-carbon-high") == "google"
-    assert assert_codex_judge_model("gpt-6.2-sol") == "gpt-6.2-sol"
+    assert assert_openai_cli_judge_model("gpt-6.2-sol") == "gpt-6.2-sol"
     with pytest.raises(UnapprovedJudgeModelError, match="writer's family"):
-        assert_codex_judge_model("gpt-6.2-sol", writer_family="openai")
+        assert_openai_cli_judge_model("gpt-6.2-sol", writer_family="openai")
 
 
 @pytest.mark.parametrize(
     "writer",
     ["gpt-5.6-sol", "gpt-4o", "o4-mini", "codex", "codex-cli", "Codex (gpt-6.2-sol)", "OpenAI", "chatgpt", "openai_codex"],
 )
-def test_codex_or_gpt_written_work_is_never_graded_by_a_codex_judge(writer: str) -> None:
-    """Any gpt model, approved or not, and any Codex/OpenAI author label maps to the Codex judge's family."""
+def test_openai_cli_or_gpt_written_work_is_never_graded_by_a_openai_cli_judge(writer: str) -> None:
+    """Any gpt model, approved or not, and any OpenAI CLI/OpenAI author label maps to the OpenAI CLI judge's family."""
     from infrastructure.sdks_mcps.drafting_model_ssot import (
-        CODEX_JUDGE_FAMILY,
+        OPENAI_CLI_JUDGE_FAMILY,
         UnapprovedJudgeModelError,
-        assert_codex_judge_model,
-        assert_codex_judge_panel,
+        assert_openai_cli_judge_model,
+        assert_openai_cli_judge_panel,
         model_family,
     )
 
-    assert model_family(writer) == CODEX_JUDGE_FAMILY
+    assert model_family(writer) == OPENAI_CLI_JUDGE_FAMILY
     with pytest.raises(UnapprovedJudgeModelError, match="writer's family"):
-        assert_codex_judge_model("gpt-6.2-sol", writer_family=writer)
+        assert_openai_cli_judge_model("gpt-6.2-sol", writer_family=writer)
     with pytest.raises(UnapprovedJudgeModelError, match="writer's family"):
-        assert_codex_judge_panel(["gpt-6.2-sol", "gpt-6.2-sol"], writer_family=writer)
+        assert_openai_cli_judge_panel(["gpt-6.2-sol", "gpt-6.2-sol"], writer_family=writer)

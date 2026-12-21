@@ -208,7 +208,7 @@ def _audit_pillar_5_model_pins_and_domain_contracts(repo_root: Path) -> dict[str
             UnapprovedDraftingModelError,
             UnapprovedJudgeModelError,
             approved_drafting_model_label,
-            assert_codex_judge_model,
+            assert_openai_cli_judge_model,
             model_family,
         )
 
@@ -224,15 +224,15 @@ def _audit_pillar_5_model_pins_and_domain_contracts(repo_root: Path) -> dict[str
             gaps.append(f"company_brief_generation_pin is not an approved Claude drafting model: {exc}")
         if not gen_pin.model or (approved and gen_pin.model.lower() not in approved):
             gaps.append(f"company_brief_generation_pin unapproved model: {gen_pin.model}")
-        # Every research judge: an approved Codex model on the keyless Codex CLI, never the writer's family.
+        # Every research judge: an approved OpenAI CLI model on the keyless OpenAI CLI, never the writer's family.
         writer_family = model_family(gen_pin.model)
         for judge_pin in judge_pins:
-            if judge_pin.provider != "codex_cli":
-                gaps.append(f"{judge_pin.role} provider must be codex_cli, got {judge_pin.provider!r}")
+            if judge_pin.provider != "openai_cli":
+                gaps.append(f"{judge_pin.role} provider must be openai_cli, got {judge_pin.provider!r}")
             try:
-                assert_codex_judge_model(judge_pin.model, writer_family=writer_family, context=judge_pin.role)
+                assert_openai_cli_judge_model(judge_pin.model, writer_family=writer_family, context=judge_pin.role)
             except UnapprovedJudgeModelError as exc:
-                gaps.append(f"{judge_pin.role} is not an approved Codex judge outside the writer's family: {exc}")
+                gaps.append(f"{judge_pin.role} is not an approved OpenAI CLI judge outside the writer's family: {exc}")
             if not judge_pin.model or (approved and judge_pin.model.lower() not in approved):
                 gaps.append(f"{judge_pin.role} unapproved model: {judge_pin.model}")
         # Independent calls: each judge names its own pairing slot (both slots may use the same model).

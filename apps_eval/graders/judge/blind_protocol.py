@@ -3,8 +3,8 @@
 Enforces:
 1. Zero deterministic priming (anti-anchoring): strips deterministic gate summaries/metrics
    before building the blind judge bundle and fails closed if any forbidden priming key leaks.
-2. Strict cross-family orthogonality resolved from config/provider_profiles.yaml and the shared Codex
-   judge pairing (zero self-grading: a Codex-authored artifact has no orthogonal Codex judge).
+2. Strict cross-family orthogonality resolved from config/provider_profiles.yaml and the shared OpenAI CLI
+   judge pairing (zero self-grading: an OpenAI CLI-authored artifact has no orthogonal OpenAI CLI judge).
 3. Rejection of NON_LLM_EVALUATOR_KINDS and SYNTHETIC_MODEL_TOKENS on LLM judge receipts.
 4. Exact SHA-256 content-hash binding against live disk artifacts.
 5. Borderline score escalation detection (8.5 <= overall < 9.4 or dimension near floor).
@@ -25,7 +25,7 @@ from apps_eval.graders.judge._core_governance_bridge import (
     get_judge_blind_protocol_v3,
     get_judge_ide_router_v3,
 )
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 from infrastructure.sdks_mcps.drafting_model_ssot import OPENAI_CLI_EVALUATOR_KIND as _SSOT_OPENAI_CLI_KIND
 from infrastructure.sdks_mcps.drafting_model_ssot import model_family
 
@@ -233,7 +233,7 @@ def refuse_retired_judge_family(label: object, *, context: str = "") -> None:
 
 
 def infer_provider_family(model_id: str) -> str:
-    """Infer a judge/author vendor family: Codex and Claude models resolve in-repo (`openai` / `anthropic`);
+    """Infer a judge/author vendor family: OpenAI CLI and Claude models resolve in-repo (`openai` / `anthropic`);
     offline local labels go through the centralized core-governance router. A retired agy/Gemini family or
     model id is refused (:class:`RetiredJudgeFamilyError`), never mapped to a family."""
     norm = str(model_id or "").strip().lower()
@@ -284,13 +284,13 @@ def load_approved_judge_families(repo_root: Path) -> dict[str, list[str]]:
 
 
 class NoOrthogonalJudgeFamilyError(ValueError):
-    """No approved judge family differs from the author's (e.g. Codex-written work: every judge is Codex)."""
+    """No approved judge family differs from the author's (e.g. OpenAI CLI-written work: every judge runs on the OpenAI CLI)."""
 
 
-def _codex_judge_families(repo_root: Path | None) -> list[str]:
-    """Vendor families of the shared Codex judge pairing (every approved judge today: `openai`)."""
+def _openai_cli_judge_families(repo_root: Path | None) -> list[str]:
+    """Vendor families of the shared OpenAI CLI judge pairing (every approved judge today: `openai`)."""
     cfg = Path(repo_root).resolve() / "config" / "provider_profiles.yaml" if repo_root is not None else None
-    pairing = load_codex_judge_pairing(cfg if cfg is not None and cfg.is_file() else None)
+    pairing = load_openai_cli_judge_pairing(cfg if cfg is not None and cfg.is_file() else None)
     return sorted({model_family(m) for m in pairing.judge_models()} - {""})
 
 
@@ -300,7 +300,7 @@ def resolve_orthogonal_judge_family(
     repo_root: Path | None = None,
     available_families: Sequence[str] | None = None,
 ) -> str:
-    """Return an approved judge family distinct from the author's (Codex pairing families by default).
+    """Return an approved judge family distinct from the author's (OpenAI CLI pairing families by default).
 
     A retired agy/Gemini author or candidate family is refused (:class:`RetiredJudgeFamilyError`).
     """
@@ -308,9 +308,9 @@ def resolve_orthogonal_judge_family(
     if available_families is not None:
         candidates = [infer_provider_family(f) for f in available_families]
     elif repo_root is not None:
-        candidates = sorted(load_approved_judge_families(repo_root).keys()) or _codex_judge_families(repo_root)
+        candidates = sorted(load_approved_judge_families(repo_root).keys()) or _openai_cli_judge_families(repo_root)
     else:
-        candidates = _codex_judge_families(None)
+        candidates = _openai_cli_judge_families(None)
 
     for fam in candidates:
         if fam and fam != author_fam and fam != "unknown":

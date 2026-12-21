@@ -52,18 +52,18 @@ from apps_rg.runtime.validators.ibm_x2.metric_and_overlap_checks import (
 REPO = Path(__file__).resolve().parents[3]
 
 
-def test_wave1_preflight_and_generation_auto_discover_the_app_bundled_codex_cli(
+def test_wave1_preflight_and_generation_auto_discover_the_app_bundled_openai_cli(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """With no CODEX_CLI_BIN, preflight finds the ChatGPT app's bundled Codex CLI (a default candidate)."""
-    from infrastructure.sdks_mcps import codex_cli_transport as shared_codex
+    """With no OPENAI_CLI_BIN, preflight finds the ChatGPT app's bundled OpenAI CLI (a default candidate)."""
+    from infrastructure.sdks_mcps import openai_cli_transport as shared_openai_cli
 
-    fake_codex = tmp_path / "codex"
-    fake_codex.write_text("#!/bin/sh\necho codex-cli 0.180.0\n", encoding="utf-8")
-    fake_codex.chmod(0o755)
+    fake_openai_cli = tmp_path / "codex"
+    fake_openai_cli.write_text("#!/bin/sh\necho codex-cli 0.180.0\n", encoding="utf-8")
+    fake_openai_cli.chmod(0o755)
 
-    monkeypatch.setattr(shared_codex, "default_codex_bin_candidates", lambda: (str(fake_codex),))
-    monkeypatch.delenv("CODEX_CLI_BIN", raising=False)
+    monkeypatch.setattr(shared_openai_cli, "default_openai_cli_bin_candidates", lambda: (str(fake_openai_cli),))
+    monkeypatch.delenv("OPENAI_CLI_BIN", raising=False)
 
     env = {
         "APPS_RG_JUDGE_TRANSPORT": "ide_cli",
@@ -71,17 +71,17 @@ def test_wave1_preflight_and_generation_auto_discover_the_app_bundled_codex_cli(
     }
     receipt = ide_cli.verify_ide_cli_preflight(env)
     assert receipt["ide_cli_active"] is True
-    assert receipt["cli_bin"] == str(fake_codex)
+    assert receipt["cli_bin"] == str(fake_openai_cli)
     assert set(receipt["verified_models"]) == set(ide_cli.pinned_ide_models_for_preflight(env)["judges"])
     # No explicit binary: generation leaves the choice to the transport, which finds the same bundled CLI.
-    assert icg._resolved_codex_bin(env) is None
+    assert icg._resolved_openai_cli_bin(env) is None
     assert ide_cli.ide_cli_unavailable_reason(env) == ""
     assert icg.ide_cli_generation_unavailable_reason(env) == ""
 
     # Negative witness: no env var and no installed CLI fails closed with a reason, never a silent pass.
-    monkeypatch.setattr(shared_codex, "default_codex_bin_candidates", lambda: (str(tmp_path / "missing_codex"),))
+    monkeypatch.setattr(shared_openai_cli, "default_openai_cli_bin_candidates", lambda: (str(tmp_path / "missing_openai_cli"),))
     assert ide_cli._resolve_cli_bin_path(env) == ""
-    assert "Codex CLI not found" in ide_cli.ide_cli_unavailable_reason(env)
+    assert "OpenAI CLI not found" in ide_cli.ide_cli_unavailable_reason(env)
     with pytest.raises(ide_cli.IdeCliJudgeConfigError, match="IDE CLI preflight failed"):
         ide_cli.verify_ide_cli_preflight(env)
 

@@ -237,16 +237,16 @@ class TestVector4RuntimeProfileMonotonicity:
         judge_cfg = data.get("runtime_limits", {}).get("judge", {})
         profiles = judge_cfg.get("runtime_profiles", {})
 
-        # Judges run on the Codex CLI: no tier carries a vendor thinking level; Slot 1 effort comes only from
-        # codex_judge_pairing and must not drop from the standard to the enhanced tier.
+        # Judges run on the OpenAI CLI: no tier carries a vendor thinking level; Slot 1 effort comes only from
+        # openai_cli_judge_pairing and must not drop from the standard to the enhanced tier.
         for name, profile in profiles.items():
             assert not [k for k in profile if "thinking_level" in k], name
         assert not [k for k in judge_cfg if "gemini" in k]
 
-        from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+        from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
         tier_order = {"none": 0, "minimal": 0, "low": 1, "medium": 2, "high": 3, "xhigh": 4}
-        pairing = load_codex_judge_pairing()
+        pairing = load_openai_cli_judge_pairing()
         assert tier_order[pairing.slot1("standard").effort] <= tier_order[pairing.slot1("enhanced").effort]
 
 

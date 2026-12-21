@@ -146,10 +146,10 @@ def test_w2_fail_closed_promotion_and_dual_judge_receipt(tmp_path: Path, db_conn
     with pytest.raises(JudgeV3ProvenanceError):
         verify_promotion_judge_receipt(single_family, expected_artifact_sha256="abc")
 
-    # A well-formed jury is two independent Codex calls (separate threads) on approved Codex models.
-    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+    # A well-formed jury is two independent OpenAI CLI calls (separate threads) on approved OpenAI CLI models.
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-    pairing = load_codex_judge_pairing()
+    pairing = load_openai_cli_judge_pairing()
     jurors = [pairing.slot1("enhanced").model, pairing.slot2().model]
     valid_receipt = tmp_path / "valid.json"
     valid_receipt.write_text(
@@ -157,7 +157,7 @@ def test_w2_fail_closed_promotion_and_dual_judge_receipt(tmp_path: Path, db_conn
             {
                 "passed": True,
                 "status": "PASS",
-                "judge_transport": "codex_cli",
+                "judge_transport": "openai_cli",
                 "judge_model_ids": jurors,
                 "jury_scorecards": [
                     {

@@ -309,7 +309,7 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
         self.assertEqual(calls[1][0], DEFAULT_AUDITOR_MODEL)
         self.assertIn('"disposition": "PASS" | "FAIL"', calls[1][1])
 
-    def test_call_llm_repair_drafts_on_claude_cli_and_audits_on_codex_without_keys(self) -> None:
+    def test_call_llm_repair_drafts_on_claude_cli_and_audits_on_openai_cli_without_keys(self) -> None:
         from types import SimpleNamespace
         from unittest import mock
         from apps_rg.runtime.judges.x1d_ide_cli import second_judge_model
@@ -318,13 +318,13 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
             DEFAULT_REPAIR_MODEL,
             _call_llm_repair,
         )
-        from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+        from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-        codex_calls: list[dict[str, object]] = []
+        openai_cli_calls: list[dict[str, object]] = []
         claude_calls: list[dict[str, object]] = []
 
-        def _fake_codex(prompt, model, json_schema=None, effort=None, timeout_s=600, codex_bin=None):
-            codex_calls.append({"model": model, "effort": effort})
+        def _fake_openai_cli(prompt, model, json_schema=None, effort=None, timeout_s=600, openai_cli_bin=None):
+            openai_cli_calls.append({"model": model, "effort": effort})
             return SimpleNamespace(structured_output=None, response='{"disposition": "PASS", "violated_facts": []}')
 
         def _fake_claude(prompt, *, model, effort=None, system_prompt=None, timeout_s=600, claude_bin=None, **_kw):
@@ -336,7 +336,7 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
 
         with mock.patch.dict(
             os.environ, {"APPS_RG_GENERATION_TRANSPORT": "claude_cli", "APPS_RG_JUDGE_TRANSPORT": "ide_cli"}
-        ), mock.patch("apps_rg.runtime.providers.codex_cli_transport.run_codex", side_effect=_fake_codex), mock.patch(
+        ), mock.patch("apps_rg.runtime.providers.openai_cli_transport.run_openai_cli", side_effect=_fake_openai_cli), mock.patch(
             "infrastructure.sdks_mcps.host_cli_drafting_transport.run_claude", side_effect=_fake_claude
         ), mock.patch(
             "apps_rg.runtime.judges.x1d_ide_cli.ide_cli_unavailable_reason", return_value=""
@@ -347,16 +347,16 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
             draft = _call_llm_repair("executive_summary", "Repair draft", model=DEFAULT_REPAIR_MODEL)
 
         self.assertEqual(audit, {"disposition": "PASS", "violated_facts": []})
-        slot2 = load_codex_judge_pairing().slot2()
-        # The auditor is the section's Slot 2 Codex judge at the pairing's Slot 2 effort.
-        self.assertEqual(codex_calls, [{"model": second_judge_model("executive_summary")[0], "effort": slot2.effort}])
-        self.assertEqual(codex_calls[0]["model"], slot2.model)
-        self.assertFalse(str(codex_calls[0]["model"]).startswith("claude"))
+        slot2 = load_openai_cli_judge_pairing().slot2()
+        # The auditor is the section's Slot 2 OpenAI CLI judge at the pairing's Slot 2 effort.
+        self.assertEqual(openai_cli_calls, [{"model": second_judge_model("executive_summary")[0], "effort": slot2.effort}])
+        self.assertEqual(openai_cli_calls[0]["model"], slot2.model)
+        self.assertFalse(str(openai_cli_calls[0]["model"]).startswith("claude"))
         self.assertEqual(draft, {"repaired_text": "New draft."})
         self.assertEqual(claude_calls, [{"model": DEFAULT_REPAIR_MODEL, "effort": "medium"}])
         self.assertTrue(DEFAULT_REPAIR_MODEL.startswith("claude-"))
 
-    def test_auditor_refuses_a_claude_slot_two_without_calling_codex(self) -> None:
+    def test_auditor_refuses_a_claude_slot_two_without_calling_openai_cli(self) -> None:
         from unittest import mock
         from apps_rg.runtime.sections.ExecutiveVoiceRepairAgent import DEFAULT_AUDITOR_MODEL, _call_llm_repair
 
@@ -365,8 +365,8 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
         ), mock.patch(
             "apps_rg.runtime.judges.x1d_ide_cli.second_judge_model", return_value=("claude-sonnet-5-5", "anthropic")
         ), mock.patch(
-            "apps_rg.runtime.providers.codex_cli_transport.run_codex",
-            side_effect=AssertionError("a Claude auditor must never reach Codex"),
+            "apps_rg.runtime.providers.openai_cli_transport.run_openai_cli",
+            side_effect=AssertionError("a Claude auditor must never reach the OpenAI CLI"),
         ):
             self.assertIsNone(_call_llm_repair("executive_summary", "Audit draft", model=DEFAULT_AUDITOR_MODEL))
 

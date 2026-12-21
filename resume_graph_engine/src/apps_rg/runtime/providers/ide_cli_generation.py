@@ -1,17 +1,17 @@
-"""Keyless CLI generation transports for apps_rg: section drafting and Codex reasoning roles, model-pinned, fail-closed.
+"""Keyless CLI generation transports for apps_rg: section drafting and OpenAI CLI reasoning roles, model-pinned, fail-closed.
 
 Selected by ``ide_cli_generation.transport`` in ``provider_profiles.yaml`` (env ``APPS_RG_GENERATION_TRANSPORT`` overrides).
 
-Operator policy (12/18/2026, models 12/20/2026): Claude models draft, Codex models judge, select and review.
+Operator policy (12/18/2026, models 12/20/2026): Claude models draft, OpenAI CLI models judge, select and review.
 
 - ``claude_cli`` (product default): every section draft is written by an approved Claude model
   (``ide_cli_generation.drafting_models``, checked against ``drafting_model_ssot``) through the operator's
   signed-in headless Claude Code CLI (``infrastructure.sdks_mcps.host_cli_drafting_transport.run_claude``):
   provider keys stripped from the child env, no tools, no MCP servers, no session persistence. Non-drafting
-  reasoning roles whose pins are listed in ``ide_models`` run on the keyless headless Codex CLI
-  (``codex exec`` on the operator's ChatGPT sign-in, ``apps_rg.runtime.providers.codex_cli_transport``) with an
-  approved Codex model (``drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS``); a drafting section never reaches it.
-- ``ide_cli``: keyless generation for the ``ide_models`` pins only (Codex), no Claude drafting.
+  reasoning roles whose pins are listed in ``ide_models`` run on the keyless headless OpenAI CLI
+  (``codex exec`` on the operator's ChatGPT sign-in, ``apps_rg.runtime.providers.openai_cli_transport``) with an
+  approved OpenAI CLI model (``drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS``); a drafting section never reaches it.
+- ``ide_cli``: keyless generation for the ``ide_models`` pins only (OpenAI CLI), no Claude drafting.
 
 No path calls a keyed commercial HTTP API. Unapproved models, a missing CLI, forbidden vendor families or
 transport errors raise ``ProviderGatewayError`` so ``ExternalProvider.generate`` returns
@@ -29,15 +29,15 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from apps_rg.config_root import get_provider_profiles_path
-from apps_rg.runtime.providers.codex_cli_transport import (
-    CODEX_CLI_ENV_VAR,
-    CodexModelUnavailableError,
-    CodexTransportError,
-    codex_cli_ready,
-    is_codex_model_quota_cooled_down,
-    is_codex_quota_failure,
-    mark_codex_model_quota_exhausted,
-    run_codex,
+from apps_rg.runtime.providers.openai_cli_transport import (
+    OPENAI_CLI_ENV_VAR,
+    OpenAICliModelUnavailableError,
+    OpenAICliTransportError,
+    openai_cli_ready,
+    is_openai_cli_model_quota_cooled_down,
+    is_openai_cli_quota_failure,
+    mark_openai_cli_model_quota_exhausted,
+    run_openai_cli,
 )
 from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 from infrastructure.sdks_mcps import host_cli_drafting_transport as _cli_drafting
@@ -46,7 +46,7 @@ from infrastructure.sdks_mcps.drafting_model_ssot import (
     CommercialLLMEgressBlocked,
     UnapprovedDraftingModelError,
     UnapprovedJudgeModelError,
-    approved_codex_judge_model,
+    approved_openai_cli_judge_model,
     approved_drafting_model_label,
     block_commercial_llm,
     model_family,
@@ -87,12 +87,12 @@ def _resolved_drafting_effort(requested: str | None, section_id: str | None) -> 
     if floor and (effort is None or _DRAFTING_EFFORT_RANK[effort] < _DRAFTING_EFFORT_RANK[floor]):
         return floor
     return effort
-#: Vendor families every Codex call (judges, selectors, reasoning reviewers) refuses whatever the config says:
+#: Vendor families every OpenAI CLI call (judges, selectors, reasoning reviewers) refuses whatever the config says:
 #: the writer's family (no self-grading) and the refused Google family. Never ``openai``: every
-#: approved Codex model is an OpenAI model, so forbidding it would forbid every judge.
-_DEFAULT_CODEX_FORBIDDEN_FAMILIES = (WRITER_MODEL_FAMILY, "google_gemini")
-#: The family of every Codex judge, selector and reviewer; never a forbidden judge family.
-_CODEX_FAMILY = "openai"
+#: approved OpenAI CLI model is an OpenAI model, so forbidding it would forbid every judge.
+_DEFAULT_OPENAI_CLI_FORBIDDEN_FAMILIES = (WRITER_MODEL_FAMILY, "google_gemini")
+#: The family of every OpenAI CLI judge, selector and reviewer; never a forbidden judge family.
+_OPENAI_CLI_FAMILY = "openai"
 
 
 @lru_cache(maxsize=4)
@@ -165,17 +165,17 @@ def _canonical_family(name: str) -> str:
     return "google_gemini" if model_family(low) == "google" else low
 
 
-def codex_forbidden_vendor_families() -> tuple[str, ...]:
-    """Vendor families no Codex call may use: judges, selectors and reasoning reviewers never grade their writer.
+def openai_cli_forbidden_vendor_families() -> tuple[str, ...]:
+    """Vendor families no OpenAI CLI call may use: judges, selectors and reasoning reviewers never grade their writer.
 
     Read from ``ide_cli_judging.forbid_vendor_families``; the writer family (``anthropic``) and the refused
     ``google_gemini`` family are always included (fail closed even when the config is silent or malformed).
-    ``openai`` is never included: it is the family of every Codex model. A Codex-written draft is refused by
-    the writer-family check on the judge (``drafting_model_ssot.assert_codex_judge_model``), not here.
+    ``openai`` is never included: it is the family of every OpenAI CLI model. An OpenAI CLI-written draft is refused by
+    the writer-family check on the judge (``drafting_model_ssot.assert_openai_cli_judge_model``), not here.
     """
-    configured = _family_list(_judging_cfg().get("forbid_vendor_families"), _DEFAULT_CODEX_FORBIDDEN_FAMILIES)
-    families = tuple(_canonical_family(f) for f in configured + _DEFAULT_CODEX_FORBIDDEN_FAMILIES)
-    return tuple(f for f in dict.fromkeys(families) if f and f != _CODEX_FAMILY)
+    configured = _family_list(_judging_cfg().get("forbid_vendor_families"), _DEFAULT_OPENAI_CLI_FORBIDDEN_FAMILIES)
+    families = tuple(_canonical_family(f) for f in configured + _DEFAULT_OPENAI_CLI_FORBIDDEN_FAMILIES)
+    return tuple(f for f in dict.fromkeys(families) if f and f != _OPENAI_CLI_FAMILY)
 
 
 EXTERNAL_API_FORBIDDEN_MESSAGE = "FAIL_CLOSED: external API forbidden; use ide_cli"
@@ -221,7 +221,7 @@ def assert_url_not_forbidden_commercial_llm(url: str, *, context: str = "") -> N
 def model_vendor_family(model: str | None) -> str:
     """Vendor family of a model slug: ``anthropic``, ``openai``, ``google_gemini`` or the catalog provider.
 
-    Name-based families come from ``drafting_model_ssot.model_family`` (every gpt/o-series/ChatGPT/Codex label
+    Name-based families come from ``drafting_model_ssot.model_family`` (every gpt/o-series/ChatGPT/OpenAI CLI label
     is ``openai``); ``google`` is reported as ``google_gemini``, the name the provider profiles use.
     """
     low = str(model or "").strip().lower()
@@ -255,26 +255,26 @@ def assert_vendor_family_allowed(model: str | None, *, context: str = "") -> Non
     _assert_family_not_in(model, set(forbidden_vendor_families()), context=context)
 
 
-def assert_codex_vendor_family_allowed(model: str | None, *, context: str = "") -> None:
-    """Fail closed when a Codex judge, selector or reviewer model is a Claude (writer) or Google model."""
-    _assert_family_not_in(model, set(codex_forbidden_vendor_families()), context=context)
+def assert_openai_cli_vendor_family_allowed(model: str | None, *, context: str = "") -> None:
+    """Fail closed when an OpenAI CLI judge, selector or reviewer model is a Claude (writer) or Google model."""
+    _assert_family_not_in(model, set(openai_cli_forbidden_vendor_families()), context=context)
 
 
-def assert_codex_reasoning_model(model: str | None, *, context: str = "") -> str:
-    """Return the approved Codex slug of a judge, selector or reviewer pin, or raise ``ProviderGatewayError``.
+def assert_openai_cli_reasoning_model(model: str | None, *, context: str = "") -> str:
+    """Return the approved OpenAI CLI slug of a judge, selector or reviewer pin, or raise ``ProviderGatewayError``.
 
-    The pin must be on ``drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS`` and outside every forbidden family.
+    The pin must be on ``drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS`` and outside every forbidden family.
     """
-    assert_codex_vendor_family_allowed(model, context=context)
+    assert_openai_cli_vendor_family_allowed(model, context=context)
     try:
-        return approved_codex_judge_model(model)
+        return approved_openai_cli_judge_model(model)
     except UnapprovedJudgeModelError as exc:
         where = f" ({context})" if context else ""
         raise ProviderGatewayError(f"{exc}{where}") from exc
 
 
-def is_codex_reasoning_pin(model: str | None) -> bool:
-    """True for a non-drafting Codex reasoning pin (``ide_cli_generation.ide_models``, not a Claude drafting pin)."""
+def is_openai_cli_reasoning_pin(model: str | None) -> bool:
+    """True for a non-drafting OpenAI CLI reasoning pin (``ide_cli_generation.ide_models``, not a Claude drafting pin)."""
     slug = str(model or "").strip()
     return bool(slug) and slug in ide_cli_generation_models() and not is_cli_drafting_model(slug)
 
@@ -282,19 +282,19 @@ def is_codex_reasoning_pin(model: str | None) -> bool:
 def assert_generation_model_allowed(model: str | None, *, section_id: str = "", context: str = "") -> None:
     """Vendor guard for one generation request (``ExternalProvider``).
 
-    A Codex reasoning pin (``is_codex_reasoning_pin``) must be an approved Codex model outside the writer's family
+    An OpenAI CLI reasoning pin (``is_openai_cli_reasoning_pin``) must be an approved OpenAI CLI model outside the writer's family
     and may never draft a section (``expected_models_by_section``); every other model goes through the drafting
     vendor guard (``assert_vendor_family_allowed``: OpenAI never drafts).
     """
-    if is_codex_reasoning_pin(model):
+    if is_openai_cli_reasoning_pin(model):
         sid = str(section_id or "").strip()
         if sid and sid in expected_models_by_section():
             where = f" ({context})" if context else ""
             raise ProviderGatewayError(
-                f"Blocked Codex reasoning pin {model!r} for drafting section {sid!r}: only an approved Claude "
+                f"Blocked OpenAI CLI reasoning pin {model!r} for drafting section {sid!r}: only an approved Claude "
                 f"model drafts{where}"
             )
-        assert_codex_reasoning_model(model, context=context)
+        assert_openai_cli_reasoning_model(model, context=context)
         return
     assert_vendor_family_allowed(model, context=context)
 
@@ -390,7 +390,7 @@ def uses_ide_cli_generation(
     *,
     model: str | None = None,
 ) -> bool:
-    """True when generation is keyless CLI generation (Claude CLI drafting or Codex reasoning pins).
+    """True when generation is keyless CLI generation (Claude CLI drafting or OpenAI CLI reasoning pins).
 
     This stays the single "keyless CLI generation is active" predicate: the frozen single-draft bullet
     pool path and its deterministic selector passthrough depend on it.
@@ -406,17 +406,17 @@ def uses_ide_cli_generation(
     return transport == CLI_DRAFTING_TRANSPORT and is_cli_drafting_model(slug)
 
 
-def _resolved_codex_bin(environ: Mapping[str, str] | None = None, codex_bin: str | None = None) -> str | None:
-    """Explicit Codex CLI path, else the ``ide_cli_generation.cli_env_var`` value (``CODEX_CLI_BIN``).
+def _resolved_openai_cli_bin(environ: Mapping[str, str] | None = None, openai_cli_bin: str | None = None) -> str | None:
+    """Explicit OpenAI CLI path, else the ``ide_cli_generation.cli_env_var`` value (``OPENAI_CLI_BIN``).
 
-    ``None`` lets ``resolve_codex_bin`` pick the ChatGPT app's bundled CLI (``PATH`` is never searched) and refuse
+    ``None`` lets ``resolve_openai_cli_bin`` pick the ChatGPT app's bundled CLI (``PATH`` is never searched) and refuse
     a CLI older than the approved model's catalog.
     """
     from apps_rg.runtime.env_bootstrap import get_env_str
 
-    if codex_bin:
-        return str(codex_bin)
-    var = str(_generation_cfg().get("cli_env_var") or CODEX_CLI_ENV_VAR)
+    if openai_cli_bin:
+        return str(openai_cli_bin)
+    var = str(_generation_cfg().get("cli_env_var") or OPENAI_CLI_ENV_VAR)
     if environ is not None and var in environ:
         val = str(environ.get(var) or "").strip()
         return val or None
@@ -457,13 +457,13 @@ def cli_drafting_unavailable_reason(
 def ide_cli_generation_unavailable_reason(
     environ: Mapping[str, str] | None = None,
     *,
-    codex_bin: str | None = None,
+    openai_cli_bin: str | None = None,
 ) -> str:
-    """Empty string when the headless Codex CLI is configured and genuine; otherwise the reason.
+    """Empty string when the headless OpenAI CLI is configured and genuine; otherwise the reason.
 
     Claude drafting pins are checked by :func:`cli_drafting_unavailable_reason` instead.
     """
-    ok, why = codex_cli_ready(_resolved_codex_bin(environ, codex_bin))
+    ok, why = openai_cli_ready(_resolved_openai_cli_bin(environ, openai_cli_bin))
     return "" if ok else why
 
 
@@ -528,7 +528,7 @@ def _normalize_usage(raw_usage: Mapping[str, Any]) -> dict[str, Any]:
     out_tok = int(raw_usage.get("output_tokens") or 0)
     total_tok = int(raw_usage.get("total_tokens") or (in_tok + out_tok))
     cache_read = int(
-        raw_usage.get("cached_input_tokens")  # Codex CLI ``turn.completed`` usage
+        raw_usage.get("cached_input_tokens")  # OpenAI CLI ``turn.completed`` usage
         or raw_usage.get("cache_read_tokens")
         or raw_usage.get("cache_read_input_tokens")
         or 0
@@ -635,13 +635,13 @@ def _resolved_timeout_s(
     return DEFAULT_GENERATION_TIMEOUT_S
 
 
-def _codex_generation_effort(
+def _openai_cli_generation_effort(
     effort: str | None,
     *,
     protect_high_reasoning: bool,
     downgrade_high_effort: bool,
 ) -> str | None:
-    """Reasoning effort for one Codex reasoning call (effort is an argument, never a slug suffix).
+    """Reasoning effort for one OpenAI CLI reasoning call (effort is an argument, never a slug suffix).
 
     A high-reasoning role never runs below ``medium`` and defaults to ``high``; a non-protected retry after a
     timeout (``downgrade_high_effort``) steps a high effort down to ``medium``. ``None`` lets the transport
@@ -656,7 +656,7 @@ def _codex_generation_effort(
 
 
 def ide_cli_generation_quota_backups(section_id: str | None = None) -> tuple[str, ...]:
-    """Configured Codex quota backups for the non-drafting reasoning roles (forbidden families dropped).
+    """Configured OpenAI CLI quota backups for the non-drafting reasoning roles (forbidden families dropped).
 
     ``call_ide_cli_generation`` uses a backup only when it is a different model from the one that hit quota;
     with one approved model there is none, so a quota-exhausted call fails closed.
@@ -669,13 +669,13 @@ def ide_cli_generation_quota_backups(section_id: str | None = None) -> tuple[str
         if isinstance(sec_raw, list):
             for item in sec_raw:
                 s = str(item).strip()
-                if s and s not in ordered and model_vendor_family(s) not in codex_forbidden_vendor_families():
+                if s and s not in ordered and model_vendor_family(s) not in openai_cli_forbidden_vendor_families():
                     ordered.append(s)
     raw = cfg.get("quota_backup_models") or []
     if isinstance(raw, list):
         for item in raw:
             s = str(item).strip()
-            if s and s not in ordered and model_vendor_family(s) not in codex_forbidden_vendor_families():
+            if s and s not in ordered and model_vendor_family(s) not in openai_cli_forbidden_vendor_families():
                 ordered.append(s)
     return tuple(ordered)
 
@@ -741,7 +741,7 @@ def call_cli_drafting_generation(
 ) -> dict[str, Any]:
     """Draft one section with an approved Claude model via the headless, keyless Claude CLI.
 
-    Returns the same transport dict shape as the Codex path, plus provenance: ``transport="claude_cli"``,
+    Returns the same transport dict shape as the OpenAI CLI path, plus provenance: ``transport="claude_cli"``,
     ``drafting_model_label``, ``model_reported`` (what the CLI says ran) and the CLI ``session_id``.
     An unapproved model or a missing CLI raises ``ProviderGatewayError`` before any subprocess runs.
     """
@@ -886,13 +886,13 @@ def call_ide_cli_generation(
     environ: Mapping[str, str] | None = None,
     timeout_s: float | None = None,
     evidence: Any = None,
-    codex_bin: str | None = None,
+    openai_cli_bin: str | None = None,
     downgrade_high_effort: bool = False,
 ) -> dict[str, Any]:
     """Execute one keyless CLI generation request and return the ExternalProvider transport dict.
 
-    Approved Claude drafting pins go to the headless Claude CLI (``call_cli_drafting_generation``); Codex
-    reasoning pins go to ``codex exec``. Under ``claude_cli`` a drafting section never reaches Codex. A quota
+    Approved Claude drafting pins go to the headless Claude CLI (``call_cli_drafting_generation``); OpenAI CLI
+    reasoning pins go to ``codex exec``. Under ``claude_cli`` a drafting section never reaches the OpenAI CLI. A quota
     backup is tried only when it is a different model from the one that hit quota; otherwise the quota error
     fails closed (``ProviderGatewayError``).
     """
@@ -908,10 +908,10 @@ def call_ide_cli_generation(
     if generation_transport(environ) == CLI_DRAFTING_TRANSPORT and section_id and section_id in expected_map:
         raise ProviderGatewayError(
             f"section {section_id!r} must be drafted by an approved Claude model on the Claude CLI; "
-            f"{requested_model!r} would draft on Codex"
+            f"{requested_model!r} would draft on the OpenAI CLI"
         )
-    assert_codex_reasoning_model(requested_model, context="requested_model")
-    primary_base = assert_codex_reasoning_model(
+    assert_openai_cli_reasoning_model(requested_model, context="requested_model")
+    primary_base = assert_openai_cli_reasoning_model(
         resolve_ide_cli_generation_slug(requested_model), context="resolved_slug"
     )
     expected_model = expected_map.get(section_id) if section_id else ""
@@ -925,20 +925,20 @@ def call_ide_cli_generation(
     effort_raw = str(request.get("reasoning_effort") or "").strip().lower()
     effort = effort_raw if effort_raw in {"low", "medium", "high", "xhigh"} else None
     approved_models = ide_cli_generation_models()
-    cand_effort = _codex_generation_effort(
+    cand_effort = _openai_cli_generation_effort(
         effort, protect_high_reasoning=protect_high_reasoning, downgrade_high_effort=downgrade_high_effort
     )
     candidates: list[tuple[str, str | None]] = [(primary_base, cand_effort)]
     for b_base in ide_cli_generation_quota_backups(section_id or None):
         if b_base not in approved_models:
             continue
-        b_slug = assert_codex_reasoning_model(b_base, context="quota_backup_model")
+        b_slug = assert_openai_cli_reasoning_model(b_base, context="quota_backup_model")
         if all(c[0] != b_slug for c in candidates):
             candidates.append((b_slug, cand_effort))
     ordered_candidates = [
-        c for c in candidates if not is_codex_model_quota_cooled_down(c[0])
+        c for c in candidates if not is_openai_cli_model_quota_cooled_down(c[0])
     ] + [
-        c for c in candidates if is_codex_model_quota_cooled_down(c[0])
+        c for c in candidates if is_openai_cli_model_quota_cooled_down(c[0])
     ]
     cli_slug, active_eff = ordered_candidates[0]
     prompt = build_ide_cli_generation_prompt(
@@ -946,7 +946,7 @@ def call_ide_cli_generation(
         messages=body.get("messages"),
         fallback_prompt=str(request.get("prompt") or ""),
     )
-    resolved_bin = _resolved_codex_bin(environ, codex_bin)
+    resolved_bin = _resolved_openai_cli_bin(environ, openai_cli_bin)
     effective_timeout = _resolved_timeout_s(timeout_s, environ)
 
     progress = request.get("progress_sink")
@@ -971,34 +971,34 @@ def call_ide_cli_generation(
     for idx_c, (cand_slug, cand_eff) in enumerate(ordered_candidates):
         has_next = idx_c + 1 < len(ordered_candidates)
         try:
-            res = run_codex(
+            res = run_openai_cli(
                 prompt,
                 cand_slug,
                 effort=cand_eff,
                 timeout_s=effective_timeout,
-                codex_bin=resolved_bin,
+                openai_cli_bin=resolved_bin,
             )
             cli_slug = cand_slug
             active_eff = cand_eff
             break
         except UnapprovedJudgeModelError as exc:
             raise ProviderGatewayError(f"IDE CLI generation refused model {cand_slug!r}: {exc}") from exc
-        except CodexTransportError as exc:
+        except OpenAICliTransportError as exc:
             last_exc = exc
-            if is_codex_quota_failure(exc):
-                mark_codex_model_quota_exhausted(cand_slug, str(exc))
+            if is_openai_cli_quota_failure(exc):
+                mark_openai_cli_model_quota_exhausted(cand_slug, str(exc))
                 if has_next:
                     continue
                 break
-            if has_next and isinstance(exc, CodexModelUnavailableError):
+            if has_next and isinstance(exc, OpenAICliModelUnavailableError):
                 continue
             break
     if res is None:
         raise ProviderGatewayError(f"IDE CLI generation failed: {last_exc}") from last_exc
 
-    # The Codex CLI never reports the served model: the receipt is the approved model that was requested.
+    # The OpenAI CLI never reports the served model: the receipt is the approved model that was requested.
     observed_model = str(res.model_requested or "").strip()
-    assert_codex_vendor_family_allowed(observed_model, context="observed_model")
+    assert_openai_cli_vendor_family_allowed(observed_model, context="observed_model")
     degraded_writer = bool(expected_model and observed_model and observed_model != expected_model)
     degraded_writer_reason = (
         f"quota_fallback: expected={expected_model}, observed={observed_model}, cli_slug={cli_slug}"
@@ -1093,8 +1093,8 @@ __all__ = [
     "assert_external_api_allowed",
     "assert_generation_model_allowed",
     "assert_url_not_forbidden_commercial_llm",
-    "assert_codex_reasoning_model",
-    "assert_codex_vendor_family_allowed",
+    "assert_openai_cli_reasoning_model",
+    "assert_openai_cli_vendor_family_allowed",
     "assert_vendor_family_allowed",
     "block_keyed_llm",
     "build_cli_drafting_prompt",
@@ -1103,7 +1103,7 @@ __all__ = [
     "call_ide_cli_generation",
     "cli_drafting_models",
     "cli_drafting_unavailable_reason",
-    "codex_forbidden_vendor_families",
+    "openai_cli_forbidden_vendor_families",
     "expected_models_by_section",
     "external_api_forbidden",
     "forbidden_vendor_families",
@@ -1113,7 +1113,7 @@ __all__ = [
     "ide_cli_generation_quota_backups",
     "ide_cli_generation_unavailable_reason",
     "is_cli_drafting_model",
-    "is_codex_reasoning_pin",
+    "is_openai_cli_reasoning_pin",
     "is_high_reasoning_ide_cli_request",
     "model_vendor_family",
     "resolve_ide_cli_generation_slug",

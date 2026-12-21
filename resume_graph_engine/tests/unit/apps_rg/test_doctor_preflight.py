@@ -2,7 +2,7 @@
 
 Plan: apps-rg-e2e-gap-remediation-7e2d9c.
 
-- G1: doctor --strict exits non-zero when the keyless headless Claude CLI (drafting) or Codex CLI
+- G1: doctor --strict exits non-zero when the keyless headless Claude CLI (drafting) or OpenAI CLI
   (judging) is unavailable.
 - G2-preflight: a checkout without fact_vectors exits non-zero with a bootstrap suggestion.
 
@@ -34,12 +34,12 @@ def _by_name(checks: list[mod.DoctorCheck], name: str) -> mod.DoctorCheck:
 
 
 def test_doctor_requires_ide_cli_not_provider_keys(_clean_env, monkeypatch) -> None:
-    """Keyless: no provider API key is checked; the headless Claude CLI (drafting) and Codex CLI (judging) are required."""
+    """Keyless: no provider API key is checked; the headless Claude CLI (drafting) and OpenAI CLI (judging) are required."""
     from apps_rg.runtime.providers import ide_cli_generation as icg
 
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
     monkeypatch.setattr(icg, "cli_drafting_unavailable_reason", lambda environ=None, claude_bin=None: "")
-    monkeypatch.setattr(icg, "ide_cli_generation_unavailable_reason", lambda environ=None, codex_bin=None: "")
+    monkeypatch.setattr(icg, "ide_cli_generation_unavailable_reason", lambda environ=None, openai_cli_bin=None: "")
     checks, _ = mod.run_doctor(strict=True, bootstrap_env=False)
     names = {c.name for c in checks}
     assert "generation_provider_key" not in names
@@ -53,14 +53,14 @@ def test_doctor_requires_ide_cli_not_provider_keys(_clean_env, monkeypatch) -> N
         icg, "cli_drafting_unavailable_reason", lambda environ=None, claude_bin=None: "claude not found"
     )
     monkeypatch.setattr(
-        icg, "ide_cli_generation_unavailable_reason", lambda environ=None, codex_bin=None: "codex not found"
+        icg, "ide_cli_generation_unavailable_reason", lambda environ=None, openai_cli_bin=None: "OpenAI CLI not found"
     )
     checks, code = mod.run_doctor(strict=True, bootstrap_env=False)
     assert code == EXIT_CONFIG_ERROR
     drafting = _by_name(checks, "ide_cli_generation")
     assert drafting.is_blocking and "claude not found" in drafting.detail
     judging = _by_name(checks, "ide_cli_judging")
-    assert judging.is_blocking and "codex not found" in judging.detail
+    assert judging.is_blocking and "OpenAI CLI not found" in judging.detail
 
 
 def test_doctor_blocks_external_api_transport_override(_clean_env, monkeypatch) -> None:

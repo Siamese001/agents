@@ -16,7 +16,7 @@ otherwise) and the app frames that made it. Kinds:
   local embedding inference runs in-process through these libraries, so the import is its trace).
 
 Policy. ``block_outside_research`` (the plan-only default): in the research stage everything goes
-through and is recorded (brief generation runs on the Claude CLI and the research stage's own judges on the Codex CLI there); in
+through and is recorded (brief generation runs on the Claude CLI and the research stage's own judges on the OpenAI CLI there); in
 every other stage a ``model_call`` or a non-loopback ``network`` attempt raises
 :class:`ModelCallBlocked` before it starts. ``block_all``: a ``model_call`` is blocked in every stage,
 research included. A blocked attempt stays in the ledger even when the caller catches the error.

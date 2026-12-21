@@ -227,7 +227,7 @@
       "provider": "openai",
       "capability_class": "text_generation_and_judging",
       "endpoints": [
-        "codex_cli"
+        "openai_cli"
       ],
       "reasoning_efforts": [
         "low",

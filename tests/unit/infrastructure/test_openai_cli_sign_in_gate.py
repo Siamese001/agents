@@ -14,9 +14,9 @@ from typing import Any
 
 import pytest
 
-from infrastructure.sdks_mcps import codex_cli_transport as cx
+from infrastructure.sdks_mcps import openai_cli_transport as cx
 from infrastructure.sdks_mcps import openai_cli_sign_in_gate as gate
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing, parse_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing, parse_openai_cli_judge_pairing
 from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError
 
 
@@ -47,7 +47,7 @@ def _chatgpt(plan: str | None = "enterprise", email: str | None = "pat.lee@slalo
 
 
 def test_the_allowed_plans_and_domains_come_from_the_pairing_config() -> None:
-    pairing = load_codex_judge_pairing()
+    pairing = load_openai_cli_judge_pairing()
     assert pairing.sign_in_plan_types == ("ent26", "enterprise")
     assert pairing.sign_in_email_domains == ("slalom.com",)
     source = Path(gate.__file__).read_text(encoding="utf-8")
@@ -58,12 +58,12 @@ def test_a_pairing_without_a_sign_in_policy_fails_closed() -> None:
     import yaml
 
     doc = yaml.safe_load(Path("config/provider_profiles.yaml").read_text(encoding="utf-8"))
-    doc["codex_judge_pairing"].pop("sign_in")
+    doc["openai_cli_judge_pairing"].pop("sign_in")
     with pytest.raises(UnapprovedJudgeModelError, match="sign_in"):
-        parse_codex_judge_pairing(doc)
-    doc["codex_judge_pairing"]["sign_in"] = {"allowed_plan_types": [], "allowed_email_domains": ["slalom.com"]}
+        parse_openai_cli_judge_pairing(doc)
+    doc["openai_cli_judge_pairing"]["sign_in"] = {"allowed_plan_types": [], "allowed_email_domains": ["slalom.com"]}
     with pytest.raises(UnapprovedJudgeModelError, match="at least one"):
-        parse_codex_judge_pairing(doc)
+        parse_openai_cli_judge_pairing(doc)
 
 
 # --- allowed --------------------------------------------------------------------------------------------------
@@ -194,13 +194,13 @@ def test_a_refused_sign_in_never_reaches_the_cli(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc: Any, code: str
 ) -> None:
     fake = _fake_cli(tmp_path)
-    monkeypatch.setenv(cx.CODEX_CLI_ENV_VAR, str(fake))
+    monkeypatch.setenv(cx.OPENAI_CLI_ENV_VAR, str(fake))
     cx._version_banner.cache_clear()
     _home(tmp_path, monkeypatch, doc)
-    ready, reason = cx.codex_cli_ready()
+    ready, reason = cx.openai_cli_ready()
     assert ready is False and code in reason
-    with pytest.raises(cx.CodexSignInRefused) as info:
-        cx.run_codex("Return {}.", load_codex_judge_pairing().selector().model, timeout_s=30)
+    with pytest.raises(cx.OpenAICliSignInRefused) as info:
+        cx.run_openai_cli("Return {}.", load_openai_cli_judge_pairing().selector().model, timeout_s=30)
     assert info.value.code == code and info.value.sign_in["passed"] is False
     assert not (tmp_path / "launched.txt").exists(), "no CLI call after a refused sign-in"
     cx._version_banner.cache_clear()

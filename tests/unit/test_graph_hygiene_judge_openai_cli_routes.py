@@ -1,14 +1,14 @@
-"""Graph hygiene Judge v3 routes: Codex judges from the one pairing, Claude drafts, guards fail closed.
+"""Graph hygiene Judge v3 routes: OpenAI CLI judges from the one pairing, Claude drafts, guards fail closed.
 
-INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING for ``tools/graph_hygiene_judge_v3.py``:
+INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING for ``tools/graph_hygiene_judge_v3.py``:
   * triage = pairing Slot 1 (standard), escalation = Slot 2, promotion jury = Slot 1 (enhanced) + Slot 2,
-    each judge its own independent Codex call (two threads; the slots may share a model, 12/20/2026);
+    each judge its own independent OpenAI CLI call (two threads; the slots may share a model, 12/20/2026);
   * a quota backup is used only when it is a different model (with one approved model a quota error fails
     closed);
   * a jury and a borderline escalation still need two judge families (open operator decision), so a
-    Codex-only jury or escalation fails closed;
+    OpenAI CLI-only jury or escalation fails closed;
   * a Claude or unapproved judge model is rejected; a Claude CLI answer cannot judge;
-  * the drafter runs only on the approved Claude pin from config, with no fallback, and a Codex answer
+  * the drafter runs only on the approved Claude pin from config, with no fallback, and an OpenAI CLI answer
     cannot draft.
 Model ids are read from ``config/provider_profiles.yaml``; none is spelled here.
 """
@@ -26,24 +26,24 @@ import yaml
 
 import tools.graph_hygiene_judge_v3 as ghj
 from apps_eval.graders.judge import blind_protocol as _bp
-from infrastructure.sdks_mcps.codex_cli_transport import (
-    CodexQuotaExhaustedError,
-    CodexResult,
-    clear_codex_quota_cooldowns,
-    is_codex_model_quota_cooled_down,
+from infrastructure.sdks_mcps.openai_cli_transport import (
+    OpenAICliQuotaExhaustedError,
+    OpenAICliResult,
+    clear_openai_cli_quota_cooldowns,
+    is_openai_cli_model_quota_cooled_down,
 )
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     UnapprovedDraftingModelError,
     UnapprovedJudgeModelError,
-    approved_codex_judge_model_label,
+    approved_openai_cli_judge_model_label,
     approved_drafting_model_label,
 )
 from infrastructure.sdks_mcps.host_cli_drafting_transport import ClaudeCliError, ClaudeResult
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROFILES = REPO_ROOT / "config" / "provider_profiles.yaml"
-PAIRING = load_codex_judge_pairing()
+PAIRING = load_openai_cli_judge_pairing()
 SLOT1_ENHANCED = PAIRING.slot1("enhanced")
 SLOT1_STANDARD = PAIRING.slot1("standard")
 SLOT2 = PAIRING.slot2()
@@ -77,9 +77,9 @@ _DRAFTS = {
 
 @pytest.fixture(autouse=True)
 def _no_quota_cooldowns():
-    clear_codex_quota_cooldowns()
+    clear_openai_cli_quota_cooldowns()
     yield
-    clear_codex_quota_cooldowns()
+    clear_openai_cli_quota_cooldowns()
 
 
 @pytest.fixture()
@@ -96,9 +96,9 @@ def _plugin_1_4_2_rule(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class _Judge:
-    """Fake Codex judge: records every call; ``quota_models`` raise a quota error; all checks YES."""
+    """Fake OpenAI CLI judge: records every call; ``quota_models`` raise a quota error; all checks YES."""
 
-    def __init__(self, *, quota_models: tuple[str, ...] = (), result_type: str = "codex", same_output: bool = False) -> None:
+    def __init__(self, *, quota_models: tuple[str, ...] = (), result_type: str = "openai_cli", same_output: bool = False) -> None:
         self.quota_models = set(quota_models)
         self.result_type = result_type
         self.same_output = same_output
@@ -112,7 +112,7 @@ class _Judge:
             thread = f"thread-{len(self.calls)}"
             self.threads.append(thread)
         if model in self.quota_models:
-            raise CodexQuotaExhaustedError(f"usage limit reached for {model}")
+            raise OpenAICliQuotaExhaustedError(f"usage limit reached for {model}")
         props = json_schema.get("properties") or {}
         checks = {cid: {"verdict": "YES", "evidence_span": ""} for cid in (props.get("checks") or {}).get("properties") or {}}
         # Separate calls answer in their own words unless ``same_output`` replays one response.
@@ -123,9 +123,9 @@ class _Judge:
             out["forensic_rationale"] = "The evidence supports keeping the skill distinct."
         if self.result_type == "claude":
             return _claude_result(DRAFTER.model, out)
-        return CodexResult(
+        return OpenAICliResult(
             model_requested=model,
-            judge_model_label=approved_codex_judge_model_label(model),
+            judge_model_label=approved_openai_cli_judge_model_label(model),
             effort=effort,
             status="SUCCESS",
             response=json.dumps(out),
@@ -174,7 +174,7 @@ def _repo_with_profiles(tmp_path: Path, mutate) -> Path:
 # --------------------------------------------------------------------------- routes and guards
 
 
-def test_judge_routes_come_from_the_codex_pairing() -> None:
+def test_judge_routes_come_from_the_openai_cli_pairing() -> None:
     routes = ghj.load_graph_hygiene_judge_routes(REPO_ROOT)
     assert routes.triage == SLOT1_STANDARD
     assert routes.escalation == SLOT2
@@ -190,7 +190,7 @@ def test_judge_routes_come_from_the_codex_pairing() -> None:
 
 @pytest.mark.parametrize("slot2_model", [pytest.param(DRAFTER.model, id="claude_judge"), pytest.param("gpt-5.6-luna", id="retired")])
 def test_pairing_that_seats_a_claude_or_unapproved_judge_is_rejected(tmp_path: Path, slot2_model: str) -> None:
-    root = _repo_with_profiles(tmp_path, lambda d: d["codex_judge_pairing"]["slot2"].update(model=slot2_model))
+    root = _repo_with_profiles(tmp_path, lambda d: d["openai_cli_judge_pairing"]["slot2"].update(model=slot2_model))
     with pytest.raises(UnapprovedJudgeModelError):
         ghj.load_graph_hygiene_judge_routes(root)
 
@@ -211,7 +211,7 @@ def test_an_unapproved_candidate_fails_before_any_call() -> None:
     with pytest.raises(UnapprovedJudgeModelError):
         ghj._call_judge_with_quota_failover(
             prompt="judge this",
-            candidates=[ghj.CodexJudgePin(DRAFTER.model, "medium")],
+            candidates=[ghj.OpenAICliJudgePin(DRAFTER.model, "medium")],
             json_schema={"type": "object"},
             call_fn=judge,
             context="test",
@@ -224,7 +224,7 @@ def test_an_unapproved_candidate_fails_before_any_call() -> None:
 
 @pytest.mark.usefixtures("_plugin_1_4_1_rule")
 def test_jury_runs_two_independent_calls_and_fails_closed_on_one_family(tmp_path: Path) -> None:
-    """Both slots judge as separate Codex threads; without the plugin's same-family rule one family cannot PASS."""
+    """Both slots judge as separate OpenAI CLI threads; without the plugin's same-family rule one family cannot PASS."""
     judge = _Judge()
     receipt = _jury(tmp_path, judge)
 
@@ -236,13 +236,13 @@ def test_jury_runs_two_independent_calls_and_fails_closed_on_one_family(tmp_path
     assert receipt["judge_efforts"] == [SLOT1_ENHANCED.effort, SLOT2.effort]
     assert sorted(receipt["judge_thread_ids"]) == sorted(judge.threads)
     assert receipt["independent_judge_calls"] == 2
-    assert receipt["judge_transport"] == "codex_cli"
+    assert receipt["judge_transport"] == "openai_cli"
     assert receipt["author_model_family"] == "anthropic"
     for card, pin in zip(receipt["jury_scorecards"], (SLOT1_ENHANCED, SLOT2)):
         assert card["requested_model_id"] == pin.model and card["effort"] == pin.effort
         assert card["thread_id"] in judge.threads
-        assert card["transport"] == "codex_cli"
-        assert card["model_reported"] is None, "Codex never reports the served model"
+        assert card["transport"] == "openai_cli"
+        assert card["model_reported"] is None, "OpenAI CLI never reports the served model"
         assert "conversation_id" not in card
         assert card["usage"]["total_tokens"] == 1020
         assert card["quota_failover_attempts"] == []
@@ -296,13 +296,13 @@ def test_jury_quota_with_one_approved_model_fails_closed(tmp_path: Path) -> None
     assert receipt["status"] == "FAIL" and receipt["passed"] is False
     assert receipt["blocked_reason"].startswith("BLOCKED_JURY_VERDICT_UNUSABLE:NoEligibleJudgeModelError")
     assert receipt["distinct_judge_models"] == 0 and receipt["judge_thread_ids"] == []
-    assert is_codex_model_quota_cooled_down(SLOT1_ENHANCED.model)
+    assert is_openai_cli_model_quota_cooled_down(SLOT1_ENHANCED.model)
     with pytest.raises(ghj.JudgeV3ProvenanceError):
         ghj.verify_promotion_judge_receipt(tmp_path / "judge" / "receipt.json")
 
 
 def test_jury_with_an_invalid_pairing_seals_a_fail_receipt(tmp_path: Path) -> None:
-    root = _repo_with_profiles(tmp_path, lambda d: d["codex_judge_pairing"]["slot2"].update(model=DRAFTER.model))
+    root = _repo_with_profiles(tmp_path, lambda d: d["openai_cli_judge_pairing"]["slot2"].update(model=DRAFTER.model))
     (root / "config" / "governance").mkdir()
     shutil.copy2(REPO_ROOT / "config/governance/judge_rubrics_v3.json", root / "config/governance/judge_rubrics_v3.json")
     judge = _Judge()
@@ -326,7 +326,7 @@ def _write_receipt(tmp_path: Path, models: list[str], threads: list[str] | None 
     payload = {
         "passed": True,
         "status": "PASS",
-        "judge_transport": "codex_cli",
+        "judge_transport": "openai_cli",
         "artifact_sha256": "abc123",
         "author_model_family": "anthropic",
         "judge_model_ids": models,
@@ -379,12 +379,12 @@ def test_receipt_verifier_counts_opinions_by_the_plugin_rule(
         pytest.param([SLOT1_ENHANCED.model], None, {}, id="single_juror"),
         pytest.param([SLOT1_ENHANCED.model, DRAFTER.model], None, {}, id="claude_juror"),
         pytest.param([SLOT1_ENHANCED.model, "gpt-5.6-luna"], None, {}, id="retired_juror"),
-        pytest.param([SLOT1_ENHANCED.model, SLOT2.model], None, {"judge_transport": "claude_cli"}, id="not_codex"),
+        pytest.param([SLOT1_ENHANCED.model, SLOT2.model], None, {"judge_transport": "claude_cli"}, id="not_openai_cli"),
         pytest.param([SLOT1_ENHANCED.model, SLOT2.model], None, {"judge_model_ids": [SLOT2.model, "x"]}, id="ids_mismatch"),
         pytest.param([], None, {"judge_families": ["openai", "anthropic"]}, id="families_only"),
     ],
 )
-def test_receipt_verifier_rejects_anything_but_independent_codex_jurors(
+def test_receipt_verifier_rejects_anything_but_independent_openai_cli_jurors(
     tmp_path: Path, models: list[str], threads: list[str] | None, overrides: dict[str, Any]
 ) -> None:
     with pytest.raises(ghj.JudgeV3ProvenanceError):
@@ -405,19 +405,19 @@ def _triage(tmp_path: Path, judge: _Judge, **kwargs: Any) -> dict[str, Any]:
     )
 
 
-def test_triage_runs_on_slot1_standard_and_caches_a_codex_verdict(tmp_path: Path) -> None:
+def test_triage_runs_on_slot1_standard_and_caches_a_openai_cli_verdict(tmp_path: Path) -> None:
     judge = _Judge()
     first = _triage(tmp_path, judge)
     assert judge.calls == [{"model": SLOT1_STANDARD.model, "effort": SLOT1_STANDARD.effort, "timeout_s": ghj.JUDGE_CALL_TIMEOUT_S}]
     assert first["judge_model_ids"] == [SLOT1_STANDARD.model]
     assert first["thread_id"] == judge.threads[0] and first["judge_thread_ids"] == judge.threads
-    assert first["judge_transport"] == "codex_cli" and first["model_reported"] is None
+    assert first["judge_transport"] == "openai_cli" and first["model_reported"] is None
     assert "conversation_id" not in first
     second = _triage(tmp_path, judge)
     assert second["cache_hit"] is True and len(judge.calls) == 1
 
 
-def test_a_legacy_non_codex_cached_verdict_is_never_reused(tmp_path: Path) -> None:
+def test_a_legacy_non_openai_cli_cached_verdict_is_never_reused(tmp_path: Path) -> None:
     judge = _Judge()
     fresh = _triage(tmp_path, judge)
     cache = tmp_path / "cache.json"
@@ -526,14 +526,14 @@ def test_drafter_runs_once_on_the_configured_claude_pin(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("_no_fact_ledger")
-def test_a_codex_answer_cannot_draft_and_there_is_no_fallback(tmp_path: Path) -> None:
+def test_a_openai_cli_answer_cannot_draft_and_there_is_no_fallback(tmp_path: Path) -> None:
     calls: list[str] = []
 
-    def _codex_fn(prompt: str, *, model: str, json_schema: dict, effort: str, timeout_s: int) -> CodexResult:
+    def _openai_cli_fn(prompt: str, *, model: str, json_schema: dict, effort: str, timeout_s: int) -> OpenAICliResult:
         calls.append(model)
-        return CodexResult(
+        return OpenAICliResult(
             model_requested=SLOT1_STANDARD.model,
-            judge_model_label=approved_codex_judge_model_label(SLOT1_STANDARD.model),
+            judge_model_label=approved_openai_cli_judge_model_label(SLOT1_STANDARD.model),
             effort=effort,
             status="SUCCESS",
             response=json.dumps(_drafts_payload()),
@@ -541,7 +541,7 @@ def test_a_codex_answer_cannot_draft_and_there_is_no_fallback(tmp_path: Path) ->
         )
 
     with pytest.raises(UnapprovedDraftingModelError):
-        _draft(tmp_path, _codex_fn)
+        _draft(tmp_path, _openai_cli_fn)
     assert calls == [DRAFTER.model]
 
 
@@ -581,7 +581,7 @@ def test_a_draft_reported_by_another_claude_model_is_rejected(tmp_path: Path) ->
             lambda d: d["profiles"]["external_claude_generator"]["model_by_section"].update(
                 competencies=SLOT1_STANDARD.model
             ),
-            id="codex_drafter",
+            id="openai_cli_drafter",
         ),
         pytest.param(
             lambda d: d["profiles"]["external_claude_generator"]["model_by_section"].pop("competencies"),

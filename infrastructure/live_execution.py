@@ -1,7 +1,7 @@
 """Unified live execution policy and keyless readiness engine.
 
 Central authority for live-execution posture: loads the shared ``common.env`` (never commercial
-provider keys), rejects mock and stub modes, and verifies keyless readiness (the headless Codex CLI that
+provider keys), rejects mock and stub modes, and verifies keyless readiness (the headless OpenAI CLI that
 judges, selects and reviews, or explicit local servers). Commercial LLM providers are never resolved: any keyed provider fails
 closed through ``infrastructure.sdks_mcps.drafting_model_ssot.block_commercial_llm``.
 """
@@ -159,8 +159,8 @@ def require_live_pipeline(
 ) -> dict[str, str]:
     """Ensure mock environment is clean and all requested providers have keyless live readiness.
 
-    Supported: the keyless headless Codex CLI (``ide_cli``) and explicit local servers. Any other provider name
-    fails closed with ``CommercialLLMEgressBlocked``. The Codex CLI comes from ``CODEX_CLI_BIN`` (the
+    Supported: the keyless headless OpenAI CLI (``ide_cli``) and explicit local servers. Any other provider name
+    fails closed with ``CommercialLLMEgressBlocked``. The OpenAI CLI comes from ``OPENAI_CLI_BIN`` (the
     given environment, then the process environment); only a real process environment (``environ=None``) may
     fall back to the ChatGPT app's bundled CLI. ``PATH`` is never searched.
 
@@ -175,25 +175,25 @@ def require_live_pipeline(
     for p in sorted(set(providers)):
         p_norm = p.lower().strip()
         if p_norm in ide_cli_providers:
-            from infrastructure.sdks_mcps.codex_cli_transport import (
-                CODEX_CLI_ENV_VAR,
-                CodexCliUnavailable,
-                codex_cli_ready,
-                resolve_codex_bin,
+            from infrastructure.sdks_mcps.openai_cli_transport import (
+                OPENAI_CLI_ENV_VAR,
+                OpenAICliUnavailable,
+                openai_cli_ready,
+                resolve_openai_cli_bin,
             )
 
-            explicit_bin = str(env.get(CODEX_CLI_ENV_VAR) or "").strip() or None
-            if explicit_bin is None and environ is not None and not str(os.environ.get(CODEX_CLI_ENV_VAR) or "").strip():
+            explicit_bin = str(env.get(OPENAI_CLI_ENV_VAR) or "").strip() or None
+            if explicit_bin is None and environ is not None and not str(os.environ.get(OPENAI_CLI_ENV_VAR) or "").strip():
                 raise LiveExecutionError(
-                    f"IDE_CLI_UNAVAILABLE: {CODEX_CLI_ENV_VAR} is not set; the keyless judge transport needs the "
-                    "headless Codex CLI path (the ChatGPT app's bundled CLI)"
+                    f"IDE_CLI_UNAVAILABLE: {OPENAI_CLI_ENV_VAR} is not set; the keyless judge transport needs the "
+                    "headless OpenAI CLI path (the ChatGPT app's bundled CLI)"
                 )
-            ready, reason = codex_cli_ready(explicit_bin)
+            ready, reason = openai_cli_ready(explicit_bin)
             if not ready:
                 raise LiveExecutionError(f"IDE_CLI_UNAVAILABLE: {reason}")
             try:
-                resolved = resolve_codex_bin(explicit_bin)
-            except CodexCliUnavailable as exc:
+                resolved = resolve_openai_cli_bin(explicit_bin)
+            except OpenAICliUnavailable as exc:
                 raise LiveExecutionError(f"IDE_CLI_UNAVAILABLE: {exc}") from exc
             fingerprints[p] = key_fingerprint(resolved)
             continue

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""On-demand live Codex LLM-as-a-Judge drift sweep runner and fast offline receipt verifier.
+"""On-demand live OpenAI CLI LLM-as-a-Judge drift sweep runner and fast offline receipt verifier.
 
-Every active judge model (Codex pairing models, resolved by ``extract_active_ide_judge_pins``) is
-scored through the keyless Codex CLI at the effort its pairing role runs at, so drift is measured on
+Every active judge model (OpenAI CLI pairing models, resolved by ``extract_active_ide_judge_pins``) is
+scored through the keyless OpenAI CLI at the effort its pairing role runs at, so drift is measured on
 the judges exactly as they run. Cache entries record the requested model, effort, transport and the
-Codex thread id; they never claim a served model.
+OpenAI CLI thread id; they never claim a served model.
 """
 from __future__ import annotations
 
@@ -33,9 +33,9 @@ from apps_eval.graders.judge.human_provenance import (
     compute_weighted_stakeholder_score,
     verify_human_label_ledger,
 )
-from infrastructure.sdks_mcps.codex_cli_transport import run_codex_structured
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
-from infrastructure.sdks_mcps.drafting_model_ssot import WRITER_MODEL_FAMILY, assert_codex_judge_model
+from infrastructure.sdks_mcps.openai_cli_transport import run_openai_cli_structured
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
+from infrastructure.sdks_mcps.drafting_model_ssot import WRITER_MODEL_FAMILY, assert_openai_cli_judge_model
 
 DEFAULT_CACHE_PATH = REPO_ROOT / "artifacts" / "eval_harness" / "ide_judge_drift_cache.json"
 DEFAULT_RECEIPT_PATH = REPO_ROOT / "artifacts" / "eval_harness" / "ide_judge_drift_receipt.json"
@@ -231,15 +231,15 @@ def _build_live_probe_prompt(item: GoldCandidateRecord, rubric_doc: Mapping[str,
 
 
 def pairing_effort_for_model(model_slug: str, repo_root: Path = REPO_ROOT) -> str:
-    """The effort a Codex judge model runs at in the shared pairing (Slot 1 at its standard tier)."""
-    pairing = load_codex_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
+    """The effort an OpenAI CLI judge model runs at in the shared pairing (Slot 1 at its standard tier)."""
+    pairing = load_openai_cli_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
     by_model = {
         pairing.selector_model: pairing.selector().effort,
         pairing.slot2_model: pairing.slot2().effort,
         pairing.slot1_model: pairing.slot1("standard").effort,
     }
     if model_slug not in by_model:
-        raise SystemExit(f"{model_slug!r} is not a Codex judge pairing model; drift is measured only on active judges.")
+        raise SystemExit(f"{model_slug!r} is not an OpenAI CLI judge pairing model; drift is measured only on active judges.")
     return by_model[model_slug]
 
 
@@ -251,24 +251,24 @@ def score_candidate_cached(
     rubric_doc: Mapping[str, Any],
     rubric_sha256: str,
     cache: dict[str, Any],
-    codex_bin: str | None = None,
+    openai_cli_bin: str | None = None,
     bypass_cache: bool = False,
 ) -> dict[str, Any]:
-    """Score one gold candidate via the live keyless Codex CLI, cached by `(item_digest, rubric_sha256, model_slug, effort)`."""
+    """Score one gold candidate via the live keyless OpenAI CLI, cached by `(item_digest, rubric_sha256, model_slug, effort)`."""
     cache_key = canonical_sha256(
         {"item_digest": item.item_digest(), "rubric_sha256": rubric_sha256, "model_slug": model_slug, "effort": effort}
     )
     if not bypass_cache and cache_key in cache:
         return dict(cache[cache_key])
 
-    assert_codex_judge_model(model_slug, writer_family=WRITER_MODEL_FAMILY, context="ide judge drift sweep")
-    res = run_codex_structured(
+    assert_openai_cli_judge_model(model_slug, writer_family=WRITER_MODEL_FAMILY, context="ide judge drift sweep")
+    res = run_openai_cli_structured(
         _build_live_probe_prompt(item, rubric_doc),
         model=model_slug,
         json_schema=build_live_drift_score_schema(rubric_doc),
         effort=effort,
         timeout_s=240,
-        codex_bin=codex_bin,
+        openai_cli_bin=openai_cli_bin,
     )
     parsed = res.structured_output if isinstance(res.structured_output, dict) else json.loads(res.response)
     if isinstance(rubric_doc.get("checks"), list):
@@ -321,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--receipt", default=str(DEFAULT_RECEIPT_PATH))
     parser.add_argument("--cache", default=str(DEFAULT_CACHE_PATH))
     parser.add_argument("--baseline", default=str(DEFAULT_BASELINE_PATH))
-    parser.add_argument("--codex-bin", default=None, help="Codex CLI binary (defaults to $CODEX_CLI_BIN or PATH).")
+    parser.add_argument("--openai-cli-bin", default=None, help="OpenAI CLI binary (defaults to $OPENAI_CLI_BIN or PATH).")
     parser.add_argument("--bypass-cache", action="store_true")
     parser.add_argument("--models", default="", help="Optional comma-separated subset of model slugs to refresh.")
     args = parser.parse_args(argv)
@@ -425,7 +425,7 @@ def main(argv: list[str] | None = None) -> int:
                     rubric_doc=rubric_doc,
                     rubric_sha256=rubric_sha,
                     cache=cache,
-                    codex_bin=args.codex_bin,
+                    openai_cli_bin=args.openai_cli_bin,
                     bypass_cache=args.bypass_cache,
                 )
             _save_cache(cache_path, cache)

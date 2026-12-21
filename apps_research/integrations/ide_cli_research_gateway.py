@@ -1,10 +1,10 @@
-"""Keyless CLI provider gateway for apps_research (Claude CLI drafts the brief, Codex CLI judges it).
+"""Keyless CLI provider gateway for apps_research (Claude CLI drafts the brief, OpenAI CLI judges it).
 
 Operator decision 12/18/2026: the research brief is drafting, so
 :func:`invoke_ide_cli_company_brief` runs the pinned approved Claude model through the operator's
 signed-in headless Claude CLI (``host_cli_drafting_transport.run_claude``). Judging is a non-drafting
-role, so :func:`invoke_ide_cli_judge` runs the pinned Codex judge through the headless Codex CLI
-(``codex_cli_transport``). Both CLIs are keyless (provider keys are stripped from the child), run
+role, so :func:`invoke_ide_cli_judge` runs the pinned OpenAI CLI judge through the headless OpenAI CLI
+(``openai_cli_transport``). Both CLIs are keyless (provider keys are stripped from the child), run
 without tools, and fail closed with a sealed receipt; there is no fallback model.
 
 Model observation differs by CLI and every receipt says which applies:
@@ -12,7 +12,7 @@ Model observation differs by CLI and every receipt says which applies:
 * the Claude CLI reports the model that served the call; the gateway accepts it only when it is the
   pinned model (same approved label) and records the canonical pinned slug as ``observed_model``, with
   the CLI's raw report in ``observed_model_reported``;
-* the Codex CLI never reports the served model (``CodexResult.model_reported`` is always ``None``), so
+* the OpenAI CLI never reports the served model (``OpenAICliResult.model_reported`` is always ``None``), so
   ``observed_model`` is the requested approved model and ``served_model_confirmed`` is ``False``.
 
 The ``ide_cli`` names are historical and kept so every caller keeps importing.
@@ -40,16 +40,16 @@ from apps_research.config.model_pins import (
 )
 from infrastructure.config.env_loader import snapshot_process_env
 from infrastructure.runtime.call_deadline import remaining_call_budget
-from infrastructure.sdks_mcps.codex_cli_transport import (
-    CodexQuotaExhaustedError,
-    CodexTimeoutError,
-    CodexTransportError,
-    codex_cli_ready,
-    is_codex_model_quota_cooled_down,
-    is_codex_quota_error,
-    mark_codex_model_quota_exhausted,
-    run_codex,
-    run_codex_structured,
+from infrastructure.sdks_mcps.openai_cli_transport import (
+    OpenAICliQuotaExhaustedError,
+    OpenAICliTimeoutError,
+    OpenAICliTransportError,
+    openai_cli_ready,
+    is_openai_cli_model_quota_cooled_down,
+    is_openai_cli_quota_error,
+    mark_openai_cli_model_quota_exhausted,
+    run_openai_cli,
+    run_openai_cli_structured,
 )
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     UnapprovedDraftingModelError,
@@ -71,7 +71,7 @@ _MAX_IDE_CLI_TIMEOUT_S: Final[float] = 300.0
 _DEADLINE_MARGIN_S: Final[float] = 2.0
 #: How the gateway knows the observed model, per CLI (stamped on every receipt).
 CLAUDE_MODEL_OBSERVATION: Final[str] = "claude_cli_reported_model"
-CODEX_MODEL_OBSERVATION: Final[str] = "codex_cli_requested_model_served_model_unreported"
+OPENAI_CLI_MODEL_OBSERVATION: Final[str] = "openai_cli_requested_model_served_model_unreported"
 #: Appended to every drafting system prompt (the Claude CLI has no separate output-format switch).
 DRAFTING_OUTPUT_DIRECTIVE: Final[str] = (
     "Return ONLY the requested output, with no preamble or commentary. When JSON is requested, return "
@@ -97,7 +97,7 @@ _SECRET_VALUE_RE: Final[re.Pattern[str]] = re.compile(
 #: Errors a CLI runner raises for a failed call (typed transport errors, process and model-guard errors).
 _CALL_ERRORS: Final[tuple[type[BaseException], ...]] = (
     ClaudeCliError,
-    CodexTransportError,
+    OpenAICliTransportError,
     UnapprovedDraftingModelError,
     UnapprovedJudgeModelError,
     TimeoutError,
@@ -364,7 +364,7 @@ def _build_receipt_and_event(
         "requested_model": requested_model,
         "observed_model": observed_model,
         "observed_model_reported": observed_model_reported,
-        "model_observation_source": CLAUDE_MODEL_OBSERVATION if is_claude else CODEX_MODEL_OBSERVATION,
+        "model_observation_source": CLAUDE_MODEL_OBSERVATION if is_claude else OPENAI_CLI_MODEL_OBSERVATION,
         "served_model_confirmed": bool(is_claude and observed_model and transport_ok and pin_ok),
         "reasoning_effort": effort,
         "attempt_id": attempt_id,
@@ -424,7 +424,7 @@ def _build_receipt_and_event(
 
 
 def _is_timeout(exc: BaseException) -> bool:
-    return isinstance(exc, (TimeoutError, subprocess.TimeoutExpired, CodexTimeoutError)) or (
+    return isinstance(exc, (TimeoutError, subprocess.TimeoutExpired, OpenAICliTimeoutError)) or (
         "timed out" in str(exc).lower()
     )
 
@@ -442,8 +442,8 @@ def _observe_claude(pin: AppsResearchModelPin, result: Any) -> tuple[str, str, s
     return pin.model, reported, ""
 
 
-def _observe_codex(pin: AppsResearchModelPin, result: Any) -> tuple[str, str, str]:
-    """``(observed_model, raw_reported, mismatch_detail)`` for a Codex CLI result (no served-model report)."""
+def _observe_openai_cli(pin: AppsResearchModelPin, result: Any) -> tuple[str, str, str]:
+    """``(observed_model, raw_reported, mismatch_detail)`` for an OpenAI CLI result (no served-model report)."""
     requested = str(getattr(result, "model_requested", "") or "").strip()
     reported = getattr(result, "model_reported", None)
     reported_text = str(reported or "").strip()
@@ -546,8 +546,8 @@ def _invoke_cli(
         raise AppsResearchProviderGatewayError(
             f"Requested expected_model={expected_model!r} violates pin model={pin.model!r}"
         )
-    if not is_claude and is_codex_model_quota_cooled_down(pin.model):
-        raise _fail("QUOTA_COOLDOWN", f"Codex judge model {pin.model} is in quota cooldown")
+    if not is_claude and is_openai_cli_model_quota_cooled_down(pin.model):
+        raise _fail("QUOTA_COOLDOWN", f"OpenAI CLI judge model {pin.model} is in quota cooldown")
 
     configured_timeout = min(
         max(float(timeout_s if timeout_s is not None else DEFAULT_IDE_CLI_TIMEOUT_S), 1.0),
@@ -562,7 +562,7 @@ def _invoke_cli(
         if is_claude:
             ready_ok, ready_reason = claude_cli_ready(allow_desktop_bundle=allow_default_app_bundle)
         else:
-            ready_ok, ready_reason = codex_cli_ready()
+            ready_ok, ready_reason = openai_cli_ready()
         if not ready_ok:
             raise _fail("CLI_UNAVAILABLE", f"{pin.provider} unavailable: {ready_reason}", detail=ready_reason)
         # Each transport resolves (and re-verifies) its own binary when it runs.
@@ -570,7 +570,7 @@ def _invoke_cli(
             call_kwargs["allow_desktop_bundle"] = allow_default_app_bundle
             runner = run_claude
         else:
-            runner = run_codex_structured if schema is not None else run_codex
+            runner = run_openai_cli_structured if schema is not None else run_openai_cli
     if is_claude:
         # The governed system prompt replaces the CLI's default coding-agent prompt, and the output
         # directive is always present, so even a prompt-only caller never drafts under Claude Code's own
@@ -599,9 +599,9 @@ def _invoke_cli(
                 duration=time.monotonic() - t0,
                 cause=exc,
             ) from exc
-        quota = isinstance(exc, CodexQuotaExhaustedError) or is_codex_quota_error(exc)
+        quota = isinstance(exc, OpenAICliQuotaExhaustedError) or is_openai_cli_quota_error(exc)
         if quota and not is_claude:
-            mark_codex_model_quota_exhausted(pin.model, _sanitize_error_text(exc))
+            mark_openai_cli_model_quota_exhausted(pin.model, _sanitize_error_text(exc))
         status = "QUOTA_EXHAUSTED" if quota else "TRANSPORT_ERROR"
         raise _fail(
             status,
@@ -618,7 +618,7 @@ def _invoke_cli(
     duration_s = getattr(result, "duration_seconds", None)
     if duration_s is None:
         duration_s = time.monotonic() - t0
-    observed_model, reported, mismatch = (_observe_claude if is_claude else _observe_codex)(pin, result)
+    observed_model, reported, mismatch = (_observe_claude if is_claude else _observe_openai_cli)(pin, result)
     common = {
         "observed": observed_model,
         "reported": reported,
@@ -784,13 +784,13 @@ def invoke_ide_cli_judge(
     application_validator: Callable[[Any], Any] | None = None,
     ledger_path: Path | None = None,
     artifact_dir: str | Path | None = None,
-    codex_runner: Callable[..., Any] | None = None,
+    openai_cli_runner: Callable[..., Any] | None = None,
     allow_default_app_bundle: bool = True,
     max_transport_attempts: int = 1,
     retry_backoff_base_seconds: float = 0.0,
     retry_backoff_max_seconds: float = 0.0,
 ) -> GatewayInvocationResult:
-    """Run the pinned apps_rg handoff judge (Codex) on the keyless headless Codex CLI.
+    """Run the pinned apps_rg handoff judge (OpenAI CLI) on the keyless headless OpenAI CLI.
 
     ``json_schema`` may use lower- or upper-case ``type`` names; it is sent as a strict copy and the
     answer is validated against it. One transport attempt per call: retries belong to the caller.
@@ -825,13 +825,13 @@ def invoke_ide_cli_judge(
         timeout_s=timeout_s if timeout_s is not None else timeout,
         ledger_path=ledger_path,
         artifact_dir=artifact_dir,
-        runner=codex_runner,
+        runner=openai_cli_runner,
     )
 
 
 def is_retryable_ide_cli_transport_error(exc: BaseException) -> bool:
     """Return True only for pre-response transport/timeout/rate-limit errors."""
-    if isinstance(exc, (TimeoutError, subprocess.TimeoutExpired, CodexTimeoutError)):
+    if isinstance(exc, (TimeoutError, subprocess.TimeoutExpired, OpenAICliTimeoutError)):
         return True
     receipt = getattr(exc, "receipt", None)
     if isinstance(receipt, Mapping):
@@ -840,7 +840,7 @@ def is_retryable_ide_cli_transport_error(exc: BaseException) -> bool:
             return True
         if reason in {"RESPONSE_SCHEMA_VALIDATION", "RESPONSE_SCHEMA_INVALID", "MODEL_PIN_MISMATCH", "EMPTY_PROMPT"}:
             return False
-    return is_codex_quota_error(exc)
+    return is_openai_cli_quota_error(exc)
 
 
 def compute_ide_cli_retry_delay_seconds(
@@ -861,7 +861,7 @@ def compute_ide_cli_retry_delay_seconds(
 __all__ = [
     "AppsResearchProviderGatewayError",
     "CLAUDE_MODEL_OBSERVATION",
-    "CODEX_MODEL_OBSERVATION",
+    "OPENAI_CLI_MODEL_OBSERVATION",
     "DEFAULT_IDE_CLI_TIMEOUT_S",
     "DRAFTING_OUTPUT_DIRECTIVE",
     "GATEWAY_ID",

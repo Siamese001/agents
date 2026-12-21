@@ -139,7 +139,7 @@ models:
       cache_write_multiplier: 1.00
       pricing_version: "2026-12-20"
       effective_date: "2026-12-20"
-      source: codex_cli_subscription_keyless
+      source: openai_cli_subscription_keyless
     hf_revision: null
     artifact_sha256: null
 
@@ -352,7 +352,7 @@ models:
     hf_revision: null
     artifact_sha256: null
 
-  # Retired 12/20/2026 (operator decision: every judge role uses gpt-6.2-sol on the keyless Codex CLI).
+  # Retired 12/20/2026 (operator decision: every judge role uses gpt-6.2-sol on the keyless OpenAI CLI).
   # Kept for pricing history of old receipts and plan references only; a role that names a retired model
   # fails to resolve. Google models have no row: a role naming one fails as an unknown model.
   gpt-5.6-luna:
@@ -605,7 +605,7 @@ roles:
       effort: high
       temperature: null
 
-  # Proof judges (Codex gpt-6.2-sol, operator 12/20/2026; parity-tested against provider_profiles.yaml codex_judge_pairing)
+  # Proof judges (OpenAI CLI gpt-6.2-sol, operator 12/20/2026; parity-tested against provider_profiles.yaml openai_cli_judge_pairing)
   proof_judge.enhanced.slot1_judge:
     model: gpt-6.2-sol
     provider: slot1_judge
@@ -758,7 +758,7 @@ roles:
       temperature: null
 
   # Research (apps_research/config/domain_contract profiles are the source of truth; these rows mirror them).
-  # The brief is drafting, so a Claude model writes it on the Claude CLI; both research judges run on Codex.
+  # The brief is drafting, so a Claude model writes it on the Claude CLI; both research judges run on the OpenAI CLI.
   apps_research.company_brief:
     model: claude-sonnet-5-5
     provider: claude_cli
@@ -783,7 +783,7 @@ roles:
 
   apps_research.apps_rg_handoff_judge:
     model: gpt-6.2-sol
-    provider: codex_cli
+    provider: openai_cli
     tier: frontier
     proof_eligible: false
     owner: apps_research.apps_rg_handoff
@@ -794,7 +794,7 @@ roles:
 
   apps_research.research_brief_judge:
     model: gpt-6.2-sol
-    provider: codex_cli
+    provider: openai_cli
     tier: frontier
     proof_eligible: false
     owner: apps_research.company_brief_judge_v3

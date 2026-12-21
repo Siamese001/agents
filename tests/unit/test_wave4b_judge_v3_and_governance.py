@@ -95,7 +95,7 @@ def test_c2_c3_c4_packet_strips_claim_ledger_and_enforces_draft_before_source_an
             prompt="p",
             candidate_text="d",
             profile=lic_prof,
-            pin=OutreachModelPin(role="outreach_judge_slot1", provider="codex_cli", model="gemini-4-argon-medium"),
+            pin=OutreachModelPin(role="outreach_judge_slot1", provider="openai_cli", model="gemini-4-argon-medium"),
             backup_models=[],
             slot="primary",
             pass_threshold=0.80,

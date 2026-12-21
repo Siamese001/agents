@@ -70,8 +70,8 @@ from apps_rg.runtime.reasoning.bullet_pool_sync_helpers import (
     select_from_bullet_pool_with_claude,
 )
 
-# Selector provider keys are routing labels only: every selector pin runs keyless on the headless Codex
-# CLI. No provider key is named or read (policy 12/18/2026: Claude drafts, Codex judges and selects).
+# Selector provider keys are routing labels only: every selector pin runs keyless on the headless OpenAI CLI
+# CLI. No provider key is named or read (policy 12/18/2026: Claude drafts, OpenAI CLI judges and selects).
 _SELECTOR_PROVIDERS: dict[str, dict[str, str]] = {
     "openai_chatgpt": {"transport": "ide_cli"},
     "anthropic_claude": {"transport": "ide_cli"},
@@ -1041,9 +1041,9 @@ def _call_anthropic_pool_selector(
         _write_artifact,
     )
 
-    from apps_rg.runtime.providers.ide_cli_generation import assert_codex_vendor_family_allowed
+    from apps_rg.runtime.providers.ide_cli_generation import assert_openai_cli_vendor_family_allowed
 
-    assert_codex_vendor_family_allowed(model, context="bullet_pool_selector")
+    assert_openai_cli_vendor_family_allowed(model, context="bullet_pool_selector")
     timeout_s = pool_selector_timeout_s(default_seconds=timeout_s)
     max_tokens = _resolved_x1d_judge_max_output_tokens(attempt=1)
     selector_system_prompt = POOL_SELECTOR_SYSTEM_PROMPT
@@ -1149,16 +1149,16 @@ def _call_anthropic_pool_selector(
 
     t0 = time.monotonic()
     if api_key == "ide-cli-session":
-        from apps_rg.runtime.providers.codex_cli_transport import (
-            CodexTimeoutError,
-            CodexTransportError,
-            is_codex_quota_failure,
-            mark_codex_model_quota_exhausted,
-            run_codex,
+        from apps_rg.runtime.providers.openai_cli_transport import (
+            OpenAICliTimeoutError,
+            OpenAICliTransportError,
+            is_openai_cli_quota_failure,
+            mark_openai_cli_model_quota_exhausted,
+            run_openai_cli,
         )
         from apps_rg.runtime.providers.ide_cli_generation import (
-            _resolved_codex_bin,
-            assert_codex_reasoning_model,
+            _resolved_openai_cli_bin,
+            assert_openai_cli_reasoning_model,
             build_ide_cli_generation_prompt,
             resolve_ide_cli_generation_slug,
         )
@@ -1172,19 +1172,19 @@ def _call_anthropic_pool_selector(
         effort = reasoning_effort if reasoning_effort in {"low", "medium", "high", "xhigh"} else None
         cli_slug = resolve_ide_cli_generation_slug(model)
         try:
-            cli_slug = assert_codex_reasoning_model(cli_slug, context="bullet_pool_selector")
-            cli_res = run_codex(
+            cli_slug = assert_openai_cli_reasoning_model(cli_slug, context="bullet_pool_selector")
+            cli_res = run_openai_cli(
                 cli_prompt,
                 cli_slug,
                 effort=effort,
                 timeout_s=max(15, int(timeout_s)),
-                codex_bin=_resolved_codex_bin(),
+                openai_cli_bin=_resolved_openai_cli_bin(),
             )
-        except (CodexTransportError, UnapprovedJudgeModelError, ProviderGatewayError) as exc:
+        except (OpenAICliTransportError, UnapprovedJudgeModelError, ProviderGatewayError) as exc:
             elapsed = round(time.monotonic() - t0, 4)
-            if isinstance(exc, CodexTransportError) and is_codex_quota_failure(exc):
-                mark_codex_model_quota_exhausted(cli_slug, str(exc))
-            is_timeout = isinstance(exc, CodexTimeoutError) or "timed out" in str(exc).lower()
+            if isinstance(exc, OpenAICliTransportError) and is_openai_cli_quota_failure(exc):
+                mark_openai_cli_model_quota_exhausted(cli_slug, str(exc))
+            is_timeout = isinstance(exc, OpenAICliTimeoutError) or "timed out" in str(exc).lower()
             outcome = "selector_timeout" if is_timeout else "provider_transport_error"
             _record_pool_selector_usage(
                 artifact_dir=artifact_dir,
@@ -1214,8 +1214,8 @@ def _call_anthropic_pool_selector(
                 model_name=model,
             )
             return blocked, None
-        # The Codex CLI never reports the served model: the receipt is the approved model that was requested.
-        assert_codex_vendor_family_allowed(cli_res.model_requested, context="bullet_pool_selector.observed")
+        # The OpenAI CLI never reports the served model: the receipt is the approved model that was requested.
+        assert_openai_cli_vendor_family_allowed(cli_res.model_requested, context="bullet_pool_selector.observed")
         raw_response = json.dumps(
             {
                 "id": cli_res.thread_id,
@@ -1466,11 +1466,11 @@ def _call_openai_pool_selector(
 
     from apps_rg.runtime.providers.ide_cli_generation import (
         assert_external_api_allowed,
-        assert_codex_vendor_family_allowed,
+        assert_openai_cli_vendor_family_allowed,
     )
 
     assert_external_api_allowed("bullet_pool_selector.openai_chat_completions")
-    assert_codex_vendor_family_allowed(model, context="bullet_pool_selector")
+    assert_openai_cli_vendor_family_allowed(model, context="bullet_pool_selector")
     timeout_s = pool_selector_timeout_s(default_seconds=timeout_s)
     max_tokens = _resolved_x1d_judge_max_output_tokens(attempt=1)
     payload: dict[str, Any] = {
@@ -2569,14 +2569,14 @@ def run_claude_bullet_pool_selection(
     )
     from infrastructure.sdks_mcps.drafting_model_ssot import FAIL_CLOSED_NO_COMMERCIAL_LLM
 
-    # Keyless: any IDE-pinned selector model runs through the Codex CLI whatever its provider_key label.
-    # A pin outside the Codex ide_models never reads a provider key: it fails closed below.
+    # Keyless: any IDE-pinned selector model runs through the OpenAI CLI whatever its provider_key label.
+    # A pin outside the OpenAI CLI ide_models never reads a provider key: it fails closed below.
     ide_cli_selector = uses_ide_cli_generation(model=model) and not uses_cli_drafting(model=model)
     if ide_cli_selector:
         cli_reason = ide_cli_generation_unavailable_reason()
         api_key = "" if cli_reason else IDE_CLI_GENERATION_MARKER
     else:
-        cli_reason = f"{FAIL_CLOSED_NO_COMMERCIAL_LLM}: selector pin {model!r} is not a Codex ide_models pin"
+        cli_reason = f"{FAIL_CLOSED_NO_COMMERCIAL_LLM}: selector pin {model!r} is not an OpenAI CLI ide_models pin"
         api_key = ""
     if not api_key:
         if competencies_selector:
@@ -2589,7 +2589,7 @@ def run_claude_bullet_pool_selection(
             )
             raise PoolSelectorUnavailableError(
                 f"competencies selector unavailable: missing {provider_label} credentials "
-                f"(keyless Codex CLI session: {cli_reason or 'unavailable'})"
+                f"(keyless OpenAI CLI session: {cli_reason or 'unavailable'})"
             )
         return _fallback_first_complete_path(
             valid_paths,

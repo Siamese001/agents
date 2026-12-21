@@ -87,10 +87,10 @@ def test_keyed_backup_generation_roles_are_retired() -> None:
 
 
 def test_resolve_proof_judge_roles() -> None:
-    """Both judge slots resolve to the codex_judge_pairing model and effort (operator decision 12/20/2026)."""
-    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+    """Both judge slots resolve to the openai_cli_judge_pairing model and effort (operator decision 12/20/2026)."""
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-    pairing = load_codex_judge_pairing()
+    pairing = load_openai_cli_judge_pairing()
     for tier in ("enhanced", "standard"):
         slot1 = resolve(f"proof_judge.{tier}.slot1_judge")
         assert slot1.model == pairing.slot1(tier).model

@@ -1,4 +1,4 @@
-"""X1D judge transport parity contract for the two proof judge slots (both on the keyless Codex CLI).
+"""X1D judge transport parity contract for the two proof judge slots (both on the keyless OpenAI CLI).
 
 Audits that both proof judge slots receive the same grading objectives, user packet,
 score normalization, and comparable token/JSON/system constraints.
@@ -99,7 +99,7 @@ def _call_uses_shared_judge_system(fn: Any) -> bool:
 def build_provider_transport_profile(provider_key: str) -> ProviderTransportProfile:
     """Static profile from the judge caller's source (transport wiring SSOT for tests).
 
-    Both judge slots call the same keyless Codex CLI judge (``_call_openai``), so they share one profile.
+    Both judge slots call the same keyless OpenAI CLI judge (``_call_openai``), so they share one profile.
     """
     if provider_key not in PROOF_JUDGE_PROVIDER_KEYS:
         raise KeyError(provider_key)
@@ -111,7 +111,7 @@ def build_provider_transport_profile(provider_key: str) -> ProviderTransportProf
         system_includes_score_schema=shared or "JUDGE_SCORE_SCHEMA" in src,
         system_includes_compact_output=shared or "JUDGE_COMPACT_OUTPUT" in src,
         system_includes_compact_system=shared or "JUDGE_COMPACT_SYSTEM" in src,
-        # The Codex CLI judge always runs with a JSON schema (``call_ide_cli_judge`` -> ``json_schema=``).
+        # The OpenAI CLI judge always runs with a JSON schema (``call_ide_cli_judge`` -> ``json_schema=``).
         has_json_output_lock="call_ide_cli_judge" in src or "json_schema" in src,
         temperature=None,
         thinking_level=None,

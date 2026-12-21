@@ -669,7 +669,7 @@ def _validate_v2_handoff(
         pin.role: pin
         for pin in (company_brief_generation_pin(), apps_rg_handoff_judge_pin())
     }
-    # The research brief judge graded this brief too: its pin must still resolve to an approved Codex judge
+    # The research brief judge graded this brief too: its pin must still resolve to an approved OpenAI CLI judge
     # outside the brief writer's family (it has no provider-attempt row of its own here).
     try:
         research_brief_judge_pin()

@@ -7,7 +7,7 @@ from pathlib import Path
 import yaml
 
 from apps_rg.repository_layout import resolve_apps_rg_path
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 from apps_rg.runtime.judges.section_judge_profile import (
     SectionJudgeProfileSSOTError,
     _ENHANCED_PROFILE,
@@ -29,8 +29,8 @@ def test_judge_models_block_present_and_complete():
     assert set(jm) >= {"enhanced", "standard"}
     for tier in ("enhanced", "standard"):
         assert set(jm[tier]) == {"slot1_judge", "openai_chatgpt"}
-        assert jm[tier]["slot1_judge"] == load_codex_judge_pairing().slot1(tier).model
-        assert jm[tier]["openai_chatgpt"] == load_codex_judge_pairing().slot2().model
+        assert jm[tier]["slot1_judge"] == load_openai_cli_judge_pairing().slot1(tier).model
+        assert jm[tier]["openai_chatgpt"] == load_openai_cli_judge_pairing().slot2().model
 
 
 def test_code_profiles_do_not_carry_model_fallbacks():
@@ -51,7 +51,7 @@ def test_yaml_standard_covers_code_profile_providers():
 
 def test_resolver_sources_enhanced_gemini_from_yaml_when_env_absent(monkeypatch):
     # Under external_api (unit default) and ide_cli alike, Slot 1 sources directly from judge_models:
-    # the executive summary is drafted by Claude, so the Codex Slot 1 judge has no writer family to avoid.
+    # the executive summary is drafted by Claude, so the OpenAI CLI Slot 1 judge has no writer family to avoid.
     from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_judge_model
 
     res = resolve_section_proof_judge_model("executive_summary", "slot1_judge", environ={})
@@ -61,7 +61,7 @@ def test_resolver_sources_enhanced_gemini_from_yaml_when_env_absent(monkeypatch)
 
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")
     exec_res = resolve_section_proof_judge_model("executive_summary", "slot1_judge", environ={})
-    assert exec_res.model_actual == load_codex_judge_pairing().slot1("enhanced").model
+    assert exec_res.model_actual == load_openai_cli_judge_pairing().slot1("enhanced").model
     assert exec_res.model_source == "yaml_judge_models"
     assert not exec_res.blocked
 

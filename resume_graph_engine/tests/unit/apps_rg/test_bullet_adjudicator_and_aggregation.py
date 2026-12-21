@@ -552,11 +552,11 @@ def test_select_from_bullet_pool_with_claude_parses_explicit_runner_up(
             "", None,
         ),
     ]
-    # Selectors run keyless on Codex: product transport plus a ready Codex CLI, no provider key.
+    # Selectors run keyless on the OpenAI CLI: product transport plus a ready OpenAI CLI, no provider key.
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, codex_bin=None: "",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     monkeypatch.setattr(
         "apps_rg.runtime.judges.bullet_pool_claude_selector._call_anthropic_pool_selector",
@@ -626,11 +626,11 @@ def test_normalize_bullet_selection_margins_adversarial_edge_cases(
     assert norm[0]["runner_up"]["score"] == pytest.approx(0.80)
     assert norm[0]["selection_margin"] == pytest.approx(0.10)
 
-    # Selectors run keyless on Codex: product transport plus a ready Codex CLI, no provider key.
+    # Selectors run keyless on the OpenAI CLI: product transport plus a ready OpenAI CLI, no provider key.
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, codex_bin=None: "",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     stub_judge = JudgeOutput(
         "x1d_anthropic_claude_bullet_pool_selector", "Anthropic Claude", "anthropic_claude",

@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from infrastructure.sdks_mcps.codex_cli_transport import CodexResult, clear_codex_quota_cooldowns
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
-from infrastructure.sdks_mcps.drafting_model_ssot import approved_codex_judge_model_label
+from infrastructure.sdks_mcps.openai_cli_transport import OpenAICliResult, clear_openai_cli_quota_cooldowns
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
+from infrastructure.sdks_mcps.drafting_model_ssot import approved_openai_cli_judge_model_label
 from tools.graph_hygiene_judge_v3 import evaluate_hygiene_promotion_jury_v3
 
 _ENVELOPE = "<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n"
@@ -27,15 +27,15 @@ _DIFF_PACKET = {
 
 @pytest.fixture(autouse=True)
 def _no_quota_cooldowns():
-    clear_codex_quota_cooldowns()
+    clear_openai_cli_quota_cooldowns()
     yield
-    clear_codex_quota_cooldowns()
+    clear_openai_cli_quota_cooldowns()
 
 
 def _judge_quoting(span_from_prompt):
     calls = itertools.count(1)
 
-    def _fn(prompt: str, *, model: str, json_schema: dict, effort: str, timeout_s: int) -> CodexResult:
+    def _fn(prompt: str, *, model: str, json_schema: dict, effort: str, timeout_s: int) -> OpenAICliResult:
         schema = json_schema
         checks_spec = ((schema.get("properties") or {}).get("checks") or {}).get("properties") or {}
         first = next(iter(checks_spec))
@@ -44,10 +44,10 @@ def _judge_quoting(span_from_prompt):
         checks = {cid: {"verdict": "YES", "evidence_span": ""} for cid in checks_spec}
         checks[first] = {"verdict": "NO", "evidence_span": span}
         out = {"cold_read_takeaway": "Flagged one check.", "checks": checks, "failure_tags": []}
-        return CodexResult(
-            model_requested=model, judge_model_label=approved_codex_judge_model_label(model), effort=effort,
+        return OpenAICliResult(
+            model_requested=model, judge_model_label=approved_openai_cli_judge_model_label(model), effort=effort,
             status="SUCCESS", response=json.dumps(out), structured_output=out,
-            usage={"input_tokens": 80, "output_tokens": 20, "total_tokens": 100}, thread_id=f"thread-{next(calls)}",  # each juror is its own Codex call
+            usage={"input_tokens": 80, "output_tokens": 20, "total_tokens": 100}, thread_id=f"thread-{next(calls)}",  # each juror is its own OpenAI CLI call
         )
 
     return _fn
@@ -65,7 +65,7 @@ def test_cross_key_span_in_prompt_order_verifies(tmp_path: Path) -> None:
         artifact_path=tmp_path / "judge" / "artifact.json",
         call_fn=_judge_quoting(_cross_key_span),
     )
-    pairing = load_codex_judge_pairing()
+    pairing = load_openai_cli_judge_pairing()
     assert receipt["llm_judge_executed"] is True
     assert receipt["judge_model_ids"] == [pairing.slot1("enhanced").model, pairing.slot2().model]
     assert receipt["independent_judge_calls"] == 2

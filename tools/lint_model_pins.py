@@ -32,7 +32,7 @@ except ImportError:
     yaml = None  # type: ignore
 
 from tools.hitl_governance import load_approved_provider_models  # noqa: E402
-from infrastructure.sdks_mcps.drafting_model_ssot import APPROVED_CODEX_JUDGE_MODELS, model_family  # noqa: E402
+from infrastructure.sdks_mcps.drafting_model_ssot import APPROVED_OPENAI_CLI_JUDGE_MODELS, model_family  # noqa: E402
 
 RE_LATEST = re.compile(r"-[lL]atest$")
 RE_PREVIEW = re.compile(r"-[pP]review$")
@@ -303,7 +303,7 @@ def scan_provider_profiles_yaml(
     # OpenAI CLI judge model, named without an effort suffix (effort is a separate per-role setting).
     def _check_judge_pin(key_path: str, pin: Any) -> None:
         _check_pin(key_path, pin)
-        if isinstance(pin, str) and pin.strip() and pin.strip().lower() not in APPROVED_CODEX_JUDGE_MODELS:
+        if isinstance(pin, str) and pin.strip() and pin.strip().lower() not in APPROVED_OPENAI_CLI_JUDGE_MODELS:
             findings.append(
                 {
                     "file": str(path),
@@ -314,12 +314,12 @@ def scan_provider_profiles_yaml(
                 }
             )
 
-    pairing = data.get("codex_judge_pairing", {})
+    pairing = data.get("openai_cli_judge_pairing", {})
     if isinstance(pairing, dict):
         for role in ("slot1", "slot2", "selector"):
             row = pairing.get(role)
             if isinstance(row, dict):
-                _check_judge_pin(f"codex_judge_pairing.{role}.model", row.get("model"))
+                _check_judge_pin(f"openai_cli_judge_pairing.{role}.model", row.get("model"))
     judging = data.get("ide_cli_judging", {})
     if isinstance(judging, dict):
         for map_key in ("second_judge_by_writer_maker", "quota_backup_second_judge_by_writer_maker", "quota_backup_first_judge_by_tier"):

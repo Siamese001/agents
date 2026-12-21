@@ -17,7 +17,7 @@ from typing import Any, Final
 
 from apps_eval.graders.judge.v3_registry import JudgeRubricRegistryV3
 from apps_lic.runtime.model_registry import OutreachModelPin, OutreachModelRegistry
-from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError, assert_codex_judge_panel
+from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError, assert_openai_cli_judge_panel
 
 WHOLE_SEQUENCE_JUDGE_QUORUM_SCHEMA_VERSION: Final[str] = "apps_lic.whole_sequence_judge_quorum.v3"
 DEFAULT_X1D_RUBRIC_ID: Final[str] = "outreach_sequence:outreach_multi_touch_sequence"
@@ -254,7 +254,7 @@ def _make_vote(pin: OutreachModelPin, orthogonal: bool, blocked: bool, score: fl
     return X1DJudgeVote(pin.role, model_override or pin.model, pin.provider, family_override or pin.provider_family, effort_override or pin.reasoning_effort, pin.proof_eligible, pin.advisory_only, orthogonal, blocked, score, unit_score, passed, dims, rationale, tuple(viols), transport=transport, evaluator_mode=evaluator_mode, llm_judge_executed=llm_judge_executed, thread_id=thread_id, usage=dict(usage or {}))
 
 
-def evaluate_x1d_judge_quorum(packet: GradeOnlyJudgePacket | Mapping[str, Any] | None = None, *, run_id: str | None = None, mission_id: str | None = None, touches: Sequence[Any] | None = None, pct_certificates: Sequence[Any] | None = None, allocated_fact_ids_by_touch: Mapping[Any, Sequence[str]] | None = None, x2_passed: bool | None = None, drafter_model_id: str | None = None, drafter_family: str | None = None, used_fallback: bool | None = None, primary_score: float | None = None, secondary_score: float | None = None, judge_scores: Mapping[str, float] | Sequence[float] | None = None, pass_threshold: float | None = None, max_judge_spread: float | None = None, seed: int | None = None, rubric_path: Path | str | None = None, transport: str | None = None, codex_bin: str | os.PathLike[str] | None = None) -> WholeSequenceJudgeQuorumReport:
+def evaluate_x1d_judge_quorum(packet: GradeOnlyJudgePacket | Mapping[str, Any] | None = None, *, run_id: str | None = None, mission_id: str | None = None, touches: Sequence[Any] | None = None, pct_certificates: Sequence[Any] | None = None, allocated_fact_ids_by_touch: Mapping[Any, Sequence[str]] | None = None, x2_passed: bool | None = None, drafter_model_id: str | None = None, drafter_family: str | None = None, used_fallback: bool | None = None, primary_score: float | None = None, secondary_score: float | None = None, judge_scores: Mapping[str, float] | Sequence[float] | None = None, pass_threshold: float | None = None, max_judge_spread: float | None = None, seed: int | None = None, rubric_path: Path | str | None = None, transport: str | None = None, openai_cli_bin: str | os.PathLike[str] | None = None) -> WholeSequenceJudgeQuorumReport:
     from apps_lic.judges.ide_cli_judge import call_outreach_x1d_ide_cli_judge, resolve_lic_judge_transport
 
     _ = seed
@@ -305,9 +305,9 @@ def evaluate_x1d_judge_quorum(packet: GradeOnlyJudgePacket | Mapping[str, Any] |
 
     if eff_transport == "ide_cli" and primary_score is None and secondary_score is None:
         pkt_dict = resolved_packet.to_dict()
-        r1 = call_outreach_x1d_ide_cli_judge(packet_dict=pkt_dict, rubric=rubric, slot="primary", drafter_family=norm_drafter_family, pass_threshold=eff_threshold, codex_bin=codex_bin)
-        # The secondary judge is a second, independent Codex call (its own thread); it may use the primary's model.
-        r2 = call_outreach_x1d_ide_cli_judge(packet_dict=pkt_dict, rubric=rubric, slot="secondary", drafter_family=norm_drafter_family, pass_threshold=eff_threshold, codex_bin=codex_bin)
+        r1 = call_outreach_x1d_ide_cli_judge(packet_dict=pkt_dict, rubric=rubric, slot="primary", drafter_family=norm_drafter_family, pass_threshold=eff_threshold, openai_cli_bin=openai_cli_bin)
+        # The secondary judge is a second, independent OpenAI CLI call (its own thread); it may use the primary's model.
+        r2 = call_outreach_x1d_ide_cli_judge(packet_dict=pkt_dict, rubric=rubric, slot="secondary", drafter_family=norm_drafter_family, pass_threshold=eff_threshold, openai_cli_bin=openai_cli_bin)
         v1 = _make_vote(primary_pin, True, r1.provider_blocked, r1.score, r1.normalized_unit_score, r1.passed, r1.dimension_scores, r1.rationale, r1.violations, transport=r1.transport, evaluator_mode=r1.evaluator_mode, llm_judge_executed=r1.llm_judge_executed, thread_id=r1.thread_id, usage=r1.usage, model_override=r1.model_requested, family_override=r1.provider_family, effort_override=r1.effort)
         v2 = _make_vote(secondary_pin, True, r2.provider_blocked, r2.score, r2.normalized_unit_score, r2.passed, r2.dimension_scores, r2.rationale, r2.violations, transport=r2.transport, evaluator_mode=r2.evaluator_mode, llm_judge_executed=r2.llm_judge_executed, thread_id=r2.thread_id, usage=r2.usage, model_override=r2.model_requested, family_override=r2.provider_family, effort_override=r2.effort)
         violations.extend(v for v in [*r1.violations, *r2.violations] if v not in violations)
@@ -316,15 +316,15 @@ def evaluate_x1d_judge_quorum(packet: GradeOnlyJudgePacket | Mapping[str, Any] |
             reasons.append("X1D_IDE_CLI_PROVIDER_BLOCKED")
             return _finish(False, False, None, r1.score, r2.score, mean_sc, spread, "X3E_SAFE_ABSTAIN", v1, v2)
         try:
-            assert_codex_judge_panel((r1.model_requested, r2.model_requested), writer_family=norm_drafter_family, context="outreach X1D quorum")
+            assert_openai_cli_judge_panel((r1.model_requested, r2.model_requested), writer_family=norm_drafter_family, context="outreach X1D quorum")
         except UnapprovedJudgeModelError as exc:
-            reasons.append("X1D_JUDGES_NOT_APPROVED_CODEX_MODELS")
+            reasons.append("X1D_JUDGES_NOT_APPROVED_OPENAI_CLI_MODELS")
             violations.append(f"X1D quorum blocked: {exc}")
             return _finish(False, True, None, r1.score, r2.score, mean_sc, spread, "X3E_SAFE_ABSTAIN", v1, v2)
-        # Two independent calls: each verdict carries its own Codex thread id.
+        # Two independent calls: each verdict carries its own OpenAI CLI thread id.
         if not r1.thread_id or not r2.thread_id or r1.thread_id == r2.thread_id:
             reasons.append("X1D_JUDGES_NOT_INDEPENDENT_CALLS")
-            violations.append(f"X1D quorum blocked: the two judge verdicts do not come from two separate Codex threads ({r1.thread_id!r}, {r2.thread_id!r}).")
+            violations.append(f"X1D quorum blocked: the two judge verdicts do not come from two separate OpenAI CLI threads ({r1.thread_id!r}, {r2.thread_id!r}).")
             return _finish(False, True, None, r1.score, r2.score, mean_sc, spread, "X3E_SAFE_ABSTAIN", v1, v2)
         quorum_ok = bool(r1.passed and r2.passed and mean_sc >= eff_threshold and spread <= eff_max_spread and target_free_ok and not violations)
         disp = "X3D_ALLOW_FINISH" if quorum_ok else ("X3B_ESCALATE_HITL" if spread > eff_max_spread else "X3E_SAFE_ABSTAIN")

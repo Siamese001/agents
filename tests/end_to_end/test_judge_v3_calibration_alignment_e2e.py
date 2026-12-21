@@ -14,12 +14,12 @@ from apps_eval.graders.judge.ide_judge_drift_evaluator import IDEJudgeDriftEvalu
 from apps_eval.graders.judge.v3_evaluator import build_v3_evaluation_bundle, parse_and_seal_v3_verdict
 from apps_eval.graders.judge.v3_registry import JudgeRubricRegistryV3
 from ops_scripts.run_ide_judge_drift import build_live_drift_score_schema, compute_v3_drift_unit_score_and_pass
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 from tools.pr_governance_core.judge_receipt_gate import JudgeGovernedSurface, verify_diff_judge_receipts
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-# The approved Codex judge (pairing Slot 1); every judge runs on the keyless OpenAI CLI.
-SOL = load_codex_judge_pairing().slot1().model
+# The approved OpenAI CLI judge (pairing Slot 1); every judge runs on the keyless OpenAI CLI.
+SOL = load_openai_cli_judge_pairing().slot1().model
 
 
 def test_judge_v3_and_human_v2_1to1_calibration_drift_alignment_e2e(tmp_path: Path) -> None:

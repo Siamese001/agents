@@ -24,9 +24,9 @@ from apps_eval.graders.judge._core_governance_bridge import (
 )
 from apps_eval.graders.judge.blind_protocol import OPENAI_CLI_EVALUATOR_KIND, same_family_second_opinion_families
 from apps_eval.graders.judge.multi_judge_jury import aggregate_disjoint_ide_jury_verdicts
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-SOL = load_codex_judge_pairing().slot1().model
+SOL = load_openai_cli_judge_pairing().slot1().model
 # A non-OpenAI juror family for the distinct-family cases (agy families are retired and refused).
 OPEN_WEIGHTS = "open_weights"
 OTHER_KIND = "llm_subagent_blind_judge"

@@ -1,8 +1,8 @@
 """Authoritative Model & Provider Registry SSOT for outreach_engine.
 
 Drafting profiles spell an approved Claude model. Judge profiles never spell a model: they name a role of the
-shared Codex judge pairing (``pairing_role``: ``slot1`` with a ``judge_tier``, ``slot2`` or ``selector``), and
-the model and reasoning effort come from ``infrastructure.sdks_mcps.codex_judge_pairing`` so a pairing swap is
+shared OpenAI CLI judge pairing (``pairing_role``: ``slot1`` with a ``judge_tier``, ``slot2`` or ``selector``), and
+the model and reasoning effort come from ``infrastructure.sdks_mcps.openai_cli_judge_pairing`` so a pairing swap is
 one line in ``config/provider_profiles.yaml``. A judge profile that also spells ``model`` or
 ``reasoning_effort``, names an unknown role, or resolves to an unapproved model fails closed.
 """
@@ -16,19 +16,19 @@ from typing import Any, Dict, Optional
 import yaml
 
 from infrastructure.config.env_loader import get_env_str
-from infrastructure.sdks_mcps.codex_judge_pairing import CODEX_JUDGE_TIERS, CodexJudgePin, load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import OPENAI_CLI_JUDGE_TIERS, OpenAICliJudgePin, load_openai_cli_judge_pairing
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     WRITER_MODEL_FAMILY,
     CommercialLLMEgressBlocked,
     UnapprovedJudgeModelError,
-    assert_codex_judge_model,
+    assert_openai_cli_judge_model,
     model_family,
 )
 
 #: Transports and provider classes that would reach a keyed commercial API (never allowed).
 _KEYED_LANE_MARKERS = frozenset({"external_api", "api", "http_api"})
-#: Roles of the shared Codex judge pairing a judge profile or quota-backup list may name.
-CODEX_PAIRING_ROLES: frozenset[str] = frozenset({"slot1", "slot2", "selector"})
+#: Roles of the shared OpenAI CLI judge pairing a judge profile or quota-backup list may name.
+OPENAI_CLI_PAIRING_ROLES: frozenset[str] = frozenset({"slot1", "slot2", "selector"})
 
 
 class OutreachModelRegistryError(RuntimeError):
@@ -187,7 +187,7 @@ class OutreachModelRegistry:
             if "model" in entry or "reasoning_effort" in entry:
                 raise OutreachModelRegistryError(
                     f"Role '{canonical_role}' names pairing_role {pairing_role!r} and also spells a model or "
-                    "reasoning_effort; the Codex judge pairing is the only source of judge models and efforts."
+                    "reasoning_effort; the OpenAI CLI judge pairing is the only source of judge models and efforts."
                 )
             pin = cls.resolve_pairing_pin(pairing_role, judge_tier, context=f"outreach_engine:{canonical_role}")
             model, reasoning_effort = pin.model, pin.effort
@@ -218,25 +218,25 @@ class OutreachModelRegistry:
         )
 
     @classmethod
-    def resolve_pairing_pin(cls, role: str, tier: str = "", *, context: str = "outreach_engine") -> CodexJudgePin:
-        """Model and effort of one Codex judge pairing role, checked as a judge of a Claude writer (fail closed).
+    def resolve_pairing_pin(cls, role: str, tier: str = "", *, context: str = "outreach_engine") -> OpenAICliJudgePin:
+        """Model and effort of one OpenAI CLI judge pairing role, checked as a judge of a Claude writer (fail closed).
 
         ``slot1`` needs a judge tier (``enhanced`` or ``standard``); ``slot2`` and ``selector`` take none.
         """
         key = str(role or "").strip().lower()
         tier_key = str(tier or "").strip().lower()
-        if key not in CODEX_PAIRING_ROLES:
-            raise OutreachModelRegistryError(f"{context}: unknown Codex pairing role {role!r}; use one of {sorted(CODEX_PAIRING_ROLES)}.")
-        if key == "slot1" and tier_key not in CODEX_JUDGE_TIERS:
-            raise OutreachModelRegistryError(f"{context}: pairing role slot1 needs judge_tier in {list(CODEX_JUDGE_TIERS)}, got {tier!r}.")
+        if key not in OPENAI_CLI_PAIRING_ROLES:
+            raise OutreachModelRegistryError(f"{context}: unknown OpenAI CLI pairing role {role!r}; use one of {sorted(OPENAI_CLI_PAIRING_ROLES)}.")
+        if key == "slot1" and tier_key not in OPENAI_CLI_JUDGE_TIERS:
+            raise OutreachModelRegistryError(f"{context}: pairing role slot1 needs judge_tier in {list(OPENAI_CLI_JUDGE_TIERS)}, got {tier!r}.")
         if key != "slot1" and tier_key:
             raise OutreachModelRegistryError(f"{context}: judge_tier applies only to pairing role slot1, not {key!r}.")
         try:
-            pairing = load_codex_judge_pairing()
+            pairing = load_openai_cli_judge_pairing()
             pin = pairing.slot1(tier_key) if key == "slot1" else (pairing.slot2() if key == "slot2" else pairing.selector())
-            assert_codex_judge_model(pin.model, writer_family=WRITER_MODEL_FAMILY, context=context)
+            assert_openai_cli_judge_model(pin.model, writer_family=WRITER_MODEL_FAMILY, context=context)
         except UnapprovedJudgeModelError as exc:
-            raise OutreachModelRegistryError(f"{context}: Codex judge pairing role {key!r} is unusable: {exc}") from exc
+            raise OutreachModelRegistryError(f"{context}: OpenAI CLI judge pairing role {key!r} is unusable: {exc}") from exc
         return pin
 
     @classmethod

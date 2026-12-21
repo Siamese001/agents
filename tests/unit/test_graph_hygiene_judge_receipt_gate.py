@@ -5,13 +5,13 @@ import json
 from pathlib import Path
 
 from apps_eval.contracts.digests import sha256_file
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 from tools.pr_governance_core.judge_receipt_gate import (
     DEFAULT_JUDGE_GOVERNED_SURFACES,
     verify_diff_judge_receipts,
 )
 
-SOL = load_codex_judge_pairing().slot1().model
+SOL = load_openai_cli_judge_pairing().slot1().model
 
 
 def _write_receipt_pair(

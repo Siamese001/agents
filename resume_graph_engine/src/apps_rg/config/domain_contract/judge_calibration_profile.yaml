@@ -30,16 +30,16 @@ heuristic_sanity:
   maximum_p_value: 1.0
   promotion_eligible: false
 
-# The live judge panel: Slot 1 and Slot 2 are two independent calls on the keyless Codex CLI, with the
-# models and efforts named only in codex_judge_pairing (config/provider_profiles.yaml, operator decision
+# The live judge panel: Slot 1 and Slot 2 are two independent calls on the keyless OpenAI CLI, with the
+# models and efforts named only in openai_cli_judge_pairing (config/provider_profiles.yaml, operator decision
 # D2, 12/20/2026). This panel has NOT been calibrated yet: no pilot has measured it against the thresholds
 # below.
-codex_panel_baseline:
+openai_cli_panel_baseline:
   calibrated_at: null
   calibration_status: "uncalibrated"
   transport: "ide_cli"
-  cli_env_var: "CODEX_CLI_BIN"
-  models_ref: "config/provider_profiles.yaml#codex_judge_pairing"
+  cli_env_var: "OPENAI_CLI_BIN"
+  models_ref: "config/provider_profiles.yaml#openai_cli_judge_pairing"
   pilot_thresholds:
     negative_control_catch_rate_min: 1.00
     historical_verdict_agreement_min: 0.95

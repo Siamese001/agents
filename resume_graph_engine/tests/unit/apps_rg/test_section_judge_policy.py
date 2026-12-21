@@ -301,7 +301,7 @@ def test_google_judge_tier_yaml_ssot_ignores_env() -> None:
     assert enhanced.model_actual == _yaml_judge_model("enhanced", "slot1_judge")
     assert enhanced.model_source == "yaml_judge_models"
     assert enhanced.reasoning_effort == "high"
-    # Slot 1 runs high on both the enhanced and the standard tier (codex_judge_pairing, operator decision
+    # Slot 1 runs high on both the enhanced and the standard tier (openai_cli_judge_pairing, operator decision
     # 12/20/2026); the effort is the pairing's, never a slug suffix.
     standard = resolve_section_proof_judge_model("headline", "slot1_judge", env)
     assert standard.model_actual == _yaml_judge_model("standard", "slot1_judge")

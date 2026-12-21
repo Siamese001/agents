@@ -1,8 +1,8 @@
-"""Outreach drafting on the keyless headless Claude CLI and Codex-only judging (operator policy 12/18/2026).
+"""Outreach drafting on the keyless headless Claude CLI and OpenAI CLI-only judging (operator policy 12/18/2026).
 
 A fixture ``claude`` executable stands in for the signed-in Claude Code CLI: it answers the R0 JSON
 contract for each touch, so these tests exercise the real subprocess transport, prompt assembly,
-R0 parsing, fact-id subset enforcement, deterministic repair/validation and the Codex judge routing
+R0 parsing, fact-id subset enforcement, deterministic repair/validation and the OpenAI CLI judge routing
 (the file name keeps its historical agy label because the policy registry cites it).
 """
 
@@ -35,8 +35,8 @@ from apps_lic.runtime.model_registry import OutreachModelRegistry
 from apps_lic.runtime.providers import host_cli_drafting as hcd
 from apps_lic.runtime.whole_run_exit import evaluate_whole_run_exit
 from infrastructure.sdks_mcps import host_cli_drafting_transport as cct
-from infrastructure.sdks_mcps.codex_cli_transport import CodexResult, clear_codex_quota_cooldowns
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_transport import OpenAICliResult, clear_openai_cli_quota_cooldowns
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     COMMERCIAL_LLM_KEY_NAMES,
     CommercialLLMEgressBlocked,
@@ -44,11 +44,11 @@ from infrastructure.sdks_mcps.drafting_model_ssot import (
 )
 
 PROFILES = Path(__file__).resolve().parents[1] / "config" / "provider_profiles.yaml"
-PAIRING = load_codex_judge_pairing()
+PAIRING = load_openai_cli_judge_pairing()
 
 
-def _codex_result(model: str, effort: str | None, payload: dict[str, Any], *, thread: str, tokens: int = 420) -> CodexResult:
-    return CodexResult(model_requested=model, judge_model_label=model, effort=str(effort), status="SUCCESS",
+def _openai_cli_result(model: str, effort: str | None, payload: dict[str, Any], *, thread: str, tokens: int = 420) -> OpenAICliResult:
+    return OpenAICliResult(model_requested=model, judge_model_label=model, effort=str(effort), status="SUCCESS",
                        response=json.dumps(payload), structured_output=payload,
                        usage={"total_tokens": tokens}, thread_id=thread, duration_seconds=1.0)
 
@@ -158,12 +158,12 @@ def _opportunity() -> TargetOpportunity:
     )
 
 
-def test_profiles_route_drafting_to_cli_and_every_judge_to_codex() -> None:
+def test_profiles_route_drafting_to_cli_and_every_judge_to_openai_cli() -> None:
     OutreachModelRegistry.clear_cache()
     doc = yaml.safe_load(PROFILES.read_text(encoding="utf-8"))
     assert doc["cli_routing_policy"]["external_api_retained_only_for"] == []
     assert doc["cli_drafting"]["transport"] == "claude_cli"
-    assert doc["ide_cli_judging"]["cli_env_var"] == "CODEX_CLI_BIN"
+    assert doc["ide_cli_judging"]["cli_env_var"] == "OPENAI_CLI_BIN"
     for role in ("executive_outreach_generator", "recruiter_outreach_generator"):
         pin = OutreachModelRegistry.get_model_pin(role)
         assert pin.transport == "claude_cli" and pin.provider_family == "anthropic"
@@ -172,7 +172,7 @@ def test_profiles_route_drafting_to_cli_and_every_judge_to_codex() -> None:
         pin = OutreachModelRegistry.get_model_pin(role)
         # A judge profile names a pairing role, never a slug: its model and effort come from the shared pairing.
         assert "model" not in doc["profiles"][role] and "reasoning_effort" not in doc["profiles"][role], role
-        assert pin.transport == "codex_cli" and pin.provider_family == "openai" and pin.pairing_role, role
+        assert pin.transport == "openai_cli" and pin.provider_family == "openai" and pin.pairing_role, role
         assert pin.model in PAIRING.judge_models(), role
     assert OutreachModelRegistry.get_model_pin("x1d_proof_judge_primary").model == PAIRING.slot1("enhanced").model
     assert OutreachModelRegistry.get_model_pin("x1d_proof_judge_primary").reasoning_effort == PAIRING.slot1("enhanced").effort
@@ -307,8 +307,8 @@ def test_offline_smoke_template_is_labelled_not_model_drafted(fake_cli: Path) ->
     assert seq.metadata["x3_disposition"] == "X3E_SAFE_ABSTAIN"
 
 
-def test_panel_judge_runs_on_codex_with_the_real_drafter_family(fake_cli: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    clear_codex_quota_cooldowns()
+def test_panel_judge_runs_on_openai_cli_with_the_real_drafter_family(fake_cli: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    clear_openai_cli_quota_cooldowns()
     drafted = hcd.HostCliOutreachDrafter().draft_touch(
         candidate=_candidate(), opportunity=_opportunity(), channel=ChannelType.LINKEDIN_INMAIL,
         persona=AudiencePersona.EXECUTIVE_CONTACT, touch_number=1,
@@ -332,34 +332,34 @@ def test_panel_judge_runs_on_codex_with_the_real_drafter_family(fake_cli: Path, 
     if out["status"] == "STAGE_A_BLOCKED":
         pytest.fail(f"fixture draft should clear the deterministic gate: {out['deterministic_violations']}")
     assert seen["drafter_family"] == "anthropic"
-    assert out["ide_cli_judge"]["provider_family"] == "openai" and out["ide_cli_judge"]["transport"] == "codex_cli"
+    assert out["ide_cli_judge"]["provider_family"] == "openai" and out["ide_cli_judge"]["transport"] == "openai_cli"
 
 
-def test_x1d_quorum_on_codex_reports_anthropic_writer_vs_openai_judges(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_x1d_quorum_on_openai_cli_reports_anthropic_writer_vs_openai_judges(monkeypatch: pytest.MonkeyPatch) -> None:
     from apps_lic.judges.evaluator import GradeOnlyJudgePacket, evaluate_x1d_judge_quorum
 
-    clear_codex_quota_cooldowns()
-    monkeypatch.setattr(lic_ide, "codex_cli_ready", lambda b=None: (True, ""))
+    clear_openai_cli_quota_cooldowns()
+    monkeypatch.setattr(lic_ide, "openai_cli_ready", lambda b=None: (True, ""))
     models: list[str] = []
     check_ids = [c.id for c in lic_ide._sequence_v3_profile().checks]
 
-    def fake_run_codex(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> CodexResult:
+    def fake_run_openai_cli(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> OpenAICliResult:
         models.append(model)
         payload = {"cold_read_takeaway": "Grounded peer-level sequence.",
                    "checks": {k: {"verdict": "YES", "evidence_span": ""} for k in check_ids}, "failure_tags": []}
-        return _codex_result(model, effort, payload, thread=f"t_{len(models)}", tokens=300)
+        return _openai_cli_result(model, effort, payload, thread=f"t_{len(models)}", tokens=300)
 
-    monkeypatch.setattr(lic_ide, "run_codex_structured", fake_run_codex)
+    monkeypatch.setattr(lic_ide, "run_openai_cli_structured", fake_run_openai_cli)
     packet = GradeOnlyJudgePacket(
         touches=({"touch_number": 1, "subject": "s", "body": "Cut incidents by 38% [fact_id:fact_cli_1]. Worth comparing notes?", "cited_fact_ids": ["fact_cli_1"]},),
         allocated_fact_ids_by_touch={1: ["fact_cli_1"]}, drafter_model_id="claude-sonnet-5-5", drafter_family="anthropic",
     )
-    report = evaluate_x1d_judge_quorum(packet, transport="ide_cli", codex_bin="/fake/codex")
+    report = evaluate_x1d_judge_quorum(packet, transport="ide_cli", openai_cli_bin="/fake/codex")
     assert models == [PAIRING.slot1().model, PAIRING.slot2().model]
     assert report.votes[0].thread_id != report.votes[1].thread_id  # two independent calls
     assert report.drafter_family == "anthropic" and report.drafter_judge_orthogonal is True
     assert {v.provider_family for v in report.votes} == {"openai"}
-    openai = evaluate_x1d_judge_quorum(packet, drafter_family="openai", drafter_model_id="gpt-5.6-luna", transport="ide_cli", codex_bin="/fake/codex")
+    openai = evaluate_x1d_judge_quorum(packet, drafter_family="openai", drafter_model_id="gpt-5.6-luna", transport="ide_cli", openai_cli_bin="/fake/codex")
     assert openai.self_grading_blocked is True and openai.quorum_passed is False
     assert len(models) == 2, "an unapproved writer never reaches a judge"
 
@@ -470,33 +470,33 @@ def test_panel_evaluator_passes_briefing_only_when_verified(monkeypatch: pytest.
     assert "Briefing verified: no" in seen["opportunity_context"]
 
 
-def test_run_directory_persists_the_raw_codex_judge_verdict(fake_cli: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The Codex Judge v3 verdict must be inspectable from the run directory, not only from live tracing."""
+def test_run_directory_persists_the_raw_openai_cli_judge_verdict(fake_cli: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The OpenAI CLI Judge v3 verdict must be inspectable from the run directory, not only from live tracing."""
     from apps_lic.__main__ import main as apps_lic_main
 
-    clear_codex_quota_cooldowns()
+    clear_openai_cli_quota_cooldowns()
     monkeypatch.setenv("APPS_LIC_JUDGE_TRANSPORT", "ide_cli")
-    monkeypatch.setattr(lic_ide, "codex_cli_ready", lambda b=None: (True, ""))
+    monkeypatch.setattr(lic_ide, "openai_cli_ready", lambda b=None: (True, ""))
     check_ids = [c.id for c in lic_ide._single_draft_v3_profile().checks]
     prompts: list[str] = []
 
-    def fake_run_codex(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> CodexResult:
+    def fake_run_openai_cli(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> OpenAICliResult:
         prompts.append(prompt)
         payload = {"cold_read_takeaway": "Grounded peer note.",
                    "checks": {k: {"verdict": "YES", "evidence_span": ""} for k in check_ids}, "failure_tags": []}
-        return _codex_result(model, effort, payload, thread="thread_panel_1")
+        return _openai_cli_result(model, effort, payload, thread="thread_panel_1")
 
-    monkeypatch.setattr(lic_ide, "run_codex_structured", fake_run_codex)
+    monkeypatch.setattr(lic_ide, "run_openai_cli_structured", fake_run_openai_cli)
     run_dir = tmp_path / "run"
     apps_lic_main(["run", "--demo", "--artifact-dir", str(run_dir), "--json"])
     if not prompts:
-        pytest.fail("the Codex panel judge never ran (draft blocked before Stage B?)")
+        pytest.fail("the OpenAI CLI panel judge never ran (draft blocked before Stage B?)")
     report = json.loads((run_dir / "evaluation_report.json").read_text(encoding="utf-8"))
     assert report["llm_judge_executed"] is True and report["evaluator_kind"] == OPENAI_CLI_EVALUATOR_KIND
     raw = report["ide_cli_judge"]["ide_cli_judge"]
     slot1 = PAIRING.slot1("standard")
     assert raw["model_requested"] == slot1.model and raw["effort"] == slot1.effort and raw["thread_id"] == "thread_panel_1"
-    assert raw["transport"] == "codex_cli" and "model_reported" not in raw
+    assert raw["transport"] == "openai_cli" and "model_reported" not in raw
     assert set(raw["checks"]) == set(check_ids)
     receipt = json.loads((run_dir / "run_receipt.json").read_text(encoding="utf-8"))
     judging = receipt["judging"]
@@ -509,12 +509,12 @@ def test_run_directory_persists_the_raw_codex_judge_verdict(fake_cli: Path, tmp_
     assert validation["ide_cli_judge"]["llm_judge_executed"] is True
 
 
-def test_failed_codex_verdict_blocks_the_persisted_rubric_report() -> None:
+def test_failed_openai_cli_verdict_blocks_the_persisted_rubric_report() -> None:
     from apps_lic.judges.evaluator import EvaluationReport
     from apps_lic.pipeline.orchestrator_pkg.draft_and_validation import apply_ide_cli_judge_to_report, summarize_ide_cli_judge
 
     payload = {"passed": False, "status": "BLOCKED", "llm_judge_executed": True, "normalized_unit_score": 0.4,
-               "ide_cli_judge": {"transport": "codex_cli", "model_requested": PAIRING.slot1().model,
+               "ide_cli_judge": {"transport": "openai_cli", "model_requested": PAIRING.slot1().model,
                                  "checks": {"non_generic_peer_voice": {"verdict": "NO"}},
                                  "violations": ["non_generic_peer_voice [AI_FILLER_VOICE]: Hi Charles Morris,"]}}
     report = EvaluationReport(passed=True)
@@ -528,26 +528,26 @@ def test_failed_codex_verdict_blocks_the_persisted_rubric_report() -> None:
     assert untouched["evaluator_kind"] == "deterministic_gate" and "ide_cli_judge" not in untouched
 
 
-def test_failed_codex_verdict_feeds_back_into_a_bounded_redraft(fake_cli: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A failed Codex Judge v3 verdict is sent back to the drafter as critique, within the touch retry cap."""
+def test_failed_openai_cli_verdict_feeds_back_into_a_bounded_redraft(fake_cli: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A failed OpenAI CLI Judge v3 verdict is sent back to the drafter as critique, within the touch retry cap."""
     from apps_lic.pipeline.orchestrator import OutreachOrchestrator
 
-    clear_codex_quota_cooldowns()
+    clear_openai_cli_quota_cooldowns()
     monkeypatch.setenv("APPS_LIC_JUDGE_TRANSPORT", "ide_cli")
-    monkeypatch.setattr(lic_ide, "codex_cli_ready", lambda b=None: (True, ""))
+    monkeypatch.setattr(lic_ide, "openai_cli_ready", lambda b=None: (True, ""))
     check_ids = [c.id for c in lic_ide._single_draft_v3_profile().checks]
     judge_calls: list[str] = []
 
-    def fake_run_codex(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> CodexResult:
+    def fake_run_openai_cli(prompt: str, *, model: str, json_schema: dict[str, Any], effort: str | None = None, **_: Any) -> OpenAICliResult:
         grounding = "NO" if not judge_calls else "YES"
         judge_calls.append(grounding)
         checks = {k: {"verdict": "YES", "evidence_span": ""} for k in check_ids}
         checks["verified_candidate_grounding"] = {"verdict": grounding, "evidence_span": "" if grounding == "YES" else "Hi Jordan,"}
         payload = {"cold_read_takeaway": "Peer note.", "checks": checks,
                    "failure_tags": [] if grounding == "YES" else ["HALLUCINATED_FACT"]}
-        return _codex_result(model, effort, payload, thread=f"thread_{grounding}")
+        return _openai_cli_result(model, effort, payload, thread=f"thread_{grounding}")
 
-    monkeypatch.setattr(lic_ide, "run_codex_structured", fake_run_codex)
+    monkeypatch.setattr(lic_ide, "run_openai_cli_structured", fake_run_openai_cli)
     orch = OutreachOrchestrator()
     import dataclasses
 
@@ -557,7 +557,7 @@ def test_failed_codex_verdict_feeds_back_into_a_bounded_redraft(fake_cli: Path, 
                                                 auto_research=False, artifact_dir=tmp_path / "run")
     attempts = draft.metadata["redraft_attempts"]
     if attempts[0]["status"] != "BLOCKED" or not any("HALLUCINATED_FACT" in v or "verified_candidate_grounding" in v for v in attempts[0]["violations"]):
-        pytest.fail(f"first attempt should be blocked by the Codex grounding check: {attempts}")
+        pytest.fail(f"first attempt should be blocked by the OpenAI CLI grounding check: {attempts}")
     assert verdict.passed is True and len(attempts) == 2 and attempts[1]["status"] == "PASSED", (judge_calls, attempts, verdict.failure_reasons, draft.metadata.get("ide_cli_judge"))
     prompts = [c["prompt"] for c in _calls(fake_cli)]
     assert "PREVIOUS ATTEMPT FAILED THESE CHECKS" not in prompts[0]

@@ -1,11 +1,11 @@
 """apps_rg-local X1D judge preflight and proof policy (no apps_rg imports).
 
 Aligns CI proof configuration with ``REQUIRED_JUDGE_PROVIDER_KEYS`` in section judge policy and with
-the ``run_llm_judges`` transport check in ``executive_summary_x1d`` (keyless Codex CLI session marker; no
+the ``run_llm_judges`` transport check in ``executive_summary_x1d`` (keyless OpenAI CLI session marker; no
 provider key is named or read, and no silent substitution of providers).
 
 Generation drafts with approved Claude models on the headless Claude CLI; proof X1D judges run only on
-the keyless headless Codex CLI (Slot 1 and Slot 2 from ``codex_judge_pairing``, two independent calls) and are
+the keyless headless OpenAI CLI (Slot 1 and Slot 2 from ``openai_cli_judge_pairing``, two independent calls) and are
 never Claude (the writer's family) or Google models.
 """
 
@@ -68,7 +68,7 @@ def preflight_x1d_judge_policy(
     """Return judge policy summary for proof harness and whole-run Exit.
 
     ``quorum_satisfied`` means: configured list includes every required provider key **and**
-    each required slot resolves the keyless Codex CLI session that ``run_llm_judges`` checks
+    each required slot resolves the keyless OpenAI CLI session that ``run_llm_judges`` checks
     (``resolve_x1d_provider_credentials``). This does not guarantee runtime MODEL_BACKED_PASS (rate
     limits, soft fails, etc.).
     """
@@ -144,13 +144,13 @@ def preflight_x1d_judge_policy(
     elif quorum_satisfied:
         decisive_reason = (
             "X1D_PREFLIGHT_QUORUM_SATISFIED: all required judge slots resolved the keyless ide_cli session "
-            "per resolve_x1d_provider_credentials / run_llm_judges (headless Codex CLI; no API key)."
+            "per resolve_x1d_provider_credentials / run_llm_judges (headless OpenAI CLI; no API key)."
         )
 
     remediation_parts: list[str] = [
         "Judge transport resolver: apps_rg.runtime.judges.executive_summary_x1d.resolve_x1d_provider_credentials — "
         "same chain as lane judges; it returns the keyless ide_cli session marker when the headless "
-        "Codex CLI is ready. No provider API key is read.",
+        "OpenAI CLI is ready. No provider API key is read.",
         f"Resolver detail (non-secret): {env_vars_checked!r}",
     ]
     if unavailable:
@@ -159,13 +159,13 @@ def preflight_x1d_judge_policy(
             cands = env_vars_checked.get(p) or [str(_primary_env_for_runtime(p) or p)]
             hints.append(f"{p}=({', '.join(str(x) for x in cands if x)})")
         remediation_parts.append(
-            "Make the headless Codex CLI (the ChatGPT app's bundled codex, signed in) available for — "
+            "Make the headless OpenAI CLI (the ChatGPT app's bundled OpenAI CLI, signed in) available for — "
             + "; ".join(hints)
             + " (run `python -m apps_rg doctor`)"
         )
     if repo_dotenv_path_existed and not repo_dotenv_loaded:
         remediation_parts.append(
-            "The shared common.env exists but loaded nothing — install python-dotenv or export CODEX_CLI_BIN in the shell."
+            "The shared common.env exists but loaded nothing — install python-dotenv or export OPENAI_CLI_BIN in the shell."
         )
     elif repo_dotenv_path_existed and repo_dotenv_loaded:
         remediation_parts.append(
@@ -173,8 +173,8 @@ def preflight_x1d_judge_policy(
         )
     elif not repo_dotenv_path_existed:
         remediation_parts.append(
-            "No shared common.env found — judges run keyless through the headless Codex CLI; "
-            "install the ChatGPT app (its bundled codex CLI, signed in) or set CODEX_CLI_BIN "
+            "No shared common.env found — judges run keyless through the headless OpenAI CLI; "
+            "install the ChatGPT app (its bundled OpenAI CLI, signed in) or set OPENAI_CLI_BIN "
             "(optionally in ~/.config/ai_env/common.env)."
         )
 

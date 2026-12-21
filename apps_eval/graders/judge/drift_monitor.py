@@ -19,7 +19,7 @@ from apps_eval.graders.judge.frontier_calibration_stats import (
 )
 from apps_eval.graders.judge.gold_corpus import canonical_sha256, load_external_stakeholder_rubric
 from apps_eval.graders.judge.ide_judge_drift_evaluator import compute_quadratic_weighted_kappa
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
 IDE_JUDGE_DRIFT_RECEIPT_SCHEMA_VERSION = "apps_eval.ide_judge_drift_receipt.v1"
 
@@ -78,9 +78,9 @@ def _slug_base(model_slug: str) -> str:
 
 
 def extract_active_ide_judge_pins(repo_root: Path | str) -> dict[str, list[str]]:
-    """Extract all active primary and quota-backup Codex judge model slugs from SSOT provider profiles.
+    """Extract all active primary and quota-backup OpenAI CLI judge model slugs from SSOT provider profiles.
 
-    ``judge_models.<tier>.slot1_judge`` / ``openai_chatgpt`` name Slot 1 / Slot 2; both values are Codex models.
+    ``judge_models.<tier>.slot1_judge`` / ``openai_chatgpt`` name Slot 1 / Slot 2; both values are OpenAI CLI models.
     """
     root = Path(repo_root).resolve()
     pins: dict[str, list[str]] = {"resume_engine": [], "outreach_engine": []}
@@ -109,10 +109,10 @@ def extract_active_ide_judge_pins(repo_root: Path | str) -> dict[str, list[str]]
 
     lic_cfg = root / "outreach_engine" / "config" / "provider_profiles.yaml"
     if lic_cfg.is_file():
-        # Outreach judge profiles name a Codex pairing role, never a slug: resolve each role (and the quota
+        # Outreach judge profiles name an OpenAI CLI pairing role, never a slug: resolve each role (and the quota
         # backup roles) through the shared pairing so the drift monitor watches exactly the models that run.
         doc = yaml.safe_load(lic_cfg.read_text(encoding="utf-8")) or {}
-        pairing = load_codex_judge_pairing(root_cfg if root_cfg.is_file() else None)
+        pairing = load_openai_cli_judge_pairing(root_cfg if root_cfg.is_file() else None)
         by_role = {"slot1": pairing.slot1_model, "slot2": pairing.slot2_model, "selector": pairing.selector_model}
         for prof in (doc.get("profiles") or {}).values():
             if isinstance(prof, Mapping) and prof.get("pairing_role"):

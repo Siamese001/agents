@@ -1,7 +1,7 @@
 """P1 model-pin ownership gates for apps_research.
 
 The brief is drafting (an approved Claude model on the keyless Claude CLI); both research judges run on
-the keyless Codex CLI, resolve their models from the shared Codex judge pairing, never share the
+the keyless OpenAI CLI, resolve their models from the shared OpenAI CLI judge pairing, never share the
 writer's family, and are different models.
 """
 
@@ -27,9 +27,9 @@ from apps_research.config.model_pins import (
     research_brief_judge_pin,
 )
 from apps_rg.runtime.model_pin_ownership import MODEL_CATALOG_PATH
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 from infrastructure.sdks_mcps.drafting_model_ssot import (
-    APPROVED_CODEX_JUDGE_MODELS,
+    APPROVED_OPENAI_CLI_JUDGE_MODELS,
     approved_drafting_model_label,
     model_family,
 )
@@ -67,7 +67,7 @@ def test_provider_and_judge_profiles_are_the_only_requested_pin_sources() -> Non
     generation = company_brief_generation_pin()
     handoff = apps_rg_handoff_judge_pin()
     brief_judge = research_brief_judge_pin()
-    pairing = load_codex_judge_pairing()
+    pairing = load_openai_cli_judge_pairing()
     judge_profile = yaml.safe_load(
         COMPANY_BRIEF_JUDGE_PROFILE_PATH.read_text(encoding="utf-8")
     )
@@ -83,7 +83,7 @@ def test_provider_and_judge_profiles_are_the_only_requested_pin_sources() -> Non
 
     assert handoff.role == "apps_rg_handoff_judge"
     assert (handoff.provider_key, handoff.provider) == (JUDGE_PROVIDER, JUDGE_PROVIDER)
-    assert JUDGE_PROVIDER == "codex_cli"
+    assert JUDGE_PROVIDER == "openai_cli"
     assert handoff.pairing_role == "slot1" == judge_profile["apps_rg_handoff_judge"]["pairing_role"]
     assert handoff.model == pairing.slot1().model
     assert handoff.reasoning_effort == "high"
@@ -102,13 +102,13 @@ def test_provider_and_judge_profiles_are_the_only_requested_pin_sources() -> Non
 
 
 def test_research_judges_never_share_the_writer_family_and_use_separate_slots() -> None:
-    """Operator decision 12/20/2026: both research judges are the approved Codex model, as two
+    """Operator decision 12/20/2026: both research judges are the approved OpenAI CLI model, as two
     independent calls on separate pairing slots, never the Claude writer's family."""
     writer = model_family(company_brief_generation_pin().model)
     assert writer == "anthropic"
     judges = (apps_rg_handoff_judge_pin(), research_brief_judge_pin())
     for judge in judges:
-        assert judge.model in APPROVED_CODEX_JUDGE_MODELS
+        assert judge.model in APPROVED_OPENAI_CLI_JUDGE_MODELS
         assert model_family(judge.model) != writer
     assert (judges[0].pairing_role, judges[1].pairing_role) == ("slot1", "slot2")
 
@@ -125,7 +125,7 @@ def test_apps_research_rejects_external_claude_provider_drift(monkeypatch: pytes
         company_brief_generation_pin()
 
 
-def test_apps_research_rejects_a_gemini_or_codex_writer(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_apps_research_rejects_a_gemini_or_openai_cli_writer(monkeypatch: pytest.MonkeyPatch) -> None:
     for slug in ("gemini-4-neon-medium", "gpt-5.6-terra"):
         _drift(
             monkeypatch,
@@ -159,9 +159,9 @@ def test_judge_rows_refuse_a_model_slug(monkeypatch: pytest.MonkeyPatch) -> None
 
 @pytest.mark.parametrize(
     ("provider", "provider_key"),
-    [("ide_cli", "ide_gemini_carbon"), ("claude_cli", "claude_cli"), ("codex_cli", "anthropic")],
+    [("ide_cli", "ide_gemini_carbon"), ("claude_cli", "claude_cli"), ("openai_cli", "anthropic")],
 )
-def test_judge_rows_refuse_a_non_codex_provider(
+def test_judge_rows_refuse_a_non_openai_cli_provider(
     monkeypatch: pytest.MonkeyPatch, provider: str, provider_key: str
 ) -> None:
     _drift(
@@ -169,7 +169,7 @@ def test_judge_rows_refuse_a_non_codex_provider(
         COMPANY_BRIEF_JUDGE_PROFILE_PATH,
         lambda p: p["research_brief_judge"].update({"provider": provider, "provider_key": provider_key}),
     )
-    with pytest.raises(AppsResearchModelPinError, match="codex_cli"):
+    with pytest.raises(AppsResearchModelPinError, match="openai_cli"):
         research_brief_judge_pin()
 
 
@@ -185,7 +185,7 @@ def test_judge_rows_refuse_an_unknown_pairing_role(monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.parametrize("judge_model", ["claude-sonnet-5-5", "gemini-4-carbon-medium"])
 def test_a_claude_or_gemini_research_judge_is_refused(monkeypatch: pytest.MonkeyPatch, judge_model: str) -> None:
-    pairing = dataclasses.replace(load_codex_judge_pairing(), slot1_model=judge_model)
+    pairing = dataclasses.replace(load_openai_cli_judge_pairing(), slot1_model=judge_model)
     monkeypatch.setattr(model_pins, "_load_pairing", lambda: pairing)
     with pytest.raises(AppsResearchModelPinError):
         apps_rg_handoff_judge_pin()
@@ -210,7 +210,7 @@ def test_two_research_judges_on_one_pairing_slot_are_refused(monkeypatch: pytest
 
 
 def test_a_research_judge_on_the_writer_family_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A gpt/Codex-written brief has no Codex judge outside its family."""
+    """A gpt/OpenAI CLI-written brief has no OpenAI CLI judge outside its family."""
     monkeypatch.setattr(model_pins, "_writer_family", lambda: "openai")
     with pytest.raises(AppsResearchModelPinError, match="writer's family"):
         research_brief_judge_pin()

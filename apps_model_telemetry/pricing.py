@@ -50,11 +50,11 @@ def _load_yaml_pricing_registry() -> dict[str, Any]:
 
 
 def _load_outreach_role_models() -> dict[str, str]:
-    """Outreach role -> model. A judge role names a Codex judge pairing role, resolved through the shared pairing."""
+    """Outreach role -> model. A judge role names an OpenAI CLI judge pairing role, resolved through the shared pairing."""
     global _CACHED_OUTREACH_MTIME, _CACHED_OUTREACH_ROLES
-    from infrastructure.sdks_mcps.codex_judge_pairing import (  # noqa: PLC0415
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import (  # noqa: PLC0415
         default_provider_profiles_path,
-        load_codex_judge_pairing,
+        load_openai_cli_judge_pairing,
     )
 
     repo_root = Path(__file__).resolve().parents[1]
@@ -75,7 +75,7 @@ def _load_outreach_role_models() -> dict[str, str]:
                     continue
                 role = str(rcfg.get("pairing_role") or "").strip().lower()
                 if role:
-                    pairing = load_codex_judge_pairing(pairing_path)
+                    pairing = load_openai_cli_judge_pairing(pairing_path)
                     pins = {"slot1": pairing.slot1_model, "slot2": pairing.slot2_model, "selector": pairing.selector_model}
                     if role in pins:
                         roles_map[str(rname)] = pins[role]

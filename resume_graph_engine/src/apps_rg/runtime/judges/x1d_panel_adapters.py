@@ -116,7 +116,7 @@ class AppsRgX1dPanelAdapter:
         from apps_rg.runtime.judges import executive_summary_x1d as x1d_mod
 
         def _dispatch(attempt_no: int):
-            # Both judge slots run the same keyless Codex CLI judge call.
+            # Both judge slots run the same keyless OpenAI CLI judge call.
             if ctx.provider_key not in PROVIDERS:
                 raise AdapterInvokeError(f"Unsupported proof judge provider: {ctx.provider_key}")
             return x1d_mod._call_openai(

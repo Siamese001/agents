@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 
 import apps_rg.runtime.section_model_limits as sml
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-_CODEX_SELECTOR = load_codex_judge_pairing().selector().model
+_OPENAI_CLI_SELECTOR = load_openai_cli_judge_pairing().selector().model
 
 
 def _yaml_data() -> dict:
@@ -143,7 +143,7 @@ def test_anthropic_limit_preflight_keeps_keyless_ide_pins() -> None:
 def test_selector_models_are_explicit_and_advisory() -> None:
     assert sml.resolve_selector_provider_model("competencies_graph_pool_selector") == (
         "anthropic_claude",
-        _CODEX_SELECTOR,
+        _OPENAI_CLI_SELECTOR,
         "apps_rg/config/provider_profiles.yaml:selector_models.competencies_graph_pool_selector.model",
     )
     assert (
@@ -152,7 +152,7 @@ def test_selector_models_are_explicit_and_advisory() -> None:
     )
     assert sml.resolve_selector_provider_model("employment_bullet_pool_selector") == (
         "anthropic_claude",
-        _CODEX_SELECTOR,
+        _OPENAI_CLI_SELECTOR,
         "apps_rg/config/provider_profiles.yaml:selector_models.employment_bullet_pool_selector.model",
     )
     assert sml.resolve_selector_reasoning_effort("employment_bullet_pool_selector") == "low"

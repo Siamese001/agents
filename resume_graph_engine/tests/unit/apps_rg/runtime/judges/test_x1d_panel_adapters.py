@@ -57,7 +57,7 @@ def test_panel_adapter_declared_policy_uses_provider_json_lock() -> None:
     openai_policy = AppsRgX1dPanelAdapter(_ctx("openai_chatgpt")).declared_policy(attempt=2)
     slot1_policy = AppsRgX1dPanelAdapter(_ctx("slot1_judge")).declared_policy(attempt=1)
 
-    # Both slots are the same Codex CLI judge call: one JSON lock, no vendor thinking level.
+    # Both slots are the same OpenAI CLI judge call: one JSON lock, no vendor thinking level.
     assert openai_policy.max_output_tokens >= slot1_policy.max_output_tokens
     assert openai_policy.json_output_lock == "json_object"
     assert slot1_policy.json_output_lock == "json_object"

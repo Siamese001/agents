@@ -1,6 +1,6 @@
 """IDE LLM-as-a-Judge External-Rubric Drift Evaluator (DIE Parity).
 
-Compares provenance-verified keyless Codex CLI judge verdicts against human external-rubric gold labels
+Compares provenance-verified keyless OpenAI CLI judge verdicts against human external-rubric gold labels
 (`1..5` + `PASS`/`FAIL`) to detect agreement degradation, rank inversion, leniency inflation, severity
 collapse, and pairwise position bias. A verdict from a retired agy/Gemini judge family or runner kind is
 refused at provenance (`RETIRED_JUDGE_FAMILY_REFUSED`, `RETIRED_JUDGE_EVALUATOR_KIND_REFUSED`).
@@ -37,8 +37,8 @@ from apps_eval.graders.judge.frontier_calibration_stats import (
 def normalize_judge_family(raw_family: str) -> str:
     """Normalize a judge label to the slug drift is grouped by.
 
-    All Codex judges share the OpenAI vendor family, so the unit that must stay distinct (and that drift
-    is tracked per) is the model itself: a Codex model slug is returned as-is. A retired agy/Gemini family
+    All OpenAI CLI judges share the OpenAI vendor family, so the unit that must stay distinct (and that drift
+    is tracked per) is the model itself: an OpenAI CLI model slug is returned as-is. A retired agy/Gemini family
     or model id is refused (``RetiredJudgeFamilyError``) and a missing label fails closed; neither is ever
     given a default family.
     """

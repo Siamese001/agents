@@ -34,7 +34,7 @@ from apps_eval.graders.judge import (
     validate_blind_judge_verdict_provenance,
 )
 from apps_eval.graders.judge.blind_protocol import same_family_second_opinion_families
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError
 from tools.eval_shield_core.domain_eval_checks import DOMAIN_RUNNERS
 
@@ -92,7 +92,7 @@ def audit_multi_ssot_judge_gate_drift(repo_root: Path) -> dict[str, Any]:
             )
         else:
             try:
-                pairing = load_codex_judge_pairing(root / "config" / "provider_profiles.yaml")
+                pairing = load_openai_cli_judge_pairing(root / "config" / "provider_profiles.yaml")
             except UnapprovedJudgeModelError as exc:
                 v2_errs.append(f"judge_pairing_unreadable:{exc}")
             else:
@@ -435,9 +435,9 @@ def audit_multi_ssot_judge_gate_drift(repo_root: Path) -> dict[str, Any]:
             registry=reg,
             repo_root=root,
         )
-        # The probe judge is the live Slot 1 Codex judge, so the only thing that can refuse the verdict is the
+        # The probe judge is the live Slot 1 OpenAI CLI judge, so the only thing that can refuse the verdict is the
         # missing evidence span (not an unapproved judge identity).
-        probe_judge = load_codex_judge_pairing(root / "config" / "provider_profiles.yaml").slot1_model
+        probe_judge = load_openai_cli_judge_pairing(root / "config" / "provider_profiles.yaml").slot1_model
         try:
             parse_and_seal_v3_verdict(
                 {

@@ -589,7 +589,7 @@ def _require_live_provider_credentials() -> None:
 
     detail = ide_cli_generation_unavailable_reason()
     if detail:
-        raise BarePipelineError(f"Codex CLI unavailable: {detail}")
+        raise BarePipelineError(f"OpenAI CLI unavailable: {detail}")
 
 
 def _research_queries(company: str, role: str) -> tuple[tuple[str, str], ...]:
@@ -871,7 +871,7 @@ def _run_x3_evaluation(
         run_id=str(getattr(res_dir, "name", "") or ""),
     )
     if not reservation.allowed:
-        raise BarePipelineError(f"X3 Codex evaluation blocked by token budget: {reservation.reason}")
+        raise BarePipelineError(f"X3 OpenAI CLI evaluation blocked by token budget: {reservation.reason}")
     try:
         response = invoke_ide_cli_judge(
             prompt=prompt,
@@ -885,25 +885,25 @@ def _run_x3_evaluation(
             retry_backoff_max_seconds=X3_JUDGE_RETRY_BACKOFF_MAX_SECONDS,
         )
     except AppsResearchProviderGatewayError as exc:
-        raise BarePipelineError(f"X3 Codex evaluation failed: {exc}") from exc
+        raise BarePipelineError(f"X3 OpenAI CLI evaluation failed: {exc}") from exc
     raw_evaluation = str(response.output)
     _write_text(run_dir / "x3_raw.txt", raw_evaluation)
     blob = _first_json_object(raw_evaluation)
     if not blob:
-        raise BarePipelineError("X3 Codex evaluation was not JSON")
+        raise BarePipelineError("X3 OpenAI CLI evaluation was not JSON")
     try:
         decision = json.loads(blob)
     except json.JSONDecodeError as exc:
-        raise BarePipelineError(f"X3 Codex evaluation JSON was invalid: {exc}") from exc
+        raise BarePipelineError(f"X3 OpenAI CLI evaluation JSON was invalid: {exc}") from exc
     if not isinstance(decision, dict):
-        raise BarePipelineError("X3 Codex evaluation was not an object")
+        raise BarePipelineError("X3 OpenAI CLI evaluation was not an object")
     verdict = str(decision.get("verdict") or "").upper().strip()
     try:
         score = float(decision.get("score"))
     except (TypeError, ValueError) as exc:
-        raise BarePipelineError("X3 Codex evaluation score was not numeric") from exc
+        raise BarePipelineError("X3 OpenAI CLI evaluation score was not numeric") from exc
     if verdict not in {"PASS", "FAIL"}:
-        raise BarePipelineError(f"X3 Codex evaluation verdict was invalid: {verdict!r}")
+        raise BarePipelineError(f"X3 OpenAI CLI evaluation verdict was invalid: {verdict!r}")
     receipt = dict(response.receipt)
     receipt["input_characters"] = len(prompt)
     return {
@@ -1021,7 +1021,7 @@ def _require_x3_provider_credential() -> None:
 
     detail = ide_cli_generation_unavailable_reason()
     if detail:
-        raise BarePipelineError(f"Codex CLI is required for X3 evaluation resume: {detail}")
+        raise BarePipelineError(f"OpenAI CLI is required for X3 evaluation resume: {detail}")
 
 
 def _stage_record(summary: Mapping[str, Any], stage_id: str) -> dict[str, Any]:

@@ -24,9 +24,9 @@ from apps_eval.graders.judge.ide_judge_drift_evaluator import (
 )
 from apps_eval.graders.judge.blind_protocol import OPENAI_CLI_EVALUATOR_KIND
 from apps_eval.graders.judge.multi_judge_jury import aggregate_disjoint_ide_jury_verdicts
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-SOL = load_codex_judge_pairing().slot1().model
+SOL = load_openai_cli_judge_pairing().slot1().model
 
 
 def test_rogan_gladen_dual_uncertainty_ci_and_ppi_plus_plus() -> None:

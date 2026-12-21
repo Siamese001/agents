@@ -42,7 +42,7 @@ JUDGE_VISIBLE_LEAK_STATUS = "BLOCKED_JUDGE_VISIBLE_LEAK"
 JUDGE_SELF_GRADING_STATUS = "BLOCKED_JUDGE_SELF_GRADING"
 # The rubric profile asked for more reasoning effort than the research brief judge pin allows.
 JUDGE_EFFORT_ABOVE_PIN_STATUS = "BLOCKED_JUDGE_EFFORT_ABOVE_PIN"
-# The Codex judge model is cooling down after a quota error.
+# The OpenAI CLI judge model is cooling down after a quota error.
 JUDGE_QUOTA_COOLDOWN_STATUS = "BLOCKED_JUDGE_QUOTA_COOLDOWN"
 
 # The targeting sidecar is handoff metadata for apps_rg: generation/judge model identities,
@@ -218,33 +218,33 @@ def run_research_brief_ide_cli_judge(
     author_model_family: str = "anthropic",
     required_sources: Sequence[str] = (),
     artifact_path: Path | None = None,
-    codex_bin: str | os.PathLike[str] | None = None,
+    openai_cli_bin: str | os.PathLike[str] | None = None,
     environ: Mapping[str, str] | None = None,
     draft_keys: Sequence[str] = DEFAULT_V3_DRAFT_KEYS,
 ) -> tuple[PreflightLintReceipt, JudgeV3Scorecard]:
-    """Run Judge v3 for a company or targeting brief on the keyless headless Codex CLI.
+    """Run Judge v3 for a company or targeting brief on the keyless headless OpenAI CLI.
 
-    The model is the pinned research brief judge (Codex pairing Slot 2); the reasoning effort is the
+    The model is the pinned research brief judge (OpenAI CLI pairing Slot 2); the reasoning effort is the
     rubric profile's, capped by that pin. The historical ``ide_cli`` name and ``BLOCKED_IDE_CLI_*``
-    statuses are kept for callers. The Codex CLI does not report the served model, so the sealed
+    statuses are kept for callers. The OpenAI CLI does not report the served model, so the sealed
     verdict names the requested approved model.
     """
     from apps_research.config.model_pins import effort_rank, research_brief_judge_pin  # noqa: PLC0415
     from infrastructure.config.env_loader import snapshot_process_env  # noqa: PLC0415
-    from infrastructure.sdks_mcps.codex_cli_transport import (  # noqa: PLC0415
-        CODEX_CLI_ENV_VAR,
-        CodexQuotaExhaustedError,
-        CodexTransportError,
-        codex_cli_ready,
-        is_codex_model_quota_cooled_down,
-        mark_codex_model_quota_exhausted,
-        run_codex_structured,
+    from infrastructure.sdks_mcps.openai_cli_transport import (  # noqa: PLC0415
+        OPENAI_CLI_ENV_VAR,
+        OpenAICliQuotaExhaustedError,
+        OpenAICliTransportError,
+        openai_cli_ready,
+        is_openai_cli_model_quota_cooled_down,
+        mark_openai_cli_model_quota_exhausted,
+        run_openai_cli_structured,
     )
 
     reg = JudgeRubricRegistryV3.load()
     pin = research_brief_judge_pin()
     writer_family = infer_provider_family(author_model_family)
-    # A judge that shares the writer's family (any gpt or Codex author: every judge is Codex) would grade its
+    # A judge that shares the writer's family (any gpt or OpenAI CLI author: every judge runs on the OpenAI CLI) would grade its
     # own family's text, and an unknown writer cannot be proven outside it: refused before a bundle is
     # sealed or any model time is spent.
     if writer_family in {"", "unknown"} or infer_provider_family(pin.model) == writer_family:
@@ -294,22 +294,22 @@ def run_research_brief_ide_cli_judge(
     ).strip().lower()
     if effort_rank(effort) < 0 or effort_rank(effort) > effort_rank(pin.reasoning_effort):
         return preflight, _blocked(JUDGE_EFFORT_ABOVE_PIN_STATUS)
-    if is_codex_model_quota_cooled_down(pin.model):
+    if is_openai_cli_model_quota_cooled_down(pin.model):
         return preflight, _blocked(JUDGE_QUOTA_COOLDOWN_STATUS)
     env = snapshot_process_env() if environ is None else environ
-    bin_path = str(codex_bin or env.get(CODEX_CLI_ENV_VAR) or "")
-    ok, _why = codex_cli_ready(bin_path or None)
+    bin_path = str(openai_cli_bin or env.get(OPENAI_CLI_ENV_VAR) or "")
+    ok, _why = openai_cli_ready(bin_path or None)
     if not ok:
         return preflight, _blocked("BLOCKED_IDE_CLI_UNAVAILABLE")
     timeout_s = _research_judge_timeout_s(effort, env)
     try:
-        res = run_codex_structured(
+        res = run_openai_cli_structured(
             prompt,
             model=pin.model,
             json_schema=build_v3_response_schema(profile),
             effort=effort,
             timeout_s=timeout_s,
-            codex_bin=bin_path or None,
+            openai_cli_bin=bin_path or None,
         )
         raw_obj = res.structured_output if isinstance(res.structured_output, dict) else res.response
         scorecard = parse_and_seal_v3_verdict(
@@ -324,10 +324,10 @@ def run_research_brief_ide_cli_judge(
             usage=res.usage,
         )
         return preflight, scorecard
-    except CodexQuotaExhaustedError as exc:
-        mark_codex_model_quota_exhausted(pin.model, str(exc))
+    except OpenAICliQuotaExhaustedError as exc:
+        mark_openai_cli_model_quota_exhausted(pin.model, str(exc))
         return preflight, _blocked("BLOCKED_IDE_CLI_CALL_FAILED")
-    except (CodexTransportError, JudgeV3SchemaError, ValueError):
+    except (OpenAICliTransportError, JudgeV3SchemaError, ValueError):
         return preflight, _blocked("BLOCKED_IDE_CLI_CALL_FAILED")
 
 

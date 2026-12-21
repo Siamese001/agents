@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
 """Live Keyless Clean-Slate LLM-as-a-Judge v3 Engine & Grounded Drafter for Agents Graph Hygiene.
 
-Claude drafts, Codex judges (``INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING``). Every judge model and reasoning
-effort comes from the one Codex judge pairing (``codex_judge_pairing`` in ``config/provider_profiles.yaml``,
-read by ``infrastructure.sdks_mcps.codex_judge_pairing``); the drafter model comes from the Claude drafting
+Claude drafts, OpenAI CLI judges (``INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING``). Every judge model and reasoning
+effort comes from the one OpenAI CLI judge pairing (``openai_cli_judge_pairing`` in ``config/provider_profiles.yaml``,
+read by ``infrastructure.sdks_mcps.openai_cli_judge_pairing``); the drafter model comes from the Claude drafting
 pin for competencies (``profiles.external_claude_generator``). No model id is spelled in this module.
 
 Architecture:
 - Stage A: Fast deterministic 6-scanner hygiene audit (`tools/audit_graph_hygiene_and_consolidation.py`).
 - Stage B Triage (`graph_hygiene:forensic_item_triage`): one Judge v3 call on pairing Slot 1 at the
   ``standard`` tier, with content-hash caching; a borderline verdict (`0.80 <= score <= 0.90`) escalates to
-  a second judge on pairing Slot 2: an independent Codex call (its own ephemeral thread) that may use the same
+  a second judge on pairing Slot 2: an independent OpenAI CLI call (its own ephemeral thread) that may use the same
   approved model (operator decision 12/20/2026); fail closed when it cannot produce a verdict. An escalation
   still needs a second judge family (the open two-family decision the plugin also enforces), so with
-  Codex-only judges a borderline item fails closed without the second call.
+  OpenAI CLI-only judges a borderline item fails closed without the second call.
 - Stage B Promotion Gate (`graph_hygiene:promotion_release_gate`): a mandatory 2-judge jury of two
-  independent Codex calls (pairing Slot 1 at the ``enhanced`` tier + Slot 2, two separate threads), each an
-  approved Codex model outside the writer's family (``anthropic``), sealing a hash-bound receipt at
+  independent OpenAI CLI calls (pairing Slot 1 at the ``enhanced`` tier + Slot 2, two separate threads), each an
+  approved OpenAI CLI model outside the writer's family (``anthropic``), sealing a hash-bound receipt at
   `artifacts/eval_harness/judge_receipts/agents_graph_hygiene_receipt.json`. The jury still needs two distinct
-  judge families to PASS (the rule the core-governance plugin also enforces); every approved Codex judge is
+  judge families to PASS (the rule the core-governance plugin also enforces); every approved OpenAI CLI judge is
   in the openai family, so the jury fails closed until the operator settles that open decision.
 - Quota failover: a judge whose model hits a quota, capacity or timeout error fails over to the pairing's
   selector model at the slot's own effort, only when that is a different model (with one approved model there
@@ -27,8 +27,8 @@ Architecture:
   Claude model through the keyless headless Claude CLI (no fallback model), strictly bound to verified
   linked facts, locked bullets, and allowed phrases, immediately verified fail-closed by Judge v3.
 
-Every judge call goes through the keyless headless Codex CLI (``run_codex_structured``). Receipts record the
-requested model, effort, thread id, usage, transport and failover attempts; the Codex CLI never reports the
+Every judge call goes through the keyless headless OpenAI CLI (``run_openai_cli_structured``). Receipts record the
+requested model, effort, thread id, usage, transport and failover attempts; the OpenAI CLI never reports the
 served model, so no receipt claims one.
 """
 from __future__ import annotations
@@ -74,29 +74,29 @@ from apps_eval.graders.judge.v3_evaluator import (  # noqa: E402
     parse_and_seal_v3_verdict,
 )
 from apps_eval.graders.judge.v3_registry import JudgeRubricRegistryV3  # noqa: E402
-from infrastructure.sdks_mcps.codex_cli_transport import (  # noqa: E402
-    TRANSPORT_ID as CODEX_TRANSPORT_ID,
-    CodexModelUnavailableError,
-    CodexOutputInvalidError,
-    CodexResult,
-    CodexSchemaError,
-    CodexTimeoutError,
-    CodexToolUseError,
-    CodexTransportError,
-    codex_cli_ready,
-    is_codex_model_quota_cooled_down,
-    is_codex_quota_error,
-    mark_codex_model_quota_exhausted,
-    run_codex_structured,
+from infrastructure.sdks_mcps.openai_cli_transport import (  # noqa: E402
+    TRANSPORT_ID as OPENAI_CLI_TRANSPORT_ID,
+    OpenAICliModelUnavailableError,
+    OpenAICliOutputInvalidError,
+    OpenAICliResult,
+    OpenAICliSchemaError,
+    OpenAICliTimeoutError,
+    OpenAICliToolUseError,
+    OpenAICliTransportError,
+    openai_cli_ready,
+    is_openai_cli_model_quota_cooled_down,
+    is_openai_cli_quota_error,
+    mark_openai_cli_model_quota_exhausted,
+    run_openai_cli_structured,
 )
-from infrastructure.sdks_mcps.codex_judge_pairing import CodexJudgePin, load_codex_judge_pairing  # noqa: E402
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import OpenAICliJudgePin, load_openai_cli_judge_pairing  # noqa: E402
 from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: E402
     WRITER_MODEL_FAMILY,
     UnapprovedDraftingModelError,
     UnapprovedJudgeModelError,
     approved_drafting_model_label,
-    assert_codex_judge_model,
-    assert_codex_judge_panel,
+    assert_openai_cli_judge_model,
+    assert_openai_cli_judge_panel,
     model_family,
 )
 from infrastructure.sdks_mcps.host_cli_drafting_transport import (  # noqa: E402
@@ -109,7 +109,7 @@ TRIAGE_PROFILE_ID = "graph_hygiene:forensic_item_triage"
 PROMOTION_PROFILE_ID = "graph_hygiene:promotion_release_gate"
 # The drafter (Claude) is the author of every judged artifact here, so no judge may share its family.
 DEFAULT_AUTHOR_FAMILY = WRITER_MODEL_FAMILY
-#: Judge tier per role (``codex_judge_pairing.slot1.effort_by_tier``).
+#: Judge tier per role (``openai_cli_judge_pairing.slot1.effort_by_tier``).
 TRIAGE_JUDGE_TIER = "standard"
 PROMOTION_JUDGE_TIER = "enhanced"
 #: The Claude drafting pin this module drafts with (``profiles.external_claude_generator.*_by_section``).
@@ -142,8 +142,8 @@ _TEMPLATE_BOILERPLATE_PREFIXES = (
     "node:",
 )
 
-#: Judge seam: called like ``run_codex_structured(prompt, *, model, json_schema, effort, timeout_s)``.
-JudgeCallFn = Callable[..., CodexResult]
+#: Judge seam: called like ``run_openai_cli_structured(prompt, *, model, json_schema, effort, timeout_s)``.
+JudgeCallFn = Callable[..., OpenAICliResult]
 #: Drafter seam: called like ``run_claude(prompt, *, model, json_schema, effort, timeout_s)``.
 DraftCallFn = Callable[..., ClaudeResult]
 
@@ -151,7 +151,7 @@ DraftCallFn = Callable[..., ClaudeResult]
 # A promotion jury (and a borderline escalation) must give this many independent opinions, counted by the
 # core-governance jury rule (``count_jury_opinions``): distinct judge families, where the family core-governance
 # allows (``openai`` from plugin 1.4.2, operator decision 12/20/2026) also counts a second, separate blind call.
-# Under a plugin without that rule a one-family Codex jury still fails closed.
+# Under a plugin without that rule a one-family OpenAI CLI jury still fails closed.
 MIN_JURY_OPINIONS = 2
 
 
@@ -159,7 +159,7 @@ class _EscalationSkipped(Exception):
     """Internal: the borderline escalation was blocked before any call (its reason is already recorded)."""
 
 
-class NoEligibleJudgeModelError(CodexTransportError):
+class NoEligibleJudgeModelError(OpenAICliTransportError):
     """Every candidate judge model was cooling down after a quota error or failed over."""
 
 
@@ -209,28 +209,28 @@ def _provider_profiles_path(repo_root: Path) -> Path:
 
 @dataclass(frozen=True)
 class GraphHygieneJudgeRoutes:
-    """Codex judge pins for each graph hygiene judge role, all read from the one Codex judge pairing."""
+    """OpenAI CLI judge pins for each graph hygiene judge role, all read from the one OpenAI CLI judge pairing."""
 
-    triage: CodexJudgePin
-    escalation: CodexJudgePin
-    promotion_first: CodexJudgePin
-    promotion_second: CodexJudgePin
+    triage: OpenAICliJudgePin
+    escalation: OpenAICliJudgePin
+    promotion_first: OpenAICliJudgePin
+    promotion_second: OpenAICliJudgePin
     backup_model: str
     pairing_status: str
 
-    def with_backup(self, pin: CodexJudgePin) -> tuple[CodexJudgePin, ...]:
+    def with_backup(self, pin: OpenAICliJudgePin) -> tuple[OpenAICliJudgePin, ...]:
         """``pin`` then the selector model as its quota backup, at ``pin``'s own effort (deduplicated)."""
-        return tuple(dict.fromkeys((pin, CodexJudgePin(self.backup_model, pin.effort))))
+        return tuple(dict.fromkeys((pin, OpenAICliJudgePin(self.backup_model, pin.effort))))
 
 
 def load_graph_hygiene_judge_routes(repo_root: Path = REPO_ROOT) -> GraphHygieneJudgeRoutes:
-    """Judge routes from ``codex_judge_pairing``: triage = Slot 1 (standard), escalation = Slot 2,
+    """Judge routes from ``openai_cli_judge_pairing``: triage = Slot 1 (standard), escalation = Slot 2,
     promotion jury = Slot 1 (enhanced) + Slot 2, quota backup = the selector model.
 
     Fails closed with ``UnapprovedJudgeModelError`` when the pairing is missing or names an unapproved or
     writer-family model. Both judges of a panel may use one model: they are two independent calls.
     """
-    pairing = load_codex_judge_pairing(_provider_profiles_path(repo_root))
+    pairing = load_openai_cli_judge_pairing(_provider_profiles_path(repo_root))
     routes = GraphHygieneJudgeRoutes(
         triage=pairing.slot1(TRIAGE_JUDGE_TIER),
         escalation=pairing.slot2(),
@@ -239,13 +239,13 @@ def load_graph_hygiene_judge_routes(repo_root: Path = REPO_ROOT) -> GraphHygiene
         backup_model=pairing.selector().model,
         pairing_status=pairing.status,
     )
-    assert_codex_judge_model(routes.backup_model, writer_family=WRITER_MODEL_FAMILY, context="graph hygiene quota backup")
-    assert_codex_judge_panel(
+    assert_openai_cli_judge_model(routes.backup_model, writer_family=WRITER_MODEL_FAMILY, context="graph hygiene quota backup")
+    assert_openai_cli_judge_panel(
         (routes.triage.model, routes.escalation.model),
         writer_family=WRITER_MODEL_FAMILY,
         context="graph hygiene triage + escalation",
     )
-    assert_codex_judge_panel(
+    assert_openai_cli_judge_panel(
         (routes.promotion_first.model, routes.promotion_second.model),
         writer_family=WRITER_MODEL_FAMILY,
         context="graph hygiene promotion jury",
@@ -290,30 +290,30 @@ def load_graph_hygiene_drafter_pin(repo_root: Path = REPO_ROOT) -> ClaudeDraftin
 
 @dataclass(frozen=True)
 class _JudgeCall:
-    """One successful Codex judge call plus the failover attempts that preceded it."""
+    """One successful OpenAI CLI judge call plus the failover attempts that preceded it."""
 
     model: str
     effort: str
-    result: CodexResult
+    result: OpenAICliResult
     attempts: tuple[dict[str, str], ...]
 
 
-def _require_codex_judge_result(res: Any, *, model: str) -> CodexResult:
-    """A judge answer must be a Codex CLI receipt for the model that was requested (never a Claude result)."""
+def _require_openai_cli_judge_result(res: Any, *, model: str) -> OpenAICliResult:
+    """A judge answer must be an OpenAI CLI receipt for the model that was requested (never a Claude result)."""
     transport = str(getattr(res, "transport", "") or "")
-    if transport != CODEX_TRANSPORT_ID:
+    if transport != OPENAI_CLI_TRANSPORT_ID:
         raise UnapprovedJudgeModelError(
-            f"judge call for {model!r} returned a {transport or 'unknown'!r} result, not a Codex CLI receipt",
+            f"judge call for {model!r} returned a {transport or 'unknown'!r} result, not an OpenAI CLI receipt",
             observed=transport or None,
         )
-    requested = assert_codex_judge_model(
+    requested = assert_openai_cli_judge_model(
         getattr(res, "model_requested", ""), writer_family=WRITER_MODEL_FAMILY, context="graph hygiene judge receipt"
     )
     if requested != model:
         raise UnapprovedJudgeModelError(f"judge receipt names {requested!r} but {model!r} was requested", observed=requested)
     if getattr(res, "model_reported", None) is not None:
         raise UnapprovedJudgeModelError(
-            "a Codex CLI receipt never reports a served model; this result claims one", observed=str(res.model_reported)
+            "an OpenAI CLI receipt never reports a served model; this result claims one", observed=str(res.model_reported)
         )
     return res
 
@@ -321,38 +321,38 @@ def _require_codex_judge_result(res: Any, *, model: str) -> CodexResult:
 def _call_judge_with_quota_failover(
     *,
     prompt: str,
-    candidates: Sequence[CodexJudgePin],
+    candidates: Sequence[OpenAICliJudgePin],
     json_schema: dict[str, Any],
     call_fn: JudgeCallFn | None = None,
     context: str,
 ) -> _JudgeCall:
     """Call the first usable candidate; fail over on quota, capacity, timeout or tool-use/invalid-output errors.
 
-    Every candidate must be an approved Codex judge outside the writer's family; each model is tried at most
+    Every candidate must be an approved OpenAI CLI judge outside the writer's family; each model is tried at most
     once, and when no candidate is left the call fails closed with :class:`NoEligibleJudgeModelError`. Every
-    call is its own ephemeral Codex thread. A schema error fails closed at once.
+    call is its own ephemeral OpenAI CLI thread. A schema error fails closed at once.
     """
-    runner = call_fn or run_codex_structured
+    runner = call_fn or run_openai_cli_structured
     attempts: list[dict[str, str]] = []
     seen: set[str] = set()
-    last_err: CodexTransportError | None = None
+    last_err: OpenAICliTransportError | None = None
     for pin in candidates:
-        model = assert_codex_judge_model(pin.model, writer_family=WRITER_MODEL_FAMILY, context=context)
+        model = assert_openai_cli_judge_model(pin.model, writer_family=WRITER_MODEL_FAMILY, context=context)
         if model in seen:
             continue
         seen.add(model)
-        if is_codex_model_quota_cooled_down(model):
+        if is_openai_cli_model_quota_cooled_down(model):
             attempts.append({"model": model, "effort": pin.effort, "outcome": "skipped_quota_cooldown"})
             continue
         try:
             res = runner(prompt, model=model, json_schema=json_schema, effort=pin.effort, timeout_s=JUDGE_CALL_TIMEOUT_S)
-        except CodexSchemaError:
+        except OpenAICliSchemaError:
             raise
-        except CodexTransportError as exc:
-            if is_codex_quota_error(exc) or isinstance(exc, (CodexModelUnavailableError, CodexTimeoutError)):
-                mark_codex_model_quota_exhausted(model, str(exc))
+        except OpenAICliTransportError as exc:
+            if is_openai_cli_quota_error(exc) or isinstance(exc, (OpenAICliModelUnavailableError, OpenAICliTimeoutError)):
+                mark_openai_cli_model_quota_exhausted(model, str(exc))
                 outcome = "quota_or_capacity_failover"
-            elif isinstance(exc, (CodexToolUseError, CodexOutputInvalidError)):
+            elif isinstance(exc, (OpenAICliToolUseError, OpenAICliOutputInvalidError)):
                 outcome = "invalid_output_failover"
             else:
                 raise
@@ -362,23 +362,23 @@ def _call_judge_with_quota_failover(
         return _JudgeCall(
             model=model,
             effort=pin.effort,
-            result=_require_codex_judge_result(res, model=model),
+            result=_require_openai_cli_judge_result(res, model=model),
             attempts=tuple(attempts),
         )
     raise NoEligibleJudgeModelError(
-        f"No eligible Codex judge model for {context}: candidates={[p.model for p in candidates]} attempts={attempts}"
+        f"No eligible OpenAI CLI judge model for {context}: candidates={[p.model for p in candidates]} attempts={attempts}"
     ) from last_err
 
 
 def _assert_independent_calls(calls: Sequence[_JudgeCall], *, context: str) -> list[str]:
-    """Thread ids of a panel's calls; fail closed unless every call ran on its own Codex thread."""
+    """Thread ids of a panel's calls; fail closed unless every call ran on its own OpenAI CLI thread."""
     threads = [str(c.result.thread_id or "").strip() for c in calls]
     if any(not t for t in threads) or len(set(threads)) != len(threads):
-        raise UnapprovedJudgeModelError(f"{context}: judge verdicts are not independent Codex calls (thread ids {threads!r})")
+        raise UnapprovedJudgeModelError(f"{context}: judge verdicts are not independent OpenAI CLI calls (thread ids {threads!r})")
     return threads
 
 
-def _raw_response_sha256(res: CodexResult) -> str:
+def _raw_response_sha256(res: OpenAICliResult) -> str:
     """SHA-256 of a judge call's raw response text (its structured output when the text is empty)."""
     raw_obj = res.structured_output if isinstance(res.structured_output, dict) else res.response
     raw_text = str(res.response or "") or json.dumps(raw_obj, sort_keys=True)
@@ -409,15 +409,15 @@ def _judge_scorecard_receipt(card: JudgeV3Scorecard, call: _JudgeCall, *, prompt
     return out
 
 
-def _is_codex_judged_entry(entry: Mapping[str, Any]) -> bool:
-    """A cached verdict counts only when every judge behind it was an approved Codex model (no legacy judges)."""
-    if entry.get("judge_transport") != CODEX_TRANSPORT_ID:
+def _is_openai_cli_judged_entry(entry: Mapping[str, Any]) -> bool:
+    """A cached verdict counts only when every judge behind it was an approved OpenAI CLI model (no legacy judges)."""
+    if entry.get("judge_transport") != OPENAI_CLI_TRANSPORT_ID:
         return False
     models = entry.get("judge_model_ids")
     if not isinstance(models, list) or not models:
         return False
     try:
-        assert_codex_judge_panel(models, writer_family=WRITER_MODEL_FAMILY, context="graph hygiene judge cache")
+        assert_openai_cli_judge_panel(models, writer_family=WRITER_MODEL_FAMILY, context="graph hygiene judge cache")
     except UnapprovedJudgeModelError:
         return False
     return True
@@ -595,9 +595,9 @@ def hydrate_audit_report_with_cached_judges(
     resolved_root = Path(repo_root).resolve()
     cpath = Path(cache_path).resolve() if cache_path is not None else (resolved_root / DEFAULT_CACHE_REL)
     cache_doc = _load_cache(cpath)
-    # Only verdicts from approved Codex judges count; a legacy verdict from any other judge is ignored.
+    # Only verdicts from approved OpenAI CLI judges count; a legacy verdict from any other judge is ignored.
     entries = {
-        k: v for k, v in (cache_doc.get("entries") or {}).items() if isinstance(v, dict) and _is_codex_judged_entry(v)
+        k: v for k, v in (cache_doc.get("entries") or {}).items() if isinstance(v, dict) and _is_openai_cli_judged_entry(v)
     }
     if not entries:
         return report
@@ -638,10 +638,10 @@ def evaluate_hygiene_item_v3(
     escalate_borderline: bool = True,
     call_fn: JudgeCallFn | None = None,
 ) -> dict[str, Any]:
-    """Run Stage B live keyless Codex Judge v3 forensic evaluation on one graph hygiene item (with cache).
+    """Run Stage B live keyless OpenAI CLI Judge v3 forensic evaluation on one graph hygiene item (with cache).
 
     Triage runs on pairing Slot 1 (standard tier); a borderline verdict escalates to Slot 2 as a second,
-    independent Codex call (a different thread from the triage call). When escalation is required but cannot produce a verdict, the item
+    independent OpenAI CLI call (a different thread from the triage call). When escalation is required but cannot produce a verdict, the item
     fails closed (not passed, ``escalation_blocked_reason`` set) and the result is not cached.
     """
     resolved_root = Path(repo_root).resolve()
@@ -653,7 +653,7 @@ def evaluate_hygiene_item_v3(
 
     if not force_refresh:
         cached = (_load_cache(cpath).get("entries") or {}).get(cache_key)
-        if isinstance(cached, dict) and cached.get("llm_judge_executed") is True and _is_codex_judged_entry(cached):
+        if isinstance(cached, dict) and cached.get("llm_judge_executed") is True and _is_openai_cli_judged_entry(cached):
             return {**cached, "cache_hit": True}
 
     bundle, profile, base_prompt = build_v3_evaluation_bundle(
@@ -678,7 +678,7 @@ def evaluate_hygiene_item_v3(
     corpus = _verbatim_corpus(base_prompt, bundle.payload)
 
     if call_fn is None:
-        ok, reason = codex_cli_ready()
+        ok, reason = openai_cli_ready()
         if not ok:
             skipped = build_skipped_v3_scorecard(
                 bundle=bundle,
@@ -699,7 +699,7 @@ def evaluate_hygiene_item_v3(
     routes = load_graph_hygiene_judge_routes(resolved_root)
 
     def _run_one(
-        candidates: Sequence[CodexJudgePin], *, context: str
+        candidates: Sequence[OpenAICliJudgePin], *, context: str
     ) -> tuple[JudgeV3Scorecard, dict[str, Any], _JudgeCall]:
         call = _call_judge_with_quota_failover(
             prompt=prompt,
@@ -754,7 +754,7 @@ def evaluate_hygiene_item_v3(
                 escalation_candidates,
                 context="graph hygiene borderline escalation judge",
             )
-            assert_codex_judge_panel(
+            assert_openai_cli_judge_panel(
                 (primary_call.model, second_call.model),
                 writer_family=WRITER_MODEL_FAMILY,
                 context="graph hygiene triage + escalation",
@@ -770,7 +770,7 @@ def evaluate_hygiene_item_v3(
                 escalation_blocked_reason = f"BLOCKED_ESCALATION_NOT_A_SECOND_OPINION:{opinions}<{MIN_JURY_OPINIONS}:{notes}"
         except _EscalationSkipped:
             pass
-        except (CodexTransportError, UnapprovedJudgeModelError, JudgeV3SchemaError, JudgeV3ProvenanceError, ValueError) as exc:
+        except (OpenAICliTransportError, UnapprovedJudgeModelError, JudgeV3SchemaError, JudgeV3ProvenanceError, ValueError) as exc:
             escalation_blocked_reason = f"BLOCKED_ESCALATION_JUDGE_UNUSABLE:{type(exc).__name__}:{exc}"
 
     cards = [card for card, _ in judged]
@@ -793,7 +793,7 @@ def evaluate_hygiene_item_v3(
         "normalized_unit_score": agg_score,
         "overall_score": agg_score,
         "critical_veto_triggered": agg_veto,
-        "judge_transport": CODEX_TRANSPORT_ID,
+        "judge_transport": OPENAI_CLI_TRANSPORT_ID,
         "judge_pairing_status": routes.pairing_status,
         "judge_model_ids": judge_models,
         "judge_thread_ids": [call.result.thread_id for _, call in judged],
@@ -862,11 +862,11 @@ def evaluate_hygiene_promotion_jury_v3(
     artifact_path: Path | None = None,
     call_fn: JudgeCallFn | None = None,
 ) -> dict[str, Any]:
-    """Mandatory 2-judge promotion gate of two independent Codex calls sealing a hash-bound PR receipt.
+    """Mandatory 2-judge promotion gate of two independent OpenAI CLI calls sealing a hash-bound PR receipt.
 
     Juror 1 = pairing Slot 1 (enhanced tier), juror 2 = pairing Slot 2; each fails over to the selector model
-    at its own effort when that is a different model. The jurors are approved Codex models outside the
-    writer's family, on two separate Codex threads (they may share a model); any unusable verdict seals a FAIL
+    at its own effort when that is a different model. The jurors are approved OpenAI CLI models outside the
+    writer's family, on two separate OpenAI CLI threads (they may share a model); any unusable verdict seals a FAIL
     receipt.
     """
     resolved_root = Path(repo_root).resolve()
@@ -916,7 +916,7 @@ def evaluate_hygiene_promotion_jury_v3(
             "status": "FAIL",
             "verdict": "FAIL",
             "passed": False,
-            "judge_transport": CODEX_TRANSPORT_ID,
+            "judge_transport": OPENAI_CLI_TRANSPORT_ID,
             "judge_model_ids": [],
             "judge_thread_ids": [],
             "distinct_judge_models": 0,
@@ -931,7 +931,7 @@ def evaluate_hygiene_promotion_jury_v3(
         return fail_receipt
 
     if call_fn is None:
-        ok, reason = codex_cli_ready()
+        ok, reason = openai_cli_ready()
         if not ok:
             return _seal_fail_receipt(f"BLOCKED_IDE_CLI_UNAVAILABLE:{reason}")
 
@@ -945,7 +945,7 @@ def evaluate_hygiene_promotion_jury_v3(
     log_dir.mkdir(parents=True, exist_ok=True)
     prompt_sha = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
 
-    def _run_jury_member(candidates: Sequence[CodexJudgePin]) -> tuple[JudgeV3Scorecard, dict[str, Any], _JudgeCall]:
+    def _run_jury_member(candidates: Sequence[OpenAICliJudgePin]) -> tuple[JudgeV3Scorecard, dict[str, Any], _JudgeCall]:
         call = _call_judge_with_quota_failover(
             prompt=prompt,
             candidates=candidates,
@@ -1030,14 +1030,14 @@ def evaluate_hygiene_promotion_jury_v3(
             card_1, dict_1, call_1 = f1.result()
             card_2, dict_2, call_2 = f2.result()
             jury_models = list(
-                assert_codex_judge_panel(
+                assert_openai_cli_judge_panel(
                     (call_1.model, call_2.model),
                     writer_family=WRITER_MODEL_FAMILY,
                     context="graph hygiene promotion jury",
                 )
             )
             jury_threads = _assert_independent_calls((call_1, call_2), context="graph hygiene promotion jury")
-        except (CodexTransportError, UnapprovedJudgeModelError, JudgeV3SchemaError, JudgeV3ProvenanceError, ValueError) as exc:
+        except (OpenAICliTransportError, UnapprovedJudgeModelError, JudgeV3SchemaError, JudgeV3ProvenanceError, ValueError) as exc:
             return _seal_fail_receipt(f"BLOCKED_JURY_VERDICT_UNUSABLE:{type(exc).__name__}:{exc}")
 
     cards = [card_1, card_2]
@@ -1071,7 +1071,7 @@ def evaluate_hygiene_promotion_jury_v3(
         "author_model_family": bundle.author_model_family,
         "judge_model_id": card_1.judge_model_id,
         "judge_model_family": card_1.judge_model_family,
-        "judge_transport": CODEX_TRANSPORT_ID,
+        "judge_transport": OPENAI_CLI_TRANSPORT_ID,
         "judge_pairing_status": routes.pairing_status,
         "judge_model_ids": jury_models,
         "judge_efforts": [call_1.effort, call_2.effort],
@@ -1102,7 +1102,7 @@ def evaluate_hygiene_promotion_jury_v3(
         "evaluated_at_utc": _utc_now_iso(),
     }
 
-    # Independence is enforced on calls above (two separate Codex threads); provenance re-counts the opinions from
+    # Independence is enforced on calls above (two separate OpenAI CLI threads); provenance re-counts the opinions from
     # the jury scorecards with the same core-governance rule.
     prov_ok, prov_reasons = validate_blind_judge_verdict_provenance(
         receipt,
@@ -1435,8 +1435,8 @@ def verify_promotion_judge_receipt(
 ) -> dict[str, Any]:
     """Fail-closed verification of a sealed dual-judge hygiene promotion receipt.
 
-    The receipt must be a PASS from the Codex CLI jury: at least ``min_independent_jurors`` passing jurors,
-    each runner-stamped with an approved Codex model outside the writer's family and its own Codex thread
+    The receipt must be a PASS from the OpenAI CLI jury: at least ``min_independent_jurors`` passing jurors,
+    each runner-stamped with an approved OpenAI CLI model outside the writer's family and its own OpenAI CLI thread
     (two independent calls; the jurors may share a model), giving at least ``min_jury_opinions`` independent
     opinions under the core-governance jury rule (:func:`count_jury_opinions`: two families, or two separate
     blind calls of a family core-governance allows).
@@ -1455,9 +1455,9 @@ def verify_promotion_judge_receipt(
         raise JudgeV3ProvenanceError(
             f"Promotion judge receipt failed gate: status={data.get('status')!r}, passed={data.get('passed')!r}"
         )
-    if data.get("judge_transport") != CODEX_TRANSPORT_ID:
+    if data.get("judge_transport") != OPENAI_CLI_TRANSPORT_ID:
         raise JudgeV3ProvenanceError(
-            f"Promotion judge receipt was not judged on the Codex CLI: judge_transport={data.get('judge_transport')!r}"
+            f"Promotion judge receipt was not judged on the OpenAI CLI: judge_transport={data.get('judge_transport')!r}"
         )
     jurors = [sc for sc in (data.get("jury_scorecards") or []) if isinstance(sc, Mapping)]
     if any(sc.get("passed") is not True for sc in jurors):
@@ -1465,10 +1465,10 @@ def verify_promotion_judge_receipt(
     models = [str(sc.get("requested_model_id") or "").strip() for sc in jurors]
     try:
         panel = list(
-            assert_codex_judge_panel(models, writer_family=WRITER_MODEL_FAMILY, context=f"promotion receipt {p.name}")
+            assert_openai_cli_judge_panel(models, writer_family=WRITER_MODEL_FAMILY, context=f"promotion receipt {p.name}")
         )
     except UnapprovedJudgeModelError as exc:
-        raise JudgeV3ProvenanceError(f"Promotion judge receipt jury is not an approved Codex panel: {exc}") from exc
+        raise JudgeV3ProvenanceError(f"Promotion judge receipt jury is not an approved OpenAI CLI panel: {exc}") from exc
     threads = [str(sc.get("thread_id") or "").strip() for sc in jurors]
     if any(not t for t in threads) or len(set(threads)) != len(threads):
         raise JudgeV3ProvenanceError(f"Promotion judge receipt jurors are not independent calls (thread ids {threads!r})")

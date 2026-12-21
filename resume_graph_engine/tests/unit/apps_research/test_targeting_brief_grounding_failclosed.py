@@ -175,7 +175,7 @@ def _install_gemini_urlopen_stub(
     recorded_requests: list[tuple[dict[str, str], dict[str, object]]] | None = None,
     ensure_api_key: bool = True,
 ) -> None:
-    """Stub the keyless Codex CLI judge transport used by X2 handoff judge calls."""
+    """Stub the keyless OpenAI CLI judge transport used by X2 handoff judge calls."""
     del ensure_api_key
     from apps_research.integrations.ide_cli_research_gateway import (
         invoke_ide_cli_judge as real_invoke_judge,
@@ -183,7 +183,7 @@ def _install_gemini_urlopen_stub(
 
     def _fake_judge_runner(prompt: str, *, model: str, json_schema=None, effort=None, timeout_s=None, **_kwargs):
         del prompt, json_schema, effort, timeout_s
-        # Codex never reports the served model; the gateway records the requested approved model.
+        # OpenAI CLI never reports the served model; the gateway records the requested approved model.
         return SimpleNamespace(
             model_requested=model,
             model_reported=None,
@@ -191,7 +191,7 @@ def _install_gemini_urlopen_stub(
             response=response_text,
             structured_output=None,
             usage={"input_tokens": 12, "output_tokens": 8},
-            thread_id="resp-codex-judge-1",
+            thread_id="resp-openai-cli-judge-1",
         )
 
     def _wrapped_judge(**kwargs: object):
@@ -203,7 +203,7 @@ def _install_gemini_urlopen_stub(
                 else {}
             )
             recorded_requests.append(({}, payload))
-        return real_invoke_judge(**kwargs, codex_runner=_fake_judge_runner)
+        return real_invoke_judge(**kwargs, openai_cli_runner=_fake_judge_runner)
 
     monkeypatch.setattr(
         "apps_research.integrations.apps_rg_handoff.invoke_ide_cli_judge",
@@ -492,7 +492,7 @@ def test_apps_rg_x2_judge_runs_keyless_without_provider_api_keys(monkeypatch) ->
     assert len(recorded_requests) == 1
     headers, _ = recorded_requests[0]
     assert headers == {}
-    assert receipt["judge_provider"] == "codex_cli"
+    assert receipt["judge_provider"] == "openai_cli"
     assert receipt["status"] == "PASS"
 
 

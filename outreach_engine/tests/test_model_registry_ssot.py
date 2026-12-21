@@ -10,9 +10,9 @@ from apps_lic.runtime.model_registry import (
     OutreachModelRegistry,
     OutreachModelRegistryError,
 )
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-PAIRING = load_codex_judge_pairing()
+PAIRING = load_openai_cli_judge_pairing()
 
 
 def test_model_registry_load_profiles() -> None:
@@ -47,7 +47,7 @@ def test_model_registry_role_lookups() -> None:
     for research_role in ("company_brief_generation", "handoff_judge"):
         with pytest.raises(OutreachModelRegistryError):
             OutreachModelRegistry.get_model_pin(research_role)
-    # Every judge runs on the keyless Codex CLI with the model and effort of its shared-pairing role.
+    # Every judge runs on the keyless OpenAI CLI with the model and effort of its shared-pairing role.
     assert OutreachModelRegistry.get_model_for_role("rubric_judge_panel") == PAIRING.slot1("standard").model
     assert OutreachModelRegistry.get_effort_for_role("rubric_judge_panel") == PAIRING.slot1("standard").effort
     assert OutreachModelRegistry.is_advisory_only_role("rubric_judge_panel") is True
@@ -56,13 +56,13 @@ def test_model_registry_role_lookups() -> None:
     p_judge, s_judge = OutreachModelRegistry.get_x1d_proof_judge_pins()
     assert (p_judge.pairing_role, p_judge.judge_tier) == ("slot1", "enhanced")
     assert p_judge.model == PAIRING.slot1("enhanced").model
-    assert p_judge.transport == "codex_cli"
+    assert p_judge.transport == "openai_cli"
     assert p_judge.proof_eligible is True
     assert p_judge.reasoning_effort == PAIRING.slot1("enhanced").effort
     assert p_judge.thinking_budget_tokens == 1024
     assert s_judge.pairing_role == "slot2"
     assert s_judge.model == PAIRING.slot2().model
-    assert s_judge.transport == "codex_cli"
+    assert s_judge.transport == "openai_cli"
     assert s_judge.proof_eligible is True
     assert s_judge.reasoning_effort == PAIRING.slot2().effort
     assert s_judge.thinking_budget_tokens == 1024
@@ -85,20 +85,20 @@ def _write_profiles(tmp_path, judge_row: str):
     "judge_row",
     [
         # A judge profile may not spell a model next to its pairing role (two sources of truth).
-        "{provider: openai, transport: codex_cli, pairing_role: slot1, judge_tier: enhanced, model: gpt-5.6-sol}",
+        "{provider: openai, transport: openai_cli, pairing_role: slot1, judge_tier: enhanced, model: gpt-5.6-sol}",
         # Nor an effort: the pairing owns it.
-        "{provider: openai, transport: codex_cli, pairing_role: slot1, judge_tier: enhanced, reasoning_effort: low}",
+        "{provider: openai, transport: openai_cli, pairing_role: slot1, judge_tier: enhanced, reasoning_effort: low}",
         # Slot 1 needs a judge tier; unknown roles and tiers fail closed.
-        "{provider: openai, transport: codex_cli, pairing_role: slot1}",
-        "{provider: openai, transport: codex_cli, pairing_role: slot3}",
-        "{provider: openai, transport: codex_cli, pairing_role: slot2, judge_tier: enhanced}",
+        "{provider: openai, transport: openai_cli, pairing_role: slot1}",
+        "{provider: openai, transport: openai_cli, pairing_role: slot3}",
+        "{provider: openai, transport: openai_cli, pairing_role: slot2, judge_tier: enhanced}",
         # The declared provider must match the pairing model's family.
-        "{provider: google, transport: codex_cli, pairing_role: slot2}",
+        "{provider: google, transport: openai_cli, pairing_role: slot2}",
         # A tier without a pairing role is meaningless.
-        "{provider: openai, transport: codex_cli, model: gpt-5.6-sol, judge_tier: enhanced}",
+        "{provider: openai, transport: openai_cli, model: gpt-5.6-sol, judge_tier: enhanced}",
     ],
 )
-def test_judge_profiles_resolve_only_through_the_codex_pairing(tmp_path, judge_row: str) -> None:
+def test_judge_profiles_resolve_only_through_the_openai_cli_pairing(tmp_path, judge_row: str) -> None:
     OutreachModelRegistry.clear_cache()
     path = _write_profiles(tmp_path, judge_row)
     with pytest.raises(OutreachModelRegistryError):
@@ -108,7 +108,7 @@ def test_judge_profiles_resolve_only_through_the_codex_pairing(tmp_path, judge_r
 
 def test_model_registry_cross_family_orthogonality_and_pricing() -> None:
     OutreachModelRegistry.clear_cache()
-    # Claude (anthropic) drafter -> both Codex (openai) X1D judges are orthogonal
+    # Claude (anthropic) drafter -> both OpenAI CLI (openai) X1D judges are orthogonal
     assert OutreachModelRegistry.verify_cross_family_orthogonality(
         "anthropic", "x1d_proof_judge_primary"
     ) is True
@@ -119,12 +119,12 @@ def test_model_registry_cross_family_orthogonality_and_pricing() -> None:
     assert OutreachModelRegistry.verify_cross_family_orthogonality(
         "openai", "rubric_judge_panel"
     ) is False
-    # A same-family (openai) writer is never orthogonal to the Codex judges
+    # A same-family (openai) writer is never orthogonal to the OpenAI CLI judges
     assert OutreachModelRegistry.verify_cross_family_orthogonality(
         "openai", "x1d_proof_judge_secondary"
     ) is False
 
-    # Judge lanes are Codex models priced as the keyless subscription CLI ($0.00 marginal cost, but priced:
+    # Judge lanes are OpenAI CLI models priced as the keyless subscription CLI ($0.00 marginal cost, but priced:
     # an unpriced model would return None); a judge role resolves its price through the shared pairing.
     for role_or_model in (
         "rubric_judge_panel",

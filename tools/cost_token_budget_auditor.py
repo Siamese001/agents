@@ -125,7 +125,7 @@ def _cli_reasoning_routing_policy(prof_doc: Any) -> dict[str, Any]:
     """The provider profile's CLI reasoning-routing policy block, found by its shape rather than its key name.
 
     It is the top-level mapping that declares ``high_reasoning_roles`` (drafting and judging effort tiers for the
-    keyless Claude and Codex CLIs); an empty mapping when the profile carries none.
+    keyless Claude and OpenAI CLIs); an empty mapping when the profile carries none.
     """
     if not isinstance(prof_doc, dict):
         return {}
@@ -138,7 +138,7 @@ def _cli_reasoning_routing_policy(prof_doc: Any) -> dict[str, Any]:
 def _first_metered_model(candidates: Sequence[str], pricing_map: dict[str, dict[str, float]], default: str) -> str:
     """First candidate with a non-zero metered input price.
 
-    Keyless CLI lanes (Claude drafting and Codex judging) are registered at $0 (subscription, no per-token
+    Keyless CLI lanes (Claude drafting and OpenAI CLI judging) are registered at $0 (subscription, no per-token
     spend), so the spend-governor pricing probes replay their token volumes against the first metered pin
     instead; with no metered pin configured, against the registry's first metered model.
     """
@@ -239,18 +239,18 @@ def _audit_pillar_1_provider_pinning_and_effort(
         )
 
         # Operator policy (12/18/2026, replacing 12/13): Claude drafts through the keyless subscription CLI
-        # (no per-token API spend, so no pricing pin), and every judge runs on the keyless Codex CLI, naming a
-        # role of the shared Codex judge pairing (never a model slug) whose model is priced in the registry.
-        from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing  # noqa: PLC0415
+        # (no per-token API spend, so no pricing pin), and every judge runs on the keyless OpenAI CLI, naming a
+        # role of the shared OpenAI CLI judge pairing (never a model slug) whose model is priced in the registry.
+        from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing  # noqa: PLC0415
         from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError  # noqa: PLC0415
 
         outreach_judge_roles = ("rubric_judge_panel", "x1d_proof_judge_primary", "x1d_proof_judge_secondary")
         pairing_pins: dict[str, Any] = {}
         try:
-            judge_pairing = load_codex_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
+            judge_pairing = load_openai_cli_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
             pairing_pins = {"slot1": judge_pairing.slot1, "slot2": lambda _tier: judge_pairing.slot2(), "selector": lambda _tier: judge_pairing.selector()}
         except UnapprovedJudgeModelError as exc:
-            gaps.append(f"config/provider_profiles.yaml codex_judge_pairing invalid: {exc}")
+            gaps.append(f"config/provider_profiles.yaml openai_cli_judge_pairing invalid: {exc}")
         for role_name, role_cfg in (outreach_profiles.get("profiles") or {}).items():
             if not isinstance(role_cfg, dict):
                 continue
@@ -267,9 +267,9 @@ def _audit_pillar_1_provider_pinning_and_effort(
                     gaps.append(f"outreach_engine.{role_name} drafts with unapproved model '{rmodel}'")
             elif role_name in outreach_judge_roles:
                 slot = str(role_cfg.get("pairing_role") or "").strip().lower()
-                if rmodel or rtransport != "codex_cli" or slot not in pairing_pins:
+                if rmodel or rtransport != "openai_cli" or slot not in pairing_pins:
                     gaps.append(
-                        f"outreach_engine.{role_name} must be a Codex CLI judge naming a pairing_role (slot1, slot2, "
+                        f"outreach_engine.{role_name} must be an OpenAI CLI judge naming a pairing_role (slot1, slot2, "
                         f"selector) and no model, got model '{rmodel}', pairing_role '{slot}' on '{rtransport or 'unset'}'"
                     )
                 else:
@@ -307,10 +307,10 @@ def _audit_pillar_1_provider_pinning_and_effort(
         try:
             gen_pin = pins_mod.company_brief_generation_pin()
             judge_pin = pins_mod.apps_rg_handoff_judge_pin()
-            # Keyless CLIs only ($0 marginal API cost): Claude drafts the brief, Codex judges it.
+            # Keyless CLIs only ($0 marginal API cost): Claude drafts the brief, OpenAI CLI judges it.
             if gen_pin.provider != "claude_cli" or not gen_pin.model:
                 gaps.append(f"company_brief_generation_pin invalid: {gen_pin}")
-            if judge_pin.provider != "codex_cli" or judge_pin.reasoning_effort != "high":
+            if judge_pin.provider != "openai_cli" or judge_pin.reasoning_effort != "high":
                 gaps.append(f"apps_rg_handoff_judge_pin invalid: {judge_pin}")
         except Exception as exc:  # guardian: allow-broad-exception -- report pin resolver failure
             gaps.append(f"apps_research/config/model_pins.py execution failed: {type(exc).__name__}: {exc}")
@@ -366,7 +366,7 @@ def compute_caching_roi_benchmark(repo_root: Path = REPO_ROOT) -> dict[str, Any]
     # against the IDE generator pin in that case instead of failing on an empty mapping.
     openai_model = str(next(iter(openai_sections.values()), "") or claude_model)
     judge_cfg = ((profiles_data.get("judge_models") or {}).get("standard")) or {}
-    # Both judge slots run on the keyless Codex CLI ($0 per token); each slot's token volume replays against a
+    # Both judge slots run on the keyless OpenAI CLI ($0 per token); each slot's token volume replays against a
     # metered pin. Slots are read in order (Slot 1, Slot 2), never by their historical key names.
     judge_slot_pins = [str(v or "") for v in judge_cfg.values()] if isinstance(judge_cfg, dict) else []
     slot1_judge_model = _first_metered_model(judge_slot_pins[:1], pricing_map, openai_model)

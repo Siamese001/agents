@@ -29,10 +29,10 @@ from apps_rg.runtime.judges.x1d_ide_cli import (
     judge_slot_effort,
     second_judge_model,
 )
-from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 from infrastructure.sdks_mcps.drafting_model_ssot import model_family
 
-_PAIRING = load_codex_judge_pairing()
+_PAIRING = load_openai_cli_judge_pairing()
 
 
 def test_blind_judge_packet_strips_allocation_and_slot_plumbing() -> None:
@@ -76,8 +76,8 @@ def test_ide_cli_judge_effort_comes_from_the_pairing_and_is_never_low() -> None:
     assert "low" not in {judge_slot_effort(k, t) for k in ("slot1_judge", "openai_chatgpt") for t in ("standard", "enhanced")}
 
 
-def test_two_independent_codex_judge_slots_never_share_the_writer_family(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Claude writes every lane; both judge slots are approved Codex calls outside the writer's family."""
+def test_two_independent_openai_cli_judge_slots_never_share_the_writer_family(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Claude writes every lane; both judge slots are approved OpenAI CLI calls outside the writer's family."""
     from apps_rg.runtime.judges.x1d_ide_cli import _collides_with_writer
 
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")

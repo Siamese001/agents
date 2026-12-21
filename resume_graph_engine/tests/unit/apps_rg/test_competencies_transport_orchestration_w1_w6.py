@@ -300,11 +300,11 @@ def test_w3_competencies_selector_uses_extended_timeout_and_schema_safe_effort_d
 
     monkeypatch.delenv("APPS_RG_POOL_SELECTOR_TIMEOUT_SECONDS", raising=False)
     monkeypatch.delenv("APPS_RG_EXTERNAL_PROVIDER_TIMEOUT_MAX_SECONDS", raising=False)
-    # Selectors run keyless on Codex: product transport plus a ready Codex CLI, no provider key.
+    # Selectors run keyless on the OpenAI CLI: product transport plus a ready OpenAI CLI, no provider key.
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, codex_bin=None: "",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     monkeypatch.setattr(sel, "bootstrap_apps_rg_env", lambda: None)
     monkeypatch.setattr(

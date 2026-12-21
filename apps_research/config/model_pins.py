@@ -6,9 +6,9 @@ importing these requested pins.
 
 Operator decision 12/18/2026: the research brief is drafting, so it is written by an approved Claude model on the
 keyless headless Claude CLI (``claude_cli``). Both research judges run on the
-keyless headless Codex CLI (``codex_cli``) and never share the writer's family:
+keyless headless OpenAI CLI (``openai_cli``) and never share the writer's family:
 
-* the apps_rg handoff judge (X2) uses Slot 1 of the shared Codex judge pairing;
+* the apps_rg handoff judge (X2) uses Slot 1 of the shared OpenAI CLI judge pairing;
 * the Judge v3 brief judge uses Slot 2: a separate, independent call (operator decision 12/20/2026: every
   judge role uses gpt-6.2-sol, so both slots may name the same model).
 
@@ -25,15 +25,15 @@ from typing import Any
 
 import yaml
 
-from infrastructure.sdks_mcps.codex_judge_pairing import (
-    CodexJudgePairing,
-    load_codex_judge_pairing,
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import (
+    OpenAICliJudgePairing,
+    load_openai_cli_judge_pairing,
 )
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     UnapprovedDraftingModelError,
     UnapprovedJudgeModelError,
     approved_drafting_model_label,
-    assert_codex_judge_model,
+    assert_openai_cli_judge_model,
     model_family,
 )
 
@@ -47,8 +47,8 @@ COMPANY_BRIEF_JUDGE_PROFILE_PATH = (
 
 #: Provider and provider key of the brief writer: the keyless headless Claude CLI.
 GENERATION_PROVIDER = "claude_cli"
-#: Provider and provider key of every research judge: the keyless headless Codex CLI.
-JUDGE_PROVIDER = "codex_cli"
+#: Provider and provider key of every research judge: the keyless headless OpenAI CLI.
+JUDGE_PROVIDER = "openai_cli"
 #: Pairing roles a judge row may name: the two proof-judge slots (the selector is not a proof judge).
 JUDGE_PAIRING_ROLES: frozenset[str] = frozenset({"slot1", "slot2"})
 _EFFORTS: tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
@@ -73,7 +73,7 @@ class AppsResearchModelPin:
 
 
 def effort_rank(effort: str) -> int:
-    """Position of ``effort`` in the Codex/Claude effort ladder (``-1`` when unknown)."""
+    """Position of ``effort`` in the OpenAI CLI/Claude effort ladder (``-1`` when unknown)."""
     value = str(effort or "").strip().lower()
     return _EFFORTS.index(value) if value in _EFFORTS else -1
 
@@ -92,12 +92,12 @@ def _load_profile(path: Path) -> dict[str, Any]:
     return data
 
 
-def _load_pairing() -> CodexJudgePairing:
+def _load_pairing() -> OpenAICliJudgePairing:
     try:
-        return load_codex_judge_pairing()
+        return load_openai_cli_judge_pairing()
     except UnapprovedJudgeModelError as exc:
         raise AppsResearchModelPinError(
-            f"apps_research cannot resolve its judges from the Codex judge pairing: {exc}"
+            f"apps_research cannot resolve its judges from the OpenAI CLI judge pairing: {exc}"
         ) from exc
 
 
@@ -140,7 +140,7 @@ def _drafting_pin(*, role: str, row: Any, path: Path) -> AppsResearchModelPin:
     values = _common_fields(role=role, row=row, path=path, provider=GENERATION_PROVIDER)
     if str(row.get("pairing_role") or "").strip():
         raise AppsResearchModelPinError(
-            f"apps_research {role} drafts the brief, so it names an approved Claude model, not a Codex "
+            f"apps_research {role} drafts the brief, so it names an approved Claude model, not an OpenAI CLI "
             "pairing role"
         )
     model = str(row.get("model") or "").strip()
@@ -156,7 +156,7 @@ def _judge_pin(*, role: str, row: Any, path: Path, writer_family: str) -> AppsRe
     if str(row.get("model") or "").strip():
         raise AppsResearchModelPinError(
             f"Model pin {role!r} in {path} spells a model slug; name a pairing_role instead so the "
-            "Codex judge pairing stays the only judge model source"
+            "OpenAI CLI judge pairing stays the only judge model source"
         )
     pairing_role = str(row.get("pairing_role") or "").strip().lower()
     if pairing_role not in JUDGE_PAIRING_ROLES:
@@ -167,8 +167,8 @@ def _judge_pin(*, role: str, row: Any, path: Path, writer_family: str) -> AppsRe
     pairing = _load_pairing()
     slot_model = pairing.slot1().model if pairing_role == "slot1" else pairing.slot2().model
     try:
-        # An approved Codex model that never shares the brief writer's family (no self-grading).
-        model = assert_codex_judge_model(
+        # An approved OpenAI CLI model that never shares the brief writer's family (no self-grading).
+        model = assert_openai_cli_judge_model(
             slot_model, writer_family=writer_family, context=f"apps_research.{role}"
         )
     except UnapprovedJudgeModelError as exc:
