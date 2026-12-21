@@ -76,3 +76,37 @@ def test_build_runtime_execution_witness_rejects_noncontiguous_judge_attempts(
             step_results=[],
             context={},
         )
+
+
+def _ledger(root: Path, section: str, schema: str, attempts: list[dict]) -> None:
+    folder = root / "lanes" / section
+    folder.mkdir(parents=True)
+    (folder / "judge_attempt_ledger.json").write_text(
+        json.dumps({"schema_version": schema, "attempts": attempts}), encoding="utf-8"
+    )
+
+
+def test_witness_never_counts_a_blocked_attempt_as_an_executed_judge(tmp_path: Path) -> None:
+    _ledger(tmp_path, "headline", "apps_rg.judge_attempt_ledger.v2", [
+        {"provider_key": "slot1_judge", "attempt": 1, "status": "BLOCKED"},
+        {"provider_key": "slot2_judge", "attempt": 1, "status": "JUDGED", "verdict": "FAIL"},
+    ])
+    # A v1 ledger wrote PASS for blocked attempts too, so its attempts prove nothing about execution.
+    _ledger(tmp_path, "competencies", "apps_rg.judge_attempt_ledger.v1", [
+        {"provider_key": "slot1_judge", "attempt": 1, "status": "PASS"},
+    ])
+
+    witness = build_runtime_execution_witness(artifact_dir=tmp_path, step_results=[], context={})
+
+    assert witness["judge_attempt_count"] == 3
+    assert witness["judge_executed_attempt_count"] == 1
+    assert witness["judge_blocked_attempt_count"] == 1
+    assert witness["judge_unverified_attempt_count"] == 1
+
+
+def test_witness_rejects_an_unknown_v2_attempt_status(tmp_path: Path) -> None:
+    _ledger(tmp_path, "headline", "apps_rg.judge_attempt_ledger.v2", [
+        {"provider_key": "slot1_judge", "attempt": 1, "status": "PASS"},
+    ])
+    with pytest.raises(ValueError, match="unknown judge attempt status"):
+        build_runtime_execution_witness(artifact_dir=tmp_path, step_results=[], context={})

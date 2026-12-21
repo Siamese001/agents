@@ -245,6 +245,10 @@ def x1d_quorum_contract_violations(packet: Any, rubric: Mapping[str, Any], evalu
         problems.append(f"unexpected X1D rubric id {rubric.get('rubric_id')!r}")
     if offline.llm_judge_executed or offline.normalized_unit_score is not None:
         problems.append(f"the no-score quorum reported a judge run: {offline.to_dict()}")
+    for label, report in (("passing", passing), ("failing", failing)):
+        # Caller-supplied scores never ran a judge; a report that says otherwise reads as live judges executed.
+        if report.llm_judge_executed or any(vote.llm_judge_executed for vote in report.votes):
+            problems.append(f"the {label} explicit-score quorum reported a judge run: {report.to_dict()}")
     if (
         not passing.quorum_passed
         or not passing.drafter_judge_orthogonal

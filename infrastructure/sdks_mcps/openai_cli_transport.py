@@ -8,8 +8,11 @@ auditor and research call reaches the CLI through this module (:func:`run_openai
 
 Guarantees enforced here (each one is checked, not assumed):
   * The model must be on ``drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS``, checked before launch.
-  * Every commercial provider key (``COMMERCIAL_LLM_KEY_NAMES``) is removed from the child environment,
-    so the CLI can only use the ChatGPT sign-in; this module never reads a key or a credential file.
+  * The child environment is built from an allowlist (``OPENAI_CLI_CHILD_ENV_ALLOWLIST``), never copied from
+    this process: no commercial provider key, token or secret reaches the CLI, so it can only use the ChatGPT
+    sign-in, and no CA-bundle override (``SSL_CERT_FILE``, ``CURL_CA_BUNDLE`` ...) replaces the system trust
+    store the CLI needs to reach the ChatGPT workspace backend. This module never reads a key or a credential
+    file.
   * The prompt goes on stdin (``-``), so prompt size is not capped by argv limits.
   * The child runs read-only, ephemeral, in a fresh empty working directory, ignoring the user's
     ``config.toml`` and exec-policy rules, with every tool feature turned off (``HARDENING_ARGS``).
@@ -55,7 +58,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
@@ -66,7 +69,6 @@ from infrastructure.runtime.call_deadline import remaining_call_budget
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     approved_openai_cli_judge_model,
     approved_openai_cli_judge_model_label,
-    strip_commercial_llm_keys,
 )
 from infrastructure.sdks_mcps.installed_cli_test_guard import (
     account_home,
@@ -77,6 +79,29 @@ from infrastructure.sdks_mcps.installed_cli_test_guard import (
 from infrastructure.sdks_mcps.openai_cli_sign_in_gate import JudgeSignInError, check_judge_sign_in
 
 OPENAI_CLI_ENV_VAR = "OPENAI_CLI_BIN"
+#: The only variables the OpenAI CLI child process receives (``openai_cli_child_env``). Measured 12/21/2026 on
+#: codex-cli 0.177.3: ``--version`` and ``login status`` work with an empty environment, and a live judge call works
+#: with exactly this set. Everything else stays out, in particular:
+#:   * CA-bundle overrides (``SSL_CERT_FILE``, ``SSL_CERT_DIR``, ``CURL_CA_BUNDLE``, ``REQUESTS_CA_BUNDLE``): the shared
+#:     ``~/.config/ai_env/common.env`` sets ``SSL_CERT_FILE`` and ``CURL_CA_BUNDLE`` for Python tools, and with them
+#:     the CLI fails every call with "workspace routing discovery failed" (A/B probe, 12/21/2026). Without them it
+#:     uses the system trust store, which already trusts the corporate TLS proxy;
+#:   * every token, key and secret (``GITHUB_TOKEN``, ``HF_TOKEN``, provider keys ...);
+#:   * proxy settings: none were needed on the measured network. A machine that reaches the internet only through
+#:     an explicit proxy must add its proxy variable here on purpose (a proxy URL can carry credentials).
+#: ``HOME`` and ``CODEX_HOME`` locate the CLI's sign-in; ``TMPDIR`` its temporary files; ``PATH``, ``USER``,
+#: ``LOGNAME`` and the locale variables are the basic process identity.
+OPENAI_CLI_CHILD_ENV_ALLOWLIST: tuple[str, ...] = (
+    "HOME",
+    "CODEX_HOME",
+    "TMPDIR",
+    "PATH",
+    "USER",
+    "LOGNAME",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+)
 #: The OpenAI CLI bundled with the ChatGPT desktop app: the operator's judging binary (12/20/2026). Older
 #: standalone installs (``~/.local/bin/codex`` 0.154.0) lack the approved judge model in their catalog, and
 #: ``PATH`` still resolves ``codex`` to one, so ``PATH`` is never searched. This path is a small ``sh`` wrapper
@@ -162,14 +187,35 @@ _MODEL_UNAVAILABLE_RE = re.compile(
 )
 _SCHEMA_REJECTED_RE = re.compile(r"invalid_json_schema|invalid schema for response_format", re.IGNORECASE)
 _UNKNOWN_MODEL_WARNING_RE = re.compile(r"model metadata for `[^`]*` not found", re.IGNORECASE)
+#: The CLI never reached the ChatGPT workspace backend (codex-cli 0.177.3 wording, 12/21/2026).
+_BACKEND_UNREACHABLE_RE = re.compile(
+    r"workspace routing discovery (?:failed|timed out|unauthorized)|selected workspace missing from routing discovery"
+    r"|error sending request for url|certificate verify failed|invalid peer certificate|UnknownIssuer"
+    r"|dns error|failed to lookup address",
+    re.IGNORECASE,
+)
 
 
 class OpenAICliTransportError(RuntimeError):
-    """Raised for any violated guarantee or failed call; the message states which one."""
+    """Raised for any violated guarantee or failed call; the message states which one.
+
+    ``code`` names the cause in a stable, machine-readable way (``OPENAI_CLI_*``); every subclass sets its own.
+    A caller that blocks a judge on this error reports the code, never a verdict.
+    """
+
+    code = "OPENAI_CLI_CALL_FAILED"
 
 
 class OpenAICliUnavailable(OpenAICliTransportError):
     """No genuine OpenAI CLI binary is configured on this machine."""
+
+    code = "OPENAI_CLI_UNAVAILABLE"
+
+
+class OpenAICliBackendUnreachableError(OpenAICliTransportError):
+    """The CLI started but could not reach the ChatGPT workspace backend (routing discovery, TLS, DNS)."""
+
+    code = "OPENAI_CLI_BACKEND_UNREACHABLE"
 
 
 class OpenAICliSignInRefused(OpenAICliUnavailable):
@@ -195,33 +241,49 @@ def check_openai_cli_sign_in() -> dict[str, Any]:
 class OpenAICliModelUnavailableError(OpenAICliTransportError):
     """The ChatGPT account cannot use the requested model (or the CLI does not know it)."""
 
+    code = "OPENAI_CLI_MODEL_UNAVAILABLE"
+
 
 class OpenAICliQuotaExhaustedError(OpenAICliTransportError):
     """The ChatGPT account hit a usage limit, rate limit or quota (429)."""
+
+    code = "OPENAI_CLI_QUOTA_EXHAUSTED"
 
 
 class OpenAICliTimeoutError(OpenAICliTransportError):
     """The call (slot wait plus run) did not finish within its budget."""
 
+    code = "OPENAI_CLI_TIMEOUT"
+
 
 class OpenAICliCancelledError(OpenAICliTransportError):
     """The caller cancelled an in-flight call (e.g. its lane hit its wall-clock deadline)."""
+
+    code = "OPENAI_CLI_CANCELLED"
 
 
 class OpenAICliToolUseError(OpenAICliTransportError):
     """The stream shows a tool item (command, file change, MCP, web search, plan, ...)."""
 
+    code = "OPENAI_CLI_TOOL_USE"
+
 
 class OpenAICliStrayFileError(OpenAICliTransportError):
     """Files appeared in the isolated working directory."""
+
+    code = "OPENAI_CLI_STRAY_FILE"
 
 
 class OpenAICliSchemaError(OpenAICliTransportError):
     """The output schema is not strict-mode compatible (rejected before launch or by the service)."""
 
+    code = "OPENAI_CLI_SCHEMA_REJECTED"
+
 
 class OpenAICliOutputInvalidError(OpenAICliTransportError):
     """The final message is missing, not JSON, or does not validate against the schema."""
+
+    code = "OPENAI_CLI_OUTPUT_INVALID"
 
 
 @dataclass(frozen=True)
@@ -398,7 +460,7 @@ def _version_banner(path: str) -> tuple[int, str]:
             check=False,
             shell=False,
             stdin=subprocess.DEVNULL,
-            env=strip_commercial_llm_keys(os.environ),
+            env=openai_cli_child_env(),
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return -1, f"cannot run {path}: {exc}"
@@ -644,6 +706,8 @@ def is_openai_cli_quota_error(text: BaseException | str) -> bool:
 
 def classify_openai_cli_failure(detail: str) -> type[OpenAICliTransportError]:
     """Map a failed call's error text to the most specific typed error."""
+    if _BACKEND_UNREACHABLE_RE.search(detail):
+        return OpenAICliBackendUnreachableError
     if _MODEL_UNAVAILABLE_RE.search(detail):
         return OpenAICliModelUnavailableError
     if _SCHEMA_REJECTED_RE.search(detail):
@@ -651,6 +715,12 @@ def classify_openai_cli_failure(detail: str) -> type[OpenAICliTransportError]:
     if is_openai_cli_quota_error(detail):
         return OpenAICliQuotaExhaustedError
     return OpenAICliTransportError
+
+
+def openai_cli_child_env(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The environment every OpenAI CLI child gets: the allowlisted variables that are set, nothing else."""
+    source = os.environ if environ is None else environ
+    return {name: str(source[name]) for name in OPENAI_CLI_CHILD_ENV_ALLOWLIST if str(source.get(name) or "")}
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -744,7 +814,7 @@ def run_openai_cli(
     binary = (_resolver or resolve_openai_cli_bin)(openai_cli_bin)
     # The enterprise sign-in gate runs before every call; a refused sign-in never reaches the CLI.
     sign_in = check_openai_cli_sign_in()
-    env = strip_commercial_llm_keys(os.environ)
+    env = openai_cli_child_env()
     total_budget_s = remaining_call_budget(float(timeout_s))
     deadline = time.monotonic() + total_budget_s
     started = time.monotonic()
@@ -816,11 +886,12 @@ def _verify_run(
         if proc.returncode == 0:
             raise
         detail = (proc.stderr or "").strip()[-600:] or str(exc)
-        raise classify_openai_cli_failure(detail)(f"OpenAI CLI exit={proc.returncode}: {detail}") from exc
+        error_type = classify_openai_cli_failure(detail)
+        raise error_type(f"{error_type.code}: OpenAI CLI exit={proc.returncode}: {detail}") from exc
     if proc.returncode != 0 or parsed["errors"] or parsed["turn_failed"] or parsed["usage"] is None:
         detail = " | ".join(parsed["errors"]) or (proc.stderr or "").strip()[-600:] or "no turn.completed event"
         error_type = classify_openai_cli_failure(f"{detail} {proc.stderr or ''}")
-        raise error_type(f"OpenAI CLI exit={proc.returncode}: {detail[:600]}")
+        raise error_type(f"{error_type.code}: OpenAI CLI exit={proc.returncode}: {detail[:600]}")
     if parsed["tool_items"]:
         raise OpenAICliToolUseError(f"tool items in the OpenAI CLI stream despite every tool being off: {parsed['tool_items']}")
     if stray:
@@ -1060,11 +1131,13 @@ __all__ = [
     "ALLOWED_ITEM_TYPES",
     "CANCEL_POLL_INTERVAL_S",
     "CHATGPT_APP_OPENAI_CLI_BIN",
+    "OPENAI_CLI_CHILD_ENV_ALLOWLIST",
     "OPENAI_CLI_ENV_VAR",
     "OPENAI_CLI_EFFORTS",
     "OPENAI_CLI_MAX_CONCURRENCY_ENV_VAR",
     "OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING",
     "CONFIG_OVERRIDES",
+    "OpenAICliBackendUnreachableError",
     "OpenAICliCancelledError",
     "OpenAICliUnavailable",
     "OpenAICliModelUnavailableError",
@@ -1091,6 +1164,7 @@ __all__ = [
     "classify_openai_cli_failure",
     "clear_openai_cli_quota_cooldowns",
     "installed_openai_cli_realpaths",
+    "openai_cli_child_env",
     "openai_cli_ready",
     "check_openai_cli_sign_in",
     "openai_cli_identity",

@@ -184,3 +184,20 @@ def test_emit_full_resume_llm_coherence_review_persists_lens_analysis(tmp_path: 
     assert x1d_file.is_file()
     x1d_data = json.loads(x1d_file.read_text(encoding="utf-8"))
     assert "lens_analysis" in x1d_data["aggregation"]
+
+
+def test_a_blocked_judge_never_counts_toward_the_coherence_quorum(monkeypatch):
+    """Regression: BLOCKED_TIMEOUT / BLOCKED_RATE_LIMIT outputs without provider_blocked counted as model-backed."""
+    from dataclasses import replace
+
+    monkeypatch.setenv("APPS_RG_FULL_RESUME_COHERENCE_ALLOW_MEAN_QUORUM", "1")
+    passing = _make_judge(key="slot1_judge", pass_=True, score=0.95)
+    for status in ("BLOCKED_TIMEOUT", "BLOCKED_RATE_LIMIT", "BLOCKED_RESPONSE_PARSE_ERROR"):
+        blocked = replace(
+            _make_judge(key="slot2_judge", pass_=False, score=0.9),
+            evaluator_mode=status, provider_status=status, score=None, normalized_score=None,
+        )
+        review = aggregate_full_resume_coherence([passing, blocked], deterministic_blockers=[], quorum_required=2)
+        assert review["model_backed_total"] == 1, status
+        assert review["provider_blocked_count"] == 1, status
+        assert review["quorum_met"] is False, status

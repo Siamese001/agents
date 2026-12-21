@@ -149,6 +149,18 @@ class PanelRunResult:
         return extract_x1d_diagnostic(self.outcomes, section_id=section_id)
 
 
+#: Attempt statuses. ``JUDGED``: the judge model returned a verdict (``verdict`` says PASS or FAIL). ``BLOCKED``: the
+#: provider returned a non-retriable blocked outcome (no verdict). ``RETRYABLE_FAILURE`` / ``EXHAUSTED``: a transport or
+#: parse failure that was (or could no longer be) retried. Only ``JUDGED`` attempts executed a judge.
+ATTEMPT_JUDGED = "JUDGED"
+ATTEMPT_BLOCKED = "BLOCKED"
+ATTEMPT_RETRYABLE_FAILURE = "RETRYABLE_FAILURE"
+ATTEMPT_EXHAUSTED = "EXHAUSTED"
+JUDGE_ATTEMPT_STATUSES: frozenset[str] = frozenset(
+    {ATTEMPT_JUDGED, ATTEMPT_BLOCKED, ATTEMPT_RETRYABLE_FAILURE, ATTEMPT_EXHAUSTED}
+)
+
+
 @dataclass(frozen=True)
 class JudgeAttemptReceipt:
     """One panel-authorized judge attempt, including retry exhaustion."""
@@ -160,6 +172,52 @@ class JudgeAttemptReceipt:
     status: str
     error: str = ""
     receipt_attempt: int = 0
+    verdict: str = ""
+
+
+def panel_outcome_is_blocked(outcome: "PanelJudgeOutcome") -> bool:
+    """True when the outcome carries no verdict: the provider was blocked, unavailable, or never judged."""
+    mode = str(outcome.evaluator_mode or "").upper()
+    status = str(outcome.provider_status or "").upper()
+    return (
+        mode.startswith("BLOCKED")
+        or status.startswith("BLOCKED")
+        or mode == "MOCKED"
+        or status in {"MOCKED", "JUDGE_PROVIDER_BLOCKED"}
+        or outcome.score is None
+    )
+
+
+def judge_attempt_receipt_for_outcome(
+    outcome: "PanelJudgeOutcome",
+    *,
+    provider_key: str,
+    contract_hash: str,
+    attempt: int,
+    max_attempts: int,
+    receipt_attempt: int,
+) -> JudgeAttemptReceipt:
+    """Record what the attempt produced: a verdict (``JUDGED``) or a block (``BLOCKED``), never a block as a pass."""
+    if panel_outcome_is_blocked(outcome):
+        detail = next((str(f) for f in outcome.findings if str(f).strip()), "")
+        return JudgeAttemptReceipt(
+            provider_key=provider_key,
+            contract_hash=contract_hash,
+            attempt=attempt,
+            max_attempts=max_attempts,
+            status=ATTEMPT_BLOCKED,
+            error=f"{outcome.provider_status}: {detail}".rstrip(": ") if detail else str(outcome.provider_status),
+            receipt_attempt=receipt_attempt,
+        )
+    return JudgeAttemptReceipt(
+        provider_key=provider_key,
+        contract_hash=contract_hash,
+        attempt=attempt,
+        max_attempts=max_attempts,
+        status=ATTEMPT_JUDGED,
+        receipt_attempt=receipt_attempt,
+        verdict="PASS" if outcome.pass_ and not outcome.decisive_failure else "FAIL",
+    )
 
 
 class AdapterInvokeError(Exception):
@@ -248,12 +306,12 @@ class JudgePanelRunner:
                 try:
                     outcome, receipt = adapter.invoke(contract, attempt=attempt)
                     key_attempts.append(
-                        JudgeAttemptReceipt(
+                        judge_attempt_receipt_for_outcome(
+                            outcome,
                             provider_key=key,
                             contract_hash=contract_hash,
                             attempt=attempt,
                             max_attempts=max(max_attempts, 1),
-                            status="PASS",
                             receipt_attempt=int(receipt.attempt),
                         )
                     )
@@ -267,9 +325,9 @@ class JudgePanelRunner:
                             attempt=attempt,
                             max_attempts=max(max_attempts, 1),
                             status=(
-                                "EXHAUSTED"
+                                ATTEMPT_EXHAUSTED
                                 if attempt >= max(max_attempts, 1)
-                                else "RETRYABLE_FAILURE"
+                                else ATTEMPT_RETRYABLE_FAILURE
                             ),
                             error=str(exc),
                         )
@@ -534,6 +592,12 @@ def extract_x1d_diagnostic(
 
 
 __all__ = [
+    "ATTEMPT_BLOCKED",
+    "ATTEMPT_EXHAUSTED",
+    "ATTEMPT_JUDGED",
+    "ATTEMPT_RETRYABLE_FAILURE",
+    "JUDGE_ATTEMPT_STATUSES",
+    "JudgeAttemptReceipt",
     "AdapterInvokeError",
     "CanonicalJudgeContract",
     "DeclaredTransportPolicy",
@@ -550,6 +614,8 @@ __all__ = [
     "audit_transport_parity",
     "compute_contract_hash",
     "extract_x1d_diagnostic",
+    "judge_attempt_receipt_for_outcome",
+    "panel_outcome_is_blocked",
     "validate_contract",
 ]
 

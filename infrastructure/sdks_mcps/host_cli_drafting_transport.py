@@ -35,7 +35,7 @@ from typing import Any
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     UnapprovedDraftingModelError,
     approved_drafting_model_label,
-    strip_commercial_llm_keys,
+    strip_secret_env,
 )
 from infrastructure.sdks_mcps.installed_cli_test_guard import (
     account_home,
@@ -111,6 +111,17 @@ def _acquire_slot(timeout_s: float) -> Iterator[float]:
         sem.release()
 
 
+#: The one credential variable the Claude CLI child may keep: its own headless sign-in token (used only when the
+#: operator signs the CLI in that way). Every other token, key or secret (``GITHUB_TOKEN``, ``HF_TOKEN``, provider
+#: keys ...) is dropped. CA settings are left alone: Claude drafting works with them today.
+CLAUDE_CLI_SIGN_IN_ENV_KEEP: frozenset[str] = frozenset({"CLAUDE_CODE_OAUTH_TOKEN"})
+
+
+def claude_cli_child_env(environ: Any = None) -> dict[str, str]:
+    """The environment the Claude CLI child gets: this process's, minus every credential it does not need."""
+    return strip_secret_env(os.environ if environ is None else environ, keep=CLAUDE_CLI_SIGN_IN_ENV_KEEP)
+
+
 @lru_cache(maxsize=8)
 def _version_banner(path: str) -> str:
     refusal = _installed_claude_cli_refusal(path)
@@ -125,7 +136,7 @@ def _version_banner(path: str) -> str:
             timeout=30,
             check=False,
             shell=False,
-            env=strip_commercial_llm_keys(os.environ),
+            env=claude_cli_child_env(),
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return f"cannot run {path}: {exc}"
@@ -320,7 +331,7 @@ def run_claude(
     refusal = _installed_claude_cli_refusal(argv[0])
     if refusal:
         raise ClaudeCliUnavailable(refusal)
-    env = strip_commercial_llm_keys(os.environ)
+    env = claude_cli_child_env()
     deadline = time.monotonic() + float(timeout_s)
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="claude_transport_") as tmp:
@@ -398,6 +409,7 @@ def run_claude(
 
 __all__ = [
     "CLAUDE_CLI_ENV_VAR",
+    "CLAUDE_CLI_SIGN_IN_ENV_KEEP",
     "CLAUDE_MAX_CONCURRENCY_ENV_VAR",
     "ClaudeCliError",
     "ClaudeCliUnavailable",
@@ -405,6 +417,7 @@ __all__ = [
     "DEFAULT_CLAUDE_MAX_CONCURRENCY",
     "TRANSPORT_ID",
     "build_claude_argv",
+    "claude_cli_child_env",
     "claude_cli_ready",
     "parse_claude_json",
     "installed_claude_cli_realpaths",

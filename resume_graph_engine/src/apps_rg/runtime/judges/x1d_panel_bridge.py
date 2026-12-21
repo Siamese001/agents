@@ -32,6 +32,10 @@ from apps_rg.runtime.judges.x1d_panel_adapters import build_panel_adapter
 from apps_rg.runtime.judges.x1d_panel_context import X1dPanelProviderContext
 from apps_rg.runtime.judges.v3_section_judge import judge_evidence_texts
 from apps_rg.runtime.judges.x1d_panel_harness import (
+    ATTEMPT_BLOCKED,
+    ATTEMPT_EXHAUSTED,
+    ATTEMPT_JUDGED,
+    ATTEMPT_RETRYABLE_FAILURE,
     CanonicalJudgeContract,
     JudgePanelRunner,
     PanelAdapterRegistry,
@@ -39,6 +43,28 @@ from apps_rg.runtime.judges.x1d_panel_harness import (
 from apps_rg.runtime.section_judge_policy import normalize_section_id
 
 JUDGE_ATTEMPT_LEDGER_FILENAME = "judge_attempt_ledger.json"
+#: v2 records what each attempt produced (``JUDGED`` with a PASS/FAIL ``verdict``, or ``BLOCKED``) and whether every
+#: required judge returned a verdict. v1 wrote ``PASS`` for any attempt that returned, blocked or not.
+JUDGE_ATTEMPT_LEDGER_SCHEMA = "apps_rg.judge_attempt_ledger.v2"
+
+
+def judge_attempt_ledger_counts(attempts: list[dict[str, Any]], *, providers: list[str]) -> dict[str, Any]:
+    """Counts a reader can trust: only ``JUDGED`` attempts executed a judge; quorum needs a verdict from every judge."""
+    def count(status: str) -> int:
+        return sum(1 for item in attempts if item.get("status") == status)
+
+    judged = sorted({str(item.get("provider_key")) for item in attempts if item.get("status") == ATTEMPT_JUDGED})
+    required = sorted({str(p) for p in providers if str(p)})
+    return {
+        "attempt_count": len(attempts),
+        "judged_count": count(ATTEMPT_JUDGED),
+        "blocked_count": count(ATTEMPT_BLOCKED),
+        "retry_count": count(ATTEMPT_RETRYABLE_FAILURE),
+        "exhausted_count": count(ATTEMPT_EXHAUSTED),
+        "providers_required": required,
+        "providers_judged": judged,
+        "quorum_met": bool(required) and set(required) <= set(judged),
+    }
 
 
 def emit_judge_attempt_ledger(
@@ -56,15 +82,12 @@ def emit_judge_attempt_ledger(
         return path
     attempts = [asdict(item) for item in panel_result.attempts]
     payload = {
-        "schema_version": "apps_rg.judge_attempt_ledger.v1",
+        "schema_version": JUDGE_ATTEMPT_LEDGER_SCHEMA,
         "section_id": normalize_section_id(section_id),
         "contract_hash": str(panel_result.contract_hash),
-        "attempt_count": len(attempts),
-        "retry_count": sum(
-            1 for item in attempts if item.get("status") == "RETRYABLE_FAILURE"
-        ),
-        "exhausted_count": sum(
-            1 for item in attempts if item.get("status") == "EXHAUSTED"
+        **judge_attempt_ledger_counts(
+            attempts,
+            providers=[*(o.provider_key for o in panel_result.outcomes), *(a.get("provider_key") for a in attempts)],
         ),
         "attempts": attempts,
     }
@@ -322,6 +345,8 @@ def _apply_post_panel_metadata(
 
 __all__ = [
     "build_core_contract_from_packet",
+    "JUDGE_ATTEMPT_LEDGER_SCHEMA",
     "emit_judge_attempt_ledger",
+    "judge_attempt_ledger_counts",
     "run_grade_only_judges_via_core_panel",
 ]

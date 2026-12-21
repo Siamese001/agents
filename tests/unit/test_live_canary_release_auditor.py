@@ -255,6 +255,19 @@ def test_any_other_openai_cli_failure_fails_the_canary_without_trying_another_mo
         assert res["live_canary"][field] == "1+"
 
 
+def test_a_blocked_canary_call_is_never_reported_as_executed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression: a call the CLI never completed (backend unreachable) must not read as a live judge run."""
+    error = cx.OpenAICliBackendUnreachableError(
+        "OPENAI_CLI_BACKEND_UNREACHABLE: OpenAI CLI exit=1: workspace routing discovery failed"
+    )
+    runner = _Runner(error, _openai_cli_result)
+    res = _live(monkeypatch, runner)
+    assert res["passed"] is False and len(runner.calls) == 1
+    assert res["live_canary"]["executed"] is False
+    assert "OPENAI_CLI_BACKEND_UNREACHABLE" in res["live_canary"]["error"]
+    assert any("OpenAICliBackendUnreachableError" in g for g in res["gaps"])
+
+
 def test_sidecar_parks_on_an_offline_openai_cli_canary_but_not_on_a_trim_regression() -> None:
     from tools.run_sidecar import AGENT_SPECS, _classify_preflight_result
 

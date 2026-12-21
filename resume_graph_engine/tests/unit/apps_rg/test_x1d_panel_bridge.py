@@ -75,8 +75,9 @@ def test_emit_judge_attempt_ledger_preserves_every_retry(tmp_path: Path) -> None
                 contract_hash="contract-1",
                 attempt=2,
                 max_attempts=2,
-                status="PASS",
+                status="JUDGED",
                 receipt_attempt=2,
+                verdict="PASS",
             ),
         ),
     )
@@ -88,8 +89,34 @@ def test_emit_judge_attempt_ledger_preserves_every_retry(tmp_path: Path) -> None
     )
     payload = json.loads(path.read_text(encoding="utf-8"))
 
-    assert payload["schema_version"] == "apps_rg.judge_attempt_ledger.v1"
+    assert payload["schema_version"] == "apps_rg.judge_attempt_ledger.v2"
     assert payload["attempt_count"] == 2
     assert payload["retry_count"] == 1
+    assert (payload["judged_count"], payload["blocked_count"], payload["quorum_met"]) == (1, 0, True)
     assert payload["attempts"][0]["error"] == "parse error"
     assert payload["attempts"][1]["attempt"] == 2
+
+
+def test_ledger_never_counts_a_blocked_judge_as_judged_and_marks_quorum_short(tmp_path: Path) -> None:
+    """Regression: blocked attempts were written as PASS, so the ledger read as two judges executed."""
+    result = PanelRunResult(
+        contract_hash="contract-1",
+        outcomes=(),
+        transport_violations=(),
+        attempts=(
+            JudgeAttemptReceipt("slot1_judge", "contract-1", 1, 2, "BLOCKED", error="BLOCKED_PROVIDER_UNAVAILABLE: x"),
+            JudgeAttemptReceipt("slot2_judge", "contract-1", 1, 2, "JUDGED", receipt_attempt=1, verdict="PASS"),
+        ),
+    )
+
+    payload = json.loads(
+        emit_judge_attempt_ledger(artifact_base=tmp_path, section_id="headline", panel_result=result).read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert payload["judged_count"] == 1 and payload["blocked_count"] == 1
+    assert payload["providers_required"] == ["slot1_judge", "slot2_judge"]
+    assert payload["providers_judged"] == ["slot2_judge"]
+    assert payload["quorum_met"] is False
+    assert [a["status"] for a in payload["attempts"]] == ["BLOCKED", "JUDGED"]

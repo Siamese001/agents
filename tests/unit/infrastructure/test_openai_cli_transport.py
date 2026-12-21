@@ -37,16 +37,24 @@ _FAKE = textwrap.dedent(
     #!{python}
     import json, os, sys, time
     args = sys.argv[1:]
+    # The transport gives the CLI only allowlisted variables, so the fake reads its controls from a file
+    # beside itself (written by the test), never from the environment.
+    here = os.path.dirname(os.path.abspath(sys.argv[0]))
+    ctl_path = os.path.join(here, "fake_control.json")
+    ctl = json.load(open(ctl_path, encoding="utf-8")) if os.path.exists(ctl_path) else {{}}
     if args == ["--version"]:
+        with open(os.path.join(here, "version_env_keys.json"), "w", encoding="utf-8") as fh:
+            json.dump(sorted(os.environ), fh)
         print("codex-cli 0.177.3")
         sys.exit(0)
     prompt = sys.stdin.read()
-    mode = os.environ.get("FAKE_OPENAI_CLI_MODE", "ok")
-    log = os.environ["FAKE_OPENAI_CLI_LOG"]
+    mode = ctl.get("FAKE_OPENAI_CLI_MODE", "ok")
+    log = ctl["FAKE_OPENAI_CLI_LOG"]
     leaked = sorted(k for k in os.environ if k in {keys!r})
     with open(log, "a", encoding="utf-8") as fh:
         fh.write(json.dumps({{"event": "start", "t": time.time(), "argv": args, "prompt_len": len(prompt),
-                             "prompt_head": prompt[:200], "leaked": leaked, "cwd": os.getcwd()}}) + "\\n")
+                             "prompt_head": prompt[:200], "leaked": leaked, "cwd": os.getcwd(),
+                             "env_keys": sorted(os.environ)}}) + "\\n")
     def emit(obj):
         print(json.dumps(obj), flush=True)
     def fail(message, code=1):
@@ -54,7 +62,7 @@ _FAKE = textwrap.dedent(
         emit({{"type": "turn.failed", "error": {{"message": message}}}})
         sys.exit(code)
     if mode == "sleep":
-        time.sleep(float(os.environ.get("FAKE_OPENAI_CLI_SLEEP", "5")))
+        time.sleep(float(ctl.get("FAKE_OPENAI_CLI_SLEEP", "5")))
     if mode == "crash":
         print("fatal: something broke", file=sys.stderr)
         sys.exit(2)
@@ -82,6 +90,10 @@ _FAKE = textwrap.dedent(
              "'openai_cli_output_schema'", "code": "invalid_json_schema"}}, "status": 400}}))
     if mode == "other_error":
         fail("stream disconnected before completion")
+    if mode == "routing_fail":
+        for i in range(1, 6):
+            print(f"Reconnecting... {{i}}/5 (workspace routing discovery failed)", file=sys.stderr)
+        fail("workspace routing discovery failed")
     if mode == "tool":
         emit({{"type": "item.started", "item": {{"id": "item_5", "type": "command_execution", "command": "ls"}}}})
         emit({{"type": "item.completed", "item": {{"id": "item_5", "type": "command_execution", "command": "ls"}}}})
@@ -93,7 +105,7 @@ _FAKE = textwrap.dedent(
         open(".hidden_note", "w").close()
     answer = {{"bad_json": "not json",
               "schema_mismatch": '{{"verdict":"maybe","reason":"x"}}', "empty": "",
-              "answer_env": os.environ.get("FAKE_OPENAI_CLI_ANSWER", "")}}.get(mode)
+              "answer_env": ctl.get("FAKE_OPENAI_CLI_ANSWER", "")}}.get(mode)
     if answer is None:
         answer = '{{"verdict":"pass","reason":"states a size"}}' if "--output-schema" in args else "plain text"
     emit({{"type": "item.completed", "item": {{"id": "item_9", "type": "agent_message", "text": answer}}}})
@@ -118,12 +130,22 @@ def fake_openai_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     binary.chmod(binary.stat().st_mode | stat.S_IXUSR)
     log = tmp_path / "calls.jsonl"
     monkeypatch.setenv(cx.OPENAI_CLI_ENV_VAR, str(binary))
-    monkeypatch.setenv("FAKE_OPENAI_CLI_LOG", str(log))
+    (binary.parent / "fake_control.json").write_text(json.dumps({"FAKE_OPENAI_CLI_LOG": str(log)}), encoding="utf-8")
     monkeypatch.delenv(cx.OPENAI_CLI_MAX_CONCURRENCY_ENV_VAR, raising=False)
     for key in COMMERCIAL_LLM_KEY_NAMES:
         monkeypatch.setenv(key, "sk-test-not-real")
     cx._version_banner.cache_clear()
     return log
+
+
+def _fake_set(name: str, value: str) -> None:
+    """Set one control of the fake CLI (it reads a file beside itself; the child gets no test variables)."""
+    import os
+
+    control = Path(os.environ[cx.OPENAI_CLI_ENV_VAR]).parent / "fake_control.json"
+    data = json.loads(control.read_text(encoding="utf-8"))
+    data[name] = value
+    control.write_text(json.dumps(data), encoding="utf-8")
 
 
 def _calls(log: Path) -> list[dict]:
@@ -212,7 +234,7 @@ def test_without_a_schema_the_raw_text_is_returned(fake_openai_cli: Path) -> Non
 
 
 def test_reasoning_items_are_not_tool_use(fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FAKE_OPENAI_CLI_MODE", "reasoning")
+    _fake_set("FAKE_OPENAI_CLI_MODE", "reasoning")
     result = cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
     assert result.structured_output["verdict"] == "pass"
     assert "reasoning" in cx.ALLOWED_ITEM_TYPES
@@ -221,7 +243,7 @@ def test_reasoning_items_are_not_tool_use(fake_openai_cli: Path, monkeypatch: py
 def test_last_agent_message_is_used_when_the_output_file_is_missing(
     fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("FAKE_OPENAI_CLI_MODE", "no_out_file")
+    _fake_set("FAKE_OPENAI_CLI_MODE", "no_out_file")
     result = cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
     assert result.structured_output["verdict"] == "pass"
 
@@ -311,7 +333,7 @@ def test_exhausted_call_budget_fails_before_launch(fake_openai_cli: Path) -> Non
 def test_post_call_checks_fail_closed(
     fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch, mode: str, error: type, match: str
 ) -> None:
-    monkeypatch.setenv("FAKE_OPENAI_CLI_MODE", mode)
+    _fake_set("FAKE_OPENAI_CLI_MODE", mode)
     with pytest.raises(error, match=match):
         cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
 
@@ -333,7 +355,7 @@ def test_post_call_checks_fail_closed(
 def test_failed_calls_map_to_typed_errors(
     fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch, mode: str, error: type
 ) -> None:
-    monkeypatch.setenv("FAKE_OPENAI_CLI_MODE", mode)
+    _fake_set("FAKE_OPENAI_CLI_MODE", mode)
     with pytest.raises(error) as excinfo:
         cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
     if error is cx.OpenAICliTransportError:
@@ -377,8 +399,8 @@ def test_parse_openai_cli_events_separates_messages_warnings_tools_and_errors() 
 
 
 def test_timeout_kills_the_call(fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FAKE_OPENAI_CLI_MODE", "sleep")
-    monkeypatch.setenv("FAKE_OPENAI_CLI_SLEEP", "10")
+    _fake_set("FAKE_OPENAI_CLI_MODE", "sleep")
+    _fake_set("FAKE_OPENAI_CLI_SLEEP", "10")
     started = time.monotonic()
     with pytest.raises(cx.OpenAICliTimeoutError, match="timed out"):
         cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=1)
@@ -387,8 +409,8 @@ def test_timeout_kills_the_call(fake_openai_cli: Path, monkeypatch: pytest.Monke
 
 
 def test_cancel_kills_an_in_flight_call(fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FAKE_OPENAI_CLI_MODE", "sleep")
-    monkeypatch.setenv("FAKE_OPENAI_CLI_SLEEP", "10")
+    _fake_set("FAKE_OPENAI_CLI_MODE", "sleep")
+    _fake_set("FAKE_OPENAI_CLI_SLEEP", "10")
     started = time.monotonic()
     with pytest.raises(cx.OpenAICliCancelledError, match="cancelled by caller"):
         cx.run_openai_cli(
@@ -405,8 +427,8 @@ def test_cancel_before_dispatch_never_launches(fake_openai_cli: Path) -> None:
 
 
 def test_concurrency_cap_limits_parallel_cli_processes(fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FAKE_OPENAI_CLI_MODE", "sleep")
-    monkeypatch.setenv("FAKE_OPENAI_CLI_SLEEP", "0.6")
+    _fake_set("FAKE_OPENAI_CLI_MODE", "sleep")
+    _fake_set("FAKE_OPENAI_CLI_SLEEP", "0.6")
     monkeypatch.setenv(cx.OPENAI_CLI_MAX_CONCURRENCY_ENV_VAR, "2")
     errors: list[BaseException] = []
 
@@ -677,9 +699,8 @@ def test_to_strict_schema_refuses_shapes_strict_mode_cannot_express(schema: dict
 def test_run_openai_cli_structured_sends_strict_schema_and_strips_forced_nulls(
     fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("FAKE_OPENAI_CLI_MODE", "answer_env")
-    monkeypatch.setenv(
-        "FAKE_OPENAI_CLI_ANSWER",
+    _fake_set("FAKE_OPENAI_CLI_MODE", "answer_env")
+    _fake_set("FAKE_OPENAI_CLI_ANSWER",
         json.dumps({"verdict": "fail", "reason": "too vague", "note": None, "checks": [{"id": "a", "span": None}]}),
     )
     result = cx.run_openai_cli_structured("Judge.", model="gpt-6.2-sol", json_schema=LENIENT, effort="low", timeout_s=30)
@@ -693,8 +714,8 @@ def test_run_openai_cli_structured_sends_strict_schema_and_strips_forced_nulls(
 def test_run_openai_cli_structured_enforces_dropped_keywords_after_the_call(
     fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("FAKE_OPENAI_CLI_MODE", "answer_env")
-    monkeypatch.setenv("FAKE_OPENAI_CLI_ANSWER", json.dumps({"verdict": "pass", "reason": "ok", "note": None, "checks": None}))
+    _fake_set("FAKE_OPENAI_CLI_MODE", "answer_env")
+    _fake_set("FAKE_OPENAI_CLI_ANSWER", json.dumps({"verdict": "pass", "reason": "ok", "note": None, "checks": None}))
     with pytest.raises(cx.OpenAICliOutputInvalidError, match="caller's schema"):
         cx.run_openai_cli_structured("Judge.", model="gpt-6.2-sol", json_schema=LENIENT, timeout_s=30)
 
@@ -710,3 +731,74 @@ def test_quota_cooldown_marks_and_expires() -> None:
     assert not cx.is_openai_cli_model_quota_cooled_down("gpt-6.2-sol")
     cx.clear_openai_cli_quota_cooldowns()
     assert not cx.is_openai_cli_model_quota_cooled_down("gpt-6.2-sol")
+
+
+# --- child environment: an exact allowlist (12/21/2026) -------------------------------------------------------
+
+_CA_OVERRIDES = ("SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE")
+_TOKENS = ("GITHUB_TOKEN", "HF_TOKEN", "AWS_SECRET_ACCESS_KEY", "APPS_RG_ROUTE_HMAC_KEY", "SOME_SERVICE_PASSWORD")
+
+
+def _poison_parent_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in (*_CA_OVERRIDES, *_TOKENS):
+        monkeypatch.setenv(name, "/not/real" if name in _CA_OVERRIDES else "not-real")
+    monkeypatch.setenv("UNRELATED_TOOL_SETTING", "1")
+
+
+def test_child_env_allowlist_is_exactly_what_the_cli_needs() -> None:
+    assert cx.OPENAI_CLI_CHILD_ENV_ALLOWLIST == (
+        "HOME", "CODEX_HOME", "TMPDIR", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE",
+    )
+    parent = {name: f"v-{name}" for name in cx.OPENAI_CLI_CHILD_ENV_ALLOWLIST}
+    parent.update({name: "x" for name in (*_CA_OVERRIDES, *_TOKENS, *COMMERCIAL_LLM_KEY_NAMES, "UNRELATED_TOOL_SETTING")})
+    parent["LC_ALL"] = ""  # an empty value is not passed on
+    child = cx.openai_cli_child_env(parent)
+    assert set(child) == set(cx.OPENAI_CLI_CHILD_ENV_ALLOWLIST) - {"LC_ALL"}
+    assert all(child[name] == f"v-{name}" for name in child)
+
+
+def test_ca_overrides_and_tokens_never_reach_the_cli(fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _poison_parent_env(monkeypatch)  # CODEX_HOME is the root conftest's synthetic enterprise sign-in
+
+    cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
+
+    (call,) = _starts(fake_openai_cli)
+    keys = set(call["env_keys"]) - {"__CF_USER_TEXT_ENCODING"}  # macOS may add its own locale marker
+    assert keys <= set(cx.OPENAI_CLI_CHILD_ENV_ALLOWLIST)
+    assert keys.isdisjoint((*_CA_OVERRIDES, *_TOKENS, *COMMERCIAL_LLM_KEY_NAMES, "UNRELATED_TOOL_SETTING"))
+    assert "CODEX_HOME" in keys and "HOME" in keys
+
+
+def test_version_check_spawn_gets_the_same_allowlisted_env(fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _poison_parent_env(monkeypatch)
+    cx._version_banner.cache_clear()
+
+    assert cx.openai_cli_ready()[0] is True
+
+    import os
+
+    version_env = Path(os.environ[cx.OPENAI_CLI_ENV_VAR]).parent / "version_env_keys.json"
+    keys = set(json.loads(version_env.read_text(encoding="utf-8"))) - {"__CF_USER_TEXT_ENCODING"}
+    assert keys <= set(cx.OPENAI_CLI_CHILD_ENV_ALLOWLIST)
+
+
+def test_unreachable_backend_is_a_named_blocking_error(fake_openai_cli: Path) -> None:
+    _fake_set("FAKE_OPENAI_CLI_MODE", "routing_fail")
+    with pytest.raises(cx.OpenAICliBackendUnreachableError) as caught:
+        cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=30)
+    assert caught.value.code == "OPENAI_CLI_BACKEND_UNREACHABLE"
+    assert str(caught.value).startswith("OPENAI_CLI_BACKEND_UNREACHABLE: ")
+    assert "workspace routing discovery failed" in str(caught.value)
+
+
+def test_every_transport_error_names_its_cause_code() -> None:
+    codes = {cls.code for cls in (
+        cx.OpenAICliTransportError, cx.OpenAICliUnavailable, cx.OpenAICliBackendUnreachableError,
+        cx.OpenAICliModelUnavailableError, cx.OpenAICliQuotaExhaustedError, cx.OpenAICliTimeoutError,
+        cx.OpenAICliCancelledError, cx.OpenAICliToolUseError, cx.OpenAICliStrayFileError,
+        cx.OpenAICliSchemaError, cx.OpenAICliOutputInvalidError,
+    )}
+    assert len(codes) == 11 and all(code.startswith("OPENAI_CLI_") for code in codes)
+    assert cx.classify_openai_cli_failure("Reconnecting... 5/5 (workspace routing discovery failed)") is (
+        cx.OpenAICliBackendUnreachableError
+    )

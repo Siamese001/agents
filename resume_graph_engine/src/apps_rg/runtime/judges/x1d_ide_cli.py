@@ -339,7 +339,10 @@ def call_ide_cli_judge(*, prompt: str, model: str, input_hash: str, provider_key
             b_status = "BLOCKED_TIMEOUT"
         else:
             b_status = "BLOCKED_PROVIDER_UNAVAILABLE"
-        return _blocked_output(x, provider_key, input_hash, "BLOCKED_PROVIDER_UNAVAILABLE", b_status, f"OpenAI CLI judge call failed: {type(last_exc).__name__}: {last_exc}", model)
+        # The transport's code names the cause (OPENAI_CLI_BACKEND_UNREACHABLE, OPENAI_CLI_TIMEOUT ...); a blocked
+        # call is reported by that code and never as a verdict.
+        code = str(getattr(last_exc, "code", "") or "OPENAI_CLI_CALL_FAILED")
+        return _blocked_output(x, provider_key, input_hash, "BLOCKED_PROVIDER_UNAVAILABLE", b_status, f"OpenAI CLI judge call failed [{code}]: {type(last_exc).__name__}: {last_exc}", model)
     # The OpenAI CLI never reports the served model: the receipt is the approved model that was requested.
     observed = str(res.model_requested or "").strip()
     try:

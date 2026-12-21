@@ -61,9 +61,11 @@ __all__ = [
     "assert_openai_cli_judge_panel",
     "block_commercial_llm",
     "is_commercial_llm_key",
+    "is_secret_env_name",
     "model_family",
     "resolve_host_drafting_model",
     "strip_commercial_llm_keys",
+    "strip_secret_env",
 ]
 
 # ---------------------------------------------------------------------------
@@ -130,6 +132,38 @@ def strip_commercial_llm_keys(mapping: object) -> dict[str, str]:
     if items is None:
         return {}
     return {k: v for k, v in items() if not is_commercial_llm_key(k)}
+
+
+#: Variable names that hold a credential: any token, secret, password, private or access key, API key or
+#: cookie (``GITHUB_TOKEN``, ``HF_TOKEN``, ``AWS_SECRET_ACCESS_KEY``, ``APPS_RG_ROUTE_HMAC_KEY`` ...). Matched on the
+#: name only; a value is never read to decide.
+_SECRET_ENV_NAME_RE = re.compile(
+    r"(?:TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|HMAC|CREDENTIAL|COOKIE|_KEY$|^KEY$)",
+    re.IGNORECASE,
+)
+
+
+def is_secret_env_name(name: object) -> bool:
+    """True for a commercial provider key or any variable whose name marks it as a credential."""
+    if not isinstance(name, str):
+        return False
+    return is_commercial_llm_key(name) or bool(_SECRET_ENV_NAME_RE.search(name.strip()))
+
+
+def strip_secret_env(mapping: object, *, keep: frozenset[str] = frozenset()) -> dict[str, str]:
+    """Copy of an env-style mapping without commercial keys and without any credential-named variable.
+
+    ``keep`` names credential variables a child process needs for its own sign-in (never a commercial key).
+    Only names are inspected; no value is read to decide.
+    """
+    items = getattr(mapping, "items", None)
+    if items is None:
+        return {}
+    return {
+        k: v
+        for k, v in items()
+        if not is_commercial_llm_key(k) and (k in keep or not is_secret_env_name(k))
+    }
 
 
 # ---------------------------------------------------------------------------

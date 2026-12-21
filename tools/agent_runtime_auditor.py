@@ -486,6 +486,10 @@ def audit_pillar_6_provider_resilience_and_sla_hierarchy(repo_root: Path) -> dic
         probe_env = {"GEMINI_API_KEY": "x", "ANTHROPIC_API_KEY": "x", "OPENAI_API_KEY": "x", "HOME": "/h"}
         if strip_commercial_llm_keys(probe_env) != {"HOME": "/h"}:
             gaps.append("strip_commercial_llm_keys left a commercial API key in the CLI child environment")
+        # The OpenAI CLI child gets an allowlisted environment: no key, token or CA-bundle override.
+        child_probe = {**probe_env, "GITHUB_TOKEN": "x", "HF_TOKEN": "x", "SSL_CERT_FILE": "/b", "CURL_CA_BUNDLE": "/b"}
+        if tr.openai_cli_child_env(child_probe) != {"HOME": "/h"}:
+            gaps.append("openai_cli_transport.openai_cli_child_env passed a key, token or CA override to the CLI child")
         argv = tr.build_openai_cli_argv(
             "/probe/codex", model="probe", effort="low", workdir="/probe/cwd", output_file="/probe/out",
             instructions_file="/probe/instructions.md", schema_file=None,
