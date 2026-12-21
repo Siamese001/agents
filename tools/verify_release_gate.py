@@ -22,7 +22,7 @@ import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 # Timeout SSOT for the release gate (R-SSOT). Each subprocess cap is clipped to the caller's inherited deadline
 # minus RELEASE_GATE_MARGIN_S (R-NEST), and pytest children get a per-test limit below their subprocess cap so a
@@ -229,6 +229,34 @@ def run_antipattern_wave_suites(repo_root: Path, target_suites: list[str] | None
     return results
 
 
+def x1d_quorum_contract_violations(packet: Any, rubric: Mapping[str, Any], evaluate: Any) -> list[str]:
+    """The X1D rubric and quorum contract on one derived packet, with no live judge call.
+
+    Three probes: no scores (must stay offline: no judge executed, no score), passing explicit scores
+    and failing explicit scores. The offline probe pins the deterministic transport: outside pytest
+    the configured Outreach judge transport is the live OpenAI CLI, and a call with no scores would
+    then run two real judges and report them as executed.
+    """
+    offline = evaluate(packet, transport="deterministic")
+    passing = evaluate(packet, primary_score=0.92, secondary_score=0.88)
+    failing = evaluate(packet, primary_score=0.40, secondary_score=0.40)
+    problems: list[str] = []
+    if rubric.get("rubric_id") != "outreach_sequence:outreach_multi_touch_sequence":
+        problems.append(f"unexpected X1D rubric id {rubric.get('rubric_id')!r}")
+    if offline.llm_judge_executed or offline.normalized_unit_score is not None:
+        problems.append(f"the no-score quorum reported a judge run: {offline.to_dict()}")
+    if (
+        not passing.quorum_passed
+        or not passing.drafter_judge_orthogonal
+        or not passing.target_free_verified
+        or passing.recommended_x3_disposition != "X3D_ALLOW_FINISH"
+    ):
+        problems.append(f"the passing-score quorum did not allow finish: {passing.to_dict()}")
+    if failing.quorum_passed:
+        problems.append(f"the failing-score quorum passed: {failing.to_dict()}")
+    return [f"X1D rubric/quorum verification failed: {problem}" for problem in problems]
+
+
 def run_outreach_rigor_parity_gate(repo_root: Path) -> CheckResult:
     """Verify outreach_engine rigor parity using real derived campaigns, research handoff artifacts, and fail-closed exports."""
     start = time.perf_counter()
@@ -396,20 +424,7 @@ def run_outreach_rigor_parity_gate(repo_root: Path) -> CheckResult:
                     allocated_fact_ids_by_touch={t0.touch_number: used_fids},
                     x2_passed=True,
                 )
-                offline_quorum = evaluate_x1d_judge_quorum(packet)
-                quorum_pass = evaluate_x1d_judge_quorum(packet, primary_score=0.92, secondary_score=0.88)
-                quorum_reject = evaluate_x1d_judge_quorum(packet, primary_score=0.40, secondary_score=0.40)
-                if (
-                    rubric.get("rubric_id") != "outreach_sequence:outreach_multi_touch_sequence"
-                    or offline_quorum.llm_judge_executed
-                    or offline_quorum.normalized_unit_score is not None
-                    or not quorum_pass.quorum_passed
-                    or quorum_reject.quorum_passed
-                    or not quorum_pass.drafter_judge_orthogonal
-                    or not quorum_pass.target_free_verified
-                    or quorum_pass.recommended_x3_disposition != "X3D_ALLOW_FINISH"
-                ):
-                    violations.append(f"X1D rubric/quorum verification failed: {quorum_pass.to_dict()}")
+                violations.extend(x1d_quorum_contract_violations(packet, rubric, evaluate_x1d_judge_quorum))
     except Exception as exc:  # guardian: allow-broad-exception -- capture parity check failure into release gate result
         violations.append(f"Outreach rigor parity check error: {exc}")
     finally:
