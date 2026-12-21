@@ -32,6 +32,7 @@ except ImportError:
     yaml = None  # type: ignore
 
 from tools.hitl_governance import load_approved_provider_models  # noqa: E402
+from infrastructure.sdks_mcps.drafting_model_ssot import APPROVED_CODEX_JUDGE_MODELS  # noqa: E402
 
 RE_LATEST = re.compile(r"-[lL]atest$")
 RE_PREVIEW = re.compile(r"-[pP]review$")
@@ -258,11 +259,42 @@ def scan_provider_profiles_yaml(
                         _check_pin(f"profiles.{prof_name}.{section_key}.{sec_name}", pin)
 
     judge_models = data.get("judge_models", {})
+
+    # Every judge, selector and backup pin (the judge pairing and the judging maps it feeds) must be an approved
+    # OpenAI CLI judge model, named without an effort suffix (effort is a separate per-role setting).
+    def _check_judge_pin(key_path: str, pin: Any) -> None:
+        _check_pin(key_path, pin)
+        if isinstance(pin, str) and pin.strip() and pin.strip().lower() not in APPROVED_CODEX_JUDGE_MODELS:
+            findings.append(
+                {
+                    "file": str(path),
+                    "key": key_path,
+                    "val": pin.strip(),
+                    "category": "UNAPPROVED_JUDGE_PIN",
+                    "message": f"Judge pin '{pin.strip()}' at '{key_path}' is not an approved OpenAI CLI judge model",
+                }
+            )
+
+    pairing = data.get("codex_judge_pairing", {})
+    if isinstance(pairing, dict):
+        for role in ("slot1", "slot2", "selector"):
+            row = pairing.get(role)
+            if isinstance(row, dict):
+                _check_judge_pin(f"codex_judge_pairing.{role}.model", row.get("model"))
+    judging = data.get("ide_cli_judging", {})
+    if isinstance(judging, dict):
+        for map_key in ("second_judge_by_writer_maker", "quota_backup_second_judge_by_writer_maker", "quota_backup_first_judge_by_tier"):
+            sub = judging.get(map_key)
+            if not isinstance(sub, dict):
+                continue
+            for name, pins in sub.items():
+                for idx, pin in enumerate(pins if isinstance(pins, list) else [pins]):
+                    _check_judge_pin(f"ide_cli_judging.{map_key}.{name}[{idx}]", pin)
     if isinstance(judge_models, dict):
         for tier_name, tier_map in judge_models.items():
             if isinstance(tier_map, dict):
                 for prov_name, pin in tier_map.items():
-                    _check_pin(f"judge_models.{tier_name}.{prov_name}", pin)
+                    _check_judge_pin(f"judge_models.{tier_name}.{prov_name}", pin)
 
     selector_models = data.get("selector_models", {})
     if isinstance(selector_models, dict):

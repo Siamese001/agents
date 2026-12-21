@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Wave 4/5 Judge Parity Probe: evaluates real IDE CLI proof judges against historical keyed corpus + negative controls.
 
+The judges run on the keyless Codex CLI (the ChatGPT app's bundled CLI; ``CODEX_CLI_BIN`` overrides it).
+
 Usage:
-  AGY_CLI_BIN=/path/to/agy .venv/bin/python ops_scripts/judge_parity_probe.py run \
+  .venv/bin/python ops_scripts/judge_parity_probe.py run \
       --lanes executive_summary,unify_bullets,headline --max-calls 24
 """
 from __future__ import annotations

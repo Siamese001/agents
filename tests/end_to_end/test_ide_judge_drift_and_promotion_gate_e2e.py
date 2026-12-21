@@ -202,8 +202,12 @@ def test_e2e_stale_receipt_and_unqualified_backup_pin_block_promotion_gate(tmp_p
     assert any("DRIFT_RECEIPT_STALE" in r for r in pg_res.blocking_reasons)
 
 
-def test_e2e_vector_7_multi_ssot_judge_gate_drift_audit_passes() -> None:
+def test_e2e_vector_7_multi_ssot_judge_gate_drift_audit_passes(monkeypatch) -> None:
+    from apps_eval.graders.judge import blind_protocol as bp
     from tools.audit_multi_ssot_judge_gate_drift import audit_multi_ssot_judge_gate_drift
+
+    # The OpenAI CLI pairing gives two opinions under the plugin 1.4.2 same-family rule.
+    monkeypatch.setattr(bp._ide_rtr, "SAME_FAMILY_SECOND_OPINION_FAMILIES", ("openai",), raising=False)
 
     report = audit_multi_ssot_judge_gate_drift(REPO_ROOT)
     assert report["status"] == "PASS", report["violations"]

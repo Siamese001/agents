@@ -10,7 +10,7 @@
   ],
   "expected_parameters": {},
   "rubric_sha256_locks": {
-    "config/governance/judge_archetypes_v3.json": "c98e50d30e636761fb0d548c71f30a629b37301ab985a99db036e0704ad03a13",
+    "config/governance/judge_archetypes_v3.json": "255b5e8a94f8291ed7b42e39523d3cd6a28619980367b1cc2527098da3e9d8dd",
     "config/governance/surface_human_rubrics_v3.json": "42c0ad9c9a2e6cb411432f9691f9069df6bbc79e95465df26ffd52ea63ed42b6"
   }
 }

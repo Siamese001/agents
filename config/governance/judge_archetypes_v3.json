@@ -35,9 +35,7 @@
   },
   "aligned_external_rubric_id": "external_judge_rubric_v2",
   "approved_ide_model_families": [
-    "neon",
-    "carbon",
-    "hydrogen"
+    "openai"
   ],
   "approved_offline_local_families": [
     "qwen",
@@ -2801,9 +2799,12 @@
     }
   },
   "retired_ide_model_families": [
-    "argon"
+    "argon",
+    "carbon",
+    "hydrogen",
+    "neon"
   ],
   "rubric_id": "judge_archetypes_v3",
-  "rubric_sha256": "c96a31e6e2211bd26f475cbabc9480dc6c54021e942a643d46fedd5db5177b7a",
+  "rubric_sha256": "f02047fb90adc64ed8f0d489e46b144ac1007d2e59053966bf7408febd7ec25e",
   "schema_version": "3.1.0"
 }

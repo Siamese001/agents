@@ -55,24 +55,30 @@ data/sdks_mcps/
 ## 🚀 Quick Start
 
 ### Environment Setup
-LLM calls are keyless and split by role (`INV-CLAUDE-CLI-DRAFTING-AGY-JUDGING`):
+LLM calls are keyless and split by role (`INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING`):
 
 - **Drafting**: `host_cli_drafting_transport.run_claude` calls the signed-in Claude Code CLI
   headlessly (`claude -p`, no tools, no MCP servers, no session persistence, bounded timeout).
   Only approved models from `drafting_model_ssot.APPROVED_CLAUDE_DRAFTING_MODELS` (Claude Haiku 4.5,
   Sonnet 5.5, Opus 5.5) may draft; the model is checked before launch and against the model the CLI
   reports, else `UNAPPROVED_DRAFTING_MODEL`. Set `CLAUDE_CLI_BIN` to pick a specific binary.
-- **Judging**: `agy_cli_transport.py` runs the headless Antigravity CLI (`agy`) with the signed-in IDE
-  session. Claude-drafted work is judged by Gemini 4 Carbon first and an agy second judge; never a
-  Claude or OpenAI judge. Set `AGY_CLI_BIN` to pick a specific binary.
-- **Host binaries (macOS)**: `agy` lives at `/Applications/Gemini.app/Contents/Helpers/agy`. The
+- **Judging**: `codex_cli_transport.run_codex` runs the headless OpenAI CLI (`codex exec`: read-only,
+  every tool off, an empty working directory, no API key) on the operator's enterprise ChatGPT sign-in.
+  Every judge, selector and reviewer uses a model on `drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS`,
+  paired per role in `codex_judge_pairing` (`config/provider_profiles.yaml`); Slot 1 and Slot 2 are two
+  separate calls, and Claude-drafted work never gets a Claude judge. Set `CODEX_CLI_BIN` to pick another
+  absolute path; `PATH` is never searched.
+- **Host binaries (macOS)**: the judging CLI is the ChatGPT app's bundled
+  `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex` (a wrapper; the transport checks the
+  real executable behind it). Sign it in with `codex login` on the enterprise account; the allowed plan
+  types and email domains live in `codex_judge_pairing.sign_in`, and any other sign-in fails closed. The
   signed-in Claude Code CLI ships inside the desktop app, today at
   `~/Library/Application Support/Claude/claude-code/2.1.345/e2e7c90ab5e3/claude.app/Contents/MacOS/claude`;
   that versioned path changes on every app update, and the resolver falls back to `PATH` and then the
   newest desktop bundle. Sign it in once with `"$CLAUDE_CLI_BIN" auth login` (separate from the app login).
 
   ```bash
-  export AGY_CLI_BIN=/Applications/Gemini.app/Contents/Helpers/agy
+  export CODEX_CLI_BIN=/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex
   export CLAUDE_CLI_BIN="$HOME/Library/Application Support/Claude/claude-code/2.1.345/e2e7c90ab5e3/claude.app/Contents/MacOS/claude"
   ```
 - **No commercial egress**: provider keys are never read or set and no commercial LLM API is called
@@ -236,7 +242,7 @@ python data/sdks_mcps/examples/end_to_end_demo.py
 ## 📝 Usage Guidelines
 
 ### **DO:**
-- ✅ Use the keyless CLI transports (`claude -p` drafting, `agy` judging); never set provider API keys
+- ✅ Use the keyless CLI transports (`claude -p` drafting, `codex exec` judging); never set provider API keys
 - ✅ Implement retry logic with exponential backoff
 - ✅ Monitor token usage and costs
 - ✅ Enable prompt caching for repeated patterns

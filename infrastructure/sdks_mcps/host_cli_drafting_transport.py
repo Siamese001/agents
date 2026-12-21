@@ -237,7 +237,7 @@ def _bundled_thinking_tokens(payload: dict[str, Any], usage: dict[str, Any], rep
 def _matches_requested(requested: str, reported: str) -> bool:
     try:
         return approved_drafting_model_label(reported) == approved_drafting_model_label(requested)
-    except UnapprovedDraftingModelError:
+    except UnapprovedDraftingModelError:  # guardian: allow-silent-swallow -- an unapproved reported model is a mismatch (False), which the caller refuses
         return False
 
 

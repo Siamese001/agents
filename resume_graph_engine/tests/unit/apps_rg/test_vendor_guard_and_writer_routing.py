@@ -367,6 +367,7 @@ def _write_clean_exec_lane(
     judge2_model: str = SLOT_TWO_JUDGE,
     request_model: str = EXEC_WRITER,
     eff: str = "high",
+    call_ids: tuple[str, str] = ("thread-slot1", "thread-slot2"),
 ) -> Path:
     lane = run_dir / "lanes" / "executive_summary"
     lane.mkdir(parents=True, exist_ok=True)
@@ -412,8 +413,8 @@ def _write_clean_exec_lane(
         json.dumps(
             {
                 "judges": [
-                    {"provider_key": "gemini_pro", "model_name": judge1_model, "model_actual": judge1_model, "provider_blocked": False},
-                    {"provider_key": "openai_chatgpt", "model_name": judge2_model, "model_actual": judge2_model, "provider_blocked": False},
+                    {"provider_key": "gemini_pro", "model_name": judge1_model, "model_actual": judge1_model, "provider_blocked": False, "conversation_id": call_ids[0]},
+                    {"provider_key": "openai_chatgpt", "model_name": judge2_model, "model_actual": judge2_model, "provider_blocked": False, "conversation_id": call_ids[1]},
                 ]
             }
         ),
@@ -445,24 +446,53 @@ def test_provenance_auditor_fails_forbidden_judge_unlisted_writer_or_swapped_wri
     assert swapped_rep["violations_by_code"]["UNEXPECTED_OBSERVED_MODEL"] >= 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "tools/audit_model_provenance.py (outside this change) still forbids OpenAI judges and reports two calls "
-        "to one Codex model as DUPLICATE_JUDGE_FAMILY_COLLISION; remove this mark when the auditor follows the "
-        "12/20/2026 one-judge-model decision"
-    ),
-)
-def test_provenance_auditor_passes_two_independent_calls_to_the_same_approved_codex_judge(
-    tmp_path: Path,
-) -> None:
-    """Operator decision 12/20/2026: Slot 1 and Slot 2 are two independent Codex calls that may share the model.
+@pytest.fixture
+def _plugin_same_family_rule(monkeypatch: pytest.MonkeyPatch):
+    """Set the loaded core-governance router's same-family second-opinion families (1.4.2 lists ``openai``)."""
+    from apps_eval.graders.judge import blind_protocol as bp
 
-    Needs ``tools/audit_model_provenance.py`` to drop OpenAI from its built-in judge-forbidden families and to
-    stop reporting two calls to one approved Codex model as DUPLICATE_JUDGE_FAMILY_COLLISION.
-    """
+    def _set(families: tuple[str, ...]) -> None:
+        monkeypatch.setattr(bp._ide_rtr, "SAME_FAMILY_SECOND_OPINION_FAMILIES", families, raising=False)
+
+    return _set
+
+
+def test_provenance_auditor_passes_two_separate_calls_to_the_same_approved_judge(
+    tmp_path: Path, _plugin_same_family_rule
+) -> None:
+    """Operator decision 12/20/2026: Slot 1 and Slot 2 are two separate OpenAI CLI calls that may share the model."""
+    _plugin_same_family_rule(("openai",))
     clean_dir = tmp_path / "clean_run"
     _write_clean_exec_lane(clean_dir)
     clean_rep = audit_run_provenance(clean_dir)
     assert clean_rep["status"] == "PASS", clean_rep["violations"]
     assert clean_rep["violation_count"] == 0
+
+
+@pytest.mark.parametrize(
+    ("families", "call_ids", "why"),
+    [
+        pytest.param(("openai",), ("thread-a", "thread-a"), "not two separate calls", id="one_shared_call"),
+        pytest.param(("openai",), ("thread-a", ""), "not two separate calls", id="a_call_without_an_id"),
+        pytest.param((), ("thread-a", "thread-b"), "does not allow twice", id="router_without_the_rule"),
+    ],
+)
+def test_provenance_auditor_refuses_a_same_model_pair_that_is_not_two_opinions(
+    tmp_path: Path, _plugin_same_family_rule, families: tuple[str, ...], call_ids: tuple[str, str], why: str
+) -> None:
+    _plugin_same_family_rule(families)
+    run = tmp_path / "pair_run"
+    _write_clean_exec_lane(run, call_ids=call_ids)
+    rep = audit_run_provenance(run)
+    assert rep["status"] == "FAIL"
+    assert rep["violations_by_code"] == {"DUPLICATE_JUDGE_FAMILY_COLLISION": 1}
+    assert why in rep["violations"][0]["detail"]
+
+
+def test_provenance_auditor_refuses_an_unapproved_openai_judge(tmp_path: Path, _plugin_same_family_rule) -> None:
+    _plugin_same_family_rule(("openai",))
+    run = tmp_path / "unapproved_judge_run"
+    _write_clean_exec_lane(run, judge2_model="gpt-5.6-terra")  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+    rep = audit_run_provenance(run)
+    assert rep["status"] == "FAIL"
+    assert rep["violations_by_code"].get("UNAPPROVED_JUDGE_MODEL", 0) >= 1

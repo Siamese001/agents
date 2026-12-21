@@ -2,8 +2,11 @@
 """Wave 4 Generation Parity Probe: runs N live IDE CLI generations per lane, checks X2 gates, word-band margins,
 run-to-run variance, non-canned provenance, and compares against real pre-stub keyed outputs on disk.
 
+Drafts run on the keyless headless Claude CLI (``claude_cli`` transport; ``CLAUDE_CLI_BIN`` picks the binary) and
+the proof judges on the keyless Codex CLI (the ChatGPT app's bundled CLI; ``CODEX_CLI_BIN`` overrides it).
+
 Usage:
-  AGY_CLI_BIN=/path/to/agy .venv/bin/python ops_scripts/generation_parity_probe.py run \
+  .venv/bin/python ops_scripts/generation_parity_probe.py run \
       --lanes executive_summary,unify_bullets,headline --runs 3 --max-calls 9
 """
 from __future__ import annotations
@@ -30,6 +33,7 @@ from apps_rg.runtime.judges.executive_summary_x1d import build_judge_response_sc
 from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_judge_model
 from apps_rg.runtime.judges.x1d_ide_cli import call_ide_cli_judge, lane_writer_model
 from apps_rg.runtime.providers.external_provider import ExternalProvider
+from apps_rg.runtime.providers.ide_cli_generation import CLI_DRAFTING_TRANSPORT, GENERATION_TRANSPORT_ENV
 from apps_rg.runtime.providers.provider_gateway import ProviderProfile
 from apps_rg.runtime.contracts.x2_gate_ids import HEADLINE_WORD_COUNT_GATE_ID
 from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
@@ -259,7 +263,7 @@ def _replace_candidate_in_judge_prompt(base_judge_prompt: str, new_cand: dict[st
 
 
 def run_generation_probe(args: argparse.Namespace) -> int:
-    os.environ["APPS_RG_GENERATION_TRANSPORT"] = "ide_cli"
+    os.environ[GENERATION_TRANSPORT_ENV] = CLI_DRAFTING_TRANSPORT
     os.environ["APPS_RG_JUDGE_TRANSPORT"] = "ide_cli"
     lanes = [x.strip() for x in args.lanes.split(",") if x.strip()]
     planned_gen_calls = len(lanes) * int(args.runs)
@@ -329,7 +333,7 @@ def run_generation_probe(args: argparse.Namespace) -> int:
         prov = ExternalProvider(
             provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
             model=model,
-            environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": os.environ["AGY_CLI_BIN"]},
+            environ={GENERATION_TRANSPORT_ENV: CLI_DRAFTING_TRANSPORT},
         )
         print(f"[{call_idx}/{planned_gen_calls}] Generating {lane} run {run_no}/{args.runs} with {model}...", flush=True)
         res = prov.generate(SimpleNamespace(prompt_blocks=blocks), token_budget=PARITY_PROBE_TOKEN_BUDGET, timeout_seconds=300)

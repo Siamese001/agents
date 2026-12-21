@@ -175,7 +175,7 @@ PROMPT_STAGE_ALLOWED_WRITE_PATHS: dict[str, tuple[str, ...]] = {
         "agents/telemetry/",
         "automations/prompts/agents_core_runtime_orchestration_agent.md",
         "infrastructure/sdks_mcps/",
-        "ops_scripts/agy_cli_transport.py",
+        "ops_scripts/codex_cli_transport.py",
         "tests/integration/",
         "tests/test_hitl_confidence_bayesian_scoring.py",
         "tests/test_hitl_governance_enforcement.py",
