@@ -2583,11 +2583,22 @@ class WriterTaughtJudgeCheck(NamedTuple):
     rule: str
 
 
+# Run 44's live rehearsal: a Unify bullet credited a $5M ACV to licensing when its fact credits it to
+# CFO-aligned workflow adoption, and an IBM bullet credited 99.9% uptime to "migration sequences", a
+# mechanism no IBM fact names. A deterministic check of either was measured and is not reliable (the
+# figure-to-antecedent test flagged 16 of 24 figure bullets of runs 42 and 44; novel mechanism bigrams
+# appear in 33 of 34), so the writer is told the rule it was graded on.
+BULLET_FIGURE_ATTRIBUTION_RULE: str = (
+    "Keep every figure attached to the work its fact credits it to: a metric is the result only of the "
+    "action its own fact sentence names, never of another claim placed beside it; and name each mechanism "
+    "in its fact's own words, never a new noun for what was built, run, or migrated."
+)
 BULLET_EPISODE_GROUNDING_CHECK = WriterTaughtJudgeCheck(
     check_id="episode_fact_grounding",
     rule=(
         "THIS EPISODE'S FACTS ONLY: ground every claim and metric strictly in the allowed facts of this one "
-        "role episode, and never invent, round up, or borrow a claim or metric that no allowed fact states."
+        "role episode, and never invent, round up, or borrow a claim or metric that no allowed fact states. "
+        + BULLET_FIGURE_ATTRIBUTION_RULE
     ),
 )
 BULLET_EPISODE_SCOPE_CHECK = WriterTaughtJudgeCheck(
