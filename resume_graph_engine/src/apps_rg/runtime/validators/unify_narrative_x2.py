@@ -9,6 +9,7 @@ from typing import Any
 
 from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_max
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
+from apps_rg.runtime.validators.narrative_mandate_scope_x2 import narrative_team_mandate_scope_gates
 from apps_rg.runtime.section_proof.section_input_usage_ledger import (
     _is_forbidden_proof_source_fact_id,
     source_fact_base_id,
@@ -737,6 +738,11 @@ def run_unify_narrative_x2_gates(
             add(er.gate_id, er.passed, er.observed_value, er.threshold, er.failure_reason)
 
     section_plan = (proof_pool_metadata or {}).get("selected_graph_evidence_plan")
-    for row in reserved_detail_gates(narrative_sentence or "", section_plan):
+    for row in [
+        *reserved_detail_gates(narrative_sentence or "", section_plan),
+        *narrative_team_mandate_scope_gates(
+            narrative_sentence or "", section_plan, (parsed_output or {}).get("claim_ledger")
+        ),
+    ]:
         add(row["gate_id"], row["pass"], row["observed_value"], row["threshold"], row["failure_reason"])
     return gates

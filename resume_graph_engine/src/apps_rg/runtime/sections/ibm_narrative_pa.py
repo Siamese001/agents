@@ -19,11 +19,14 @@ import yaml
 from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInput
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS,
     companion_bullet_opening_verbs,
     employer_team_relation_rule,
     narrative_opener_examples,
     reserved_details_prompt_block,
+    taught_judge_checks_rule,
 )
+from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_rule, narrative_length_rule
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.dispatch.unify_ibm_pa_common import (
@@ -398,7 +401,8 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
         "SCOPE:\n"
         "- Proof binds strictly to IBM employment facts corresponding to bul_ibm_* IDs from ALLOWED_SOURCE_FACT_IDS.\n"
         "- No Unify / InsurTech / EY / education / certification / early-career facts.\n"
-        f"- {employer_team_relation_rule('ibm_narrative')}\n\n"
+        f"- {employer_team_relation_rule('ibm_narrative')}\n"
+        f"- {taught_judge_checks_rule(ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS, judge_check_questions('ibm_narrative'))}\n\n"
         f"READ-ONLY EMPLOYMENT CONTEXT (not copy-paste openers): employer={header['employer']}, "
         f"title={header['title']}, location={header['location']}, dates={header['start_date']} to "
         f"{header['end_date']}.\n\n"

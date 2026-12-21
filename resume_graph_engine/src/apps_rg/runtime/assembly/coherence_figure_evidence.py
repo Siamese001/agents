@@ -17,6 +17,8 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from apps_rg.runtime.sections.section_evidence_texts import section_evidence_texts
+
 # A stated figure: money ("$5M", "$1 billion"), a percentage ("99.9%"), or a count ("18", "20-member").
 _FIGURE_RE = re.compile(
     r"(?<![\w.])(\$)?(\d[\d,]*(?:\.\d+)?)(?:\s?(%|percent\b|million\b|billion\b|thousand\b|[mbk]\b))?",
@@ -26,13 +28,6 @@ _UNIT = {"%": "%", "percent": "%", "million": "m", "billion": "b", "thousand": "
 _SENTENCE_BREAK_RE = re.compile(r"(?<=[.;])\s+|\n+|\s\|\s")
 # Longest evidence sentence carried per figure (characters).
 MAX_FIGURE_EVIDENCE_CHARS = 320
-# Fact-row fields whose text a section's writer was given.
-_FACT_TEXT_FIELDS = ("claim_text", "bullet_proof_text", "metric_raw", "raw_chunk")
-# Role-episode bundle fields that state verified evidence (``claim_outcome`` only when it states a result).
-_BUNDLE_TEXT_FIELDS = ("claim_text", "claim_action", "claim_scope", "operating_context")
-_BUNDLE_LIST_FIELDS = ("executive_scope_signals", "architecture_scope_signals")
-
-
 def figure_keys(text: str) -> list[str]:
     """The figures ``text`` states, normalized ("$5M" -> "$5m", "99.9 percent" -> "99.9%", "18")."""
     out: list[str] = []
@@ -52,72 +47,6 @@ def figure_keys(text: str) -> list[str]:
     return out
 
 
-def _referenced_ids(value: Any, prefixes: tuple[str, ...]) -> list[str]:
-    found: list[str] = []
-    stack = [value]
-    while stack:
-        item = stack.pop()
-        if isinstance(item, str):
-            token = item.strip()
-            if token.startswith(prefixes) and " " not in token and token not in found:
-                found.append(token)
-        elif isinstance(item, Mapping):
-            stack.extend(item.keys())
-            stack.extend(item.values())
-        elif isinstance(item, (list, tuple)):
-            stack.extend(item)
-    return found
-
-
-def _fact_row_texts(row: Mapping[str, Any]) -> list[str]:
-    anchor = row.get("fact_anchor") if isinstance(row.get("fact_anchor"), Mapping) else {}
-    texts = [str(row.get(name) or "") for name in _FACT_TEXT_FIELDS]
-    texts.append(str(anchor.get("resolved_raw_chunk") or ""))
-    texts.extend(str(v) for v in row.get("metric_values") or ())
-    return [t for t in texts if t.strip()]
-
-
-def _bundle_texts(bundle: Mapping[str, Any]) -> list[str]:
-    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import business_outcome_proof_text
-
-    texts = [str(bundle.get(name) or "") for name in _BUNDLE_TEXT_FIELDS]
-    for name in _BUNDLE_LIST_FIELDS:
-        texts.extend(str(v) for v in bundle.get(name) or ())
-    texts.append(business_outcome_proof_text(str(bundle.get("claim_outcome") or "")))
-    return [t for t in texts if t.strip()]
-
-
-def _metric_texts(node: Mapping[str, Any]) -> list[str]:
-    return [str(node.get(name) or "") for name in ("metric", "claim_text") if str(node.get(name) or "").strip()]
-
-
-def _evidence_texts(
-    snapshot: Mapping[str, Any],
-    metric_index: Mapping[str, Mapping[str, Any]],
-    find_bundle: Any,
-) -> list[tuple[str, str]]:
-    """(source id, text) for every verified text the section was built from, in trust order."""
-    plan = snapshot.get("selected_fact_plan") if isinstance(snapshot.get("selected_fact_plan"), Mapping) else {}
-    out: list[tuple[str, str]] = []
-    for row in plan.get("facts") or ():
-        if isinstance(row, Mapping):
-            fid = str(row.get("fact_id") or row.get("candidate_fact_id") or "")
-            out.extend((fid, text) for text in _fact_row_texts(row))
-    for row in plan.get("allocation_assignments") or ():
-        if isinstance(row, Mapping) and str(row.get("bullet_proof_text") or "").strip():
-            out.append((str(row.get("claim_unit_id") or ""), str(row["bullet_proof_text"])))
-    cited = [snapshot.get("claim_ledger"), plan]
-    for mid in _referenced_ids(cited, ("metric_",)):
-        node = metric_index.get(mid)
-        if node is not None:
-            out.extend((mid, text) for text in _metric_texts(node))
-    for bid in _referenced_ids(cited, ("reb_",)):
-        bundle = find_bundle(bid)
-        if isinstance(bundle, Mapping):
-            out.extend((bid, text) for text in _bundle_texts(bundle))
-    return out
-
-
 def section_figure_evidence(
     snapshot: Mapping[str, Any],
     stated_texts: Iterable[str],
@@ -126,8 +55,6 @@ def section_figure_evidence(
     find_bundle: Any = None,
 ) -> tuple[list[dict[str, str]], list[str]]:
     """(figure_evidence rows, figures no verified text states) for one section's stated claims."""
-    if find_bundle is None:
-        from apps_rg.runtime.sections.role_episode_bundle_registry import find_role_episode_bundle as find_bundle
     stated: list[str] = []
     for text in stated_texts:
         stated.extend(key for key in figure_keys(text) if key not in stated)
@@ -135,7 +62,12 @@ def section_figure_evidence(
         return [], []
     sentences = [
         (source_id, " ".join(part.split()))
-        for source_id, text in _evidence_texts(snapshot, metric_index, find_bundle)
+        for source_id, text in section_evidence_texts(
+            snapshot.get("selected_fact_plan"),
+            snapshot.get("claim_ledger"),
+            metric_index=metric_index,
+            find_bundle=find_bundle,
+        )
         for part in _SENTENCE_BREAK_RE.split(text)
         if part.strip()
     ]

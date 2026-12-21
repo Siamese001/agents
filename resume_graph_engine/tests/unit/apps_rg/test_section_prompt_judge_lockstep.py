@@ -408,6 +408,9 @@ def test_role_episode_bullet_lanes_are_audited_with_the_rubric_their_judge_runs(
 # --------------------------------------------------------------------------- the writer is taught its judges' checks
 _BULLET_LANES = ("slalom_bullets", "insurtech_bullets", "unify_bullets", "ibm_bullets")
 _ROLE_EPISODE_NARRATIVE_LANES = ("slalom_narrative", "insurtech_narrative")
+# The Unify and IBM narrative writers are graded by the same role-narrative profile (run 44's live
+# rehearsal: neither was told the checks its judges ask).
+_NARRATIVE_LANES = (*_ROLE_EPISODE_NARRATIVE_LANES, "unify_narrative", "ibm_narrative")
 
 
 def _taught_checks(section_id: str):
@@ -462,12 +465,13 @@ def test_each_taught_check_rule_teaches_every_concept_its_check_needs() -> None:
     assert {c.check_id for c in _taught_checks("slalom_narrative")} == {
         "narrative_episode_grounding",
         "episode_boundary_isolation",
+        "natural_narrative_flow",
     }
     for check in (*_taught_checks("slalom_bullets"), *_taught_checks("slalom_narrative")):
         assert missing_dimension_concepts(check.rule, check.check_id) == (), check.check_id
 
 
-@pytest.mark.parametrize("section_id", (*_BULLET_LANES, *_ROLE_EPISODE_NARRATIVE_LANES))
+@pytest.mark.parametrize("section_id", (*_BULLET_LANES, *_NARRATIVE_LANES))
 def test_every_writer_is_told_each_taught_check_and_the_question_its_judge_asks(section_id: str) -> None:
     from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 

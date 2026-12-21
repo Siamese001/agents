@@ -2647,10 +2647,36 @@ NARRATIVE_EPISODE_BOUNDARY_CHECK = WriterTaughtJudgeCheck(
         "career episode, even one the target role values."
     ),
 )
+# Run 44: the Slalom narrative gave the whole 105-person team "a mandate to turn enterprise AI and
+# analytics work into production systems that executives could trust for high-stakes decisions"; only
+# one knowledge-graph system's facts speak of high-stakes executive briefings (gate
+# x2_narrative_team_mandate_scope). The Unify narrative wrote its mandate as stacked metaphors ("set the
+# course of", "steward the commercial charter", "anchor runtime governance"), which both judges failed.
+NARRATIVE_MANDATE_RULE: str = (
+    "PLAIN, TRUE MANDATE: write the narrative as one sentence, concise and in plain English. A mandate or remit "
+    "it gives the whole role or team states only what the fact naming that team or role scope says of it; a "
+    "single project's purpose or result never becomes the team's mandate. Name each responsibility as a "
+    "concrete thing the role owned, built, ran, or sold (the platform, the P&L, the engineering teams), never "
+    "as a metaphor over an abstract noun ('set the course of the roadmap', 'steward the commercial charter', "
+    "'anchor runtime governance'), internal jargon, or filler."
+)
+NARRATIVE_NATURAL_FLOW_CHECK = WriterTaughtJudgeCheck(
+    check_id="natural_narrative_flow",
+    rule=NARRATIVE_MANDATE_RULE,
+)
 ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
     NARRATIVE_EPISODE_GROUNDING_CHECK,
     NARRATIVE_EPISODE_BOUNDARY_CHECK,
+    NARRATIVE_NATURAL_FLOW_CHECK,
 )
+# Connectors that open a mandate clause, and the share of its content words the team-scope fact must
+# state (x2_narrative_team_mandate_scope).
+NARRATIVE_MANDATE_CONNECTORS: tuple[str, ...] = (
+    "with a mandate to", "with a remit to", "with a charter to", "mandate to", "remit to",
+    "charged with", "tasked with", "responsible for", "accountable for",
+)
+NARRATIVE_MANDATE_MIN_SCOPE_SUPPORT: float = 0.5
+NARRATIVE_MANDATE_MIN_WORDS: int = 3
 
 # The executive summary's and headline's judges ask these too (the lockstep audit pinned both as
 # untaught until run 44's live rehearsal): each sentence a distinct mechanism and outcome, each

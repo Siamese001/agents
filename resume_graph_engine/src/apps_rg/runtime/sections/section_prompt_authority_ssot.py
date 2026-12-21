@@ -89,6 +89,8 @@ def _legacy_i0_stub(section_id: str) -> dict[str, Any]:
             "unify_header": employment_header("exp_unify_001"),
             "finalized_unify_bullets": [{"bullet_text": "Platform scale outcome."}],
         }
+    if section_id == "ibm_narrative":
+        return {"ibm_header": employment_header("exp_ibm_001")}
     raise KeyError(section_id)
 
 
@@ -318,6 +320,8 @@ def _executable_sources_for_section(section_id: str) -> list[dict[str, str]]:
     if section_id in ("unify_bullets", "ibm_bullets", "unify_narrative", "ibm_narrative"):
         sources.append({"kind": "w7_shell_slots", "ref": "apps_rg/prompt_assembly/templates/w7_strategic_tailor_shell_slots.yaml"})
     if section_id == "ibm_narrative":
+        # The IBM narrative writer's section I0 is built from the spec at run time (``_i0_from_spec``).
+        sources.append({"kind": "legacy_i0", "ref": "apps_rg.runtime.sections.ibm_narrative_pa._i0_from_spec"})
         sources.append(
             {
                 "kind": "yaml_section_spec",
@@ -362,9 +366,10 @@ def _rendered_system_prompt_corpus(ref: str) -> str:
     return str(getattr(mod, fn_name)(mod.load_v2_prompt_template()))
 
 
-def _legacy_i0_corpus(section_id: str) -> str:
-    mod = importlib.import_module(f"apps_rg.runtime.sections.{section_id}_pa")
-    fn: Callable[[dict[str, Any]], str] = getattr(mod, "_legacy_i0")
+def _legacy_i0_corpus(section_id: str, ref: str = "") -> str:
+    module_name, _, fn_name = str(ref or "").rpartition(".")
+    mod = importlib.import_module(module_name or f"apps_rg.runtime.sections.{section_id}_pa")
+    fn: Callable[[dict[str, Any]], str] = getattr(mod, fn_name if module_name else "_legacy_i0")
     return fn(_legacy_i0_stub(section_id))
 
 
@@ -409,7 +414,7 @@ def collect_executable_prompt_corpus(section_id: str) -> str:
             if path.is_file():
                 parts.append(path.read_text(encoding="utf-8"))
         elif kind == "legacy_i0":
-            parts.append(_legacy_i0_corpus(section_id))
+            parts.append(_legacy_i0_corpus(section_id, ref))
         elif kind == ROLE_EPISODE_COMPILED_PROMPT:
             parts.append(_role_episode_compiled_corpus(section_id))
         elif kind == RENDERED_SYSTEM_PROMPT:
