@@ -63,9 +63,13 @@ class TestL15StrategicFitAgent(unittest.TestCase):
         thesis = plan.career_thesis
         self.assertIn("Staff Applied AI Research Engineer", thesis.primary_positioning)
         self.assertIn("Anthropic", thesis.executive_summary_anchor)
-        self.assertTrue(len(thesis.key_themes) >= 3)
-        self.assertTrue(any("Distributed" in t for t in thesis.key_themes))
-        self.assertTrue(any("AI" in t or "Machine Learning" in t for t in thesis.key_themes))
+        # No assigned bundle theme here, so the themes are the evidence's own skills: nothing written in code.
+        # The only other theme is the route's credentials, read from the verified base resume.
+        evidence_skills = {s for ev in evidence for s in ev["matched_skills"]}
+        themes = [t for t in thesis.key_themes if not t.startswith("Differentiating Credentials: ")]
+        self.assertTrue(len(themes) >= 3)
+        self.assertTrue(set(themes) <= evidence_skills)
+        self.assertIn("Distributed Systems", thesis.key_themes)
 
         # 2. Evidence gap mitigation checks
         gaps = plan.evidence_gaps
@@ -89,7 +93,8 @@ class TestL15StrategicFitAgent(unittest.TestCase):
         self.assertTrue(len(alloc.executive_summary_focus) > 0)
         self.assertTrue(len(alloc.competencies_focus) > 0)
         self.assertIn("Python", alloc.competencies_focus)
-        self.assertIn("unify_bullets", alloc.bullet_lanes_focus)
+        # No evidence is assigned to a bullet lane, so no lane theme is invented.
+        self.assertEqual(alloc.bullet_lanes_focus, {})
 
     def test_execute_l15_strategic_fit_persists_artifact(self) -> None:
         plan = execute_l15_strategic_fit(
@@ -108,7 +113,13 @@ class TestL15StrategicFitAgent(unittest.TestCase):
         self.assertEqual(data["target_company"], "Google DeepMind")
         self.assertEqual(data["target_role"], "Director of AI Engineering")
         self.assertTrue(data["digest"].startswith("sha256:"))
-        self.assertTrue(len(data["career_thesis"]["key_themes"]) >= 3)
+        # No evidence was handed in: no theme, arc or lane focus is written from code. The only theme
+        # left is the route's credentials, as the verified base resume names them.
+        self.assertTrue(
+            all(t.startswith("Differentiating Credentials: ") for t in data["career_thesis"]["key_themes"])
+        )
+        self.assertEqual(data["career_thesis"]["narrative_arc"], "")
+        self.assertEqual(data["thematic_allocation"]["bullet_lanes_focus"], {})
 
 
 if __name__ == "__main__":

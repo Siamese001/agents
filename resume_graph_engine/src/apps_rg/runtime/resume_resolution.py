@@ -279,6 +279,42 @@ def load_lane_base_resume_json(
     return rr.resume_dict, rr.resolved_path, rr.resume_digest
 
 
+def verified_credential_labels(
+    credential_ids: Any,
+    *,
+    resume: dict[str, Any] | None = None,
+    repo_root: Path | None = None,
+) -> list[str]:
+    """Display labels for credential fact ids, read from the verified base resume's own entries.
+
+    A certification reads as its issuing organization and name, an education entry as its degree and
+    institution. An id the base resume does not carry gets no label: a label is never written in code.
+    ``resume`` is a base resume the caller already loaded; otherwise the lanes' base resume is read.
+    """
+    ids = [str(cid).strip() for cid in (credential_ids or ()) if str(cid).strip()]
+    if not ids:
+        return []
+    if resume is None:
+        resume, _, _ = load_lane_base_resume_json(repo_root=repo_root)
+    facts = resume.get("facts") if isinstance(resume.get("facts"), dict) else {}
+    labels: dict[str, str] = {}
+    for row in facts.get("certifications") or ():
+        if not isinstance(row, dict):
+            continue
+        name = str(row.get("name") or "").strip()
+        org = str(row.get("issuing_organization") or "").strip()
+        label = f"{org} {name}" if org and org.lower() not in name.lower() else name
+        if str(row.get("fact_id") or "").strip() and label:
+            labels[str(row["fact_id"]).strip()] = label
+    for row in facts.get("education") or ():
+        if not isinstance(row, dict):
+            continue
+        label = ", ".join(str(row.get(k) or "").strip() for k in ("degree", "institution") if str(row.get(k) or "").strip())
+        if str(row.get("fact_id") or "").strip() and label:
+            labels[str(row["fact_id"]).strip()] = label
+    return list(dict.fromkeys(labels[cid] for cid in ids if cid in labels))
+
+
 def load_candidate_static_profile_json(
     *,
     source_static_profile_ref: str | None = None,
@@ -328,4 +364,5 @@ __all__ = [
     "load_lane_base_resume_json",
     "resolve_resume_for_lanes",
     "u0_inline_text_from_payload",
+    "verified_credential_labels",
 ]

@@ -250,11 +250,7 @@ class CareerThesisAlignmentAgent:
             for i, line in enumerate(lines[:10], start=1):
                 if len(line) > 15:
                     normalized.append({"id": f"jd_req_{i:02d}", "text": line})
-        if not normalized:
-            normalized = [
-                {"id": "gen_01", "text": "High-impact technical leadership and delivery"},
-                {"id": "gen_02", "text": "Architectural governance and scalable platform design"},
-            ]
+        # No JD requirement in the input means none to map: a requirement is never written in code.
         return normalized
     def _normalize_evidence(
         self,
@@ -293,6 +289,8 @@ class CareerThesisAlignmentAgent:
                     or item.get("employer_lane")
                     or ""
                 )
+                # The governed bundle theme the allocation assigned (never the bare employer lane id).
+                theme = str(item.get("domain") or item.get("root_bundle_theme") or "").strip()
                 section_id = str(item.get("section_id") or "")
                 skill_id = str(item.get("skill_id") or "")
                 metric_outcome_id = str(item.get("metric_outcome_id") or "")
@@ -301,6 +299,7 @@ class CareerThesisAlignmentAgent:
                 text = str(item).strip()
                 skills = []
                 domain = ""
+                theme = ""
                 section_id = ""
                 skill_id = ""
                 metric_outcome_id = ""
@@ -311,6 +310,7 @@ class CareerThesisAlignmentAgent:
                         "text": text,
                         "skills": [str(s) for s in skills],
                         "domain": domain,
+                        "theme": theme,
                         "section_id": section_id,
                         "skill_id": skill_id,
                         "metric_outcome_id": metric_outcome_id,
@@ -327,52 +327,42 @@ class CareerThesisAlignmentAgent:
         evidence: list[dict[str, Any]],
         mandate_route: Mapping[str, Any] | None = None,
     ) -> CareerThesis:
+        """Compose the thesis only from the run's inputs and governed facts, never from code-authored content.
+
+        Themes are the governed bundle themes the allocation assigned (positioning sections first), then
+        the assigned skills; credentials are the verified base resume's own entries for the route's
+        credential ids. The connective words are the only text this method writes. Every lane's prompt
+        reads these fields, so a theme that states a figure is left out of them: a figure stays with the
+        lane its fact is assigned to.
+        """
+        del requirements  # gaps carry the requirement match; the thesis never restates the JD
+        from apps_rg.runtime.resume_resolution import verified_credential_labels
+
         route = dict(mandate_route or {})
-        cred_ids = list(route.get("credential_elevation_ids") or [])
-        cred_map = {
-            "cert_fsa_001": "Fellow of the Society of Actuaries (FSA)",
-            "edu_columbia_ms_001": "Columbia MS Biostatistics",
-            "edu_columbia_ms_biostat_001": "Columbia MS Biostatistics",
-            "cert_aws_sa_pro_001": "AWS Solutions Architect Professional",
-            "cert_aws_sap_001": "AWS Solutions Architect Professional",
-            "cert_aws_cml_001": "AWS Certified Machine Learning Specialty",
-            "edu_brown_ba_001": "Brown University",
-        }
-        elevated_creds = [cred_map[c] for c in cred_ids if c in cred_map]
+        elevated_creds = verified_credential_labels(route.get("credential_elevation_ids") or ())
         cred_clause = f" ({', '.join(elevated_creds[:2])})" if elevated_creds else ""
-        level_prefix = f"{target_level.capitalize()} " if target_level else "Executive "
-        primary = (
-            f"{level_prefix}{target_role}{cred_clause} uniting governed agentic AI engineering, "
-            f"cloud and commercial P&L scale, and regulated actuarial/quantitative risk depth"
-        )
+        level_prefix = f"{target_level.capitalize()} " if target_level else ""
+        lead_themes = _governed_themes(evidence, sections_first=_POSITIONING_SECTIONS, figure_free=True)
+        if len(lead_themes) < _MIN_KEY_THEMES:
+            lead_themes.extend(t for t in _assigned_skills(evidence) if t not in lead_themes)
+        lead_themes = lead_themes[:_MAX_KEY_THEMES]
+        primary = f"{level_prefix}{target_role}{cred_clause}".strip()
+        if lead_themes:
+            primary = f"{primary} uniting {'; '.join(lead_themes[:3])}"
         anchor = (
-            f"Three-era leadership arc connecting Track 3 governed agentic AI scale, "
-            f"Track 2 cloud modernization and commercial revenue growth, and Track 1 quantitative risk rigor "
-            f"aligned with {target_company or 'enterprise'} priorities."
+            f"Career arc connecting {'; '.join(lead_themes[:3])}, aligned with "
+            f"{target_company or 'the target role'} priorities."
+            if lead_themes
+            else ""
         )
-        arc = (
-            "Progressive three-era trajectory from FSA actuarial modeling and stochastic HPC risk "
-            "through AWS cloud modernization and P&L commercialization to governed multi-agent AI engineering leadership."
-        )
-        themes: list[str] = [
-            "Governed Agentic AI & Platform Engineering (Track 3)",
-            "Cloud Modernization, P&L & Commercial Growth (Track 2)",
-            "Actuarial, Quantitative Risk & Regulatory Governance (Track 1)",
-        ]
+        arc_themes = (
+            _governed_themes(evidence, section_suffix="_narrative", figure_free=True)
+            or _governed_themes(evidence, figure_free=True)
+        )[:_MAX_ARC_THEMES]
+        arc = f"Progression across {'; '.join(arc_themes)}." if arc_themes else ""
+        themes = list(lead_themes)
         if elevated_creds:
             themes.append("Differentiating Credentials: " + " / ".join(elevated_creds[:3]))
-        combined_context = (
-            f"{target_role} {target_company} "
-            + " ".join(r.get("text", "") for r in requirements)
-            + " "
-            + " ".join(s for ev in evidence for s in ev.get("skills", []))
-            + " "
-            + " ".join(ev.get("text", "") for ev in evidence)
-        ).lower()
-        if any(kw in combined_context for kw in ("ai", "llm", "machine learning", "deep learning", "model")):
-            themes.append("Applied AI & Machine Learning Infrastructure")
-        if any(kw in combined_context for kw in ("cloud", "distributed", "kubernetes", "streaming", "scale")):
-            themes.append("Cloud-Native Systems & Distributed Computing")
         return CareerThesis(
             primary_positioning=primary,
             executive_summary_anchor=anchor,
@@ -438,117 +428,73 @@ class CareerThesisAlignmentAgent:
         evidence: list[dict[str, Any]],
         mandate_route: Mapping[str, Any] | None = None,
     ) -> ThematicAllocation:
-        """O1: Asset Allocation Negotiator (A2A Loop) Turn 1: Career Thesis Strategist proposes allocations. Turn 2: Section Asset Arbiter audits and finalizes allocations to prevent starvation."""
-        strategist_proposal = self._call_strategist_agent(thesis, requirements, evidence)
-        final_allocation = self._call_asset_arbiter_agent(
-            strategist_proposal, evidence, mandate_route=mandate_route
-        )
-        if not final_allocation:
-            final_allocation = self._deterministic_fallback_allocation(thesis, evidence)
-        return final_allocation
-    def _call_strategist_agent(
-        self, thesis: CareerThesis, requirements: list[dict[str, Any]], evidence: list[dict[str, Any]]
-    ) -> dict[str, Any]:
-        """Turn 1: Career Thesis Strategist proposes cross-section themes and lane reservations."""
-        by_section: dict[str, list[str]] = {}
+        """Allocate themes per section from the thesis and the allocation's own lane assignments.
+
+        A lane gets the governed bundle themes of the facts assigned to it; a lane with no assigned
+        evidence gets no theme (none is invented for it). Narrative lanes share the derived career arc.
+        """
+        del requirements, mandate_route
+        bullet_lanes_focus: dict[str, list[str]] = {}
         for ev in evidence:
             sec = str(ev.get("section_id") or "").strip()
-            if sec:
-                by_section.setdefault(sec, []).append(ev["id"])
-        proposed_lanes = {
-            "slalom_bullets": by_section.get("slalom_bullets") or ["ev_slalom_001"],
-            "unify_bullets": by_section.get("unify_bullets") or ["ev_001", "ev_002"],
-            "ibm_bullets": by_section.get("ibm_bullets") or ["ev_003"],
-            "insurtech_bullets": by_section.get("insurtech_bullets") or ["ev_insurtech_001"],
-            "ey_bullets": by_section.get("ey_bullets") or ["ev_ey_001"],
-            "early_career_bullets": by_section.get("early_career_bullets") or ["ev_early_001"],
-        }
-        return {
-            "headline_focus": thesis.key_themes[:3] if thesis.key_themes else [],
-            "executive_summary_focus": thesis.key_themes[:4] if thesis.key_themes else [],
-            "proposed_lane_allocations": proposed_lanes,
-        }
-    def _call_asset_arbiter_agent(
-        self,
-        strategist_proposal: dict[str, Any],
-        evidence: list[dict[str, Any]],
-        *,
-        mandate_route: Mapping[str, Any] | None = None,
-    ) -> ThematicAllocation | None:
-        """Turn 2: Section Asset Arbiter audits proposed allocations against C0.3 uniqueness and lane density."""
-        all_skills = [s for ev in evidence for s in ev.get("skills", [])]
-        comp_focus = (
-            sorted(list(dict.fromkeys(all_skills)))[:9]
-            if all_skills
-            else [
-                "Governed Agentic AI Platforms",
-                "Distributed Cloud Systems Architecture",
-                "Commercial P&L & Hyperscaler GTM",
-                "Actuarial Modeling & Stochastic HPC",
-                "Model Risk & Regulatory Governance",
-                "Executive Engineering Leadership",
-            ]
-        )
-        bullet_lanes_focus: dict[str, list[str]] = {
-            "slalom_bullets": ["Governed multi-agent AI engineering scale, 105-engineer leadership, and safety validation"],
-            "unify_bullets": ["Platform commercialization ($22M IP, 20% margin expansion), regulated AI governance, and distributed architecture"],
-            "ibm_bullets": ["AWS cloud modernization, enterprise ML decision support, and joint partner revenue growth"],
-            "insurtech_bullets": ["Regulated insurance core modernization, Guidewire/AWS migration, and cloud economics"],
-            "ey_bullets": ["ERM operating models, BCBS 239 risk aggregation, solvency capital optimization, and insurance modernization"],
-            "early_career_bullets": ["FSA actuarial reserving, stochastic HPC pricing, multi-Greek derivatives hedging, and Columbia MS Biostatistics"],
-            "narrative": [
-                "Three-era executive progression uniting quantitative risk rigor, cloud/commercial scale, and governed agentic AI"
-            ],
-        }
-        for ev in evidence:
-            sec = str(ev.get("section_id") or "").strip()
-            domain = str(ev.get("domain") or "").strip()
-            if sec.endswith("_bullets") and domain:
+            theme = str(ev.get("theme") or "").strip()
+            if sec.endswith("_bullets") and theme:
                 lane_themes = bullet_lanes_focus.setdefault(sec, [])
-                if domain not in lane_themes:
-                    lane_themes.append(domain)
+                if theme not in lane_themes:
+                    lane_themes.append(theme)
+        if thesis.narrative_arc:
+            bullet_lanes_focus["narrative"] = [thesis.narrative_arc]
         return ThematicAllocation(
-            headline_focus=list(
-                strategist_proposal.get("headline_focus")
-                or ["Governed Agentic AI & Quantitative Risk Leadership"]
-            ),
-            executive_summary_focus=list(
-                strategist_proposal.get("executive_summary_focus")
-                or ["Governed Agentic AI Platforms", "Cloud & Commercial P&L Scale", "Actuarial & Regulatory Governance"]
-            ),
-            competencies_focus=comp_focus,
+            headline_focus=list(thesis.key_themes[:3]),
+            executive_summary_focus=list(thesis.key_themes[:4]),
+            competencies_focus=sorted(dict.fromkeys(_assigned_skills(evidence)))[:9],
             bullet_lanes_focus=bullet_lanes_focus,
         )
-    def _deterministic_fallback_allocation(
-        self, thesis: CareerThesis, evidence: list[dict[str, Any]]
-    ) -> ThematicAllocation:
-        """Deterministic fallback if A2A loop fails."""
-        all_skills = [s for ev in evidence for s in ev.get("skills", [])]
-        comp_focus = (
-            sorted(list(dict.fromkeys(all_skills)))[:9]
-            if all_skills
-            else [
-                "Strategic Technology Planning",
-                "Distributed Systems Architecture",
-                "Cross-Functional Leadership",
-            ]
-        )
-        return ThematicAllocation(
-            headline_focus=thesis.key_themes[:2] if thesis.key_themes else ["Enterprise Architecture & Scalability"],
-            executive_summary_focus=(
-                thesis.key_themes[:3]
-                if thesis.key_themes
-                else ["Enterprise Architecture & Scalability", "Executive Leadership & Talent Elevation"]
-            ),
-            competencies_focus=comp_focus,
-            bullet_lanes_focus={
-                "unify_bullets": ["Scale, distributed architectures, and platform velocity"],
-                "ibm_bullets": ["Enterprise client outcomes, revenue generation, and technical governance"],
-                "narrative": [
-                    "Strategic career progression, organizational leverage, and executive sponsorship"
-                ],
-            },
-        )
+
+
+# Sections whose assignments position the candidate; their themes lead the thesis.
+_POSITIONING_SECTIONS: tuple[str, ...] = ("headline", "executive_summary")
+_MIN_KEY_THEMES = 3
+_MAX_KEY_THEMES = 6
+_MAX_ARC_THEMES = 4
+
+
+def _governed_themes(
+    evidence: Sequence[Mapping[str, Any]],
+    *,
+    sections_first: Sequence[str] = (),
+    section_suffix: str = "",
+    figure_free: bool = False,
+) -> list[str]:
+    """Distinct governed bundle themes of the assigned evidence, in allocation order.
+
+    ``figure_free`` keeps only themes that state no visible metric (the shared metric contract's
+    ``VISIBLE_METRIC_RE``); the theme text itself is never edited.
+    """
+    from apps_rg.runtime.contracts.metric_lexical_primitives import VISIBLE_METRIC_RE
+
+    rows = [ev for ev in evidence if not section_suffix or str(ev.get("section_id") or "").endswith(section_suffix)]
+    if sections_first:
+        first = [ev for ev in rows if str(ev.get("section_id") or "") in sections_first]
+        rows = first + [ev for ev in rows if ev not in first]
+    out: list[str] = []
+    for ev in rows:
+        theme = str(ev.get("theme") or "").strip()
+        if theme and theme not in out and not (figure_free and VISIBLE_METRIC_RE.search(theme)):
+            out.append(theme)
+    return out
+
+
+def _assigned_skills(evidence: Sequence[Mapping[str, Any]]) -> list[str]:
+    out: list[str] = []
+    for ev in evidence:
+        for skill in ev.get("skills") or ():
+            text = str(skill).strip()
+            if text and text not in out:
+                out.append(text)
+    return out
+
+
 def execute_career_thesis_alignment(
     artifact_dir: Path | str,
     *,
