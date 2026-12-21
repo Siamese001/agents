@@ -47,8 +47,10 @@ _FAKE = textwrap.dedent(
             json.dump(sorted(os.environ), fh)
         print("codex-cli 0.177.3")
         sys.exit(0)
-    prompt = sys.stdin.read()
     mode = ctl.get("FAKE_OPENAI_CLI_MODE", "ok")
+    if mode == "slow_to_read":
+        time.sleep(float(ctl["FAKE_OPENAI_CLI_SLEEP"]))
+    prompt = sys.stdin.read()
     log = ctl["FAKE_OPENAI_CLI_LOG"]
     leaked = sorted(k for k in os.environ if k in {keys!r})
     with open(log, "a", encoding="utf-8") as fh:
@@ -408,6 +410,16 @@ def test_timeout_kills_the_call(fake_openai_cli: Path, monkeypatch: pytest.Monke
         cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=1)
     assert time.monotonic() - started < 6
     assert not any(c["event"] == "end" for c in _calls(fake_openai_cli))
+
+
+def test_a_long_prompt_reaches_a_cli_that_is_slow_to_read_it(fake_openai_cli: Path) -> None:
+    """A prompt past the pipe buffer used to stay half sent, and the call hung until its budget ran out."""
+    prompt = "Judge this draft. " * 12_000
+    _fake_set("FAKE_OPENAI_CLI_MODE", "slow_to_read")
+    _fake_set("FAKE_OPENAI_CLI_SLEEP", str(cx.CANCEL_POLL_INTERVAL_S * 3))
+    result = cx.run_openai_cli(prompt, "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=15)
+    assert result.attempts == 1 and result.structured_output["verdict"] == "pass"
+    assert [c["prompt_len"] for c in _starts(fake_openai_cli)] == [len(prompt)]
 
 
 def test_a_hung_first_try_is_killed_and_the_call_is_made_once_more(

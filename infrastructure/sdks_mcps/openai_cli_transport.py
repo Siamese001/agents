@@ -753,22 +753,31 @@ def _run_process(
     """Run ``argv`` with ``prompt`` on stdin; kill its process group on timeout or cancel.
 
     Own process group: killing only the CLI could leave helper children holding the pipes open.
+
+    The prompt is handed over as an open file, not a pipe. ``Popen.communicate`` stops feeding stdin once a
+    timed-out call is repeated, so a prompt larger than the pipe's buffer (16 KB on macOS) that the CLI had
+    not read within the first ``CANCEL_POLL_INTERVAL_S`` was never finished, and the CLI waited for the rest
+    until its budget ran out.
     """
     refusal = _installed_openai_cli_refusal(argv[0])
     if refusal:
         raise OpenAICliUnavailable(refusal)
-    proc = subprocess.Popen(
-        argv,
-        cwd=cwd,
-        env=env,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        shell=False,
-        start_new_session=True,
-    )
+    # Unnamed temporary file: it has no path to leave behind and is gone when it is closed.
+    with tempfile.TemporaryFile() as prompt_file:
+        prompt_file.write(prompt.encode("utf-8"))
+        prompt_file.seek(0)
+        proc = subprocess.Popen(
+            argv,
+            cwd=cwd,
+            env=env,
+            stdin=prompt_file,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            shell=False,
+            start_new_session=True,
+        )
 
     def _kill_group() -> None:
         try:
@@ -778,7 +787,6 @@ def _run_process(
         proc.communicate(timeout=30)
 
     deadline = time.monotonic() + float(timeout_s)
-    pending_input: str | None = prompt
     while True:
         if should_cancel is not None and should_cancel():
             _kill_group()
@@ -788,9 +796,8 @@ def _run_process(
             _kill_group()
             raise OpenAICliTimeoutError(f"codex exec timed out after {timeout_s:.0f}s")
         try:
-            stdout, stderr = proc.communicate(input=pending_input, timeout=min(CANCEL_POLL_INTERVAL_S, remaining))
+            stdout, stderr = proc.communicate(timeout=min(CANCEL_POLL_INTERVAL_S, remaining))
         except subprocess.TimeoutExpired:
-            pending_input = None  # already handed to communicate(); retries must not resend it
             continue
         return subprocess.CompletedProcess(argv, proc.returncode, stdout, stderr)
 
