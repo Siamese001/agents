@@ -31,7 +31,7 @@ from apps_rg.runtime.judges.v3_section_judge import (
     render_section_v3_rubric,
 )
 from apps_rg.runtime.judges.x1d_ide_cli import IDE_CLI_SESSION_MARKER, call_ide_cli_judge
-from infrastructure.sdks_mcps.drafting_model_ssot import FAIL_CLOSED_NO_COMMERCIAL_LLM
+from infrastructure.sdks_mcps.drafting_model_ssot import FAIL_CLOSED_NO_COMMERCIAL_LLM, model_family
 from apps_rg.runtime.model_capabilities import try_model_capabilities
 from apps_rg.runtime.providers.wallclock_http_guard import (
     DaemonWorkerPool,
@@ -52,11 +52,12 @@ JUDGE_COMPACT_OUTPUT = JUDGE_SCORE_SCHEMA
 RUBRIC = render_section_v3_rubric("executive_summary")
 JUDGE_USER_PROMPT_RUBRIC = RUBRIC
 
-# Judge slots are labels only: both run keyless on the headless agy CLI (Slot 1 Carbon, Slot 2 Hydrogen).
-# No provider key is named or read here (policy 12/13/2026: Claude drafts, agy judges).
+# Judge slot keys are historical labels only (gemini_pro = Slot 1, openai_chatgpt = Slot 2): both slots run
+# keyless on the headless Codex CLI as two independent calls with models from codex_judge_pairing.
+# No provider key is named or read here (policy 12/18/2026: Claude drafts, Codex judges).
 PROVIDERS = {
-    "gemini_pro": {"provider_name": "Gemini 4 Argon", "transport": "ide_cli"},
-    "openai_chatgpt": {"provider_name": "OpenAI ChatGPT", "transport": "ide_cli"},
+    "gemini_pro": {"provider_name": "Codex CLI judge (Slot 1)", "transport": "ide_cli"},
+    "openai_chatgpt": {"provider_name": "Codex CLI judge (Slot 2)", "transport": "ide_cli"},
 }
 _ARTIFACT_ALIASES = {"gemini_pro": "gemini", "openai_chatgpt": "openai"}
 
@@ -139,8 +140,8 @@ def resolve_x1d_provider_credentials(provider_key: str, environ: Mapping[str, st
     if uses_ide_cli_judges(environ):
         reason = ide_cli_unavailable_reason(environ)
         return ("" if reason else IDE_CLI_SESSION_MARKER), [reason or "ide_cli"]
-    # Keyed judge HTTP is retired: judges run only on agy, so no credential is ever read.
-    return "", [f"{FAIL_CLOSED_NO_COMMERCIAL_LLM}: judges run only on the keyless agy CLI (ide_cli)"]
+    # Keyed judge HTTP is retired: judges run only on the Codex CLI, so no credential is ever read.
+    return "", [f"{FAIL_CLOSED_NO_COMMERCIAL_LLM}: judges run only on the keyless Codex CLI (ide_cli)"]
 
 
 def _extract_json_from_text(text: str) -> dict[str, Any] | None:
@@ -263,27 +264,26 @@ def _mocked_output(provider_key: str, input_hash: str) -> JudgeOutput:
 
 
 def _infer_judge_vendor_family(row: Mapping[str, Any]) -> str:
+    """Vendor family of one judge receipt (``drafting_model_ssot.model_family``, then the catalog provider)."""
+    for key in ("model_actual", "model_name", "model_requested"):
+        family = model_family(str(row.get(key) or ""))
+        if family:
+            return family
     for key in ("model_actual", "model_name", "model_requested"):
         model_id = str(row.get(key) or "").strip()
         if model_id:
             caps = try_model_capabilities(model_id)
             if caps and getattr(caps, "provider", None):
-                return str(caps.provider).strip().lower()
-    raw = " ".join(
-        str(row.get(k) or "")
-        for k in ("model_actual", "model_name", "model_requested", "provider_name")
-    ).lower()
-    if any(tok in raw for tok in ("claude", "anthropic")):
-        return "anthropic"
-    if any(tok in raw for tok in ("gemini", "google", "carbon", "hydrogen", "neon", "argon")):
-        return "google"
-    if any(tok in raw for tok in ("openai", "chatgpt", "sol")):
-        return "openai"
-    return "unknown"
+                return model_family(str(caps.provider)) or str(caps.provider).strip().lower()
+    return model_family(str(row.get("provider_name") or "")) or "unknown"
 
 
 def classify_judge_family_orthogonality(judges: list[Mapping[str, Any]] | tuple[Mapping[str, Any], ...]) -> str:
-    """Reporting-only classification: 'orthogonal' (>=2 vendor families), 'degraded' (same family), or 'single_or_unknown'."""
+    """Reporting-only classification of the active (unblocked) judges; it gates nothing.
+
+    'orthogonal' (>=2 vendor families), 'independent_calls' (>=2 judges of one family: two independent Codex
+    calls, the operator-approved 12/20/2026 panel shape), or 'single_or_unknown'.
+    """
     active = [
         j for j in (judges or ())
         if isinstance(j, Mapping) and not bool(j.get("provider_blocked"))
@@ -294,7 +294,7 @@ def classify_judge_family_orthogonality(judges: list[Mapping[str, Any]] | tuple[
     if len(families) >= 2:
         return "orthogonal"
     if len(families) == 1:
-        return "degraded"
+        return "independent_calls"
     return "single_or_unknown"
 
 

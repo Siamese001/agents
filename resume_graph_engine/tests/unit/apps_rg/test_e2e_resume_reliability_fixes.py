@@ -52,42 +52,38 @@ from apps_rg.runtime.validators.ibm_x2.metric_and_overlap_checks import (
 REPO = Path(__file__).resolve().parents[3]
 
 
-def test_wave1_preflight_and_generation_auto_discover_macos_helper(
+def test_wave1_preflight_and_generation_auto_discover_the_app_bundled_codex_cli(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    fake_helper = tmp_path / "agy"
-    fake_helper.write_text("#!/bin/sh\necho ok\n", encoding="utf-8")
-    fake_helper.chmod(0o755)
+    """With no CODEX_CLI_BIN, preflight finds the ChatGPT app's bundled Codex CLI (a default candidate)."""
+    from infrastructure.sdks_mcps import codex_cli_transport as shared_codex
 
-    monkeypatch.setattr(ide_cli, "DEFAULT_MACOS_AGY_HELPER_PATHS", (str(fake_helper),))
-    monkeypatch.setattr(icg, "DEFAULT_MACOS_AGY_HELPER_PATHS", (str(fake_helper),))
-    monkeypatch.delenv("AGY_CLI_BIN", raising=False)
+    fake_codex = tmp_path / "codex"
+    fake_codex.write_text("#!/bin/sh\necho codex-cli 0.180.0\n", encoding="utf-8")
+    fake_codex.chmod(0o755)
+
+    monkeypatch.setattr(shared_codex, "default_codex_bin_candidates", lambda: (str(fake_codex),))
+    monkeypatch.delenv("CODEX_CLI_BIN", raising=False)
 
     env = {
         "APPS_RG_JUDGE_TRANSPORT": "ide_cli",
         "APPS_RG_GENERATION_TRANSPORT": "ide_cli",
     }
-    needed = sorted(
-        {
-            *ide_cli.pinned_ide_models_for_preflight(env)["judges"],
-            *ide_cli.pinned_ide_models_for_preflight(env)["generation"],
-        }
-    )
-    seen_bins: list[str | None] = []
-    monkeypatch.setattr(ide_cli, "ide_cli_ready", lambda b=None: (seen_bins.append(b) or True, ""))
-    monkeypatch.setattr(ide_cli, "list_agy_models", lambda b=None: list(needed))
-
     receipt = ide_cli.verify_ide_cli_preflight(env)
     assert receipt["ide_cli_active"] is True
-    assert receipt["cli_bin"] == str(fake_helper)
-    assert seen_bins == [str(fake_helper)]
-    assert icg._resolved_agy_bin(env) == str(fake_helper)
+    assert receipt["cli_bin"] == str(fake_codex)
+    assert set(receipt["verified_models"]) == set(ide_cli.pinned_ide_models_for_preflight(env)["judges"])
+    # No explicit binary: generation leaves the choice to the transport, which finds the same bundled CLI.
+    assert icg._resolved_codex_bin(env) is None
+    assert ide_cli.ide_cli_unavailable_reason(env) == ""
+    assert icg.ide_cli_generation_unavailable_reason(env) == ""
 
-    # Negative witness: when neither env var nor helper exists, resolver returns empty/None.
-    monkeypatch.setattr(ide_cli, "DEFAULT_MACOS_AGY_HELPER_PATHS", (str(tmp_path / "missing_agy"),))
-    monkeypatch.setattr(icg, "DEFAULT_MACOS_AGY_HELPER_PATHS", (str(tmp_path / "missing_agy"),))
+    # Negative witness: no env var and no installed CLI fails closed with a reason, never a silent pass.
+    monkeypatch.setattr(shared_codex, "default_codex_bin_candidates", lambda: (str(tmp_path / "missing_codex"),))
     assert ide_cli._resolve_cli_bin_path(env) == ""
-    assert icg._resolved_agy_bin(env) is None
+    assert "Codex CLI not found" in ide_cli.ide_cli_unavailable_reason(env)
+    with pytest.raises(ide_cli.IdeCliJudgeConfigError, match="IDE CLI preflight failed"):
+        ide_cli.verify_ide_cli_preflight(env)
 
 
 def test_wave1_c03_sqlite_all_role_family_projections_have_pillars(tmp_path: Path) -> None:

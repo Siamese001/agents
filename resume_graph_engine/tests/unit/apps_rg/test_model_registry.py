@@ -76,19 +76,20 @@ def test_keyed_backup_generation_roles_are_retired() -> None:
 
 
 def test_resolve_proof_judge_roles() -> None:
-    enhanced_gemini = resolve("proof_judge.enhanced.gemini_pro")
-    assert enhanced_gemini.model == "gemini-4-carbon-high"
-    assert enhanced_gemini.params.get("thinking_level") == "high"
-    assert enhanced_gemini.proof_eligible is True
+    """Both judge slots resolve to the codex_judge_pairing model and effort (operator decision 12/20/2026)."""
+    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
 
-    standard_gemini = resolve("proof_judge.standard.gemini_pro")
-    assert standard_gemini.model == "gemini-4-carbon-medium"
-    assert standard_gemini.params.get("thinking_level") == "medium"
-    assert standard_gemini.proof_eligible is True
+    pairing = load_codex_judge_pairing()
+    for tier in ("enhanced", "standard"):
+        slot1 = resolve(f"proof_judge.{tier}.gemini_pro")
+        assert slot1.model == pairing.slot1(tier).model
+        assert slot1.params.get("reasoning_effort") == pairing.slot1(tier).effort
+        assert slot1.proof_eligible is True
 
-    enhanced_openai = resolve("proof_judge.enhanced.openai_chatgpt")
-    assert enhanced_openai.model == "gemini-4-hydrogen-medium"
-    assert enhanced_openai.params.get("reasoning_effort") == "high"
+        slot2 = resolve(f"proof_judge.{tier}.openai_chatgpt")
+        assert slot2.model == pairing.slot2().model
+        assert slot2.params.get("reasoning_effort") == pairing.slot2().effort
+        assert slot2.proof_eligible is True
 
 
 def test_resolve_embedding_role_pinned_revision() -> None:

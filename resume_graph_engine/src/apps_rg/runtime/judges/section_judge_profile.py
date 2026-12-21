@@ -1,8 +1,10 @@
 """Section-tier proof judge model resolution (apps_rg only).
 
-Judges resolve only to agy models: Slot 1 from judge_models per tier (Gemini 4 Carbon High on the enhanced
-tier, Carbon Medium on the standard tier), Slot 2 by writer maker (Hydrogen for Claude-drafted sections).
-Anthropic and OpenAI families are refused.
+Judges resolve only to approved Codex models on the keyless Codex CLI: Slot 1 from judge_models per tier,
+Slot 2 by writer maker (``ide_cli_judging.second_judge_by_writer_maker``), both aliasing the
+``codex_judge_pairing`` block, with each slot's reasoning effort from that block (Slot 1 by tier, Slot 2 fixed).
+The two slots are independent calls and may use the same model. A judge in the writer's family (anthropic) or a
+Gemini model is refused, and only Claude-written work is judged.
 """
 
 from __future__ import annotations
@@ -65,15 +67,6 @@ def judge_tier_label(section_id: str) -> str:
         return "standard"
 
 
-def slug_reasoning_effort(model_id: str) -> str | None:
-    """Effort an agy judge slug carries in its suffix (``-high``/``-medium``); None when the slug has none."""
-    if model_id.endswith("-high") or "argon-high" in model_id:
-        return "high"
-    if model_id.endswith("-medium") or "argon-medium" in model_id:
-        return "medium"
-    return None
-
-
 def openai_chat_completions_eligible(model_id: str) -> bool:
     """Return exact catalog eligibility for the OpenAI Chat Completions endpoint."""
     capabilities = try_model_capabilities(model_id)
@@ -129,9 +122,15 @@ def _resolve_ide_cli_judge(
     tier: JudgeTier,
     tier_label: str,
 ) -> "SectionJudgeModelResolution":
-    """Resolve a proof judge for the IDE CLI transport (slot one: judge_models/override; slot two: by writer maker)."""
-    from apps_rg.runtime.judges.x1d_ide_cli import IdeCliJudgeConfigError, first_judge_model, second_judge_model
-    from apps_rg.runtime.providers.ide_cli_generation import assert_agy_vendor_family_allowed
+    """Resolve a proof judge for the Codex CLI transport (slot one: judge_models by tier; slot two: by writer maker)."""
+    from apps_rg.runtime.judges.x1d_ide_cli import (
+        JUDGE_CLI_TRANSPORT,
+        IdeCliJudgeConfigError,
+        first_judge_model,
+        judge_slot_effort,
+        second_judge_model,
+    )
+    from apps_rg.runtime.providers.ide_cli_generation import assert_codex_vendor_family_allowed
     from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 
     def _blocked(model_id: str, source: str, reason: str, effort: str | None = None) -> "SectionJudgeModelResolution":
@@ -165,9 +164,9 @@ def _resolve_ide_cli_judge(
             return _blocked("", "yaml_ide_cli_judging", str(exc))
         source = f"yaml_ide_cli_judging:writer_maker={maker}"
 
-    effort: str | None = slug_reasoning_effort(model_id)
+    effort: str | None = judge_slot_effort(provider_key, tier_label)
     try:
-        assert_agy_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
+        assert_codex_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
     except ProviderGatewayError as exc:
         return _blocked(model_id, source, str(exc), effort)
     try:
@@ -187,7 +186,7 @@ def _resolve_ide_cli_judge(
         assert_model_request_capabilities(
             model_id,
             provider=caps.provider,
-            endpoint="ide_cli",
+            endpoint=JUDGE_CLI_TRANSPORT,
             reasoning_effort=effort,
             structured_output_required=True,
             proof_required=policy.judge_required_for_proof,
@@ -273,8 +272,11 @@ def resolve_section_proof_judge_model(
 
     reasoning_effort: str | None = None
     if provider_key == "gemini_pro":
+        from apps_rg.runtime.judges.x1d_ide_cli import judge_slot_effort
+
+        # Slot 1's effort is the pairing's tier effort (``codex_judge_pairing``), as on the Codex CLI path.
         reasoning_effort = (
-            slug_reasoning_effort(model_id)
+            judge_slot_effort(provider_key, tier_label)
             or runtime_limit_str("judge.gemini_proof_thinking_level")
             or policy.judge_runtime_profile.gemini_thinking_level
         )
@@ -288,19 +290,17 @@ def resolve_section_proof_judge_model(
         "gemini_pro": ("google_gemini", "gemini_generate_content_v1beta"),
         "openai_chatgpt": ("openai", "responses"),
     }[provider_key]
-    from apps_rg.runtime.providers.ide_cli_generation import (
-        assert_agy_vendor_family_allowed,
-        model_vendor_family,
-    )
+    from apps_rg.runtime.judges.x1d_ide_cli import JUDGE_CLI_TRANSPORT
+    from apps_rg.runtime.providers.ide_cli_generation import assert_codex_vendor_family_allowed, model_vendor_family
     from apps_rg.runtime.providers.provider_gateway import ProviderGatewayError
 
-    # Keyless: the openai_chatgpt slot carries an IDE Gemini pin (Hydrogen); validate the pin
-    # against its own catalog family instead of the retired OpenAI Responses endpoint.
-    if model_vendor_family(model_id) == "google_gemini":
-        provider, endpoint = ("google_gemini", "gemini_generate_content_v1beta")
+    # Keyless: both slots carry a Codex pin; validate it against its own catalog entry (the Codex CLI endpoint)
+    # instead of the retired keyed endpoints. A keyed judge call itself still fails closed (no commercial egress).
+    if model_vendor_family(model_id) == "openai":
+        provider, endpoint = ("openai", JUDGE_CLI_TRANSPORT)
 
     try:
-        assert_agy_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
+        assert_codex_vendor_family_allowed(model_id, context=f"judge_profile:{sid}:{provider_key}")
         assert_model_request_capabilities(
             model_id,
             provider=provider,

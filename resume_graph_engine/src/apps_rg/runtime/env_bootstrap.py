@@ -16,7 +16,7 @@ and duplicated the shared file. After an explicit override the shared file still
 already-exported shell values in all cases.
 
 Commercial LLM provider keys (``COMMERCIAL_LLM_KEY_NAMES``) are never loaded from any file: apps_rg
-never calls a commercial LLM API (drafting runs in the host Claude chat, judging on the local agy CLI).
+never calls a commercial LLM API (drafting runs on the keyless Claude CLI, judging on the keyless Codex CLI).
 """
 
 from __future__ import annotations
@@ -177,9 +177,10 @@ def assert_live_credentials_present(
     providers: Sequence[str] = ("ide_cli",),
     environ: Mapping[str, str] | None = None,
 ) -> None:
-    """Validate keyless live readiness: the headless Antigravity CLI (agy) only.
+    """Validate keyless live readiness: the headless Codex CLI that judges, selects and reviews.
 
-    ``ide_cli`` / ``agy`` / ``antigravity_ide`` never read a provider key. Any other provider would
+    ``ide_cli`` (and the historical aliases ``agy`` / ``antigravity_ide``, which name the same keyless judge
+    readiness check) never read a provider key. Any other provider would
     need a commercial LLM key, so it fails closed with ``CommercialLLMEgressBlocked``
     (``FAIL_CLOSED_NO_COMMERCIAL_LLM``) before any env lookup.
     """
@@ -201,7 +202,7 @@ def assert_live_credentials_present(
         reason = ide_cli_generation_unavailable_reason(None if env is os.environ else env)
         if reason:
             raise ValueError(
-                "LIVE_EXECUTION_IDE_CLI_UNAVAILABLE: the headless Antigravity CLI (agy) is required for "
+                "LIVE_EXECUTION_IDE_CLI_UNAVAILABLE: the headless Codex CLI is required for "
                 f"keyless live execution: {reason}. Run `python -m apps_rg doctor`."
             )
 

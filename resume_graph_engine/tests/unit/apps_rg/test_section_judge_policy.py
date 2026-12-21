@@ -304,16 +304,16 @@ def test_google_judge_tier_yaml_ssot_ignores_env() -> None:
     assert enhanced.model_actual == _yaml_judge_model("enhanced", "gemini_pro")
     assert enhanced.model_source == "yaml_judge_models"
     assert enhanced.reasoning_effort == "high"
-    # Slot 1 is Carbon High on the enhanced tier and Carbon Medium on the standard tier (operator decision
-    # 12/14/2026); the effort follows the pinned slug.
+    # Slot 1 runs high on both the enhanced and the standard tier (codex_judge_pairing, operator decision
+    # 12/20/2026); the effort is the pairing's, never a slug suffix.
     standard = resolve_section_proof_judge_model("headline", "gemini_pro", env)
     assert standard.model_actual == _yaml_judge_model("standard", "gemini_pro")
     assert standard.model_source == "yaml_judge_models"
-    assert standard.reasoning_effort == "medium"
+    assert standard.reasoning_effort == "high"
     bullet = resolve_section_proof_judge_model("ibm_bullets", "gemini_pro", env)
     assert bullet.model_actual == _yaml_judge_model("standard", "gemini_pro")
     assert bullet.model_source == "yaml_judge_models"
-    assert bullet.reasoning_effort == "medium"
+    assert bullet.reasoning_effort == "high"
 
 
 def test_grade_only_judge_packet_shape() -> None:
@@ -366,7 +366,7 @@ def test_competencies_policy_requires_llm_judge_for_proof() -> None:
     assert "anthropic_claude" not in p.required_judge_providers
     gemini = resolve_section_proof_judge_model("competencies", "gemini_pro", {})
     assert gemini.model_actual == _yaml_judge_model("standard", "gemini_pro")
-    assert gemini.reasoning_effort == "medium"
+    assert gemini.reasoning_effort == "high"
     assert gemini.proof_eligible_judge is True
     openai = resolve_section_proof_judge_model("competencies", "openai_chatgpt", {})
     assert openai.model_actual == _yaml_judge_model("standard", "openai_chatgpt")

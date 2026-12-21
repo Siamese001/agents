@@ -435,7 +435,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             if verified:
                 print(
                     f"[{prog}] Preflight check PASSED. "
-                    f"IDE CLI pinned models verified in `agy models`: {', '.join(str(m) for m in verified)}"
+                    f"Codex CLI judge pins verified as approved Codex models: {', '.join(str(m) for m in verified)}"
                 )
             else:
                 print(f"[{prog}] Preflight check PASSED.")

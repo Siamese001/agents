@@ -337,21 +337,27 @@ def test_non_critical_v3_checks_preserve_weights_floors_priming_and_writer_ortho
     assert "overlap_engine_report" not in coh_prompt
     assert "claim_binding_pass" not in coh_prompt
 
-    # 4. IDE CLI judges and quota backups never self-grade when writer is gemini-4-carbon-high
+    # 4. Codex judges and quota backups never self-grade: Claude writes, both slots are Codex calls
     prev_gen = os.environ.get("APPS_RG_GENERATION_TRANSPORT")
     prev_judge = os.environ.get("APPS_RG_JUDGE_TRANSPORT")
     try:
-        os.environ["APPS_RG_GENERATION_TRANSPORT"] = "ide_cli"
+        from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+        from infrastructure.sdks_mcps.drafting_model_ssot import model_family
+
+        pairing = load_codex_judge_pairing()
+        os.environ["APPS_RG_GENERATION_TRANSPORT"] = "claude_cli"
         os.environ["APPS_RG_JUDGE_TRANSPORT"] = "ide_cli"
-        assert actual_lane_writer_model("executive_summary") == "gemini-4-carbon-high"
+        writer = actual_lane_writer_model("executive_summary")
+        assert model_family(writer) == "anthropic"
         slot1_pin, _ = first_judge_model("executive_summary", "enhanced")
         slot2_pin, _ = second_judge_model("executive_summary")
-        assert slot1_pin == "gemini-4-neon-high"
-        assert slot2_pin == "gemini-4-hydrogen-medium"
-        assert "carbon" not in slot1_pin and "carbon" not in slot2_pin
+        assert slot1_pin == pairing.slot1("enhanced").model
+        assert slot2_pin == pairing.slot2().model
+        assert model_family(slot1_pin) != "anthropic" and model_family(slot2_pin) != "anthropic"
         for pkey, primary_pin in (("gemini_pro", slot1_pin), ("openai_chatgpt", slot2_pin)):
             backups = _governed_judge_quota_backups("executive_summary", pkey, primary_pin)
-            assert all("carbon" not in b for b in backups), f"Carbon self-grading backup leaked: {backups}"
+            assert primary_pin not in backups
+            assert all(model_family(b) != "anthropic" for b in backups), f"Writer-family backup leaked: {backups}"
     finally:
         if prev_gen is None:
             os.environ.pop("APPS_RG_GENERATION_TRANSPORT", None)

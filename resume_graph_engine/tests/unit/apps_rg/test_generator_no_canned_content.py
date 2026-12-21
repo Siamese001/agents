@@ -75,11 +75,17 @@ def test_drafting_pin_blocks_when_claude_cli_unconfigured(monkeypatch):
     assert "Claude CLI drafting session unavailable" in (res.exact_provider_error or "")
 
 
-def test_agy_pin_under_ide_cli_blocks_when_cli_unconfigured():
+def test_codex_pin_under_ide_cli_blocks_when_cli_unconfigured(monkeypatch):
+    from apps_rg.runtime.providers.ide_cli_generation import ide_cli_generation_models
+    from infrastructure.sdks_mcps import codex_cli_transport as shared_codex
+
+    # No CODEX_CLI_BIN and no ChatGPT app bundle (PATH is never searched).
+    monkeypatch.delenv("CODEX_CLI_BIN", raising=False)
+    monkeypatch.setattr(shared_codex, "default_codex_bin_candidates", lambda: ())
     prov = ExternalProvider(
         provider_profile=ProviderProfile.EXTERNAL_CLAUDE,
-        model="gemini-4-carbon-high",
-        environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": ""},
+        model=ide_cli_generation_models()[0],
+        environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "CODEX_CLI_BIN": ""},
     )
     res = prov.generate(SimpleNamespace(user_instruction="Review JSON"), token_budget=600, timeout_seconds=15)
     assert res.runtime_generation_status == "BLOCKED"

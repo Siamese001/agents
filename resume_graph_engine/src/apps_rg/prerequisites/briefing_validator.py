@@ -659,14 +659,22 @@ def _validate_v2_handoff(
     ):
         failures.append("provider_attempt_evidence_trace_mismatch")
     from apps_research.config.model_pins import (
+        AppsResearchModelPinError,
         apps_rg_handoff_judge_pin,
         company_brief_generation_pin,
+        research_brief_judge_pin,
     )
 
     expected_pins = {
         pin.role: pin
         for pin in (company_brief_generation_pin(), apps_rg_handoff_judge_pin())
     }
+    # The research brief judge graded this brief too: its pin must still resolve to an approved Codex judge
+    # outside the brief writer's family (it has no provider-attempt row of its own here).
+    try:
+        research_brief_judge_pin()
+    except AppsResearchModelPinError:
+        failures.append("research_brief_judge_pin_invalid")
     if set(provider_evidence.get("required_roles") or []) != set(expected_pins):
         failures.append("provider_attempt_evidence_required_roles_mismatch")
     attempt_rows = provider_evidence.get("attempts")

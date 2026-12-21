@@ -300,17 +300,21 @@ def test_w3_competencies_selector_uses_extended_timeout_and_schema_safe_effort_d
 
     monkeypatch.delenv("APPS_RG_POOL_SELECTOR_TIMEOUT_SECONDS", raising=False)
     monkeypatch.delenv("APPS_RG_EXTERNAL_PROVIDER_TIMEOUT_MAX_SECONDS", raising=False)
-    # Selectors run keyless on agy: product transport plus a ready agy session, no provider key.
+    # Selectors run keyless on Codex: product transport plus a ready Codex CLI, no provider key.
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, agy_bin=None: "",
+        lambda environ=None, codex_bin=None: "",
     )
     monkeypatch.setattr(sel, "bootstrap_apps_rg_env", lambda: None)
     monkeypatch.setattr(
         sel,
         "resolve_selector_provider_model",
-        lambda _role: ("anthropic_claude", "gemini-4-neon-medium", "test-model-source"),
+        lambda _role: (
+            "anthropic_claude",
+            __import__("apps_rg.runtime.providers.ide_cli_generation", fromlist=["x"]).ide_cli_generation_models()[0],
+            "test-model-source",
+        ),
     )
 
     def fake_anthropic_selector(**kwargs):

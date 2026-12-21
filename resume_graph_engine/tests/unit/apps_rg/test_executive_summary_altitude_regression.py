@@ -326,15 +326,20 @@ def test_wave3_judge_v3_rubric_high_stakes_packet_context_and_orthogonality() ->
     assert NYL_TARGET_ROLE in rendered
     assert "Enterprise AI Transformation Leader" in rendered
 
+    # Slot 1 and Slot 2 are two independent Codex calls that may share the model (operator decision 12/20/2026):
+    # the report names that, and it gates nothing.
+    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+
+    pairing = load_codex_judge_pairing()
     same_family = [
-        {"model_actual": "gemini-4-carbon-high", "provider_blocked": False},
-        {"model_actual": "gemini-4-hydrogen-medium", "provider_blocked": False},
+        {"model_actual": pairing.slot1("enhanced").model, "provider_blocked": False},
+        {"model_actual": pairing.slot2().model, "provider_blocked": False},
     ]
     cross_family = [
         {"model_actual": "claude-sonnet-4-5", "provider_blocked": False},
-        {"model_actual": "gemini-4-carbon-high", "provider_blocked": False},
+        {"model_actual": pairing.slot2().model, "provider_blocked": False},
     ]
-    assert classify_judge_family_orthogonality(same_family) == "degraded"
+    assert classify_judge_family_orthogonality(same_family) == "independent_calls"
     assert classify_judge_family_orthogonality(cross_family) == "orthogonal"
 
 

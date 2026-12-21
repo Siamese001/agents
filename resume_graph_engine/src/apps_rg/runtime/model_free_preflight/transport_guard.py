@@ -2,7 +2,7 @@
 
 The preflight runs inside ``ZeroProviderReplayGuard`` (``post_runtime_replay``): provider
 credentials are removed, every socket and child process raises, and importing a model SDK or a
-local model library raises. Drafting (Claude CLI), judging (agy) and HTTP providers all need a
+local model library raises. Drafting (Claude CLI), judging (Codex CLI) and HTTP providers all need a
 child process or a socket, so none of them can run. Every blocked attempt is counted, and a
 non-zero count turns the preflight into a FAIL (``guard_rows``); a stage that catches the block
 cannot hide it.

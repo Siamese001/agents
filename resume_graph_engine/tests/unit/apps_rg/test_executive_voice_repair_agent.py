@@ -309,7 +309,7 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
         self.assertEqual(calls[1][0], DEFAULT_AUDITOR_MODEL)
         self.assertIn('"disposition": "PASS" | "FAIL"', calls[1][1])
 
-    def test_call_llm_repair_drafts_on_claude_cli_and_audits_on_agy_without_keys(self) -> None:
+    def test_call_llm_repair_drafts_on_claude_cli_and_audits_on_codex_without_keys(self) -> None:
         from types import SimpleNamespace
         from unittest import mock
         from apps_rg.runtime.judges.x1d_ide_cli import second_judge_model
@@ -318,12 +318,13 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
             DEFAULT_REPAIR_MODEL,
             _call_llm_repair,
         )
+        from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
 
-        agy_calls: list[str] = []
+        codex_calls: list[dict[str, object]] = []
         claude_calls: list[dict[str, object]] = []
 
-        def _fake_agy(prompt, *, model, json_schema=None, effort=None, timeout_s=600, agy_bin=None):
-            agy_calls.append(model)
+        def _fake_codex(prompt, model, json_schema=None, effort=None, timeout_s=600, codex_bin=None):
+            codex_calls.append({"model": model, "effort": effort})
             return SimpleNamespace(structured_output=None, response='{"disposition": "PASS", "violated_facts": []}')
 
         def _fake_claude(prompt, *, model, effort=None, system_prompt=None, timeout_s=600, claude_bin=None, **_kw):
@@ -335,7 +336,7 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
 
         with mock.patch.dict(
             os.environ, {"APPS_RG_GENERATION_TRANSPORT": "claude_cli", "APPS_RG_JUDGE_TRANSPORT": "ide_cli"}
-        ), mock.patch("apps_rg.runtime.providers.agy_cli_transport.run_agy", side_effect=_fake_agy), mock.patch(
+        ), mock.patch("apps_rg.runtime.providers.codex_cli_transport.run_codex", side_effect=_fake_codex), mock.patch(
             "infrastructure.sdks_mcps.host_cli_drafting_transport.run_claude", side_effect=_fake_claude
         ), mock.patch(
             "apps_rg.runtime.judges.x1d_ide_cli.ide_cli_unavailable_reason", return_value=""
@@ -346,11 +347,28 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
             draft = _call_llm_repair("executive_summary", "Repair draft", model=DEFAULT_REPAIR_MODEL)
 
         self.assertEqual(audit, {"disposition": "PASS", "violated_facts": []})
-        self.assertEqual(agy_calls, [second_judge_model("executive_summary")[0]])
-        self.assertFalse(agy_calls[0].startswith(("claude", "gpt")))
+        slot2 = load_codex_judge_pairing().slot2()
+        # The auditor is the section's Slot 2 Codex judge at the pairing's Slot 2 effort.
+        self.assertEqual(codex_calls, [{"model": second_judge_model("executive_summary")[0], "effort": slot2.effort}])
+        self.assertEqual(codex_calls[0]["model"], slot2.model)
+        self.assertFalse(str(codex_calls[0]["model"]).startswith("claude"))
         self.assertEqual(draft, {"repaired_text": "New draft."})
         self.assertEqual(claude_calls, [{"model": DEFAULT_REPAIR_MODEL, "effort": "medium"}])
         self.assertTrue(DEFAULT_REPAIR_MODEL.startswith("claude-"))
+
+    def test_auditor_refuses_a_claude_slot_two_without_calling_codex(self) -> None:
+        from unittest import mock
+        from apps_rg.runtime.sections.ExecutiveVoiceRepairAgent import DEFAULT_AUDITOR_MODEL, _call_llm_repair
+
+        with mock.patch.dict(os.environ, {"APPS_RG_JUDGE_TRANSPORT": "ide_cli"}), mock.patch(
+            "apps_rg.runtime.judges.x1d_ide_cli.ide_cli_unavailable_reason", return_value=""
+        ), mock.patch(
+            "apps_rg.runtime.judges.x1d_ide_cli.second_judge_model", return_value=("claude-sonnet-5-5", "anthropic")
+        ), mock.patch(
+            "apps_rg.runtime.providers.codex_cli_transport.run_codex",
+            side_effect=AssertionError("a Claude auditor must never reach Codex"),
+        ):
+            self.assertIsNone(_call_llm_repair("executive_summary", "Audit draft", model=DEFAULT_AUDITOR_MODEL))
 
 
 if __name__ == "__main__":

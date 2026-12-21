@@ -104,7 +104,7 @@ def test_api_key_rejects_placeholder_and_dummy_keys() -> None:
 
 
 def test_client_wrappers_fail_closed_without_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Verify api_key & commercial SDK cleanup fail closed while keyless IDE CLI readiness verifies agy."""
+    """Verify api_key & commercial SDK cleanup fail closed while keyless IDE CLI readiness verifies the Codex CLI."""
     monkeypatch.setattr("infrastructure.live_execution.load_agent_environment", lambda *a, **kw: None)
     for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
         monkeypatch.delenv(key, raising=False)

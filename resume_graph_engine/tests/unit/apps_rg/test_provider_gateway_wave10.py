@@ -46,7 +46,7 @@ def _prompt() -> SimpleNamespace:
 def test_provider_profiles_config_uses_external_claude_default() -> None:
     data = load_provider_profiles_config()
     assert data["wave10a_policy"]["default_provider"] == "external_claude"
-    assert data["wave10a_policy"]["external_default_status"] == "claude_cli_drafting_agy_judging_for_apps_rg_e2e"
+    assert data["wave10a_policy"]["external_default_status"] == "claude_cli_drafting_codex_judging_for_apps_rg_e2e"
     profiles = data["profiles"]
     assert "default_model" not in profiles["external_openai_generator"]
     # Keyless: the external_openai profile owns no pins (every section drafts on the Claude CLI).

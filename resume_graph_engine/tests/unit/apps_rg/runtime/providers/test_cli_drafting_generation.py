@@ -174,15 +174,15 @@ def test_missing_claude_binary_blocks_before_any_subprocess(
     assert not fake_claude.exists()
 
 
-def test_drafting_section_never_falls_through_to_agy(fake_claude: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def _agy_must_not_run(*_a, **_k):
-        raise AssertionError("agy must never draft a section under claude_cli")
+def test_drafting_section_never_falls_through_to_codex(fake_claude: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def _codex_must_not_run(*_a, **_k):
+        raise AssertionError("Codex must never draft a section under claude_cli")
 
-    monkeypatch.setattr(icg, "run_agy", _agy_must_not_run)
+    monkeypatch.setattr(icg, "run_codex", _codex_must_not_run)
     with pytest.raises(ProviderGatewayError, match="must be drafted by an approved Claude model"):
         icg.call_ide_cli_generation(
             request={"section_id": "headline", "prompt": "x"},
-            body={"model": "gemini-4-neon-medium", "messages": [{"role": "user", "content": "x"}]},
+            body={"model": icg.ide_cli_generation_models()[0], "messages": [{"role": "user", "content": "x"}]},
         )
 
 

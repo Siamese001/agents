@@ -585,11 +585,11 @@ def _allocate_run_dir(artifact_root: str, *, repo_root: Path) -> Path:
 
 def _require_live_provider_credentials() -> None:
     bootstrap_apps_rg_env()
-    from infrastructure.sdks_mcps.agy_cli_transport import ide_cli_ready
+    from apps_rg.runtime.providers.ide_cli_generation import ide_cli_generation_unavailable_reason
 
-    ok, detail = ide_cli_ready(allow_default_app_bundle=True)
-    if not ok:
-        raise BarePipelineError(f"Antigravity IDE CLI unavailable: {detail}")
+    detail = ide_cli_generation_unavailable_reason()
+    if detail:
+        raise BarePipelineError(f"Codex CLI unavailable: {detail}")
 
 
 def _research_queries(company: str, role: str) -> tuple[tuple[str, str], ...]:
@@ -820,22 +820,6 @@ def _first_json_object(text: str) -> str | None:
     return None
 
 
-def _gemini_text_from_response(response: Mapping[str, Any]) -> str:
-    candidates = response.get("candidates")
-    if not isinstance(candidates, list) or not candidates:
-        raise ValueError("Gemini response has no candidates")
-    first = candidates[0]
-    content = first.get("content") if isinstance(first, Mapping) else None
-    parts = content.get("parts") if isinstance(content, Mapping) else None
-    if not isinstance(parts, list):
-        raise ValueError("Gemini response has no content parts")
-    for part in parts:
-        text = part.get("text") if isinstance(part, Mapping) else None
-        if isinstance(text, str) and text.strip():
-            return text.strip()
-    raise ValueError("Gemini response has no text")
-
-
 def _run_gemini_evaluation(
     *,
     run_dir: Path,
@@ -887,7 +871,7 @@ def _run_gemini_evaluation(
         run_id=str(getattr(res_dir, "name", "") or ""),
     )
     if not reservation.allowed:
-        raise BarePipelineError(f"Gemini evaluation blocked by token budget: {reservation.reason}")
+        raise BarePipelineError(f"X3 Codex evaluation blocked by token budget: {reservation.reason}")
     try:
         response = invoke_ide_cli_judge(
             prompt=prompt,
@@ -901,25 +885,25 @@ def _run_gemini_evaluation(
             retry_backoff_max_seconds=X3_GEMINI_RETRY_BACKOFF_MAX_SECONDS,
         )
     except AppsResearchProviderGatewayError as exc:
-        raise BarePipelineError(f"Gemini evaluation failed: {exc}") from exc
+        raise BarePipelineError(f"X3 Codex evaluation failed: {exc}") from exc
     raw_evaluation = str(response.output)
     _write_text(run_dir / "x3_raw.txt", raw_evaluation)
     blob = _first_json_object(raw_evaluation)
     if not blob:
-        raise BarePipelineError("Gemini evaluation was not JSON")
+        raise BarePipelineError("X3 Codex evaluation was not JSON")
     try:
         decision = json.loads(blob)
     except json.JSONDecodeError as exc:
-        raise BarePipelineError(f"Gemini evaluation JSON was invalid: {exc}") from exc
+        raise BarePipelineError(f"X3 Codex evaluation JSON was invalid: {exc}") from exc
     if not isinstance(decision, dict):
-        raise BarePipelineError("Gemini evaluation was not an object")
+        raise BarePipelineError("X3 Codex evaluation was not an object")
     verdict = str(decision.get("verdict") or "").upper().strip()
     try:
         score = float(decision.get("score"))
     except (TypeError, ValueError) as exc:
-        raise BarePipelineError("Gemini evaluation score was not numeric") from exc
+        raise BarePipelineError("X3 Codex evaluation score was not numeric") from exc
     if verdict not in {"PASS", "FAIL"}:
-        raise BarePipelineError(f"Gemini evaluation verdict was invalid: {verdict!r}")
+        raise BarePipelineError(f"X3 Codex evaluation verdict was invalid: {verdict!r}")
     receipt = dict(response.receipt)
     receipt["input_characters"] = len(prompt)
     return {
@@ -1033,11 +1017,11 @@ def _read_x3_resume_manifest(run_dir: Path) -> dict[str, Any]:
 
 def _require_x3_provider_credential() -> None:
     bootstrap_apps_rg_env()
-    from infrastructure.sdks_mcps.agy_cli_transport import ide_cli_ready
+    from apps_rg.runtime.providers.ide_cli_generation import ide_cli_generation_unavailable_reason
 
-    ok, detail = ide_cli_ready(allow_default_app_bundle=True)
-    if not ok:
-        raise BarePipelineError(f"Antigravity IDE CLI is required for X3 evaluation resume: {detail}")
+    detail = ide_cli_generation_unavailable_reason()
+    if detail:
+        raise BarePipelineError(f"Codex CLI is required for X3 evaluation resume: {detail}")
 
 
 def _stage_record(summary: Mapping[str, Any], stage_id: str) -> dict[str, Any]:

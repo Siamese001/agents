@@ -75,10 +75,7 @@ def model_name_matches_allowed(observed_model: str | None, allowed_models: list[
         if model.startswith("gpt-") and observed.startswith(f"{model}-"):
             return True
         if ide_active:
-            mapped = resolve_ide_cli_generation_slug(model)
-            if observed == mapped:
-                return True
-            if mapped.endswith("-high") and observed == mapped[:-5] + "-medium":
+            if observed == resolve_ide_cli_generation_slug(model):
                 return True
     return False
 
