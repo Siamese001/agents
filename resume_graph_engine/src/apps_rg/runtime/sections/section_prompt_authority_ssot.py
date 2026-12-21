@@ -28,7 +28,19 @@ P0_ALIGNMENT_LANES: frozenset[str] = frozenset(
     }
 )
 
-PromptSourceKind = str  # yaml_template | yaml_section_spec | legacy_i0 | pa_u0_snippet | w7_shell_slots
+PromptSourceKind = str  # yaml_template | yaml_section_spec | legacy_i0 | pa_u0_snippet | w7_shell_slots | role_episode_compiled_prompt
+
+# A role-episode lane's writer is sent two messages and nothing else: the compiler's system preamble
+# and the prompt ``role_episode.prompt_compiler._compiled_prompt`` builds. Its YAML template and the
+# PA core law are never sent, so they are not its prompt sources.
+ROLE_EPISODE_COMPILED_PROMPT: PromptSourceKind = "role_episode_compiled_prompt"
+
+
+def role_episode_writer_lanes() -> frozenset[str]:
+    """Generated lanes whose writer is the role-episode prompt compiler."""
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+
+    return frozenset(_ROLE_LANES) & frozenset(GENERATED_LANES)
 
 
 def resolve_repo_template_path(ref: str) -> Path:
@@ -197,7 +209,53 @@ def _section_corpus_compile_input(section_id: str, *, fact_lines: str) -> str:
     return str(assembly.u0_user_task or "")
 
 
+def _role_episode_compiled_corpus(section_id: str) -> str:
+    """The messages a role-episode lane sends its writer, compiled by the lane's own compiler.
+
+    The runtime payload is the minimal proof-backed one: the lane's selected graph evidence plan as its
+    fact plan, the lane's role-episode bundles attached the way the proof pool attaches them (which
+    takes the compiler down the graph-evidence branch a live lane takes), and its role header read
+    from the base resume.
+    """
+    from apps_rg.runtime.base_resume_employment import employment_header
+    from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
+    from apps_rg.runtime.sections.role_episode.prompt_compiler import _compiled_prompt, _prompt_object
+
+    cfg = _ROLE_LANES[section_id]
+    payload = _section_prompt_runtime_payload(section_id)
+    plan = payload["proof_pool_metadata"]["selected_graph_evidence_plan"]
+    evidence = importlib.import_module(f"apps_rg.runtime.sections.{cfg.role_key}_role_episode_evidence")
+    meta = evidence.attach_role_episode_bundles_to_proof_pool_metadata(
+        payload["proof_pool_metadata"], section_id=section_id
+    )
+    payload.update(
+        {
+            "proof_pool_metadata": meta,
+            "canonical_final_evidence_contract": meta,
+            "selected_fact_plan": plan,
+            "allowed_fact_ids": list(plan.get("required_fact_ids") or []),
+            cfg.header_key: employment_header(f"exp_{cfg.role_key}_001"),
+        }
+    )
+    compiled = _prompt_object(_compiled_prompt(cfg, payload), run_id="authority-corpus", prompt_hash="")
+    return "\n".join(str(block.content) for block in compiled.prompt_blocks)
+
+
+def lane_sends_pa_core_law(section_id: str) -> bool:
+    """False for a lane whose writer is sent only its compiled prompt (the role-episode lanes)."""
+    return not any(
+        source.get("kind") == ROLE_EPISODE_COMPILED_PROMPT for source in EXECUTABLE_PROMPT_SOURCES.get(section_id, ())
+    )
+
+
 def _executable_sources_for_section(section_id: str) -> list[dict[str, str]]:
+    if section_id in role_episode_writer_lanes():
+        return [
+            {
+                "kind": ROLE_EPISODE_COMPILED_PROMPT,
+                "ref": "apps_rg.runtime.sections.role_episode.prompt_compiler._compiled_prompt",
+            }
+        ]
     shape = section_product_shape(section_id)
     sources: list[dict[str, str]] = [
         {"kind": "yaml_template", "ref": shape.template_ref},
@@ -288,6 +346,8 @@ def collect_executable_prompt_corpus(section_id: str) -> str:
                 parts.append(path.read_text(encoding="utf-8"))
         elif kind == "legacy_i0":
             parts.append(_legacy_i0_corpus(section_id))
+        elif kind == ROLE_EPISODE_COMPILED_PROMPT:
+            parts.append(_role_episode_compiled_corpus(section_id))
         elif kind == "pa_u0_snippet":
             if section_id == "executive_summary":
                 parts.append(_executive_summary_extra_corpus())
@@ -329,8 +389,11 @@ def assert_all_generated_lanes_executable_corpus_non_empty(
 __all__ = [
     "EXECUTABLE_PROMPT_SOURCES",
     "P0_ALIGNMENT_LANES",
+    "ROLE_EPISODE_COMPILED_PROMPT",
     "assert_all_generated_lanes_executable_corpus_non_empty",
     "assert_p0_lanes_executable_corpus_non_empty",
     "collect_executable_prompt_corpus",
+    "lane_sends_pa_core_law",
     "resolve_repo_template_path",
+    "role_episode_writer_lanes",
 ]

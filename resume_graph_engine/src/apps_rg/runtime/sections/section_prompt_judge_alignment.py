@@ -13,6 +13,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    BULLET_DISTINCT_MECHANISM_CHECK,
+    BULLET_NATURAL_VOICE_CHECK,
+)
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 from apps_rg.runtime.judges.graph_skills_x1d_rubric_contract import (
     FAMILY_MARKER_GROUPS,
@@ -101,8 +105,8 @@ DIMENSION_PROMPT_CONCEPTS: dict[str, tuple[str, ...]] = {
     "episode_fact_grounding": ("fact_grounding", "episode_isolation"),
     "cross_employer_scope_purity": ("episode_isolation",),
     "mandate_relevant_selection": ("target_emphasis", "target_not_proof"),
-    "crisp_active_bullet_voice": ("active_ownership_voice", "natural_prose"),
-    "cross_bullet_outcome_diversity": ("mechanism", "measured_outcome", "non_duplication"),
+    BULLET_NATURAL_VOICE_CHECK.check_id: ("active_ownership_voice", "natural_prose"),
+    BULLET_DISTINCT_MECHANISM_CHECK.check_id: ("mechanism", "measured_outcome", "non_duplication"),
     # role-episode narratives
     "narrative_episode_grounding": ("fact_grounding", "episode_isolation"),
     "episode_boundary_isolation": ("episode_isolation",),
@@ -368,6 +372,7 @@ def collect_section_prompt_corpus(section_id: str) -> str:
     if section_id in GENERATED_LANES:
         from apps_rg.runtime.sections.section_prompt_authority_ssot import (
             collect_executable_prompt_corpus,
+            lane_sends_pa_core_law,
         )
 
         try:
@@ -375,7 +380,8 @@ def collect_section_prompt_corpus(section_id: str) -> str:
         except (KeyError, FileNotFoundError, ValueError):  # guardian: allow-default-fallback -- P2 burndown: fail-soft optional boundary
             executable = ""
         if len(executable.strip()) >= 200:
-            if _PA_CORE_LAW.is_file():
+            # Only text the writer is sent counts: a role-episode writer gets its compiled prompt alone.
+            if _PA_CORE_LAW.is_file() and lane_sends_pa_core_law(section_id):
                 parts.append(_PA_CORE_LAW.read_text(encoding="utf-8"))
             parts.append(executable)
             return "\n".join(parts)

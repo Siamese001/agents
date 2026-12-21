@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.judges.employment_bullet_judge_rubric import assert_writer_taught_checks_are_judged
 from apps_rg.runtime.judges.executive_summary_x1d import JudgeOutput
 from apps_rg.runtime.judges.policy_backed_section_judges import run_policy_section_judges
 from apps_rg.runtime.judges.v3_section_judge import render_section_v3_rubric
@@ -16,7 +17,11 @@ ROLE_EPISODE_RUBRIC = render_section_v3_rubric("role_episode")
 
 def judge_rubric_for(section_id: str) -> str:
     """The rubric a role-episode lane's judge reads: the bullets profile for a bullet lane, the
-    narrative profile for a narrative lane (``ROLE_EPISODE_RUBRIC`` is the narrative one only)."""
+    narrative profile for a narrative lane (``ROLE_EPISODE_RUBRIC`` is the narrative one only).
+
+    A bullet lane's profile must still ask every check its writer is taught."""
+    if str(section_id).endswith("_bullets"):
+        assert_writer_taught_checks_are_judged(section_id)
     return render_section_v3_rubric(section_id)
 
 

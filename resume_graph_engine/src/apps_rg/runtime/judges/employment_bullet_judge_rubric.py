@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS
 from apps_rg.runtime.judges.v3_section_judge import (
     get_apps_rg_v3_profile,
     render_section_v3_rubric,
@@ -70,12 +71,30 @@ def assert_no_exec_summary_dimensions(section_id: str) -> None:
         raise ValueError(f"{section_id}: bullet rubric must not reuse exec-summary dimensions: {sorted(overlap)}")
 
 
+def employment_bullet_check_questions(section_id: str = "employment_bullets") -> dict[str, str]:
+    """Check id -> the question the bullet judges of ``section_id`` ask (the profile they run)."""
+    return {chk.id: chk.question for chk in get_apps_rg_v3_profile(section_id or "employment_bullets").checks}
+
+
+def assert_writer_taught_checks_are_judged(section_id: str = "employment_bullets") -> None:
+    """Every check the bullet writers are taught is one the bullet judges of ``section_id`` ask."""
+    asked = employment_bullet_check_questions(section_id)
+    unjudged = [check.check_id for check in EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS if check.check_id not in asked]
+    if unjudged:
+        raise ValueError(f"{section_id}: the bullet writers are taught checks no bullet judge asks: {unjudged}")
+
+
+assert_writer_taught_checks_are_judged()
+
+
 __all__ = [
     "BulletJudgeDimension",
     "EMPLOYMENT_BULLET_RUBRIC_VERSION",
     "FORBIDDEN_EXEC_SUMMARY_DIMENSION_IDS",
     "SHARED_EMPLOYMENT_BULLET_DIMENSIONS",
     "assert_no_exec_summary_dimensions",
+    "assert_writer_taught_checks_are_judged",
+    "employment_bullet_check_questions",
     "employment_bullet_dimensions",
     "grade_only_rubric_text",
     "pool_selector_dimension_ids",
