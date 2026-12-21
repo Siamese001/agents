@@ -10,7 +10,7 @@ that downstream X2 validators reject.
 from __future__ import annotations
 
 import re
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping, NamedTuple, Sequence
 
 from infrastructure.types.metric_lexical_primitives import COMMON_LEXICAL_STOPWORDS as _COMMON_LEXICAL_STOPWORDS
 from apps_rg.runtime.contracts.stopword_vocab_ssot import COPY_GUARD_STOPWORDS, JUDGE_SPAN_FUNCTION_WORDS
@@ -2495,6 +2495,100 @@ def bullet_clause_cadence_rule() -> str:
         "mix result-first openers ('<Past-tense result verb> ... by <gerund> ...'), 'that/which <past-tense "
         "result verb> ...' clauses, and at most one ', <result participle> ...' tail; never a 'to <verb>' purpose clause"
     )
+
+
+# ---------------------------------------------------------------------------
+# Judge checks the writers are taught (the role-episode, Unify and IBM bullet prompts, the
+# role-episode narrative prompt, and judges/writer_taught_judge_checks.py)
+# ---------------------------------------------------------------------------
+# Every bullet lane is judged with the Judge v3 employment-bullets profile and every role-episode
+# narrative with the role-narrative profile. Each check below is one constant: the writer states its
+# rule next to the question the judges ask (read from that profile by the judge contract), and the
+# judge contract refuses a profile that stops asking it, so a writer is never taught a check no judge
+# runs and a judge never grades a check its writer was not told.
+class WriterTaughtJudgeCheck(NamedTuple):
+    """A judge check a writer is told about: the check id the judges answer and the writer's rule."""
+
+    check_id: str
+    rule: str
+
+
+BULLET_EPISODE_GROUNDING_CHECK = WriterTaughtJudgeCheck(
+    check_id="episode_fact_grounding",
+    rule=(
+        "THIS EPISODE'S FACTS ONLY: ground every claim and metric strictly in the allowed facts of this one "
+        "role episode, and never invent, round up, or borrow a claim or metric that no allowed fact states."
+    ),
+)
+BULLET_EPISODE_SCOPE_CHECK = WriterTaughtJudgeCheck(
+    check_id="cross_employer_scope_purity",
+    rule=(
+        "NO OTHER EMPLOYER: never carry an achievement, platform, or metric from another employer or "
+        "another career episode into this section, even when it would fit the target role better."
+    ),
+)
+BULLET_NATURAL_VOICE_CHECK = WriterTaughtJudgeCheck(
+    check_id="crisp_active_bullet_voice",
+    rule=(
+        "NATURAL VOICE: write every bullet in plain, natural executive English a reader understands on "
+        "the first pass. Open with a past-tense action verb for what the candidate did or achieved (direct "
+        "ownership, as in 'Built' or 'Cut'), and never use robotic boilerplate, buzzword filler, or a "
+        "noun-soup string of keywords."
+    ),
+)
+BULLET_DISTINCT_MECHANISM_CHECK = WriterTaughtJudgeCheck(
+    check_id="cross_bullet_outcome_diversity",
+    rule=(
+        "ONE MECHANISM AND ONE OUTCOME PER BULLET: pair each bullet's own concrete mechanism (what was "
+        "built, changed, or run, and how) with the business outcome that mechanism produced; no two "
+        "bullets of the section repeat a mechanism or an outcome."
+    ),
+)
+EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
+    BULLET_EPISODE_GROUNDING_CHECK,
+    BULLET_EPISODE_SCOPE_CHECK,
+    BULLET_NATURAL_VOICE_CHECK,
+    BULLET_DISTINCT_MECHANISM_CHECK,
+)
+
+NARRATIVE_EPISODE_GROUNDING_CHECK = WriterTaughtJudgeCheck(
+    check_id="narrative_episode_grounding",
+    rule=(
+        "THIS EPISODE'S FACTS ONLY: every role title, remit, team scope, and date the narrative states or "
+        "implies must be entailed by ROLE_HEADER and the allowed facts of this one role episode; never "
+        "invent or stretch any of them."
+    ),
+)
+NARRATIVE_EPISODE_BOUNDARY_CHECK = WriterTaughtJudgeCheck(
+    check_id="episode_boundary_isolation",
+    rule=(
+        "NO OTHER EPISODE: never import a product, client, or metric from another employer or another "
+        "career episode, even one the target role values."
+    ),
+)
+ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
+    NARRATIVE_EPISODE_GROUNDING_CHECK,
+    NARRATIVE_EPISODE_BOUNDARY_CHECK,
+)
+
+
+def taught_judge_checks_rule(
+    checks: Sequence[WriterTaughtJudgeCheck],
+    judge_questions: Mapping[str, str],
+) -> str:
+    """The rules a writer is told for ``checks``, each followed by the question its judges ask.
+
+    ``judge_questions`` maps a check id to the question the judge profile asks. A taught check the
+    judges do not ask is refused: the writer would be graded on something else.
+    """
+    missing = [check.check_id for check in checks if not str(judge_questions.get(check.check_id) or "").strip()]
+    if missing:
+        raise ValueError(f"the judges ask no question for the taught check(s) {missing}")
+    return " ".join(
+        f'{check.rule} The judges ask: "{str(judge_questions[check.check_id]).strip()}"' for check in checks
+    )
+
+
 # A graph identifier (``metric_outcome_id``, ``role_episode_bundle_id``) marks writing guidance
 # stored where a role episode's outcome belongs.
 _PROOF_GRAPH_IDENTIFIER_RE: re.Pattern[str] = re.compile(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b")

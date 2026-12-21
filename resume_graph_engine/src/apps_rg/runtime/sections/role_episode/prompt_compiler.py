@@ -12,6 +12,8 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_PROOF_BUSINESS_OUTCOME,
     BULLET_PROOF_QUANTIFIED_METRIC,
     BULLET_SIBLING_FIGURES_KEY,
+    EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
+    ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS,
     bullet_business_outcome_proof_rule,
     bullet_cliche_opener_rule,
     bullet_sibling_figures_rule,
@@ -23,6 +25,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     narrative_companion_opener_rule,
     narrative_descriptor_grounding_prompt_rule,
     narrative_opener_examples,
+    taught_judge_checks_rule,
 )
 from apps_rg.runtime.contracts.writer_limits_ssot import (
     bullet_gerund_cap_text,
@@ -31,6 +34,7 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
     narrative_bullet_cosine_rule,
     narrative_length_rule,
 )
+from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
     FINAL_BULLET_COUNT,
@@ -260,7 +264,8 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "jd_alignment:{targeting_only:true,jd_used_as_proof:false}}. Each bullet is a single "
         "proof-bearing achievement with action, delivery detail, and result; do not write a role summary "
         f"or narrative sentence in bullet form. {bullet_length_rule()} {bullet_overlap_rule()} "
-        f"{bullet_figure_stacking_prompt_rule()}"
+        f"{bullet_figure_stacking_prompt_rule()} "
+        f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions(cfg.section_id))}"
         if cfg.is_bullet_lane
         else "Return JSON with narrative_sentence, claim_ledger:[{claim_text, source_fact_ids}], "
         "jd_alignment:{targeting_only:true,jd_used_as_proof:false}. The narrative is exactly one crisp, natural executive sentence "
@@ -272,7 +277,8 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
         "Do NOT repeat numeric metrics from the companion bullets (e.g. 100%, 2.8M+, 7 waves) and do NOT list bullet phrases in a comma-packed inventory; the role's own team size that ROLE_SCOPE lists is not a bullet metric. "
         "Do NOT inject ungrounded JD buzzwords such as 'governed decisioning' or 'frontier AI' as experience claims (stay strictly inside the verified role facts). "
         f"{narrative_bullet_cosine_rule()} "
-        f"{narrative_descriptor_grounding_prompt_rule()}"
+        f"{narrative_descriptor_grounding_prompt_rule()} "
+        f"{taught_judge_checks_rule(ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS, judge_check_questions(cfg.section_id))}"
     )
 
     header_obj = runtime_payload.get(cfg.header_key) if isinstance(runtime_payload.get(cfg.header_key), dict) else {}

@@ -9,10 +9,12 @@ from typing import Any
 from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInput
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_GERUND_CAP_ALTERNATIVE,
+    EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
     bullet_cliche_opener_rule,
     bullet_clause_cadence_rule,
     bullet_figure_stacking_prompt_rule,
     bullet_result_as_achieved_rule,
+    taught_judge_checks_rule,
 )
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
@@ -26,6 +28,7 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
     limit_text,
 )
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
+from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 from apps_rg.runtime.sections.executive_summary_pa import (
     _ordered_allowed_source_fact_ids,
     format_allowed_source_fact_ids_contract,
@@ -192,8 +195,8 @@ def _legacy_i0(
         "fact_ids_used[] or source_fact_ids[], and metric_outcome_ids[] (composition trace, not rewrite notes).\n"
         "self_check: bullets_composed_from_graph_evidence=true, no_verbatim_archive_copy=true.\n\n"
         "# Quality\n"
-        "Distinct executive outcomes per bullet. Open each bullet with the business or operating result, "
-        "then use at most one short mechanism clause when it makes the result credible. "
+        "Distinct executive outcomes per bullet. Open each bullet with the past-tense verb of its business "
+        "or operating result, or of the action that produced it, and name its one concrete mechanism in a short clause. "
         "SENTENCE CADENCE VARIETY & HARD GERUND CAP: Vary sentence cadence "
         f"across the {bullet_count} bullets ({bullet_clause_cadence_rule()}, rather than ending "
         "every bullet with a ', <gerund>ing ...' participial tail). "
@@ -202,7 +205,9 @@ def _legacy_i0(
         f"use noun compounds or {BULLET_GERUND_CAP_ALTERNATIVE} instead). "
         f"{bullet_result_as_achieved_rule()} "
         f"{bullet_cliche_opener_rule()} "
-        f"{bullet_figure_stacking_prompt_rule()} {bullet_overlap_rule()} Dense mechanism "
+        f"{bullet_figure_stacking_prompt_rule()} {bullet_overlap_rule()} "
+        f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions('unify_bullets'))} "
+        "Dense mechanism "
         "inventory is allowed in at most one bullet (no comma-stack of routing/orchestration/gating/"
         "traces across bullets). CROSS-SECTION DIFFERENTIATION: Slalom owns bi-temporal knowledge-graph "
         "and 'GraphRAG' retrieval; NEVER emit the term 'GraphRAG' in Unify bullets (even if a graph skill ID "

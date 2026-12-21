@@ -99,6 +99,11 @@ def test_headline_word_band_ssot() -> None:
 
 @pytest.mark.parametrize("lane,expected_count", [("slalom_bullets", 4), ("insurtech_bullets", 2)])
 def test_role_episode_bullet_prompts_require_unique_source_fact_ids(lane: str, expected_count: int) -> None:
+    """The unique-proof contract is the selector's (PRODUCT_SHAPE); the writer is told the bullet count.
+
+    The lane's YAML template (``unique_source_fact_ids_required``, "one final bullet per proof fact") is
+    never sent to the role-episode writer, so its words are not the writer's prompt.
+    """
     from apps_rg.runtime.sections.section_prompt_authority_ssot import (
         collect_executable_prompt_corpus,
     )
@@ -109,8 +114,8 @@ def test_role_episode_bullet_prompts_require_unique_source_fact_ids(lane: str, e
 
     assert f"{expected_count} unique source_fact_ids" in block
     assert "duplicate selections are not a pass" in block
-    assert "unique_source_fact_ids_required" in corpus
-    assert "one final bullet per proof fact" in corpus
+    assert f"Return JSON with exactly {expected_count} bullets" in corpus
+    assert "unique_source_fact_ids_required" not in corpus
 
 
 def test_product_shape_block_format() -> None:

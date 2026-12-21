@@ -4,9 +4,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
+    ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS,
+)
 from apps_rg.runtime.judges.executive_summary_x1d import JudgeOutput
 from apps_rg.runtime.judges.policy_backed_section_judges import run_policy_section_judges
 from apps_rg.runtime.judges.v3_section_judge import render_section_v3_rubric
+from apps_rg.runtime.judges.writer_taught_judge_checks import assert_writer_taught_checks_are_judged
 
 JUDGE_RUBRIC_VERSION = "role_episode_judge_v3"
 DEFAULT_THRESHOLD = 0.80
@@ -16,7 +21,15 @@ ROLE_EPISODE_RUBRIC = render_section_v3_rubric("role_episode")
 
 def judge_rubric_for(section_id: str) -> str:
     """The rubric a role-episode lane's judge reads: the bullets profile for a bullet lane, the
-    narrative profile for a narrative lane (``ROLE_EPISODE_RUBRIC`` is the narrative one only)."""
+    narrative profile for a narrative lane (``ROLE_EPISODE_RUBRIC`` is the narrative one only).
+
+    The profile must still ask every check the lane's writer is taught."""
+    taught = (
+        EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS
+        if str(section_id).endswith("_bullets")
+        else ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS
+    )
+    assert_writer_taught_checks_are_judged(section_id, taught)
     return render_section_v3_rubric(section_id)
 
 

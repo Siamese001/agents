@@ -49,17 +49,6 @@ KNOWN_DRIFT: dict[tuple[str, str, str], str] = {
             ("headline", "headline", 5),
         )
     },
-    **{
-        (section, "judge_dimension_missing_in_prompt", detail): (
-            "the Slalom and InsurTech bullet judges run the employment-bullets rubric (role_episode_x1d."
-            "judge_rubric_for); the audited bullet prompt never teaches natural prose or a distinct mechanism"
-        )
-        for section in ("slalom_bullets", "insurtech_bullets")
-        for detail in (
-            "judge check 'crisp_active_bullet_voice': the prompt never teaches ['natural_prose']",
-            "judge check 'cross_bullet_outcome_diversity': the prompt never teaches ['mechanism']",
-        )
-    },
     (
         "executive_summary",
         "judge_dimension_missing_in_prompt",
@@ -146,7 +135,10 @@ def test_extract_reads_judge_v3_checks_and_older_layouts() -> None:
 def test_section_prompt_corpus_non_empty(section_id: str) -> None:
     corpus = collect_section_prompt_corpus(section_id)
     assert len(corpus) > 200, section_id
-    assert "PRODUCT_SHAPE" in corpus or section_id == "headline"
+    from apps_rg.runtime.sections.section_prompt_authority_ssot import lane_sends_reference_blocks
+
+    # A role-episode writer is never sent the PRODUCT_SHAPE block, so it is not in its corpus.
+    assert ("PRODUCT_SHAPE" in corpus) == lane_sends_reference_blocks(section_id) or section_id == "headline"
 
 
 @pytest.mark.parametrize("section_id", list(GENERATED_LANES))
@@ -421,3 +413,135 @@ def test_role_episode_bullet_lanes_are_audited_with_the_rubric_their_judge_runs(
         assert collect_section_judge_corpus(section_id) == sent.strip()
         assert collect_section_judge_corpus(section_id) != ROLE_EPISODE_RUBRIC.strip()
     assert collect_section_judge_corpus("slalom_narrative") == ROLE_EPISODE_RUBRIC.strip()
+
+
+# --------------------------------------------------------------------------- the writer is taught its judges' checks
+_BULLET_LANES = ("slalom_bullets", "insurtech_bullets", "unify_bullets", "ibm_bullets")
+_ROLE_EPISODE_NARRATIVE_LANES = ("slalom_narrative", "insurtech_narrative")
+
+
+def _taught_checks(section_id: str):
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
+        ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS,
+    )
+
+    return EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS if section_id.endswith("_bullets") else ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS
+
+
+def test_the_audit_reads_the_prompt_the_role_episode_writer_is_sent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A role-episode lane's corpus is its compiled writer prompt alone: no unsent YAML template, PA core
+    law, or PRODUCT_SHAPE block, and the bullet slot ids the live writer cites."""
+    from apps_rg.runtime.reasoning.employment_bullet_pool import REQUIRED_BULLET_IDS
+    from apps_rg.runtime.sections import section_prompt_authority_ssot as authority
+    from apps_rg.runtime.sections.role_episode import prompt_compiler
+
+    compiled: list[str] = []
+    real_compile = prompt_compiler._compiled_prompt
+
+    def _spy(cfg, payload):
+        compiled.append(real_compile(cfg, payload))
+        return compiled[-1]
+
+    monkeypatch.setattr(prompt_compiler, "_compiled_prompt", _spy)
+    lanes = sorted(authority.role_episode_writer_lanes())
+    assert lanes == sorted((*_BULLET_LANES[:2], *_ROLE_EPISODE_NARRATIVE_LANES))
+    for section_id in lanes:
+        compiled.clear()
+        corpus = collect_section_prompt_corpus(section_id)
+        assert len(compiled) == 1, section_id
+        sent = prompt_compiler._prompt_object(compiled[0], run_id="r", prompt_hash="").prompt_blocks
+        assert corpus == "\n".join(str(block.content) for block in sent), section_id
+        for unsent in ("unique_source_fact_ids_required", "PRODUCT_SHAPE"):
+            assert unsent not in corpus, (section_id, unsent)
+        assert not authority.lane_sends_reference_blocks(section_id), section_id
+        bullet_lane = section_id.replace("_narrative", "_bullets")
+        for slot in REQUIRED_BULLET_IDS[bullet_lane]:
+            assert f"- {slot}: " in corpus, (section_id, slot)
+    assert authority.lane_sends_reference_blocks("unify_bullets")
+
+
+def test_each_taught_check_rule_teaches_every_concept_its_check_needs() -> None:
+    """The writer's rule alone states what the audit requires for the check, with no help from other text."""
+    assert {c.check_id for c in _taught_checks("slalom_bullets")} == {
+        "episode_fact_grounding",
+        "cross_employer_scope_purity",
+        "crisp_active_bullet_voice",
+        "cross_bullet_outcome_diversity",
+    }
+    assert {c.check_id for c in _taught_checks("slalom_narrative")} == {
+        "narrative_episode_grounding",
+        "episode_boundary_isolation",
+    }
+    for check in (*_taught_checks("slalom_bullets"), *_taught_checks("slalom_narrative")):
+        assert missing_dimension_concepts(check.rule, check.check_id) == (), check.check_id
+
+
+@pytest.mark.parametrize("section_id", (*_BULLET_LANES, *_ROLE_EPISODE_NARRATIVE_LANES))
+def test_every_writer_is_told_each_taught_check_and_the_question_its_judge_asks(section_id: str) -> None:
+    from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
+
+    corpus = collect_section_prompt_corpus(section_id)
+    rubric = collect_section_judge_corpus(section_id)
+    questions = judge_check_questions(section_id)
+    for check in _taught_checks(section_id):
+        assert check.rule in corpus, (section_id, check.check_id)
+        # The question the writer is shown is the line the judge reads, from the one profile.
+        assert f'The judges ask: "{questions[check.check_id]}"' in corpus, (section_id, check.check_id)
+        assert f"- {check.check_id}: {questions[check.check_id]}" in rubric, (section_id, check.check_id)
+
+
+@pytest.mark.parametrize(
+    "section_id,expected",
+    [
+        (
+            "slalom_bullets",
+            {
+                "judge check 'cross_bullet_outcome_diversity': the prompt never teaches ['mechanism']",
+                "judge check 'cross_employer_scope_purity': the prompt never teaches ['episode_isolation']",
+            },
+        ),
+        (
+            "insurtech_narrative",
+            {
+                "judge check 'episode_boundary_isolation': the prompt never teaches ['episode_isolation']",
+                "judge check 'narrative_episode_grounding': the prompt never teaches ['episode_isolation']",
+            },
+        ),
+    ],
+)
+def test_a_role_episode_prompt_without_the_taught_rules_is_flagged(
+    monkeypatch: pytest.MonkeyPatch, section_id: str, expected: set[str]
+) -> None:
+    """The taught rules are what teach the checks: drop them and the audit names the checks again."""
+    from apps_rg.runtime.sections.role_episode import prompt_compiler
+
+    monkeypatch.setattr(prompt_compiler, "taught_judge_checks_rule", lambda checks, questions: "")
+    details = {v.detail for v in audit_section_prompt_judge_alignment(section_product_shape(section_id))}
+    assert expected <= details, sorted(details)
+
+
+def test_a_taught_check_no_judge_asks_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
+        ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS,
+        WriterTaughtJudgeCheck,
+        taught_judge_checks_rule,
+    )
+    from apps_rg.runtime.judges import role_episode_x1d, writer_taught_judge_checks
+
+    with pytest.raises(ValueError, match="crisp_active_bullet_voice"):
+        taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, {"cross_bullet_outcome_diversity": "q?"})
+    planted = WriterTaughtJudgeCheck("planted_unjudged_check", "Do x.")
+    with pytest.raises(ValueError, match="planted_unjudged_check"):
+        writer_taught_judge_checks.assert_writer_taught_checks_are_judged(
+            "slalom_bullets", (*EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, planted)
+        )
+    # A bullet check is not a narrative one: the narrative profile refuses it.
+    with pytest.raises(ValueError, match="crisp_active_bullet_voice"):
+        writer_taught_judge_checks.assert_writer_taught_checks_are_judged("slalom_narrative", EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS)
+    monkeypatch.setattr(role_episode_x1d, "EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS", (*EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, planted))
+    monkeypatch.setattr(role_episode_x1d, "ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS", (*ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS, planted))
+    for section_id in ("insurtech_bullets", "slalom_narrative"):
+        with pytest.raises(ValueError, match="planted_unjudged_check"):
+            role_episode_x1d.judge_rubric_for(section_id)
