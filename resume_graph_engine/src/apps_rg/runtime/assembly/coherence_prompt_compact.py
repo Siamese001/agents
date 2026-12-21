@@ -88,6 +88,14 @@ def compact_evidence_packet_for_prompt(evidence_packet: dict[str, Any]) -> dict[
         }
         if sec.get("verified_claim_metrics"):
             compact_sec["verified_claim_metrics"] = sec["verified_claim_metrics"]
+        if sec.get("figure_evidence"):
+            compact_sec["figure_evidence"] = [
+                {"figure": row.get("figure"), "evidence": row.get("evidence")}
+                for row in sec["figure_evidence"]
+                if isinstance(row, dict)
+            ]
+        if sec.get("unbacked_figures"):
+            compact_sec["unbacked_figures"] = list(sec["unbacked_figures"])
         if sec.get("section_id") == "executive_summary" and sec.get("visible_claims"):
             compact_sec["verified_claim_ledger"] = [
                 {
