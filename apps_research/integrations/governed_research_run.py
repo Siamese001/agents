@@ -133,7 +133,8 @@ class GovernedE2ERunRecord:
     gate_disposition: ExitDisposition.value — allow_response / deny_return / …
     grounded:         True when gate result reports grounded_replayable=True.
     citation_count:   Citation anchors built from the shaped bundle.
-    support_coverage: Mean combined_score across ranked chunks (0.0 when no results).
+    support_coverage: Share of the brief's required topics that its own evidence covers; a record
+        without such a brief has kept pages over planned topics (0.0 when no results).
     l6_ingested:      True when L6 ingest_eval_packet() was invoked successfully.
     error:            "" on success; aggregated phase-error message on failure.
     l2_executed:      True when authorize_and_execute() ran without error.
@@ -418,42 +419,43 @@ class GovernedResearchRun(GovernedAppRunner):
         # apps_research renames `query` -> `topic`; everything else is name-matched.
         fec_ctx = hop_payload.get("fec_context", {})
         from apps_research.integrations.evidence_lineage import (  # noqa: PLC0415
+            company_brief_coverage,
             materialize_research_evidence,
         )
 
+        hop_terminal_error = str(hop_payload.get("terminal_error") or "").strip()
+        company_brief = _find_company_brief_mapping(fec_ctx)
+        # The substrate search asks for the bare topic and keeps a few pages; the brief rests on its own
+        # retrieval. When a brief states its coverage, the record reports that and not the page count.
+        brief_coverage = company_brief_coverage(company_brief)
+        support = float(core.support_coverage or 0.0) if brief_coverage is None else brief_coverage
         evidence_items = materialize_research_evidence(
             bundle=self._last_c0_bundle,
             request=request,
-            support_coverage=core.support_coverage,
-            company_brief=_find_company_brief_mapping(fec_ctx),
+            support_coverage=support,
+            company_brief=company_brief,
         )
-        confidence_score = max(
-            float(core.support_coverage or 0.0),
-            max((getattr(item, "confidence", 0.0) for item in evidence_items), default=0.0),
-        )
-        hop_terminal_error = str(hop_payload.get("terminal_error") or "").strip()
-        effective_grounded = bool(
-            getattr(core, "grounded", False)
-            and not hop_terminal_error
-            and (int(getattr(core, "c0_raw_count", 0) or 0) > 0 or bool(evidence_items))
-        )
-        effective_support = (
-            0.0
-            if not effective_grounded and int(getattr(core, "c0_raw_count", 0) or 0) == 0
-            else float(getattr(core, "support_coverage", 0.0) or 0.0)
-        )
-        effective_confidence = float(confidence_score) if (effective_grounded or evidence_items) else 0.0
-        effective_disposition = "proceed" if (effective_grounded and core.disposition == "proceed") else "abstain"
-        effective_gate_disp = (
-            core.gate_disposition
-            if effective_grounded
-            else (core.gate_disposition if "abstain" in core.gate_disposition else "abstain_ungrounded_research")
-        )
+        if brief_coverage is None:
+            grounded = bool(core.grounded and (core.c0_raw_count > 0 or evidence_items) and not hop_terminal_error)
+            effective_support = support if grounded or core.c0_raw_count else 0.0
+            best_item = max((getattr(item, "confidence", 0.0) for item in evidence_items), default=0.0)
+            effective_confidence = float(max(support, best_item)) if grounded or evidence_items else 0.0
+            effective_disposition = "proceed" if grounded and core.disposition == "proceed" else "abstain"
+            effective_gate_disp = (
+                core.gate_disposition
+                if grounded or "abstain" in core.gate_disposition
+                else "abstain_ungrounded_research"
+            )
+        else:
+            grounded = bool(support > 0.0 and evidence_items and not hop_terminal_error)
+            effective_support = effective_confidence = support if grounded else 0.0
+            effective_disposition = "proceed" if grounded else "abstain"
+            effective_gate_disp = "allow_response" if grounded else "abstain_ungrounded_research"
         company_brief_text = _company_brief_text_from_fec(fec_ctx)
         record = build_app_record(
             GovernedE2ERunRecord, core,
             aliases={"topic": "query"},
-            grounded=effective_grounded,
+            grounded=grounded,
             support_coverage=effective_support,
             disposition=effective_disposition,
             gate_disposition=effective_gate_disp,
