@@ -1651,6 +1651,24 @@ ROLE_SCOPE_IRREGULAR_PARTICIPLES: frozenset[str] = frozenset({
 # distributed global team": two).
 ROLE_SCOPE_RELATION_MAX_MODIFIERS = 3
 
+# Operator rulings on how one role relates to every team or group of people its sections name,
+# whatever the plan carries. Run a7df330a02c9 (run 44): the saved IBM plan carried no role-scope
+# relation, so the role-scope gate had nothing to compare and passed "directed a 20-member
+# distributed global team"; the evidence says the role guided that team and directed handoffs
+# across it, and the operator ruled (12/20) that IBM team work is "guided", never "led",
+# "managed" or "directed". Each ruling covers every section whose id starts with its prefix; the
+# writer rule (``employer_team_relation_rule``) and the X2 gate (``employer_team_relation_gates``)
+# both read it, so the writer is told exactly what the gate fails.
+class EmployerTeamRelationRuling(NamedTuple):
+    section_prefix: str
+    allowed_verb_bases: tuple[str, ...]
+
+
+EMPLOYER_TEAM_RELATION_RULINGS: tuple[EmployerTeamRelationRuling, ...] = (
+    EmployerTeamRelationRuling(section_prefix="ibm_", allowed_verb_bases=("guide",)),
+)
+EMPLOYER_TEAM_RELATION_GATE_ID = "x2_employer_team_relation_ruling"
+
 # The one figure a summary-allocated fact shares with its own role narrative is the role's team
 # size: the led group's head count, as a role-scope statement words it (a count of people with the
 # whole group, "105 software engineers and data leaders", or a led group's growth, "engineering
@@ -2043,6 +2061,58 @@ def _locked_copy_restatements(text: str | Sequence[str], sentences: Sequence[str
         runs = " ".join(tok if hit else "|" for tok, hit in zip(tokens, covered)).split("|")
         found.extend(f'"{phrase.strip()}"' for phrase in runs if phrase.strip() and f'"{phrase.strip()}"' not in found)
     return found
+
+
+def employer_team_relation_ruling(section_id: str | None) -> EmployerTeamRelationRuling | None:
+    """The operator ruling that covers ``section_id`` (``EMPLOYER_TEAM_RELATION_RULINGS``), if any."""
+    sid = str(section_id or "").strip().lower()
+    return next((r for r in EMPLOYER_TEAM_RELATION_RULINGS if sid.startswith(r.section_prefix)), None)
+
+
+def _ruled_verbs(ruling: EmployerTeamRelationRuling) -> tuple[list[str], list[str]]:
+    allowed = [ROLE_SCOPE_LEADING_VERB_FORMS[base][0] for base in ruling.allowed_verb_bases]
+    others = [forms[0] for base, forms in ROLE_SCOPE_LEADING_VERB_FORMS.items() if base not in ruling.allowed_verb_bases]
+    return allowed, others
+
+
+def employer_team_relation_rule(section_id: str | None) -> str:
+    """The writer's rule for how this role relates to its teams; empty when no ruling covers it."""
+    ruling = employer_team_relation_ruling(section_id)
+    if ruling is None:
+        return ""
+    allowed, others = _ruled_verbs(ruling)
+    nouns = ", ".join(f"'{noun}'" for noun in sorted(ROLE_SCOPE_LEADERSHIP_NOUNS))
+    return (
+        "TEAM RELATION (operator ruling): this role " + " or ".join(allowed) + " every team or group of people "
+        "its facts name. When a sentence makes a team or group the object of a verb, use "
+        + " or ".join(f"'{verb}'" for verb in allowed)
+        + "; never " + ", ".join(f"'{verb}'" for verb in others)
+        + ", and never call the role its " + nouns + "."
+    )
+
+
+def employer_team_relation_gates(text: str | Sequence[str], section_id: str | None) -> list[dict[str, Any]]:
+    """The X2 gate row for an operator team-relation ruling (empty when no ruling covers the section)."""
+    ruling = employer_team_relation_ruling(section_id)
+    if ruling is None:
+        return []
+    from apps_rg.runtime.quality.resume_details import ruled_team_relation_upgrades
+
+    upgrades = ruled_team_relation_upgrades(text, allowed_verb_bases=ruling.allowed_verb_bases)
+    allowed, _others = _ruled_verbs(ruling)
+    return [{
+        "gate_id": EMPLOYER_TEAM_RELATION_GATE_ID,
+        "gate_type": "DETERMINISTIC_V2",
+        "pass": not upgrades,
+        "observed_value": {"upgraded_relations": upgrades, "allowed_verbs": allowed},
+        "threshold": "every team or group of people is the object of " + " or ".join(f"'{v}'" for v in allowed)
+        + " only, never of another leading verb or a leadership noun (operator ruling)",
+        "failure_reason": (
+            "names a team this role " + " or ".join(allowed) + " as one it led: "
+            + ", ".join(f'"{hit}"' for hit in upgrades)
+            + "; write " + " or ".join(f"'{v}'" for v in allowed) + " instead"
+        ) if upgrades else None,
+    }]
 
 
 def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[str, Any]]:

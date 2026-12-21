@@ -20,6 +20,7 @@ from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInpu
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     companion_bullet_opening_verbs,
+    employer_team_relation_rule,
     narrative_opener_examples,
     reserved_details_prompt_block,
 )
@@ -396,7 +397,8 @@ def _i0_from_spec(runtime_payload: dict[str, Any], companion_text: str = "") -> 
         "- Use implied subject or role-first framing without naming the person.\n\n"
         "SCOPE:\n"
         "- Proof binds strictly to IBM employment facts corresponding to bul_ibm_* IDs from ALLOWED_SOURCE_FACT_IDS.\n"
-        "- No Unify / InsurTech / EY / education / certification / early-career facts.\n\n"
+        "- No Unify / InsurTech / EY / education / certification / early-career facts.\n"
+        f"- {employer_team_relation_rule('ibm_narrative')}\n\n"
         f"READ-ONLY EMPLOYMENT CONTEXT (not copy-paste openers): employer={header['employer']}, "
         f"title={header['title']}, location={header['location']}, dates={header['start_date']} to "
         f"{header['end_date']}.\n\n"
