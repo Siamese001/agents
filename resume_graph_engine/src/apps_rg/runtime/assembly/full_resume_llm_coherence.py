@@ -726,6 +726,20 @@ def _block_after_heading(text: str, heading: str, *, stop_headings: tuple[str, .
     return block[:cut]
 
 
+def _judge_returned_a_verdict(o: JudgeOutput) -> bool:
+    mode = str(o.evaluator_mode or "").upper()
+    status = str(o.provider_status or "").upper()
+    return (
+        mode not in ("", "MOCKED")
+        and not mode.startswith("BLOCKED")
+        and status != "MOCKED"
+        and not status.startswith("BLOCKED")
+        and not o.provider_blocked
+        and bool(o.provider_available)
+        and o.score is not None
+    )
+
+
 def aggregate_full_resume_coherence(
     judge_outputs: list[JudgeOutput],
     *,
@@ -733,21 +747,10 @@ def aggregate_full_resume_coherence(
     quorum_required: int = DEFAULT_QUORUM,
     pass_threshold: float = DEFAULT_PASS_THRESHOLD,
 ) -> dict[str, Any]:
-    model_backed = [
-        o
-        for o in judge_outputs
-        if o.evaluator_mode != "MOCKED"
-        and not o.provider_blocked
-        and o.provider_available
-        and o.provider_status not in ("MOCKED", "BLOCKED_PROVIDER_UNAVAILABLE", "BLOCKED_PROVIDER_ERROR")
-    ]
-    blocked = [
-        o
-        for o in judge_outputs
-        if o.provider_blocked
-        or not o.provider_available
-        or o.provider_status.startswith("BLOCKED")
-    ]
+    # A judge counts toward quorum only when it returned a verdict. Any blocked status (BLOCKED_TIMEOUT,
+    # BLOCKED_RATE_LIMIT, BLOCKED_RESPONSE_PARSE_ERROR ...) or a missing score is a block, never an executed judge.
+    model_backed = [o for o in judge_outputs if _judge_returned_a_verdict(o)]
+    blocked = [o for o in judge_outputs if not _judge_returned_a_verdict(o)]
     passing = [
         o
         for o in model_backed

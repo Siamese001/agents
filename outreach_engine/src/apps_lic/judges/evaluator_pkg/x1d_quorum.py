@@ -250,6 +250,9 @@ def _stage_a_packet_violations(packet: GradeOnlyJudgePacket) -> list[str]:
     return viols
 
 
+#: Transport label on votes whose scores the caller supplied: no judge ran, whatever transport is configured.
+EXPLICIT_SCORE_TRANSPORT = "caller_supplied_score"
+
 def _make_vote(pin: OutreachModelPin, orthogonal: bool, blocked: bool, score: float, unit_score: float | None, passed: bool, dims: dict[str, float], rationale: str, viols: Sequence[str], *, transport: str = "deterministic", evaluator_mode: str = "DETERMINISTIC_PRE_JUDGE", llm_judge_executed: bool = False, thread_id: str | None = None, usage: Mapping[str, Any] | None = None, model_override: str | None = None, family_override: str | None = None, effort_override: str | None = None) -> X1DJudgeVote:
     return X1DJudgeVote(pin.role, model_override or pin.model, pin.provider, family_override or pin.provider_family, effort_override or pin.reasoning_effort, pin.proof_eligible, pin.advisory_only, orthogonal, blocked, score, unit_score, passed, dims, rationale, tuple(viols), transport=transport, evaluator_mode=evaluator_mode, llm_judge_executed=llm_judge_executed, thread_id=thread_id, usage=dict(usage or {}))
 
@@ -344,9 +347,10 @@ def evaluate_x1d_judge_quorum(packet: GradeOnlyJudgePacket | Mapping[str, Any] |
     quorum_ok = bool(both_eligible and mean_sc >= eff_threshold and spread <= eff_max_spread and target_free_ok and not violations)
     disp = "X3D_ALLOW_FINISH" if quorum_ok else ("X3B_ESCALATE_HITL" if spread > eff_max_spread else "X3E_SAFE_ABSTAIN")
     reasons.append("X1D_DUAL_QUORUM_PASSED" if quorum_ok else ("X1D_JUDGE_SPREAD_EXCEEDED" if spread > eff_max_spread else "X1D_MEAN_SCORE_BELOW_THRESHOLD"))
-    v1 = _make_vote(primary_pin, True, False, p_sc, p_sc, bool(p_sc >= eff_threshold and not violations), {}, "Explicit primary score.", violations, transport=eff_transport, evaluator_mode="EXPLICIT_VERIFIED_SCORE", llm_judge_executed=True)
-    v2 = _make_vote(secondary_pin, True, False, s_sc, s_sc, bool(s_sc >= eff_threshold and not violations), {}, "Explicit secondary score.", violations, transport=eff_transport, evaluator_mode="EXPLICIT_VERIFIED_SCORE", llm_judge_executed=True)
-    return _finish(quorum_ok, True, mean_sc, p_sc, s_sc, mean_sc, spread, disp, v1, v2)
+    v1 = _make_vote(primary_pin, True, False, p_sc, p_sc, bool(p_sc >= eff_threshold and not violations), {}, "Explicit primary score.", violations, transport=EXPLICIT_SCORE_TRANSPORT, evaluator_mode="EXPLICIT_VERIFIED_SCORE", llm_judge_executed=False)
+    v2 = _make_vote(secondary_pin, True, False, s_sc, s_sc, bool(s_sc >= eff_threshold and not violations), {}, "Explicit secondary score.", violations, transport=EXPLICIT_SCORE_TRANSPORT, evaluator_mode="EXPLICIT_VERIFIED_SCORE", llm_judge_executed=False)
+    # Caller-supplied scores grade the quorum contract; no judge ran, so nothing here reports a judge run.
+    return _finish(quorum_ok, False, mean_sc, p_sc, s_sc, mean_sc, spread, disp, v1, v2)
 
 
 def write_whole_sequence_judge_quorum(first: Path | str | WholeSequenceJudgeQuorumReport | Mapping[str, Any] | None = None, second: WholeSequenceJudgeQuorumReport | Mapping[str, Any] | Path | str | None = None, *, output_dir: Path | str | None = None, output_path: Path | str | None = None, path: Path | str | None = None, report: WholeSequenceJudgeQuorumReport | Mapping[str, Any] | None = None) -> Path:

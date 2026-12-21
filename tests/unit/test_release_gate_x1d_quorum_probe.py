@@ -50,3 +50,27 @@ def test_a_no_score_quorum_that_reports_a_judge_run_is_a_violation() -> None:
     violations = gate.x1d_quorum_contract_violations(_packet(), load_x1d_exit_rubric(), _claims_a_run)
     assert len(violations) == 1
     assert "the no-score quorum reported a judge run" in violations[0]
+
+
+def test_explicit_scores_never_report_a_live_judge_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression: the routing review saw caller-supplied scores reported as two ide_cli judges executed."""
+    monkeypatch.setenv(ide_cli_judge.LIC_JUDGE_TRANSPORT_ENV, "ide_cli")
+    monkeypatch.setattr(ide_cli_judge, "call_outreach_x1d_ide_cli_judge", _no_live_judge)
+
+    report = evaluate_x1d_judge_quorum(_packet(), primary_score=0.92, secondary_score=0.88)
+
+    assert report.quorum_passed is True
+    assert report.llm_judge_executed is False
+    assert all(v.llm_judge_executed is False and v.transport == "caller_supplied_score" for v in report.votes)
+
+
+def test_an_explicit_score_quorum_that_reports_a_judge_run_is_a_violation() -> None:
+    def _claims_a_run(packet: object, **kwargs: object) -> object:
+        report = evaluate_x1d_judge_quorum(packet, **kwargs)
+        if kwargs.get("primary_score"):
+            return type(report)(**{**report.__dict__, "llm_judge_executed": True})
+        return report
+
+    violations = gate.x1d_quorum_contract_violations(_packet(), load_x1d_exit_rubric(), _claims_a_run)
+    assert len(violations) == 2
+    assert all("explicit-score quorum reported a judge run" in v for v in violations)
