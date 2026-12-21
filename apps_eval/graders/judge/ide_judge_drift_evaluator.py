@@ -1,9 +1,9 @@
 """IDE LLM-as-a-Judge External-Rubric Drift Evaluator (DIE Parity).
 
-Compares provenance-verified in-editor Blind Subagent Judge verdicts (`neon`,
-`carbon`, `argon`, `gpt-oss`) against human external-rubric gold labels (`1..5` + `PASS`/`FAIL`)
-to detect agreement degradation, rank inversion, leniency inflation, severity
-collapse, and pairwise position bias.
+Compares provenance-verified keyless OpenAI CLI judge verdicts against human external-rubric gold labels
+(`1..5` + `PASS`/`FAIL`) to detect agreement degradation, rank inversion, leniency inflation, severity
+collapse, and pairwise position bias. A verdict from a retired agy/Gemini judge family or runner kind is
+refused at provenance (`RETIRED_JUDGE_FAMILY_REFUSED`, `RETIRED_JUDGE_EVALUATOR_KIND_REFUSED`).
 """
 from __future__ import annotations
 
@@ -14,11 +14,16 @@ import math
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from apps_eval.graders.judge._core_governance_bridge import (
-    get_judge_ide_router_v3,
-    get_judge_v3_rigor_engine,
+from apps_eval.graders.judge._core_governance_bridge import get_judge_v3_rigor_engine
+from apps_eval.graders.judge.blind_protocol import (
+    NON_LLM_EVALUATOR_KINDS,
+    RETIRED_JUDGE_EVALUATOR_KIND_REFUSED,
+    RETIRED_JUDGE_EVALUATOR_KINDS,
+    RETIRED_JUDGE_FAMILY_REFUSED,
+    is_synthetic_model_id,
+    refuse_retired_judge_family,
+    retired_judge_family,
 )
-from apps_eval.graders.judge.blind_protocol import NON_LLM_EVALUATOR_KINDS, is_synthetic_model_id
 from apps_eval.graders.judge.calibration import PositionSwapDebiaser
 from apps_eval.graders.judge.external_rubric_store import ExternalHumanLabelRecord, compute_payload_sha256
 from apps_eval.graders.judge.frontier_calibration_stats import (
@@ -30,22 +35,20 @@ from apps_eval.graders.judge.frontier_calibration_stats import (
 
 
 def normalize_judge_family(raw_family: str) -> str:
-    """Normalize IDE judge family label to a canonical slug via centralized `core-governance` router."""
+    """Normalize a judge label to the slug drift is grouped by.
+
+    All OpenAI CLI judges share the OpenAI vendor family, so the unit that must stay distinct (and that drift
+    is tracked per) is the model itself: an OpenAI CLI model slug is returned as-is. A retired agy/Gemini family
+    or model id is refused (``RetiredJudgeFamilyError``) and a missing label fails closed; neither is ever
+    given a default family.
+    """
     low = str(raw_family or "").strip().lower()
     if low == "disjoint_jury":
         return "disjoint_jury"
-    if "argon" in low:
-        raise ValueError(f"Retired judge model family 'argon' is prohibited: {raw_family!r}")
-    for tok in ("neon", "carbon", "hydrogen"):
-        if tok in low:
-            return tok
+    refuse_retired_judge_family(raw_family, context="judge drift")
     if not low:
-        return "neon"
-    try:
-        fam = get_judge_ide_router_v3().normalize_judge_model_family(low)
-        return {"google": "neon", "anthropic": "carbon", "open_weights": "open_weights"}.get(fam, fam)
-    except (ValueError, KeyError, AttributeError):
-        return low
+        raise ValueError("MISSING_JUDGE_MODEL_FAMILY: a judge verdict must name its model or family.")
+    return low
 
 
 def verify_ide_judge_receipt_provenance(verdict_obj: Mapping[str, Any]) -> list[str]:
@@ -63,6 +66,19 @@ def verify_ide_judge_receipt_provenance(verdict_obj: Mapping[str, Any]) -> list[
     ).strip()
     if not fam_raw or is_synthetic_model_id(fam_raw):
         defects.append(f"SYNTHETIC_OR_MISSING_MODEL_FAMILY:{fam_raw or 'empty'}")
+    if ev_kind in RETIRED_JUDGE_EVALUATOR_KINDS:
+        defects.append(f"{RETIRED_JUDGE_EVALUATOR_KIND_REFUSED}:{ev_kind}")
+    for key in (
+        "judge_model_family",
+        "primary_model_family",
+        "judge_model_id",
+        "judge_model_label",
+        "requested_model_id",
+    ):
+        retired = retired_judge_family(verdict_obj.get(key))
+        if retired:
+            defects.append(f"{RETIRED_JUDGE_FAMILY_REFUSED}:{retired}")
+            break
     if int(verdict_obj.get("external_http_call_count") or 0) != 0:
         defects.append("EXTERNAL_HTTP_JUDGE_FORBIDDEN")
     bd = str(verdict_obj.get("bundle_digest") or "").strip()
@@ -183,7 +199,7 @@ def normalize_ide_judge_score(verdict_payload: Mapping[str, Any]) -> tuple[float
         or verdict_payload.get("primary_model_family")
         or verdict_payload.get("judge_model_label")
         or verdict_payload.get("judge_model_id")
-        or "neon"
+        or ""
     )
     fam = normalize_judge_family(fam_raw)
     return round(norm, 4), verdict, fam

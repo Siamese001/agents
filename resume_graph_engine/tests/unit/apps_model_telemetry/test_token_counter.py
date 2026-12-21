@@ -20,7 +20,7 @@ def test_token_counter_empty_string():
 def test_token_counter_families_positive():
     sample = "The quick brown fox jumps over the lazy dog."
     # Different families should provide positive estimates
-    for fam in ("o200k_base", "claude_bpe", "gemini_tokenizer", "bert_bge"):
+    for fam in ("o200k_base", "claude_bpe", "bert_bge"):
         tokens = estimate_tokens(sample, tokenizer_family=fam)
         assert tokens > 0
         assert isinstance(tokens, int)

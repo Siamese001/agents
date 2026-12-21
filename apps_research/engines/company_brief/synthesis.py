@@ -26,8 +26,8 @@ class _CompanyBriefSynthesisMixin:
     ) -> Dict[str, Any]:
         """LLM-synthesize raw research into structured facets.
 
-        The company brief path uses the pinned OpenAI model route for
-        synthesis. When ``apps_rg_targeting_brief_enabled`` (env or
+        The company brief path drafts with the pinned Claude model on the
+        keyless headless Claude CLI. When ``apps_rg_targeting_brief_enabled`` (env or
         jd_context), emits apps_rg targeting markdown per
         ``apps_rg_targeting_brief_v1.md``.
         """
@@ -54,7 +54,7 @@ class _CompanyBriefSynthesisMixin:
         base_prompt = self._build_synthesis_prompt(topic=topic, findings=findings, jd_facets=jd_facets)
         if judge_v3_repair_guidance.strip():
             base_prompt = f"{base_prompt}\n\n{judge_v3_repair_guidance.strip()}\n"
-        base_synthesis = self._gemini_synthesize(prompt=base_prompt, topic=topic, jd_facets=jd_facets)
+        base_synthesis = self._draft_synthesize(prompt=base_prompt, topic=topic, jd_facets=jd_facets)
         if consumer_template_id in {
             "downstream_research_substrate_v1",
             "apps_lic_research_substrate_v1",
@@ -94,14 +94,14 @@ class _CompanyBriefSynthesisMixin:
 
         return base_synthesis
 
-    def _gemini_synthesize(
+    def _draft_synthesize(
         self,
         *,
         prompt: str,
         topic: str,
         jd_facets: List[str],
     ) -> Dict[str, Any]:
-        """Synthesize via the pinned OpenAI model route.
+        """Synthesize via the pinned Claude drafting model on the keyless headless Claude CLI.
 
         Uses the pinned apps_research briefing model. Returns the parsed
         synthesis dict on success and fails closed on transport, empty-response,
@@ -132,15 +132,15 @@ class _CompanyBriefSynthesisMixin:
                 ),
             )
         except gateway_err as exc:
-            self.logger.info("[CompanyBriefEngine] ide_cli model=%s failed: %s", model_name, exc)
+            self.logger.info("[CompanyBriefEngine] claude_cli model=%s failed: %s", model_name, exc)
             emit_marker(
                 accepted=False,
                 model_used=model_name,
-                fallback_reason=str(exc.receipt.get("validation_reason") or "ide_cli_exception"),
+                fallback_reason=str(exc.receipt.get("validation_reason") or "claude_cli_exception"),
                 latency_ms=(time.time() - started) * 1000.0,
             )
             raise unavailable_err(
-                f"{topic}: IDE CLI synthesis failed for model={model_name}: {type(exc).__name__}: {exc}"
+                f"{topic}: Claude CLI synthesis failed for model={model_name}: {type(exc).__name__}: {exc}"
             ) from exc
         observed_model = str(result.receipt["observed_model"])
         self._last_company_brief_generation_model_observed = observed_model
@@ -214,11 +214,11 @@ class _CompanyBriefSynthesisMixin:
         }
 
     def _call_llm_plain_markdown(self, prompt: str) -> str:
-        """OpenAI route for plain-text targeting brief output."""
-        text = self._gemini_synthesize_plain(prompt=prompt)
+        """Claude CLI drafting route for plain-text targeting brief output."""
+        text = self._draft_synthesize_plain(prompt=prompt)
         return text
 
-    def _gemini_synthesize_plain(self, *, prompt: str) -> str:
+    def _draft_synthesize_plain(self, *, prompt: str) -> str:
         from apps_research.prompt_assembly.consumer_briefs import (  # noqa: PLC0415
             CONSUMER_BRIEF_STATIC_SYSTEM_PROMPT,
         )
@@ -242,12 +242,12 @@ class _CompanyBriefSynthesisMixin:
             )
         except gateway_err as exc:
             self.logger.info(
-                "[CompanyBriefEngine] targeting brief ide_cli model=%s failed: %s",
+                "[CompanyBriefEngine] targeting brief claude_cli model=%s failed: %s",
                 model_name,
                 exc,
             )
             raise unavailable_err(
-                f"targeting brief IDE CLI synthesis failed for model={model_name}: {type(exc).__name__}: {exc}"
+                f"targeting brief Claude CLI synthesis failed for model={model_name}: {type(exc).__name__}: {exc}"
             ) from exc
         observed_model = str(result.receipt["observed_model"])
         self._last_targeting_generation_model_observed = observed_model
@@ -287,29 +287,6 @@ class _CompanyBriefSynthesisMixin:
     def _stub_synthesis(*, topic: str, jd_facets: List[str]) -> Dict[str, Any]:
         unavailable_err = _cbe("CompanyBriefUnavailableError", RuntimeError)
         raise unavailable_err(f"{topic}: stub synthesis disabled")
-
-    @staticmethod
-    def build_company_brief_system_instructions(
-        identity: str = "Company Brief Research Synthesis Engine",
-        guidelines: str = "Synthesize grounded company findings into schema-compliant JSON.",
-        communication_style: str = "Concise, analytical, zero speculation.",
-    ) -> Any:
-        """Build Antigravity SDK TemplatedSystemInstructions for company brief synthesis."""
-        from tools.unified_agent_architecture import TemplatedSystemInstructions
-
-        return TemplatedSystemInstructions(
-            identity=identity,
-            guidelines=guidelines,
-            communication_style=communication_style,
-        )
-
-    @staticmethod
-    def build_structured_agent_config(response_schema: Any = None) -> dict[str, Any]:
-        """Build LocalAgentConfig dictionary with response_schema for structured synthesis."""
-        return {
-            "system_instructions": _CompanyBriefSynthesisMixin.build_company_brief_system_instructions(),
-            "response_schema": response_schema,
-        }
 
 
 __all__ = ["_CompanyBriefSynthesisMixin"]

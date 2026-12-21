@@ -61,14 +61,14 @@ def test_judge_models_parity() -> None:
     profiles_data = yaml.safe_load(get_provider_profiles_path().read_text(encoding="utf-8"))
     yaml_judge_models = profiles_data.get("judge_models", {})
 
-    enhanced_gemini = model_registry.resolve("proof_judge.enhanced.gemini_pro")
-    assert enhanced_gemini.model == yaml_judge_models["enhanced"]["gemini_pro"]
+    enhanced_gemini = model_registry.resolve("proof_judge.enhanced.slot1_judge")
+    assert enhanced_gemini.model == yaml_judge_models["enhanced"]["slot1_judge"]
 
     enhanced_openai = model_registry.resolve("proof_judge.enhanced.openai_chatgpt")
     assert enhanced_openai.model == yaml_judge_models["enhanced"]["openai_chatgpt"]
 
-    standard_gemini = model_registry.resolve("proof_judge.standard.gemini_pro")
-    assert standard_gemini.model == yaml_judge_models["standard"]["gemini_pro"]
+    standard_gemini = model_registry.resolve("proof_judge.standard.slot1_judge")
+    assert standard_gemini.model == yaml_judge_models["standard"]["slot1_judge"]
 
     standard_openai = model_registry.resolve("proof_judge.standard.openai_chatgpt")
     assert standard_openai.model == yaml_judge_models["standard"]["openai_chatgpt"]

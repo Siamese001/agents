@@ -49,7 +49,7 @@ def test_run_llm_judges_grade_only_dispatches_to_panel_bridge(monkeypatch: pytes
     run_llm_judges(
         resume_display_text=packet["candidate_output"]["resume_display_text"],
         claim_ledger=packet["candidate_output"]["claim_ledger"],
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         judge_packet=packet,
     )
     assert len(called) == 1

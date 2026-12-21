@@ -13,7 +13,7 @@ REPO_ROOT = repository_root(Path(__file__))
 APPS_RG_ROOT = apps_rg_package_root(REPO_ROOT)
 
 
-def test_apps_rg_agent_contract_is_codex_owned() -> None:
+def test_apps_rg_agent_contract_is_openai_cli_owned() -> None:
     agents = APPS_RG_ROOT / "AGENTS.md"
     legacy_agent_file = APPS_RG_ROOT / ("CLAUDE" + ".md")
 

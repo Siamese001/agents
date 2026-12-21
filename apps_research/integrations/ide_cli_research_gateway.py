@@ -1,10 +1,27 @@
-"""Keyless Antigravity IDE CLI provider gateway for apps_research."""
+"""Keyless CLI provider gateway for apps_research (Claude CLI drafts the brief, OpenAI CLI judges it).
+
+Operator decision 12/18/2026: the research brief is drafting, so
+:func:`invoke_ide_cli_company_brief` runs the pinned approved Claude model through the operator's
+signed-in headless Claude CLI (``host_cli_drafting_transport.run_claude``). Judging is a non-drafting
+role, so :func:`invoke_ide_cli_judge` runs the pinned OpenAI CLI judge through the headless OpenAI CLI
+(``openai_cli_transport``). Both CLIs are keyless (provider keys are stripped from the child), run
+without tools, and fail closed with a sealed receipt; there is no fallback model.
+
+Model observation differs by CLI and every receipt says which applies:
+
+* the Claude CLI reports the model that served the call; the gateway accepts it only when it is the
+  pinned model (same approved label) and records the canonical pinned slug as ``observed_model``, with
+  the CLI's raw report in ``observed_model_reported``;
+* the OpenAI CLI never reports the served model (``OpenAICliResult.model_reported`` is always ``None``), so
+  ``observed_model`` is the requested approved model and ``served_model_confirmed`` is ``False``.
+
+The ``ide_cli`` names are historical and kept so every caller keeps importing.
+"""
 
 from __future__ import annotations
 
 import hashlib
 import json
-from infrastructure.config.env_loader import snapshot_process_env
 import re
 import subprocess
 import time
@@ -15,22 +32,36 @@ from pathlib import Path
 from typing import Any, Callable, Final, Mapping, Sequence
 
 from apps_research.config.model_pins import (
+    GENERATION_PROVIDER,
+    JUDGE_PROVIDER,
     AppsResearchModelPin,
     apps_rg_handoff_judge_pin,
     company_brief_generation_pin,
 )
+from infrastructure.config.env_loader import snapshot_process_env
 from infrastructure.runtime.call_deadline import remaining_call_budget
-from infrastructure.types.research_handoff_contracts import RESEARCH_GATEWAY_TIMEOUT_S
-from infrastructure.sdks_mcps.agy_cli_transport import (
-    AgyQuotaExhaustedError,
-    AgyTransportError,
-    ide_cli_ready,
-    is_agy_model_quota_cooled_down,
-    is_agy_quota_error,
-    mark_agy_model_quota_exhausted,
-    resolve_agy_bin,
-    run_agy,
+from infrastructure.sdks_mcps.openai_cli_transport import (
+    OpenAICliQuotaExhaustedError,
+    OpenAICliTimeoutError,
+    OpenAICliTransportError,
+    openai_cli_ready,
+    is_openai_cli_model_quota_cooled_down,
+    is_openai_cli_quota_error,
+    mark_openai_cli_model_quota_exhausted,
+    run_openai_cli,
+    run_openai_cli_structured,
 )
+from infrastructure.sdks_mcps.drafting_model_ssot import (
+    UnapprovedDraftingModelError,
+    UnapprovedJudgeModelError,
+    approved_drafting_model_label,
+)
+from infrastructure.sdks_mcps.host_cli_drafting_transport import (
+    ClaudeCliError,
+    claude_cli_ready,
+    run_claude,
+)
+from infrastructure.types.research_handoff_contracts import RESEARCH_GATEWAY_TIMEOUT_S
 
 GATEWAY_ID: Final[str] = "apps_research.provider_gateway_v1"
 PROVIDER_RECEIPT_SCHEMA: Final[str] = "apps_research.provider_attempt_validation.v1"
@@ -38,6 +69,14 @@ USAGE_EVENT_SCHEMA: Final[str] = "apps.external_model_usage_event.v1"
 DEFAULT_IDE_CLI_TIMEOUT_S: Final[float] = RESEARCH_GATEWAY_TIMEOUT_S
 _MAX_IDE_CLI_TIMEOUT_S: Final[float] = 300.0
 _DEADLINE_MARGIN_S: Final[float] = 2.0
+#: How the gateway knows the observed model, per CLI (stamped on every receipt).
+CLAUDE_MODEL_OBSERVATION: Final[str] = "claude_cli_reported_model"
+OPENAI_CLI_MODEL_OBSERVATION: Final[str] = "openai_cli_requested_model_served_model_unreported"
+#: Appended to every drafting system prompt (the Claude CLI has no separate output-format switch).
+DRAFTING_OUTPUT_DIRECTIVE: Final[str] = (
+    "Return ONLY the requested output, with no preamble or commentary. When JSON is requested, return "
+    "raw JSON with no markdown code fences."
+)
 _REDACTED: Final[str] = "[REDACTED]"
 _SECRET_KEY_TOKENS: Final[tuple[str, ...]] = (
     "api_key",
@@ -55,11 +94,22 @@ _SECRET_KEY_TOKENS: Final[tuple[str, ...]] = (
 _SECRET_VALUE_RE: Final[re.Pattern[str]] = re.compile(
     r"(?:sk-[A-Za-z0-9_\-]{6,}|AIza[A-Za-z0-9_\-]{6,}|Bearer\s+[A-Za-z0-9._\-]{6,})"
 )
+#: Errors a CLI runner raises for a failed call (typed transport errors, process and model-guard errors).
+_CALL_ERRORS: Final[tuple[type[BaseException], ...]] = (
+    ClaudeCliError,
+    OpenAICliTransportError,
+    UnapprovedDraftingModelError,
+    UnapprovedJudgeModelError,
+    TimeoutError,
+    subprocess.TimeoutExpired,
+    OSError,
+    ValueError,
+)
 
 
 @dataclass(frozen=True)
 class GatewayInvocationResult:
-    """Verified keyless IDE CLI provider result paired with sealed telemetry."""
+    """Verified keyless CLI provider result paired with sealed telemetry."""
 
     output: Any
     receipt: dict[str, Any]
@@ -133,61 +183,93 @@ def redact_sensitive_mapping(payload: Any) -> Any:
     return payload
 
 
-def _build_prompt_from_inputs(
+def _message_text(content: Any) -> str:
+    if isinstance(content, list):
+        bits = [str(item.get("text") or "") for item in content if isinstance(item, Mapping)]
+        return "\n".join(b for b in bits if b).strip()
+    return str(content or "").strip()
+
+
+def _body_parts(body: Any) -> tuple[str, str]:
+    """Split a request body into ``(system, user)`` text.
+
+    The apps_rg handoff judge (``apps_rg_handoff.py``) still builds its request body from
+    ``systemInstruction`` and ``contents`` parts, so that shape is read here; any other body is
+    treated as the user text.
+    """
+    raw_body = body.decode("utf-8", errors="replace") if isinstance(body, (bytes, bytearray)) else str(body)
+    try:
+        parsed = json.loads(raw_body)
+    except (ValueError, TypeError):
+        parsed = None
+    if isinstance(parsed, Mapping):
+        sys_parts = (parsed.get("systemInstruction") or {}).get("parts") or []
+        sys_text = "\n".join(str(p.get("text") or "") for p in sys_parts if isinstance(p, Mapping)).strip()
+        user_texts: list[str] = []
+        for content_item in parsed.get("contents") or []:
+            if isinstance(content_item, Mapping):
+                for p in content_item.get("parts") or []:
+                    if isinstance(p, Mapping) and str(p.get("text") or "").strip():
+                        user_texts.append(str(p.get("text") or "").strip())
+        if sys_text or user_texts:
+            return sys_text, "\n\n".join(user_texts)
+    return "", raw_body.strip()
+
+
+def _prompt_parts(
     *,
     prompt: str = "",
     system_prompt: str = "",
     user_prompt: str = "",
     messages: Sequence[Mapping[str, Any]] | None = None,
     body: Any = None,
-) -> str:
+) -> tuple[str, str]:
+    """Return ``(system, user)`` text from whichever input form the caller used."""
     if isinstance(prompt, str) and prompt.strip():
-        return prompt
+        return "", prompt
     if messages:
-        parts: list[str] = []
+        sys_bits: list[str] = []
+        turns: list[str] = []
         for msg in messages:
-            role = str(msg.get("role") or "user").strip().upper()
-            content = msg.get("content")
-            if isinstance(content, list):
-                text_bits = [
-                    str(item.get("text") or "")
-                    for item in content
-                    if isinstance(item, Mapping)
-                ]
-                body_text = "\n".join(b for b in text_bits if b).strip()
+            role = str(msg.get("role") or "user").strip().lower()
+            text = _message_text(msg.get("content"))
+            if not text:
+                continue
+            if role == "system":
+                sys_bits.append(text)
             else:
-                body_text = str(content or "").strip()
-            if body_text:
-                parts.append(f"[{role}]\n{body_text}")
-        if parts:
-            return "\n\n".join(parts)
+                turns.append(text if role == "user" else f"[{role.upper()}]\n{text}")
+        if sys_bits or turns:
+            return "\n\n".join(sys_bits), "\n\n".join(turns)
     if system_prompt or user_prompt:
-        segs = [s for s in (f"[SYSTEM]\n{system_prompt}".strip() if system_prompt else "", f"[USER]\n{user_prompt}".strip() if user_prompt else "") if s]
-        if segs:
-            return "\n\n".join(segs)
+        return str(system_prompt or "").strip(), str(user_prompt or "").strip()
     if body is not None:
-        raw_body = body.decode("utf-8", errors="replace") if isinstance(body, (bytes, bytearray)) else str(body)
-        try:
-            parsed = json.loads(raw_body)
-            if isinstance(parsed, Mapping):
-                sys_parts = ((parsed.get("systemInstruction") or {}).get("parts") or [])
-                sys_text = "\n".join(str(p.get("text") or "") for p in sys_parts if isinstance(p, Mapping)).strip()
-                user_texts: list[str] = []
-                for content_item in parsed.get("contents") or []:
-                    if isinstance(content_item, Mapping):
-                        for p in content_item.get("parts") or []:
-                            if isinstance(p, Mapping) and str(p.get("text") or "").strip():
-                                user_texts.append(str(p.get("text") or "").strip())
-                joined = "\n\n".join(
-                    s for s in (f"[SYSTEM]\n{sys_text}" if sys_text else "", "\n\n".join(user_texts)) if s
-                ).strip()
-                if joined:
-                    return joined
-        except (ValueError, TypeError, AttributeError):
-            pass
-        if raw_body.strip():
-            return raw_body.strip()
-    return ""
+        return _body_parts(body)
+    return "", ""
+
+
+def _combined_prompt(system: str, user: str) -> str:
+    """One prompt text for a CLI that takes no separate system prompt (and for the request digest)."""
+    if system and user:
+        return f"[SYSTEM]\n{system}\n\n[USER]\n{user}"
+    return system or user
+
+
+def _json_schema(schema: Any) -> Any:
+    """Lower-case upper-case ``type`` names (``OBJECT``, ``STRING``) so the schema is JSON Schema."""
+    if isinstance(schema, list):
+        return [_json_schema(item) for item in schema]
+    if not isinstance(schema, Mapping):
+        return schema
+    out: dict[str, Any] = {}
+    for key, value in schema.items():
+        if key == "type" and isinstance(value, str):
+            out[key] = value.lower()
+        elif key == "type" and isinstance(value, list):
+            out[key] = [str(v).lower() for v in value]
+        else:
+            out[key] = _json_schema(value)
+    return out
 
 
 def _parse_json_candidate(raw_text: str) -> Any:
@@ -203,36 +285,18 @@ def _parse_json_candidate(raw_text: str) -> Any:
 
 
 def _normalize_usage(raw_usage: Mapping[str, Any] | None) -> dict[str, int]:
+    """Usage from either CLI. Both count thinking tokens inside ``output_tokens``."""
     usage = dict(raw_usage or {})
-    prompt_tokens = int(
-        usage.get("prompt_tokens")
-        or usage.get("input_tokens")
-        or usage.get("promptTokenCount")
-        or 0
-    )
-    completion_tokens = int(
-        usage.get("completion_tokens")
-        or usage.get("output_tokens")
-        or usage.get("candidatesTokenCount")
-        or 0
-    )
-    thought_tokens = int(
-        usage.get("thought_tokens")
-        or usage.get("reasoning_tokens")
-        or usage.get("thoughtsTokenCount")
-        or 0
-    )
+    prompt_tokens = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
+    completion_tokens = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
+    thought_tokens = int(usage.get("thinking_tokens") or usage.get("reasoning_tokens") or 0)
     cached_tokens = int(
-        usage.get("cached_tokens")
+        usage.get("cached_input_tokens")
         or usage.get("cache_read_input_tokens")
-        or usage.get("cachedContentTokenCount")
+        or usage.get("cached_tokens")
         or 0
     )
-    total_tokens = int(
-        usage.get("total_tokens")
-        or usage.get("totalTokenCount")
-        or (prompt_tokens + completion_tokens + thought_tokens)
-    )
+    total_tokens = int(usage.get("total_tokens") or (prompt_tokens + completion_tokens))
     return {
         "prompt_tokens": max(0, prompt_tokens),
         "completion_tokens": max(0, completion_tokens),
@@ -283,19 +347,25 @@ def _build_receipt_and_event(
     usage: Mapping[str, Any],
     duration_seconds: float | None = None,
     error_detail: str = "",
+    observed_model_reported: str = "",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     overall_success = bool(transport_ok and schema_ok and pin_ok and app_ok and terminal_status == "SUCCESS")
     logical_attempt_id = f"{run_id}:logical:{pin.role}"
     transport_attempt_id = f"{logical_attempt_id}:transport:1"
     norm_usage = _normalize_usage(usage)
+    is_claude = pin.provider == GENERATION_PROVIDER
     receipt = {
         "schema_version": PROVIDER_RECEIPT_SCHEMA,
         "gateway_id": GATEWAY_ID,
         "role": pin.role,
         "provider": pin.provider,
         "provider_key": pin.provider_key,
+        "transport": pin.provider,
         "requested_model": requested_model,
         "observed_model": observed_model,
+        "observed_model_reported": observed_model_reported,
+        "model_observation_source": CLAUDE_MODEL_OBSERVATION if is_claude else OPENAI_CLI_MODEL_OBSERVATION,
+        "served_model_confirmed": bool(is_claude and observed_model and transport_ok and pin_ok),
         "reasoning_effort": effort,
         "attempt_id": attempt_id,
         "logical_attempt_id": logical_attempt_id,
@@ -306,9 +376,9 @@ def _build_receipt_and_event(
         "provider_response_id": provider_response_id,
         "lifecycle": {
             "local_dispatch_started": True,
-            "request_bytes_sent": transport_ok or terminal_status != "IDE_CLI_UNAVAILABLE",
+            "request_bytes_sent": transport_ok or terminal_status != "CLI_UNAVAILABLE",
             "sdk_response_returned": False,
-            "ide_cli_invoked": True,
+            "cli_invoked": terminal_status not in {"CLI_UNAVAILABLE", "QUOTA_COOLDOWN", "EMPTY_PROMPT"},
             "remote_outcome": "PROVIDER_RESPONDED" if transport_ok else terminal_status,
         },
         "transport_response_received": transport_ok,
@@ -353,10 +423,40 @@ def _build_receipt_and_event(
     return receipt, event
 
 
-def _invoke_ide_cli(
+def _is_timeout(exc: BaseException) -> bool:
+    return isinstance(exc, (TimeoutError, subprocess.TimeoutExpired, OpenAICliTimeoutError)) or (
+        "timed out" in str(exc).lower()
+    )
+
+
+def _observe_claude(pin: AppsResearchModelPin, result: Any) -> tuple[str, str, str]:
+    """``(observed_model, raw_reported, mismatch_detail)`` for a Claude CLI result."""
+    reported = str(getattr(result, "model_reported", "") or "").strip()
+    requested = str(getattr(result, "model_requested", "") or "").strip()
+    try:
+        same = bool(reported) and approved_drafting_model_label(reported) == approved_drafting_model_label(pin.model)
+    except UnapprovedDraftingModelError:
+        same = False
+    if requested != pin.model or not same:
+        return reported, reported, f"requested {pin.model!r}, CLI ran {requested!r} and reported {reported!r}"
+    return pin.model, reported, ""
+
+
+def _observe_openai_cli(pin: AppsResearchModelPin, result: Any) -> tuple[str, str, str]:
+    """``(observed_model, raw_reported, mismatch_detail)`` for an OpenAI CLI result (no served-model report)."""
+    requested = str(getattr(result, "model_requested", "") or "").strip()
+    reported = getattr(result, "model_reported", None)
+    reported_text = str(reported or "").strip()
+    if requested != pin.model or (reported_text and reported_text != pin.model):
+        return requested, reported_text, f"requested {pin.model!r}, CLI ran {requested!r} and reported {reported_text!r}"
+    return requested, reported_text, ""
+
+
+def _invoke_cli(
     *,
     pin: AppsResearchModelPin,
-    prompt_text: str,
+    system_text: str,
+    user_text: str,
     run_id: str,
     trace_id: str,
     effort: str,
@@ -367,12 +467,13 @@ def _invoke_ide_cli(
     timeout_s: float | None = None,
     ledger_path: Path | None = None,
     artifact_dir: str | Path | None = None,
-    agy_runner: Callable[..., Any] | None = None,
+    runner: Callable[..., Any] | None = None,
     allow_default_app_bundle: bool = True,
 ) -> GatewayInvocationResult:
-    if pin.provider != "ide_cli":
+    is_claude = pin.provider == GENERATION_PROVIDER
+    if pin.provider not in {GENERATION_PROVIDER, JUDGE_PROVIDER}:
         raise AppsResearchProviderGatewayError(
-            f"Pin provider must be 'ide_cli'; got {pin.provider!r}"
+            f"Pin provider must be {GENERATION_PROVIDER!r} or {JUDGE_PROVIDER!r}; got {pin.provider!r}"
         )
     scope_ctx: Mapping[str, str] = {}
     try:
@@ -393,255 +494,158 @@ def _invoke_ide_cli(
         or str(scope_ctx.get("trace_id") or "").strip()
         or f"trace-{uuid.uuid4().hex[:12]}"
     )
-    if not prompt_text.strip():
+    prompt_text = _combined_prompt(system_text, user_text)
+    request_digest = _sha256_text(prompt_text)
+    attempt_id = f"attempt-{uuid.uuid4().hex[:10]}"
+
+    def _fail(
+        status: str,
+        message: str,
+        *,
+        reason: str | None = None,
+        detail: str = "",
+        observed: str = "",
+        reported: str = "",
+        response_id: str = "",
+        usage: Mapping[str, Any] | None = None,
+        transport_ok: bool = False,
+        schema_ok: bool = False,
+        pin_ok: bool = False,
+        duration: float | None = None,
+        cause: BaseException | None = None,
+    ) -> AppsResearchProviderGatewayError:
         receipt, event = _build_receipt_and_event(
             pin=pin,
             requested_model=pin.model,
-            observed_model="",
+            observed_model=observed,
             effort=effort,
             run_id=resolved_run_id,
             trace_id=resolved_trace_id,
-            request_digest=_sha256_text(""),
-            attempt_id=f"attempt-{uuid.uuid4().hex[:8]}",
-            provider_response_id="",
-            transport_ok=False,
-            schema_ok=False,
-            pin_ok=False,
+            request_digest=request_digest,
+            attempt_id=attempt_id,
+            provider_response_id=response_id,
+            transport_ok=transport_ok,
+            schema_ok=schema_ok,
+            pin_ok=pin_ok,
             app_ok=False,
-            terminal_status="EMPTY_PROMPT",
-            validation_reason="EMPTY_PROMPT",
-            usage={},
-            error_detail="empty prompt rejected fail-closed",
+            terminal_status=status,
+            validation_reason=reason or status,
+            usage=usage or {},
+            duration_seconds=duration,
+            error_detail=detail or message,
+            observed_model_reported=reported,
         )
         _append_usage_event(event=event, ledger_path=ledger_path, artifact_dir=artifact_dir)
-        raise AppsResearchProviderGatewayError("empty prompt rejected fail-closed", receipt=receipt)
+        err = AppsResearchProviderGatewayError(message, receipt=receipt)
+        err.__cause__ = cause
+        return err
 
+    if not prompt_text.strip():
+        raise _fail("EMPTY_PROMPT", "empty prompt rejected fail-closed")
     if expected_model and expected_model != pin.model:
         raise AppsResearchProviderGatewayError(
             f"Requested expected_model={expected_model!r} violates pin model={pin.model!r}"
         )
+    if not is_claude and is_openai_cli_model_quota_cooled_down(pin.model):
+        raise _fail("QUOTA_COOLDOWN", f"OpenAI CLI judge model {pin.model} is in quota cooldown")
 
     configured_timeout = min(
         max(float(timeout_s if timeout_s is not None else DEFAULT_IDE_CLI_TIMEOUT_S), 1.0),
         _MAX_IDE_CLI_TIMEOUT_S,
     )
     # R-NEST: never outlive the caller's deadline (research boundary or bounded subprocess parent).
-    bounded_timeout = max(1.0, remaining_call_budget(configured_timeout, margin_s=_DEADLINE_MARGIN_S))
-    request_digest = _sha256_text(prompt_text)
-    attempt_id = f"attempt-{uuid.uuid4().hex[:10]}"
+    bounded_timeout = max(1, int(remaining_call_budget(configured_timeout, margin_s=_DEADLINE_MARGIN_S)))
+    schema = _json_schema(json_schema) if json_schema is not None else None
 
-    candidates: list[str] = []
-    if not is_agy_model_quota_cooled_down(pin.model):
-        candidates.append(pin.model)
-    failover = str(pin.quota_failover_model or "").strip()
-    if failover and failover != pin.model and not is_agy_model_quota_cooled_down(failover):
-        candidates.append(failover)
-
-    if not candidates:
-        receipt, event = _build_receipt_and_event(
-            pin=pin,
-            requested_model=pin.model,
-            observed_model="",
-            effort=effort,
-            run_id=resolved_run_id,
-            trace_id=resolved_trace_id,
-            request_digest=request_digest,
-            attempt_id=attempt_id,
-            provider_response_id="",
-            transport_ok=False,
-            schema_ok=False,
-            pin_ok=False,
-            app_ok=False,
-            terminal_status="QUOTA_COOLDOWN",
-            validation_reason="QUOTA_COOLDOWN",
-            usage={},
-            error_detail="primary and failover IDE models are in quota cooldown",
-        )
-        _append_usage_event(event=event, ledger_path=ledger_path, artifact_dir=artifact_dir)
-        raise AppsResearchProviderGatewayError(
-            "primary and failover IDE models are in quota cooldown",
-            receipt=receipt,
-        )
-
-    resolved_agy_bin: str | None = None
-    if agy_runner is None:
-        ready_ok, ready_reason = ide_cli_ready(allow_default_app_bundle=allow_default_app_bundle)
+    call_kwargs: dict[str, Any] = {"model": pin.model, "effort": effort, "timeout_s": bounded_timeout}
+    if runner is None:
+        if is_claude:
+            ready_ok, ready_reason = claude_cli_ready(allow_desktop_bundle=allow_default_app_bundle)
+        else:
+            ready_ok, ready_reason = openai_cli_ready()
         if not ready_ok:
-            receipt, event = _build_receipt_and_event(
-                pin=pin,
-                requested_model=candidates[0],
-                observed_model="",
-                effort=effort,
-                run_id=resolved_run_id,
-                trace_id=resolved_trace_id,
-                request_digest=request_digest,
-                attempt_id=attempt_id,
-                provider_response_id="",
-                transport_ok=False,
-                schema_ok=False,
-                pin_ok=False,
-                app_ok=False,
-                terminal_status="IDE_CLI_UNAVAILABLE",
-                validation_reason="IDE_CLI_UNAVAILABLE",
-                usage={},
-                error_detail=ready_reason,
-            )
-            _append_usage_event(event=event, ledger_path=ledger_path, artifact_dir=artifact_dir)
-            raise AppsResearchProviderGatewayError(
-                f"Antigravity IDE CLI unavailable: {ready_reason}",
-                receipt=receipt,
-            )
-        try:
-            resolved_agy_bin = resolve_agy_bin(None, allow_default_app_bundle=allow_default_app_bundle)
-        except AgyTransportError:
-            resolved_agy_bin = None
-
-    runner = agy_runner or run_agy
-    selected_model = candidates[0]
-    agy_result: Any = None
-    last_exc: Exception | None = None
-    t0 = time.monotonic()
-
-    for idx, candidate in enumerate(candidates):
-        selected_model = candidate
-        try:
-            run_kwargs: dict[str, Any] = {
-                "model": candidate,
-                "json_schema": json_schema,
-                "effort": effort,
-                "timeout_s": bounded_timeout,
-            }
-            if agy_runner is None and resolved_agy_bin:
-                run_kwargs["agy_bin"] = resolved_agy_bin
-            agy_result = runner(prompt_text, **run_kwargs)
-            last_exc = None
-            break
-        except (AgyQuotaExhaustedError, AgyTransportError, TimeoutError, subprocess.TimeoutExpired, OSError, ValueError) as exc:
-            last_exc = exc
-            if isinstance(exc, (TimeoutError, subprocess.TimeoutExpired)) or "timed out" in str(exc).lower():
-                receipt, event = _build_receipt_and_event(
-                    pin=pin,
-                    requested_model=candidate,
-                    observed_model="",
-                    effort=effort,
-                    run_id=resolved_run_id,
-                    trace_id=resolved_trace_id,
-                    request_digest=request_digest,
-                    attempt_id=attempt_id,
-                    provider_response_id="",
-                    transport_ok=False,
-                    schema_ok=False,
-                    pin_ok=False,
-                    app_ok=False,
-                    terminal_status="TRANSPORT_TIMEOUT",
-                    validation_reason="TRANSPORT_TIMEOUT",
-                    usage={},
-                    duration_seconds=time.monotonic() - t0,
-                    error_detail=f"{type(exc).__name__}: {exc}",
-                )
-                _append_usage_event(event=event, ledger_path=ledger_path, artifact_dir=artifact_dir)
-                raise AppsResearchProviderGatewayError(
-                    f"IDE CLI transport timed out: {type(exc).__name__}: {_sanitize_error_text(exc)}",
-                    receipt=receipt,
-                ) from exc
-            if is_agy_quota_error(exc):
-                mark_agy_model_quota_exhausted(candidate, _sanitize_error_text(exc))
-                if idx + 1 < len(candidates):
-                    continue
-            break
-
-    if last_exc is not None or agy_result is None:
-        reason = "QUOTA_EXHAUSTED" if (last_exc and is_agy_quota_error(last_exc)) else "TRANSPORT_ERROR"
-        err_msg = f"{type(last_exc).__name__}: {last_exc}" if last_exc else "IDE CLI returned no result"
-        receipt, event = _build_receipt_and_event(
-            pin=pin,
-            requested_model=selected_model,
-            observed_model="",
-            effort=effort,
-            run_id=resolved_run_id,
-            trace_id=resolved_trace_id,
-            request_digest=request_digest,
-            attempt_id=attempt_id,
-            provider_response_id="",
-            transport_ok=False,
-            schema_ok=False,
-            pin_ok=False,
-            app_ok=False,
-            terminal_status=reason,
-            validation_reason=reason,
-            usage={},
-            duration_seconds=time.monotonic() - t0,
-            error_detail=err_msg,
+            raise _fail("CLI_UNAVAILABLE", f"{pin.provider} unavailable: {ready_reason}", detail=ready_reason)
+        # Each transport resolves (and re-verifies) its own binary when it runs.
+        if is_claude:
+            call_kwargs["allow_desktop_bundle"] = allow_default_app_bundle
+            runner = run_claude
+        else:
+            runner = run_openai_cli_structured if schema is not None else run_openai_cli
+    if is_claude:
+        # The governed system prompt replaces the CLI's default coding-agent prompt, and the output
+        # directive is always present, so even a prompt-only caller never drafts under Claude Code's own
+        # instructions. The request travels on stdin (a system-only request sends its text there).
+        stdin_text, governed_system = (user_text, system_text) if user_text.strip() else (system_text, "")
+        call_kwargs["system_prompt"] = (
+            f"{governed_system}\n\n{DRAFTING_OUTPUT_DIRECTIVE}" if governed_system else DRAFTING_OUTPUT_DIRECTIVE
         )
-        _append_usage_event(event=event, ledger_path=ledger_path, artifact_dir=artifact_dir)
-        raise AppsResearchProviderGatewayError(
-            f"IDE CLI invocation failed for model={selected_model}: {_sanitize_error_text(err_msg)}",
-            receipt=receipt,
-        ) from last_exc
+        call_kwargs["json_schema"] = schema
+        call_input = stdin_text
+    else:
+        if schema is not None:
+            call_kwargs["json_schema"] = schema
+        call_input = prompt_text
 
-    observed_model = str(getattr(agy_result, "model_reported", "") or "").strip()
-    raw_usage = getattr(agy_result, "usage", {}) or {}
-    response_id = str(getattr(agy_result, "conversation_id", "") or "").strip()
-    duration_s = getattr(agy_result, "duration_seconds", None)
+    t0 = time.monotonic()
+    try:
+        result = runner(call_input, **call_kwargs)
+    except _CALL_ERRORS as exc:
+        detail = f"{type(exc).__name__}: {exc}"
+        if _is_timeout(exc):
+            raise _fail(
+                "TRANSPORT_TIMEOUT",
+                f"{pin.provider} transport timed out: {_sanitize_error_text(detail)}",
+                detail=detail,
+                duration=time.monotonic() - t0,
+                cause=exc,
+            ) from exc
+        quota = isinstance(exc, OpenAICliQuotaExhaustedError) or is_openai_cli_quota_error(exc)
+        if quota and not is_claude:
+            mark_openai_cli_model_quota_exhausted(pin.model, _sanitize_error_text(exc))
+        status = "QUOTA_EXHAUSTED" if quota else "TRANSPORT_ERROR"
+        raise _fail(
+            status,
+            f"{pin.provider} invocation failed for model={pin.model}: {_sanitize_error_text(detail)}",
+            detail=detail,
+            duration=time.monotonic() - t0,
+            cause=exc,
+        ) from exc
+
+    raw_usage = getattr(result, "usage", {}) or {}
+    response_id = str(
+        getattr(result, "session_id" if is_claude else "thread_id", "") or ""
+    ).strip()
+    duration_s = getattr(result, "duration_seconds", None)
     if duration_s is None:
         duration_s = time.monotonic() - t0
-
-    if not observed_model or observed_model != selected_model:
-        receipt, event = _build_receipt_and_event(
-            pin=pin,
-            requested_model=selected_model,
-            observed_model=observed_model,
-            effort=effort,
-            run_id=resolved_run_id,
-            trace_id=resolved_trace_id,
-            request_digest=request_digest,
-            attempt_id=attempt_id,
-            provider_response_id=response_id,
+    observed_model, reported, mismatch = (_observe_claude if is_claude else _observe_openai_cli)(pin, result)
+    common = {
+        "observed": observed_model,
+        "reported": reported,
+        "response_id": response_id,
+        "usage": raw_usage,
+        "duration": duration_s,
+    }
+    if mismatch:
+        raise _fail(
+            "MODEL_PIN_MISMATCH",
+            f"{pin.provider} model pin mismatch: {mismatch}",
+            detail=mismatch,
             transport_ok=True,
-            schema_ok=False,
-            pin_ok=False,
-            app_ok=False,
-            terminal_status="MODEL_PIN_MISMATCH",
-            validation_reason="MODEL_PIN_MISMATCH",
-            usage=raw_usage,
-            duration_seconds=duration_s,
-            error_detail=f"requested {selected_model!r}, observed {observed_model!r}",
-        )
-        _append_usage_event(event=event, ledger_path=ledger_path, artifact_dir=artifact_dir)
-        raise AppsResearchProviderGatewayError(
-            f"IDE CLI model pin mismatch: requested={selected_model!r} observed={observed_model!r}",
-            receipt=receipt,
+            **common,
         )
 
-    structured = getattr(agy_result, "structured_output", None)
-    raw_text = str(getattr(agy_result, "response", "") or "")
+    structured = getattr(result, "structured_output", None)
+    raw_text = str(getattr(result, "response", "") or "")
     if not raw_text.strip() and structured is not None:
         raw_text = json.dumps(structured, sort_keys=True)
     if not raw_text.strip():
-        receipt, event = _build_receipt_and_event(
-            pin=pin,
-            requested_model=selected_model,
-            observed_model=observed_model,
-            effort=effort,
-            run_id=resolved_run_id,
-            trace_id=resolved_trace_id,
-            request_digest=request_digest,
-            attempt_id=attempt_id,
-            provider_response_id=response_id,
+        raise _fail(
+            "EMPTY_RESPONSE",
+            f"{pin.provider} returned empty response for model={pin.model}",
             transport_ok=True,
-            schema_ok=False,
             pin_ok=True,
-            app_ok=False,
-            terminal_status="EMPTY_RESPONSE",
-            validation_reason="EMPTY_RESPONSE",
-            usage=raw_usage,
-            duration_seconds=duration_s,
-            error_detail="IDE CLI returned empty text response",
-        )
-        _append_usage_event(event=event, ledger_path=ledger_path, artifact_dir=artifact_dir)
-        raise AppsResearchProviderGatewayError(
-            f"IDE CLI returned empty response for model={selected_model}",
-            receipt=receipt,
+            **common,
         )
 
     app_output: Any = raw_text
@@ -649,66 +653,38 @@ def _invoke_ide_cli(
         try:
             app_output = application_validator(raw_text)
         except Exception as exc:  # guardian: allow-broad-exception -- application validators may raise ValueError, GraderError, or domain errors
-            receipt, event = _build_receipt_and_event(
-                pin=pin,
-                requested_model=selected_model,
-                observed_model=observed_model,
-                effort=effort,
-                run_id=resolved_run_id,
-                trace_id=resolved_trace_id,
-                request_digest=request_digest,
-                attempt_id=attempt_id,
-                provider_response_id=response_id,
+            raise _fail(
+                "APPLICATION_VALIDATION_FAILED",
+                f"{pin.provider} output failed validation: {_sanitize_error_text(exc)}",
+                detail=f"{type(exc).__name__}: {exc}",
                 transport_ok=True,
                 schema_ok=True,
                 pin_ok=True,
-                app_ok=False,
-                terminal_status="APPLICATION_VALIDATION_FAILED",
-                validation_reason="APPLICATION_VALIDATION_FAILED",
-                usage=raw_usage,
-                duration_seconds=duration_s,
-                error_detail=f"{type(exc).__name__}: {exc}",
-            )
-            _append_usage_event(event=event, ledger_path=ledger_path, artifact_dir=artifact_dir)
-            raise AppsResearchProviderGatewayError(
-                f"IDE CLI output failed validation: {_sanitize_error_text(exc)}",
-                receipt=receipt,
+                cause=exc,
+                **common,
             ) from exc
 
-    parsed_payload: Any = structured if structured is not None else (app_output if isinstance(app_output, (dict, list)) else None)
+    parsed_payload: Any = (
+        structured if structured is not None else (app_output if isinstance(app_output, (dict, list)) else None)
+    )
     if (expect_json or json_schema is not None) and parsed_payload is None:
         try:
             parsed_payload = _parse_json_candidate(raw_text)
         except (ValueError, TypeError) as exc:
-            receipt, event = _build_receipt_and_event(
-                pin=pin,
-                requested_model=selected_model,
-                observed_model=observed_model,
-                effort=effort,
-                run_id=resolved_run_id,
-                trace_id=resolved_trace_id,
-                request_digest=request_digest,
-                attempt_id=attempt_id,
-                provider_response_id=response_id,
+            raise _fail(
+                "INVALID_JSON",
+                f"{pin.provider} returned invalid JSON for model={pin.model}: {exc}",
+                reason="RESPONSE_SCHEMA_INVALID",
+                detail=f"invalid JSON output: {exc}",
                 transport_ok=True,
-                schema_ok=False,
                 pin_ok=True,
-                app_ok=False,
-                terminal_status="INVALID_JSON",
-                validation_reason="RESPONSE_SCHEMA_INVALID",
-                usage=raw_usage,
-                duration_seconds=duration_s,
-                error_detail=f"invalid JSON output: {exc}",
-            )
-            _append_usage_event(event=event, ledger_path=ledger_path, artifact_dir=artifact_dir)
-            raise AppsResearchProviderGatewayError(
-                f"IDE CLI returned invalid JSON for model={selected_model}: {exc}",
-                receipt=receipt,
+                cause=exc,
+                **common,
             ) from exc
 
     receipt, event = _build_receipt_and_event(
         pin=pin,
-        requested_model=selected_model,
+        requested_model=pin.model,
         observed_model=observed_model,
         effort=effort,
         run_id=resolved_run_id,
@@ -724,6 +700,7 @@ def _invoke_ide_cli(
         validation_reason="ALL_VALIDATIONS_PASSED",
         usage=raw_usage,
         duration_seconds=duration_s,
+        observed_model_reported=reported,
     )
     _append_usage_event(event=event, ledger_path=ledger_path, artifact_dir=artifact_dir)
     return GatewayInvocationResult(
@@ -754,28 +731,26 @@ def invoke_ide_cli_company_brief(
     application_validator: Callable[[Any], Any] | None = None,
     ledger_path: Path | None = None,
     artifact_dir: str | Path | None = None,
-    agy_runner: Callable[..., Any] | None = None,
+    claude_runner: Callable[..., Any] | None = None,
     allow_default_app_bundle: bool = True,
 ) -> GatewayInvocationResult:
-    """Invoke the pinned keyless IDE CLI model for apps_research synthesis."""
+    """Draft the research brief with the pinned Claude model on the keyless headless Claude CLI.
+
+    System messages become the CLI's system prompt; the rest goes on stdin. The CLI has no output-token
+    cap, so ``max_output_tokens`` / ``max_completion_tokens`` are accepted and not sent.
+    """
     _ = (max_output_tokens, max_completion_tokens)
     pin = company_brief_generation_pin()
-    full_prompt = _build_prompt_from_inputs(
+    system_text, user_text = _prompt_parts(
         prompt=prompt,
         system_prompt=system_prompt,
         user_prompt=user_prompt,
         messages=messages,
     )
-    no_tools_guard = (
-        "EXECUTION CONSTRAINT: Tool calling is disabled for this synthesis call. "
-        "Do NOT call search_web or any other tool. Respond directly using ONLY "
-        "the grounded research evidence and JD context already supplied below.\n\n"
-    )
-    if no_tools_guard.strip() not in full_prompt:
-        full_prompt = no_tools_guard + full_prompt
-    return _invoke_ide_cli(
+    return _invoke_cli(
         pin=pin,
-        prompt_text=full_prompt,
+        system_text=system_text,
+        user_text=user_text,
         run_id=run_id,
         trace_id=trace_id,
         effort=pin.reasoning_effort,
@@ -786,7 +761,7 @@ def invoke_ide_cli_company_brief(
         timeout_s=timeout_s if timeout_s is not None else timeout,
         ledger_path=ledger_path,
         artifact_dir=artifact_dir,
-        agy_runner=agy_runner,
+        runner=claude_runner,
         allow_default_app_bundle=allow_default_app_bundle,
     )
 
@@ -809,33 +784,37 @@ def invoke_ide_cli_judge(
     application_validator: Callable[[Any], Any] | None = None,
     ledger_path: Path | None = None,
     artifact_dir: str | Path | None = None,
-    agy_runner: Callable[..., Any] | None = None,
+    openai_cli_runner: Callable[..., Any] | None = None,
     allow_default_app_bundle: bool = True,
     max_transport_attempts: int = 1,
     retry_backoff_base_seconds: float = 0.0,
     retry_backoff_max_seconds: float = 0.0,
 ) -> GatewayInvocationResult:
-    """Invoke the pinned keyless IDE CLI judge model for apps_research X2/X3 gates."""
-    _ = (max_output_tokens, max_transport_attempts, retry_backoff_base_seconds, retry_backoff_max_seconds)
+    """Run the pinned apps_rg handoff judge (OpenAI CLI) on the keyless headless OpenAI CLI.
+
+    ``json_schema`` may use lower- or upper-case ``type`` names; it is sent as a strict copy and the
+    answer is validated against it. One transport attempt per call: retries belong to the caller.
+    """
+    _ = (
+        max_output_tokens,
+        max_transport_attempts,
+        retry_backoff_base_seconds,
+        retry_backoff_max_seconds,
+        allow_default_app_bundle,
+    )
     pin = apps_rg_handoff_judge_pin()
-    effort = str(thinking_level or pin.reasoning_effort).strip() or pin.reasoning_effort
-    full_prompt = _build_prompt_from_inputs(
+    effort = str(thinking_level or pin.reasoning_effort).strip().lower() or pin.reasoning_effort
+    system_text, user_text = _prompt_parts(
         prompt=prompt,
         system_prompt=system_prompt,
         user_prompt=user_prompt,
         messages=messages,
         body=body,
     )
-    no_tools_guard = (
-        "EXECUTION CONSTRAINT: Tool calling is disabled for this evaluation call. "
-        "Do NOT call search_web or any other tool. Return your judgment directly "
-        "using ONLY the provided context below.\n\n"
-    )
-    if no_tools_guard.strip() not in full_prompt:
-        full_prompt = no_tools_guard + full_prompt
-    return _invoke_ide_cli(
+    return _invoke_cli(
         pin=pin,
-        prompt_text=full_prompt,
+        system_text=system_text,
+        user_text=user_text,
         run_id=run_id,
         trace_id=trace_id,
         effort=effort,
@@ -846,14 +825,13 @@ def invoke_ide_cli_judge(
         timeout_s=timeout_s if timeout_s is not None else timeout,
         ledger_path=ledger_path,
         artifact_dir=artifact_dir,
-        agy_runner=agy_runner,
-        allow_default_app_bundle=allow_default_app_bundle,
+        runner=openai_cli_runner,
     )
 
 
 def is_retryable_ide_cli_transport_error(exc: BaseException) -> bool:
-    """Return True only for pre-response transport/header/rate-limit errors."""
-    if isinstance(exc, (TimeoutError, subprocess.TimeoutExpired)):
+    """Return True only for pre-response transport/timeout/rate-limit errors."""
+    if isinstance(exc, (TimeoutError, subprocess.TimeoutExpired, OpenAICliTimeoutError)):
         return True
     receipt = getattr(exc, "receipt", None)
     if isinstance(receipt, Mapping):
@@ -862,7 +840,7 @@ def is_retryable_ide_cli_transport_error(exc: BaseException) -> bool:
             return True
         if reason in {"RESPONSE_SCHEMA_VALIDATION", "RESPONSE_SCHEMA_INVALID", "MODEL_PIN_MISMATCH", "EMPTY_PROMPT"}:
             return False
-    return is_agy_quota_error(exc)
+    return is_openai_cli_quota_error(exc)
 
 
 def compute_ide_cli_retry_delay_seconds(
@@ -872,7 +850,7 @@ def compute_ide_cli_retry_delay_seconds(
     max_seconds: float = 4.0,
     uniform: Callable[[float, float], float] | None = None,
 ) -> float:
-    """Compute bounded exponential backoff with jitter for IDE CLI retries."""
+    """Compute bounded exponential backoff with jitter for CLI retries."""
     attempt = max(1, int(transport_attempt))
     delay = min(float(max_seconds), float(base_seconds) * (2 ** max(0, attempt - 1)))
     if uniform is not None:
@@ -882,7 +860,10 @@ def compute_ide_cli_retry_delay_seconds(
 
 __all__ = [
     "AppsResearchProviderGatewayError",
+    "CLAUDE_MODEL_OBSERVATION",
+    "OPENAI_CLI_MODEL_OBSERVATION",
     "DEFAULT_IDE_CLI_TIMEOUT_S",
+    "DRAFTING_OUTPUT_DIRECTIVE",
     "GATEWAY_ID",
     "GatewayInvocationResult",
     "PROVIDER_RECEIPT_SCHEMA",

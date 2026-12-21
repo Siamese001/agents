@@ -17,7 +17,7 @@ def _fake_judges(*, pass_all: bool = True) -> list[dict[str, Any]]:
             "provider_blocked": False,
             "pass": pass_all,
         }
-        for key in ("gemini_pro", "openai_chatgpt", "anthropic_claude")
+        for key in ("slot1_judge", "openai_chatgpt", "anthropic_claude")
     ]
 
 

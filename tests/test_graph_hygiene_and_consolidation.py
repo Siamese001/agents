@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import shutil
 import sqlite3
@@ -12,7 +13,14 @@ from apps_rg.fact_inventory.skills_graph.materializer import (
     materialize_augmented_skills_graph_sqlite,
 )
 
-from infrastructure.sdks_mcps.agy_cli_transport import AgyResult
+from infrastructure.sdks_mcps.openai_cli_transport import OpenAICliResult
+from infrastructure.sdks_mcps.drafting_model_ssot import (
+    approved_openai_cli_judge_model_label,
+    approved_drafting_model_label,
+)
+from infrastructure.sdks_mcps.host_cli_drafting_transport import ClaudeResult
+import tools.graph_hygiene_judge_v3 as _ghj
+from apps_eval.graders.judge import blind_protocol as _bp
 from tools.apply_graph_hygiene_remediation import (
     DEFAULT_LEDGER_REL,
     apply_graph_hygiene_remediation,
@@ -177,7 +185,7 @@ def test_apply_remediation_requires_explicit_approved_clusters() -> None:
         )
 
 
-def _hermetic_draft_fn(prompt: str, model: str, schema: dict, effort: str) -> AgyResult:
+def _hermetic_draft_fn(prompt: str, *, model: str, json_schema: dict, effort: str, timeout_s: int) -> ClaudeResult:
     marker = "SKILL_EVIDENCE_PACKETS:\n"
     raw = prompt.split(marker, 1)[1].split("\nPREVIOUS ATTEMPT", 1)[0].strip()
     packets = json.loads(raw)
@@ -196,39 +204,64 @@ def _hermetic_draft_fn(prompt: str, model: str, schema: dict, effort: str) -> Ag
                 ),
             }
         )
-    return AgyResult(
+    return ClaudeResult(
         model_requested=model,
         model_reported=model,
+        drafting_model_label=approved_drafting_model_label(model),
         status="SUCCESS",
         response=json.dumps({"descriptions": descriptions}),
         structured_output={"descriptions": descriptions},
-        usage={"total_tokens": 250},
-        conversation_id=f"conv-draft-{model}",
+        usage={"input_tokens": 200, "output_tokens": 50},
+        session_id=f"session-draft-{model}",
     )
 
 
-def _hermetic_pass_judge_fn(prompt: str, model: str, schema: dict, effort: str) -> AgyResult:
+# Every fake judge call is its own OpenAI CLI thread (two independent calls per jury).
+_THREADS = itertools.count(1)
+
+
+@pytest.fixture()
+def _plugin_1_4_2_jury_rule(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run under the core-governance 1.4.2 jury rule: a second, separate openai call is a second opinion.
+
+    Until 1.4.2 is live the loaded router allows no same-family pair, so an OpenAI CLI-only jury fails closed; see
+    test_openai_cli_only_promotion_jury_follows_the_plugin_same_family_rule.
+    """
+    monkeypatch.setattr(_bp._ide_rtr, "SAME_FAMILY_SECOND_OPINION_FAMILIES", ("openai",), raising=False)
+    monkeypatch.setattr(_bp._ide_rtr, "SAME_FAMILY_SECOND_OPINION_KIND", "same_family_openai_call", raising=False)
+
+
+def _openai_cli_judge_result(model: str, effort: str, out: dict, *, thread_id: str, total_tokens: int) -> OpenAICliResult:
+    return OpenAICliResult(
+        model_requested=model,
+        judge_model_label=approved_openai_cli_judge_model_label(model),
+        effort=effort,
+        status="SUCCESS",
+        response=json.dumps(out),
+        structured_output=out,
+        usage={"total_tokens": total_tokens},
+        thread_id=thread_id,
+    )
+
+
+def _hermetic_pass_judge_fn(prompt: str, *, model: str, json_schema: dict, effort: str, timeout_s: int) -> OpenAICliResult:
+    schema = json_schema
     checks_spec = ((schema.get("properties") or {}).get("checks") or {}).get("properties") or {}
     checks = {cid: {"verdict": "YES", "evidence_span": ""} for cid in checks_spec}
+    thread_id = f"thread-judge-{next(_THREADS)}"
     out = {
-        "cold_read_takeaway": "All graph hygiene changes match observed facts and locked resume bullets cleanly.",
+        # Each separate call answers in its own words (two byte-identical answers are one opinion).
+        "cold_read_takeaway": f"All graph hygiene changes match observed facts and locked resume bullets cleanly ({thread_id}).",
         "checks": checks,
         "failure_tags": [],
     }
     if "recommended_option_id" in (schema.get("properties") or {}):
         out["recommended_option_id"] = "accept_grounded_drafts"
         out["forensic_rationale"] = "Grounded in verified evidence with zero fabrication."
-    return AgyResult(
-        model_requested=model,
-        model_reported=model,
-        status="SUCCESS",
-        response=json.dumps(out),
-        structured_output=out,
-        usage={"total_tokens": 310},
-        conversation_id=f"conv-judge-{model}",
-    )
+    return _openai_cli_judge_result(model, effort, out, thread_id=thread_id, total_tokens=310)
 
 
+@pytest.mark.usefixtures("_plugin_1_4_2_jury_rule")
 def test_sandbox_apply_skill_twin_merge_and_draft_promotion_preserves_redirects(tmp_path: Path) -> None:
     sandbox_db = tmp_path / "augmented_skills_graph.sqlite"
     sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
@@ -343,6 +376,7 @@ def test_sandbox_apply_skill_twin_merge_and_draft_promotion_preserves_redirects(
     assert post["baseline_counts"]["draft_structural_count"] == 0
 
 
+@pytest.mark.usefixtures("_plugin_1_4_2_jury_rule")
 def test_item_granular_decisions_file_end_to_end_across_clusters_in_sandbox(tmp_path: Path) -> None:
     sandbox_db = tmp_path / "augmented_skills_graph.sqlite"
     sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
@@ -504,7 +538,7 @@ def test_item_granular_decisions_file_end_to_end_across_clusters_in_sandbox(tmp_
     assert dry["mutated"] is False
     assert len(dry["skipped_or_held_items"]) == 1
 
-    # Full unmocked apply + SQLite rebuild + pre-promotion regression gates + cross-family judge gate
+    # Full unmocked apply + SQLite rebuild + pre-promotion regression gates + two-model OpenAI CLI judge gate
     receipt = apply_graph_hygiene_remediation(
         repo_root=REPO_ROOT,
         db_path=sandbox_db,
@@ -846,6 +880,7 @@ def test_string_similarity_helper_matches_die_scan1_formula() -> None:
     assert sim == round(0.55 * seq + 0.45 * jacc, 4)
 
 
+@pytest.mark.usefixtures("_plugin_1_4_2_jury_rule")
 def test_promote_skill_external_rejects_unbacked_skill_and_uses_real_locked_bullets_without_fabrication(
     tmp_path: Path,
 ) -> None:
@@ -900,7 +935,8 @@ def test_promote_skill_external_rejects_unbacked_skill_and_uses_real_locked_bull
         judge_call_fn=_hermetic_pass_judge_fn,
     )
     assert receipt["status"] == "PASS"
-    assert receipt["judge_promotion_gate"]["distinct_families"] == 2
+    assert receipt["judge_promotion_gate"]["independent_judge_calls"] == 2
+    assert receipt["judge_promotion_gate"]["judge_transport"] == "openai_cli"
     assert receipt["judge_promotion_gate"]["provenance_verified"] is True
 
     updated_ledger = json.loads(sandbox_ledger.read_text(encoding="utf-8"))
@@ -927,6 +963,7 @@ def test_promote_skill_external_rejects_unbacked_skill_and_uses_real_locked_bull
         conn.close()
 
 
+@pytest.mark.usefixtures("_plugin_1_4_2_jury_rule")
 def test_counterfactual_failing_promotion_judge_and_draft_veto_fail_closed(tmp_path: Path) -> None:
     sandbox_db = tmp_path / "augmented_skills_graph.sqlite"
     sandbox_ledger = tmp_path / "master_skills_arsenal_ledger.json"
@@ -934,7 +971,8 @@ def test_counterfactual_failing_promotion_judge_and_draft_veto_fail_closed(tmp_p
     shutil.copy2(src_db, sandbox_db)
     shutil.copy2(REPO_ROOT / DEFAULT_LEDGER_REL, sandbox_ledger)
 
-    def _veto_judge_fn(prompt: str, model: str, schema: dict, effort: str) -> AgyResult:
+    def _veto_judge_fn(prompt: str, *, model: str, json_schema: dict, effort: str, timeout_s: int) -> OpenAICliResult:
+        schema = json_schema
         checks_spec = ((schema.get("properties") or {}).get("checks") or {}).get("properties") or {}
         first_cid = next(iter(checks_spec))
         marker = "<sealed_blind_evaluation_envelope order=\"draft_before_source\">\n"
@@ -952,15 +990,7 @@ def test_counterfactual_failing_promotion_judge_and_draft_veto_fail_closed(tmp_p
         if "recommended_option_id" in (schema.get("properties") or {}):
             out["recommended_option_id"] = ""
             out["forensic_rationale"] = "Rejected due to ungrounded claim."
-        return AgyResult(
-            model_requested=model,
-            model_reported=model,
-            status="SUCCESS",
-            response=json.dumps(out),
-            structured_output=out,
-            usage={"total_tokens": 220},
-            conversation_id=f"conv-veto-{model}",
-        )
+        return _openai_cli_judge_result(model, effort, out, thread_id=f"thread-veto-{next(_THREADS)}", total_tokens=220)
 
     # 1. Judge veto during grounded clone rewrite fails closed before writing ledger
     with pytest.raises(ValueError, match="Judge v3 vetoed drafted skill descriptions"):
@@ -985,7 +1015,7 @@ def test_counterfactual_failing_promotion_judge_and_draft_veto_fail_closed(tmp_p
             judge_call_fn=_veto_judge_fn,
         )
 
-    # 2. Failing cross-family promotion jury flips receipt status to FAIL fail-closed
+    # 2. Failing two-model OpenAI CLI promotion jury flips receipt status to FAIL fail-closed
     receipt = apply_graph_hygiene_remediation(
         repo_root=REPO_ROOT,
         db_path=sandbox_db,
@@ -1260,3 +1290,23 @@ def test_seniority_apply_writes_operator_provenance_to_ledger_and_graph(tmp_path
     post = run_graph_hygiene_audit(repo_root=REPO_ROOT, db_path=sandbox_db)
     assert post["baseline_counts"]["skill_seniority_pending_count"] == pending_before - 2
     assert post["baseline_counts"]["skill_seniority_confirmed_count"] == 2
+
+
+@pytest.mark.parametrize(("allowed", "passes"), [((), False), (("openai",), True)], ids=["plugin_1_4_1", "plugin_1_4_2"])
+def test_openai_cli_only_promotion_jury_follows_the_plugin_same_family_rule(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, allowed: tuple[str, ...], passes: bool
+) -> None:
+    """Two independent OpenAI CLI calls PASS only when core-governance counts a second openai call as an opinion."""
+    assert _ghj.MIN_JURY_OPINIONS == 2
+    monkeypatch.setattr(_bp._ide_rtr, "SAME_FAMILY_SECOND_OPINION_FAMILIES", allowed, raising=False)
+    receipt = _ghj.evaluate_hygiene_promotion_jury_v3(
+        diff_packet={"approved_clusters": [], "applied_deltas": {}},
+        repo_root=REPO_ROOT,
+        receipt_path=tmp_path / "judge" / "receipt.json",
+        artifact_path=tmp_path / "judge" / "artifact.json",
+        call_fn=_hermetic_pass_judge_fn,
+    )
+    assert receipt["independent_judge_calls"] == 2
+    assert receipt["judge_model_families"] == ["openai"]
+    assert receipt["jury_opinions"] == (2 if passes else 1)
+    assert receipt["passed"] is passes and receipt["status"] == ("PASS" if passes else "FAIL")

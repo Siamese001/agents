@@ -51,7 +51,7 @@ root_directories:
   - .backup
   - .vscode
   - .codex          # Claude Code governance tree (rules/hooks/skills/schemas) — SSOT
-  - .agents         # tracked local agent skill mirror used by Codex skill roots
+  - .agents         # tracked local agent skill mirror used by the OpenAI CLI's skill roots
   - .locks           # git-lfs / xet lock directory (runtime artifact)
   # git-xet extension working directory
   - xet

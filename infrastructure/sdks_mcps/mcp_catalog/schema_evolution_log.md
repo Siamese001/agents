@@ -3,6 +3,9 @@
 ## Version History
 *Tracking all changes to Model Context Protocol specifications since June 2025*
 
+The Google catalog (`google_mcp_v1.json`) and its entries in this log were deleted on 12/20/2026: the
+repo no longer calls any Google model.
+
 ---
 
 ## v1.0.0 - 2025-06-01 (Initial Release)
@@ -18,12 +21,6 @@
 - **Context Window**: 200k tokens
 - **Features**: Tool use, basic streaming
 - **Limitations**: No prompt caching, no computer use
-
-### Google MCP v1.0
-- **Models**: gemini-1.0-pro, gemini-1.0-flash
-- **Context Window**: 32k tokens
-- **Features**: Basic safety settings
-- **Limitations**: No grounding, limited tool support
 
 ---
 
@@ -41,12 +38,6 @@
 - **Updated**: Rate limits increased 2x
 - **Fixed**: Streaming chunk consistency
 
-### Google MCP v1.5
-- **Added**: Vertex AI integration
-- **Enhanced**: Safety settings granularity
-- **Updated**: Model endpoints to generativelanguage.googleapis.com
-- **Fixed**: Authentication flow
-
 ---
 
 ## v2.0.0 - 2025-08-30 (Major Release)
@@ -62,12 +53,6 @@
 - **Added**: Claude 3.5 Sonnet with computer use
 - **Enhanced**: Prompt caching with 87% savings
 - **Removed**: Legacy Claude 2 models
-
-### Google MCP v2.0
-- **Breaking**: Moved to Vertex AI only
-- **Added**: Gemini 1.5 Pro with 2M context
-- **Enhanced**: Google Search grounding
-- **Removed**: Legacy generativelanguage API
 
 ---
 
@@ -85,12 +70,6 @@
 - **Optimized**: Prompt caching TTL to 5 minutes
 - **Metrics**: Added cache efficiency calculations
 
-### Google MCP v2.5
-- **Added**: Gemini 1.5 Flash
-- **Enhanced**: Code execution sandbox
-- **Optimized**: Grounding threshold tuning
-- **Metrics**: Added grounding score tracking
-
 ---
 
 ## v3.0.0 - 2025-10-15 (Production Release)
@@ -106,12 +85,6 @@
 - **Added**: Tool use v2 specification with computer use
 - **Enhanced**: Batch processing with 87% cache savings
 - **Security**: Added constitutional AI compliance
-
-### Google MCP v1.0 (Renumbered)
-- **Breaking**: Renumbered from v2.5 to v1.0 for simplicity
-- **Added**: Grounded response with citations
-- **Enhanced**: Safety settings with configurable thresholds
-- **Security**: Added enterprise compliance features
 
 ---
 
@@ -132,11 +105,6 @@
 - **Fixed**: Prompt caching race conditions
 - **Enhanced**: Computer use coordinate precision
 - **Added**: Tool use optimization patterns
-
-### Google MCP v1.1
-- **Fixed**: Grounding citation formatting
-- **Enhanced**: Safety settings validation
-- **Added**: Code execution security updates
 
 ---
 
@@ -160,12 +128,6 @@
 - **Integrated**: Cache hit/miss demonstration
 - **Validated**: All caching patterns production-ready
 
-### Google MCP v1.0 (Finalized)
-- **Added**: Grounded responses with citation metadata
-- **Enhanced**: Safety settings with BLOCK_NONE support
-- **Integrated**: Code interpreter sandbox specification
-- **Validated**: All grounding examples functional
-
 ---
 
 ## Breaking Changes Summary
@@ -173,7 +135,6 @@
 ### v2.0.0 → v3.0.0 (2025-10-15)
 - OpenAI: Default model changed to GPT-4o-2024-08-06
 - Anthropic: System prompt format array requirement
-- Google: Vertex AI mandatory, legacy API removed
 
 ### v3.0.0 → v3.2.0 (2025-12-09)
 - All providers: Zero stub policy enforced
@@ -195,11 +156,6 @@
 - Convert system_prompt string to array format
 - Add cache_control to cached content
 - Update tool_use to v2 specification
-
-# Google
-- Switch to Vertex AI endpoints
-- Add project_id requirement
-- Update model names to gemini-1.5-pro
 ```
 
 ### Migrating from v3.0 to v3.2

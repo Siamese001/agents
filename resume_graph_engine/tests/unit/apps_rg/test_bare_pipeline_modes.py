@@ -24,8 +24,8 @@ def _prepare_live_x3_failure(monkeypatch, tmp_path: Path) -> tuple[dict[str, obj
     """Produce a sealed X3-only failure without issuing a real provider call."""
 
     monkeypatch.setattr(
-        "infrastructure.sdks_mcps.agy_cli_transport.ide_cli_ready",
-        lambda **_kwargs: (True, "mock-agy"),
+        "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     monkeypatch.setattr(
         bare_pipeline,
@@ -87,7 +87,7 @@ def _prepare_live_x3_failure(monkeypatch, tmp_path: Path) -> tuple[dict[str, obj
         raise bare_pipeline.BarePipelineError("injected X3 transport failure")
 
     monkeypatch.setattr(bare_pipeline, "_call_openai", fake_openai)
-    monkeypatch.setattr(bare_pipeline, "_run_gemini_evaluation", failing_gemini)
+    monkeypatch.setattr(bare_pipeline, "_run_x3_evaluation", failing_gemini)
     result = bare_pipeline.run_bare_live_e2e(artifact_root=str(tmp_path / "live-x3-failure"))
     assert result["status"] == "FAIL"
     assert result["failure_stage"] == "X3"
@@ -104,7 +104,7 @@ def test_deterministic_mode_runs_full_contract_without_live_hooks(monkeypatch, t
     monkeypatch.setattr(bare_pipeline, "_require_live_provider_credentials", forbidden)
     monkeypatch.setattr(bare_pipeline, "_retrieve_sources", forbidden)
     monkeypatch.setattr(bare_pipeline, "_call_openai", forbidden)
-    monkeypatch.setattr(bare_pipeline, "_run_gemini_evaluation", forbidden)
+    monkeypatch.setattr(bare_pipeline, "_run_x3_evaluation", forbidden)
 
     result = _run_deterministic(tmp_path, "first")
 
@@ -164,8 +164,8 @@ def test_run_inline_outputs_are_mandatory_when_a_run_fails_before_artifacts(monk
 def test_live_provider_timeout_is_recorded_as_a_failed_attempt(monkeypatch, tmp_path: Path) -> None:
     """A dispatched provider call must remain observable when it raises."""
     monkeypatch.setattr(
-        "infrastructure.sdks_mcps.agy_cli_transport.ide_cli_ready",
-        lambda **_kwargs: (True, "mock-agy"),
+        "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     monkeypatch.setattr(
         bare_pipeline,
@@ -211,8 +211,8 @@ def test_live_provider_timeout_is_recorded_as_a_failed_attempt(monkeypatch, tmp_
 def test_live_x3_provider_receipt_preserves_terminal_identity(monkeypatch, tmp_path: Path) -> None:
     """X3 must store the raw gateway receipt exactly once before summarizing it."""
     monkeypatch.setattr(
-        "infrastructure.sdks_mcps.agy_cli_transport.ide_cli_ready",
-        lambda **_kwargs: (True, "mock-agy"),
+        "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     monkeypatch.setattr(
         bare_pipeline,
@@ -287,20 +287,20 @@ def test_live_x3_provider_receipt_preserves_terminal_identity(monkeypatch, tmp_p
             },
         )
 
-    monkeypatch.setattr(bare_pipeline, "_run_gemini_evaluation", fake_gemini)
+    monkeypatch.setattr(bare_pipeline, "_run_x3_evaluation", fake_gemini)
 
     result = bare_pipeline.run_bare_live_e2e(artifact_root=str(tmp_path / "live"))
 
     assert result["status"] == "SUCCESS"
-    x3_provider = result["providers"]["x3_gemini"]
+    x3_provider = result["providers"]["x3_judge"]
     assert x3_provider["status"] == "SUCCESS"
     assert x3_provider["response_id"] == "gemini-response"
 
 
 def test_x3_uses_the_bounded_transport_retry_policy(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(
-        "infrastructure.sdks_mcps.agy_cli_transport.ide_cli_ready",
-        lambda **_kwargs: (True, "mock-agy"),
+        "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     captured: dict[str, object] = {}
 
@@ -325,7 +325,7 @@ def test_x3_uses_the_bounded_transport_retry_policy(monkeypatch, tmp_path: Path)
         )()
 
     monkeypatch.setattr(bare_pipeline, "invoke_ide_cli_judge", fake_gateway)
-    decision, receipt = bare_pipeline._run_gemini_evaluation(
+    decision, receipt = bare_pipeline._run_x3_evaluation(
         run_dir=tmp_path,
         jd_text="JD",
         resume_source="Base resume",
@@ -342,8 +342,8 @@ def test_x3_uses_the_bounded_transport_retry_policy(monkeypatch, tmp_path: Path)
     )
 
     assert decision["verdict"] == "PASS"
-    assert captured["timeout"] == bare_pipeline.X3_GEMINI_TIMEOUT_SECONDS == 90.0
-    assert captured["max_transport_attempts"] == bare_pipeline.X3_GEMINI_MAX_TRANSPORT_ATTEMPTS == 2
+    assert captured["timeout"] == bare_pipeline.X3_JUDGE_TIMEOUT_SECONDS == 90.0
+    assert captured["max_transport_attempts"] == bare_pipeline.X3_JUDGE_MAX_TRANSPORT_ATTEMPTS == 2
     assert captured["retry_backoff_base_seconds"] == 1.0
     assert captured["retry_backoff_max_seconds"] == 3.0
     assert receipt["transport_attempt_count"] == 2
@@ -377,7 +377,7 @@ def test_resume_x3_reuses_sealed_artifacts_without_replaying_openai(monkeypatch,
             },
         )
 
-    monkeypatch.setattr(bare_pipeline, "_run_gemini_evaluation", successful_gemini)
+    monkeypatch.setattr(bare_pipeline, "_run_x3_evaluation", successful_gemini)
     resumed = bare_pipeline.run_bare_e2e(resume_run_dir=str(run_dir))
 
     assert resumed["status"] == "SUCCESS"
@@ -387,8 +387,8 @@ def test_resume_x3_reuses_sealed_artifacts_without_replaying_openai(monkeypatch,
     assert calls == {"openai": 2}
     assert [stage["stage"] for stage in resumed["stages"]] == list(bare_pipeline.CANONICAL_STAGE_ORDER)
     assert all(stage["status"] == "PASS" for stage in resumed["stages"])
-    assert resumed["providers"]["x3_gemini"]["transport_attempt_count"] == 2
-    assert resumed["providers"]["x3_gemini"]["retry_count"] == 1
+    assert resumed["providers"]["x3_judge"]["transport_attempt_count"] == 2
+    assert resumed["providers"]["x3_judge"]["retry_count"] == 1
     assert resumed["resume_history"][-1]["prior_x3_stage"]["status"] == "FAIL"
     assert (run_dir / "evaluation.json").is_file()
     assert (run_dir / "resume.docx").is_file()
@@ -404,7 +404,7 @@ def test_resume_x3_rejects_tampered_artifacts_without_provider_dispatch(monkeypa
         dispatched["value"] = True
         raise AssertionError("tampered X3 inputs must fail before provider dispatch")
 
-    monkeypatch.setattr(bare_pipeline, "_run_gemini_evaluation", forbidden_gemini)
+    monkeypatch.setattr(bare_pipeline, "_run_x3_evaluation", forbidden_gemini)
     with pytest.raises(bare_pipeline.BarePipelineError, match="digests do not match"):
         bare_pipeline.run_bare_e2e(resume_run_dir=str(run_dir))
     assert dispatched["value"] is False
@@ -484,3 +484,20 @@ def test_direct_bare_live_x3_resume_fails_without_governed_context(monkeypatch) 
     with pytest.raises(RuntimeError, match="Direct bare pipeline execution forbidden"):
         bare_pipeline.resume_bare_live_x3(resume_run_dir="/tmp/test_nonexistent")
 
+
+
+@pytest.mark.parametrize(
+    "check, message",
+    [
+        ("_require_live_provider_credentials", "OpenAI CLI unavailable"),
+        ("_require_x3_provider_credential", "OpenAI CLI is required for X3 evaluation resume"),
+    ],
+)
+def test_live_readiness_fails_closed_when_the_openai_cli_is_missing(monkeypatch, check: str, message: str) -> None:
+    monkeypatch.setattr(bare_pipeline, "bootstrap_apps_rg_env", lambda: None)
+    monkeypatch.setattr(
+        "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
+        lambda environ=None, openai_cli_bin=None: "OpenAI CLI not found",
+    )
+    with pytest.raises(bare_pipeline.BarePipelineError, match=message):
+        getattr(bare_pipeline, check)()

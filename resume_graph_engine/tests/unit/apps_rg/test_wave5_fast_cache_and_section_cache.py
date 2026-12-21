@@ -460,8 +460,8 @@ def test_wave2_meta_phrase_subject_preservation_and_cited_judge_remediation() ->
 
     judges = [
         {
-            "provider_key": "gemini_pro",
-            "provider_name": "gemini_pro",
+            "provider_key": "slot1_judge",
+            "provider_name": "slot1_judge",
             "evaluator_mode": "MODEL_BACKED",
             "provider_status": "MODEL_BACKED_FAIL",
             "pass": False,

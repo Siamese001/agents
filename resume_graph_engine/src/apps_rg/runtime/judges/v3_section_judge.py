@@ -102,8 +102,6 @@ class JudgeOutput:
         data["mocked"] = data.get("evaluator_mode") == "MOCKED"
         if data.get("fallback_model"):
             data["fallback_used"] = True
-        if self.provider_key == "gemini_pro" and self.reasoning_effort:
-            data["thinking_level"] = self.reasoning_effort
         return data
 
 

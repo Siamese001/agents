@@ -40,6 +40,6 @@ class HardenedAnthropicExecutor(HardeningMixin):
 
     def _setup_client(self) -> None:
         # Retired and keyless: no provider API key is read; all LLM calls run through the
-        # headless Antigravity CLI via apps_rg.runtime.providers.
+        # headless Claude and OpenAI CLIs via apps_rg.runtime.providers.
         # Retired: direct SDK instantiation retired in favor of apps_rg provider gateway
         self._client = None

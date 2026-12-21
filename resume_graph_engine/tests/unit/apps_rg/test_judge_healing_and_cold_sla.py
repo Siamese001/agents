@@ -22,7 +22,7 @@ from apps_rg.runtime.judges.bullet_pool_claude_selector import (
 from apps_rg.runtime.judges.executive_summary_x1d import JudgeOutput
 from apps_rg.runtime.orchestration.ResumeRunRecoveryAgent import ResumeRunRecoveryAgent
 from apps_rg.runtime.providers import ide_cli_generation as icg
-from apps_rg.runtime.providers.agy_cli_transport import AgyResult
+from apps_rg.runtime.providers.openai_cli_transport import OpenAICliResult
 from apps_rg.runtime.providers.provider_contract import ProviderResult
 from apps_rg.runtime.reasoning.bullet_pool_reselection import (
     LaneRebuildState,
@@ -108,7 +108,7 @@ def test_ibm_narrative_judge_feedback_rewrite_accepts_only_on_rank_improvement(
         ],
     }
     failing_x1d = [
-        {"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 3.2, "findings": ["Too generic."]}
+        {"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 3.2, "findings": ["Too generic."]}
     ]
     repaired_json = json.dumps(
         {
@@ -155,7 +155,7 @@ def test_ibm_narrative_judge_feedback_rewrite_accepts_only_on_rank_improvement(
             JudgeOutput(
                 judge_id="j1",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_PASS",
                 model_name="gemini-4-argon-high",
@@ -181,7 +181,7 @@ def test_ibm_narrative_judge_feedback_rewrite_accepts_only_on_rank_improvement(
         artifact_dir=tmp_path,
         runtime_generation_status="REAL_LLM",
         companion_text=companion,
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         judge_mode="blocked_if_unavailable",
         allowed_fact_packet={"allowed_fact_ids": ["bul_ibm_001", "bul_ibm_002"]},
         targeting_context={"target_company": "Truist", "targeting_only": True},
@@ -243,7 +243,7 @@ def test_bullet_judge_llm_rewrite_reverts_when_rejudge_does_not_improve(
         bullets=[],
         claim_ledger=[],
         parsed_for_x2={},
-        x1d=[{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 3.8, "findings": ["Weak"]}],
+        x1d=[{"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 3.8, "findings": ["Weak"]}],
         x2=[{"gate_id": "g1", "pass": True}],
         usage_doc={"original": True},
         canon_doc={},
@@ -254,7 +254,7 @@ def test_bullet_judge_llm_rewrite_reverts_when_rejudge_does_not_improve(
         rebuild_state=_rebuild,
         run_x2=lambda _st, _x1d: [{"gate_id": "g1", "pass": True}],
         run_judges=lambda _st, _keys: [
-            {"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 3.5, "findings": ["Worse"]}
+            {"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 3.5, "findings": ["Worse"]}
         ],
         write_usage_ledger=lambda st: usage_path.write_text(json.dumps(st.usage_doc) + "\n", encoding="utf-8"),
         write_lane_artifacts=lambda _st, _x2: None,
@@ -355,15 +355,17 @@ def test_recovery_agent_identifies_12th_stage_coherence_and_cross_section_failur
     assert "unify_bullets" in failing
 
 
-def test_ide_cli_effort_forwarding_and_low_effort_slug_stepping(
+def test_ide_cli_effort_forwarding_is_an_argument_never_a_slug_step(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """OpenAI CLI takes reasoning effort as an argument: the approved slug is sent unchanged at every effort."""
     assert HEADLINE_MAX_OUTPUT_TOKENS == 2400
+    judge_pin, _ = ide_judge.second_judge_model("headline")
 
     # 1. Judge effort forwarding
     judge_calls: list[dict[str, Any]] = []
 
-    def _fake_judge_agy(prompt: str, *, model: str, json_schema: Any = None, effort: str | None = None, **_kw: Any) -> AgyResult:
+    def _fake_judge_openai_cli(prompt: str, *, model: str, json_schema: Any, effort: str | None = None, **_kw: Any) -> OpenAICliResult:
         judge_calls.append({"model": model, "effort": effort})
         good = {
             "score_scale": "0_to_5",
@@ -375,58 +377,60 @@ def test_ide_cli_effort_forwarding_and_low_effort_slug_stepping(
             "cited_sentence_indexes": [1],
             "remediation_suggestions": [],
         }
-        return AgyResult(
+        return OpenAICliResult(
             model_requested=model,
-            model_reported=model,
+            judge_model_label=model,
+            effort=effort or "low",
             status="SUCCESS",
             response=json.dumps(good),
             structured_output=good,
             usage={"input_tokens": 80, "output_tokens": 40, "total_tokens": 120},
+            thread_id="thread-judge-eff",
             duration_seconds=2.1,
-            conversation_id="conv-judge-eff",
         )
 
-    monkeypatch.setattr(ide_judge, "run_agy", _fake_judge_agy)
+    monkeypatch.setattr(ide_judge, "run_openai_cli_structured", _fake_judge_openai_cli)
     out = ide_judge.call_ide_cli_judge(
         prompt="Grade headline",
-        model="gemini-3.8-flash-medium",
+        model=judge_pin,
         input_hash="h123",
         provider_key="openai_chatgpt",
         artifact_base=tmp_path,
         reasoning_effort="low",
         section_id="headline",
     )
-    assert out.pass_ is True
-    assert judge_calls[0]["effort"] == "low"
-    assert judge_calls[0]["model"] == "gemini-3.8-flash-low"
-    req_file = next(p for p in tmp_path.iterdir() if "provider_request" in p.name)
-    assert json.loads(req_file.read_text(encoding="utf-8"))["reasoning_effort"] == "low"
-    assert json.loads(req_file.read_text(encoding="utf-8"))["resolved_model"] == "gemini-3.8-flash-low"
+    assert out.pass_ is True and out.reasoning_effort == "low"
+    assert judge_calls == [{"model": judge_pin, "effort": "low"}]
+    req = json.loads(next(p for p in tmp_path.iterdir() if "provider_request" in p.name).read_text(encoding="utf-8"))
+    assert req["reasoning_effort"] == "low" and req["resolved_model"] == judge_pin
+    assert req["cli_transport"] == "openai_cli"
 
-    # 2. Generation low-effort sibling stepping (gemini-4-neon-medium -> gemini-4-neon-low without mutating YAML)
+    # 2. Generation keeps the approved OpenAI CLI slug and forwards the low effort (no sibling slug stepping)
     gen_calls: list[dict[str, Any]] = []
+    gen_pin = icg.ide_cli_generation_models()[0]
 
-    def _fake_gen_agy(prompt: str, *, model: str, effort: str | None = None, **_kw: Any) -> AgyResult:
+    def _fake_gen_openai_cli(prompt: str, model: str, json_schema: Any = None, effort: str | None = None, **_kw: Any) -> OpenAICliResult:
         gen_calls.append({"model": model, "effort": effort})
-        return AgyResult(
+        return OpenAICliResult(
             model_requested=model,
-            model_reported=model,
+            judge_model_label=model,
+            effort=effort or "low",
             status="SUCCESS",
             response='{"headline_line": "SVP Engineering | Agentic AI Platforms | Cloud Modernization | Enterprise Governance"}',
             structured_output=None,
             usage={"input_tokens": 200, "output_tokens": 30, "total_tokens": 230},
+            thread_id="thread-gen-low",
             duration_seconds=3.1,
-            conversation_id="conv-gen-low",
         )
 
-    monkeypatch.setattr(icg, "run_agy", _fake_gen_agy)
+    monkeypatch.setattr(icg, "run_openai_cli", _fake_gen_openai_cli)
     resp = icg.call_ide_cli_generation(
-        request={"model": "gemini-4-neon-medium", "reasoning_effort": "low"},
-        body={"model": "gemini-4-neon-medium", "messages": [{"role": "user", "content": "Draft section"}]},
-        environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "AGY_CLI_BIN": "/fake/agy"},
+        request={"model": gen_pin, "reasoning_effort": "low"},
+        body={"model": gen_pin, "messages": [{"role": "user", "content": "Review the plan"}]},
+        environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli", "OPENAI_CLI_BIN": "/fake/codex"},
     )
-    assert gen_calls[0]["model"] == "gemini-4-neon-low"
-    assert resp["model"] == "gemini-4-neon-low"
+    assert gen_calls == [{"model": gen_pin, "effort": "low"}]
+    assert resp["model"] == gen_pin and resp["reasoning_effort"] == "low"
 
 
 def test_frozen_single_path_selector_passthrough_and_edge_guards(
@@ -700,7 +704,7 @@ def test_competencies_x1d_embeds_fact_packet_briefing_and_writes_packet(
     outputs = competencies_x1d.run_competencies_judges(
         competencies=[{"category_label": "AI Architecture", "terms": [{"text": "Agentic Control Planes", "source_fact_id": "bul_unify_001", "source_fact_ids": ["bul_unify_001"]}]}],
         claim_ledger=[{"claim_text": "Agentic Control Planes", "source_fact_ids": ["bul_unify_001"]}],
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         mode="blocked_if_unavailable",
         artifact_base=tmp_path,
         allowed_fact_packet=fact_packet,
@@ -850,7 +854,7 @@ def test_headline_healing_reverts_when_rejudge_score_does_not_improve(
             JudgeOutput(
                 judge_id="j1",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -876,7 +880,7 @@ def test_headline_healing_reverts_when_rejudge_score_does_not_improve(
         allowed_fact_ids=allowed,
         proof_pool_metadata=None,
         runtime_payload=runtime_payload,
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         companion_context="",
         judge_mode="mocked",
         judge_allowed_mock=True,
@@ -972,7 +976,7 @@ def test_unify_narrative_line979_runs_x1d_rewrite_after_pre_judge_rewrite_and_pr
             JudgeOutput(
                 judge_id="j1",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -1003,7 +1007,7 @@ def test_unify_narrative_line979_runs_x1d_rewrite_after_pre_judge_rewrite_and_pr
         artifact_dir=tmp_path,
         runtime_generation_status="REAL_LLM",
         companion_text="",
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         judge_mode="blocked_if_unavailable",
         allowed_fact_packet={"allowed_fact_ids": ["bul_unify_001"], "facts": []},
         targeting_context={"target_title": "Head of AI"},
@@ -1099,7 +1103,7 @@ def test_role_episode_rewrite_preserves_generation_meta_and_selection_on_reject(
         {"generation_method": "llm_selected_graph_bound_surface", "llm_output_used": True, "source_fact_ids": ["bul_slalom_001"], "final_materialized_acceptance_ok": True},
     )
     _x2_fn = lambda **_k: [{"gate_id": "g1", "pass": True}]
-    _judge_fn = lambda **_k: [{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 3.5, "advisory_only": False}]
+    _judge_fn = lambda **_k: [{"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 3.5, "advisory_only": False}]
     for mod in (lg, rel_mod):
         monkeypatch.setattr(mod, "rel_posix", lambda *_a, **_k: "artifacts/test/slalom")
         monkeypatch.setattr(mod, "apply_proof_pool_to_usage_ledger", lambda doc, _p: doc)
@@ -1403,7 +1407,7 @@ def test_competencies_lane_x2_before_x1d_and_revert_on_worse(
             allow_non_allow_exit_zero=False,
             allow_test_mock_judges=False,
             allow_test_mock_provider=False,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
         ),
         artifact_dir_override=dir_a,
         print_output=False,
@@ -1428,9 +1432,9 @@ def test_competencies_lane_x2_before_x1d_and_revert_on_worse(
         sc = next(scores_b)
         return [
             JudgeOutput(
-                judge_id="x1d_gemini_pro_competencies",
+                judge_id="x1d_slot1_judge_competencies",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -1470,7 +1474,7 @@ def test_competencies_lane_x2_before_x1d_and_revert_on_worse(
             allow_non_allow_exit_zero=False,
             allow_test_mock_judges=False,
             allow_test_mock_provider=False,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
         ),
         artifact_dir_override=dir_b,
         print_output=False,
@@ -1569,7 +1573,7 @@ def test_ibm_narrative_lane_x2_before_x1d_skips_judges(
             allow_non_allow_exit_zero=False,
             allow_test_mock_judges=False,
             allow_test_mock_provider=False,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
         ),
         artifact_dir_override=tmp_path,
         print_output=False,
@@ -1727,7 +1731,7 @@ def test_unify_narrative_full_execution_invokes_judges_after_pre_judge_rewrite_f
                 pass_=True,
                 findings=[],
             )
-            for jk in (kw.get("judge_keys") or ["gemini_pro"])
+            for jk in (kw.get("judge_keys") or ["slot1_judge"])
         ]
 
     monkeypatch.setattr(bjl, "run_unify_narrative_judges", _fake_unify_judges)
@@ -1745,7 +1749,7 @@ def test_unify_narrative_full_execution_invokes_judges_after_pre_judge_rewrite_f
             allow_non_allow_exit_zero=False,
             allow_test_mock_judges=False,
             allow_test_mock_provider=False,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
         ),
         artifact_dir_override=tmp_path,
     )
@@ -2176,7 +2180,7 @@ def test_ibm_narrative_judge_feedback_rewrite_restores_usage_ledger_on_rejudge_n
             JudgeOutput(
                 judge_id="j1",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -2197,7 +2201,7 @@ def test_ibm_narrative_judge_feedback_rewrite_restores_usage_ledger_on_rejudge_n
         usage_path.write_bytes(b'{"candidate_rejected":true,"claim_count":99}')
         return []
 
-    orig_x1d = [{"provider_key": "gemini_pro", "pass": False, "score": 3.8, "findings": ["Needs work"]}]
+    orig_x1d = [{"provider_key": "slot1_judge", "pass": False, "score": 3.8, "findings": ["Needs work"]}]
     orig_parsed = {
         "narrative_sentence": "Led IBM cloud architecture.",
         "claim_ledger": [{"claim_text": "Led IBM cloud architecture.", "source_fact_ids": ["bul_ibm_001"]}],
@@ -2216,7 +2220,7 @@ def test_ibm_narrative_judge_feedback_rewrite_restores_usage_ledger_on_rejudge_n
         artifact_dir=tmp_path,
         runtime_generation_status="REAL_LLM",
         companion_text="",
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         judge_mode="blocked_if_unavailable",
         allowed_fact_packet={"allowed_fact_ids": ["bul_ibm_001"], "facts": []},
         targeting_context={"target_title": "SVP"},
@@ -2326,7 +2330,7 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
             JudgeOutput(
                 judge_id="j1",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -2349,7 +2353,7 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
         claim_ledger=orig_ledger,
         canon_doc={},
         coverage={},
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         companion_context="",
         judge_mode="blocked_if_unavailable",
         artifact_dir=hl_dir,
@@ -2478,9 +2482,9 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
         )
         return [
             JudgeOutput(
-                judge_id="x1d_gemini_pro_competencies",
+                judge_id="x1d_slot1_judge_competencies",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -2515,7 +2519,7 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
             allow_non_allow_exit_zero=False,
             allow_test_mock_judges=False,
             allow_test_mock_provider=False,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
         ),
         artifact_dir_override=comp_dir,
         print_output=False,
@@ -2639,7 +2643,7 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
                     pass_=True,
                     findings=[],
                 )
-                for jk in (kw.get("judge_keys") or ["gemini_pro"])
+                for jk in (kw.get("judge_keys") or ["slot1_judge"])
             ],
         )
 
@@ -2666,7 +2670,7 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
         args = headline_lane.build_headline_lane_args(
             provider="external_claude",
             temperature=0.35,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
             mock_judges=False,
             target_title="SVP Engineering",
             target_company="Truist",
@@ -3289,9 +3293,9 @@ def test_competencies_evra_active_allocation_accept_persists_receipts_and_reject
             sc = 3.8 if call_n["n"] == 1 else second_score
             return [
                 JudgeOutput(
-                    judge_id="x1d_gemini_pro_competencies",
+                    judge_id="x1d_slot1_judge_competencies",
                     provider_name="Gemini",
-                    provider_key="gemini_pro",
+                    provider_key="slot1_judge",
                     evaluator_mode="MODEL_BACKED",
                     provider_status="MODEL_BACKED_PASS" if sc >= 4.0 else "MODEL_BACKED_FAIL",
                     model_name="gemini-4-argon-medium",
@@ -3326,7 +3330,7 @@ def test_competencies_evra_active_allocation_accept_persists_receipts_and_reject
                 allow_non_allow_exit_zero=False,
                 allow_test_mock_judges=False,
                 allow_test_mock_provider=False,
-                x1d_judges="gemini_pro",
+                x1d_judges="slot1_judge",
             ),
             artifact_dir_override=sub_dir,
             print_output=False,
@@ -3420,7 +3424,7 @@ def test_competencies_frozen_single_path_with_governed_baseline_skips_llm_select
 
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")
     monkeypatch.setattr(ide_judge, "ide_cli_unavailable_reason", lambda environ=None: "")
-    slot1 = resolve_section_proof_judge_model("executive_summary", "gemini_pro")
+    slot1 = resolve_section_proof_judge_model("executive_summary", "slot1_judge")
     slot2 = resolve_section_proof_judge_model("executive_summary", "openai_chatgpt")
     assert slot1.reasoning_effort == "high"
     assert slot2.reasoning_effort == "medium"
@@ -3580,108 +3584,117 @@ def test_whole_resume_480s_timeout_hierarchy_and_recovery_budget_guard(
     assert parsed_cli.no_cache is True
 
 
+_TEST_BACKUP_JUDGE = "gpt-6.2-sol-backup-test"  # test-only approved slug; never a production pin
+
+
+def _approve_a_second_openai_cli_judge(monkeypatch: pytest.MonkeyPatch, ide_j: Any) -> str:
+    """Approve a test-only second OpenAI CLI model and make it every slot's quota backup (failover mechanics)."""
+    from infrastructure.sdks_mcps import drafting_model_ssot as dms
+
+    monkeypatch.setattr(dms, "APPROVED_OPENAI_CLI_JUDGE_MODELS", frozenset({*dms.APPROVED_OPENAI_CLI_JUDGE_MODELS, _TEST_BACKUP_JUDGE}))
+    monkeypatch.setattr(ide_j, "_governed_judge_quota_backups", lambda section_id, provider_key, primary: [_TEST_BACKUP_JUDGE])
+    return _TEST_BACKUP_JUDGE
+
+
 def test_ide_cli_429_quota_circuit_breaker_and_orthogonal_failover(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     from apps_rg.runtime.judges import x1d_ide_cli as ide_j
-    from apps_rg.runtime.providers import agy_cli_transport as agy_t
+    from apps_rg.runtime.providers import openai_cli_transport as openai_cli_t
     from apps_rg.runtime.providers import ide_cli_generation as ide_g
     from apps_rg.runtime.validators.narrative_quality_x2 import check_narrative_seniority_floor
 
-    agy_t.clear_agy_quota_cooldowns()
-    assert agy_t.DEFAULT_AGY_MAX_CONCURRENCY == 8
-
-    # 1. Judge Slot-2 429 fails over immediately to orthogonal backup and registers cooldown
-    seen_judge_models: list[tuple[str, str | None]] = []
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
     primary_slot2, _ = ide_j.second_judge_model("unify_bullets")
+    good = {
+        "score_scale": "0_to_5",
+        "score": 4.8,
+        "threshold": 4.0,
+        "pass": True,
+        "decisive_failure": False,
+        "findings": ["Grounded."],
+        "cited_sentence_indexes": [1],
+        "remediation_suggestions": [],
+    }
 
-    def _fake_judge_run(prompt: str, *, model: str, json_schema: Any = None, effort: str | None = None, **_kw: Any) -> agy_t.AgyResult:
-        seen_judge_models.append((model, effort))
-        if len(seen_judge_models) == 1:
-            agy_t.mark_agy_model_quota_exhausted(model, "RESOURCE_EXHAUSTED (code 429): Resets in 1h47m38s.")
-            raise agy_t.AgyQuotaExhaustedError("agy exit=3: RESOURCE_EXHAUSTED (code 429): Individual quota reached.")
-        good = {
-            "score_scale": "0_to_5",
-            "score": 4.8,
-            "threshold": 4.0,
-            "pass": True,
-            "decisive_failure": False,
-            "findings": ["Grounded."],
-            "cited_sentence_indexes": [1],
-            "remediation_suggestions": [],
-        }
-        return agy_t.AgyResult(
+    def _result(model: str, effort: str | None) -> OpenAICliResult:
+        return OpenAICliResult(
             model_requested=model,
-            model_reported=model,
+            judge_model_label=model,
+            effort=effort or "low",
             status="SUCCESS",
             response=json.dumps(good),
             structured_output=good,
             usage={"input_tokens": 90, "output_tokens": 45, "total_tokens": 135},
+            thread_id="thread-failover-1",
             duration_seconds=1.9,
-            conversation_id="conv-failover-1",
         )
 
-    monkeypatch.setattr(ide_j, "run_agy", _fake_judge_run)
-    out1 = ide_j.call_ide_cli_judge(
-        prompt="Grade unify_bullets",
-        model=primary_slot2,
-        input_hash="h429",
-        provider_key="openai_chatgpt",
-        artifact_base=tmp_path,
-        reasoning_effort="low",
-        section_id="unify_bullets",
-    )
-    assert out1.pass_ is True
-    assert len(seen_judge_models) == 2
-    assert seen_judge_models[0][0] != seen_judge_models[1][0]
-    assert agy_t.is_agy_model_quota_cooled_down(seen_judge_models[0][0]) is True
+    # 1. One approved model: a quota-exhausted judge has no backup, so it blocks (never a silent pass).
+    assert ide_j._governed_judge_quota_backups("unify_bullets", "openai_chatgpt", primary_slot2) == []
+    seen_single: list[str] = []
 
-    # Subsequent call skips cooled-down primary slug without invoking it again
+    def _quota_run(prompt: str, *, model: str, json_schema: Any, effort: str | None = None, **_kw: Any) -> OpenAICliResult:
+        seen_single.append(model)
+        raise openai_cli_t.OpenAICliQuotaExhaustedError("usage limit reached (429); try again in 1h47m")
+
+    monkeypatch.setattr(ide_j, "run_openai_cli_structured", _quota_run)
+    blocked = ide_j.call_ide_cli_judge(
+        prompt="Grade unify_bullets", model=primary_slot2, input_hash="h429", provider_key="openai_chatgpt",
+        artifact_base=tmp_path, reasoning_effort="low", section_id="unify_bullets",
+    )
+    assert blocked.provider_blocked and blocked.provider_status == "BLOCKED_RATE_LIMIT" and blocked.pass_ is False
+    assert seen_single == [primary_slot2]
+    assert openai_cli_t.is_openai_cli_model_quota_cooled_down(primary_slot2) is True
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
+
+    # 2. With a second approved model, a quota error fails over to it and the primary is cooled down.
+    backup = _approve_a_second_openai_cli_judge(monkeypatch, ide_j)
+    seen_judge_models: list[tuple[str, str | None]] = []
+
+    def _fake_judge_run(prompt: str, *, model: str, json_schema: Any, effort: str | None = None, **_kw: Any) -> OpenAICliResult:
+        seen_judge_models.append((model, effort))
+        if len(seen_judge_models) == 1:
+            raise openai_cli_t.OpenAICliQuotaExhaustedError("usage limit reached (429)")
+        return _result(model, effort)
+
+    monkeypatch.setattr(ide_j, "run_openai_cli_structured", _fake_judge_run)
+    out1 = ide_j.call_ide_cli_judge(
+        prompt="Grade unify_bullets", model=primary_slot2, input_hash="h429b", provider_key="openai_chatgpt",
+        artifact_base=tmp_path, reasoning_effort="low", section_id="unify_bullets",
+    )
+    assert out1.pass_ is True and out1.model_name == backup
+    assert [m for m, _ in seen_judge_models] == [primary_slot2, backup]
+    assert openai_cli_t.is_openai_cli_model_quota_cooled_down(primary_slot2) is True
+
+    # Subsequent call tries the backup first while the primary is cooling down.
     out2 = ide_j.call_ide_cli_judge(
-        prompt="Grade slalom_bullets",
-        model=primary_slot2,
-        input_hash="h430",
-        provider_key="openai_chatgpt",
-        artifact_base=tmp_path,
-        reasoning_effort="low",
-        section_id="slalom_bullets",
+        prompt="Grade slalom_bullets", model=primary_slot2, input_hash="h430", provider_key="openai_chatgpt",
+        artifact_base=tmp_path, reasoning_effort="low", section_id="slalom_bullets",
     )
     assert out2.pass_ is True
-    assert len(seen_judge_models) == 3
-    assert seen_judge_models[2][0] == seen_judge_models[1][0]
+    assert len(seen_judge_models) == 3 and seen_judge_models[2][0] == backup
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
 
-    # 2. Generation 429 fails over to governed backup
-    agy_t.clear_agy_quota_cooldowns()
+    # 3. Generation: the configured quota backup is the same model, so a quota error fails closed.
     seen_gen_models: list[str] = []
     gen_pin = ide_g.ide_cli_generation_models()[0]
 
-    def _fake_gen_run(prompt: str, *, model: str, effort: str | None = None, **_kw: Any) -> agy_t.AgyResult:
+    def _fake_gen_run(prompt: str, model: str, json_schema: Any = None, effort: str | None = None, **_kw: Any) -> OpenAICliResult:
         seen_gen_models.append(model)
-        if len(seen_gen_models) == 1:
-            raise agy_t.AgyQuotaExhaustedError("RESOURCE_EXHAUSTED (code 429): Individual quota reached.")
-        return agy_t.AgyResult(
-            model_requested=model,
-            model_reported=model,
-            status="SUCCESS",
-            response='{"bullets": []}',
-            structured_output=None,
-            usage={"input_tokens": 100, "output_tokens": 20, "total_tokens": 120},
-            duration_seconds=2.0,
-            conversation_id="conv-gen-failover",
+        raise openai_cli_t.OpenAICliQuotaExhaustedError("usage limit reached (429)")
+
+    monkeypatch.setattr(ide_g, "run_openai_cli", _fake_gen_run)
+    with pytest.raises(ide_g.ProviderGatewayError, match="IDE CLI generation failed"):
+        ide_g.call_ide_cli_generation(
+            request={"model": gen_pin, "reasoning_effort": "low"},
+            body={"model": gen_pin, "messages": [{"role": "user", "content": "Write JSON"}]},
+            environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli"},
         )
+    assert seen_gen_models == [gen_pin]
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
 
-    monkeypatch.setattr(ide_g, "run_agy", _fake_gen_run)
-    gen_resp = ide_g.call_ide_cli_generation(
-        request={"model": gen_pin, "reasoning_effort": "low"},
-        body={"model": gen_pin, "messages": [{"role": "user", "content": "Write JSON"}]},
-        environ={"APPS_RG_GENERATION_TRANSPORT": "ide_cli"},
-    )
-    assert gen_resp["text"] == '{"bullets": []}'
-    assert len(seen_gen_models) == 2
-    assert seen_gen_models[0] != seen_gen_models[1]
-    agy_t.clear_agy_quota_cooldowns()
-
-    # 3. Plural authority signals satisfy check_narrative_seniority_floor
+    # 4. Plural authority signals satisfy check_narrative_seniority_floor
     sen = check_narrative_seniority_floor(
         "Championed ML signal workflows at IBM, establishing auditable leadership visibility across banking and insurance transformations."
     )
@@ -3852,7 +3865,7 @@ def test_bullet_rewrite_restates_the_draft_without_the_lane_owned_fact_plan(
         bullets=[],
         claim_ledger=[],
         parsed_for_x2={},
-        x1d=[{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 0.55, "findings": ["HALLUCINATED_FACT: pioneering"]}],
+        x1d=[{"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 0.55, "findings": ["HALLUCINATED_FACT: pioneering"]}],
         x2=[{"gate_id": "g1", "pass": True}],
         usage_doc={},
         canon_doc={},
@@ -3876,33 +3889,26 @@ def test_bullet_rewrite_restates_the_draft_without_the_lane_owned_fact_plan(
     assert res.receipt["provider_error"] == "INPUT_ATTEMPT_CAP_EXCEEDED"
 
 
-def test_judge_failover_skips_a_backup_agy_no_longer_offers_and_reports_the_quota_block(
+def test_judge_failover_skips_a_backup_openai_cli_does_not_offer_and_reports_the_quota_block(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """With every live pin in quota cooldown, the never-tried backup was a model agy no longer offers.
-    Its 'invalid model selection' ended the failover, and the block read as a config error instead of quota."""
+    """A backup the installed CLI does not offer must not end the failover as a config error: the block
+    reports the real cause (quota)."""
     from apps_rg.runtime.judges import x1d_ide_cli as ide_j
-    from apps_rg.runtime.providers import agy_cli_transport as agy_t
+    from apps_rg.runtime.providers import openai_cli_transport as openai_cli_t
 
-    agy_t.clear_agy_quota_cooldowns()
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
     primary, _ = ide_j.second_judge_model("unify_bullets")
-    backups = ide_j._governed_judge_quota_backups("unify_bullets", "openai_chatgpt", primary)
-    assert backups, "test needs at least one governed backup"
-    retired = backups[-1]
-    for live in [primary, *backups[:-1]]:
-        agy_t.mark_agy_model_quota_exhausted(ide_j._step_judge_pin_for_effort(live, "low")[0], "Resets in 24h1m6s.")
+    retired = _approve_a_second_openai_cli_judge(monkeypatch, ide_j)
     seen: list[str] = []
 
-    def _fake_run(prompt: str, *, model: str, **_kw: Any) -> agy_t.AgyResult:
+    def _fake_run(prompt: str, *, model: str, json_schema: Any, **_kw: Any) -> OpenAICliResult:
         seen.append(model)
-        if model.startswith(retired.rsplit("-", 1)[0]):
-            raise agy_t.AgyTransportError(
-                f'agy exit=1, result=ERROR: error: invalid model selection (--model "{model}"): '
-                f"model {model} is not recognized as a known model or custom model in settings"
-            )
-        raise agy_t.AgyQuotaExhaustedError("agy exit=3: RESOURCE_EXHAUSTED (code 429): Individual quota reached.")
+        if model == retired:
+            raise openai_cli_t.OpenAICliModelUnavailableError(f"model {model} is not supported when using Codex with a ChatGPT account")
+        raise openai_cli_t.OpenAICliQuotaExhaustedError("usage limit reached (429)")
 
-    monkeypatch.setattr(ide_j, "run_agy", _fake_run)
+    monkeypatch.setattr(ide_j, "run_openai_cli_structured", _fake_run)
     out = ide_j.call_ide_cli_judge(
         prompt="Grade unify_bullets",
         model=primary,
@@ -3912,10 +3918,10 @@ def test_judge_failover_skips_a_backup_agy_no_longer_offers_and_reports_the_quot
         reasoning_effort="low",
         section_id="unify_bullets",
     )
-    agy_t.clear_agy_quota_cooldowns()
-    assert len(seen) >= 2, "failover stopped at the retired backup"
+    openai_cli_t.clear_openai_cli_quota_cooldowns()
+    assert seen == [primary, retired], "failover stopped before the backup"
     assert out.provider_status == "BLOCKED_RATE_LIMIT"
-    assert "RESOURCE_EXHAUSTED" in str(out.exact_provider_error)
+    assert "OpenAICliQuotaExhaustedError" in str(out.exact_provider_error)
 
 
 def test_bullet_rewrite_critique_names_why_a_dropped_slot_failed_the_pool(
@@ -3993,42 +3999,18 @@ def test_bullet_rewrite_critique_names_why_a_dropped_slot_failed_the_pool(
     assert revision.index("bul_unify_004 was dropped") < revision.index("Must output exactly 6 bullets")
 
 
-def test_preflight_checks_every_agy_account_and_stops_when_none_can_judge(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_judge_preflight_never_calls_a_model_or_reads_account_allowance(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A run started with the only account in use at 0% Gemini allowance drafted for 20 minutes and then
-    blocked on every judge; the preflight now checks every signed-in agy build first."""
-    import subprocess as sp
-
+    """The OpenAI CLI has no account pool or model listing: preflight checks the CLI and the approved pins only."""
     from apps_rg.runtime.judges import x1d_ide_cli as ide_j
-    from infrastructure.sdks_mcps import agy_cli_transport as shared_t
 
-    shared_t.clear_agy_account_state()
-    bins = []
-    for name in ("app", "updater"):
-        p = tmp_path / name / "agy"
-        p.parent.mkdir()
-        p.write_text("#!/bin/sh\n", encoding="utf-8")
-        p.chmod(0o755)
-        bins.append(str(p))
-    monkeypatch.setenv(shared_t.AGY_ACCOUNT_BINS_ENV_VAR, bins[1])
-    monkeypatch.setattr(shared_t, "_ready_cached", lambda path: "")
-    remaining = {bins[0]: 0.0, bins[1]: 0.0}
-    resets = {bins[0]: "2099-01-01T00:00:00Z", bins[1]: "2099-02-01T00:00:00Z"}
-
-    def fake_run(argv, **kw):
-        doc = {"command": {"data": {"groups": [{"buckets": [
-            {"id": "gemini-weekly", "remaining_fraction": remaining[argv[0]], "reset_time": resets[argv[0]]}
-        ]}]}}}
-        return sp.CompletedProcess(argv, 0, json.dumps(doc), "")
-
-    monkeypatch.setattr(shared_t.subprocess, "run", fake_run)
-    with pytest.raises(ide_j.IdeCliJudgeConfigError, match="all 2 signed-in agy accounts are out of gemini"):
-        ide_j.agy_account_allowance_for_preflight(["gemini-4-carbon-high"], binary=bins[0])
-    remaining[bins[1]] = 0.77
-    rows = ide_j.agy_account_allowance_for_preflight(["gemini-4-carbon-high"], binary=bins[0])
-    assert [(r["account"], r["remaining"]["gemini"]) for r in rows] == [(bins[0], 0.0), (bins[1], 0.77)]
-    shared_t.clear_agy_account_state()
+    assert not hasattr(ide_j, "agy_account_allowance_for_preflight")
+    monkeypatch.setattr(ide_j, "openai_cli_ready", lambda b=None: (True, ""))
+    monkeypatch.setattr(ide_j, "resolve_openai_cli_bin", lambda b=None: "/fake/codex")
+    monkeypatch.setattr(ide_j, "run_openai_cli_structured", lambda *a, **k: pytest.fail("preflight must not call a model"))
+    receipt = ide_j.verify_ide_cli_preflight({"APPS_RG_JUDGE_TRANSPORT": "ide_cli"})
+    assert receipt["ide_cli_active"] is True and receipt["cli_bin"] == "/fake/codex"
 
 
 def test_bullet_rewrite_gets_one_follow_up_turn_when_its_revision_breaks_a_deterministic_check(
@@ -4092,7 +4074,7 @@ def test_bullet_rewrite_gets_one_follow_up_turn_when_its_revision_breaks_a_deter
         bullets=[{"bullet_id": "bul_ibm_001", "bullet_text": "Moved workloads."}],
         claim_ledger=[],
         parsed_for_x2={},
-        x1d=[{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 0.2, "findings": ["HALLUCINATED_FACT: moved workloads"]}],
+        x1d=[{"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 0.2, "findings": ["HALLUCINATED_FACT: moved workloads"]}],
         x2=[{"gate_id": "g1", "pass": True}],
         usage_doc={},
         canon_doc={},
@@ -4102,7 +4084,7 @@ def test_bullet_rewrite_gets_one_follow_up_turn_when_its_revision_breaks_a_deter
         post_chain=lambda d: d,
         rebuild_state=_rebuild,
         run_x2=_x2,
-        run_judges=lambda _st, _keys: [{"judge_id": "j1", "provider_key": "gemini_pro", "pass": True, "score": 0.9, "findings": []}],
+        run_judges=lambda _st, _keys: [{"judge_id": "j1", "provider_key": "slot1_judge", "pass": True, "score": 0.9, "findings": []}],
         write_usage_ledger=lambda _st: None,
         write_lane_artifacts=lambda _st, _x2: None,
     )
@@ -4173,7 +4155,7 @@ def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
         sc = next(scores)
         return [
             JudgeOutput(
-                judge_id="j1", provider_name="Gemini", provider_key="gemini_pro", evaluator_mode="MODEL_BACKED",
+                judge_id="j1", provider_name="Gemini", provider_key="slot1_judge", evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_PASS" if sc >= 0.8 else "MODEL_BACKED_FAIL", model_name="m",
                 provider_available=True, provider_blocked=False, exact_provider_error=None, score=sc,
                 normalized_score=sc, threshold=0.8, normalized_threshold=0.8, pass_=sc >= 0.8,
@@ -4190,7 +4172,7 @@ def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
             "selected_fact_plan": {"facts": [{"fact_id": "bul_unify_001", "claim_text": "Governed agentic platforms, distributed cloud infrastructure, enterprise risk controls, and regulated scale delivery."}]},
             "jd_text": "Lead AI", "briefing": "Brief",
         },
-        judge_keys=["gemini_pro"], companion_context="", judge_mode="mocked", judge_allowed_mock=True,
+        judge_keys=["slot1_judge"], companion_context="", judge_mode="mocked", judge_allowed_mock=True,
         artifact_dir=tmp_path, allowed_fact_packet=[], target_title="SVP", target_company="Acme",
         word_min=HEADLINE_WORD_MIN, word_max=HEADLINE_WORD_MAX, word_count_fn=headline_word_count,
         has_valid_prefix_fn=has_valid_headline_prefix, clarity_report_fn=headline_resume_native_clarity_report,

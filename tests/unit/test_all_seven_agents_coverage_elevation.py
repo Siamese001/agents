@@ -548,12 +548,10 @@ def test_infrastructure_contracts_optimizers_coherence_and_security() -> None:
     assert precision_sec_types.PrecisionDataClassification is not None
     assert precision_sec_types.PrecisionAuditLog is not None
 
-    assert callable(client_wrappers.create_antigravity_agent_config)
     assert callable(client_wrappers.create_litert_agent_config)
     assert callable(client_wrappers.create_local_openai_agent_config)
     assert callable(client_wrappers.create_local_openai_client)
     assert callable(client_wrappers.create_local_openai_sync_client)
-    assert callable(client_wrappers.load_agent_config_from_profile)
     assert wire_cassette.CassetteError is not None and wire_cassette.WireExchange is not None
     assert callable(wire_cassette.compute_request_signature)
     assert research_handoff_contracts.normalize_company_role_tokens("Acme Corp")[0] == "acme_corp"

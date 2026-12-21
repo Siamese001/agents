@@ -17,8 +17,9 @@ from typing import Sequence
 _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
+from infrastructure.config.core_governance_paths import core_governance_mcp_dir  # noqa: E402
 
-_PLUGIN_FILE = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp" / "boundary_naming_linters.py"
+_PLUGIN_FILE = core_governance_mcp_dir() / "boundary_naming_linters.py"
 _CACHED_PLUGIN_MOD: ModuleType | None = None
 
 
@@ -91,7 +92,6 @@ EXEMPT_PATH_PATTERNS = [
 
 EXEMPT_PACKAGE_PREFIX_PATTERNS = [
     r"^tools/run_luna_[^/]+",
-    r"^infrastructure/sdks_mcps/gemini_client",
     r"^resume_graph_engine/src/apps_rg/runtime/judges/bullet_pool_claude_selector",
 ]
 

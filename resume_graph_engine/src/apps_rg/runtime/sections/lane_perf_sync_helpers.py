@@ -42,7 +42,7 @@ def build_blocked_pre_judge_rows(
     judge_keys: list[str] | tuple[str, ...],
     failed_gate_ids: list[str],
     rubric_version: str = "",
-    default_judge_keys: tuple[str, ...] = ("gemini_pro", "openai_chatgpt"),
+    default_judge_keys: tuple[str, ...] = ("slot1_judge", "openai_chatgpt"),
 ) -> list[dict[str, Any]]:
     """Build schema-valid BLOCKED_PRE_JUDGE_GATE JudgeOutput rows when deterministic X2 fails."""
     from apps_rg.runtime.judges.executive_summary_x1d import JudgeOutput
@@ -371,7 +371,7 @@ def execute_headline_judges_with_final_display_gate(
                 fail_reasons=list(pre_gate["issues"]),
                 section_id="headline",
             ).to_dict()
-            for jk in (judge_keys or ["gemini_pro", "openai_chatgpt", "anthropic_claude"])
+            for jk in (judge_keys or ["slot1_judge", "openai_chatgpt", "anthropic_claude"])
         ]
         return headline_line, claim_ledger, canon_doc, coverage, blocked
 

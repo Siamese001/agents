@@ -180,6 +180,38 @@ def test_model_pins_and_scratch_secret_scanner_fail_closed(tmp_path: Path) -> No
     )
     prof_findings = scan_provider_profiles_yaml(prof_path, approved_models={"approved-pin-v1"})
     assert any(f["category"] == "UNAPPROVED_PIN" for f in prof_findings)
+    assert any(f["category"] == "UNAPPROVED_JUDGE_PIN" for f in prof_findings)
+
+    # Every judge pairing and judging-map pin must be an approved OpenAI CLI judge model (no effort suffix).
+    judge_path = tmp_path / "judge_profiles.yaml"
+    judge_path.write_text(
+        "openai_cli_judge_pairing:\n"
+        "  slot1: {model: gpt-6.2-sol-high}\n"
+        "  slot2: {model: gemini-4-carbon-medium}\n"
+        "  selector: {model: gpt-6.2-sol}\n"
+        "ide_cli_judging:\n"
+        "  second_judge_by_writer_maker: {anthropic: claude-sonnet-5-5}\n"
+        "  quota_backup_first_judge_by_tier: {standard: [gpt-6.2-sol]}\n",
+        encoding="utf-8",
+    )
+    judge_keys = {f["key"] for f in scan_provider_profiles_yaml(judge_path) if f["category"] == "UNAPPROVED_JUDGE_PIN"}
+    assert judge_keys == {
+        "openai_cli_judge_pairing.slot1.model",
+        "openai_cli_judge_pairing.slot2.model",
+        "ide_cli_judging.second_judge_by_writer_maker.anthropic[0]",
+    }
+    # Gemini is a retired vendor family: a Gemini pin or catalog model is refused by family, not by an id table.
+    retired_pins = {f["key"] for f in scan_provider_profiles_yaml(judge_path) if f["category"] == "RETIRED_VENDOR_PIN"}
+    assert retired_pins == {"openai_cli_judge_pairing.slot2.model"}
+    retired_cat_path = tmp_path / "retired_catalog.json"
+    retired_cat_path.write_text(
+        json.dumps({"models": {"gemini-9-future-pro": {"provider": "google_gemini"}, "gpt-6.2-sol": {"provider": "openai"}}}),
+        encoding="utf-8",
+    )
+    retired_cat = {(f["category"], f["key"]) for f in scan_catalog_json(retired_cat_path)}
+    assert ("RETIRED_VENDOR_MODEL", "models.gemini-9-future-pro") in retired_cat
+    assert ("RETIRED_VENDOR_PIN", "models.gemini-9-future-pro.provider") in retired_cat
+    assert not any("gpt-6.2-sol" in key for _, key in retired_cat)
 
     scratch_dir = tmp_path / "scratch"
     scratch_dir.mkdir()

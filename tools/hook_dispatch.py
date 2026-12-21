@@ -15,8 +15,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from infrastructure.config.core_governance_paths import core_governance_mcp_dir  # noqa: E402
 
-from tools.antigravity_sdk_hooks import build_antigravity_sandbox_config, build_antigravity_sdk_hooks
 from tools.pr_governance_core.common import bootstrap_shared_venv
 from tools.validate_implementation_plan import (
     extract_wave_summary_entries,
@@ -235,7 +235,7 @@ def handle_stop_wave_summary(payload: Dict[str, Any], repo_root: Path) -> int:
 
 def _evaluate_repo_scope_pre_tool(payload: Dict[str, Any], repo_root: Path = ROOT) -> Tuple[bool, str]:
     """Delegate PreToolUse repository isolation checks to core-governance repo_scope_firewall.py."""
-    core_mcp = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
+    core_mcp = core_governance_mcp_dir()
     if not (core_mcp / "repo_scope_firewall.py").is_file():
         return False, ""
     if str(core_mcp) not in sys.path:
@@ -900,7 +900,7 @@ def handle_post_invocation(payload: Dict[str, Any], repo_root: Path) -> int:
         pass
 
     # Centralized Wave, Merge-to-Main & Worktree Deletion Green-Check Closeout Gate (INV-WAVE-MERGE-WORKTREE-CLOSEOUT-TABLE)
-    _core_mcp = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
+    _core_mcp = core_governance_mcp_dir()
     if (_core_mcp / "closeout_checkmark_contract.py").is_file():
         if str(_core_mcp) not in sys.path:
             sys.path.insert(0, str(_core_mcp))

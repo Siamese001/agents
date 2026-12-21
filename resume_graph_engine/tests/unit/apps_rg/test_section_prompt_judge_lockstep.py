@@ -257,7 +257,7 @@ def _judge_panel_prompt(section_id: str, monkeypatch: pytest.MonkeyPatch) -> str
         run_competencies_judges(
             competency_categories=[{"category_label": "Platform Engineering", "terms": []}],
             claim_ledger=[],
-            judge_keys=["gemini_pro"],
+            judge_keys=["slot1_judge"],
             targeting_context=dict(_TARGETING),
         )
     elif section_id == "headline":
@@ -266,7 +266,7 @@ def _judge_panel_prompt(section_id: str, monkeypatch: pytest.MonkeyPatch) -> str
         run_headline_judges(
             headline_line="Platform Leader | Cloud Delivery | Data Products | Reliability",
             claim_ledger=[],
-            judge_keys=["gemini_pro"],
+            judge_keys=["slot1_judge"],
             companion_context="Built the delivery platform for four regions.",
             targeting_context=dict(_TARGETING),
         )
@@ -287,7 +287,7 @@ def _judge_panel_prompt(section_id: str, monkeypatch: pytest.MonkeyPatch) -> str
         run_llm_judges(
             resume_display_text="Led the platform group.",
             claim_ledger=[],
-            judge_keys=["gemini_pro"],
+            judge_keys=["slot1_judge"],
             judge_packet=packet,
             section_id="executive_summary",
         )

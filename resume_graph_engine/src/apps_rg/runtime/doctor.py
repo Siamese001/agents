@@ -3,7 +3,7 @@
 Plan: apps-rg-e2e-gap-remediation-7e2d9c (W1 — fail-loud / exit codes; gaps G1, G2-preflight, G5).
 
 A clean checkout is missing the prerequisites a product run needs (a signed-in headless Claude CLI for
-keyless drafting, a signed-in headless Antigravity CLI for keyless judging, a populated
+keyless drafting, a signed-in headless OpenAI CLI for keyless judging, a populated
 ``fact_vectors`` Chroma collection, a resolvable local BGE-m3 embedding model). Today those gaps only
 surface deep inside C0.2 as an opaque ``REQUIRED_PROOF_ABSENT``. ``doctor`` checks each prerequisite
 up front and reports a named status plus remediation. With ``--strict`` any *required* failure makes
@@ -117,7 +117,8 @@ def _check_ide_cli_generation() -> DoctorCheck:
 
 
 def _check_ide_cli_judging() -> DoctorCheck:
-    """Judges, selectors and reasoning reviewers run keyless on the headless Antigravity CLI (agy)."""
+    """Judges, selectors and reasoning reviewers run keyless on the headless OpenAI CLI (``codex exec``)."""
+    from apps_rg.runtime.providers.openai_cli_transport import OPENAI_CLI_ENV_VAR
     from apps_rg.runtime.providers.ide_cli_generation import ide_cli_generation_unavailable_reason
 
     reason = ide_cli_generation_unavailable_reason()
@@ -126,11 +127,11 @@ def _check_ide_cli_judging() -> DoctorCheck:
             "ide_cli_judging",
             False,
             REQUIRED,
-            f"headless Antigravity CLI unavailable for judging: {reason}",
-            "Install the Antigravity IDE (signed in) or point AGY_CLI_BIN at its headless CLI binary. "
-            "No provider API key is needed or used.",
+            f"headless OpenAI CLI unavailable for judging: {reason}",
+            "Install the ChatGPT app (its bundled OpenAI CLI, signed in with `codex login`) or point "
+            f"{OPENAI_CLI_ENV_VAR} at an OpenAI CLI binary. No provider API key is needed or used.",
         )
-    return DoctorCheck("ide_cli_judging", True, REQUIRED, "headless Antigravity CLI ready for judging")
+    return DoctorCheck("ide_cli_judging", True, REQUIRED, "headless OpenAI CLI ready for judging")
 
 
 def _check_chroma_path() -> DoctorCheck:

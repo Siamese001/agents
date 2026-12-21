@@ -25,10 +25,14 @@ from apps_rg.runtime.judges.grade_only_judge_packet import (
 )
 from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_judge_model
 from apps_rg.runtime.judges.x1d_ide_cli import (
-    _step_judge_pin_for_effort,
     actual_lane_writer_model,
+    judge_slot_effort,
     second_judge_model,
 )
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
+from infrastructure.sdks_mcps.drafting_model_ssot import model_family
+
+_PAIRING = load_openai_cli_judge_pairing()
 
 
 def test_blind_judge_packet_strips_allocation_and_slot_plumbing() -> None:
@@ -64,21 +68,22 @@ def test_blind_judge_packet_strips_allocation_and_slot_plumbing() -> None:
     assert "selected_metrics" in projected_plan["judge_projection"]["omitted_non_authoritative_fields"]
 
 
-def test_ide_cli_judge_never_downgrades_medium_or_high_to_low() -> None:
-    """Judge 2 must never be silently rewritten from -medium to -low."""
-    assert _step_judge_pin_for_effort("gpt-oss-120b-medium", "low")[0] == "gpt-oss-120b-medium"
-    assert _step_judge_pin_for_effort("gemini-3.8-flash-medium", "low")[0] == "gemini-3.8-flash-medium"
-    assert _step_judge_pin_for_effort("gemini-4-argon-high", "low")[0] == "gemini-4-argon-high"
+def test_ide_cli_judge_effort_comes_from_the_pairing_and_is_never_low() -> None:
+    """Slot 1 runs high and Slot 2 medium; the effort is a separate argument, never a slug step down to low."""
+    assert judge_slot_effort("slot1_judge", "enhanced") == _PAIRING.slot1("enhanced").effort == "high"
+    assert judge_slot_effort("slot1_judge", "standard") == _PAIRING.slot1("standard").effort == "high"
+    assert judge_slot_effort("openai_chatgpt", "enhanced") == _PAIRING.slot2().effort == "medium"
+    assert "low" not in {judge_slot_effort(k, t) for k in ("slot1_judge", "openai_chatgpt") for t in ("standard", "enhanced")}
 
 
-def test_cross_family_ide_cli_second_judge_routing(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Gemini IDE writer lanes route orthogonally across Carbon/Neon/Hydrogen; OpenAI narrative lanes use Carbon Medium + Neon Medium."""
+def test_two_independent_openai_cli_judge_slots_never_share_the_writer_family(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Claude writes every lane; both judge slots are approved OpenAI CLI calls outside the writer's family."""
     from apps_rg.runtime.judges.x1d_ide_cli import _collides_with_writer
 
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")
-    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "ide_cli")
+    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
 
-    for ide_lane in (
+    for lane in (
         "headline",
         "executive_summary",
         "competencies",
@@ -86,30 +91,22 @@ def test_cross_family_ide_cli_second_judge_routing(monkeypatch: pytest.MonkeyPat
         "unify_bullets",
         "ibm_bullets",
         "insurtech_bullets",
+        "slalom_narrative",
+        "unify_narrative",
+        "ibm_narrative",
+        "insurtech_narrative",
     ):
-        actual_writer = actual_lane_writer_model(ide_lane)
-        slot1 = resolve_section_proof_judge_model(ide_lane, "gemini_pro")
-        slot2 = resolve_section_proof_judge_model(ide_lane, "openai_chatgpt")
-        assert not slot1.blocked
-        assert not slot2.blocked
-        assert slot2.model_actual == "gemini-4-hydrogen-medium"
-        assert slot2.reasoning_effort == "medium"
-        assert slot1.model_actual != slot2.model_actual
-        assert not _collides_with_writer(slot1.model_actual, actual_writer)
-        assert not _collides_with_writer(slot2.model_actual, actual_writer)
-        assert "flash-low" not in slot2.model_actual
-
-    for narrative_lane in ("slalom_narrative", "unify_narrative", "ibm_narrative", "insurtech_narrative"):
-        actual_writer = actual_lane_writer_model(narrative_lane)
-        slot1 = resolve_section_proof_judge_model(narrative_lane, "gemini_pro")
-        slot2 = resolve_section_proof_judge_model(narrative_lane, "openai_chatgpt")
-        assert not slot2.blocked
-        # Narratives write on Neon High (keyless), so slot two moves to a different family: Hydrogen.
-        assert slot2.model_actual == "gemini-4-hydrogen-medium"
-        assert slot2.reasoning_effort == "medium"
-        assert slot2.model_actual != slot1.model_actual
-        assert slot2.model_actual != actual_writer
-        assert not _collides_with_writer(slot2.model_actual, actual_writer or "gemini-4-neon-high")
+        actual_writer = actual_lane_writer_model(lane)
+        assert model_family(actual_writer) == "anthropic", (lane, actual_writer)
+        slot1 = resolve_section_proof_judge_model(lane, "slot1_judge")
+        slot2 = resolve_section_proof_judge_model(lane, "openai_chatgpt")
+        assert not slot1.blocked and not slot2.blocked, (slot1.block_reason, slot2.block_reason)
+        assert slot1.model_actual == _PAIRING.slot1("enhanced").model
+        assert slot2.model_actual == _PAIRING.slot2().model
+        assert slot1.reasoning_effort == "high" and slot2.reasoning_effort == "medium"
+        for slot in (slot1, slot2):
+            assert model_family(slot.model_actual) != "anthropic"
+            assert not _collides_with_writer(slot.model_actual, actual_writer)
 
 
 def test_real_anthropic_ibm_allocated_metric_overlap_receipt_fails_closed(tmp_path: Path) -> None:
@@ -153,9 +150,9 @@ def test_real_anthropic_ibm_allocated_metric_overlap_receipt_fails_closed(tmp_pa
     assert "section_judge_veto_code:differentiated_edge:MINOR_ALLOCATED_METRIC_OVERLAP" in reasons
 
     out = _make_model_backed_output(
-        "gemini_pro",
+        "slot1_judge",
         "28e6ca77d7001615",
-        "gemini-4-argon-medium",
+        _PAIRING.slot1("standard").model,
         real_anthropic_ibm_judge_payload,
         section_id="ibm_bullets",
     )
@@ -173,7 +170,7 @@ def test_real_anthropic_ibm_allocated_metric_overlap_receipt_fails_closed(tmp_pa
                 "wave": "W2",
                 "blind_judge_packet_plumbing_stripped": True,
                 "second_judge_anthropic_writer": second_judge_model("ibm_bullets")[0],
-                "second_judge_openai_writer": second_judge_model("ibm_narrative")[0],
+                "second_judge_ibm_narrative_writer": second_judge_model("ibm_narrative")[0],
                 "anthropic_ibm_overlap_vetoed": not out.pass_,
                 "anthropic_ibm_provider_status": out.provider_status,
                 "veto_reasons": reasons,
@@ -225,9 +222,9 @@ def test_section_specific_dimension_verdicts_preserved_without_exec_summary_over
     assert ensured["dimension_verdicts"]["cross_bullet_outcome_diversity"]["pass"] is False
 
     out = _make_model_backed_output(
-        "gemini_pro",
+        "slot1_judge",
         "h-ibm",
-        "gemini-4-argon-medium",
+        _PAIRING.slot1("standard").model,
         payload,
         section_id="ibm_bullets",
     )

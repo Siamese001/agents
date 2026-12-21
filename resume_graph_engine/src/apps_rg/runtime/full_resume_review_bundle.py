@@ -1,4 +1,4 @@
-"""External review bundle — zip entire full-resume run folder for ChatGPT/Gemini upload."""
+"""External review bundle — zip entire full-resume run folder for upload to an outside reviewer."""
 from __future__ import annotations
 
 import zipfile
@@ -52,7 +52,7 @@ def write_review_index(run_root: Path) -> Path:
         f"Generated: {_utc_now()}",
         f"Run folder: `{run_root.name}`",
         "",
-        f"Upload **`{REVIEW_BUNDLE_FILENAME}`** (this folder's sibling) to ChatGPT or Gemini.",
+        f"Upload **`{REVIEW_BUNDLE_FILENAME}`** (this folder's sibling) to ChatGPT.",
         "",
         "## Start here",
         "",

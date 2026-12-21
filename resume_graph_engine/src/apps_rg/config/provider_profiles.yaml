@@ -18,11 +18,10 @@ model_pin_ownership:
 
 wave10a_policy:
   default_provider: external_claude
-  external_default_status: claude_cli_drafting_agy_judging_for_apps_rg_e2e
+  external_default_status: claude_cli_drafting_openai_cli_judging_for_apps_rg_e2e
 
-ide_carbon4_routing_policy:
+cli_routing_policy:
   interactive_ide_enabled: true
-  antigravity_sdk_config_adapter: infrastructure.sdks_mcps.client_wrappers.load_agent_config_from_profile
   marginal_api_cost_per_mtok_usd: 0.0
   context_window_tokens: 131072
   thinking_separation_guaranteed: true
@@ -48,7 +47,7 @@ ide_carbon4_routing_policy:
     - repair.executive_voice
     - reasoning.l1_post_l2_reviewer
   external_api_retained_only_for: []
-  frontier_external_retention_defense: "No external retention: every section is drafted by an approved Claude model through the operator's signed-in headless Claude CLI (executive_summary on Claude Opus 5.5, every other section on Claude Sonnet 5.5), and every judge, selector and reviewer runs on the headless Antigravity CLI; both are keyless subprocesses at $0.00 marginal API cost, and ide_cli_generation.forbid_external_api fails closed on every keyed HTTP path."
+  frontier_external_retention_defense: "No external retention: every section is drafted by an approved Claude model through the operator's signed-in headless Claude CLI (executive_summary on Claude Opus 5.5, every other section on Claude Sonnet 5.5), and every judge, selector and reviewer runs on the headless OpenAI CLI on the operator's ChatGPT sign-in; both are keyless subprocesses at $0.00 marginal API cost, and ide_cli_generation.forbid_external_api fails closed on every keyed HTTP path."
   executive_summary_synthesis_calibration:
     prompt_assembler_ref: apps_rg/runtime/sections/executive_summary_pa.py#compile_executive_summary_prompt
     template_ref: apps_rg/prompt_assembly/templates/executive_summary.generate_scratch_v1.yaml
@@ -99,7 +98,7 @@ profiles:
     pin_owner: apps_rg.section_generation.claude_cli
     pin_review_after: "2027-02-25"
     # Explicit per-section Claude drafting pins served by the headless Claude CLI (approved
-    # drafting models only: Claude Haiku 4.5, Sonnet 5.5, Opus 5.5; zero Gemini or OpenAI drafters).
+    # drafting models only: Claude Haiku 4.5, Sonnet 5.5, Opus 5.5; no other vendor drafts).
     # executive_summary drafts on Claude Opus 5.5; every other section on Claude Sonnet 5.5.
     # Reasoning effort per section is preserved through the CLI --effort flag (effort_by_section).
     model_by_section:
@@ -180,78 +179,96 @@ profiles:
     default: false
     production_permitted: false
 
-# Per-tier x provider proof-judge models. SSOT-of-record for the apps_rg judge model
-# per tier; section_judge_profile resolves this block directly and fails closed when
-# the SSOT is unreadable or incomplete.
+# OpenAI CLI judge pairing (operator decision D2, 12/20/2026): every judge role uses one model (the role anchors
+# below) on the ChatGPT app's bundled OpenAI CLI (infrastructure.sdks_mcps.openai_cli_transport.CHATGPT_APP_OPENAI_CLI_BIN);
+# Slot 1 high, Slot 2 medium, selectors and backups low. This block is the ONE place to swap an OpenAI CLI model:
+# every judge, selector, reviewer and quota-backup pin in this file aliases one role's anchor, and the
+# outreach, research, eval and graph-hygiene judges read it through
+# infrastructure.sdks_mcps.openai_cli_judge_pairing. Swapping a role is a one-line change to its anchor (then
+# copy this file to its byte-identical mirror; resume_graph_engine/config/models/registry.yaml carries
+# parity-tested copies of the judge and selector roles). Every model must be on
+# drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS and no judge may share the writer's family (anthropic).
+# Slot 1 and Slot 2 are two independent calls and may use the same model
+# (INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING).
+openai_cli_judge_pairing:
+  status: approved
+  slot1:
+    model: &openai_cli_slot1 gpt-6.2-sol
+    # enhanced: executive summary and the full-resume coherence review; standard: every other section.
+    effort_by_tier:
+      enhanced: high
+      standard: high
+  slot2:
+    model: &openai_cli_slot2 gpt-6.2-sol
+    effort: medium
+  # Selectors, quota backups and the non-proof reasoning roles.
+  selector:
+    model: &openai_cli_selector gpt-6.2-sol
+    effort: &openai_cli_selector_effort low
+  # Whose ChatGPT sign-in may judge (operator decision 12/20/2026): the Slalom enterprise sign-in only.
+  # Checked before every judge call from the id token's plan type and email domain; anything else, an
+  # API-key sign-in, or no sign-in fails closed (infrastructure/sdks_mcps/openai_cli_sign_in_gate.py).
+  sign_in:
+    allowed_plan_types: [ent26, enterprise]
+    allowed_email_domains: [slalom.com]
+
+# Per-tier x slot proof-judge models. SSOT-of-record for the apps_rg judge model per tier;
+# section_judge_profile resolves this block directly and fails closed when the SSOT is unreadable or
+# incomplete. slot1_judge is Slot 1 and openai_chatgpt is Slot 2; both slots run on the keyless OpenAI CLI.
 judge_models:
   enhanced:
-    gemini_pro: gemini-4-carbon-high
-    openai_chatgpt: gemini-4-hydrogen-medium
+    slot1_judge: *openai_cli_slot1
+    openai_chatgpt: *openai_cli_slot2
   standard:
-    gemini_pro: gemini-4-carbon-medium
-    openai_chatgpt: gemini-4-hydrogen-medium
+    slot1_judge: *openai_cli_slot1
+    openai_chatgpt: *openai_cli_slot2
 
-# Judging transport: the headless Antigravity CLI (`agy -p`), signed-in session, no API keys.
-# The CLI binary path comes from the environment variable named by cli_env_var (PATH `agy` can be the IDE
-# launcher). Every call is deny-all-tools and fails closed to BLOCKED; there is no canned or synthetic fallback.
-# transport: external_api (fails closed, no keyed HTTP) | ide_cli. Env overrides: APPS_RG_JUDGE_TRANSPORT /
-# APPS_RG_GENERATION_TRANSPORT.
-# Operator policy (12/13/2026): Claude drafts, agy judges. A section drafted by Claude (writer maker
-# anthropic) is judged in Slot 1 (judge_models.*.gemini_pro) by Gemini 4 Carbon Medium on the standard tier
-# (operator decision 12/14/2026, reports/slot1_judge_carbon_medium_replay.md) and Carbon High on the
-# enhanced tier (executive summary, coherence review), and by Gemini 4 Hydrogen
-# in Slot 2 (second_judge_by_writer_maker.anthropic); no judge, selector or reviewer may be a Claude or
-# OpenAI model (forbid_vendor_families, enforced on every agy call), and quota backups stay on agy families.
+# Judging transport: the keyless headless OpenAI CLI (`codex exec` on the operator's ChatGPT sign-in,
+# infrastructure.sdks_mcps.openai_cli_transport): no API key, read-only sandbox, every tool off, an empty
+# working directory, fails closed to BLOCKED with no canned or synthetic fallback. The transport value
+# ide_cli keeps its historical name for "keyless local CLI judging" (external_api is the retired keyed HTTP
+# path and fails closed). The CLI binary comes from the environment variable named by cli_env_var, else the
+# ChatGPT app's bundled CLI, else PATH; a CLI older than codex-cli 0.177.3 is refused (its catalog lacks the
+# judge model). Env overrides: APPS_RG_JUDGE_TRANSPORT / APPS_RG_GENERATION_TRANSPORT.
+# Operator policy (12/18/2026; models 12/20/2026): Claude drafts, OpenAI CLI judges. A Claude-drafted section is
+# judged in Slot 1 (judge_models.*.slot1_judge) and Slot 2 (second_judge_by_writer_maker.anthropic) by two
+# independent OpenAI CLI calls from openai_cli_judge_pairing; no judge, selector or reviewer may share the writer's
+# family (anthropic) or be a Google model (forbid_vendor_families refuses it on every OpenAI CLI call). A quota backup must be a
+# different, proof-eligible model than the judge it backs; with one approved model there is none, so a
+# quota-exhausted judge blocks.
 ide_cli_judging:
   transport: ide_cli
-  cli_env_var: AGY_CLI_BIN
+  cli_env_var: OPENAI_CLI_BIN
   timeout_seconds: 420
   coherence_timeout_seconds: 480
   forbid_vendor_families:
     - anthropic
-    - openai
-  # Slot one uses judge_models unless the section's writer shares that IDE family (a Gemini Carbon
-  # writer would route Slot 1 to Neon); Claude writers never collide with an agy judge family.
-  first_judge_by_writer_family:
-    carbon:
-      enhanced: gemini-4-neon-high
-      standard: gemini-4-neon-medium
+    - google_gemini
+  # Only Claude (anthropic) drafts; any other writer maker has no Slot 2 judge and fails closed.
   second_judge_by_writer_maker:
-    anthropic: gemini-4-hydrogen-medium
-    openai: gemini-4-neon-medium
-    google: gemini-4-hydrogen-medium
+    anthropic: *openai_cli_slot2
   quota_backup_second_judge_by_writer_maker:
     anthropic:
-      - gemini-4-neon-medium
-      - gemini-3.8-flash-high
-    openai:
-      - gemini-4-hydrogen-medium
-      - gemini-3.8-flash-high
-    google:
-      - gemini-4-neon-high
-      - gemini-3.8-flash-high
+      - *openai_cli_selector
   quota_backup_first_judge_by_tier:
     enhanced:
-      - gemini-4-carbon-medium
-      - gemini-4-neon-high
-      - gemini-3.8-flash-high
+      - *openai_cli_selector
     standard:
-      - gemini-4-neon-medium
-      - gemini-3.8-flash-high
+      - *openai_cli_selector
 
 # Generation transport. claude_cli: every section draft runs on an approved Claude model through the
 # operator's signed-in headless Claude Code CLI (`claude -p`, binary from drafting_cli_env_var, PATH, or the desktop app bundle):
 # provider keys stripped from the child env, no tools, no MCP servers, no session persistence, bounded
-# timeout. ide_models are agy pins for non-drafting reasoning roles only; a drafting section never
-# reaches agy under claude_cli.
+# timeout. ide_models are the OpenAI CLI pins for non-drafting reasoning roles only (selectors, reviewers),
+# reached through the keyless OpenAI CLI (binary from cli_env_var); a drafting section never reaches the OpenAI CLI.
 ide_cli_generation:
   transport: claude_cli
-  cli_env_var: AGY_CLI_BIN
+  cli_env_var: OPENAI_CLI_BIN
   drafting_cli_env_var: CLAUDE_CLI_BIN
   # With neither CLAUDE_CLI_BIN nor `claude` on PATH, fall back to the Claude Code build bundled with
   # the Claude desktop app (macOS), as outreach_engine cli_drafting does.
   allow_desktop_bundle: true
-  # Fail closed: keyed commercial HTTP transports (OpenAI, Anthropic, Gemini API) raise
+  # Fail closed: every keyed commercial HTTP transport raises
   # ProviderGatewayError("FAIL_CLOSED: external API forbidden; use ide_cli").
   forbid_external_api: true
   # Drafting vendor guard: Claude drafts (anthropic allowed); OpenAI never drafts.
@@ -261,14 +278,11 @@ ide_cli_generation:
   drafting_models:
     - claude-opus-5-5
     - claude-sonnet-5-5
-  # agy pins for non-drafting reasoning roles (reasoning_models, selectors); zero Claude slugs permitted.
+  # OpenAI CLI pins for non-drafting reasoning roles (reasoning_models, selectors); zero Claude slugs permitted.
   ide_models:
-    - gemini-4-carbon-high
-    - gemini-4-carbon-medium
-    - gemini-4-neon-high
-    - gemini-4-neon-medium
-    - gemini-3.8-flash-medium
-    - gemini-4-hydrogen-medium
+    - *openai_cli_slot1
+    - *openai_cli_slot2
+    - *openai_cli_selector
   model_map: null
   expected_models_by_section:
     executive_summary: claude-opus-5-5
@@ -284,11 +298,10 @@ ide_cli_generation:
     ibm_narrative: claude-sonnet-5-5
     insurtech_narrative: claude-sonnet-5-5
     ey_narrative: claude-sonnet-5-5
-  # agy quota backups for the agy reasoning roles only (Claude drafting has no agy or keyed fallback).
+  # OpenAI CLI quota backup for the non-drafting reasoning roles only (Claude drafting has no OpenAI CLI or keyed
+  # fallback).
   quota_backup_models:
-    - gemini-4-neon-high
-    - gemini-4-hydrogen-medium
-    - gemini-3.8-flash-medium
+    - *openai_cli_selector
 
 judge_model_governance:
   owner: apps_rg.section_proof_judges
@@ -300,18 +313,18 @@ judge_model_governance:
 selector_models:
   competencies_graph_pool_selector:
     provider_key: anthropic_claude
-    model: gemini-4-neon-medium
+    model: *openai_cli_selector
     # The selector has the same 4096-token governed output room and must leave
     # capacity for its compact JSON selection payload.
-    reasoning_effort: low
+    reasoning_effort: *openai_cli_selector_effort
     role: advisory_selector
     owner: apps_rg.competencies_graph_pool
     review_after: "2026-11-07"
     proof_eligible: false
   employment_bullet_pool_selector:
     provider_key: anthropic_claude
-    model: gemini-4-neon-medium
-    reasoning_effort: low
+    model: *openai_cli_selector
+    reasoning_effort: *openai_cli_selector_effort
     role: advisory_selector
     owner: apps_rg.employment_bullet_pool
     review_after: "2026-11-07"
@@ -320,7 +333,7 @@ selector_models:
 reasoning_models:
   reasoning.l1_cognitive_planner:
     provider_key: external_claude
-    model: gemini-4-neon-high
+    model: *openai_cli_selector
     reasoning_effort: high
     ide_dual_mode_role: high_reasoning_roles
     owner: apps_rg.l1_cognitive_planner
@@ -328,7 +341,8 @@ reasoning_models:
     proof_eligible: false
   reasoning.l1_post_c0_strategist:
     provider_key: external_claude
-    model: gemini-4-neon-high
+    # Proof-eligible role: a proof-eligible OpenAI CLI model (Slot 1).
+    model: *openai_cli_slot1
     reasoning_effort: high
     ide_dual_mode_role: high_reasoning_roles
     owner: apps_rg.l1_post_c0_strategist
@@ -336,11 +350,11 @@ reasoning_models:
     proof_eligible: true
   reasoning.l1_post_l2_reviewer:
     provider_key: external_claude
-    model: gemini-4-hydrogen-medium
+    # Proof-eligible role: a proof-eligible OpenAI CLI model (Slot 2), never the drafter's family.
+    model: *openai_cli_slot2
     reasoning_effort: low
     ide_dual_mode_role: medium_reasoning_roles
-    # Hydrogen reviews Neon-drafted output: a different IDE model family from the drafter.
-    orthogonal_to_drafter_family: gemini_neon
+    orthogonal_to_drafter_family: anthropic
     owner: apps_rg.l1_post_l2_reviewer
     review_after: "2026-11-07"
     proof_eligible: true
@@ -359,7 +373,7 @@ runtime_limits:
     run_timeout_seconds: 1500
     patch_run_timeout_seconds: 1800
     patch_lane_timeout_seconds: 900
-    # Per-lane overrides. executive_summary runs up to 3 carbon-high regen
+    # Per-lane overrides. executive_summary runs up to 3 high-effort regen
     # attempts (~350s each) plus dual judges; 600s guaranteed a Phase-1
     # LANE_TIMEOUT and a forced X3 recovery round.
     lane_timeout_seconds_by_section:
@@ -374,8 +388,8 @@ runtime_limits:
       - headline
       - competencies
     # Live ide_cli worker caps (env APPS_RG_PHASE1_MAX_PARALLEL /
-    # APPS_RG_PATCH_MAX_PARALLEL still pin explicitly).  The agy transport
-    # semaphore (AGY_CLI_MAX_CONCURRENCY=8) already bounds concurrent calls.
+    # APPS_RG_PATCH_MAX_PARALLEL still pin explicitly).  The OpenAI CLI transport
+    # semaphore (OPENAI_CLI_MAX_CONCURRENCY=4) already bounds concurrent calls.
     ide_cli_phase1_max_parallel: 3
     ide_cli_patch_max_parallel: 4
     # Maximum patch_run rounds per run dir (X3 auto-recovery counts as round
@@ -411,7 +425,6 @@ runtime_limits:
     x1d_max_attempts: 3
     retry_backoff_base_seconds: 0.5
     retry_backoff_max_seconds: 2.0
-    gemini_proof_thinking_level: high
     openai_proof_reasoning_effort: high
     runtime_profiles:
       optional_advisory_taxonomy_only:
@@ -421,9 +434,6 @@ runtime_limits:
         max_attempts: 1
         retry_backoff_base_seconds: 0.25
         retry_backoff_max_seconds: 0.25
-        # W3 pilot setting for Gemini 3 grade-only JSON judges.  It is only
-        # sent when APPS_RG_GEMINI_GRADE_ONLY_THINKING=1 is explicitly set.
-        gemini_thinking_level: low
       standard_reasoning:
         judge_weight: 2
         max_output_tokens: 4096
@@ -431,7 +441,6 @@ runtime_limits:
         max_attempts: 2
         retry_backoff_base_seconds: 0.5
         retry_backoff_max_seconds: 1.0
-        gemini_thinking_level: medium
       bullet_rewrite_quality:
         judge_weight: 2
         max_output_tokens: 4096
@@ -439,7 +448,6 @@ runtime_limits:
         max_attempts: 2
         retry_backoff_base_seconds: 0.5
         retry_backoff_max_seconds: 1.0
-        gemini_thinking_level: medium
       enhanced_reasoning:
         judge_weight: 3
         max_output_tokens: 8192
@@ -447,4 +455,3 @@ runtime_limits:
         max_attempts: 3
         retry_backoff_base_seconds: 0.5
         retry_backoff_max_seconds: 2.0
-        gemini_thinking_level: high

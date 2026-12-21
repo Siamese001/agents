@@ -121,16 +121,39 @@ def _is_cli_drafting_model(model_id: str) -> bool:
     return True
 
 
+def _cli_reasoning_routing_policy(prof_doc: Any) -> dict[str, Any]:
+    """The provider profile's CLI reasoning-routing policy block, found by its shape rather than its key name.
+
+    It is the top-level mapping that declares ``high_reasoning_roles`` (drafting and judging effort tiers for the
+    keyless Claude and OpenAI CLIs); an empty mapping when the profile carries none.
+    """
+    if not isinstance(prof_doc, dict):
+        return {}
+    for block in prof_doc.values():
+        if isinstance(block, dict) and "high_reasoning_roles" in block:
+            return block
+    return {}
+
+
 def _first_metered_model(candidates: Sequence[str], pricing_map: dict[str, dict[str, float]], default: str) -> str:
     """First candidate with a non-zero metered input price.
 
-    Keyless CLI drafting lanes are registered at $0 (subscription, no per-token spend), so the
-    spend-governor pricing probes replay their token volumes against the first metered pin instead.
+    Keyless CLI lanes (Claude drafting and OpenAI CLI judging) are registered at $0 (subscription, no per-token
+    spend), so the spend-governor pricing probes replay their token volumes against the first metered pin
+    instead; with no metered pin configured, against the registry's first metered model.
     """
     for cand in candidates:
         spec = pricing_map.get(str(cand or "").strip())
         if spec and float(spec.get("input_cost_per_mtok") or 0.0) > 0.0:
             return str(cand).strip()
+    return _metered_reference_model(pricing_map, default)
+
+
+def _metered_reference_model(pricing_map: dict[str, dict[str, float]], default: str) -> str:
+    """The registry's first model with a metered input and cached-input price (registry order), else ``default``."""
+    for model_id, spec in pricing_map.items():
+        if float(spec.get("input_cost_per_mtok") or 0.0) > 0.0 and float(spec.get("cached_input_cost_per_mtok") or 0.0) > 0.0:
+            return model_id
     return default
 
 
@@ -180,8 +203,7 @@ def _audit_pillar_1_provider_pinning_and_effort(
             for sec, eff in efforts_by_sec.items():
                 pinned_sections_count += 1
                 eff_norm = str(eff).strip().lower()
-                # High effort is right-sized only where the pinned model is itself a -high tier
-                # (executive_summary on Carbon High, role narratives on Neon High).
+                # High effort is right-sized only where the pinned model is itself a -high tier.
                 high_tier_pin = str(models_by_sec.get(sec) or "").endswith("-high")
                 # Keyless Claude CLI drafting passes effort separately (--effort) on an approved
                 # Claude model id, so a non-suffixed approved pin may carry high effort.
@@ -216,9 +238,19 @@ def _audit_pillar_1_provider_pinning_and_effort(
             approved_drafting_model_label,
         )
 
-        # Operator policy 12/13/2026: Claude drafts through the keyless subscription CLI (no per-token
-        # API spend, so no pricing pin), and every judge runs on the local agy CLI.
-        outreach_judge_roles = ("rubric_judge_panel", "x1d_proof_judge_primary", "x1d_proof_judge_secondary", "handoff_judge")
+        # Operator policy (12/18/2026, replacing 12/13): Claude drafts through the keyless subscription CLI
+        # (no per-token API spend, so no pricing pin), and every judge runs on the keyless OpenAI CLI, naming a
+        # role of the shared OpenAI CLI judge pairing (never a model slug) whose model is priced in the registry.
+        from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing  # noqa: PLC0415
+        from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError  # noqa: PLC0415
+
+        outreach_judge_roles = ("rubric_judge_panel", "x1d_proof_judge_primary", "x1d_proof_judge_secondary")
+        pairing_pins: dict[str, Any] = {}
+        try:
+            judge_pairing = load_openai_cli_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
+            pairing_pins = {"slot1": judge_pairing.slot1, "slot2": lambda _tier: judge_pairing.slot2(), "selector": lambda _tier: judge_pairing.selector()}
+        except UnapprovedJudgeModelError as exc:
+            gaps.append(f"config/provider_profiles.yaml openai_cli_judge_pairing invalid: {exc}")
         for role_name, role_cfg in (outreach_profiles.get("profiles") or {}).items():
             if not isinstance(role_cfg, dict):
                 continue
@@ -233,12 +265,19 @@ def _audit_pillar_1_provider_pinning_and_effort(
                     approved_drafting_model_label(rmodel)
                 except UnapprovedDraftingModelError:
                     gaps.append(f"outreach_engine.{role_name} drafts with unapproved model '{rmodel}'")
+            elif role_name in outreach_judge_roles:
+                slot = str(role_cfg.get("pairing_role") or "").strip().lower()
+                if rmodel or rtransport != "openai_cli" or slot not in pairing_pins:
+                    gaps.append(
+                        f"outreach_engine.{role_name} must be an OpenAI CLI judge naming a pairing_role (slot1, slot2, "
+                        f"selector) and no model, got model '{rmodel}', pairing_role '{slot}' on '{rtransport or 'unset'}'"
+                    )
+                else:
+                    jmodel = pairing_pins[slot](str(role_cfg.get("judge_tier") or "standard")).model
+                    if pricing_map and jmodel not in pricing_map:
+                        gaps.append(f"outreach_engine.{role_name} resolves to unpriced judge model '{jmodel}'")
             elif not rmodel or (pricing_map and rmodel not in pricing_map):
                 gaps.append(f"outreach_engine.{role_name} pins unpriced or legacy model '{rmodel}'")
-            if role_name in outreach_judge_roles and (rtransport != "ide_cli" or not rmodel.lower().startswith("gemini-")):
-                gaps.append(
-                    f"outreach_engine.{role_name} must be an agy judge (transport ide_cli, gemini-* slug), got '{rmodel}' on '{rtransport or 'unset'}'"
-                )
             raw_or_rev = str(role_cfg.get("pin_review_after") or "").strip()
             if raw_or_rev:
                 try:
@@ -252,16 +291,10 @@ def _audit_pillar_1_provider_pinning_and_effort(
         roles_map = reg_data.get("roles") or {}
         voice_repair = roles_map.get("repair.executive_voice") or {}
         voice_model = str(voice_repair.get("model") or "")
-        # The voice-repair drafter is an approved Claude model on the keyless CLI (its auditor stays agy);
-        # a right-sized agy medium model remains acceptable.
-        if voice_model not in (
-            "gemini-4-neon-medium",
-            "gemini-4-carbon-medium",
-            "gemini-3.8-flash-medium",
-        ) and not _is_cli_drafting_model(voice_model):
+        # The voice-repair drafter is an approved Claude model on the keyless Claude CLI; nothing else drafts.
+        if not _is_cli_drafting_model(voice_model):
             gaps.append(
-                "roles.repair.executive_voice must be an approved Claude CLI drafting model or right-sized to "
-                "gemini-4-neon-medium, gemini-4-carbon-medium, or gemini-3.8-flash-medium"
+                f"roles.repair.executive_voice must be an approved Claude CLI drafting model, got '{voice_model}'"
             )
         std_oa = ((roles_map.get("proof_judge.standard.openai_chatgpt") or {}).get("params") or {})
         if str(std_oa.get("reasoning_effort") or "") not in ("low", "medium", "high"):
@@ -274,9 +307,10 @@ def _audit_pillar_1_provider_pinning_and_effort(
         try:
             gen_pin = pins_mod.company_brief_generation_pin()
             judge_pin = pins_mod.apps_rg_handoff_judge_pin()
-            if gen_pin.provider != "ide_cli" or not gen_pin.model:
+            # Keyless CLIs only ($0 marginal API cost): Claude drafts the brief, OpenAI CLI judges it.
+            if gen_pin.provider != "claude_cli" or not gen_pin.model:
                 gaps.append(f"company_brief_generation_pin invalid: {gen_pin}")
-            if judge_pin.provider != "ide_cli" or judge_pin.reasoning_effort != "high":
+            if judge_pin.provider != "openai_cli" or judge_pin.reasoning_effort != "high":
                 gaps.append(f"apps_rg_handoff_judge_pin invalid: {judge_pin}")
         except Exception as exc:  # guardian: allow-broad-exception -- report pin resolver failure
             gaps.append(f"apps_research/config/model_pins.py execution failed: {type(exc).__name__}: {exc}")
@@ -332,8 +366,11 @@ def compute_caching_roi_benchmark(repo_root: Path = REPO_ROOT) -> dict[str, Any]
     # against the IDE generator pin in that case instead of failing on an empty mapping.
     openai_model = str(next(iter(openai_sections.values()), "") or claude_model)
     judge_cfg = ((profiles_data.get("judge_models") or {}).get("standard")) or {}
-    gemini_judge_model = str(judge_cfg.get("gemini_pro") or openai_model)
-    openai_judge_model = str(judge_cfg.get("openai_chatgpt") or openai_model)
+    # Both judge slots run on the keyless OpenAI CLI ($0 per token); each slot's token volume replays against a
+    # metered pin. Slots are read in order (Slot 1, Slot 2), never by their historical key names.
+    judge_slot_pins = [str(v or "") for v in judge_cfg.values()] if isinstance(judge_cfg, dict) else []
+    slot1_judge_model = _first_metered_model(judge_slot_pins[:1], pricing_map, openai_model)
+    slot2_judge_model = _first_metered_model(judge_slot_pins[1:2], pricing_map, openai_model)
 
     tc_mod, tc_err = load_repo_module(root, "apps_model_telemetry/token_counter.py")
     apc_mod, apc_err = load_repo_module(
@@ -454,20 +491,20 @@ def compute_caching_roi_benchmark(repo_root: Path = REPO_ROOT) -> dict[str, Any]
     mean_attempts = (sum(attempt_vals) / float(len(attempt_vals))) if attempt_vals else 2.0
     uncached_judge_tokens = total_lanes * per_lane_tokens * 3  # uncalibrated 3-attempt full re-judge baseline
     cached_judge_lanes = int(total_lanes * mean_attempts)
-    u_j_oa, _, _ = prc_mod.price_usage(openai_judge_model, {"prompt_tokens": uncached_judge_tokens // 2}, provider="external_openai")
-    u_j_gm, _, _ = prc_mod.price_usage(gemini_judge_model, {"prompt_tokens": uncached_judge_tokens // 2}, provider="google_gemini")
-    c_j_oa, _, _ = prc_mod.price_usage(
-        openai_judge_model,
+    u_j_s2, _, _ = prc_mod.price_usage(slot2_judge_model, {"prompt_tokens": uncached_judge_tokens // 2}, provider="external_openai")
+    u_j_s1, _, _ = prc_mod.price_usage(slot1_judge_model, {"prompt_tokens": uncached_judge_tokens // 2}, provider="external_openai")
+    c_j_s2, _, _ = prc_mod.price_usage(
+        slot2_judge_model,
         {"prompt_tokens": (cached_judge_lanes * per_lane_tokens) // 2, "cached_tokens": (cached_judge_lanes * stable_prefix_tokens) // 2},
         provider="external_openai",
     )
-    c_j_gm, _, _ = prc_mod.price_usage(
-        gemini_judge_model,
+    c_j_s1, _, _ = prc_mod.price_usage(
+        slot1_judge_model,
         {"prompt_tokens": (cached_judge_lanes * per_lane_tokens) // 2, "cached_tokens": (cached_judge_lanes * stable_prefix_tokens) // 2},
-        provider="google_gemini",
+        provider="external_openai",
     )
-    gm_ratio = pricing_map[gemini_judge_model]["cached_input_cost_per_mtok"] / max(pricing_map[gemini_judge_model]["input_cost_per_mtok"], 1e-6)
-    avg_j_cache_ratio = 0.5 * (oa_ratio + gm_ratio)
+    s1_ratio = pricing_map[slot1_judge_model]["cached_input_cost_per_mtok"] / max(pricing_map[slot1_judge_model]["input_cost_per_mtok"], 1e-6)
+    avg_j_cache_ratio = 0.5 * (oa_ratio + s1_ratio)
     cached_judge_tokens = int(cached_judge_lanes * (volatile_tail_tokens + stable_prefix_tokens * avg_j_cache_ratio))
 
     total_uncached_tokens = claude_uncached_tokens + openai_uncached_tokens + uncached_research_tokens + uncached_judge_tokens
@@ -475,8 +512,8 @@ def compute_caching_roi_benchmark(repo_root: Path = REPO_ROOT) -> dict[str, Any]
     token_savings = total_uncached_tokens - total_cached_tokens
     token_savings_ratio = round(token_savings / float(max(total_uncached_tokens, 1)), 4)
 
-    uncached_cost_usd = claude_uncached_usd + openai_uncached_usd + float(u_res_usd or 0.0) + float(u_j_oa or 0.0) + float(u_j_gm or 0.0)
-    cached_cost_usd = claude_cached_usd + openai_cached_usd + float(c_res_usd or 0.0) + float(c_j_oa or 0.0) + float(c_j_gm or 0.0)
+    uncached_cost_usd = claude_uncached_usd + openai_uncached_usd + float(u_res_usd or 0.0) + float(u_j_s2 or 0.0) + float(u_j_s1 or 0.0)
+    cached_cost_usd = claude_cached_usd + openai_cached_usd + float(c_res_usd or 0.0) + float(c_j_s2 or 0.0) + float(c_j_s1 or 0.0)
 
     cost_reduction_multiple = uncached_cost_usd / max(cached_cost_usd, 1e-6)
     token_reduction_multiple = total_uncached_tokens / float(max(total_cached_tokens, 1))
@@ -540,18 +577,20 @@ def _audit_pillar_8_thought_leadership_and_roi(repo_root: Path) -> dict[str, Any
             gaps.append(f"prompt_cache.json_text produced non-compact output: {rendered}")
 
     prof_doc, _ = load_yaml_strict(repo_root / "config" / "provider_profiles.yaml")
-    argon_policy = ((prof_doc.get("ide_carbon4_routing_policy") or prof_doc.get("ide_argon4_routing_policy")) or {}) if isinstance(prof_doc, dict) else {}
-    if not argon_policy.get("interactive_ide_enabled") or not argon_policy.get("thinking_separation_guaranteed"):
-        gaps.append("config/provider_profiles.yaml missing active ide_argon4_routing_policy with thinking_separation_guaranteed")
-    if not argon_policy.get("high_reasoning_roles") or not argon_policy.get("medium_reasoning_roles"):
-        gaps.append("ide_argon4_routing_policy must declare high_reasoning_roles and medium_reasoning_roles")
-    if not str(argon_policy.get("frontier_external_retention_defense") or "").strip():
-        gaps.append("ide_argon4_routing_policy missing frontier_external_retention_defense rationalization")
+    routing_policy = _cli_reasoning_routing_policy(prof_doc)
+    if not routing_policy.get("interactive_ide_enabled") or not routing_policy.get("thinking_separation_guaranteed"):
+        gaps.append(
+            "config/provider_profiles.yaml missing an active CLI reasoning-routing policy with thinking_separation_guaranteed"
+        )
+    if not routing_policy.get("high_reasoning_roles") or not routing_policy.get("medium_reasoning_roles"):
+        gaps.append("CLI reasoning-routing policy must declare high_reasoning_roles and medium_reasoning_roles")
+    if not str(routing_policy.get("frontier_external_retention_defense") or "").strip():
+        gaps.append("CLI reasoning-routing policy missing frontier_external_retention_defense rationalization")
 
     return {
         "pillar": "8_thought_leadership_and_roi_benchmark",
         "status": "PASS" if not gaps else "ACTION_REQUIRED",
-        "ide_argon4_routing_verified": bool(argon_policy.get("interactive_ide_enabled")),
+        "ide_reasoning_routing_verified": bool(routing_policy.get("interactive_ide_enabled")),
         "roi_benchmark": roi,
         "gaps": gaps,
     }

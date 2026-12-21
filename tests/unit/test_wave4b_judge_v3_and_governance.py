@@ -26,9 +26,14 @@ def test_c1_argon_and_google_catchall_fail_closed_and_zero_config_argon() -> Non
         infer_provider_family("gemini-4-argon-high")
     with pytest.raises(ValueError, match="google"):
         infer_provider_family("gemini-2.5-pro")
-    assert infer_provider_family("gemini-4-carbon-high") == "carbon"
-    assert infer_provider_family("gemini-4-neon-high") == "neon"
-    assert infer_provider_family("gemini-4-hydrogen-medium") == "hydrogen"
+    # Every agy family is retired (operator ruling 12/20/2026): recognised only so it can be refused.
+    for model_id, family in (
+        ("gemini-4-carbon-high", "carbon"),
+        ("gemini-4-neon-high", "neon"),
+        ("gemini-4-hydrogen-medium", "hydrogen"),
+    ):
+        with pytest.raises(ValueError, match=f"RETIRED_JUDGE_FAMILY_REFUSED.*'{family}'"):
+            infer_provider_family(model_id)
 
     for cfg in (REPO_ROOT / "config" / "model_catalog.json", REPO_ROOT / "config" / "provider_profiles.yaml"):
         for line in cfg.read_text(encoding="utf-8").splitlines():
@@ -82,14 +87,16 @@ def test_c2_c3_c4_packet_strips_claim_ledger_and_enforces_draft_before_source_an
     with pytest.raises(JudgeV3SchemaError, match="not found verbatim"):
         _score_v3_payload(bad_payload, lic_prof, 0.80, candidate_text="Actual draft body sentence.")
 
+    from apps_lic.runtime.model_registry import OutreachModelPin
+
+    # A retired (argon) or any other unapproved judge pin is refused before a CLI is looked for.
     with pytest.raises(LicIdeCliJudgeConfigError, match="argon"):
         _run_with_failover(
             prompt="p",
             candidate_text="d",
             profile=lic_prof,
-            primary_model="gemini-4-argon-medium",
+            pin=OutreachModelPin(role="outreach_judge_slot1", provider="openai_cli", model="gemini-4-argon-medium"),
             backup_models=[],
-            forbidden_bases=set(),
             slot="primary",
             pass_threshold=0.80,
         )

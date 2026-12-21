@@ -15,6 +15,7 @@ from typing import List, Optional, Sequence, Tuple
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from infrastructure.config.core_governance_paths import core_governance_mcp_dir  # noqa: E402
 
 from tools.hitl_governance import validate_model_token_registry
 from tools.implementation_plan_core.evidence_requirements import (
@@ -26,7 +27,7 @@ from tools.implementation_plan_core.wave_dag import (
     validate_wave_dag_sequence,
 )
 
-_PLUGIN_FILE = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp" / "wave_plan_validator.py"
+_PLUGIN_FILE = core_governance_mcp_dir() / "wave_plan_validator.py"
 _CACHED_PLUGIN_MOD: ModuleType | None = None
 
 

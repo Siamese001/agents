@@ -622,7 +622,7 @@ class TestResumeRunRecoveryAgent(unittest.TestCase):
         agent = ResumeRunRecoveryAgent(artifact_dir=self.artifact_dir)
         with patch(
             "apps_rg.runtime.executive_summary_certification.executive_summary_certification_block",
-            return_value={"blocked": True, "blocking_judge_ids": ["gemini_pro"], "publish_disposition": "judge_certification_required"},
+            return_value={"blocked": True, "blocking_judge_ids": ["slot1_judge"], "publish_disposition": "judge_certification_required"},
         ):
             failing = agent.identify_failing_lanes(
                 {

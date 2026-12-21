@@ -51,7 +51,7 @@ def test_exit_judge_certification_required_even_with_publish_review_code(tmp_pat
                 "pass": False,
                 "publish_disposition": "judge_certification_required",
                 "x1d_certified": False,
-                "blocking_judge_ids": ["gemini_pro"],
+                "blocking_judge_ids": ["slot1_judge"],
             }
         ),
         encoding="utf-8",

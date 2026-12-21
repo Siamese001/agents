@@ -67,7 +67,8 @@ def test_extract_jd_text_enforces_max_chars_compaction() -> None:
     assert compacted.endswith("...")
 
 
-def test_gemini_synthesize_plain_places_static_system_prompt_prefix_first(monkeypatch) -> None:
+def test_draft_synthesize_plain_places_static_system_prompt_prefix_first(monkeypatch) -> None:
+    from apps_research.config.model_pins import company_brief_generation_pin
     from apps_research.engines.company_brief_engine import CompanyBriefEngine
     from apps_research.prompt_assembly.consumer_briefs import CONSUMER_BRIEF_STATIC_SYSTEM_PROMPT
 
@@ -79,7 +80,7 @@ def test_gemini_synthesize_plain_places_static_system_prompt_prefix_first(monkey
         out = application_validator(text) if application_validator else text
         return SimpleNamespace(
             output=out,
-            receipt={"observed_model": "gemini-4-neon-medium"},
+            receipt={"observed_model": company_brief_generation_pin().model},
         )
 
     monkeypatch.setattr(
@@ -87,7 +88,7 @@ def test_gemini_synthesize_plain_places_static_system_prompt_prefix_first(monkey
         fake_invoke,
     )
     engine = CompanyBriefEngine()
-    out = engine._gemini_synthesize_plain(prompt="Dynamic user research payload")
+    out = engine._draft_synthesize_plain(prompt="Dynamic user research payload")
     assert out == "# Company - Role briefing packet"
     assert len(captured_messages) == 2
     assert captured_messages[0]["role"] == "system"

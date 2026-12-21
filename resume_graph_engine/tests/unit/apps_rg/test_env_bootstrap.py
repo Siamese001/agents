@@ -97,8 +97,8 @@ def test_bootstrap_never_loads_commercial_llm_keys(tmp_path: Path, monkeypatch) 
 
 
 def test_assert_live_credentials_present_blocks_commercial_providers() -> None:
-    """Only the keyless agy CLI is a live provider; keyed providers fail closed before any env read."""
-    for provider in ("openai", "anthropic", "gemini", "google"):
+    """Only the keyless OpenAI CLI (``ide_cli``) is a live provider; keyed providers and retired CLIs fail closed."""
+    for provider in ("openai", "anthropic", "gemini", "google", "agy", "antigravity_ide"):
         with pytest.raises(CommercialLLMEgressBlocked, match="FAIL_CLOSED_NO_COMMERCIAL_LLM"):
             env_bootstrap.assert_live_credentials_present(providers=(provider,), environ={})
 
@@ -174,7 +174,7 @@ def test_x1d_credential_resolver_bootstraps_process_env_but_never_reads_a_key(mo
 
     monkeypatch.setattr(x1d, "bootstrap_process_env_if_needed", _bootstrap)
 
-    key, consulted = x1d.resolve_x1d_provider_credentials("gemini_pro", os.environ)
+    key, consulted = x1d.resolve_x1d_provider_credentials("slot1_judge", os.environ)
 
     assert calls["count"] == 1
     assert key == ""

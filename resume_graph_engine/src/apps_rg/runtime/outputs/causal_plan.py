@@ -177,7 +177,7 @@ def _implementation_plan(section: dict[str, Any]) -> list[str]:
         ]
     if "provider quorum" in classification:
         return [
-            "Repair X1D full-resume judge artifact persistence and provider transport so Gemini/OpenAI request and response artifacts can be written under long run roots.",
+            "Repair X1D full-resume judge artifact persistence and provider transport so judge request and response artifacts can be written under long run roots.",
             "Rerun final aggregation with the required model-backed judge roster and require model_backed_pass_count to meet quorum_required before authorization.",
             "Keep final resume inline output withheld whenever provider_blocked_count is nonzero or model_backed_pass_count is below quorum_required.",
             "Add regression tests for long-path provider artifacts and mandatory RCA provider-quorum reporting.",

@@ -1,4 +1,4 @@
-"""SSOT provider gateway facade for apps_research (keyless Antigravity IDE CLI only)."""
+"""SSOT provider gateway facade for apps_research (keyless CLIs only: Claude drafts, OpenAI CLI judges)."""
 
 from __future__ import annotations
 

@@ -1266,7 +1266,7 @@ def test_apps_research_gate_context_consumes_observed_models_from_handoff(
                     "status": "OBSERVED_PROVIDER_RESPONSE",
                 },
                 "judge": {
-                    "provider": "gemini_pro",
+                    "provider": "slot1_judge",
                     "observed_model": "producer-reported-judge-model",
                     "status": "OBSERVED_PROVIDER_RESPONSE",
                 },
@@ -1331,8 +1331,8 @@ def test_mandatory_row0_rejects_legacy_apps_research_handoff(tmp_path: Path) -> 
                     "status": "PASS",
                     "score": 0.94,
                     "threshold": 0.75,
-                    "judge_name": "gemini_pro",
-                    "judge_provider": "gemini_pro",
+                    "judge_name": "slot1_judge",
+                    "judge_provider": "slot1_judge",
                     "judge_model": pins.GEMINI_PROOF_JUDGE_MODEL,
                     "thinking_level": pins.RESEARCH_JUDGE_REASONING_EFFORT,
                     "model_backed": True,
@@ -1418,7 +1418,7 @@ def test_bcg_recommendations_are_evidence_backed_for_fresh_research_blocked_lane
                 "x3_code": "X3_BLOCK" if blocked else "X3_ALLOW",
                 "product_quality_status": "FAIL" if lane_name == "insurtech_bullets" else "PASS",
                 "runtime_generation_status": "REAL_LLM",
-                "decisive_judge_failures": ["gemini_pro"] if blocked else [],
+                "decisive_judge_failures": ["slot1_judge"] if blocked else [],
             },
         )
         _write_json(
@@ -1510,9 +1510,9 @@ def test_bcg_surfaces_final_aggregation_x2_failure_as_p0(tmp_path: Path) -> None
         {
             "judges": [
                 {
-                    "judge_id": "x1d_gemini_pro_full_resume_coherence",
+                    "judge_id": "x1d_slot1_judge_full_resume_coherence",
                     "provider_name": "Google Gemini 3.6 Flash",
-                    "provider_key": "gemini_pro",
+                    "provider_key": "slot1_judge",
                     "model_name": pins.GEMINI_PROOF_JUDGE_MODEL,
                     "provider_status": "BLOCKED_PROVIDER_ERROR",
                     "pass": False,
@@ -1608,9 +1608,9 @@ def test_bcg_classifies_final_aggregation_upstream_certification_failure(tmp_pat
                 "runtime_generation_status": "REAL_LLM",
                 "publish_disposition": "judge_certification_required" if is_exec else "product_authorized",
                 "x1d_certified": False if is_exec else True,
-                "blocking_judge_ids": ["gemini_pro"] if is_exec else [],
-                "soft_failed_judges": ["gemini_pro"] if is_exec else [],
-                "model_backed_pass_provider_keys": ["openai_chatgpt"] if is_exec else ["gemini_pro"],
+                "blocking_judge_ids": ["slot1_judge"] if is_exec else [],
+                "soft_failed_judges": ["slot1_judge"] if is_exec else [],
+                "model_backed_pass_provider_keys": ["openai_chatgpt"] if is_exec else ["slot1_judge"],
             },
         )
         _write_json(lane / "x2_gate_outputs.json", {"gates": []})
@@ -1628,7 +1628,7 @@ def test_bcg_classifies_final_aggregation_upstream_certification_failure(tmp_pat
                     "gate_id": "x2_generated_sections_from_latest_successful_real",
                     "pass": False,
                     "failure_reason": "section_resolution_not_accepted",
-                    "observed_value": "executive_summary resolution not accepted: modular_r4_explicit_run_dir; publish_disposition=judge_certification_required; blocking_judge_ids=gemini_pro",
+                    "observed_value": "executive_summary resolution not accepted: modular_r4_explicit_run_dir; publish_disposition=judge_certification_required; blocking_judge_ids=slot1_judge",
                 }
             ]
         },
@@ -1647,7 +1647,7 @@ def test_bcg_classifies_final_aggregation_upstream_certification_failure(tmp_pat
             "judges": [
                 {
                     "provider_name": "Google Gemini 3.6 Flash",
-                    "provider_key": "gemini_pro",
+                    "provider_key": "slot1_judge",
                     "model_name": pins.GEMINI_PROOF_JUDGE_MODEL,
                     "provider_status": "MODEL_BACKED_PASS",
                     "score": 5,
@@ -2041,7 +2041,7 @@ def test_x1d_decisive_judge_failure_rca_surfaces_without_failed_x2_gates() -> No
     judges = [
         {
             "provider": "Google Gemini 3.6 Flash",
-            "provider_key": "gemini_pro",
+            "provider_key": "slot1_judge",
             "model": pins.GEMINI_PROOF_JUDGE_MODEL,
             "score": 0.0,
             "threshold": 4.0,
@@ -2076,7 +2076,7 @@ def test_x1d_decisive_judge_failure_rca_surfaces_without_failed_x2_gates() -> No
         "failed_gates": [],
         "failure_classification": classification,
         "judges": judges,
-        "judge_issue_summary": {"decisive_judge_failures": ["gemini_pro"]},
+        "judge_issue_summary": {"decisive_judge_failures": ["slot1_judge"]},
     }
     findings = _top_rca_sections([section])
     allocation = findings[0]["causal_allocation"]

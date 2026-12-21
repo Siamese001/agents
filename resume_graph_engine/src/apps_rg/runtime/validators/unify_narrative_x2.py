@@ -554,7 +554,7 @@ def run_unify_narrative_x2_gates(
     add("x2_no_silent_mock_fallback", no_silent_mock, runtime_generation_status, "REAL_LLM", "Silent mock fallback.")
 
     # Per-lane roster from section_judge_policy (W4, apps-rg-aig-remaining-lanes-closeout-d4e1f7):
-    # the recalibrated narrative panel is single-judge (gemini_pro); falling back to the global
+    # the recalibrated narrative panel is single-judge (slot1_judge); falling back to the global
     # exec-summary roster demanded openai_chatgpt the lane policy never runs (W0-A class drift).
     from apps_rg.runtime.section_judge_policy import get_section_judge_policy
 

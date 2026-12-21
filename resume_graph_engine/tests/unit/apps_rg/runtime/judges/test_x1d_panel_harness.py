@@ -132,9 +132,9 @@ def test_panel_runner_retries_adapter_and_preserves_contract_hash() -> None:
 
 def test_panel_runner_blocks_after_adapter_retries_exhausted() -> None:
     registry = PanelAdapterRegistry()
-    registry.register(_Adapter("gemini_pro", fail_attempts=3))
+    registry.register(_Adapter("slot1_judge", fail_attempts=3))
 
-    result = JudgePanelRunner(registry).run(_contract(), ["gemini_pro"], max_attempts=2)
+    result = JudgePanelRunner(registry).run(_contract(), ["slot1_judge"], max_attempts=2)
 
     assert result.outcomes[0].provider_status == "JUDGE_PROVIDER_BLOCKED"
     assert result.outcomes[0].pass_ is False

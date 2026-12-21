@@ -11,7 +11,7 @@ model_pin_ownership:
   environment_model_override_allowed: false
   receipt_identity_source: observed_provider_response
 
-ide_carbon4_routing_policy:
+cli_routing_policy:
   interactive_ide_enabled: true
   marginal_api_cost_per_mtok_usd: 0.0
   context_window_tokens: 131072
@@ -19,12 +19,10 @@ ide_carbon4_routing_policy:
   high_reasoning_roles:
     - executive_outreach_generator
     - recruiter_outreach_generator
-    - company_brief_generation
   medium_reasoning_roles:
     - rubric_judge_panel
     - x1d_proof_judge_primary
     - x1d_proof_judge_secondary
-    - handoff_judge
   # Operator policy 12/13/2026: no commercial API anywhere. Nothing retains a keyed path.
   external_api_retained_only_for: []
   quality_preservation_gates:
@@ -32,7 +30,7 @@ ide_carbon4_routing_policy:
     - ExecutiveOutreachJudgePanel
     - sanitize_briefing_content
 
-# Operator policy 12/13/2026: Claude models draft, agy models judge, no commercial API.
+# Operator policy (12/18/2026): Claude models draft, OpenAI CLI models judge, no commercial API.
 # Drafts are written by an approved Claude model (Haiku 4.5, Sonnet 5.5, Opus 5.5) through the
 # operator's signed-in Claude Code CLI run headlessly (keyless, infrastructure/sdks_mcps/
 # host_cli_drafting_transport.py). The deterministic template composer runs ONLY for
@@ -45,30 +43,29 @@ cli_drafting:
   allow_desktop_bundle: true
   forbid_external_api: true
 
-# Keyless headless Antigravity IDE CLI transport for Outreach proof and rubric judges.
+# Keyless headless OpenAI CLI (`codex exec` on the operator's ChatGPT sign-in,
+# infrastructure/sdks_mcps/openai_cli_transport.py) for the Outreach proof and rubric judges: no API key,
+# every tool off, fails closed to BLOCKED with zero synthetic fallback. The transport value ide_cli keeps its
+# historical name for "keyless local CLI judging".
 # Env override: APPS_LIC_JUDGE_TRANSPORT=ide_cli|deterministic (external_api fails closed: no commercial API).
-# Every live IDE judge call runs deny-all-tools and fails closed to BLOCKED with zero synthetic fallback.
+# No judge model is spelled in this file. Each judge profile below names a role of the shared OpenAI CLI judge
+# pairing (openai_cli_judge_pairing in config/provider_profiles.yaml, read by
+# infrastructure/sdks_mcps/openai_cli_judge_pairing.py), which supplies its model and reasoning effort, so a pairing
+# swap is one line there. Roles: slot1 (first proof judge, effort by judge_tier), slot2 (second proof judge,
+# its own independent call), selector (quota backups). Only a Claude (anthropic) writer is judged; every judge
+# is an approved OpenAI CLI model outside the writer's family (INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING), and the two
+# X1D judges are two separate OpenAI CLI threads that may use the same model (operator decision 12/20/2026). A quota
+# backup keeps the reasoning effort of the slot it stands in for and is used only when it is a different
+# model; with one approved model there is no backup, so a quota-exhausted judge blocks.
 ide_cli_judging:
   transport: ide_cli
-  cli_env_var: AGY_CLI_BIN
-  primary_judge_model: gemini-4-carbon-high
-  # Only Claude (anthropic) drafts; any other writer maker has no judge slot and fails closed.
-  second_judge_by_writer_maker:
-    anthropic: gemini-4-hydrogen-medium
-  quota_backup_primary_judge:
-    - gemini-4-neon-medium
-    - gemini-3.8-flash-high
-  quota_backup_second_judge_by_writer_maker:
-    anthropic:
-      - gemini-4-neon-medium
-      - gemini-3.8-flash-medium
-  rubric_panel_judge_model: gemini-4-carbon-high
-  rubric_panel_quota_backups:
-    - gemini-4-neon-medium
-    - gemini-4-hydrogen-medium
-  reasoning_effort_by_profile:
-    outreach_multi_touch_sequence: high
-    outreach_single_draft: medium
+  cli_env_var: OPENAI_CLI_BIN
+  timeout_seconds: 420
+  quota_backup_roles:
+    - selector
+  rubric_panel_quota_backup_roles:
+    - selector
+    - slot2
 
 profiles:
   executive_outreach_generator:
@@ -102,27 +99,27 @@ profiles:
     description: "Scannable executive recruiter outreach drafts by Claude Sonnet 5.5 via the keyless headless Claude CLI (no backup lane)"
 
   rubric_judge_panel:
-    profile_id: outreach_engine::provider::rubric_judge_panel::v2
-    provider: google
-    provider_class: ide_cli
-    transport: ide_cli
-    model: gemini-4-carbon-high
-    reasoning_effort: high
+    profile_id: outreach_engine::provider::rubric_judge_panel::v3
+    provider: openai
+    provider_class: openai_cli
+    transport: openai_cli
+    pairing_role: slot1
+    judge_tier: standard
     thinking_budget_tokens: 1024
     max_output_tokens: 2048
     advisory_only: true
     proof_eligible: false
     pin_owner: outreach_engine.judges.panel
     pin_review_after: "2027-02-25"
-    description: "Multi-lens executive outreach rubric judge on the local agy CLI (Carbon high)"
+    description: "Multi-lens executive outreach rubric judge on the keyless OpenAI CLI (pairing Slot 1, standard tier)"
 
   x1d_proof_judge_primary:
-    profile_id: outreach_engine::provider::x1d_proof_judge_primary::v2
-    provider: google
-    provider_class: ide_cli
-    transport: ide_cli
-    model: gemini-4-carbon-high
-    reasoning_effort: high
+    profile_id: outreach_engine::provider::x1d_proof_judge_primary::v3
+    provider: openai
+    provider_class: openai_cli
+    transport: openai_cli
+    pairing_role: slot1
+    judge_tier: enhanced
     thinking_budget_tokens: 1024
     max_output_tokens: 4096
     advisory_only: false
@@ -130,15 +127,14 @@ profiles:
     orthogonal_to_drafter_family: anthropic
     pin_owner: outreach_engine.judges.x1d_primary
     pin_review_after: "2027-02-25"
-    description: "Primary cross-family X1D proof judge on the local agy CLI (Carbon medium)"
+    description: "Primary cross-family X1D proof judge on the keyless OpenAI CLI (pairing Slot 1, enhanced tier)"
 
   x1d_proof_judge_secondary:
-    profile_id: outreach_engine::provider::x1d_proof_judge_secondary::v2
-    provider: google
-    provider_class: ide_cli
-    transport: ide_cli
-    model: gemini-4-hydrogen-medium
-    reasoning_effort: low
+    profile_id: outreach_engine::provider::x1d_proof_judge_secondary::v3
+    provider: openai
+    provider_class: openai_cli
+    transport: openai_cli
+    pairing_role: slot2
     thinking_budget_tokens: 1024
     max_output_tokens: 4096
     advisory_only: false
@@ -146,36 +142,7 @@ profiles:
     orthogonal_to_drafter_family: anthropic
     pin_owner: outreach_engine.judges.x1d_secondary
     pin_review_after: "2027-02-25"
-    description: "Secondary cross-family X1D proof judge on the local agy CLI (Hydrogen medium, second judge for an anthropic writer)"
+    description: "Secondary cross-family X1D proof judge on the keyless OpenAI CLI (pairing Slot 2, an independent call)"
 
-  company_brief_generation:
-    profile_id: outreach_engine::provider::company_brief_generation::v2
-    provider: google
-    provider_class: ide_cli
-    transport: ide_cli
-    model: gemini-4-neon-medium
-    reasoning_effort: low
-    thinking_budget_tokens: 2048
-    max_output_tokens: 4096
-    advisory_only: false
-    proof_eligible: false
-    executed_by: apps_research
-    pin_owner: outreach_engine.research.generation
-    pin_review_after: "2027-02-25"
-    description: "Documentation only: company briefs run in apps_research on agy (apps_research/config/model_pins.py)"
-
-  handoff_judge:
-    profile_id: outreach_engine::provider::handoff_judge::v2
-    provider: google
-    provider_class: ide_cli
-    transport: ide_cli
-    model: gemini-4-carbon-medium
-    reasoning_effort: low
-    thinking_budget_tokens: 1024
-    max_output_tokens: 2048
-    advisory_only: false
-    proof_eligible: true
-    executed_by: apps_research
-    pin_owner: outreach_engine.research.judge
-    pin_review_after: "2027-02-25"
-    description: "Documentation only: the research handoff judge runs in apps_research on agy (apps_research/config/model_pins.py)"
+  # The company brief writer and the research handoff judge run in apps_research, which owns their pins
+  # (apps_research/config/model_pins.py); outreach_engine executes neither, so it keeps no copy of them.

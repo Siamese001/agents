@@ -2,8 +2,8 @@
 
 Governance (`.agents/rules/provider-resilience-and-healing.md`) and the sdks_mcps README tell operators
 where the judging and drafting CLIs live on macOS. These tests fail if the docs drift from the
-transport constants: the judging path must be one the agy resolver probes, and the documented drafting
-bundle path must match a desktop-bundle pattern the drafting resolver globs.
+transport constants: the judging path must be the ChatGPT app path the OpenAI CLI resolver uses, and the
+documented drafting bundle path must match a desktop-bundle pattern the drafting resolver globs.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from infrastructure.sdks_mcps import agy_cli_transport as agy
+from infrastructure.sdks_mcps import openai_cli_transport as judging
 from infrastructure.sdks_mcps import host_cli_drafting_transport as drafting
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -33,12 +33,14 @@ def _bundle_paths(text: str) -> list[str]:
 @pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.name)
 def test_docs_name_both_env_vars_and_the_stable_judging_path(doc: Path) -> None:
     text = doc.read_text(encoding="utf-8")
-    assert agy.AGY_CLI_ENV_VAR in text
+    assert judging.OPENAI_CLI_ENV_VAR in text
     assert drafting.CLAUDE_CLI_ENV_VAR in text
-    assert any(path in text for path in agy.DEFAULT_MACOS_AGY_HELPER_PATHS), (
-        f"{doc.name} documents an agy path the resolver never probes: {agy.DEFAULT_MACOS_AGY_HELPER_PATHS}"
+    assert all(path in text for path in judging.default_openai_cli_bin_candidates()), (
+        f"{doc.name} does not document the judging CLI path the resolver uses: {judging.default_openai_cli_bin_candidates()}"
     )
-    assert "auth login" in text, "the one-time CLI sign-in step must stay documented"
+    assert "auth login" in text, "the one-time Claude CLI sign-in step must stay documented"
+    assert "codex login" in text, "the judging CLI's enterprise sign-in step must stay documented"
+    assert "PATH` is never searched" in text, "the judging CLI never falls back to PATH"
 
 
 @pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.name)

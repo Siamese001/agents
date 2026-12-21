@@ -22,7 +22,11 @@ from apps_eval.graders.judge.ide_judge_drift_evaluator import (
     save_drift_receipt,
     verify_drift_receipt_digest,
 )
+from apps_eval.graders.judge.blind_protocol import OPENAI_CLI_EVALUATOR_KIND
 from apps_eval.graders.judge.multi_judge_jury import aggregate_disjoint_ide_jury_verdicts
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
+
+SOL = load_openai_cli_judge_pairing().slot1().model
 
 
 def test_rogan_gladen_dual_uncertainty_ci_and_ppi_plus_plus() -> None:
@@ -103,8 +107,8 @@ def test_ide_judge_drift_evaluator_and_receipt_verification(tmp_path: Path) -> N
             "artifact_sha256": sha,
             "verdict": "PASS" if is_pass else "FAIL",
             "overall_score": 8.9 if is_pass else 1.8,
-            "evaluator_kind": "antigravity_ide_blind_subagent_judge",
-            "judge_model_family": "neon",
+            "evaluator_kind": OPENAI_CLI_EVALUATOR_KIND,
+            "judge_model_family": SOL,
             "bundle_digest": f"bundle_{idx:058x}",
             "external_http_call_count": 0,
         }
@@ -125,37 +129,55 @@ def test_ide_judge_drift_evaluator_and_receipt_verification(tmp_path: Path) -> N
     assert verify_drift_receipt_digest(report.to_dict()) is True
     assert receipt_path.is_file()
 
+    # A retired agy/Gemini judge verdict, or one stamped by a retired Antigravity runner, fails provenance.
+    for retired in (
+        {"judge_model_family": "neon"},
+        {"judge_model_family": "gemini-4-carbon-high"},  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        {"evaluator_kind": "antigravity_ide_blind_subagent_judge"},
+    ):
+        tainted = {cid: {**v, **retired} for cid, v in verdicts_by_case.items()}
+        refused = evaluator.evaluate(human_records, tainted, judge_surface="resume_engine", partition="final_holdout")
+        assert refused.passed is False
+        assert any(code.startswith("RETIRED_JUDGE_") for code in refused.drift_codes)
+
 
 def test_disjoint_multi_judge_jury_aggregation_rejects_duplicate_family() -> None:
     sha = "c" * 64
-    m_neon = {
+    m_open_weights = {
         "case_id": "rg_gold_001",
         "artifact_sha256": sha,
         "verdict": "PASS",
         "overall_score": 8.6,
-        "evaluator_kind": "antigravity_ide_blind_subagent_judge",
-        "judge_model_family": "neon",
+        "evaluator_kind": "llm_subagent_blind_judge",
+        "judge_model_family": "open_weights",
         "bundle_digest": "1" * 64,
         "external_http_call_count": 0,
     }
-    m_carbon = {
+    m_sol = {
         "case_id": "rg_gold_001",
         "artifact_sha256": sha,
         "verdict": "PASS",
         "overall_score": 8.2,
-        "evaluator_kind": "antigravity_ide_blind_subagent_judge",
-        "judge_model_family": "carbon",
+        "evaluator_kind": OPENAI_CLI_EVALUATOR_KIND,
+        "judge_model_family": "openai",
+        "requested_model_id": f"{SOL}-high",
         "bundle_digest": "2" * 64,
         "external_http_call_count": 0,
     }
     pooled = aggregate_disjoint_ide_jury_verdicts(
         "rg_gold_001",
-        [m_neon, m_carbon],
+        [m_open_weights, m_sol],
         expected_artifact_sha256=sha,
     )
     assert pooled.verdict == "PASS"
     assert pooled.judge_model_family == "disjoint_jury"
-    assert pooled.member_families == ("neon", "carbon")
+    assert pooled.member_families == ("open_weights", "openai")
 
     with pytest.raises(ValueError, match="duplicate model family"):
-        aggregate_disjoint_ide_jury_verdicts("rg_gold_001", [m_neon, m_neon], expected_artifact_sha256=sha)
+        aggregate_disjoint_ide_jury_verdicts(
+            "rg_gold_001", [m_open_weights, m_open_weights], expected_artifact_sha256=sha
+        )
+    # A retired agy family never sits on the jury, even beside an approved member.
+    m_neon = {**m_open_weights, "judge_model_family": "neon"}
+    with pytest.raises(ValueError, match="RETIRED_JUDGE_FAMILY_REFUSED"):
+        aggregate_disjoint_ide_jury_verdicts("rg_gold_001", [m_neon, m_sol], expected_artifact_sha256=sha)

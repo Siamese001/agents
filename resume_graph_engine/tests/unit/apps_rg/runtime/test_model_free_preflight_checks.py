@@ -587,3 +587,27 @@ def test_drafts_track_fails_prompt_drift_that_moves_a_limit_away_from_the_check(
     assert [(row.status, row.gate_ids) for row in compile_rows] == [
         (FAIL, ("prompt_drift:narrative_bullet_cosine:today=0.34,0.45:check=0.34",))
     ]
+
+
+def test_a_saved_slot1_row_under_its_old_key_is_read_as_slot1_without_touching_the_file(tmp_path: Path) -> None:
+    from apps_rg.runtime.model_free_preflight.draft_x2_replay import LEGACY_SAVED_SLOT1_JUDGE_KEY, _SavedLane
+
+    lane_dir = tmp_path / "headline"
+    lane_dir.mkdir()
+    saved = {"judges": [{"provider_key": LEGACY_SAVED_SLOT1_JUDGE_KEY, "pass": True}, {"provider_key": "openai_chatgpt", "pass": True}]}
+    path = lane_dir / "x1d_llm_judge_outputs.json"
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    rows = _SavedLane("headline", lane_dir, tmp_path / "ws").x1d_judges()
+    assert [r["provider_key"] for r in rows] == ["slot1_judge", "openai_chatgpt"]
+    assert json.loads(path.read_text(encoding="utf-8")) == saved
+
+
+def test_the_live_judge_path_refuses_the_old_slot1_key() -> None:
+    from apps_rg.runtime.judges import executive_summary_x1d as x1d
+    from apps_rg.runtime.model_free_preflight.draft_x2_replay import LEGACY_SAVED_SLOT1_JUDGE_KEY
+
+    assert LEGACY_SAVED_SLOT1_JUDGE_KEY not in x1d.PROVIDERS
+    (out,) = x1d.run_llm_judges(
+        resume_display_text="Draft.", claim_ledger=[], judge_keys=[LEGACY_SAVED_SLOT1_JUDGE_KEY], mode="blocked_if_unavailable"
+    )
+    assert out.provider_blocked and out.score is None

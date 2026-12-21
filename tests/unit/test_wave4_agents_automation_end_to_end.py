@@ -17,8 +17,6 @@ from tools.ssot_boundary_auditor import run_ssot_boundary_audit
 from tools.validate_sidecar_separation import (
     EXPECTED_AGENTS_SIDECARS,
     REQUIRED_SIDECAR_ACCESS_GRANTS,
-    build_agents_sidecar_payload,
-    reconcile_agents_sidecars,
     resolve_agents_project_id,
     validate_sidecar_separation,
 )
@@ -67,14 +65,34 @@ def test_sidecar_project_id_resolution_and_access_grants(tmp_path: Path) -> None
     )
 
     assert resolve_agents_project_id(cfg_root) == dynamic_uuid
-    reconcile_agents_sidecars(sidecars_root=sidecars_root)
-
+    # The repo no longer writes launchers (Antigravity retired 12/20/2026); lay out disabled launchers by hand.
+    agents_root = Path.home() / "Git" / "agents"
     cfg_after = json.loads((cfg_root / "config.json").read_text(encoding="utf-8"))
-    assert cfg_after["sidecars"][first_id]["enabled"] is True
     for sid, spec in EXPECTED_AGENTS_SIDECARS.items():
-        assert cfg_after["sidecars"][sid]["projectId"] == dynamic_uuid
-        payload = build_agents_sidecar_payload(sid, spec)
-        assert payload["agent_permissions"]["access_grants"] == list(REQUIRED_SIDECAR_ACCESS_GRANTS)
+        cfg_after["sidecars"][sid] = {"enabled": sid == first_id, "projectId": dynamic_uuid}
+        (sidecars_root / sid).mkdir(parents=True, exist_ok=True)
+        launcher = {
+            "args": [f"Read file://{agents_root}/automations/prompts/{spec['prompt_file']}"],
+            "display_name": str(spec["display_name"]),
+            "agent_permissions": {
+                "workspace_uris": [f"file://{agents_root}"],
+                "access_grants": list(REQUIRED_SIDECAR_ACCESS_GRANTS),
+            },
+        }
+        (sidecars_root / sid / "sidecar.json").write_text(json.dumps(launcher), encoding="utf-8")
+
+    # A launcher that would start an Antigravity model is listed as retired, never counted as approved.
+    gemini_launcher = sidecars_root / first_id / "sidecar.json"
+    good_launcher = gemini_launcher.read_text(encoding="utf-8")
+    old_doc = json.loads(good_launcher)
+    old_doc["args"] = ["agentapi", "new-conversation", "--model=pro", "--", old_doc["args"][-1]]
+    gemini_launcher.write_text(json.dumps(old_doc), encoding="utf-8")
+    cfg_after["sidecars"][first_id]["enabled"] = False
+    (cfg_root / "config.json").write_text(json.dumps(cfg_after), encoding="utf-8")
+    retired = validate_sidecar_separation(repo_root=REPO_ROOT, sidecars_root=sidecars_root)
+    assert retired["retired_antigravity_launchers"] == [f"{first_id} (agentapi --model=pro)"]
+    assert retired["agents_catalog_count"] == len(EXPECTED_AGENTS_SIDECARS) - 1
+    gemini_launcher.write_text(good_launcher, encoding="utf-8")
 
     # Read-only validate_sidecar_separation must fail closed on regressed projectId or missing access_grants
     cfg_after["sidecars"][first_id]["enabled"] = False

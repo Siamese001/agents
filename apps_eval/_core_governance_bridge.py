@@ -8,11 +8,11 @@ import threading
 from types import ModuleType
 from typing import Sequence
 
+from infrastructure.config.core_governance_paths import core_governance_mcp_dir
 from infrastructure.config.env_loader import get_env_bool, get_env_optional_path
 
 _LOADER_LOCK = threading.RLock()
-_DEFAULT_MCP_DIR = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
-_MCP_DIR = (get_env_optional_path("CORE_GOVERNANCE_MCP_DIR") or _DEFAULT_MCP_DIR).resolve()
+_MCP_DIR = core_governance_mcp_dir()
 _DEFAULT_EVAL_FLYWHEEL_CANDIDATES = (
     Path.home() / ".gemini" / "config" / "plugins" / "loop-eval-flywheel" / "mcp",
     Path.home() / ".gemini" / "config" / "plugins" / "eval-flywheel" / "mcp",

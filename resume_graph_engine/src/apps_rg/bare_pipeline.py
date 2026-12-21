@@ -57,10 +57,10 @@ REQUIRED_OUTPUT_FILENAMES = {
 }
 REQUIRED_RESUME_HEADINGS = ("EXECUTIVE SUMMARY", "CORE COMPETENCIES", "PROFESSIONAL EXPERIENCE", "EDUCATION", "CERTIFICATIONS")
 FORBIDDEN_RESUME_HEADINGS = ("TECHNICAL EXPERTISE",)
-X3_GEMINI_TIMEOUT_SECONDS = 90.0
-X3_GEMINI_MAX_TRANSPORT_ATTEMPTS = 2
-X3_GEMINI_RETRY_BACKOFF_BASE_SECONDS = 1.0
-X3_GEMINI_RETRY_BACKOFF_MAX_SECONDS = 3.0
+X3_JUDGE_TIMEOUT_SECONDS = 90.0
+X3_JUDGE_MAX_TRANSPORT_ATTEMPTS = 2
+X3_JUDGE_RETRY_BACKOFF_BASE_SECONDS = 1.0
+X3_JUDGE_RETRY_BACKOFF_MAX_SECONDS = 3.0
 X3_RESUME_MANIFEST_FILENAME = "x3_resume_manifest.json"
 X3_RESUME_JD_FILENAME = "x3_input_jd.txt"
 X3_RESUME_BASE_RESUME_FILENAME = "x3_input_base_resume.txt"
@@ -585,11 +585,11 @@ def _allocate_run_dir(artifact_root: str, *, repo_root: Path) -> Path:
 
 def _require_live_provider_credentials() -> None:
     bootstrap_apps_rg_env()
-    from infrastructure.sdks_mcps.agy_cli_transport import ide_cli_ready
+    from apps_rg.runtime.providers.ide_cli_generation import ide_cli_generation_unavailable_reason
 
-    ok, detail = ide_cli_ready(allow_default_app_bundle=True)
-    if not ok:
-        raise BarePipelineError(f"Antigravity IDE CLI unavailable: {detail}")
+    detail = ide_cli_generation_unavailable_reason()
+    if detail:
+        raise BarePipelineError(f"OpenAI CLI unavailable: {detail}")
 
 
 def _research_queries(company: str, role: str) -> tuple[tuple[str, str], ...]:
@@ -820,23 +820,7 @@ def _first_json_object(text: str) -> str | None:
     return None
 
 
-def _gemini_text_from_response(response: Mapping[str, Any]) -> str:
-    candidates = response.get("candidates")
-    if not isinstance(candidates, list) or not candidates:
-        raise ValueError("Gemini response has no candidates")
-    first = candidates[0]
-    content = first.get("content") if isinstance(first, Mapping) else None
-    parts = content.get("parts") if isinstance(content, Mapping) else None
-    if not isinstance(parts, list):
-        raise ValueError("Gemini response has no content parts")
-    for part in parts:
-        text = part.get("text") if isinstance(part, Mapping) else None
-        if isinstance(text, str) and text.strip():
-            return text.strip()
-    raise ValueError("Gemini response has no text")
-
-
-def _run_gemini_evaluation(
+def _run_x3_evaluation(
     *,
     run_dir: Path,
     jd_text: str,
@@ -887,39 +871,39 @@ def _run_gemini_evaluation(
         run_id=str(getattr(res_dir, "name", "") or ""),
     )
     if not reservation.allowed:
-        raise BarePipelineError(f"Gemini evaluation blocked by token budget: {reservation.reason}")
+        raise BarePipelineError(f"X3 OpenAI CLI evaluation blocked by token budget: {reservation.reason}")
     try:
         response = invoke_ide_cli_judge(
             prompt=prompt,
             json_schema=schema,
             thinking_level=pin.reasoning_effort,
-            timeout=X3_GEMINI_TIMEOUT_SECONDS,
+            timeout=X3_JUDGE_TIMEOUT_SECONDS,
             application_validator=lambda text: str(text or "").strip(),
             artifact_dir=str(run_dir),
-            max_transport_attempts=X3_GEMINI_MAX_TRANSPORT_ATTEMPTS,
-            retry_backoff_base_seconds=X3_GEMINI_RETRY_BACKOFF_BASE_SECONDS,
-            retry_backoff_max_seconds=X3_GEMINI_RETRY_BACKOFF_MAX_SECONDS,
+            max_transport_attempts=X3_JUDGE_MAX_TRANSPORT_ATTEMPTS,
+            retry_backoff_base_seconds=X3_JUDGE_RETRY_BACKOFF_BASE_SECONDS,
+            retry_backoff_max_seconds=X3_JUDGE_RETRY_BACKOFF_MAX_SECONDS,
         )
     except AppsResearchProviderGatewayError as exc:
-        raise BarePipelineError(f"Gemini evaluation failed: {exc}") from exc
+        raise BarePipelineError(f"X3 OpenAI CLI evaluation failed: {exc}") from exc
     raw_evaluation = str(response.output)
     _write_text(run_dir / "x3_raw.txt", raw_evaluation)
     blob = _first_json_object(raw_evaluation)
     if not blob:
-        raise BarePipelineError("Gemini evaluation was not JSON")
+        raise BarePipelineError("X3 OpenAI CLI evaluation was not JSON")
     try:
         decision = json.loads(blob)
     except json.JSONDecodeError as exc:
-        raise BarePipelineError(f"Gemini evaluation JSON was invalid: {exc}") from exc
+        raise BarePipelineError(f"X3 OpenAI CLI evaluation JSON was invalid: {exc}") from exc
     if not isinstance(decision, dict):
-        raise BarePipelineError("Gemini evaluation was not an object")
+        raise BarePipelineError("X3 OpenAI CLI evaluation was not an object")
     verdict = str(decision.get("verdict") or "").upper().strip()
     try:
         score = float(decision.get("score"))
     except (TypeError, ValueError) as exc:
-        raise BarePipelineError("Gemini evaluation score was not numeric") from exc
+        raise BarePipelineError("X3 OpenAI CLI evaluation score was not numeric") from exc
     if verdict not in {"PASS", "FAIL"}:
-        raise BarePipelineError(f"Gemini evaluation verdict was invalid: {verdict!r}")
+        raise BarePipelineError(f"X3 OpenAI CLI evaluation verdict was invalid: {verdict!r}")
     receipt = dict(response.receipt)
     receipt["input_characters"] = len(prompt)
     return {
@@ -1033,11 +1017,11 @@ def _read_x3_resume_manifest(run_dir: Path) -> dict[str, Any]:
 
 def _require_x3_provider_credential() -> None:
     bootstrap_apps_rg_env()
-    from infrastructure.sdks_mcps.agy_cli_transport import ide_cli_ready
+    from apps_rg.runtime.providers.ide_cli_generation import ide_cli_generation_unavailable_reason
 
-    ok, detail = ide_cli_ready(allow_default_app_bundle=True)
-    if not ok:
-        raise BarePipelineError(f"Antigravity IDE CLI is required for X3 evaluation resume: {detail}")
+    detail = ide_cli_generation_unavailable_reason()
+    if detail:
+        raise BarePipelineError(f"OpenAI CLI is required for X3 evaluation resume: {detail}")
 
 
 def _stage_record(summary: Mapping[str, Any], stage_id: str) -> dict[str, Any]:
@@ -1408,7 +1392,7 @@ def run_bare_live_e2e(
         result["section_checks"] = x1
 
         def x3() -> tuple[dict[str, Any], dict[str, Any]]:
-            decision, provider = _run_gemini_evaluation(
+            decision, provider = _run_x3_evaluation(
                 run_dir=run_dir,
                 jd_text=jd_text,
                 resume_source=resume_source,
@@ -1423,10 +1407,10 @@ def run_bare_live_e2e(
                 )
             return decision, provider
 
-        evaluation, _gemini_provider = run_stage(
+        evaluation, _x3_provider = run_stage(
             "X3",
             lambda: capture_provider_call(
-                provider_id="x3_gemini",
+                provider_id="x3_judge",
                 provider=apps_rg_handoff_judge_pin().provider,
                 requested_model=apps_rg_handoff_judge_pin().model,
                 action=x3,
@@ -1445,7 +1429,7 @@ def run_bare_live_e2e(
             {
                 "verdict": evaluation["verdict"],
                 "score": evaluation["score"],
-                "provider": "x3_gemini",
+                "provider": "x3_judge",
             },
         )
         outputs["x3_raw"] = "x3_raw.txt"
@@ -1533,7 +1517,7 @@ def resume_bare_live_x3(*, resume_run_dir: str | Path) -> dict[str, Any]:
         if str(name) and str(value)
     }
     prior_x3 = dict(stages[-1])
-    prior_x3_provider = dict(providers.get("x3_gemini") or {})
+    prior_x3_provider = dict(providers.get("x3_judge") or {})
     resume_started_at = _utc_now()
     resume_history = list(result.get("resume_history") or [])
     resume_history.append(
@@ -1562,12 +1546,12 @@ def resume_bare_live_x3(*, resume_run_dir: str | Path) -> dict[str, Any]:
     current_stage = "X3"
 
     def capture_x3() -> tuple[dict[str, Any], Mapping[str, Any]]:
-        providers["x3_gemini"] = _provider_attempt_summary(
+        providers["x3_judge"] = _provider_attempt_summary(
             provider=apps_rg_handoff_judge_pin().provider,
             requested_model=apps_rg_handoff_judge_pin().model,
         )
         try:
-            decision, receipt = _run_gemini_evaluation(
+            decision, receipt = _run_x3_evaluation(
                 run_dir=run_dir,
                 jd_text=jd_text,
                 resume_source=resume_source,
@@ -1577,13 +1561,13 @@ def resume_bare_live_x3(*, resume_run_dir: str | Path) -> dict[str, Any]:
                 sources=sources,
             )
         except Exception as exc:
-            providers["x3_gemini"] = _provider_failure_summary(
+            providers["x3_judge"] = _provider_failure_summary(
                 provider=apps_rg_handoff_judge_pin().provider,
                 requested_model=apps_rg_handoff_judge_pin().model,
                 error=exc,
             )
             raise
-        providers["x3_gemini"] = _provider_summary(receipt)
+        providers["x3_judge"] = _provider_summary(receipt)
         return decision, receipt
 
     try:
@@ -1631,7 +1615,7 @@ def resume_bare_live_x3(*, resume_run_dir: str | Path) -> dict[str, Any]:
             "details": {
                 "verdict": evaluation["verdict"],
                 "score": evaluation["score"],
-                "provider": "x3_gemini",
+                "provider": "x3_judge",
                 "resumed": True,
                 "prior_failure_stage": "X3",
             },
@@ -1754,7 +1738,7 @@ def run_bare_deterministic_e2e(
     """Run the complete no-provider Apps RG contract from fixed local inputs.
 
     This is an offline repeatability proof, not a replacement for a live
-    OpenAI/Gemini product run. It does not read provider credentials or invoke
+    live product run. It does not read provider credentials or invoke
     provider/retrieval code.
     """
 
@@ -2222,7 +2206,7 @@ def _live_provider_check(root: Path, summary: Mapping[str, Any]) -> dict[str, An
     providers = summary.get("providers")
     if not isinstance(providers, Mapping):
         return {"status": "FAIL", "error": "live run has no provider receipts"}
-    required = ("apps_research_openai", "l2_openai", "x3_gemini")
+    required = ("apps_research_openai", "l2_openai", "x3_judge")
     missing = [name for name in required if not isinstance(providers.get(name), Mapping)]
     invalid: list[str] = []
     for name in required:

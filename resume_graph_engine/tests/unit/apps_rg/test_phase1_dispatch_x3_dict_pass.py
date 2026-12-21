@@ -64,7 +64,7 @@ def test_executive_summary_non_certified_review_is_not_authorized() -> None:
         "pass": False,
         "publish_disposition": "judge_certification_required",
         "x1d_certified": False,
-        "blocking_judge_ids": ["gemini_pro"],
+        "blocking_judge_ids": ["slot1_judge"],
     }
     assert lane_outcome_authorized_from_x3(x3) is False
     _, exit_status, code = _lane_dispatch_status_from_x3(x3)
@@ -94,7 +94,7 @@ def test_executive_summary_publish_disposition_apply_certified_path() -> None:
     pub = resolve_publish_disposition(
         [
             {
-                "provider_key": "gemini_pro",
+                "provider_key": "slot1_judge",
                 "evaluator_mode": "MODEL_BACKED",
                 "provider_status": "MODEL_BACKED_PASS",
                 "pass": True,

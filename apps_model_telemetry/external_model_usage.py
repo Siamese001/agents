@@ -77,14 +77,7 @@ def normalize_usage(provider: str, usage: Mapping[str, Any] | None) -> dict[str,
     input_details = _mapping(raw.get("input_tokens_details") or raw.get("prompt_tokens_details"))
     output_details = _mapping(raw.get("output_tokens_details") or raw.get("completion_tokens_details"))
 
-    if "gemini" in key or "google" in key:
-        prompt = _first_int(raw.get("promptTokenCount"), raw.get("prompt_token_count"))
-        output = _first_int(raw.get("candidatesTokenCount"), raw.get("candidates_token_count"))
-        thought = _first_int(raw.get("thoughtsTokenCount"), raw.get("thoughts_token_count"))
-        cached = _first_int(raw.get("cachedContentTokenCount"), raw.get("cached_content_token_count"))
-        total = _first_int(raw.get("totalTokenCount"), raw.get("total_token_count"))
-        cache_write = None
-    elif "anthropic" in key or "claude" in key:
+    if "anthropic" in key or "claude" in key:
         prompt = _first_int(raw.get("input_tokens"))
         output = _first_int(raw.get("output_tokens"))
         thought = _first_int(raw.get("thinking_tokens"))
@@ -92,21 +85,12 @@ def normalize_usage(provider: str, usage: Mapping[str, Any] | None) -> dict[str,
         cache_write = _first_int(raw.get("cache_creation_input_tokens"))
         total = _first_int(raw.get("total_tokens"))
     else:
-        prompt = _first_int(raw.get("input_tokens"), raw.get("prompt_tokens"), raw.get("prompt_token_count"))
-        output = _first_int(raw.get("output_tokens"), raw.get("completion_tokens"), raw.get("candidates_token_count"))
-        thought = _first_int(
-            raw.get("reasoning_tokens"),
-            output_details.get("reasoning_tokens"),
-            raw.get("thoughts_token_count"),
-            raw.get("thoughtsTokenCount"),
-        )
-        cached = _first_int(
-            raw.get("cached_tokens"),
-            input_details.get("cached_tokens"),
-            raw.get("cached_content_token_count"),
-        )
+        prompt = _first_int(raw.get("input_tokens"), raw.get("prompt_tokens"))
+        output = _first_int(raw.get("output_tokens"), raw.get("completion_tokens"))
+        thought = _first_int(raw.get("reasoning_tokens"), output_details.get("reasoning_tokens"))
+        cached = _first_int(raw.get("cached_tokens"), input_details.get("cached_tokens"))
         cache_write = _first_int(raw.get("cache_creation_input_tokens"))
-        total = _first_int(raw.get("total_tokens"), raw.get("total_token_count"))
+        total = _first_int(raw.get("total_tokens"))
 
     if total is None and prompt is not None and output is not None and thought is None:
         total = prompt + output

@@ -621,11 +621,11 @@ def test_claude_competencies_selection_emits_high_signal_categories(monkeypatch:
         for i in range(COMPETENCIES_FINAL_CATEGORY_COUNT)
     ]
 
-    # Selectors run keyless on agy: product transport plus a ready agy session, no provider key.
+    # Selectors run keyless on the OpenAI CLI: product transport plus a ready OpenAI CLI, no provider key.
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, agy_bin=None: "",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     monkeypatch.setattr(
         "apps_rg.runtime.judges.bullet_pool_claude_selector.bootstrap_apps_rg_env",
@@ -853,11 +853,11 @@ def test_generate_competencies_graph_pool_lane_mocked(monkeypatch: pytest.Monkey
         "apps_rg.runtime.reasoning.bullet_lane_generation.run_provider_self_consistency_paths",
         _fake_paths,
     )
-    # Selectors run keyless on agy: product transport plus a ready agy session, no provider key.
+    # Selectors run keyless on the OpenAI CLI: product transport plus a ready OpenAI CLI, no provider key.
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, agy_bin=None: "",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     monkeypatch.setattr(
         "apps_rg.runtime.judges.bullet_pool_claude_selector.bootstrap_apps_rg_env",
@@ -1057,7 +1057,7 @@ def test_canonical_competencies_cli_uses_required_openai_judge() -> None:
 
     cmd = canonical_lane_command("competencies")
     assert "--x1d-judges openai_chatgpt" in cmd
-    assert "gemini_pro" not in cmd
+    assert "slot1_judge" not in cmd
     assert "anthropic_claude" not in cmd
 
 

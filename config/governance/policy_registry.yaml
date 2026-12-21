@@ -1,7 +1,7 @@
 # Canonical Governance Policy Registry (SSOT)
 # Schema Version: 1.1.0
 # Machine-readable single source of truth for all quantitative, structural,
-# and lifecycle invariants across the Antigravity Agents repository.
+# and lifecycle invariants across the Agents repository.
 
 version: "1.1.0"
 updated_at: "2026-12-13T00:00:00Z"
@@ -333,12 +333,12 @@ policies:
     enforcer: "tools/lint_prompt_validator_vocab_symmetry.py"
     rule_reference: ".agents/rules/resume-graph-engine.md"
 
-  - id: "INV-CLAUDE-CLI-DRAFTING-AGY-JUDGING"
-    title: "Approved Claude Drafting via Keyless Headless CLI, agy-Only Judging, Zero Commercial LLM Egress"
+  - id: "INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING"
+    title: "Approved Claude Drafting via Keyless Headless CLI, OpenAI CLI-Only Judging on the Enterprise Sign-In, Zero Commercial LLM Egress"
     category: "ai_sdlc"
     threshold: 0
-    unit: "unapproved_drafter_or_commercial_egress_or_claude_openai_judge_violations"
-    description: "apps_rg and apps_lic drafts are written only by an approved Claude model (drafting_model_ssot.APPROVED_CLAUDE_DRAFTING_MODELS: Haiku 4.5, Sonnet 5.5, Opus 5.5) through the keyless headless Claude CLI (host_cli_drafting_transport.run_claude, model checked before launch and against the reported model, else UNAPPROVED_DRAFTING_MODEL). Provider keys are never read and no commercial LLM API is called over HTTP (block_commercial_llm -> FAIL_CLOSED_NO_COMMERCIAL_LLM). Judges, selectors, and auditors run only on agy: Claude-drafted work is judged by Gemini 4 Carbon first (apps_rg Slot 1 gemini-4-carbon-medium on the standard tier, gemini-4-carbon-high on the enhanced tier) with an agy Hydrogen second judge, agy-only quota backups, and no Claude or OpenAI judge. Tests: tests/unit/infrastructure/test_drafting_model_ssot.py, tests/unit/infrastructure/test_host_cli_drafting_transport.py, resume_graph_engine/tests/unit/apps_rg/runtime/judges/test_cli_writer_agy_judge_routing.py, outreach_engine/tests/test_outreach_cli_drafting_agy_judging.py."
+    unit: "unapproved_drafter_or_judge_or_commercial_egress_or_claude_judge_violations"
+    description: "apps_rg and apps_lic drafts are written only by an approved Claude model (drafting_model_ssot.APPROVED_CLAUDE_DRAFTING_MODELS: Haiku 4.5, Sonnet 5.5, Opus 5.5) through the keyless headless Claude CLI (host_cli_drafting_transport.run_claude, model checked before launch and against the reported model, else UNAPPROVED_DRAFTING_MODEL). Provider keys are never read and no commercial LLM API is called over HTTP (block_commercial_llm -> FAIL_CLOSED_NO_COMMERCIAL_LLM). Every judge, selector, auditor and reviewer runs only on the keyless headless OpenAI CLI (openai_cli_transport.run_openai_cli: the ChatGPT app's bundled CLI, PATH never searched, read-only, every tool off) with a model on drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS, paired per role and effort in the openai_cli_judge_pairing block of config/provider_profiles.yaml, and only on an allowed enterprise ChatGPT sign-in (openai_cli_judge_pairing.sign_in, checked before every call by openai_cli_sign_in_gate). Slot 1 and Slot 2 are two separate calls; a jury counts a second same-family opinion only under the core-governance plugin's same-family rule (separate calls, the second never saw the first, author outside the family); no Claude judge on Claude-drafted work. Tests: tests/unit/infrastructure/test_drafting_model_ssot.py, tests/unit/infrastructure/test_host_cli_drafting_transport.py, tests/unit/infrastructure/test_openai_cli_transport.py, tests/unit/infrastructure/test_openai_cli_sign_in_gate.py, resume_graph_engine/tests/unit/apps_rg/runtime/judges/test_cli_writer_agy_judge_routing.py, outreach_engine/tests/test_outreach_cli_drafting_agy_judging.py, tests/unit/apps_eval/test_jury_same_family_second_opinion.py."
     enforcer: "infrastructure/sdks_mcps/drafting_model_ssot.py"
     rule_reference: ".agents/rules/provider-resilience-and-healing.md"
 

@@ -69,5 +69,5 @@ def test_headline_v2_clarity_and_ledger_segment_coercion() -> None:
     mock_out = build_mock_output({"selected_fact_plan": {"section_id": "headline", "facts": []}, "allowed_fact_ids": ["bul_unify_001"]})
     assert mock_out["headline_line"].startswith("Enterprise AI Platform Leader | ")
     assert candidate_3word_subsequences("Three Lines Governance") == ["Regulated Insurance Governance"]
-    args = build_headline_lane_args(provider="external_claude", temperature=0.35, x1d_judges="gemini_pro", mock_judges=False, target_title="SVP", target_company="Truist", jd_text="JD", briefing="Brief")
+    args = build_headline_lane_args(provider="external_claude", temperature=0.35, x1d_judges="slot1_judge", mock_judges=False, target_title="SVP", target_company="Truist", jd_text="JD", briefing="Brief")
     assert args.provider == "external_claude"

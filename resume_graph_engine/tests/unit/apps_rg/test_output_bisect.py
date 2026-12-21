@@ -78,7 +78,7 @@ def _write_lane(
                 "judges": [
                     {
                         "judge_id": "gemini",
-                        "provider_key": "gemini_pro",
+                        "provider_key": "slot1_judge",
                         "score": 5.0,
                         "threshold": 4.0,
                         "pass": True,
@@ -260,7 +260,7 @@ def test_output_bisect_isolates_retry_failure_and_judges_not_reached(
         row["judge_result"] == "JUDGES_NOT_REACHED"
         for row in doc["current_attempt_timeline"]
     )
-    assert any(row["judge"] == "gemini_pro" for row in doc["judge_matrix"])
+    assert any(row["judge"] == "slot1_judge" for row in doc["judge_matrix"])
     assert any(
         row["gate_id"] == "x2_exec_summary_no_sentence_fragment"
         and row["prior"] == "PASS"
@@ -322,7 +322,7 @@ def test_output_bisect_reports_aggregate_quorum_failure_not_upstream_section(
             "judges": [
                 {
                     "judge_id": "gemini",
-                    "provider_key": "gemini_pro",
+                    "provider_key": "slot1_judge",
                     "score": 4.5,
                     "threshold": 4.0,
                     "pass": True,

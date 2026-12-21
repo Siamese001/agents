@@ -14,9 +14,12 @@ from apps_eval.graders.judge.ide_judge_drift_evaluator import IDEJudgeDriftEvalu
 from apps_eval.graders.judge.v3_evaluator import build_v3_evaluation_bundle, parse_and_seal_v3_verdict
 from apps_eval.graders.judge.v3_registry import JudgeRubricRegistryV3
 from ops_scripts.run_ide_judge_drift import build_live_drift_score_schema, compute_v3_drift_unit_score_and_pass
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 from tools.pr_governance_core.judge_receipt_gate import JudgeGovernedSurface, verify_diff_judge_receipts
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+# The approved OpenAI CLI judge (pairing Slot 1); every judge runs on the keyless OpenAI CLI.
+SOL = load_openai_cli_judge_pairing().slot1().model
 
 
 def test_judge_v3_and_human_v2_1to1_calibration_drift_alignment_e2e(tmp_path: Path) -> None:
@@ -110,8 +113,8 @@ def test_judge_v3_and_human_v2_1to1_calibration_drift_alignment_e2e(tmp_path: Pa
             bundle=bundle,
             profile=profile,
             rubric_sha256=reg.rubric_sha256,
-            judge_model_id="gemini-4-carbon-medium",
-            judge_model_family="carbon",
+            judge_model_id=f"{SOL}-medium",
+            judge_model_family="openai",
             artifact_disk_path=cand_file,
         )
         assert sealed.normalized_unit_score == rec.normalized_human_score()
@@ -166,8 +169,8 @@ def test_pr_judge_receipt_gate_enforces_v3_unit_scale_and_rejects_stub_or_legacy
         bundle=bundle,
         profile=profile,
         rubric_sha256=reg.rubric_sha256,
-        judge_model_id="gemini-4-carbon-medium",
-        judge_model_family="carbon",
+        judge_model_id=f"{SOL}-medium",
+        judge_model_family="openai",
         artifact_disk_path=artifact_file,
     )
     receipt_file.write_text(json.dumps(sealed.to_dict(), indent=2), encoding="utf-8")
@@ -332,7 +335,7 @@ def test_studio_6check_all_12_surfaces_roundtrip_and_flywheel_harvest_e2e(tmp_pa
     drifted_verdicts = {
         r.case_id: {
             "evaluator_kind": "blind_subagent_judge",
-            "judge_model_family": "neon",
+            "judge_model_family": SOL,
             "external_http_call_count": 0,
             "bundle_digest": "b" * 64,
             "artifact_sha256": r.artifact_sha256,

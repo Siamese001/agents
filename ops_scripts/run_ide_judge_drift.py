@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""On-demand live IDE LLM-as-a-Judge drift sweep runner and fast offline receipt verifier."""
+"""On-demand live OpenAI CLI LLM-as-a-Judge drift sweep runner and fast offline receipt verifier.
+
+Every active judge model (OpenAI CLI pairing models, resolved by ``extract_active_ide_judge_pins``) is
+scored through the keyless OpenAI CLI at the effort its pairing role runs at, so drift is measured on
+the judges exactly as they run. Cache entries record the requested model, effort, transport and the
+OpenAI CLI thread id; they never claim a served model.
+"""
 from __future__ import annotations
 
 import argparse
@@ -27,7 +33,9 @@ from apps_eval.graders.judge.human_provenance import (
     compute_weighted_stakeholder_score,
     verify_human_label_ledger,
 )
-from infrastructure.sdks_mcps.agy_cli_transport import run_agy
+from infrastructure.sdks_mcps.openai_cli_transport import run_openai_cli_structured
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
+from infrastructure.sdks_mcps.drafting_model_ssot import WRITER_MODEL_FAMILY, assert_openai_cli_judge_model
 
 DEFAULT_CACHE_PATH = REPO_ROOT / "artifacts" / "eval_harness" / "ide_judge_drift_cache.json"
 DEFAULT_RECEIPT_PATH = REPO_ROOT / "artifacts" / "eval_harness" / "ide_judge_drift_receipt.json"
@@ -222,55 +230,75 @@ def _build_live_probe_prompt(item: GoldCandidateRecord, rubric_doc: Mapping[str,
     )
 
 
+def pairing_effort_for_model(model_slug: str, repo_root: Path = REPO_ROOT) -> str:
+    """The effort an OpenAI CLI judge model runs at in the shared pairing (Slot 1 at its standard tier)."""
+    pairing = load_openai_cli_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
+    by_model = {
+        pairing.selector_model: pairing.selector().effort,
+        pairing.slot2_model: pairing.slot2().effort,
+        pairing.slot1_model: pairing.slot1("standard").effort,
+    }
+    if model_slug not in by_model:
+        raise SystemExit(f"{model_slug!r} is not an OpenAI CLI judge pairing model; drift is measured only on active judges.")
+    return by_model[model_slug]
+
+
 def score_candidate_cached(
     item: GoldCandidateRecord,
     *,
     model_slug: str,
+    effort: str,
     rubric_doc: Mapping[str, Any],
     rubric_sha256: str,
     cache: dict[str, Any],
-    agy_bin: str | None = None,
+    openai_cli_bin: str | None = None,
     bypass_cache: bool = False,
 ) -> dict[str, Any]:
-    """Score one gold candidate via live keyless `agy -p`, cached by `(item_digest, rubric_sha256, model_slug)`."""
+    """Score one gold candidate via the live keyless OpenAI CLI, cached by `(item_digest, rubric_sha256, model_slug, effort)`."""
     cache_key = canonical_sha256(
-        {"item_digest": item.item_digest(), "rubric_sha256": rubric_sha256, "model_slug": model_slug}
+        {"item_digest": item.item_digest(), "rubric_sha256": rubric_sha256, "model_slug": model_slug, "effort": effort}
     )
     if not bypass_cache and cache_key in cache:
         return dict(cache[cache_key])
 
-    res = run_agy(
+    assert_openai_cli_judge_model(model_slug, writer_family=WRITER_MODEL_FAMILY, context="ide judge drift sweep")
+    res = run_openai_cli_structured(
         _build_live_probe_prompt(item, rubric_doc),
         model=model_slug,
         json_schema=build_live_drift_score_schema(rubric_doc),
+        effort=effort,
         timeout_s=240,
-        agy_bin=agy_bin,
+        openai_cli_bin=openai_cli_bin,
     )
     parsed = res.structured_output if isinstance(res.structured_output, dict) else json.loads(res.response)
     if isinstance(rubric_doc.get("checks"), list):
         unit_s, mech_pass, atomic_bools = compute_v3_drift_unit_score_and_pass(parsed, rubric_doc)
         entry = {
             "item_id": item.item_id,
-            "model_slug": res.model_reported,
+            "model_slug": res.model_requested,
+            "effort": res.effort,
+            "transport": res.transport,
             "normalized_unit_score": unit_s,
             "judge_score_1_5": round(1.0 + 4.0 * unit_s, 4),
             "judge_pass": mech_pass,
             "atomic_checks": atomic_bools,
             "rationale": str(parsed.get("cold_read_takeaway") or ""),
-            "conversation_id": res.conversation_id,
+            "thread_id": res.thread_id,
             "total_tokens": int((res.usage or {}).get("total_tokens", 0)),
         }
     else:
         mech_score, mech_pass, dim_scores, hard_flags = compute_mechanical_drift_score_and_pass(parsed, rubric_doc)
         entry = {
             "item_id": item.item_id,
-            "model_slug": res.model_reported,
+            "model_slug": res.model_requested,
+            "effort": res.effort,
+            "transport": res.transport,
             "judge_score_1_5": mech_score,
             "judge_pass": mech_pass,
             "dimension_scores": dim_scores,
             "hard_fail_flags": hard_flags,
             "rationale": str(parsed.get("rationale") or ""),
-            "conversation_id": res.conversation_id,
+            "thread_id": res.thread_id,
             "total_tokens": int((res.usage or {}).get("total_tokens", 0)),
         }
     cache[cache_key] = entry
@@ -293,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--receipt", default=str(DEFAULT_RECEIPT_PATH))
     parser.add_argument("--cache", default=str(DEFAULT_CACHE_PATH))
     parser.add_argument("--baseline", default=str(DEFAULT_BASELINE_PATH))
-    parser.add_argument("--agy-bin", default=None)
+    parser.add_argument("--openai-cli-bin", default=None, help="OpenAI CLI binary (defaults to $OPENAI_CLI_BIN or PATH).")
     parser.add_argument("--bypass-cache", action="store_true")
     parser.add_argument("--models", default="", help="Optional comma-separated subset of model slugs to refresh.")
     args = parser.parse_args(argv)
@@ -393,10 +421,11 @@ def main(argv: list[str] | None = None) -> int:
                 preds_by_eng[eng][model_slug][item.item_id] = score_candidate_cached(
                     item,
                     model_slug=model_slug,
+                    effort=pairing_effort_for_model(model_slug),
                     rubric_doc=rubric_doc,
                     rubric_sha256=rubric_sha,
                     cache=cache,
-                    agy_bin=args.agy_bin,
+                    openai_cli_bin=args.openai_cli_bin,
                     bypass_cache=args.bypass_cache,
                 )
             _save_cache(cache_path, cache)

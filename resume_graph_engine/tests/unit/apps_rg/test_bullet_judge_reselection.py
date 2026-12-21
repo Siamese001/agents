@@ -178,12 +178,12 @@ def _synthetic_row(*, passes: bool = True) -> dict[str, Any]:
 
 def _decisive_gemini(**kw: Any) -> dict[str, Any]:
     kw.setdefault("findings", [f"{SLOT_B} claims an unsupported outcome"])
-    return _judge_row("gemini_pro", normalized_score=0.5, decisive=True, passes=False, **kw)
+    return _judge_row("slot1_judge", normalized_score=0.5, decisive=True, passes=False, **kw)
 
 
 def _soft_gemini(**kw: Any) -> dict[str, Any]:
     kw.setdefault("findings", [f"{SLOT_B} reads generic for the level"])
-    return _judge_row("gemini_pro", normalized_score=0.7, decisive=False, passes=False, **kw)
+    return _judge_row("slot1_judge", normalized_score=0.7, decisive=False, passes=False, **kw)
 
 
 def _passing_openai() -> dict[str, Any]:
@@ -279,7 +279,7 @@ def _run_seam(
 
     def _run_judges(state: LaneRebuildState, keys: list[str]) -> list[dict[str, Any]]:
         calls["run_judges"].append(list(keys))
-        return [dict(r) for r in (rejudge_rows if rejudge_rows is not None else [_judge_row("gemini_pro")])]
+        return [dict(r) for r in (rejudge_rows if rejudge_rows is not None else [_judge_row("slot1_judge")])]
 
     def _write_usage(state: LaneRebuildState) -> None:
         calls["write_usage"].append(True)
@@ -375,7 +375,7 @@ def test_trigger_suppressed_when_x2_failed(tmp_path: Path) -> None:
 
 def test_trigger_not_fired_when_all_rows_pass(tmp_path: Path) -> None:
     _seed_default_pool(tmp_path)
-    plan = _plan(tmp_path, x1d=[_synthetic_row(), _judge_row("gemini_pro"), _passing_openai()])
+    plan = _plan(tmp_path, x1d=[_synthetic_row(), _judge_row("slot1_judge"), _passing_openai()])
     assert plan.fired is False
     assert plan.outcome == OUTCOME_NOT_FIRED
 
@@ -543,7 +543,7 @@ def test_x2_regression_reverts_and_skips_rejudge(tmp_path: Path) -> None:
 def test_soft_arm_reverts_when_rejudge_scores_lower(tmp_path: Path) -> None:
     _seed_default_pool(tmp_path)
     x1d = [_synthetic_row(), _soft_gemini()]  # 0.7 vs threshold 0.8 -> REVIEW floor
-    worse = [_judge_row("gemini_pro", normalized_score=0.6, passes=False)]
+    worse = [_judge_row("slot1_judge", normalized_score=0.6, passes=False)]
     result, calls = _run_seam(tmp_path, x1d=x1d, rejudge_rows=worse)
     assert result.outcome == OUTCOME_REVERTED_REJUDGE_WORSE
     assert result.fired is False
@@ -557,7 +557,7 @@ def test_soft_arm_reverts_when_rejudge_scores_lower(tmp_path: Path) -> None:
 def test_soft_arm_reverts_when_rejudge_is_decisive(tmp_path: Path) -> None:
     _seed_default_pool(tmp_path)
     x1d = [_synthetic_row(), _soft_gemini()]
-    decisive = [_judge_row("gemini_pro", normalized_score=0.4, decisive=True, passes=False)]
+    decisive = [_judge_row("slot1_judge", normalized_score=0.4, decisive=True, passes=False)]
     result, _calls = _run_seam(tmp_path, x1d=x1d, rejudge_rows=decisive)
     assert result.outcome == OUTCOME_REVERTED_REJUDGE_WORSE
     assert result.x1d == x1d
@@ -567,7 +567,7 @@ def test_soft_arm_reverts_when_rejudge_is_decisive(tmp_path: Path) -> None:
 def test_soft_arm_keeps_swap_on_equal_score_floor_preserved(tmp_path: Path) -> None:
     _seed_default_pool(tmp_path)
     x1d = [_synthetic_row(), _soft_gemini()]
-    equal = [_judge_row("gemini_pro", normalized_score=0.7, passes=False)]  # equal, not worse
+    equal = [_judge_row("slot1_judge", normalized_score=0.7, passes=False)]  # equal, not worse
     result, _calls = _run_seam(tmp_path, x1d=x1d, rejudge_rows=equal)
     assert result.fired is True
     assert result.outcome == OUTCOME_REJUDGE_FAIL_FINAL
@@ -577,7 +577,7 @@ def test_soft_arm_keeps_swap_on_equal_score_floor_preserved(tmp_path: Path) -> N
 def test_soft_arm_promotes_to_allow_on_rejudge_pass(tmp_path: Path) -> None:
     _seed_default_pool(tmp_path)
     x1d = [_synthetic_row(), _soft_gemini()]
-    result, _calls = _run_seam(tmp_path, x1d=x1d, rejudge_rows=[_judge_row("gemini_pro", normalized_score=0.9)])
+    result, _calls = _run_seam(tmp_path, x1d=x1d, rejudge_rows=[_judge_row("slot1_judge", normalized_score=0.9)])
     assert result.fired is True
     assert result.outcome == OUTCOME_REJUDGE_PASS
     assert _x3(result.x1d).x3_code == "X3_ALLOW"
@@ -647,7 +647,7 @@ def test_receipt_schema_on_fired_swap(tmp_path: Path) -> None:
     assert receipt["outcome"] in (OUTCOME_REJUDGE_PASS, OUTCOME_REJUDGE_FAIL_FINAL)
     assert receipt["trigger"]["trigger_arm"] == TRIGGER_ARM_DECISIVE
     assert receipt["trigger"]["x2_all_pass_pre"] is True
-    assert receipt["trigger"]["rows"][0]["provider_key"] == "gemini_pro"
+    assert receipt["trigger"]["rows"][0]["provider_key"] == "slot1_judge"
     slot = receipt["slots"][0]
     for key in (
         "slot",
@@ -661,14 +661,14 @@ def test_receipt_schema_on_fired_swap(tmp_path: Path) -> None:
         assert key in slot
     assert len(slot["old_text_sha16"]) == 16 and len(slot["new_text_sha16"]) == 16
     assert receipt["x2"]["failed_before"] == [] and receipt["x2"]["failed_after"] == []
-    assert receipt["rejudge"]["provider_keys"] == ["gemini_pro"]
+    assert receipt["rejudge"]["provider_keys"] == ["slot1_judge"]
     assert receipt["rejudge"]["dropped_non_required_keys"] == ["openai_chatgpt"]
     assert result.outcome == receipt["outcome"]
 
 
 def test_receipt_written_on_not_fired(tmp_path: Path) -> None:
     _seed_default_pool(tmp_path)
-    result, _calls = _run_seam(tmp_path, x1d=[_synthetic_row(), _judge_row("gemini_pro")])
+    result, _calls = _run_seam(tmp_path, x1d=[_synthetic_row(), _judge_row("slot1_judge")])
     assert result.outcome == OUTCOME_NOT_FIRED
     assert _receipt(tmp_path)["outcome"] == OUTCOME_NOT_FIRED
 
@@ -689,7 +689,7 @@ def test_x1d_sidecar_supersedes_all_nonsynthetic_model_backed_rows(tmp_path: Pat
         (tmp_path / PRE_RESELECTION_X1D_SIDECAR_FILENAME).read_text(encoding="utf-8")
     )
     side_keys = sorted(r["provider_key"] for r in sidecar["judges"])
-    assert side_keys == ["gemini_pro", "openai_chatgpt"]
+    assert side_keys == ["openai_chatgpt", "slot1_judge"]
     assert all(r["superseded_by_reselection"] is True for r in sidecar["judges"])
     # active set = kept synthetic row + stamped re-judge rows
     active_doc = json.loads((tmp_path / "x1d_llm_judge_outputs.json").read_text(encoding="utf-8"))
@@ -699,7 +699,7 @@ def test_x1d_sidecar_supersedes_all_nonsynthetic_model_backed_rows(tmp_path: Pat
         "employment_bullet_pool_selector"
     ]
     rejudge = [r for r in active if r.get("reselection_rejudge_row")]
-    assert [r["provider_key"] for r in rejudge] == ["gemini_pro"]
+    assert [r["provider_key"] for r in rejudge] == ["slot1_judge"]
     assert result.x1d == active
     # stale passing panel row no longer counts toward all_model_backed_pass
     assert _x3(result.x1d).x3_code == "X3_ALLOW"
@@ -708,7 +708,7 @@ def test_x1d_sidecar_supersedes_all_nonsynthetic_model_backed_rows(tmp_path: Pat
 def test_decisive_rejudge_fail_final_blocks(tmp_path: Path) -> None:
     _seed_default_pool(tmp_path)
     x1d = [_synthetic_row(), _decisive_gemini()]
-    still_decisive = [_judge_row("gemini_pro", normalized_score=0.4, decisive=True, passes=False)]
+    still_decisive = [_judge_row("slot1_judge", normalized_score=0.4, decisive=True, passes=False)]
     result, calls = _run_seam(tmp_path, x1d=x1d, rejudge_rows=still_decisive)
     assert result.fired is True
     assert result.outcome == OUTCOME_REJUDGE_FAIL_FINAL

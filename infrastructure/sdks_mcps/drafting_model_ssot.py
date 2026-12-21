@@ -7,17 +7,22 @@ Operator policy (12/13/2026, mirrors the DIE 12/11/2026 policy) for ``resume_gra
    :func:`block_commercial_llm`, which raises :class:`CommercialLLMEgressBlocked` with the
    ``FAIL_CLOSED_NO_COMMERCIAL_LLM`` code.
 2. Drafting happens in the operator's host Claude chat (a Claude Code session), and only with an
-   approved model: Claude Haiku 4.5, Sonnet 5.5 or Opus 5.5. Any other model (Fable, Gemini, an
-   unapproved Claude version, unknown or missing) fails closed with
+   approved model: Claude Haiku 4.5, Sonnet 5.5 or Opus 5.5. Any other model (Fable, a non-Claude
+   model, an unapproved Claude version, unknown or missing) fails closed with
    :class:`UnapprovedDraftingModelError` (code ``UNAPPROVED_DRAFTING_MODEL``).
-3. Judging runs only on the local, keyless headless agy CLI
-   (``infrastructure.sdks_mcps.agy_cli_transport``).
-4. Operator decision 12/18/2026 (Gemini permanently unavailable): judge-style calls move to the
-   keyless headless OpenAI Codex CLI on the operator's ChatGPT sign-in
-   (``infrastructure.sdks_mcps.codex_cli_transport``), with only the models in
-   :data:`APPROVED_CODEX_JUDGE_MODELS`; anything else fails closed with
-   :class:`UnapprovedJudgeModelError` (code ``UNAPPROVED_JUDGE_MODEL``). The routing switch from
-   agy to Codex is a later wave; this list is the single approved set it will read.
+3. Judging, selecting and auditing run only on the keyless headless OpenAI CLI
+   (``infrastructure.sdks_mcps.openai_cli_transport``) on the operator's ChatGPT sign-in (operator
+   decision 12/18/2026), with only the models in
+   :data:`APPROVED_OPENAI_CLI_JUDGE_MODELS` (operator decision 12/20/2026: ``gpt-6.2-sol`` only; the gpt-5.6
+   models are retired); anything else fails closed with :class:`UnapprovedJudgeModelError`
+   (code ``UNAPPROVED_JUDGE_MODEL``).
+4. ``INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING`` (enforced here by :func:`assert_openai_cli_judge_model` and
+   :func:`assert_openai_cli_judge_panel`): every judge is an approved OpenAI CLI model and no judge shares the
+   writer's family (``anthropic`` for every Claude draft; ``openai`` for anything a gpt or OpenAI CLI model
+   wrote, which therefore no OpenAI CLI judge may grade). The two judge slots of a panel are two independent
+   calls (separate ephemeral ``codex exec`` threads); they may use the same approved model. The pairing of
+   models and efforts to judge slots lives in one config place (``openai_cli_judge_pairing`` in
+   ``config/provider_profiles.yaml``, read by ``infrastructure.sdks_mcps.openai_cli_judge_pairing``).
 
 The module is stdlib only and deterministic: it never touches the network and never reads an
 environment variable. ``COMMERCIAL_LLM_KEY_NAMES`` is the single denylist of provider key names;
@@ -33,21 +38,30 @@ from typing import NoReturn
 
 __all__ = [
     "APPROVED_CLAUDE_DRAFTING_MODELS",
-    "APPROVED_CODEX_JUDGE_MODELS",
+    "APPROVED_OPENAI_CLI_JUDGE_MODELS",
     "APPROVED_DRAFTING_MODEL_LABELS",
     "COMMERCIAL_LLM_KEY_NAMES",
     "CommercialLLMEgressBlocked",
     "FAIL_CLOSED_NO_COMMERCIAL_LLM",
+    "OPENAI_CLI_JUDGE_FAMILY",
     "HOST_DRAFTING_HANDOFF",
+    "INV_CLAUDE_DRAFTING_OPENAI_CLI_JUDGING",
+    "OPENAI_CLI_EVALUATOR_KIND",
     "UNAPPROVED_DRAFTING_MODEL",
     "UNAPPROVED_JUDGE_MODEL",
+    "VERDICT_MODEL_EFFORT_SUFFIXES",
     "UnapprovedDraftingModelError",
     "UnapprovedJudgeModelError",
-    "approved_codex_judge_model",
-    "approved_codex_judge_model_label",
+    "WRITER_MODEL_FAMILY",
+    "approved_openai_cli_judge_model",
+    "approved_openai_cli_judge_model_label",
+    "approved_openai_cli_verdict_model",
     "approved_drafting_model_label",
+    "assert_openai_cli_judge_model",
+    "assert_openai_cli_judge_panel",
     "block_commercial_llm",
     "is_commercial_llm_key",
+    "model_family",
     "resolve_host_drafting_model",
     "strip_commercial_llm_keys",
 ]
@@ -74,7 +88,7 @@ COMMERCIAL_LLM_KEY_NAMES: frozenset[str] = frozenset(
 
 FAIL_CLOSED_NO_COMMERCIAL_LLM = "FAIL_CLOSED_NO_COMMERCIAL_LLM"
 HOST_DRAFTING_HANDOFF = (
-    "Draft in the host Claude chat instead (--host-drafts DIR); judging runs only on the local agy CLI."
+    "Draft in the host Claude chat instead (--host-drafts DIR); judging runs only on the local OpenAI CLI."
 )
 
 
@@ -134,13 +148,12 @@ APPROVED_DRAFTING_MODEL_LABELS: tuple[str, ...] = tuple(
     sorted(f"Claude {family} {version}" for family, version in APPROVED_CLAUDE_DRAFTING_MODELS)
 )
 
-#: Codex CLI model slugs the operator approved (12/18/2026) for judge-style calls. Bare slugs only:
-#: reasoning effort is a separate argument, never a slug suffix.
-APPROVED_CODEX_JUDGE_MODELS: frozenset[str] = frozenset(
+#: OpenAI CLI model slugs the operator approved for judge-style calls (12/20/2026: every judge, selector,
+#: auditor and research judge uses gpt-6.2-sol; the 12/18 gpt-5.6 sol/luna/terra approvals are retired).
+#: Bare slugs only: reasoning effort is a separate argument, never a slug suffix.
+APPROVED_OPENAI_CLI_JUDGE_MODELS: frozenset[str] = frozenset(
     {
-        "gpt-5.6-sol",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
-        "gpt-5.6-luna",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
-        "gpt-5.6-terra",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        "gpt-6.2-sol",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
     }
 )
 
@@ -200,17 +213,17 @@ def approved_drafting_model_label(text: object) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Approved Codex judge models
+# Approved OpenAI CLI judge models
 # ---------------------------------------------------------------------------
 
 UNAPPROVED_JUDGE_MODEL = "UNAPPROVED_JUDGE_MODEL"
 
-# "gpt-5.6-sol" style Codex slug: version, then one lowercase name word.
-_CODEX_SLUG_RE = re.compile(r"^gpt-(\d+(?:\.\d+)?)-([a-z]+)$")
+# "gpt-6.2-sol" style OpenAI CLI slug: version, then one lowercase name word.
+_OPENAI_CLI_SLUG_RE = re.compile(r"^gpt-(\d+(?:\.\d+)?)-([a-z]+)$")
 
 
 class UnapprovedJudgeModelError(RuntimeError):
-    """Raised when a Codex judge model is missing or not on :data:`APPROVED_CODEX_JUDGE_MODELS`."""
+    """Raised when an OpenAI CLI judge model is missing or not on :data:`APPROVED_OPENAI_CLI_JUDGE_MODELS`."""
 
     code = UNAPPROVED_JUDGE_MODEL
 
@@ -218,33 +231,125 @@ class UnapprovedJudgeModelError(RuntimeError):
         self.detail = str(detail)
         self.observed = observed
         super().__init__(
-            f"{UNAPPROVED_JUDGE_MODEL}: {self.detail}. Codex judge calls are allowed only with one of: "
-            f"{', '.join(sorted(APPROVED_CODEX_JUDGE_MODELS))}."
+            f"{UNAPPROVED_JUDGE_MODEL}: {self.detail}. OpenAI CLI judge calls are allowed only with one of: "
+            f"{', '.join(sorted(APPROVED_OPENAI_CLI_JUDGE_MODELS))}."
         )
 
 
-def approved_codex_judge_model(text: object) -> str:
-    """Return the canonical approved Codex slug for ``text`` (trimmed, case-insensitive).
+def approved_openai_cli_judge_model(text: object) -> str:
+    """Return the canonical approved OpenAI CLI slug for ``text`` (trimmed, case-insensitive).
 
-    Raises :class:`UnapprovedJudgeModelError` for anything not in :data:`APPROVED_CODEX_JUDGE_MODELS`,
+    Raises :class:`UnapprovedJudgeModelError` for anything not in :data:`APPROVED_OPENAI_CLI_JUDGE_MODELS`,
     including effort-suffixed slugs (effort is passed separately).
     """
     raw = text.strip() if isinstance(text, str) else ""
     if not raw:
-        raise UnapprovedJudgeModelError("no Codex judge model was given", observed=None)
+        raise UnapprovedJudgeModelError("no OpenAI CLI judge model was given", observed=None)
     slug = raw.lower()
-    if slug not in APPROVED_CODEX_JUDGE_MODELS:
-        raise UnapprovedJudgeModelError(f"Codex model {raw!r} is not approved", observed=raw)
+    if slug not in APPROVED_OPENAI_CLI_JUDGE_MODELS:
+        raise UnapprovedJudgeModelError(f"OpenAI CLI model {raw!r} is not approved", observed=raw)
     return slug
 
 
-def approved_codex_judge_model_label(text: object) -> str:
-    """Display label of an approved Codex judge model (``"gpt-5.6-sol"`` -> ``"GPT-5.6 Sol"``)."""
-    slug = approved_codex_judge_model(text)
-    match = _CODEX_SLUG_RE.match(slug)
+#: Effort suffixes a recorded verdict's ``judge_model_id`` / ``requested_model_id`` may carry
+#: (``"gpt-6.2-sol-high"``), the form decision-intelligence-engine's runner records and core-governance 1.4.2
+#: accepts. Model pins and transport calls stay bare (:func:`approved_openai_cli_judge_model`).
+VERDICT_MODEL_EFFORT_SUFFIXES: tuple[str, ...] = ("low", "medium", "high", "xhigh")
+
+
+def approved_openai_cli_verdict_model(text: object) -> str:
+    """Approved base slug named by a recorded verdict's model id, which may carry one effort suffix.
+
+    ``"gpt-6.2-sol"`` and ``"gpt-6.2-sol-high"`` both return ``"gpt-6.2-sol"``. Anything else (an unapproved
+    model, two suffixes, an unknown suffix, an empty id) raises :class:`UnapprovedJudgeModelError`.
+    """
+    try:
+        return approved_openai_cli_judge_model(text)
+    except UnapprovedJudgeModelError:
+        low = text.strip().lower() if isinstance(text, str) else ""
+        base, sep, suffix = low.rpartition("-")
+        if sep and suffix in VERDICT_MODEL_EFFORT_SUFFIXES and base in APPROVED_OPENAI_CLI_JUDGE_MODELS:
+            return base
+        raise
+
+
+def approved_openai_cli_judge_model_label(text: object) -> str:
+    """Display label of an approved OpenAI CLI judge model (``"gpt-6.2-sol"`` -> ``"GPT-6.2 Sol"``)."""
+    slug = approved_openai_cli_judge_model(text)
+    match = _OPENAI_CLI_SLUG_RE.match(slug)
     if match is None:  # an approved slug outside the gpt-<version>-<name> shape: show it as is
         return slug
     return f"GPT-{match.group(1)} {match.group(2).capitalize()}"
+
+
+# ---------------------------------------------------------------------------
+# Claude drafts, OpenAI CLI judges (INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING)
+# ---------------------------------------------------------------------------
+
+#: Policy invariant this module enforces (``config/governance/policy_registry.yaml``).
+INV_CLAUDE_DRAFTING_OPENAI_CLI_JUDGING = "INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING"  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+#: The only family that drafts. A judge, selector or auditor may never share it (no self-grading).
+WRITER_MODEL_FAMILY = "anthropic"
+#: Family of every approved OpenAI CLI judge model.
+OPENAI_CLI_JUDGE_FAMILY = "openai"
+#: ``evaluator_kind`` of every verdict an OpenAI CLI judge produces, exactly as decision-intelligence-engine's
+#: verdicts carry it; core-governance 1.4.2 refuses any other kind on an OpenAI runner record (and this kind on
+#: any other family's record). The one copy in this repo: ``apps_eval.graders.judge.blind_protocol`` takes the
+#: plugin's ``OPENAI_CLI_EVALUATOR_KIND`` instead when the plugin exports it, and refuses a mismatch.
+OPENAI_CLI_EVALUATOR_KIND = "openai_cli_headless_blind_judge"
+
+
+def model_family(model: object) -> str:
+    """Vendor family of a model slug or author label: ``anthropic``, ``openai``, ``google`` or ``""``.
+
+    Every gpt model, approved or not, and anything labelled OpenAI, ChatGPT or ``codex`` (the OpenAI CLI
+    executable's own name) is ``openai``: the family of every OpenAI CLI judge, so OpenAI CLI-written work can
+    never be graded by an OpenAI CLI judge.
+    """
+    low = model.strip().lower() if isinstance(model, str) else ""
+    if not low:
+        return ""
+    if low.startswith("claude") or "anthropic" in low:
+        return "anthropic"
+    if low.startswith(("gpt", "o1", "o3", "o4", "chatgpt")) or "openai" in low or "codex" in low:
+        return "openai"
+    if low.startswith("gemini") or "google" in low:
+        return "google"
+    return ""
+
+
+def assert_openai_cli_judge_model(model: object, *, writer_family: str = WRITER_MODEL_FAMILY, context: str = "") -> str:
+    """Return the canonical slug of one judge-style model, or fail closed.
+
+    The model must be on :data:`APPROVED_OPENAI_CLI_JUDGE_MODELS` and must not belong to the writer's family.
+    ``writer_family`` may be a family (``anthropic``, ``openai``) or the writer's model
+    or author label (``gpt-5.6-sol``, ``codex``); both normalise through :func:`model_family`.
+    """
+    where = f" ({context})" if context else ""
+    slug = approved_openai_cli_judge_model(model)
+    raw_writer = str(writer_family or "").strip().lower()
+    writer = model_family(raw_writer) or raw_writer
+    if writer and model_family(slug) == writer:
+        raise UnapprovedJudgeModelError(f"judge {slug!r} shares the writer's family {writer!r}{where}", observed=slug)
+    return slug
+
+
+def assert_openai_cli_judge_panel(
+    models: object, *, writer_family: str = WRITER_MODEL_FAMILY, context: str = ""
+) -> tuple[str, ...]:
+    """Enforcer of ``INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING`` for a judge panel.
+
+    Every judge is an approved OpenAI CLI model (:func:`assert_openai_cli_judge_model`) and none belongs to the
+    writer's family. The slots are independent calls, so two slots may name the same approved model
+    (operator decision 12/20/2026). Returns the canonical slugs in order.
+    """
+    where = f" ({context})" if context else ""
+    if isinstance(models, (str, bytes)) or not hasattr(models, "__iter__"):
+        raise UnapprovedJudgeModelError(f"a judge panel must be a sequence of models{where}")
+    slugs = tuple(assert_openai_cli_judge_model(m, writer_family=writer_family, context=context) for m in models)  # type: ignore[union-attr]
+    if not slugs:
+        raise UnapprovedJudgeModelError(f"empty judge panel{where}")
+    return slugs
 
 
 def _latest_transcript_model(path: Path) -> str:

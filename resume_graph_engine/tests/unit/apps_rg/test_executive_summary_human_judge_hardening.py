@@ -273,7 +273,7 @@ class TestWave3BlindHumanJudgeAndThreshold47:
     def test_threshold_47_and_zero_defect_floor_enforced(self) -> None:
         # 4.69 -> FAIL
         out_469 = _make_model_backed_output(
-            "gemini_pro",
+            "slot1_judge",
             "h1",
             "test-model",
             {
@@ -296,7 +296,7 @@ class TestWave3BlindHumanJudgeAndThreshold47:
 
         # 4.70 clean -> PASS
         out_470 = _make_model_backed_output(
-            "gemini_pro",
+            "slot1_judge",
             "h2",
             "test-model",
             {
@@ -401,7 +401,7 @@ class TestWave3BlindHumanJudgeAndThreshold47:
         assert rec2["pass"] is False
 
         out = _make_model_backed_output(
-            "gemini_pro",
+            "slot1_judge",
             "h4",
             "test-model",
             raw_fail,
@@ -413,7 +413,7 @@ class TestWave3BlindHumanJudgeAndThreshold47:
 
     def test_non_exec_summary_section_keeps_4_0_threshold(self) -> None:
         out_bullets = _make_model_backed_output(
-            "gemini_pro",
+            "slot1_judge",
             "h5",
             "test-model",
             {

@@ -36,7 +36,7 @@ def test_canonical_full_resume_fails_on_exec_summary_judge_block(
                     "pass": False,
                     "publish_disposition": "judge_certification_required",
                     "x1d_certified": False,
-                    "blocking_judge_ids": ["gemini_pro"],
+                    "blocking_judge_ids": ["slot1_judge"],
                 }
             ),
             encoding="utf-8",
@@ -80,4 +80,4 @@ def test_canonical_full_resume_fails_on_exec_summary_judge_block(
     assert result["execution_status"] == "non_product_completed"
     assert result["outcome_authorized"] is False
     assert result["x3_disposition"] == "X3_REVIEW_JUDGE_SOFT_FAIL"
-    assert result["executive_summary_certification_block"]["blocking_judge_ids"] == ["gemini_pro"]
+    assert result["executive_summary_certification_block"]["blocking_judge_ids"] == ["slot1_judge"]

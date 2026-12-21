@@ -17,6 +17,7 @@ from typing import Any, Sequence
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from infrastructure.config.core_governance_paths import core_governance_mcp_dir  # noqa: E402
 
 from tools.bounded_execution import describe_host_load, host_load_snapshot
 from tools.interactive_graph_export_core.dataset_builder import (
@@ -27,7 +28,7 @@ from tools.interactive_graph_export_core.dataset_builder import (
 )
 
 _PLUGIN_FILE = (
-    Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp" / "graph_explorer_quality_gate.py"
+    core_governance_mcp_dir() / "graph_explorer_quality_gate.py"
 )
 # Both backends run the node VM behavioural probe with a fixed `subprocess.run(..., timeout=30)` that callers cannot
 # set (core-governance mcp/graph_explorer_quality_gate.py:299; the standalone copy is synced from it). Measured on

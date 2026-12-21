@@ -146,18 +146,50 @@ def test_w2_fail_closed_promotion_and_dual_judge_receipt(tmp_path: Path, db_conn
     with pytest.raises(JudgeV3ProvenanceError):
         verify_promotion_judge_receipt(single_family, expected_artifact_sha256="abc")
 
+    # A well-formed jury is two independent OpenAI CLI calls (separate threads) on approved OpenAI CLI models.
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
+
+    pairing = load_openai_cli_judge_pairing()
+    jurors = [pairing.slot1("enhanced").model, pairing.slot2().model]
     valid_receipt = tmp_path / "valid.json"
     valid_receipt.write_text(
         json.dumps(
             {
                 "passed": True,
                 "status": "PASS",
-                "judge_families": ["google", "openai"],
+                "judge_transport": "openai_cli",
+                "judge_model_ids": jurors,
+                "jury_scorecards": [
+                    {
+                        "passed": True,
+                        "requested_model_id": m,
+                        "thread_id": f"thread-{i}",
+                        "prompt_sha256": "p" * 64,
+                        "raw_response_sha256": f"{i}" * 64,
+                    }
+                    for i, m in enumerate(jurors)
+                ],
+                "author_model_family": "anthropic",
                 "artifact_sha256": "abc123",
             }
         ),
         encoding="utf-8",
     )
-    res = verify_promotion_judge_receipt(valid_receipt, expected_artifact_sha256="abc123")
-    assert res["verified"] is True
-    assert res["judge_families"] == ["google", "openai"]
+    # Two separate blind openai calls are two opinions only under core-governance's same-family rule (1.4.2).
+    from apps_eval.graders.judge import blind_protocol as _bp
+
+    router = _bp._ide_rtr
+    saved = getattr(router, "SAME_FAMILY_SECOND_OPINION_FAMILIES", None)
+    try:
+        router.SAME_FAMILY_SECOND_OPINION_FAMILIES = ()
+        with pytest.raises(JudgeV3ProvenanceError, match="independent opinion"):
+            verify_promotion_judge_receipt(valid_receipt, expected_artifact_sha256="abc123")
+        router.SAME_FAMILY_SECOND_OPINION_FAMILIES = ("openai",)
+        res = verify_promotion_judge_receipt(valid_receipt, expected_artifact_sha256="abc123")
+    finally:
+        if saved is None:
+            delattr(router, "SAME_FAMILY_SECOND_OPINION_FAMILIES")
+        else:
+            router.SAME_FAMILY_SECOND_OPINION_FAMILIES = saved
+    assert res["verified"] is True and res["jury_opinions"] == 2
+    assert res["judge_families"] == ["openai"]

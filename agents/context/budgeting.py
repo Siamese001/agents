@@ -83,7 +83,7 @@ class TokenBudget:
         )
 
     def to_antigravity_budget_config(self, *, scope: str = "forward_looking") -> Any:
-        """Project context TokenBudget into Antigravity SDK BudgetConfig."""
+        """Project context TokenBudget into a ``live_governor.BudgetConfig``."""
         from infrastructure.live_governor import BudgetConfig, BudgetScope
 
         resolved_scope = (
@@ -99,7 +99,7 @@ class TokenBudget:
         )
 
     def to_compaction_config(self, *, ratio: float = 0.8) -> dict[str, Any]:
-        """Project context ceiling into Antigravity SDK CompactionConfig(token_threshold=...)."""
+        """Project context ceiling into a compaction config (``token_threshold``)."""
         return {"token_threshold": max(1, int(self.max_context_tokens * ratio))}
 
 

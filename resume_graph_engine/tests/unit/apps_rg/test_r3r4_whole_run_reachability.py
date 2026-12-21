@@ -1278,7 +1278,7 @@ def test_whole_run_fails_when_exec_summary_judge_not_certified(
                     "pass": False,
                     "publish_disposition": "judge_certification_required",
                     "x1d_certified": False,
-                    "blocking_judge_ids": ["gemini_pro"],
+                    "blocking_judge_ids": ["slot1_judge"],
                 }
             ),
             encoding="utf-8",
@@ -1288,7 +1288,7 @@ def test_whole_run_fails_when_exec_summary_judge_not_certified(
                 {
                     "publish_disposition": "judge_certification_required",
                     "x1d_certified": False,
-                    "blocking_judge_ids": ["gemini_pro"],
+                    "blocking_judge_ids": ["slot1_judge"],
                 }
             ),
             encoding="utf-8",
@@ -1342,7 +1342,7 @@ def test_whole_run_fails_when_exec_summary_judge_not_certified(
     assert result["x3_disposition"] == "X3_REVIEW_JUDGE_SOFT_FAIL"
     assert result["core_x3_disposition"] == "X3D"
     assert result["completion_disposition"] == "X3_REVIEW_JUDGE_SOFT_FAIL"
-    assert result["executive_summary_certification_block"]["blocking_judge_ids"] == ["gemini_pro"]
+    assert result["executive_summary_certification_block"]["blocking_judge_ids"] == ["slot1_judge"]
 
 
 def test_whole_run_success_requires_post_x3_uwg_eval_l6(

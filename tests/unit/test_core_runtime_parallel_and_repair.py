@@ -250,23 +250,30 @@ def test_state_machine_illegal_transitions_fail_closed_without_suppression() -> 
         sm.transition_to(WorkflowStatus.RUNNING)
 
 
-def test_keyless_ide_cli_preflight_requires_no_paid_keys_and_fails_closed_when_agy_missing(
+def test_keyless_ide_cli_preflight_requires_no_paid_keys_and_fails_closed_when_openai_cli_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Keyless ide_cli preflight passes with verified agy helper and fails closed when unavailable."""
+    """Keyless ide_cli preflight passes with a verified OpenAI CLI and fails closed when unavailable."""
     assert DEFAULT_LIVE_PROVIDERS == ("ide_cli",)
     for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
         monkeypatch.delenv(key, raising=False)
 
-    monkeypatch.setattr("infrastructure.sdks_mcps.agy_cli_transport.ide_cli_ready", lambda **kw: (True, ""))
-    monkeypatch.setattr("infrastructure.sdks_mcps.agy_cli_transport.resolve_agy_bin", lambda *a, **kw: "/mock/bin/agy")
+    monkeypatch.setattr("infrastructure.sdks_mcps.openai_cli_transport.openai_cli_ready", lambda *a, **kw: (True, ""))
+    monkeypatch.setattr("infrastructure.sdks_mcps.openai_cli_transport.resolve_openai_cli_bin", lambda *a, **kw: "/mock/bin/codex")
 
     fps = require_live_pipeline(["ide_cli"], environ=None)
     assert "ide_cli" in fps and len(fps["ide_cli"]) == 16
 
+    # An injected environment without OPENAI_CLI_BIN never falls back to an installed CLI.
+    monkeypatch.delenv("OPENAI_CLI_BIN", raising=False)
+    with pytest.raises(LiveExecutionError, match="IDE_CLI_UNAVAILABLE: OPENAI_CLI_BIN is not set"):
+        require_live_pipeline(["ide_cli"], environ={})
+    fps_explicit = require_live_pipeline(["ide_cli"], environ={"OPENAI_CLI_BIN": "/mock/bin/codex"})
+    assert fps_explicit["ide_cli"] == fps["ide_cli"]
+
     monkeypatch.setattr(
-        "infrastructure.sdks_mcps.agy_cli_transport.ide_cli_ready",
-        lambda **kw: (False, "AGY_CLI_BIN missing"),
+        "infrastructure.sdks_mcps.openai_cli_transport.openai_cli_ready",
+        lambda *a, **kw: (False, "OpenAI CLI not found"),
     )
     with mock.patch("agents.live_preflight._is_test_mode", return_value=False):
         with mock.patch.dict(os.environ, {"APPS_RG_L2_FORCE_STUB": ""}, clear=False):

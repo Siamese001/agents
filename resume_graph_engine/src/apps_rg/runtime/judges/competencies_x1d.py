@@ -525,7 +525,7 @@ def run_competencies_judges(
         section_rubric=COMPETENCIES_RUBRIC,
         rubric_ref=JUDGE_RUBRIC_REF,
         claim_ledger=aligned_claim_ledger,
-        judge_keys=list(judge_keys or ["gemini_pro", "openai_chatgpt"]),
+        judge_keys=list(judge_keys or ["slot1_judge", "openai_chatgpt"]),
         allowed_fact_packet=allowed_fact_packet,
         targeting_context=targeting_context,
         deterministic_gate_summary=deterministic_gate_summary,

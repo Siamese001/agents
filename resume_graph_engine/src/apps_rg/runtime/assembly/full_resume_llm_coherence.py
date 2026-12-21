@@ -23,7 +23,6 @@ from apps_rg.runtime.judges.executive_summary_x1d import (
     JUDGE_COMPACT_OUTPUT,
     PROVIDERS,
     JudgeOutput,
-    _call_gemini,
     _call_openai,
     _invoke_judge_with_bounded_retries,
     _make_blocked_output,
@@ -45,7 +44,7 @@ from apps_rg.runtime.assembly.full_resume_llm_coherence_rubric import (
     build_recruitment_readiness_scorecard,
 )
 # Judge panel SSOT = section_judge_policy.REQUIRED_JUDGE_PROVIDER_KEYS (the recalibrated cross-provider
-# dual panel gemini_pro + openai_chatgpt; anthropic_claude dropped as a self-judge since Claude is the
+# dual panel slot1_judge + openai_chatgpt; anthropic_claude dropped as a self-judge since Claude is the
 # generator). Sourced from the SSOT — NOT a separate hardcoded roster that can silently diverge.
 DEFAULT_JUDGE_ROSTER: tuple[str, ...] = REQUIRED_JUDGE_PROVIDER_KEYS
 DEFAULT_QUORUM = int(get_runtime_env_str("APPS_RG_FULL_RESUME_COHERENCE_QUORUM", "2"))
@@ -592,7 +591,7 @@ def run_full_resume_coherence_judges(
         if not api_key:
             detail = (
                 f"Keyless ide_cli judge transport unavailable ({env_checked}); "
-                "run `python -m apps_rg doctor` (headless Antigravity CLI; no API key)."
+                "run `python -m apps_rg doctor` (headless OpenAI CLI; no API key)."
             )
             out = _make_blocked_output(
                 key,
@@ -625,32 +624,17 @@ def run_full_resume_coherence_judges(
 
         try:
             def _dispatch(attempt_no: int) -> JudgeOutput:
-                if key == "openai_chatgpt":
-                    return _call_openai(
-                        api_key,
-                        prompt,
-                        model,
-                        input_hash,
-                        key,
-                        artifact_base=artifact_base,
-                        reasoning_effort=reasoning_effort,
-                        model_requested=model_requested,
-                        model_env_source=model_source,
-                        attempt=attempt_no,
-                        section_id="full_resume_coherence",
-                        candidate_text=full_resume_text,
-                        source_text=quote_source_text,
-                    )
-                return _call_gemini(
+                # Both judge slots run the same keyless OpenAI CLI judge call.
+                return _call_openai(
                     api_key,
                     prompt,
                     model,
                     input_hash,
                     key,
-                    model_source=model_source,
                     artifact_base=artifact_base,
+                    reasoning_effort=reasoning_effort,
                     model_requested=model_requested,
-                    thinking_level=reasoning_effort,
+                    model_env_source=model_source,
                     attempt=attempt_no,
                     section_id="full_resume_coherence",
                     candidate_text=full_resume_text,

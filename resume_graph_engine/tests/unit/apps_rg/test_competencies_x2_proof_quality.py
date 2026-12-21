@@ -39,7 +39,7 @@ def _three_pass_judges() -> list[dict]:
             "normalized_threshold": 0.8,
         }
 
-    return [_j("gemini_pro"), _j("openai_chatgpt"), _j("anthropic_claude")]
+    return [_j("slot1_judge"), _j("openai_chatgpt"), _j("anthropic_claude")]
 
 
 def test_real_llm_payload_with_mock_fixture_language_fails_marker_gate() -> None:

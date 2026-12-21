@@ -18,6 +18,7 @@ from typing import Any, Dict, Final, List, Optional
 
 from apps_model_telemetry.token_budget_governor import TokenBudgetPolicy, estimate_input_tokens
 from apps_research.config.model_pins import (
+    GENERATION_PROVIDER,
     AppsResearchModelPinError,
     company_brief_generation_pin,
 )
@@ -74,10 +75,10 @@ CompanyBriefProviderProfileError = AppsResearchModelPinError
 def _company_brief_primary_openai_model() -> str:
     """Resolve the runtime synthesis model from the provider-profile SSOT."""
     pin = company_brief_generation_pin()
-    if pin.provider != "ide_cli":
+    if pin.provider != GENERATION_PROVIDER:
         raise CompanyBriefProviderProfileError(
             "CompanyBriefEngine currently supports only approved_model_lanes.primary.provider="
-            f"ide_cli; got {pin.provider!r}"
+            f"{GENERATION_PROVIDER}; got {pin.provider!r}"
         )
     return pin.model
 
@@ -475,11 +476,10 @@ class CompanyBriefEngine(
             "apps_rg_targeting_brief_text",
         }
         judge_transport = get_env_str(RESEARCH_JUDGE_TRANSPORT_ENV, "ide_cli").strip().lower()
-        author_family = (
-            "neon"
-            if "neon" in APPS_RESEARCH_BRIEF_MODEL.lower()
-            else ("anthropic" if "claude" in APPS_RESEARCH_BRIEF_MODEL.lower() else "openai")
-        )
+        from infrastructure.sdks_mcps.drafting_model_ssot import model_family  # noqa: PLC0415
+
+        # The brief writer's family (Claude drafts: anthropic); unknown fails the blind judge closed.
+        author_family = model_family(APPS_RESEARCH_BRIEF_MODEL) or "unknown"
 
         def _assemble_candidate_brief(
             cand_synthesized: Dict[str, Any],

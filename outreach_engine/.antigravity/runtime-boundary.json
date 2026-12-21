@@ -1,4 +1,4 @@
-﻿{
+{
   "schemaVersion": 1,
   "projectName": "outreach_engine",
   "worktreeRoot": "..",
@@ -8,9 +8,7 @@
   "lockFiles": [],
   "allowedSecretEnvironment": [
     "ANTHROPIC_API_KEY",
-    "OPENAI_API_KEY",
-    "GOOGLE_API_KEY",
-    "GEMINI_API_KEY"
+    "OPENAI_API_KEY"
   ],
   "environmentPaths": {
     "PYTHONPATH": "src",

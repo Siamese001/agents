@@ -16,7 +16,7 @@ and duplicated the shared file. After an explicit override the shared file still
 already-exported shell values in all cases.
 
 Commercial LLM provider keys (``COMMERCIAL_LLM_KEY_NAMES``) are never loaded from any file: apps_rg
-never calls a commercial LLM API (drafting runs in the host Claude chat, judging on the local agy CLI).
+never calls a commercial LLM API (drafting runs on the keyless Claude CLI, judging on the keyless OpenAI CLI).
 """
 
 from __future__ import annotations
@@ -177,14 +177,13 @@ def assert_live_credentials_present(
     providers: Sequence[str] = ("ide_cli",),
     environ: Mapping[str, str] | None = None,
 ) -> None:
-    """Validate keyless live readiness: the headless Antigravity CLI (agy) only.
+    """Validate keyless live readiness: the headless OpenAI CLI that judges, selects and reviews.
 
-    ``ide_cli`` / ``agy`` / ``antigravity_ide`` never read a provider key. Any other provider would
-    need a commercial LLM key, so it fails closed with ``CommercialLLMEgressBlocked``
-    (``FAIL_CLOSED_NO_COMMERCIAL_LLM``) before any env lookup.
+    ``ide_cli`` never reads a provider key. Any other provider would need a commercial LLM key (or names a
+    retired CLI), so it fails closed with ``CommercialLLMEgressBlocked`` (``FAIL_CLOSED_NO_COMMERCIAL_LLM``)
+    before any env lookup.
     """
-    ide_cli_aliases = {"ide_cli", "agy", "antigravity_ide"}
-    keyed = [p for p in providers if p.lower().strip() not in ide_cli_aliases]
+    keyed = [p for p in providers if p.lower().strip() != "ide_cli"]
     if keyed:
         block_commercial_llm(f"assert_live_credentials_present(providers={sorted(keyed)!r})")
 
@@ -201,7 +200,7 @@ def assert_live_credentials_present(
         reason = ide_cli_generation_unavailable_reason(None if env is os.environ else env)
         if reason:
             raise ValueError(
-                "LIVE_EXECUTION_IDE_CLI_UNAVAILABLE: the headless Antigravity CLI (agy) is required for "
+                "LIVE_EXECUTION_IDE_CLI_UNAVAILABLE: the headless OpenAI CLI is required for "
                 f"keyless live execution: {reason}. Run `python -m apps_rg doctor`."
             )
 
@@ -254,11 +253,7 @@ def apply_route_signing_posture(repo_root: Path | str | None = None) -> str | No
             common_root_str = _git_common_checkout_root_str(str(search_base))
             canonical_root = Path(common_root_str).resolve() if common_root_str else search_base
             wt_local = search_base / ".local"
-            base_local = (
-                Path(os.environ["AGY_LOCAL_STATE_DIR"]).resolve()
-                if os.environ.get("AGY_LOCAL_STATE_DIR")
-                else (wt_local if wt_local.is_dir() and not wt_local.is_symlink() else canonical_root / ".local")
-            )
+            base_local = wt_local if wt_local.is_dir() and not wt_local.is_symlink() else canonical_root / ".local"
             key_file = base_local / "governance" / "ephemeral_dev_route_hmac.json"
             lock_file = base_local / "governance" / ".ephemeral_dev_route_hmac.lock"
             loaded_secret = ""

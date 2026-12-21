@@ -16,8 +16,9 @@ from typing import Sequence
 _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
+from infrastructure.config.core_governance_paths import core_governance_mcp_dir  # noqa: E402
 
-_PLUGIN_FILE = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp" / "security_purity_linters.py"
+_PLUGIN_FILE = core_governance_mcp_dir() / "security_purity_linters.py"
 _CACHED_PLUGIN_MOD: ModuleType | None = None
 
 

@@ -166,7 +166,30 @@ def test_explicit_stub_unknown_lane_returns_stub(monkeypatch: pytest.MonkeyPatch
     assert prof.provider_kind == ProviderKind.STUB
 
 
-@pytest.mark.parametrize("provider", ["anthropic", "openai", "gemini"])
+@pytest.mark.parametrize(
+    "provider, model",
+    [("gemini", "m"), ("google_gemini", ""), ("google", "m"), ("openai", "gemini-4-carbon-high")],  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+)
+def test_a_google_provider_or_model_is_refused_in_live_mode(
+    monkeypatch: pytest.MonkeyPatch,
+    provider: str,
+    model: str,
+) -> None:
+    _live_env(monkeypatch)
+
+    class _Cpa:
+        target_provider = provider
+        target_model = model
+
+    with pytest.raises(AppsRgEnvelopeProviderResolutionError, match="FORBIDDEN_VENDOR"):
+        _provider_profile_for_cpa(
+            _Cpa(),
+            provider_mode=ProviderMode.LIVE_ALLOWED,
+            run_mode=ProviderRunMode.LIVE_REQUIRED,
+        )
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai"])
 def test_live_provider_without_explicit_model_fails_closed(
     monkeypatch: pytest.MonkeyPatch,
     provider: str,
@@ -321,3 +344,17 @@ def test_explicit_stub_marks_stub_receipt_on_success(monkeypatch: pytest.MonkeyP
     lc = dict(receipt.local_check_results or {})
     assert lc.get("generation_status") == STUB_RECEIPT
     assert lc.get("full_resume_generated") is False
+
+
+@pytest.mark.parametrize("alias", ["google", "gemini", "google_gemini", "external_gemini"])
+def test_a_google_provider_alias_is_not_a_governed_external_provider(alias: str) -> None:
+    from apps_rg.runtime.providers.provider_aliases import is_external_apps_rg_provider
+
+    assert is_external_apps_rg_provider(alias) is False
+
+
+def test_both_judge_slot_keys_are_openai_providers() -> None:
+    from apps_rg.runtime.providers.provider_aliases import normalize_apps_rg_provider_alias
+
+    assert normalize_apps_rg_provider_alias("slot1_judge") == "openai"
+    assert normalize_apps_rg_provider_alias("openai_chatgpt") == "openai"

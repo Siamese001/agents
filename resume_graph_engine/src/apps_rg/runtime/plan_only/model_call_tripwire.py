@@ -6,17 +6,17 @@ import of a model SDK or local model library. Each attempt is recorded with the 
 (``research`` inside :func:`research_phase`, which wraps the research stage's dispatch; ``apps_rg``
 otherwise) and the app frames that made it. Kinds:
 
-* ``model_call``: a model command line asked for a completion (``agy``/``claude``/``gemini``/... with a
-  prompt flag), a lookup of a model provider's API host, or a loopback connection to a local model
-  server port;
-* ``model_cli_probe``: a model command line run without a prompt (``agy models``, ``claude --version``);
+* ``model_call``: a model command line asked for a completion (``claude``/``codex``/... with a prompt
+  flag; ``MODEL_CLI_NAMES`` also catches retired model CLIs so they can never run unseen), a lookup of a
+  model provider's API host, or a loopback connection to a local model server port;
+* ``model_cli_probe``: a model command line run without a prompt (``codex --version``, ``claude --version``);
 * ``network``: a connection to a host other than this machine (web search, page fetches, telemetry);
 * ``subprocess`` / ``local_connection``: any other child process, or a loopback/unix-socket connection;
 * ``model_library_import``: a model SDK or local model library imported (an import is not a call;
   local embedding inference runs in-process through these libraries, so the import is its trace).
 
 Policy. ``block_outside_research`` (the plan-only default): in the research stage everything goes
-through and is recorded (brief generation and the research stage's own judges run on agy there); in
+through and is recorded (brief generation runs on the Claude CLI and the research stage's own judges on the OpenAI CLI there); in
 every other stage a ``model_call`` or a non-loopback ``network`` attempt raises
 :class:`ModelCallBlocked` before it starts. ``block_all``: a ``model_call`` is blocked in every stage,
 research included. A blocked attempt stays in the ledger even when the caller catches the error.

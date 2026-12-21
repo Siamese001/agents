@@ -316,11 +316,16 @@ def _extract_target_meta_from_run(run_dir: Path, run_name: str) -> tuple[str, st
     return default_co, default_role
 
 
-def _verify_clean_carbon_ledger(run_dir: Path) -> None:
+def _verify_clean_writer_ledger(run_dir: Path) -> None:
+    """Refuse a historical run whose usage ledger shows Claude, a degraded writer, or a mixed or missing L2 writer.
+
+    Every section of one harvested run must come from a single observed L2 writer model (read from the run's own
+    ledger, never from a model-id table in this module).
+    """
     ledger_path = run_dir / "external_model_usage_ledger.jsonl"
     if not ledger_path.is_file():
         raise ValueError(f"Missing external_model_usage_ledger.jsonl in {run_dir}")
-    observed_carbon = False
+    l2_writers: set[str] = set()
     for line in ledger_path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
@@ -332,13 +337,12 @@ def _verify_clean_carbon_ledger(run_dir: Path) -> None:
         if evt.get("degraded_writer") is True:
             raise ValueError(f"degraded_writer detected in {run_dir}")
         obs = str(evt.get("observed_model") or "").strip()
-        if obs:
-            if obs != "gemini-4-carbon-high" and evt.get("stage") == "L2.section_generation":
-                raise ValueError(f"Unexpected L2 writer model {obs!r} in {run_dir}")
-            if obs == "gemini-4-carbon-high":
-                observed_carbon = True
-    if not observed_carbon:
-        raise ValueError(f"No successful gemini-4-carbon-high observation recorded in {run_dir}")
+        if obs and evt.get("stage") == "L2.section_generation":
+            l2_writers.add(obs)
+    if len(l2_writers) > 1:
+        raise ValueError(f"Mixed L2 writer models {sorted(l2_writers)} in {run_dir}")
+    if not l2_writers:
+        raise ValueError(f"No successful L2 writer observation recorded in {run_dir}")
 
 
 def _load_carbon_candidates(carbon_runs_dir: Path) -> list[dict[str, Any]]:
@@ -349,7 +353,7 @@ def _load_carbon_candidates(carbon_runs_dir: Path) -> list[dict[str, Any]]:
         run_dir = carbon_runs_dir / run_name
         if not run_dir.is_dir():
             raise FileNotFoundError(f"Missing Carbon run directory: {run_dir}")
-        _verify_clean_carbon_ledger(run_dir)
+        _verify_clean_writer_ledger(run_dir)
         disp_path = run_dir / "resume_display_text.txt"
         if not disp_path.is_file():
             raise FileNotFoundError(f"Missing resume_display_text.txt in {run_dir}")
@@ -620,7 +624,8 @@ def _validate_with_repo_graders(items: Sequence[Mapping[str, Any]], root: Path) 
 
 def _verify_with_session_contract(pool_path: Path, ledger_path: Path, *, item_count: int = 14) -> list[str]:
     errors: list[str] = []
-    sc_path = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp" / "session_contract.py"
+    from infrastructure.config.core_governance_paths import core_governance_mcp_dir
+    sc_path = core_governance_mcp_dir() / "session_contract.py"
     if not sc_path.is_file():
         return errors
     sc_dir = str(sc_path.parent)

@@ -2,9 +2,11 @@
 
 Prices usage from the Model Registry v2 SSOT pricing table.
 - Distinct pricing for non-cached input, cached input, cache creation, and output.
-- Provider-specific cached-token subtraction rules (Anthropic vs OpenAI/Gemini).
+- Provider-specific cached-token subtraction rules (Anthropic vs OpenAI).
 - Supports direct model IDs, snapshot IDs, apps_rg roles, and outreach_engine roles.
 - Unpriced models return None (never 0.0) so missing pricing is detectable.
+- A retired vendor's model (any id ``drafting_model_ssot.model_family`` puts in the ``google`` family) is
+  refused: it is never priced, even if a registry row for it survives.
 """
 
 from __future__ import annotations
@@ -13,9 +15,20 @@ from pathlib import Path
 from typing import Any, Mapping
 import yaml
 
+from infrastructure.sdks_mcps.drafting_model_ssot import model_family
+
+#: Vendor families this repo no longer calls; their model ids are refused, never priced.
+REFUSED_PRICING_FAMILIES: frozenset[str] = frozenset({"google"})
+REFUSED_PRICING_VERSION = "refused_retired_vendor"
+
+
+def is_refused_pricing_model(model: object) -> bool:
+    """True when ``model`` belongs to a retired vendor family, so it must be refused rather than priced."""
+    return model_family(model) in REFUSED_PRICING_FAMILIES
+
 _CACHED_REGISTRY_MTIME: float = -1.0
 _CACHED_REGISTRY_DATA: dict[str, Any] | None = None
-_CACHED_OUTREACH_MTIME: float = -1.0
+_CACHED_OUTREACH_MTIME: tuple[float, float] = (-1.0, -1.0)
 _CACHED_OUTREACH_ROLES: dict[str, str] | None = None
 
 
@@ -37,12 +50,19 @@ def _load_yaml_pricing_registry() -> dict[str, Any]:
 
 
 def _load_outreach_role_models() -> dict[str, str]:
+    """Outreach role -> model. A judge role names an OpenAI CLI judge pairing role, resolved through the shared pairing."""
     global _CACHED_OUTREACH_MTIME, _CACHED_OUTREACH_ROLES
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import (  # noqa: PLC0415
+        default_provider_profiles_path,
+        load_openai_cli_judge_pairing,
+    )
+
     repo_root = Path(__file__).resolve().parents[1]
     prof_path = repo_root / "outreach_engine" / "config" / "provider_profiles.yaml"
     if not prof_path.is_file():
         return {}
-    mtime = prof_path.stat().st_mtime
+    pairing_path = default_provider_profiles_path()
+    mtime = (prof_path.stat().st_mtime, pairing_path.stat().st_mtime if pairing_path.is_file() else -1.0)
     if _CACHED_OUTREACH_ROLES is not None and _CACHED_OUTREACH_MTIME == mtime:
         return _CACHED_OUTREACH_ROLES
     doc = yaml.safe_load(prof_path.read_text(encoding="utf-8")) or {}
@@ -51,7 +71,15 @@ def _load_outreach_role_models() -> dict[str, str]:
         profiles = doc.get("profiles") or {}
         if isinstance(profiles, dict):
             for rname, rcfg in profiles.items():
-                if isinstance(rcfg, dict) and rcfg.get("model"):
+                if not isinstance(rcfg, dict):
+                    continue
+                role = str(rcfg.get("pairing_role") or "").strip().lower()
+                if role:
+                    pairing = load_openai_cli_judge_pairing(pairing_path)
+                    pins = {"slot1": pairing.slot1_model, "slot2": pairing.slot2_model, "selector": pairing.selector_model}
+                    if role in pins:
+                        roles_map[str(rname)] = pins[role]
+                elif rcfg.get("model"):
                     roles_map[str(rname)] = str(rcfg["model"]).strip()
     _CACHED_OUTREACH_ROLES = roles_map
     _CACHED_OUTREACH_MTIME = mtime
@@ -59,7 +87,13 @@ def _load_outreach_role_models() -> dict[str, str]:
 
 
 def get_model_pricing(model: str) -> tuple[dict[str, float] | None, str | None]:
-    """Look up pricing configuration and registry version for a given model, snapshot ID, or role."""
+    """Look up pricing configuration and registry version for a given model, snapshot ID, or role.
+
+    A retired vendor's model id (:func:`is_refused_pricing_model`), or a role that resolves to one, has no
+    pricing: ``(None, None)``.
+    """
+    if is_refused_pricing_model(model):
+        return None, None
     try:
         data = _load_yaml_pricing_registry()
         version = str(data.get("version", "2.0.0"))
@@ -80,6 +114,8 @@ def get_model_pricing(model: str) -> tuple[dict[str, float] | None, str | None]:
         roles = data.get("roles", {})
         if isinstance(roles, dict) and model in roles and isinstance(roles[model], dict):
             m_id = str(roles[model].get("model") or "").strip()
+            if is_refused_pricing_model(m_id):
+                return None, None
             if m_id and m_id in models and isinstance(models[m_id], dict) and models[m_id].get("pricing"):
                 return dict(models[m_id]["pricing"]), version
 
@@ -87,6 +123,8 @@ def get_model_pricing(model: str) -> tuple[dict[str, float] | None, str | None]:
         outreach_roles = _load_outreach_role_models()
         if model in outreach_roles:
             m_id = outreach_roles[model]
+            if is_refused_pricing_model(m_id):
+                return None, None
             if m_id in models and isinstance(models[m_id], dict) and models[m_id].get("pricing"):
                 return dict(models[m_id]["pricing"]), version
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
@@ -105,8 +143,11 @@ def price_usage(
 
     Returns:
         (total_cost_usd, pricing_version, breakdown_dict)
-        If model has no pricing, total_cost_usd is None.
+        If model has no pricing, total_cost_usd is None. A retired vendor's model is refused:
+        ``(None, REFUSED_PRICING_VERSION, {"refused_model": model})``.
     """
+    if is_refused_pricing_model(model):
+        return None, REFUSED_PRICING_VERSION, {"refused_model": model}
     pricing, version = get_model_pricing(model)
     if pricing is None:
         return None, "unpriced", {"unpriced_model": model}
@@ -120,7 +161,7 @@ def price_usage(
 
     # Provider cached-token subtraction:
     # - Anthropic: input_tokens does NOT include cache_read_input_tokens.
-    # - OpenAI / Gemini: prompt tokens includes cached tokens.
+    # - OpenAI: prompt tokens includes cached tokens.
     prov_key = str(provider or "").lower()
     if "anthropic" in prov_key or "claude" in prov_key:
         uncached_input = max(0, prompt_tokens)

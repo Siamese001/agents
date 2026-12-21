@@ -138,7 +138,7 @@ def resolve_ide_cli_phase1_max_parallel() -> int:
 def phase1_dispatch_order(lanes: tuple[str, ...]) -> tuple[str, ...]:
     """Order Phase-1 lanes by SSOT ``section_dispatch.phase1_dispatch_priority`` (stable for the rest).
 
-    The slowest lanes (executive_summary carbon-high regen loop) must start first; dispatching
+    The slowest lanes (the executive_summary regen loop) must start first; dispatching
     them last behind the worker cap made the whole Phase-1 barrier wait on their full duration.
     Dependencies still gate submission, so a prioritized lane never jumps its upstream lanes.
     """

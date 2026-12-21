@@ -8,13 +8,11 @@ import sys
 import threading
 from types import ModuleType
 
+from infrastructure.config.core_governance_paths import core_governance_mcp_dir
 from infrastructure.config.env_loader import get_env_optional_path
 
-_DEFAULT_CORE_GOVERNANCE_MCP_DIR = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
 _DEFAULT_JUDGE_CALIBRATION_MCP_DIR = Path.home() / ".gemini" / "config" / "plugins" / "judge-calibration" / "mcp"
-CORE_GOVERNANCE_MCP_DIR = (
-    get_env_optional_path("CORE_GOVERNANCE_MCP_DIR") or _DEFAULT_CORE_GOVERNANCE_MCP_DIR
-).resolve()
+CORE_GOVERNANCE_MCP_DIR = core_governance_mcp_dir()
 JUDGE_CALIBRATION_MCP_DIR = (
     get_env_optional_path("JUDGE_CALIBRATION_MCP_DIR") or _DEFAULT_JUDGE_CALIBRATION_MCP_DIR
 ).resolve()
@@ -22,8 +20,8 @@ CORE_GOVERNANCE_UI_HTML_PATH = CORE_GOVERNANCE_MCP_DIR / "ui" / "studio_app.html
 
 
 def get_core_governance_mcp_dir() -> Path:
-    override = get_env_optional_path("CORE_GOVERNANCE_MCP_DIR")
-    return override.resolve() if override is not None else CORE_GOVERNANCE_MCP_DIR
+    """``CORE_GOVERNANCE_MCP_DIR``, then ``CORE_GOVERNANCE_PLUGIN_ROOT``/mcp, then the installed plugin."""
+    return core_governance_mcp_dir()
 
 
 def get_judge_calibration_mcp_dir() -> Path:
@@ -33,7 +31,11 @@ def get_judge_calibration_mcp_dir() -> Path:
 
 def get_judge_studio_ui_html_path() -> Path:
     """Resolve compiled `judge_studio_app.html` from `judge-calibration` (or `core-governance` fallback)."""
-    explicit_core = get_env_optional_path("CORE_GOVERNANCE_MCP_DIR")
+    explicit_core = (
+        core_governance_mcp_dir()
+        if get_env_optional_path("CORE_GOVERNANCE_MCP_DIR") or get_env_optional_path("CORE_GOVERNANCE_PLUGIN_ROOT")
+        else None
+    )
     explicit_judge = get_env_optional_path("JUDGE_CALIBRATION_MCP_DIR")
     if explicit_judge is not None:
         cand = explicit_judge.resolve() / "ui" / "judge_studio_app.html"
@@ -80,6 +82,17 @@ def _load_core_gov_module(module_name: str, filename: str) -> ModuleType:
     return mod
 
 
+def _load_core_gov_siblings(module_names: tuple[str, ...]) -> None:
+    """Load the sibling modules a central module imports by bare name, where this plugin has them.
+
+    Older plugin releases lack some of them; the module that needs one then fails on its own import.
+    """
+    mcp_dir = get_core_governance_mcp_dir()
+    for name in module_names:
+        if (mcp_dir / f"{name}.py").is_file():
+            _load_core_gov_module(name, f"{name}.py")
+
+
 # The files the getters below load, so a run can record the judge code it will import even before
 # the first judge call imports it.
 _BRIDGE_FILES = (
@@ -88,6 +101,10 @@ _BRIDGE_FILES = (
     "judge_disjoint_jury_v3.py",
     "judge_ide_router_v3.py",
     "judge_v3_rigor_engine.py",
+    "judge_v3_signing.py",
+    "judge_visual_evidence_v3.py",
+    "qrels_task_copy.py",
+    "qrels_taxonomy_core.py",
     "qrels_taxonomy_registry.py",
     "session_contract.py",
 )
@@ -140,8 +157,11 @@ def get_judge_ide_router_v3() -> ModuleType:
 
 
 def get_judge_blind_protocol_v3() -> ModuleType:
+    # Central modules import their siblings by bare name, so each sibling is loaded first (this bridge
+    # does not put the plugin folder on ``sys.path``).
     get_judge_v3_rigor_engine()
     get_judge_ide_router_v3()
+    _load_core_gov_siblings(("judge_v3_signing", "judge_visual_evidence_v3"))
     return _load_core_gov_module("judge_blind_protocol_v3", "judge_blind_protocol_v3.py")
 
 
@@ -153,6 +173,7 @@ def get_judge_disjoint_jury_v3() -> ModuleType:
 def get_studio_session_contract() -> ModuleType:
     _load_core_gov_module("atomic_concurrency", "atomic_concurrency.py")
     _load_core_gov_module("qrels_taxonomy_registry", "qrels_taxonomy_registry.py")
+    _load_core_gov_siblings(("qrels_taxonomy_core", "qrels_task_copy"))
     get_judge_v3_rigor_engine()
     return _load_core_gov_module("session_contract", "session_contract.py")
 

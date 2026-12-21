@@ -3,7 +3,7 @@
 `AG_DEADLINE_EPOCH` (exported by `tools.bounded_execution.run_bounded`) bounds a subprocess tree, but it is
 process-wide, so it cannot express a per-call deadline inside one process where several calls run on threads.
 This module carries that per-call deadline in a ContextVar, e.g. through the chain
-apps_lic research bridge -> apps_research IDE gateway -> agy transport, so each inner limit is
+apps_lic research bridge -> apps_research IDE gateway -> Claude or OpenAI CLI transport, so each inner limit is
 min(configured, remaining - margin) instead of a free-standing constant that can outlive its caller.
 
 Thread pools do not copy context automatically: submit `contextvars.copy_context().run` to carry it across.

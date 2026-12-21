@@ -46,6 +46,24 @@ def test_price_usage_unpriced_model_returns_none():
     assert "unpriced_model" in breakdown
 
 
+@pytest.mark.parametrize(
+    "model",
+    ["gemini-3.8-flash", "gemini-4-carbon-high", "gemini_pro", "google/gemini-2.5-pro", "GEMINI-4-NEON-MEDIUM"],
+)
+def test_price_usage_refuses_retired_vendor_models(model):
+    # A Gemini id is refused outright (not merely unknown): even the registry's surviving history row for
+    # gemini-3.8-flash must never be priced.
+    usage = {"prompt_tokens": 1000, "output_tokens": 500}
+    assert get_model_pricing(model) == (None, None)
+    cost, version, breakdown = price_usage(model, usage, provider="google_gemini")
+    assert cost is None
+    assert version == "refused_retired_vendor"
+    assert breakdown == {"refused_model": model}
+    rollup = compute_run_cost_rollup([{"model": model, "provider": "google_gemini", "prompt_tokens": 1000}])
+    assert rollup["has_unpriced_models"] is True
+    assert rollup["total_cost_usd"] is None
+
+
 def test_compute_run_cost_rollup():
     role_a = resolve_model_role("generation.executive_summary")
     role_b = resolve_model_role("generation.competencies")

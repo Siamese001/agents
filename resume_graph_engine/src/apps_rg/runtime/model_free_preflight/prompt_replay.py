@@ -49,6 +49,12 @@ Archived runs may hold a redacted ``compiled_prompt.txt``: the closeout replaces
 ``REDACTED_PRODUCT_DIAGNOSTIC`` stub carrying the original SHA-256 and byte length. The replay then
 compares hashes only; no excerpt of the first difference is possible.
 
+A saved L1 cognitive plan stamped by a retired planner pin (a model of a retired vendor family,
+``RETIRED_PLANNER_VENDOR_FAMILIES``) is refused by today's binding (``L1_COGNITIVE_BINDING_INVALID``
+caused by ``L1PlannerPinMismatchError``). That refusal stands; the replay reports the lane's
+prompt compile as not replayable, naming the pin, because the saved input is unusable rather than
+today's code being wrong. Every other binding defect, and a plan with no pin stamp, stays a failure.
+
 Saved runs are read-only. The only file written is the replayed prompt, into a fresh folder under
 ``scratch_dir`` (refused when it sits inside the saved run) so a mismatch can be diffed by hand.
 """
@@ -78,7 +84,37 @@ _REDACTION_STUB_RE = re.compile(r"^REDACTED_PRODUCT_DIAGNOSTIC\nsha256=([0-9a-f]
 
 
 class PromptReplayUnavailable(RuntimeError):
-    """A saved input this lane's prompt compile needs is missing; the message names it."""
+    """A saved input this lane's prompt compile needs is missing or unusable; the message names it."""
+
+
+#: Vendor families retired from every model role (operator ruling 12/20/2026: no Gemini model runs here).
+RETIRED_PLANNER_VENDOR_FAMILIES: frozenset[str] = frozenset({"google"})
+L1_BINDING_INVALID_CODE = "L1_COGNITIVE_BINDING_INVALID"
+RETIRED_PLANNER_PIN_REASON = "saved plan stamped by a retired planner pin"
+
+
+def retired_planner_pin(exc: BaseException) -> str:
+    """The retired planner pin that made ``exc`` an L1 binding refusal, or "".
+
+    Only this cause qualifies: a ``PromptAssemblyError`` with code ``L1_COGNITIVE_BINDING_INVALID``
+    whose cause chain holds an ``L1PlannerPinMismatchError`` stamped with a model of a retired vendor
+    family. Any other binding defect, an unstamped plan and a stamp of a live vendor family give "".
+    """
+    from apps_rg.prompt_assembly.contracts import PromptAssemblyError
+    from apps_rg.runtime.bindings.l1_cognitive_planner_v3 import L1PlannerPinMismatchError
+    from infrastructure.sdks_mcps.drafting_model_ssot import model_family
+
+    if not isinstance(exc, PromptAssemblyError) or getattr(exc, "code", "") != L1_BINDING_INVALID_CODE:
+        return ""
+    seen: set[int] = set()
+    link: BaseException | None = exc.__cause__
+    while link is not None and id(link) not in seen:
+        seen.add(id(link))
+        if isinstance(link, L1PlannerPinMismatchError):
+            stamped = link.stamped_model.strip()
+            return stamped if stamped and model_family(stamped) in RETIRED_PLANNER_VENDOR_FAMILIES else ""
+        link = link.__cause__
+    return ""
 
 
 @dataclass(frozen=True)
@@ -498,7 +534,9 @@ def _note_payload_mutation(lane: _SavedLane, before: Mapping[str, Any], payload_
 def replay_lane_prompt(section_id: str, lane_dir: Path, scratch_dir: Path) -> LanePromptReplay:
     """Compile ``section_id``'s prompt with today's code from the saved lane and compare it with the
     saved ``compiled_prompt.txt``. Raises ``PromptReplayUnavailable`` when a saved input the compile
-    needs is missing; any exception the compile code raises propagates unchanged."""
+    needs is missing, or when today's binding refuses the saved L1 plan because a retired planner pin
+    stamped it (``retired_planner_pin``); any other exception the compile code raises propagates
+    unchanged."""
     _require_guard_active()
     sid = str(section_id or "").strip().lower()
     lane_path = Path(lane_dir).expanduser().resolve()
@@ -513,7 +551,13 @@ def replay_lane_prompt(section_id: str, lane_dir: Path, scratch_dir: Path) -> La
     workspace = _fresh_workspace(sid, lane_path, scratch_dir)
 
     before = lane.mapping(RUNTIME_PAYLOAD_FILE)
-    replayed = compiler(lane)
+    try:
+        replayed = compiler(lane)
+    except Exception as exc:  # guardian: allow-broad-exception -- re-raised unchanged unless it is the retired-pin refusal
+        pin = retired_planner_pin(exc)
+        if not pin:
+            raise
+        raise PromptReplayUnavailable(f"{sid}: {RETIRED_PLANNER_PIN_REASON}: {pin}") from exc
     _note_payload_mutation(lane, before, lane.compile_payload)
     replayed_bytes = replayed.encode("utf-8")
     (workspace / COMPILED_PROMPT_FILE).write_bytes(replayed_bytes)
@@ -547,5 +591,8 @@ __all__ = [
     "LANE_COMPILERS",
     "LanePromptReplay",
     "PromptReplayUnavailable",
+    "RETIRED_PLANNER_PIN_REASON",
+    "RETIRED_PLANNER_VENDOR_FAMILIES",
     "replay_lane_prompt",
+    "retired_planner_pin",
 ]

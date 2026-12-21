@@ -8,21 +8,24 @@ app_id: apps_research
 task_class: company_brief
 schema_version: "1.0"
 
-# Approved model lanes. CompanyBriefEngine implements exactly this keyless IDE CLI lane.
+# Approved model lanes. CompanyBriefEngine implements exactly this keyless Claude CLI lane.
 approved_model_lanes:
-  # Primary lane: keyless Antigravity IDE CLI synthesis path used by CompanyBriefEngine.
+  # Primary lane: the research brief is drafting, so an approved Claude model writes it through the
+  # operator's signed-in headless Claude CLI (`claude -p`, infrastructure/sdks_mcps/host_cli_drafting_transport.py):
+  # no API key, no tools, no MCP servers, no session persistence. Both research judges run on the OpenAI CLI
+  # (judge_profile.company_brief.v1.yaml), a different family from this writer.
+  # No quota backup: Claude drafting has no fallback model (fail closed).
   primary:
     lane_id: research_synthesis_primary
-    provider: ide_cli
-    provider_key: agy_ide_cli
-    model: gemini-4-neon-medium
-    quota_failover_model: gemini-3.8-flash-medium
+    provider: claude_cli
+    provider_key: claude_cli
+    model: claude-sonnet-5-5
     reasoning_effort: medium
-    transport: ide_cli
-    cli_env_var: AGY_CLI_BIN
+    transport: claude_cli
+    cli_env_var: CLAUDE_CLI_BIN
     owner: apps_research.company_brief
     review_after: "2026-11-07"
-    
+
     capabilities:
       - json_mode
       - structured_output
@@ -33,8 +36,8 @@ approved_model_lanes:
       timeout_seconds: 180
       
     reliability:
-      transport: ide_cli
-      cli_env_var: AGY_CLI_BIN
+      transport: claude_cli
+      cli_env_var: CLAUDE_CLI_BIN
       circuit_breaker_threshold: 3
       
 # Lane selection policy
@@ -95,8 +98,8 @@ health_monitoring:
   enabled: true
   
   checks:
-    - transport: ide_cli
-      cli_env_var: AGY_CLI_BIN
+    - transport: claude_cli
+      cli_env_var: CLAUDE_CLI_BIN
       interval_seconds: 30
       timeout_seconds: 5
       
@@ -112,6 +115,6 @@ health_monitoring:
 
 # Cost/performance tradeoffs
 tradeoffs:
-  note: "Keyless Antigravity IDE CLI transport ($0.00 marginal API cost); keep company-brief synthesis scoped to reviewed sources."
+  note: "Keyless headless Claude CLI on the operator's subscription sign-in ($0.00 marginal API cost); keep company-brief synthesis scoped to reviewed sources."
   prioritize: quality_over_speed
   accept_latency: up_to_180_seconds

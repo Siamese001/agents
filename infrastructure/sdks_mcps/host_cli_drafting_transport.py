@@ -1,6 +1,6 @@
 """Keyless headless Claude Code CLI transport for drafting (shared by apps_rg and apps_lic).
 
-Operator policy (12/13/2026): Claude models draft, agy models judge. Drafting runs through the
+Operator policy (12/18/2026): Claude models draft, OpenAI CLI models judge. Drafting runs through the
 operator's signed-in Claude Code CLI (``claude -p``), never through a keyed HTTP API:
 
 - the model must be an approved drafting model (``drafting_model_ssot.APPROVED_CLAUDE_DRAFTING_MODELS``),
@@ -237,7 +237,7 @@ def _bundled_thinking_tokens(payload: dict[str, Any], usage: dict[str, Any], rep
 def _matches_requested(requested: str, reported: str) -> bool:
     try:
         return approved_drafting_model_label(reported) == approved_drafting_model_label(requested)
-    except UnapprovedDraftingModelError:
+    except UnapprovedDraftingModelError:  # guardian: allow-silent-swallow -- an unapproved reported model is a mismatch (False), which the caller refuses
         return False
 
 
@@ -332,8 +332,8 @@ def run_claude(
     if total <= 0:
         raise ClaudeCliError("no real token usage in the Claude CLI result (missing receipt)")
     if "thinking_tokens" not in usage:
-        # Surface the thinking bundled in output_tokens under the key every usage consumer reads, matching the
-        # agy convention (output_tokens includes thinking_tokens), so output budgets count only visible text.
+        # Surface the thinking bundled in output_tokens under the key every usage consumer reads (the usage
+        # convention: output_tokens includes thinking_tokens), so output budgets count only visible text.
         thinking = _bundled_thinking_tokens(payload, usage, matching[0])
         if thinking is not None:
             usage["thinking_tokens"] = thinking

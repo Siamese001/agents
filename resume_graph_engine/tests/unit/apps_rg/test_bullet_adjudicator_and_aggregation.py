@@ -110,7 +110,7 @@ def test_adjudicator_ignores_advisory_pool_selector_scores() -> None:
         section_id="unify_bullets",
         composite_judges=[
             _judge(0.78, advisory_only=True, findings=[{"severity": "warning"}]),
-            _judge(0.95, provider_key="gemini_pro"),
+            _judge(0.95, provider_key="slot1_judge"),
         ],
         x2_failed_gate_ids=[],
         bullets=[],
@@ -303,7 +303,7 @@ def test_aggregation_rejects_when_any_final_quality_judge_fails() -> None:
     a = aggregate_bullet_section(
         section_id="ibm_bullets",
         composite_judges=[
-            _judge(1.0, threshold=0.8, provider_key="gemini_pro"),
+            _judge(1.0, threshold=0.8, provider_key="slot1_judge"),
             _judge(0.75, threshold=0.8, provider_key="openai_chatgpt", pass_=False),
         ],
         x2_failed_gate_ids=[],
@@ -317,12 +317,12 @@ def test_aggregation_ignores_advisory_selector_when_scoring_final_prose() -> Non
         section_id="unify_bullets",
         composite_judges=[
             _judge(0.78, threshold=0.72, advisory_only=True),
-            _judge(0.95, threshold=0.8, provider_key="gemini_pro"),
+            _judge(0.95, threshold=0.8, provider_key="slot1_judge"),
         ],
         x2_failed_gate_ids=[],
     )
     assert a.decision == AGG_ACCEPT
-    assert a.detail["final_quality_provider_keys"] == ["gemini_pro"]
+    assert a.detail["final_quality_provider_keys"] == ["slot1_judge"]
 
 
 # --------------------------------------------------------------- competencies category count (adaptive 6-8)
@@ -552,11 +552,11 @@ def test_select_from_bullet_pool_with_claude_parses_explicit_runner_up(
             "", None,
         ),
     ]
-    # Selectors run keyless on agy: product transport plus a ready agy session, no provider key.
+    # Selectors run keyless on the OpenAI CLI: product transport plus a ready OpenAI CLI, no provider key.
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, agy_bin=None: "",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     monkeypatch.setattr(
         "apps_rg.runtime.judges.bullet_pool_claude_selector._call_anthropic_pool_selector",
@@ -626,11 +626,11 @@ def test_normalize_bullet_selection_margins_adversarial_edge_cases(
     assert norm[0]["runner_up"]["score"] == pytest.approx(0.80)
     assert norm[0]["selection_margin"] == pytest.approx(0.10)
 
-    # Selectors run keyless on agy: product transport plus a ready agy session, no provider key.
+    # Selectors run keyless on the OpenAI CLI: product transport plus a ready OpenAI CLI, no provider key.
     monkeypatch.delenv("APPS_RG_GENERATION_TRANSPORT", raising=False)
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.ide_cli_generation_unavailable_reason",
-        lambda environ=None, agy_bin=None: "",
+        lambda environ=None, openai_cli_bin=None: "",
     )
     stub_judge = JudgeOutput(
         "x1d_anthropic_claude_bullet_pool_selector", "Anthropic Claude", "anthropic_claude",

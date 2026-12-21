@@ -4,12 +4,12 @@
 Executes unmocked, fail-closed certification across 4 pillars:
 1. Vector DB MCP Stdio Server (`tools/mcp/vector_db_server.py`): live ChromaDB 1024-d collections + local BGE-M3 search + unknown-tool rejection.
 2. Interactive Graph Explorer Portal (`scripts/serve_agents_graph_portal.py` & `tools/verify_graph_explorer_gate.py`): live ephemeral localhost HTTP route verification + active port-8081 verification + plugin/standalone WCAG & firewall parity.
-3. Keyless headless Codex CLI Transport & Live Model Canary (`infrastructure/sdks_mcps/codex_cli_transport.py`
-   `run_codex`, ChatGPT sign-in, no API key; models from `drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS`):
+3. Keyless headless OpenAI CLI Transport & Live Model Canary (`infrastructure/sdks_mcps/openai_cli_transport.py`
+   `run_openai_cli`, ChatGPT sign-in, no API key; models from `drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS`):
    executed by default unless `--offline` is explicitly set. One strict-schema call at low effort, passing on the
    first approved model that answers (quota and rate-limit errors move to the next model). The receipt records model
    requested, usage, latency, thread id, tool items (must be 0) and files written (must be 0); input tokens above
-   `CODEX_TRIMMED_INPUT_TOKEN_CEILING` fail the canary. The served model cannot be confirmed through Codex, so the
+   `OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING` fail the canary. The served model cannot be confirmed through the OpenAI CLI, so the
    receipt states that gap instead of comparing a reported model.
 4. Sequential Authoritative Release Gate (`tools/verify_release_gate.py --no-write --json`).
 """
@@ -46,19 +46,21 @@ from tools.bounded_execution import (  # noqa: E402
     run_bounded,
 )
 from tools.verify_release_gate import release_gate_inner_sum_s  # noqa: E402
-from infrastructure.sdks_mcps.codex_cli_transport import (  # noqa: E402
-    CODEX_TRIMMED_INPUT_TOKEN_CEILING,
-    TRANSPORT_ID as CODEX_TRANSPORT_ID,
-    CodexQuotaExhaustedError,
-    CodexResult,
-    CodexStrayFileError,
-    CodexToolUseError,
-    CodexTransportError,
-    codex_cli_ready,
-    run_codex,
+from infrastructure.sdks_mcps.openai_cli_transport import (  # noqa: E402
+    OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING,
+    TRANSPORT_ID as OPENAI_CLI_TRANSPORT_ID,
+    OpenAICliQuotaExhaustedError,
+    OpenAICliResult,
+    OpenAICliStrayFileError,
+    OpenAICliToolUseError,
+    OpenAICliUnavailable,
+    OpenAICliTransportError,
+    openai_cli_identity,
+    openai_cli_ready,
+    run_openai_cli,
 )
 from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: E402
-    APPROVED_CODEX_JUDGE_MODELS,
+    APPROVED_OPENAI_CLI_JUDGE_MODELS,
     UnapprovedJudgeModelError,
 )
 
@@ -68,29 +70,29 @@ from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: E402
 # must hold the server's full model-load cap plus the search step, or a slow load starves the search.
 VECTOR_DB_PROBE_TIMEOUT_S = 210
 GRAPH_EXPLORER_GATE_TIMEOUT_S = 60
-# Whole live Codex canary, every candidate included (one trimmed call took about 5s on 12/18).
-LIVE_CODEX_CANARY_BUDGET_S = 180
+# Whole live OpenAI CLI canary, every candidate included (one trimmed call took about 5s on 12/18).
+LIVE_OPENAI_CLI_CANARY_BUDGET_S = 180
 # A candidate is not started with less time than this left in the canary budget.
-CODEX_CANARY_MIN_CALL_BUDGET_S = 5
+OPENAI_CLI_CANARY_MIN_CALL_BUDGET_S = 5
 RELEASE_GATE_TIMEOUT_MARGIN_S = 60
 RELEASE_GATE_PROBE_TIMEOUT_S = release_gate_inner_sum_s() + RELEASE_GATE_TIMEOUT_MARGIN_S
 CANARY_REPORT_MARGIN_S = 10
 FAILURE_TAIL_CHARS = 4000
 HOST_GATE_LEASE_NAME = "agents-live-canary"
 
-# Pillar 3 report key, read by tools/run_sidecar.py to park the sidecar when Codex is offline.
-CODEX_CANARY_PILLAR = "pillar_3_keyless_codex_transport_and_canary"
-CODEX_CANARY_PROMPT = 'Return strictly valid JSON: {"canary": "ok"}.'
-CODEX_CANARY_SCHEMA: dict[str, Any] = {
+# Pillar 3 report key, read by tools/run_sidecar.py to park the sidecar when the OpenAI CLI is offline.
+OPENAI_CLI_CANARY_PILLAR = "pillar_3_keyless_openai_cli_transport_and_canary"
+OPENAI_CLI_CANARY_PROMPT = 'Return strictly valid JSON: {"canary": "ok"}.'
+OPENAI_CLI_CANARY_SCHEMA: dict[str, Any] = {
     "type": "object",
     "required": ["canary"],
     "properties": {"canary": {"type": "string", "enum": ["ok"]}},
     "additionalProperties": False,
 }
-CODEX_CANARY_EXPECTED_OUTPUT: dict[str, str] = {"canary": "ok"}
-CODEX_CANARY_EFFORT = "low"
-# Recorded in every live receipt in place of a served-model check (see codex_cli_transport "Known gaps").
-CODEX_SERVED_MODEL_GAP = (
+OPENAI_CLI_CANARY_EXPECTED_OUTPUT: dict[str, str] = {"canary": "ok"}
+OPENAI_CLI_CANARY_EFFORT = "low"
+# Recorded in every live receipt in place of a served-model check (see openai_cli_transport "Known gaps").
+OPENAI_CLI_SERVED_MODEL_GAP = (
     "not verified: codex exec --json events carry no model id and --ephemeral writes no session file, so the "
     "served model cannot be confirmed; only the approved-list check before launch and the CLI's unknown-model "
     "warning (which fails the call) apply"
@@ -544,12 +546,12 @@ def _probe_graph_explorer_and_portal(repo_root: Path, *, active_port: int = 8081
     }
 
 
-def _codex_canary_candidates() -> list[str]:
-    """Approved Codex judge models in a stable (sorted) order: the only models the canary may call."""
-    return sorted(APPROVED_CODEX_JUDGE_MODELS)
+def _openai_cli_canary_candidates() -> list[str]:
+    """Approved OpenAI CLI judge models in a stable (sorted) order: the only models the canary may call."""
+    return sorted(APPROVED_OPENAI_CLI_JUDGE_MODELS)
 
 
-def _codex_canary_receipt(res: CodexResult, *, tried: list[str], quota_exhausted: list[str]) -> dict[str, Any]:
+def _openai_cli_canary_receipt(res: OpenAICliResult, *, tried: list[str], quota_exhausted: list[str]) -> dict[str, Any]:
     usage = dict(res.usage or {})
     return {
         "executed": True,
@@ -561,16 +563,18 @@ def _codex_canary_receipt(res: CodexResult, *, tried: list[str], quota_exhausted
         "effort": res.effort,
         "model_reported": res.model_reported,
         "served_model_verified": False,
-        "served_model_gap": CODEX_SERVED_MODEL_GAP,
+        "served_model_gap": OPENAI_CLI_SERVED_MODEL_GAP,
         "structured_output": res.structured_output,
         "thread_id": res.thread_id,
+        # The judge sign-in the call ran on: plan type, email domain and pass/fail only.
+        "sign_in": dict(res.sign_in),
         "usage": usage,
         "input_tokens": usage.get("input_tokens"),
-        "input_token_ceiling": CODEX_TRIMMED_INPUT_TOKEN_CEILING,
+        "input_token_ceiling": OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING,
         "duration_seconds": res.duration_seconds,
         "queue_wait_seconds": res.queue_wait_seconds,
-        "tool_items": 0,  # run_codex raises CodexToolUseError on any tool item in the stream
-        "files_written": 0,  # run_codex raises CodexStrayFileError on any file in its working directory
+        "tool_items": 0,  # run_openai_cli raises OpenAICliToolUseError on any tool item in the stream
+        "files_written": 0,  # run_openai_cli raises OpenAICliStrayFileError on any file in its working directory
         "warnings": list(res.warnings),
         "candidates_tried": list(tried),
         "quota_exhausted_candidates": list(quota_exhausted),
@@ -578,72 +582,72 @@ def _codex_canary_receipt(res: CodexResult, *, tried: list[str], quota_exhausted
     }
 
 
-def _codex_canary_receipt_gaps(receipt: dict[str, Any]) -> list[str]:
-    """Checks on a call run_codex accepted: the expected answer, a thread id, and input tokens under the ceiling."""
+def _openai_cli_canary_receipt_gaps(receipt: dict[str, Any]) -> list[str]:
+    """Checks on a call run_openai_cli accepted: the expected answer, a thread id, and input tokens under the ceiling."""
     gaps: list[str] = []
     model = receipt.get("model_requested")
     if receipt.get("status") != "SUCCESS":
-        gaps.append(f"Live keyless Codex canary returned non-SUCCESS status on {model}: {receipt.get('status')}")
-    if receipt.get("structured_output") != CODEX_CANARY_EXPECTED_OUTPUT:
+        gaps.append(f"Live keyless OpenAI CLI canary returned non-SUCCESS status on {model}: {receipt.get('status')}")
+    if receipt.get("structured_output") != OPENAI_CLI_CANARY_EXPECTED_OUTPUT:
         gaps.append(
-            f"Live keyless Codex canary returned unexpected structured_output on {model}: "
+            f"Live keyless OpenAI CLI canary returned unexpected structured_output on {model}: "
             f"{receipt.get('structured_output')!r}"
         )
     if not str(receipt.get("thread_id") or "").strip():
-        gaps.append(f"Live keyless Codex canary returned an empty thread id on {model}")
+        gaps.append(f"Live keyless OpenAI CLI canary returned an empty thread id on {model}")
     input_tokens = receipt.get("input_tokens")
     if not isinstance(input_tokens, int) or isinstance(input_tokens, bool):
-        gaps.append(f"Live keyless Codex canary usage has no input token count on {model}: {receipt.get('usage')!r}")
-    elif input_tokens > CODEX_TRIMMED_INPUT_TOKEN_CEILING:
+        gaps.append(f"Live keyless OpenAI CLI canary usage has no input token count on {model}: {receipt.get('usage')!r}")
+    elif input_tokens > OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING:
         gaps.append(
-            f"Live keyless Codex canary used {input_tokens} input tokens on {model}, above the "
-            f"{CODEX_TRIMMED_INPUT_TOKEN_CEILING} ceiling (CODEX_TRIMMED_INPUT_TOKEN_CEILING): this Codex CLI "
+            f"Live keyless OpenAI CLI canary used {input_tokens} input tokens on {model}, above the "
+            f"{OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING} ceiling (OPENAI_CLI_TRIMMED_INPUT_TOKEN_CEILING): this OpenAI CLI "
             "probably ignores a harness trim setting"
         )
     return gaps
 
 
-def _run_live_codex_canary(candidates: list[str]) -> tuple[dict[str, Any], list[str]]:
+def _run_live_openai_cli_canary(candidates: list[str]) -> tuple[dict[str, Any], list[str]]:
     """One strict-schema call per candidate until one answers; quota and rate-limit errors move to the next."""
-    receipt: dict[str, Any] = {"executed": False, "mode": "LIVE_KEYLESS_DEFAULT", "transport": CODEX_TRANSPORT_ID}
+    receipt: dict[str, Any] = {"executed": False, "mode": "LIVE_KEYLESS_DEFAULT", "transport": OPENAI_CLI_TRANSPORT_ID}
     gaps: list[str] = []
     tried: list[str] = []
     quota_exhausted: list[str] = []
-    deadline = time.monotonic() + _bounded_cap(LIVE_CODEX_CANARY_BUDGET_S)
+    deadline = time.monotonic() + _bounded_cap(LIVE_OPENAI_CLI_CANARY_BUDGET_S)
     for model in candidates:
         call_budget = int(deadline - time.monotonic())
-        if call_budget < CODEX_CANARY_MIN_CALL_BUDGET_S:
+        if call_budget < OPENAI_CLI_CANARY_MIN_CALL_BUDGET_S:
             gaps.append(
-                f"Live keyless Codex canary budget ({LIVE_CODEX_CANARY_BUDGET_S}s) exhausted before candidate {model!r}"
+                f"Live keyless OpenAI CLI canary budget ({LIVE_OPENAI_CLI_CANARY_BUDGET_S}s) exhausted before candidate {model!r}"
             )
             break
         tried.append(model)
         try:
-            res = run_codex(
-                CODEX_CANARY_PROMPT,
+            res = run_openai_cli(
+                OPENAI_CLI_CANARY_PROMPT,
                 model,
-                json_schema=CODEX_CANARY_SCHEMA,
-                effort=CODEX_CANARY_EFFORT,
+                json_schema=OPENAI_CLI_CANARY_SCHEMA,
+                effort=OPENAI_CLI_CANARY_EFFORT,
                 timeout_s=call_budget,
             )
-        except CodexQuotaExhaustedError as exc:
+        except OpenAICliQuotaExhaustedError as exc:
             quota_exhausted.append(f"{model}: {exc}")
             continue
-        except (CodexTransportError, UnapprovedJudgeModelError) as exc:
+        except (OpenAICliTransportError, UnapprovedJudgeModelError) as exc:
             receipt.update(model_requested=model, error=f"{type(exc).__name__}: {exc}")
-            if isinstance(exc, CodexToolUseError):
+            if isinstance(exc, OpenAICliToolUseError):
                 receipt["tool_items"] = "1+"
-            if isinstance(exc, CodexStrayFileError):
+            if isinstance(exc, OpenAICliStrayFileError):
                 receipt["files_written"] = "1+"
-            gaps.append(f"Live keyless Codex canary failed on {model}: {type(exc).__name__}: {exc}")
+            gaps.append(f"Live keyless OpenAI CLI canary failed on {model}: {type(exc).__name__}: {exc}")
             break
-        receipt = _codex_canary_receipt(res, tried=tried, quota_exhausted=quota_exhausted)
-        gaps.extend(_codex_canary_receipt_gaps(receipt))
+        receipt = _openai_cli_canary_receipt(res, tried=tried, quota_exhausted=quota_exhausted)
+        gaps.extend(_openai_cli_canary_receipt_gaps(receipt))
         break
     else:
         if quota_exhausted:
             gaps.append(
-                f"Live keyless Codex canary quota-exhausted across all {len(quota_exhausted)} candidates: "
+                f"Live keyless OpenAI CLI canary quota-exhausted across all {len(quota_exhausted)} candidates: "
                 + "; ".join(quota_exhausted)
             )
     receipt.setdefault("candidates_tried", tried)
@@ -651,31 +655,39 @@ def _run_live_codex_canary(candidates: list[str]) -> tuple[dict[str, Any], list[
     return receipt, gaps
 
 
-def _probe_keyless_codex_transport_and_canary(*, live_canary: bool = True, offline: bool = False) -> dict[str, Any]:
-    """Pillar 3: a genuine Codex CLI is configured and, unless offline, one live keyless judge-style call passes."""
+def _probe_keyless_openai_cli_transport_and_canary(*, live_canary: bool = True, offline: bool = False) -> dict[str, Any]:
+    """Pillar 3: a genuine OpenAI CLI is configured and, unless offline, one live keyless judge-style call passes."""
     gaps: list[str] = []
-    ready, reason = codex_cli_ready()
-    candidates = _codex_canary_candidates()
+    ready, reason = openai_cli_ready()
+    # Identity of the CLI the canary runs: the real executable behind the ChatGPT app's wrapper, never PATH.
+    cli_identity: dict[str, str] = {}
+    if ready:
+        try:
+            cli_identity = openai_cli_identity()
+        except (OpenAICliUnavailable, OSError) as exc:
+            gaps.append(f"OpenAI CLI identity unavailable: {type(exc).__name__}: {exc}")
+    candidates = _openai_cli_canary_candidates()
     if not candidates:
-        gaps.append("Zero approved Codex judge models in drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS")
+        gaps.append("Zero approved OpenAI CLI judge models in drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS")
     execute_live = bool(live_canary and not offline)
     live_probe_result: dict[str, Any] = {
         "executed": False,
         "mode": "LIVE_KEYLESS_DEFAULT" if execute_live else "OFFLINE_EXPLICIT",
-        "transport": CODEX_TRANSPORT_ID,
+        "transport": OPENAI_CLI_TRANSPORT_ID,
     }
     if execute_live:
         if not ready:
-            gaps.append(f"Live keyless Codex CLI not ready: {reason}")
+            gaps.append(f"Live keyless OpenAI CLI not ready: {reason}")
         elif candidates:
-            live_probe_result, live_gaps = _run_live_codex_canary(candidates)
+            live_probe_result, live_gaps = _run_live_openai_cli_canary(candidates)
             gaps.extend(live_gaps)
 
     return {
         "passed": len(gaps) == 0,
         "gaps": gaps,
-        "codex_cli_ready": ready,
-        "codex_cli_reason": reason,
+        "openai_cli_ready": ready,
+        "openai_cli_reason": reason,
+        "openai_cli_identity": cli_identity,
         "candidates": candidates,
         "live_canary": live_probe_result,
     }
@@ -757,9 +769,9 @@ def run_live_canary_release_audit(
         "pillar_2_graph_explorer_and_portal": _contained_pillar(
             "pillar_2_graph_explorer_and_portal", lambda: _probe_graph_explorer_and_portal(root)
         ),
-        CODEX_CANARY_PILLAR: _contained_pillar(
-            CODEX_CANARY_PILLAR,
-            lambda: _probe_keyless_codex_transport_and_canary(
+        OPENAI_CLI_CANARY_PILLAR: _contained_pillar(
+            OPENAI_CLI_CANARY_PILLAR,
+            lambda: _probe_keyless_openai_cli_transport_and_canary(
                 live_canary=effective_live,
                 offline=not effective_live,
             ),
@@ -804,12 +816,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--live-canary",
         action="store_true",
         default=True,
-        help="Execute the live keyless Codex CLI canary (ChatGPT sign-in, no API key; enabled by default).",
+        help="Execute the live keyless OpenAI CLI canary (ChatGPT sign-in, no API key; enabled by default).",
     )
     parser.add_argument(
         "--offline",
         action="store_true",
-        help="Explicitly skip the live keyless Codex model call in headless/unauthenticated CI environments.",
+        help="Explicitly skip the live keyless OpenAI CLI model call in headless/unauthenticated CI environments.",
     )
     parser.add_argument("--run-release-gate", action="store_true", help="Execute sequential verify_release_gate.py --no-write.")
     parser.add_argument("--json", action="store_true", help="Emit JSON report.")

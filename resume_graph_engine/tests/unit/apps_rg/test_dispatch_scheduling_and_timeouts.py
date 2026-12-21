@@ -87,7 +87,7 @@ def _ctx(tmp_path: Path) -> Any:
         job_description_text="Lead enterprise AI.",
         manual_brief="",
         lane_provider=lambda _lane: "external_claude",
-        lane_x1d_judges="gemini_pro,openai_chatgpt",
+        lane_x1d_judges="slot1_judge,openai_chatgpt",
         lane_mock_judges=False,
     )
 

@@ -190,12 +190,12 @@ class TestVector3CrossProviderProofJudges:
 
             # Cross-provider enforcement: Generator model family MUST NOT judge itself
             for judge in policy.required_judge_providers:
-                assert judge in {"gemini_pro", "openai_chatgpt"}, f"Invalid proof judge {judge} for {lane}"
+                assert judge in {"slot1_judge", "openai_chatgpt"}, f"Invalid proof judge {judge} for {lane}"
                 if "claude" in gen_provider:
                     assert "claude" not in judge, f"Self-judging detected in {lane}: {gen_provider} vs {judge}"
                 if "openai" in gen_provider:
-                    # Narratives (external_openai) must use gemini_pro as sole judge (no self-judging)
-                    assert judge == "gemini_pro", f"OpenAI generator self-judging in {lane}: {judge}"
+                    # Narratives (external_openai) must use slot1_judge as sole judge (no self-judging)
+                    assert judge == "slot1_judge", f"OpenAI generator self-judging in {lane}: {judge}"
 
     def test_calibrated_panel_sizes(self) -> None:
         dual_panel_sections = {"competencies", "executive_summary", "headline"}
@@ -213,12 +213,12 @@ class TestVector3CrossProviderProofJudges:
         for lane in dual_panel_sections:
             policy = get_section_judge_policy(lane)
             assert len(policy.required_judge_providers) == 2, f"{lane} must have exactly 2 proof judges"
-            assert set(policy.required_judge_providers) == {"gemini_pro", "openai_chatgpt"}
+            assert set(policy.required_judge_providers) == {"slot1_judge", "openai_chatgpt"}
 
         for lane in single_judge_sections:
             policy = get_section_judge_policy(lane)
             assert len(policy.required_judge_providers) == 1, f"{lane} must have exactly 1 proof judge"
-            assert policy.required_judge_providers == ("gemini_pro",)
+            assert policy.required_judge_providers == ("slot1_judge",)
 
 
 # ==============================================================================
@@ -237,31 +237,17 @@ class TestVector4RuntimeProfileMonotonicity:
         judge_cfg = data.get("runtime_limits", {}).get("judge", {})
         profiles = judge_cfg.get("runtime_profiles", {})
 
-        tier_order = {
-            "none": 0,
-            "low": 1,
-            "medium": 2,
-            "high": 3,
-        }
+        # Judges run on the OpenAI CLI: no tier carries a vendor thinking level; Slot 1 effort comes only from
+        # openai_cli_judge_pairing and must not drop from the standard to the enhanced tier.
+        for name, profile in profiles.items():
+            assert not [k for k in profile if "thinking_level" in k], name
+        assert not [k for k in judge_cfg if "gemini" in k]
 
-        opt_level = tier_order[profiles["optional_advisory_taxonomy_only"]["gemini_thinking_level"]]
-        std_level = tier_order[profiles["standard_reasoning"]["gemini_thinking_level"]]
-        enh_level = tier_order[profiles["enhanced_reasoning"]["gemini_thinking_level"]]
-        proof_level = tier_order[judge_cfg["gemini_proof_thinking_level"]]
+        from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
-        # Strict monotonicity across reasoning tiers
-        assert opt_level <= std_level, "optional_advisory > standard_reasoning"
-        assert std_level <= enh_level, "standard_reasoning > enhanced_reasoning"
-        assert enh_level <= proof_level, "enhanced_reasoning > gemini_proof_thinking_level"
-
-        # Exact expected tier calibration
-        assert profiles["optional_advisory_taxonomy_only"]["gemini_thinking_level"] == "low"
-        assert profiles["standard_reasoning"]["gemini_thinking_level"] == "medium"
-        assert profiles["enhanced_reasoning"]["gemini_thinking_level"] == "high"
-        assert judge_cfg["gemini_proof_thinking_level"] == "high"
-
-        # Bullet rewrite quality must match standard reasoning
-        assert profiles["bullet_rewrite_quality"]["gemini_thinking_level"] == "medium"
+        tier_order = {"none": 0, "minimal": 0, "low": 1, "medium": 2, "high": 3, "xhigh": 4}
+        pairing = load_openai_cli_judge_pairing()
+        assert tier_order[pairing.slot1("standard").effort] <= tier_order[pairing.slot1("enhanced").effort]
 
 
 # ==============================================================================
@@ -282,7 +268,7 @@ class TestVector5ProductionModeMockJudgeRejection:
             run_competencies_judges(
                 competencies=[],
                 claim_ledger=[],
-                judge_keys=["gemini_pro"],
+                judge_keys=["slot1_judge"],
                 mode="mocked",
             )
 

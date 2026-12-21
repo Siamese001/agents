@@ -252,8 +252,8 @@ def test_canonical_exec_summary_synthesis_calibration_and_anti_past_title_gate(t
 
     root_prof = yaml.safe_load((REPO_ROOT / "config" / "provider_profiles.yaml").read_text(encoding="utf-8"))
     rg_prof = yaml.safe_load((RG_SRC_ROOT / "apps_rg" / "config" / "provider_profiles.yaml").read_text(encoding="utf-8"))
-    cal_root = root_prof["ide_argon4_routing_policy"]["executive_summary_synthesis_calibration"]
-    cal_rg = rg_prof["ide_argon4_routing_policy"]["executive_summary_synthesis_calibration"]
+    cal_root = root_prof["cli_routing_policy"]["executive_summary_synthesis_calibration"]
+    cal_rg = rg_prof["cli_routing_policy"]["executive_summary_synthesis_calibration"]
     assert cal_root == cal_rg
     assert cal_root["sentence_count_exact"] == 6
     assert cal_root["thesis_first_generation"] is True

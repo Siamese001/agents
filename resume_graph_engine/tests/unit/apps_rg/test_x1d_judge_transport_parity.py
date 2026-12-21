@@ -6,12 +6,9 @@ Sanity tests (pass today) prove divergence is transport/packet, not _make_model_
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
-
-from tests.helpers import apps_rg_model_pins as pins
 
 from apps_rg.repository_layout import resolve_repository_path
 
@@ -21,14 +18,13 @@ from apps_rg.runtime.judges.executive_summary_judge_packet import (
     render_judge_prompt_from_packet,
 )
 from apps_rg.runtime.judges.executive_summary_x1d import (
-    GEMINI_JUDGE_RESPONSE_SCHEMA,
     JUDGE_COMPACT_OUTPUT,
     JUDGE_COMPACT_SYSTEM,
     JUDGE_GRADE_ONLY_AUTHORITY,
     JUDGE_REQUIRED_FIELDS,
+    JUDGE_RESPONSE_SCHEMA,
     JUDGE_SCORE_SCHEMA,
     build_x1d_judge_system_prompt,
-    _call_gemini,
     _make_model_backed_output,
     _resolved_section_x1d_judge_max_output_tokens,
     run_llm_judges,
@@ -42,8 +38,8 @@ from apps_rg.runtime.judges.grade_only_judge_packet import (
 from apps_rg.runtime.judges.x1d_judge_transport_contract import (
     PROOF_JUDGE_PROVIDER_KEYS,
     UNIFIED_MAX_OUTPUT_TOKENS_SSOT_PATH,
-    audit_gemini_schema_covers_required_fields,
     audit_json_output_lock_all_providers,
+    audit_judge_schema_covers_required_fields,
     audit_openai_retry_system_escalation_only,
     audit_packet_grade_only_objectives,
     audit_policy_sections_proof_judge_roster,
@@ -115,10 +111,10 @@ def test_all_providers_truncation_guards() -> None:
     assert violations == [], _codes(violations)
 
 
-def test_gemini_schema_required_fields_superset() -> None:
-    violations = audit_gemini_schema_covers_required_fields()
+def test_judge_schema_required_fields_superset() -> None:
+    violations = audit_judge_schema_covers_required_fields()
     assert violations == []
-    assert set(JUDGE_REQUIRED_FIELDS).issubset(set(GEMINI_JUDGE_RESPONSE_SCHEMA.get("required") or []))
+    assert set(JUDGE_REQUIRED_FIELDS).issubset(set(JUDGE_RESPONSE_SCHEMA.get("required") or []))
 
 
 # --- Packet objectives & rendered user prompt -----------------------------------
@@ -211,13 +207,10 @@ def test_run_llm_judges_passes_identical_user_prompt_to_each_provider(monkeypatc
         "apps_rg.runtime.judges.section_judge_profile.resolve_section_proof_judge_model",
         _fake_resolve,
     )
+    # Both slots share one caller; capture each call under the provider key it was made for.
     monkeypatch.setattr(
         "apps_rg.runtime.judges.executive_summary_x1d._call_openai",
-        _capture("openai_chatgpt"),
-    )
-    monkeypatch.setattr(
-        "apps_rg.runtime.judges.executive_summary_x1d._call_gemini",
-        _capture("gemini_pro"),
+        lambda *_a, **_k: _capture(_a[4] if len(_a) > 4 else _k["provider_key"])(*_a, **_k),
     )
 
     outputs = run_llm_judges(
@@ -254,7 +247,7 @@ def test_run_llm_judges_same_input_hash_all_providers(monkeypatch: pytest.Monkey
 
     def _stub(*_a, **_k):
         input_hash = _a[3] if len(_a) > 3 else expected_hash
-        provider_key = _a[4] if len(_a) > 4 else "gemini_pro"
+        provider_key = _a[4] if len(_a) > 4 else "slot1_judge"
         return _make_model_backed_output(
             provider_key,
             input_hash,
@@ -279,7 +272,6 @@ def test_run_llm_judges_same_input_hash_all_providers(monkeypatch: pytest.Monkey
         _fake_resolve,
     )
     monkeypatch.setattr("apps_rg.runtime.judges.executive_summary_x1d._call_openai", _stub)
-    monkeypatch.setattr("apps_rg.runtime.judges.executive_summary_x1d._call_gemini", _stub)
 
     outputs = run_llm_judges(
         resume_display_text=packet["candidate_output"]["resume_display_text"],
@@ -308,78 +300,15 @@ def test_proof_provider_omits_sampling_temperature(provider_key: str) -> None:
     assert profile.temperature is None, provider_key
 
 
-def test_gemini_transport_declares_high_thinking() -> None:
-    profile = build_provider_transport_profile("gemini_pro")
-    assert profile.thinking_level == "high"
+def test_proof_judge_slots_declare_no_vendor_thinking_level() -> None:
+    """Both slots run the OpenAI CLI judge: effort travels as reasoning_effort, never a vendor thinking level."""
+    for provider_key in PROOF_JUDGE_PROVIDER_KEYS:
+        assert build_provider_transport_profile(provider_key).thinking_level is None, provider_key
 
 
-def test_gemini_request_and_judge_receipts_record_high_thinking_without_temperature(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    provider_response = {
-        "candidates": [
-            {
-                "content": {
-                    "parts": [
-                        {
-                            "text": json.dumps(
-                                {
-                                    "score_scale": "0_to_5",
-                                    "score": 4.5,
-                                    "threshold": 4.0,
-                                    "pass": True,
-                                    "decisive_failure": False,
-                                    "findings": [],
-                                    "cited_sentence_indexes": [1],
-                                    "remediation_suggestions": [],
-                                }
-                            )
-                        }
-                    ]
-                },
-                "finishReason": "STOP",
-            }
-        ]
-    }
-
-    class _Response:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return False
-
-        def read(self) -> bytes:
-            return json.dumps(provider_response).encode("utf-8")
-
-    monkeypatch.setenv("APPS_RG_ENABLE_NETWORK_TESTS", "1")
-    monkeypatch.setattr(
-        "apps_rg.runtime.judges.executive_summary_x1d.urllib.request.urlopen",
-        lambda *_args, **_kwargs: _Response(),
-    )
-
-    output = _call_gemini(
-        "test-key",
-        "grade only",
-        pins.GEMINI_PROOF_JUDGE_MODEL,
-        "input-hash",
-        "gemini_pro",
-        artifact_base=tmp_path,
-        model_requested=pins.GEMINI_PROOF_JUDGE_MODEL,
-        thinking_level="high",
-        section_id="competencies",
-    )
-
-    request_path = next(tmp_path.glob("x1d_gemini_provider_request_*.json"))
-    request_receipt = json.loads(request_path.read_text(encoding="utf-8"))
-    generation_config = request_receipt["payload"]["generationConfig"]
-    assert generation_config["thinkingConfig"] == {"thinkingLevel": "high"}
-    assert "temperature" not in generation_config
-    assert request_receipt["thinking_level"] == "high"
-    assert request_receipt["temperature"] is None
-    assert output.reasoning_effort == "high"
-    assert output.to_dict()["thinking_level"] == "high"
+def test_transport_profile_refuses_an_unknown_provider_key() -> None:
+    with pytest.raises(KeyError):
+        build_provider_transport_profile("google_gemini")
 
 
 def test_openai_retry_attempt_token_budget_escalates_bounded() -> None:
@@ -409,13 +338,13 @@ def test_section_retry_profile_is_proportional() -> None:
         # Claude Sonnet 5 base recalibration: summaries/headline/competencies -> dual cross-provider
         # panel; bullets/narratives -> single proof judge. No anthropic_claude
         # self-judge (Claude is the generator, so it cannot also be a proof judge).
-        ("executive_summary", ("gemini_pro", "openai_chatgpt")),
-        ("headline", ("gemini_pro", "openai_chatgpt")),
-        ("competencies", ("gemini_pro", "openai_chatgpt")),
-        ("unify_bullets", ("gemini_pro",)),
-        ("ibm_bullets", ("gemini_pro",)),
-        ("unify_narrative", ("gemini_pro",)),
-        ("ibm_narrative", ("gemini_pro",)),
+        ("executive_summary", ("slot1_judge", "openai_chatgpt")),
+        ("headline", ("slot1_judge", "openai_chatgpt")),
+        ("competencies", ("slot1_judge", "openai_chatgpt")),
+        ("unify_bullets", ("slot1_judge",)),
+        ("ibm_bullets", ("slot1_judge",)),
+        ("unify_narrative", ("slot1_judge",)),
+        ("ibm_narrative", ("slot1_judge",)),
     ],
 )
 def test_proof_section_recalibrated_judge_roster(
@@ -523,9 +452,9 @@ def test_shared_judge_contract_strings_defined() -> None:
     assert "deterministic_gate_summary" not in system_exec.lower()
 
 
-def test_gemini_retry_attempt_token_budget_matches_openai() -> None:
-    g1 = resolved_provider_max_output_tokens("gemini_pro", attempt=1)
-    g2 = resolved_provider_max_output_tokens("gemini_pro", attempt=2)
+def test_slot1_retry_attempt_token_budget_matches_slot2() -> None:
+    g1 = resolved_provider_max_output_tokens("slot1_judge", attempt=1)
+    g2 = resolved_provider_max_output_tokens("slot1_judge", attempt=2)
     o1 = resolved_provider_max_output_tokens("openai_chatgpt", attempt=1)
     o2 = resolved_provider_max_output_tokens("openai_chatgpt", attempt=2)
     assert g1 == o1
@@ -538,7 +467,7 @@ def test_unified_token_budget_ssot_path_documented() -> None:
 
 
 def test_rollup_and_operator_tools_do_not_restore_anthropic_proof_slot() -> None:
-    forbidden_panel = ",".join(("gemini_pro", "openai_chatgpt", "anthropic_claude"))
+    forbidden_panel = ",".join(("slot1_judge", "openai_chatgpt", "anthropic_claude"))
     forbidden_rollup_column = "anthropic" + "_provider_status"
     checked = (
         "apps_rg/runtime/internal/generated_lane_rollup.py",
@@ -563,5 +492,5 @@ def test_optional_operator_tools_do_not_restore_anthropic_proof_slot(ref: str) -
     if not path.is_file():
         pytest.skip(f"standalone source baseline excludes monorepo operator tool: {ref}")
     text = path.read_text(encoding="utf-8")
-    assert ",".join(("gemini_pro", "openai_chatgpt", "anthropic_claude")) not in text
+    assert ",".join(("slot1_judge", "openai_chatgpt", "anthropic_claude")) not in text
     assert "anthropic_provider_status" not in text

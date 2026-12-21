@@ -32,6 +32,7 @@ except ImportError:
     yaml = None  # type: ignore
 
 from tools.hitl_governance import load_approved_provider_models  # noqa: E402
+from infrastructure.sdks_mcps.drafting_model_ssot import APPROVED_OPENAI_CLI_JUDGE_MODELS, model_family  # noqa: E402
 
 RE_LATEST = re.compile(r"-[lL]atest$")
 RE_PREVIEW = re.compile(r"-[pP]review$")
@@ -39,6 +40,14 @@ BARE_FAMILY_ALIASES: frozenset[str] = frozenset(
     {"gpt", "gpt-3.5", "gpt-4", "claude", "claude-2", "claude-3", "gemini", "gemini-pro"}
 )
 CLAUDE_TIERS: tuple[str, ...] = ("haiku", "sonnet", "opus")
+#: Vendor families that are permanently retired: any pin or catalog model of one of them is refused.
+RETIRED_VENDOR_FAMILIES: frozenset[str] = frozenset({"google"})
+
+
+def _retired_vendor_family(value: Any) -> str:
+    """The retired vendor family a model id or provider label belongs to (``google`` for any Gemini id), or ``""``."""
+    fam = model_family(value)
+    return fam if fam in RETIRED_VENDOR_FAMILIES else ""
 
 
 def _detect_alias_mismatch(key_path: str, val_clean: str) -> str | None:
@@ -56,8 +65,6 @@ def _detect_alias_mismatch(key_path: str, val_clean: str) -> str | None:
         return f"Key '{key_path}' declares OpenAI family but resolves to '{val_clean}'"
     if leaf_key.startswith("anthropic_") and any(p in val_low for p in ("gpt-", "gemini-")):
         return f"Key '{key_path}' declares Anthropic family but resolves to '{val_clean}'"
-    if leaf_key.startswith("gemini_") and any(p in val_low for p in ("gpt-", "claude-")):
-        return f"Key '{key_path}' declares Gemini family but resolves to '{val_clean}'"
     return None
 
 
@@ -115,6 +122,16 @@ def scan_catalog_json(path: Path) -> list[dict[str, Any]]:
                     "message": f"Generic unpinned family alias '{val_clean}' at '{key_path}'",
                 }
             )
+        if _retired_vendor_family(val_clean):
+            findings.append(
+                {
+                    "file": str(path),
+                    "key": key_path,
+                    "val": val_clean,
+                    "category": "RETIRED_VENDOR_PIN",
+                    "message": f"Retired vendor model or provider '{val_clean}' at '{key_path}'",
+                }
+            )
         mismatch = _detect_alias_mismatch(key_path, val_clean)
         if mismatch:
             findings.append(
@@ -142,6 +159,19 @@ def scan_catalog_json(path: Path) -> list[dict[str, Any]]:
                 check_val(curr_path, v)
 
     if isinstance(data, dict):
+        models = data.get("models")
+        if isinstance(models, dict):
+            for model_id in models:
+                if _retired_vendor_family(model_id):
+                    findings.append(
+                        {
+                            "file": str(path),
+                            "key": f"models.{model_id}",
+                            "val": str(model_id),
+                            "category": "RETIRED_VENDOR_MODEL",
+                            "message": f"Catalog registers retired vendor model '{model_id}'",
+                        }
+                    )
         walk_dict(data)
 
     return findings
@@ -229,6 +259,16 @@ def scan_provider_profiles_yaml(
                     "message": f"Generic unpinned family alias at '{key_path}': '{clean}'",
                 }
             )
+        if _retired_vendor_family(clean):
+            findings.append(
+                {
+                    "file": str(path),
+                    "key": key_path,
+                    "val": clean,
+                    "category": "RETIRED_VENDOR_PIN",
+                    "message": f"Retired vendor model pin '{clean}' at '{key_path}'",
+                }
+            )
         if approved_models and clean.lower() not in approved_models:
             findings.append(
                 {
@@ -258,11 +298,42 @@ def scan_provider_profiles_yaml(
                         _check_pin(f"profiles.{prof_name}.{section_key}.{sec_name}", pin)
 
     judge_models = data.get("judge_models", {})
+
+    # Every judge, selector and backup pin (the judge pairing and the judging maps it feeds) must be an approved
+    # OpenAI CLI judge model, named without an effort suffix (effort is a separate per-role setting).
+    def _check_judge_pin(key_path: str, pin: Any) -> None:
+        _check_pin(key_path, pin)
+        if isinstance(pin, str) and pin.strip() and pin.strip().lower() not in APPROVED_OPENAI_CLI_JUDGE_MODELS:
+            findings.append(
+                {
+                    "file": str(path),
+                    "key": key_path,
+                    "val": pin.strip(),
+                    "category": "UNAPPROVED_JUDGE_PIN",
+                    "message": f"Judge pin '{pin.strip()}' at '{key_path}' is not an approved OpenAI CLI judge model",
+                }
+            )
+
+    pairing = data.get("openai_cli_judge_pairing", {})
+    if isinstance(pairing, dict):
+        for role in ("slot1", "slot2", "selector"):
+            row = pairing.get(role)
+            if isinstance(row, dict):
+                _check_judge_pin(f"openai_cli_judge_pairing.{role}.model", row.get("model"))
+    judging = data.get("ide_cli_judging", {})
+    if isinstance(judging, dict):
+        for map_key in ("second_judge_by_writer_maker", "quota_backup_second_judge_by_writer_maker", "quota_backup_first_judge_by_tier"):
+            sub = judging.get(map_key)
+            if not isinstance(sub, dict):
+                continue
+            for name, pins in sub.items():
+                for idx, pin in enumerate(pins if isinstance(pins, list) else [pins]):
+                    _check_judge_pin(f"ide_cli_judging.{map_key}.{name}[{idx}]", pin)
     if isinstance(judge_models, dict):
         for tier_name, tier_map in judge_models.items():
             if isinstance(tier_map, dict):
                 for prov_name, pin in tier_map.items():
-                    _check_pin(f"judge_models.{tier_name}.{prov_name}", pin)
+                    _check_judge_pin(f"judge_models.{tier_name}.{prov_name}", pin)
 
     selector_models = data.get("selector_models", {})
     if isinstance(selector_models, dict):

@@ -5,6 +5,7 @@ import ast
 import json
 from pathlib import Path
 
+import pytest
 import yaml
 
 from apps_eval.graders.judge.external_rubric_store import VALID_JUDGE_SURFACES
@@ -48,8 +49,27 @@ def test_policy_registry_codifies_centralized_judge_v3_and_14px_studio_invariant
     assert by_id["INV-JUDGE-NON-DEGENERATE-WEIGHTS"]["enforcer"] == "tools/validate_judge_rubrics_v3.py"
 
 
-def test_all_14_enabled_profiles_in_valid_surfaces_and_multi_ssot_audit_passes() -> None:
-    """Verify 100% of enabled Judge v3 profiles are valid human store surfaces and pass multi-SSOT audit."""
+def _router_same_family_families(monkeypatch: pytest.MonkeyPatch, families: tuple[str, ...]) -> None:
+    """Set the loaded core-governance router's same-family second-opinion families (1.4.2 lists ``openai``)."""
+    from apps_eval.graders.judge import blind_protocol as bp
+
+    monkeypatch.setattr(bp._ide_rtr, "SAME_FAMILY_SECOND_OPINION_FAMILIES", families, raising=False)
+
+
+def test_one_judge_family_is_two_opinions_only_under_the_plugin_same_family_rule(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every judge is the OpenAI CLI: V2 passes only when the plugin allows an ``openai`` second opinion."""
+    _router_same_family_families(monkeypatch, ())
+    report = audit_multi_ssot_judge_gate_drift(REPO_ROOT)
+    assert report["vectors"]["V2_PROVIDER_PROFILES_PARITY"] == "FAIL"
+    assert any("fewer_than_2_independent_judge_opinions" in v["message"] for v in report["violations"])
+    _router_same_family_families(monkeypatch, ("openai",))
+    assert audit_multi_ssot_judge_gate_drift(REPO_ROOT)["vectors"]["V2_PROVIDER_PROFILES_PARITY"] == "PASS"
+
+
+def test_all_14_enabled_profiles_in_valid_surfaces_and_multi_ssot_audit_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify 100% of enabled Judge v3 profiles are valid human store surfaces and pass multi-SSOT audit
+    (under the plugin 1.4.2 same-family rule the OpenAI CLI pairing relies on)."""
+    _router_same_family_families(monkeypatch, ("openai",))
     manifest = json.loads((REPO_ROOT / "config" / "governance" / "judge_rubrics_v3.json").read_text(encoding="utf-8"))
     enabled = set(manifest["enabled_profiles"])
     assert len(enabled) == 14

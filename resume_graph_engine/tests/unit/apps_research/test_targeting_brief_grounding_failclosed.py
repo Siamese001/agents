@@ -124,15 +124,17 @@ def _install_openai_stub(
     content: str,
     recorded_calls: list[dict[str, object]] | None = None,
 ) -> None:
-    """Stub the keyless IDE CLI generation transport used by CompanyBriefEngine."""
+    """Stub the keyless Claude CLI drafting transport used by CompanyBriefEngine."""
     from apps_research.integrations.ide_cli_research_gateway import (
         invoke_ide_cli_company_brief as real_invoke_company_brief,
     )
 
     monkeypatch.setenv("APPS_RESEARCH_JUDGE_TRANSPORT", "none")
 
-    def _fake_agy_runner(prompt: str, *, model: str, json_schema=None, effort=None, timeout_s=None):
-        del json_schema, timeout_s
+    def _fake_claude_runner(
+        prompt: str, *, model: str, system_prompt=None, json_schema=None, effort=None, timeout_s=None, **_kwargs
+    ):
+        del system_prompt, json_schema, timeout_s
         if recorded_calls is not None:
             recorded_calls.append(
                 {
@@ -147,15 +149,15 @@ def _install_openai_stub(
             status="SUCCESS",
             response=content,
             structured_output=None,
-            usage={"prompt_tokens": 20, "completion_tokens": 30, "total_tokens": 50},
-            conversation_id="resp-ide-cli-1",
+            usage={"input_tokens": 20, "output_tokens": 30},
+            session_id="resp-claude-cli-1",
         )
 
     def _wrapped_invoke(**kwargs: object):
         if recorded_calls is not None and "messages" in kwargs:
             # Preserve caller-inspected message payloads cleanly
             pass
-        res = real_invoke_company_brief(**kwargs, agy_runner=_fake_agy_runner)
+        res = real_invoke_company_brief(**kwargs, claude_runner=_fake_claude_runner)
         if recorded_calls is not None and "messages" in kwargs:
             recorded_calls[-1]["messages"] = list(kwargs["messages"])  # type: ignore[index]
         return res
@@ -173,22 +175,23 @@ def _install_gemini_urlopen_stub(
     recorded_requests: list[tuple[dict[str, str], dict[str, object]]] | None = None,
     ensure_api_key: bool = True,
 ) -> None:
-    """Stub the keyless IDE CLI judge transport used by X2 handoff judge calls."""
+    """Stub the keyless OpenAI CLI judge transport used by X2 handoff judge calls."""
     del ensure_api_key
     from apps_research.integrations.ide_cli_research_gateway import (
         invoke_ide_cli_judge as real_invoke_judge,
     )
 
-    def _fake_judge_runner(prompt: str, *, model: str, json_schema=None, effort=None, timeout_s=None):
-        del prompt, model, json_schema, timeout_s
+    def _fake_judge_runner(prompt: str, *, model: str, json_schema=None, effort=None, timeout_s=None, **_kwargs):
+        del prompt, json_schema, effort, timeout_s
+        # OpenAI CLI never reports the served model; the gateway records the requested approved model.
         return SimpleNamespace(
-            model_requested=_JUDGE_PIN.model,
-            model_reported=_JUDGE_PIN.model,
+            model_requested=model,
+            model_reported=None,
             status="SUCCESS",
             response=response_text,
             structured_output=None,
-            usage={"prompt_tokens": 12, "completion_tokens": 8, "total_tokens": 20},
-            conversation_id="resp-ide-judge-1",
+            usage={"input_tokens": 12, "output_tokens": 8},
+            thread_id="resp-openai-cli-judge-1",
         )
 
     def _wrapped_judge(**kwargs: object):
@@ -200,7 +203,7 @@ def _install_gemini_urlopen_stub(
                 else {}
             )
             recorded_requests.append(({}, payload))
-        return real_invoke_judge(**kwargs, agy_runner=_fake_judge_runner)
+        return real_invoke_judge(**kwargs, openai_cli_runner=_fake_judge_runner)
 
     monkeypatch.setattr(
         "apps_research.integrations.apps_rg_handoff.invoke_ide_cli_judge",
@@ -489,7 +492,7 @@ def test_apps_rg_x2_judge_runs_keyless_without_provider_api_keys(monkeypatch) ->
     assert len(recorded_requests) == 1
     headers, _ = recorded_requests[0]
     assert headers == {}
-    assert receipt["judge_provider"] == "ide_cli"
+    assert receipt["judge_provider"] == "openai_cli"
     assert receipt["status"] == "PASS"
 
 

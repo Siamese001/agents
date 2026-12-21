@@ -540,6 +540,13 @@ def _provider_profile_for_cpa(
         raise AppsRgEnvelopeProviderResolutionError(
             f"LOCAL_PROVIDER_REMOVED: target_provider={tp!r}; use external_claude or external_openai"
         )
+    from infrastructure.sdks_mcps.drafting_model_ssot import model_family
+
+    # A Google provider or model is refused outright, never routed or stubbed.
+    if model_family(tp) == "google" or model_family(mid or "") == "google":
+        raise AppsRgEnvelopeProviderResolutionError(
+            f"FORBIDDEN_VENDOR: target_provider={tp!r} target_model={mid!r}; Claude drafts on external_claude"
+        )
 
     if provider_mode == ProviderMode.LIVE_ALLOWED:
         live_provider_aliases = {
@@ -549,9 +556,6 @@ def _provider_profile_for_cpa(
             "openai",
             "gpt",
             "azure_openai",
-            "google_gemini",
-            "gemini",
-            "google",
         }
         if tp in live_provider_aliases and not mid:
             raise AppsRgEnvelopeProviderResolutionError(
@@ -584,16 +588,6 @@ def _provider_profile_for_cpa(
                 provider_kind=ProviderKind.EXTERNAL_API,
                 model_id=mid,
                 vendor="openai",
-                capabilities=("text_generation", "structured_json_generation"),
-                sandbox_safe=False,
-                requires_network=True,
-            )
-        if tp in ("google_gemini", "gemini", "google"):
-            return ProviderProfile(
-                profile_id="apps_rg_envelope_gemini",
-                provider_kind=ProviderKind.EXTERNAL_API,
-                model_id=mid,
-                vendor="google_gemini",
                 capabilities=("text_generation", "structured_json_generation"),
                 sandbox_safe=False,
                 requires_network=True,

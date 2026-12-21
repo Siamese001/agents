@@ -6,6 +6,7 @@ import math
 import re
 from typing import List
 
+from apps_eval.graders.judge.blind_protocol import OPENAI_CLI_EVALUATOR_KIND
 from apps_lic.domain.models import (
     AuthoritativeVerdict,
     CandidateProfile,
@@ -320,9 +321,9 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
         candidate: CandidateProfile,
         opportunity: TargetOpportunity,
         *,
-        agy_bin: str | None = None,
+        openai_cli_bin: str | None = None,
     ) -> dict[str, object]:
-        """Two-stage evaluation: Stage A deterministic preflight first, Stage B Judge v3 IDE CLI second."""
+        """Two-stage evaluation: Stage A deterministic preflight first, Stage B Judge v3 on the keyless OpenAI CLI second."""
         from apps_lic.judges.ide_cli_judge import call_outreach_panel_ide_cli_judge
 
         det_verdict = self.evaluate_authoritative(draft, candidate, opportunity)
@@ -361,14 +362,14 @@ class ExecutiveOutreachJudgePanel(RubricConfigAndTournamentBase):
             rubric=self._active_rubric,
             pass_threshold=self.get_min_composite_score(0.80),
             drafter_family=drafter_family,
-            agy_bin=agy_bin,
+            openai_cli_bin=openai_cli_bin,
         )
         combined_passed = bool(cli_res.passed and not cli_res.provider_blocked)
         return {
             "passed": combined_passed,
             "status": "PASSED" if combined_passed else "BLOCKED",
             "hard_gate_passed": True,
-            "evaluator_kind": "llm_judge" if cli_res.llm_judge_executed else "skipped",
+            "evaluator_kind": OPENAI_CLI_EVALUATOR_KIND if cli_res.llm_judge_executed else "skipped",
             "llm_judge_executed": cli_res.llm_judge_executed,
             "normalized_unit_score": cli_res.normalized_unit_score,
             "deterministic_violations": [],

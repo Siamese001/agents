@@ -694,12 +694,17 @@ Execute {plan_title} cleanly.
             "sidecar-agents-decision-intel-parity-b7d4e1.md",
             "cost-token-budget-6ab7fb.md",
             "docx-and-runtime-optimization-b7e4c1.md",
-            "selector-pin-optimization-c4a8e2.md",
         ):
             plan_path = ROOT / "plans" / plan_name
             if plan_path.is_file():
                 is_valid, errors = validate_file(plan_path, repo_root=ROOT)
                 self.assertTrue(is_valid, f"{plan_name} failed validation: {errors}")
+        # A historical plan that names a retired Gemini model no longer validates: the token is refused.
+        retired_plan = ROOT / "plans" / "selector-pin-optimization-c4a8e2.md"
+        if retired_plan.is_file():
+            is_valid, errors = validate_file(retired_plan, repo_root=ROOT)
+            self.assertFalse(is_valid)
+            self.assertTrue(any("unapproved model token 'gemini-3.8-flash'" in e for e in errors), errors)
 
     def test_fork_join_sharded_waves_and_shard_manifest_annex(self) -> None:
         """Verify Wave 2A / Wave 2B fork-join DAG headers and validated shard-manifest annex."""

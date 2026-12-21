@@ -1,8 +1,8 @@
 """Unified live execution policy and keyless readiness engine.
 
 Central authority for live-execution posture: loads the shared ``common.env`` (never commercial
-provider keys), rejects mock and stub modes, and verifies keyless readiness (headless agy CLI or
-explicit local servers). Commercial LLM providers are never resolved: any keyed provider fails
+provider keys), rejects mock and stub modes, and verifies keyless readiness (the headless OpenAI CLI that
+judges, selects and reviews, or explicit local servers). Commercial LLM providers are never resolved: any keyed provider fails
 closed through ``infrastructure.sdks_mcps.drafting_model_ssot.block_commercial_llm``.
 """
 
@@ -109,7 +109,7 @@ def load_agent_environment(repo_root: Path | None = None, override: bool = False
 def api_key(provider: str, environ: Mapping[str, str] | None = None) -> str:
     """Return the keyless marker for local providers; fail closed for every commercial provider.
 
-    No provider key is ever read: keyed providers (openai, anthropic, gemini, google, ...) raise
+    No provider key is ever read: keyed providers (openai, anthropic, google, ...) raise
     ``CommercialLLMEgressBlocked`` (``FAIL_CLOSED_NO_COMMERCIAL_LLM``). ``environ`` is accepted for
     signature compatibility and is never consulted.
     """
@@ -159,8 +159,10 @@ def require_live_pipeline(
 ) -> dict[str, str]:
     """Ensure mock environment is clean and all requested providers have keyless live readiness.
 
-    Supported: the headless agy CLI (``ide_cli`` / ``agy`` / ``antigravity_ide``) and explicit local
-    servers. Any commercial provider fails closed with ``CommercialLLMEgressBlocked``.
+    Supported: the keyless headless OpenAI CLI (``ide_cli``) and explicit local servers. Any other provider name
+    fails closed with ``CommercialLLMEgressBlocked``. The OpenAI CLI comes from ``OPENAI_CLI_BIN`` (the
+    given environment, then the process environment); only a real process environment (``environ=None``) may
+    fall back to the ChatGPT app's bundled CLI. ``PATH`` is never searched.
 
     Returns:
         Mapping of provider_name -> key_or_cli_fingerprint
@@ -168,29 +170,31 @@ def require_live_pipeline(
     reject_mock_environment(environ=environ)
     fingerprints: dict[str, str] = {}
     keyless_providers = KEYLESS_LOCAL_PROVIDERS
-    ide_cli_providers = {"ide_cli", "agy", "antigravity_ide"}
+    ide_cli_providers = {"ide_cli"}
     env = os.environ if environ is None else environ
     for p in sorted(set(providers)):
         p_norm = p.lower().strip()
         if p_norm in ide_cli_providers:
-            from infrastructure.sdks_mcps.agy_cli_transport import (
-                AGY_CLI_ENV_VAR,
-                ide_cli_ready,
-                resolve_agy_bin,
+            from infrastructure.sdks_mcps.openai_cli_transport import (
+                OPENAI_CLI_ENV_VAR,
+                OpenAICliUnavailable,
+                openai_cli_ready,
+                resolve_openai_cli_bin,
             )
 
-            explicit_bin = str(env.get(AGY_CLI_ENV_VAR) or "").strip() or None
-            allow_bundle = environ is None
-            ready, reason = ide_cli_ready(
-                agy_bin=explicit_bin,
-                allow_default_app_bundle=allow_bundle,
-            )
+            explicit_bin = str(env.get(OPENAI_CLI_ENV_VAR) or "").strip() or None
+            if explicit_bin is None and environ is not None and not str(os.environ.get(OPENAI_CLI_ENV_VAR) or "").strip():
+                raise LiveExecutionError(
+                    f"IDE_CLI_UNAVAILABLE: {OPENAI_CLI_ENV_VAR} is not set; the keyless judge transport needs the "
+                    "headless OpenAI CLI path (the ChatGPT app's bundled CLI)"
+                )
+            ready, reason = openai_cli_ready(explicit_bin)
             if not ready:
                 raise LiveExecutionError(f"IDE_CLI_UNAVAILABLE: {reason}")
-            resolved = resolve_agy_bin(
-                explicit_bin,
-                allow_default_app_bundle=allow_bundle,
-            )
+            try:
+                resolved = resolve_openai_cli_bin(explicit_bin)
+            except OpenAICliUnavailable as exc:
+                raise LiveExecutionError(f"IDE_CLI_UNAVAILABLE: {exc}") from exc
             fingerprints[p] = key_fingerprint(resolved)
             continue
         if allow_keyless_local and p_norm in keyless_providers:

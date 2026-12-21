@@ -1,6 +1,6 @@
 # SDKs & MCPs - Single Source of Truth
 
-**Production-grade SDK implementations and Model Context Protocol specifications for OpenAI, Anthropic, and Google Vertex AI.**
+**Production-grade SDK implementations and Model Context Protocol specifications for OpenAI and Anthropic.**
 
 > ⚡ **Zero stubs, zero TODOs, zero fake data** - All files are immediately executable and production-ready.
 
@@ -24,27 +24,17 @@ data/sdks_mcps/
 │   │   └── exact_tool_format_we_send.json   # Computer use + bash tools
 │   └── prompt_caching_examples/
 │       └── cache_hit_miss_demo.py           # Cache optimization demo
-├── google_vertex_sdk/v1.68.0/
-│   ├── gemini_1.5_pro_cookbook/
-│   │   └── full_grounded_response.py        # Grounding with citations
-│   ├── code_execution_tool_spec/
-│   │   └── gemini_code_interpreter_v2.json  # Secure sandbox execution
-│   └── client_examples/
-│       └── vertex_streaming_with_safety_settings.py
 ├── mcp_catalog/
 │   ├── openai_mcp_v3.json                   # OpenAI protocol spec
 │   ├── anthropic_mcp_v2.json                # Anthropic protocol spec
-│   ├── google_mcp_v1.json                   # Vertex AI protocol spec
 │   └── schema_evolution_log.md              # Complete version history
 ├── client_wrappers/
 │   ├── openai_client.py                     # Production OpenAI wrapper
 │   ├── anthropic_client.py                  # Production Anthropic wrapper
-│   ├── vertex_client.py                     # Production Vertex wrapper
 │   └── multi_provider_router.py             # Failover + load balancing
 ├── reference_clients/
 │   ├── minimal_openai.py                    # Quick integration
-│   ├── minimal_anthropic.py                 # Quick integration
-│   └── minimal_vertex.py                    # Quick integration
+│   └── minimal_anthropic.py                 # Quick integration
 ├── validation/
 │   ├── validate_mcps.py                     # Schema validation
 │   └── test_all_clients.py                  # Integration tests
@@ -55,24 +45,30 @@ data/sdks_mcps/
 ## 🚀 Quick Start
 
 ### Environment Setup
-LLM calls are keyless and split by role (`INV-CLAUDE-CLI-DRAFTING-AGY-JUDGING`):
+LLM calls are keyless and split by role (`INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING`):
 
 - **Drafting**: `host_cli_drafting_transport.run_claude` calls the signed-in Claude Code CLI
   headlessly (`claude -p`, no tools, no MCP servers, no session persistence, bounded timeout).
   Only approved models from `drafting_model_ssot.APPROVED_CLAUDE_DRAFTING_MODELS` (Claude Haiku 4.5,
   Sonnet 5.5, Opus 5.5) may draft; the model is checked before launch and against the model the CLI
   reports, else `UNAPPROVED_DRAFTING_MODEL`. Set `CLAUDE_CLI_BIN` to pick a specific binary.
-- **Judging**: `agy_cli_transport.py` runs the headless Antigravity CLI (`agy`) with the signed-in IDE
-  session. Claude-drafted work is judged by Gemini 4 Carbon first and an agy second judge; never a
-  Claude or OpenAI judge. Set `AGY_CLI_BIN` to pick a specific binary.
-- **Host binaries (macOS)**: `agy` lives at `/Applications/Gemini.app/Contents/Helpers/agy`. The
+- **Judging**: `openai_cli_transport.run_openai_cli` runs the headless OpenAI CLI (`codex exec`: read-only,
+  every tool off, an empty working directory, no API key) on the operator's enterprise ChatGPT sign-in.
+  Every judge, selector and reviewer uses a model on `drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS`,
+  paired per role in `openai_cli_judge_pairing` (`config/provider_profiles.yaml`); Slot 1 and Slot 2 are two
+  separate calls, and Claude-drafted work never gets a Claude judge. Set `OPENAI_CLI_BIN` to pick another
+  absolute path; `PATH` is never searched.
+- **Host binaries (macOS)**: the judging CLI is the ChatGPT app's bundled
+  `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex` (a wrapper; the transport checks the
+  real executable behind it). Sign it in with `codex login` on the enterprise account; the allowed plan
+  types and email domains live in `openai_cli_judge_pairing.sign_in`, and any other sign-in fails closed. The
   signed-in Claude Code CLI ships inside the desktop app, today at
   `~/Library/Application Support/Claude/claude-code/2.1.345/e2e7c90ab5e3/claude.app/Contents/MacOS/claude`;
   that versioned path changes on every app update, and the resolver falls back to `PATH` and then the
   newest desktop bundle. Sign it in once with `"$CLAUDE_CLI_BIN" auth login` (separate from the app login).
 
   ```bash
-  export AGY_CLI_BIN=/Applications/Gemini.app/Contents/Helpers/agy
+  export OPENAI_CLI_BIN=/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex
   export CLAUDE_CLI_BIN="$HOME/Library/Application Support/Claude/claude-code/2.1.345/e2e7c90ab5e3/claude.app/Contents/MacOS/claude"
   ```
 - **No commercial egress**: provider keys are never read or set and no commercial LLM API is called
@@ -117,28 +113,18 @@ cached_response = client.cached_message(
     system=[{"type": "text", "text": "You are an expert recruiter"}],
     cache_system=True
 )
-
-# Google Vertex with grounding
-from data.sdks_mcps.client_wrappers.vertex_client import create_vertex_client
-
-client = create_vertex_client(enable_grounding=True)
-grounded = client.grounded_response(
-    "What are the latest AI developments?",
-    grounding_threshold=0.7
-)
 ```
 
 ## 📊 Provider Capabilities
 
-| Feature | OpenAI v1.53.0 | Anthropic v0.34.2 | Google Vertex v1.68.0 |
-|---------|----------------|-------------------|----------------------|
-| Structured Output | ✅ JSON Schema | ❌ Manual parsing | ❌ Manual parsing |
-| Prompt Caching | ✅ 50% savings | ✅ 87% savings | ✅ 87% savings |
-| Tool Calling | ✅ Parallel | ✅ Computer Use | ✅ Code Execution |
-| Streaming | ✅ Low latency | ✅ Low latency | ✅ Low latency |
-| Grounding | ❌ N/A | ❌ N/A | ✅ Google Search |
-| Safety Settings | ❌ N/A | ✅ Constitutional | ✅ Configurable |
-| Batch Processing | ✅ 50k requests | ✅ Custom batching | ❌ Sequential |
+| Feature | OpenAI v1.53.0 | Anthropic v0.34.2 |
+|---------|----------------|-------------------|
+| Structured Output | ✅ JSON Schema | ❌ Manual parsing |
+| Prompt Caching | ✅ 50% savings | ✅ 87% savings |
+| Tool Calling | ✅ Parallel | ✅ Computer Use |
+| Streaming | ✅ Low latency | ✅ Low latency |
+| Safety Settings | ❌ N/A | ✅ Constitutional |
+| Batch Processing | ✅ 50k requests | ✅ Custom batching |
 
 ## 🔧 Integration Patterns
 
@@ -194,13 +180,13 @@ def simple_completion(prompt):
 
 ## 📈 Performance Benchmarks
 
-| Operation | OpenAI | Anthropic | Google Vertex |
-|-----------|--------|-----------|---------------|
-| Simple Completion | ~50ms | ~40ms | ~45ms |
-| Structured Output | ~60ms | ~80ms* | ~75ms* |
-| Cached Response | ~45ms | ~25ms | ~30ms |
-| Tool Calling | ~70ms | ~60ms | ~65ms |
-| Batch 100 Requests | ~2s | ~1.5s | ~3s |
+| Operation | OpenAI | Anthropic |
+|-----------|--------|-----------|
+| Simple Completion | ~50ms | ~40ms |
+| Structured Output | ~60ms | ~80ms* |
+| Cached Response | ~45ms | ~25ms |
+| Tool Calling | ~70ms | ~60ms |
+| Batch 100 Requests | ~2s | ~1.5s |
 
 *Manual JSON parsing required
 
@@ -236,7 +222,7 @@ python data/sdks_mcps/examples/end_to_end_demo.py
 ## 📝 Usage Guidelines
 
 ### **DO:**
-- ✅ Use the keyless CLI transports (`claude -p` drafting, `agy` judging); never set provider API keys
+- ✅ Use the keyless CLI transports (`claude -p` drafting, `codex exec` judging); never set provider API keys
 - ✅ Implement retry logic with exponential backoff
 - ✅ Monitor token usage and costs
 - ✅ Enable prompt caching for repeated patterns

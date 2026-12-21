@@ -132,22 +132,23 @@ def test_remediation_defect4_resolver_bounded_cache_and_eviction():
 
 
 def test_remediation_defect5_model_registry_backup_model_and_approved_list():
-    """Defect 5: approved models come only from registered lanes; no keyed backup lane survives (policy 12/13/2026)."""
+    """Defect 5: approved models come only from registered lanes; no keyed backup lane survives.
+
+    Policy 12/18/2026: Claude drafts; the judges and their quota backup are the shared OpenAI CLI pairing's models.
+    """
+    from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
+
     OutreachModelRegistry.clear_cache()
+    pairing = load_openai_cli_judge_pairing()
 
     approved = OutreachModelRegistry.list_approved_models()
-    assert approved == {
-        "claude-sonnet-5-5",
-        "gemini-4-carbon-high",
-        "gemini-4-carbon-medium",
-        "gemini-4-hydrogen-medium",
-        "gemini-4-neon-medium",
-    }
-    assert not any(m.startswith("gpt-") for m in approved)
+    assert approved == {"claude-sonnet-5-5", *pairing.judge_models()}
+    assert not any(m.startswith("gemini-") for m in approved)
 
-    assert OutreachModelRegistry.validate_model("gemini-4-hydrogen-medium") is True
-    assert OutreachModelRegistry.validate_model("gpt-5.6-terra") is False
-    assert OutreachModelRegistry.validate_model("gpt-5.6-luna") is False
+    for model in pairing.judge_models():
+        assert OutreachModelRegistry.validate_model(model) is True
+    assert OutreachModelRegistry.validate_model("gemini-4-hydrogen-medium") is False
+    assert OutreachModelRegistry.validate_model("gpt-5.6-luna-medium") is False
     assert OutreachModelRegistry.validate_model("unapproved_speculative_model_v9") is False
 
     assert OutreachModelRegistry.is_env_override_allowed() is False

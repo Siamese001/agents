@@ -19,9 +19,10 @@ from apps_rg.runtime.judges.x1d_panel_harness import (
 
 def _json_output_lock(provider_key: str, api_key: str) -> str:
     """Declared JSON lock; identical for declared policy and observed receipt (the parity audit compares them)."""
+    _ = provider_key
     if api_key == IDE_CLI_SESSION_MARKER:
         return "json_schema_cli"
-    return "responseSchema" if provider_key == "gemini_pro" else "json_object"
+    return "json_object"
 
 
 def _transport_receipt(
@@ -38,8 +39,8 @@ def _transport_receipt(
         provider_key=ctx.provider_key,
         contract_hash=contract.contract_hash(),
         max_output_tokens=max_tokens,
-        temperature=None if ctx.provider_key == "gemini_pro" else 0.1,
-        thinking_level=(ctx.reasoning_effort if ctx.provider_key == "gemini_pro" else None),
+        temperature=0.1,
+        thinking_level=None,
         json_output_lock=json_lock,
         finish_or_stop_reason=finish_reason,
         parse_status=parse_status,
@@ -99,10 +100,8 @@ class AppsRgX1dPanelAdapter:
                 self._ctx.section_id, attempt=attempt
             ),
             json_output_lock=json_lock,
-            temperature=None if self.provider_key == "gemini_pro" else 0.1,
-            thinking_level=(
-                self._ctx.reasoning_effort if self.provider_key == "gemini_pro" else None
-            ),
+            temperature=0.1,
+            thinking_level=None,
         )
 
     def invoke(
@@ -117,41 +116,25 @@ class AppsRgX1dPanelAdapter:
         from apps_rg.runtime.judges import executive_summary_x1d as x1d_mod
 
         def _dispatch(attempt_no: int):
-            if ctx.provider_key == "openai_chatgpt":
-                return x1d_mod._call_openai(
-                    ctx.api_key,
-                    prompt,
-                    ctx.model,
-                    ctx.input_hash,
-                    ctx.provider_key,
-                    artifact_base=ctx.artifact_base,
-                    reasoning_effort=ctx.reasoning_effort,
-                    model_requested=ctx.model_requested,
-                    judge_receipt=ctx.judge_receipt,
-                    attempt=attempt_no,
-                    model_env_source=ctx.model_source,
-                    section_id=ctx.section_id,
-                    candidate_text=ctx.candidate_text,
-                    source_text=ctx.source_text,
-                )
-            if ctx.provider_key == "gemini_pro":
-                return x1d_mod._call_gemini(
-                    ctx.api_key,
-                    prompt,
-                    ctx.model,
-                    ctx.input_hash,
-                    ctx.provider_key,
-                    model_source=ctx.model_source,
-                    artifact_base=ctx.artifact_base,
-                    model_requested=ctx.model_requested,
-                    judge_receipt=ctx.judge_receipt,
-                    thinking_level=ctx.reasoning_effort,
-                    attempt=attempt_no,
-                    section_id=ctx.section_id,
-                    candidate_text=ctx.candidate_text,
-                    source_text=ctx.source_text,
-                )
-            raise AdapterInvokeError(f"Unsupported proof judge provider: {ctx.provider_key}")
+            # Both judge slots run the same keyless OpenAI CLI judge call.
+            if ctx.provider_key not in PROVIDERS:
+                raise AdapterInvokeError(f"Unsupported proof judge provider: {ctx.provider_key}")
+            return x1d_mod._call_openai(
+                ctx.api_key,
+                prompt,
+                ctx.model,
+                ctx.input_hash,
+                ctx.provider_key,
+                artifact_base=ctx.artifact_base,
+                reasoning_effort=ctx.reasoning_effort,
+                model_requested=ctx.model_requested,
+                judge_receipt=ctx.judge_receipt,
+                attempt=attempt_no,
+                model_env_source=ctx.model_source,
+                section_id=ctx.section_id,
+                candidate_text=ctx.candidate_text,
+                source_text=ctx.source_text,
+            )
 
         try:
             ctx.last_judge_output = _dispatch(attempt)

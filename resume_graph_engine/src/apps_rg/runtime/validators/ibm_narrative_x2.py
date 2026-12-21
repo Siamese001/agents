@@ -1005,7 +1005,7 @@ def run_ibm_narrative_x2_gates(
     )
 
     # Per-lane roster from section_judge_policy (W4, apps-rg-aig-remaining-lanes-closeout-d4e1f7):
-    # narratives run the recalibrated single-judge panel (gemini_pro); the global exec-summary
+    # narratives run the recalibrated single-judge panel (slot1_judge); the global exec-summary
     # roster fallback demanded openai_chatgpt the lane policy never runs (W0-A class drift).
     from apps_rg.runtime.section_judge_policy import get_section_judge_policy
 

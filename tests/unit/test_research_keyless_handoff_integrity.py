@@ -197,7 +197,7 @@ def test_agents_e2e_offline_smoke_skips_company_research(tmp_path: Path) -> None
 
 
 def test_ide_cli_receipt_binds_ledger_event_and_usage_scope_trace() -> None:
-    """Keyless IDE CLI receipts bind ledger_event, digest, and external_model_usage_scope trace_id."""
+    """Keyless CLI receipts bind ledger_event, digest, and external_model_usage_scope trace_id."""
     from apps_model_telemetry.external_model_usage import external_model_usage_scope
     from apps_research.config.model_pins import company_brief_generation_pin
     from apps_research.integrations.apps_rg_handoff import _provider_validation_receipt_passes
@@ -206,7 +206,8 @@ def test_ide_cli_receipt_binds_ledger_event_and_usage_scope_trace() -> None:
         _sha256_text,
         invoke_ide_cli_company_brief,
     )
-    from infrastructure.sdks_mcps.agy_cli_transport import AgyResult
+    from infrastructure.sdks_mcps.drafting_model_ssot import approved_drafting_model_label
+    from infrastructure.sdks_mcps.host_cli_drafting_transport import ClaudeResult
 
     pin = company_brief_generation_pin()
     receipt, event = _build_receipt_and_event(
@@ -237,19 +238,20 @@ def test_ide_cli_receipt_binds_ledger_event_and_usage_scope_trace() -> None:
         reasoning_effort=pin.reasoning_effort,
     )
 
-    def _fake_agy(*_args, **_kwargs) -> AgyResult:
-        return AgyResult(
+    def _fake_claude(*_args, **_kwargs) -> ClaudeResult:
+        return ClaudeResult(
             response="ok",
             model_requested=pin.model,
             model_reported=pin.model,
+            drafting_model_label=approved_drafting_model_label(pin.model),
             status="SUCCESS",
-            conversation_id="conv-scope",
+            session_id="session-scope",
             structured_output=None,
             usage={"input_tokens": 12, "output_tokens": 6},
         )
 
     with (
-        patch("apps_research.integrations.ide_cli_research_gateway.ide_cli_ready", return_value=(True, "ok")),
+        patch("apps_research.integrations.ide_cli_research_gateway.claude_cli_ready", return_value=(True, "ok")),
         external_model_usage_scope(
             artifact_dir=None,
             run_id="run-scope-99",
@@ -258,11 +260,19 @@ def test_ide_cli_receipt_binds_ledger_event_and_usage_scope_trace() -> None:
             app_id="apps_research",
         ),
     ):
-        inv = invoke_ide_cli_company_brief(prompt="Synthesize brief.", agy_runner=_fake_agy)
+        inv = invoke_ide_cli_company_brief(prompt="Synthesize brief.", claude_runner=_fake_claude)
 
     assert inv.receipt["trace_id"] == "trace-scope-99"
     assert inv.receipt["run_id"] == "run-scope-99"
     assert inv.receipt["ledger_event"]["trace_id"] == "trace-scope-99"
+    # The live receipt still satisfies the handoff validator the apps_rg bridge applies.
+    assert _provider_validation_receipt_passes(
+        inv.receipt,
+        role=pin.role,
+        provider=pin.provider,
+        model=pin.model,
+        reasoning_effort=pin.reasoning_effort,
+    )
 
 
 def test_v3_brief_judge_verbatim_corpus_preserves_multiline_leaf_text() -> None:

@@ -12,17 +12,18 @@ import json
 import os
 from pathlib import Path
 from typing import Any, Mapping, Sequence
-import yaml
 
 from apps_eval.graders.judge._core_governance_bridge import (
     get_judge_blind_protocol_v3,
     get_judge_ide_router_v3,
 )
+from apps_eval.graders.judge.blind_protocol import infer_provider_family
 from apps_eval.graders.judge.preflight_lint import PreflightLintReceipt, run_preflight_lint
 from apps_eval.graders.judge.v3_evaluator import (
     DEFAULT_V3_DRAFT_KEYS,
     JudgeV3SchemaError,
     JudgeV3Scorecard,
+    build_self_grading_refused_v3_scorecard,
     build_skipped_v3_scorecard,
     build_v3_evaluation_bundle,
     build_v3_response_schema,
@@ -32,10 +33,17 @@ from apps_eval.graders.judge.v3_registry import JudgeRubricRegistryV3
 
 RESEARCH_JUDGE_TRANSPORT_ENV = "APPS_RESEARCH_JUDGE_TRANSPORT"
 RESEARCH_JUDGE_TIMEOUT_ENV = "APPS_RESEARCH_IDE_CLI_JUDGE_TIMEOUT_S"
-# Parity with apps_rg X1D IDE CLI judges (420s standard / 480s high effort). 240s timed out a
+# Parity with apps_rg X1D CLI judges (420s standard / 480s high effort). 240s timed out a
 # high-effort FairSquare brief judge at 240.2s, which fail-closed the brief and blocked the run.
 DEFAULT_RESEARCH_JUDGE_TIMEOUT_S = 420
 JUDGE_VISIBLE_LEAK_STATUS = "BLOCKED_JUDGE_VISIBLE_LEAK"
+# A judge that shares the brief writer's family would grade its own family's text; the blind protocol
+# rejects that verdict when it is sealed, so the call is refused before any model time is spent.
+JUDGE_SELF_GRADING_STATUS = "BLOCKED_JUDGE_SELF_GRADING"
+# The rubric profile asked for more reasoning effort than the research brief judge pin allows.
+JUDGE_EFFORT_ABOVE_PIN_STATUS = "BLOCKED_JUDGE_EFFORT_ABOVE_PIN"
+# The OpenAI CLI judge model is cooling down after a quota error.
+JUDGE_QUOTA_COOLDOWN_STATUS = "BLOCKED_JUDGE_QUOTA_COOLDOWN"
 
 # The targeting sidecar is handoff metadata for apps_rg: generation/judge model identities,
 # X2 verdicts, semantic scores, and gate dispositions. Only raw retrieval provenance is
@@ -86,18 +94,10 @@ HIGH_EFFORT_RESEARCH_JUDGE_TIMEOUT_S = 480
 
 
 def _default_research_judge_model_id() -> str:
-    try:
-        from apps_research.config.model_pins import apps_rg_handoff_judge_pin  # noqa: PLC0415
+    """The pinned Judge v3 brief judge model (fails closed through ``AppsResearchModelPinError``)."""
+    from apps_research.config.model_pins import research_brief_judge_pin  # noqa: PLC0415
 
-        return apps_rg_handoff_judge_pin().model
-    except Exception:  # guardian: allow-broad-exception -- fall back to repository judge config if app pin unavailable
-        cfg_path = Path(__file__).resolve().parents[3] / "config" / "provider_profiles.yaml"
-        if cfg_path.is_file():
-            doc = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-            pin = str(((doc.get("judge_models") or {}).get("standard") or {}).get("gemini_pro") or "").strip()
-            if pin:
-                return pin
-    raise RuntimeError("Missing apps_rg_handoff_judge pin in apps_research/judge_profile.company_brief.v1.yaml")
+    return research_brief_judge_pin().model
 
 
 def run_research_brief_preflight(
@@ -215,23 +215,48 @@ def run_research_brief_ide_cli_judge(
     artifact_id: str,
     brief_payload: Mapping[str, Any],
     profile_token: str = "company_research_brief:company_brief_synthesis",
-    author_model_family: str = "openai",
+    author_model_family: str = "anthropic",
     required_sources: Sequence[str] = (),
     artifact_path: Path | None = None,
-    agy_bin: str | os.PathLike[str] | None = None,
+    openai_cli_bin: str | os.PathLike[str] | None = None,
     environ: Mapping[str, str] | None = None,
     draft_keys: Sequence[str] = DEFAULT_V3_DRAFT_KEYS,
 ) -> tuple[PreflightLintReceipt, JudgeV3Scorecard]:
-    """Execute keyless Antigravity IDE CLI (`agy -p`) Judge v3 for company or targeting briefs."""
-    from infrastructure.sdks_mcps.agy_cli_transport import (
-        AGY_CLI_ENV_VAR,
-        AgyTransportError,
-        ide_cli_ready,
-        resolve_agy_bin,
-        run_agy,
+    """Run Judge v3 for a company or targeting brief on the keyless headless OpenAI CLI.
+
+    The model is the pinned research brief judge (OpenAI CLI pairing Slot 2); the reasoning effort is the
+    rubric profile's, capped by that pin. The historical ``ide_cli`` name and ``BLOCKED_IDE_CLI_*``
+    statuses are kept for callers. The OpenAI CLI does not report the served model, so the sealed
+    verdict names the requested approved model.
+    """
+    from apps_research.config.model_pins import effort_rank, research_brief_judge_pin  # noqa: PLC0415
+    from infrastructure.config.env_loader import snapshot_process_env  # noqa: PLC0415
+    from infrastructure.sdks_mcps.openai_cli_transport import (  # noqa: PLC0415
+        OPENAI_CLI_ENV_VAR,
+        OpenAICliQuotaExhaustedError,
+        OpenAICliTransportError,
+        openai_cli_ready,
+        is_openai_cli_model_quota_cooled_down,
+        mark_openai_cli_model_quota_exhausted,
+        run_openai_cli_structured,
     )
 
     reg = JudgeRubricRegistryV3.load()
+    pin = research_brief_judge_pin()
+    writer_family = infer_provider_family(author_model_family)
+    # A judge that shares the writer's family (any gpt or OpenAI CLI author: every judge runs on the OpenAI CLI) would grade its
+    # own family's text, and an unknown writer cannot be proven outside it: refused before a bundle is
+    # sealed or any model time is spent.
+    if writer_family in {"", "unknown"} or infer_provider_family(pin.model) == writer_family:
+        preflight = run_research_brief_preflight(brief_payload, required_sources=required_sources)
+        return preflight, build_self_grading_refused_v3_scorecard(
+            profile=reg.get_profile(profile_token),
+            rubric_sha256=reg.rubric_sha256,
+            artifact_id=artifact_id,
+            raw_input=brief_payload,
+            author_model_family=writer_family,
+            reason=JUDGE_SELF_GRADING_STATUS,
+        )
     bundle, profile, prompt = build_v3_evaluation_bundle(
         profile_token=profile_token,
         artifact_id=artifact_id,
@@ -241,6 +266,15 @@ def run_research_brief_ide_cli_judge(
         artifact_path=artifact_path,
         draft_keys=draft_keys,
     )
+
+    def _blocked(reason: str) -> JudgeV3Scorecard:
+        return build_skipped_v3_scorecard(
+            bundle=bundle,
+            profile=profile,
+            rubric_sha256=reg.rubric_sha256,
+            reason=reason,
+        )
+
     preflight = run_research_brief_preflight(brief_payload, required_sources=required_sources)
     if not preflight.passed:
         return preflight, build_skipped_v3_scorecard(
@@ -250,47 +284,32 @@ def run_research_brief_ide_cli_judge(
             preflight_receipt=preflight,
         )
     if judge_visible_payload_leaks(bundle.payload, draft_keys=draft_keys):
-        return preflight, build_skipped_v3_scorecard(
-            bundle=bundle,
-            profile=profile,
-            rubric_sha256=reg.rubric_sha256,
-            reason=JUDGE_VISIBLE_LEAK_STATUS,
-        )
-    from infrastructure.config.env_loader import snapshot_process_env
-
-    env = snapshot_process_env() if environ is None else environ
-    bin_path = str(agy_bin or env.get(AGY_CLI_ENV_VAR) or "")
-    ok, _why = ide_cli_ready(bin_path or None, allow_default_app_bundle=True)
-    if not ok:
-        return preflight, build_skipped_v3_scorecard(
-            bundle=bundle,
-            profile=profile,
-            rubric_sha256=reg.rubric_sha256,
-            reason="BLOCKED_IDE_CLI_UNAVAILABLE",
-        )
-    resolved_bin = bin_path or resolve_agy_bin(None, allow_default_app_bundle=True)
-    model_slug = _default_research_judge_model_id()
+        return preflight, _blocked(JUDGE_VISIBLE_LEAK_STATUS)
     effort = str(
         get_judge_ide_router_v3().select_ide_reasoning_effort(
             profile.archetype,
             assurance_tier=profile.assurance_tier,
             profile_reasoning=profile.reasoning_effort,
         )
-    )
+    ).strip().lower()
+    if effort_rank(effort) < 0 or effort_rank(effort) > effort_rank(pin.reasoning_effort):
+        return preflight, _blocked(JUDGE_EFFORT_ABOVE_PIN_STATUS)
+    if is_openai_cli_model_quota_cooled_down(pin.model):
+        return preflight, _blocked(JUDGE_QUOTA_COOLDOWN_STATUS)
+    env = snapshot_process_env() if environ is None else environ
+    bin_path = str(openai_cli_bin or env.get(OPENAI_CLI_ENV_VAR) or "")
+    ok, _why = openai_cli_ready(bin_path or None)
+    if not ok:
+        return preflight, _blocked("BLOCKED_IDE_CLI_UNAVAILABLE")
     timeout_s = _research_judge_timeout_s(effort, env)
-    no_tools_guard = (
-        "EXECUTION CONSTRAINT: Tool calling is disabled for this evaluation call. "
-        "Do NOT call search_web or any other tool. Return your JSON verdict directly.\n\n"
-    )
-    eval_prompt = prompt if no_tools_guard.strip() in prompt else (no_tools_guard + prompt)
     try:
-        res = run_agy(
-            eval_prompt,
-            model=model_slug,
+        res = run_openai_cli_structured(
+            prompt,
+            model=pin.model,
             json_schema=build_v3_response_schema(profile),
             effort=effort,
             timeout_s=timeout_s,
-            agy_bin=resolved_bin,
+            openai_cli_bin=bin_path or None,
         )
         raw_obj = res.structured_output if isinstance(res.structured_output, dict) else res.response
         scorecard = parse_and_seal_v3_verdict(
@@ -298,23 +317,24 @@ def run_research_brief_ide_cli_judge(
             bundle=bundle,
             profile=profile,
             rubric_sha256=reg.rubric_sha256,
-            judge_model_id=res.model_reported or model_slug,
+            judge_model_id=res.model_requested,
             artifact_disk_path=artifact_path,
             verify_verbatim_in=_verbatim_corpus_for_payload(bundle.payload),
-            conversation_id=res.conversation_id,
+            conversation_id=res.thread_id,
             usage=res.usage,
         )
         return preflight, scorecard
-    except (AgyTransportError, JudgeV3SchemaError, ValueError):
-        return preflight, build_skipped_v3_scorecard(
-            bundle=bundle,
-            profile=profile,
-            rubric_sha256=reg.rubric_sha256,
-            reason="BLOCKED_IDE_CLI_CALL_FAILED",
-        )
+    except OpenAICliQuotaExhaustedError as exc:
+        mark_openai_cli_model_quota_exhausted(pin.model, str(exc))
+        return preflight, _blocked("BLOCKED_IDE_CLI_CALL_FAILED")
+    except (OpenAICliTransportError, JudgeV3SchemaError, ValueError):
+        return preflight, _blocked("BLOCKED_IDE_CLI_CALL_FAILED")
 
 
 __all__ = [
+    "JUDGE_EFFORT_ABOVE_PIN_STATUS",
+    "JUDGE_QUOTA_COOLDOWN_STATUS",
+    "JUDGE_SELF_GRADING_STATUS",
     "JUDGE_VISIBLE_LEAK_STATUS",
     "TARGETING_BRIEF_DRAFT_KEYS",
     "RESEARCH_JUDGE_TRANSPORT_ENV",

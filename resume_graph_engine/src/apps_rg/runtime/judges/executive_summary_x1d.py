@@ -31,7 +31,7 @@ from apps_rg.runtime.judges.v3_section_judge import (
     render_section_v3_rubric,
 )
 from apps_rg.runtime.judges.x1d_ide_cli import IDE_CLI_SESSION_MARKER, call_ide_cli_judge
-from infrastructure.sdks_mcps.drafting_model_ssot import FAIL_CLOSED_NO_COMMERCIAL_LLM
+from infrastructure.sdks_mcps.drafting_model_ssot import FAIL_CLOSED_NO_COMMERCIAL_LLM, model_family
 from apps_rg.runtime.model_capabilities import try_model_capabilities
 from apps_rg.runtime.providers.wallclock_http_guard import (
     DaemonWorkerPool,
@@ -52,13 +52,14 @@ JUDGE_COMPACT_OUTPUT = JUDGE_SCORE_SCHEMA
 RUBRIC = render_section_v3_rubric("executive_summary")
 JUDGE_USER_PROMPT_RUBRIC = RUBRIC
 
-# Judge slots are labels only: both run keyless on the headless agy CLI (Slot 1 Carbon, Slot 2 Hydrogen).
-# No provider key is named or read here (policy 12/13/2026: Claude drafts, agy judges).
+# Judge slots: slot1_judge is Slot 1 and openai_chatgpt is Slot 2. Both run keyless on the headless OpenAI CLI
+# (one caller, _call_openai) as two independent calls with models from openai_cli_judge_pairing.
+# No provider key is named or read here (policy 12/18/2026: Claude drafts, OpenAI CLI judges).
 PROVIDERS = {
-    "gemini_pro": {"provider_name": "Gemini 4 Argon", "transport": "ide_cli"},
-    "openai_chatgpt": {"provider_name": "OpenAI ChatGPT", "transport": "ide_cli"},
+    "slot1_judge": {"provider_name": "OpenAI CLI judge (Slot 1)", "transport": "ide_cli"},
+    "openai_chatgpt": {"provider_name": "OpenAI CLI judge (Slot 2)", "transport": "ide_cli"},
 }
-_ARTIFACT_ALIASES = {"gemini_pro": "gemini", "openai_chatgpt": "openai"}
+_ARTIFACT_ALIASES = {"openai_chatgpt": "openai"}
 
 
 def _filesystem_path(path: Path) -> str:
@@ -102,14 +103,7 @@ def build_judge_response_schema(dimension_ids: tuple[str, ...] | None = None) ->
     props = {"rationale": {"type": "string"}, "score_scale": {"type": "string", "enum": ["0_to_1", "0_to_5"]}, "score": {"type": "number"}, "threshold": {"type": "number"}, "pass": {"type": "boolean"}, "decisive_failure": {"type": "boolean"}, "findings": {"type": "array", "items": {"type": "string"}}, "cited_sentence_indexes": {"type": "array", "items": {"type": "integer"}}, "remediation_suggestions": {"type": "array", "items": {"type": "string"}}, "dimension_verdicts": dimension_verdicts_json_schema_fragment(dimension_ids)}
     return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
-GEMINI_JUDGE_RESPONSE_SCHEMA = build_section_v3_response_schema("executive_summary")
-
-def _gemini_generation_config(*, thinking_level: str, attempt: int = 1, section_id: str | None = None, response_schema: dict[str, Any] | None = None) -> dict[str, Any]:
-    lvl = str(thinking_level or "").strip().lower()
-    if not lvl:
-        raise ValueError("Gemini proof judge thinking_level must be explicit")
-    sid = section_id or "executive_summary"
-    return {"thinkingConfig": {"thinkingLevel": lvl}, "maxOutputTokens": _resolved_section_x1d_judge_max_output_tokens(sid, attempt=attempt), "responseMimeType": "application/json", "responseSchema": response_schema or build_section_v3_response_schema(sid)}
+JUDGE_RESPONSE_SCHEMA = build_section_v3_response_schema("executive_summary")
 
 
 def _policy_model_name(provider_key: str, section_id: str, fallback: str = "unknown") -> str:
@@ -121,15 +115,6 @@ def _policy_model_name(provider_key: str, section_id: str, fallback: str = "unkn
         return fallback
 
 
-def _resolve_gemini_model(meta: dict[str, Any], *, section_id: str = "executive_summary") -> tuple[str, str]:
-    from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_judge_model
-    _ = meta
-    res = resolve_section_proof_judge_model(section_id, "gemini_pro")
-    if res.model_actual and not res.blocked:
-        return res.model_actual, res.model_source
-    raise RuntimeError(res.block_reason or f"proof judge model unavailable for {section_id}")
-
-
 def resolve_x1d_provider_credentials(provider_key: str, environ: Mapping[str, str]) -> tuple[str, list[str]]:
     bootstrap_process_env_if_needed(environ)
     meta = PROVIDERS.get(provider_key)
@@ -139,8 +124,8 @@ def resolve_x1d_provider_credentials(provider_key: str, environ: Mapping[str, st
     if uses_ide_cli_judges(environ):
         reason = ide_cli_unavailable_reason(environ)
         return ("" if reason else IDE_CLI_SESSION_MARKER), [reason or "ide_cli"]
-    # Keyed judge HTTP is retired: judges run only on agy, so no credential is ever read.
-    return "", [f"{FAIL_CLOSED_NO_COMMERCIAL_LLM}: judges run only on the keyless agy CLI (ide_cli)"]
+    # Keyed judge HTTP is retired: judges run only on the OpenAI CLI, so no credential is ever read.
+    return "", [f"{FAIL_CLOSED_NO_COMMERCIAL_LLM}: judges run only on the keyless OpenAI CLI (ide_cli)"]
 
 
 def _extract_json_from_text(text: str) -> dict[str, Any] | None:
@@ -229,15 +214,6 @@ def _finish_judge_text_parse(*, provider_key: str, input_hash: str, model_name: 
     return out
 
 
-def _call_gemini(api_key: str, prompt: str, model: str, input_hash: str, provider_key: str = "gemini_pro", *, model_source: str = "", artifact_base: Path | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, thinking_level: str | None = None, attempt: int = 1, section_id: str | None = None, response_schema: dict[str, Any] | None = None, candidate_text: str | None = None, source_text: str = "") -> JudgeOutput:
-    _ = model_source
-    if api_key == IDE_CLI_SESSION_MARKER:
-        return call_ide_cli_judge(prompt=prompt, model=model, input_hash=input_hash, provider_key=provider_key, artifact_base=artifact_base, model_requested=model_requested, judge_receipt=judge_receipt, reasoning_effort=thinking_level, attempt=attempt, section_id=section_id, response_schema=response_schema, candidate_text=candidate_text, source_text=source_text)
-    if not _judge_live_https_allowed_under_pytest():
-        return _pytest_network_disabled_blocked_output(provider_key=provider_key, input_hash=input_hash, model=model, service_label="Gemini")
-    return _make_blocked_output(provider_key, input_hash, "BLOCKED_PROVIDER_UNAVAILABLE", "EXTERNAL_HTTP_DISABLED_USE_IDE_CLI", "Use ide_cli transport.", model_name=model)
-
-
 def _call_openai(api_key: str, prompt: str, model: str, input_hash: str, provider_key: str = "openai_chatgpt", *, artifact_base: Path | None = None, reasoning_effort: str | None = None, model_requested: str | None = None, judge_receipt: dict[str, Any] | None = None, attempt: int = 1, model_env_source: str = "", section_id: str | None = None, response_schema: dict[str, Any] | None = None, candidate_text: str | None = None, source_text: str = "") -> JudgeOutput:
     _ = model_env_source
     if api_key == IDE_CLI_SESSION_MARKER:
@@ -263,27 +239,26 @@ def _mocked_output(provider_key: str, input_hash: str) -> JudgeOutput:
 
 
 def _infer_judge_vendor_family(row: Mapping[str, Any]) -> str:
+    """Vendor family of one judge receipt (``drafting_model_ssot.model_family``, then the catalog provider)."""
+    for key in ("model_actual", "model_name", "model_requested"):
+        family = model_family(str(row.get(key) or ""))
+        if family:
+            return family
     for key in ("model_actual", "model_name", "model_requested"):
         model_id = str(row.get(key) or "").strip()
         if model_id:
             caps = try_model_capabilities(model_id)
             if caps and getattr(caps, "provider", None):
-                return str(caps.provider).strip().lower()
-    raw = " ".join(
-        str(row.get(k) or "")
-        for k in ("model_actual", "model_name", "model_requested", "provider_name")
-    ).lower()
-    if any(tok in raw for tok in ("claude", "anthropic")):
-        return "anthropic"
-    if any(tok in raw for tok in ("gemini", "google", "carbon", "hydrogen", "neon", "argon")):
-        return "google"
-    if any(tok in raw for tok in ("openai", "chatgpt", "sol")):
-        return "openai"
-    return "unknown"
+                return model_family(str(caps.provider)) or str(caps.provider).strip().lower()
+    return model_family(str(row.get("provider_name") or "")) or "unknown"
 
 
 def classify_judge_family_orthogonality(judges: list[Mapping[str, Any]] | tuple[Mapping[str, Any], ...]) -> str:
-    """Reporting-only classification: 'orthogonal' (>=2 vendor families), 'degraded' (same family), or 'single_or_unknown'."""
+    """Reporting-only classification of the active (unblocked) judges; it gates nothing.
+
+    'orthogonal' (>=2 vendor families), 'independent_calls' (>=2 judges of one family: two independent OpenAI CLI
+    calls, the operator-approved 12/20/2026 panel shape), or 'single_or_unknown'.
+    """
     active = [
         j for j in (judges or ())
         if isinstance(j, Mapping) and not bool(j.get("provider_blocked"))
@@ -294,7 +269,7 @@ def classify_judge_family_orthogonality(judges: list[Mapping[str, Any]] | tuple[
     if len(families) >= 2:
         return "orthogonal"
     if len(families) == 1:
-        return "degraded"
+        return "independent_calls"
     return "single_or_unknown"
 
 
@@ -335,8 +310,7 @@ def run_llm_judges(*, resume_display_text: str, claim_ledger: list[dict[str, Any
         res = resolve_section_proof_judge_model(sid, key)
         if res.blocked:
             return _make_blocked_output(key, input_hash, "BLOCKED_MODEL_CONFIG", "BLOCKED_MODEL_CONFIG", res.block_reason or "model blocked", model_name=res.model_requested or "unconfigured")
-        caller = _call_openai if key == "openai_chatgpt" else _call_gemini
-        return _invoke_judge_with_bounded_retries(lambda att: caller(api_key, prompt, res.model_actual, input_hash, key, artifact_base=artifact_base, model_requested=res.model_requested, attempt=att, section_id=sid), provider_key=key, section_id=sid)
+        return _invoke_judge_with_bounded_retries(lambda att: _call_openai(api_key, prompt, res.model_actual, input_hash, key, artifact_base=artifact_base, model_requested=res.model_requested, attempt=att, section_id=sid), provider_key=key, section_id=sid)
 
     if mode != "mocked" and len(judge_keys) > 1:
         # R-CONTAIN: if both the retry budget and the HTTP wall-clock guard fail, that judge is BLOCKED_TIMEOUT, not a hang.

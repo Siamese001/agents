@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import MagicMock
 
 from apps_model_telemetry.external_model_usage import (
     LEDGER_FILENAME,
@@ -13,7 +12,6 @@ from apps_model_telemetry.external_model_usage import (
 from apps_model_telemetry.execution_evidence import REMOTE_OUTCOME_UNKNOWN, provider_attempt
 from apps_rg.runtime.providers.external_provider import ExternalProvider
 from apps_rg.runtime.providers.provider_gateway import ProviderProfile
-from apps_rg.runtime.judges.executive_summary_x1d import _call_gemini
 
 
 class _Prompt:
@@ -29,13 +27,13 @@ def _events(artifact_dir: Path) -> list[dict]:
 
 def test_normalize_usage_preserves_provider_reported_thinking_and_cache() -> None:
     assert normalize_usage(
-        "gemini",
+        "openai_cli",
         {
-            "promptTokenCount": 11,
-            "candidatesTokenCount": 13,
-            "thoughtsTokenCount": 17,
-            "cachedContentTokenCount": 19,
-            "totalTokenCount": 41,
+            "input_tokens": 11,
+            "output_tokens": 13,
+            "output_tokens_details": {"reasoning_tokens": 17},
+            "input_tokens_details": {"cached_tokens": 19},
+            "total_tokens": 41,
         },
     ) == {
         "prompt_tokens": 11,
@@ -136,74 +134,3 @@ def test_external_provider_writes_usage_to_the_bound_run_ledger(tmp_path: Path) 
     assert event["thought_tokens"] == 5
     assert event["cached_tokens"] == 8
     assert event["total_tokens"] == 48
-
-
-def test_x1d_gemini_writes_provider_reported_thinking_usage(
-    monkeypatch,
-    tmp_path: Path,
-) -> None:
-    payload = {
-        "responseId": "gemini-x1d-1",
-        "modelVersion": "gemini-3.1-pro-preview",
-        "usageMetadata": {
-            "promptTokenCount": 47,
-            "candidatesTokenCount": 19,
-            "thoughtsTokenCount": 23,
-            "cachedContentTokenCount": 5,
-            "totalTokenCount": 89,
-        },
-        "candidates": [
-            {
-                "finishReason": "STOP",
-                "content": {
-                    "parts": [
-                        {
-                            "text": json.dumps(
-                                {
-                                    "score_scale": "0_to_5",
-                                    "score": 4.5,
-                                    "threshold": 4.0,
-                                    "pass": True,
-                                    "decisive_failure": False,
-                                    "findings": ["ok"],
-                                    "cited_sentence_indexes": [1],
-                                    "remediation_suggestions": [],
-                                }
-                            )
-                        }
-                    ]
-                },
-            }
-        ],
-    }
-    response = MagicMock()
-    response.read.return_value = json.dumps(payload).encode("utf-8")
-    response.__enter__.return_value = response
-    monkeypatch.setattr(
-        "apps_rg.runtime.judges.executive_summary_x1d._judge_live_https_allowed_under_pytest",
-        lambda: True,
-    )
-    monkeypatch.setattr(
-        "apps_rg.runtime.judges.executive_summary_x1d.urllib.request.urlopen",
-        lambda _request, timeout: response,
-    )
-
-    result = _call_gemini(
-        "test-key",
-        "grade this candidate",
-        "gemini-3.1-pro-preview",
-        "judge-input-digest",
-        "gemini_pro",
-        artifact_base=tmp_path,
-        thinking_level="high",
-        section_id="competencies",
-    )
-
-    assert result.evaluator_mode == "MODEL_BACKED"
-    event = _events(tmp_path)[0]
-    assert event["stage"] == "L2.X1D_judge"
-    assert event["prompt_tokens"] == 47
-    assert event["output_tokens"] == 19
-    assert event["thought_tokens"] == 23
-    assert event["cached_tokens"] == 5
-    assert event["total_tokens"] == 89

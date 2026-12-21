@@ -14,6 +14,7 @@ from typing import Any, Mapping, Sequence
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+from infrastructure.config.core_governance_paths import core_governance_mcp_dir  # noqa: E402
 
 from apps_eval.qrels.qrels_calibration_stats import (  # noqa: E402
     calculate_one_sided_upper_error_bound,
@@ -131,7 +132,7 @@ def _scan_judged_candidates(evaluated_queries: Sequence[Mapping[str, Any]]) -> d
 def _resolve_core_gov_mcp() -> Path:
     return Path(
         os.environ.get("CORE_GOVERNANCE_MCP_DIR")
-        or (Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp")
+        or (core_governance_mcp_dir())
     )
 
 

@@ -178,7 +178,7 @@ def test_clean_unify_role_thesis_sentence_passes_shape_gates() -> None:
         provider_attempted="external_openai",
         x1d_judges=[
             {
-                "provider_key": "gemini_pro",
+                "provider_key": "slot1_judge",
                 "evaluator_mode": "MODEL_BACKED",
                 "provider_status": "MODEL_BACKED_PASS",
                 "score": 5.0,

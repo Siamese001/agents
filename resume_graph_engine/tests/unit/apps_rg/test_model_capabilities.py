@@ -67,19 +67,20 @@ def test_claude_selector_and_generator_efforts_are_exact_but_not_proof_eligible(
     assert capability.proof_eligible is False
 
 
-def test_gemini_is_the_only_non_openai_proof_capability() -> None:
-    capability = assert_model_request_capabilities(
-        "gemini-3.6-flash",
-        provider="google_gemini",
-        endpoint="gemini_generate_content_v1beta",
-        reasoning_effort="high",
-        structured_output_required=True,
-        proof_required=True,
-    )
-    assert capability.reasoning_efforts == ("low", "medium", "high")
-    assert capability.temperature_parameter == "omit"
-    assert capability.thinking_mode == "thinking_level"
-    assert capability.proof_eligible is True
+def test_retired_gemini_models_are_refused_by_the_catalog() -> None:
+    # Gemini is permanently retired: the catalog registers no Gemini model, so every Gemini id fails closed.
+    for retired in ("gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-carbon-high", "gemini-4-neon-high"):
+        with pytest.raises(ModelCapabilityError, match="MODEL_CAPABILITY_NOT_REGISTERED"):
+            model_capabilities(retired)
+    with pytest.raises(ModelCapabilityError, match="MODEL_CAPABILITY_NOT_REGISTERED"):
+        assert_model_request_capabilities(
+            "gemini-3.6-flash",
+            provider="google_gemini",
+            endpoint="gemini_generate_content_v1beta",
+            reasoning_effort="high",
+            structured_output_required=True,
+            proof_required=True,
+        )
 
 
 def test_unknown_or_invalid_capability_combinations_fail_closed() -> None:

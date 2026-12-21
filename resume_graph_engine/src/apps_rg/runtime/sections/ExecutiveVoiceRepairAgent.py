@@ -556,7 +556,7 @@ def _mock_repair(
 
 
 def _parse_ide_cli_json_response(cli_res: Any) -> dict[str, Any] | None:
-    """Parse a JSON object from an `agy -p` AgyResult (structured_output, fenced, or prose-wrapped)."""
+    """Parse a JSON object from a CLI result (structured_output, fenced, or prose-wrapped)."""
     structured = getattr(cli_res, "structured_output", None)
     if isinstance(structured, dict):
         return structured
@@ -590,17 +590,19 @@ def _call_llm_repair(
     prompt: str,
     model: str = DEFAULT_REPAIR_MODEL,
 ) -> dict[str, Any] | None:
-    """Run one bounded repair pass: Claude drafts via the headless Claude CLI, agy audits.
+    """Run one bounded repair pass: Claude drafts via the headless Claude CLI, OpenAI CLI audits.
 
     The drafter is an approved Claude model on the operator's signed-in, keyless Claude CLI; the
-    cross-family factual auditor (``DEFAULT_AUDITOR_MODEL``) runs on the headless agy CLI with the
-    section's Slot 2 judge. There is no keyed HTTP fallback: an unavailable CLI or an unparsable
-    answer returns ``None`` and the caller keeps the original section.
+    cross-family factual auditor (``DEFAULT_AUDITOR_MODEL``) runs on the keyless headless OpenAI CLI with
+    the section's Slot 2 judge model and effort. There is no keyed HTTP fallback: an unavailable CLI or an
+    unparsable answer returns ``None`` and the caller keeps the original section.
     """
     is_auditor = model == DEFAULT_AUDITOR_MODEL
     if is_auditor:
+        from apps_rg.runtime.judges.section_judge_profile import judge_tier_label
         from apps_rg.runtime.judges.x1d_ide_cli import (
             ide_cli_unavailable_reason,
+            judge_slot_effort,
             second_judge_model,
             uses_ide_cli_judges,
         )
@@ -608,19 +610,20 @@ def _call_llm_repair(
         if not uses_ide_cli_judges(get_runtime_environ()) or ide_cli_unavailable_reason(get_runtime_environ()):
             return None
         try:
-            from apps_rg.runtime.providers.agy_cli_transport import run_agy
+            from apps_rg.runtime.providers.openai_cli_transport import run_openai_cli
             from apps_rg.runtime.providers.ide_cli_generation import (
-                _resolved_agy_bin,
-                assert_agy_vendor_family_allowed,
+                _resolved_openai_cli_bin,
+                assert_openai_cli_reasoning_model,
             )
 
-            auditor_ide_slug, _ = second_judge_model(section_id)
-            assert_agy_vendor_family_allowed(auditor_ide_slug, context="executive_voice_repair.auditor")
-            cli_res = run_agy(
+            auditor_slug, _ = second_judge_model(section_id)
+            auditor_slug = assert_openai_cli_reasoning_model(auditor_slug, context="executive_voice_repair.auditor")
+            cli_res = run_openai_cli(
                 f"{prompt}\n\nReturn ONLY valid JSON with no markdown fences and no tool calls.",
-                model=auditor_ide_slug,
+                auditor_slug,
+                effort=judge_slot_effort("openai_chatgpt", judge_tier_label(section_id)),
                 timeout_s=REPAIR_CLI_TIMEOUT_S,
-                agy_bin=_resolved_agy_bin(),
+                openai_cli_bin=_resolved_openai_cli_bin(),
             )
             return _parse_ide_cli_json_response(cli_res)
         except Exception:  # guardian: allow-broad-exception -- optional voice repair auditor returns None on CLI or parse failure

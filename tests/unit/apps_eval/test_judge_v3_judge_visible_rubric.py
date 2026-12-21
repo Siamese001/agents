@@ -57,7 +57,7 @@ def test_bundle_prompt_wrapper_is_blind_and_draft_keys_split_envelope() -> None:
         profile_token="company_research_brief:targeting_brief_handoff",
         artifact_id="targeting_brief:Northwind",
         raw_input=payload,
-        author_model_family="neon",
+        author_model_family="anthropic",
         draft_keys=("targeting_brief_text",),
     )
 
@@ -75,7 +75,7 @@ def test_default_draft_keys_keep_unmatched_payload_whole() -> None:
         profile_token="company_research_brief:company_brief_synthesis",
         artifact_id="company_brief:Northwind",
         raw_input=payload,
-        author_model_family="neon",
+        author_model_family="anthropic",
     )
 
     env = _envelope(prompt)

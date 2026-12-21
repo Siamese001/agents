@@ -1,30 +1,50 @@
 #!/usr/bin/env python3
 """Live Keyless Clean-Slate LLM-as-a-Judge v3 Engine & Grounded Drafter for Agents Graph Hygiene.
 
+Claude drafts, OpenAI CLI judges (``INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING``). Every judge model and reasoning
+effort comes from the one OpenAI CLI judge pairing (``openai_cli_judge_pairing`` in ``config/provider_profiles.yaml``,
+read by ``infrastructure.sdks_mcps.openai_cli_judge_pairing``); the drafter model comes from the Claude drafting
+pin for competencies (``profiles.external_claude_generator``). No model id is spelled in this module.
+
 Architecture:
 - Stage A: Fast deterministic 6-scanner hygiene audit (`tools/audit_graph_hygiene_and_consolidation.py`).
-- Stage B Triage (`graph_hygiene:forensic_item_triage`): Single fast IDE Judge v3 (`gemini-4-carbon-medium`
-  with provider_profiles.yaml quota backups) with content-hash caching; automatically escalates borderline
-  verdicts (`0.80 <= score <= 0.90`) to an orthogonal cross-family second judge (`gemini-4-hydrogen-medium`).
-- Stage B Promotion Gate (`graph_hygiene:promotion_release_gate`): Mandatory orthogonal cross-family
-  2-judge jury (`gemini-4-carbon-high` [carbon] + `gemini-4-hydrogen-medium` [hydrogen], distinct from
-  `author_model_family="anthropic"`) sealing a hash-bound receipt at
-  `artifacts/eval_harness/judge_receipts/agents_graph_hygiene_receipt.json`.
-- Grounded Clone Drafting (`draft_grounded_skill_descriptions`): Evidence-grounded keyless IDE LLM
-  rewriting (`claude-sonnet-5-5-medium` / `gemini-4-neon-medium`) strictly bound to verified linked facts,
-  locked bullets, and allowed phrases, immediately verified fail-closed by Judge v3.
+- Stage B Triage (`graph_hygiene:forensic_item_triage`): one Judge v3 call on pairing Slot 1 at the
+  ``standard`` tier, with content-hash caching; a borderline verdict (`0.80 <= score <= 0.90`) escalates to
+  a second judge on pairing Slot 2: an independent OpenAI CLI call (its own ephemeral thread) that may use the same
+  approved model (operator decision 12/20/2026); fail closed when it cannot produce a verdict. An escalation
+  still needs a second judge family (the open two-family decision the plugin also enforces), so with
+  OpenAI CLI-only judges a borderline item fails closed without the second call.
+- Stage B Promotion Gate (`graph_hygiene:promotion_release_gate`): a mandatory 2-judge jury of two
+  independent OpenAI CLI calls (pairing Slot 1 at the ``enhanced`` tier + Slot 2, two separate threads), each an
+  approved OpenAI CLI model outside the writer's family (``anthropic``), sealing a hash-bound receipt at
+  `artifacts/eval_harness/judge_receipts/agents_graph_hygiene_receipt.json`. The jury still needs two distinct
+  judge families to PASS (the rule the core-governance plugin also enforces); every approved OpenAI CLI judge is
+  in the openai family, so the jury fails closed until the operator settles that open decision.
+- Quota failover: a judge whose model hits a quota, capacity or timeout error fails over to the pairing's
+  selector model at the slot's own effort, only when that is a different model (with one approved model there
+  is no backup, so the judge fails closed).
+- Grounded Clone Drafting (`draft_grounded_skill_descriptions`): evidence-grounded rewriting by an approved
+  Claude model through the keyless headless Claude CLI (no fallback model), strictly bound to verified
+  linked facts, locked bullets, and allowed phrases, immediately verified fail-closed by Judge v3.
+
+Every judge call goes through the keyless headless OpenAI CLI (``run_openai_cli_structured``). Receipts record the
+requested model, effort, thread id, usage, transport and failover attempts; the OpenAI CLI never reports the
+served model, so no receipt claims one.
 """
 from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 import datetime as dt
+import functools
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import sqlite3
+import subprocess
 import sys
 import tempfile
 from typing import Any, Callable, Mapping, Sequence
@@ -36,10 +56,12 @@ for _p in (str(REPO_ROOT), str(RGE_SRC)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from apps_eval.graders.judge._core_governance_bridge import get_judge_ide_router_v3  # noqa: E402
 from apps_eval.graders.judge.blind_protocol import (  # noqa: E402
-    infer_provider_family,
+    OPENAI_CLI_EVALUATOR_KIND,
+    count_jury_opinions,
     is_borderline_judge_result,
+    same_family_second_opinion_families,
+    same_family_second_opinion_kind,
     validate_blind_judge_verdict_provenance,
 )
 from apps_eval.graders.judge.v3_evaluator import (  # noqa: E402
@@ -52,21 +74,50 @@ from apps_eval.graders.judge.v3_evaluator import (  # noqa: E402
     parse_and_seal_v3_verdict,
 )
 from apps_eval.graders.judge.v3_registry import JudgeRubricRegistryV3  # noqa: E402
-from infrastructure.sdks_mcps.agy_cli_transport import (  # noqa: E402
-    AgyQuotaExhaustedError,
-    AgyResult,
-    AgyTransportError,
-    discover_agy_bin,
-    ide_cli_ready,
-    is_agy_model_quota_cooled_down,
-    is_agy_quota_error,
-    mark_agy_model_quota_exhausted,
-    run_agy,
+from infrastructure.sdks_mcps.openai_cli_transport import (  # noqa: E402
+    TRANSPORT_ID as OPENAI_CLI_TRANSPORT_ID,
+    OpenAICliModelUnavailableError,
+    OpenAICliOutputInvalidError,
+    OpenAICliResult,
+    OpenAICliSchemaError,
+    OpenAICliTimeoutError,
+    OpenAICliToolUseError,
+    OpenAICliTransportError,
+    openai_cli_ready,
+    is_openai_cli_model_quota_cooled_down,
+    is_openai_cli_quota_error,
+    mark_openai_cli_model_quota_exhausted,
+    run_openai_cli_structured,
+)
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import OpenAICliJudgePin, load_openai_cli_judge_pairing  # noqa: E402
+from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: E402
+    WRITER_MODEL_FAMILY,
+    UnapprovedDraftingModelError,
+    UnapprovedJudgeModelError,
+    approved_drafting_model_label,
+    assert_openai_cli_judge_model,
+    assert_openai_cli_judge_panel,
+    model_family,
+)
+from infrastructure.sdks_mcps.host_cli_drafting_transport import (  # noqa: E402
+    TRANSPORT_ID as CLAUDE_TRANSPORT_ID,
+    ClaudeResult,
+    run_claude,
 )
 
 TRIAGE_PROFILE_ID = "graph_hygiene:forensic_item_triage"
 PROMOTION_PROFILE_ID = "graph_hygiene:promotion_release_gate"
-DEFAULT_AUTHOR_FAMILY = "anthropic"
+# The drafter (Claude) is the author of every judged artifact here, so no judge may share its family.
+DEFAULT_AUTHOR_FAMILY = WRITER_MODEL_FAMILY
+#: Judge tier per role (``openai_cli_judge_pairing.slot1.effort_by_tier``).
+TRIAGE_JUDGE_TIER = "standard"
+PROMOTION_JUDGE_TIER = "enhanced"
+#: The Claude drafting pin this module drafts with (``profiles.external_claude_generator.*_by_section``).
+DRAFTER_PROFILE_KEY = "external_claude_generator"
+DRAFTER_SECTION = "competencies"
+JUDGE_CALL_TIMEOUT_S = 240
+DRAFT_CALL_TIMEOUT_S = 240
+_REASONING_EFFORTS = frozenset({"low", "medium", "high", "xhigh", "max"})
 DEFAULT_CACHE_REL = Path("artifacts/governance/graph_hygiene_judge_cache.json")
 DEFAULT_RECEIPT_REL = Path("artifacts/eval_harness/judge_receipts/agents_graph_hygiene_receipt.json")
 DEFAULT_ARTIFACT_REL = Path("artifacts/eval_harness/judge_receipts/agents_graph_hygiene_artifact.json")
@@ -91,7 +142,25 @@ _TEMPLATE_BOILERPLATE_PREFIXES = (
     "node:",
 )
 
-JudgeCallFn = Callable[[str, str, dict[str, Any], str], AgyResult]
+#: Judge seam: called like ``run_openai_cli_structured(prompt, *, model, json_schema, effort, timeout_s)``.
+JudgeCallFn = Callable[..., OpenAICliResult]
+#: Drafter seam: called like ``run_claude(prompt, *, model, json_schema, effort, timeout_s)``.
+DraftCallFn = Callable[..., ClaudeResult]
+
+
+# A promotion jury (and a borderline escalation) must give this many independent opinions, counted by the
+# core-governance jury rule (``count_jury_opinions``): distinct judge families, where the family core-governance
+# allows (``openai`` from plugin 1.4.2, operator decision 12/20/2026) also counts a second, separate blind call.
+# Under a plugin without that rule a one-family OpenAI CLI jury still fails closed.
+MIN_JURY_OPINIONS = 2
+
+
+class _EscalationSkipped(Exception):
+    """Internal: the borderline escalation was blocked before any call (its reason is already recorded)."""
+
+
+class NoEligibleJudgeModelError(OpenAICliTransportError):
+    """Every candidate judge model was cooling down after a quota error or failed over."""
 
 
 _SEALED_ENVELOPE_OPEN = '<sealed_blind_evaluation_envelope order="draft_before_source">\n'
@@ -134,146 +203,224 @@ def _atomic_write_json(path: Path, payload: Any) -> None:
         raise
 
 
-def load_graph_hygiene_model_pins(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
-    """Resolve approved IDE judge and drafter pins dynamically from config/provider_profiles.yaml."""
-    cfg_path = Path(repo_root).resolve() / "config" / "provider_profiles.yaml"
-    doc: dict[str, Any] = {}
-    if cfg_path.is_file():
+def _provider_profiles_path(repo_root: Path) -> Path:
+    return Path(repo_root).resolve() / "config" / "provider_profiles.yaml"
+
+
+@dataclass(frozen=True)
+class GraphHygieneJudgeRoutes:
+    """OpenAI CLI judge pins for each graph hygiene judge role, all read from the one OpenAI CLI judge pairing."""
+
+    triage: OpenAICliJudgePin
+    escalation: OpenAICliJudgePin
+    promotion_first: OpenAICliJudgePin
+    promotion_second: OpenAICliJudgePin
+    backup_model: str
+    pairing_status: str
+
+    def with_backup(self, pin: OpenAICliJudgePin) -> tuple[OpenAICliJudgePin, ...]:
+        """``pin`` then the selector model as its quota backup, at ``pin``'s own effort (deduplicated)."""
+        return tuple(dict.fromkeys((pin, OpenAICliJudgePin(self.backup_model, pin.effort))))
+
+
+def load_graph_hygiene_judge_routes(repo_root: Path = REPO_ROOT) -> GraphHygieneJudgeRoutes:
+    """Judge routes from ``openai_cli_judge_pairing``: triage = Slot 1 (standard), escalation = Slot 2,
+    promotion jury = Slot 1 (enhanced) + Slot 2, quota backup = the selector model.
+
+    Fails closed with ``UnapprovedJudgeModelError`` when the pairing is missing or names an unapproved or
+    writer-family model. Both judges of a panel may use one model: they are two independent calls.
+    """
+    pairing = load_openai_cli_judge_pairing(_provider_profiles_path(repo_root))
+    routes = GraphHygieneJudgeRoutes(
+        triage=pairing.slot1(TRIAGE_JUDGE_TIER),
+        escalation=pairing.slot2(),
+        promotion_first=pairing.slot1(PROMOTION_JUDGE_TIER),
+        promotion_second=pairing.slot2(),
+        backup_model=pairing.selector().model,
+        pairing_status=pairing.status,
+    )
+    assert_openai_cli_judge_model(routes.backup_model, writer_family=WRITER_MODEL_FAMILY, context="graph hygiene quota backup")
+    assert_openai_cli_judge_panel(
+        (routes.triage.model, routes.escalation.model),
+        writer_family=WRITER_MODEL_FAMILY,
+        context="graph hygiene triage + escalation",
+    )
+    assert_openai_cli_judge_panel(
+        (routes.promotion_first.model, routes.promotion_second.model),
+        writer_family=WRITER_MODEL_FAMILY,
+        context="graph hygiene promotion jury",
+    )
+    return routes
+
+
+@dataclass(frozen=True)
+class ClaudeDraftingPin:
+    """The approved Claude model and reasoning effort the grounded drafter runs on."""
+
+    model: str
+    effort: str
+    label: str
+
+
+def load_graph_hygiene_drafter_pin(repo_root: Path = REPO_ROOT) -> ClaudeDraftingPin:
+    """Drafter pin from ``profiles.external_claude_generator.{model,effort}_by_section.competencies``.
+
+    Fails closed with ``UnapprovedDraftingModelError`` when the pin is missing, is not an approved Claude
+    drafting model, or has no valid effort. There is no fallback drafter.
+    """
+    cfg_path = _provider_profiles_path(repo_root)
+    try:
         doc = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-
-    judge_models = doc.get("judge_models") or {}
-    ide_judging = doc.get("ide_cli_judging") or {}
-    ide_gen = doc.get("ide_cli_generation") or {}
-    claude_prof = ((doc.get("profiles") or {}).get("external_claude_generator") or {})
-
-    triage_primary = str((judge_models.get("standard") or {}).get("gemini_pro") or "gemini-4-carbon-medium").strip()
-    triage_backups = [
-        str(m).strip()
-        for m in ((ide_judging.get("quota_backup_first_judge_by_tier") or {}).get("standard") or [])
-        if str(m).strip()
-    ] or ["gemini-4-neon-medium", "gemini-3.8-flash-high"]
-
-    promo_primary = str((judge_models.get("enhanced") or {}).get("gemini_pro") or "gemini-4-carbon-high").strip()
-    promo_primary_backups = [
-        str(m).strip()
-        for m in ((ide_judging.get("quota_backup_first_judge_by_tier") or {}).get("enhanced") or [])
-        if str(m).strip()
-    ] or ["gemini-4-carbon-medium", "gemini-4-neon-high"]
-
-    second_primary = str(
-        (ide_judging.get("second_judge_by_writer_maker") or {}).get(DEFAULT_AUTHOR_FAMILY)
-        or "gemini-4-hydrogen-medium"
-    ).strip()
-    second_backups = [
-        str(m).strip()
-        for m in ((ide_judging.get("quota_backup_second_judge_by_writer_maker") or {}).get(DEFAULT_AUTHOR_FAMILY) or [])
-        if str(m).strip()
-    ] or ["gemini-4-neon-medium", "gemini-3.8-flash-high"]
-
-    drafter_primary = str(
-        (claude_prof.get("model_by_section") or {}).get("competencies") or "claude-sonnet-5-5-medium"
-    ).strip()
-    drafter_backups = [
-        str(m).strip()
-        for m in (ide_gen.get("quota_backup_models") or [])
-        if str(m).strip()
-    ] or ["gemini-4-neon-medium", "gemini-3.8-flash-medium"]
-
-    return {
-        "triage_primary": triage_primary,
-        "triage_backups": triage_backups,
-        "promotion_primary": promo_primary,
-        "promotion_primary_backups": promo_primary_backups,
-        "second_primary": second_primary,
-        "second_backups": second_backups,
-        "drafter_primary": drafter_primary,
-        "drafter_backups": drafter_backups,
-    }
-
-
-def _default_judge_call(prompt: str, model: str, json_schema: dict[str, Any], effort: str) -> AgyResult:
-    agy_bin = discover_agy_bin(allow_default_app_bundle=True)
-    return run_agy(
-        prompt,
-        model=model,
-        json_schema=json_schema,
-        effort=effort,
-        timeout_s=240,
-        agy_bin=agy_bin,
-    )
-
-
-def _is_retryable_capacity_or_quota_error(exc: BaseException | str) -> bool:
-    """Return True on 429 quota exhaustion OR 503 transient server capacity errors."""
-    if is_agy_quota_error(exc):
-        return True
-    low = str(exc or "").lower()
-    return any(
-        tok in low
-        for tok in (
-            "unavailable",
-            "code 503",
-            " 503",
-            "no capacity available",
-            "high traffic",
-            "overloaded",
-            "timed out",
+    except (OSError, UnicodeError, yaml.YAMLError) as exc:
+        raise UnapprovedDraftingModelError(f"cannot read the drafting pin from {cfg_path}: {exc}") from exc
+    profile = ((doc.get("profiles") if isinstance(doc, Mapping) else None) or {}).get(DRAFTER_PROFILE_KEY)
+    profile = profile if isinstance(profile, Mapping) else {}
+    model = str((profile.get("model_by_section") or {}).get(DRAFTER_SECTION) or "").strip()
+    effort = str((profile.get("effort_by_section") or {}).get(DRAFTER_SECTION) or "").strip().lower()
+    where = f"profiles.{DRAFTER_PROFILE_KEY}.*_by_section.{DRAFTER_SECTION} in {cfg_path}"
+    if not model:
+        raise UnapprovedDraftingModelError(f"no drafting model at {where}")
+    label = approved_drafting_model_label(model)
+    if effort not in _REASONING_EFFORTS:
+        raise UnapprovedDraftingModelError(
+            f"drafting effort {effort or None!r} at {where} is not one of {sorted(_REASONING_EFFORTS)}", observed=effort
         )
-    )
+    return ClaudeDraftingPin(model=model, effort=effort, label=label)
 
 
-def _is_retryable_model_quirk(exc: BaseException | str) -> bool:
-    """Return True when a candidate model attempts a denied tool call or emits unparseable output."""
-    low = str(exc or "").lower()
-    return any(
-        tok in low
-        for tok in (
-            "tool calls attempted despite deny-all settings",
-            "empty response",
-            "did not return valid json",
+@dataclass(frozen=True)
+class _JudgeCall:
+    """One successful OpenAI CLI judge call plus the failover attempts that preceded it."""
+
+    model: str
+    effort: str
+    result: OpenAICliResult
+    attempts: tuple[dict[str, str], ...]
+
+
+def _require_openai_cli_judge_result(res: Any, *, model: str) -> OpenAICliResult:
+    """A judge answer must be an OpenAI CLI receipt for the model that was requested (never a Claude result)."""
+    transport = str(getattr(res, "transport", "") or "")
+    if transport != OPENAI_CLI_TRANSPORT_ID:
+        raise UnapprovedJudgeModelError(
+            f"judge call for {model!r} returned a {transport or 'unknown'!r} result, not an OpenAI CLI receipt",
+            observed=transport or None,
         )
+    requested = assert_openai_cli_judge_model(
+        getattr(res, "model_requested", ""), writer_family=WRITER_MODEL_FAMILY, context="graph hygiene judge receipt"
     )
+    if requested != model:
+        raise UnapprovedJudgeModelError(f"judge receipt names {requested!r} but {model!r} was requested", observed=requested)
+    if getattr(res, "model_reported", None) is not None:
+        raise UnapprovedJudgeModelError(
+            "an OpenAI CLI receipt never reports a served model; this result claims one", observed=str(res.model_reported)
+        )
+    return res
 
 
-def _call_with_quota_failover(
+def _call_judge_with_quota_failover(
     *,
     prompt: str,
-    candidate_models: Sequence[str],
+    candidates: Sequence[OpenAICliJudgePin],
     json_schema: dict[str, Any],
-    effort: str,
-    exclude_families: Sequence[str] = (),
     call_fn: JudgeCallFn | None = None,
-) -> tuple[str, AgyResult]:
-    runner = call_fn or _default_judge_call
-    excluded = {infer_provider_family(f) for f in exclude_families if str(f).strip()}
-    last_err: Exception | None = None
-    tried: list[str] = []
+    context: str,
+) -> _JudgeCall:
+    """Call the first usable candidate; fail over on quota, capacity, timeout or tool-use/invalid-output errors.
 
-    for slug in candidate_models:
-        model = str(slug or "").strip()
-        if not model or model in tried:
+    Every candidate must be an approved OpenAI CLI judge outside the writer's family; each model is tried at most
+    once, and when no candidate is left the call fails closed with :class:`NoEligibleJudgeModelError`. Every
+    call is its own ephemeral OpenAI CLI thread. A schema error fails closed at once.
+    """
+    runner = call_fn or run_openai_cli_structured
+    attempts: list[dict[str, str]] = []
+    seen: set[str] = set()
+    last_err: OpenAICliTransportError | None = None
+    for pin in candidates:
+        model = assert_openai_cli_judge_model(pin.model, writer_family=WRITER_MODEL_FAMILY, context=context)
+        if model in seen:
             continue
-        if excluded and infer_provider_family(model) in excluded:
+        seen.add(model)
+        if is_openai_cli_model_quota_cooled_down(model):
+            attempts.append({"model": model, "effort": pin.effort, "outcome": "skipped_quota_cooldown"})
             continue
-        if call_fn is None and is_agy_model_quota_cooled_down(model):
-            continue
-        tried.append(model)
         try:
-            res = runner(prompt, model, json_schema, effort)
-            return model, res
-        except (AgyQuotaExhaustedError, AgyTransportError) as exc:
-            last_err = exc
-            if _is_retryable_capacity_or_quota_error(exc):
-                mark_agy_model_quota_exhausted(model, str(exc))
-                continue
-            if _is_retryable_model_quirk(exc):
-                continue
+            res = runner(prompt, model=model, json_schema=json_schema, effort=pin.effort, timeout_s=JUDGE_CALL_TIMEOUT_S)
+        except OpenAICliSchemaError:
             raise
-    if last_err is not None:
-        raise last_err
-    raise AgyTransportError(
-        f"No eligible IDE model available from {list(candidate_models)} (excluded_families={sorted(excluded)})"
+        except OpenAICliTransportError as exc:
+            if is_openai_cli_quota_error(exc) or isinstance(exc, (OpenAICliModelUnavailableError, OpenAICliTimeoutError)):
+                mark_openai_cli_model_quota_exhausted(model, str(exc))
+                outcome = "quota_or_capacity_failover"
+            elif isinstance(exc, (OpenAICliToolUseError, OpenAICliOutputInvalidError)):
+                outcome = "invalid_output_failover"
+            else:
+                raise
+            attempts.append({"model": model, "effort": pin.effort, "outcome": outcome, "error": type(exc).__name__})
+            last_err = exc
+            continue
+        return _JudgeCall(
+            model=model,
+            effort=pin.effort,
+            result=_require_openai_cli_judge_result(res, model=model),
+            attempts=tuple(attempts),
+        )
+    raise NoEligibleJudgeModelError(
+        f"No eligible OpenAI CLI judge model for {context}: candidates={[p.model for p in candidates]} attempts={attempts}"
+    ) from last_err
+
+
+def _assert_independent_calls(calls: Sequence[_JudgeCall], *, context: str) -> list[str]:
+    """Thread ids of a panel's calls; fail closed unless every call ran on its own OpenAI CLI thread."""
+    threads = [str(c.result.thread_id or "").strip() for c in calls]
+    if any(not t for t in threads) or len(set(threads)) != len(threads):
+        raise UnapprovedJudgeModelError(f"{context}: judge verdicts are not independent OpenAI CLI calls (thread ids {threads!r})")
+    return threads
+
+
+def _raw_response_sha256(res: OpenAICliResult) -> str:
+    """SHA-256 of a judge call's raw response text (its structured output when the text is empty)."""
+    raw_obj = res.structured_output if isinstance(res.structured_output, dict) else res.response
+    raw_text = str(res.response or "") or json.dumps(raw_obj, sort_keys=True)
+    return hashlib.sha256(raw_text.encode("utf-8")).hexdigest()
+
+
+def _judge_scorecard_receipt(card: JudgeV3Scorecard, call: _JudgeCall, *, prompt_sha256: str) -> dict[str, Any]:
+    """Scorecard dict plus the call receipt: requested model, effort, thread id, transport, failover trail.
+
+    ``prompt_sha256`` is the hash of the blind prompt the call was sent; with the call's thread id and raw
+    response hash it lets :func:`count_jury_opinions` tell two separate blind calls of one family apart.
+    """
+    out = card.to_dict()
+    out.pop("conversation_id", None)
+    out.update(
+        {
+            "requested_model_id": call.model,
+            "prompt_sha256": prompt_sha256,
+            "raw_response_sha256": _raw_response_sha256(call.result),
+            "model_reported": None,
+            "effort": call.effort,
+            "thread_id": call.result.thread_id,
+            "transport": call.result.transport,
+            "duration_seconds": call.result.duration_seconds,
+            "quota_failover_attempts": [dict(a) for a in call.attempts],
+        }
     )
+    return out
+
+
+def _is_openai_cli_judged_entry(entry: Mapping[str, Any]) -> bool:
+    """A cached verdict counts only when every judge behind it was an approved OpenAI CLI model (no legacy judges)."""
+    if entry.get("judge_transport") != OPENAI_CLI_TRANSPORT_ID:
+        return False
+    models = entry.get("judge_model_ids")
+    if not isinstance(models, list) or not models:
+        return False
+    try:
+        assert_openai_cli_judge_panel(models, writer_family=WRITER_MODEL_FAMILY, context="graph hygiene judge cache")
+    except UnapprovedJudgeModelError:
+        return False
+    return True
 
 
 def _load_cache(cache_path: Path) -> dict[str, Any]:
@@ -448,7 +595,10 @@ def hydrate_audit_report_with_cached_judges(
     resolved_root = Path(repo_root).resolve()
     cpath = Path(cache_path).resolve() if cache_path is not None else (resolved_root / DEFAULT_CACHE_REL)
     cache_doc = _load_cache(cpath)
-    entries = cache_doc.get("entries") or {}
+    # Only verdicts from approved OpenAI CLI judges count; a legacy verdict from any other judge is ignored.
+    entries = {
+        k: v for k, v in (cache_doc.get("entries") or {}).items() if isinstance(v, dict) and _is_openai_cli_judged_entry(v)
+    }
     if not entries:
         return report
 
@@ -460,7 +610,7 @@ def hydrate_audit_report_with_cached_judges(
 
     by_item_key: dict[str, dict[str, Any]] = {}
     for entry in entries.values():
-        if isinstance(entry, dict) and entry.get("item_key") and entry.get("rubric_sha256") == rsha:
+        if entry.get("item_key") and entry.get("rubric_sha256") == rsha:
             by_item_key[str(entry["item_key"])] = entry
 
     for cluster in report.get("hitl_clusters") or []:
@@ -488,7 +638,12 @@ def evaluate_hygiene_item_v3(
     escalate_borderline: bool = True,
     call_fn: JudgeCallFn | None = None,
 ) -> dict[str, Any]:
-    """Run Stage B live keyless IDE Judge v3 forensic evaluation on one graph hygiene item (with cache)."""
+    """Run Stage B live keyless OpenAI CLI Judge v3 forensic evaluation on one graph hygiene item (with cache).
+
+    Triage runs on pairing Slot 1 (standard tier); a borderline verdict escalates to Slot 2 as a second,
+    independent OpenAI CLI call (a different thread from the triage call). When escalation is required but cannot produce a verdict, the item
+    fails closed (not passed, ``escalation_blocked_reason`` set) and the result is not cached.
+    """
     resolved_root = Path(repo_root).resolve()
     reg = JudgeRubricRegistryV3.load(resolved_root / "config/governance/judge_rubrics_v3.json")
     packet = _sanitize_item_for_blind_triage(cluster_id, item)
@@ -498,7 +653,7 @@ def evaluate_hygiene_item_v3(
 
     if not force_refresh:
         cached = (_load_cache(cpath).get("entries") or {}).get(cache_key)
-        if isinstance(cached, dict) and cached.get("llm_judge_executed") is True:
+        if isinstance(cached, dict) and cached.get("llm_judge_executed") is True and _is_openai_cli_judged_entry(cached):
             return {**cached, "cache_hit": True}
 
     bundle, profile, base_prompt = build_v3_evaluation_bundle(
@@ -518,11 +673,12 @@ def evaluate_hygiene_item_v3(
         "BLIND_EVALUATION_PACKET in `evidence_span`.\n"
     )
     prompt = base_prompt + triage_instruction
+    prompt_sha256 = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
     schema = _triage_response_schema(profile)
     corpus = _verbatim_corpus(base_prompt, bundle.payload)
 
     if call_fn is None:
-        ok, reason = ide_cli_ready(allow_default_app_bundle=True)
+        ok, reason = openai_cli_ready()
         if not ok:
             skipped = build_skipped_v3_scorecard(
                 bundle=bundle,
@@ -540,24 +696,19 @@ def evaluate_hygiene_item_v3(
                 "forensic_rationale": reason,
             }
 
-    pins = load_graph_hygiene_model_pins(resolved_root)
-    effort = str(
-        get_judge_ide_router_v3().select_ide_reasoning_effort(
-            profile.archetype,
-            assurance_tier=profile.assurance_tier,
-            profile_reasoning=profile.reasoning_effort,
-        )
-    )
+    routes = load_graph_hygiene_judge_routes(resolved_root)
 
-    def _run_one(models: Sequence[str], *, exclude_fams: Sequence[str] = ()) -> tuple[JudgeV3Scorecard, dict[str, Any]]:
-        used_slug, res = _call_with_quota_failover(
+    def _run_one(
+        candidates: Sequence[OpenAICliJudgePin], *, context: str
+    ) -> tuple[JudgeV3Scorecard, dict[str, Any], _JudgeCall]:
+        call = _call_judge_with_quota_failover(
             prompt=prompt,
-            candidate_models=models,
+            candidates=candidates,
             json_schema=schema,
-            effort=effort,
-            exclude_families=exclude_fams,
             call_fn=call_fn,
+            context=context,
         )
+        res = call.result
         raw_obj = res.structured_output if isinstance(res.structured_output, dict) else res.response
         parsed_raw = raw_obj if isinstance(raw_obj, dict) else json.loads(str(raw_obj))
         card = parse_and_seal_v3_verdict(
@@ -565,43 +716,74 @@ def evaluate_hygiene_item_v3(
             bundle=bundle,
             profile=profile,
             rubric_sha256=reg.rubric_sha256,
-            judge_model_id=res.model_reported or used_slug,
+            judge_model_id=call.model,
             verify_verbatim_in=corpus,
-            conversation_id=res.conversation_id,
+            conversation_id=res.thread_id or None,
             usage=res.usage,
         )
-        return card, parsed_raw
+        return card, parsed_raw, call
 
-    primary_card, primary_raw = _run_one(
-        [pins["triage_primary"], *pins["triage_backups"]],
-        exclude_fams=[DEFAULT_AUTHOR_FAMILY],
+    primary_card, primary_raw, primary_call = _run_one(
+        routes.with_backup(routes.triage), context="graph hygiene triage judge"
     )
-    cards = [primary_card]
+    judged: list[tuple[JudgeV3Scorecard, _JudgeCall]] = [(primary_card, primary_call)]
     escalated = False
+    escalation_blocked_reason = ""
 
     if (
         escalate_borderline
         and primary_card.normalized_unit_score is not None
         and is_borderline_judge_result(primary_card.normalized_unit_score, profile=profile)
     ):
-        try:
-            second_card, _ = _run_one(
-                [pins["second_primary"], *pins["second_backups"]],
-                exclude_fams=[DEFAULT_AUTHOR_FAMILY, primary_card.judge_model_family],
+        escalation_candidates = routes.with_backup(routes.escalation)
+        triage_family = model_family(primary_call.model)
+        if (
+            all(model_family(p.model) == triage_family for p in escalation_candidates)
+            and triage_family not in same_family_second_opinion_families()
+        ):
+            # The escalation must be a second opinion. A same-family call counts only for a family core-governance
+            # allows (openai from plugin 1.4.2); under any other plugin it fails closed without a call.
+            escalation_blocked_reason = (
+                f"BLOCKED_ESCALATION_NEEDS_SECOND_FAMILY:every escalation candidate shares the triage judge's "
+                f"family {triage_family!r} and the loaded core-governance allows no same-family second opinion"
             )
-            cards.append(second_card)
+        try:
+            if escalation_blocked_reason:
+                raise _EscalationSkipped(escalation_blocked_reason)
+            second_card, _, second_call = _run_one(
+                escalation_candidates,
+                context="graph hygiene borderline escalation judge",
+            )
+            assert_openai_cli_judge_panel(
+                (primary_call.model, second_call.model),
+                writer_family=WRITER_MODEL_FAMILY,
+                context="graph hygiene triage + escalation",
+            )
+            _assert_independent_calls((primary_call, second_call), context="graph hygiene triage + escalation")
+            judged.append((second_card, second_call))
             escalated = True
-        except (AgyTransportError, JudgeV3SchemaError, JudgeV3ProvenanceError, ValueError):
-            escalated = False
+            opinions, notes = count_jury_opinions(
+                [_judge_scorecard_receipt(c, k, prompt_sha256=prompt_sha256) for c, k in judged],
+                author_model_family=bundle.author_model_family,
+            )
+            if opinions < MIN_JURY_OPINIONS:
+                escalation_blocked_reason = f"BLOCKED_ESCALATION_NOT_A_SECOND_OPINION:{opinions}<{MIN_JURY_OPINIONS}:{notes}"
+        except _EscalationSkipped:
+            pass
+        except (OpenAICliTransportError, UnapprovedJudgeModelError, JudgeV3SchemaError, JudgeV3ProvenanceError, ValueError) as exc:
+            escalation_blocked_reason = f"BLOCKED_ESCALATION_JUDGE_UNUSABLE:{type(exc).__name__}:{exc}"
 
+    cards = [card for card, _ in judged]
+    judge_models = [call.model for _, call in judged]
     distinct_fams = sorted({c.judge_model_family for c in cards if c.judge_model_family})
     scores = [float(c.normalized_unit_score) for c in cards if c.normalized_unit_score is not None]
     agg_score = round(min(scores), 4) if scores else None
-    agg_passed = all(c.passed for c in cards)
+    agg_passed = all(c.passed for c in cards) and not escalation_blocked_reason
     agg_veto = any(c.critical_veto_triggered for c in cards)
 
+    jury_cards = [_judge_scorecard_receipt(card, call, prompt_sha256=prompt_sha256) for card, call in judged]
     out: dict[str, Any] = {
-        **primary_card.to_dict(),
+        **_judge_scorecard_receipt(primary_card, primary_call, prompt_sha256=prompt_sha256),
         "item_key": item_key,
         "cluster_id": cluster_id,
         "rubric_sha256": reg.rubric_sha256,
@@ -611,17 +793,25 @@ def evaluate_hygiene_item_v3(
         "normalized_unit_score": agg_score,
         "overall_score": agg_score,
         "critical_veto_triggered": agg_veto,
+        "judge_transport": OPENAI_CLI_TRANSPORT_ID,
+        "judge_pairing_status": routes.pairing_status,
+        "judge_model_ids": judge_models,
+        "judge_thread_ids": [call.result.thread_id for _, call in judged],
+        "distinct_judge_models": len(set(judge_models)),
         "judge_model_families": distinct_fams,
         "distinct_families": len(distinct_fams),
         "escalated_to_jury": escalated,
-        "jury_scorecards": [c.to_dict() for c in cards],
+        "escalation_blocked_reason": escalation_blocked_reason,
+        "jury_scorecards": jury_cards,
         "recommended_option_id": str(primary_raw.get("recommended_option_id") or "").strip(),
         "forensic_rationale": str(primary_raw.get("forensic_rationale") or primary_card.cold_read_takeaway).strip(),
         "evaluated_at_utc": _utc_now_iso(),
         "cache_key": cache_key,
         "cache_hit": False,
     }
-    _save_cache_entry(cpath, cache_key, out)
+    if not escalation_blocked_reason:
+        # A verdict whose required escalation could not run is never cached, so a later run retries it.
+        _save_cache_entry(cpath, cache_key, out)
     return out
 
 
@@ -672,7 +862,13 @@ def evaluate_hygiene_promotion_jury_v3(
     artifact_path: Path | None = None,
     call_fn: JudgeCallFn | None = None,
 ) -> dict[str, Any]:
-    """Mandatory orthogonal cross-family 2-judge promotion gate sealing a hash-bound PR receipt."""
+    """Mandatory 2-judge promotion gate of two independent OpenAI CLI calls sealing a hash-bound PR receipt.
+
+    Juror 1 = pairing Slot 1 (enhanced tier), juror 2 = pairing Slot 2; each fails over to the selector model
+    at its own effort when that is a different model. The jurors are approved OpenAI CLI models outside the
+    writer's family, on two separate OpenAI CLI threads (they may share a model); any unusable verdict seals a FAIL
+    receipt.
+    """
     resolved_root = Path(repo_root).resolve()
     target_receipt = Path(receipt_path).resolve() if receipt_path is not None else (resolved_root / DEFAULT_RECEIPT_REL)
     target_artifact = Path(artifact_path).resolve() if artifact_path is not None else (resolved_root / DEFAULT_ARTIFACT_REL)
@@ -705,79 +901,93 @@ def evaluate_hygiene_promotion_jury_v3(
     schema = build_v3_response_schema(profile)
     corpus = _verbatim_corpus(base_prompt, bundle.payload)
 
-    if call_fn is None:
-        ok, reason = ide_cli_ready(allow_default_app_bundle=True)
-        if not ok:
-            failed = build_skipped_v3_scorecard(
-                bundle=bundle,
-                profile=profile,
-                rubric_sha256=reg.rubric_sha256,
-                reason=f"BLOCKED_IDE_CLI_UNAVAILABLE:{reason}",
-            )
-            fail_receipt = {
-                **failed.to_dict(),
-                "blocked_reason": failed.status,
-                "status": "FAIL",
-                "verdict": "FAIL",
-                "passed": False,
-                "judge_model_families": [],
-                "distinct_families": 0,
-                "artifact_path": str(target_artifact),
-                "receipt_path": str(target_receipt),
-                "evaluated_at_utc": _utc_now_iso(),
-            }
-            _atomic_write_json(target_receipt, fail_receipt)
-            return fail_receipt
-
-    pins = load_graph_hygiene_model_pins(resolved_root)
-    effort = str(
-        get_judge_ide_router_v3().select_ide_reasoning_effort(
-            profile.archetype,
-            assurance_tier=profile.assurance_tier,
-            profile_reasoning=profile.reasoning_effort,
+    def _seal_fail_receipt(reason: str) -> dict[str, Any]:
+        # The ledger is already mutated when this gate runs; an unusable jury must still seal a FAIL receipt
+        # rather than abort the apply without one.
+        failed = build_skipped_v3_scorecard(
+            bundle=bundle,
+            profile=profile,
+            rubric_sha256=reg.rubric_sha256,
+            reason=reason,
         )
-    )
+        fail_receipt = {
+            **failed.to_dict(),
+            "blocked_reason": failed.status,
+            "status": "FAIL",
+            "verdict": "FAIL",
+            "passed": False,
+            "judge_transport": OPENAI_CLI_TRANSPORT_ID,
+            "judge_model_ids": [],
+            "judge_thread_ids": [],
+            "distinct_judge_models": 0,
+            "judge_model_families": [],
+            "distinct_families": 0,
+            "artifact_path": str(target_artifact),
+            "receipt_path": str(target_receipt),
+            "evaluated_at_utc": _utc_now_iso(),
+        }
+        fail_receipt.pop("conversation_id", None)
+        _atomic_write_json(target_receipt, fail_receipt)
+        return fail_receipt
+
+    if call_fn is None:
+        ok, reason = openai_cli_ready()
+        if not ok:
+            return _seal_fail_receipt(f"BLOCKED_IDE_CLI_UNAVAILABLE:{reason}")
+
+    try:
+        routes = load_graph_hygiene_judge_routes(resolved_root)
+    except UnapprovedJudgeModelError as exc:
+        return _seal_fail_receipt(f"BLOCKED_JUDGE_PAIRING_INVALID:{exc}")
 
     ledger_path = target_receipt.parent.parent / "judge_attempt_ledger.jsonl"
     log_dir = target_receipt.parent / "cli_logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     prompt_sha = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
 
-    def _run_jury_member(models: Sequence[str], *, exclude_fams: Sequence[str]) -> tuple[JudgeV3Scorecard, dict[str, Any]]:
-        used_slug, res = _call_with_quota_failover(
+    def _run_jury_member(candidates: Sequence[OpenAICliJudgePin]) -> tuple[JudgeV3Scorecard, dict[str, Any], _JudgeCall]:
+        call = _call_judge_with_quota_failover(
             prompt=prompt,
-            candidate_models=models,
+            candidates=candidates,
             json_schema=schema,
-            effort=effort,
-            exclude_families=exclude_fams,
             call_fn=call_fn,
+            context="graph hygiene promotion jury",
         )
+        res = call.result
         raw_obj = res.structured_output if isinstance(res.structured_output, dict) else res.response
         card = parse_and_seal_v3_verdict(
             raw_obj,
             bundle=bundle,
             profile=profile,
             rubric_sha256=reg.rubric_sha256,
-            judge_model_id=res.model_reported or used_slug,
+            judge_model_id=call.model,
             artifact_disk_path=target_artifact,
             verify_verbatim_in=corpus,
-            conversation_id=res.conversation_id,
+            conversation_id=res.thread_id or None,
             usage=res.usage,
         )
-        raw_text = str(getattr(res, "raw_stdout", "") or getattr(res, "response", "") or json.dumps(raw_obj, sort_keys=True))
-        raw_sha = hashlib.sha256(raw_text.encode("utf-8")).hexdigest()
-        stream_log_path = log_dir / f"promotion_{card.judge_model_family}_{raw_sha[:12]}.stream.jsonl"
+        raw_text = str(res.response or "") or json.dumps(raw_obj, sort_keys=True)
+        raw_sha = _raw_response_sha256(res)
+        # Both jurors may share one model, so the log name carries the call's own thread id to keep them apart.
+        thread_tag = re.sub(r"[^A-Za-z0-9-]", "", str(res.thread_id or ""))[:12] or "nothread"
+        stream_log_path = log_dir / f"promotion_{call.model}_{thread_tag}_{raw_sha[:12]}.stream.jsonl"
         stream_line = json.dumps(
             {
                 "type": "init",
-                "model": used_slug,
-                "conversation_id": res.conversation_id or "headless",
+                "model": call.model,
+                "effort": call.effort,
+                "transport": res.transport,
+                "thread_id": res.thread_id,
                 "raw_response_sha256": raw_sha,
             }
         )
         stream_log_path.write_text(stream_line + "\n" + raw_text.strip() + "\n", encoding="utf-8")
         try:
-            core_mcp = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
+            # Hash-chained judge attempt ledger owned by the core-governance plugin; the Studio promotion
+            # verifier (governed_branch_promoter.verify_studio_promotion_judge_receipt) reads it back.
+            from infrastructure.config.core_governance_paths import core_governance_mcp_dir
+
+            core_mcp = core_governance_mcp_dir()
             if str(core_mcp) not in sys.path:
                 sys.path.insert(0, str(core_mcp))
             from judge_attempt_ledger_v3 import append_judge_attempt
@@ -787,7 +997,7 @@ def evaluate_hygiene_promotion_jury_v3(
                 artifact_sha256=bundle.artifact_sha256,
                 profile_id=PROMOTION_PROFILE_ID,
                 bundle_digest=bundle.bundle_digest,
-                requested_model_id=used_slug,
+                requested_model_id=call.model,
                 judge_model_family=card.judge_model_family,
                 pass1_prompt_sha256=prompt_sha,
                 pass2_prompt_sha256=prompt_sha,
@@ -798,71 +1008,52 @@ def evaluate_hygiene_promotion_jury_v3(
                 normalized_unit_score=float(card.normalized_unit_score or 0.0),
                 probe_mode="standard",
                 case_id="agents_graph_hygiene_promotion",
+                extra={
+                    "effort": call.effort,
+                    "transport": res.transport,
+                    "thread_id": res.thread_id,
+                    "quota_failover_attempts": [dict(a) for a in call.attempts],
+                },
             )
         except (ImportError, OSError, ValueError) as exc:
             raise RuntimeError(f"Failed recording judge attempt ledger: {exc}") from exc
-        card_dict = card.to_dict()
-        card_dict["requested_model_id"] = used_slug
-        card_dict["raw_response_sha256"] = raw_sha
+        card_dict = _judge_scorecard_receipt(card, call, prompt_sha256=prompt_sha)
         card_dict["stream_log_path"] = str(stream_log_path)
-        return card, card_dict
+        return card, card_dict, call
 
-    primary_fam_expected = infer_provider_family(pins["promotion_primary"])
+    first_candidates = routes.with_backup(routes.promotion_first)
+    second_candidates = routes.with_backup(routes.promotion_second)
     with ThreadPoolExecutor(max_workers=2) as pool:
-        f1 = pool.submit(
-            _run_jury_member,
-            [pins["promotion_primary"], *pins["promotion_primary_backups"]],
-            exclude_fams=[DEFAULT_AUTHOR_FAMILY],
-        )
-        f2 = pool.submit(
-            _run_jury_member,
-            [pins["second_primary"], *pins["second_backups"]],
-            exclude_fams=[DEFAULT_AUTHOR_FAMILY, primary_fam_expected],
-        )
+        f1 = pool.submit(_run_jury_member, first_candidates)
+        f2 = pool.submit(_run_jury_member, second_candidates)
         try:
-            card_1, dict_1 = f1.result()
-            card_2, dict_2 = f2.result()
-            if card_2.judge_model_family == card_1.judge_model_family:
-                card_2, dict_2 = _run_jury_member(
-                    [pins["second_primary"], *pins["second_backups"]],
-                    exclude_fams=[DEFAULT_AUTHOR_FAMILY, card_1.judge_model_family],
+            card_1, dict_1, call_1 = f1.result()
+            card_2, dict_2, call_2 = f2.result()
+            jury_models = list(
+                assert_openai_cli_judge_panel(
+                    (call_1.model, call_2.model),
+                    writer_family=WRITER_MODEL_FAMILY,
+                    context="graph hygiene promotion jury",
                 )
-        except (AgyTransportError, JudgeV3SchemaError, JudgeV3ProvenanceError, ValueError) as exc:
-            # The ledger is already mutated when this gate runs; an unusable jury verdict must
-            # still seal a FAIL receipt rather than abort the apply without one.
-            failed = build_skipped_v3_scorecard(
-                bundle=bundle,
-                profile=profile,
-                rubric_sha256=reg.rubric_sha256,
-                reason=f"BLOCKED_JURY_VERDICT_UNUSABLE:{type(exc).__name__}:{exc}",
             )
-            fail_receipt = {
-                **failed.to_dict(),
-                "blocked_reason": failed.status,
-                "status": "FAIL",
-                "verdict": "FAIL",
-                "passed": False,
-                "judge_model_families": [],
-                "distinct_families": 0,
-                "artifact_path": str(target_artifact),
-                "receipt_path": str(target_receipt),
-                "evaluated_at_utc": _utc_now_iso(),
-            }
-            _atomic_write_json(target_receipt, fail_receipt)
-            return fail_receipt
+            jury_threads = _assert_independent_calls((call_1, call_2), context="graph hygiene promotion jury")
+        except (OpenAICliTransportError, UnapprovedJudgeModelError, JudgeV3SchemaError, JudgeV3ProvenanceError, ValueError) as exc:
+            return _seal_fail_receipt(f"BLOCKED_JURY_VERDICT_UNUSABLE:{type(exc).__name__}:{exc}")
 
     cards = [card_1, card_2]
     card_dicts = [dict_1, dict_2]
     distinct_fams = sorted({c.judge_model_family for c in cards if c.judge_model_family})
     scores = [float(c.normalized_unit_score) for c in cards if c.normalized_unit_score is not None]
     min_score = round(min(scores), 4) if scores else 0.0
-    all_passed = all(c.passed for c in cards) and len(distinct_fams) >= 2
+    # Two independent opinions under the core-governance jury rule: two families, or two separate blind calls of
+    # a family core-governance allows (openai from plugin 1.4.2); otherwise the jury fails closed.
+    jury_opinions, opinion_notes = count_jury_opinions(card_dicts, author_model_family=bundle.author_model_family)
+    same_family_opinion = jury_opinions > len(distinct_fams)
+    all_passed = all(c.passed for c in cards) and len(set(jury_threads)) >= 2 and jury_opinions >= MIN_JURY_OPINIONS
     any_veto = any(c.critical_veto_triggered for c in cards)
 
-    import subprocess as _sp
-
-    head_sha = _sp.run(["git", "-C", str(resolved_root), "rev-parse", "HEAD"], capture_output=True, text=True, check=False).stdout.strip()
-    base_sha = _sp.run(["git", "-C", str(resolved_root), "merge-base", "main", "HEAD"], capture_output=True, text=True, check=False).stdout.strip() or head_sha
+    head_sha = _git_stdout(resolved_root, "rev-parse", "HEAD")
+    base_sha = _git_stdout(resolved_root, "merge-base", "main", "HEAD") or head_sha
 
     receipt: dict[str, Any] = {
         "schema_version": "agents.graph_hygiene_promotion_judge_receipt.v1",
@@ -880,9 +1071,19 @@ def evaluate_hygiene_promotion_jury_v3(
         "author_model_family": bundle.author_model_family,
         "judge_model_id": card_1.judge_model_id,
         "judge_model_family": card_1.judge_model_family,
+        "judge_transport": OPENAI_CLI_TRANSPORT_ID,
+        "judge_pairing_status": routes.pairing_status,
+        "judge_model_ids": jury_models,
+        "judge_efforts": [call_1.effort, call_2.effort],
+        "judge_thread_ids": jury_threads,
+        "independent_judge_calls": len(set(jury_threads)),
+        "distinct_judge_models": len(set(jury_models)),
         "judge_model_families": distinct_fams,
         "distinct_families": len(distinct_fams),
-        "evaluator_kind": "llm_judge",
+        "jury_opinions": jury_opinions,
+        "jury_opinion_notes": opinion_notes,
+        "second_opinion_kind": same_family_second_opinion_kind() if same_family_opinion else "",
+        "evaluator_kind": OPENAI_CLI_EVALUATOR_KIND,
         "llm_judge_executed": True,
         "deterministic_priming_stripped": bundle.deterministic_priming_stripped,
         "judge_input_keys": list(bundle.judge_input_keys),
@@ -901,6 +1102,8 @@ def evaluate_hygiene_promotion_jury_v3(
         "evaluated_at_utc": _utc_now_iso(),
     }
 
+    # Independence is enforced on calls above (two separate OpenAI CLI threads); provenance re-counts the opinions from
+    # the jury scorecards with the same core-governance rule.
     prov_ok, prov_reasons = validate_blind_judge_verdict_provenance(
         receipt,
         expected_bundle_digest=bundle.bundle_digest,
@@ -908,7 +1111,7 @@ def evaluate_hygiene_promotion_jury_v3(
         artifact_disk_path=target_artifact,
         require_no_deterministic_priming=True,
         allow_external_http=False,
-        min_distinct_families=2,
+        min_distinct_families=MIN_JURY_OPINIONS,
     )
     receipt["provenance_verified"] = prov_ok
     receipt["provenance_reasons"] = prov_reasons
@@ -919,6 +1122,23 @@ def evaluate_hygiene_promotion_jury_v3(
 
     _atomic_write_json(target_receipt, receipt)
     return receipt
+
+
+def _git_stdout(repo_root: Path, *args: str) -> str:
+    """Stdout of a read-only git query, or "" when git is missing, fails or times out."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_root), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            shell=False,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return proc.stdout.strip() if proc.returncode == 0 else ""
 
 
 _INTERNAL_ID_RE = re.compile(r"\b(?:fact|bul|skill|domain|metric|repo|section)_[a-z0-9_]+\b", re.IGNORECASE)
@@ -1056,24 +1276,47 @@ def _validate_drafted_descriptions(
     return drafted, errors
 
 
+def _require_claude_draft_result(res: Any, *, pin: ClaudeDraftingPin) -> ClaudeResult:
+    """A draft must be a Claude CLI receipt whose reported model is the approved model that was requested."""
+    transport = str(getattr(res, "transport", "") or "")
+    if transport != CLAUDE_TRANSPORT_ID:
+        raise UnapprovedDraftingModelError(
+            f"drafting call returned a {transport or 'unknown'!r} result, not a Claude CLI receipt", observed=transport or None
+        )
+    reported = str(getattr(res, "model_reported", "") or "")
+    if approved_drafting_model_label(reported) != pin.label:
+        raise UnapprovedDraftingModelError(
+            f"drafter reported {reported!r} but {pin.model!r} ({pin.label}) was requested", observed=reported
+        )
+    return res
+
+
 def draft_grounded_skill_descriptions(
     *,
     ledger: Mapping[str, Any],
     skill_ids: Sequence[str],
     used_descriptions: set[str],
     repo_root: Path = REPO_ROOT,
-    draft_call_fn: JudgeCallFn | None = None,
+    draft_call_fn: DraftCallFn | None = None,
     judge_call_fn: JudgeCallFn | None = None,
     verify_with_judge: bool = True,
+    receipt_sink: list[dict[str, Any]] | None = None,
 ) -> dict[str, str]:
-    """Draft distinct, evidence-grounded descriptions via keyless IDE LLM and verify fail-closed with Judge v3."""
+    """Draft distinct, evidence-grounded descriptions with the approved Claude drafter and verify fail-closed
+    with Judge v3.
+
+    Drafting runs only on the Claude pin from config through the keyless Claude CLI, with no fallback model:
+    any drafting error, or an answer that is not a Claude CLI receipt for the requested model, fails closed.
+    When ``receipt_sink`` is given, one receipt per drafting call is appended to it.
+    """
     target_ids = [str(s).strip() for s in skill_ids if str(s).strip()]
     if not target_ids:
         return {}
 
     resolved_root = Path(repo_root).resolve()
     packets = _collect_skill_evidence_packet(ledger, target_ids)
-    pins = load_graph_hygiene_model_pins(resolved_root)
+    drafter = load_graph_hygiene_drafter_pin(resolved_root)
+    runner = draft_call_fn or functools.partial(run_claude, allow_desktop_bundle=True)
 
     draft_schema: dict[str, Any] = {
         "type": "object",
@@ -1117,13 +1360,24 @@ def draft_grounded_skill_descriptions(
                 + "\n- ".join(last_errors)
                 + "\n"
             )
-        _, res = _call_with_quota_failover(
-            prompt=prompt,
-            candidate_models=[pins["drafter_primary"], *pins["drafter_backups"]],
-            json_schema=draft_schema,
-            effort="medium",
-            call_fn=draft_call_fn,
+        res = _require_claude_draft_result(
+            runner(prompt, model=drafter.model, json_schema=draft_schema, effort=drafter.effort, timeout_s=DRAFT_CALL_TIMEOUT_S),
+            pin=drafter,
         )
+        if receipt_sink is not None:
+            receipt_sink.append(
+                {
+                    "attempt": attempt + 1,
+                    "model_requested": res.model_requested,
+                    "model_reported": res.model_reported,
+                    "drafting_model_label": res.drafting_model_label,
+                    "effort": drafter.effort,
+                    "session_id": res.session_id,
+                    "usage": dict(res.usage or {}),
+                    "duration_seconds": res.duration_seconds,
+                    "transport": res.transport,
+                }
+            )
         raw_obj = res.structured_output if isinstance(res.structured_output, dict) else json.loads(str(res.response))
         draft_list = raw_obj.get("descriptions") if isinstance(raw_obj, Mapping) else None
         if not isinstance(draft_list, list):
@@ -1176,9 +1430,17 @@ def verify_promotion_judge_receipt(
     receipt_path: Path,
     *,
     expected_artifact_sha256: str | None = None,
-    min_distinct_families: int = 2,
+    min_independent_jurors: int = 2,
+    min_jury_opinions: int = MIN_JURY_OPINIONS,
 ) -> dict[str, Any]:
-    """Fail-closed verification of a sealed dual-judge hygiene promotion receipt."""
+    """Fail-closed verification of a sealed dual-judge hygiene promotion receipt.
+
+    The receipt must be a PASS from the OpenAI CLI jury: at least ``min_independent_jurors`` passing jurors,
+    each runner-stamped with an approved OpenAI CLI model outside the writer's family and its own OpenAI CLI thread
+    (two independent calls; the jurors may share a model), giving at least ``min_jury_opinions`` independent
+    opinions under the core-governance jury rule (:func:`count_jury_opinions`: two families, or two separate
+    blind calls of a family core-governance allows).
+    """
     p = Path(receipt_path)
     if not p.is_file():
         raise JudgeV3ProvenanceError(f"Missing promotion judge receipt: {p}")
@@ -1193,21 +1455,41 @@ def verify_promotion_judge_receipt(
         raise JudgeV3ProvenanceError(
             f"Promotion judge receipt failed gate: status={data.get('status')!r}, passed={data.get('passed')!r}"
         )
-    families: set[str] = set()
-    for fam in data.get("judge_families") or []:
-        if str(fam).strip():
-            families.add(str(fam).strip().lower())
-    for verdict in data.get("judge_verdicts") or data.get("judges") or []:
-        if isinstance(verdict, Mapping):
-            model = str(verdict.get("model") or verdict.get("judge_model") or "").strip()
-            fam = str(verdict.get("provider_family") or verdict.get("family") or "").strip()
-            if fam:
-                families.add(fam.lower())
-            elif model:
-                families.add(infer_provider_family(model).lower())
-    if len(families) < min_distinct_families:
+    if data.get("judge_transport") != OPENAI_CLI_TRANSPORT_ID:
         raise JudgeV3ProvenanceError(
-            f"Promotion judge receipt lacks cross-family orthogonality: families={sorted(families)} (< {min_distinct_families})"
+            f"Promotion judge receipt was not judged on the OpenAI CLI: judge_transport={data.get('judge_transport')!r}"
+        )
+    jurors = [sc for sc in (data.get("jury_scorecards") or []) if isinstance(sc, Mapping)]
+    if any(sc.get("passed") is not True for sc in jurors):
+        raise JudgeV3ProvenanceError("Promotion judge receipt carries a non-passing juror verdict")
+    models = [str(sc.get("requested_model_id") or "").strip() for sc in jurors]
+    try:
+        panel = list(
+            assert_openai_cli_judge_panel(models, writer_family=WRITER_MODEL_FAMILY, context=f"promotion receipt {p.name}")
+        )
+    except UnapprovedJudgeModelError as exc:
+        raise JudgeV3ProvenanceError(f"Promotion judge receipt jury is not an approved OpenAI CLI panel: {exc}") from exc
+    threads = [str(sc.get("thread_id") or "").strip() for sc in jurors]
+    if any(not t for t in threads) or len(set(threads)) != len(threads):
+        raise JudgeV3ProvenanceError(f"Promotion judge receipt jurors are not independent calls (thread ids {threads!r})")
+    if len(jurors) < min_independent_jurors:
+        raise JudgeV3ProvenanceError(
+            f"Promotion judge receipt has {len(jurors)} independent juror(s) (< {min_independent_jurors})"
+        )
+    families = sorted({model_family(m) for m in panel if model_family(m)})
+    opinions, opinion_notes = count_jury_opinions(
+        jurors, author_model_family=str(data.get("author_model_family") or "") or None
+    )
+    if opinions < min_jury_opinions:
+        raise JudgeV3ProvenanceError(
+            f"Promotion judge receipt gives {opinions} independent opinion(s) (< {min_jury_opinions}); families="
+            f"{families}; a same-family pair counts only as separate blind calls of a family core-governance "
+            f"allows ({opinion_notes})"
+        )
+    recorded_ids = data.get("judge_model_ids")
+    if recorded_ids is not None and list(recorded_ids) != panel:
+        raise JudgeV3ProvenanceError(
+            f"Promotion judge receipt judge_model_ids {recorded_ids!r} do not match its jurors {panel!r}"
         )
     receipt_sha = str(data.get("artifact_sha256") or "").strip()
     if expected_artifact_sha256 and receipt_sha != str(expected_artifact_sha256).strip():
@@ -1217,7 +1499,10 @@ def verify_promotion_judge_receipt(
     return {
         "verified": True,
         "receipt_path": str(p),
-        "judge_families": sorted(families),
+        "judge_model_ids": panel,
+        "judge_thread_ids": threads,
+        "judge_families": families,
+        "jury_opinions": opinions,
         "artifact_sha256": receipt_sha,
     }
 

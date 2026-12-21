@@ -160,7 +160,7 @@ def run_pillar_5_live_probes(repo_root: Path) -> tuple[list[str], dict[str, Any]
 
 
 def run_pillar_6_live_probes(repo_root: Path, profiles_data: dict[str, Any]) -> list[str]:
-    """Execute judge retry profile verification, Gemini transport retry classifier, and W5 zero-LLM guard."""
+    """Execute judge retry profile verification, IDE CLI transport retry classifier, and W5 zero-LLM guard."""
     gaps: list[str] = []
     judge_cfg = ((profiles_data.get("runtime_limits") or {}).get("judge")) or {}
     r_profiles = judge_cfg.get("runtime_profiles") or {}

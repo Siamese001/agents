@@ -33,6 +33,9 @@ from apps_eval.graders.judge import (
     run_tier1_deterministic_pre_judge,
     validate_blind_judge_verdict_provenance,
 )
+from apps_eval.graders.judge.blind_protocol import same_family_second_opinion_families
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
+from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError
 from tools.eval_shield_core.domain_eval_checks import DOMAIN_RUNNERS
 
 
@@ -74,11 +77,27 @@ def audit_multi_ssot_judge_gate_drift(repo_root: Path) -> dict[str, Any]:
     for e in v1_errs:
         violations.append({"vector": "V1_RUBRIC_TO_CONFIG", "message": e})
 
-    # Vector 2: Provider profiles expose >= 2 orthogonal approved judge families.
+    # Vector 2: Provider profiles give every jury >= 2 independent opinions: two approved judge families, or one
+    # family the core-governance plugin allows a same-family second opinion (two separate calls, Slot 1 and
+    # Slot 2 of the judge pairing). A router without that rule leaves one family at one opinion.
     v2_errs: list[str] = []
     families = load_approved_judge_families(root)
     if len(families) < 2:
-        v2_errs.append(f"fewer_than_2_orthogonal_judge_families:{sorted(families.keys())}")
+        same_family_ok = same_family_second_opinion_families()
+        sole = next(iter(families), "")
+        if not sole or sole not in same_family_ok:
+            v2_errs.append(
+                f"fewer_than_2_independent_judge_opinions:{sorted(families.keys())}"
+                f" (plugin same-family second-opinion families: {sorted(same_family_ok)})"
+            )
+        else:
+            try:
+                pairing = load_openai_cli_judge_pairing(root / "config" / "provider_profiles.yaml")
+            except UnapprovedJudgeModelError as exc:
+                v2_errs.append(f"judge_pairing_unreadable:{exc}")
+            else:
+                if not (pairing.slot1_model and pairing.slot2_model):
+                    v2_errs.append("judge_pairing_has_no_second_slot")
     vectors["V2_PROVIDER_PROFILES_PARITY"] = "PASS" if not v2_errs else "FAIL"
     for e in v2_errs:
         violations.append({"vector": "V2_PROVIDER_PROFILES_PARITY", "message": e})
@@ -416,6 +435,9 @@ def audit_multi_ssot_judge_gate_drift(repo_root: Path) -> dict[str, Any]:
             registry=reg,
             repo_root=root,
         )
+        # The probe judge is the live Slot 1 OpenAI CLI judge, so the only thing that can refuse the verdict is the
+        # missing evidence span (not an unapproved judge identity).
+        probe_judge = load_openai_cli_judge_pairing(root / "config" / "provider_profiles.yaml").slot1_model
         try:
             parse_and_seal_v3_verdict(
                 {
@@ -429,8 +451,8 @@ def audit_multi_ssot_judge_gate_drift(repo_root: Path) -> dict[str, Any]:
                 bundle=probe_bundle,
                 profile=probe_prof,
                 rubric_sha256=reg.rubric_sha256,
-                judge_model_id="gemini-4-carbon-medium",
-                judge_model_family="carbon",
+                judge_model_id=probe_judge,
+                judge_model_family="openai",
             )
             v8_errs.append("v3_evaluator_accepted_missing_evidence_span_on_no")
         except JudgeV3SchemaError:

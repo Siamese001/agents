@@ -21,7 +21,7 @@ def profile_to_transport_receipt(
     *,
     contract_hash: str = "transport-preflight",
 ) -> TransportReceipt:
-    json_lock = "responseSchema" if provider_key == "gemini_pro" else "json_object"
+    json_lock = "json_object"
     if not profile.has_json_output_lock:
         json_lock = "none"
     return TransportReceipt(
@@ -37,7 +37,7 @@ def profile_to_transport_receipt(
 
 
 def profile_to_declared_policy(profile: ProviderTransportProfile, provider_key: str) -> DeclaredTransportPolicy:
-    json_lock = "responseSchema" if provider_key == "gemini_pro" else "json_object"
+    json_lock = "json_object"
     if not profile.has_json_output_lock:
         json_lock = "none"
     return DeclaredTransportPolicy(

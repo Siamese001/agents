@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Fail-closed model provenance, effort floor, and writer-judge orthogonality auditor.
 
-Policy (12/13/2026): approved Claude models draft through the headless Claude CLI
-(``ide_cli_generation.drafting_models``); every judge and selector runs on agy and may never be an
-Anthropic or OpenAI model (``ide_cli_judging.forbid_vendor_families``).
+Policy (operator decision 12/20/2026): approved Claude models draft through the headless Claude CLI
+(``ide_cli_generation.drafting_models``); every judge and selector runs on the keyless OpenAI CLI with a model on
+``drafting_model_ssot.APPROVED_OPENAI_CLI_JUDGE_MODELS`` and may never be an Anthropic model (nor a family named in
+``ide_cli_judging.forbid_vendor_families``). Two judges of one family count only as two separate calls (distinct
+``conversation_id``) and only for a family the core-governance plugin allows a same-family second opinion;
+otherwise they are a ``DUPLICATE_JUDGE_FAMILY_COLLISION``.
 """
 
 from __future__ import annotations
@@ -22,6 +25,8 @@ if str(REPO_ROOT) not in sys.path:
 
 from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: E402
     UnapprovedDraftingModelError,
+    UnapprovedJudgeModelError,
+    approved_openai_cli_judge_model,
     approved_drafting_model_label,
 )
 
@@ -34,10 +39,40 @@ _EFFORT_RANK = {
     "xhigh": 4,
     "max": 5,
 }
+# Retired agy family names, kept only to refuse: two recorded ids sharing one collide as a single family.
 _IDE_FAMILY_TOKENS = ("carbon", "neon", "hydrogen")
 _EFFORT_SUFFIXES = ("-xhigh", "-high", "-medium", "-low", "-max")
-# Judges and selectors run on agy only; these families are always forbidden for them.
-_JUDGE_FORBIDDEN_FAMILIES = frozenset({"anthropic", "openai"})
+# Judges and selectors run on the OpenAI CLI only; the writer's family is always forbidden for them.
+_JUDGE_FORBIDDEN_FAMILIES = frozenset({"anthropic"})
+
+
+def _same_family_second_opinion_families() -> frozenset[str]:
+    """The core-governance plugin's same-family second-opinion families (none under a router without the rule)."""
+    from apps_eval.graders.judge.blind_protocol import same_family_second_opinion_families  # noqa: PLC0415
+
+    return same_family_second_opinion_families()
+
+
+def _check_judge_model_approved(
+    model_val: Any, *, rel: str, field: str, section_id: str, violations: list[dict[str, Any]]
+) -> None:
+    """An OpenAI judge model must be on the approved judge list (an effort suffix is not a model)."""
+    slug = str(model_val or "").strip()
+    if not slug or _vendor_family(slug) != "openai":
+        return
+    try:
+        approved_openai_cli_judge_model(slug)
+    except UnapprovedJudgeModelError:
+        violations.append(
+            {
+                "code": "UNAPPROVED_JUDGE_MODEL",
+                "section_id": section_id,
+                "file": rel,
+                "field": field,
+                "model": slug,
+                "detail": f"Judge model {slug!r} in {field} is not an approved OpenAI CLI judge model",
+            }
+        )
 
 
 def _drafting_label(model: str | None) -> str:
@@ -229,7 +264,7 @@ def _allowed_models_for_section(section_id: str, ssot: Mapping[str, Any]) -> tup
     if expected:
         allowed.add(expected)
     if expected and _drafting_label(expected):
-        # Claude CLI drafting has no agy quota fallback: only the pinned drafting model is allowed.
+        # Claude CLI drafting has no quota fallback model: only the pinned drafting model is allowed.
         return expected, allowed
     for b in (ssot["section_backups"] or {}).get(section_id, ()):
         allowed.add(b)
@@ -512,7 +547,7 @@ def audit_run_provenance(
             continue
         sid = _infer_section_id(judge_path, data if isinstance(data, Mapping) else None, known_sections)
         writer_model = lane_observed_writer.get(sid) or ssot["expected_models"].get(sid) or ""
-        active_judge_models: list[tuple[str, str]] = []
+        active_judge_models: list[tuple[str, str, str]] = []
         for idx, j in enumerate(judges):
             if not isinstance(j, Mapping):
                 continue
@@ -525,12 +560,16 @@ def audit_run_provenance(
                     section_id=sid,
                     violations=violations,
                 )
+                _check_judge_model_approved(
+                    j.get(field_name), rel=f"{rel}:judges[{idx}]", field=field_name, section_id=sid, violations=violations
+                )
             if j.get("provider_blocked") is True:
                 continue
             j_model = str(j.get("model_actual") or j.get("model_name") or "").strip()
             pkey = str(j.get("provider_key") or f"judge_{idx}")
+            call_id = str(j.get("conversation_id") or j.get("thread_id") or "").strip()
             if j_model:
-                active_judge_models.append((pkey, j_model))
+                active_judge_models.append((pkey, j_model, call_id))
                 if writer_model and _collides(j_model, writer_model):
                     violations.append(
                         {
@@ -544,20 +583,32 @@ def audit_run_provenance(
                         }
                     )
         if len(active_judge_models) >= 2:
+            same_family_ok = _same_family_second_opinion_families()
             for i in range(len(active_judge_models)):
                 for k in range(i + 1, len(active_judge_models)):
-                    pk_a, m_a = active_judge_models[i]
-                    pk_b, m_b = active_judge_models[k]
-                    if _collides(m_a, m_b):
-                        violations.append(
-                            {
-                                "code": "DUPLICATE_JUDGE_FAMILY_COLLISION",
-                                "section_id": sid,
-                                "file": rel,
-                                "judges": [f"{pk_a}={m_a}", f"{pk_b}={m_b}"],
-                                "detail": f"Judges {pk_a}={m_a!r} and {pk_b}={m_b!r} share IDE model family for {sid}",
-                            }
-                        )
+                    pk_a, m_a, call_a = active_judge_models[i]
+                    pk_b, m_b, call_b = active_judge_models[k]
+                    if not _collides(m_a, m_b):
+                        continue
+                    # A same-family pair is two opinions only as two separate calls, and only for a family the
+                    # plugin allows a same-family second opinion (the jury itself checks blindness and the author).
+                    fam = _vendor_family(m_a)
+                    separate_calls = bool(call_a and call_b and call_a != call_b)
+                    if fam and fam in same_family_ok and fam == _vendor_family(m_b) and separate_calls:
+                        continue
+                    if fam and fam in same_family_ok and not separate_calls:
+                        why = "are not two separate calls (missing or shared conversation_id)"
+                    else:
+                        why = "share a model family the jury rule does not allow twice"
+                    violations.append(
+                        {
+                            "code": "DUPLICATE_JUDGE_FAMILY_COLLISION",
+                            "section_id": sid,
+                            "file": rel,
+                            "judges": [f"{pk_a}={m_a}", f"{pk_b}={m_b}"],
+                            "detail": f"Judges {pk_a}={m_a!r} and {pk_b}={m_b!r} {why} for {sid}",
+                        }
+                    )
 
     if scanned_files == 0:
         violations.append(

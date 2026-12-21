@@ -28,7 +28,7 @@ HEADLINE_CRITICAL_GATES = frozenset(
 
 def _fake_judges() -> list[dict[str, Any]]:
     return [
-        {"provider_key": "gemini_pro", "evaluator_mode": "MOCKED", "provider_blocked": False, "pass": True},
+        {"provider_key": "slot1_judge", "evaluator_mode": "MOCKED", "provider_blocked": False, "pass": True},
         {"provider_key": "openai_chatgpt", "evaluator_mode": "MOCKED", "provider_blocked": False, "pass": True},
         {"provider_key": "anthropic_claude", "evaluator_mode": "MOCKED", "provider_blocked": False, "pass": True},
     ]

@@ -24,7 +24,7 @@ class TestX1RepairAgent(unittest.TestCase):
 
     def test_extract_x1d_diagnostic_from_panel_run_result(self) -> None:
         outcome1 = PanelJudgeOutcome(
-            provider_key="gemini_pro",
+            provider_key="slot1_judge",
             contract_hash="abc",
             input_hash="abc1",
             evaluator_mode="MODEL_BACKED",
@@ -63,7 +63,7 @@ class TestX1RepairAgent(unittest.TestCase):
         self.assertEqual(diag["section_id"], "executive_summary")
         self.assertFalse(diag["all_pass"])
         self.assertTrue(diag["repair_needed"])
-        self.assertEqual(diag["scores"]["gemini_pro"], 3.5)
+        self.assertEqual(diag["scores"]["slot1_judge"], 3.5)
         self.assertEqual(diag["scores"]["openai_chatgpt"], 4.2)
         self.assertIn("Credential dump in sentence 5", diag["findings"])
         self.assertIn(5, diag["cited_sentence_indexes"])
@@ -72,7 +72,7 @@ class TestX1RepairAgent(unittest.TestCase):
 
     def test_extract_x1d_diagnostic_all_pass(self) -> None:
         outcomes = [
-            {"provider_name": "gemini_pro", "pass": True, "score": 4.5},
+            {"provider_name": "slot1_judge", "pass": True, "score": 4.5},
             {"provider_name": "openai_chatgpt", "pass": True, "score": 4.8},
         ]
         diag = extract_x1d_diagnostic(outcomes, "headline")

@@ -17,8 +17,12 @@ from apps_rg.runtime.model_pin_ownership import (
     build_active_model_manifest,
 )
 from apps_rg.runtime.section_judge_policy import REQUIRED_JUDGE_PROVIDER_KEYS
+from infrastructure.sdks_mcps.openai_cli_judge_pairing import load_openai_cli_judge_pairing
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
+
+_PAIRING = load_openai_cli_judge_pairing(PROVIDER_PROFILES_PATH)
+
 _MODEL_LITERAL_CONTRACT_TESTS = {
     "tests/end_to_end/test_judge_v3_resume_sections_and_coherence_e2e.py",
     "tests/unit/apps_research/test_apps_rg_targeting_brief_prompt.py",
@@ -55,7 +59,7 @@ def test_model_pin_ownership_contract_passes() -> None:
 
 def test_proof_registry_is_gemini_and_openai_only() -> None:
     assert set(executive_summary_x1d.PROVIDERS) == set(REQUIRED_JUDGE_PROVIDER_KEYS)
-    assert set(REQUIRED_JUDGE_PROVIDER_KEYS) == {"gemini_pro", "openai_chatgpt"}
+    assert set(REQUIRED_JUDGE_PROVIDER_KEYS) == {"slot1_judge", "openai_chatgpt"}
 
 
 def test_claude_transport_cannot_execute_as_proof_judge() -> None:
@@ -81,7 +85,7 @@ def test_claude_selectors_remain_separate_from_proof_judges() -> None:
     ):
         selector = selectors[selector_role]
         assert selector["provider_key"] == "anthropic_claude"
-        assert selector["model"] == "gemini-4-neon-medium"
+        assert selector["model"] == _PAIRING.selector().model
         assert selector["role"] == "advisory_selector"
         assert selector["review_after"] == "2026-11-07"
         assert selector["proof_eligible"] is False
@@ -102,11 +106,11 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
         ("apps_rg", "advisory_selector", "competencies_graph_pool_selector")
     ]
     assert competency_selector["provider_key"] == "anthropic_claude"
-    assert competency_selector["model"] == "gemini-4-neon-medium"
-    assert competency_selector["effort"] == "low"
+    assert competency_selector["model"] == _PAIRING.selector().model
+    assert competency_selector["effort"] == _PAIRING.selector().effort == "low"
     assert competency_selector["owner"] == "apps_rg.competencies_graph_pool"
     assert competency_selector["proof_eligible"] is False
-    assert competency_selector["endpoint"] == "ide_cli"
+    assert competency_selector["endpoint"] == "openai_cli"
     # Keyless: the keyed Anthropic-limit backup pins (OpenAI HTTP) are retired.
     assert not [
         key
@@ -121,42 +125,36 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
     research_generator = by_role[
         ("apps_research", "generator", "company_brief_generation")
     ]
-    assert research_generator["model"] == "gemini-4-neon-medium"
+    # The research brief is drafting: an approved Claude model on the Claude CLI.
+    assert research_generator["model"] == "claude-sonnet-5-5"
     assert research_generator["effort"] == "medium"
-    assert (
-        "apps_research",
-        "proof_judge",
-        "apps_rg_handoff_judge",
-    ) in by_role
-    gemini_rows = [
-        row for row in manifest if row["provider_key"] in {"gemini_pro", "ide_gemini_carbon"}
-    ]
-    assert {row["role_id"] for row in gemini_rows} == {
-        "enhanced.gemini_pro",
-        "standard.gemini_pro",
-        "apps_rg_handoff_judge",
-    }
-    by_gem_role = {row["role_id"]: (row["model"], row["effort"]) for row in gemini_rows}
-    # Claude drafts every section, so no agy writer family is avoided: Slot 1 is Carbon High on the enhanced tier
-    # and Carbon Medium on the standard tier (operator decision 12/14/2026). An agy judge runs at the effort its
-    # slug carries, and the manifest reports that effort rather than a provider-wide default.
-    assert by_gem_role["enhanced.gemini_pro"] == ("gemini-4-carbon-high", "high")
-    assert by_gem_role["standard.gemini_pro"] == ("gemini-4-carbon-medium", "medium")
-    assert by_gem_role["apps_rg_handoff_judge"][0] == "gemini-4-carbon-medium"
-    slot_two = {
-        row["role_id"]: (row["model"], row["effort"])
+    assert research_generator["endpoint"] == "claude_cli"
+    # Both research judges and both apps_rg judge slots come from the one OpenAI CLI pairing (operator 12/20/2026:
+    # gpt-6.2-sol everywhere; Slot 1 high on both tiers, Slot 2 medium), on the OpenAI CLI.
+    judges = {
+        (row["app_id"], row["role_id"]): (row["model"], row["effort"], row["endpoint"])
         for row in manifest
-        if row.get("app_id") == "apps_rg" and row["role_id"] in {"enhanced.openai_chatgpt", "standard.openai_chatgpt"}
+        if row["role_type"] == "proof_judge"
     }
-    assert slot_two == {
-        "enhanced.openai_chatgpt": ("gemini-4-hydrogen-medium", "medium"),
-        "standard.openai_chatgpt": ("gemini-4-hydrogen-medium", "medium"),
+    slot1, slot2 = _PAIRING.slot1("enhanced"), _PAIRING.slot2()
+    assert judges == {
+        ("apps_rg", "enhanced.slot1_judge"): (slot1.model, "high", "openai_cli"),
+        ("apps_rg", "standard.slot1_judge"): (_PAIRING.slot1("standard").model, "high", "openai_cli"),
+        ("apps_rg", "enhanced.openai_chatgpt"): (slot2.model, "medium", "openai_cli"),
+        ("apps_rg", "standard.openai_chatgpt"): (slot2.model, "medium", "openai_cli"),
+        ("apps_research", "apps_rg_handoff_judge"): (slot1.model, "high", "openai_cli"),
+        ("apps_research", "research_brief_judge"): (slot2.model, "high", "openai_cli"),
     }
 
 
 def test_every_active_apps_rg_pin_is_keyless_cli() -> None:
-    """Generators draft on the headless Claude CLI with an approved Claude pin; every other role is agy."""
-    from infrastructure.sdks_mcps.drafting_model_ssot import approved_drafting_model_label
+    """Generators draft on the headless Claude CLI with an approved Claude pin; every other role is an
+    approved OpenAI CLI model on the OpenAI CLI, never the writer's family (INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUDGING)."""
+    from infrastructure.sdks_mcps.drafting_model_ssot import (
+        UnapprovedJudgeModelError,
+        approved_drafting_model_label,
+        assert_openai_cli_judge_model,
+    )
 
     rows = [row for row in build_active_model_manifest() if row["app_id"] == "apps_rg"]
     assert rows
@@ -165,21 +163,23 @@ def test_every_active_apps_rg_pin_is_keyless_cli() -> None:
     for row in generators:
         assert row["endpoint"] == "claude_cli", row
         assert approved_drafting_model_label(row["model"]).startswith("Claude "), row
-    offenders = [
-        (row["role_type"], row["role_id"], row["model"], row["endpoint"])
-        for row in rows
-        if row["role_type"] != "generator"
-        and (
-            row["endpoint"] != "ide_cli"
-            or str(row["model"]).lower().startswith(("gpt", "claude", "o1", "o3", "o4"))
-        )
-    ]
+    offenders = []
+    for row in rows:
+        if row["role_type"] == "generator":
+            continue
+        try:
+            assert_openai_cli_judge_model(row["model"], writer_family="anthropic")
+        except UnapprovedJudgeModelError:
+            offenders.append((row["role_type"], row["role_id"], row["model"], row["endpoint"]))
+            continue
+        if row["endpoint"] != "openai_cli":
+            offenders.append((row["role_type"], row["role_id"], row["model"], row["endpoint"]))
     assert offenders == []
-    # The legacy openai_chatgpt judge slot now carries an IDE Hydrogen pin (cross-family to Neon/Carbon).
+    # The legacy openai_chatgpt judge slot label carries the pairing's Slot 2 model.
     openai_slot_models = {
         row["model"] for row in rows if row["provider_key"] == "openai_chatgpt"
     }
-    assert openai_slot_models == {"gemini-4-hydrogen-medium"}
+    assert openai_slot_models == {_PAIRING.slot2().model}
 
 
 def test_shared_catalog_has_capabilities_not_role_aliases() -> None:

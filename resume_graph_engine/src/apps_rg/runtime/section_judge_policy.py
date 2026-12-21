@@ -33,7 +33,6 @@ class JudgeRuntimeProfile:
     max_attempts: int
     retry_backoff_base_seconds: float
     retry_backoff_max_seconds: float
-    gemini_thinking_level: str
 
     def resolved_max_output_tokens(self, *, attempt: int = 1) -> int:
         return min(self.max_output_tokens_hard_cap, self.max_output_tokens * min(max(1, attempt), 2))
@@ -78,8 +77,8 @@ class SectionJudgePolicy:
 # generator. Anthropic/Claude selector calls are advisory-only and never satisfy X1D proof gates.
 # Recalibrated 2026-06-08 from the older 3-provider
 # PROVIDER_MODEL-era panel. See .codex/rules/judge-calibration-cadence.md.
-_DUAL_JUDGE_PANEL: tuple[str, ...] = ("gemini_pro", "openai_chatgpt")
-_SINGLE_JUDGE_PANEL: tuple[str, ...] = ("gemini_pro",)
+_DUAL_JUDGE_PANEL: tuple[str, ...] = ("slot1_judge", "openai_chatgpt")
+_SINGLE_JUDGE_PANEL: tuple[str, ...] = ("slot1_judge",)
 _COMPETENCIES_JUDGE_PANEL: tuple[str, ...] = _DUAL_JUDGE_PANEL
 
 REQUIRED_JUDGE_PROVIDER_KEYS: tuple[str, ...] = _DUAL_JUDGE_PANEL
@@ -101,7 +100,6 @@ def _parse_judge_runtime_profile(profile_key: str, raw: Mapping[str, Any]) -> Ju
             max_attempts=int(raw["max_attempts"]),
             retry_backoff_base_seconds=float(raw["retry_backoff_base_seconds"]),
             retry_backoff_max_seconds=float(raw["retry_backoff_max_seconds"]),
-            gemini_thinking_level=str(raw["gemini_thinking_level"]),
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise SectionJudgePolicySSOTError(f"Invalid judge runtime profile: {profile_key}") from exc
@@ -123,10 +121,6 @@ def _parse_judge_runtime_profile(profile_key: str, raw: Mapping[str, Any]) -> Ju
     if profile.retry_backoff_max_seconds < profile.retry_backoff_base_seconds:
         raise SectionJudgePolicySSOTError(
             f"judge runtime profile {profile_key} backoff max must be >= backoff base"
-        )
-    if profile.gemini_thinking_level not in {"low", "medium", "high"}:
-        raise SectionJudgePolicySSOTError(
-            f"judge runtime profile {profile_key} has invalid Gemini thinking level"
         )
     return profile
 
@@ -161,15 +155,6 @@ def _load_judge_runtime_profiles() -> dict[JudgeTier, JudgeRuntimeProfile]:
         raise SectionJudgePolicySSOTError(
             "judge runtime profiles must be monotonic from advisory -> standard -> enhanced"
         )
-    thinking_order = {"low": 1, "medium": 2, "high": 3}
-    if not (
-        thinking_order[advisory.gemini_thinking_level]
-        <= thinking_order[standard.gemini_thinking_level]
-        <= thinking_order[enhanced.gemini_thinking_level]
-    ):
-        raise SectionJudgePolicySSOTError(
-            "Gemini thinking levels must be monotonic from advisory -> standard -> enhanced"
-        )
     return out
 
 
@@ -186,8 +171,8 @@ def _enhanced_providers() -> tuple[str, ...]:
 
 
 def _standard_providers() -> tuple[str, ...]:
-    # bullets + narratives: single cross-family backstop by default (narratives write on the
-    # IDE Neon family and must not self-judge; bullet lanes support dual panel via env).
+    # bullets + narratives: single cross-family backstop by default (bullet lanes support the dual
+    # panel via env); on the OpenAI CLI transport every proof section runs the dual panel.
     import os
 
     if get_runtime_env_str("APPS_RG_DUAL_BULLET_JUDGES", "").strip().lower() in ("1", "true", "yes"):
@@ -369,7 +354,6 @@ def policy_matrix_export() -> dict[str, dict[str, Any]]:
                 "max_attempts": rp.max_attempts,
                 "retry_backoff_base_seconds": rp.retry_backoff_base_seconds,
                 "retry_backoff_max_seconds": rp.retry_backoff_max_seconds,
-                "gemini_thinking_level": rp.gemini_thinking_level,
             },
             "judge_packet_required": p.judge_packet_required,
             "grade_only_required": p.grade_only_required,

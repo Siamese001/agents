@@ -117,11 +117,16 @@ def test_compact_human_grades_parser_and_chat_card(tmp_path: Path) -> None:
     rg_item = build_resume_gold_candidates()[0]
     from apps_eval.graders.judge.gold_corpus import canonical_sha256
 
-    ck = canonical_sha256({"item_digest": rg_item.item_digest(), "rubric_sha256": "rsha", "model_slug": "neon"})
+    # The cache is keyed by the judge model AND its effort: a pairing effort change re-scores instead of
+    # silently reusing verdicts produced at another effort.
+    ck = canonical_sha256(
+        {"item_digest": rg_item.item_digest(), "rubric_sha256": "rsha", "model_slug": "gpt-5.6-luna", "effort": "medium"}
+    )
     cache = {ck: {"item_id": rg_item.item_id, "judge_score_1_5": 4.8, "judge_pass": True}}
     cached_res = score_candidate_cached(
         rg_item,
-        model_slug="neon",
+        model_slug="gpt-5.6-luna",
+        effort="medium",
         rubric_doc=rubric_doc,
         rubric_sha256="rsha",
         cache=cache,

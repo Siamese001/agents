@@ -66,7 +66,7 @@ def _judge(
 
 def test_provider_blocked_not_counted_as_pass():
     judges = [
-        _judge(key="gemini_pro", pass_=True),
+        _judge(key="slot1_judge", pass_=True),
         _judge(key="openai_chatgpt", pass_=True, blocked=True),
         _judge(key="anthropic_claude", pass_=False, blocked=True),
     ]
@@ -77,7 +77,7 @@ def test_provider_blocked_not_counted_as_pass():
 
 def test_quorum_pass_with_two_live_judges():
     judges = [
-        _judge(key="gemini_pro", pass_=True),
+        _judge(key="slot1_judge", pass_=True),
         _judge(key="openai_chatgpt", pass_=True),
         _judge(key="anthropic_claude", pass_=False),
     ]
@@ -87,7 +87,7 @@ def test_quorum_pass_with_two_live_judges():
 
 def test_two_judge_split_with_passing_mean_and_no_decisive_failure_passes_quorum():
     judges = [
-        _judge(key="gemini_pro", pass_=True),  # score 0.94 >= 0.88
+        _judge(key="slot1_judge", pass_=True),  # score 0.94 >= 0.88
         _judge(
             key="openai_chatgpt",
             pass_=False,
@@ -107,7 +107,7 @@ def test_two_judge_split_with_passing_mean_and_no_decisive_failure_passes_quorum
 
 def test_two_judge_split_with_decisive_failure_blocks():
     judges = [
-        _judge(key="gemini_pro", pass_=True),
+        _judge(key="slot1_judge", pass_=True),
         _judge(
             key="openai_chatgpt",
             pass_=False,
@@ -279,7 +279,7 @@ def test_full_resume_coherence_judge_request_artifact_survives_long_run_root(
         full_resume_text="SVP agentic AI platform engineering resume.",
         target_company="Anthropic",
         target_role="Manager of Applied AI Architecture, Partnerships",
-        judge_roster=["gemini_pro"],
+        judge_roster=["slot1_judge"],
         artifact_base=artifact_base,
     )
 
@@ -461,7 +461,7 @@ def test_candidate_evidence_packet_preserves_unique_metric_authority_without_dia
 
 def test_target_mandate_divergence_blocks_release_even_with_high_mean():
     judges = [
-        _judge(key="gemini_pro", pass_=True),  # score 0.9 >= 0.8
+        _judge(key="slot1_judge", pass_=True),  # score 0.9 >= 0.8
         JudgeOutput(
             judge_id="x1d_openai_chatgpt_full_resume_coherence",
             provider_name="openai_chatgpt",
@@ -510,7 +510,7 @@ def test_finding_is_negative_assertion_classifications():
 
 def test_negative_assertion_praise_finding_does_not_block_and_allows_mean_quorum():
     judges = [
-        _judge(key="gemini_pro", pass_=True),  # score 0.94 >= 0.88
+        _judge(key="slot1_judge", pass_=True),  # score 0.94 >= 0.88
         _judge(
             key="openai_chatgpt",
             pass_=False,

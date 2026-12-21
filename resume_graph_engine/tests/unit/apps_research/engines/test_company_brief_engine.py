@@ -138,17 +138,13 @@ def _patch_company_brief_gateways(
     )
     payload = _FULL_SYNTHESIS_JSON if openai_content is None else openai_content
 
-    def _fake_run_agy(prompt, *, model, json_schema=None, effort=None, timeout_s=None, **_kwargs):
+    def _fake_run_claude(prompt, *, model, system_prompt=None, json_schema=None, effort=None, timeout_s=None, **_kwargs):
+        # The gateway sends system text as the Claude CLI system prompt and the user text on stdin.
         if captured_messages is not None:
-            sys_part = ""
-            usr_part = prompt
-            if "[SYSTEM]\n" in prompt and "\n\n[USER]\n" in prompt:
-                sys_part, usr_part = prompt.split("\n\n[USER]\n", 1)
-                sys_part = sys_part.replace("[SYSTEM]\n", "", 1)
             captured_messages.append(
                 [
-                    {"role": "system", "content": sys_part},
-                    {"role": "user", "content": usr_part},
+                    {"role": "system", "content": system_prompt or ""},
+                    {"role": "user", "content": prompt},
                 ]
             )
         return SimpleNamespace(
@@ -157,17 +153,18 @@ def _patch_company_brief_gateways(
             status="SUCCESS",
             response=payload,
             structured_output=None,
-            usage={"prompt_tokens": 120, "completion_tokens": 80, "total_tokens": 200},
-            conversation_id="resp-company-brief-test",
+            usage={"input_tokens": 120, "output_tokens": 80},
+            session_id="resp-company-brief-test",
+            duration_seconds=0.1,
         )
 
     monkeypatch.setattr(
-        "apps_research.integrations.ide_cli_research_gateway.ide_cli_ready",
-        lambda **_kwargs: (True, "mock-agy"),
+        "apps_research.integrations.ide_cli_research_gateway.claude_cli_ready",
+        lambda *_a, **_kwargs: (True, "fake claude"),
     )
     monkeypatch.setattr(
-        "apps_research.integrations.ide_cli_research_gateway.run_agy",
-        _fake_run_agy,
+        "apps_research.integrations.ide_cli_research_gateway.run_claude",
+        _fake_run_claude,
     )
     monkeypatch.setenv("APPS_RESEARCH_JUDGE_TRANSPORT", "none")
     if x2_receipt is not None:

@@ -220,7 +220,7 @@ def exploratory_full_paragraph_regen_enabled() -> bool:
 # hardcoded this False made x2_x1d_required_judges_present STRUCTURALLY unsatisfiable — on the
 # initial lane path the X1D panel runs ONLY via refresh_x1d_judges_after_full_x2(prior_judges=[]),
 # so disabling the refresh emitted zero judge rows while the gate still required
-# gemini_pro+openai_chatgpt (full6: NO_JUDGE_ROWS_EMITTED, X3_BLOCK on judge-wiring gates alone
+# slot1_judge+openai_chatgpt (full6: NO_JUDGE_ROWS_EMITTED, X3_BLOCK on judge-wiring gates alone
 # with x2_passed=true). Opt out per-run via APPS_RG_EXEC_SUMMARY_X1D_POST_X2_REFRESH=0.
 RELEASE_POST_X2_JUDGE_REFRESH_ENABLED = True
 

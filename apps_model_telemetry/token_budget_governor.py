@@ -53,7 +53,7 @@ class TokenBudgetPolicy:
         max_tool_calls: int = 24,
         scope: str = "lifetime",
     ) -> Any:
-        """Project TokenBudgetPolicy into Antigravity SDK BudgetConfig."""
+        """Project TokenBudgetPolicy into a ``live_governor.BudgetConfig``."""
         from infrastructure.live_governor import BudgetConfig, BudgetScope
 
         resolved_scope = (
@@ -324,20 +324,12 @@ def reconcile_token_reservation(
     }
 
 
-def inspect_antigravity_stop_reason(response: Any) -> str:
-    """Return canonical StopReason string from an Antigravity SDK response."""
-    from infrastructure.live_governor import LiveTokenGovernor
-
-    return LiveTokenGovernor.inspect_stop_reason(response).value
-
-
 __all__ = [
     "RESERVATION_FILENAME",
     "RESERVATION_SCHEMA_VERSION",
     "TokenBudgetPolicy",
     "TokenBudgetReservation",
     "estimate_input_tokens",
-    "inspect_antigravity_stop_reason",
     "reconcile_token_reservation",
     "reserve_token_budget",
 ]

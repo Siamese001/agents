@@ -132,7 +132,7 @@ def test_drift_evaluator_blocks_critical_fact_veto_swap_and_warns_style_only_e2e
         # Judge A agrees on overall PASS/FAIL (kappa=1.0) but misses unsupported_claim_absent and blames contradiction
         crit_swap_judge[cid] = {
             "evaluator_kind": "blind_subagent_judge",
-            "judge_model_family": "google",
+            "judge_model_family": "openai",
             "external_http_call_count": 0,
             "bundle_digest": "a" * 64,
             "artifact_sha256": art_sha,
@@ -149,7 +149,7 @@ def test_drift_evaluator_blocks_critical_fact_veto_swap_and_warns_style_only_e2e
         j_score = round(h_score + (0.15 if j_jargon and not h_jargon_ok else (-0.15 if h_jargon_ok and not j_jargon else 0.0)), 4)
         style_warn_judge[cid] = {
             "evaluator_kind": "blind_subagent_judge",
-            "judge_model_family": "google",
+            "judge_model_family": "openai",
             "external_http_call_count": 0,
             "bundle_digest": "b" * 64,
             "artifact_sha256": art_sha,

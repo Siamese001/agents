@@ -880,10 +880,8 @@ Tweak compiler.py without artificial pipeline-bundling rejection.
         self.assertEqual(res_timed.returncode, 0)
         self.assertEqual(json.loads(res_timed.stdout.strip())["decision"], "allow")
 
-    def test_create_file_and_start_subagent_matchers_and_sdk_helpers(self) -> None:
+    def test_create_file_and_start_subagent_matchers(self) -> None:
         """Verify create_file and start_subagent are guarded in .agents/hooks.json and hook_dispatch.py."""
-        from tools.hook_dispatch import build_antigravity_sandbox_config, build_antigravity_sdk_hooks
-
         hooks_path = ROOT / ".agents" / "hooks.json"
         if not hooks_path.is_file():
             hooks_path = Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "hooks.json"
@@ -934,12 +932,6 @@ Tweak compiler.py without artificial pipeline-bundling rejection.
         )
         self.assertEqual(res_sub.returncode, 0)
         self.assertEqual(json.loads(res_sub.stdout.strip())["decision"], "allow")
-
-        sdk_hooks = build_antigravity_sdk_hooks(ROOT)
-        self.assertIn("create_file", sdk_hooks["guarded_file_write_tools"])
-        self.assertIn("start_subagent", sdk_hooks["guarded_subagent_tools"])
-        sandbox_cfg = build_antigravity_sandbox_config(enable_sandbox=True)
-        self.assertTrue(sandbox_cfg.get("enable_sandbox") or "run_command" in sandbox_cfg)
 
     def test_cli_hook_subagent_lease_persists_across_subprocesses_and_boost_post_invocation_clean(self) -> None:
         """CLI hook subprocess leases bind persistent caller PID (direct + /bin/sh -c) and /boost subagents skip promotion trap."""

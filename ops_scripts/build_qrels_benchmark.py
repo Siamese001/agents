@@ -24,9 +24,14 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RG_SRC = REPO_ROOT / "resume_graph_engine" / "src"
+# Same order as infrastructure/config/core_governance_paths.py (not importable yet: sys.path is set below).
 CORE_GOV_MCP = Path(
     os.environ.get("CORE_GOVERNANCE_MCP_DIR")
-    or (Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp")
+    or (
+        Path(os.environ["CORE_GOVERNANCE_PLUGIN_ROOT"]) / "mcp"
+        if os.environ.get("CORE_GOVERNANCE_PLUGIN_ROOT", "").strip()
+        else Path.home() / ".gemini" / "config" / "plugins" / "core-governance" / "mcp"
+    )
 )
 for _p in (str(RG_SRC), str(REPO_ROOT), str(CORE_GOV_MCP)):
     if _p in sys.path:

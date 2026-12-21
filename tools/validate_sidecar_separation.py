@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Mechanical validator and reconciler for Agents Repo sidecar prompt automations and cross-repo isolation.
+"""Mechanical validator for Agents Repo sidecar prompt automations and cross-repo isolation.
 
-Verifies and reconciles:
+Verifies (read-only; the repo no longer writes Antigravity launchers, retired with every Antigravity model on
+12/20/2026, and any left on disk are listed in ``retired_antigravity_launchers``, never counted as approved):
 1. Disabled Manual Launcher Catalog (`INV-NO-DAILY-AGENTS-SCHEDULES` & `CATALOG_DISABLED_BY_DEFAULT`):
    - Zero active (`enabled: true`) background schedules for `agents-*` in `/Users/amitayer/.gemini/config/config.json` (`agents_scheduled_count == 0`).
-   - All 7 approved `EXPECTED_AGENTS_SIDECARS` may be materialized in `/Users/amitayer/.gemini/config/sidecars/<id>/sidecar.json` as thin SSOT pointer dereferencers bound to `file:///Users/amitayer/Git/agents` (dynamically resolved live `projectId` from `~/.gemini/config/projects/*.json`, `"enabled": false` by default in `config.json`) for manual one-click launch in the Antigravity Automations UI, while retired `RETIRED_AGENTS_SIDECARS` are cleanly pruned during `--reconcile`.
+   - All 7 approved `EXPECTED_AGENTS_SIDECARS` may be materialized in `/Users/amitayer/.gemini/config/sidecars/<id>/sidecar.json` as thin SSOT pointer dereferencers bound to `file:///Users/amitayer/Git/agents` (dynamically resolved live `projectId` from `~/.gemini/config/projects/*.json`, `"enabled": false` by default in `config.json`) ; a materialized `agentapi` launcher is reported as retired.
    - Any unapproved/rogue `agents-*` directory (not in `EXPECTED_AGENTS_SIDECARS`) or any `agents-*` directory missing its valid `file:///Users/amitayer/Git/agents/automations/prompts/agents_*_agent.md` pointer is rejected fail-closed.
 2. Dedicated Behavioral Auditor Integrity: All 7 `automations/prompts/agents_*_agent.md` prompt specifications invoke their dedicated fail-closed behavioral auditor CLIs (never generic `verify_commit.py` masquerades or print-only inline heredoc scripts).
 3. Cross-Repo Firewall (`INV-REPO-SEPARATION-AGENTS-ONLY`): Every Agents prompt specification enforces `INV-REPO-SEPARATION-AGENTS-ONLY` and prohibits touching `/Users/amitayer/Git/decision-intelligence-engine`.
@@ -15,9 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
-import shutil
 import sys
 from pathlib import Path
 from typing import Any, Sequence
@@ -32,7 +31,6 @@ FALLBACK_AGENTS_PROJECT_ID = "00ceb967-07c7-4f88-bff1-8a348c7875a4"
 REQUIRED_SIDECAR_ACCESS_GRANTS: tuple[str, ...] = (
     "command(.venv/bin/python)",
     "command(git)",
-    "command(agy)",
 )
 
 
@@ -287,118 +285,20 @@ def _validate_prompt_shell_isolation(label: str, text: str) -> list[str]:
     return errs
 
 
-def resolve_antigravity_skills_paths(repo_root: Path = REPO_ROOT) -> list[str]:
-    """Return canonical skills_paths list for LocalAgentConfig(skills_paths=[...])."""
-    return [str((repo_root / ".agents" / "skills").resolve())]
+def antigravity_launcher_model(payload: dict[str, Any]) -> str | None:
+    """The model an Antigravity ``agentapi`` launcher would start, or None when the payload is not one.
 
-
-def build_antigravity_sdk_triggers(repo_root: Path = REPO_ROOT) -> list[dict[str, Any]]:
-    """Build programmatic google.antigravity.triggers (every, on_file_change) specs for assurance workflows."""
-    try:
-        from google.antigravity import triggers as ag_triggers  # type: ignore
-    except ImportError:
-        ag_triggers = None
-
-    trigger_specs: list[dict[str, Any]] = []
-    for workflow_id, spec in EXPECTED_AGENTS_SIDECARS.items():
-        cron_expr = str(spec.get("cron") or "CRON_TZ=America/New_York 0 5 * * *")
-        det_ep = str(spec.get("deterministic_entrypoint") or "")
-        entry: dict[str, Any] = {
-            "workflow_id": workflow_id,
-            "every": cron_expr,
-            "on_file_change": det_ep,
-            "skills_paths": resolve_antigravity_skills_paths(repo_root),
-            "enabled": False,
-        }
-        if ag_triggers is not None:
-            for attr in ("every", "on_file_change"):
-                if hasattr(ag_triggers, attr):
-                    entry[f"sdk_{attr}_available"] = True
-        trigger_specs.append(entry)
-    return trigger_specs
-
-
-def build_agents_sidecar_payload(workflow_id: str, spec: dict[str, Any]) -> dict[str, Any]:
-    """Construct the thin SSOT pointer sidecar.json payload for an Agents workflow."""
-    prompt_abs = f"{AGENTS_CANONICAL_ROOT}/automations/prompts/{spec['prompt_file']}"
-    pointer_prompt = (
-        f"Read and execute the task specification defined at file://{prompt_abs} "
-        "following all rules and invariants within."
-    )
-    return {
-        "builtin": "schedule",
-        "restart_policy": "always",
-        "args": [
-            str(spec.get("cron") or "CRON_TZ=America/New_York 0 5 * * *"),
-            "agentapi",
-            "new-conversation",
-            "--model=pro",
-            "--",
-            pointer_prompt,
-        ],
-        "display_name": str(spec["display_name"]),
-        "agent_permissions": {
-            "workspace_uris": [f"file://{AGENTS_CANONICAL_ROOT}"],
-            "access_grants": list(REQUIRED_SIDECAR_ACCESS_GRANTS),
-        },
-    }
-
-
-def reconcile_agents_sidecars(
-    *,
-    sidecars_root: Path = DEFAULT_SIDECARS_ROOT,
-    project_id: str | None = None,
-) -> dict[str, Any]:
-    """Materialize the 7 EXPECTED_AGENTS_SIDECARS as disabled manual launchers and prune retired agents-* entries."""
-    resolved_project_id = project_id or resolve_agents_project_id(sidecars_root.parent)
-    sidecars_root.mkdir(parents=True, exist_ok=True)
-    pruned_retired: list[str] = []
-    for retired_id in sorted(RETIRED_AGENTS_SIDECARS):
-        ret_dir = sidecars_root / retired_id
-        if ret_dir.is_dir() and not ret_dir.is_symlink():
-            shutil.rmtree(ret_dir, ignore_errors=True)
-            pruned_retired.append(retired_id)
-
-    reconciled: list[str] = []
-    for workflow_id, spec in EXPECTED_AGENTS_SIDECARS.items():
-        sc_dir = sidecars_root / workflow_id
-        sc_dir.mkdir(parents=True, exist_ok=True)
-        payload = build_agents_sidecar_payload(workflow_id, spec)
-        (sc_dir / "sidecar.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        reconciled.append(workflow_id)
-
-    config_file = sidecars_root.parent / "config.json"
-    config_synced = 0
-    if config_file.is_file():
-        cfg = json.loads(config_file.read_text(encoding="utf-8"))
-        sidecars_map = cfg.setdefault("sidecars", {})
-        for retired_id in RETIRED_AGENTS_SIDECARS:
-            sidecars_map.pop(retired_id, None)
-        for workflow_id in EXPECTED_AGENTS_SIDECARS:
-            existing_entry = sidecars_map.get(workflow_id) if isinstance(sidecars_map.get(workflow_id), dict) else {}
-            existing_enabled = existing_entry.get("enabled")
-            sidecars_map[workflow_id] = {
-                "enabled": existing_enabled if isinstance(existing_enabled, bool) else False,
-                "projectId": resolved_project_id,
-            }
-            config_synced += 1
-        config_file.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
-        try:
-            os.utime(config_file, None)
-        except OSError:
-            pass
-
-    try:
-        os.utime(sidecars_root, None)
-    except OSError:
-        pass
-
-    return {
-        "reconciled_count": len(reconciled),
-        "reconciled_sidecars": reconciled,
-        "pruned_retired": pruned_retired,
-        "config_synced": config_synced,
-    }
+    The repo no longer writes these launchers (operator ruling 12/20/2026: every Antigravity model is retired);
+    a launcher still materialized under the sidecars root is reported as retired, never counted as approved.
+    """
+    args = payload.get("args")
+    if not isinstance(args, list) or "agentapi" not in [str(a) for a in args]:
+        return None
+    for arg in args:
+        text = str(arg)
+        if text.startswith("--model="):
+            return text.split("=", 1)[1] or "unspecified"
+    return "unspecified"
 
 
 def validate_sidecar_separation(
@@ -546,6 +446,7 @@ def validate_sidecar_separation(
     agents_scheduled_count = 0
     agents_catalog_count = 0
     validated_nee_count = 0
+    retired_antigravity_launchers: list[str] = []
     if sidecars_root.is_dir():
         for child in sorted(sidecars_root.iterdir()):
             if not child.is_dir():
@@ -608,6 +509,10 @@ def validate_sidecar_separation(
                         f"Agents sidecar '{child.name}' references forbidden NEE path '{NEE_CANONICAL_ROOT}'"
                     )
                     continue
+                launcher_model = antigravity_launcher_model(ag_payload)
+                if launcher_model is not None:
+                    retired_antigravity_launchers.append(f"{child.name} (agentapi --model={launcher_model})")
+                    continue
                 agents_catalog_count += 1
                 continue
 
@@ -654,7 +559,7 @@ def validate_sidecar_separation(
                         if sid not in EXPECTED_AGENTS_SIDECARS:
                             agents_scheduled_count += 1
                             violations.append(
-                                f"Global config.json retains unapproved schedule entry '{sid}'; run --reconcile to prune"
+                                f"Global config.json retains unapproved schedule entry '{sid}'; remove it from the global config"
                             )
                         elif not isinstance(s_cfg, dict) or s_cfg.get("enabled") is not False:
                             agents_scheduled_count += 1
@@ -681,6 +586,8 @@ def validate_sidecar_separation(
         "nee_sidecar_count": validated_nee_count,
         "collision_count": len(violations),
         "violations": violations,
+        # Antigravity launchers left on disk from before the 12/20/2026 retirement; the operator removes them.
+        "retired_antigravity_launchers": retired_antigravity_launchers,
     }
 
 
@@ -688,17 +595,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate Agents on-demand separation and mirrored disabled sidecars.")
     parser.add_argument("--repo-root", type=Path, default=REPO_ROOT, help="Agents repository root")
     parser.add_argument("--sidecars-root", type=Path, default=DEFAULT_SIDECARS_ROOT, help="Global sidecars root")
-    parser.add_argument("--reconcile", action="store_true", help="Materialize 7 disabled manual launchers and prune retired ones")
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
     args = parser.parse_args(argv)
-
-    if args.reconcile:
-        reconcile_agents_sidecars(sidecars_root=args.sidecars_root.resolve())
 
     result = validate_sidecar_separation(
         repo_root=args.repo_root.resolve(),
         sidecars_root=args.sidecars_root.resolve(),
     )
+    for launcher in result["retired_antigravity_launchers"]:
+        print(f"[WARN] Retired Antigravity launcher still on disk (not an approved launcher): {launcher}", file=sys.stderr)
     if args.json:
         print(json.dumps(result, indent=2))
     else:
