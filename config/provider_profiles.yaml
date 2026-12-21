@@ -98,7 +98,7 @@ profiles:
     pin_owner: apps_rg.section_generation.claude_cli
     pin_review_after: "2027-02-25"
     # Explicit per-section Claude drafting pins served by the headless Claude CLI (approved
-    # drafting models only: Claude Haiku 4.5, Sonnet 5.5, Opus 5.5; no other vendor drafts).
+    # drafting models only: Claude Haiku 4.5, Sonnet 5.5, Opus 5.5, Opus 5.6; no other vendor drafts).
     # executive_summary drafts on Claude Opus 5.5; every other section on Claude Sonnet 5.5.
     # Reasoning effort per section is preserved through the CLI --effort flag (effort_by_section).
     model_by_section:
@@ -276,6 +276,7 @@ ide_cli_generation:
     - openai
   # Approved Claude drafting pins (drafting_model_ssot.APPROVED_CLAUDE_DRAFTING_MODELS).
   drafting_models:
+    - claude-opus-5-6
     - claude-opus-5-5
     - claude-sonnet-5-5
   # OpenAI CLI pins for non-drafting reasoning roles (reasoning_models, selectors); zero Claude slugs permitted.
