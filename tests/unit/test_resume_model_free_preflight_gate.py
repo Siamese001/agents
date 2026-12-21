@@ -453,3 +453,20 @@ def test_a_projection_that_cannot_be_rebuilt_fails_closed(
     monkeypatch.setattr(gate, "discover_run_dirs", lambda repo_root: ([tmp_path / "full_resume_a"], "test"))
     monkeypatch.setattr(gate, "discover_rejected_draft_runs", lambda repo_root: [])
     assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+
+
+def test_a_lane_whose_branch_fixes_one_of_two_co_failing_gates_is_not_introduced() -> None:
+    both = _row("full_resume_a", "x2_saved_drafts", "x2_density")
+    both["gate_ids"] = ["x2_density", "x2_judges_present"]
+    density_only = _row("full_resume_a", "x2_saved_drafts", "x2_density")
+    other_gate = _row("full_resume_a", "x2_saved_drafts", "x2_new_gate")
+    other_place = _row("full_resume_b", "x2_saved_drafts", "x2_density")
+    branch = gate.fail_rows(_report([density_only, other_gate, other_place]))
+    base = gate.fail_rows(_report([both]))
+    introduced, pre_existing, fixed = gate.classify(branch, base)
+    assert [(key[0], key[4]) for key in pre_existing] == [("full_resume_a", ("x2_density",))]
+    assert [(key[0], key[4]) for key in introduced] == [
+        ("full_resume_a", ("x2_new_gate",)),
+        ("full_resume_b", ("x2_density",)),
+    ]
+    assert [key[4] for key in fixed] == [("x2_density", "x2_judges_present")]

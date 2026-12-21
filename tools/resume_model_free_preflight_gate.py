@@ -479,10 +479,29 @@ def fail_rows(report: dict[str, Any]) -> dict[FailKey, dict[str, Any]]:
 def classify(
     branch: dict[FailKey, dict[str, Any]], base: dict[FailKey, dict[str, Any]]
 ) -> tuple[list[FailKey], list[FailKey], list[FailKey]]:
-    """Split FAIL rows into (introduced by the branch, pre-existing on the base, fixed by the branch)."""
-    introduced = sorted(key for key in branch if key not in base or key[1] in ALWAYS_BLOCKING_TRACKS)
-    pre_existing = sorted(key for key in branch if key in base and key[1] not in ALWAYS_BLOCKING_TRACKS)
-    fixed = sorted(key for key in base if key not in branch)
+    """Split FAIL rows into (introduced by the branch, pre-existing on the base, fixed by the branch).
+
+    One row can carry several gate ids (every gate the lane's replay failed). A branch row is
+    pre-existing when each of its gate ids also fails on the base at the same run, track, stage and
+    section, so a branch that fixes one of two co-failing gates does not turn the other into a new
+    failure; a row with no gate id must match a base row exactly. A base row is fixed when some of
+    its gate ids no longer fail at that place on the branch. Guard rows always block.
+    """
+
+    def _gates_at(rows: dict[FailKey, dict[str, Any]]) -> dict[tuple[str, str, str, str], set[str]]:
+        at: dict[tuple[str, str, str, str], set[str]] = {}
+        for key in rows:
+            at.setdefault(key[:4], set()).update(key[4])
+        return at
+
+    base_at, branch_at = _gates_at(base), _gates_at(branch)
+
+    def _covered(key: FailKey, other: dict[FailKey, dict[str, Any]], at: dict[tuple[str, str, str, str], set[str]]) -> bool:
+        return key in other if not key[4] else set(key[4]) <= at.get(key[:4], set())
+
+    introduced = sorted(key for key in branch if key[1] in ALWAYS_BLOCKING_TRACKS or not _covered(key, base, base_at))
+    pre_existing = sorted(key for key in branch if key[1] not in ALWAYS_BLOCKING_TRACKS and _covered(key, base, base_at))
+    fixed = sorted(key for key in base if not _covered(key, branch, branch_at))
     return introduced, pre_existing, fixed
 
 
