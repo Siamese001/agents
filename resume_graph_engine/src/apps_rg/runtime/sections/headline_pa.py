@@ -18,6 +18,8 @@ import yaml
 from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInput
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    HEADLINE_TAUGHT_JUDGE_CHECKS,
+    taught_judge_checks_rule,
     HEADLINE_EXECUTIVE_ABSTRACTION_NOUNS,
     HEADLINE_FORBIDDEN_PLUMBING_LABELS,
     HEADLINE_PILLAR_MAX_WORDS,
@@ -26,6 +28,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     HEADLINE_SIGNAL_FLOOR_PLATFORM_TOKENS,
     headline_pillar_contract_block,
 )
+from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 from apps_rg.runtime.sections.section_product_shape_ssot import HEADLINE_MAX_CHARS, HEADLINE_WORD_MAX, HEADLINE_WORD_MIN
 from apps_rg.runtime.dispatch.input_authority_prompt_block import (
     augment_section_compiled_with_input_authority,
@@ -351,6 +354,7 @@ def build_headline_assembly_input(
         "source_fact_ids (non-empty string array drawn exactly from ALLOWED_SOURCE_FACT_IDS; graph-era reb_* and skill_* IDs are valid when explicitly allowed). ",
         "FORBIDDEN: flat arrays of strings such as [\"bul_unify_001\",\"bul_unify_005\"] — invalid for proof.\n",
         "jd_alignment must include jd_used_as_proof: false and briefing_used_as_proof: false (both booleans).\n",
+        taught_judge_checks_rule(HEADLINE_TAUGHT_JUDGE_CHECKS, judge_check_questions("headline")) + "\n",
     ]
     alloc_block = _format_allocation_authority_block(plan, prefix=prefix)
     if alloc_block:

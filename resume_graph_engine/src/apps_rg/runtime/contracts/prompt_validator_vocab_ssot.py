@@ -2641,6 +2641,49 @@ ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
     NARRATIVE_EPISODE_BOUNDARY_CHECK,
 )
 
+# The executive summary's and headline's judges ask these too (the lockstep audit pinned both as
+# untaught until run 44's live rehearsal): each sentence a distinct mechanism and outcome, each
+# headline segment plain and unstuffed.
+EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK = WriterTaughtJudgeCheck(
+    check_id="distinct_mechanism_to_outcome",
+    rule=(
+        "ONE MECHANISM AND ONE OUTCOME PER SENTENCE: each sentence names its own executive mechanism (how "
+        "the candidate ran, built, or changed something) and the measured business outcome a cited fact "
+        "ties to that mechanism; no two sentences repeat a mechanism, an outcome, or a metric."
+    ),
+)
+EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK,)
+HEADLINE_NATURAL_CLARITY_CHECK = WriterTaughtJudgeCheck(
+    check_id="natural_executive_clarity",
+    rule=(
+        "PLAIN, CRISP SEGMENTS: name each segment as a capability an executive reader understands on the "
+        "first pass, in plain English; never opaque jargon, an internal system name, or keyword stuffing "
+        "(no segment is a keyword list, and no word repeats across segments to pad them)."
+    ),
+)
+HEADLINE_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (HEADLINE_NATURAL_CLARITY_CHECK,)
+
+# Run 44's summary ended a sentence with "so autonomous agents act only within defined boundaries":
+# a purpose clause no cited fact states (the judge scored verified_claim_entailment NO). The writer is
+# told this rule and ``executive_summary_unstated_purpose_clauses`` fails such a clause before any judge.
+EXEC_SUMMARY_PURPOSE_CONNECTORS: tuple[str, ...] = (
+    "so that", "so", "ensuring", "to ensure", "guaranteeing", "which ensures", "which ensured",
+)
+# A purpose clause passes when at least this share of its content words appears in its cited facts.
+EXEC_SUMMARY_PURPOSE_CLAUSE_MIN_SUPPORT = 0.5
+# Shorter purpose clauses (in content words) are not judged: too little to measure.
+EXEC_SUMMARY_PURPOSE_CLAUSE_MIN_WORDS = 3
+
+
+def executive_summary_purpose_clause_rule() -> str:
+    """The summary writer's rule for purpose and result clauses (the gate's connectors, quoted)."""
+    connectors = ", ".join(f"'{c}'" for c in EXEC_SUMMARY_PURPOSE_CONNECTORS if not c.startswith("which"))
+    return (
+        f"No unstated purpose: never add a purpose or result clause ({connectors}) that the sentence's cited "
+        "facts do not state, and never add an absolute such as 'only', 'always', or 'every' they do not "
+        "state; end the sentence at what the facts say."
+    )
+
 
 def taught_judge_checks_rule(
     checks: Sequence[WriterTaughtJudgeCheck],

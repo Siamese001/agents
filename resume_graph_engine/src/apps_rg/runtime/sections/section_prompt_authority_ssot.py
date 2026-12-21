@@ -28,12 +28,15 @@ P0_ALIGNMENT_LANES: frozenset[str] = frozenset(
     }
 )
 
-PromptSourceKind = str  # yaml_template | yaml_section_spec | legacy_i0 | pa_u0_snippet | w7_shell_slots | role_episode_compiled_prompt
+PromptSourceKind = str  # yaml_template | yaml_section_spec | legacy_i0 | pa_u0_snippet | w7_shell_slots | role_episode_compiled_prompt | rendered_system_prompt
 
 # A role-episode lane's writer is sent two messages and nothing else: the compiler's system preamble
 # and the prompt ``role_episode.prompt_compiler._compiled_prompt`` builds. Its YAML template and the
 # PA core law are never sent, so they are not its prompt sources.
 ROLE_EPISODE_COMPILED_PROMPT: PromptSourceKind = "role_episode_compiled_prompt"
+# A template-driven writer whose system prompt is the template filled from SSOT slots (the executive
+# summary): the audit reads the filled prompt the writer is sent, not the slot names.
+RENDERED_SYSTEM_PROMPT: PromptSourceKind = "rendered_system_prompt"
 
 
 def role_episode_writer_lanes() -> frozenset[str]:
@@ -335,12 +338,28 @@ def _executable_sources_for_section(section_id: str) -> list[dict[str, str]]:
                 "ref": "apps_rg.runtime.sections.headline_pa.build_headline_assembly_input",
             }
         )
+    if section_id == "executive_summary":
+        # The YAML template's system prompt holds SSOT slots ("{taught_judge_checks_rule}"); the writer is
+        # sent it with every slot filled, so the audit reads the filled text.
+        sources.append(
+            {
+                "kind": RENDERED_SYSTEM_PROMPT,
+                "ref": "apps_rg.runtime.sections.executive_summary_v2.prompt_and_generate.render_v2_system_prompt",
+            }
+        )
     return sources
 
 
 EXECUTABLE_PROMPT_SOURCES: dict[str, list[dict[str, str]]] = {
     section_id: _executable_sources_for_section(section_id) for section_id in GENERATED_LANES
 }
+
+
+def _rendered_system_prompt_corpus(ref: str) -> str:
+    """The system prompt a template-driven writer is sent: the lane's own renderer over its template."""
+    module_name, _, fn_name = ref.rpartition(".")
+    mod = importlib.import_module(module_name)
+    return str(getattr(mod, fn_name)(mod.load_v2_prompt_template()))
 
 
 def _legacy_i0_corpus(section_id: str) -> str:
@@ -393,6 +412,8 @@ def collect_executable_prompt_corpus(section_id: str) -> str:
             parts.append(_legacy_i0_corpus(section_id))
         elif kind == ROLE_EPISODE_COMPILED_PROMPT:
             parts.append(_role_episode_compiled_corpus(section_id))
+        elif kind == RENDERED_SYSTEM_PROMPT:
+            parts.append(_rendered_system_prompt_corpus(ref))
         elif kind == "pa_u0_snippet":
             if section_id == "executive_summary":
                 parts.append(_executive_summary_extra_corpus())

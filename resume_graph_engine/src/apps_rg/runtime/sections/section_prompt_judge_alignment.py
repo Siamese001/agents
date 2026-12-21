@@ -16,6 +16,8 @@ from typing import Any
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     BULLET_DISTINCT_MECHANISM_CHECK,
     BULLET_NATURAL_VOICE_CHECK,
+    EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK,
+    HEADLINE_NATURAL_CLARITY_CHECK,
 )
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 from apps_rg.runtime.judges.graph_skills_x1d_rubric_contract import (
@@ -120,12 +122,12 @@ DIMENSION_PROMPT_CONCEPTS: dict[str, tuple[str, ...]] = {
     "executive_altitude_and_scope": ("seniority_altitude", "target_emphasis"),
     "mandate_fit_without_clutter": ("target_emphasis", "anti_clutter"),
     "authentic_human_voice": ("natural_prose",),
-    "distinct_mechanism_to_outcome": ("mechanism", "measured_outcome", "non_duplication"),
+    EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK.check_id: ("mechanism", "measured_outcome", "non_duplication"),
     # headline
     "source_fact_grounding": ("fact_grounding",),
     "no_target_as_experience": ("target_not_proof",),
     "target_mandate_alignment": ("target_emphasis",),
-    "natural_executive_clarity": ("natural_prose", "anti_clutter"),
+    HEADLINE_NATURAL_CLARITY_CHECK.check_id: ("natural_prose", "anti_clutter"),
 }
 
 

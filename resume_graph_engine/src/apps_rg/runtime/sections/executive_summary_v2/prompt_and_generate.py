@@ -11,9 +11,10 @@ import yaml
 
 from apps_rg.runtime.c0.resume_graph_claim_binding import required_allocation_fact_bindings
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
-    executive_summary_lower_bound_rule, executive_summary_s1_opener_rule, executive_summary_sentence_opener_rule,
-    filter_executive_summary_credential_elevation_ids, reserved_details_prompt_block,
+    executive_summary_lower_bound_rule, executive_summary_purpose_clause_rule, executive_summary_s1_opener_rule,
+    executive_summary_sentence_opener_rule, filter_executive_summary_credential_elevation_ids, reserved_details_prompt_block,
 )
+from apps_rg.runtime.judges.writer_taught_judge_checks import executive_summary_taught_checks_rule
 from apps_rg.runtime.contracts.writer_limits_ssot import exec_summary_cadence_rule, exec_summary_length_rule, exec_summary_roll_call_rule
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.section_model_limits import external_openai_generation_model, resolve_section_generation_model
@@ -53,7 +54,7 @@ def load_v2_prompt_template() -> dict[str, Any]:
     return data
 
 
-# System-prompt slots filled from the SSOTs, so the writer reads the opener, length, cadence and roll-call limits the X2 gates apply.
+# System-prompt slots filled from the SSOTs: the limits the X2 gates apply and the judge checks the writer is taught.
 SYSTEM_PROMPT_SSOT_SLOTS: dict[str, Callable[[], str]] = {
     "{s1_opener_rule}": executive_summary_s1_opener_rule,
     "{sentence_opener_rule}": executive_summary_sentence_opener_rule,
@@ -61,6 +62,8 @@ SYSTEM_PROMPT_SSOT_SLOTS: dict[str, Callable[[], str]] = {
     "{length_rule}": exec_summary_length_rule,
     "{cadence_rule}": exec_summary_cadence_rule,
     "{roll_call_rule}": exec_summary_roll_call_rule,
+    "{purpose_clause_rule}": executive_summary_purpose_clause_rule,
+    "{taught_judge_checks_rule}": executive_summary_taught_checks_rule,
 }
 
 
