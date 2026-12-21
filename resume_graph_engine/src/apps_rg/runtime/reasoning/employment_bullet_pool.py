@@ -9,6 +9,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
+from apps_rg.runtime.contracts.selector_skip_contract import (
+    SELECTOR_NO_VERDICT,
+    SKIP_NO_RECEIPT,
+    is_selector_skipped,
+    is_skipped_selection_row,
+    selector_skip_receipt,
+    skip_reason_text,
+)
 from apps_rg.runtime.judges.employment_bullet_judge_rubric import (
     EMPLOYMENT_BULLET_RUBRIC_VERSION,
     pool_selector_dimension_ids,
@@ -121,6 +129,8 @@ class EmploymentSelectionGate:
     duplicate_source_fact_ids: tuple[str, ...] = ()
     slots_missing_source_fact_ids: tuple[str, ...] = ()
     proof_unique_source_fact_gate_active: bool = False
+    #: Filled slots no selector model scored. They count toward ``ok`` as filled, never as a pass.
+    slots_selector_skipped: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -137,6 +147,7 @@ class EmploymentSelectionGate:
             "duplicate_source_fact_ids": list(self.duplicate_source_fact_ids),
             "slots_missing_source_fact_ids": list(self.slots_missing_source_fact_ids),
             "proof_unique_source_fact_gate_active": self.proof_unique_source_fact_gate_active,
+            "slots_selector_skipped": list(self.slots_selector_skipped),
         }
 
 
@@ -413,6 +424,11 @@ def evaluate_employment_selection_quality(
     merged_parsed: dict[str, Any],
     min_score: float | None = None,
 ) -> EmploymentSelectionGate:
+    """Whether every slot is filled, and by a selection that is good enough where a model scored it.
+
+    A slot no selector model scored has nothing to hold to the score floor. It is reported in
+    ``slots_selector_skipped``, never in ``slots_passing``; its quality is for X2 and the X1D judges.
+    """
     lane = str(section_lane or "").strip().lower()
     threshold = min_score if min_score is not None else min_selection_score_for_lane(lane)
     n_final = len(required_bullet_ids) if required_bullet_ids else FINAL_BULLET_COUNT.get(lane, 0)
@@ -431,6 +447,7 @@ def evaluate_employment_selection_quality(
     passing: list[str] = []
     below: list[str] = []
     missing: list[str] = []
+    skipped: list[str] = []
     slots_missing_source_fact_ids: list[str] = []
 
     for bid in required_bullet_ids:
@@ -438,14 +455,14 @@ def evaluate_employment_selection_quality(
         bullet_present = any(
             isinstance(b, dict) and str(b.get("bullet_id") or "").strip() == bid for b in (bullets or [])
         )
-        if sel is None or not _selection_row_passes(sel):
+        slot_skipped = is_skipped_selection_row(sel)
+        if sel is None or not (slot_skipped or _selection_row_passes(sel)):
             missing.append(bid)
             continue
-        score = _selection_row_score(sel)
-        if score < threshold:
+        if not slot_skipped and _selection_row_score(sel) < threshold:
             below.append(bid)
         elif bullet_present:
-            passing.append(bid)
+            (skipped if slot_skipped else passing).append(bid)
             if lane in PROOF_UNIQUE_SOURCE_FACT_LANES and not source_ids_by_slot.get(bid):
                 slots_missing_source_fact_ids.append(bid)
         else:
@@ -471,7 +488,7 @@ def evaluate_employment_selection_quality(
         )
 
     ok = (
-        len(passing) == n_final
+        len(passing) + len(skipped) == n_final
         and bullets_n == n_final
         and not below
         and not missing
@@ -490,6 +507,7 @@ def evaluate_employment_selection_quality(
         duplicate_source_fact_ids=tuple(duplicate_source_fact_ids),
         slots_missing_source_fact_ids=tuple(slots_missing_source_fact_ids),
         proof_unique_source_fact_gate_active=lane in PROOF_UNIQUE_SOURCE_FACT_LANES,
+        slots_selector_skipped=tuple(skipped),
     )
 
 
@@ -498,6 +516,81 @@ def is_employment_pool_generation(gen_meta: dict[str, Any] | None) -> bool:
     return mode.startswith("model_employment_pool") or mode.startswith(
         "retired_provider_employment_pool"
     )
+
+
+def _load_selector_receipt_and_selections(
+    artifact_dir: Path,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """The selector's own receipt (``{}`` when none is on disk) and the slot rows it was used for."""
+    receipt: dict[str, Any] = {}
+    judge_path = artifact_dir / "bullet_pool_claude_selector_judge.json"
+    if judge_path.is_file():
+        loaded = json.loads(judge_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            receipt = dict(loaded)
+    selections: list[dict[str, Any]] = []
+    sel_path = artifact_dir / "bullet_pool_selection.json"
+    if sel_path.is_file():
+        sel_doc = json.loads(sel_path.read_text(encoding="utf-8"))
+        if isinstance(sel_doc, dict):
+            selections = [s for s in (sel_doc.get("selections") or []) if isinstance(s, dict)]
+    return receipt, selections
+
+
+def _selector_row_without_verdict(
+    receipt: dict[str, Any],
+    selections: list[dict[str, Any]],
+    *,
+    lane: str,
+    judge_role: str,
+    selection_mode: str,
+    gate_ok: bool,
+    threshold: float,
+) -> dict[str, Any] | None:
+    """The X1D row of a selector that gave no verdict, or ``None`` when a model really answered.
+
+    No receipt on disk means no call can be shown, so it is a skip, never a pass read off the routing pin.
+    A call that failed keeps its own model and error, and still has no pass and no score.
+    """
+    if not receipt or is_selector_skipped(receipt):
+        if not receipt:
+            row_reason = next(
+                (str(s.get("skip_reason") or "") for s in selections if is_skipped_selection_row(s)), ""
+            )
+            receipt = selector_skip_receipt(
+                section_id=lane, judge_role=judge_role, reason=row_reason or SKIP_NO_RECEIPT
+            )
+        row = dict(receipt)
+        what = f"skipped ({skip_reason_text(row)})"
+    elif str(receipt.get("evaluator_mode") or "") != "MODEL_BACKED":
+        row = {
+            **receipt,
+            "evaluator_mode": SELECTOR_NO_VERDICT,
+            "provider_status": SELECTOR_NO_VERDICT,
+            "selector_call_status": str(receipt.get("provider_status") or receipt.get("evaluator_mode") or ""),
+            "decisive_failure": False,
+            "normalized_score": None,
+            "score": None,
+            "pass": None,
+        }
+        what = f"called and gave no verdict ({row['selector_call_status']})"
+    else:
+        return None
+    row.update(
+        section_id=lane,
+        judge_role=judge_role,
+        advisory_only=True,
+        proof_eligible_judge=False,
+        threshold=threshold,
+        normalized_threshold=threshold,
+        selection_mode=selection_mode,
+        selection_gate_ok=gate_ok,
+        findings=[
+            f"Pool selector {what}: {len(selections)} slots filled without a model score, gate_ok={gate_ok}"
+        ],
+    )
+    row.pop("pass_", None)
+    return row
 
 
 def _selector_model_row(section_id: str, *, slot_kind: str) -> tuple[str, str, str]:
@@ -530,41 +623,64 @@ def competencies_pool_x1d_judge_rows(
     n_min = COMPETENCIES_MIN_CATEGORY_COUNT
     n_max = COMPETENCIES_FINAL_CATEGORY_COUNT
 
-    judge_path = artifact_dir / "bullet_pool_claude_selector_judge.json"
-    sel_path = artifact_dir / "bullet_pool_selection.json"
-    row: dict[str, Any] = {}
-    if judge_path.is_file():
-        loaded = json.loads(judge_path.read_text(encoding="utf-8"))
-        if isinstance(loaded, dict):
-            row = dict(loaded)
-
-    selections: list[dict[str, Any]] = []
-    if sel_path.is_file():
-        sel_doc = json.loads(sel_path.read_text(encoding="utf-8"))
-        if isinstance(sel_doc, dict):
-            selections = [s for s in (sel_doc.get("selections") or []) if isinstance(s, dict)]
-
-    from apps_rg.runtime.reasoning.bullet_pool_sync_helpers import apply_selector_mean_and_min_scores
-    min_score = apply_selector_mean_and_min_scores(row, selections)
-    categories_ok = bool(selections) and all(float(s.get("score") or 0.0) >= threshold for s in selections)
-    passed = gate_ok and categories_ok and n_min <= len(selections) <= n_max
+    row, selections = _load_selector_receipt_and_selections(artifact_dir)
 
     # E2E-08 guard: distinguish EMPTY selection input from below-threshold quality failure.
     empty_selection = not selections
-    selection_file_present = sel_path.is_file()
-    diagnostic_reason = (
-        ("selector_returned_no_candidates" if selection_file_present else "no_selection_input_artifact")
-        if empty_selection
-        else None
+    selection_file_present = (artifact_dir / "bullet_pool_selection.json").is_file()
+    empty_diagnostic: dict[str, Any] = {}
+    if empty_selection:
+        # Truthful diagnostic: this is an upstream selector/data condition, not a model
+        # judge-quality failure. Stamp an explicit reason so it cannot be mistaken for one.
+        diagnostic_reason = (
+            "selector_returned_no_candidates" if selection_file_present else "no_selection_input_artifact"
+        )
+        empty_diagnostic = {
+            "provider_status": "BLOCKED_NO_SELECTION",
+            "diagnostic_reason": diagnostic_reason,
+            "findings": [
+                f"Competencies graph pool selector BLOCKED: {diagnostic_reason} "
+                f"(0 category selections, selection_file_present={selection_file_present}, "
+                f"gate_ok={gate_ok}, target_emit={n_min}-{n_max}). Upstream selector/data condition, "
+                f"not a model-quality judge failure."
+            ],
+        }
+
+    no_verdict = _selector_row_without_verdict(
+        row,
+        selections,
+        lane=lane,
+        judge_role="competencies_graph_pool_selector",
+        selection_mode=str((gen_meta or {}).get("selection_mode") or "competencies_selector_without_verdict"),
+        gate_ok=gate_ok,
+        threshold=threshold,
     )
+    if no_verdict is not None:
+        no_verdict["final_category_count"] = int(gate.get("categories_in_merged") or len(selections))
+        no_verdict["empty_selection"] = empty_selection
+        no_verdict["selection_file_present"] = selection_file_present
+        if empty_selection:
+            # Nothing was selected at all, which is a block to look at and not a harmless skip.
+            no_verdict["evaluator_mode"] = SELECTOR_NO_VERDICT
+            no_verdict.update(empty_diagnostic)
+        return [no_verdict]
+
+    from apps_rg.runtime.reasoning.bullet_pool_sync_helpers import apply_selector_mean_and_min_scores
+    min_score = apply_selector_mean_and_min_scores(row, selections)
+    # A verdict needs at least one category the model itself scored; governed completions carry their own score.
+    model_scored = any(not is_skipped_selection_row(s) for s in selections)
+    categories_ok = model_scored and all(float(s.get("score") or 0.0) >= threshold for s in selections)
+    passed = gate_ok and categories_ok and n_min <= len(selections) <= n_max
 
     selector_provider_key, selector_model, selector_model_source = _selector_model_row(lane, slot_kind="competencies")
     selector_provider_name = "Anthropic Claude" if selector_provider_key == "anthropic_claude" else "OpenAI ChatGPT"
     row.setdefault("judge_id", f"x1d_{selector_provider_key}_{lane}_pool")
     row.setdefault("provider_name", selector_provider_name)
-    row.setdefault("model_name", selector_model)
+    # Only the receipt can say which model answered; the routing pin says which one should have.
+    row["model_name"] = str(row.get("model_name") or "")
+    row["model_requested"] = str(row.get("model_requested") or selector_model)
     row["model_source"] = str(row.get("model_source") or selector_model_source)
-    row["provider_key"] = selector_provider_key
+    row["provider_key"] = str(row.get("provider_key") or selector_provider_key)
     row["section_id"] = lane
     row["evaluator_mode"] = "MODEL_BACKED"
     row["provider_available"] = True
@@ -588,22 +704,9 @@ def competencies_pool_x1d_judge_rows(
     row["max_category_count"] = n_max
     row["final_category_count"] = int(gate.get("categories_in_merged") or len(selections))
     if empty_selection:
-        # Truthful diagnostic: this is an upstream selector/data condition, not a model
-        # judge-quality failure. Stamp an explicit reason so it cannot be mistaken for one.
         row["empty_selection"] = True
-        row["diagnostic_reason"] = diagnostic_reason
         row["selection_file_present"] = selection_file_present
-        row["provider_status"] = "BLOCKED_NO_SELECTION"
-        row["proof_eligible_judge"] = False
-        row["advisory_only"] = True
-        row["findings"] = [
-            (
-                f"Competencies graph pool selector BLOCKED: {diagnostic_reason} "
-                f"(0 category selections, selection_file_present={selection_file_present}, "
-                f"gate_ok={gate_ok}, target_emit={n_min}-{n_max}). Upstream selector/data condition, "
-                f"not a model-quality judge failure."
-            )
-        ]
+        row.update(empty_diagnostic)
     else:
         row["empty_selection"] = False
         row["findings"] = [
@@ -628,24 +731,25 @@ def employment_pool_x1d_judge_rows(
     gate_ok = bool(gate.get("ok"))
     threshold = min_selection_score_for_lane(lane)
 
-    judge_path = artifact_dir / "bullet_pool_claude_selector_judge.json"
-    sel_path = artifact_dir / "bullet_pool_selection.json"
-    row: dict[str, Any] = {}
-    if judge_path.is_file():
-        loaded = json.loads(judge_path.read_text(encoding="utf-8"))
-        if isinstance(loaded, dict):
-            row = dict(loaded)
+    row, selections = _load_selector_receipt_and_selections(artifact_dir)
+    no_verdict = _selector_row_without_verdict(
+        row,
+        selections,
+        lane=lane,
+        judge_role="employment_bullet_pool_selector",
+        selection_mode=str((gen_meta or {}).get("selection_mode") or "employment_selector_without_verdict"),
+        gate_ok=gate_ok,
+        threshold=threshold,
+    )
+    if no_verdict is not None:
+        return [no_verdict]
 
-    selections: list[dict[str, Any]] = []
-    if sel_path.is_file():
-        sel_doc = json.loads(sel_path.read_text(encoding="utf-8"))
-        if isinstance(sel_doc, dict):
-            selections = [s for s in (sel_doc.get("selections") or []) if isinstance(s, dict)]
-
-    scores = [float(s.get("score") or 0.0) for s in selections if s.get("passes", True) is not False]
+    # The verdict covers the slots the model scored; a slot whose text was replaced afterwards has none.
+    scored = [s for s in selections if not is_skipped_selection_row(s)]
+    scores = [float(s.get("score") or 0.0) for s in scored if s.get("passes", True) is not False]
     min_score = min(scores) if scores else 0.0
     mean_score = round(sum(scores) / len(scores), 2) if scores else 0.0
-    slots_ok = bool(selections) and all(float(s.get("score") or 0.0) >= threshold for s in selections)
+    slots_ok = bool(scored) and all(float(s.get("score") or 0.0) >= threshold for s in scored)
     passed = gate_ok and slots_ok
 
     selector_provider_key, selector_model, selector_model_source = _selector_model_row(
@@ -657,9 +761,11 @@ def employment_pool_x1d_judge_rows(
         "provider_name",
         "Anthropic Claude" if selector_provider_key == "anthropic_claude" else selector_provider_key,
     )
-    row.setdefault("model_name", selector_model)
+    # Only the receipt can say which model answered; the routing pin says which one should have.
+    row["model_name"] = str(row.get("model_name") or "")
+    row["model_requested"] = str(row.get("model_requested") or selector_model)
     row["model_source"] = str(row.get("model_source") or selector_model_source)
-    row["provider_key"] = selector_provider_key
+    row["provider_key"] = str(row.get("provider_key") or selector_provider_key)
     row["section_id"] = lane
     row["evaluator_mode"] = "MODEL_BACKED"
     row["provider_available"] = True
@@ -685,8 +791,8 @@ def employment_pool_x1d_judge_rows(
     )
     row["findings"] = [
         (
-            f"Employment pool selector: {len(selections)} slots, min_score={min_score:.2f}, "
-            f"threshold={threshold:.2f}, gate_ok={gate_ok}"
+            f"Employment pool selector: {len(selections)} slots, {len(scored)} model-scored, "
+            f"min_score={min_score:.2f}, threshold={threshold:.2f}, gate_ok={gate_ok}"
         )
     ]
     return [row]

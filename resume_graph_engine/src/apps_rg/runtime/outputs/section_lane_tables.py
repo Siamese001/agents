@@ -5,6 +5,12 @@ import json
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.selector_skip_contract import (
+    is_selector_skipped,
+    judge_row_verdict,
+    skipped_selector_cell,
+)
+
 from .constants import *
 from .helpers import *
 from .judge_parsers import *
@@ -26,6 +32,9 @@ def _row_from_single_section(
     judges = _judge_rows_from_blob(_load_json(run_root / "x1d_llm_judge_outputs.json"))
     summary_cells = []
     for j in judges:
+        if is_selector_skipped(j):
+            summary_cells.append(skipped_selector_cell(j))
+            continue
         provider = str(j.get("provider") or j.get("provider_name") or j.get("provider_key") or "judge")
         model = str(j.get("model") or j.get("model_name") or "").strip()
         model_suffix = f" `{model}`" if model else ""
@@ -36,7 +45,7 @@ def _row_from_single_section(
         role_tag = " (Advisory Selector)" if is_selector else ""
         score = _score_text(j.get("score"))
         threshold = _score_text(j.get("threshold"))
-        status = "PASS" if j.get("pass") is True else "FAIL" if j.get("pass") is False else "UNKNOWN"
+        status = judge_row_verdict(j)
         score_scale = str(j.get("score_scale") or "").strip().lower()
         if score_scale == "0_to_1":
             scale_denom = "1"

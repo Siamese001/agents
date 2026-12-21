@@ -478,9 +478,13 @@ def test_frozen_single_path_selector_passthrough_and_edge_guards(
         },
         artifact_dir=tmp_path,
     )
-    assert res.selection_mode.endswith("_frozen_single_path_passthrough")
+    assert res.selection_mode == "selector_skipped_single_candidate"
+    assert res.judge_output is None
     assert len(res.selections) == 1 and res.selections[0]["bullet_id"] == "bul_ibm_001"
-    assert (tmp_path / "bullet_pool_claude_selector_judge.json").is_file()
+    assert res.selections[0]["score"] is None and res.selections[0]["passes"] is None
+    receipt = json.loads((tmp_path / "bullet_pool_claude_selector_judge.json").read_text(encoding="utf-8"))
+    assert receipt["provider_status"] == "SELECTOR_SKIPPED"
+    assert receipt["model_name"] == "" and receipt["pass"] is None
 
 
 def test_bounded_section_retrieval_cache_deduplicates_and_restamps_timestamps(tmp_path: Path) -> None:
@@ -3419,7 +3423,8 @@ def test_competencies_frozen_single_path_with_governed_baseline_skips_llm_select
     assert len(res.merged_parsed.get("competencies") or []) == len(req_bundles)
     assert len({round(float(s["score"]), 4) for s in res.selections}) > 1
     timing = json.loads((tmp_path / "bullet_pool_claude_selector_timing.json").read_text(encoding="utf-8"))
-    assert timing["passthrough"] is True
+    assert timing["selection_status"] == "skipped"
+    assert timing["model_called"] is False
     assert timing["candidate_paths"] == 1
 
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")

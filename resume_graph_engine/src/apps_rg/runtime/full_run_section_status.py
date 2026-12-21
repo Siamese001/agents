@@ -8,6 +8,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from apps_rg.runtime.contracts.selector_skip_contract import (
+    is_selector_skipped,
+    judge_row_verdict,
+    skipped_selector_cell,
+)
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
 from apps_rg.runtime.runtime_proof_layout import find_repo_root
 from apps_rg.runtime.run_output_contract import (
@@ -120,6 +125,9 @@ def _score_text(value: Any) -> str:
 def _judge_summary(judges: list[dict[str, Any]]) -> str:
     cells: list[str] = []
     for judge in judges:
+        if is_selector_skipped(judge):
+            cells.append(skipped_selector_cell(judge))
+            continue
         provider = str(judge.get("provider_name") or judge.get("provider_key") or "judge")
         model = str(judge.get("model_name") or judge.get("model_actual") or "").strip()
         is_selector = bool(
@@ -129,7 +137,7 @@ def _judge_summary(judges: list[dict[str, Any]]) -> str:
         role_tag = " (Advisory Selector)" if is_selector else ""
         score = _score_text(judge.get("score"))
         threshold = _score_text(judge.get("threshold"))
-        status = "PASS" if judge.get("pass") is True else "FAIL" if judge.get("pass") is False else "UNKNOWN"
+        status = judge_row_verdict(judge)
         model_suffix = f" `{model}`" if model else ""
         score_scale = str(judge.get("score_scale") or "").strip().lower()
         if score_scale == "0_to_1":
@@ -175,6 +183,7 @@ def _lane_judge_details(lane_dir: Path) -> tuple[dict[str, Any], ...]:
                 "proof_eligible_judge": judge.get("proof_eligible_judge"),
                 "advisory_only": judge.get("advisory_only"),
                 "judge_role": judge.get("judge_role"),
+                "skip_reason": judge.get("skip_reason"),
             }
         )
     return tuple(rows)

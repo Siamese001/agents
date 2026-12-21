@@ -19,6 +19,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     COMPETENCIES_TERM_MIN_WORDS,
     COMPETENCY_MAX_CONTENT_WORD_REPEAT,
 )
+from apps_rg.runtime.contracts.selector_skip_contract import judge_row_verdict
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.section_judge_policy import get_section_judge_policy
 
@@ -2705,8 +2706,9 @@ def run_competencies_lane_execution(
     ]
     for judge in x1d:
         lines.append(
-            f"| {judge['provider_name']} | {judge['evaluator_mode']} | {judge.get('provider_status')} | "
-            f"{judge.get('score')} | {judge.get('pass')} | {judge.get('decisive_failure')} |"
+            f"| {judge['provider_name'] or judge.get('judge_role')} | {judge['evaluator_mode']} | "
+            f"{judge.get('provider_status')} | {judge.get('score')} | {judge_row_verdict(judge)} | "
+            f"{judge.get('decisive_failure')} |"
         )
     lines.extend(["", "X2_DETERMINISTIC_GATE_OUTPUTS:"])
     for gate in x2:

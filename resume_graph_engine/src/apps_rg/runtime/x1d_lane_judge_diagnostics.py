@@ -109,10 +109,11 @@ def _judges_blob_to_list(blob: Mapping[str, Any] | None) -> list[dict[str, Any]]
 
 
 def _judge_blob_by_key(blob_list: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Each provider's proof judge row. A pool selector's advisory row never stands in for one."""
     out: dict[str, dict[str, Any]] = {}
     for ju in blob_list:
         pk = ju.get("provider_key")
-        if pk is not None:
+        if pk is not None and not ju.get("advisory_only"):
             out[str(pk)] = ju
     return out
 

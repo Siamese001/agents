@@ -964,6 +964,20 @@ def test_competencies_pool_x1d_row_from_generation_meta(tmp_path) -> None:
         json.dumps({"selections": selections}),
         encoding="utf-8",
     )
+    (tmp_path / "bullet_pool_claude_selector_judge.json").write_text(
+        json.dumps(
+            {
+                "judge_id": "x1d_anthropic_claude_competencies_pool",
+                "provider_name": "Anthropic Claude",
+                "provider_key": "anthropic_claude",
+                "evaluator_mode": "MODEL_BACKED",
+                "provider_status": "MODEL_BACKED_PASS",
+                "model_name": pins.COMPETENCIES_SELECTOR_MODEL,
+                "pass": True,
+            }
+        ),
+        encoding="utf-8",
+    )
     gen_meta = {
         "generation_mode": "model_competencies_graph_pool_adaptive_6_8_regen",
         "selection_gate": {"ok": True, "categories_in_merged": COMPETENCIES_FINAL_CATEGORY_COUNT},

@@ -244,10 +244,11 @@ def _output_summary(l2: Mapping[str, Any], lane: str) -> dict[str, Any]:
 
 
 def _judge_triple(judges: list[dict[str, Any]]) -> dict[str, str]:
+    """Each required judge's own status. A pool selector's advisory row never stands in for a judge."""
     out = {provider_key: "MISSING" for provider_key in REQUIRED_JUDGE_PROVIDER_KEYS}
     for j in judges:
         pk = j.get("provider_key")
-        if pk in out:
+        if pk in out and not j.get("advisory_only"):
             out[str(pk)] = _judge_provider_status(j)
     return out
 

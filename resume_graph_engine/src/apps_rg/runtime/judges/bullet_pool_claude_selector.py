@@ -28,6 +28,20 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     DETAIL_OWNERSHIP_SLICE_KEY,
     reserved_detail_gates,
 )
+from apps_rg.runtime.contracts.selector_skip_contract import (
+    SELECTION_STATUS_SKIPPED,
+    SKIP_GOVERNED_COMPLETION,
+    SKIP_MOCKED_MODE,
+    SKIP_NO_ELIGIBLE_CANDIDATES,
+    SKIP_NO_PARSED_CANDIDATES,
+    SKIP_SELECTOR_CALL_FAILED,
+    SKIP_SELECTOR_UNAVAILABLE,
+    SKIP_SINGLE_CANDIDATE,
+    SKIP_SINGLE_PATH_BYPASS,
+    is_skipped_selection_row,
+    selector_skip_receipt,
+    skipped_selection_row,
+)
 from apps_rg.runtime.reasoning.bullet_lane_self_consistency import SelfConsistencyPath
 from apps_rg.runtime.judges.employment_bullet_judge_rubric import pool_selector_scoring_instruction
 from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
@@ -104,6 +118,7 @@ POOL_SELECTOR_SYSTEM_PROMPT = (
 DEFAULT_POOL_SELECTOR_TIMEOUT_SECONDS = 90.0
 DEFAULT_COMPETENCIES_POOL_SELECTOR_TIMEOUT_SECONDS = 240.0
 SELECTOR_TIMING_RECEIPT_FILENAME = "bullet_pool_claude_selector_timing.json"
+SELECTOR_JUDGE_RECEIPT_FILENAME = "bullet_pool_claude_selector_judge.json"
 
 
 def _record_pool_selector_usage(
@@ -176,12 +191,59 @@ def _write_selector_timing_receipt(artifact_dir: Path | None, doc: dict[str, Any
 
 @dataclass(frozen=True)
 class PoolSelectionResult:
+    """One pool selection. ``judge_output`` is a selector call's own result, so it is ``None`` whenever no
+    call was made; ``selector_skip`` then holds the skip receipt that says why."""
+
     merged_parsed: dict[str, Any]
     selections: list[dict[str, Any]]
     judge_output: JudgeOutput | None
     selection_mode: str
     source_path_by_slot: dict[str, int]
     rejected_neighbor_audit: dict[str, Any] | None = None
+    selector_skip: dict[str, Any] | None = None
+
+
+def _record_selector_skip(
+    artifact_dir: Path | None,
+    *,
+    section_id: str,
+    slot_kind: str,
+    reason: str,
+    detail: str = "",
+    candidate_paths: int = 0,
+) -> dict[str, Any]:
+    """Write the skip receipt where a selector call's receipt would go, so no earlier round's survives."""
+    from apps_rg.runtime.providers.wallclock_http_guard import is_lane_or_dir_cancelled
+
+    receipt = selector_skip_receipt(
+        section_id=section_id,
+        judge_role=(
+            "competencies_graph_pool_selector"
+            if slot_kind == "competencies"
+            else "employment_bullet_pool_selector"
+        ),
+        reason=reason,
+        detail=detail,
+        candidate_paths=candidate_paths,
+    )
+    if artifact_dir is None or is_lane_or_dir_cancelled(artifact_dir):
+        return receipt
+    (artifact_dir / SELECTOR_JUDGE_RECEIPT_FILENAME).write_text(
+        json.dumps(receipt, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    _write_selector_timing_receipt(
+        artifact_dir,
+        {
+            "section_id": section_id,
+            "selection_status": SELECTION_STATUS_SKIPPED,
+            "skip_reason": reason,
+            "model_called": False,
+            "candidate_paths": candidate_paths,
+            "elapsed_s": 0.0,
+        },
+    )
+    return receipt
 
 
 class PoolSelectorUnavailableError(RuntimeError):
@@ -1771,17 +1833,24 @@ def _fallback_first_complete_path(
     *,
     slot_kind: SlotKind,
     required_bullet_ids: tuple[str, ...] | None,
+    skip_reason: str,
     targeting_context: dict[str, Any] | None = None,
 ) -> PoolSelectionResult:
+    """Take the first path that fills every slot. No model scored it, so its rows say so and carry no score."""
+
+    unranked_alternatives = max(0, sum(1 for path in paths if path.parsed is not None) - 1)
+
     def _deterministic_bullet_selections(path_index: int) -> list[dict[str, Any]]:
         return [
-            {
-                "bullet_id": bid,
-                "path_index": path_index,
-                "score": 1.0,
-                "passes": True,
-                "selection_reason": "deterministic_first_complete_path_fallback",
-            }
+            skipped_selection_row(
+                {
+                    "bullet_id": bid,
+                    "path_index": path_index,
+                    "selection_reason": "deterministic_first_complete_path_fallback",
+                    "unranked_alternative_paths": unranked_alternatives,
+                },
+                reason=skip_reason,
+            )
             for bid in (required_bullet_ids or ())
         ]
 
@@ -1792,7 +1861,7 @@ def _fallback_first_complete_path(
             if all(_bullet_by_id(path.parsed, bid) is not None for bid in required_bullet_ids):
                 return PoolSelectionResult(
                     merged_parsed=dict(path.parsed),
-                    selections=normalize_bullet_selection_margins(paths, _deterministic_bullet_selections(path.path_index)),
+                    selections=_deterministic_bullet_selections(path.path_index),
                     judge_output=None,
                     selection_mode="fallback_first_complete_path",
                     source_path_by_slot={bid: path.path_index for bid in required_bullet_ids},
@@ -1905,14 +1974,18 @@ def merge_bullet_selections(
         return _bullet_by_id(path.parsed or {}, bid) if path and path.parsed else None
 
     for bid in required_bullet_ids:
+        # A slot no model scored has one candidate and no score to filter on; the lane gate counts it apart.
         slot_selections = [
             s
             for s in selections
-            if str(s.get("bullet_id") or "").strip() == bid and _selection_passes(s)
+            if str(s.get("bullet_id") or "").strip() == bid
+            and (is_skipped_selection_row(s) or _selection_passes(s))
         ]
         if min_score_threshold is not None:
             slot_selections = [
-                s for s in slot_selections if float(s.get("score") or 0.0) >= min_score_threshold
+                s
+                for s in slot_selections
+                if is_skipped_selection_row(s) or float(s.get("score") or 0.0) >= min_score_threshold
             ]
         # Gate-aware preference (W5): among score-passing candidates, pick the highest-scored one
         # whose bullet also passes the deterministic line-discipline checks; fall back to the raw
@@ -2143,7 +2216,11 @@ def _complete_governed_required_bundle_selections(
             )
             continue
         row["competency_bundle_id"] = bundle_id
-        row["selection_origin"] = "provider_advisory_selector"
+        row["selection_origin"] = (
+            "selector_skipped_deterministic_support"
+            if is_skipped_selection_row(row)
+            else "provider_advisory_selector"
+        )
         kept.append(row)
         covered.add(bundle_id)
 
@@ -2191,17 +2268,20 @@ def _complete_governed_required_bundle_selections(
             ),
             4,
         )
-        row = {
-            "category_label": str(category.get("category_label") or "").strip(),
-            "competency_bundle_id": bundle_id,
-            "taxonomy_category_id": taxonomy_id,
-            "path_index": path.path_index,
-            "score": diff_baseline_score,
-            "passes": True,
-            "rationale": "governed required bundle baseline with graph/fact support",
-            "selection_origin": "governed_required_bundle_completion",
-            "score_source": "deterministic_graph_fact_support_ratio",
-        }
+        row = skipped_selection_row(
+            {
+                "category_label": str(category.get("category_label") or "").strip(),
+                "competency_bundle_id": bundle_id,
+                "taxonomy_category_id": taxonomy_id,
+                "path_index": path.path_index,
+                "score": diff_baseline_score,
+                "passes": True,
+                "rationale": "governed required bundle baseline with graph/fact support",
+                "selection_origin": "governed_required_bundle_completion",
+            },
+            reason=SKIP_GOVERNED_COMPLETION,
+            score_source="deterministic_graph_fact_support_ratio",
+        )
         additions.append(row)
         kept.append(row)
         covered.add(bundle_id)
@@ -2220,8 +2300,38 @@ def run_claude_bullet_pool_selection(
     min_score_threshold: float | None = None,
     regen_note: str = "",
 ) -> PoolSelectionResult:
-    """Invoke the provider-backed pool selector and merge per-slot winners."""
+    """Invoke the provider-backed pool selector and merge per-slot winners.
+
+    A selection made without calling the selector (one candidate, mocked mode, no signed-in CLI) writes a
+    skip receipt and rows that name no model, score or verdict.
+    """
     competencies_selector = _is_competencies_graph_pool(section_id, slot_kind)
+
+    def _skip_receipt(reason: str, *, detail: str = "", candidate_paths: int = 0) -> dict[str, Any]:
+        return _record_selector_skip(
+            artifact_dir,
+            section_id=section_id,
+            slot_kind=slot_kind,
+            reason=reason,
+            detail=detail,
+            candidate_paths=candidate_paths,
+        )
+
+    def _skipped_first_complete_path(
+        candidates: list[SelfConsistencyPath], reason: str, *, detail: str = ""
+    ) -> PoolSelectionResult:
+        result = _fallback_first_complete_path(
+            candidates,
+            slot_kind=slot_kind,
+            required_bullet_ids=required_bullet_ids,
+            skip_reason=reason,
+            targeting_context=targeting_context,
+        )
+        receipt = _skip_receipt(
+            reason, detail=detail, candidate_paths=sum(1 for p in candidates if p.parsed is not None)
+        )
+        return replace(result, selector_skip=receipt)
+
     valid_paths = [p for p in paths if p.parsed is not None]
     if not valid_paths:
         if competencies_selector:
@@ -2230,12 +2340,7 @@ def run_claude_bullet_pool_selection(
             raise PoolSelectorUnavailableError(
                 f"competencies selector unavailable: no parsed candidate paths{suffix}"
             )
-        return _fallback_first_complete_path(
-            paths,
-            slot_kind=slot_kind,
-            required_bullet_ids=required_bullet_ids,
-            targeting_context=targeting_context,
-        )
+        return _skipped_first_complete_path(paths, SKIP_NO_PARSED_CANDIDATES)
 
     validity_receipt: dict[str, Any] | None = None
     if slot_kind == "bullets":
@@ -2276,6 +2381,7 @@ def run_claude_bullet_pool_selection(
                 judge_output=None,
                 selection_mode="blocked_no_selector_eligible_candidates",
                 source_path_by_slot={},
+                selector_skip=_skip_receipt(SKIP_NO_ELIGIBLE_CANDIDATES),
             )
         allow_selector_bypass = (
             get_runtime_env_str("APPS_RG_ALLOW_SINGLE_PATH_SELECTOR_BYPASS", "0").strip().lower()
@@ -2291,14 +2397,16 @@ def run_claude_bullet_pool_selection(
                     "LIVE_SELECTOR_ENFORCEMENT: mode='mocked' is strictly forbidden in production runtime."
                 )
         if len(valid_paths) == 1 and (mode == "mocked" or allow_selector_bypass):
+            bypass_reason = SKIP_MOCKED_MODE if mode == "mocked" else SKIP_SINGLE_PATH_BYPASS
             fast_result = _fallback_first_complete_path(
                 valid_paths,
                 slot_kind=slot_kind,
                 required_bullet_ids=required_bullet_ids,
+                skip_reason=bypass_reason,
                 targeting_context=targeting_context,
             )
             if fast_result.merged_parsed and len(fast_result.selections) == len(required_bullet_ids or ()):
-                return fast_result
+                return replace(fast_result, selector_skip=_skip_receipt(bypass_reason, candidate_paths=1))
         if (
             len(valid_paths) == 1
             and required_bullet_ids
@@ -2311,66 +2419,31 @@ def run_claude_bullet_pool_selection(
                 for bid in required_bullet_ids
             )
             if slots_present:
-                selector_role = selector_role_for_section(section_id, slot_kind=slot_kind)
-                provider_key, model, model_source = resolve_selector_provider_model(selector_role)
-                floor = min_score_threshold
-                if floor is None and is_employment_bullet_lane(section_id):
-                    floor = min_selection_score_for_lane(section_id)
-                passthrough_score = max(0.92, float(floor or 0.72))
-                raw_selections = [
-                    {
-                        "bullet_id": bid,
-                        "path_index": single_path.path_index,
-                        "score": passthrough_score,
-                        "passes": True,
-                        "selection_reason": "frozen_allocation_single_path_deterministic_passthrough",
-                    }
+                # One candidate per slot: there is nothing to choose, so the selector is not called.
+                selections = [
+                    skipped_selection_row(
+                        {
+                            "bullet_id": bid,
+                            "path_index": single_path.path_index,
+                            "selection_reason": "frozen_allocation_single_path_deterministic_passthrough",
+                        },
+                        reason=SKIP_SINGLE_CANDIDATE,
+                    )
                     for bid in required_bullet_ids
                 ]
-                selections = normalize_bullet_selection_margins(valid_paths, raw_selections)
                 merged, source_map = merge_bullet_selections(
                     valid_paths,
                     selections,
                     required_bullet_ids=required_bullet_ids,
                     base_parsed=single_parsed,
-                    min_score_threshold=floor,
                 )
-                judge_stub = JudgeOutput(
-                    judge_id=f"x1d_{provider_key}_bullet_pool_selector",
-                    provider_name="Anthropic Claude" if provider_key == "anthropic_claude" else provider_key,
-                    provider_key=provider_key,
-                    evaluator_mode="MODEL_BACKED",
-                    provider_status="MODEL_BACKED_PASS",
-                    model_name=model,
-                    provider_available=True,
-                    provider_blocked=False,
-                    exact_provider_error=None,
-                    raw_response_ref="",
-                    input_hash=_sha16(f"{section_id}:frozen_single_path:{single_path.path_index}"),
-                    pass_=True,
-                    rationale=str(model_source),
-                )
-                if artifact_dir is not None:
-                    (artifact_dir / "bullet_pool_claude_selector_judge.json").write_text(
-                        json.dumps(judge_stub.to_dict(), indent=2, ensure_ascii=False) + "\n",
-                        encoding="utf-8",
-                    )
-                    _write_selector_timing_receipt(
-                        artifact_dir,
-                        {
-                            "section_id": section_id,
-                            "passthrough": True,
-                            "reason": "frozen_allocation_single_path",
-                            "candidate_paths": 1,
-                            "elapsed_s": 0.0,
-                        },
-                    )
                 return PoolSelectionResult(
                     merged_parsed=merged,
                     selections=selections,
-                    judge_output=judge_stub,
-                    selection_mode=f"{provider_key}_frozen_single_path_passthrough",
+                    judge_output=None,
+                    selection_mode="selector_skipped_single_candidate",
                     source_path_by_slot=source_map,
+                    selector_skip=_skip_receipt(SKIP_SINGLE_CANDIDATE, candidate_paths=1),
                 )
         pool_text = _format_bullet_pool(valid_paths, required_bullet_ids or ())
     else:
@@ -2453,16 +2526,21 @@ def run_claude_bullet_pool_selection(
                     if sup_score >= floor
                     else float(sup_score)
                 )
+                # The score is this support check's own arithmetic; no model scored the category.
                 raw_selections.append(
-                    {
-                        "category_label": label,
-                        "competency_bundle_id": str(cat.get("competency_bundle_id") or "").strip(),
-                        "taxonomy_category_id": str(cat.get("taxonomy_category_id") or "").strip(),
-                        "path_index": single_path.path_index,
-                        "score": round(diff_score, 4),
-                        "passes": bool(sup_score >= floor),
-                        "selection_reason": "frozen_allocation_single_path_deterministic_support",
-                    }
+                    skipped_selection_row(
+                        {
+                            "category_label": label,
+                            "competency_bundle_id": str(cat.get("competency_bundle_id") or "").strip(),
+                            "taxonomy_category_id": str(cat.get("taxonomy_category_id") or "").strip(),
+                            "path_index": single_path.path_index,
+                            "score": round(diff_score, 4),
+                            "passes": bool(sup_score >= floor),
+                            "selection_reason": "frozen_allocation_single_path_deterministic_support",
+                        },
+                        reason=SKIP_SINGLE_CANDIDATE,
+                        score_source="deterministic_graph_fact_support_and_jd_overlap",
+                    )
                 )
             selections, governed_additions, dropped_selections = (
                 _complete_governed_required_bundle_selections(
@@ -2479,50 +2557,18 @@ def run_claude_bullet_pool_selection(
                 min_score_threshold=floor,
                 targeting_context=tc,
             )
-            selector_role = selector_role_for_section(section_id, slot_kind=slot_kind)
-            provider_key, model, model_source = resolve_selector_provider_model(selector_role)
-            judge_stub = JudgeOutput(
-                judge_id=f"x1d_{provider_key}_bullet_pool_selector",
-                provider_name="Anthropic Claude" if provider_key == "anthropic_claude" else provider_key,
-                provider_key=provider_key,
-                evaluator_mode="MODEL_BACKED",
-                provider_status="MODEL_BACKED_PASS",
-                model_name=model,
-                provider_available=True,
-                provider_blocked=False,
-                exact_provider_error=None,
-                raw_response_ref="",
-                input_hash=_sha16(f"{section_id}:frozen_single_path:{single_path.path_index}"),
-                pass_=True,
-                rationale=str(model_source),
-            )
-            if artifact_dir is not None:
-                (artifact_dir / "bullet_pool_claude_selector_judge.json").write_text(
-                    json.dumps(judge_stub.to_dict(), indent=2, ensure_ascii=False) + "\n",
-                    encoding="utf-8",
-                )
-                _write_selector_timing_receipt(
-                    artifact_dir,
-                    {
-                        "section_id": section_id,
-                        "passthrough": True,
-                        "reason": "frozen_allocation_single_path",
-                        "candidate_paths": 1,
-                        "elapsed_s": 0.0,
-                    },
-                )
-            selection_mode = (
-                "competencies_advisory_selector_plus_governed_required_bundle_completion"
-                if governed_additions or dropped_selections
-                else "competencies_advisory_selector_required_eight_pass"
-            )
             return PoolSelectionResult(
                 merged_parsed=merged,
                 selections=selections,
-                judge_output=judge_stub,
-                selection_mode=selection_mode,
+                judge_output=None,
+                selection_mode=(
+                    "competencies_selector_skipped_single_candidate_plus_governed_required_bundle_completion"
+                    if governed_additions or dropped_selections
+                    else "competencies_selector_skipped_single_candidate"
+                ),
                 source_path_by_slot=source_map,
                 rejected_neighbor_audit=rejected_neighbor_audit,
+                selector_skip=_skip_receipt(SKIP_SINGLE_CANDIDATE, candidate_paths=1),
             )
         pool_text = _format_competency_pool(valid_paths)
 
@@ -2553,12 +2599,7 @@ def run_claude_bullet_pool_selection(
             raise RuntimeError(
                 "LIVE_SELECTOR_ENFORCEMENT: fallback mock selection is strictly forbidden in production runtime."
             )
-        return _fallback_first_complete_path(
-            valid_paths,
-            slot_kind=slot_kind,
-            required_bullet_ids=required_bullet_ids,
-            targeting_context=targeting_context,
-        )
+        return _skipped_first_complete_path(valid_paths, SKIP_MOCKED_MODE)
 
     bootstrap_apps_rg_env()
     from apps_rg.runtime.providers.ide_cli_generation import (
@@ -2591,11 +2632,8 @@ def run_claude_bullet_pool_selection(
                 f"competencies selector unavailable: missing {provider_label} credentials "
                 f"(keyless OpenAI CLI session: {cli_reason or 'unavailable'})"
             )
-        return _fallback_first_complete_path(
-            valid_paths,
-            slot_kind=slot_kind,
-            required_bullet_ids=required_bullet_ids,
-            targeting_context=targeting_context,
+        return _skipped_first_complete_path(
+            valid_paths, SKIP_SELECTOR_UNAVAILABLE, detail=str(cli_reason or "unavailable")
         )
 
     if provider_key == "openai_chatgpt" and not ide_cli_selector:
@@ -2628,7 +2666,7 @@ def run_claude_bullet_pool_selection(
         )
 
     if artifact_dir is not None:
-        (artifact_dir / "bullet_pool_claude_selector_judge.json").write_text(
+        (artifact_dir / SELECTOR_JUDGE_RECEIPT_FILENAME).write_text(
             json.dumps(judge_out.to_dict(), indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
@@ -2645,11 +2683,16 @@ def run_claude_bullet_pool_selection(
             f"{judge_out.exact_provider_error or judge_out.provider_status or 'unavailable'}"
         )
     if parsed_sel is None and judge_out.pass_ is False:
-        return _fallback_first_complete_path(
-            valid_paths,
-            slot_kind=slot_kind,
-            required_bullet_ids=required_bullet_ids,
-            targeting_context=targeting_context,
+        # The call was made and gave nothing usable: its own receipt stays, the slots are marked unscored.
+        return replace(
+            _fallback_first_complete_path(
+                valid_paths,
+                slot_kind=slot_kind,
+                required_bullet_ids=required_bullet_ids,
+                skip_reason=SKIP_SELECTOR_CALL_FAILED,
+                targeting_context=targeting_context,
+            ),
+            judge_output=judge_out,
         )
 
     selections = normalize_bullet_selection_margins(valid_paths, list((parsed_sel or {}).get("selections") or [])) if slot_kind == "bullets" else list((parsed_sel or {}).get("selections") or [])

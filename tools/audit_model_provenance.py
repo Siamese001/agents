@@ -228,6 +228,45 @@ def _infer_section_id(
     return artifact_path.parent.name
 
 
+def _selector_call_was_skipped(receipt: Mapping[str, Any], timing: Mapping[str, Any]) -> bool:
+    """True when a pool selector's own artifacts show no model was called.
+
+    ``passthrough`` is how receipts written before the skip contract recorded the same thing.
+    """
+    return (
+        "SELECTOR_SKIPPED" in (receipt.get("evaluator_mode"), receipt.get("provider_status"))
+        or receipt.get("model_called") is False
+        or timing.get("model_called") is False
+        or timing.get("passthrough") is True
+    )
+
+
+def _check_skipped_selector_claims_nothing(
+    receipt: Mapping[str, Any],
+    timing: Mapping[str, Any],
+    *,
+    rel: str,
+    section_id: str,
+    violations: list[dict[str, Any]],
+) -> None:
+    """Flag a selector receipt that names a model or a verdict for a call nobody made."""
+    if not _selector_call_was_skipped(receipt, timing):
+        return
+    model = str(receipt.get("model_actual") or receipt.get("model_name") or receipt.get("model_requested") or "").strip()
+    verdict = isinstance(receipt.get("pass"), bool) or str(receipt.get("provider_status") or "").startswith("MODEL_BACKED")
+    if model or verdict:
+        violations.append(
+            {
+                "code": "SELECTOR_VERDICT_WITHOUT_CALL",
+                "section_id": section_id,
+                "file": rel,
+                "observed_model": model,
+                "provider_status": str(receipt.get("provider_status") or ""),
+                "detail": f"No selector model was called for {section_id}, but its receipt names one or a verdict",
+            }
+        )
+
+
 def _check_forbidden_model(
     model_val: Any,
     *,
@@ -533,6 +572,18 @@ def audit_run_provenance(
             _check_forbidden_model(
                 data.get(field_name), forbid=judge_forbid, rel=rel, field=field_name, section_id=sid, violations=violations
             )
+        timing_path = sel_path.with_name("bullet_pool_claude_selector_timing.json")
+        timing: Any = {}
+        if timing_path.is_file():
+            try:
+                timing = _read_json(timing_path)
+            except (OSError, json.JSONDecodeError) as exc:
+                violations.append(
+                    {"code": "MALFORMED_ARTIFACT", "file": str(timing_path.relative_to(root)), "detail": str(exc)}
+                )
+        _check_skipped_selector_claims_nothing(
+            data, timing if isinstance(timing, Mapping) else {}, rel=rel, section_id=sid, violations=violations
+        )
 
     for judge_path in sorted(root.rglob("x1d_llm_judge_outputs.json")):
         scanned_files += 1
@@ -563,6 +614,9 @@ def audit_run_provenance(
                 _check_judge_model_approved(
                     j.get(field_name), rel=f"{rel}:judges[{idx}]", field=field_name, section_id=sid, violations=violations
                 )
+            _check_skipped_selector_claims_nothing(
+                j, {}, rel=f"{rel}:judges[{idx}]", section_id=sid, violations=violations
+            )
             if j.get("provider_blocked") is True:
                 continue
             j_model = str(j.get("model_actual") or j.get("model_name") or "").strip()

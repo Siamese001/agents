@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from apps_rg.runtime.contracts.selector_skip_contract import judge_row_key
 from apps_rg.runtime.observability.trace_reconciliation import (
     TRACE_RECONCILIATION_ARTIFACT,
     TRACE_RECONCILIATION_ROWS_ARTIFACT,
@@ -90,7 +91,9 @@ def summarize_x1d(x1blob: Mapping[str, Any]) -> dict[str, Any]:
     for j in judges:
         if not isinstance(j, dict):
             continue
-        pk = str(j.get("provider_key") or j.get("judge_id") or "")
+        # An advisory pool selector may share a judge's provider key: it is reported under its own id and
+        # never counts as that judge passing, failing or being blocked.
+        pk = judge_row_key(j)
         st = str(j.get("provider_status") or "")
         statuses[pk or str(j.get("judge_id"))] = st
         judge_scores[pk or str(j.get("judge_id"))] = j.get("score")
@@ -100,6 +103,8 @@ def summarize_x1d(x1blob: Mapping[str, Any]) -> dict[str, Any]:
         if j.get("decisive_failure"):
             jid = str(j.get("judge_id") or pk)
             decisive_failures.append(jid)
+        if j.get("advisory_only"):
+            continue
         if _is_blocked_judge_row(j):
             if pk:
                 blocked_judges.append(pk)

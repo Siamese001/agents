@@ -19,6 +19,9 @@ Implemented triggers (all use data that already exists on the composite judge ro
 
   4. TOP_TWO_WITHIN_MARGIN  — the winning pool candidate and runner-up score are within a narrow
                                margin (< 0.05), indicating candidate ambiguity that warrants panel review.
+  5. SELECTOR_LEFT_ALTERNATIVES_UNRANKED — the slot was filled without a selector verdict while other
+                               candidates existed (the call failed or no CLI was signed in), so nothing
+                               compared them. A single-candidate skip has no alternative and never fires.
 
 This module makes the DECISION only. The lane performs the panel escalation when
 ``AdjudicatorDecision.should_escalate`` is True.
@@ -28,6 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
+from apps_rg.runtime.contracts.selector_skip_contract import is_skipped_selection_row
 from apps_rg.runtime.section_judge_policy import REQUIRED_JUDGE_PROVIDER_KEYS
 
 # Default confidence band: scores within this fraction (relative to the threshold) on either side
@@ -41,6 +45,7 @@ TRIGGER_JUDGE_CONFIDENCE_LOW = "JUDGE_CONFIDENCE_LOW"
 TRIGGER_X2_PASS_JUDGE_RISK = "X2_PASS_JUDGE_RISK"
 TRIGGER_METRIC_BULLET_BORDERLINE = "METRIC_BULLET_BORDERLINE"
 TRIGGER_TOP_TWO_WITHIN_MARGIN = "TOP_TWO_WITHIN_MARGIN"
+TRIGGER_SELECTOR_LEFT_ALTERNATIVES_UNRANKED = "SELECTOR_LEFT_ALTERNATIVES_UNRANKED"
 
 # The optional adjudicator panel. Reached ONLY when a trigger fires. Judge panel SSOT =
 # section_judge_policy.REQUIRED_JUDGE_PROVIDER_KEYS (cross-provider slot1_judge + openai_chatgpt;
@@ -259,6 +264,17 @@ def evaluate_bullet_adjudicator_trigger(
             if not str(b.get("bullet_id") or "").strip() or str(b.get("bullet_id") or "").strip() not in seen_bids
         )
 
+    # Trigger 5: the selector left other candidates unranked (its call failed or it was unavailable), so
+    # nothing has compared this slot's text with them.
+    unranked_slots = [
+        str(row.get("bullet_id") or "")
+        for row in margin_candidates
+        if is_skipped_selection_row(row) and (_finite_float(row.get("unranked_alternative_paths")) or 0.0) > 0
+    ]
+    if unranked_slots:
+        detail["unranked_alternative_slots"] = unranked_slots
+        triggers.append(TRIGGER_SELECTOR_LEFT_ALTERNATIVES_UNRANKED)
+
     narrow_margin_slots: list[dict[str, Any]] = []
     for row in margin_candidates:
         if not isinstance(row, Mapping):
@@ -293,6 +309,7 @@ __all__ = [
     "DEFAULT_SELECTOR_MARGIN_THRESHOLD",
     "TRIGGER_JUDGE_CONFIDENCE_LOW",
     "TRIGGER_METRIC_BULLET_BORDERLINE",
+    "TRIGGER_SELECTOR_LEFT_ALTERNATIVES_UNRANKED",
     "TRIGGER_TOP_TWO_WITHIN_MARGIN",
     "TRIGGER_X2_PASS_JUDGE_RISK",
     "evaluate_bullet_adjudicator_trigger",

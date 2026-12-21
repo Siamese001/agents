@@ -976,6 +976,18 @@ def test_wave4_ibm_3slot_selector_gate_density_and_episode_grounding(tmp_path: P
         json.dumps({"selections": selections}),
         encoding="utf-8",
     )
+    (tmp_path / "bullet_pool_claude_selector_judge.json").write_text(
+        json.dumps(
+            {
+                "provider_key": "anthropic_claude",
+                "evaluator_mode": "MODEL_BACKED",
+                "provider_status": "MODEL_BACKED_PASS",
+                "model_name": "selector-model",
+                "pass": True,
+            }
+        ),
+        encoding="utf-8",
+    )
     judge_rows = employment_pool_x1d_judge_rows(
         artifact_dir=tmp_path,
         section_id="ibm_bullets",

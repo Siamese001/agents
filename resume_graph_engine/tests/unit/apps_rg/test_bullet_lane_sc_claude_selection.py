@@ -255,7 +255,8 @@ def test_claude_selection_mocked_falls_back(monkeypatch: pytest.MonkeyPatch) -> 
     assert pool.selection_mode == "fallback_first_complete_path"
     assert len(pool.merged_parsed.get("bullets") or []) == len(IBM_BULLET_IDS)
     assert [s["bullet_id"] for s in pool.selections] == list(ibm_ids)
-    assert all(float(s["score"]) >= 0.72 and s["passes"] is True for s in pool.selections)
+    assert all(s["score"] is None and s["passes"] is None for s in pool.selections)
+    assert pool.selector_skip is not None and pool.selector_skip["skip_reason"] == "mocked_mode_no_model_call"
     gate = evaluate_employment_selection_quality(
         section_lane="ibm_bullets",
         required_bullet_ids=ibm_ids,
@@ -264,6 +265,7 @@ def test_claude_selection_mocked_falls_back(monkeypatch: pytest.MonkeyPatch) -> 
         min_score=0.72,
     )
     assert gate.ok is True
+    assert gate.slots_passing == () and gate.slots_selector_skipped == tuple(ibm_ids)
 
 
 def test_self_consistency_path_count_for_competencies() -> None:
@@ -1010,6 +1012,18 @@ def test_employment_pool_x1d_is_single_claude_judge(tmp_path) -> None:
         ),
         encoding="utf-8",
     )
+    (tmp_path / "bullet_pool_claude_selector_judge.json").write_text(
+        json.dumps(
+            {
+                "provider_key": "anthropic_claude",
+                "evaluator_mode": "MODEL_BACKED",
+                "provider_status": "MODEL_BACKED_PASS",
+                "model_name": "selector-model",
+                "pass": True,
+            }
+        ),
+        encoding="utf-8",
+    )
     rows = employment_pool_x1d_judge_rows(
         artifact_dir=tmp_path,
         section_id="unify_bullets",
@@ -1061,6 +1075,18 @@ def test_final_ey_materialization_reconciles_stale_duplicate_selector_gate(tmp_p
     assert final_gate["duplicate_source_fact_ids"] == []
     assert generation_meta["producer_selection_gate"]["ok"] is False
     assert generation_meta["selection_gate"]["ok"] is True
+    (tmp_path / "bullet_pool_claude_selector_judge.json").write_text(
+        json.dumps(
+            {
+                "provider_key": "anthropic_claude",
+                "evaluator_mode": "MODEL_BACKED",
+                "provider_status": "MODEL_BACKED_PASS",
+                "model_name": "selector-model",
+                "pass": True,
+            }
+        ),
+        encoding="utf-8",
+    )
     rows = employment_pool_x1d_judge_rows(
         artifact_dir=tmp_path,
         section_id="ey_bullets",

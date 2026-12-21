@@ -379,6 +379,11 @@ def reconcile_ibm_frozen_materialized_selection_gate(
         evaluate_employment_selection_quality,
         min_selection_score_for_lane,
     )
+    from apps_rg.runtime.contracts.selector_skip_contract import (
+        SKIP_REHYDRATED_TEXT,
+        is_skipped_selection_row,
+        skipped_selection_row,
+    )
     from apps_rg.runtime.validators.bullet_quality_floor_x2 import (
         check_bullet_technical_specificity_floor,
         check_experience_bullet_evidence_density,
@@ -426,11 +431,17 @@ def reconcile_ibm_frozen_materialized_selection_gate(
             and check_bullet_technical_specificity_floor(bid, bullet_text).passed
         ):
             cur_score = float(row.get("score") or 0.0)
-            if not bool(row.get("passes", False)) or cur_score < threshold:
-                row = dict(row)
-                row["passes"] = True
-                row["score"] = round(max(cur_score, threshold), 2)
-                row["frozen_allocation_rehydrated"] = True
+            if not is_skipped_selection_row(row) and (
+                not bool(row.get("passes", False)) or cur_score < threshold
+            ):
+                # The model turned down the text this one replaces and never read the restored text, so the
+                # slot loses its score instead of being given a passing one. X2 and the judges read the new text.
+                row = {
+                    **skipped_selection_row(row, reason=SKIP_REHYDRATED_TEXT),
+                    "replaced_text_selector_score": row.get("score"),
+                    "replaced_text_selector_passes": row.get("passes"),
+                    "frozen_allocation_rehydrated": True,
+                }
                 changed_selection_doc = True
         updated_selections.append(row)
 

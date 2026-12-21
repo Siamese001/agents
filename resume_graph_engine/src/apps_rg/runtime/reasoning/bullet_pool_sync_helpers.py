@@ -5,6 +5,11 @@ from apps_rg.config.runtime_env import get_runtime_env_str
 import os
 from typing import Any
 
+from apps_rg.runtime.contracts.selector_skip_contract import (
+    SKIP_MOCKED_MODE,
+    is_skipped_selection_row,
+    skipped_selection_row,
+)
 from apps_rg.runtime.section_model_limits import (
     SectionModelSSOTError,
     resolve_selector_provider_model,
@@ -129,6 +134,10 @@ def build_mocked_single_path_competencies_pool(
         for i, c in enumerate(cats)
         if isinstance(c, dict)
     ]
+    selections = [
+        skipped_selection_row(row, reason=SKIP_MOCKED_MODE, score_source="mocked_fixture_score")
+        for row in selections
+    ]
     merged, source_map = merge_competencies_graph_pool_top_eight(
         valid,
         selections,
@@ -158,9 +167,14 @@ def apply_selector_mean_and_min_scores(
     row: dict[str, Any],
     selections: list[dict[str, Any]],
 ) -> float:
-    scores = [float(s.get("score") or 0.0) for s in selections if s.get("passes", True) is not False]
+    """Put the model-scored slots' mean and minimum on the selector's row; a slot no model scored counts in neither."""
+    scores = [
+        float(s.get("score") or 0.0)
+        for s in selections
+        if s.get("passes", True) is not False and not is_skipped_selection_row(s)
+    ]
     min_score = min(scores) if scores else 0.0
-    mean_score = round(sum(scores) / len(scores), 2) if scores else 0.0
+    mean_score = round(sum(scores) / len(scores), 2) if scores else None
     row["score_scale"] = "0_to_1"
     row["score"] = mean_score
     row["normalized_score"] = mean_score
@@ -253,7 +267,7 @@ def normalize_bullet_selection_margins(
             continue
         row = dict(raw)
         bid = str(row.get("bullet_id") or "").strip()
-        if not bid:
+        if not bid or is_skipped_selection_row(row):
             normalized.append(row)
             continue
         win_score = _safe_finite_float(row.get("score"))
@@ -333,5 +347,6 @@ def select_from_bullet_pool_with_claude(**kwargs: Any) -> dict[str, Any]:
         "selection_mode": res.selection_mode,
         "source_path_by_slot": res.source_path_by_slot,
         "judge_output": res.judge_output,
+        "selector_skip": res.selector_skip,
     }
 
