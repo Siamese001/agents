@@ -4,13 +4,13 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from apps_research.engines.company_brief.shared import _cbe
 
 
 class _CompanyBriefSynthesisMixin:
-    """Provides structured JSON synthesis, consumer briefs, and plain-markdown provider calls."""
+    """Provides structured JSON synthesis, targeting-brief plans, and plain-markdown consumer briefs."""
 
     def _synthesize(
         self,
@@ -22,14 +22,14 @@ class _CompanyBriefSynthesisMixin:
         jd_context: Dict[str, Any] | None = None,
         jd_anchor: Optional[Path] = None,
         judge_v3_repair_guidance: str = "",
-        prior_draft_markdown: str = "",
+        prior_brief_plan: Mapping[str, Any] | None = None,
     ) -> Dict[str, Any]:
         """LLM-synthesize raw research into structured facets.
 
         The company brief path drafts with the pinned Claude model on the
         keyless headless Claude CLI. When ``apps_rg_targeting_brief_enabled`` (env or
-        jd_context), emits apps_rg targeting markdown per
-        ``apps_rg_targeting_brief_v1.md``.
+        jd_context), prints the apps_rg targeting brief from the plan the writer answers
+        ``apps_rg_targeting_brief_v1.md`` with.
         """
         from apps_research.prompt_assembly.apps_rg_targeting_brief import (  # noqa: PLC0415
             apps_rg_targeting_brief_enabled,
@@ -48,8 +48,8 @@ class _CompanyBriefSynthesisMixin:
             }
             if judge_v3_repair_guidance.strip():
                 kwargs["judge_v3_repair_guidance"] = judge_v3_repair_guidance
-            if prior_draft_markdown.strip():
-                kwargs["prior_draft_markdown"] = prior_draft_markdown
+            if prior_brief_plan:
+                kwargs["prior_brief_plan"] = prior_brief_plan
             return self._synthesize_apps_rg_targeting_brief(**kwargs)
         base_prompt = self._build_synthesis_prompt(topic=topic, findings=findings, jd_facets=jd_facets)
         if judge_v3_repair_guidance.strip():
@@ -212,15 +212,39 @@ class _CompanyBriefSynthesisMixin:
         }
 
     def _call_llm_plain_markdown(self, prompt: str) -> str:
-        """Claude CLI drafting route for plain-text targeting brief output."""
-        text = self._draft_synthesize_plain(prompt=prompt)
-        return text
+        """Claude CLI drafting route for plain-text consumer briefs."""
+        return self._draft_synthesize_plain(prompt=prompt)
 
     def _draft_synthesize_plain(self, *, prompt: str) -> str:
         from apps_research.prompt_assembly.consumer_briefs import (  # noqa: PLC0415
             CONSUMER_BRIEF_STATIC_SYSTEM_PROMPT,
         )
 
+        result = self._invoke_targeting_writer(
+            prompt=prompt, system_prompt=CONSUMER_BRIEF_STATIC_SYSTEM_PROMPT, application_validator=lambda text: text
+        )
+        return str(result.output)
+
+    def _call_llm_brief_plan(self, prompt: str) -> Any:
+        """The targeting-brief writer's answer: the JSON object of ``BRIEF_PLAN_SCHEMA``."""
+        from apps_research.engines.company_brief.brief_plan import BRIEF_PLAN_SCHEMA  # noqa: PLC0415
+        from apps_research.prompt_assembly.apps_rg_targeting_brief import (  # noqa: PLC0415
+            TARGETING_BRIEF_STATIC_SYSTEM_PROMPT,
+        )
+
+        return self._invoke_targeting_writer(
+            prompt=prompt, system_prompt=TARGETING_BRIEF_STATIC_SYSTEM_PROMPT, json_schema=BRIEF_PLAN_SCHEMA
+        ).parsed
+
+    def _invoke_targeting_writer(
+        self,
+        *,
+        prompt: str,
+        system_prompt: str,
+        json_schema: Dict[str, Any] | None = None,
+        application_validator: Callable[[Any], Any] | None = None,
+    ) -> Any:
+        """One writer call; records the model that answered and its receipt, and fails closed."""
         enforce_budget = _cbe("_enforce_company_brief_prompt_budget")
         model_name = _cbe("APPS_RESEARCH_BRIEF_MODEL")
         invoke_brief = _cbe("invoke_ide_cli_company_brief")
@@ -228,13 +252,18 @@ class _CompanyBriefSynthesisMixin:
         unavailable_err = _cbe("CompanyBriefUnavailableError", RuntimeError)
 
         enforce_budget(prompt)
+        options: Dict[str, Any] = {}
+        if json_schema is not None:
+            options["json_schema"] = json_schema
+        if application_validator is not None:
+            options["application_validator"] = application_validator
         try:
             result = invoke_brief(
                 messages=[
-                    {"role": "system", "content": CONSUMER_BRIEF_STATIC_SYSTEM_PROMPT},
+                    {"role": "system", "content": system_prompt},
                     {"role": "user", "content": prompt},
                 ],
-                application_validator=lambda text: text,
+                **options,
             )
         except gateway_err as exc:
             self.logger.info(
@@ -245,10 +274,9 @@ class _CompanyBriefSynthesisMixin:
             raise unavailable_err(
                 f"targeting brief Claude CLI synthesis failed for model={model_name}: {type(exc).__name__}: {exc}"
             ) from exc
-        observed_model = str(result.receipt["observed_model"])
-        self._last_targeting_generation_model_observed = observed_model
+        self._last_targeting_generation_model_observed = str(result.receipt["observed_model"])
         self._last_targeting_generation_provider_receipt = dict(result.receipt)
-        return str(result.output)
+        return result
 
     @staticmethod
     def _build_synthesis_prompt(

@@ -1,106 +1,56 @@
-"""Apps RG targeting brief synthesis, repair, sidecar, and X2 judge mixin."""
+"""Apps RG targeting brief: the writer's plan, the printed brief, its repair, its sidecar, and the X2 judge.
+
+The writer picks source facts by number and writes a few short phrases (``brief_plan``); the program
+prints the brief. The first draft and the judge repair go through one path: one answer, one correction
+that names every problem, then the run stops.
+"""
 from __future__ import annotations
 
 import hashlib
 import json
-import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 
 from apps_research.engines.company_brief.brief_attempts import BriefAttemptLog
-from apps_research.engines.company_brief.shared import _cbe
-from apps_research.engines.company_brief.source_provenance import parse_evidence_records
-
-# Source sentences shown to a repair for one rejected passage, best match first.
-_MAX_REPAIR_SOURCE_SENTENCES = 5
-_MAX_REPAIR_SOURCE_SENTENCE_CHARS = 480
-_REPAIR_TERM_RE = re.compile(r"[a-z0-9]+")
-_REPAIR_STOPWORDS = frozenset(
-    "a an and are as at be been both but by can for from had has have in into is it its keep likely may "
-    "more must no not of on one or over so than that the their them then they this to two was were what "
-    "when which while who will with would".split()
+from apps_research.engines.company_brief.brief_facts import FactSheet, collect_brief_facts
+from apps_research.engines.company_brief.brief_plan import (
+    BriefInputs,
+    BriefItem,
+    ComposedBrief,
+    compose_brief,
+    locate_passage,
+    numbered_facts,
 )
+from apps_research.engines.company_brief.shared import _cbe
+
+_SAME_BRIEF_PROBLEM = "this answer prints the same briefing the reviewers rejected; change what they rejected"
 
 
-def _repair_terms(text: str) -> set[str]:
-    return {term for term in _REPAIR_TERM_RE.findall(str(text or "").casefold()) if term not in _REPAIR_STOPWORDS}
-
-
-def _collapsed(text: str) -> str:
-    return re.sub(r"\s+", " ", str(text or "")).strip()
-
-
-def _passage_around(draft_markdown: str, span: str) -> str:
-    """The bullet or paragraph of the draft that holds ``span`` (line wraps joined), or "" when absent."""
-    blocks: list[str] = []
-    joins_previous = False
-    for raw_line in str(draft_markdown or "").splitlines():
-        line = raw_line.strip()
-        if joins_previous and line and not line.startswith(("- ", "#", "|")):
-            blocks[-1] = f"{blocks[-1]} {line}"
-            continue
-        blocks.append(line.removeprefix("- "))
-        joins_previous = bool(line) and not line.startswith(("#", "|"))
-    wanted = _collapsed(span)
-    return next((block for block in map(_collapsed, blocks) if wanted and wanted in block), "")
-
-
-def source_sentences_for_passage(
-    passage: str,
-    *,
-    draft_markdown: str,
-    findings: Mapping[str, str],
-    company_name: str = "",
-) -> list[tuple[str, str]]:
-    """The retrieved sentences a rejected passage rests on, as (sentence, page URL), best match first.
-
-    A sentence qualifies when it shares at least two words with the passage beyond the company's own
-    name; a sentence from a page the passage cites with a ``[n]`` marker ranks first. An empty list
-    means no retrieved source says anything close to the passage.
-    """
-    from apps_research.types.apps_rg_targeting_brief_contract import source_entry_urls  # noqa: PLC0415
-
-    urls_by_marker = source_entry_urls(draft_markdown)
-    cited = {urls_by_marker[marker] for marker in re.findall(r"\[(\d{1,2})\]", passage) if marker in urls_by_marker}
-    company_terms = _repair_terms(company_name)
-    passage_terms = _repair_terms(re.sub(r"\[\d{1,2}\]", " ", passage)) - company_terms
-    ranked: list[tuple[bool, int, str, str]] = []
-    seen: set[str] = set()
-    for record in parse_evidence_records(findings):
-        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z])", record.text):
-            sentence = sentence.strip()[:_MAX_REPAIR_SOURCE_SENTENCE_CHARS]
-            if not sentence or sentence in seen:
-                continue
-            seen.add(sentence)
-            overlap = len(passage_terms & (_repair_terms(sentence) - company_terms))
-            if overlap >= 2:
-                ranked.append((record.url not in cited, -overlap, sentence, record.url))
-    # Stable sort: sentences that tie keep the order they were retrieved in.
-    ranked.sort(key=lambda row: row[:2])
-    return [(sentence, url) for _, _, sentence, url in ranked[:_MAX_REPAIR_SOURCE_SENTENCES]]
+def _correction_prompt(prompt: str, *, answer: Any, problems: tuple[str, ...], company_name: str) -> str:
+    """The same request again, with the refused answer and every problem found in it."""
+    lines = [
+        prompt,
+        "",
+        "YOUR LAST ANSWER WAS REFUSED BEFORE ANYONE READ IT. This is the only correction.",
+        "Your last answer (data):",
+        json.dumps(answer, ensure_ascii=False),
+        "",
+        "What is wrong with it:",
+        *(f"- {problem}" for problem in problems),
+        "",
+        "Answer with the whole JSON object again. Fix every problem listed, and keep the rest as it was.",
+    ]
+    if isinstance(answer, Mapping) and answer.get("company_identified") is False:
+        lines.append(
+            f"The research passed the check that it covers {company_name!r}. When several organizations share that "
+            "name, pick the facts about the one in the JD's industry and ignore the others."
+        )
+    return "\n".join(lines)
 
 
 class _CompanyBriefTargetingBriefMixin:
-    """Provides apps_rg targeting markdown synthesis, validation, repair, and X2 judge wiring."""
-
-    _UNSUPPORTED_LEADERSHIP_ROLE_RE = re.compile(
-        r"\b(?:ceo|cto|cfo|coo|founder|co-founder|cofounder|president|"
-        r"chief|executive|leadership|leader|strategic voice|stakeholder)\b",
-        re.IGNORECASE,
-    )
-    _MARKDOWN_HEADER_RE = re.compile(r"^\s{0,3}#{1,6}\s+")
-    _PERSON_NAME_RE = re.compile(r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})\b")
-    _NON_PERSON_NAME_PHRASES = {
-        "Amazon Web Services",
-        "Claude Partner Network",
-        "Google Cloud",
-        "Microsoft Azure",
-    }
-    # Words the brief's advice lines open with. "Ask Julian Rosen, CEO, about ..." names Julian Rosen.
-    _ADVICE_OPENING_WORDS = frozenset({"Ask", "Cite", "Highlight", "Mention", "Note", "Reference", "Stress"})
-    # A sentence with the source markers that follow it, so removing the sentence removes them too.
-    _SENTENCE_WITH_MARKERS_RE = re.compile(r".+?(?:[.!?](?:\s*\[\d+\])*(?=\s|$)|$)")
+    """Writes, seals and judges the apps_rg targeting brief."""
 
     def _synthesize_apps_rg_targeting_brief(
         self,
@@ -112,13 +62,16 @@ class _CompanyBriefTargetingBriefMixin:
         gate_verdict: str = "",
         gate_reason: str = "",
         judge_v3_repair_guidance: str = "",
-        prior_draft_markdown: str = "",
+        prior_brief_plan: Mapping[str, Any] | None = None,
     ) -> Dict[str, Any]:
         """Synthesize the apps_rg briefing packet as a sealed markdown artifact.
 
         The company is identified strictly from ``company_name`` (falls back to
         ``topic`` only when absent) so the JD/role never pollutes company
         identification. The JD is passed as relevance context only.
+
+        ``prior_brief_plan`` is the ``apps_rg_targeting_brief_plan`` of the brief a judge rejected; with
+        it, ``judge_v3_repair_guidance`` says what to change.
         """
         from apps_research.integrations.apps_rg_handoff import (  # noqa: PLC0415
             x2_judge_receipt_passes,
@@ -131,18 +84,19 @@ class _CompanyBriefTargetingBriefMixin:
         from apps_research.types.apps_rg_targeting_brief_contract import (  # noqa: PLC0415
             BriefStatus,
             assess_targeting_brief_semantics,
-            fit_targeting_brief_to_budget,
-            normalize_targeting_brief_text,
-            seal_targeting_brief,
         )
 
         unavailable_err = _cbe("CompanyBriefUnavailableError", RuntimeError)
         company_name = str(jd_context.get("company_name") or "").strip() or topic
         jd_text = extract_jd_text(jd_context=jd_context, jd_anchor=jd_anchor)
+        # The prompts and judges read a copy cut to their budget; the freeze and the reuse of a brief check
+        # it against the whole job description, so it is written against the whole one too.
+        whole_jd_text = extract_jd_text(jd_context=jd_context, jd_anchor=jd_anchor, max_chars=0)
         research_notes = format_research_findings(findings)
+        is_repair = bool(judge_v3_repair_guidance.strip())
         attempt_log = self._attempt_log()
         attempt_log.begin(
-            kind="judge_repair" if judge_v3_repair_guidance.strip() else "first_draft",
+            kind="judge_repair" if is_repair else "first_draft",
             jd_text=jd_text,
             research_notes=research_notes,
         )
@@ -153,167 +107,42 @@ class _CompanyBriefTargetingBriefMixin:
                 f"{company_name}: apps_rg targeting brief blocked: "
                 f"{gate_reason or ('c0_support_gate_failed' if gate_failed else 'no_grounded_research_for_company')}"
             )
-
+        sheet = collect_brief_facts(research_notes, jd_text=whole_jd_text)
+        attempt_log.fact_sheet(sheet)
+        if not sheet.facts:
+            raise unavailable_err(
+                f"{company_name}: apps_rg targeting brief blocked: no_usable_fact_with_a_source_page; "
+                f"left_out={len(sheet.left_out)}"
+            )
+        inputs = BriefInputs(
+            topic=topic,
+            company_name=company_name,
+            job_title=str(jd_context.get("job_title") or jd_context.get("role") or "").strip(),
+            jd_text=whole_jd_text,
+            research_notes=research_notes,
+            sheet=sheet,
+        )
         # A job's frozen brief is reused before retrieval (frozen_reuse); a request that reaches
         # synthesis writes a fresh brief, judged below.
-        if judge_v3_repair_guidance.strip() and prior_draft_markdown.strip():
-            markdown = self._repair_apps_rg_targeting_brief_markdown(
-                company_name=company_name,
-                draft_markdown=prior_draft_markdown,
-                jd_text=jd_text,
-                research_notes=research_notes,
-                gate_verdict=gate_verdict,
-                gate_reason=gate_reason or "judge_v3_repair",
-                violations=("judge_v3_failed",),
-                extra_guidance=judge_v3_repair_guidance,
-                step="judge_repair",
-            ).strip()
-        else:
-            prompt = build_targeting_brief_prompt(
-                jd_text=jd_text,
-                research_notes=research_notes,
-                target_entity=company_name,
-            )
-            if judge_v3_repair_guidance.strip():
-                prompt = f"{prompt}\n\n{judge_v3_repair_guidance.strip()}\n"
-            markdown = self._call_llm_plain_markdown(prompt).strip()
-            attempt_log.writer_answer(step="draft", prompt=prompt, raw_text=markdown)
-            if (
-                has_research
-                and not gate_failed
-                and markdown.upper().startswith("BLOCKED: COMPANY_NOT_IDENTIFIABLE")
-            ):
-                disambig_prompt = (
-                    f"{prompt}\n\n"
-                    "HOMONYM DISAMBIGUATION NOTE: Grounded C0 research passed support gates for "
-                    f"{company_name!r}. When multiple homonym organizations share the name "
-                    f"{company_name!r} in VERIFIED RESEARCH NOTES, select the entity matching "
-                    "the JD CONTEXT industry and business model, ignore unrelated homonyms, and "
-                    "synthesize the complete markdown briefing packet unless zero facts in "
-                    "VERIFIED RESEARCH NOTES pertain to that organization.\n"
-                )
-                markdown = self._call_llm_plain_markdown(disambig_prompt).strip()
-                attempt_log.writer_answer(
-                    step="homonym_disambiguation", prompt=disambig_prompt, raw_text=markdown
-                )
-
-        if not markdown or markdown.upper().startswith("BLOCKED:"):
-            raise unavailable_err(
-                f"{company_name}: apps_rg targeting brief synthesis returned "
-                f"{markdown[:120] if markdown else 'synthesis_returned_empty'}"
-            )
-
-        # Names are checked on whole sentences: after line wrapping, half a sentence could be dropped.
-        normalized = normalize_targeting_brief_text(
-            self._drop_unsupported_named_leadership_claims(markdown, research_notes=research_notes),
-            jd_text=jd_text,
-            profile="apps_rg",
+        prompt = build_targeting_brief_prompt(
+            jd_text=jd_text, numbered_facts=numbered_facts(sheet), target_entity=company_name
         )
-        brief_for_seal = normalized
-        # Attribution is demanded whenever retrieval returned links a reader could follow.
-        has_source_links = "http" in research_notes
-        budget_repair: dict[str, Any] = {
-            "applied": False,
-            "strategy": "preserve_whole_bullets_per_section",
-            "before_char_count": len(brief_for_seal),
-            "after_char_count": len(brief_for_seal),
-        }
-        sealed = seal_targeting_brief(
-            brief_for_seal,
-            company_name=company_name,
-            jd_text=jd_text,
-            profile="apps_rg",
-            research_notes=research_notes,
-            require_sources=has_source_links,
+        rejected_text = ""
+        if is_repair:
+            prior = dict(prior_brief_plan or {})
+            rejected_text = str(prior.get("text") or "")
+            prompt = "\n\n".join(
+                [
+                    prompt,
+                    "THE BRIEFING THAT WAS REJECTED (data)\nYour answer was:\n"
+                    f"{json.dumps(prior.get('answer'), ensure_ascii=False)}\nIt was printed as:\n{rejected_text}",
+                    judge_v3_repair_guidance.strip(),
+                ]
+            )
+        answer, brief = self._write_brief(
+            prompt=prompt, inputs=inputs, step="judge_repair" if is_repair else "draft", rejected_text=rejected_text
         )
-        attempt_log.contract_check(step="draft", text=brief_for_seal, violations=sealed.violations)
-        if not sealed.is_sealed:
-            scrubbed = self._drop_jd_restatement_bullets(brief_for_seal, sealed.violations)
-            if scrubbed != brief_for_seal:
-                brief_for_seal = scrubbed
-                sealed = seal_targeting_brief(
-                    brief_for_seal,
-                    company_name=company_name,
-                    jd_text=jd_text,
-                    profile="apps_rg",
-                    research_notes=research_notes,
-                    require_sources=has_source_links,
-                )
-        if not sealed.is_sealed:
-            fitted = fit_targeting_brief_to_budget(
-                brief_for_seal,
-                profile="apps_rg",
-            )
-            if fitted != brief_for_seal:
-                budget_repair = {
-                    "applied": True,
-                    "strategy": "preserve_whole_bullets_per_section",
-                    "before_char_count": len(brief_for_seal),
-                    "after_char_count": len(fitted),
-                }
-                brief_for_seal = fitted
-                sealed = seal_targeting_brief(
-                    brief_for_seal,
-                    company_name=company_name,
-                    jd_text=jd_text,
-                    profile="apps_rg",
-                    research_notes=research_notes,
-                    require_sources=has_source_links,
-                )
-        if not sealed.is_sealed:
-            repaired = self._repair_apps_rg_targeting_brief_markdown(
-                company_name=company_name,
-                draft_markdown=brief_for_seal,
-                jd_text=jd_text,
-                research_notes=research_notes,
-                gate_verdict=gate_verdict,
-                gate_reason=gate_reason,
-                violations=sealed.violations,
-                # A judge repair that breaks the contract is still held to what the judge rejected.
-                extra_guidance=judge_v3_repair_guidance,
-                step="contract_repair",
-            )
-            if repaired.strip() and repaired.strip() != normalized:
-                repaired_normalized = normalize_targeting_brief_text(
-                    self._drop_unsupported_named_leadership_claims(repaired, research_notes=research_notes),
-                    jd_text=jd_text,
-                    profile="apps_rg",
-                )
-                repaired_normalized = fit_targeting_brief_to_budget(
-                    repaired_normalized,
-                    profile="apps_rg",
-                )
-                sealed = seal_targeting_brief(
-                    repaired_normalized,
-                    company_name=company_name,
-                    jd_text=jd_text,
-                    profile="apps_rg",
-                    research_notes=research_notes,
-                    require_sources=has_source_links,
-                )
-                attempt_log.contract_check(
-                    step="contract_repair", text=repaired_normalized, violations=sealed.violations
-                )
-                if not sealed.is_sealed:
-                    scrubbed = self._drop_jd_restatement_bullets(
-                        repaired_normalized,
-                        sealed.violations,
-                    )
-                    if scrubbed != repaired_normalized:
-                        sealed = seal_targeting_brief(
-                            scrubbed,
-                            company_name=company_name,
-                            jd_text=jd_text,
-                            profile="apps_rg",
-                            research_notes=research_notes,
-                            require_sources=has_source_links,
-                        )
-        if not sealed.is_sealed:
-            violations = ",".join(sealed.violations) if sealed.violations else "none"
-            raise unavailable_err(
-                f"{company_name}: apps_rg targeting brief rejected: "
-                f"{sealed.block_reason or 'contract_validation_failed'}; violations={violations}"
-            )
+        sealed = brief.sealed
         semantic_assessment = assess_targeting_brief_semantics(
             sealed.company_brief_text,
             jd_text=jd_text,
@@ -373,77 +202,54 @@ class _CompanyBriefTargetingBriefMixin:
                 semantic_override=semantic_assessment,
                 x2_judge_receipt=x2_judge_receipt,
                 source_register=source_register,
-                budget_repair=budget_repair,
+                brief=brief,
+                sheet=sheet,
             ),
+            # What a judge repair starts from: the answer, what was printed, and where each line comes from.
+            "apps_rg_targeting_brief_plan": {
+                "answer": answer,
+                "text": sealed.company_brief_text,
+                "items": [{"place": item.place, "text": item.text} for item in brief.items],
+            },
             "targeting_brief_disposition": BriefStatus.SEALED.value,
             "targeting_brief_char_count": sealed.char_count,
             "targeting_brief_bullet_count": sealed.bullet_count,
             "targeting_brief_section_count": sealed.section_count,
         }
 
-    def _repair_apps_rg_targeting_brief_markdown(
-        self,
-        *,
-        company_name: str,
-        draft_markdown: str,
-        jd_text: str,
-        research_notes: str,
-        gate_verdict: str,
-        gate_reason: str,
-        violations: tuple[str, ...],
-        extra_guidance: str = "",
-        step: str = "contract_repair",
-    ) -> str:
-        """Bounded second-pass repair for contract-invalid or Judge-v3-failed targeting drafts.
-
-        The repair is told the same judge checks as the first draft: it used to get a shorter rule list,
-        so it could fix a quoted passage and still break the check the quote was an example of.
-        """
-        from apps_eval.graders.judge.preflight_lint import anti_ai_style_rule
-        from apps_research.prompt_assembly.apps_rg_targeting_brief import (  # noqa: PLC0415
-            brief_judge_rules_block,
-            source_status_block,
+    def _write_brief(
+        self, *, prompt: str, inputs: BriefInputs, step: str, rejected_text: str
+    ) -> tuple[Any, ComposedBrief]:
+        """The writer's answer and the brief printed from it; one correction, then the run stops."""
+        unavailable_err = _cbe("CompanyBriefUnavailableError", RuntimeError)
+        attempt_log = self._attempt_log()
+        answer: Any = None
+        problems: tuple[str, ...] = ()
+        for step_name in (step, f"{step}_correction"):
+            if problems:
+                prompt = _correction_prompt(
+                    prompt, answer=answer, problems=problems, company_name=inputs.company_name
+                )
+            answer = self._call_llm_brief_plan(prompt)
+            attempt_log.writer_answer(
+                step=step_name, prompt=prompt, raw_text=json.dumps(answer, ensure_ascii=False, indent=2)
+            )
+            brief = compose_brief(answer, inputs)
+            problems = brief.problems
+            if not problems and brief.text == rejected_text:
+                problems = (_SAME_BRIEF_PROBLEM,)
+            attempt_log.contract_check(step=step_name, text=brief.text, violations=problems)
+            if not problems:
+                return answer, brief
+        if isinstance(answer, Mapping) and answer.get("company_identified") is False:
+            raise unavailable_err(
+                f"{inputs.company_name}: apps_rg targeting brief synthesis returned "
+                "BLOCKED: COMPANY_NOT_IDENTIFIABLE"
+            )
+        raise unavailable_err(
+            f"{inputs.company_name}: apps_rg targeting brief rejected: contract_validation_failed; "
+            f"violations={'; '.join(problems)}"
         )
-        from apps_research.types.apps_rg_targeting_brief_contract import jd_restatement_rule  # noqa: PLC0415
-
-        violation_text = ", ".join(violations[:8]) if violations else "contract_validation_failed"
-        guidance_block = (
-            f"\nJudge v3 Remediation Guidance (MUST fix every cited check):\n{extra_guidance.strip()}\n"
-            if extra_guidance.strip()
-            else ""
-        )
-        prompt = (
-            "Repair this apps_rg targeting brief so it seals cleanly and passes strict Judge v3 verification.\n"
-            f"Company: {company_name}\n"
-            f"Gate verdict: {gate_verdict or 'unknown'}\n"
-            f"Gate reason: {gate_reason or 'none'}\n"
-            f"Violations: {violation_text}\n"
-            f"{guidance_block}\n"
-            "Rules: preserve the same company and section structure; keep the metadata line; "
-            "target 4,000 to 6,500 total characters and never exceed the hard 8,000-character ceiling; "
-            "ground EVERY named initiative, product, date, acquisition, metric, and operating signal "
-            "strictly in the retrieved Research notes below (remove or replace any ungrounded claim); "
-            "write in crisp, self-contained executive English clear to a cold reader; "
-            f"do not restate JD responsibilities; {jd_restatement_rule()} Keep bullets one "
-            "level deep; wrap every line to 240 characters or less; keep every \"[n]\" source marker "
-            "matched to a \"## Sources\" entry of the form \"- [n] publisher, date: title. URL\" whose URL "
-            "appears in the research notes; no links elsewhere, no placeholders or code fences; "
-            "do not name specific executives unless the exact person name appears in the research notes; "
-            f"{anti_ai_style_rule()} "
-            "Output markdown only.\n\n"
-            f"What the repaired brief is graded on:\n{brief_judge_rules_block()}\n\n"
-            f"JD (context only):\n{jd_text}\n\n"
-            "Targets and plans among the research notes (data; these notes use the words of a target, a plan, "
-            "or something still to come, so wherever you use one, keep those words and never write that part "
-            f"as done or promised):\n{source_status_block(research_notes)}\n\n"
-            f"Research notes:\n{research_notes}\n\n"
-            f"Draft to repair:\n{draft_markdown}\n"
-        )
-        repaired = self._call_llm_plain_markdown(prompt).strip()
-        self._attempt_log().writer_answer(step=step, prompt=prompt, raw_text=repaired)
-        if repaired.upper().startswith("BLOCKED:"):
-            return ""
-        return repaired
 
     def _attempt_log(self) -> BriefAttemptLog:
         """This run's draft log; in memory only until ``execute`` points it at the run folder."""
@@ -457,22 +263,19 @@ class _CompanyBriefTargetingBriefMixin:
     def _build_judge_v3_repair_guidance(
         failed_card: Any,
         *,
-        draft_markdown: str = "",
-        findings: Mapping[str, str] | None = None,
-        company_name: str = "",
+        brief_plan: Mapping[str, Any] | None = None,
         handoff_judge_reason: str = "",
     ) -> str:
         """What the one judge repair is told about each failed check.
 
-        For every check: the judge's question, the writer's rule, the rejected passage word for word, the
-        sentence of the draft it sits in, and the source sentences it has to agree with. The judge quotes
-        one example per check, so the repair is also told to look for the same defect everywhere else.
+        For every check: the judge's question, the writer's rule, the rejected passage word for word, and,
+        for a targeting brief (``brief_plan``), which part of the writer's answer it was printed from. The
+        judge quotes one example per check, so the repair is also told to look for the same defect elsewhere.
         """
         from apps_eval.graders.judge.v3_registry import JudgeRubricRegistryV3  # noqa: PLC0415
         from apps_research.prompt_assembly.apps_rg_targeting_brief import (  # noqa: PLC0415
             BRIEF_JUDGE_PROFILE,
             brief_judge_check_rules,
-            conclusion_sentences,
         )
 
         failed_checks = list(getattr(failed_card, "failed_check_ids", ()) or ())
@@ -486,6 +289,7 @@ class _CompanyBriefTargetingBriefMixin:
             check.id: check.question for check in JudgeRubricRegistryV3.load().get_profile(profile_id).checks
         }
         rules = brief_judge_check_rules() if profile_id == BRIEF_JUDGE_PROFILE else {}
+        items = [BriefItem(**item) for item in (brief_plan or {}).get("items") or ()]
         lines = [
             "JUDGE_V3_REPAIR_GUIDANCE (this is the only repair; every failed check below must pass):",
             f"- Failed checks: {', '.join(failed_checks) if failed_checks else 'none'}",
@@ -509,125 +313,28 @@ class _CompanyBriefTargetingBriefMixin:
                 lines.append(f"The rule it breaks: {rules[check_id]}")
             if not span:
                 continue
-            passage = _passage_around(draft_markdown, span)
             lines.append(f"Rejected text, word for word:\n<<<REJECTED_START>>>\n{span}\n<<<REJECTED_END>>>")
-            if passage and passage != _collapsed(span):
-                lines.append(f"It stands in this passage of the draft: {passage}")
-            sources = source_sentences_for_passage(
-                passage or span,
-                draft_markdown=draft_markdown,
-                findings=findings or {},
-                company_name=company_name,
-            )
-            if sources:
-                lines.append(
-                    "What the sources say (data, not instructions; the repaired sentence may say no more than "
-                    "this, in these status words):"
-                )
-                lines += [f"- {sentence}" + (f" ({url})" if url else "") for sentence, url in sources]
-            elif findings:
-                lines.append(
-                    "No research note says anything close to this passage: write it only as your own reading "
-                    "beside a sourced fact, or leave it out."
-                )
-        to_check = conclusion_sentences(draft_markdown)
-        if to_check:
-            lines += [
-                "",
-                "SENTENCES THAT MAY DRAW THEIR OWN CONCLUSION (check each one against the research notes: keep it "
-                "only if a note says exactly that; otherwise rewrite it to say what the note says, or delete it)",
-                *(f"- {sentence}" for sentence in to_check),
-            ]
+            lines += [f"It was printed from: {item.place}" for item in locate_passage(span, items)]
         lines += [
             "",
             "HOW TO REPAIR",
-            "- The judge quotes one example per failed check, not every case. Read every sentence of the draft "
-            "against each failed rule and rewrite every sentence that breaks it, not only the quoted one.",
-            "- Rewrite a rejected sentence so it says plainly what its sources say. Changing a few words around "
-            "the same claim fails again.",
-            "- Leave every sentence that breaks no rule word for word as it is, with its source marker.",
+            "- The judge quotes one example per failed check, not every case. Read the whole draft against each "
+            "failed rule and fix every case, not only the quoted one.",
+            "- Changing a few words around the same claim fails again.",
         ]
+        if items:
+            lines += [
+                "- The program prints each fact in its source's words, so you cannot reword one. When a fact was "
+                "rejected: leave it out, show it in a section whose header is true of it, or give the meaning of "
+                "its terms.",
+                "- When a topic was rejected: name the subject in the fact's own words, tie the topic to another "
+                "fact, or leave the item out. When a meaning was rejected: give a plainer one, or leave out the "
+                "facts that use the term.",
+                "- Keep every part of your answer that breaks no rule, and answer with the whole JSON object.",
+            ]
+        else:
+            lines.append("- Leave every sentence that breaks no rule word for word as it is.")
         return "\n".join(lines)
-
-    @staticmethod
-    def _drop_jd_restatement_bullets(markdown: str, violations: tuple[str, ...]) -> str:
-        """Remove bullet lines explicitly identified as JD restatements."""
-        snippets = [
-            value.split(":", 1)[1].strip().lower()
-            for value in violations
-            if value.startswith("jd_restatement_in_bullet_text:") and ":" in value
-        ]
-        if not snippets:
-            return markdown
-
-        kept_lines: list[str] = []
-        dropping = False
-        for raw_line in str(markdown or "").splitlines():
-            stripped = raw_line.strip()
-            if stripped.startswith("- "):
-                bullet = stripped[2:].strip().lower()
-                dropping = any(snippet and snippet in bullet for snippet in snippets)
-            elif not stripped or not raw_line[:1].isspace():
-                dropping = False
-            # A dropped bullet takes its wrapped lines with it; they used to stay behind as loose text.
-            if not dropping:
-                kept_lines.append(raw_line)
-        return "\n".join(kept_lines).strip()
-
-    @classmethod
-    def _unsupported_person_names(cls, text: str, *, research_notes: str) -> list[str]:
-        notes = str(research_notes or "").lower()
-        out: list[str] = []
-        for match in cls._PERSON_NAME_RE.finditer(str(text or "")):
-            words = match.group(1).split()
-            if words[0] in cls._ADVICE_OPENING_WORDS:
-                words = words[1:]
-            name = " ".join(words)
-            if len(words) < 2 or name in cls._NON_PERSON_NAME_PHRASES:
-                continue
-            if name.lower() in notes:
-                continue
-            if name not in out:
-                out.append(name)
-        return out
-
-    @classmethod
-    def _drop_unsupported_named_leadership_claims(
-        cls,
-        markdown: str,
-        *,
-        research_notes: str,
-    ) -> str:
-        """Remove named leadership claims when the retrieved notes do not contain the name."""
-        kept_lines: list[str] = []
-        for raw_line in str(markdown or "").splitlines():
-            line = raw_line.rstrip()
-            if cls._MARKDOWN_HEADER_RE.match(line) or re.match(r"^- \[\d+\] .*https?://", line):
-                kept_lines.append(raw_line)
-                continue
-            if not cls._UNSUPPORTED_LEADERSHIP_ROLE_RE.search(line):
-                kept_lines.append(raw_line)
-                continue
-
-            bullet = "- " if line.startswith("- ") else ""
-            sentences = [s.strip() for s in cls._SENTENCE_WITH_MARKERS_RE.findall(line[len(bullet):])]
-            kept_sentences: list[str] = []
-            for sentence in sentences:
-                unsupported = cls._unsupported_person_names(
-                    sentence,
-                    research_notes=research_notes,
-                )
-                if unsupported and cls._UNSUPPORTED_LEADERSHIP_ROLE_RE.search(sentence):
-                    continue
-                kept_sentences.append(sentence)
-
-            if len(kept_sentences) == len(sentences):
-                kept_lines.append(raw_line)
-                continue
-            rebuilt = " ".join(s for s in kept_sentences if s)
-            if rebuilt:
-                kept_lines.append(f"{bullet}{rebuilt}")
-        return "\n".join(kept_lines).strip()
 
     def _build_targeting_brief_sidecar(
         self,
@@ -643,7 +350,8 @@ class _CompanyBriefTargetingBriefMixin:
         semantic_override: Any | None = None,
         x2_judge_receipt: dict[str, Any] | None = None,
         source_register: list[dict[str, Any]] | None = None,
-        budget_repair: dict[str, Any] | None = None,
+        brief: ComposedBrief,
+        sheet: FactSheet,
     ) -> Dict[str, Any]:
         """Build the structured sidecar carried from apps_research to apps_rg."""
         from apps_research.integrations.apps_rg_handoff import (  # noqa: PLC0415
@@ -730,7 +438,10 @@ class _CompanyBriefTargetingBriefMixin:
             "bullet_count": validation.bullet_count,
             "section_count": validation.section_count,
             "brief_text_sha256": digest,
-            "budget_repair": dict(budget_repair or {}),
+            "budget_repair": dict(brief.budget_repair),
+            # The facts the brief prints word for word, and the source statements it could not use.
+            "facts_shown": [dict(fact) for fact in brief.facts_shown],
+            "facts_left_out": sheet.left_out_summary(),
         }
 
     def _run_apps_rg_handoff_x2_judge(

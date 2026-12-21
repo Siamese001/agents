@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Iterable, Mapping
+from typing import Any, Iterable, Mapping, Sequence
 
 from apps_research.engines.company_brief.operator_briefing import OPERATOR_BRIEFING_CLAIM_PREFIX
 
@@ -29,9 +29,12 @@ MIN_GROUNDING_RATIO = 0.4
 STRONG_GROUNDING_OVERLAP = 6
 # Consecutive content words a record must share with the brief (outside the JD) to count as grounding.
 SHARED_PHRASE_WORDS = 3
+# How much of a record the judge is shown when the brief prints nothing past this point of it.
+_EVIDENCE_EXCERPT_CHARS = 320
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+(?:['’][a-z]+)?")
-_RECORD_LINE_RE = re.compile(r"^-\s+(?P<body>.*?)(?:\s+\((?P<url>https?://[^\s()]+)\))?\s*$")
+# The link closes the line, so its own parentheses ("/wiki/Name_(company)") belong to it.
+_RECORD_LINE_RE = re.compile(r"^-\s+(?P<body>.*?)(?:\s+\((?P<url>https?://\S+)\))?\s*$")
 _BARE_URL_RE = re.compile(r"^https?://\S+$")
 _PUBLISHER_RE = re.compile(r"\bSource:\s*(?P<name>[^.]{1,120})\.")
 _FEED_BOILERPLATE_RE = re.compile(
@@ -95,6 +98,19 @@ class SourceScope:
 
 def _unique(values: Iterable[str]) -> list[str]:
     return list(dict.fromkeys(v for v in values if v))
+
+
+def plain_dashes(text: str) -> str:
+    """``text`` with typographic dashes as plain hyphens and runs of spaces collapsed; no word changes."""
+    spaced = re.sub(r"\s*\u2014\s*|\s+--\s+", " - ", str(text or "")).replace("\u2013", "-")
+    return re.sub(r"\s+", " ", spaced).strip()
+
+
+def _shown_in(record: EvidenceRecord, shown_facts: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The texts of ``shown_facts`` that were taken word for word from this record."""
+    texts = [str(fact.get("text") or "") for fact in shown_facts if fact.get("url") == record.url]
+    source = plain_dashes(record.text) if texts else ""
+    return [text for text in texts if text and text in source]
 
 
 def _stem(token: str) -> str:
@@ -205,8 +221,12 @@ def scope_sources_to_brief(
     brief_text: str,
     company_name: str,
     jd_text: str = "",
+    shown_facts: Sequence[Mapping[str, Any]] = (),
 ) -> SourceScope:
     """Partition retrieved evidence into brief-grounded and off-entity records.
+
+    ``shown_facts`` are the facts the brief prints word for word (``url`` and ``text``); the record a
+    shown fact came from is always kept.
 
     Returns ``mode="unscoped"`` with every record kept when there is no brief
     text or when no record is grounded, so the envelope is never silently
@@ -227,6 +247,8 @@ def scope_sources_to_brief(
         # line is the operator's cited claim about the target company itself, so it is never
         # off-entity: the brief may paraphrase it, and the judge must see what it paraphrased.
         if record.text.lstrip("-*• ").startswith(OPERATOR_BRIEFING_CLAIM_PREFIX):
+            return True
+        if _shown_in(record, shown_facts):
             return True
         return bool(content_phrases(record.text) & brief_phrases) or record_is_grounded(
             _record_distinctive_terms(record, excluded_terms=excluded_terms),
@@ -255,27 +277,39 @@ def scope_sources_to_brief(
     return SourceScope(mode="brief_grounded", kept=kept, excluded=excluded)
 
 
-def verified_external_sources(scope: SourceScope, *, limit: int = 30) -> list[dict[str, str]]:
+def verified_external_sources(
+    scope: SourceScope,
+    *,
+    limit: int = 30,
+    shown_facts: Sequence[Mapping[str, Any]] = (),
+) -> list[dict[str, str]]:
     """Judge-facing evidence entries for kept records, deduplicated by (URL, text).
 
     Distinct claims that cite the same page (common for a company's own site)
-    each reach the judge; only exact duplicates collapse.
+    each reach the judge; only exact duplicates collapse. Records the brief shows a fact from come
+    first and are never cut by ``limit``; such a record is given whole when the fact stands past the
+    excerpt, so the judge can always read the sentence the brief repeats.
     """
+    shown_in = {id(record): _shown_in(record, shown_facts) for record in scope.kept}
+    ordered = sorted(scope.kept, key=lambda record: not shown_in[id(record)])
     out: list[dict[str, str]] = []
     seen: set[tuple[str, str]] = set()
-    for record in scope.kept:
+    for record in ordered:
         if not record.text:
             continue
+        if len(out) >= limit and not shown_in[id(record)]:
+            break
         key = (record.url, record.text)
         if key in seen:
             continue
         seen.add(key)
-        entry = {"family": record.family, "evidence": record.text[:320]}
+        excerpt = record.text[:_EVIDENCE_EXCERPT_CHARS]
+        if any(text not in plain_dashes(excerpt) for text in shown_in[id(record)]):
+            excerpt = record.text
+        entry = {"family": record.family, "evidence": excerpt}
         if record.url:
             entry["url"] = record.url
         out.append(entry)
-        if len(out) >= limit:
-            break
     return out
 
 
@@ -285,6 +319,7 @@ __all__ = [
     "brief_grounding_terms",
     "content_phrases",
     "parse_evidence_records",
+    "plain_dashes",
     "record_is_grounded",
     "scope_sources_to_brief",
     "verified_external_sources",

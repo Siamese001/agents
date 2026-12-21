@@ -7,7 +7,6 @@ import pytest
 from apps_research.integrations.public_web_sources import _extract_article, _rank_newsroom_urls
 from apps_research.types.apps_rg_targeting_brief_contract import (
     assess_targeting_brief_semantics,
-    fit_targeting_brief_to_budget,
     normalize_targeting_brief_text,
     validate_targeting_brief_text,
 )
@@ -39,7 +38,6 @@ def test_sourced_brief_passes_attribution_rules_and_keeps_long_url_whole() -> No
         "source_url_not_in_research", "source_attribution_missing", "malformed_source_entry",
     }
     assert _URL in normalize_targeting_brief_text(_BRIEF).splitlines()[-1]
-    assert _URL in fit_targeting_brief_to_budget(_BRIEF + "\n", profile="apps_lic")
 
 
 @pytest.mark.parametrize(

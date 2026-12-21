@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -35,7 +36,7 @@ from apps_research.engines.company_brief_engine import (  # noqa: E402
     CompanyBriefUnavailableError,
 )
 from apps_research.integrations.search_retrieval import RetrievedDoc  # noqa: E402
-from resume_graph_engine.tests.support.attributed_brief import attribute_stub_brief
+from resume_graph_engine.tests.support.stub_brief_plan import stub_brief_plan
 
 
 _FULL_SYNTHESIS_JSON = json.dumps(
@@ -67,25 +68,6 @@ _FULL_SYNTHESIS_JSON = json.dumps(
 )
 
 
-_TARGETING_BRIEF_MD = "\n".join(
-    [
-        # The generation template titles every brief with the company it is for; the seal requires it.
-        "# Unify Consulting - SVP Technical Pre-Sales briefing packet",
-        "## JD Complement",
-        "- Partner ecosystem scale through repeatable architecture across enterprise accounts.",
-        "",
-        "## Company Strategy & Operating Pressure",
-        "- Enterprise AI deployment momentum drives cloud standardization across regulated buyers.",
-        "",
-        "## Leadership & Stakeholder Map",
-        "- Executive sponsors balance platform consolidation with governance discipline.",
-        "",
-        "## AI, Data, Platform, Architecture Signals",
-        "- Cloud platform investments focus on multi-model orchestration and observability.",
-    ]
-)
-
-
 def _pass_x2_receipt() -> dict[str, object]:
     judge_pin = apps_rg_handoff_judge_pin()
     return {
@@ -110,7 +92,7 @@ def _patch_company_brief_gateways(
     monkeypatch,
     *,
     retrieve_fn=None,
-    openai_content: str | None = None,
+    openai_content: str | Callable[[str], str] | None = None,
     captured_messages: list[list[dict[str, str]]] | None = None,
     x2_receipt: dict[str, object] | None = None,
 ) -> None:
@@ -152,7 +134,7 @@ def _patch_company_brief_gateways(
             model_requested=model,
             model_reported=generation_pin.model,
             status="SUCCESS",
-            response=attribute_stub_brief(payload, prompt),
+            response=payload(prompt) if callable(payload) else payload,
             structured_output=None,
             usage={"input_tokens": 120, "output_tokens": 80},
             session_id="resp-company-brief-test",
@@ -447,7 +429,7 @@ class TestCuratedTargetingFallback:
                     RetrievedDoc(
                         url=f"https://unify.example.com/{i}",
                         title="Unify Consulting evidence",
-                        snippet="Unify Consulting verified operating signal",
+                        snippet="Unify Consulting advises banks on cloud platforms.",
                         score=1.0,
                         engines=("bing",),
                     )
@@ -459,7 +441,7 @@ class TestCuratedTargetingFallback:
         _patch_company_brief_gateways(
             monkeypatch,
             retrieve_fn=_selective_retrieve,
-            openai_content=_TARGETING_BRIEF_MD,
+            openai_content=stub_brief_plan,
             x2_receipt=_pass_x2_receipt(),
         )
 
@@ -506,7 +488,7 @@ class TestCuratedTargetingFallback:
                         RetrievedDoc(
                             url=f"https://unify.example.com/caveat/{url_counter[0]}",
                             title="Unify Consulting public evidence",
-                            snippet="Unify Consulting commercial and platform signal",
+                            snippet="Unify Consulting sells a cloud platform to banks.",
                             score=1.0,
                             engines=("bing",),
                         )
@@ -517,7 +499,7 @@ class TestCuratedTargetingFallback:
         _patch_company_brief_gateways(
             monkeypatch,
             retrieve_fn=_selective_retrieve,
-            openai_content=_TARGETING_BRIEF_MD,
+            openai_content=stub_brief_plan,
             x2_receipt=_pass_x2_receipt(),
         )
 
@@ -536,7 +518,7 @@ class TestCuratedTargetingFallback:
         )
 
         assert brief["targeting_brief_disposition"] == "SEALED"
-        assert "Partner ecosystem scale through repeatable architecture" in brief["company_brief_text"]
+        assert "Unify Consulting sells a cloud platform to banks. [1]" in brief["company_brief_text"]
         assert brief["targeting_brief_c0_disposition"] == "CAVEATED_JD_COMPLETE"
         assert brief["targeting_brief_c0_caveat"]
 
@@ -625,220 +607,98 @@ class TestCuratedTargetingFallback:
         source = inspect.getsource(CompanyBriefEngine)
         assert "apps_research.integrations.tavily_retrieval" not in source
 
-    def test_jd_restatement_bullet_scrub_is_deterministic(self, monkeypatch, engine):
-        draft = "\n".join(
-            [
-                "# Anthropic - Partnerships Architect briefing packet",
-                "## JD Complement",
-                "- Partner ecosystem scale through repeatable architecture",
-                "",
-                "## Company Strategy & Operating Pressure",
-                "- Enterprise cloud adoption accelerates governance priorities",
-                "",
-                "## Leadership & Stakeholder Map",
-                "- Executive leadership aligns platform roadmap to commercial goals",
-                "",
-                "## Apps_RG Positioning Themes (targeting only, not proof)",
-                "- Building foundational teams in uncertain growth phases",
-                "- Ecosystem architecture differentiates regulated enterprise delivery",
-            ]
-        )
+    def _targeting_brief(self, monkeypatch, engine, *, snippet: str, content: str, writer=stub_brief_plan):
+        """One targeting brief written from one source statement per query, for the job described in ``content``."""
         monkeypatch.setenv("APPS_RESEARCH_RETRIEVAL_V2", "1")
-        _patch_company_brief_gateways(
-            monkeypatch,
-            openai_content=draft,
-            x2_receipt=_pass_x2_receipt(),
-        )
-        brief = engine.execute(
-            {
-                "topic": "Anthropic",
-                "depth": "shallow",
-                "jd_context": {
-                    "company_name": "Anthropic",
-                    "job_title": "Partnerships Architect",
-                    "content": "Building foundational teams in uncertain growth phases across cloud accounts.",
-                    "output_format": "apps_rg_targeting_brief_v1",
-                    "synthesis_template": "apps_rg_targeting_brief_synthesis_v1",
-                },
-            }
-        )
+        pages = [0]
 
-        scrubbed = brief["company_brief_text"]
-        assert "Building foundational teams" not in scrubbed
-        assert "Partner ecosystem scale" in scrubbed
-
-    def test_unsupported_named_leadership_claim_scrub_is_deterministic(
-        self, monkeypatch, engine
-    ):
-        draft = "\n".join(
-            [
-                "# Anthropic - Partnerships Architect briefing packet",
-                "## JD Complement",
-                "- Partner ecosystem scale through repeatable architecture",
-                "",
-                "## Company Strategy & Operating Pressure",
-                "- Platform adoption spans regulated financial buyers",
-                "",
-                "## Leadership & Stakeholder Map",
-                "- Dario Amodei is the CEO and a central strategic voice for Anthropic.",
-                "- The likely stakeholder map spans partnerships, sales, product, and engineering.",
-                "",
-                "## AI, Data, Platform, Architecture Signals",
-                "- Enterprise API orchestration prioritizes safety and reliability.",
-            ]
-        )
-        monkeypatch.setenv("APPS_RESEARCH_RETRIEVAL_V2", "1")
-        idx = [0]
-
-        def _partners_only_retrieve(query: str, *, top_k: int = 10):
-            idx[0] += 1
+        def _retrieve(query: str, *, top_k: int = 10):
+            pages[0] += 1
             return [
                 RetrievedDoc(
-                    url=f"https://www.anthropic.com/partners/{idx[0]}",
-                    title="Anthropic Partner Ecosystem",
-                    snippet="Anthropic has public partner ecosystem and platform adoption signals.",
+                    url=f"https://www.larkfield.example/pages/{pages[0]}",
+                    title="Larkfield profile",
+                    snippet=snippet if pages[0] > 1 else "Larkfield sells berth planners to harbor pilots.",
                     score=1.0,
                     engines=("bing",),
                 )
             ]
 
         _patch_company_brief_gateways(
-            monkeypatch,
-            retrieve_fn=_partners_only_retrieve,
-            openai_content=draft,
-            x2_receipt=_pass_x2_receipt(),
+            monkeypatch, retrieve_fn=_retrieve, openai_content=writer, x2_receipt=_pass_x2_receipt()
         )
-        brief = engine.execute(
+        return engine.execute(
             {
-                "topic": "Anthropic",
+                "topic": "Larkfield",
                 "depth": "shallow",
                 "jd_context": {
-                    "company_name": "Anthropic",
+                    "company_name": "Larkfield",
                     "job_title": "Partnerships Architect",
-                    "content": "Lead partner ecosystem architecture.",
+                    "content": content,
                     "output_format": "apps_rg_targeting_brief_v1",
                     "synthesis_template": "apps_rg_targeting_brief_synthesis_v1",
                 },
             }
         )
 
-        scrubbed = brief["company_brief_text"]
-        assert "## Leadership & Stakeholder Map" in scrubbed
-        assert "Dario Amodei" not in scrubbed
-        assert "likely stakeholder map spans partnerships" in scrubbed
-
-    def test_supported_named_leadership_claim_is_preserved(self, monkeypatch, engine):
-        draft = "\n".join(
-            [
-                "# Anthropic - Partnerships Architect briefing packet",
-                "## JD Complement",
-                "- Partner ecosystem scale through repeatable architecture",
-                "",
-                "## Company Strategy & Operating Pressure",
-                "- Platform adoption spans regulated financial buyers",
-                "",
-                "## Leadership & Stakeholder Map",
-                "- Dario Amodei is the CEO and a central strategic voice for Anthropic.",
-                "",
-                "## AI, Data, Platform, Architecture Signals",
-                "- Enterprise API orchestration prioritizes safety and reliability.",
-            ]
-        )
-        monkeypatch.setenv("APPS_RESEARCH_RETRIEVAL_V2", "1")
-        idx = [0]
-
-        def _leadership_retrieve(query: str, *, top_k: int = 10):
-            idx[0] += 1
-            return [
-                RetrievedDoc(
-                    url=f"https://www.anthropic.com/leadership/{idx[0]}",
-                    title="Anthropic Leadership",
-                    snippet="Anthropic leadership coverage names Dario Amodei as CEO.",
-                    score=1.0,
-                    engines=("bing",),
-                )
-            ]
-
-        _patch_company_brief_gateways(
+    def test_a_source_statement_that_restates_the_jd_is_left_out_and_recorded(self, monkeypatch, engine):
+        restated = "Larkfield is building foundational teams in uncertain growth phases."
+        brief = self._targeting_brief(
             monkeypatch,
-            retrieve_fn=_leadership_retrieve,
-            openai_content=draft,
-            x2_receipt=_pass_x2_receipt(),
-        )
-        brief = engine.execute(
-            {
-                "topic": "Anthropic",
-                "depth": "shallow",
-                "jd_context": {
-                    "company_name": "Anthropic",
-                    "job_title": "Partnerships Architect",
-                    "content": "Lead partner ecosystem architecture.",
-                    "output_format": "apps_rg_targeting_brief_v1",
-                    "synthesis_template": "apps_rg_targeting_brief_synthesis_v1",
-                },
-            }
+            engine,
+            snippet=restated,
+            content="Building foundational teams in uncertain growth phases across cloud accounts.",
         )
 
-        assert "Dario Amodei is the CEO" in brief["company_brief_text"]
+        assert "foundational teams" not in brief["company_brief_text"]
+        assert "Larkfield sells berth planners to harbor pilots. [1]" in brief["company_brief_text"]
+        left_out = brief["apps_rg_targeting_brief_sidecar"]["facts_left_out"]
+        assert left_out["counts"]["restates_the_job_description"] == 1
+        assert [item["text"] for item in left_out["restates_the_job_description"]] == [restated]
 
-    def test_sidecar_reason_preserves_deterministic_semantic_block(
-        self, monkeypatch, engine
-    ):
-        incomplete_sections_md = "\n".join(
-            [
-                "# Anthropic - Partnerships Architect briefing packet",
-                "## JD Complement",
-                "- Valid targeting brief text aligning company dna, operating model, strategy, leadership, and urgency.",
-                "",
-                "## Company Strategy & Operating Pressure",
-                "- Scaling cloud platform execution across enterprise customers with co-sell partner motion.",
-                "",
-                "## AI, Data, Platform, Architecture Signals",
-                "- Governed orchestration pipelines standardize model adoption across ecosystem partners.",
-                "",
-                "## Apps_RG Positioning Themes",
-                "- Align delivery operating model with partner ecosystem leverage and leadership priorities.",
-            ]
-        )
-        monkeypatch.setenv("APPS_RESEARCH_RETRIEVAL_V2", "1")
-        idx = [0]
+    def test_a_person_no_source_names_is_refused_once_and_then_the_run_stops(self, monkeypatch, engine):
+        prompts: list[str] = []
 
-        def _full_coverage_retrieve(query: str, *, top_k: int = 10):
-            idx[0] += 1
-            return [
-                RetrievedDoc(
-                    url=f"https://www.anthropic.com/sidecar/{idx[0]}",
-                    title="Anthropic ecosystem partner co-sell overview",
-                    snippet="Anthropic public strategy, leadership, and partner ecosystem co-sell signals.",
-                    score=1.0,
-                    engines=("bing",),
-                )
-            ]
+        def _names_a_stranger(prompt: str) -> str:
+            prompts.append(prompt)
+            return stub_brief_plan(
+                prompt, resume_emphasis=[{"topic": "berth planners of Rosalind Quill", "fact_ids": [1]}]
+            )
 
-        _patch_company_brief_gateways(
+        with pytest.raises(CompanyBriefUnavailableError, match='"rosalind", "quill": not a word of the facts'):
+            self._targeting_brief(
+                monkeypatch,
+                engine,
+                snippet="Larkfield runs a partner program for shipyards.",
+                content="Lead partner ecosystem architecture.",
+                writer=_names_a_stranger,
+            )
+        assert len(prompts) == 2
+        assert '"rosalind", "quill": not a word of the facts' in prompts[1] and "Quill" not in prompts[0]
+
+    def test_a_leader_a_source_names_is_printed_in_the_sources_words(self, monkeypatch, engine):
+        brief = self._targeting_brief(
             monkeypatch,
-            retrieve_fn=_full_coverage_retrieve,
-            openai_content=incomplete_sections_md,
-            x2_receipt=_pass_x2_receipt(),
+            engine,
+            snippet="Larkfield names Rosalind Quill as chief executive.",
+            content="Lead partner ecosystem architecture.",
         )
-        brief = engine.execute(
-            {
-                "topic": "Anthropic",
-                "depth": "deep",
-                "jd_context": {
-                    "company_name": "Anthropic",
-                    "job_title": "Partnerships Architect",
-                    "content": "Lead partner architecture.",
-                    "output_format": "apps_rg_targeting_brief_v1",
-                    "synthesis_template": "apps_rg_targeting_brief_synthesis_v1",
-                },
-            }
+        assert "Larkfield names Rosalind Quill as chief executive. [" in brief["company_brief_text"]
+
+    def test_sidecar_reason_preserves_deterministic_semantic_block(self, monkeypatch, engine):
+        """Both judges can pass a brief whose sources say nothing about what the job is for."""
+        _patch_company_brief_gateways(monkeypatch, openai_content=stub_brief_plan, x2_receipt=_pass_x2_receipt())
+        result = engine._synthesize_apps_rg_targeting_brief(
+            topic="Larkfield",
+            findings={"overview": "- Profile: Larkfield paints its harbor boats blue. (https://larkfield.example/boats)"},
+            jd_context={"company_name": "Larkfield", "content": "Lead partner sales with GSIs and co-sell partners."},
+            jd_anchor=None,
         )
-        sidecar = brief["apps_rg_targeting_brief_sidecar"]
+        sidecar = result["apps_rg_targeting_brief_sidecar"]
 
         assert sidecar["handoff_eligible"] is False
-        assert "missing_sections" in sidecar["reason"]
-        assert "leadership & stakeholder map" in sidecar["missing_sections"]
+        assert "missing_sourced_intent_signal" in sidecar["reason"]
+        assert sidecar["missing_sections"] == []
 
 
 class TestAssembleBrief:

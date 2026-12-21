@@ -137,6 +137,7 @@ class _CompanyBriefC0BundleMixin:
             brief_text=str(synthesis.get("apps_rg_targeting_brief_markdown") or ""),
             company_name=str((jd_context or {}).get("company_name") or "").strip() or topic,
             jd_text=jd_text,
+            shown_facts=(synthesis.get("apps_rg_targeting_brief_sidecar") or {}).get("facts_shown") or (),
         )
         scoped_source_urls = (
             sorted(set(source_scope.kept_urls))

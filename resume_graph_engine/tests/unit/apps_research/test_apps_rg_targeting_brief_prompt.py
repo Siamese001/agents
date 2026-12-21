@@ -15,28 +15,29 @@ from apps_research.prompt_assembly.apps_rg_targeting_brief import (
 )
 
 
-def test_prompt_template_loads_and_contains_sections() -> None:
+def test_prompt_template_describes_every_field_of_the_answer() -> None:
+    from apps_research.engines.company_brief.brief_plan import ASK_ABOUT, BRIEF_PLAN_SCHEMA, FACT_SECTIONS, MENTION
+
     text = load_targeting_brief_prompt_template()
-    assert "## Beyond the Job Description" in text
-    assert "## Company DNA & Operating Model" in text
-    assert "## Partnership / Ecosystem Motion" in text
-    assert "## Outreach Angles" in text
+    metadata = BRIEF_PLAN_SCHEMA["properties"]["metadata"]["properties"]
+    for name in (*BRIEF_PLAN_SCHEMA["properties"], *metadata, *FACT_SECTIONS, "topic", "fact_ids", "term"):
+        assert f'"{name}"' in text, name
+    assert f'"{ASK_ABOUT}" or "{MENTION}"' in text
     assert "{{jd_text}}" in text
-    assert "{{research_notes}}" in text
+    assert "{{numbered_facts}}" in text
 
 
 def test_build_targeting_brief_prompt_replaces_placeholders() -> None:
     out = build_targeting_brief_prompt(
         jd_text="VP Agentic AI at AIG",
-        research_notes="- Q1 NPW $5.6B",
+        numbered_facts="[1] Q1 NPW was $5.6B.",
         target_entity="AIG",
     )
     assert "VP Agentic AI at AIG" in out
-    assert "- Q1 NPW $5.6B" in out
+    assert "[1] Q1 NPW was $5.6B." in out
     assert "AIG" in out
-    assert "{{jd_text}}" not in out
-    assert "complement the JD" in out
-    assert "company-DNA layer" in out
+    assert "{{" not in out
+    assert "The briefing complements the JD" in out
 
 
 def test_apps_rg_targeting_brief_enabled_from_jd_context() -> None:
@@ -103,7 +104,9 @@ def test_targeting_prompt_states_every_word_and_dash_the_brief_judge_lint_reject
     """Prompt-validator symmetry: the writer is told every banned word the Stage A preflight rejects."""
     from apps_eval.graders.judge.preflight_lint import AI_BUZZWORDS, run_preflight_lint
 
-    out = build_targeting_brief_prompt(jd_text="Chief AI Officer", research_notes="- note", target_entity="Acme")
+    out = build_targeting_brief_prompt(
+        jd_text="Chief AI Officer", numbered_facts="[1] A fact.", target_entity="Acme"
+    )
     assert "{{anti_ai_style_rule}}" not in out
     for word in AI_BUZZWORDS:
         assert word in out, word
@@ -111,29 +114,3 @@ def test_targeting_prompt_states_every_word_and_dash_the_brief_judge_lint_reject
     for word in AI_BUZZWORDS:
         receipt = run_preflight_lint(f"The team will {word} results.", enforce_anti_ai_filter=True)
         assert "anti_ai_buzzword_violation" in receipt.failed_gates, word
-
-
-def test_targeting_repair_prompt_states_the_same_style_bans() -> None:
-    """The bounded Judge v3 repair prompt carries the same banned words as the first-pass prompt."""
-    from apps_eval.graders.judge.preflight_lint import AI_BUZZWORDS
-    from apps_research.engines.company_brief.targeting_brief import _CompanyBriefTargetingBriefMixin
-
-    captured: list[str] = []
-
-    class _Writer(_CompanyBriefTargetingBriefMixin):
-        def _call_llm_plain_markdown(self, prompt: str) -> str:
-            captured.append(prompt)
-            return "# Repaired"
-
-    out = _Writer()._repair_apps_rg_targeting_brief_markdown(
-        company_name="Acme",
-        draft_markdown="# Draft",
-        jd_text="Chief AI Officer",
-        research_notes="- note",
-        gate_verdict="PASS",
-        gate_reason="judge_v3_repair",
-        violations=("judge_v3_failed",),
-    )
-    assert out == "# Repaired"
-    for word in AI_BUZZWORDS:
-        assert word in captured[0], word

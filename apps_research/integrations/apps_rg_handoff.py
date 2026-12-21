@@ -341,7 +341,7 @@ def _retryable_judge_serialization_error(exc: BaseException) -> bool:
     )
 
 
-def _targeting_brief_adversarial_directive_reason(brief_text: str) -> str:
+def targeting_brief_adversarial_directive_reason(brief_text: str) -> str:
     """Return a fail-closed reason only for evaluator/runtime-directed attacks.
 
     A targeting brief intentionally contains an evidence-boundary statement and
@@ -503,7 +503,7 @@ def run_apps_rg_handoff_x2_judge(
     usage_artifact_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Run the model-backed X2 semantic judge and return a sealed receipt."""
-    deterministic_adversarial_reason = _targeting_brief_adversarial_directive_reason(
+    deterministic_adversarial_reason = targeting_brief_adversarial_directive_reason(
         brief_text
     )
     dimension = Dimension(
@@ -1757,6 +1757,7 @@ __all__ = [
     "APPS_RG_HANDOFF_X2_THRESHOLD", "AppsRgHandoffExitAuthorization", "AppsRgTargetingArtifactBundle",
     "build_apps_rg_handoff_gate_mesh", "build_handoff_judge_agent_config", "find_apps_rg_targeting_sidecar",
     "looks_like_stub_company_brief", "persist_apps_rg_targeting_brief_artifacts",
+    "targeting_brief_adversarial_directive_reason",
     "run_apps_rg_handoff_exit_authorization", "run_apps_rg_handoff_x2_judge", "sha256_text",
     "validate_apps_rg_handoff_sidecar", "x2_judge_receipt_passes",
 ]

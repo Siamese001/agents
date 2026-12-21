@@ -5,9 +5,10 @@ reproduced without paying for the models again. The log is written after every s
 a contract check, a judge verdict), so a run that ends in an exception still leaves its drafts.
 
 One file per engine run, beside the retrieval receipt: ``<run>/apps_research/brief_attempts.json``.
-It holds the writer's inputs (job description, research notes), each writer prompt and its raw answer,
-the draft that was judged, the evidence the judges were shown, and both judges' receipts. Nothing here
-is handed to a judge or to the resume engine.
+It holds the writer's inputs (job description, research notes, the numbered facts, and the statements left
+off that list with the reason for each), each writer prompt and its answer, the draft that was judged, the
+evidence the judges were shown, and both judges' receipts. Nothing here is handed to a judge or to the
+resume engine.
 """
 from __future__ import annotations
 
@@ -18,6 +19,8 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
+
+from apps_research.engines.company_brief.brief_facts import FactSheet
 
 BRIEF_ATTEMPTS_SCHEMA = "apps_research.brief_attempts.v1"
 BRIEF_ATTEMPTS_FILENAME = "brief_attempts.json"
@@ -72,6 +75,12 @@ class BriefAttemptLog:
         self._doc["attempts"].append(
             {"attempt": len(self._doc["attempts"]) + 1, "kind": kind, "writer_calls": [], "contract_checks": []}
         )
+        self._flush()
+
+    def fact_sheet(self, sheet: FactSheet) -> None:
+        """The facts the writer may pick from and every statement left out; the same for each attempt."""
+        self._doc["facts"] = [fact.as_dict() for fact in sheet.facts]
+        self._doc["facts_left_out"] = [item.as_dict() for item in sheet.left_out]
         self._flush()
 
     def writer_answer(self, *, step: str, prompt: str, raw_text: str) -> None:
