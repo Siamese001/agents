@@ -202,14 +202,17 @@ def test_e2e_stale_receipt_and_unqualified_backup_pin_block_promotion_gate(tmp_p
     assert any("DRIFT_RECEIPT_STALE" in r for r in pg_res.blocking_reasons)
 
 
-def test_e2e_vector_7_multi_ssot_judge_gate_drift_audit_passes(monkeypatch) -> None:
-    from apps_eval.graders.judge import blind_protocol as bp
+def test_e2e_vector_7_multi_ssot_judge_gate_drift_audit_passes() -> None:
+    from apps_eval.graders.judge.blind_protocol import same_family_second_opinion_families
     from tools.audit_multi_ssot_judge_gate_drift import audit_multi_ssot_judge_gate_drift
 
-    # The OpenAI CLI pairing gives two opinions under the plugin 1.4.2 same-family rule.
-    monkeypatch.setattr(bp._ide_rtr, "SAME_FAMILY_SECOND_OPINION_FAMILIES", ("openai",), raising=False)
-
     report = audit_multi_ssot_judge_gate_drift(REPO_ROOT)
-    assert report["status"] == "PASS", report["violations"]
     assert report["vectors"].get("V7_EXTERNAL_RUBRIC_HUMAN_DRIFT") == "PASS"
+    if "openai" not in same_family_second_opinion_families():
+        # The OpenAI CLI pairing is two opinions only under the plugin's same-family rule (1.4.2); a loaded
+        # router without it leaves one family at one opinion, and V2 says so instead of passing.
+        assert report["vectors"]["V2_PROVIDER_PROFILES_PARITY"] == "FAIL"
+        assert [v["vector"] for v in report["violations"]] == ["V2_PROVIDER_PROFILES_PARITY"]
+        return
+    assert report["status"] == "PASS", report["violations"]
 

@@ -79,13 +79,6 @@ def _never_read_the_real_openai_cli_sign_in(monkeypatch: pytest.MonkeyPatch, _op
     monkeypatch.setenv("CODEX_HOME", str(_openai_cli_home_for_tests))
 
 
-@pytest.fixture(autouse=True)
-def _no_host_agy_account_pool(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep tests off the agy builds installed on this machine: the agy account pool holds only the binary
-    a test resolves itself (tests of the pool set AGY_ACCOUNT_BINS to their own fake builds)."""
-    monkeypatch.setenv("AGY_ACCOUNT_BINS", "")
-
-
 def pytest_sessionfinish(session: object, exitstatus: int) -> None:
     """Ensure pytest assertion-rewritten root conftest bytecode does not pollute repo root."""
     with contextlib.suppress(ImportError):

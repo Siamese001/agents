@@ -75,12 +75,12 @@ def test_ibm_frozen_allocation_covers_all_bundle_skill_leaves() -> None:
 
 
 @pytest.mark.unit
-def test_agy_cli_dynamic_concurrency_budget_and_queue_wait(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Wave 1: headless Antigravity CLI transport honors dynamic AGY_CLI_MAX_CONCURRENCY and measures queue wait."""
-    from apps_rg.runtime.providers import agy_cli_transport as mod
+def test_judging_cli_dynamic_concurrency_budget_and_queue_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Wave 1: the headless judging CLI transport honors dynamic CODEX_CLI_MAX_CONCURRENCY and measures queue wait."""
+    from infrastructure.sdks_mcps import codex_cli_transport as mod
 
-    monkeypatch.setenv("AGY_CLI_MAX_CONCURRENCY", "2")
-    assert mod.resolve_agy_max_concurrency() == 2
+    monkeypatch.setenv("CODEX_CLI_MAX_CONCURRENCY", "2")
+    assert mod.resolve_codex_max_concurrency() == 2
 
     active = 0
     peak = 0
@@ -89,7 +89,7 @@ def test_agy_cli_dynamic_concurrency_budget_and_queue_wait(monkeypatch: pytest.M
 
     def worker() -> None:
         nonlocal active, peak
-        with mod._acquire_cli_slot() as wait_s:
+        with mod._acquire_cli_slot(30.0) as wait_s:
             with lock:
                 waits.append(wait_s)
                 active += 1

@@ -383,21 +383,19 @@ def test_research_boundary_outlives_gateway_and_never_retries_a_timeout() -> Non
     assert calls["n"] == 1, "a timed-out research call must not be retried on top of the still-running one"
 
 
-# ---------------------------------------------------------------- agy transport: slot wait is bounded
+# ---------------------------------------------------------------- judging CLI transport: slot wait is bounded
 
 
-def test_agy_slot_wait_is_bounded_and_charged_to_the_call_budget() -> None:
-    import subprocess
+def test_judging_cli_slot_wait_is_bounded_and_charged_to_the_call_budget() -> None:
+    from infrastructure.sdks_mcps import codex_cli_transport as tr
 
-    from infrastructure.sdks_mcps import agy_cli_transport as tr
-
-    with tr._acquire_cli_slot(max_concurrency=1):
+    with tr._acquire_cli_slot(30.0, max_concurrency=1):
         t0 = time.monotonic()
-        with pytest.raises(subprocess.TimeoutExpired):
-            with tr._acquire_cli_slot(max_concurrency=1, timeout_s=0.2):
+        with pytest.raises(tr.CodexTimeoutError):
+            with tr._acquire_cli_slot(0.2, max_concurrency=1):
                 pass
         assert time.monotonic() - t0 < 2.0
-    with tr._acquire_cli_slot():  # the next default-limit acquire restores the configured concurrency
+    with tr._acquire_cli_slot(30.0):  # the next default-limit acquire restores the configured concurrency
         pass
 
 

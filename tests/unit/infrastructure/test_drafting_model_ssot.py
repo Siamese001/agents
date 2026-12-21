@@ -13,8 +13,6 @@ from pathlib import Path
 import pytest
 
 from infrastructure import live_execution
-from infrastructure.sdks_mcps import agy_cli_transport
-from infrastructure.sdks_mcps.client_wrappers import create_antigravity_agent_config
 from infrastructure.sdks_mcps.drafting_model_ssot import (
     APPROVED_CLAUDE_DRAFTING_MODELS,
     APPROVED_CODEX_JUDGE_MODELS,
@@ -277,14 +275,28 @@ def test_commercial_key_denylist_and_helpers() -> None:
     for name in COMMERCIAL_LLM_KEY_NAMES:
         assert is_commercial_llm_key(name)
         assert is_commercial_llm_key(f" {name.lower()} ")
-    for name in ("LOCAL_OPENAI_API_KEY", "HF_TOKEN", "GITHUB_TOKEN", "AGY_CLI_BIN", "", None, 7):
+    for name in ("LOCAL_OPENAI_API_KEY", "HF_TOKEN", "GITHUB_TOKEN", "CODEX_CLI_BIN", "", None, 7):
         assert not is_commercial_llm_key(name)
-    env = {"OPENAI_API_KEY": "x", "ANTHROPIC_API_KEY": "y", "HF_TOKEN": "z", "AGY_CLI_BIN": "/bin/agy"}
-    assert strip_commercial_llm_keys(env) == {"HF_TOKEN": "z", "AGY_CLI_BIN": "/bin/agy"}
+    env = {"OPENAI_API_KEY": "x", "ANTHROPIC_API_KEY": "y", "HF_TOKEN": "z", "CODEX_CLI_BIN": "/bin/codex"}
+    assert strip_commercial_llm_keys(env) == {"HF_TOKEN": "z", "CODEX_CLI_BIN": "/bin/codex"}
 
 
-def test_agy_transport_strips_every_commercial_key() -> None:
-    assert set(agy_cli_transport.KEY_ENV_VARS) == set(COMMERCIAL_LLM_KEY_NAMES)
+def test_judging_transport_strips_every_commercial_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The OpenAI CLI child never sees a provider key, even when the parent environment holds every one."""
+    from infrastructure.sdks_mcps import codex_cli_transport as cx
+
+    for name in COMMERCIAL_LLM_KEY_NAMES:
+        monkeypatch.setenv(name, "live-looking-value")
+    seen: dict[str, str] = {}
+
+    def _capture(argv, *, prompt, cwd, env, timeout_s, should_cancel):  # noqa: ANN001
+        seen.update(env)
+        raise OSError("stop after capturing the child environment")
+
+    monkeypatch.setattr(cx, "_run_process", _capture)
+    with pytest.raises(cx.CodexTransportError, match="failed to start"):
+        cx.run_codex("Return {}.", sorted(APPROVED_CODEX_JUDGE_MODELS)[0], _resolver=lambda _b: "/fake/codex")
+    assert seen and not (set(seen) & set(COMMERCIAL_LLM_KEY_NAMES))
 
 
 def test_live_execution_blocks_commercial_providers_and_keeps_keyless() -> None:
@@ -296,13 +308,6 @@ def test_live_execution_blocks_commercial_providers_and_keeps_keyless() -> None:
     assert fps == {"local_openai": "keyless-local"}
     with pytest.raises(CommercialLLMEgressBlocked):
         live_execution.require_live_pipeline(["anthropic"], environ={})
-
-
-def test_agent_config_never_resolves_env_keys() -> None:
-    cfg = create_antigravity_agent_config(environ={"GEMINI_API_KEY": "g", "GOOGLE_API_KEY": "h"})
-    assert cfg.api_key is None
-    with pytest.raises(CommercialLLMEgressBlocked):
-        create_antigravity_agent_config(api_key="explicit-commercial-key")
 
 
 def test_load_agent_environment_skips_commercial_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
