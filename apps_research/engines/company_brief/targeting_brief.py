@@ -97,6 +97,10 @@ class _CompanyBriefTargetingBriefMixin:
         "Google Cloud",
         "Microsoft Azure",
     }
+    # Words the brief's advice lines open with. "Ask Julian Rosen, CEO, about ..." names Julian Rosen.
+    _ADVICE_OPENING_WORDS = frozenset({"Ask", "Cite", "Highlight", "Mention", "Note", "Reference", "Stress"})
+    # A sentence with the source markers that follow it, so removing the sentence removes them too.
+    _SENTENCE_WITH_MARKERS_RE = re.compile(r".+?(?:[.!?](?:\s*\[\d+\])*(?=\s|$)|$)")
 
     def _synthesize_apps_rg_targeting_brief(
         self,
@@ -575,8 +579,11 @@ class _CompanyBriefTargetingBriefMixin:
         notes = str(research_notes or "").lower()
         out: list[str] = []
         for match in cls._PERSON_NAME_RE.finditer(str(text or "")):
-            name = match.group(1).strip()
-            if name in cls._NON_PERSON_NAME_PHRASES:
+            words = match.group(1).split()
+            if words[0] in cls._ADVICE_OPENING_WORDS:
+                words = words[1:]
+            name = " ".join(words)
+            if len(words) < 2 or name in cls._NON_PERSON_NAME_PHRASES:
                 continue
             if name.lower() in notes:
                 continue
@@ -602,7 +609,8 @@ class _CompanyBriefTargetingBriefMixin:
                 kept_lines.append(raw_line)
                 continue
 
-            sentences = re.split(r"(?<=[.!?])\s+", line)
+            bullet = "- " if line.startswith("- ") else ""
+            sentences = [s.strip() for s in cls._SENTENCE_WITH_MARKERS_RE.findall(line[len(bullet):])]
             kept_sentences: list[str] = []
             for sentence in sentences:
                 unsupported = cls._unsupported_person_names(
@@ -613,9 +621,12 @@ class _CompanyBriefTargetingBriefMixin:
                     continue
                 kept_sentences.append(sentence)
 
-            rebuilt = " ".join(s.strip() for s in kept_sentences if s.strip()).strip()
+            if len(kept_sentences) == len(sentences):
+                kept_lines.append(raw_line)
+                continue
+            rebuilt = " ".join(s for s in kept_sentences if s)
             if rebuilt:
-                kept_lines.append(rebuilt)
+                kept_lines.append(f"{bullet}{rebuilt}")
         return "\n".join(kept_lines).strip()
 
     def _build_targeting_brief_sidecar(

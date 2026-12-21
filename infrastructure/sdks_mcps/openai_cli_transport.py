@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -77,6 +78,8 @@ from infrastructure.sdks_mcps.installed_cli_test_guard import (
     path_lookup_at_import,
 )
 from infrastructure.sdks_mcps.openai_cli_sign_in_gate import JudgeSignInError, check_judge_sign_in
+
+_log = logging.getLogger(__name__)
 
 OPENAI_CLI_ENV_VAR = "OPENAI_CLI_BIN"
 #: The only variables the OpenAI CLI child process receives (``openai_cli_child_env``). Measured 12/21/2026 on
@@ -120,6 +123,12 @@ TRANSPORT_ID = "openai_cli"
 OPENAI_CLI_EFFORTS: frozenset[str] = frozenset({"low", "medium", "high", "xhigh", "max"})
 _VERSION_MARKER = "codex-cli"
 CANCEL_POLL_INTERVAL_S = 0.5
+#: A call still unanswered after this long is taken as hung: it is killed and started once more inside the same
+#: budget. Judge calls measured on 12/21/2026 took 13 s at the median and 31 s at most, while one that hung used
+#: up its whole budget and blocked a run whose draft passed in 10 s when judged again.
+OPENAI_CLI_STALL_LIMIT_S = 150.0
+#: Efforts whose answer can honestly take longer than the stall limit; those calls keep their whole budget.
+_NO_STALL_LIMIT_EFFORTS: frozenset[str] = frozenset({"xhigh", "max"})
 
 #: Neutral replacement for OpenAI CLI's built-in coding-agent instructions (``model_instructions_file``).
 JUDGE_BASE_INSTRUCTIONS = (
@@ -256,6 +265,10 @@ class OpenAICliTimeoutError(OpenAICliTransportError):
     code = "OPENAI_CLI_TIMEOUT"
 
 
+class OpenAICliStalledError(OpenAICliTimeoutError):
+    """The first try gave no answer within the stall limit, with enough budget left for a second try."""
+
+
 class OpenAICliCancelledError(OpenAICliTransportError):
     """The caller cancelled an in-flight call (e.g. its lane hit its wall-clock deadline)."""
 
@@ -310,6 +323,8 @@ class OpenAICliResult:
     transport: str = TRANSPORT_ID
     # The judge sign-in that ran the call: plan type, email domain and pass/fail only.
     sign_in: dict[str, Any] = field(default_factory=dict)
+    # 2 when the first try hung and was killed; a try that returned anything is never repeated.
+    attempts: int = 1
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -817,6 +832,50 @@ def run_openai_cli(
     env = openai_cli_child_env()
     total_budget_s = remaining_call_budget(float(timeout_s))
     deadline = time.monotonic() + total_budget_s
+    can_retry = norm_effort not in _NO_STALL_LIMIT_EFFORTS and total_budget_s >= 2 * OPENAI_CLI_STALL_LIMIT_S
+
+    def _try_once(stall_limit_s: float | None) -> OpenAICliResult:
+        return _run_attempt(
+            prompt,
+            binary=binary,
+            slug=slug,
+            label=label,
+            effort=norm_effort,
+            json_schema=json_schema,
+            env=env,
+            deadline=deadline,
+            total_budget_s=total_budget_s,
+            stall_limit_s=stall_limit_s,
+            should_cancel=should_cancel,
+        )
+
+    try:
+        result = _try_once(OPENAI_CLI_STALL_LIMIT_S if can_retry else None)
+    except OpenAICliStalledError as exc:
+        _log.warning("%s; trying once more", exc)
+        result = replace(_try_once(None), attempts=2)
+    return replace(result, sign_in=dict(sign_in))
+
+
+def _run_attempt(
+    prompt: str,
+    *,
+    binary: str,
+    slug: str,
+    label: str,
+    effort: str,
+    json_schema: dict[str, Any] | None,
+    env: dict[str, str],
+    deadline: float,
+    total_budget_s: float,
+    stall_limit_s: float | None,
+    should_cancel: Callable[[], bool] | None,
+) -> OpenAICliResult:
+    """One ``codex exec`` process in its own clean directories, run and checked.
+
+    ``stall_limit_s`` caps the run (not the wait for a slot). Reaching it with budget left raises
+    :class:`OpenAICliStalledError`, the only failure the caller repeats: no answer was received.
+    """
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="openai_cli_io_") as io_dir, tempfile.TemporaryDirectory(
         prefix="openai_cli_cwd_"
@@ -832,7 +891,7 @@ def run_openai_cli(
         argv = build_openai_cli_argv(
             binary,
             model=slug,
-            effort=norm_effort,
+            effort=effort,
             workdir=workdir,
             output_file=str(out_file),
             instructions_file=str(instructions),
@@ -846,25 +905,32 @@ def run_openai_cli(
                 if should_cancel is not None and should_cancel():
                     raise OpenAICliCancelledError("OpenAI CLI cancelled by caller before dispatch")
                 run_timeout = max(1.0, math.ceil(deadline - time.monotonic()))
-                proc = _run_process(
-                    argv, prompt=prompt, cwd=workdir, env=env, timeout_s=run_timeout, should_cancel=should_cancel
-                )
+                stall_applies = stall_limit_s is not None and run_timeout > stall_limit_s
+                if stall_applies:
+                    run_timeout = float(stall_limit_s)
+                try:
+                    proc = _run_process(
+                        argv, prompt=prompt, cwd=workdir, env=env, timeout_s=run_timeout, should_cancel=should_cancel
+                    )
+                except OpenAICliTimeoutError as exc:
+                    if stall_applies:
+                        raise OpenAICliStalledError(f"no answer from the OpenAI CLI within {run_timeout:.0f}s") from exc
+                    raise
         except OSError as exc:
             raise OpenAICliTransportError(f"OpenAI CLI failed to start: {exc}") from exc
         stray = _stray_files(workdir)
         last_message = out_file.read_text(encoding="utf-8") if out_file.is_file() else None
-    result = _verify_run(
+    return _verify_run(
         proc,
         slug=slug,
         label=label,
-        effort=norm_effort,
+        effort=effort,
         json_schema=json_schema,
         stray=stray,
         last_message=last_message,
         queue_wait_s=queue_wait_s,
         duration_s=round(time.monotonic() - started, 3),
     )
-    return replace(result, sign_in=dict(sign_in))
 
 
 def _verify_run(
@@ -1147,6 +1213,7 @@ __all__ = [
     "OpenAICliSignInRefused",
     "OpenAICliSchemaError",
     "OpenAICliStrayFileError",
+    "OpenAICliStalledError",
     "OpenAICliTimeoutError",
     "OpenAICliToolUseError",
     "OpenAICliTransportError",

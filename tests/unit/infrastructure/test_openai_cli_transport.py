@@ -63,6 +63,8 @@ _FAKE = textwrap.dedent(
         sys.exit(code)
     if mode == "sleep":
         time.sleep(float(ctl.get("FAKE_OPENAI_CLI_SLEEP", "5")))
+    if mode == "hang_first" and sum('"start"' in line for line in open(log, encoding="utf-8")) == 1:
+        time.sleep(30)
     if mode == "crash":
         print("fatal: something broke", file=sys.stderr)
         sys.exit(2)
@@ -406,6 +408,60 @@ def test_timeout_kills_the_call(fake_openai_cli: Path, monkeypatch: pytest.Monke
         cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=1)
     assert time.monotonic() - started < 6
     assert not any(c["event"] == "end" for c in _calls(fake_openai_cli))
+
+
+def test_a_hung_first_try_is_killed_and_the_call_is_made_once_more(
+    fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(cx, "OPENAI_CLI_STALL_LIMIT_S", 1.0)
+    _fake_set("FAKE_OPENAI_CLI_MODE", "hang_first")
+    started = time.monotonic()
+    result = cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=20)
+    assert time.monotonic() - started < 10
+    assert result.attempts == 2 and result.structured_output["verdict"] == "pass"
+    starts = _starts(fake_openai_cli)
+    assert len(starts) == 2 and starts[0]["cwd"] != starts[1]["cwd"]  # the second try starts from a clean directory
+    assert "no answer from the OpenAI CLI within 1s" in caplog.text
+
+
+def test_a_call_that_hangs_twice_fails_within_its_budget(
+    fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cx, "OPENAI_CLI_STALL_LIMIT_S", 1.0)
+    _fake_set("FAKE_OPENAI_CLI_MODE", "sleep")
+    _fake_set("FAKE_OPENAI_CLI_SLEEP", "30")
+    started = time.monotonic()
+    with pytest.raises(cx.OpenAICliTimeoutError, match="timed out"):
+        cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=3)
+    assert time.monotonic() - started < 8
+    assert len(_starts(fake_openai_cli)) == 2
+
+
+@pytest.mark.parametrize(
+    "mode",
+    ["other_error", "usage_limit", "rate_limit", "routing_fail", "bad_json", "schema_mismatch", "empty", "tool", "crash"],
+)
+def test_a_try_that_returned_anything_is_never_repeated(
+    fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    """Only silence is retried. Repeating an answer the checks refused would be asking until one passes."""
+    monkeypatch.setattr(cx, "OPENAI_CLI_STALL_LIMIT_S", 5.0)
+    _fake_set("FAKE_OPENAI_CLI_MODE", mode)
+    with pytest.raises(cx.OpenAICliTransportError):
+        cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, timeout_s=20)
+    assert len(_starts(fake_openai_cli)) == 1
+
+
+@pytest.mark.parametrize(("effort", "timeout_s"), [("medium", 3), ("max", 6)])
+def test_short_budgets_and_the_longest_efforts_get_one_full_try(
+    fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch, effort: str, timeout_s: int
+) -> None:
+    monkeypatch.setattr(cx, "OPENAI_CLI_STALL_LIMIT_S", 2.0)
+    _fake_set("FAKE_OPENAI_CLI_MODE", "sleep")
+    _fake_set("FAKE_OPENAI_CLI_SLEEP", "30")
+    with pytest.raises(cx.OpenAICliTimeoutError, match="timed out"):
+        cx.run_openai_cli("x", "gpt-6.2-sol", json_schema=SCHEMA, effort=effort, timeout_s=timeout_s)
+    assert len(_starts(fake_openai_cli)) == 1
 
 
 def test_cancel_kills_an_in_flight_call(fake_openai_cli: Path, monkeypatch: pytest.MonkeyPatch) -> None:

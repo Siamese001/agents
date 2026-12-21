@@ -9,6 +9,7 @@ verbatim `evidence_span` on `NO`) bound to `company_research_brief` profiles in
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -30,6 +31,8 @@ from apps_eval.graders.judge.v3_evaluator import (
     parse_and_seal_v3_verdict,
 )
 from apps_eval.graders.judge.v3_registry import JudgeRubricRegistryV3
+
+_log = logging.getLogger(__name__)
 
 RESEARCH_JUDGE_TRANSPORT_ENV = "APPS_RESEARCH_JUDGE_TRANSPORT"
 RESEARCH_JUDGE_TIMEOUT_ENV = "APPS_RESEARCH_IDE_CLI_JUDGE_TIMEOUT_S"
@@ -326,8 +329,13 @@ def run_research_brief_ide_cli_judge(
         return preflight, scorecard
     except OpenAICliQuotaExhaustedError as exc:
         mark_openai_cli_model_quota_exhausted(pin.model, str(exc))
+        _log.warning("research brief judge call failed [%s]: %s", exc.code, exc)
         return preflight, _blocked("BLOCKED_IDE_CLI_CALL_FAILED")
-    except (OpenAICliTransportError, JudgeV3SchemaError, ValueError):
+    except (OpenAICliTransportError, JudgeV3SchemaError, ValueError) as exc:
+        # The status names no cause, so the cause goes to the log: a hang and a bad answer need different fixes.
+        _log.warning(
+            "research brief judge call failed [%s]: %s", getattr(exc, "code", "") or type(exc).__name__, str(exc)[:400]
+        )
         return preflight, _blocked("BLOCKED_IDE_CLI_CALL_FAILED")
 
 
