@@ -555,6 +555,36 @@ def upgraded_role_scope_relations(
     return found
 
 
+def ruled_team_relation_upgrades(text: str | Sequence[str], *, allowed_verb_bases: Iterable[str]) -> list[str]:
+    """Where the prose makes a group of people the object of a leading verb outside
+    ``allowed_verb_bases`` or of a leadership noun ("directed a 20-member distributed global team",
+    "head of the delivery team"), for a role the operator ruled relates to its teams only through
+    those verbs. Counted groups ("20-member ... team", "105 engineers") and bare group or people
+    nouns ("the team", "architects") are both read; a group the prose reaches through a link word
+    ("handoffs across a 20-member team", "packaged for compliance teams") is not an upgrade."""
+    allowed = {str(base) for base in allowed_verb_bases}
+    group_words = {_singular(word) for word in _LED_WORDS}
+    found: list[str] = []
+    for unit in prose_units(text):
+        body = " ".join(unit.split())
+        spans = [(start, end) for _statement, _who, start, end in _role_scope_spans(body)]
+        bare = [
+            (word.start(), word.end())
+            for word in re.finditer(r"[A-Za-z][\w'’-]*", body)
+            if _singular(_bare(word.group(0))) in group_words and not any(a <= word.start() < b for a, b in spans)
+        ]
+        for start, end in [*spans, *bare]:
+            relation, governor, gov_start = _scope_governor(body, start)
+            if relation in (ROLE_SCOPE_RELATION_UNSTATED, ROLE_SCOPE_RELATION_LINKED):
+                continue
+            if ROLE_SCOPE_LEADING_VERB_BASE.get(_bare(governor), "") in allowed:
+                continue
+            phrase = " ".join(body[gov_start:end].split())
+            if phrase not in found:
+                found.append(phrase)
+    return found
+
+
 def scope_statement_figures(statement: str) -> tuple[str, ...]:
     """The figures of a role-scope statement ("team from 8 to 28" -> ("8", "28")): its identity."""
     return tuple(re.findall(r"\d+", str(statement).replace(",", "")))
@@ -720,6 +750,7 @@ __all__ = [
     "restated_role_scope_figures",
     "role_scope_relations",
     "role_scope_statements",
+    "ruled_team_relation_upgrades",
     "scope_statement_figures",
     "shared_word_runs",
     "stated_reserved_details",

@@ -43,9 +43,10 @@ def render_v3_judge_visible_rubric(profile: JudgeProfileV3, *, quote_every_verdi
         "You are an independent reviewer reading this artifact cold. Do not use tools.",
         f"First, answer this question in cold_read_takeaway: {profile.cold_read_question}",
         (
-            "Then, for each check below, give a short reason, then YES or NO, then an evidence_span "
-            "copied word for word from the artifact. A YES quotes the words that earn it (no exact "
-            "quote counts as NO); a NO quotes the failing words or starts with OMISSION:."
+            "Then, for each check below, give a short reason, then YES or NO, then an evidence_span: "
+            "one unbroken run of words copied exactly from the artifact's prose, never JSON or field "
+            "names, never two quotes joined. A YES quotes the words that earn it (no exact quote "
+            "counts as NO); a NO quotes the failing words or starts with OMISSION:."
             if quote_every_verdict
             else "Then answer every check below YES or NO; every NO requires a verbatim evidence_span."
         ),

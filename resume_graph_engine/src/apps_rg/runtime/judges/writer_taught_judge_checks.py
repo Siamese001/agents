@@ -11,13 +11,17 @@ from typing import Sequence
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
+    EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS,
+    HEADLINE_TAUGHT_JUDGE_CHECKS,
     ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS,
     WriterTaughtJudgeCheck,
+    taught_judge_checks_rule,
 )
 from apps_rg.runtime.judges.v3_section_judge import get_apps_rg_v3_profile
 
 # The section ids whose judge profile each group of taught checks is held against: every bullet lane
-# runs the employment-bullets profile and every role-episode narrative the role-narrative profile.
+# runs the employment-bullets profile and every role-episode narrative the role-narrative profile; the executive summary and the headline
+# run their own profiles.
 EMPLOYMENT_BULLETS_PROFILE_SECTION = "employment_bullets"
 ROLE_NARRATIVE_PROFILE_SECTION = "role_episode"
 
@@ -40,11 +44,19 @@ def assert_writer_taught_checks_are_judged(
 
 assert_writer_taught_checks_are_judged(EMPLOYMENT_BULLETS_PROFILE_SECTION, EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS)
 assert_writer_taught_checks_are_judged(ROLE_NARRATIVE_PROFILE_SECTION, ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS)
+def executive_summary_taught_checks_rule() -> str:
+    """The executive summary writer's taught checks, each with the question its judges ask."""
+    return taught_judge_checks_rule(EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS, judge_check_questions("executive_summary"))
+
+
+assert_writer_taught_checks_are_judged("executive_summary", EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS)
+assert_writer_taught_checks_are_judged("headline", HEADLINE_TAUGHT_JUDGE_CHECKS)
 
 
 __all__ = [
     "EMPLOYMENT_BULLETS_PROFILE_SECTION",
     "ROLE_NARRATIVE_PROFILE_SECTION",
     "assert_writer_taught_checks_are_judged",
+    "executive_summary_taught_checks_rule",
     "judge_check_questions",
 ]

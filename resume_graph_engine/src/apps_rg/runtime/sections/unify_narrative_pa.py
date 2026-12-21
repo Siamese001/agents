@@ -14,11 +14,14 @@ from apps_rg.prompt_assembly.contracts import EvidenceSource, PromptAssemblyInpu
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
 from apps_rg.runtime.bindings.section_prompt_adapter import SectionCompiledPrompt, compile_section_prompt
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS,
     narrative_companion_opener_rule,
     narrative_opener_examples,
     reserved_details_prompt_block,
+    taught_judge_checks_rule,
     text_opening_word,
 )
+from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
 from apps_rg.runtime.sections.executive_summary_pa import format_selected_facts_for_c0
 from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_rule, narrative_length_rule
@@ -160,6 +163,7 @@ def _legacy_i0(runtime_payload: dict[str, Any], companion_text: str = "") -> str
         "'Industrialized', 'Leveraged', or 'Catalyzed'; NEVER stack participial tails (', using ... that strengthened ... "
         "across ...'); and NEVER repeat the word 'enterprise' twice in one sentence.\n"
         "Prefer one clean executive through-line over a comma-packed list of mechanisms. "
+        f"{taught_judge_checks_rule(ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS, judge_check_questions('unify_narrative'))}\n"
         f"{narrative_bullet_cosine_rule()} "
         "Companion bullets: primary synthesis context after finalization; C0 remains proof/provenance. "
         "Default zero metrics; at most one cluster if C0-supported and non-redundant.\n"

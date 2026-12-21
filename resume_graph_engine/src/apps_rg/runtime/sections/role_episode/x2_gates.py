@@ -454,6 +454,10 @@ def _x2_gates(
                 )
             )
     gates.extend(reserved_detail_gates(display_text, selected_plan_obj))
+    if cfg.section_id.endswith("_narrative"):
+        from apps_rg.runtime.validators.narrative_mandate_scope_x2 import narrative_team_mandate_scope_gates
+
+        gates.extend(narrative_team_mandate_scope_gates(display_text, selected_plan_obj, claim_ledger))
     return gates
 
 

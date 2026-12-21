@@ -7,7 +7,7 @@ from typing import Any
 
 from apps_rg.runtime.contracts.writer_limits_ssot import within_section_cosine_max
 from apps_rg.runtime.contracts.metric_lexical_primitives import ibm_held_metric_figures_label
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import employer_team_relation_gates, reserved_detail_gates
 from apps_rg.runtime.validators.executive_summary_x2 import (
     EM_DASH,
     FIRST_PERSON_PATTERN,
@@ -569,7 +569,10 @@ def run_ibm_bullets_x2_gates(
         None if ibm_ov.passed else ibm_ov.diagnostic_summary(section_id="ibm_bullets"),
     )
     bullet_texts = [str(b.get("bullet_text") or "") for b in bullets or [] if isinstance(b, dict)]
-    for row in reserved_detail_gates(bullet_texts, (runtime_payload or {}).get("selected_fact_plan")):
+    for row in [
+        *reserved_detail_gates(bullet_texts, (runtime_payload or {}).get("selected_fact_plan")),
+        *employer_team_relation_gates(bullet_texts, "ibm_bullets"),
+    ]:
         add(row["gate_id"], row["pass"], row["observed_value"], row["threshold"], row["failure_reason"])
 
     append_section_input_usage_x2_gates(

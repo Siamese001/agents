@@ -49,16 +49,6 @@ KNOWN_DRIFT: dict[tuple[str, str, str], str] = {
             ("headline", "headline", 5),
         )
     },
-    (
-        "executive_summary",
-        "judge_dimension_missing_in_prompt",
-        "judge check 'distinct_mechanism_to_outcome': the prompt never teaches ['mechanism']",
-    ): "the judge asks each sentence for a distinct mechanism; the summary prompt never asks for one",
-    (
-        "headline",
-        "judge_dimension_missing_in_prompt",
-        "judge check 'natural_executive_clarity': the prompt never teaches ['natural_prose']",
-    ): "the judge rejects opaque jargon; the headline prompt names no plain-language or anti-jargon rule",
     # No proof-boundary field drift is accepted: every boundary a writer is told (JD, briefing and
     # companion sections are not proof; targeting context is targeting only) is stated to its judge, so a
     # judge-side boundary that drifts away fails test_audit_reports_exactly_the_known_drift.
@@ -418,6 +408,9 @@ def test_role_episode_bullet_lanes_are_audited_with_the_rubric_their_judge_runs(
 # --------------------------------------------------------------------------- the writer is taught its judges' checks
 _BULLET_LANES = ("slalom_bullets", "insurtech_bullets", "unify_bullets", "ibm_bullets")
 _ROLE_EPISODE_NARRATIVE_LANES = ("slalom_narrative", "insurtech_narrative")
+# The Unify and IBM narrative writers are graded by the same role-narrative profile (run 44's live
+# rehearsal: neither was told the checks its judges ask).
+_NARRATIVE_LANES = (*_ROLE_EPISODE_NARRATIVE_LANES, "unify_narrative", "ibm_narrative")
 
 
 def _taught_checks(section_id: str):
@@ -472,12 +465,13 @@ def test_each_taught_check_rule_teaches_every_concept_its_check_needs() -> None:
     assert {c.check_id for c in _taught_checks("slalom_narrative")} == {
         "narrative_episode_grounding",
         "episode_boundary_isolation",
+        "natural_narrative_flow",
     }
     for check in (*_taught_checks("slalom_bullets"), *_taught_checks("slalom_narrative")):
         assert missing_dimension_concepts(check.rule, check.check_id) == (), check.check_id
 
 
-@pytest.mark.parametrize("section_id", (*_BULLET_LANES, *_ROLE_EPISODE_NARRATIVE_LANES))
+@pytest.mark.parametrize("section_id", (*_BULLET_LANES, *_NARRATIVE_LANES))
 def test_every_writer_is_told_each_taught_check_and_the_question_its_judge_asks(section_id: str) -> None:
     from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 
@@ -545,3 +539,60 @@ def test_a_taught_check_no_judge_asks_is_refused(monkeypatch: pytest.MonkeyPatch
     for section_id in ("insurtech_bullets", "slalom_narrative"):
         with pytest.raises(ValueError, match="planted_unjudged_check"):
             role_episode_x1d.judge_rubric_for(section_id)
+
+
+# --------------------------------------------------------------------------- summary and headline taught checks
+# Both were pinned above until run 44's live rehearsal: the summary judge asks each sentence for a
+# distinct mechanism and the headline judge rejects opaque jargon, and neither writer was told.
+_SUMMARY_AND_HEADLINE_TAUGHT = {
+    "executive_summary": "EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS",
+    "headline": "HEADLINE_TAUGHT_JUDGE_CHECKS",
+}
+
+
+@pytest.mark.parametrize("section_id", sorted(_SUMMARY_AND_HEADLINE_TAUGHT))
+def test_summary_and_headline_writers_are_told_their_taught_checks(section_id: str) -> None:
+    from apps_rg.runtime.contracts import prompt_validator_vocab_ssot as vocab
+    from apps_rg.runtime.judges.writer_taught_judge_checks import (
+        assert_writer_taught_checks_are_judged,
+        judge_check_questions,
+    )
+
+    checks = getattr(vocab, _SUMMARY_AND_HEADLINE_TAUGHT[section_id])
+    assert_writer_taught_checks_are_judged(section_id, checks)
+    corpus = collect_section_prompt_corpus(section_id)
+    questions = judge_check_questions(section_id)
+    for check in checks:
+        assert missing_dimension_concepts(check.rule, check.check_id) == (), check.check_id
+        assert check.rule in corpus, (section_id, check.check_id)
+        assert f'The judges ask: "{questions[check.check_id]}"' in corpus, (section_id, check.check_id)
+
+
+def test_the_summary_writer_is_sent_its_system_prompt_with_every_slot_filled() -> None:
+    from apps_rg.runtime.sections.executive_summary_v2 import prompt_and_generate as pg
+
+    sent = pg.build_v2_prompt_messages(
+        target_company="Acme", target_title="Chief AI Officer", jd_text="", briefing_text="",
+        allowed_fact_ids_ordered=["f1"], compact_verified_facts=[{"fact_id": "f1", "citable_ids": ["f1"]}],
+    )[0]["content"]
+    assert "{" + "taught_judge_checks_rule}" not in sent and "{" + "purpose_clause_rule}" not in sent
+    assert sent in collect_section_prompt_corpus("executive_summary")
+
+
+@pytest.mark.parametrize(
+    "section_id,detail",
+    [
+        ("executive_summary", "judge check 'distinct_mechanism_to_outcome': the prompt never teaches ['mechanism']"),
+        ("headline", "judge check 'natural_executive_clarity': the prompt never teaches ['natural_prose']"),
+    ],
+)
+def test_summary_or_headline_prompt_without_the_taught_rule_is_flagged(
+    monkeypatch: pytest.MonkeyPatch, section_id: str, detail: str
+) -> None:
+    from apps_rg.runtime.sections import headline_pa
+    from apps_rg.runtime.sections.executive_summary_v2 import prompt_and_generate as pg
+
+    monkeypatch.setitem(pg.SYSTEM_PROMPT_SSOT_SLOTS, "{taught_judge_checks_rule}", lambda: "")
+    monkeypatch.setattr(headline_pa, "taught_judge_checks_rule", lambda checks, questions: "")
+    details = {v.detail for v in audit_section_prompt_judge_alignment(section_product_shape(section_id))}
+    assert detail in details, sorted(details)

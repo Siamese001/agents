@@ -9,7 +9,8 @@ from typing import Any
 
 from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_max
 from apps_rg.runtime.contracts.metric_lexical_primitives import ibm_held_metric_figures_label
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import employer_team_relation_gates, reserved_detail_gates
+from apps_rg.runtime.validators.narrative_mandate_scope_x2 import narrative_team_mandate_scope_gates
 from apps_rg.runtime.validators.executive_summary_x2 import (
     EM_DASH,
     FIRST_PERSON_PATTERN,
@@ -1206,7 +1207,13 @@ def run_ibm_narrative_x2_gates(
     )
 
     section_plan = (proof_pool_metadata or {}).get("selected_graph_evidence_plan")
-    for row in reserved_detail_gates(narrative_sentence or "", section_plan):
+    for row in [
+        *reserved_detail_gates(narrative_sentence or "", section_plan),
+        *employer_team_relation_gates(narrative_sentence or "", "ibm_narrative"),
+        *narrative_team_mandate_scope_gates(
+            narrative_sentence or "", section_plan, (parsed_output or {}).get("claim_ledger")
+        ),
+    ]:
         add(row["gate_id"], row["pass"], row["observed_value"], row["threshold"], row["failure_reason"])
     return gates
 

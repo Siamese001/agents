@@ -18,6 +18,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_clause_cadence_rule,
     bullet_figure_stacking_prompt_rule,
     bullet_result_as_achieved_rule,
+    employer_team_relation_rule,
     taught_judge_checks_rule,
 )
 from apps_rg.prompt_assembly.e0_examples import resolve_e0_for_section
@@ -130,6 +131,7 @@ def _legacy_i0(
         f"{bullet_cliche_opener_rule()} "
         f"{bullet_figure_stacking_prompt_rule()} {bullet_overlap_rule()} "
         f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions('ibm_bullets'))} "
+        f"{employer_team_relation_rule('ibm_bullets')} "
         "Regulatory lineage (Basel/CCAR) belongs to the EY phase — NOT the IBM story. "
         "NOT the Unify agentic-platform story either.\n"
         "Forbidden Unify/runtime vocab: agentic runtime, agentic AI, GraphRAG, multi-agent orchestration, "

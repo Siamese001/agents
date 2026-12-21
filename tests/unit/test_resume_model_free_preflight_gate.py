@@ -470,3 +470,241 @@ def test_a_lane_whose_branch_fixes_one_of_two_co_failing_gates_is_not_introduced
         ("full_resume_b", ("x2_density",)),
     ]
     assert [key[4] for key in fixed] == [("x2_density", "x2_judges_present")]
+
+
+# --- acknowledged rows: a new X2 check that rightly fails an older saved draft -----------------------
+
+_QUOTE = "directed a 20-member distributed global team"
+
+
+def _draft_row(
+    gate_id: str = "x2_new_ruling",
+    *,
+    origin: str = gate.NEW_GATE_ORIGIN,
+    status: str = "FAIL",
+    replayed: list[str] | None = None,
+) -> dict:
+    failed = status == "FAIL"
+    return {
+        "run_id": "full_resume_a",
+        "track": "drafts",
+        "stage": "x2_saved_drafts",
+        "section": "ibm_narrative",
+        "status": status,
+        "gate_ids": [gate_id] if failed else [],
+        "reasons": [f'{gate_id} ({origin}): names a team this role guided as one it led: "{_QUOTE}"'] if failed else [],
+        "detail": {
+            "gate_origins": {gate_id: origin} if failed else {},
+            "replayed_gate_ids": replayed if replayed is not None else ["x2_a", gate_id],
+        },
+    }
+
+
+def _base_row(replayed: list[str] | None = ("x2_a",)) -> dict:  # type: ignore[assignment]
+    row = _draft_row(status="PASS")
+    if replayed is None:
+        row["detail"].pop("replayed_gate_ids")
+    else:
+        row["detail"]["replayed_gate_ids"] = list(replayed)
+    return row
+
+
+def _ledger(tmp_path: Path, entries: list[dict] | None = None, *, raw: object = None) -> None:
+    path = tmp_path / gate.ACK_LEDGER_REL
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc = raw if raw is not None else {"schema": gate.ACK_SCHEMA, "acknowledgments": entries or []}
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def _ack(gate_id: str = "x2_new_ruling", **overrides: str) -> dict:
+    entry = {
+        "run_id": "full_resume_a",
+        "track": "drafts",
+        "stage": "x2_saved_drafts",
+        "section": "ibm_narrative",
+        "gate_id": gate_id,
+        "defect": f'the IBM team ruling is guided: the draft says "{_QUOTE}"',
+    }
+    entry.update(overrides)
+    return entry
+
+
+@pytest.fixture
+def base_defines_nothing(monkeypatch: pytest.MonkeyPatch) -> list[set[str]]:
+    asked: list[set[str]] = []
+
+    def fake(base_dir: Path, gate_ids):
+        asked.append(set(gate_ids))
+        return set()
+
+    monkeypatch.setattr(gate, "base_defined_gate_ids", fake)
+    return asked
+
+
+def test_an_unacknowledged_new_check_row_blocks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, base_defines_nothing: list[set[str]]
+) -> None:
+    _flow(monkeypatch, tmp_path, [_draft_row()], [_base_row()])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+
+
+def test_an_acknowledged_new_check_row_passes_and_is_reported_on_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    base_defines_nothing: list[set[str]],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _ledger(tmp_path, [_ack()])
+    _flow(monkeypatch, tmp_path, [_draft_row()], [_base_row()])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 0
+    out = capsys.readouterr().out
+    assert "acknowledged, not blocking: a new check catches a saved-draft defect (1;" in out
+    assert _QUOTE in out
+    assert base_defines_nothing == [{"x2_new_ruling"}]
+
+
+def test_drift_on_a_gate_the_run_had_cannot_be_acknowledged(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    base_defines_nothing: list[set[str]],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _ledger(tmp_path, [_ack()])
+    _flow(monkeypatch, tmp_path, [_draft_row(origin="passed live: validator drift")], [_base_row()])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+    assert "only a check the saved run never had can be acknowledged" in capsys.readouterr().err
+
+
+def test_a_stale_acknowledgment_fails_the_stage(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, base_defines_nothing: list[set[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    _ledger(tmp_path, [_ack(), _ack("x2_gone_gate")])
+    _flow(monkeypatch, tmp_path, [_draft_row()], [_base_row()])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+    err = capsys.readouterr().err
+    assert "match no FAIL row on the branch" in err and "x2_gone_gate" in err
+
+
+def test_a_stale_acknowledgment_fails_even_when_the_branch_has_no_fail_row(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _ledger(tmp_path, [_ack()])
+    _flow(monkeypatch, tmp_path, [_draft_row(status="PASS")], None, branch_rc=0)
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+
+
+def test_an_acknowledgment_for_a_run_not_replayed_is_reported_not_failed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _ledger(tmp_path, [_ack(run_id="full_resume_elsewhere")])
+    _flow(monkeypatch, tmp_path, [_draft_row(status="PASS")], None, branch_rc=0)
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 0
+    assert "not checked: their run was not replayed" in capsys.readouterr().out
+
+
+def test_a_gate_the_base_replay_produced_cannot_be_acknowledged(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, base_defines_nothing: list[set[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    _ledger(tmp_path, [_ack()])
+    _flow(monkeypatch, tmp_path, [_draft_row()], [_base_row(["x2_a", "x2_new_ruling"])])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+    assert "the base replay produced it here, so the base defines it" in capsys.readouterr().err
+
+
+def test_a_gate_a_base_engine_source_spells_cannot_be_acknowledged(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _ledger(tmp_path, [_ack()])
+    monkeypatch.setattr(gate, "base_defined_gate_ids", lambda base_dir, gate_ids: {"x2_new_ruling"})
+    _flow(monkeypatch, tmp_path, [_draft_row()], [_base_row()])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+    assert "a base engine source spells it" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("base_row", "defined", "message"),
+    [
+        (None, set(), "the base replay names no gate it ran at this place"),
+        ("no_ids", set(), "the base replay names no gate it ran at this place"),
+        ("ok", None, "engine sources could not be read"),
+    ],
+)
+def test_a_base_that_cannot_be_shown_not_to_define_the_gate_blocks(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    base_row: str | None,
+    defined: set[str] | None,
+    message: str,
+) -> None:
+    _ledger(tmp_path, [_ack()])
+    monkeypatch.setattr(gate, "base_defined_gate_ids", lambda base_dir, gate_ids: defined)
+    base_rows = [] if base_row is None else [_base_row(None if base_row == "no_ids" else ["x2_a"])]
+    _flow(monkeypatch, tmp_path, [_draft_row()], base_rows)
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+    assert message in capsys.readouterr().err
+
+
+def test_an_acknowledgment_must_quote_words_the_row_states(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, base_defines_nothing: list[set[str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    _ledger(tmp_path, [_ack(defect='the draft says "something the replay never reported"')])
+    _flow(monkeypatch, tmp_path, [_draft_row()], [_base_row()])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+    assert "is not in the row's failure reasons" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "ledger",
+    [
+        {"schema": "wrong", "acknowledgments": []},
+        {"schema": gate.ACK_SCHEMA, "acknowledgments": [_ack(track="guard")]},
+        {"schema": gate.ACK_SCHEMA, "acknowledgments": [_ack(defect="no quoted words")]},
+        {"schema": gate.ACK_SCHEMA, "acknowledgments": [_ack(), _ack()]},
+        {"schema": gate.ACK_SCHEMA, "acknowledgments": [{**_ack(), "note": "extra field"}]},
+        {"schema": gate.ACK_SCHEMA, "acknowledgments": [{k: v for k, v in _ack().items() if k != "section"}]},
+    ],
+)
+def test_an_invalid_ledger_fails_the_stage(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, base_defines_nothing: list[set[str]], ledger: dict
+) -> None:
+    _ledger(tmp_path, raw=ledger)
+    _flow(monkeypatch, tmp_path, [_draft_row()], [_base_row()])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+
+
+def test_a_guard_row_blocks_even_beside_an_acknowledged_row(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, base_defines_nothing: list[set[str]]
+) -> None:
+    _ledger(tmp_path, [_ack()])
+    tripwire = _row("full_resume_a", "model_transport_tripwire", "model_transport_touched", track="guard")
+    _flow(monkeypatch, tmp_path, [_draft_row(), tripwire], [_base_row()])
+    assert gate.main(["--repo-root", str(tmp_path), "--all"]) == 1
+
+
+def test_a_changed_ledger_makes_the_stage_apply() -> None:
+    assert gate.applies([gate.ACK_LEDGER_REL])
+
+
+def test_base_defined_gate_ids_reads_base_sources_but_not_the_copied_harness(tmp_path: Path) -> None:
+    assert gate.base_defined_gate_ids(tmp_path, {"x2_new_ruling"}) is None
+    src = tmp_path / "resume_graph_engine/src/apps_rg/runtime/validators"
+    src.mkdir(parents=True)
+    (src / "old.py").write_text('GATE = "x2_old_gate"\n', encoding="utf-8")
+    harness = tmp_path / "resume_graph_engine/src/apps_rg/runtime/contracts"
+    harness.mkdir(parents=True)
+    (harness / "x2_gate_ids.py").write_text('ALIASES = {"x2_new_ruling": "x2_new_ruling"}\n', encoding="utf-8")
+    assert gate.base_defined_gate_ids(tmp_path, {"x2_new_ruling", "x2_old_gate"}) == {"x2_old_gate"}
+
+
+def test_the_new_gate_origin_is_the_replay_harness_origin() -> None:
+    from apps_rg.runtime.model_free_preflight.runner import GATE_ORIGIN_NEW
+
+    assert gate.NEW_GATE_ORIGIN == GATE_ORIGIN_NEW
+
+
+def test_the_repository_ledger_is_valid() -> None:
+    acks, errors = gate.load_acknowledgments(gate._REPO_ROOT)
+    assert errors == []
+    for ack in acks:
+        assert ack.gate_id.startswith("x2_") and ack.run_id.startswith("full_resume_")

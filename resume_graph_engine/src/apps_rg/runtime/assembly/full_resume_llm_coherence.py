@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import sys
+from apps_rg.runtime.assembly.coherence_figure_evidence import section_figure_evidence
 from apps_rg.runtime.assembly.coherence_prompt_compact import (
     compact_evidence_packet_for_prompt as _compact_evidence_packet_for_prompt,
     dispatch_coherence_judges,
@@ -236,6 +237,16 @@ def build_full_resume_evidence_packet(final_resume: dict[str, Any]) -> dict[str,
             }
             if verified_claim_metrics:
                 section_entry["verified_claim_metrics"] = verified_claim_metrics
+            # Every figure the section's claims state, with the verified sentence that states it
+            # (plan fact rows, cited metric nodes, cited role-episode bundles): run 44's IBM plans
+            # carry no fact rows and the prompt kept only claim text and metric values.
+            figure_evidence, unbacked_figures = section_figure_evidence(
+                snapshot, (cl["claim_text"] for cl in claims), metric_index
+            )
+            if figure_evidence:
+                section_entry["figure_evidence"] = figure_evidence
+            if unbacked_figures:
+                section_entry["unbacked_figures"] = unbacked_figures
             section_evidence.append(section_entry)
         elif section.get("section_kind") == "locked_copy_inline" or "copied_text_exact" in section:
             copied_raw = section.get("copied_text_exact")

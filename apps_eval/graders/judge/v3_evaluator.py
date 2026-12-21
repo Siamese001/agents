@@ -126,6 +126,24 @@ def _normalize_quote_text(text: str) -> str:
     return unicodedata.normalize("NFKC", str(text or "")).translate(_TYPOGRAPHY)
 
 
+_QUOTE_MARKS = frozenset({'"', "'"})
+
+
+def _unwrapped_quote(span: str) -> str | None:
+    """The inner text of a span the judge wrapped in one matching pair of quote marks.
+
+    ``"reduced false positives by 20%"`` quotes the draft; the marks are the judge's, not the
+    draft's. Only one outer pair is removed: a span that still holds a quote mark inside
+    (two quotes joined, ``"A" / "B"``) is returned as-is and must match on its own.
+    """
+    clean = span.strip()
+    if len(clean) >= 2 and clean[0] == clean[-1] and clean[0] in _QUOTE_MARKS:
+        inner = clean[1:-1].strip()
+        if inner and not any(mark in inner for mark in _QUOTE_MARKS):
+            return inner
+    return None
+
+
 def verify_verbatim_evidence_span(
     span: str,
     *,
@@ -137,17 +155,27 @@ def verify_verbatim_evidence_span(
     """True when ``span`` appears word for word in the candidate or source text.
 
     Curly quotes, dashes and spacing are folded first, so a faithful copy is not lost to
-    typography; any other difference fails. Delegates the match to the central checker.
+    typography, and one pair of quote marks wrapped around the whole span is read as the
+    judge's quoting, not part of the quote. Any other difference fails, so two joined quotes
+    or a paraphrase are still refused. Delegates the match to the central checker.
     """
-    return bool(
+    normalized = _normalize_quote_text(span)
+    candidate = _normalize_quote_text(candidate_text)
+    source = _normalize_quote_text(source_text)
+    attempts = [normalized]
+    inner = _unwrapped_quote(normalized)
+    if inner is not None:
+        attempts.append(inner)
+    return any(
         verify_verbatim_failure_span(
-            _normalize_quote_text(span),
-            candidate_text=_normalize_quote_text(candidate_text),
-            source_text=_normalize_quote_text(source_text),
+            attempt,
+            candidate_text=candidate,
+            source_text=source,
             min_chars=min_chars,
             require_substring_match=True,
             allow_omission_prefix=allow_omission_prefix,
         )
+        for attempt in attempts
     )
 
 

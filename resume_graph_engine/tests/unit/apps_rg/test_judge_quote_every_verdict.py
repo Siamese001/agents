@@ -161,3 +161,57 @@ def test_panel_context_carries_the_judge_packet_texts(monkeypatch: pytest.Monkey
         pass
     assert seen["candidate_text"] == DRAFT
     assert "40-person group" in seen["source_text"]
+
+
+# Live OpenAI CLI rehearsal (run 44): the coherence judge joined two quotes into one span and the
+# narrative judge quoted packet JSON for a YES. Both are refused; a single quote the judge merely
+# wrapped in quote marks is the draft's own words and is not.
+RESUME = (
+    "Enabled a 20% call-center deflection target for outage self-service.\n"
+    "Delivered explainable anomaly models that reduced false positives by 20%."
+)
+
+
+def test_rubric_asks_for_one_unbroken_quote_from_the_prose() -> None:
+    for section_id in ("full_resume_coherence", "ibm_narrative", "executive_summary", "headline"):
+        rubric = render_section_v3_rubric(section_id)
+        assert "one unbroken run of words copied exactly from the artifact's prose" in rubric
+        assert "never JSON or field names, never two quotes joined" in rubric
+
+
+def test_a_single_quote_wrapped_in_quote_marks_is_verbatim() -> None:
+    assert verify_verbatim_evidence_span("\u201creduced false positives by 20%\u201d", candidate_text=RESUME)
+    assert verify_verbatim_evidence_span('"20% call-center deflection target"', candidate_text=RESUME)
+
+
+@pytest.mark.parametrize(
+    "span",
+    [
+        "\u201c20% call-center deflection target\u201d / \u201creduced false positives by 20%\u201d",
+        '"20% call-center deflection target" and "reduced false positives by 20%"',
+        '"reduced false positives by 25%"',
+        '"title": "Co-Founder & VP of Engineering",\n    "location": "New York, NY"',
+    ],
+)
+def test_joined_reworded_or_json_quotes_are_still_refused(span: str) -> None:
+    assert not verify_verbatim_evidence_span(span, candidate_text=RESUME + "\nCo-Founder & VP of Engineering\nNew York, NY")
+
+
+def test_coherence_no_with_a_wrapped_single_quote_returns_a_verdict() -> None:
+    check = get_apps_rg_v3_profile("full_resume_coherence").checks[1]
+    reply = _response(
+        "full_resume_coherence",
+        {check.id: {"reason": REASON, "verdict": "NO", "evidence_span": "\u201creduced false positives by 20%\u201d"}},
+    )
+    reply["checks"] = {
+        cid: ({**entry, "evidence_span": "20% call-center deflection target"} if cid != check.id else entry)
+        for cid, entry in reply["checks"].items()
+    }
+    out = evaluate_v3_judge_response_to_dict(reply, section_id="full_resume_coherence", candidate_text=RESUME)
+    assert out["dimension_verdicts"][check.id]["pass"] is False
+    joined = _response(
+        "full_resume_coherence",
+        {check.id: {"reason": REASON, "verdict": "NO", "evidence_span": "\u201c20% call-center deflection target\u201d / \u201creduced false positives by 20%\u201d"}},
+    )
+    with pytest.raises(JudgeV3SchemaError):
+        evaluate_v3_judge_response_to_dict(joined, section_id="full_resume_coherence", candidate_text=RESUME)

@@ -1,0 +1,90 @@
+"""The executive summary never ends a sentence on a purpose its cited facts do not state.
+
+Live OpenAI CLI rehearsal on run 44 (a7df330a02c9): sentence 3 closed with "so autonomous agents act
+only within defined boundaries"; its one cited fact names the control plane, route policy, grounding
+and sandboxed tool execution, and nothing of boundaries or autonomous agents. The judge scored
+verified_claim_entailment NO. The writer is now told the rule and X2 fails the clause before any judge.
+"""
+from __future__ import annotations
+
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    EXEC_SUMMARY_PURPOSE_CONNECTORS,
+    executive_summary_purpose_clause_rule,
+)
+from apps_rg.runtime.sections.executive_summary_v2 import prompt_and_generate as pg
+from apps_rg.runtime.sections.executive_summary_v2.x2_invariants import run_executive_summary_v2_x2_gates
+from apps_rg.runtime.validators.exec_summary_x2.purpose_clause_checks import (
+    EXEC_SUMMARY_PURPOSE_CLAUSE_GATE_ID,
+    executive_summary_purpose_clause_gates,
+    unstated_purpose_clauses,
+)
+
+FACT_ID = "reb_unify_agentic_platform_architecture"
+FACT = {
+    "fact_id": FACT_ID,
+    "claim_text": (
+        "Architected and owned a multi-layer agentic AI platform control plane with deterministic route "
+        "policy, GraphRAG grounding, and sandboxed tool execution"
+    ),
+    "raw_chunk": (
+        "Designed and operationalized governed agentic AI platform capabilities for regulated enterprise "
+        "workflows, including deterministic routing, multi-agent orchestration, GraphRAG retrieval, sandboxed "
+        "execution, policy gating, validation controls, and replayable execution traces."
+    ),
+    "domain": "SVP Engineering agentic AI platform control-plane architecture",
+}
+PLAN = {"facts": [FACT]}
+RUN44 = (
+    "Architected and owned a multi-layer agentic AI platform control plane with deterministic route policy, "
+    "knowledge grounding, and sandboxed tool execution so autonomous agents act only within defined boundaries."
+)
+GROUNDED = (
+    "Architected and owned a multi-layer agentic AI platform control plane with deterministic route policy, "
+    "knowledge grounding, and sandboxed tool execution for regulated enterprise workflows."
+)
+GROUNDED_PURPOSE = (
+    "Architected a multi-layer agentic AI platform control plane with sandboxed execution so regulated "
+    "enterprise workflows run with policy gating and replayable execution traces."
+)
+
+
+def _ledger(sentence: str) -> list[dict[str, object]]:
+    return [{"claim_text": sentence, "source_fact_ids": [FACT_ID]}]
+
+
+def test_run44_purpose_clause_fails_and_the_fact_bound_sentence_passes() -> None:
+    found = unstated_purpose_clauses([RUN44], _ledger(RUN44), PLAN)
+    assert [f["clause"] for f in found] == ["so autonomous agents act only within defined boundaries"]
+    assert {"autonomous", "boundaries", "only"} <= set(found[0]["unstated_words"])
+    gate = executive_summary_purpose_clause_gates([RUN44], _ledger(RUN44), PLAN)[0]
+    assert gate["gate_id"] == EXEC_SUMMARY_PURPOSE_CLAUSE_GATE_ID and gate["pass"] is False
+    assert "No unstated purpose" in gate["failure_reason"]
+    assert executive_summary_purpose_clause_gates([GROUNDED], _ledger(GROUNDED), PLAN)[0]["pass"] is True
+
+
+def test_a_purpose_clause_its_fact_states_passes() -> None:
+    assert unstated_purpose_clauses([GROUNDED_PURPOSE], _ledger(GROUNDED_PURPOSE), PLAN) == []
+
+
+def test_a_sentence_citing_no_plan_fact_is_left_to_the_ledger_gates() -> None:
+    ledger = [{"claim_text": RUN44, "source_fact_ids": ["fact_not_in_plan"]}]
+    assert unstated_purpose_clauses([RUN44], ledger, PLAN) == []
+
+
+def test_the_summary_x2_runner_applies_the_gate() -> None:
+    gates = run_executive_summary_v2_x2_gates(
+        resume_display_text=RUN44, claim_ledger=_ledger(RUN44), parsed_output={"resume_display_text": RUN44},
+        allowed_fact_ids={FACT_ID}, verified_numbers=frozenset(), verified_corpus_lower=FACT["raw_chunk"].lower(),
+        target_company="", jd_text="", selected_fact_plan=PLAN,
+    )
+    row = next(g for g in gates if g["gate_id"] == EXEC_SUMMARY_PURPOSE_CLAUSE_GATE_ID)
+    assert row["pass"] is False
+
+
+def test_the_writer_is_told_the_rule_the_gate_applies() -> None:
+    rule = executive_summary_purpose_clause_rule()
+    for connector in EXEC_SUMMARY_PURPOSE_CONNECTORS:
+        if not connector.startswith("which"):
+            assert f"'{connector}'" in rule
+    system = pg.render_v2_system_prompt(pg.load_v2_prompt_template())
+    assert rule in system

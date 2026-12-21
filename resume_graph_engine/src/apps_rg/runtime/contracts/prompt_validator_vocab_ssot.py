@@ -407,12 +407,17 @@ COMPETENCY_TERM_EVIDENCE_RULE: str = (
 # worded "Graph-aware grounding via ADG structural queries for blast radius and deps" was written as
 # "Graph-aware dependency and change impact analysis", and 'dependency', 'change', 'impact' and
 # 'analysis' appear in neither the skill wording nor any evidence the row could cite. The rule says to
-# reuse the row's other words or leave the name out, never to explain it.
+# reuse the row's other words or leave the name out, never to explain it. Run 44's live rehearsal: both
+# judges failed "single authoritative exit disposition governance", a term built from an engine row's
+# own design description ("... with single authoritative X3 outcome"); a qualifier that says how the
+# engine is built is shorthand to a reader, so it is left out too.
 COMPETENCY_INTERNAL_NAME_RULE: str = (
     "an internal state, rule or component name or shorthand in a row (ALL-CAPS states, CamelCase names, "
-    "abbreviations such as 'deps', engineering jargon such as 'blast radius', 'X is never Y' rules) is left "
-    "out or named with other words that row already shows, never translated into plain words the row's "
-    "skill wording and verified evidence do not contain, and never written as a quoted rule or slogan"
+    "abbreviations such as 'deps', engineering jargon such as 'blast radius', 'X is never Y' rules, and "
+    "qualifiers that describe how the candidate's own engine is built, such as 'single authoritative' or "
+    "'exit disposition') is left out or named with other words that row already shows, never translated "
+    "into plain words the row's skill wording and verified evidence do not contain, and never written as a "
+    "quoted rule or slogan"
 )
 
 # Skills sibling terms (X2 gate x2_competencies_no_shared_qualifying_phrase). A qualifying phrase is
@@ -1651,6 +1656,24 @@ ROLE_SCOPE_IRREGULAR_PARTICIPLES: frozenset[str] = frozenset({
 # distributed global team": two).
 ROLE_SCOPE_RELATION_MAX_MODIFIERS = 3
 
+# Operator rulings on how one role relates to every team or group of people its sections name,
+# whatever the plan carries. Run a7df330a02c9 (run 44): the saved IBM plan carried no role-scope
+# relation, so the role-scope gate had nothing to compare and passed "directed a 20-member
+# distributed global team"; the evidence says the role guided that team and directed handoffs
+# across it, and the operator ruled (12/20) that IBM team work is "guided", never "led",
+# "managed" or "directed". Each ruling covers every section whose id starts with its prefix; the
+# writer rule (``employer_team_relation_rule``) and the X2 gate (``employer_team_relation_gates``)
+# both read it, so the writer is told exactly what the gate fails.
+class EmployerTeamRelationRuling(NamedTuple):
+    section_prefix: str
+    allowed_verb_bases: tuple[str, ...]
+
+
+EMPLOYER_TEAM_RELATION_RULINGS: tuple[EmployerTeamRelationRuling, ...] = (
+    EmployerTeamRelationRuling(section_prefix="ibm_", allowed_verb_bases=("guide",)),
+)
+EMPLOYER_TEAM_RELATION_GATE_ID = "x2_employer_team_relation_ruling"
+
 # The one figure a summary-allocated fact shares with its own role narrative is the role's team
 # size: the led group's head count, as a role-scope statement words it (a count of people with the
 # whole group, "105 software engineers and data leaders", or a led group's growth, "engineering
@@ -2043,6 +2066,58 @@ def _locked_copy_restatements(text: str | Sequence[str], sentences: Sequence[str
         runs = " ".join(tok if hit else "|" for tok, hit in zip(tokens, covered)).split("|")
         found.extend(f'"{phrase.strip()}"' for phrase in runs if phrase.strip() and f'"{phrase.strip()}"' not in found)
     return found
+
+
+def employer_team_relation_ruling(section_id: str | None) -> EmployerTeamRelationRuling | None:
+    """The operator ruling that covers ``section_id`` (``EMPLOYER_TEAM_RELATION_RULINGS``), if any."""
+    sid = str(section_id or "").strip().lower()
+    return next((r for r in EMPLOYER_TEAM_RELATION_RULINGS if sid.startswith(r.section_prefix)), None)
+
+
+def _ruled_verbs(ruling: EmployerTeamRelationRuling) -> tuple[list[str], list[str]]:
+    allowed = [ROLE_SCOPE_LEADING_VERB_FORMS[base][0] for base in ruling.allowed_verb_bases]
+    others = [forms[0] for base, forms in ROLE_SCOPE_LEADING_VERB_FORMS.items() if base not in ruling.allowed_verb_bases]
+    return allowed, others
+
+
+def employer_team_relation_rule(section_id: str | None) -> str:
+    """The writer's rule for how this role relates to its teams; empty when no ruling covers it."""
+    ruling = employer_team_relation_ruling(section_id)
+    if ruling is None:
+        return ""
+    allowed, others = _ruled_verbs(ruling)
+    nouns = ", ".join(f"'{noun}'" for noun in sorted(ROLE_SCOPE_LEADERSHIP_NOUNS))
+    return (
+        "TEAM RELATION (operator ruling): this role " + " or ".join(allowed) + " every team or group of people "
+        "its facts name. When a sentence makes a team or group the object of a verb, use "
+        + " or ".join(f"'{verb}'" for verb in allowed)
+        + "; never " + ", ".join(f"'{verb}'" for verb in others)
+        + ", and never call the role its " + nouns + "."
+    )
+
+
+def employer_team_relation_gates(text: str | Sequence[str], section_id: str | None) -> list[dict[str, Any]]:
+    """The X2 gate row for an operator team-relation ruling (empty when no ruling covers the section)."""
+    ruling = employer_team_relation_ruling(section_id)
+    if ruling is None:
+        return []
+    from apps_rg.runtime.quality.resume_details import ruled_team_relation_upgrades
+
+    upgrades = ruled_team_relation_upgrades(text, allowed_verb_bases=ruling.allowed_verb_bases)
+    allowed, _others = _ruled_verbs(ruling)
+    return [{
+        "gate_id": EMPLOYER_TEAM_RELATION_GATE_ID,
+        "gate_type": "DETERMINISTIC_V2",
+        "pass": not upgrades,
+        "observed_value": {"upgraded_relations": upgrades, "allowed_verbs": allowed},
+        "threshold": "every team or group of people is the object of " + " or ".join(f"'{v}'" for v in allowed)
+        + " only, never of another leading verb or a leadership noun (operator ruling)",
+        "failure_reason": (
+            "names a team this role " + " or ".join(allowed) + " as one it led: "
+            + ", ".join(f'"{hit}"' for hit in upgrades)
+            + "; write " + " or ".join(f"'{v}'" for v in allowed) + " instead"
+        ) if upgrades else None,
+    }]
 
 
 def role_scope_gates(text: str | Sequence[str], section_plan: Any) -> list[dict[str, Any]]:
@@ -2513,11 +2588,22 @@ class WriterTaughtJudgeCheck(NamedTuple):
     rule: str
 
 
+# Run 44's live rehearsal: a Unify bullet credited a $5M ACV to licensing when its fact credits it to
+# CFO-aligned workflow adoption, and an IBM bullet credited 99.9% uptime to "migration sequences", a
+# mechanism no IBM fact names. A deterministic check of either was measured and is not reliable (the
+# figure-to-antecedent test flagged 16 of 24 figure bullets of runs 42 and 44; novel mechanism bigrams
+# appear in 33 of 34), so the writer is told the rule it was graded on.
+BULLET_FIGURE_ATTRIBUTION_RULE: str = (
+    "Keep every figure attached to the work its fact credits it to: a metric is the result only of the "
+    "action its own fact sentence names, never of another claim placed beside it; and name each mechanism "
+    "in its fact's own words, never a new noun for what was built, run, or migrated."
+)
 BULLET_EPISODE_GROUNDING_CHECK = WriterTaughtJudgeCheck(
     check_id="episode_fact_grounding",
     rule=(
         "THIS EPISODE'S FACTS ONLY: ground every claim and metric strictly in the allowed facts of this one "
-        "role episode, and never invent, round up, or borrow a claim or metric that no allowed fact states."
+        "role episode, and never invent, round up, or borrow a claim or metric that no allowed fact states. "
+        + BULLET_FIGURE_ATTRIBUTION_RULE
     ),
 )
 BULLET_EPISODE_SCOPE_CHECK = WriterTaughtJudgeCheck(
@@ -2566,10 +2652,79 @@ NARRATIVE_EPISODE_BOUNDARY_CHECK = WriterTaughtJudgeCheck(
         "career episode, even one the target role values."
     ),
 )
+# Run 44: the Slalom narrative gave the whole 105-person team "a mandate to turn enterprise AI and
+# analytics work into production systems that executives could trust for high-stakes decisions"; only
+# one knowledge-graph system's facts speak of high-stakes executive briefings (gate
+# x2_narrative_team_mandate_scope). The Unify narrative wrote its mandate as stacked metaphors ("set the
+# course of", "steward the commercial charter", "anchor runtime governance"), which both judges failed.
+NARRATIVE_MANDATE_RULE: str = (
+    "PLAIN, TRUE MANDATE: write the narrative as one sentence, concise and in plain English. A mandate or remit "
+    "it gives the whole role or team states only what the fact naming that team or role scope says of it; a "
+    "single project's purpose or result never becomes the team's mandate. Name each responsibility as a "
+    "concrete thing the role owned, built, ran, or sold (the platform, the P&L, the engineering teams), never "
+    "as a metaphor over an abstract noun ('set the course of the roadmap', 'steward the commercial charter', "
+    "'anchor runtime governance'), internal jargon, or filler."
+)
+NARRATIVE_NATURAL_FLOW_CHECK = WriterTaughtJudgeCheck(
+    check_id="natural_narrative_flow",
+    rule=NARRATIVE_MANDATE_RULE,
+)
 ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
     NARRATIVE_EPISODE_GROUNDING_CHECK,
     NARRATIVE_EPISODE_BOUNDARY_CHECK,
+    NARRATIVE_NATURAL_FLOW_CHECK,
 )
+# Connectors that open a mandate clause, and the share of its content words the team-scope fact must
+# state (x2_narrative_team_mandate_scope).
+NARRATIVE_MANDATE_CONNECTORS: tuple[str, ...] = (
+    "with a mandate to", "with a remit to", "with a charter to", "mandate to", "remit to",
+    "charged with", "tasked with", "responsible for", "accountable for",
+)
+NARRATIVE_MANDATE_MIN_SCOPE_SUPPORT: float = 0.5
+NARRATIVE_MANDATE_MIN_WORDS: int = 3
+
+# The executive summary's and headline's judges ask these too (the lockstep audit pinned both as
+# untaught until run 44's live rehearsal): each sentence a distinct mechanism and outcome, each
+# headline segment plain and unstuffed.
+EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK = WriterTaughtJudgeCheck(
+    check_id="distinct_mechanism_to_outcome",
+    rule=(
+        "ONE MECHANISM AND ONE OUTCOME PER SENTENCE: each sentence names its own executive mechanism (how "
+        "the candidate ran, built, or changed something) and the measured business outcome a cited fact "
+        "ties to that mechanism; no two sentences repeat a mechanism, an outcome, or a metric."
+    ),
+)
+EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK,)
+HEADLINE_NATURAL_CLARITY_CHECK = WriterTaughtJudgeCheck(
+    check_id="natural_executive_clarity",
+    rule=(
+        "PLAIN, CRISP SEGMENTS: name each segment as a capability an executive reader understands on the "
+        "first pass, in plain English; never opaque jargon, an internal system name, or keyword stuffing "
+        "(no segment is a keyword list, and no word repeats across segments to pad them)."
+    ),
+)
+HEADLINE_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (HEADLINE_NATURAL_CLARITY_CHECK,)
+
+# Run 44's summary ended a sentence with "so autonomous agents act only within defined boundaries":
+# a purpose clause no cited fact states (the judge scored verified_claim_entailment NO). The writer is
+# told this rule and ``executive_summary_unstated_purpose_clauses`` fails such a clause before any judge.
+EXEC_SUMMARY_PURPOSE_CONNECTORS: tuple[str, ...] = (
+    "so that", "so", "ensuring", "to ensure", "guaranteeing", "which ensures", "which ensured",
+)
+# A purpose clause passes when at least this share of its content words appears in its cited facts.
+EXEC_SUMMARY_PURPOSE_CLAUSE_MIN_SUPPORT = 0.5
+# Shorter purpose clauses (in content words) are not judged: too little to measure.
+EXEC_SUMMARY_PURPOSE_CLAUSE_MIN_WORDS = 3
+
+
+def executive_summary_purpose_clause_rule() -> str:
+    """The summary writer's rule for purpose and result clauses (the gate's connectors, quoted)."""
+    connectors = ", ".join(f"'{c}'" for c in EXEC_SUMMARY_PURPOSE_CONNECTORS if not c.startswith("which"))
+    return (
+        f"No unstated purpose: never add a purpose or result clause ({connectors}) that the sentence's cited "
+        "facts do not state, and never add an absolute such as 'only', 'always', or 'every' they do not "
+        "state; end the sentence at what the facts say."
+    )
 
 
 def taught_judge_checks_rule(
