@@ -27,7 +27,10 @@
     "tools/verify_main_readiness.py",
     "tools/pr_governance.py",
     "tools/pr_governance_core/**",
-    "tests/unit/test_drift_gate_planted_defects.py"
+    "tests/unit/test_drift_gate_planted_defects.py",
+    "tools/resume_model_free_preflight_gate.py",
+    "ops_scripts/resume_model_free_preflight.py",
+    "config/governance/resume_preflight_new_gate_acknowledgments.json"
   ],
   "soft_caps": {
     "max_non_generated_loc_per_merge": 0,
