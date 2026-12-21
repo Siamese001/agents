@@ -53,7 +53,7 @@ def _assistant(model: str, **extra: object) -> dict[str, object]:
 
 def test_approved_set_is_exactly_the_operator_allowlist() -> None:
     assert APPROVED_CLAUDE_DRAFTING_MODELS == frozenset(
-        {("Haiku", "4.5"), ("Sonnet", "5.5"), ("Opus", "5.5"), ("Opus", "5.6")}
+        {("Haiku", "4.5"), ("Sonnet", "5.5"), ("Sonnet", "5.6"), ("Opus", "5.5"), ("Opus", "5.6")}
     )
 
 
@@ -66,6 +66,8 @@ def test_approved_set_is_exactly_the_operator_allowlist() -> None:
         ("claude-opus-5-5", "Claude Opus 5.5"),
         ("claude-opus-5-6", "Claude Opus 5.6"),
         ("Claude Opus 5.6", "Claude Opus 5.6"),
+        ("claude-sonnet-5-6", "Claude Sonnet 5.6"),
+        ("Claude Sonnet 5.6", "Claude Sonnet 5.6"),
         ("claude-sonnet-5-5", "Claude Sonnet 5.5"),
         ("claude-haiku-4-5", "Claude Haiku 4.5"),
         ("claude-haiku-4-5-20251001", "Claude Haiku 4.5"),
@@ -123,7 +125,7 @@ def test_transcript_haiku_session_resolves(tmp_path: Path) -> None:
         "claude-opus-4-7",
         "claude-opus-5-7",
         "claude-sonnet-4-5",
-        "claude-sonnet-5-6",
+        "claude-sonnet-5-7",
         "claude-haiku-5-5",
         "claude-sonnet-5",
         "claude-3-haiku-20240307",
