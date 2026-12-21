@@ -251,9 +251,12 @@ def _compiled_prompt(cfg: RoleEpisodeLaneConfig, runtime_payload: dict[str, Any]
     companion_opener_rule = narrative_companion_opener_rule(companion_text)
     shape = (
         f"Return JSON with exactly {expected_bullet_count} bullets: "
-        "{bullets:[{bullet_id, bullet_text, source_fact_ids}], claim_ledger:[{claim_text, source_fact_ids}], "
+        "{bullets:[{bullet_id, bullet_text, source_fact_ids, result_statement_id}], claim_ledger:[{claim_text, source_fact_ids}], "
         "jd_alignment:{targeting_only:true,jd_used_as_proof:false}}. Each bullet is a single "
-        "proof-bearing achievement with action, delivery detail, and result; do not write a role summary "
+        "proof-bearing achievement with action, delivery detail, and result; result_statement_id is the "
+        "JUDGE_VISIBLE_EVIDENCE id (fact_id#n) of the one statement the bullet's figure comes from (empty "
+        "when the bullet states no figure), and the work that bullet credits with that figure is the work "
+        "that statement names; do not write a role summary "
         f"or narrative sentence in bullet form. {bullet_length_rule()} {bullet_overlap_rule()} "
         f"{bullet_figure_stacking_prompt_rule()} "
         f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions(cfg.section_id))}"

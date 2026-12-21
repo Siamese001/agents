@@ -366,6 +366,17 @@ def _x2_gates(
                 gerund_violations,
             )
         )
+        from apps_rg.runtime.quality.result_binding import result_binding_gate_row
+
+        header_row = l2.get(cfg.header_key)
+        binding = result_binding_gate_row(
+            cfg.section_id,
+            bullets,
+            role_episode_judge_fact_packet(
+                selected_plan_obj or {}, allowed, header_row if isinstance(header_row, dict) else None
+            ),
+        )
+        gates.append(_x2_gate(binding["gate_id"], binding["pass"], binding["failure_reason"] or "", binding["observed_value"]))
         stacking_violations, repeated_outcomes = figure_stacking_gate_rows(bullets)
         gates.append(
             _x2_gate(

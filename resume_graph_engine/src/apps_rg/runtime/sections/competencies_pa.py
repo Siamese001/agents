@@ -504,6 +504,12 @@ def build_competencies_assembly_input(
     )
 
 
+def _competencies_taught_checks_rule() -> str:
+    from apps_rg.runtime.judges.writer_taught_judge_checks import competencies_taught_checks_rule
+
+    return competencies_taught_checks_rule()
+
+
 def _allocated_skills_header(forbidden_cred_list: str) -> str:
     """The allocated-only MANDATORY_ALLOCATED_GRAPH_SKILLS line: binding and wording bans only."""
     return (
@@ -528,7 +534,8 @@ def _allocated_only_u0() -> str:
         "Do NOT use full sentences, impact narratives, metrics, counts (team sizes, head counts, growth from one number to another), or accomplishment prose inside terms.\n"
         "NO HEADING ECHO: a term never restates its own category label. When a skill's wording shares most of its "
         "words with the label above it (an architecture skill under an architecture heading), phrase the term as what "
-        "that skill adds beyond the label: the mechanism, control or scope its JUDGE_VISIBLE_EVIDENCE statements name.\n\n"
+        "that skill adds beyond the label: the mechanism, control or scope its JUDGE_VISIBLE_EVIDENCE statements name.\n"
+        f"{_competencies_taught_checks_rule()}\n\n"
         "Return RAW JSON only: first character {, last character }. No ``` fences.\n\n"
         "OUTPUT CONTRACT (top-level object):\n"
         f"- Skills shape: the shape ALLOCATED_TERM_TABLE states (each term one {competencies_term_word_rule()} "

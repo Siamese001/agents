@@ -2593,10 +2593,34 @@ class WriterTaughtJudgeCheck(NamedTuple):
 # mechanism no IBM fact names. A deterministic check of either was measured and is not reliable (the
 # figure-to-antecedent test flagged 16 of 24 figure bullets of runs 42 and 44; novel mechanism bigrams
 # appear in 33 of 34), so the writer is told the rule it was graded on.
+# Run 46: both judges failed voice checks on phrases copied from our own source statements (a coined
+# label, a chain of modifiers before one noun, an unexplained acronym). The source wording is the
+# candidate's verified record and stays as it is; every writer whose judges grade a cold-reader voice
+# check (pillar ``cold_reader_clarity``) is taught to restate it plainly (writer_taught_judge_checks
+# refuses a voice check taught without this rule).
+SOURCE_WORDING_RESTATEMENT_RULE: str = (
+    "RESTATE SOURCE WORDING PLAINLY: the source statements often use insider wording: a coined label, a "
+    "chain of three or more modifiers before one noun, or an unexplained acronym. Say what such wording "
+    "means in plain words a first-time reader can picture (what was built, run or sold, for whom, and with "
+    "what result), keeping its meaning, scope and figures exactly; never copy the phrase as it stands, "
+    "never stack three or more modifiers before a noun, and spell out an acronym or leave it out."
+)
+# Result binding (runtime/quality/result_binding.py): the words that make the clause before them the
+# cause of the figure clause after them, and the irregular past-tense verbs that open an action clause.
+RESULT_BINDING_CAUSAL_LINKS: tuple[str, ...] = (
+    "establishing", "enabling", "driving", "resulting in", "leading to", "which", "thereby",
+    "that drove", "that enabled", "that produced", "that converted", "producing", "yielding",
+)
+RESULT_BINDING_IRREGULAR_PAST_VERBS: tuple[str, ...] = (
+    "led", "built", "drove", "grew", "ran", "set", "cut", "oversaw", "won", "made", "took",
+)
+
 BULLET_FIGURE_ATTRIBUTION_RULE: str = (
     "Keep every figure attached to the work its fact credits it to: a metric is the result only of the "
     "action its own fact sentence names, never of another claim placed beside it; and name each mechanism "
-    "in its fact's own words, never a new noun for what was built, run, or migrated."
+    "in its fact's own words, never a new noun for what was built, run, or migrated. "
+    + "Keep the ownership its statement gives the candidate: a statement that says the candidate enabled, "
+    "supported, guided or contributed to work is never written as built, led, owned or directed it."
 )
 BULLET_EPISODE_GROUNDING_CHECK = WriterTaughtJudgeCheck(
     check_id="episode_fact_grounding",
@@ -2619,7 +2643,8 @@ BULLET_NATURAL_VOICE_CHECK = WriterTaughtJudgeCheck(
         "NATURAL VOICE: write every bullet in plain, natural executive English a reader understands on "
         "the first pass. Open with a past-tense action verb for what the candidate did or achieved (direct "
         "ownership, as in 'Built' or 'Cut'), and never use robotic boilerplate, buzzword filler, or a "
-        "noun-soup string of keywords."
+        "noun-soup string of keywords. "
+        + SOURCE_WORDING_RESTATEMENT_RULE
     ),
 )
 BULLET_DISTINCT_MECHANISM_CHECK = WriterTaughtJudgeCheck(
@@ -2667,7 +2692,7 @@ NARRATIVE_MANDATE_RULE: str = (
 )
 NARRATIVE_NATURAL_FLOW_CHECK = WriterTaughtJudgeCheck(
     check_id="natural_narrative_flow",
-    rule=NARRATIVE_MANDATE_RULE,
+    rule=NARRATIVE_MANDATE_RULE + " " + SOURCE_WORDING_RESTATEMENT_RULE,
 )
 ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
     NARRATIVE_EPISODE_GROUNDING_CHECK,
@@ -2694,16 +2719,37 @@ EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK = WriterTaughtJudgeCheck(
         "ties to that mechanism; no two sentences repeat a mechanism, an outcome, or a metric."
     ),
 )
-EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK,)
+EXEC_SUMMARY_NATURAL_VOICE_CHECK = WriterTaughtJudgeCheck(
+    check_id="authentic_human_voice",
+    rule=(
+        "SPOKEN EXECUTIVE VOICE: write each sentence as a person would say it about concrete work, never as "
+        "a template formula over abstract nouns (an opener that 'turns' one abstraction 'into' another). "
+        + SOURCE_WORDING_RESTATEMENT_RULE
+    ),
+)
+EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
+    EXEC_SUMMARY_DISTINCT_MECHANISM_CHECK,
+    EXEC_SUMMARY_NATURAL_VOICE_CHECK,
+)
 HEADLINE_NATURAL_CLARITY_CHECK = WriterTaughtJudgeCheck(
     check_id="natural_executive_clarity",
     rule=(
         "PLAIN, CRISP SEGMENTS: name each segment as a capability an executive reader understands on the "
         "first pass, in plain English; never opaque jargon, an internal system name, or keyword stuffing "
-        "(no segment is a keyword list, and no word repeats across segments to pad them)."
+        "(no segment is a keyword list, and no word repeats across segments to pad them). "
+        + SOURCE_WORDING_RESTATEMENT_RULE
     ),
 )
 HEADLINE_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (HEADLINE_NATURAL_CLARITY_CHECK,)
+COMPETENCIES_CLARITY_CHECK = WriterTaughtJudgeCheck(
+    check_id="non_redundant_category_clarity",
+    rule=(
+        "CLEAR, DISTINCT TERMS: each competency term names one capability a reader understands on the first "
+        "pass, and no two terms of the grid say the same thing. "
+        + SOURCE_WORDING_RESTATEMENT_RULE
+    ),
+)
+COMPETENCIES_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (COMPETENCIES_CLARITY_CHECK,)
 
 # Run 44's summary ended a sentence with "so autonomous agents act only within defined boundaries":
 # a purpose clause no cited fact states (the judge scored verified_claim_entailment NO). The writer is

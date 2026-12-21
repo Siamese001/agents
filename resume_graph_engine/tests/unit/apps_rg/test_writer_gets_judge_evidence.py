@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
 from apps_rg.runtime.judges.judge_evidence_statements import (
     JUDGE_EVIDENCE_BLOCK_MARKER,
@@ -72,8 +74,9 @@ def test_missing_measure_and_rendered_block_round_trip() -> None:
     statements = judge_evidence_statements([{"fact_id": "f1", "raw_chunk": LONG_CHUNK}])
     assert len(statements_missing_from("nothing relevant here", statements)) == 3
     block = render_judge_evidence_block(statements)
-    assert block.startswith(JUDGE_EVIDENCE_BLOCK_MARKER)
-    assert "RESULT BINDING" in block
+    # The writing rules come first (instructions), then the marked data block with statement ids.
+    assert block.startswith("RESULT BINDING") and "ROLE ASK COVERAGE" in block
+    assert f"\n{JUDGE_EVIDENCE_BLOCK_MARKER} (" in block and "  - f1#1: " in block
     assert statements_missing_from(block, statements) == ()
 
 
@@ -172,3 +175,79 @@ def test_a_prompt_rule_audit_ignores_words_inside_the_evidence_block() -> None:
     stripped = without_judge_evidence_blocks(prompt)
     assert JUDGE_EVIDENCE_BLOCK_MARKER not in stripped and "mechanism" not in stripped
     assert "RULES: keep it short." in stripped and "OUTPUT: JSON." in stripped
+
+
+def test_result_binding_flags_a_cause_another_statement_states() -> None:
+    from apps_rg.runtime.quality.result_binding import result_binding_violations
+
+    statements = judge_evidence_statements(
+        [
+            {"fact_id": "f2", "claim_text": "Re-hosted legacy relational database systems to AWS for insurance platforms."},
+            {"fact_id": "f2b", "claim_text": "Established early carrier traction, delivering 62% pilot-to-paid conversion (5 of 8 assessments)."},
+        ]
+    )
+    joined = {"bullet_id": "b1", "bullet_text": "Re-hosted legacy relational databases to AWS, establishing carrier traction that converted 5 of 8 assessments (62%)."}
+    separate = {"bullet_id": "b2", "bullet_text": "Re-hosted legacy relational databases to AWS and reached 62% pilot-to-paid conversion (5 of 8 assessments)."}
+    flagged = result_binding_violations([joined, separate], statements)
+    assert [v.bullet_id for v in flagged] == ["b1"]
+    assert flagged[0].figure_statement_id == "f2b#1" and flagged[0].cause_statement_id == "f2#1"
+
+
+def test_result_binding_refuses_a_declared_statement_without_the_figure() -> None:
+    from apps_rg.runtime.quality.result_binding import result_binding_gate_row
+
+    packet = [
+        {"fact_id": "f1", "claim_text": "Built governed underwriting analytics for insurer operations."},
+        {"fact_id": "f2", "claim_text": "Compressed commercial underwriting turnaround by 52% across carriers."},
+    ]
+    good = {"bullet_id": "b1", "bullet_text": "Compressed underwriting turnaround by 52%.", "result_statement_id": "f2#1"}
+    bad = {"bullet_id": "b2", "bullet_text": "Compressed underwriting turnaround by 52%.", "result_statement_id": "f1#1"}
+    assert result_binding_gate_row("x_bullets", [good], packet)["pass"] is True
+    row = result_binding_gate_row("x_bullets", [bad], packet)
+    assert row["pass"] is False and row["gate_id"] == "x2_x_bullets_result_bound_to_its_statement"
+
+
+def test_every_taught_voice_check_carries_the_source_wording_rule() -> None:
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+        COMPETENCIES_TAUGHT_JUDGE_CHECKS,
+        EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
+        EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS,
+        HEADLINE_TAUGHT_JUDGE_CHECKS,
+        SOURCE_WORDING_RESTATEMENT_RULE,
+        WriterTaughtJudgeCheck,
+    )
+    from apps_rg.runtime.judges.writer_taught_judge_checks import (
+        assert_writer_taught_checks_are_judged,
+        judge_voice_check_ids,
+    )
+
+    for section, checks in (
+        ("headline", HEADLINE_TAUGHT_JUDGE_CHECKS),
+        ("executive_summary", EXECUTIVE_SUMMARY_TAUGHT_JUDGE_CHECKS),
+        ("competencies", COMPETENCIES_TAUGHT_JUDGE_CHECKS),
+        ("employment_bullets", EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS),
+    ):
+        voice = judge_voice_check_ids(section)
+        taught_voice = [c for c in checks if c.check_id in voice]
+        assert taught_voice, section
+        assert all(SOURCE_WORDING_RESTATEMENT_RULE in c.rule for c in taught_voice), section
+    stripped = WriterTaughtJudgeCheck("natural_executive_clarity", "Be plain.")
+    with pytest.raises(ValueError, match="restatement"):
+        assert_writer_taught_checks_are_judged("headline", (stripped,))
+
+
+def test_the_compiled_prompts_teach_the_source_wording_rule() -> None:
+    from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import SOURCE_WORDING_RESTATEMENT_RULE
+    from apps_rg.runtime.judges.writer_taught_judge_checks import (
+        competencies_taught_checks_rule,
+        executive_summary_taught_checks_rule,
+    )
+    from apps_rg.runtime.sections.executive_summary_v2 import prompt_and_generate as pg
+
+    sent = pg.build_v2_prompt_messages(
+        target_company="Acme", target_title="Chief AI Officer", jd_text="", briefing_text="",
+        allowed_fact_ids_ordered=["f1"], compact_verified_facts=[{"fact_id": "f1", "citable_ids": ["f1"]}],
+    )
+    assert SOURCE_WORDING_RESTATEMENT_RULE in "\n".join(m["content"] for m in sent)
+    assert SOURCE_WORDING_RESTATEMENT_RULE in executive_summary_taught_checks_rule()
+    assert SOURCE_WORDING_RESTATEMENT_RULE in competencies_taught_checks_rule()

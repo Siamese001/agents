@@ -569,7 +569,22 @@ def run_ibm_bullets_x2_gates(
         None if ibm_ov.passed else ibm_ov.diagnostic_summary(section_id="ibm_bullets"),
     )
     bullet_texts = [str(b.get("bullet_text") or "") for b in bullets or [] if isinstance(b, dict)]
+    from apps_rg.runtime.quality.result_binding import result_binding_gate_row
+    from apps_rg.runtime.sections.ibm_bullets.metric_repairs import ibm_bullets_judge_fact_packet
+
+    _payload = runtime_payload or {}
+    _plan = _payload.get("selected_fact_plan") if isinstance(_payload.get("selected_fact_plan"), dict) else {}
+    _header = _payload.get("ibm_header")
+    binding = result_binding_gate_row(
+        "ibm_bullets",
+        bullets or [],
+        ibm_bullets_judge_fact_packet(
+            ibm_facts=[dict(f) for f in _plan.get("facts") or [] if isinstance(f, dict)],
+            ibm_header=dict(_header) if isinstance(_header, dict) else {},
+        ),
+    )
     for row in [
+        binding,
         *reserved_detail_gates(bullet_texts, (runtime_payload or {}).get("selected_fact_plan")),
         *employer_team_relation_gates(bullet_texts, "ibm_bullets"),
     ]:

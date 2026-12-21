@@ -132,27 +132,55 @@ def statements_missing_from(prompt_text: str, statements: tuple[EvidenceStatemen
     return tuple(s for s in statements if f" {s.key} " not in prompt_key)
 
 
+RESULT_BINDING_RULE = (
+    "RESULT BINDING: a result, figure or outcome belongs to the statement that states it. Write an action "
+    "as producing, enabling or driving a result only when one statement below states both; when they come "
+    "from different statements, give them as separate facts and never as cause and effect, and never add a "
+    "result, purpose or effect that no statement states. A figure keeps the work its own statement credits "
+    "with it: name that work beside the figure, and join work from another statement only with 'and' in its "
+    "own clause, never with a linking word that makes it the cause ('which', 'enabling', 'establishing', "
+    "'driving', 'by'). Each statement below carries an id (fact_id#n); a sentence or bullet that states a "
+    "figure names, in its result_statement_id field when its output has one, the one statement that figure "
+    "comes from."
+)
+ROLE_ASK_COVERAGE_RULE = (
+    "ROLE ASK COVERAGE: before choosing what to say, read the job description and brief for what this role "
+    "must do and how its work is run (for example who approves work, how it is checked, and what is "
+    "escalated to a person). When a statement below answers one of those asks, state it before any "
+    "statement that answers none: the reviewers grade an answered ask the section leaves out as an "
+    "omission. Never stretch a statement to answer an ask it does not state."
+)
+
+
+def statement_ids(statements: tuple[EvidenceStatement, ...]) -> dict[str, EvidenceStatement]:
+    """``fact_id#n`` (n counts that fact's statements from 1, in view order) -> statement."""
+    counts: dict[str, int] = {}
+    ids: dict[str, EvidenceStatement] = {}
+    for statement in statements:
+        counts[statement.fact_id] = counts.get(statement.fact_id, 0) + 1
+        ids[f"{statement.fact_id}#{counts[statement.fact_id]}"] = statement
+    return ids
+
+
 def render_judge_evidence_block(statements: tuple[EvidenceStatement, ...]) -> str:
-    """The writer's copy of the judge-visible statements, grouped by the fact that states them."""
+    """The writer's copy of the judge-visible statements, grouped by the fact that states them, each
+    with its ``fact_id#n`` id. The writing rules come before the block marker: they are instructions,
+    the block itself is source data."""
     if not statements:
         return ""
+    ids = {id(st): sid for sid, st in statement_ids(statements).items()}
     lines = [
+        RESULT_BINDING_RULE,
+        ROLE_ASK_COVERAGE_RULE,
         f"{JUDGE_EVIDENCE_BLOCK_MARKER} (the reviewers grade this section against exactly these verified "
         "statements and nothing else; choose what to say from them, in the order the target role needs it):",
-        "RESULT BINDING: a result, figure or outcome belongs to the statement that states it. Write an action "
-        "as producing, enabling or driving a result only when one statement below states both; when they come "
-        "from different statements, give them as separate facts and never as cause and effect, and never add a "
-        "result, purpose or effect that no statement states. A figure keeps the work its own statement credits "
-        "with it: name that work beside the figure, and join work from another statement only with 'and' in its "
-        "own clause, never with a linking word that makes it the cause ('which', 'enabling', 'establishing', "
-        "'driving', 'by').",
     ]
     current = None
     for statement in statements:
         if statement.fact_id != current:
             current = statement.fact_id
             lines.append(f"[{current}]")
-        lines.append(f"  - {statement.text}")
+        lines.append(f"  - {ids[id(statement)]}: {statement.text}")
     lines.append(JUDGE_EVIDENCE_BLOCK_END)
     return "\n".join(lines)
 
@@ -216,9 +244,7 @@ def judge_evidence_block(allowed_fact_packet: Any, *, redact: Redactor | None = 
     """The writer block for a packet exactly as the judge will read it (episode evidence attached)."""
     from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
 
-    return render_judge_evidence_block(
-        judge_evidence_statements(attach_episode_evidence(allowed_fact_packet), redact=redact)
-    )
+    return render_judge_evidence_block(judge_evidence_statements(attach_episode_evidence(allowed_fact_packet), redact=redact))
 
 
 __all__ = [
@@ -237,4 +263,7 @@ __all__ = [
     "JUDGE_EVIDENCE_BLOCK_END",
     "statement_key",
     "statements_missing_from",
+    "RESULT_BINDING_RULE",
+    "ROLE_ASK_COVERAGE_RULE",
+    "statement_ids",
 ]
