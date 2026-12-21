@@ -21,7 +21,10 @@ from apps_research.engines.company_brief_engine import (
     CompanyBriefUnavailableError,
     _enforce_company_brief_prompt_budget,
 )
-from apps_research.integrations.apps_rg_handoff import build_apps_rg_targeting_brief_x2_prompt
+from apps_research.integrations.apps_rg_handoff import (
+    build_apps_rg_handoff_gate_mesh,
+    build_apps_rg_targeting_brief_x2_prompt,
+)
 from apps_research.prompt_assembly import apps_rg_targeting_brief as writer
 from apps_research.types import apps_rg_targeting_brief_contract as contract
 
@@ -177,39 +180,62 @@ def test_targets_and_plans_in_the_notes_are_listed_word_for_word() -> None:
     assert writer.source_status_block("- Acme sells software (https://a.example)\nhttps://a.example").startswith("(none")
 
 
-def test_a_sourced_date_the_jd_also_states_is_not_a_jd_restatement() -> None:
+def _restates_jd(bullet: str, jd_text: str = _JD) -> bool:
+    result = contract.validate_targeting_brief_text(f"# Acme briefing\n- {bullet}", jd_text=jd_text)
+    return "jd_restatement_in_bullet" in result.violations
+
+
+def test_a_date_the_jd_also_states_is_not_a_jd_restatement() -> None:
     """The restatement check refused the source's own statement of its target and dropped the bullet."""
-    text = "# Acme briefing\n- Acme targets closing its funding round by the end of Q1 2027. [1]"
-    with_notes = contract.validate_targeting_brief_text(text, jd_text=_JD, research_notes=_NOTES)
-    assert "jd_restatement_in_bullet" not in with_notes.violations
-    without_notes = contract.validate_targeting_brief_text(text, jd_text=_JD)
-    assert "jd_restatement_in_bullet" in without_notes.violations
+    assert not _restates_jd("Acme targets closing its funding round by the end of Q1 2027. [1]")
+    assert not _restates_jd("Acme launched its product in Miami in November 2026.", "Launched it in Miami in November 2026.")
 
 
-def test_the_jds_own_wording_of_a_sourced_date_is_still_a_restatement() -> None:
-    """Only the notes' wording is exempt: "close by end of" stands in the JD and not in the notes."""
-    text = "# Acme briefing\n- The round has a target close by end of Q1 2027. [1]"
-    result = contract.validate_targeting_brief_text(text, jd_text=_JD, research_notes=_NOTES)
-    assert "jd_restatement_in_bullet" in result.violations
+@pytest.mark.parametrize(
+    ("bullet", "jd_text"),
+    [
+        ("The leader will own the agent platform roadmap.", _JD),
+        ("Stress 10 years of experience in sales.", "You bring 10 years of experience in sales."),
+        ("Leaders may be asked to travel.", "You may be asked to travel."),
+    ],
+    ids=["duty", "figure_in_a_requirement", "may_is_a_verb"],
+)
+def test_a_restated_duty_or_requirement_is_still_refused(bullet: str, jd_text: str) -> None:
+    assert _restates_jd(bullet, jd_text)
 
 
-def test_a_restated_duty_is_still_refused_even_when_the_notes_repeat_it() -> None:
-    duty = "own the agent platform roadmap"
-    result = contract.validate_targeting_brief_text(
-        f"# Acme briefing\n- The leader will {duty}.", jd_text=_JD, research_notes=f"{_NOTES}\n- They {duty}."
+def test_every_later_check_of_a_sealed_brief_agrees_with_the_seal() -> None:
+    """A live brief both judges passed was then refused by the exit gate, which has no research notes."""
+    brief = "\n".join(
+        [
+            "# Acme - Chief AI Officer briefing packet",
+            "",
+            "## Company Strategy & Operating Pressure",
+            "- Acme targets closing its funding round by the end of Q1 2027. [1]",
+            "",
+            "## AI, Data, Platform, Architecture Signals",
+            "- Acme agents are reachable by phone, with smart glasses planned for Q1 2027. [2]",
+            "",
+            "## Recent Events & Urgency",
+            "- Acme records every step with data and reasoning. [2]",
+            "",
+            "## Sources",
+            f"- [1] Jobs, 2026: Chief AI Officer. {_JOB_PAGE}",
+            f"- [2] Acme, 2026: Product. {_PRODUCT_PAGE}",
+        ]
     )
-    assert "jd_restatement_in_bullet" in result.violations
-
-
-def test_a_list_of_names_the_notes_hold_too_is_not_a_jd_restatement() -> None:
-    """A run of names has no other wording; the check used to delete the bullet and its facts."""
-    jd = "Acme\nShape the compliance of our systems (EU AI Act, ISO 27001)."
-    text = "# Acme briefing\n- Stress work under the EU AI Act, ISO 27001 and GDPR, because Acme stores data in the EU."
-    notes = "- The role covers compliance under the EU AI Act and ISO 27001 (https://a.example)"
-    sourced = contract.validate_targeting_brief_text(text, jd_text=jd, research_notes=notes)
-    assert "jd_restatement_in_bullet" not in sourced.violations
-    unsourced = contract.validate_targeting_brief_text(text, jd_text=jd, research_notes="- Acme sells software.")
-    assert "jd_restatement_in_bullet" in unsourced.violations
+    sealed = contract.seal_targeting_brief(
+        brief, company_name="Acme", jd_text=_JD, research_notes=_NOTES, require_sources=True
+    )
+    assert sealed.is_sealed, sealed.violations
+    # The freeze and the reuse of a brief seal it again without the notes.
+    resealed = contract.seal_targeting_brief(sealed.company_brief_text, company_name="Acme", jd_text=_JD)
+    assert resealed.is_sealed and resealed.company_brief_text == sealed.company_brief_text
+    mesh = build_apps_rg_handoff_gate_mesh(
+        run_id="run", trace_root="trace", briefing_text=sealed.company_brief_text, jd_text=_JD, sidecar={}
+    )
+    gate = next(verdict for verdict in mesh.verdicts if verdict.gate_id == "G21_OUTPUT_SCHEMA")
+    assert (gate.result, gate.reason_codes) == ("PASS", ("targeting_brief_contract_valid",))
 
 
 def test_no_section_asks_the_writer_for_a_conclusion_the_judge_rejects() -> None:

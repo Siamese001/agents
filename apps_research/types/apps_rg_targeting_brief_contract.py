@@ -84,8 +84,8 @@ def jd_restatement_rule() -> str:
     return (
         f"No bullet may repeat {JD_RESTATEMENT_WINDOW_WORDS} or more consecutive words of the JD; a bullet "
         "that does is deleted whole, with every fact in it. Leave the JD's duties, requirements, and "
-        "reporting line out of the bullets. The exceptions are names, and a phrase holding a date or a "
-        "figure, that the research notes hold too: write those exactly as the notes do."
+        "reporting line out of the bullets, and use the research notes' wording for names and lists. The "
+        "one exception is a phrase holding a quarter, a month, or a year: write it exactly as the notes do."
     )
 
 
@@ -127,8 +127,10 @@ _TITLE_LINE_RE = re.compile(r"\bbrief(?:ing)?\b", re.IGNORECASE)
 _SOURCES_HEADER_RE = re.compile(r"^(?:#{1,3}\s*|===\s*)sources(?:\s*===)?$", re.IGNORECASE)
 _SOURCE_ENTRY_RE = re.compile(r"^- \[(\d{1,2})\] \S.*?\s(https?://\S+)$")
 _SOURCE_MARKER_RE = re.compile(r"\[(\d{1,2})\]")
-_DATE_OR_FIGURE_RE = re.compile(
-    r"\d|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b"
+# A calendar date in a lower-cased phrase. "may" is left out: in a job description it is mostly a verb.
+_CALENDAR_DATE_RE = re.compile(
+    r"\b(?:q[1-4]|(?:19|20)\d\d|january|february|march|april|june|july|august|september|october|november|"
+    r"december)\b"
 )
 
 _SIGNAL_TERMS = (
@@ -307,48 +309,25 @@ def _resolve_profile(profile: str | None) -> BriefingProfile:
     return BRIEFING_PROFILES[key]
 
 
-def _runs(words: list[str]) -> list[list[str]]:
-    """Every run of ``JD_RESTATEMENT_WINDOW_WORDS`` consecutive words."""
-    size = JD_RESTATEMENT_WINDOW_WORDS
-    return [words[i : i + size] for i in range(len(words) - size + 1)]
-
-
-def _word_windows(text: str, *, min_line_chars: int = 0) -> set[str]:
-    """Every run of ``JD_RESTATEMENT_WINDOW_WORDS`` consecutive words on each line of ``text``."""
-    windows: set[str] = set()
-    for raw_line in (text or "").splitlines():
-        line = raw_line.strip().lower()
-        if len(line) < min_line_chars:
-            continue
-        windows.update(" ".join(run) for run in _runs(re.findall(r"[a-z0-9]+", line)))
-    return windows
-
-
-def _jd_restatement_tokens(jd_text: str, *, research_notes: str = "") -> set[str]:
+def _jd_restatement_tokens(jd_text: str) -> set[str]:
     """Return salient JD phrases for verbatim-copy detection.
 
-    A phrase that holds a date or a figure and also stands in the research notes is a sourced company
-    fact, not a restated duty: refusing it made the writer reword the source's own statement of a
-    target ("by the end of Q1 2027"), or lose the bullet that carried it. A run of names the notes hold
-    too (a list of laws and standards) is exempt for the same reason: a name has no other wording.
+    A phrase that holds a calendar date ("end of Q1 2027") is a company fact, not a restated duty:
+    refusing it made the writer reword the source's own statement of a target, or lose the bullet that
+    carried it. The exemption reads the phrase alone, so the seal, the exit gate, the freeze and the
+    reuse of one brief all give the same answer; only the seal has the research notes.
     """
 
-    tokens = {phrase for phrase in _word_windows(jd_text, min_line_chars=12) if len(phrase) >= 12}
-    if research_notes and tokens:
-        sourced = _word_windows(research_notes)
-        sourced_words = set(re.findall(r"[a-z0-9]+", research_notes.lower()))
-        names = {
-            " ".join(run).lower()
-            for line in jd_text.splitlines()
-            for run in _runs(re.findall(r"[A-Za-z0-9]+", line))
-            if all(word[0].isupper() or word[0].isdigit() for word in run)
-            and sourced_words.issuperset(word.lower() for word in run)
-        }
-        tokens = {
-            phrase
-            for phrase in tokens
-            if phrase not in names and not (_DATE_OR_FIGURE_RE.search(phrase) and phrase in sourced)
-        }
+    tokens: set[str] = set()
+    for raw_line in (jd_text or "").splitlines():
+        line = raw_line.strip().lower()
+        if len(line) < 12:
+            continue
+        words = re.findall(r"[a-z0-9]+", line)
+        for i in range(len(words) - JD_RESTATEMENT_WINDOW_WORDS + 1):
+            phrase = " ".join(words[i : i + JD_RESTATEMENT_WINDOW_WORDS])
+            if len(phrase) >= 12 and not _CALENDAR_DATE_RE.search(phrase):
+                tokens.add(phrase)
     return tokens
 
 
@@ -628,7 +607,7 @@ def validate_targeting_brief_text(
         if len(stripped_line) > cfg.max_line_chars:
             violations.append(f"line_too_long:{len(stripped_line)}>{cfg.max_line_chars}")
 
-    jd_tokens = _jd_restatement_tokens(jd_text, research_notes=research_notes) if jd_text else set()
+    jd_tokens = _jd_restatement_tokens(jd_text) if jd_text else set()
     for bullet in bullet_lines:
         content = bullet[2:]
         if _LINK_RE.search(content):
@@ -639,8 +618,10 @@ def validate_targeting_brief_text(
             violations.append("bracket_placeholder_present")
         if jd_tokens:
             low = content.lower()
-            for run in _runs(re.findall(r"[a-z0-9]+", low)):
-                if " ".join(run) in jd_tokens:
+            words = re.findall(r"[a-z0-9]+", low)
+            for i in range(len(words) - JD_RESTATEMENT_WINDOW_WORDS + 1):
+                phrase = " ".join(words[i : i + JD_RESTATEMENT_WINDOW_WORDS])
+                if phrase in jd_tokens:
                     violations.append("jd_restatement_in_bullet")
                     snippet = re.sub(r"\s+", " ", content).strip()[:140]
                     if snippet:

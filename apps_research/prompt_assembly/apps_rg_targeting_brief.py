@@ -89,8 +89,9 @@ BRIEF_JUDGE_TAUGHT_CHECKS: tuple[BriefTaughtCheck, ...] = (
             "former' are allowed only when the same sentence has already named what they point to. Where a "
             "general word stands for something specific ('expectations', 'evidence', 'pressure', 'sides'), "
             "write the specific thing: which law, which customers, which date. Say what a product, program, "
-            "or team is the first time it is named, and explain an acronym or a little-known name in plain "
-            "words at first use. Use literal words and full sentences: no figures of speech, slogans, "
+            "or team is the first time it is named. Spell out every acronym and explain every little-known "
+            "name in plain words at first use, even when the source does not; if you cannot, leave out the "
+            "part that needs it. Use literal words and full sentences: no figures of speech, slogans, "
             "strings of nouns, or compressed shorthand."
         ),
     ),
