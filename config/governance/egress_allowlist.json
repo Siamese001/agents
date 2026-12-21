@@ -20,6 +20,7 @@
     "resume_graph_engine/tests/unit/test_slalom_augmentation_e2e.py",
     "tests/test_hook_dispatch.py",
     "tests/test_turn_gates.py",
+    "tests/unit/infrastructure/test_openai_cli_sign_in_gate.py",
     "tests/unit/outreach_engine/test_evals_judge_construct_validity.py",
     "tests/unit/test_agents_graph_explorer.py",
     "tests/unit/test_graph_hygiene_studio_mcp_v4.py",
