@@ -150,76 +150,28 @@ class JudgeResponse:
     score: float; abstain: bool; reasoning: str
 
 
-@dataclass(frozen=True)
-class _HttpRequest:
-    url: str; body: bytes; method: str; headers: Mapping[str, str]
+def parse_judge_response(raw_text: str) -> JudgeResponse:
+    """A judge's JSON answer (``score``, ``reasoning``, ``verdict``) as a :class:`JudgeResponse`.
 
-
-class GoogleJudge:
-    """Small local judge transport contract used by Apps Research tests."""
-
-    def __init__(
-        self,
-        *,
-        model: str,
-        api_key: str,
-        max_tokens: int | None = None,
-        timeout: float = 30.0,
-        **_kwargs: Any,
-    ) -> None:
-        self._model = model
-        self._api_key = api_key
-        if max_tokens is None:
-            try:
-                from apps_rg.runtime.section_model_limits import runtime_limit_int
-                max_tokens = runtime_limit_int("judge.x1d_max_output_tokens")
-            except Exception:  # guardian: allow-broad-exception -- optional SSOT lookup falls back safely in isolated compat harnesses
-                max_tokens = 4096
-        self._max_tokens = max_tokens
-        self._timeout = timeout
-        self.observed_model = ""
-        self.provider_evidence: dict[str, Any] = {}
-
-    def _build_request(self, system: str, user: str) -> _HttpRequest:
-        payload = {
-            "systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [{"text": user}]}],
-            "generationConfig": {"maxOutputTokens": self._max_tokens, "temperature": 0.0},
-        }
-        return _HttpRequest(
-            url=f"https://generativelanguage.googleapis.com/v1beta/models/{self._model}:generateContent",
-            body=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
-            method="POST",
-            headers={"x-goog-api-key": self._api_key, "content-type": "application/json"},
+    One Markdown fence around an otherwise valid JSON object is accepted (an unambiguous wrapper); any
+    other prose around the JSON stays a fail-closed contract violation (:class:`GraderError`).
+    """
+    try:
+        normalized = str(raw_text or "").strip()
+        fenced = re.fullmatch(
+            r"```(?:json)?\s*(\{.*\})\s*```",
+            normalized,
+            flags=re.DOTALL | re.IGNORECASE,
         )
-
-    def _extract_text(self, response_json: Any) -> str:
-        try:
-            parts = response_json["candidates"][0]["content"]["parts"]
-            return "".join(str(part.get("text") or "") for part in parts)
-        except (KeyError, IndexError, TypeError) as exc:
-            raise GraderError("judge response had no text part") from exc
-
-    def _parse_response(self, _dimension: Dimension, raw_text: str) -> JudgeResponse:
-        try:
-            # Gemini may wrap an otherwise valid requested JSON object in one
-            # Markdown fence.  Accept only that unambiguous wrapper; arbitrary
-            # prose around JSON remains a fail-closed contract violation.
-            normalized = str(raw_text or "").strip()
-            fenced = re.fullmatch(
-                r"```(?:json)?\s*(\{.*\})\s*```",
-                normalized,
-                flags=re.DOTALL | re.IGNORECASE,
-            )
-            payload = json.loads(fenced.group(1) if fenced else normalized)
-            if not isinstance(payload, dict):
-                raise TypeError("judge response must be a JSON object")
-            score = float(payload["score"])
-            reasoning = str(payload.get("reasoning") or "")
-            verdict = str(payload.get("verdict") or "").upper()
-        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
-            raise GraderError("judge JSON parse failed") from exc
-        return JudgeResponse(score=score, abstain=verdict == "UNKNOWN", reasoning=reasoning)
+        payload = json.loads(fenced.group(1) if fenced else normalized)
+        if not isinstance(payload, dict):
+            raise TypeError("judge response must be a JSON object")
+        score = float(payload["score"])
+        reasoning = str(payload.get("reasoning") or "")
+        verdict = str(payload.get("verdict") or "").upper()
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise GraderError("judge JSON parse failed") from exc
+    return JudgeResponse(score=score, abstain=verdict == "UNKNOWN", reasoning=reasoning)
 
 
 class AuthorityLevel(str, Enum):
@@ -808,7 +760,6 @@ __all__ = [
     "GateVerdict",
     "GraderError",
     "GraderClass",
-    "GoogleJudge",
     "JudgeResponse",
     "L1PlanContract",
     "L6PipelineState",
@@ -844,6 +795,7 @@ __all__ = [
     "exit_finalize_apps_research",
     "get_default_gateway",
     "lifecycle_trace_contract",
+    "parse_judge_response",
     "run_6a",
     "run_observer",
     "stamp_digest",

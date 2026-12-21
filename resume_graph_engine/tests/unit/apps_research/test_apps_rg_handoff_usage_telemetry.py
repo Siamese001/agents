@@ -7,7 +7,8 @@ from apps_rg.runtime.apps_runtime_compat import Dimension, GraderClass, JudgeRes
 from apps_model_telemetry.external_model_usage import LEDGER_FILENAME
 from apps_research.config.model_pins import apps_rg_handoff_judge_pin
 from apps_research.integrations.apps_rg_handoff import (
-    _AppsRgTargetingBriefGoogleJudge,
+    APPS_RG_HANDOFF_JUDGE_MODEL,
+    _AppsRgTargetingBriefJudge,
     run_apps_rg_handoff_x2_judge,
 )
 
@@ -63,7 +64,7 @@ def test_x2_blocks_an_oversize_input_before_calling_the_judge(monkeypatch) -> No
     assert receipt["model_usage_attempts"] == []
 
 
-def test_x2_default_google_judge_receives_the_resolved_api_key(monkeypatch) -> None:
+def test_x2_default_judge_is_the_pinned_openai_cli_judge_with_no_key(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class _CapturingJudge:
@@ -77,10 +78,8 @@ def test_x2_default_google_judge_receives_the_resolved_api_key(monkeypatch) -> N
         def judge(self, _dimension, _context):
             return JudgeResponse(score=0.91, abstain=False, reasoning="supported")
 
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(
-        "apps_research.integrations.apps_rg_handoff._AppsRgTargetingBriefGoogleJudge",
+        "apps_research.integrations.apps_rg_handoff._AppsRgTargetingBriefJudge",
         _CapturingJudge,
     )
 
@@ -91,20 +90,18 @@ def test_x2_default_google_judge_receives_the_resolved_api_key(monkeypatch) -> N
     )
 
     assert receipt["status"] == "PASS"
-    assert captured["api_key"] == "ide_cli"
+    assert captured["model"] == APPS_RG_HANDOFF_JUDGE_MODEL == _JUDGE_PIN.model
+    assert "api_key" not in captured and "max_tokens" not in captured
 
 
-def test_google_x2_usage_is_appended_to_a_bound_run_ledger(
+def test_x2_usage_is_appended_to_a_bound_run_ledger(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
     from types import SimpleNamespace
 
-    judge = _AppsRgTargetingBriefGoogleJudge(
-        model=_JUDGE_PIN.model,
-        api_key="ide_cli",
-        usage_artifact_dir=tmp_path,
-    )
+    judge = _AppsRgTargetingBriefJudge(model=_JUDGE_PIN.model, usage_artifact_dir=tmp_path)
+    prompts: list[str] = []
     monkeypatch.setattr(
         "apps_research.integrations.ide_cli_research_gateway.openai_cli_ready",
         lambda *_args, **_kwargs: (True, "fake OpenAI CLI"),
@@ -112,7 +109,7 @@ def test_google_x2_usage_is_appended_to_a_bound_run_ledger(
     # A OpenAICliResult-shaped fake: OpenAI CLI reports usage but never the served model.
     monkeypatch.setattr(
         "apps_research.integrations.ide_cli_research_gateway.run_openai_cli",
-        lambda _prompt, **kwargs: SimpleNamespace(
+        lambda prompt, **kwargs: prompts.append(prompt) or SimpleNamespace(
             model_requested=kwargs["model"],
             model_reported=None,
             status="SUCCESS",
@@ -148,6 +145,10 @@ def test_google_x2_usage_is_appended_to_a_bound_run_ledger(
     )
 
     assert response.score == 0.91
+    # The system and user prompts reach the OpenAI CLI as plain text, not as a provider request body.
+    assert len(prompts) == 1
+    assert prompts[0].startswith("[SYSTEM]\n") and "\n\n[USER]\n" in prompts[0]
+    assert "Company Thesis" in prompts[0] and "systemInstruction" not in prompts[0]
     events = [
         json.loads(line)
         for line in (tmp_path / LEDGER_FILENAME).read_text(encoding="utf-8").splitlines()

@@ -20,8 +20,8 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from apps_rg.runtime.apps_runtime_compat import (
-    Dimension, GoogleJudge, GraderClass, GraderError, SealedWorkflowPackage,
-    exit_bind_and_finalize_apps_research,
+    Dimension, GraderClass, GraderError, JudgeResponse, SealedWorkflowPackage,
+    exit_bind_and_finalize_apps_research, parse_judge_response,
 )
 from apps_rg.runtime.apps_runtime_compat import (
     X3D_ALLOW_FINISH,
@@ -60,7 +60,6 @@ APPS_RG_HANDOFF_JUDGE_PROVIDER = _JUDGE_PIN.provider
 APPS_RG_HANDOFF_JUDGE_MODEL = _JUDGE_PIN.model
 APPS_RG_HANDOFF_JUDGE_THINKING_LEVEL = _JUDGE_PIN.reasoning_effort
 APPS_RG_HANDOFF_X2_THRESHOLD = 0.75
-APPS_RG_HANDOFF_JUDGE_MAX_TOKENS = 4096
 APPS_RG_HANDOFF_X2_MAX_ATTEMPTS = 2
 APPS_RG_HANDOFF_EXIT_PROFILE_ID = "apps_research.apps_rg_handoff.exit.v1"
 APPS_RG_HANDOFF_GATE_MESH_SCHEMA = "apps_research.apps_rg_handoff_gate_mesh.v1"
@@ -428,20 +427,24 @@ def build_apps_rg_targeting_brief_x2_prompt(
     return system, user
 
 
-class _AppsRgTargetingBriefGoogleJudge(GoogleJudge):
-    """Google judge with an X2 prompt tailored to the briefing contract."""
+class _AppsRgTargetingBriefJudge:
+    """The X2 briefing-contract judge: the pinned apps_rg handoff judge on the keyless headless OpenAI CLI."""
 
-    def __init__(self, *args: Any, usage_artifact_dir: Path | None = None, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(self, *, model: str, timeout: float = 120.0, usage_artifact_dir: Path | None = None) -> None:
+        self._model = model
+        self._timeout = timeout
         self._usage_artifact_dir = usage_artifact_dir
+        self.observed_model = ""
+        self.provider_evidence: dict[str, Any] = {}
         self.model_usage_attempts: list[dict[str, Any]] = []
 
-    def _call_http(self, request: Any) -> str:  # type: ignore[override]
-        """Invoke the pinned X2 judge through keyless Antigravity IDE CLI transport."""
+    def _invoke(self, system: str, user: str) -> str:
+        """One OpenAI CLI judge call; usage and provider evidence are recorded on success and failure."""
 
         try:
             result = invoke_ide_cli_judge(
-                body=request.body,
+                system_prompt=system,
+                user_prompt=user,
                 timeout=self._timeout,
                 thinking_level=APPS_RG_HANDOFF_JUDGE_THINKING_LEVEL,
                 artifact_dir=str(self._usage_artifact_dir or "") or None,
@@ -479,42 +482,15 @@ class _AppsRgTargetingBriefGoogleJudge(GoogleJudge):
         )
         return str(result.output)
 
-    def _build_request(self, system: str, user: str):  # type: ignore[override]
-        request = super()._build_request(system, user)
-        payload = json.loads(request.body.decode("utf-8"))
-        generation_config = payload.setdefault("generationConfig", {})
-        generation_config.pop("temperature", None)
-        generation_config["responseMimeType"] = "application/json"
-        generation_config["thinkingConfig"] = {
-            "thinkingLevel": APPS_RG_HANDOFF_JUDGE_THINKING_LEVEL
-        }
-        generation_config["responseMimeType"] = "application/json"
-        return dataclasses.replace(
-            request,
-            body=json.dumps(payload, separators=(",", ":")).encode("utf-8"),
-        )
-
-    def _extract_text(self, response_json: Any) -> str:
-        observed_model = (
-            str(response_json.get("modelVersion") or "").strip()
-            if isinstance(response_json, dict)
-            else ""
-        )
-        if not observed_model:
-            raise GraderError("Gemini judge response did not report modelVersion")
-        self.observed_model = observed_model
-        return super()._extract_text(response_json)
-
-    def judge(self, dimension: Dimension, context: Mapping[str, Any]) -> Any:  # type: ignore[override]
+    def judge(self, dimension: Dimension, context: Mapping[str, Any]) -> JudgeResponse:
+        _ = dimension
         system, user = build_apps_rg_targeting_brief_x2_prompt(
             brief_text=str(context.get("brief_text") or ""),
             jd_text=str(context.get("jd_text") or ""),
             research_notes=str(context.get("research_notes") or ""),
             source_register=tuple(context.get("source_register") or ()),
         )
-        request = self._build_request(system, user)
-        raw_text = self._call_http(request)
-        return self._parse_response(dimension, raw_text)
+        return parse_judge_response(self._invoke(system, user))
 
 
 def run_apps_rg_handoff_x2_judge(
@@ -595,11 +571,9 @@ def run_apps_rg_handoff_x2_judge(
         "research_notes": research_notes,
         "source_register": list(source_register),
     }
-    resolved_judge = judge or _AppsRgTargetingBriefGoogleJudge(
+    resolved_judge = judge or _AppsRgTargetingBriefJudge(
         model=APPS_RG_HANDOFF_JUDGE_MODEL,
-        api_key="ide_cli",
         timeout=120.0,
-        max_tokens=APPS_RG_HANDOFF_JUDGE_MAX_TOKENS,
         usage_artifact_dir=usage_artifact_dir,
     )
     response = None

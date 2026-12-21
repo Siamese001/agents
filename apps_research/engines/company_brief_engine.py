@@ -260,17 +260,6 @@ class CompanyBriefUnavailableError(RuntimeError):
     """Raised when company brief synthesis cannot produce a real brief."""
 
 
-def _resolved_gemini_max_output_tokens() -> int:
-    """Canonical apps_research output-token budget for synthesis calls."""
-    raw = get_env_str("APPS_RESEARCH_MAX_OUTPUT_TOKENS", "").strip()
-    if raw:
-        try:
-            return max(512, int(raw))
-        except ValueError:
-            pass
-    return 4096
-
-
 class CompanyBriefEngine(
     _CompanyBriefRetrievalV2Mixin,
     _CompanyBriefRetrievalLegacyMixin,

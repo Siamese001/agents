@@ -190,39 +190,12 @@ def _message_text(content: Any) -> str:
     return str(content or "").strip()
 
 
-def _body_parts(body: Any) -> tuple[str, str]:
-    """Split a request body into ``(system, user)`` text.
-
-    The apps_rg handoff judge (``apps_rg_handoff.py``) still builds its request body from
-    ``systemInstruction`` and ``contents`` parts, so that shape is read here; any other body is
-    treated as the user text.
-    """
-    raw_body = body.decode("utf-8", errors="replace") if isinstance(body, (bytes, bytearray)) else str(body)
-    try:
-        parsed = json.loads(raw_body)
-    except (ValueError, TypeError):
-        parsed = None
-    if isinstance(parsed, Mapping):
-        sys_parts = (parsed.get("systemInstruction") or {}).get("parts") or []
-        sys_text = "\n".join(str(p.get("text") or "") for p in sys_parts if isinstance(p, Mapping)).strip()
-        user_texts: list[str] = []
-        for content_item in parsed.get("contents") or []:
-            if isinstance(content_item, Mapping):
-                for p in content_item.get("parts") or []:
-                    if isinstance(p, Mapping) and str(p.get("text") or "").strip():
-                        user_texts.append(str(p.get("text") or "").strip())
-        if sys_text or user_texts:
-            return sys_text, "\n\n".join(user_texts)
-    return "", raw_body.strip()
-
-
 def _prompt_parts(
     *,
     prompt: str = "",
     system_prompt: str = "",
     user_prompt: str = "",
     messages: Sequence[Mapping[str, Any]] | None = None,
-    body: Any = None,
 ) -> tuple[str, str]:
     """Return ``(system, user)`` text from whichever input form the caller used."""
     if isinstance(prompt, str) and prompt.strip():
@@ -243,8 +216,6 @@ def _prompt_parts(
             return "\n\n".join(sys_bits), "\n\n".join(turns)
     if system_prompt or user_prompt:
         return str(system_prompt or "").strip(), str(user_prompt or "").strip()
-    if body is not None:
-        return _body_parts(body)
     return "", ""
 
 
@@ -772,7 +743,6 @@ def invoke_ide_cli_judge(
     system_prompt: str = "",
     user_prompt: str = "",
     messages: Sequence[Mapping[str, Any]] | None = None,
-    body: Any = None,
     run_id: str = "",
     trace_id: str = "",
     json_schema: dict[str, Any] | None = None,
@@ -809,7 +779,6 @@ def invoke_ide_cli_judge(
         system_prompt=system_prompt,
         user_prompt=user_prompt,
         messages=messages,
-        body=body,
     )
     return _invoke_cli(
         pin=pin,

@@ -170,7 +170,7 @@ def test_company_brief_has_no_quota_backup_model() -> None:
 def test_invoke_ide_cli_judge_runs_openai_cli_and_says_the_served_model_is_unconfirmed() -> None:
     judge_pin = apps_rg_handoff_judge_pin()
     calls: list[dict[str, object]] = []
-    gemini_schema = {
+    upper_case_schema = {
         "type": "OBJECT",
         "properties": {"verdict": {"type": "STRING"}, "score": {"type": "NUMBER"}},
         "required": ["verdict", "score"],
@@ -180,15 +180,10 @@ def test_invoke_ide_cli_judge_runs_openai_cli_and_says_the_served_model_is_uncon
         calls.append({"prompt": prompt, **kwargs})
         return _openai_cli_result(kwargs["model"], '{"verdict": "PASS", "score": 0.9}')
 
-    body = json.dumps(
-        {
-            "systemInstruction": {"parts": [{"text": "Judge rules"}]},
-            "contents": [{"role": "user", "parts": [{"text": "Brief to judge"}]}],
-        }
-    )
     result = invoke_ide_cli_judge(
-        body=body,
-        json_schema=gemini_schema,
+        system_prompt="Judge rules",
+        user_prompt="Brief to judge",
+        json_schema=upper_case_schema,
         thinking_level="high",
         run_id="r-judge",
         trace_id="t-judge",

@@ -145,8 +145,6 @@ def test_c0_bundle_records_retrieval_provenance_and_jd_intent(monkeypatch: pytes
 
 
 def test_claude_synthesis_uses_pinned_model_and_effort(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("APPS_RESEARCH_MAX_OUTPUT_TOKENS", "777")
-
     captured: list[dict[str, object]] = []
     responses = iter(
         [

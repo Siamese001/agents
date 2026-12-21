@@ -429,7 +429,6 @@ class _CompanyBriefTargetingBriefMixin:
 
         brief_model = _cbe("APPS_RESEARCH_BRIEF_MODEL")
         brief_effort = _cbe("APPS_RESEARCH_BRIEF_REASONING_EFFORT")
-        max_tokens_fn = _cbe("_resolved_gemini_max_output_tokens")
 
         semantics = semantic_override or assess_targeting_brief_semantics(
             brief_text,
@@ -478,7 +477,6 @@ class _CompanyBriefTargetingBriefMixin:
                 getattr(self, "_last_targeting_generation_provider_receipt", {}) or {}
             ),
             "provider_call_attempted": True,
-            "generation_token_budget": max_tokens_fn(),
             "judge_name": judge_name,
             "judge_model": judge_model,
             "briefing_semantic_score": semantic_score,
