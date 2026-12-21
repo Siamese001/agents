@@ -50,7 +50,7 @@ LLM calls are keyless and split by role (`INV-CLAUDE-CLI-DRAFTING-OPENAI-CLI-JUD
 - **Drafting**: `host_cli_drafting_transport.run_claude` calls the signed-in Claude Code CLI
   headlessly (`claude -p`, no tools, no MCP servers, no session persistence, bounded timeout).
   Only approved models from `drafting_model_ssot.APPROVED_CLAUDE_DRAFTING_MODELS` (Claude Haiku 4.5,
-  Sonnet 5.5, Opus 5.5) may draft; the model is checked before launch and against the model the CLI
+  Sonnet 5.5, Opus 5.5, Opus 5.6) may draft; the model is checked before launch and against the model the CLI
   reports, else `UNAPPROVED_DRAFTING_MODEL`. Set `CLAUDE_CLI_BIN` to pick a specific binary.
 - **Judging**: `openai_cli_transport.run_openai_cli` runs the headless OpenAI CLI (`codex exec`: read-only,
   every tool off, an empty working directory, no API key) on the operator's enterprise ChatGPT sign-in.

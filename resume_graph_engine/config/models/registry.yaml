@@ -261,6 +261,29 @@ models:
     hf_revision: null
     artifact_sha256: null
 
+  claude-opus-5-6:
+    provider: anthropic
+    snapshot_id: claude-opus-5-6
+    status: active
+    deprecated_on: null
+    retire_after: null
+    replacement: null
+    capabilities:
+      - text_generation
+      - structured_json_generation
+    context_window: 200000
+    tokenizer_family: claude_bpe
+    pricing:
+      input_cost_per_mtok: 0.00
+      output_cost_per_mtok: 0.00
+      cached_input_cost_per_mtok: 0.00
+      cache_write_multiplier: 1.00
+      pricing_version: "2026-12-21"
+      effective_date: "2026-12-21"
+      source: claude_cli_subscription_keyless
+    hf_revision: null
+    artifact_sha256: null
+
   BAAI/bge-m3:
     provider: hugging_face
     snapshot_id: "5617a9f61b028005a4858fdac845db406aefb181"

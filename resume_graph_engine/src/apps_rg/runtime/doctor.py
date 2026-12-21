@@ -93,7 +93,7 @@ def _check_ide_cli_generation() -> DoctorCheck:
             False,
             REQUIRED,
             "ide_cli_generation.drafting_models lists no approved Claude drafting model",
-            "Pin Claude Sonnet 5.5 / Opus 5.5 / Haiku 4.5 ids in ide_cli_generation.drafting_models.",
+            "Pin Claude Sonnet 5.5 / Opus 5.5 / Opus 5.6 / Haiku 4.5 ids in ide_cli_generation.drafting_models.",
         )
     reason = cli_drafting_unavailable_reason()
     if reason:

@@ -31,7 +31,7 @@ cli_routing_policy:
     - sanitize_briefing_content
 
 # Operator policy (12/18/2026): Claude models draft, OpenAI CLI models judge, no commercial API.
-# Drafts are written by an approved Claude model (Haiku 4.5, Sonnet 5.5, Opus 5.5) through the
+# Drafts are written by an approved Claude model (Haiku 4.5, Sonnet 5.5, Opus 5.5, Opus 5.6) through the
 # operator's signed-in Claude Code CLI run headlessly (keyless, infrastructure/sdks_mcps/
 # host_cli_drafting_transport.py). The deterministic template composer runs ONLY for
 # --offline-smoke (and pytest without a configured CLI) and is labelled offline, never model-drafted.
