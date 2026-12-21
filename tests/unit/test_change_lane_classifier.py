@@ -142,3 +142,35 @@ def test_checker_lock_and_two_sided_author_checker_diff_detection() -> None:
     assert two_sided["requires_human_approval"] is True
     codes = {a["code"] for a in two_sided["advisories"]}
     assert "TWO_SIDED_AUTHOR_CHECKER_DIFF" in codes
+
+
+def test_resume_preflight_gate_and_its_acknowledgments_are_checker_locked() -> None:
+    """Stage 13 judges the résumé engine; it, its runner and its new-check acknowledgments are locked.
+
+    A branch that changes the replay gate, its runner or the acknowledgment list (alone or together
+    with the engine code the gate replays) needs a human yes, so a branch can never quietly widen
+    what the gate forgives for its own code.
+    """
+    locked = (
+        "tools/resume_model_free_preflight_gate.py",
+        "ops_scripts/resume_model_free_preflight.py",
+        "config/governance/resume_preflight_new_gate_acknowledgments.json",
+    )
+    policy = load_risk_lanes_policy(REPO_ROOT)
+    for path in locked:
+        assert path in policy["checker_locked_paths"], path
+        alone = classify_paths([path], repo_root=REPO_ROOT)
+        assert alone["effective_lane"] == 2, path
+        assert alone["checker_lock"] is True, path
+        assert alone["requires_human_approval"] is True, path
+
+    with_engine = classify_paths(
+        [
+            "config/governance/resume_preflight_new_gate_acknowledgments.json",
+            "resume_graph_engine/src/apps_rg/runtime/sections/executive_summary_v2/x2_invariants.py",
+        ],
+        repo_root=REPO_ROOT,
+    )
+    assert with_engine["checker_lock"] is True
+    assert with_engine["two_sided_author_checker_diff"] is True
+    assert with_engine["requires_human_approval"] is True
