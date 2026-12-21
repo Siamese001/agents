@@ -46,6 +46,30 @@ def test_resume_engine_run_help() -> None:
     assert "--briefing" in res.stdout
 
 
+def test_run_timeout_help_states_the_default_the_run_really_uses() -> None:
+    """The ``--timeout`` help reads the whole-run default, so it cannot drift from what a run uses."""
+    from apps_rg.runtime.providers.wallclock_http_guard import (
+        DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS,
+        WHOLE_RUN_TIMEOUT_SSOT_PATH,
+        configured_whole_run_timeout_s,
+    )
+    from apps_rg.runtime.section_model_limits import runtime_limit_float
+    from resume_engine.cli import _build_parser
+
+    seconds = configured_whole_run_timeout_s()
+    # The default a run resolves with no override is the governed limit, and the code fallback agrees with it.
+    assert seconds == runtime_limit_float(WHOLE_RUN_TIMEOUT_SSOT_PATH) == DEFAULT_WHOLE_RESUME_TIMEOUT_SECONDS
+
+    run_parser = next(
+        action.choices["run"]
+        for action in _build_parser()._actions
+        if getattr(action, "choices", None) and "run" in action.choices
+    )
+    timeout_help = next(a.help for a in run_parser._actions if "--timeout" in a.option_strings)
+    assert f"default: {seconds:g}s / {seconds / 60.0:g} minutes" in timeout_help
+    assert "480s" not in timeout_help
+
+
 def test_resume_engine_eval_help() -> None:
     res = _run_cli(["resume_engine", "eval", "--help"])
     assert res.returncode == 0

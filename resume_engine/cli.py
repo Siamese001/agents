@@ -33,6 +33,20 @@ DEFAULT_TARGET_COMPANY = "Anthropic"
 DEFAULT_TARGET_ROLE = "Manager of Applied AI Architecture, Partnerships"
 
 
+def _whole_run_timeout_help() -> str:
+    """``run --timeout`` help, stating the default the run really uses (read, never restated)."""
+    from apps_rg.runtime.providers.wallclock_http_guard import (
+        WHOLE_RUN_TIMEOUT_SSOT_PATH,
+        configured_whole_run_timeout_s,
+    )
+
+    seconds = configured_whole_run_timeout_s()
+    return (
+        "Hard whole-run wall-clock timeout in seconds "
+        f"(default: {seconds:g}s / {seconds / 60.0:g} minutes, from {WHOLE_RUN_TIMEOUT_SSOT_PATH})."
+    )
+
+
 def _build_parser(prog: str = "python -m resume_engine") -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=prog,
@@ -91,7 +105,7 @@ def _build_parser(prog: str = "python -m resume_engine") -> argparse.ArgumentPar
         "--timeout",
         type=float,
         default=None,
-        help="Hard whole-run wall-clock timeout in seconds (default: 480s / 8 minutes).",
+        help=_whole_run_timeout_help(),
     )
     run_parser.add_argument(
         "--refresh-research-brief",
