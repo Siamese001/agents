@@ -28,7 +28,7 @@ from apps_rg.runtime.contracts.writer_limits_ssot import (
     limit_text,
 )
 from apps_rg.runtime.dispatch.input_authority_prompt_block import finalize_section_compiled_with_proof_pool
-from apps_rg.runtime.judges.employment_bullet_judge_rubric import employment_bullet_check_questions
+from apps_rg.runtime.judges.writer_taught_judge_checks import judge_check_questions
 from apps_rg.runtime.sections.executive_summary_pa import (
     _ordered_allowed_source_fact_ids,
     format_allowed_source_fact_ids_contract,
@@ -206,7 +206,7 @@ def _legacy_i0(
         f"{bullet_result_as_achieved_rule()} "
         f"{bullet_cliche_opener_rule()} "
         f"{bullet_figure_stacking_prompt_rule()} {bullet_overlap_rule()} "
-        f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, employment_bullet_check_questions('unify_bullets'))} "
+        f"{taught_judge_checks_rule(EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS, judge_check_questions('unify_bullets'))} "
         "Dense mechanism "
         "inventory is allowed in at most one bullet (no comma-stack of routing/orchestration/gating/"
         "traces across bullets). CROSS-SECTION DIFFERENTIATION: Slalom owns bi-temporal knowledge-graph "

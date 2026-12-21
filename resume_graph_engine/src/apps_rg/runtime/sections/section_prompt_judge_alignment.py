@@ -61,9 +61,11 @@ PROMPT_CONCEPTS: dict[str, tuple[str, ...]] = {
     "target_emphasis": (
         r"mandate", r"target role", r"jd_targeting", r"jd emphasis", r"emphasis and order", r"targeting brief",
     ),
+    # An instruction, never an id: a ``bul_<role>_NNN`` slot id in the fact list names the episode's
+    # proof but tells the writer nothing about keeping other episodes out.
     "episode_isolation": (
         r"other employer", r"cross.?employer", r"another employer", r"other (?:career )?episode",
-        r"bul_[a-z]+_", r"role episode", r"not a candidate employer",
+        r"role episode", r"not a candidate employer",
     ),
     "non_duplication": (
         r"distinct", r"non.?duplicate", r"redundan", r"duplicat", r"\brepeat", r"overlap", r"restat",
@@ -372,7 +374,7 @@ def collect_section_prompt_corpus(section_id: str) -> str:
     if section_id in GENERATED_LANES:
         from apps_rg.runtime.sections.section_prompt_authority_ssot import (
             collect_executable_prompt_corpus,
-            lane_sends_pa_core_law,
+            lane_sends_reference_blocks,
         )
 
         try:
@@ -380,8 +382,11 @@ def collect_section_prompt_corpus(section_id: str) -> str:
         except (KeyError, FileNotFoundError, ValueError):  # guardian: allow-default-fallback -- P2 burndown: fail-soft optional boundary
             executable = ""
         if len(executable.strip()) >= 200:
-            # Only text the writer is sent counts: a role-episode writer gets its compiled prompt alone.
-            if _PA_CORE_LAW.is_file() and lane_sends_pa_core_law(section_id):
+            # Only text the writer is sent counts: a role-episode writer gets its compiled prompt alone,
+            # without the PRODUCT_SHAPE block or the PA core law.
+            if not lane_sends_reference_blocks(section_id):
+                return executable
+            if _PA_CORE_LAW.is_file():
                 parts.append(_PA_CORE_LAW.read_text(encoding="utf-8"))
             parts.append(executable)
             return "\n".join(parts)

@@ -99,10 +99,11 @@ MANDATORY_CONSUMER_IMPORTS: dict[str, tuple[str, ...]] = {
         "HEADLINE_EXECUTIVE_ABSTRACTION_RE",
         "HEADLINE_FORBIDDEN_PLUMBING_LABELS",
     ),
-    # Every bullet writer states the employment-bullet judge checks it is taught, and the bullet judge
-    # contract refuses a judge profile that stops asking one of them: one constant per check.
+    # Every bullet and role-episode narrative writer states the judge checks it is taught, and the
+    # judge contract refuses a judge profile that stops asking one of them: one constant per check.
     "resume_graph_engine/src/apps_rg/runtime/sections/role_episode/prompt_compiler.py": (
         "EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS",
+        "ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS",
         "taught_judge_checks_rule",
     ),
     "resume_graph_engine/src/apps_rg/runtime/sections/unify_bullets_pa.py": (
@@ -113,8 +114,13 @@ MANDATORY_CONSUMER_IMPORTS: dict[str, tuple[str, ...]] = {
         "EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS",
         "taught_judge_checks_rule",
     ),
-    "resume_graph_engine/src/apps_rg/runtime/judges/employment_bullet_judge_rubric.py": (
+    "resume_graph_engine/src/apps_rg/runtime/judges/writer_taught_judge_checks.py": (
         "EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS",
+        "ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS",
+    ),
+    "resume_graph_engine/src/apps_rg/runtime/judges/role_episode_x1d.py": (
+        "EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS",
+        "ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS",
     ),
     "resume_graph_engine/src/apps_rg/runtime/sections/section_prompt_judge_alignment.py": (
         "BULLET_DISTINCT_MECHANISM_CHECK",

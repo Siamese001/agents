@@ -2498,13 +2498,14 @@ def bullet_clause_cadence_rule() -> str:
 
 
 # ---------------------------------------------------------------------------
-# Employment-bullet judge checks every bullet writer is taught (the role-episode, Unify and IBM
-# bullet prompts, and judges/employment_bullet_judge_rubric.py)
+# Judge checks the writers are taught (the role-episode, Unify and IBM bullet prompts, the
+# role-episode narrative prompt, and judges/writer_taught_judge_checks.py)
 # ---------------------------------------------------------------------------
-# Every bullet lane is judged with the Judge v3 employment-bullets profile. Each check below is one
-# constant: the bullet writers state its rule next to the question the judges ask (read from that
-# profile by the judge contract), and the judge contract refuses a profile that stops asking it, so a
-# writer is never taught a check no judge runs and a judge never grades a check its writer was not told.
+# Every bullet lane is judged with the Judge v3 employment-bullets profile and every role-episode
+# narrative with the role-narrative profile. Each check below is one constant: the writer states its
+# rule next to the question the judges ask (read from that profile by the judge contract), and the
+# judge contract refuses a profile that stops asking it, so a writer is never taught a check no judge
+# runs and a judge never grades a check its writer was not told.
 class WriterTaughtJudgeCheck(NamedTuple):
     """A judge check a writer is told about: the check id the judges answer and the writer's rule."""
 
@@ -2512,6 +2513,20 @@ class WriterTaughtJudgeCheck(NamedTuple):
     rule: str
 
 
+BULLET_EPISODE_GROUNDING_CHECK = WriterTaughtJudgeCheck(
+    check_id="episode_fact_grounding",
+    rule=(
+        "THIS EPISODE'S FACTS ONLY: ground every claim and metric strictly in the allowed facts of this one "
+        "role episode, and never invent, round up, or borrow a claim or metric that no allowed fact states."
+    ),
+)
+BULLET_EPISODE_SCOPE_CHECK = WriterTaughtJudgeCheck(
+    check_id="cross_employer_scope_purity",
+    rule=(
+        "NO OTHER EMPLOYER: never carry an achievement, platform, or metric from another employer or "
+        "another career episode into this section, even when it would fit the target role better."
+    ),
+)
 BULLET_NATURAL_VOICE_CHECK = WriterTaughtJudgeCheck(
     check_id="crisp_active_bullet_voice",
     rule=(
@@ -2530,8 +2545,30 @@ BULLET_DISTINCT_MECHANISM_CHECK = WriterTaughtJudgeCheck(
     ),
 )
 EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
+    BULLET_EPISODE_GROUNDING_CHECK,
+    BULLET_EPISODE_SCOPE_CHECK,
     BULLET_NATURAL_VOICE_CHECK,
     BULLET_DISTINCT_MECHANISM_CHECK,
+)
+
+NARRATIVE_EPISODE_GROUNDING_CHECK = WriterTaughtJudgeCheck(
+    check_id="narrative_episode_grounding",
+    rule=(
+        "THIS EPISODE'S FACTS ONLY: every role title, remit, team scope, and date the narrative states or "
+        "implies must be entailed by ROLE_HEADER and the allowed facts of this one role episode; never "
+        "invent or stretch any of them."
+    ),
+)
+NARRATIVE_EPISODE_BOUNDARY_CHECK = WriterTaughtJudgeCheck(
+    check_id="episode_boundary_isolation",
+    rule=(
+        "NO OTHER EPISODE: never import a product, client, or metric from another employer or another "
+        "career episode, even one the target role values."
+    ),
+)
+ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS: tuple[WriterTaughtJudgeCheck, ...] = (
+    NARRATIVE_EPISODE_GROUNDING_CHECK,
+    NARRATIVE_EPISODE_BOUNDARY_CHECK,
 )
 
 

@@ -1,0 +1,50 @@
+"""The judge checks a writer is taught, held against the Judge v3 profile that grades its section.
+
+Each taught check is one constant in ``contracts/prompt_validator_vocab_ssot.py``. A writer states the
+check's rule next to the question this module reads from the section's judge profile, and the
+contract refuses a profile that stops asking a taught check: a writer is never taught a check no
+judge runs, and a judge never grades a check its writer was not told.
+"""
+from __future__ import annotations
+
+from typing import Sequence
+
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
+    EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
+    ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS,
+    WriterTaughtJudgeCheck,
+)
+from apps_rg.runtime.judges.v3_section_judge import get_apps_rg_v3_profile
+
+# The section ids whose judge profile each group of taught checks is held against: every bullet lane
+# runs the employment-bullets profile and every role-episode narrative the role-narrative profile.
+EMPLOYMENT_BULLETS_PROFILE_SECTION = "employment_bullets"
+ROLE_NARRATIVE_PROFILE_SECTION = "role_episode"
+
+
+def judge_check_questions(section_id: str) -> dict[str, str]:
+    """Check id -> the question the judges of ``section_id`` ask (the profile that section runs)."""
+    return {chk.id: chk.question for chk in get_apps_rg_v3_profile(section_id).checks}
+
+
+def assert_writer_taught_checks_are_judged(
+    section_id: str,
+    checks: Sequence[WriterTaughtJudgeCheck],
+) -> None:
+    """Every check in ``checks`` is one the judges of ``section_id`` ask."""
+    asked = judge_check_questions(section_id)
+    unjudged = [check.check_id for check in checks if check.check_id not in asked]
+    if unjudged:
+        raise ValueError(f"{section_id}: the writer is taught checks no judge of this section asks: {unjudged}")
+
+
+assert_writer_taught_checks_are_judged(EMPLOYMENT_BULLETS_PROFILE_SECTION, EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS)
+assert_writer_taught_checks_are_judged(ROLE_NARRATIVE_PROFILE_SECTION, ROLE_NARRATIVE_TAUGHT_JUDGE_CHECKS)
+
+
+__all__ = [
+    "EMPLOYMENT_BULLETS_PROFILE_SECTION",
+    "ROLE_NARRATIVE_PROFILE_SECTION",
+    "assert_writer_taught_checks_are_judged",
+    "judge_check_questions",
+]

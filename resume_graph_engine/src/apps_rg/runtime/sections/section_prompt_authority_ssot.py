@@ -209,13 +209,44 @@ def _section_corpus_compile_input(section_id: str, *, fact_lines: str) -> str:
     return str(assembly.u0_user_task or "")
 
 
+def _slot_keyed_bullet_facts(bullet_section_id: str, plan: dict[str, Any]) -> list[dict[str, Any]]:
+    """A bullet lane's facts as its writer sees them live: each bullet slot id carries one bundle.
+
+    A live bullet lane's fact plan names its allocated slots (``bul_<role>_NNN``), each bound to a
+    role-episode bundle. The slots come from the lane's own resolver (the allocated slots, else the
+    static per-employer tuple) and take the plan's bundles in plan order.
+    """
+    from apps_rg.runtime.sections.role_episode.lane_config import (
+        _ROLE_LANES,
+        resolve_role_episode_required_bullet_ids,
+    )
+
+    facts = [dict(fact) for fact in plan.get("facts") or [] if isinstance(fact, dict)]
+    slots = resolve_role_episode_required_bullet_ids(
+        _ROLE_LANES[bullet_section_id],
+        facts=facts,
+        selected_fact_plan=plan,
+        allowed=list(plan.get("required_fact_ids") or []),
+    )
+    return [
+        {
+            **fact,
+            "fact_id": slot,
+            "role_episode_bundle_id": str(fact.get("role_episode_bundle_id") or fact.get("fact_id") or ""),
+        }
+        for slot, fact in zip(slots, facts)
+    ]
+
+
 def _role_episode_compiled_corpus(section_id: str) -> str:
     """The messages a role-episode lane sends its writer, compiled by the lane's own compiler.
 
-    The runtime payload is the minimal proof-backed one: the lane's selected graph evidence plan as its
-    fact plan, the lane's role-episode bundles attached the way the proof pool attaches them (which
-    takes the compiler down the graph-evidence branch a live lane takes), and its role header read
-    from the base resume.
+    The runtime payload is the minimal proof-backed one, shaped like a live lane's: the lane's role-
+    episode bundles attached the way the proof pool attaches them (which takes the compiler down the
+    graph-evidence branch a live lane takes) and its role header read from the base resume. A bullet
+    lane's fact plan is its bullet slots, each carrying one bundle of the selected graph evidence plan;
+    a narrative lane keeps the plan's bundles as its facts and reads its companion bullet lane's slots
+    as the accepted companion bullets (each slot's bundle claim standing in for the accepted text).
     """
     from apps_rg.runtime.base_resume_employment import employment_header
     from apps_rg.runtime.sections.role_episode.lane_config import _ROLE_LANES
@@ -223,11 +254,21 @@ def _role_episode_compiled_corpus(section_id: str) -> str:
 
     cfg = _ROLE_LANES[section_id]
     payload = _section_prompt_runtime_payload(section_id)
-    plan = payload["proof_pool_metadata"]["selected_graph_evidence_plan"]
+    plan = dict(payload["proof_pool_metadata"]["selected_graph_evidence_plan"])
     evidence = importlib.import_module(f"apps_rg.runtime.sections.{cfg.role_key}_role_episode_evidence")
     meta = evidence.attach_role_episode_bundles_to_proof_pool_metadata(
         payload["proof_pool_metadata"], section_id=section_id
     )
+    bullet_section_id = next(
+        lane for lane, lane_cfg in _ROLE_LANES.items() if lane_cfg.role_key == cfg.role_key and lane_cfg.is_bullet_lane
+    )
+    slot_facts = _slot_keyed_bullet_facts(bullet_section_id, plan)
+    if cfg.is_bullet_lane:
+        plan = {**plan, "facts": slot_facts, "required_fact_ids": [fact["fact_id"] for fact in slot_facts]}
+    else:
+        payload["companion_bullet_texts"] = "\n".join(
+            f"- {fact['fact_id']}: {str(fact.get('claim_text') or '').strip()}" for fact in slot_facts
+        )
     payload.update(
         {
             "proof_pool_metadata": meta,
@@ -241,8 +282,12 @@ def _role_episode_compiled_corpus(section_id: str) -> str:
     return "\n".join(str(block.content) for block in compiled.prompt_blocks)
 
 
-def lane_sends_pa_core_law(section_id: str) -> bool:
-    """False for a lane whose writer is sent only its compiled prompt (the role-episode lanes)."""
+def lane_sends_reference_blocks(section_id: str) -> bool:
+    """Whether the lane's writer is sent the PA core law and the PRODUCT_SHAPE block.
+
+    False for a lane whose writer is sent only its compiled prompt (the role-episode lanes): neither
+    block is in what that writer reads, so neither may teach it a check.
+    """
     return not any(
         source.get("kind") == ROLE_EPISODE_COMPILED_PROMPT for source in EXECUTABLE_PROMPT_SOURCES.get(section_id, ())
     )
@@ -393,7 +438,7 @@ __all__ = [
     "assert_all_generated_lanes_executable_corpus_non_empty",
     "assert_p0_lanes_executable_corpus_non_empty",
     "collect_executable_prompt_corpus",
-    "lane_sends_pa_core_law",
+    "lane_sends_reference_blocks",
     "resolve_repo_template_path",
     "role_episode_writer_lanes",
 ]
