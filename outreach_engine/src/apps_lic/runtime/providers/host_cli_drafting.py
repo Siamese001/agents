@@ -1,6 +1,6 @@
 """Model-drafted outreach touches through the keyless headless host CLI (apps_lic drafting seam).
 
-Operator policy (12/13/2026): Claude models draft, agy models judge, no commercial API anywhere.
+Operator policy (12/18/2026): Claude models draft, Codex models judge, no commercial API anywhere.
 
 - A touch is drafted by an approved Claude model (``drafting_model_ssot``) through the operator's
   signed-in Claude Code CLI (``infrastructure.sdks_mcps.host_cli_drafting_transport.run_claude``).

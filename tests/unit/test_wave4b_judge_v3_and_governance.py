@@ -82,14 +82,16 @@ def test_c2_c3_c4_packet_strips_claim_ledger_and_enforces_draft_before_source_an
     with pytest.raises(JudgeV3SchemaError, match="not found verbatim"):
         _score_v3_payload(bad_payload, lic_prof, 0.80, candidate_text="Actual draft body sentence.")
 
+    from apps_lic.runtime.model_registry import OutreachModelPin
+
+    # A retired (argon) or any other unapproved judge pin is refused before a CLI is looked for.
     with pytest.raises(LicIdeCliJudgeConfigError, match="argon"):
         _run_with_failover(
             prompt="p",
             candidate_text="d",
             profile=lic_prof,
-            primary_model="gemini-4-argon-medium",
+            pin=OutreachModelPin(role="outreach_judge_slot1", provider="codex_cli", model="gemini-4-argon-medium"),
             backup_models=[],
-            forbidden_bases=set(),
             slot="primary",
             pass_threshold=0.80,
         )

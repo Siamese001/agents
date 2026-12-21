@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Any, List, Mapping, Optional
 
+from apps_eval.graders.judge.blind_protocol import OPENAI_CLI_EVALUATOR_KIND
 from apps_lic.domain.models import (
     AudiencePersona,
     AuthoritativeVerdict,
@@ -44,7 +45,10 @@ from apps_lic.runtime.whole_run_exit import evaluate_whole_run_exit
 
 
 def summarize_ide_cli_judge(payload: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Compact, receipt-ready record of the agy Judge v3 verdict (raw payload stays in evaluation_report.json)."""
+    """Compact, receipt-ready record of the Codex Judge v3 verdict (raw payload stays in evaluation_report.json).
+
+    Codex never reports the served model, so the receipt names the requested model, its effort and the thread id.
+    """
     if not isinstance(payload, Mapping):
         return {"llm_judge_executed": False, "status": "NOT_RUN"}
     sub = payload.get("ide_cli_judge") if isinstance(payload.get("ide_cli_judge"), Mapping) else {}
@@ -54,10 +58,11 @@ def summarize_ide_cli_judge(payload: Mapping[str, Any] | None) -> dict[str, Any]
         "passed": bool(payload.get("passed")),
         "normalized_unit_score": payload.get("normalized_unit_score"),
         "transport": sub.get("transport"),
+        "slot_model": sub.get("slot_model"),
         "model_requested": sub.get("model_requested"),
-        "model_reported": sub.get("model_reported"),
+        "effort": sub.get("effort"),
         "provider_family": sub.get("provider_family"),
-        "conversation_id": sub.get("conversation_id"),
+        "thread_id": sub.get("thread_id"),
         "checks": {k: (v.get("verdict") if isinstance(v, Mapping) else v) for k, v in dict(sub.get("checks") or {}).items()},
         "violations": list(sub.get("violations") or payload.get("deterministic_violations") or []),
         "quota_failover_attempts": list(sub.get("quota_failover_attempts") or []),
@@ -65,11 +70,11 @@ def summarize_ide_cli_judge(payload: Mapping[str, Any] | None) -> dict[str, Any]
 
 
 def apply_ide_cli_judge_to_report(report: EvaluationReport, payload: Mapping[str, Any] | None) -> dict[str, Any]:
-    """Fold the agy verdict into the rubric report so it is persisted, never overwritten by the deterministic pass."""
+    """Fold the Codex judge verdict into the rubric report so it is persisted, never overwritten by the deterministic pass."""
     if isinstance(payload, Mapping):
         report.llm_judge_executed = bool(payload.get("llm_judge_executed"))
         if report.llm_judge_executed:
-            report.evaluator_kind = "llm_judge"
+            report.evaluator_kind = str(payload.get("evaluator_kind") or OPENAI_CLI_EVALUATOR_KIND)
             report.normalized_unit_score = payload.get("normalized_unit_score")
         if not bool(payload.get("passed", False)):
             report.passed = False
@@ -216,7 +221,7 @@ class OutreachDraftAndValidationBase:
 
         from apps_lic.domain.repair import DeterministicDraftRepairer
 
-        # Bounded redraft loop: a failed deterministic gate or a failed agy Judge v3 verdict is fed back to the
+        # Bounded redraft loop: a failed deterministic gate or a failed Codex Judge v3 verdict is fed back to the
         # model drafter as diagnostic critique (no post-LLM prose edits); the offline template never retries.
         max_redrafts = int(getattr(self.sequence_planner, "MAX_TOUCH_RETRIES", 2))
         feedback: list[str] = []
@@ -495,7 +500,7 @@ class OutreachDraftAndValidationBase:
     ) -> EvaluationReport:
         """Evaluates draft against the canonical rubric judges."""
         report = self.judge.evaluate(draft, candidate, opportunity)
-        # The agy Judge v3 verdict computed by evaluate_authoritative_draft lives on the draft; carry it into
+        # The Codex Judge v3 verdict computed by evaluate_authoritative_draft lives on the draft; carry it into
         # this report so the raw judge result survives in the run directory instead of being overwritten.
         report_dict = apply_ide_cli_judge_to_report(report, (draft.metadata or {}).get("ide_cli_judge"))
         if artifact_dir is not None:

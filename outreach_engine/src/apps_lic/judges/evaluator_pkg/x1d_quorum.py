@@ -17,6 +17,7 @@ from typing import Any, Final
 
 from apps_eval.graders.judge.v3_registry import JudgeRubricRegistryV3
 from apps_lic.runtime.model_registry import OutreachModelPin, OutreachModelRegistry
+from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError, assert_codex_judge_panel
 
 WHOLE_SEQUENCE_JUDGE_QUORUM_SCHEMA_VERSION: Final[str] = "apps_lic.whole_sequence_judge_quorum.v3"
 DEFAULT_X1D_RUBRIC_ID: Final[str] = "outreach_sequence:outreach_multi_touch_sequence"
@@ -182,14 +183,14 @@ class X1DJudgeVote:
     transport: str = "deterministic"
     evaluator_mode: str = "DETERMINISTIC_PRE_JUDGE"
     llm_judge_executed: bool = False
-    conversation_id: str | None = None
+    thread_id: str | None = None
     usage: dict[str, Any] = field(default_factory=dict)
     judge_model_id = property(lambda self: self.model_id)
     judge_family = property(lambda self: self.provider_family)
     composite_score = property(lambda self: self.score)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"judge_role": self.judge_role, "model_id": self.model_id, "provider": self.provider, "provider_family": self.provider_family, "reasoning_effort": self.reasoning_effort, "proof_eligible": self.proof_eligible, "advisory_only": self.advisory_only, "orthogonal_to_drafter": self.orthogonal_to_drafter, "self_grading_blocked": self.self_grading_blocked, "score": round(float(self.score), 4), "normalized_unit_score": self.normalized_unit_score, "passed": self.passed, "dimension_scores": {k: round(float(v), 4) for k, v in self.dimension_scores.items()}, "rationale": self.rationale, "violations": list(self.violations), "transport": self.transport, "evaluator_mode": self.evaluator_mode, "llm_judge_executed": self.llm_judge_executed, "conversation_id": self.conversation_id, "usage": dict(self.usage)}
+        return {"judge_role": self.judge_role, "model_id": self.model_id, "provider": self.provider, "provider_family": self.provider_family, "reasoning_effort": self.reasoning_effort, "proof_eligible": self.proof_eligible, "advisory_only": self.advisory_only, "orthogonal_to_drafter": self.orthogonal_to_drafter, "self_grading_blocked": self.self_grading_blocked, "score": round(float(self.score), 4), "normalized_unit_score": self.normalized_unit_score, "passed": self.passed, "dimension_scores": {k: round(float(v), 4) for k, v in self.dimension_scores.items()}, "rationale": self.rationale, "violations": list(self.violations), "transport": self.transport, "evaluator_mode": self.evaluator_mode, "llm_judge_executed": self.llm_judge_executed, "thread_id": self.thread_id, "usage": dict(self.usage)}
 
 
 @dataclass(frozen=True)
@@ -249,11 +250,11 @@ def _stage_a_packet_violations(packet: GradeOnlyJudgePacket) -> list[str]:
     return viols
 
 
-def _make_vote(pin: OutreachModelPin, orthogonal: bool, blocked: bool, score: float, unit_score: float | None, passed: bool, dims: dict[str, float], rationale: str, viols: Sequence[str], *, transport: str = "deterministic", evaluator_mode: str = "DETERMINISTIC_PRE_JUDGE", llm_judge_executed: bool = False, conversation_id: str | None = None, usage: Mapping[str, Any] | None = None, model_override: str | None = None, family_override: str | None = None) -> X1DJudgeVote:
-    return X1DJudgeVote(pin.role, model_override or pin.model, pin.provider, family_override or pin.provider_family, pin.reasoning_effort, pin.proof_eligible, pin.advisory_only, orthogonal, blocked, score, unit_score, passed, dims, rationale, tuple(viols), transport=transport, evaluator_mode=evaluator_mode, llm_judge_executed=llm_judge_executed, conversation_id=conversation_id, usage=dict(usage or {}))
+def _make_vote(pin: OutreachModelPin, orthogonal: bool, blocked: bool, score: float, unit_score: float | None, passed: bool, dims: dict[str, float], rationale: str, viols: Sequence[str], *, transport: str = "deterministic", evaluator_mode: str = "DETERMINISTIC_PRE_JUDGE", llm_judge_executed: bool = False, thread_id: str | None = None, usage: Mapping[str, Any] | None = None, model_override: str | None = None, family_override: str | None = None, effort_override: str | None = None) -> X1DJudgeVote:
+    return X1DJudgeVote(pin.role, model_override or pin.model, pin.provider, family_override or pin.provider_family, effort_override or pin.reasoning_effort, pin.proof_eligible, pin.advisory_only, orthogonal, blocked, score, unit_score, passed, dims, rationale, tuple(viols), transport=transport, evaluator_mode=evaluator_mode, llm_judge_executed=llm_judge_executed, thread_id=thread_id, usage=dict(usage or {}))
 
 
-def evaluate_x1d_judge_quorum(packet: GradeOnlyJudgePacket | Mapping[str, Any] | None = None, *, run_id: str | None = None, mission_id: str | None = None, touches: Sequence[Any] | None = None, pct_certificates: Sequence[Any] | None = None, allocated_fact_ids_by_touch: Mapping[Any, Sequence[str]] | None = None, x2_passed: bool | None = None, drafter_model_id: str | None = None, drafter_family: str | None = None, used_fallback: bool | None = None, primary_score: float | None = None, secondary_score: float | None = None, judge_scores: Mapping[str, float] | Sequence[float] | None = None, pass_threshold: float | None = None, max_judge_spread: float | None = None, seed: int | None = None, rubric_path: Path | str | None = None, transport: str | None = None, agy_bin: str | os.PathLike[str] | None = None) -> WholeSequenceJudgeQuorumReport:
+def evaluate_x1d_judge_quorum(packet: GradeOnlyJudgePacket | Mapping[str, Any] | None = None, *, run_id: str | None = None, mission_id: str | None = None, touches: Sequence[Any] | None = None, pct_certificates: Sequence[Any] | None = None, allocated_fact_ids_by_touch: Mapping[Any, Sequence[str]] | None = None, x2_passed: bool | None = None, drafter_model_id: str | None = None, drafter_family: str | None = None, used_fallback: bool | None = None, primary_score: float | None = None, secondary_score: float | None = None, judge_scores: Mapping[str, float] | Sequence[float] | None = None, pass_threshold: float | None = None, max_judge_spread: float | None = None, seed: int | None = None, rubric_path: Path | str | None = None, transport: str | None = None, codex_bin: str | os.PathLike[str] | None = None) -> WholeSequenceJudgeQuorumReport:
     from apps_lic.judges.ide_cli_judge import call_outreach_x1d_ide_cli_judge, resolve_lic_judge_transport
 
     _ = seed
@@ -304,15 +305,27 @@ def evaluate_x1d_judge_quorum(packet: GradeOnlyJudgePacket | Mapping[str, Any] |
 
     if eff_transport == "ide_cli" and primary_score is None and secondary_score is None:
         pkt_dict = resolved_packet.to_dict()
-        r1 = call_outreach_x1d_ide_cli_judge(packet_dict=pkt_dict, rubric=rubric, slot="primary", drafter_family=norm_drafter_family, pass_threshold=eff_threshold, agy_bin=agy_bin)
-        r2 = call_outreach_x1d_ide_cli_judge(packet_dict=pkt_dict, rubric=rubric, slot="secondary", drafter_family=norm_drafter_family, pass_threshold=eff_threshold, agy_bin=agy_bin)
-        v1 = _make_vote(primary_pin, True, r1.provider_blocked, r1.score, r1.normalized_unit_score, r1.passed, r1.dimension_scores, r1.rationale, r1.violations, transport="ide_cli", evaluator_mode=r1.evaluator_mode, llm_judge_executed=r1.llm_judge_executed, conversation_id=r1.conversation_id, usage=r1.usage, model_override=r1.model_reported or r1.model_requested, family_override=r1.provider_family)
-        v2 = _make_vote(secondary_pin, True, r2.provider_blocked, r2.score, r2.normalized_unit_score, r2.passed, r2.dimension_scores, r2.rationale, r2.violations, transport="ide_cli", evaluator_mode=r2.evaluator_mode, llm_judge_executed=r2.llm_judge_executed, conversation_id=r2.conversation_id, usage=r2.usage, model_override=r2.model_reported or r2.model_requested, family_override=r2.provider_family)
+        r1 = call_outreach_x1d_ide_cli_judge(packet_dict=pkt_dict, rubric=rubric, slot="primary", drafter_family=norm_drafter_family, pass_threshold=eff_threshold, codex_bin=codex_bin)
+        # The secondary judge is a second, independent Codex call (its own thread); it may use the primary's model.
+        r2 = call_outreach_x1d_ide_cli_judge(packet_dict=pkt_dict, rubric=rubric, slot="secondary", drafter_family=norm_drafter_family, pass_threshold=eff_threshold, codex_bin=codex_bin)
+        v1 = _make_vote(primary_pin, True, r1.provider_blocked, r1.score, r1.normalized_unit_score, r1.passed, r1.dimension_scores, r1.rationale, r1.violations, transport=r1.transport, evaluator_mode=r1.evaluator_mode, llm_judge_executed=r1.llm_judge_executed, thread_id=r1.thread_id, usage=r1.usage, model_override=r1.model_requested, family_override=r1.provider_family, effort_override=r1.effort)
+        v2 = _make_vote(secondary_pin, True, r2.provider_blocked, r2.score, r2.normalized_unit_score, r2.passed, r2.dimension_scores, r2.rationale, r2.violations, transport=r2.transport, evaluator_mode=r2.evaluator_mode, llm_judge_executed=r2.llm_judge_executed, thread_id=r2.thread_id, usage=r2.usage, model_override=r2.model_requested, family_override=r2.provider_family, effort_override=r2.effort)
         violations.extend(v for v in [*r1.violations, *r2.violations] if v not in violations)
         mean_sc, spread = round((r1.score + r2.score) / 2.0, 4), round(abs(r1.score - r2.score), 4)
         if r1.provider_blocked or r2.provider_blocked:
             reasons.append("X1D_IDE_CLI_PROVIDER_BLOCKED")
             return _finish(False, False, None, r1.score, r2.score, mean_sc, spread, "X3E_SAFE_ABSTAIN", v1, v2)
+        try:
+            assert_codex_judge_panel((r1.model_requested, r2.model_requested), writer_family=norm_drafter_family, context="outreach X1D quorum")
+        except UnapprovedJudgeModelError as exc:
+            reasons.append("X1D_JUDGES_NOT_APPROVED_CODEX_MODELS")
+            violations.append(f"X1D quorum blocked: {exc}")
+            return _finish(False, True, None, r1.score, r2.score, mean_sc, spread, "X3E_SAFE_ABSTAIN", v1, v2)
+        # Two independent calls: each verdict carries its own Codex thread id.
+        if not r1.thread_id or not r2.thread_id or r1.thread_id == r2.thread_id:
+            reasons.append("X1D_JUDGES_NOT_INDEPENDENT_CALLS")
+            violations.append(f"X1D quorum blocked: the two judge verdicts do not come from two separate Codex threads ({r1.thread_id!r}, {r2.thread_id!r}).")
+            return _finish(False, True, None, r1.score, r2.score, mean_sc, spread, "X3E_SAFE_ABSTAIN", v1, v2)
         quorum_ok = bool(r1.passed and r2.passed and mean_sc >= eff_threshold and spread <= eff_max_spread and target_free_ok and not violations)
         disp = "X3D_ALLOW_FINISH" if quorum_ok else ("X3B_ESCALATE_HITL" if spread > eff_max_spread else "X3E_SAFE_ABSTAIN")
         reasons.append("X1D_IDE_CLI_DUAL_QUORUM_PASSED" if quorum_ok else ("X1D_JUDGE_SPREAD_EXCEEDED" if spread > eff_max_spread else "X1D_MEAN_SCORE_BELOW_THRESHOLD"))

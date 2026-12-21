@@ -32,7 +32,7 @@ def get_apps_lic_test_fault_inject(default: str = "") -> str:
 GATEWAY_SCHEMA_VERSION = "apps_lic.provider_gateway.v1"
 VALID_EXECUTION_MODES = frozenset({"REAL_LLM", "OFFLINE_SMOKE"})
 LOW_EFFORT_LOCKED_LANES = frozenset(
-    {"rubric_judge_panel", "x1d_proof_judge_primary", "x1d_proof_judge_secondary", "handoff_judge"}
+    {"rubric_judge_panel", "x1d_proof_judge_primary", "x1d_proof_judge_secondary"}
 )
 
 

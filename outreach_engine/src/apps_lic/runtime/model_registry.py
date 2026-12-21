@@ -1,4 +1,11 @@
-"""Authoritative Model & Provider Registry SSOT for outreach_engine."""
+"""Authoritative Model & Provider Registry SSOT for outreach_engine.
+
+Drafting profiles spell an approved Claude model. Judge profiles never spell a model: they name a role of the
+shared Codex judge pairing (``pairing_role``: ``slot1`` with a ``judge_tier``, ``slot2`` or ``selector``), and
+the model and reasoning effort come from ``infrastructure.sdks_mcps.codex_judge_pairing`` so a pairing swap is
+one line in ``config/provider_profiles.yaml``. A judge profile that also spells ``model`` or
+``reasoning_effort``, names an unknown role, or resolves to an unapproved model fails closed.
+"""
 
 from __future__ import annotations
 
@@ -9,10 +16,19 @@ from typing import Any, Dict, Optional
 import yaml
 
 from infrastructure.config.env_loader import get_env_str
-from infrastructure.sdks_mcps.drafting_model_ssot import CommercialLLMEgressBlocked
+from infrastructure.sdks_mcps.codex_judge_pairing import CODEX_JUDGE_TIERS, CodexJudgePin, load_codex_judge_pairing
+from infrastructure.sdks_mcps.drafting_model_ssot import (
+    WRITER_MODEL_FAMILY,
+    CommercialLLMEgressBlocked,
+    UnapprovedJudgeModelError,
+    assert_codex_judge_model,
+    model_family,
+)
 
 #: Transports and provider classes that would reach a keyed commercial API (never allowed).
 _KEYED_LANE_MARKERS = frozenset({"external_api", "api", "http_api"})
+#: Roles of the shared Codex judge pairing a judge profile or quota-backup list may name.
+CODEX_PAIRING_ROLES: frozenset[str] = frozenset({"slot1", "slot2", "selector"})
 
 
 class OutreachModelRegistryError(RuntimeError):
@@ -50,6 +66,8 @@ class OutreachModelPin:
     orthogonal_to_drafter_family: str = ""
     transport: str = ""
     provider_class: str = ""
+    pairing_role: str = ""
+    judge_tier: str = ""
 
     @property
     def provider_family(self) -> str:
@@ -160,11 +178,31 @@ class OutreachModelRegistry:
         if transport in _KEYED_LANE_MARKERS or provider_class in _KEYED_LANE_MARKERS:
             raise CommercialLLMEgressBlocked(f"outreach_engine role {canonical_role!r} keyed lane ({provider_class or transport})")
         default_thinking = 1024 if ("judge" in canonical_role or "panel" in canonical_role) else 2048
+        provider = str(entry.get("provider", "")).strip()
+        model = str(entry.get("model", "")).strip()
+        reasoning_effort = str(entry.get("reasoning_effort", "low")).strip()
+        pairing_role = str(entry.get("pairing_role", "") or "").strip().lower()
+        judge_tier = str(entry.get("judge_tier", "") or "").strip().lower()
+        if pairing_role:
+            if "model" in entry or "reasoning_effort" in entry:
+                raise OutreachModelRegistryError(
+                    f"Role '{canonical_role}' names pairing_role {pairing_role!r} and also spells a model or "
+                    "reasoning_effort; the Codex judge pairing is the only source of judge models and efforts."
+                )
+            pin = cls.resolve_pairing_pin(pairing_role, judge_tier, context=f"outreach_engine:{canonical_role}")
+            model, reasoning_effort = pin.model, pin.effort
+            if _normalize_family(provider) != model_family(model):
+                raise OutreachModelRegistryError(
+                    f"Role '{canonical_role}' declares provider {provider!r} but its pairing model {model!r} is "
+                    f"family {model_family(model)!r}."
+                )
+        elif judge_tier:
+            raise OutreachModelRegistryError(f"Role '{canonical_role}' sets judge_tier without a pairing_role.")
         return OutreachModelPin(
             role=canonical_role,
-            provider=str(entry.get("provider", "")).strip(),
-            model=str(entry.get("model", "")).strip(),
-            reasoning_effort=str(entry.get("reasoning_effort", "low")).strip(),
+            provider=provider,
+            model=model,
+            reasoning_effort=reasoning_effort,
             backup_provider=str(entry.get("backup_provider", "")).strip(),
             backup_model=str(entry.get("backup_model", "")).strip(),
             description=str(entry.get("description", "")).strip(),
@@ -175,7 +213,31 @@ class OutreachModelRegistry:
             orthogonal_to_drafter_family=str(entry.get("orthogonal_to_drafter_family", "")).strip(),
             transport=transport,
             provider_class=provider_class,
+            pairing_role=pairing_role,
+            judge_tier=judge_tier,
         )
+
+    @classmethod
+    def resolve_pairing_pin(cls, role: str, tier: str = "", *, context: str = "outreach_engine") -> CodexJudgePin:
+        """Model and effort of one Codex judge pairing role, checked as a judge of a Claude writer (fail closed).
+
+        ``slot1`` needs a judge tier (``enhanced`` or ``standard``); ``slot2`` and ``selector`` take none.
+        """
+        key = str(role or "").strip().lower()
+        tier_key = str(tier or "").strip().lower()
+        if key not in CODEX_PAIRING_ROLES:
+            raise OutreachModelRegistryError(f"{context}: unknown Codex pairing role {role!r}; use one of {sorted(CODEX_PAIRING_ROLES)}.")
+        if key == "slot1" and tier_key not in CODEX_JUDGE_TIERS:
+            raise OutreachModelRegistryError(f"{context}: pairing role slot1 needs judge_tier in {list(CODEX_JUDGE_TIERS)}, got {tier!r}.")
+        if key != "slot1" and tier_key:
+            raise OutreachModelRegistryError(f"{context}: judge_tier applies only to pairing role slot1, not {key!r}.")
+        try:
+            pairing = load_codex_judge_pairing()
+            pin = pairing.slot1(tier_key) if key == "slot1" else (pairing.slot2() if key == "slot2" else pairing.selector())
+            assert_codex_judge_model(pin.model, writer_family=WRITER_MODEL_FAMILY, context=context)
+        except UnapprovedJudgeModelError as exc:
+            raise OutreachModelRegistryError(f"{context}: Codex judge pairing role {key!r} is unusable: {exc}") from exc
+        return pin
 
     @classmethod
     def get_model_for_role(
@@ -275,27 +337,30 @@ class OutreachModelRegistry:
 
     @classmethod
     def list_active_models(cls, config_path: Path | str | None = None) -> Dict[str, str]:
-        """Returns a mapping of role -> model for all registered profiles."""
+        """Returns a mapping of role -> model for all registered profiles (judge models resolved from the pairing)."""
         profiles_doc = cls.get_profiles(config_path)
         profiles = profiles_doc.get("profiles", {})
         result: Dict[str, str] = {}
         for role, entry in profiles.items():
-            if isinstance(entry, dict) and "model" in entry:
-                result[role] = str(entry["model"]).strip()
+            if isinstance(entry, dict) and ("model" in entry or "pairing_role" in entry):
+                result[role] = cls.get_model_pin(role, config_path).model
         return result
 
     @classmethod
     def list_approved_models(cls, config_path: Path | str | None = None) -> set[str]:
-        """Returns the complete set of approved primary and backup model names."""
+        """Returns the complete set of approved primary, backup and judge quota-backup model names."""
         profiles_doc = cls.get_profiles(config_path)
         profiles = profiles_doc.get("profiles", {})
-        approved: set[str] = set()
+        approved: set[str] = set(cls.list_active_models(config_path).values())
         for _, entry in profiles.items():
-            if isinstance(entry, dict):
-                if "model" in entry and entry["model"]:
-                    approved.add(str(entry["model"]).strip())
-                if "backup_model" in entry and entry["backup_model"]:
-                    approved.add(str(entry["backup_model"]).strip())
+            if isinstance(entry, dict) and "backup_model" in entry and entry["backup_model"]:
+                approved.add(str(entry["backup_model"]).strip())
+        judging = profiles_doc.get("ide_cli_judging")
+        if isinstance(judging, dict):
+            for key in ("quota_backup_roles", "rubric_panel_quota_backup_roles"):
+                for role in judging.get(key) or ():
+                    approved.add(cls.resolve_pairing_pin(str(role), context=f"outreach_engine:ide_cli_judging.{key}").model)
+        approved.discard("")
         return approved
 
     @classmethod

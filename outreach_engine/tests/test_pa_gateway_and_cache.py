@@ -191,7 +191,10 @@ def test_prompt_templates_zero_synthetic_pii() -> None:
 
 
 def test_provider_gateway_model_pins_and_judge_orthogonality() -> None:
-    """Verify the CLI drafter pin (no backup), the agy advisory panel, and the dual agy proof judge pins."""
+    """Verify the CLI drafter pin (no backup), the Codex advisory panel, and the dual Codex proof judge pins."""
+    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+
+    pairing = load_codex_judge_pairing()
     gateway = OutreachProviderGateway()
 
     # Drafter: Claude Sonnet 5.5 through the keyless Claude CLI; no keyed backup lane (policy 12/13/2026)
@@ -203,36 +206,37 @@ def test_provider_gateway_model_pins_and_judge_orthogonality() -> None:
     assert drafter_pin.backup_provider == ""
     assert drafter_pin.thinking_budget_tokens == 2048
 
-    # Advisory rubric panel on agy (advisory_only=True, proof_eligible=False)
+    # Advisory rubric panel on Codex (advisory_only=True, proof_eligible=False): pairing Slot 1, standard tier
     selector_pin = gateway.resolve_lane_pin("rubric_judge_panel")
-    assert selector_pin.model == "gemini-4-carbon-high"
-    assert selector_pin.provider_family == "google"
+    assert selector_pin.model == pairing.slot1("standard").model
+    assert selector_pin.provider_family == "openai"
     assert selector_pin.advisory_only is True
     assert selector_pin.proof_eligible is False
-    assert selector_pin.reasoning_effort == "high"
+    assert selector_pin.reasoning_effort == pairing.slot1("standard").effort
     assert selector_pin.thinking_budget_tokens == 1024
 
-    # Dual X1D proof judges on agy (proof_eligible=True, effort=low)
+    # Dual X1D proof judges on Codex (proof_eligible=True): Slot 1 enhanced and Slot 2, two independent calls
     judge_primary = gateway.resolve_lane_pin("x1d_proof_judge_primary")
-    assert judge_primary.model == "gemini-4-carbon-high"
-    assert judge_primary.provider == "google"
-    assert judge_primary.transport == "ide_cli"
+    assert judge_primary.model == pairing.slot1("enhanced").model
+    assert judge_primary.provider == "openai"
+    assert judge_primary.transport == "codex_cli"
     assert judge_primary.proof_eligible is True
     assert judge_primary.advisory_only is False
-    assert judge_primary.reasoning_effort == "high"
+    assert judge_primary.reasoning_effort == pairing.slot1("enhanced").effort
 
     judge_secondary = gateway.resolve_lane_pin("x1d_proof_judge_secondary")
-    assert judge_secondary.model == "gemini-4-hydrogen-medium"
-    assert judge_secondary.provider == "google"
-    assert judge_secondary.transport == "ide_cli"
+    assert judge_secondary.model == pairing.slot2().model
+    assert judge_secondary.provider == "openai"
+    assert judge_secondary.transport == "codex_cli"
     assert judge_secondary.proof_eligible is True
     assert judge_secondary.advisory_only is False
-    assert judge_secondary.reasoning_effort == "low"
+    assert judge_secondary.reasoning_effort == pairing.slot2().effort
+    assert (judge_primary.reasoning_effort, judge_secondary.reasoning_effort) == ("high", "medium")
 
-    # Cross-family orthogonality: anthropic writer vs google judges
+    # Cross-family orthogonality: anthropic writer vs openai judges; a same-family writer never qualifies
     assert gateway.verify_x1d_judge_orthogonality("anthropic", "x1d_proof_judge_primary") is True
     assert gateway.verify_x1d_judge_orthogonality("anthropic", "x1d_proof_judge_secondary") is True
-    assert gateway.verify_x1d_judge_orthogonality("google", "x1d_proof_judge_secondary") is False
+    assert gateway.verify_x1d_judge_orthogonality("openai", "x1d_proof_judge_secondary") is False
 
 
 def test_provider_gateway_primary_dispatch_and_fault_fails_closed_without_backup(

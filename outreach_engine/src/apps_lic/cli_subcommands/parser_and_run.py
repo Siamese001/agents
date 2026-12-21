@@ -418,7 +418,7 @@ def _handle_run(args: argparse.Namespace, prog: str = "python -m outreach_engine
     print("=" * 60)
     print(f"Drafted By: {', '.join(drafting_receipt['drafting_model_labels']) or 'offline template (not model-drafted)'} [{drafting_receipt['transport']}]")
     if judging_receipt.get("llm_judge_executed"):
-        print(f"Judged By: {judging_receipt.get('model_reported')} [{judging_receipt.get('transport')}] "
+        print(f"Judged By: {judging_receipt.get('model_requested')} (requested, effort {judging_receipt.get('effort')}) [{judging_receipt.get('transport')}] "
               f"score={judging_receipt.get('normalized_unit_score')} status={judging_receipt.get('status')}")
     else:
         print(f"Judged By: deterministic gate only (LLM judge {judging_receipt.get('status') or 'NOT_RUN'})")
