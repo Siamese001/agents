@@ -26,7 +26,8 @@ _FAKE = textwrap.dedent(
     prompt = sys.stdin.read()
     leaked = sorted(k for k in os.environ if k in {keys!r})
     with open(log, "w", encoding="utf-8") as fh:
-        json.dump({{"argv": args, "prompt": prompt, "leaked": leaked, "cwd": os.getcwd()}}, fh)
+        json.dump({{"argv": args, "prompt": prompt, "leaked": leaked, "cwd": os.getcwd(),
+                   "env_keys": sorted(os.environ)}}, fh)
     mode = os.environ.get("FAKE_CLAUDE_MODE", "ok")
     model = args[args.index("--model") + 1]
     reported = os.environ.get("FAKE_CLAUDE_REPORTED", model)
@@ -85,6 +86,25 @@ def test_run_claude_uses_approved_model_keyless_env_and_no_tools(fake_claude: Pa
     assert result.drafting_model_label == "Claude Sonnet 5.5"
     assert result.transport == "claude_cli"
     assert result.session_id == "sess-1"
+
+
+def test_claude_child_gets_no_token_or_secret_but_keeps_its_sign_in_and_ca_settings(
+    fake_claude: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secrets = ("GITHUB_TOKEN", "HF_TOKEN", "AWS_SECRET_ACCESS_KEY", "APPS_RG_ROUTE_HMAC_KEY", "DB_PASSWORD", "ANTHROPIC_AUTH_TOKEN")
+    for name in secrets:
+        monkeypatch.setenv(name, "not-real")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "not-real")
+    monkeypatch.setenv("SSL_CERT_FILE", "/tmp/bundle.pem")
+    monkeypatch.setenv("CURL_CA_BUNDLE", "/tmp/bundle.pem")
+
+    cct.run_claude("x", model="claude-sonnet-5-5", timeout_s=30)
+
+    keys = set(json.loads(fake_claude.read_text(encoding="utf-8"))["env_keys"])
+    assert keys.isdisjoint(secrets)
+    assert keys.isdisjoint(COMMERCIAL_LLM_KEY_NAMES)
+    # Its own sign-in variable and the CA settings stay: Claude drafting works with them today.
+    assert {"CLAUDE_CODE_OAUTH_TOKEN", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "FAKE_CLAUDE_LOG"} <= keys
 
 
 def test_run_claude_returns_structured_output(fake_claude: Path) -> None:

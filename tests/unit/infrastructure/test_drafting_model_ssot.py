@@ -479,3 +479,17 @@ def test_openai_cli_or_gpt_written_work_is_never_graded_by_a_openai_cli_judge(wr
         assert_openai_cli_judge_model("gpt-6.2-sol", writer_family=writer)
     with pytest.raises(UnapprovedJudgeModelError, match="writer's family"):
         assert_openai_cli_judge_panel(["gpt-6.2-sol", "gpt-6.2-sol"], writer_family=writer)
+
+
+def test_strip_secret_env_drops_every_credential_name_and_keeps_only_named_exceptions() -> None:
+    from infrastructure.sdks_mcps.drafting_model_ssot import is_secret_env_name, strip_secret_env
+
+    env = {
+        "HOME": "/h", "PATH": "/bin", "SSL_CERT_FILE": "/b", "SSH_AUTH_SOCK": "/s",
+        "GITHUB_TOKEN": "x", "HF_TOKEN": "x", "AWS_SECRET_ACCESS_KEY": "x", "APPS_RG_ROUTE_HMAC_KEY": "x",
+        "DB_PASSWORD": "x", "OPENAI_API_KEY": "x", "CLAUDE_CODE_OAUTH_TOKEN": "x",
+    }
+    assert strip_secret_env(env) == {"HOME": "/h", "PATH": "/bin", "SSL_CERT_FILE": "/b", "SSH_AUTH_SOCK": "/s"}
+    kept = strip_secret_env(env, keep=frozenset({"CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY"}))
+    assert "CLAUDE_CODE_OAUTH_TOKEN" in kept and "OPENAI_API_KEY" not in kept  # a commercial key is never kept
+    assert is_secret_env_name("HF_TOKEN") and not is_secret_env_name("SSH_AUTH_SOCK") and not is_secret_env_name(3)

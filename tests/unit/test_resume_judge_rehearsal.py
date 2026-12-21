@@ -24,7 +24,8 @@ SPAN = "Built the shared evaluation platform"
 SECTIONS = ("headline", "executive_summary", "ibm_bullets", "unify_narrative")
 
 # A fake OpenAI CLI: answers --version, logs every call, and answers the judge's own output schema: every
-# check YES quoting SPAN, except the check named by FAKE_JUDGE_NO_CHECK, which it answers NO with SPAN.
+# check YES quoting SPAN, except the check named by "no_check", which it answers NO with SPAN. The transport
+# passes the CLI only allowlisted variables, so the fake reads its controls from fake_control.json beside it.
 _FAKE_CLI = textwrap.dedent(
     """\
     #!{python}
@@ -34,11 +35,12 @@ _FAKE_CLI = textwrap.dedent(
         print("codex-cli 0.177.3")
         sys.exit(0)
     prompt = sys.stdin.read()
-    with open(os.environ["FAKE_JUDGE_LOG"], "a", encoding="utf-8") as fh:
+    ctl = json.load(open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "fake_control.json"), encoding="utf-8"))
+    with open(ctl["log"], "a", encoding="utf-8") as fh:
         fh.write(json.dumps({{"argv": args, "prompt_len": len(prompt)}}) + "\\n")
     schema = json.load(open(args[args.index("--output-schema") + 1], encoding="utf-8"))
-    no_check = os.environ.get("FAKE_JUDGE_NO_CHECK", "")
-    span = os.environ["FAKE_JUDGE_SPAN"]
+    no_check = ctl.get("no_check", "")
+    span = ctl["span"]
     checks = {{}}
     for cid in schema["properties"]["checks"]["properties"]:
         verdict = "NO" if cid == no_check else "YES"
@@ -146,9 +148,7 @@ def fake_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     binary.chmod(binary.stat().st_mode | stat.S_IXUSR)
     log = tmp_path / "fake_cli_calls.jsonl"
     monkeypatch.setenv(cx.OPENAI_CLI_ENV_VAR, str(binary))
-    monkeypatch.setenv("FAKE_JUDGE_LOG", str(log))
-    monkeypatch.setenv("FAKE_JUDGE_SPAN", SPAN)
-    monkeypatch.delenv("FAKE_JUDGE_NO_CHECK", raising=False)
+    (binary.parent / "fake_control.json").write_text(json.dumps({"log": str(log), "span": SPAN}), encoding="utf-8")
     for key in COMMERCIAL_LLM_KEY_NAMES:
         monkeypatch.delenv(key, raising=False)
     cx._version_banner.cache_clear()
@@ -236,7 +236,8 @@ def test_live_rejection_records_the_failed_check_and_the_judges_words(
     from apps_rg.runtime.judges.v3_section_judge import get_apps_rg_v3_profile
 
     check_id = get_apps_rg_v3_profile("ibm_bullets").checks[0].id
-    monkeypatch.setenv("FAKE_JUDGE_NO_CHECK", check_id)
+    control = fake_cli.parent / "fakebin" / "fake_control.json"
+    control.write_text(json.dumps({**json.loads(control.read_text(encoding="utf-8")), "no_check": check_id}), encoding="utf-8")
     out = tmp_path / "out"
 
     status = rh.main(["--run-dir", str(saved_run), "--out-dir", str(out), "--section", "ibm_bullets", "--no-coherence", "--live"])

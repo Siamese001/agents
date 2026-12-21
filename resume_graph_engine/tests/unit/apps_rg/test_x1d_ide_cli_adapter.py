@@ -10,6 +10,7 @@ from apps_rg.runtime.judges import executive_summary_x1d as x
 from apps_rg.runtime.judges import x1d_ide_cli as ide
 from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_judge_model
 from apps_rg.runtime.providers.openai_cli_transport import (
+    OpenAICliBackendUnreachableError,
     OpenAICliModelUnavailableError,
     OpenAICliQuotaExhaustedError,
     OpenAICliResult,
@@ -308,6 +309,7 @@ def test_openai_slot_routes_to_ide_cli_too(ide_on, monkeypatch, tmp_path: Path):
         OpenAICliToolUseError("OpenAI CLI ran a tool despite the read-only sandbox: shell"),
         OpenAICliModelUnavailableError("model is not available on this account"),
         OpenAICliTransportError("OpenAI CLI exit=1: boom"),
+        OpenAICliBackendUnreachableError("OPENAI_CLI_BACKEND_UNREACHABLE: OpenAI CLI exit=1: workspace routing discovery failed"),
     ],
 )
 def test_every_transport_failure_is_blocked_never_a_score(ide_on, monkeypatch, tmp_path: Path, err):
@@ -325,6 +327,9 @@ def test_every_transport_failure_is_blocked_never_a_score(ide_on, monkeypatch, t
     assert out.provider_blocked and out.evaluator_mode == "BLOCKED_PROVIDER_UNAVAILABLE"
     assert out.score is None and out.pass_ is False and out.proof_eligible_judge is False
     assert "OpenAI CLI judge call failed" in (out.exact_provider_error or "")
+    # The block names the transport's cause code; it never reads as a verdict.
+    assert f"[{type(err).code}]" in (out.exact_provider_error or "")
+    assert not x._is_retriable_judge_output(out) or isinstance(err, OpenAICliTimeoutError)
 
 
 def test_timeout_block_is_retriable_but_a_tool_use_block_is_not(ide_on, monkeypatch, tmp_path: Path):
