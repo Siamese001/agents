@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -10,7 +11,11 @@ import threading
 import urllib.request
 from pathlib import Path
 
-from scripts.serve_agents_graph_portal import create_agents_graph_portal_server
+from scripts.serve_agents_graph_portal import (
+    AgentsGraphPortalState,
+    PortalSnapshot,
+    create_agents_graph_portal_server,
+)
 from tools import _standalone_graph_quality_gate
 from tools.export_interactive_knowledge_graph import export_interactive_knowledge_graph
 from tools.verify_graph_explorer_gate import (
@@ -19,6 +24,7 @@ from tools.verify_graph_explorer_gate import (
     verify_agents_explorer_artifacts,
 )
 from tools.interactive_graph_export_core.dataset_builder import (
+    DEFAULT_TEMPLATE_PATH,
     IDENTITY_ROOT_ID,
     UI_TYPE_META,
     build_agents_explorer_dataset,
@@ -85,6 +91,24 @@ def test_export_standalone_html(tmp_path: Path) -> None:
 
     rendered_arch = render_explorer_html(build_agents_explorer_dataset(), default_mode="opmodel")
     assert '"opmodel"' in rendered_arch
+
+
+def test_portal_state_reloads_when_the_template_changes(tmp_path: Path) -> None:
+    db_path = resolve_default_graph_db_path()
+    template = tmp_path / "portal.html"
+    shutil.copyfile(DEFAULT_TEMPLATE_PATH, template)
+    state = AgentsGraphPortalState(db_path, template_path=template)
+
+    first = state.get_snapshot()
+    assert isinstance(first, PortalSnapshot)
+    assert first.node_by_id and set(first.node_by_id) == {str(n["id"]) for n in first.bundle["nodes"]}
+    assert state.get_snapshot() is first
+
+    stat = template.stat()
+    os.utime(template, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
+    reloaded = state.get_snapshot()
+    assert reloaded is not first
+    assert reloaded.template_mtime == template.stat().st_mtime_ns
 
 
 def test_live_http_portal_endpoints() -> None:

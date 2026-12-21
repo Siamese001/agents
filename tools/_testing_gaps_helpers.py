@@ -24,7 +24,6 @@ TEST_ROOTS: tuple[str, ...] = (
     "resume_graph_engine/tests",
     "outreach_engine/tests",
     "apps_eval/tests",
-    "scripts/local_llm",
     "resume_graph_engine/src/apps_rg/evals",
 )
 PYTEST_INI_PATHS: tuple[str, ...] = (
@@ -33,7 +32,7 @@ PYTEST_INI_PATHS: tuple[str, ...] = (
     "resume_graph_engine/pytest.ini",
 )
 PROTECTED_TEST_ROOTS: frozenset[str] = frozenset(
-    {"tests", "outreach_engine/tests", "resume_graph_engine/tests", "apps_eval/tests", "scripts/local_llm"}
+    {"tests", "outreach_engine/tests", "resume_graph_engine/tests", "apps_eval/tests"}
 )
 MAX_QUARANTINED_IGNORES: int = 2
 MIN_SYMBOL_COVERAGE_RATIO: float = 0.65

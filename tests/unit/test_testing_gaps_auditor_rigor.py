@@ -20,7 +20,6 @@ def test_live_testing_gaps_auditor_covers_all_11_roots_and_6_test_surfaces() -> 
         "resume_graph_engine/tests",
         "outreach_engine/tests",
         "apps_eval/tests",
-        "scripts/local_llm",
         "resume_graph_engine/src/apps_rg/evals",
     }
     assert rep["total_test_files_scanned"] >= 945

@@ -196,8 +196,7 @@ class TouchSequencePlanner:
         attempt: int = 0,
         feedback: Sequence[str] = (),
     ) -> TouchPoint:
-        clean_t1 = re.sub(r"^(?:Re:\s*)+", "", t1_subject or "", flags=re.IGNORECASE).strip()
-        subj = f"Re: {clean_t1}" if clean_t1 else f"Re: {opportunity.company_name} / {opportunity.role_title} perspective"
+        subj = self._thread_subject(t1_subject, opportunity)
         drafted = self.draft_with_model(
             candidate=candidate, opportunity=opportunity, channel=ChannelType.FOLLOW_UP, persona=persona,
             touch_number=2, attempt=attempt, prior_subject=subj[4:], feedback=feedback,
@@ -244,6 +243,12 @@ class TouchSequencePlanner:
             draft=t2_draft,
         )
 
+    @staticmethod
+    def _thread_subject(t1_subject: str, opportunity: TargetOpportunity) -> str:
+        """Follow-ups reply in the opening touch's thread."""
+        clean = re.sub(r"^(?:Re:\s*)+", "", t1_subject or "", flags=re.IGNORECASE).strip()
+        return f"Re: {clean}" if clean else f"Re: {opportunity.company_name} / {opportunity.role_title} perspective"
+
     def _generate_touch_3(
         self,
         candidate: CandidateProfile,
@@ -253,13 +258,16 @@ class TouchSequencePlanner:
         sequence_id: str,
         attempt: int = 0,
         feedback: Sequence[str] = (),
+        t1_subject: str = "",
     ) -> TouchPoint:
+        # The close stays in the same thread: a fresh "checking in" subject reads as a templated nudge.
+        thread_subject = self._thread_subject(t1_subject, opportunity)
         drafted = self.draft_with_model(
             candidate=candidate, opportunity=opportunity, channel=ChannelType.FOLLOW_UP, persona=persona,
-            touch_number=3, attempt=attempt, feedback=feedback,
+            touch_number=3, attempt=attempt, prior_subject=thread_subject[4:], feedback=feedback,
         )
         if drafted is not None:
-            t3_subject = drafted.subject or f"Checking in: {opportunity.company_name}"
+            t3_subject = thread_subject
             t3_body, t3_facts, provenance = drafted.body, list(drafted.fact_ids), drafted.provenance
         else:
             if opportunity.relationship_distance == RelationshipDistance.FORMER_COLLEAGUE:
@@ -271,7 +279,7 @@ class TouchSequencePlanner:
                 f"{mid}\n\n"
                 f"Would it be helpful to reconnect next quarter instead?"
             )
-            t3_subject, t3_facts = f"Checking in: {opportunity.company_name}", []
+            t3_subject, t3_facts = thread_subject, []
             provenance = offline_template_provenance(3, attempt=attempt)
         t3_draft = OutreachMessageDraft(
             draft_id=f"{sequence_id}_t3",
@@ -339,7 +347,9 @@ class TouchSequencePlanner:
         v1 = self._evaluate_and_repair_touch(t1, candidate, opportunity)
         t2 = self._generate_touch_2(candidate, opportunity, persona, day_offsets[1], sequence_id, t1_subject=t1.draft.subject, attempt=0)
         v2 = self._evaluate_and_repair_touch(t2, candidate, opportunity)
-        t3 = self._generate_touch_3(candidate, opportunity, persona, day_offsets[2], sequence_id, attempt=0)
+        t3 = self._generate_touch_3(
+            candidate, opportunity, persona, day_offsets[2], sequence_id, attempt=0, t1_subject=t1.draft.subject
+        )
         v3 = self._evaluate_and_repair_touch(t3, candidate, opportunity)
 
         final_touches: List[TouchPoint] = []
@@ -370,6 +380,7 @@ class TouchSequencePlanner:
                 else:
                     new_touch = self._generate_touch_3(
                         candidate, opportunity, persona, day_offsets[2], sequence_id, attempt=attempt, feedback=feedback,
+                        t1_subject=t1.draft.subject,
                     )
                 current_verdict = self._evaluate_and_repair_touch(new_touch, candidate, opportunity)
                 current_touch = new_touch
@@ -489,6 +500,7 @@ class TouchSequencePlanner:
                 else:
                     new_touch = self._generate_touch_3(
                         candidate, opportunity, persona, day_offset, sequence.sequence_id, attempt=attempt, feedback=feedback,
+                        t1_subject=sequence.touches[0].draft.subject if sequence.touches else "",
                     )
                 verdict = self._evaluate_and_repair_touch(new_touch, candidate, opportunity)
                 current_touch = new_touch

@@ -162,7 +162,8 @@ def _audit_pillar_4_targeting_brief_contract(repo_root: Path) -> dict[str, Any]:
         bad = "# Brief\n- Uses [1] footnote and https://untrusted.example/x plus [INSERT PLACEHOLDER].\n"
         for prof in ("apps_rg", "apps_lic"):
             v = validate_targeting_brief_text(bad, profile=prof)
-            if v.valid or "link_present" not in v.violations or "citation_present" not in v.violations:
+            cited = "citation_present" in v.violations or "undefined_source_marker" in v.violations
+            if v.valid or "link_present" not in v.violations or not cited:
                 gaps.append(f"validate_targeting_brief_text({prof}) failed to reject URL/citation leakage")
 
         valid_brief = "\n".join(

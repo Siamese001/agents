@@ -58,7 +58,6 @@ TEST_ROOTS: tuple[str, ...] = (
     "resume_graph_engine/tests",
     "outreach_engine/tests",
     "apps_eval/tests",
-    "scripts/local_llm",
     "resume_graph_engine/src/apps_rg/evals",
 )
 

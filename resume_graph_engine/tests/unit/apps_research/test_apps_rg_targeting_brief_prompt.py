@@ -17,10 +17,10 @@ from apps_research.prompt_assembly.apps_rg_targeting_brief import (
 
 def test_prompt_template_loads_and_contains_sections() -> None:
     text = load_targeting_brief_prompt_template()
-    assert "## JD Complement" in text
+    assert "## Beyond the Job Description" in text
     assert "## Company DNA & Operating Model" in text
     assert "## Partnership / Ecosystem Motion" in text
-    assert "apps_lic Outreach Angles" in text
+    assert "## Outreach Angles" in text
     assert "{{jd_text}}" in text
     assert "{{research_notes}}" in text
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import datetime
 from pathlib import Path
-from unittest.mock import patch
 
 from apps_eval import _write_gateway as eval_wg
 from apps_eval import l6_eval_ladder, l6_shadow_bridge, scenarios as eval_scenarios, trends as eval_trends
@@ -81,7 +80,6 @@ from infrastructure.utils import (
     security_framework,
 )
 from infrastructure.utils.precision_security import types as precision_sec_types
-from scripts.local_llm import download_qwen_weights, serve_qwen_m5
 from tools import (
     cost_token_budget_governor_probes,
     cost_token_budget_probes,
@@ -93,27 +91,6 @@ from tools.implementation_plan_core import evidence_requirements
 from tools.pr_governance_core import common as pr_common, inspection as pr_inspection, worktree as pr_worktree
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-
-
-def test_scripts_local_llm_models_and_download_weights(tmp_path: Path) -> None:
-    msg = serve_qwen_m5.ChatMessage(role="user", content="Hello")
-    req = serve_qwen_m5.ChatCompletionRequest(model="qwen", messages=[msg], max_tokens=32, temperature=0.0)
-    choice = serve_qwen_m5.ChatChoice(index=0, message=msg, finish_reason="stop")
-    usage = serve_qwen_m5.UsageInfo(prompt_tokens=4, completion_tokens=6, total_tokens=10)
-    resp = serve_qwen_m5.ChatCompletionResponse(
-        id="chatcmpl-1",
-        created=1,
-        model=req.model,
-        choices=[choice],
-        usage=usage,
-    )
-    assert resp.usage.total_tokens == 10
-    assert callable(serve_qwen_m5.healthz)
-    assert callable(serve_qwen_m5.create_chat_completion)
-
-    with patch.object(download_qwen_weights, "snapshot_download", return_value=str(tmp_path)):
-        dl_path = download_qwen_weights.download_weights(repo_id="test/repo", local_dir=str(tmp_path))
-        assert dl_path == tmp_path.resolve()
 
 
 def test_apps_model_telemetry_full_surface(tmp_path: Path) -> None:

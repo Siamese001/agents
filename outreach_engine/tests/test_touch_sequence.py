@@ -131,3 +131,11 @@ def test_touch_2_preserves_grounded_facts_on_retries_and_tournament_signoff(samp
     assert isinstance(tournament["requires_human_signoff"], bool)
 
 
+
+
+def test_closing_touch_stays_in_the_opening_thread(sample_candidate, sample_opportunity):
+    """The closing touch replies in the opening touch's thread instead of a fresh "Checking in" subject."""
+    seq = TouchSequencePlanner().plan_sequence(sample_candidate, sample_opportunity)
+    opening = seq.touches[0].draft.subject
+    assert seq.touches[2].draft.subject == f"Re: {opening}"
+    assert seq.touches[1].draft.subject == seq.touches[2].draft.subject

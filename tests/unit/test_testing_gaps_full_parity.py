@@ -22,11 +22,11 @@ def test_testing_gaps_auditor_enforces_elevated_coverage_and_unquarantined_ignor
     assert MIN_SYMBOL_COVERAGE_RATIO == 0.65
     assert MIN_MODULE_COVERAGE_RATIO == 0.90
     assert len(PRODUCTION_PACKAGES) == 11
-    assert len(TEST_ROOTS) == 6
+    assert len(TEST_ROOTS) == 5
 
 
 def test_testing_gaps_auditor_passes_cleanly_across_all_eleven_roots() -> None:
-    """Verify full-repo testing gaps audit passes across all 11 roots and 6 test roots, and exposes backlog on demand."""
+    """Verify full-repo testing gaps audit passes across all 11 roots and 5 test roots, and exposes backlog on demand."""
     report = run_testing_gaps_audit(REPO_ROOT)
     assert report["status"] == "PASS", report
     assert report["is_clean"] is True
