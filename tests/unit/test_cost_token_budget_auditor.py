@@ -10,7 +10,7 @@ def test_budget_config_and_stop_reason_projections() -> None:
     """Verify BudgetConfig and StopReason projections across all 4 token governors."""
     from agents.context.budgeting import TokenBudget as ContextTokenBudget
     from apps_model_telemetry.token_budget_governor import TokenBudgetPolicy
-    from apps_rg.runtime.model_token_governor import apps_rg_antigravity_budget_config
+    from apps_rg.runtime.model_token_governor import apps_rg_budget_config
     from infrastructure.live_governor import (
         BudgetScope,
         LiveTokenGovernor,
@@ -18,7 +18,7 @@ def test_budget_config_and_stop_reason_projections() -> None:
     )
 
     ctx_budget = ContextTokenBudget(max_total_tokens=4000, reserved_output_tokens=1000)
-    cfg_forward = ctx_budget.to_antigravity_budget_config(scope="forward_looking")
+    cfg_forward = ctx_budget.to_budget_config(scope="forward_looking")
     assert cfg_forward.max_input_tokens == 3000
     assert cfg_forward.max_output_tokens == 1000
     assert cfg_forward.scope == BudgetScope.FORWARD_LOOKING
@@ -30,11 +30,11 @@ def test_budget_config_and_stop_reason_projections() -> None:
         max_input_tokens_per_attempt=48000,
         max_reserved_tokens_per_run=300000,
     )
-    pol_cfg = pol.to_antigravity_budget_config(max_output_tokens=8192)
+    pol_cfg = pol.to_budget_config(max_output_tokens=8192)
     assert pol_cfg.max_input_tokens == 48000
     assert pol_cfg.max_total_tokens == 300000
 
-    rg_cfg = apps_rg_antigravity_budget_config(max_output_tokens=4096)
+    rg_cfg = apps_rg_budget_config(max_output_tokens=4096)
     assert getattr(rg_cfg, "max_output_tokens", 0) == 4096
 
     assert LiveTokenGovernor.inspect_stop_reason({"stop_reason": "MAX_TOTAL_TOKENS"}) == StopReason.MAX_TOTAL_TOKENS

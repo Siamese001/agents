@@ -80,8 +80,8 @@ class TestWave6TokenGovernor:
         governor = LiveTokenGovernor(default_budget=budget)
 
         reservation = governor.reserve(
-            provider="google",
-            model="gemini-2.5-pro",
+            provider="openai",
+            model="gpt-6.2-sol",
             estimated_prompt_tokens=800,
             requested_completion_tokens=400,
         )

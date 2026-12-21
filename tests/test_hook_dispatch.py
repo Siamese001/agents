@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for tools.hook_dispatch (Antigravity Lifecycle Hook Dispatcher).
+"""Unit tests for tools.hook_dispatch (IDE Lifecycle Hook Dispatcher).
 
 Verifies:
 1. pre_edit_plan blocks invalid plans lacking required wave structure or gate evidence.

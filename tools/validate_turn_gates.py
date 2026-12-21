@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mechanical Turn-Gate Validator for Antigravity Agents Workspace.
+"""Mechanical Turn-Gate Validator for the Agents Workspace.
 
 Enforces pre-turn (hooks presence, operating contract bound, runtime boundary, tool integrity)
 and post-turn (HITL ambiguity margin, model neutrality, scratchpad transparency) gates.
@@ -38,7 +38,7 @@ REQUIRED_AGENTS_HEADERS = [
     "Wave Refactoring Protocol",
     "Constitutional floor",
     "Pytest",
-    "Antigravity Execution Adapter",
+    "IDE Execution Adapter",
 ]
 
 

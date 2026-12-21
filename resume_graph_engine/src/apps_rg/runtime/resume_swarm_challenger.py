@@ -299,7 +299,7 @@ class ResumeSwarmChallenger:
                 parent_agent_id="resume_swarm_challenger",
                 domain_focus=desc,
             )
-            .to_antigravity_subagent_config(allowed_subagents=[r[0] for r in roles if r[0] != role_id])
+            .to_subagent_config(allowed_subagents=[r[0] for r in roles if r[0] != role_id])
             .to_dict()
             | {"allowed_tools": [BuiltinTools.START_SUBAGENT.value, BuiltinTools.VIEW_FILE.value]}
             for role_id, desc in roles

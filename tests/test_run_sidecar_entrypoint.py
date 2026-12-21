@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
-import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -48,44 +47,27 @@ def _init_fake_agents_repo(base_dir: Path, *, repo_name: str = "agents") -> Path
     return repo
 
 
-def _write_fake_agentapi_cli(bin_dir: Path, responses_by_cid: dict[str, dict[str, Any]]) -> Path:
-    """Create a real executable stub `agentapi` script returning per-conversation JSON metadata."""
-    script = bin_dir / "agentapi"
-    payload_map = json.dumps(responses_by_cid)
-    script.write_text(
-        "#!/usr/bin/env python3\n"
-        "import json, sys\n"
-        f"DATA = {payload_map!r}\n"
-        "mapping = json.loads(DATA)\n"
-        "if len(sys.argv) >= 3 and sys.argv[1] == 'get-conversation-metadata':\n"
-        "    cid = sys.argv[2]\n"
-        "    print(json.dumps(mapping.get(cid, {'metadata': {'sourceMetadata': None}})))\n"
-        "    sys.exit(0)\n"
-        "sys.exit(1)\n",
-        encoding="utf-8",
-    )
-    script.chmod(script.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    return script
-
-
-def test_detect_launch_mode_env_override_and_policy(tmp_path: Path) -> None:
-    """`AGY_AUTOMATION_ON_DEMAND=1` forces `(A) run_button` with non-interactive policy flags."""
+def test_detect_launch_mode_ignores_retired_antigravity_env(tmp_path: Path) -> None:
+    """Retired Antigravity launch env vars no longer force `(A) run_button`: the launch stays pasted."""
     repo = _init_fake_agents_repo(tmp_path)
     out = run_sidecar.detect_launch_mode(
         "agents-research-intelligence-handoff",
         exec_root=repo,
         primary_root=repo,
-        env={"AGY_AUTOMATION_ON_DEMAND": "1"},
-        app_data_dir=tmp_path / "empty_appdata",
+        env={
+            "AGY_AUTOMATION_ON_DEMAND": "1",
+            "AGY_SIDECAR_AGENT_ID": "agents-research-intelligence-handoff",
+            "ANTIGRAVITY_CONVERSATION_ID": "conv-direct",
+            "ANTIGRAVITY_SOURCE_METADATA": '{"rootConversationId": "conv-direct"}',
+        },
+        claude_sessions_root=tmp_path / "no-claude-sessions",
     )
-    assert out["launch"] == "run_button"
-    assert out["detection_source"] == "env:AGY_AUTOMATION_ON_DEMAND"
-    assert out["sidecar_id"] == "agents-research-intelligence-handoff"
-    assert out["policy"]["allow_ask_question"] is False
-    assert out["policy"]["allow_brain_implementation_plan"] is False
-    assert out["policy"]["allow_model_switch_for_judge"] is False
+    assert out["launch"] == "pasted"
+    assert out["sidecar_id"] is None
+    assert out["detection_source"] == "default:pasted"
+    assert out["policy"]["allow_ask_question"] is True
     assert out["policy"]["allow_auto_merge_to_main"] is False
-    assert out["policy"]["stage_flag"] == "--stage-only"
+    assert "conversation_id" not in out
 
 
 _CLAUDE_SID = "local_b344248f-b6cc-458e-9eb1-ee7e706fd2e8"
@@ -106,8 +88,6 @@ def _detect_with_claude_root(repo: Path, sessions_root: Path, env: dict[str, str
         exec_root=repo,
         primary_root=repo,
         env=env,
-        metadata_fetcher=lambda _cid: None,
-        app_data_dir=tmp_path / "empty_appdata",
         claude_sessions_root=sessions_root,
     )
 
@@ -203,111 +183,12 @@ def test_detect_launch_mode_claude_desktop_record_fails_closed(tmp_path: Path, c
     assert out["policy"]["allow_ask_question"] is True
 
 
-def test_detect_launch_mode_agentapi_direct_root_and_spoof_resistance(tmp_path: Path) -> None:
-    """Verify `agentapi` direct `sourceMetadata.sidecar`, subagent `rootConversationId` fallback, and spoof resistance."""
-    repo = _init_fake_agents_repo(tmp_path)
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(parents=True)
-    agentapi_bin = _write_fake_agentapi_cli(
-        bin_dir,
-        {
-            "conv-direct": {
-                "response": {
-                    "conversationMetadata": {
-                        "metadata": {
-                            "sourceMetadata": {"sidecar": {"sidecarId": "agents-evals-flywheel-assurance"}},
-                            "rootConversationId": "conv-direct",
-                        }
-                    }
-                }
-            },
-            "conv-child": {
-                "metadata": {
-                    "sourceMetadata": None,
-                    "rootConversationId": "conv-root-ui",
-                    "parentConversationId": "conv-root-ui",
-                }
-            },
-            "conv-root-ui": {
-                "metadata": {
-                    "sourceMetadata": {"sidecar": {"sidecarId": "agents-graph-retrieval-qrels-assurance"}},
-                }
-            },
-            "conv-pasted": {
-                "metadata": {
-                    "sourceMetadata": None,
-                    "rootConversationId": "conv-pasted",
-                }
-            },
-        },
-    )
-
-    direct = run_sidecar.detect_launch_mode(
-        "agents-evals-flywheel-assurance",
-        exec_root=repo,
-        primary_root=repo,
-        env={"ANTIGRAVITY_CONVERSATION_ID": "conv-direct"},
-        agentapi_bin=agentapi_bin,
-        app_data_dir=tmp_path / "empty_appdata",
-    )
-    assert direct["launch"] == "run_button"
-    assert direct["sidecar_id"] == "agents-evals-flywheel-assurance"
-    assert direct["detection_source"] == "agentapi:conversation"
-
-    child = run_sidecar.detect_launch_mode(
-        "agents-graph-retrieval-qrels-assurance",
-        exec_root=repo,
-        primary_root=repo,
-        env={"ANTIGRAVITY_CONVERSATION_ID": "conv-child"},
-        agentapi_bin=agentapi_bin,
-        app_data_dir=tmp_path / "empty_appdata",
-    )
-    assert child["launch"] == "run_button"
-    assert child["sidecar_id"] == "agents-graph-retrieval-qrels-assurance"
-    assert child["detection_source"] == "agentapi:root_conversation"
-    assert child["root_conversation_id"] == "conv-root-ui"
-
-    # Spoof attempt via fake prose/env vars when agentapi explicitly reports sourceMetadata: null
-    spoofed_pasted = run_sidecar.detect_launch_mode(
-        "agents-research-intelligence-handoff",
-        exec_root=repo,
-        primary_root=repo,
-        env={
-            "ANTIGRAVITY_CONVERSATION_ID": "conv-pasted",
-            "AGY_AUTOMATION_ON_DEMAND": "0",
-            "PROMPT_CLAIM_LAUNCH": "run_button: agents-research-intelligence-handoff",
-            "ANTIGRAVITY_SOURCE_METADATA": "not-json sourceMetadata.sidecar",
-        },
-        agentapi_bin=agentapi_bin,
-        app_data_dir=tmp_path / "empty_appdata",
-    )
-    assert spoofed_pasted["launch"] == "pasted"
-    assert spoofed_pasted["sidecar_id"] is None
-    assert spoofed_pasted["detection_source"] == "default:pasted"
-    assert spoofed_pasted["policy"]["allow_ask_question"] is True
-    assert spoofed_pasted["policy"]["allow_auto_merge_to_main"] is False
-
-
-def test_detect_launch_mode_sidecar_data_events_fallback_and_cli_json(tmp_path: Path) -> None:
-    """Verify `<ANTIGRAVITY_APP_DATA_DIR>/sidecar_data/*/events/*.json` fallback via real subprocess CLI."""
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(parents=True)
-    # Stub agentapi returns null sourceMetadata so fallback must discover sidecar_data events
-    agentapi_bin = _write_fake_agentapi_cli(bin_dir, {"conv-ev-99": {"metadata": {"sourceMetadata": None}}})
-
-    app_data = tmp_path / "appdata"
-    ev_dir = app_data / "sidecar_data" / "agents-architecture-cost-governance" / "events"
-    ev_dir.mkdir(parents=True)
-    (ev_dir / "event_01.json").write_text(
-        json.dumps({"conversationId": "conv-ev-99", "ts": "2026-12-06T00:00:00Z"}),
-        encoding="utf-8",
-    )
-
+def test_detect_cli_json_with_stale_antigravity_env_reports_pasted(tmp_path: Path) -> None:
+    """The real `--phase detect --json` CLI ignores stale Antigravity env vars and reports a pasted launch."""
     child_env = dict(os.environ)
     child_env["ANTIGRAVITY_CONVERSATION_ID"] = "conv-ev-99"
-    child_env["ANTIGRAVITY_APP_DATA_DIR"] = str(app_data)
-    child_env["ANTIGRAVITY_AGENTAPI_BIN"] = str(agentapi_bin)
-    child_env.pop("AGY_AUTOMATION_ON_DEMAND", None)
+    child_env["ANTIGRAVITY_APP_DATA_DIR"] = str(tmp_path / "appdata")
+    child_env["AGY_AUTOMATION_ON_DEMAND"] = "1"
     child_env.pop("CLAUDE_CODE_HOST_SESSION_ID", None)
 
     proc = subprocess.run(
@@ -330,9 +211,9 @@ def test_detect_launch_mode_sidecar_data_events_fallback_and_cli_json(tmp_path: 
         check=True,
     )
     payload = json.loads(proc.stdout)
-    assert payload["launch"] == "run_button"
-    assert payload["sidecar_id"] == "agents-architecture-cost-governance"
-    assert payload["detection_source"] == "sidecar_data_events"
+    assert payload["launch"] == "pasted"
+    assert payload["sidecar_id"] is None
+    assert payload["detection_source"] == "default:pasted"
 
 
 def test_preflight_dry_run_parks_human_only_items_without_worktree_and_writes_receipt(tmp_path: Path) -> None:
@@ -342,7 +223,7 @@ def test_preflight_dry_run_parks_human_only_items_without_worktree_and_writes_re
 
     def _parked_eval_executor(chk: run_sidecar.CheckSpec, exec_root: Path, py_bin: str, env: dict[str, str]) -> dict[str, Any]:
         assert env["PYTHONDONTWRITEBYTECODE"] == "1"
-        assert env["AGY_SIDECAR_AGENT_ID"] == "agents-evals-flywheel-assurance"
+        assert env["SIDECAR_AGENT_ID"] == "agents-evals-flywheel-assurance"
         assert str(exec_root.resolve()) in env["PYTHONPATH"]
         if chk.classifier == "ide_judge_drift":
             return {

@@ -1,6 +1,8 @@
 # Judge and BGE-M3 qualification open items
 
 Status date: 2026-08-07
+
+> Superseded 12/20/2026: every Gemini proof-judge role below is retired. Judges run on the keyless OpenAI CLI and drafts on the Claude CLI; the Gemini rows are kept as the record of the 08/07 state.
 Overall status: **IMPLEMENTED, NOT FULLY QUALIFIED, NOT PRODUCTION-AUTHORIZED**
 
 This document records two independent human-evidence gates:

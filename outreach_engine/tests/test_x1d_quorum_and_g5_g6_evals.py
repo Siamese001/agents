@@ -104,7 +104,7 @@ def _write_sealed_bundle_fixture(
         "max_judge_spread": 0.20,
         "recommended_x3_disposition": x3_disposition,
         "votes": [
-            {"model_id": "gemini-3.8-flash", "score": primary_score, "passed": quorum_passed},
+            {"model_id": "gpt-6.2-sol", "score": primary_score, "passed": quorum_passed},
             {"model_id": "gpt-5.6-luna", "score": secondary_score, "passed": quorum_passed},
         ],
     }

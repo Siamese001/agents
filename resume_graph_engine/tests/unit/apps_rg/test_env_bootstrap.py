@@ -163,7 +163,7 @@ def test_apps_rg_cli_bootstraps_env_before_production_runtime_guard() -> None:
 
 
 def test_x1d_credential_resolver_bootstraps_process_env_but_never_reads_a_key(monkeypatch) -> None:
-    """Judges are keyless: the resolver bootstraps the env, then returns no credential off agy."""
+    """Judges are keyless: the resolver bootstraps the env, then returns no credential."""
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "external_api")
     calls = {"count": 0}
 

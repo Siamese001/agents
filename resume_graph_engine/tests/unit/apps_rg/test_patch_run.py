@@ -915,7 +915,7 @@ def test_default_dispatch_threads_derived_jd_brief_into_canonical_primitives(
         assert len(str((attempt_dir / "integrated_runtime_entrypoint_invocation.json").relative_to(repo))) < 260
         assert kwargs["resume_path"] == ""
         assert str(kwargs["lane_provider"]).strip() != ""
-        # Keyless: every lane, narratives included, defaults to the IDE (agy) profile.
+        # Keyless: every lane, narratives included, defaults to the keyless Claude CLI drafting profile.
         assert kwargs["lane_provider"] == "external_claude"
         assert kwargs["lane_provider_resolution_source"] == "DEV_DEFAULT_EXTERNAL_CLAUDE"
         assert kwargs["lane_mock_judges"] is False

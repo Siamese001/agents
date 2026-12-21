@@ -143,11 +143,11 @@ class WorkflowStep:
     replan_handler: Callable[[Mapping[str, Any], Replan], list[WorkflowStep]] | None = None
 
 
-from tools.unified_agent_architecture import AntigravityCancelledError, ToolContext
+from tools.unified_agent_architecture import ResponseStreamCancelledError, ToolContext
 
 
 __all__ = [
-    "AntigravityCancelledError",
+    "ResponseStreamCancelledError",
     "ExecutionRetry",
     "OrchestrationPrimitive",
     "Replan",

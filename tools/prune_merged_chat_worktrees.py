@@ -552,7 +552,7 @@ def consolidate_single_sidecar_worktree(
         if link_worktree_dependencies is not None:
             link_worktree_dependencies(main_root, resolved_target)
         write_sidecar_lease(resolved_target, branch_name)
-        effective_agent_id = (agent_id or os.environ.get("AGY_SIDECAR_AGENT_ID", "")).strip()
+        effective_agent_id = (agent_id or os.environ.get("SIDECAR_AGENT_ID", "")).strip()
         if effective_agent_id:
             try:
                 from tools.prompt_scope_isolation import register_active_stage_lease

@@ -380,42 +380,12 @@ def get_active_plan_file(repo_root: Optional[Path] = None) -> Optional[Path]:
     root = (repo_root or ROOT).resolve()
     common_root = _resolve_common_repo_root(root)
     owned = {root.name, common_root.name}
-    explicit_plan = os.environ.get("AGY_PLAN_FILE")
-    if explicit_plan and Path(explicit_plan).is_file():
-        return Path(explicit_plan).resolve()
-    for env_var in ("ANTIGRAVITY_ARTIFACTS_DIR", "ARTIFACT_DIRECTORY_PATH"):
-        val = os.environ.get(env_var)
-        cand_env = (Path(val) / "implementation_plan.md") if val else None
-        if cand_env and cand_env.is_file() and not _is_foreign_brain_plan(cand_env, owned):
-            return cand_env
+    val = os.environ.get("ARTIFACT_DIRECTORY_PATH")
+    cand_env = (Path(val) / "implementation_plan.md") if val else None
+    if cand_env and cand_env.is_file() and not _is_foreign_brain_plan(cand_env, owned):
+        return cand_env
     if (root / "implementation_plan.md").is_file():
         return root / "implementation_plan.md"
-    conv_id = os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
-    app_data = os.environ.get("ANTIGRAVITY_APP_DATA_DIR")
-    brain_dirs = [*([Path(app_data) / "brain"] if app_data else []), Path.home() / ".gemini" / "antigravity" / "brain", Path.home() / ".gemini" / "antigravity-ide" / "brain"]
-    if conv_id:
-        for bdir in brain_dirs:
-            cand_conv = bdir / conv_id / "implementation_plan.md"
-            if cand_conv.is_file() and not _is_foreign_brain_plan(cand_conv, owned):
-                return cand_conv
-    elif "PYTEST_CURRENT_TEST" not in os.environ:
-        for bdir in brain_dirs:
-            if not bdir.is_dir():
-                continue
-            for cand in sorted(bdir.glob("*/implementation_plan.md"), key=lambda p: p.stat().st_mtime, reverse=True):
-                try:
-                    if _is_foreign_brain_plan(cand, owned):
-                        continue
-                    content = cand.read_text(encoding="utf-8")
-                    if not re.findall(r"/Git/([^/\s\"'\`\)]+)", content):
-                        continue
-                    for base_root in (root, common_root):
-                        recent = sorted([p for p in get_governed_plan_files(base_root) if _has_wave_header(p)], key=lambda p: p.stat().st_mtime, reverse=True)
-                        if recent and recent[0].stat().st_mtime > cand.stat().st_mtime:
-                            return recent[0]
-                    return cand
-                except (OSError, ValueError):
-                    continue
     for base_root in (root, common_root):
         recent = sorted([p for p in get_governed_plan_files(base_root) if _has_wave_header(p)], key=lambda p: p.stat().st_mtime, reverse=True)
         if recent:

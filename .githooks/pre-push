@@ -1,5 +1,5 @@
 #!/bin/sh
-# Native Pre-Push Hook for Antigravity Governance
+# Native Pre-Push Hook for Repo Governance
 set -e
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"

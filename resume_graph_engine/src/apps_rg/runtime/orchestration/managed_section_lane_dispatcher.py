@@ -26,10 +26,10 @@ from apps_rg.runtime.orchestration.section_lane_executor import (
 )
 from apps_rg.runtime.product_output_policy import PHASE1_PRIOR_LANE_FAILED_BLOCKER
 from apps_rg.runtime.providers.wallclock_http_guard import (
-    AntigravityCancelledError,
+    ResponseStreamCancelledError,
     DaemonWorkerPool,
     bind_lane_deadline,
-    cancel_antigravity_response_async,
+    cancel_response_stream_async,
     mark_artifact_dir_cancelled,
     resolve_section_lane_timeout_s,
     resolve_section_run_timeout_s,
@@ -478,10 +478,10 @@ def dispatch_phase1_lanes_managed(
 
 
 __all__ = [
-    "AntigravityCancelledError",
+    "ResponseStreamCancelledError",
     "IDE_CLI_DEFAULT_PHASE1_MAX_PARALLEL",
     "LaneWave",
-    "cancel_antigravity_response_async",
+    "cancel_response_stream_async",
     "dispatch_phase1_lanes_managed",
     "resolve_effective_phase1_max_parallel",
 ]

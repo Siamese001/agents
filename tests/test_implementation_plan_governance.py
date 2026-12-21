@@ -617,23 +617,27 @@ Setup tools.
         self.assertIn("| Wave 2 | Integration | PENDING | [ ] OPEN |", md_table)
 
     def test_get_active_plan_file_respects_env_variable(self) -> None:
-        """Verify get_active_plan_file discovers plan via ANTIGRAVITY_ARTIFACTS_DIR env."""
+        """Verify get_active_plan_file discovers plan via ARTIFACT_DIRECTORY_PATH, and ignores the retired Antigravity env."""
         import os
         import tempfile
 
         with tempfile.TemporaryDirectory() as tmp_dir:
             plan_path = Path(tmp_dir) / "implementation_plan.md"
             plan_path.write_text("# Temp Plan\n", encoding="utf-8")
-            old_val = os.environ.get("ANTIGRAVITY_ARTIFACTS_DIR")
+            saved = {k: os.environ.get(k) for k in ("ARTIFACT_DIRECTORY_PATH", "ANTIGRAVITY_ARTIFACTS_DIR", "AGY_PLAN_FILE")}
             try:
+                os.environ.pop("ARTIFACT_DIRECTORY_PATH", None)
                 os.environ["ANTIGRAVITY_ARTIFACTS_DIR"] = tmp_dir
-                discovered = get_active_plan_file(ROOT)
-                self.assertEqual(discovered, plan_path)
+                os.environ["AGY_PLAN_FILE"] = str(plan_path)
+                self.assertNotEqual(get_active_plan_file(ROOT), plan_path)
+                os.environ["ARTIFACT_DIRECTORY_PATH"] = tmp_dir
+                self.assertEqual(get_active_plan_file(ROOT), plan_path)
             finally:
-                if old_val is not None:
-                    os.environ["ANTIGRAVITY_ARTIFACTS_DIR"] = old_val
-                else:
-                    os.environ.pop("ANTIGRAVITY_ARTIFACTS_DIR", None)
+                for key, val in saved.items():
+                    if val is not None:
+                        os.environ[key] = val
+                    else:
+                        os.environ.pop(key, None)
 
     def test_focused_and_cross_spine_plans_pass_without_forced_pipeline_bundling(self) -> None:
         """Verify focused bug-fix, multi-spine, and monolith-split plans all pass without artificial bundling caps."""

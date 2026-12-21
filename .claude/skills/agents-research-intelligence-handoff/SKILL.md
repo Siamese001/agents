@@ -4,6 +4,6 @@ description: "Agents Repo: Enterprise Research Intelligence & Airlocks. Manual o
 disable-model-invocation: true
 ---
 
-Ported Antigravity sidecar `agents-research-intelligence-handoff` (on demand only).
+Ported sidecar `agents-research-intelligence-handoff` (on demand only).
 
 Read and execute the task specification defined at `automations/prompts/agents_research_intelligence_handoff_agent.md` following all rules and invariants within.

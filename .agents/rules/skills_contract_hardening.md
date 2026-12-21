@@ -22,7 +22,7 @@ Repository-owned skills under `.agents/skills/` are procedural, on-demand adapte
   6. `scope-containment`
   7. `security-hardening`
   8. `testing-framework`
-- Pass `skills_paths=[str(repo_root / ".agents" / "skills")]` to `LocalAgentConfig` when provisioning Antigravity SDK agents.
+- Pass `skills_paths=[str(repo_root / ".agents" / "skills")]` to `LocalAgentConfig` when provisioning agents.
 - Keep skills self-contained; eliminate fragmented companion checklists and unverified sub-documents.
 - Keep external/IDE skills segregated from repository skills.
 

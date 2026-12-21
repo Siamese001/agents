@@ -163,7 +163,7 @@ def test_stage_a_and_stage_b_v3_e2e_across_resume_sections_and_whole_coherence()
     out_fail = _make_model_backed_output(
         "slot1_judge",
         "hash1234",
-        "gemini-4-argon-medium",
+        "gpt-6.2-sol",
         planted_flaw_resp,
         section_id="competencies",
     )
@@ -254,7 +254,7 @@ def test_non_critical_v3_checks_preserve_weights_floors_priming_and_writer_ortho
     out_opt = _make_model_backed_output(
         "slot1_judge",
         "hash_opt_85",
-        "gemini-4-argon-high",
+        "gpt-6.2-sol",
         optional_miss_resp,
         section_id="executive_summary",
         candidate_text=cand_text,
@@ -295,7 +295,7 @@ def test_non_critical_v3_checks_preserve_weights_floors_priming_and_writer_ortho
         },
         "failure_tags": [coh_non_crit.failure_tag],
     }
-    j1 = _make_model_backed_output("slot1_judge", "h1", "gemini-4-argon-high", coh_80_resp, section_id="full_resume_coherence")
+    j1 = _make_model_backed_output("slot1_judge", "h1", "gpt-6.2-sol", coh_80_resp, section_id="full_resume_coherence")
     j2 = _make_model_backed_output("openai_chatgpt", "h2", "gpt-oss-120b-medium", coh_80_resp, section_id="full_resume_coherence")
     assert j1.pass_ is True and j2.pass_ is True
     agg = aggregate_full_resume_coherence([j1, j2], deterministic_blockers=[])

@@ -562,19 +562,19 @@ def resolve_judge_total_budget_s(override: float | None = None) -> float:
     return base
 
 
-from tools.unified_agent_architecture import AntigravityCancelledError
+from tools.unified_agent_architecture import ResponseStreamCancelledError
 
 
-async def cancel_antigravity_response_async(response: Any) -> bool:
-    """Cancel an in-flight Antigravity SDK response stream (`await response.cancel()`).
+async def cancel_response_stream_async(response: Any) -> bool:
+    """Cancel an in-flight SDK-shaped response stream (`await response.cancel()`).
 
-    Catches `AntigravityCancelledError` (a `BaseException` subclass) explicitly before `Exception`.
+    Catches `ResponseStreamCancelledError` (a `BaseException` subclass) explicitly before `Exception`.
     """
     if hasattr(response, "cancel") and callable(response.cancel):
         try:
             await response.cancel()
             return True
-        except AntigravityCancelledError:
+        except ResponseStreamCancelledError:
             return True
         except Exception:  # guardian: allow-broad-exception -- best-effort stream cancel cleanup
             return False

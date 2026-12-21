@@ -441,8 +441,8 @@ def test_judge_summary_formats_normalized_scales_and_advisory_tag(tmp_path: Path
             "judges": [
                 {
                     "judge_id": "x1d_slot1_judge_slalom_bullets",
-                    "provider_name": "Google Gemini 3.6 Flash",
-                    "model_name": "gemini-3.8-flash",
+                    "provider_name": "OpenAI CLI judge (Slot 1)",
+                    "model_name": "gpt-6.2-sol",
                     "score": 5.0,
                     "threshold": 4.0,
                     "score_scale": "0_to_5",
@@ -470,7 +470,7 @@ def test_judge_summary_formats_normalized_scales_and_advisory_tag(tmp_path: Path
     rows = collect_full_run_section_status(run_root, repo_root=tmp_path)
     slalom_row = {r.lane: r for r in rows}["slalom_bullets"]
 
-    assert "Google Gemini 3.6 Flash `gemini-3.8-flash`: 5/5 vs 4 PASS" in slalom_row.judge_summary
+    assert "OpenAI CLI judge (Slot 1) `gpt-6.2-sol`: 5/5 vs 4 PASS" in slalom_row.judge_summary
     assert "Anthropic Claude (Advisory Selector) `claude-sonnet-5`: 0.8/1 vs 0.72 PASS" in slalom_row.judge_summary
     assert "0.8/5" not in slalom_row.judge_summary
 

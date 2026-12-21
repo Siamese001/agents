@@ -405,9 +405,7 @@ def cmd_bind_studio(
         "session_sha256": fp,
     }
     target_dirs = list(plugin_data_dirs) if plugin_data_dirs is not None else [
-        Path.home() / ".gemini/antigravity/plugin_data/core-governance",
         Path.home() / ".gemini/config/plugins/core-governance/.local_data",
-        Path.home() / ".gemini/antigravity/plugins/core-governance",
     ]
     written_paths: list[str] = []
     for d in target_dirs:

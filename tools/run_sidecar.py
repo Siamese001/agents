@@ -17,7 +17,6 @@ import os
 from pathlib import Path
 import re
 import secrets
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -532,10 +531,10 @@ def build_subprocess_env(
     agent_id: str,
     base_env: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
-    """Build sanitized subprocess env setting PYTHONDONTWRITEBYTECODE, AGY_SIDECAR_AGENT_ID, and PYTHONPATH."""
+    """Build sanitized subprocess env setting PYTHONDONTWRITEBYTECODE, SIDECAR_AGENT_ID, and PYTHONPATH."""
     env = dict(os.environ if base_env is None else base_env)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env["AGY_SIDECAR_AGENT_ID"] = agent_id
+    env["SIDECAR_AGENT_ID"] = agent_id
 
     pythonpath_parts: list[str] = []
     for candidate in (
@@ -554,94 +553,6 @@ def build_subprocess_env(
                 pythonpath_parts.append(tok)
     env["PYTHONPATH"] = os.pathsep.join(pythonpath_parts)
     return env
-
-
-def _resolve_agentapi_bin(explicit: Path | str | None = None) -> Path | None:
-    if explicit is not None:
-        p = Path(explicit).expanduser()
-        return p if p.is_file() else None
-    env_bin = os.environ.get("ANTIGRAVITY_AGENTAPI_BIN", "").strip()
-    if env_bin:
-        p = Path(env_bin).expanduser()
-        return p if p.is_file() else None
-    default_bin = Path.home() / ".gemini" / "antigravity" / "bin" / "agentapi"
-    if default_bin.is_file():
-        return default_bin
-    found = shutil.which("agentapi")
-    return Path(found) if found else None
-
-
-def _extract_sidecar_id_from_metadata(payload: Any) -> tuple[str | None, str, str]:
-    """Return `(sidecar_id, root_conversation_id, parent_conversation_id)` from agentapi JSON."""
-    if not isinstance(payload, Mapping):
-        return None, "", ""
-    meta = (
-        (payload.get("response") or {}).get("conversationMetadata", {}).get("metadata")
-        if isinstance(payload.get("response"), Mapping)
-        else payload.get("metadata")
-    )
-    if not isinstance(meta, Mapping):
-        meta = payload
-    root_id = str(meta.get("rootConversationId") or "").strip()
-    parent_id = str(meta.get("parentConversationId") or "").strip()
-    source_meta = meta.get("sourceMetadata")
-    if isinstance(source_meta, Mapping):
-        sidecar = source_meta.get("sidecar")
-        if isinstance(sidecar, Mapping):
-            sid = sidecar.get("sidecarId") or sidecar.get("id") or sidecar.get("sidecar_id")
-            if sid and str(sid).strip():
-                return str(sid).strip(), root_id, parent_id
-    return None, root_id, parent_id
-
-
-def _query_agentapi_metadata(agentapi_bin: Path, conversation_id: str) -> dict[str, Any] | None:
-    if not conversation_id:
-        return None
-    try:
-        proc = subprocess.run(
-            [str(agentapi_bin), "get-conversation-metadata", conversation_id],
-            capture_output=True,
-            text=True,
-            shell=False,
-            timeout=10,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if proc.returncode != 0 or not proc.stdout.strip():
-        return None
-    try:
-        parsed = json.loads(proc.stdout)
-        return parsed if isinstance(parsed, dict) else None
-    except json.JSONDecodeError:
-        return None
-
-
-def _scan_sidecar_data_events(app_data_dir: Path, target_conv_ids: set[str]) -> str | None:
-    """Fallback scan of `<app_data_dir>/sidecar_data/*/events/*.json` matching any target conversationId."""
-    sidecar_root = app_data_dir / "sidecar_data"
-    if not target_conv_ids or not sidecar_root.is_dir():
-        return None
-
-    event_files: list[tuple[float, Path]] = []
-    for ev_path in sidecar_root.glob("*/events/*.json"):
-        if not ev_path.is_file():
-            continue
-        try:
-            mtime = ev_path.stat().st_mtime
-        except OSError:
-            mtime = 0.0
-        event_files.append((mtime, ev_path))
-
-    event_files.sort(key=lambda item: item[0], reverse=True)
-    for _, ev_path in event_files:
-        try:
-            doc = json.loads(ev_path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            continue
-        if isinstance(doc, Mapping) and str(doc.get("conversationId") or "").strip() in target_conv_ids:
-            return ev_path.parent.parent.name
-    return None
 
 
 _CLAUDE_HOST_SESSION_ID_RE = re.compile(r"^local_[0-9a-fA-F-]{36}$")
@@ -719,90 +630,36 @@ def detect_launch_mode(
     exec_root: Path,
     primary_root: Path,
     env: Mapping[str, str] | None = None,
-    agentapi_bin: Path | str | None = None,
-    app_data_dir: Path | None = None,
-    metadata_fetcher: Callable[[str], Mapping[str, Any] | None] | None = None,
     claude_sessions_root: Path | None = None,
 ) -> dict[str, Any]:
     """Detect `(A) run_button` vs `(B) pasted` from real runtime metadata (never prompt text)."""
     eff_env = os.environ if env is None else env
-    conv_id = str(eff_env.get("ANTIGRAVITY_CONVERSATION_ID") or "").strip()
-    env_root_id = ""
-    env_parent_id = ""
-    raw_src_meta = str(eff_env.get("ANTIGRAVITY_SOURCE_METADATA") or "").strip()
-    if raw_src_meta.startswith("{"):
-        try:
-            parsed_sm = json.loads(raw_src_meta)
-            if isinstance(parsed_sm, Mapping):
-                env_root_id = str(parsed_sm.get("rootConversationId") or "").strip()
-                env_parent_id = str(parsed_sm.get("parentConversationId") or "").strip()
-        except json.JSONDecodeError:
-            pass
 
-    def _finish(launch: str, sidecar_id: str | None, source: str, root_cid: str) -> dict[str, Any]:
+    def _finish(launch: str, sidecar_id: str | None, source: str) -> dict[str, Any]:
         return {
             "agent_id": agent_id,
             "agent_slug": AGENT_SPECS[agent_id].agent_slug,
             "launch": launch,
             "sidecar_id": sidecar_id,
             "detection_source": source,
-            "conversation_id": conv_id,
-            "root_conversation_id": root_cid or env_root_id,
             "repo_root": str(exec_root),
             "primary_repo_root": str(primary_root),
             "in_worktree": exec_root.resolve() != primary_root.resolve(),
             "policy": _build_launch_policy(launch),
         }
 
-    if str(eff_env.get("AGY_AUTOMATION_ON_DEMAND") or "").strip() == "1":
-        sid = str(eff_env.get("AGY_SIDECAR_AGENT_ID") or "").strip() or agent_id
-        return _finish("run_button", sid, "env:AGY_AUTOMATION_ON_DEMAND", env_root_id)
-
-    fetcher = metadata_fetcher
-    if fetcher is None:
-        resolved_bin = _resolve_agentapi_bin(agentapi_bin)
-        if resolved_bin is not None:
-            fetcher = lambda cid: _query_agentapi_metadata(resolved_bin, cid)
-
-    root_id = env_root_id
-    parent_id = env_parent_id
-    if fetcher is not None and conv_id:
-        conv_meta = fetcher(conv_id)
-        sid, fetched_root, fetched_parent = _extract_sidecar_id_from_metadata(conv_meta)
-        root_id = fetched_root or root_id
-        parent_id = fetched_parent or parent_id
-        if sid:
-            return _finish("run_button", sid, "agentapi:conversation", root_id)
-
-        for ancestor_id in (root_id, parent_id):
-            if ancestor_id and ancestor_id != conv_id:
-                anc_meta = fetcher(ancestor_id)
-                anc_sid, _, _ = _extract_sidecar_id_from_metadata(anc_meta)
-                if anc_sid:
-                    return _finish("run_button", anc_sid, "agentapi:root_conversation", root_id)
-
-    eff_app_data = Path(
-        app_data_dir
-        or eff_env.get("ANTIGRAVITY_APP_DATA_DIR")
-        or (Path.home() / ".gemini" / "antigravity")
-    )
-    target_ids = {cid for cid in (conv_id, root_id, parent_id) if cid}
-    ev_sid = _scan_sidecar_data_events(eff_app_data, target_ids)
-    if ev_sid:
-        return _finish("run_button", ev_sid, "sidecar_data_events", root_id)
-
     # Claude desktop "Run now": the host app (not the prompt) writes a session record keyed by
     # CLAUDE_CODE_HOST_SESSION_ID carrying `scheduledTaskId`. The task id is reported as-is even if it
-    # differs from `agent_id`, mirroring the AGY_SIDECAR_AGENT_ID env path.
+    # differs from `agent_id`.
     claude_task_id = _resolve_claude_desktop_run_now(
         eff_env,
         sessions_root=claude_sessions_root,
         primary_root=primary_root,
     )
     if claude_task_id:
-        return _finish("run_button", claude_task_id, "claude_desktop:scheduled_task_run", root_id)
+        return _finish("run_button", claude_task_id, "claude_desktop:scheduled_task_run")
 
-    return _finish("pasted", None, "default:pasted", root_id)
+    return _finish("pasted", None, "default:pasted")
 
 
 def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:

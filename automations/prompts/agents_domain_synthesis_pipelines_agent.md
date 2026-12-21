@@ -3,7 +3,7 @@
 <!-- INVARIANT: INV-REPO-SEPARATION-AGENTS-ONLY | PREFLIGHT_ZERO_DEFECT_FAST_EXIT | UNCONDITIONAL_WAVE_PLAN_MANDATE | INV-RUNTIME-PROOF-5POINT | INV-AUTOMATION-PERSISTENT-LEARNING-LOOP | INV-REMEDIATION-QUOTA-FLOOR | INV-PROMPT-VALIDATOR-VOCAB-SYMMETRY -->
 
 ## 0. Launch Contract (overrides all MODE, plan, HITL, and merge text below)
-- Run `.venv/bin/python tools/run_sidecar.py --agent agents-domain-synthesis-pipelines --phase detect --json` first (`AGY_AUTOMATION_ON_DEMAND`, live `agentapi get-conversation-metadata`, `rootConversationId`, and `sidecar_data/*/events/*.json`; ignores prose claims).
+- Run `.venv/bin/python tools/run_sidecar.py --agent agents-domain-synthesis-pipelines --phase detect --json` first (reads the Claude desktop host-written session record; ignores prose claims).
 - On `(A) run_button`: NEVER call `ask_question`, NEVER write `brain/implementation_plan.md`, NEVER switch models for cross-family Judge checks, NEVER merge into `main` (always `pr_governance.py submit <branch> --stage-only` via `--phase stage`), park human-only items as `PARKED` without creating a worktree, and always write `.local/sidecar_runs/agents-domain-synthesis-pipelines/<run_id>/receipt.json`.
 - On `(B) pasted`: ask live via confidence-labelled `ask_question` when margin `<= 0.20`, fix only in `.worktrees/<slug>`, stop before merge (`--stage-only`), and always write `.local/sidecar_runs/agents-domain-synthesis-pipelines/<run_id>/receipt.json`.
 

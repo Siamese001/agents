@@ -4,6 +4,6 @@ description: "Agents Repo: Evals, Judges & Learning Flywheel. Manual on-demand E
 disable-model-invocation: true
 ---
 
-Ported Antigravity sidecar `agents-evals-flywheel-assurance` (on demand only).
+Ported sidecar `agents-evals-flywheel-assurance` (on demand only).
 
 Read and execute the task specification defined at `automations/prompts/agents_evals_flywheel_assurance_agent.md` following all rules and invariants within.

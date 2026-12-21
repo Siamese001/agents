@@ -25,7 +25,7 @@ from agents.orchestration.failure_taxonomy import (
 )
 from agents.orchestration.feedback_controller import ControllerAction, FeedbackController
 from agents.orchestration.primitives import (
-    AntigravityCancelledError,
+    ResponseStreamCancelledError,
     ExecutionRetry,
     OrchestrationPrimitive,
     Replan,
@@ -246,8 +246,8 @@ class WorkflowExecutionEngine:
                         break
                     step_passed, step_err = True, ""
                     break
-            except AntigravityCancelledError as cancel_exc:
-                step_err = f"Antigravity stream cancelled: {cancel_exc}"
+            except ResponseStreamCancelledError as cancel_exc:
+                step_err = f"Response stream cancelled: {cancel_exc}"
                 step_failure_kind = FailureKind.TRANSPORT
                 step_diagnostics = {"cancelled": True, "error": step_err}
                 break

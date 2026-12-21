@@ -289,7 +289,7 @@ def render_blind_batch_widget_html(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     #qrelsRoot {{ --fs: {DEFAULT_FONT_SIZE_PX}px; font-size: var(--fs); }}
     .q-sticky-dock {{

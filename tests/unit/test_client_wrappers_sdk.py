@@ -1,4 +1,4 @@
-"""Unit tests for Wave 2 Core Antigravity SDK Dependencies, Client Lifecycle & Local Runtime Adapters."""
+"""Unit tests for Wave 2 Core SDK-shaped Dependencies, Client Lifecycle & Local Runtime Adapters."""
 from __future__ import annotations
 
 import pytest

@@ -134,7 +134,7 @@ class TurnGatesValidationTests(unittest.TestCase):
         """Verify that a compliant scratchpad response passes post-turn validation."""
         sample_response = """
 ### 🧠 Agent Reasoning Scratchpad & Execution Telemetry
-- **Active Model & Provider**: gpt-5.6-luna (medium) | Antigravity Runtime | Tier: FRONTIER_HIGH_REASONING
+- **Active Model & Provider**: gpt-5.6-luna (medium) | Claude Code Runtime | Tier: FRONTIER_HIGH_REASONING
 - **Invocation Role**: Governance SSOT Integration
 - **Cognitive Breakdown & Thinking**:
   - *Context & Constraints*: Enforce strict lifecycle hooks.

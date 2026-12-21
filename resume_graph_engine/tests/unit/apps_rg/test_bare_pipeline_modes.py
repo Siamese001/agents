@@ -313,8 +313,8 @@ def test_x3_uses_the_bounded_transport_retry_policy(monkeypatch, tmp_path: Path)
                 "output": '{"verdict":"PASS","score":1.0,"reasoning":"grounded"}',
                 "receipt": {
                     "provider": "ide_cli",
-                    "requested_model": "gemini-4-argon-medium",
-                    "observed_model": "gemini-4-argon-medium",
+                    "requested_model": "gpt-6.2-sol",
+                    "observed_model": "gpt-6.2-sol",
                     "provider_response_id": "gemini-policy",
                     "terminal_status": "SUCCESS",
                     "usage": {},
@@ -366,9 +366,9 @@ def test_resume_x3_reuses_sealed_artifacts_without_replaying_openai(monkeypatch,
         return (
             {"verdict": "PASS", "score": 1.0, "reasoning": "grounded"},
             {
-                "provider": "google_gemini",
-                "requested_model": "gemini-3.6-flash",
-                "observed_model": "gemini-3.6-flash",
+                "provider": "ide_cli",
+                "requested_model": "gpt-6.2-sol",
+                "observed_model": "gpt-6.2-sol",
                 "provider_response_id": "gemini-resume",
                 "terminal_status": "SUCCESS",
                 "usage": {},
