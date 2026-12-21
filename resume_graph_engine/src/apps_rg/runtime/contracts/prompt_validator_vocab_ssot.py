@@ -407,12 +407,17 @@ COMPETENCY_TERM_EVIDENCE_RULE: str = (
 # worded "Graph-aware grounding via ADG structural queries for blast radius and deps" was written as
 # "Graph-aware dependency and change impact analysis", and 'dependency', 'change', 'impact' and
 # 'analysis' appear in neither the skill wording nor any evidence the row could cite. The rule says to
-# reuse the row's other words or leave the name out, never to explain it.
+# reuse the row's other words or leave the name out, never to explain it. Run 44's live rehearsal: both
+# judges failed "single authoritative exit disposition governance", a term built from an engine row's
+# own design description ("... with single authoritative X3 outcome"); a qualifier that says how the
+# engine is built is shorthand to a reader, so it is left out too.
 COMPETENCY_INTERNAL_NAME_RULE: str = (
     "an internal state, rule or component name or shorthand in a row (ALL-CAPS states, CamelCase names, "
-    "abbreviations such as 'deps', engineering jargon such as 'blast radius', 'X is never Y' rules) is left "
-    "out or named with other words that row already shows, never translated into plain words the row's "
-    "skill wording and verified evidence do not contain, and never written as a quoted rule or slogan"
+    "abbreviations such as 'deps', engineering jargon such as 'blast radius', 'X is never Y' rules, and "
+    "qualifiers that describe how the candidate's own engine is built, such as 'single authoritative' or "
+    "'exit disposition') is left out or named with other words that row already shows, never translated "
+    "into plain words the row's skill wording and verified evidence do not contain, and never written as a "
+    "quoted rule or slogan"
 )
 
 # Skills sibling terms (X2 gate x2_competencies_no_shared_qualifying_phrase). A qualifying phrase is
