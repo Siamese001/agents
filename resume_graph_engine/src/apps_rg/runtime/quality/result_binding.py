@@ -96,7 +96,8 @@ def _cause_clauses(text: str) -> list[str]:
     for link in reversed([m for m in _LINK_RE.finditer(text) if m.start() < at]):
         # The cause is the action before the link: its last clause that opens with a verb, with the
         # list items after it ("data models, BI views, and access controls" is one action).
-        segments = [seg.strip() for seg in re.split(r"[,;:]\s+|\s+and\s+", text[: link.start()]) if seg.strip()]
+        head = _LINK_RE.split(text[: link.start()])[-1]  # only the clause after the previous link
+        segments = [seg.strip() for seg in re.split(r"[,;:]\s+|\s+and\s+", head) if seg.strip()]
         kept: list[str] = []
         for seg in reversed(segments):
             kept.insert(0, seg)
@@ -134,6 +135,8 @@ def result_binding_violations(
         for clause in _cause_clauses(text):
             words = _content(clause)
             # Benefit of the doubt: any statement that states the figure and supports the cause passes.
+            # The walk goes on through earlier links: work linked to a supported cause is still credited
+            # with the figure ("re-hosted X, establishing traction that converted 62%").
             if not words or any(_support(words, st) >= CAUSE_MIN_OWN_SUPPORT for st in stating):
                 continue
             other = max((st for st in statements if st not in stating), key=lambda st: _support(words, st), default=None)

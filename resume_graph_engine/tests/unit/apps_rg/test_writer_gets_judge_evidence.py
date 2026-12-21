@@ -251,3 +251,4 @@ def test_the_compiled_prompts_teach_the_source_wording_rule() -> None:
     assert SOURCE_WORDING_RESTATEMENT_RULE in "\n".join(m["content"] for m in sent)
     assert SOURCE_WORDING_RESTATEMENT_RULE in executive_summary_taught_checks_rule()
     assert SOURCE_WORDING_RESTATEMENT_RULE in competencies_taught_checks_rule()
+
