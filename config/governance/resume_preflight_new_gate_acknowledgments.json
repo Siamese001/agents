@@ -1,0 +1,38 @@
+{
+  "schema": "resume_preflight_new_gate_acknowledgments.v1",
+  "policy": "Readiness stage 13 (tools/resume_model_free_preflight_gate.py). Each entry acknowledges one gate on one FAIL row: a new X2 check that rightly fails a saved draft made before the check existed. The gate accepts an entry only when the replay names the gate's origin 'new gate since the run', the base does not define the gate (its replay of the same draft did not produce it and no base engine source spells it), and the double-quoted draft words in 'defect' appear in the row's failure reasons. An entry that matches no FAIL row of a replayed run fails the stage; remove it when the saved run leaves the corpus or the check stops failing it. Guard rows can never be acknowledged.",
+  "acknowledgments": [
+    {
+      "run_id": "full_resume_a7df330a02c9",
+      "track": "drafts",
+      "stage": "x2_saved_drafts",
+      "section": "executive_summary",
+      "gate_id": "x2_v2_no_unstated_purpose_clause",
+      "defect": "Summary sentence 3 adds \"so autonomous agents act only within defined boundaries\", a purpose its cited fact never states (the judges scored it 0.35)."
+    },
+    {
+      "run_id": "full_resume_a7df330a02c9",
+      "track": "drafts",
+      "stage": "x2_saved_drafts",
+      "section": "ibm_narrative",
+      "gate_id": "x2_employer_team_relation_ruling",
+      "defect": "The IBM narrative says \"directed a 20-member distributed global team\"; the operator ruling is that IBM team work is guided, never led, managed or directed."
+    },
+    {
+      "run_id": "full_resume_a7df330a02c9",
+      "track": "drafts",
+      "stage": "x2_saved_drafts",
+      "section": "slalom_narrative",
+      "gate_id": "x2_narrative_team_mandate_scope",
+      "defect": "The Slalom narrative gives the whole 105-person team the mandate \"turn enterprise AI and analytics work into production systems that executives could trust for high-stakes decisions\", which only one knowledge-graph system's facts state."
+    },
+    {
+      "run_id": "full_resume_a894a5ae7cbc",
+      "track": "drafts",
+      "stage": "x2_saved_drafts",
+      "section": "ibm_narrative",
+      "gate_id": "x2_employer_team_relation_ruling",
+      "defect": "The IBM narrative says \"led a 20-member distributed global team\"; the operator ruling is that IBM team work is guided, never led, managed or directed."
+    }
+  ]
+}
