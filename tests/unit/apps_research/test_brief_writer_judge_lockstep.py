@@ -201,6 +201,24 @@ def test_a_restated_duty_is_still_refused_even_when_the_notes_repeat_it() -> Non
     assert "jd_restatement_in_bullet" in result.violations
 
 
+def test_a_list_of_names_the_notes_hold_too_is_not_a_jd_restatement() -> None:
+    """A run of names has no other wording; the check used to delete the bullet and its facts."""
+    jd = "Acme\nShape the compliance of our systems (EU AI Act, ISO 27001)."
+    text = "# Acme briefing\n- Stress work under the EU AI Act, ISO 27001 and GDPR, because Acme stores data in the EU."
+    notes = "- The role covers compliance under the EU AI Act and ISO 27001 (https://a.example)"
+    sourced = contract.validate_targeting_brief_text(text, jd_text=jd, research_notes=notes)
+    assert "jd_restatement_in_bullet" not in sourced.violations
+    unsourced = contract.validate_targeting_brief_text(text, jd_text=jd, research_notes="- Acme sells software.")
+    assert "jd_restatement_in_bullet" in unsourced.violations
+
+
+def test_no_section_asks_the_writer_for_a_conclusion_the_judge_rejects() -> None:
+    """The sections used to ask for the tension the role exists to solve, which no source states."""
+    sections = writer.load_targeting_brief_prompt_template().split("REQUIRED FORMAT", 1)[1]
+    for asked in ("likely", "must solve", "meant to solve", "implies", "create urgency"):
+        assert asked not in sections, asked
+
+
 def test_the_writer_is_told_the_restatement_check_the_contract_runs() -> None:
     rule = contract.jd_restatement_rule()
     assert f"{contract.JD_RESTATEMENT_WINDOW_WORDS} or more consecutive words of the JD" in rule
@@ -232,6 +250,26 @@ def test_repair_gets_the_rejected_text_the_judges_question_and_the_source_senten
     assert "The brief overstates the funding timeline." in guidance
     assert "not only the quoted one" in guidance
     assert guidance in prompt
+
+
+def test_repair_is_pointed_at_every_sentence_that_draws_a_conclusion() -> None:
+    """The judge quotes one example per check; the repair fixed that one and left the next one standing."""
+    draft = _DRAFT.replace(
+        "## Recent Events & Urgency",
+        "Acme records every step. Governance is therefore a\nstated competitive claim.\n\n## Recent Events & Urgency",
+    )
+    found = writer.conclusion_sentences(draft)
+    assert found == [" ".join(_REJECTED_PRONOUN.split()), "Governance is therefore a stated competitive claim."]
+    guidance = CompanyBriefEngine._build_judge_v3_repair_guidance(
+        _failed_card(verified_signal_provenance=_REJECTED_STATUS),
+        draft_markdown=draft,
+        findings=_FINDINGS,
+        company_name="Acme",
+        handoff_judge_reason="It presents inferred competitive claims as facts.",
+    )
+    checklist = guidance.split("SENTENCES THAT MAY DRAW THEIR OWN CONCLUSION")[1]
+    assert all(f"- {sentence}" in checklist for sentence in found)
+    assert "What the second reviewer said of the same draft: It presents inferred" in guidance
 
 
 def test_repair_guidance_never_cuts_a_long_rejected_passage() -> None:

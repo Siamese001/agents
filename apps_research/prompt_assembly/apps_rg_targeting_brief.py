@@ -44,18 +44,23 @@ class BriefTaughtCheck(NamedTuple):
 
 # A brief was rejected twice for writing a funding target and a planned launch as "dated commitments"
 # (verified_signal_provenance) and for a sentence whose "both" named nothing (cold_consumer_clarity).
-# Its writer had been told neither check.
+# Its writer had been told neither check. The next one was rejected twice for its own conclusions ("so
+# the role must decide", "is therefore a stated competitive claim"), which the section instructions had
+# asked for: the tension the role exists to solve, the decision-rights shift it is meant to make.
 BRIEF_JUDGE_TAUGHT_CHECKS: tuple[BriefTaughtCheck, ...] = (
     BriefTaughtCheck(
         check_id="verified_signal_provenance",
         rule=(
-            "SOURCED, IN THE SOURCE'S OWN STATUS: state a company fact only when a research note states "
-            "it, and keep the source's status words. What a source calls a target, plan, goal, aim, "
+            "SOURCED, IN THE SOURCE'S OWN STATUS: the brief holds only two kinds of sentence. One kind says "
+            "what a research note or the JD says, no more. The other tells the resume or outreach writer "
+            "what to stress, mention, or ask, and names the sourced fact that makes it relevant. Never write "
+            "a third kind that draws a conclusion of your own: what a fact implies or suggests, what the role "
+            "must decide or likely exists to do, what the company needs, claims, or competes on, or why it "
+            "did something, unless a note says exactly that. What a source calls a target, plan, goal, aim, "
             "or preparation stays exactly that in every sentence that uses it ('targets closing', 'planned "
             "for'): never write it as a commitment, a deadline, a settled fact, or a completed event. Keep "
             "every date, figure, name, and scope as the source states it, and never join two notes into a "
-            "claim neither one makes. Write your own reading as a reading ('likely', 'suggests') in the same "
-            "sentence as the fact it rests on, never as something the company said, decided, or did."
+            "claim neither one makes."
         ),
     ),
     BriefTaughtCheck(
@@ -81,11 +86,12 @@ BRIEF_JUDGE_TAUGHT_CHECKS: tuple[BriefTaughtCheck, ...] = (
         rule=(
             "EVERY SENTENCE STANDS ALONE: write each sentence for a reader who is new to the company and sees "
             "only that sentence. Name the thing you mean: 'both', 'it', 'this', 'these', 'they', and 'the "
-            "former' are allowed only when the same sentence has already named what they point to. When two "
-            "things pull against each other, name each one in full. Say what a product, program, or team is "
-            "the first time it is named, and explain an acronym or a little-known name in plain words at "
-            "first use. Use literal words: no figures of speech, slogans, or compressed shorthand. Say who "
-            "must do what, and why."
+            "former' are allowed only when the same sentence has already named what they point to. Where a "
+            "general word stands for something specific ('expectations', 'evidence', 'pressure', 'sides'), "
+            "write the specific thing: which law, which customers, which date. Say what a product, program, "
+            "or team is the first time it is named, and explain an acronym or a little-known name in plain "
+            "words at first use. Use literal words and full sentences: no figures of speech, slogans, "
+            "strings of nouns, or compressed shorthand."
         ),
     ),
 )
@@ -101,8 +107,9 @@ HANDOFF_JUDGE_TAUGHT_CHECKS: tuple[BriefTaughtCheck, ...] = (
     BriefTaughtCheck(
         check_id="role_relevant_context",
         rule=(
-            "COVER THE ROLE: spend the brief's length on the notes that bear on this role's work, and tie each "
-            "section to something the person in the role has to build, decide, protect, or grow."
+            "COVER THE ROLE: spend the brief's length on the notes that bear on this role's work as the JD "
+            "describes it, and say in the emphasis themes and outreach angles what to stress because of them. "
+            "Never add a duty, a mandate, or a decision that neither the JD nor a note states."
         ),
     ),
     BriefTaughtCheck(
@@ -122,6 +129,14 @@ _STATUS_STATEMENT_RE = re.compile(
     r"preparing|expects?|expected|proposed|scheduled|slated|goals?|hopes?|pending|upcoming|will)\b",
     re.IGNORECASE,
 )
+# Words that usually carry a conclusion of the writer's own. Used only to point a repair at sentences to
+# check against the sources; it neither rejects nor changes a brief.
+_CONCLUSION_RE = re.compile(
+    r"\b(?:so|therefore|thus|hence|means|implies|suggests?|indicates?|likely|probably|must|needs? to|has to|"
+    r"exists? to|points? to|sets a|makes (?:this|it|him|her|them)|a reading)\b",
+    re.IGNORECASE,
+)
+_MAX_CONCLUSION_SENTENCES = 16
 _BARE_URL_RE = re.compile(r"^https?://\S+$")
 _MAX_STATUS_STATEMENTS = 16
 _MAX_STATUS_STATEMENT_CHARS = 320
@@ -216,6 +231,19 @@ def source_status_block(research_notes: str) -> str:
     return "\n".join(f"- {statement}" for statement in statements)
 
 
+def conclusion_sentences(brief_markdown: str) -> list[str]:
+    """Sentences of a draft that seem to draw a conclusion, for a repair to check against the sources."""
+    body = re.split(r"(?m)^#{1,3} Sources\s*$", str(brief_markdown or ""), maxsplit=1)[0]
+    prose = re.sub(r"(?m)^[ \t]*[#|].*$", "", body)
+    found: list[str] = []
+    for block in re.split(r"\n\s*\n|\n(?=- )", prose):
+        text = re.sub(r"\s+", " ", block).strip().removeprefix("- ")
+        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z])", text):
+            if _CONCLUSION_RE.search(sentence):
+                found.append(sentence)
+    return list(dict.fromkeys(found))[:_MAX_CONCLUSION_SENTENCES]
+
+
 def build_targeting_brief_prompt(
     *,
     jd_text: str,
@@ -246,6 +274,7 @@ __all__ = [
     "apps_rg_targeting_brief_enabled",
     "brief_judge_check_rules",
     "brief_judge_rules_block",
+    "conclusion_sentences",
     "build_targeting_brief_prompt",
     "extract_jd_text",
     "format_research_findings",

@@ -789,6 +789,7 @@ def test_a_brief_both_attempts_of_which_fail_leaves_every_draft_and_verdict(monk
         assert verdict["judge_payload"]["targeting_brief_text"] == attempt["judged_text"]
     repair_prompt = log["attempts"][1]["writer_calls"][0]["prompt"]
     assert f"<<<REJECTED_START>>>\n{_REJECTED_SPAN}\n<<<REJECTED_END>>>" in repair_prompt
+    assert "What the second reviewer said of the same draft: grounded" in repair_prompt
 
 
 def test_a_brief_the_handoff_judge_rejects_leaves_its_draft(monkeypatch, tmp_path: Path) -> None:

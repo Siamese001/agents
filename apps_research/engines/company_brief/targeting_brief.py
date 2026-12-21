@@ -456,6 +456,7 @@ class _CompanyBriefTargetingBriefMixin:
         draft_markdown: str = "",
         findings: Mapping[str, str] | None = None,
         company_name: str = "",
+        handoff_judge_reason: str = "",
     ) -> str:
         """What the one judge repair is told about each failed check.
 
@@ -467,6 +468,7 @@ class _CompanyBriefTargetingBriefMixin:
         from apps_research.prompt_assembly.apps_rg_targeting_brief import (  # noqa: PLC0415
             BRIEF_JUDGE_PROFILE,
             brief_judge_check_rules,
+            conclusion_sentences,
         )
 
         failed_checks = list(getattr(failed_card, "failed_check_ids", ()) or ())
@@ -490,6 +492,9 @@ class _CompanyBriefTargetingBriefMixin:
             lines.append(f"- Failure tags: {', '.join(failure_tags)}")
         if rationale:
             lines.append(f"- The judge's summary: {rationale}")
+        if handoff_judge_reason.strip():
+            # The second judge can pass a draft and still name the defect the first one rejects next.
+            lines.append(f"- What the second reviewer said of the same draft: {handoff_judge_reason.strip()}")
         for check_id in failed_checks:
             detail = checks_map.get(check_id)
             span = str(detail.get("evidence_span") or "").strip() if isinstance(detail, Mapping) else ""
@@ -521,6 +526,14 @@ class _CompanyBriefTargetingBriefMixin:
                     "No research note says anything close to this passage: write it only as your own reading "
                     "beside a sourced fact, or leave it out."
                 )
+        to_check = conclusion_sentences(draft_markdown)
+        if to_check:
+            lines += [
+                "",
+                "SENTENCES THAT MAY DRAW THEIR OWN CONCLUSION (check each one against the research notes: keep it "
+                "only if a note says exactly that; otherwise rewrite it to say what the note says, or delete it)",
+                *(f"- {sentence}" for sentence in to_check),
+            ]
         lines += [
             "",
             "HOW TO REPAIR",

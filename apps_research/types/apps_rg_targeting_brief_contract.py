@@ -82,9 +82,10 @@ JD_RESTATEMENT_WINDOW_WORDS = 4
 def jd_restatement_rule() -> str:
     """Writer-facing statement of the restatement check in :func:`validate_targeting_brief_text`."""
     return (
-        f"No bullet may repeat {JD_RESTATEMENT_WINDOW_WORDS} or more consecutive words of the JD. The one "
-        "exception is a phrase holding a date or a figure that the research notes state too: write that "
-        "phrase exactly as the notes do."
+        f"No bullet may repeat {JD_RESTATEMENT_WINDOW_WORDS} or more consecutive words of the JD; a bullet "
+        "that does is deleted whole, with every fact in it. Leave the JD's duties, requirements, and "
+        "reporting line out of the bullets. The exceptions are names, and a phrase holding a date or a "
+        "figure, that the research notes hold too: write those exactly as the notes do."
     )
 
 
@@ -306,6 +307,12 @@ def _resolve_profile(profile: str | None) -> BriefingProfile:
     return BRIEFING_PROFILES[key]
 
 
+def _runs(words: list[str]) -> list[list[str]]:
+    """Every run of ``JD_RESTATEMENT_WINDOW_WORDS`` consecutive words."""
+    size = JD_RESTATEMENT_WINDOW_WORDS
+    return [words[i : i + size] for i in range(len(words) - size + 1)]
+
+
 def _word_windows(text: str, *, min_line_chars: int = 0) -> set[str]:
     """Every run of ``JD_RESTATEMENT_WINDOW_WORDS`` consecutive words on each line of ``text``."""
     windows: set[str] = set()
@@ -313,9 +320,7 @@ def _word_windows(text: str, *, min_line_chars: int = 0) -> set[str]:
         line = raw_line.strip().lower()
         if len(line) < min_line_chars:
             continue
-        words = re.findall(r"[a-z0-9]+", line)
-        for i in range(len(words) - JD_RESTATEMENT_WINDOW_WORDS + 1):
-            windows.add(" ".join(words[i : i + JD_RESTATEMENT_WINDOW_WORDS]))
+        windows.update(" ".join(run) for run in _runs(re.findall(r"[a-z0-9]+", line)))
     return windows
 
 
@@ -324,14 +329,25 @@ def _jd_restatement_tokens(jd_text: str, *, research_notes: str = "") -> set[str
 
     A phrase that holds a date or a figure and also stands in the research notes is a sourced company
     fact, not a restated duty: refusing it made the writer reword the source's own statement of a
-    target ("by the end of Q1 2027"), or lose the bullet that carried it.
+    target ("by the end of Q1 2027"), or lose the bullet that carried it. A run of names the notes hold
+    too (a list of laws and standards) is exempt for the same reason: a name has no other wording.
     """
 
     tokens = {phrase for phrase in _word_windows(jd_text, min_line_chars=12) if len(phrase) >= 12}
     if research_notes and tokens:
         sourced = _word_windows(research_notes)
+        sourced_words = set(re.findall(r"[a-z0-9]+", research_notes.lower()))
+        names = {
+            " ".join(run).lower()
+            for line in jd_text.splitlines()
+            for run in _runs(re.findall(r"[A-Za-z0-9]+", line))
+            if all(word[0].isupper() or word[0].isdigit() for word in run)
+            and sourced_words.issuperset(word.lower() for word in run)
+        }
         tokens = {
-            phrase for phrase in tokens if not (_DATE_OR_FIGURE_RE.search(phrase) and phrase in sourced)
+            phrase
+            for phrase in tokens
+            if phrase not in names and not (_DATE_OR_FIGURE_RE.search(phrase) and phrase in sourced)
         }
     return tokens
 
@@ -623,10 +639,8 @@ def validate_targeting_brief_text(
             violations.append("bracket_placeholder_present")
         if jd_tokens:
             low = content.lower()
-            words = re.findall(r"[a-z0-9]+", low)
-            for i in range(len(words) - JD_RESTATEMENT_WINDOW_WORDS + 1):
-                phrase = " ".join(words[i : i + JD_RESTATEMENT_WINDOW_WORDS])
-                if phrase in jd_tokens:
+            for run in _runs(re.findall(r"[a-z0-9]+", low)):
+                if " ".join(run) in jd_tokens:
                     violations.append("jd_restatement_in_bullet")
                     snippet = re.sub(r"\s+", " ", content).strip()[:140]
                     if snippet:

@@ -690,6 +690,12 @@ class CompanyBriefEngine(
                     draft_markdown=prior_md,
                     findings=research_findings,
                     company_name=judged_company_name,
+                    handoff_judge_reason=str(
+                        (
+                            (brief.get("apps_rg_targeting_brief_sidecar") or {}).get("x2_judge_receipt") or {}
+                        ).get("reason")
+                        or ""
+                    ),
                 )
                 _t_repair = time.perf_counter()
                 repair_error = ""
