@@ -42,15 +42,17 @@ def test_l1_plans_the_job_description_families_too() -> None:
 
 
 def _forbid_model_paths(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Any brief generation or IDE CLI call in these tests is a defect: fail loudly instead."""
+    """Any brief generation or model CLI call in these tests is a defect: fail loudly instead."""
     from apps_research.engines.company_brief_engine import CompanyBriefEngine
-    from infrastructure.sdks_mcps import agy_cli_transport
+    from apps_research.integrations import ide_cli_research_gateway as gateway
 
     def _forbidden(*_args: Any, **_kwargs: Any) -> None:
         raise AssertionError("a model path ran in a hermetic L1 test")
 
     monkeypatch.setattr(CompanyBriefEngine, "execute", _forbidden)
-    monkeypatch.setattr(agy_cli_transport, "run_agy", _forbidden)
+    # The research gateway looks its runners up at call time: the Claude CLI drafts, the OpenAI CLI judges.
+    for runner in ("run_claude", "run_openai_cli", "run_openai_cli_structured"):
+        monkeypatch.setattr(gateway, runner, _forbidden)
     monkeypatch.setattr(search_retrieval, "is_retrieval_configured", lambda: False)
 
 
