@@ -322,6 +322,11 @@ def headline_pillar_contract_block() -> str:
         "the pillar states that. When the claim text shows the candidate built or operated something, "
         "the pillar names the thing built or operated at capability level; a theme phrase that only "
         "frames the work (how an organisation changes, a model for operating) is context, never the pillar.\n"
+        "- Choose the facts by the mandate, not the mandate by the facts: first name the target role's "
+        "most emphasized asks in JD_TEXT and BRIEFING, including how its work is supervised (who approves "
+        "it, how it is evaluated, what is escalated to a person); then give X, Y, Z to the asks an "
+        "allowed fact answers, most emphasized first. A pillar for an ask no allowed fact answers is "
+        "invented positioning.\n"
         "- For each cited fact, decide which requirement of the target mandate it answers (TARGET_TITLE "
         "and JD_TEXT say what the role must own; they are targeting only, never proof), then name the "
         "capability area in the plain words a reader of that job description would use for it.\n"
@@ -1335,7 +1340,7 @@ def evaluate_executive_summary_altitude_x2_gates(
             budget_ok,
             budget_detail,
             "verified dollar stewardship surfaced when the JD asks for budget/P&L ownership",
-            None if budget_ok else f"{budget_detail}. The JD asks for budget ownership: state the verified dollar figure once in plain words (e.g. 'a $[X]M+ client portfolio'), never 'SOW' or charter counts.",
+            None if budget_ok else f"{budget_detail}. The JD asks for budget ownership: state the verified dollar figure once in plain words that keep what it measures (e.g. 'stewarded $[X]M+ in contracted client work' for statement-of-work value), never 'SOW' or charter counts.",
         ),
         _g(
             "x2_executive_summary_leadership_scope_present",
@@ -2976,7 +2981,9 @@ def bullet_business_outcome_proof_rule(outcome: str) -> str:
         f"such as {results} (', which {_named_or_first(result_verbs, 'compressed')} ...'), never as a "
         "'to <verb>' purpose clause. "
         "Drop figures beyond the figure stacking cap and any detail the executive summary owns, never the "
-        "result itself; a bullet that only describes what was built is invalid.)"
+        "result itself; a bullet that only describes what was built is invalid. State the result in plain "
+        "words with its meaning unchanged: a coined label in it is restated, never copied (RESTATE SOURCE "
+        "WORDING PLAINLY).)"
     )
 
 
