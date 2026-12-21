@@ -25,6 +25,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     bullet_sibling_figures_rule,
     experience_bullet_mandatory_proof,
 )
+from apps_rg.runtime.judges.judge_evidence_statements import mask_unallocated_figures
 from apps_rg.runtime.base_resume_employment import employment_time_window, role_episode_bundle_title
 from apps_rg.runtime.sections.ibm_graph_role_episode_registry import (
     BUNDLES_PATH as IBM_BUNDLES_PATH,
@@ -143,7 +144,9 @@ PROMOTABLE_METRIC_OUTCOME_IDS: tuple[str, ...] = approved_metric_outcome_ids_fro
 FORBIDDEN_METRIC_SUBSTRINGS: tuple[str, ...] = ibm_held_metric_spellings()
 
 
-def approved_promotable_metric_evidence(section_id: str) -> list[dict[str, Any]]:
+def approved_promotable_metric_evidence(
+    section_id: str, *, bundle_ids: set[str] | frozenset[str] | None = None
+) -> list[dict[str, Any]]:
     """X1D judge evidence for approved, promotable, section-eligible metric_outcomes.
 
     Typed-edge role-facet guardrails: per-bundle metric selection is capped for section
@@ -156,12 +159,18 @@ def approved_promotable_metric_evidence(section_id: str) -> list[dict[str, Any]]
     ``unsupported_metric`` to the judge even though X2 accepts it. This surfaces those nodes
     as allowed-evidence facts (``claim_text`` carries the figure) for the X1D judge ONLY —
     it does not change selection, display, the X2 allowed-fact scope, or generation.
+
+    ``bundle_ids`` keeps only the nodes bound to those bundles: the section's own slot bundles. A node
+    of a bundle the section was not allocated is a result the section may not state, and a judge that
+    reads it grades its omission; the writer is shown the same rows (``judge_evidence_block``).
     """
     nodes = _ibm_metric_outcome_nodes()
     out: list[dict[str, Any]] = []
     for mid in PROMOTABLE_METRIC_OUTCOME_IDS:
         node = nodes.get(mid) or {}
         if section_id not in (node.get("section_eligibility") or []):
+            continue
+        if bundle_ids is not None and not set(node.get("bundle_bindings") or ()) & set(bundle_ids):
             continue
         metric_text = str(node.get("metric") or "").strip()
         if scan_forbidden_metrics_in_text(metric_text):
@@ -422,6 +431,17 @@ def assert_ibm_role_episode_evidence_pack_has_no_forbidden_leaks(pack_text: str)
         )
 
 
+IBM_UNANCHORED_JARGON: tuple[str, ...] = (
+    "dimensional modeling",
+    "semantic view",
+    "semantic views",
+    "semantic layer",
+    "lineage control",
+    "lineage controls",
+    "metadata lineage",
+)
+
+
 def format_ibm_role_episode_evidence_pack(
     runtime_payload: dict[str, Any],
     *,
@@ -533,6 +553,7 @@ def format_ibm_role_episode_evidence_pack(
         meta["ibm_bullet_slot_bundle_map_resolved"] = dict(resolved_slot_map)
     active_slots = [s for s in IBM_BULLET_SLOT_IDS if s in _plan_fact_by_slot] if _plan_fact_by_slot else list(IBM_BULLET_SLOT_IDS)
     slot_blocks: list[str] = []
+    grounding_corpora: list[str] = []
     for slot_id in active_slots:
         _slot_fact = _plan_fact_by_slot.get(slot_id) or {}
         bundle_id = str(_slot_fact.get("role_episode_bundle_id") or "").strip() or str(resolved_slot_map.get(slot_id) or IBM_BULLET_SLOT_BUNDLE_MAP.get(slot_id, ""))
@@ -560,6 +581,17 @@ def format_ibm_role_episode_evidence_pack(
             _slot_outcome = "Qualitative business outcome only (do NOT emit any numeric metric from bundle metadata)."
         else:
             _slot_outcome = _raw_outcome
+        # A qualitative slot keeps its episode's verified results, stated without their figures: the
+        # allocation gave the slot no figure (each figure appears once per resume), not no result.
+        _results_without_figure = (
+            [
+                str(row.get("claim_text") or "").strip()
+                for row in approved_promotable_metric_evidence(section_id, bundle_ids={bundle_id})
+                if str(row.get("claim_text") or "").strip()
+            ]
+            if is_qualitative_slot
+            else []
+        )
 
         lines = [
             f"{slot_id} | compose_one_bullet_from:",
@@ -586,15 +618,8 @@ def format_ibm_role_episode_evidence_pack(
             for p in ((skill_index.get(sid) or {}).get("allowed_phrases") or [])[:5]
         ).lower()
         _grounding_corpus = f"{_raw_chunk.lower()} {_allowed_phrase_blob}".strip()
-        _unanchored_jargon = (
-            "dimensional modeling",
-            "semantic view",
-            "semantic views",
-            "semantic layer",
-            "lineage control",
-            "lineage controls",
-            "metadata lineage",
-        )
+        grounding_corpora.append(_grounding_corpus if _raw_chunk else "")
+        _unanchored_jargon = IBM_UNANCHORED_JARGON
         _arch_signals = [
             str(sig).strip()
             for sig in (bundle.get("architecture_scope_signals") or [])
@@ -612,6 +637,11 @@ def format_ibm_role_episode_evidence_pack(
             for sig in _arch_signals:
                 lines.append(f"    - {sig}")
         lines.append(f"  operating_context: {bundle.get('operating_context')}")
+        for _result in _results_without_figure:
+            lines.append(
+                f"  verified_result_without_figure: {mask_unallocated_figures(_result, frozenset())} "
+                "(this slot states no figure: state this result in words without its number, or leave it out)"
+            )
         lines.append(
             "  bullet_intent: Compose a qualitative, outcome-oriented bullet grounded in slot_fact_story with NO numeric metric."
             if is_qualitative_slot
@@ -629,7 +659,10 @@ def format_ibm_role_episode_evidence_pack(
                 "and verbatim_grounding_anchor/raw_chunk atoms; NEVER invent ungrounded technical sub-phrases "
                 "such as 'dimensional BI semantic views' or 'metadata lineage controls' unless present verbatim "
                 "below. EVERY bullet must ALSO satisfy ALL of: "
-                "(1) open with a STRONG executive verb (Led/Directed/Drove/Owned/Architected — never "
+                "(1) open with an active executive verb that claims no more ownership than this slot's evidence "
+                "states (a delivery verb such as Built, Delivered, Designed or Architected; Led, Directed or Owned "
+                "only for what a statement says the candidate led, directed or owned, with the object that "
+                "statement gives: owning a role within an effort is not owning the effort; never "
                 "the ledger's weak verb like 'Conducted'); (2) carry an organizational scale signal "
                 "(enterprise/portfolio/cross-functional); (3) name >=1 concrete technology or "
                 "mechanism token grounded verbatim below — a bullet with zero named tech fails "
@@ -684,7 +717,34 @@ def format_ibm_role_episode_evidence_pack(
 
         slot_blocks.append("\n".join(lines))
 
-    out = header + "\n\n" + "\n\n".join(slot_blocks)
+    from apps_rg.runtime.judges.judge_evidence_statements import (
+        judge_evidence_statements,
+        render_judge_evidence_block,
+        section_redactor,
+    )
+    from apps_rg.runtime.judges.grade_only_judge_packet import attach_episode_evidence
+    from apps_rg.runtime.sections.ibm_bullets.metric_repairs import ibm_bullets_judge_fact_packet
+
+    header_row = runtime_payload.get("ibm_header")
+    statements = judge_evidence_statements(
+        attach_episode_evidence(
+            ibm_bullets_judge_fact_packet(
+                ibm_facts=[dict(f) for f in plan.get("facts") or [] if isinstance(f, dict)],
+                ibm_header=dict(header_row) if isinstance(header_row, dict) else {},
+            )
+        ),
+        redact=section_redactor(section_id, plan),
+    )
+    # The writer view leaves out a statement whose specialist term (dimensional models, semantic views,
+    # lineage controls) no slot's source chunk or bound skill phrases state: the slot cannot claim it,
+    # so offering it would invite an unanchored claim. The judges still read it; it is never stated.
+    corpus = " ".join(grounding_corpora)
+    statements = tuple(
+        st for st in statements
+        if not (corpus and any(tok in st.text.lower() and tok not in corpus for tok in IBM_UNANCHORED_JARGON))
+    )
+    judge_block = render_judge_evidence_block(statements)
+    out = header + "\n\n" + "\n\n".join(slot_blocks) + (f"\n\n{judge_block}" if judge_block else "")
     assert_ibm_role_episode_evidence_pack_has_no_forbidden_leaks(out)
     return out
 

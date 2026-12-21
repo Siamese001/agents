@@ -7,7 +7,7 @@ judge runs, and a judge never grades a check its writer was not told.
 """
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Any, Mapping, Sequence
 
 from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     EMPLOYMENT_BULLET_TAUGHT_JUDGE_CHECKS,
@@ -53,7 +53,20 @@ assert_writer_taught_checks_are_judged("executive_summary", EXECUTIVE_SUMMARY_TA
 assert_writer_taught_checks_are_judged("headline", HEADLINE_TAUGHT_JUDGE_CHECKS)
 
 
+def executive_summary_judge_evidence_block(selected_fact_plan: Mapping[str, Any] | None, allowed_fact_ids: Any) -> str:
+    """The summary writer's copy of every statement its judges read (the plan's fact rows with full
+    chunks and display overrides, as ``build_executive_summary_judge_packet`` enriches them), as a
+    prompt section; "" when the plan has no facts."""
+    from apps_rg.runtime.judges.executive_summary_judge_packet import enrich_allowed_fact_packet_for_judges
+    from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
+
+    plan_facts = [dict(f) for f in ((selected_fact_plan or {}).get("facts") or []) if isinstance(f, Mapping)]
+    block = judge_evidence_block(enrich_allowed_fact_packet_for_judges(plan_facts, {str(x) for x in allowed_fact_ids or ()}))
+    return f"\n\n{block}\n" if block else ""
+
+
 __all__ = [
+    "executive_summary_judge_evidence_block",
     "EMPLOYMENT_BULLETS_PROFILE_SECTION",
     "ROLE_NARRATIVE_PROFILE_SECTION",
     "assert_writer_taught_checks_are_judged",

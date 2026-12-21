@@ -347,10 +347,12 @@ def test_narrative_prompt_shows_the_episode_context_and_only_the_allocated_bundl
     # The writer sees what kind of organization the employer was, in the evidence's own words.
     assert "ROLE_EPISODE_CONTEXT" in prompt
     assert f"- {EPISODE_CONTEXT}" in prompt
-    # The fact lines no longer spend their length cap on verbatim repeats of the claim.
-    fact_line = next(line for line in prompt.splitlines() if line.startswith(f"- {NARRATIVE_ALLOWED[0]}:"))
-    assert fact_line.count("Built insurer AWS modernization business cases") == 1
-    assert "stealth-startup role episode" in fact_line
+    # The fact's full chunk reaches the writer once (no length cap, no verbatim repeat of the claim),
+    # grouped under its fact id in the judge-visible evidence block.
+    evidence = prompt.split("JUDGE_VISIBLE_EVIDENCE", 1)[1]
+    assert f"[{NARRATIVE_ALLOWED[0]}]" in evidence
+    assert evidence.count("Built insurer AWS modernization business cases") == 1
+    assert "stealth-startup role episode" in evidence
     # A bundle the narrative was not allocated is not shown, so its ranking phrases cannot leak.
     assert "reb_insurtech_founder_led_market_creation" not in prompt
     assert "middle-market" not in prompt

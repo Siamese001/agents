@@ -483,7 +483,11 @@ def audit_section_prompt_judge_alignment(shape: SectionProductShape) -> list[Pro
     violations: list[PromptJudgeViolation] = []
     violations.extend(audit_contract_judge_refs(shape))
 
-    prompt_text = collect_section_prompt_corpus(shape.section_id)
+    # The judge-visible evidence block is source data the writer chooses from, not taught rules: a
+    # statement that happens to say "mechanism" or "role episode" must not satisfy a taught-rule marker.
+    from apps_rg.runtime.judges.judge_evidence_statements import without_judge_evidence_blocks
+
+    prompt_text = without_judge_evidence_blocks(collect_section_prompt_corpus(shape.section_id))
     rubric_text = collect_section_judge_corpus(shape.section_id)
     if not rubric_text.strip():
         violations.append(

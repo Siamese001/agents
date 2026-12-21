@@ -14,7 +14,7 @@ from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import (
     executive_summary_lower_bound_rule, executive_summary_purpose_clause_rule, executive_summary_s1_opener_rule,
     executive_summary_sentence_opener_rule, filter_executive_summary_credential_elevation_ids, reserved_details_prompt_block,
 )
-from apps_rg.runtime.judges.writer_taught_judge_checks import executive_summary_taught_checks_rule
+from apps_rg.runtime.judges.writer_taught_judge_checks import executive_summary_judge_evidence_block, executive_summary_taught_checks_rule
 from apps_rg.runtime.contracts.writer_limits_ssot import exec_summary_cadence_rule, exec_summary_length_rule, exec_summary_roll_call_rule
 from apps_rg.runtime.offline_contract_status import OFFLINE_CONTRACT_STUB_RUNTIME_STATUS
 from apps_rg.runtime.section_model_limits import external_openai_generation_model, resolve_section_generation_model
@@ -110,7 +110,7 @@ def build_v2_prompt_messages(
         allowed_fact_ids_json=json.dumps(citable_ids, ensure_ascii=False),
         verified_facts_json=json.dumps(list(compact_verified_facts), ensure_ascii=False, separators=(",", ":")),
     )
-    user_body += reserved_details_prompt_block(selected_fact_plan)
+    user_body += executive_summary_judge_evidence_block(selected_fact_plan, allowed_fact_ids_ordered) + reserved_details_prompt_block(selected_fact_plan)
     if focus := str(diagnostic_focus or "").strip():
         user_body = f"<RECOVERY_DIAGNOSTIC_FOCUS>\n{focus}\n</RECOVERY_DIAGNOSTIC_FOCUS>\n\n" + user_body
     if prior_draft and rejection_feedback:

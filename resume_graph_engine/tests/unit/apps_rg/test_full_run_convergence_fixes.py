@@ -1054,8 +1054,10 @@ def test_wave4_ibm_3slot_selector_gate_density_and_episode_grounding(tmp_path: P
     }
     pack_text = format_ibm_role_episode_evidence_pack(ibm_payload, section_id="ibm_bullets")
     assert "verbatim_grounding_anchor (raw_chunk):" in pack_text
+    # The writer's copy of the judge rows leaves these out too: no slot's source states them.
     assert "Dimensional modeling and executive BI semantic views" not in pack_text
     assert "Data-quality and lineage controls embedded in reporting workflows" not in pack_text
+    assert "JUDGE_VISIBLE_EVIDENCE" in pack_text
     assert "verbatim bound_skills.allowed_phrases" in _legacy_i0(ibm_payload, active_bullet_ids=("bul_ibm_003",))
 
 
@@ -1203,7 +1205,10 @@ def test_wave5_headline_template_and_prompts_prevent_governance_narrowing() -> N
         / "role_episode"
         / "prompt_compiler.py"
     ).read_text(encoding="utf-8")
-    assert "streamlining carrier operations" in role_compiler_src
+    # The founder AWS-modernization/carrier-conversion pairing instruction was removed: it told the writer
+    # to join two separately stated facts as cause and effect. The compiler now forbids that join.
+    assert "streamlining carrier operations" not in role_compiler_src
+    assert "never present two workstreams or two statements as cause and effect" in role_compiler_src
     assert "anchor the role's concrete executive remit and operating context" in role_compiler_src
 
 
@@ -4934,7 +4939,11 @@ def test_wave21_slalom_narrative_anti_keyword_dump_header_grounding_and_420s_tim
         / "role_episode"
         / "x2_gates.py"
     ).read_text(encoding="utf-8")
-    assert '"role_header": dict(l2[cfg.header_key])' in x2_src
+    assert "role_episode_judge_fact_packet(" in x2_src
+    packet_src = (
+        REPO_ROOT / "resume_graph_engine" / "src" / "apps_rg" / "runtime" / "sections" / "role_episode" / "judge_fact_packet.py"
+    ).read_text(encoding="utf-8")
+    assert '{"role_header": dict(role_header)}' in packet_src
 
     root_cfg = (REPO_ROOT / "config" / "provider_profiles.yaml").read_text(encoding="utf-8")
     app_cfg = (

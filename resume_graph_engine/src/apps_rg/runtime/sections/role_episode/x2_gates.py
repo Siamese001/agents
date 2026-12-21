@@ -6,7 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates, role_scope_judge_evidence
+from apps_rg.runtime.contracts.prompt_validator_vocab_ssot import reserved_detail_gates
 from apps_rg.runtime.contracts.writer_limits_ssot import narrative_bullet_cosine_max, within_section_cosine_max
 from apps_rg.runtime.contracts.x2_gate_ids import narrative_bullet_overlap_gate_id, within_section_bullet_overlap_gate_id
 from apps_rg.runtime.reasoning.employment_bullet_pool import (
@@ -43,6 +43,7 @@ from apps_rg.runtime.quality.overlap_engine import (
     evaluate_narrative_section_overlap,
 )
 from ._parent import parent_attr
+from .judge_fact_packet import role_episode_judge_fact_packet
 from .bullet_normalization import _fact_id_from_row, _normalize_bullets
 from .lane_config import (
     ROLE_EPISODE_FINAL_BULLET_COUNT,
@@ -558,22 +559,13 @@ def _judge_rows(
     mode = "mocked" if mock_judges else "blocked_if_unavailable"
     candidate_for_judge = {k: v for k, v in l2.items() if k != "selected_fact_plan"}
     sfp = l2.get("selected_fact_plan") if isinstance(l2.get("selected_fact_plan"), dict) else {}
-    plan_facts = [
-        {
-            "fact_id": f.get("fact_id"),
-            "role_episode_bundle_id": f.get("role_episode_bundle_id"),
-            "claim_text": f.get("claim_text"),
-            "domain": f.get("domain"),
-            "allowed_graph_evidence_ids": f.get("allowed_graph_evidence_ids"),
-            "raw_chunk": str(f.get("raw_chunk") or ""),
-        }
-        for f in list(sfp.get("facts") or [])
-        if isinstance(f, dict)
-    ]
     rp = runtime_payload or {}
-    # The verified words naming each group the role led or worked across, as its writer was given
-    # them (the same selected plan its prompt and X2 read).
-    role_scope_evidence = role_scope_judge_evidence(sfp)
+    # The same packet the writer prompt rendered (role_episode_judge_fact_packet).
+    judge_fact_packet = role_episode_judge_fact_packet(
+        sfp,
+        allowed_fact_ids,
+        dict(l2[cfg.header_key]) if isinstance(l2.get(cfg.header_key), dict) else None,
+    )
     proof_rows = [
         judge.to_dict()
         for judge in run_role_episode_judges(
@@ -592,16 +584,7 @@ def _judge_rows(
                 "targeting_only": True,
             },
             deterministic_gate_summary={"x2_gates": x2_gates},
-            allowed_fact_packet={
-                "allowed_fact_ids": allowed_fact_ids,
-                "facts": plan_facts,
-                **(
-                    {"role_header": dict(l2[cfg.header_key])}
-                    if isinstance(l2.get(cfg.header_key), dict)
-                    else {}
-                ),
-                **({"role_scope_evidence": role_scope_evidence} if role_scope_evidence else {}),
-            },
+            allowed_fact_packet=judge_fact_packet,
         )
     ]
     if cfg.is_bullet_lane and artifact_dir is not None and is_employment_pool_generation(generation_meta):

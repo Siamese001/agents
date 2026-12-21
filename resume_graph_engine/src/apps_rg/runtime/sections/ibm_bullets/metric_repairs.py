@@ -401,6 +401,31 @@ def align_ibm_claim_ledger_from_canonical_facts(
         parsed["claim_ledger"] = ledger
 
 
+def ibm_bullets_judge_fact_packet(
+    *,
+    ibm_facts: list[dict[str, Any]],
+    ibm_header: dict[str, Any],
+    proof_pool_ref: str = "",
+    proof_pool_digest: str = "",
+) -> list[dict[str, Any]]:
+    """The IBM bullets judges' allowed-fact packet: the plan's slot facts, the approved metric
+    outcomes of the slots' own bundles, and the header. The writer prompt renders the same rows."""
+    from apps_rg.runtime.sections.ibm_role_episode_evidence import approved_promotable_metric_evidence
+
+    bundle_ids = {
+        str(f.get("role_episode_bundle_id") or "").strip()
+        for f in ibm_facts
+        if isinstance(f, dict) and str(f.get("role_episode_bundle_id") or "").strip()
+    }
+    return build_ibm_bullets_allowed_fact_packet(
+        ibm_facts=ibm_facts,
+        ibm_header=ibm_header,
+        proof_pool_ref=proof_pool_ref,
+        proof_pool_digest=proof_pool_digest,
+        approved_metric_evidence=approved_promotable_metric_evidence("ibm_bullets", bundle_ids=bundle_ids),
+    )
+
+
 def build_ibm_bullets_allowed_fact_packet(
     *,
     ibm_facts: list[dict[str, Any]],

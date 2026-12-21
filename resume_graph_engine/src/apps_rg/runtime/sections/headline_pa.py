@@ -313,6 +313,24 @@ def build_headline_assembly_input(
         "\n\n" + format_headline_positioning_evidence_pack(runtime_payload, section_id="headline") + "\n"
     )
 
+    # The writer is shown, word for word, every statement the headline judges read (the same
+    # allowed-fact packet the lane builds for them).
+    from apps_rg.runtime.judges.judge_evidence_statements import judge_evidence_block
+    from apps_rg.runtime.sections.headline_v2.evidence_firewall import build_headline_allowed_fact_packet
+
+    plan_for_judges = runtime_payload.get("selected_fact_plan")
+    judge_block = judge_evidence_block(
+        build_headline_allowed_fact_packet(
+            selected_fact_plan=plan_for_judges if isinstance(plan_for_judges, dict) else {},
+            proof_pool_ref="",
+            proof_pool_digest="",
+            allowed_fact_ids=[str(x) for x in runtime_payload.get("allowed_fact_ids") or []],
+            proof_pool_metadata=pp_meta,
+        )
+    )
+    if judge_block:
+        positioning_block += "\n" + judge_block + "\n"
+
     c0_block = (
         "CANONICAL_EMPLOYMENT_BULLETS (proof only; do not paste verbatim into headline_line):\n"
         + fact_lines.strip()
