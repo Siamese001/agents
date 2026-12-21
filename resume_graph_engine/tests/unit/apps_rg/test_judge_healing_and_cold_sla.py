@@ -108,7 +108,7 @@ def test_ibm_narrative_judge_feedback_rewrite_accepts_only_on_rank_improvement(
         ],
     }
     failing_x1d = [
-        {"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 3.2, "findings": ["Too generic."]}
+        {"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 3.2, "findings": ["Too generic."]}
     ]
     repaired_json = json.dumps(
         {
@@ -155,7 +155,7 @@ def test_ibm_narrative_judge_feedback_rewrite_accepts_only_on_rank_improvement(
             JudgeOutput(
                 judge_id="j1",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_PASS",
                 model_name="gemini-4-argon-high",
@@ -181,7 +181,7 @@ def test_ibm_narrative_judge_feedback_rewrite_accepts_only_on_rank_improvement(
         artifact_dir=tmp_path,
         runtime_generation_status="REAL_LLM",
         companion_text=companion,
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         judge_mode="blocked_if_unavailable",
         allowed_fact_packet={"allowed_fact_ids": ["bul_ibm_001", "bul_ibm_002"]},
         targeting_context={"target_company": "Truist", "targeting_only": True},
@@ -243,7 +243,7 @@ def test_bullet_judge_llm_rewrite_reverts_when_rejudge_does_not_improve(
         bullets=[],
         claim_ledger=[],
         parsed_for_x2={},
-        x1d=[{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 3.8, "findings": ["Weak"]}],
+        x1d=[{"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 3.8, "findings": ["Weak"]}],
         x2=[{"gate_id": "g1", "pass": True}],
         usage_doc={"original": True},
         canon_doc={},
@@ -254,7 +254,7 @@ def test_bullet_judge_llm_rewrite_reverts_when_rejudge_does_not_improve(
         rebuild_state=_rebuild,
         run_x2=lambda _st, _x1d: [{"gate_id": "g1", "pass": True}],
         run_judges=lambda _st, _keys: [
-            {"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 3.5, "findings": ["Worse"]}
+            {"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 3.5, "findings": ["Worse"]}
         ],
         write_usage_ledger=lambda st: usage_path.write_text(json.dumps(st.usage_doc) + "\n", encoding="utf-8"),
         write_lane_artifacts=lambda _st, _x2: None,
@@ -704,7 +704,7 @@ def test_competencies_x1d_embeds_fact_packet_briefing_and_writes_packet(
     outputs = competencies_x1d.run_competencies_judges(
         competencies=[{"category_label": "AI Architecture", "terms": [{"text": "Agentic Control Planes", "source_fact_id": "bul_unify_001", "source_fact_ids": ["bul_unify_001"]}]}],
         claim_ledger=[{"claim_text": "Agentic Control Planes", "source_fact_ids": ["bul_unify_001"]}],
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         mode="blocked_if_unavailable",
         artifact_base=tmp_path,
         allowed_fact_packet=fact_packet,
@@ -854,7 +854,7 @@ def test_headline_healing_reverts_when_rejudge_score_does_not_improve(
             JudgeOutput(
                 judge_id="j1",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -880,7 +880,7 @@ def test_headline_healing_reverts_when_rejudge_score_does_not_improve(
         allowed_fact_ids=allowed,
         proof_pool_metadata=None,
         runtime_payload=runtime_payload,
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         companion_context="",
         judge_mode="mocked",
         judge_allowed_mock=True,
@@ -976,7 +976,7 @@ def test_unify_narrative_line979_runs_x1d_rewrite_after_pre_judge_rewrite_and_pr
             JudgeOutput(
                 judge_id="j1",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -1007,7 +1007,7 @@ def test_unify_narrative_line979_runs_x1d_rewrite_after_pre_judge_rewrite_and_pr
         artifact_dir=tmp_path,
         runtime_generation_status="REAL_LLM",
         companion_text="",
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         judge_mode="blocked_if_unavailable",
         allowed_fact_packet={"allowed_fact_ids": ["bul_unify_001"], "facts": []},
         targeting_context={"target_title": "Head of AI"},
@@ -1103,7 +1103,7 @@ def test_role_episode_rewrite_preserves_generation_meta_and_selection_on_reject(
         {"generation_method": "llm_selected_graph_bound_surface", "llm_output_used": True, "source_fact_ids": ["bul_slalom_001"], "final_materialized_acceptance_ok": True},
     )
     _x2_fn = lambda **_k: [{"gate_id": "g1", "pass": True}]
-    _judge_fn = lambda **_k: [{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 3.5, "advisory_only": False}]
+    _judge_fn = lambda **_k: [{"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 3.5, "advisory_only": False}]
     for mod in (lg, rel_mod):
         monkeypatch.setattr(mod, "rel_posix", lambda *_a, **_k: "artifacts/test/slalom")
         monkeypatch.setattr(mod, "apply_proof_pool_to_usage_ledger", lambda doc, _p: doc)
@@ -1407,7 +1407,7 @@ def test_competencies_lane_x2_before_x1d_and_revert_on_worse(
             allow_non_allow_exit_zero=False,
             allow_test_mock_judges=False,
             allow_test_mock_provider=False,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
         ),
         artifact_dir_override=dir_a,
         print_output=False,
@@ -1432,9 +1432,9 @@ def test_competencies_lane_x2_before_x1d_and_revert_on_worse(
         sc = next(scores_b)
         return [
             JudgeOutput(
-                judge_id="x1d_gemini_pro_competencies",
+                judge_id="x1d_slot1_judge_competencies",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -1474,7 +1474,7 @@ def test_competencies_lane_x2_before_x1d_and_revert_on_worse(
             allow_non_allow_exit_zero=False,
             allow_test_mock_judges=False,
             allow_test_mock_provider=False,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
         ),
         artifact_dir_override=dir_b,
         print_output=False,
@@ -1573,7 +1573,7 @@ def test_ibm_narrative_lane_x2_before_x1d_skips_judges(
             allow_non_allow_exit_zero=False,
             allow_test_mock_judges=False,
             allow_test_mock_provider=False,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
         ),
         artifact_dir_override=tmp_path,
         print_output=False,
@@ -1731,7 +1731,7 @@ def test_unify_narrative_full_execution_invokes_judges_after_pre_judge_rewrite_f
                 pass_=True,
                 findings=[],
             )
-            for jk in (kw.get("judge_keys") or ["gemini_pro"])
+            for jk in (kw.get("judge_keys") or ["slot1_judge"])
         ]
 
     monkeypatch.setattr(bjl, "run_unify_narrative_judges", _fake_unify_judges)
@@ -1749,7 +1749,7 @@ def test_unify_narrative_full_execution_invokes_judges_after_pre_judge_rewrite_f
             allow_non_allow_exit_zero=False,
             allow_test_mock_judges=False,
             allow_test_mock_provider=False,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
         ),
         artifact_dir_override=tmp_path,
     )
@@ -2180,7 +2180,7 @@ def test_ibm_narrative_judge_feedback_rewrite_restores_usage_ledger_on_rejudge_n
             JudgeOutput(
                 judge_id="j1",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -2201,7 +2201,7 @@ def test_ibm_narrative_judge_feedback_rewrite_restores_usage_ledger_on_rejudge_n
         usage_path.write_bytes(b'{"candidate_rejected":true,"claim_count":99}')
         return []
 
-    orig_x1d = [{"provider_key": "gemini_pro", "pass": False, "score": 3.8, "findings": ["Needs work"]}]
+    orig_x1d = [{"provider_key": "slot1_judge", "pass": False, "score": 3.8, "findings": ["Needs work"]}]
     orig_parsed = {
         "narrative_sentence": "Led IBM cloud architecture.",
         "claim_ledger": [{"claim_text": "Led IBM cloud architecture.", "source_fact_ids": ["bul_ibm_001"]}],
@@ -2220,7 +2220,7 @@ def test_ibm_narrative_judge_feedback_rewrite_restores_usage_ledger_on_rejudge_n
         artifact_dir=tmp_path,
         runtime_generation_status="REAL_LLM",
         companion_text="",
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         judge_mode="blocked_if_unavailable",
         allowed_fact_packet={"allowed_fact_ids": ["bul_ibm_001"], "facts": []},
         targeting_context={"target_title": "SVP"},
@@ -2330,7 +2330,7 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
             JudgeOutput(
                 judge_id="j1",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -2353,7 +2353,7 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
         claim_ledger=orig_ledger,
         canon_doc={},
         coverage={},
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         companion_context="",
         judge_mode="blocked_if_unavailable",
         artifact_dir=hl_dir,
@@ -2482,9 +2482,9 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
         )
         return [
             JudgeOutput(
-                judge_id="x1d_gemini_pro_competencies",
+                judge_id="x1d_slot1_judge_competencies",
                 provider_name="Gemini",
-                provider_key="gemini_pro",
+                provider_key="slot1_judge",
                 evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="gemini-4-argon-medium",
@@ -2519,7 +2519,7 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
             allow_non_allow_exit_zero=False,
             allow_test_mock_judges=False,
             allow_test_mock_provider=False,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
         ),
         artifact_dir_override=comp_dir,
         print_output=False,
@@ -2643,7 +2643,7 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
                     pass_=True,
                     findings=[],
                 )
-                for jk in (kw.get("judge_keys") or ["gemini_pro"])
+                for jk in (kw.get("judge_keys") or ["slot1_judge"])
             ],
         )
 
@@ -2670,7 +2670,7 @@ def test_headline_real_llm_execution_retries_preserve_prose_verbatim_under_produ
         args = headline_lane.build_headline_lane_args(
             provider="external_claude",
             temperature=0.35,
-            x1d_judges="gemini_pro",
+            x1d_judges="slot1_judge",
             mock_judges=False,
             target_title="SVP Engineering",
             target_company="Truist",
@@ -3293,9 +3293,9 @@ def test_competencies_evra_active_allocation_accept_persists_receipts_and_reject
             sc = 3.8 if call_n["n"] == 1 else second_score
             return [
                 JudgeOutput(
-                    judge_id="x1d_gemini_pro_competencies",
+                    judge_id="x1d_slot1_judge_competencies",
                     provider_name="Gemini",
-                    provider_key="gemini_pro",
+                    provider_key="slot1_judge",
                     evaluator_mode="MODEL_BACKED",
                     provider_status="MODEL_BACKED_PASS" if sc >= 4.0 else "MODEL_BACKED_FAIL",
                     model_name="gemini-4-argon-medium",
@@ -3330,7 +3330,7 @@ def test_competencies_evra_active_allocation_accept_persists_receipts_and_reject
                 allow_non_allow_exit_zero=False,
                 allow_test_mock_judges=False,
                 allow_test_mock_provider=False,
-                x1d_judges="gemini_pro",
+                x1d_judges="slot1_judge",
             ),
             artifact_dir_override=sub_dir,
             print_output=False,
@@ -3424,7 +3424,7 @@ def test_competencies_frozen_single_path_with_governed_baseline_skips_llm_select
 
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")
     monkeypatch.setattr(ide_judge, "ide_cli_unavailable_reason", lambda environ=None: "")
-    slot1 = resolve_section_proof_judge_model("executive_summary", "gemini_pro")
+    slot1 = resolve_section_proof_judge_model("executive_summary", "slot1_judge")
     slot2 = resolve_section_proof_judge_model("executive_summary", "openai_chatgpt")
     assert slot1.reasoning_effort == "high"
     assert slot2.reasoning_effort == "medium"
@@ -3865,7 +3865,7 @@ def test_bullet_rewrite_restates_the_draft_without_the_lane_owned_fact_plan(
         bullets=[],
         claim_ledger=[],
         parsed_for_x2={},
-        x1d=[{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 0.55, "findings": ["HALLUCINATED_FACT: pioneering"]}],
+        x1d=[{"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 0.55, "findings": ["HALLUCINATED_FACT: pioneering"]}],
         x2=[{"gate_id": "g1", "pass": True}],
         usage_doc={},
         canon_doc={},
@@ -4074,7 +4074,7 @@ def test_bullet_rewrite_gets_one_follow_up_turn_when_its_revision_breaks_a_deter
         bullets=[{"bullet_id": "bul_ibm_001", "bullet_text": "Moved workloads."}],
         claim_ledger=[],
         parsed_for_x2={},
-        x1d=[{"judge_id": "j1", "provider_key": "gemini_pro", "pass": False, "score": 0.2, "findings": ["HALLUCINATED_FACT: moved workloads"]}],
+        x1d=[{"judge_id": "j1", "provider_key": "slot1_judge", "pass": False, "score": 0.2, "findings": ["HALLUCINATED_FACT: moved workloads"]}],
         x2=[{"gate_id": "g1", "pass": True}],
         usage_doc={},
         canon_doc={},
@@ -4084,7 +4084,7 @@ def test_bullet_rewrite_gets_one_follow_up_turn_when_its_revision_breaks_a_deter
         post_chain=lambda d: d,
         rebuild_state=_rebuild,
         run_x2=_x2,
-        run_judges=lambda _st, _keys: [{"judge_id": "j1", "provider_key": "gemini_pro", "pass": True, "score": 0.9, "findings": []}],
+        run_judges=lambda _st, _keys: [{"judge_id": "j1", "provider_key": "slot1_judge", "pass": True, "score": 0.9, "findings": []}],
         write_usage_ledger=lambda _st: None,
         write_lane_artifacts=lambda _st, _x2: None,
     )
@@ -4155,7 +4155,7 @@ def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
         sc = next(scores)
         return [
             JudgeOutput(
-                judge_id="j1", provider_name="Gemini", provider_key="gemini_pro", evaluator_mode="MODEL_BACKED",
+                judge_id="j1", provider_name="Gemini", provider_key="slot1_judge", evaluator_mode="MODEL_BACKED",
                 provider_status="MODEL_BACKED_PASS" if sc >= 0.8 else "MODEL_BACKED_FAIL", model_name="m",
                 provider_available=True, provider_blocked=False, exact_provider_error=None, score=sc,
                 normalized_score=sc, threshold=0.8, normalized_threshold=0.8, pass_=sc >= 0.8,
@@ -4172,7 +4172,7 @@ def test_headline_voice_repair_replaces_the_drafts_self_check_with_its_own(
             "selected_fact_plan": {"facts": [{"fact_id": "bul_unify_001", "claim_text": "Governed agentic platforms, distributed cloud infrastructure, enterprise risk controls, and regulated scale delivery."}]},
             "jd_text": "Lead AI", "briefing": "Brief",
         },
-        judge_keys=["gemini_pro"], companion_context="", judge_mode="mocked", judge_allowed_mock=True,
+        judge_keys=["slot1_judge"], companion_context="", judge_mode="mocked", judge_allowed_mock=True,
         artifact_dir=tmp_path, allowed_fact_packet=[], target_title="SVP", target_company="Acme",
         word_min=HEADLINE_WORD_MIN, word_max=HEADLINE_WORD_MAX, word_count_fn=headline_word_count,
         has_valid_prefix_fn=has_valid_headline_prefix, clarity_report_fn=headline_resume_native_clarity_report,

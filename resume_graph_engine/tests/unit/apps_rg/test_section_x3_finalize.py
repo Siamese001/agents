@@ -147,7 +147,7 @@ def test_finalize_section_lane_x3_excludes_advisory_selector_from_final_text_jud
             {
                 "judges": [
                     {
-                        "provider_key": "gemini_pro",
+                        "provider_key": "slot1_judge",
                         "evaluator_mode": "MODEL_BACKED",
                         "provider_status": "MODEL_BACKED_PASS",
                         "pass": True,
@@ -654,7 +654,7 @@ def test_finalize_section_lane_x3_authorizes_success_with_review(tmp_path: Path)
             {
                 "judges": [
                     {
-                        "provider_key": "gemini_pro",
+                        "provider_key": "slot1_judge",
                         "evaluator_mode": "MODEL_BACKED",
                         "provider_status": "MODEL_BACKED_PASS",
                         "pass": True,

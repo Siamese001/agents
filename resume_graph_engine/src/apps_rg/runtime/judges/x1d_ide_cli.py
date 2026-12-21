@@ -4,7 +4,7 @@ Policy (12/18/2026, models 12/20/2026): Claude models draft on the headless Clau
 on the keyless headless Codex CLI (``codex exec`` on the operator's ChatGPT sign-in) with an approved Codex
 model (``drafting_model_ssot.APPROVED_CODEX_JUDGE_MODELS``) and never a model of the writer's family
 (``INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING``). Only Claude-written work is judged: a gpt, o-series or
-Codex-written draft has no orthogonal judge and fails closed. Slot 1 (``judge_models.<tier>.gemini_pro``) and
+Codex-written draft has no orthogonal judge and fails closed. Slot 1 (``judge_models.<tier>.slot1_judge``) and
 Slot 2 (``ide_cli_judging.second_judge_by_writer_maker``) come from the ``codex_judge_pairing`` block and are two
 independent calls (separate ephemeral Codex threads) that may use the same model. A quota backup is used only
 when it is a different model from the one that hit quota; otherwise the judge blocks with
@@ -165,13 +165,13 @@ def _assert_judge_for_section(model: str, section_id: str, *, context: str) -> s
 
 
 def first_judge_model(section_id: str, tier_label: str) -> tuple[str, str]:
-    """Slot 1 judge for the section's judge tier (``judge_models.<tier>.gemini_pro``, the pairing's Slot 1)."""
+    """Slot 1 judge for the section's judge tier (``judge_models.<tier>.slot1_judge``, the pairing's Slot 1)."""
     jm = _profiles().get("judge_models") or {}
     tier_cfg = jm.get(tier_label) if isinstance(jm, Mapping) else {}
-    default_model = str((tier_cfg or {}).get("gemini_pro") or "").strip() if isinstance(tier_cfg, Mapping) else ""
+    default_model = str((tier_cfg or {}).get("slot1_judge") or "").strip() if isinstance(tier_cfg, Mapping) else ""
     if not default_model:
-        raise IdeCliJudgeConfigError(f"Missing judge_models.{tier_label}.gemini_pro")
-    model = _assert_judge_for_section(default_model, section_id, context=f"judge_models.{tier_label}.gemini_pro")
+        raise IdeCliJudgeConfigError(f"Missing judge_models.{tier_label}.slot1_judge")
+    model = _assert_judge_for_section(default_model, section_id, context=f"judge_models.{tier_label}.slot1_judge")
     return model, "yaml_judge_models"
 
 
@@ -197,7 +197,7 @@ def judge_slot_effort(provider_key: str, tier_label: str) -> str | None:
         pairing = parse_codex_judge_pairing(_profiles(), source=str(get_provider_profiles_path()))
     except UnapprovedJudgeModelError:
         return None
-    if provider_key == "gemini_pro":
+    if provider_key == "slot1_judge":
         try:
             return pairing.slot1(tier_label).effort
         except UnapprovedJudgeModelError:
@@ -249,7 +249,7 @@ def _governed_judge_quota_backups(section_id: str, provider_key: str, primary_pi
     cfg = _judging_cfg()
     writer_pin = lane_writer_model(section_id)
     actual_writer = actual_lane_writer_model(section_id) or ""
-    if provider_key == "gemini_pro":
+    if provider_key == "slot1_judge":
         raw_backups = list(((cfg.get("quota_backup_first_judge_by_tier") or {}).get(judge_tier_label(section_id))) or [])
     else:
         eff_maker = maker_of(actual_writer) if actual_writer else (maker_of(writer_pin) if writer_pin else DEFAULT_WRITER_MAKER)
@@ -368,7 +368,7 @@ def pinned_ide_models_for_preflight(environ: Mapping[str, str] | None = None) ->
     out: dict[str, list[str]] = {"judges": [], "generation": []}
     if uses_ide_cli_judges(env):
         for tier_name in ("enhanced", "standard"):
-            pin = str(((data.get("judge_models") or {}).get(tier_name) or {}).get("gemini_pro") or "").strip()
+            pin = str(((data.get("judge_models") or {}).get(tier_name) or {}).get("slot1_judge") or "").strip()
             if pin and pin not in out["judges"]:
                 out["judges"].append(pin)
         for pin_val in (_judging_cfg().get("second_judge_by_writer_maker") or {}).values():

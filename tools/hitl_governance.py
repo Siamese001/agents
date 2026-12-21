@@ -691,6 +691,8 @@ PLAN_ONLY_TRIGGERS = (
     "stop before executing",
 )
 
+# Detects model tokens in free text. ``gemini-*`` stays detectable on purpose: a Gemini token is never approved
+# (see ``load_approved_provider_models``), so detecting it is what refuses it.
 MODEL_TOKEN_PATTERN = re.compile(
     r"\b(?:gpt-[0-9]+(?:\.[0-9]+)?(?:-[a-z0-9]+)*|claude-[a-z0-9-]+|gemini-[0-9]+(?:\.[0-9]+)?(?:-[a-z0-9]+)*)\b",
     re.IGNORECASE,
@@ -730,7 +732,6 @@ def load_approved_provider_models(repo_root: Path | str | None = None) -> set[st
                                 "model",
                                 "backup_model",
                                 "default_model",
-                                "gemini_pro",
                                 "openai_chatgpt",
                                 "snapshot_id",
                             ) and isinstance(v, str):
@@ -742,7 +743,7 @@ def load_approved_provider_models(repo_root: Path | str | None = None) -> set[st
                                 "model_map",
                             ) and isinstance(v, dict):
                                 for mk, m in v.items():
-                                    if isinstance(mk, str) and any(p in mk.lower() for p in ("gpt-", "claude-", "gemini-")):
+                                    if isinstance(mk, str) and any(p in mk.lower() for p in ("gpt-", "claude-")):
                                         approved.add(mk.strip())
                                     if isinstance(m, str):
                                         approved.add(m.strip())
@@ -781,15 +782,17 @@ def load_approved_provider_models(repo_root: Path | str | None = None) -> set[st
 
         for line in text.splitlines():
             m = re.search(
-                r"(?:model|backup_model|snapshot_id|gemini_pro|openai_chatgpt|slalom_narrative|unify_narrative|ibm_narrative|insurtech_narrative|competencies|headline|executive_summary)\s*:\s*[\"']?([a-zA-Z0-9.\-_]+)[\"']?",
+                r"(?:model|backup_model|snapshot_id|openai_chatgpt|slalom_narrative|unify_narrative|ibm_narrative|insurtech_narrative|competencies|headline|executive_summary)\s*:\s*[\"']?([a-zA-Z0-9.\-_]+)[\"']?",
                 line,
             )
             if m:
                 val = m.group(1).strip().strip("'\"")
-                if any(p in val.lower() for p in ("gpt-", "claude-", "gemini-")):
+                if any(p in val.lower() for p in ("gpt-", "claude-")):
                     approved.add(val)
 
-    return approved
+    # Refusal: a Google/Gemini model is never approved, even if a stale profile or registry row still names it.
+    # A family prefix rule (no id table), kept import-free so the script also runs without the repo on sys.path.
+    return {m for m in approved if not m.strip().lower().startswith(("gemini", "google"))}
 
 
 def find_model_tokens(text: str) -> list[str]:
@@ -821,7 +824,7 @@ def evaluate_model_token_ambiguity(unapproved_token: str, approved_models: set[s
     """Formulate and score candidate options for an unapproved model token to determine ambiguity margin."""
     import difflib
 
-    approved = list(approved_models) if approved_models else ["gpt-5.6-luna", "claude-sonnet-5", "gemini-3.8-flash"]
+    approved = list(approved_models) if approved_models else ["gpt-5.6-luna", "claude-sonnet-5", "gpt-6.2-sol"]  # ssot: exempt(HARDCODED_MODEL_LITERAL)
     matches = difflib.get_close_matches(unapproved_token, approved, n=1, cutoff=0.4)
     best_candidate = matches[0] if matches else approved[0]
 

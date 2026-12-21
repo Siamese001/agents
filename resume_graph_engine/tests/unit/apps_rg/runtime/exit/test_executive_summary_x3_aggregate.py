@@ -78,7 +78,7 @@ def _base_kwargs(judges: list[dict]) -> dict:
 
 def test_all_three_model_backed_pass_x3_allow() -> None:
     judges = [
-        _judge_model_backed_pass("gemini_pro"),
+        _judge_model_backed_pass("slot1_judge"),
         _judge_model_backed_pass("openai_chatgpt"),
         _judge_model_backed_pass("anthropic_claude"),
     ]
@@ -88,7 +88,7 @@ def test_all_three_model_backed_pass_x3_allow() -> None:
     assert x3.blocked_judges == []
     assert x3.blocked_judge_detail_rows == []
     assert set(x3.model_backed_pass_provider_keys) == {
-        "gemini_pro",
+        "slot1_judge",
         "openai_chatgpt",
         "anthropic_claude",
     }
@@ -109,27 +109,27 @@ def test_advisory_pool_selector_failure_does_not_block_final_prose_allow() -> No
             "judge_role": "employment_bullet_pool_selector",
         }
     )
-    x3 = aggregate_x3(**_base_kwargs([_judge_model_backed_pass("gemini_pro"), selector]))
+    x3 = aggregate_x3(**_base_kwargs([_judge_model_backed_pass("slot1_judge"), selector]))
 
     assert x3.x3_code == "X3_ALLOW"
     assert x3.pass_ is True
     assert x3.decisive_judge_failures == []
-    assert x3.model_backed_pass_provider_keys == ["gemini_pro"]
+    assert x3.model_backed_pass_provider_keys == ["slot1_judge"]
 
 
 def test_one_judge_blocked_rate_limit_x3_review_provider_blocked() -> None:
     judges = [
-        _judge_blocked_rate_limit("gemini_pro"),
+        _judge_blocked_rate_limit("slot1_judge"),
         _judge_model_backed_pass("openai_chatgpt"),
         _judge_model_backed_pass("anthropic_claude"),
     ]
     x3 = aggregate_x3(**_base_kwargs(judges))
     assert x3.x3_code == "X3_REVIEW_JUDGE_PROVIDER_BLOCKED"
     assert x3.pass_ is False
-    assert x3.blocked_judges == ["gemini_pro"]
+    assert x3.blocked_judges == ["slot1_judge"]
     assert len(x3.blocked_judge_detail_rows) == 1
     row = x3.blocked_judge_detail_rows[0]
-    assert row["provider_key"] == "gemini_pro"
+    assert row["provider_key"] == "slot1_judge"
     assert row["evaluator_mode"] == "BLOCKED_RATE_LIMIT"
     assert row["provider_blocked"] is True
     assert "429" in row["exact_provider_error"]
@@ -138,14 +138,14 @@ def test_one_judge_blocked_rate_limit_x3_review_provider_blocked() -> None:
 
 def test_mock_judge_with_real_llm_not_proof_allow() -> None:
     judges = [
-        _judge_mocked_plumbing("gemini_pro"),
+        _judge_mocked_plumbing("slot1_judge"),
         _judge_model_backed_pass("openai_chatgpt"),
         _judge_model_backed_pass("anthropic_claude"),
     ]
     x3 = aggregate_x3(**_base_kwargs(judges))
     assert x3.x3_code == "X3_REVIEW_MOCKED_PLUMBING_ONLY"
     assert x3.pass_ is False
-    assert x3.mocked_judges == ["gemini_pro"]
+    assert x3.mocked_judges == ["slot1_judge"]
     assert x3.x3_code != "X3_ALLOW"
 
 
@@ -171,7 +171,7 @@ def test_blocked_mode_schema_without_quorum_still_review_blocked() -> None:
     """BLOCKED_* parse/schema modes count as blocked; no partial-quorum ALLOW."""
     judges = [
         {
-            "provider_key": "gemini_pro",
+            "provider_key": "slot1_judge",
             "evaluator_mode": "BLOCKED_RESPONSE_PARSE_ERROR",
             "provider_status": "BLOCKED_RESPONSE_PARSE_ERROR",
             "pass": False,

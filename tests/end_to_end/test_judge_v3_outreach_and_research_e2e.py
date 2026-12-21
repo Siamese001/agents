@@ -29,8 +29,11 @@ from apps_lic.judges.ide_cli_judge import (
 )
 from apps_research.engines.judges import coverage_depth_judge
 from apps_research.engines.judges.v3_brief_judge import evaluate_research_brief_v3
+from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+# The approved Codex judge (pairing Slot 1); every judge runs on the keyless OpenAI CLI.
+SOL = load_codex_judge_pairing().slot1().model
 
 
 def test_outreach_x1d_quorum_never_fabricates_synthetic_094_scores_when_offline() -> None:
@@ -191,7 +194,7 @@ def test_apps_research_v3_brief_judge_and_zero_false_calibrated_stubs() -> None:
         artifact_id="brief-003",
         brief_payload=clean_brief,
         llm_raw_response=valid_v3,
-        judge_model_id="gemini-4-neon-medium",
+        judge_model_id=f"{SOL}-medium",
     )
     assert pf_ok.passed is True
     assert card_ok.passed is True
@@ -270,7 +273,7 @@ def test_outreach_yaml_transport_company_brief_engine_marker_and_trajectory_gove
         trace,
         author_model_family="anthropic",
         llm_raw_response=traj_resp,
-        judge_model_id="gemini-4-carbon-high",
+        judge_model_id=f"{SOL}-high",
         repo_root=REPO_ROOT,
     )
     assert pf_t.passed is True

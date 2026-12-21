@@ -29,13 +29,24 @@ def test_list_roles_and_models_non_empty() -> None:
     assert len(models) >= 5
     assert "generation.slalom_bullets" in roles
     assert "gpt-5.6-luna" in models
-    assert "gemini-4-neon-medium" in models
-    assert "gemini-4-carbon-high" in models
     assert "claude-sonnet-5-5" in models
     assert "claude-opus-5-5" in models
-    assert "gemini-4-hydrogen-medium" in models
-    assert "gemini-3.8-flash" in models
     assert "BAAI/bge-m3" in models
+    # Google models have no row at all (not even retired): a role that names one fails as an unknown model.
+    assert not [m for m in models if "gemini" in m.lower()]
+
+
+def test_a_role_naming_a_google_model_fails_closed(tmp_path) -> None:
+    import yaml
+
+    from apps_rg.config_root import get_models_registry_path
+
+    data = yaml.safe_load(get_models_registry_path().read_text(encoding="utf-8"))
+    data["roles"]["proof_judge.enhanced.slot1_judge"]["model"] = "gemini-4-carbon-high"  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+    bad = tmp_path / "registry.yaml"
+    bad.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    with pytest.raises(ModelResolutionError, match="unknown model"):
+        resolve("proof_judge.enhanced.slot1_judge", registry_path=bad)
 
 
 def test_resolve_generation_roles() -> None:
@@ -81,7 +92,7 @@ def test_resolve_proof_judge_roles() -> None:
 
     pairing = load_codex_judge_pairing()
     for tier in ("enhanced", "standard"):
-        slot1 = resolve(f"proof_judge.{tier}.gemini_pro")
+        slot1 = resolve(f"proof_judge.{tier}.slot1_judge")
         assert slot1.model == pairing.slot1(tier).model
         assert slot1.params.get("reasoning_effort") == pairing.slot1(tier).effort
         assert slot1.proof_eligible is True
@@ -121,5 +132,5 @@ def test_get_runtime_limits_contains_required_sections() -> None:
     assert "model_token_governor" in limits
     assert "executive_summary" in limits
     assert "judge" in limits
-    assert limits["judge"]["runtime_profiles"]["enhanced_reasoning"]["gemini_thinking_level"] == "high"
-    assert limits["judge"]["runtime_profiles"]["standard_reasoning"]["gemini_thinking_level"] == "medium"
+    for profile in limits["judge"]["runtime_profiles"].values():
+        assert not [k for k in profile if "gemini" in k], profile

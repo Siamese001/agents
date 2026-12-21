@@ -271,6 +271,7 @@ def collect_lane_candidates(corpus_path: Path, lane: str) -> list[dict[str, Any]
             for jrow in jdoc.get("judges") or []:
                 if jrow.get("evaluator_mode") == "MODEL_BACKED" and isinstance(jrow.get("score"), (int, float)):
                     mname = str(jrow.get("model_name") or "")
+                    # Saved rows judged on the retired keyless argon model are not keyed reference rows.
                     if "argon" in mname.lower():
                         continue
                     grouped[str(jf)].append(
@@ -407,12 +408,12 @@ def run_probe(args: argparse.Namespace) -> int:
     planned: list[tuple[dict[str, Any], str, Any]] = []
     for lane in lanes:
         cands = collect_lane_candidates(args.corpus, lane)
-        res_slot1 = resolve_section_proof_judge_model(lane, "gemini_pro")
+        res_slot1 = resolve_section_proof_judge_model(lane, "slot1_judge")
         res_slot2 = resolve_section_proof_judge_model(lane, "openai_chatgpt")
         if res_slot1.blocked or res_slot2.blocked:
             raise RuntimeError(f"Judge model resolution blocked on {lane}: slot1={res_slot1}, slot2={res_slot2}")
         for cand in cands:
-            planned.append((cand, "gemini_pro", res_slot1))
+            planned.append((cand, "slot1_judge", res_slot1))
             planned.append((cand, "openai_chatgpt", res_slot2))
 
     if len(planned) > args.max_calls:
@@ -555,7 +556,7 @@ def run_probe(args: argparse.Namespace) -> int:
     # Compute metrics
     records = list(by_cand.values())
     for rec in records:
-        j1 = rec["ide_judges"].get("gemini_pro") or {}
+        j1 = rec["ide_judges"].get("slot1_judge") or {}
         j2 = rec["ide_judges"].get("openai_chatgpt") or {}
         s1, s2 = j1.get("score"), j2.get("score")
         valid_scores = [float(s) for s in (s1, s2) if isinstance(s, (int, float))]
@@ -575,14 +576,14 @@ def run_probe(args: argparse.Namespace) -> int:
 
     neg_caught_panel = sum(1 for r in neg_records if r["ide_panel_pass"] is False)
     neg_caught_slot1 = sum(
-        1 for r in neg_records if (r["ide_judges"]["gemini_pro"].get("pass") is False and not r["ide_judges"]["gemini_pro"].get("provider_blocked"))
+        1 for r in neg_records if (r["ide_judges"]["slot1_judge"].get("pass") is False and not r["ide_judges"]["slot1_judge"].get("provider_blocked"))
     )
     neg_caught_slot2 = sum(
         1 for r in neg_records if (r["ide_judges"]["openai_chatgpt"].get("pass") is False and not r["ide_judges"]["openai_chatgpt"].get("provider_blocked"))
     )
 
     hist_agree_panel = sum(1 for r in hist_records if r["ide_panel_pass"] == r["expected_pass"])
-    hist_agree_slot1 = sum(1 for r in hist_records if bool(r["ide_judges"]["gemini_pro"].get("pass")) == r["expected_pass"])
+    hist_agree_slot1 = sum(1 for r in hist_records if bool(r["ide_judges"]["slot1_judge"].get("pass")) == r["expected_pass"])
     hist_agree_slot2 = sum(1 for r in hist_records if bool(r["ide_judges"]["openai_chatgpt"].get("pass")) == r["expected_pass"])
 
     hist_gaps = [
@@ -591,23 +592,23 @@ def run_probe(args: argparse.Namespace) -> int:
         if r["ide_panel_mean_score"] is not None
     ]
     hist_slot1_gaps = [
-        abs(float(r["ide_judges"]["gemini_pro"]["score"]) - float(r["reference_score"]))
+        abs(float(r["ide_judges"]["slot1_judge"]["score"]) - float(r["reference_score"]))
         for r in hist_records
-        if isinstance(r["ide_judges"]["gemini_pro"].get("score"), (int, float))
+        if isinstance(r["ide_judges"]["slot1_judge"].get("score"), (int, float))
     ]
     inter_gaps = [r["inter_judge_abs_gap"] for r in records if r["inter_judge_abs_gap"] is not None]
     inter_verdict_agree = sum(
         1
         for r in records
-        if bool(r["ide_judges"]["gemini_pro"].get("pass")) == bool(r["ide_judges"]["openai_chatgpt"].get("pass"))
+        if bool(r["ide_judges"]["slot1_judge"].get("pass")) == bool(r["ide_judges"]["openai_chatgpt"].get("pass"))
     )
 
     pooled_ref = [float(r["reference_score"]) for r in records if r["ide_panel_mean_score"] is not None]
     pooled_ide = [float(r["ide_panel_mean_score"]) for r in records if r["ide_panel_mean_score"] is not None]
     pooled_slot1 = [
-        float(r["ide_judges"]["gemini_pro"]["score"])
+        float(r["ide_judges"]["slot1_judge"]["score"])
         for r in records
-        if isinstance(r["ide_judges"]["gemini_pro"].get("score"), (int, float))
+        if isinstance(r["ide_judges"]["slot1_judge"].get("score"), (int, float))
     ]
 
     per_lane_summary: dict[str, Any] = {}
@@ -632,18 +633,18 @@ def run_probe(args: argparse.Namespace) -> int:
 
     overall = {
         "negative_control_catch_rate_panel": round(neg_caught_panel / len(neg_records), 4) if neg_records else None,
-        "negative_control_catch_rate_slot1_argon": round(neg_caught_slot1 / len(neg_records), 4) if neg_records else None,
+        "negative_control_catch_rate_slot1": round(neg_caught_slot1 / len(neg_records), 4) if neg_records else None,
         "negative_control_catch_rate_slot2_cross_maker": round(neg_caught_slot2 / len(neg_records), 4) if neg_records else None,
         "historical_verdict_agreement_panel": round(hist_agree_panel / len(hist_records), 4) if hist_records else None,
-        "historical_verdict_agreement_slot1_argon": round(hist_agree_slot1 / len(hist_records), 4) if hist_records else None,
+        "historical_verdict_agreement_slot1": round(hist_agree_slot1 / len(hist_records), 4) if hist_records else None,
         "historical_verdict_agreement_slot2_cross_maker": round(hist_agree_slot2 / len(hist_records), 4) if hist_records else None,
         "spearman_rho_pooled_panel": spearman_rho(pooled_ref, pooled_ide),
-        "spearman_rho_pooled_slot1_argon": spearman_rho(
-            [float(r["reference_score"]) for r in records if isinstance(r["ide_judges"]["gemini_pro"].get("score"), (int, float))],
+        "spearman_rho_pooled_slot1": spearman_rho(
+            [float(r["reference_score"]) for r in records if isinstance(r["ide_judges"]["slot1_judge"].get("score"), (int, float))],
             pooled_slot1,
         ),
         "mean_abs_score_gap_historical_panel": round(sum(hist_gaps) / len(hist_gaps), 4) if hist_gaps else None,
-        "mean_abs_score_gap_historical_slot1_argon": round(sum(hist_slot1_gaps) / len(hist_slot1_gaps), 4) if hist_slot1_gaps else None,
+        "mean_abs_score_gap_historical_slot1": round(sum(hist_slot1_gaps) / len(hist_slot1_gaps), 4) if hist_slot1_gaps else None,
         "inter_judge_mean_abs_gap": round(sum(inter_gaps) / len(inter_gaps), 4) if inter_gaps else None,
         "inter_judge_verdict_agreement": round(inter_verdict_agree / len(records), 4) if records else None,
     }

@@ -89,7 +89,7 @@ def test_unproven_yes_is_not_fed_to_the_writer_as_a_quoted_span() -> None:
         candidate_text=DRAFT,
     )
     assert out["findings"] == []
-    assert judge_quoted_failure_spans([{**out, "pass": False, "provider_key": "gemini_pro"}]) == []
+    assert judge_quoted_failure_spans([{**out, "pass": False, "provider_key": "slot1_judge"}]) == []
 
 
 def test_quote_survives_curly_quotes_and_spacing_but_not_rewording() -> None:
@@ -124,7 +124,7 @@ def test_live_reply_parse_checks_quotes_against_the_draft(tmp_path: Path) -> Non
     check = _first_check("role_narrative")
     reply = _response("role_narrative", {check.id: {"reason": REASON, "verdict": "YES", "evidence_span": "led 400 engineers"}})
     out = x1d._finish_judge_text_parse(
-        provider_key="gemini_pro",
+        provider_key="slot1_judge",
         input_hash="h",
         model_name="m",
         raw_path=tmp_path / "raw.json",
@@ -144,14 +144,14 @@ def test_panel_context_carries_the_judge_packet_texts(monkeypatch: pytest.Monkey
 
     def fake_call(*_args: Any, **kwargs: Any) -> Any:
         seen.update(kwargs)
-        return x1d._make_blocked_output("gemini_pro", "h", "BLOCKED_PROVIDER_UNAVAILABLE", "NOPE", "stop")
+        return x1d._make_blocked_output("slot1_judge", "h", "BLOCKED_PROVIDER_UNAVAILABLE", "NOPE", "stop")
 
-    monkeypatch.setattr(x1d, "_call_gemini", fake_call)
+    monkeypatch.setattr(x1d, "_call_openai", fake_call)
     candidate, source = judge_evidence_texts(
         {"candidate_output": {"resume_display_text": DRAFT}, "allowed_fact_packet": [{"claim_text": "40-person group"}]}
     )
     ctx = X1dPanelProviderContext(
-        provider_key="gemini_pro", api_key="k", model="m", input_hash="h", model_source="s",
+        provider_key="slot1_judge", api_key="k", model="m", input_hash="h", model_source="s",
         model_requested="m", section_id="ibm_narrative", candidate_text=candidate, source_text=source,
     )
     contract = x1d_panel_bridge.build_core_contract_from_packet({"section": "ibm_narrative"}, "prompt")

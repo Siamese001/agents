@@ -315,7 +315,7 @@ def _finalize_ibm_narrative_v2(ctx: dict[str, Any]) -> dict[str, Any]:
         write_json(artifact_dir / "ibm_narrative_prejudge_rewrite_receipt.json", pre_receipt)
     ibm_fact_packet = build_judge_allowed_fact_packet(facts=list((runtime_payload.get("selected_fact_plan") or {}).get("facts") or []), allowed_fact_ids=allowed_fact_ids, role_header=emp_header, repo_root=repo_root, role_scope_evidence=role_scope_judge_evidence((runtime_payload.get("proof_pool_metadata") or {}).get("selected_graph_evidence_plan")))
     ibm_targeting = {"target_title": str(runtime_payload.get("target_title") or ""), "target_company": str(runtime_payload.get("target_company") or ""), "jd_text": str(runtime_payload.get("jd_text") or ""), "briefing": str(runtime_payload.get("briefing") or ""), "targeting_only": True}
-    default_ibm_j = tuple(get_section_judge_policy("ibm_narrative").required_judge_providers) or ("gemini_pro", "openai_chatgpt")
+    default_ibm_j = tuple(get_section_judge_policy("ibm_narrative").required_judge_providers) or ("slot1_judge", "openai_chatgpt")
     if preflight_blocked and not judge_allowed_mock:
         x1d = build_blocked_pre_judge_rows(section_id="ibm_narrative", judge_keys=judge_keys, failed_gate_ids=list(preflight_art.get("preflight_decisive_blockers") or ["judge_preflight_blocked"]), rubric_version=_IBM_NARR_RUBRIC_VERSION, default_judge_keys=default_ibm_j)
     elif (pre_x2_failed or runtime_generation_status != "REAL_LLM") and not judge_allowed_mock:

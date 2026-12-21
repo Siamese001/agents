@@ -15,7 +15,6 @@ from apps_rg.runtime.judges.executive_summary_judge_packet import (
     render_judge_prompt_from_packet,
 )
 from apps_rg.runtime.judges.executive_summary_x1d import (
-    _call_gemini,
     _call_openai,
     _make_model_backed_output,
 )
@@ -195,24 +194,15 @@ def audit_judge_packet_coherence(packet: dict[str, Any]) -> list[JudgePacketCohe
 
 
 def audit_provider_transport_parity() -> list[JudgePacketCoherenceViolation]:
-    """Provider _call_* wiring must share score-schema system anchors (transport-only deltas OK)."""
+    """The judge caller (both judge slots) must lock its output to the JSON schema."""
     out: list[JudgePacketCoherenceViolation] = []
     openai_src = inspect.getsource(_call_openai)
-    gemini_src = inspect.getsource(_call_gemini)
 
     if "json_schema" not in openai_src:
         out.append(
             JudgePacketCoherenceViolation(
                 code="openai_missing_json_mode",
                 detail="_call_openai missing Responses JSON schema lock",
-                path="apps_rg/runtime/judges/executive_summary_x1d.py",
-            )
-        )
-    if "responseSchema" not in gemini_src and "_gemini_generation_config" not in gemini_src:
-        out.append(
-            JudgePacketCoherenceViolation(
-                code="gemini_missing_response_schema",
-                detail="_call_gemini missing structured JSON schema enforcement",
                 path="apps_rg/runtime/judges/executive_summary_x1d.py",
             )
         )
@@ -242,7 +232,7 @@ def audit_identical_judge_json_same_pass_all_providers() -> list[JudgePacketCohe
     }
     gate_summary = {"x2_exec_summary_sentence_band": {"pass": True, "detail": "ok"}}
     statuses: dict[str, str] = {}
-    for key in ("gemini_pro", "openai_chatgpt"):
+    for key in ("slot1_judge", "openai_chatgpt"):
         out = _make_model_backed_output(
             key,
             "hash-parity",

@@ -110,11 +110,11 @@ def test_every_proof_lane_requires_dual_panel_under_ide_cli(ide_on):
         "insurtech_narrative",
     ):
         policy = get_section_judge_policy(lane)
-        assert policy.required_judge_providers == ("gemini_pro", "openai_chatgpt")
+        assert policy.required_judge_providers == ("slot1_judge", "openai_chatgpt")
 
 
 def test_credentials_return_session_marker_when_cli_ready(ide_on):
-    key, why = x.resolve_x1d_provider_credentials("gemini_pro", {})
+    key, why = x.resolve_x1d_provider_credentials("slot1_judge", {})
     assert key == ide.IDE_CLI_SESSION_MARKER and why == ["ide_cli"]
 
 
@@ -126,7 +126,7 @@ def test_credentials_empty_with_reason_when_cli_not_ready(monkeypatch):
 
 
 def test_api_keys_in_environment_are_ignored_under_ide_transport(ide_on):
-    key, _ = x.resolve_x1d_provider_credentials("gemini_pro", {"GOOGLE_API_KEY": "real-looking-key"})
+    key, _ = x.resolve_x1d_provider_credentials("slot1_judge", {"GOOGLE_API_KEY": "real-looking-key"})
     assert key == ide.IDE_CLI_SESSION_MARKER
 
 
@@ -180,7 +180,7 @@ def test_resolution_pins_slot_one_by_tier_and_slot_two_by_maker(ide_on):
 
     Both slots may name the same approved model: they are two independent calls (operator decision 12/20/2026).
     """
-    one = resolve_section_proof_judge_model("executive_summary", "gemini_pro")
+    one = resolve_section_proof_judge_model("executive_summary", "slot1_judge")
     two = resolve_section_proof_judge_model("executive_summary", "openai_chatgpt")
     exec_writer = ide.lane_writer_model("executive_summary") or ""
     assert exec_writer == "claude-opus-5-5"
@@ -192,7 +192,7 @@ def test_resolution_pins_slot_one_by_tier_and_slot_two_by_maker(ide_on):
     assert two.reasoning_effort == PAIRING.slot2().effort == "medium"
     assert not ide._collides_with_writer(two.model_actual, exec_writer)
     assert "writer_maker=anthropic" in two.model_source
-    nar_one = resolve_section_proof_judge_model("unify_narrative", "gemini_pro")
+    nar_one = resolve_section_proof_judge_model("unify_narrative", "slot1_judge")
     nar = resolve_section_proof_judge_model("unify_narrative", "openai_chatgpt")
     nar_writer = ide.lane_writer_model("unify_narrative") or ""
     assert nar_writer == "claude-sonnet-5-5"
@@ -255,14 +255,14 @@ def test_verify_ide_cli_preflight_fails_closed_on_an_unapproved_pin(monkeypatch)
 
 def test_good_call_is_model_backed_with_real_receipt_fields(ide_on, monkeypatch, tmp_path: Path):
     calls = _fake_codex(monkeypatch)
-    out = x._call_gemini(
+    out = x._call_openai(
         ide.IDE_CLI_SESSION_MARKER,
         "JUDGE PROMPT",
         JUDGE_MODEL,
         "hash1",
-        "gemini_pro",
+        "slot1_judge",
         artifact_base=tmp_path,
-        thinking_level="high",
+        reasoning_effort="high",
         section_id="executive_summary",
     )
     assert out.evaluator_mode == "MODEL_BACKED" and not out.provider_blocked
@@ -272,10 +272,19 @@ def test_good_call_is_model_backed_with_real_receipt_fields(ide_on, monkeypatch,
     assert "Codex CLI" in out.provider_name and out.score != 4.85 and out.score != 4.80
     assert calls[0]["model"] == JUDGE_MODEL and "JUDGE PROMPT" in calls[0]["prompt"] and calls[0]["effort"] == "high"
     assert isinstance(calls[0]["schema"], dict) and calls[0]["schema"]
-    assert any(p.name.startswith("x1d_gemini_provider_request_") for p in tmp_path.iterdir())
+    assert any(p.name.startswith("x1d_slot1_judge_provider_request_") for p in tmp_path.iterdir())
     raw = json.loads(next(p for p in tmp_path.iterdir() if "provider_response_raw" in p.name).read_text(encoding="utf-8"))
     assert raw["conversation_id"] == "thread-123" and raw["cli_transport"] == "codex_cli"
     assert raw["model_requested"] == JUDGE_MODEL and raw["model_reported"] is None
+
+
+def test_a_real_api_key_is_refused_and_never_reaches_http(ide_on, monkeypatch, tmp_path: Path):
+    """Slot 1 has no keyed transport: anything but the CLI session marker is refused (no HTTP, no score)."""
+    calls = _fake_codex(monkeypatch)
+    monkeypatch.setattr(x, "_judge_live_https_allowed_under_pytest", lambda: True)
+    out = x._call_openai("real-api-key", "P", JUDGE_MODEL, "h", "slot1_judge", artifact_base=tmp_path, section_id="headline")
+    assert out.provider_blocked and out.provider_status == "EXTERNAL_HTTP_DISABLED_USE_IDE_CLI"
+    assert out.score is None and calls == []
 
 
 def test_openai_slot_routes_to_ide_cli_too(ide_on, monkeypatch, tmp_path: Path):
@@ -303,14 +312,14 @@ def test_openai_slot_routes_to_ide_cli_too(ide_on, monkeypatch, tmp_path: Path):
 )
 def test_every_transport_failure_is_blocked_never_a_score(ide_on, monkeypatch, tmp_path: Path, err):
     _fake_codex(monkeypatch, error=err)
-    out = x._call_gemini(
+    out = x._call_openai(
         ide.IDE_CLI_SESSION_MARKER,
         "P",
         JUDGE_MODEL,
         "h",
-        "gemini_pro",
+        "slot1_judge",
         artifact_base=tmp_path,
-        thinking_level="high",
+        reasoning_effort="high",
         section_id="executive_summary",
     )
     assert out.provider_blocked and out.evaluator_mode == "BLOCKED_PROVIDER_UNAVAILABLE"
@@ -320,10 +329,10 @@ def test_every_transport_failure_is_blocked_never_a_score(ide_on, monkeypatch, t
 
 def test_timeout_block_is_retriable_but_a_tool_use_block_is_not(ide_on, monkeypatch, tmp_path: Path):
     _fake_codex(monkeypatch, error=CodexTimeoutError("codex exec timed out after 300s"))
-    t = x._call_gemini(ide.IDE_CLI_SESSION_MARKER, "P", JUDGE_MODEL, "h", "gemini_pro", artifact_base=tmp_path, thinking_level="high")
+    t = x._call_openai(ide.IDE_CLI_SESSION_MARKER, "P", JUDGE_MODEL, "h", "slot1_judge", artifact_base=tmp_path, reasoning_effort="high")
     assert t.provider_status == "BLOCKED_TIMEOUT" and x._is_retriable_judge_output(t)
     _fake_codex(monkeypatch, error=CodexToolUseError("codex ran a tool"))
-    m = x._call_gemini(ide.IDE_CLI_SESSION_MARKER, "P", JUDGE_MODEL, "h", "gemini_pro", artifact_base=tmp_path, thinking_level="high")
+    m = x._call_openai(ide.IDE_CLI_SESSION_MARKER, "P", JUDGE_MODEL, "h", "slot1_judge", artifact_base=tmp_path, reasoning_effort="high")
     assert not x._is_retriable_judge_output(m)
 
 
@@ -341,18 +350,18 @@ def test_quota_exhausted_judge_blocks_with_rate_limit_and_never_reuses_its_own_m
 
 def test_unapproved_judge_model_is_blocked_before_any_call(ide_on, monkeypatch, tmp_path: Path):
     calls = _fake_codex(monkeypatch)
-    out = x._call_gemini(
-        ide.IDE_CLI_SESSION_MARKER, "P", "gpt-5.6-luna", "h", "gemini_pro", artifact_base=tmp_path,
-        thinking_level="high", section_id="executive_summary",
+    out = x._call_openai(
+        ide.IDE_CLI_SESSION_MARKER, "P", "gpt-5.6-luna", "h", "slot1_judge", artifact_base=tmp_path,
+        reasoning_effort="high", section_id="executive_summary",
     )
     assert out.provider_blocked and out.provider_status == "BLOCKED_FORBIDDEN_VENDOR" and calls == []
 
 
 def test_claude_judge_is_blocked_before_any_call(ide_on, monkeypatch, tmp_path: Path):
     calls = _fake_codex(monkeypatch)
-    out = x._call_gemini(
-        ide.IDE_CLI_SESSION_MARKER, "P", "claude-sonnet-5-5", "h", "gemini_pro", artifact_base=tmp_path,
-        thinking_level="high", section_id="executive_summary",
+    out = x._call_openai(
+        ide.IDE_CLI_SESSION_MARKER, "P", "claude-sonnet-5-5", "h", "slot1_judge", artifact_base=tmp_path,
+        reasoning_effort="high", section_id="executive_summary",
     )
     assert out.provider_blocked and out.provider_status == "BLOCKED_FORBIDDEN_VENDOR" and calls == []
 
@@ -380,7 +389,7 @@ def test_unparseable_response_is_blocked_with_parse_status(ide_on, monkeypatch, 
         return CodexResult(model, model, effort or "low", "SUCCESS", "not json at all", None, {"total_tokens": 5}, "t")
 
     monkeypatch.setattr(ide, "run_codex_structured", fake)
-    out = x._call_gemini(ide.IDE_CLI_SESSION_MARKER, "P", JUDGE_MODEL, "h", "gemini_pro", artifact_base=tmp_path, thinking_level="high")
+    out = x._call_openai(ide.IDE_CLI_SESSION_MARKER, "P", JUDGE_MODEL, "h", "slot1_judge", artifact_base=tmp_path, reasoning_effort="high")
     assert out.provider_blocked and out.score is None and out.evaluator_mode.startswith("BLOCKED")
 
 
@@ -396,7 +405,7 @@ def test_call_ide_cli_judge_exposes_return_annotation_and_returns_judge_output(m
         prompt="JUDGE PROMPT",
         model=JUDGE_MODEL,
         input_hash="hash_typed",
-        provider_key="gemini_pro",
+        provider_key="slot1_judge",
         artifact_base=tmp_path,
         section_id="executive_summary",
     )

@@ -438,7 +438,7 @@ def required_judges_for_section(section_id: str) -> list[str]:
     """Per-lane required judge providers, sourced from the recalibrated ``section_judge_policy`` SSOT.
 
     W0-A (plan ``prompt-gate-ssot-consolidation-e7c9a2``): the Claude-base judge recalibration
-    (dual panel = gemini_pro+openai_chatgpt; single panel = gemini_pro; anthropic_claude self-judge
+    (dual panel = slot1_judge+openai_chatgpt; single panel = slot1_judge; anthropic_claude self-judge
     dropped) never propagated to the legacy module-level ``REQUIRED_JUDGE_PROVIDERS`` 3-list, so
     ``x2_x1d_required_judges_present`` demanded an ``anthropic_claude`` row no recalibrated lane emits
     and ``BLOCKS_GENERATION`` fired on a prompt<->gate disagreement. The required-judges gate must

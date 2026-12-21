@@ -30,7 +30,7 @@ def _write_passing_baseline(repo_root: Path) -> Path:
                         "x3_code": "X3_ALLOW",
                         "judges": [
                             {
-                                "provider_key": "gemini_pro",
+                                "provider_key": "slot1_judge",
                                 "score": 4.5,
                                 "threshold": 4.0,
                                 "pass": True,

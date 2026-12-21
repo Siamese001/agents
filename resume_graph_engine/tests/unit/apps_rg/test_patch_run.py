@@ -1290,7 +1290,7 @@ def test_run_lane_in_context_accepts_and_enforces_cancel_event(
         job_description_text="AI systems",
         manual_brief="",
         lane_provider="external_claude",
-        lane_x1d_judges="gemini_pro",
+        lane_x1d_judges="slot1_judge",
         lane_mock_judges=True,
     )
     cancelled = threading.Event()

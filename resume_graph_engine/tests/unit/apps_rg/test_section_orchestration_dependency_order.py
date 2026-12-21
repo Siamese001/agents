@@ -122,47 +122,47 @@ def test_wave_dag_covers_all_eleven_lanes() -> None:
 def test_ibm_bullets_defaults_to_single_composite_judge(monkeypatch) -> None:
     monkeypatch.delenv("APPS_RG_E2E_X1D_JUDGES", raising=False)
     # Claude-base recalibration: single cross-provider judge (no anthropic_claude self-judge).
-    assert resolve_cli_x1d_judges(None, section_id="ibm_bullets") == "gemini_pro"
+    assert resolve_cli_x1d_judges(None, section_id="ibm_bullets") == "slot1_judge"
 
 
 def test_competencies_defaults_to_required_dual_judges(monkeypatch) -> None:
     monkeypatch.delenv("APPS_RG_E2E_X1D_JUDGES", raising=False)
-    assert resolve_cli_x1d_judges(None, section_id="competencies") == "gemini_pro,openai_chatgpt"
+    assert resolve_cli_x1d_judges(None, section_id="competencies") == "slot1_judge,openai_chatgpt"
 
 
 def test_unify_bullets_defaults_to_single_composite_judge(monkeypatch) -> None:
     monkeypatch.delenv("APPS_RG_E2E_X1D_JUDGES", raising=False)
     # Claude-base recalibration: single cross-provider judge (no anthropic_claude self-judge).
-    assert resolve_cli_x1d_judges(None, section_id="unify_bullets") == "gemini_pro"
+    assert resolve_cli_x1d_judges(None, section_id="unify_bullets") == "slot1_judge"
 
 
 def test_new_role_bullets_default_to_single_composite_judge(monkeypatch) -> None:
     monkeypatch.delenv("APPS_RG_E2E_X1D_JUDGES", raising=False)
     # Claude-base recalibration: single cross-provider judge (no anthropic_claude self-judge).
-    assert resolve_cli_x1d_judges(None, section_id="insurtech_bullets") == "gemini_pro"
+    assert resolve_cli_x1d_judges(None, section_id="insurtech_bullets") == "slot1_judge"
 
 
 def test_explicit_x1d_judges_override_wins_for_ibm_adjudicator() -> None:
     # The 3-provider panel is reachable as the optional adjudicator via explicit override.
-    panel = "gemini_pro,openai_chatgpt,anthropic_claude"
-    assert resolve_cli_x1d_judges(panel, section_id="ibm_bullets") == "gemini_pro,openai_chatgpt"
-    assert resolve_cli_x1d_judges(panel, section_id="competencies") == "gemini_pro,openai_chatgpt"
-    assert resolve_cli_x1d_judges("anthropic_claude", section_id="competencies") == "gemini_pro,openai_chatgpt"
-    assert resolve_cli_x1d_judges(panel, section_id="executive_summary") == "gemini_pro,openai_chatgpt"
-    assert resolve_cli_x1d_judges(panel, section_id="headline") == "gemini_pro,openai_chatgpt"
+    panel = "slot1_judge,openai_chatgpt,anthropic_claude"
+    assert resolve_cli_x1d_judges(panel, section_id="ibm_bullets") == "slot1_judge,openai_chatgpt"
+    assert resolve_cli_x1d_judges(panel, section_id="competencies") == "slot1_judge,openai_chatgpt"
+    assert resolve_cli_x1d_judges("anthropic_claude", section_id="competencies") == "slot1_judge,openai_chatgpt"
+    assert resolve_cli_x1d_judges(panel, section_id="executive_summary") == "slot1_judge,openai_chatgpt"
+    assert resolve_cli_x1d_judges(panel, section_id="headline") == "slot1_judge,openai_chatgpt"
 
 
 def test_env_x1d_judges_override_wins_for_ibm(monkeypatch) -> None:
-    monkeypatch.setenv("APPS_RG_E2E_X1D_JUDGES", "gemini_pro,anthropic_claude")
-    assert resolve_cli_x1d_judges(None, section_id="ibm_bullets") == "gemini_pro"
-    assert resolve_cli_x1d_judges(None, section_id="competencies") == "gemini_pro,openai_chatgpt"
+    monkeypatch.setenv("APPS_RG_E2E_X1D_JUDGES", "slot1_judge,anthropic_claude")
+    assert resolve_cli_x1d_judges(None, section_id="ibm_bullets") == "slot1_judge"
+    assert resolve_cli_x1d_judges(None, section_id="competencies") == "slot1_judge,openai_chatgpt"
 
 
 def test_non_bullet_sections_keep_standard_panel_default(monkeypatch) -> None:
     monkeypatch.delenv("APPS_RG_E2E_X1D_JUDGES", raising=False)
     # Claude-base recalibration: headline / executive_summary -> dual cross-provider panel
     # (was the 3-provider retired_provider-era panel; anthropic_claude dropped as a self-judge).
-    panel = "gemini_pro,openai_chatgpt"
+    panel = "slot1_judge,openai_chatgpt"
     assert resolve_cli_x1d_judges(None, section_id="headline") == panel
     assert resolve_cli_x1d_judges(None, section_id="executive_summary") == panel
 
@@ -211,10 +211,10 @@ def test_lane_execution_context_resolves_per_lane_callable(monkeypatch) -> None:
         lane_mock_judges=False,
     )
     # Claude-base recalibration: bullets -> single cross-provider judge; headline -> dual.
-    assert ctx.x1d_judges_for_lane("ibm_bullets") == "gemini_pro"
-    assert ctx.x1d_judges_for_lane("competencies") == "gemini_pro,openai_chatgpt"
-    assert ctx.x1d_judges_for_lane("unify_bullets") == "gemini_pro"
-    assert ctx.x1d_judges_for_lane("headline") == "gemini_pro,openai_chatgpt"
+    assert ctx.x1d_judges_for_lane("ibm_bullets") == "slot1_judge"
+    assert ctx.x1d_judges_for_lane("competencies") == "slot1_judge,openai_chatgpt"
+    assert ctx.x1d_judges_for_lane("unify_bullets") == "slot1_judge"
+    assert ctx.x1d_judges_for_lane("headline") == "slot1_judge,openai_chatgpt"
 
 
 def test_lane_execution_context_resolves_per_lane_provider_callable(monkeypatch) -> None:

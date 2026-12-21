@@ -206,7 +206,7 @@ class ArtifactAssembler:
             "x2_total_gates": 1,
             "x2_failed_gate_ids": [],
             "x2_artifact_failed_gates": [],
-            "gemini_provider_status": "OK",
+            "slot1_provider_status": "OK",
             "openai_provider_status": "OK",
             "soft_failed_judges": [],
             "blocked_judges": [],

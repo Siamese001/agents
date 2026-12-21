@@ -99,7 +99,7 @@ def _run_ibm_lane(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, draft: str, r
         SimpleNamespace(
             provider="claude_cli", temperature=0.35, target_title="Chief AI Officer", target_company="Target", jd_text="JD",
             briefing="Brief", base_resume="", mock_judges=False, allow_non_allow_exit_zero=False, allow_test_mock_judges=False,
-            allow_test_mock_provider=False, x1d_judges="gemini_pro",
+            allow_test_mock_provider=False, x1d_judges="slot1_judge",
         ),
         artifact_dir_override=tmp_path,
         print_output=False,

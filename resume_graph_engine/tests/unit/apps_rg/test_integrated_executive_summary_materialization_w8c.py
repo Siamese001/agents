@@ -117,7 +117,7 @@ def test_executive_summary_dispatch_uses_inline_briefing_not_path_resolver() -> 
             lane_provider="retired_provider_profile",
             lane_provider_resolution_source="CLI_OVERRIDE",
             lane_temperature=0.45,
-            lane_x1d_judges="gemini_pro",
+            lane_x1d_judges="slot1_judge",
             lane_mock_judges=True,
         )
 

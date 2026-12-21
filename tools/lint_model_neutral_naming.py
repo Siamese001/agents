@@ -92,7 +92,6 @@ EXEMPT_PATH_PATTERNS = [
 
 EXEMPT_PACKAGE_PREFIX_PATTERNS = [
     r"^tools/run_luna_[^/]+",
-    r"^infrastructure/sdks_mcps/gemini_client",
     r"^resume_graph_engine/src/apps_rg/runtime/judges/bullet_pool_claude_selector",
 ]
 

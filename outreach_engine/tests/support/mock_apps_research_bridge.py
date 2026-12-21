@@ -172,8 +172,8 @@ class MockAppsResearchBridge(AppsResearchBridge):
                 "lifecycle": {
                     "local_dispatch_started": True,
                     "request_bytes_sent": False,
-                    "response_headers_received": pin.provider == "google_gemini",
-                    "first_byte_received": pin.provider == "google_gemini",
+                    "response_headers_received": False,
+                    "first_byte_received": False,
                     "sdk_response_returned": pin.provider == "external_openai",
                     "remote_outcome": "PROVIDER_RESPONDED",
                 },

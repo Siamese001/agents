@@ -260,7 +260,7 @@ def test_exec_summary_judges_are_two_independent_codex_slots_with_fail_closed_no
     monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
     monkeypatch.setattr(ide_judge, "ide_cli_unavailable_reason", lambda environ=None: "")
 
-    slot1 = resolve_section_proof_judge_model("executive_summary", "gemini_pro")
+    slot1 = resolve_section_proof_judge_model("executive_summary", "slot1_judge")
     slot2 = resolve_section_proof_judge_model("executive_summary", "openai_chatgpt")
     assert not slot1.blocked and slot1.model_actual == SLOT_ONE_JUDGE
     assert slot1.reasoning_effort == _PAIRING.slot1("enhanced").effort == "high"
@@ -270,7 +270,7 @@ def test_exec_summary_judges_are_two_independent_codex_slots_with_fail_closed_no
     assert not ide_judge._collides_with_writer(slot1.model_actual, EXEC_WRITER)
     assert not ide_judge._collides_with_writer(slot2.model_actual, EXEC_WRITER)
     # A quota backup is never the slot's own model; with one approved model there is none (quota blocks).
-    for provider_key, primary in (("gemini_pro", slot1.model_actual), ("openai_chatgpt", slot2.model_actual)):
+    for provider_key, primary in (("slot1_judge", slot1.model_actual), ("openai_chatgpt", slot2.model_actual)):
         backups = ide_judge._governed_judge_quota_backups("executive_summary", provider_key, primary)
         assert primary not in backups
         assert set(backups) <= APPROVED_CODEX_JUDGE_MODELS
@@ -278,7 +278,7 @@ def test_exec_summary_judges_are_two_independent_codex_slots_with_fail_closed_no
     # Only Claude work is judged: a Codex-written executive summary has no orthogonal judge and fails closed.
     monkeypatch.setattr(ide_judge, "lane_writer_model", lambda *_a, **_k: SLOT_ONE_JUDGE)
     monkeypatch.setattr(ide_judge, "actual_lane_writer_model", lambda *_a, **_k: SLOT_ONE_JUDGE)
-    for provider_key in ("gemini_pro", "openai_chatgpt"):
+    for provider_key in ("slot1_judge", "openai_chatgpt"):
         blocked = resolve_section_proof_judge_model("executive_summary", provider_key)
         assert blocked.blocked is True
         assert "only claude" in (blocked.block_reason or "").lower()
@@ -413,7 +413,7 @@ def _write_clean_exec_lane(
         json.dumps(
             {
                 "judges": [
-                    {"provider_key": "gemini_pro", "model_name": judge1_model, "model_actual": judge1_model, "provider_blocked": False, "conversation_id": call_ids[0]},
+                    {"provider_key": "slot1_judge", "model_name": judge1_model, "model_actual": judge1_model, "provider_blocked": False, "conversation_id": call_ids[0]},
                     {"provider_key": "openai_chatgpt", "model_name": judge2_model, "model_actual": judge2_model, "provider_blocked": False, "conversation_id": call_ids[1]},
                 ]
             }

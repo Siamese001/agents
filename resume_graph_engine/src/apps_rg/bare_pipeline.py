@@ -57,10 +57,10 @@ REQUIRED_OUTPUT_FILENAMES = {
 }
 REQUIRED_RESUME_HEADINGS = ("EXECUTIVE SUMMARY", "CORE COMPETENCIES", "PROFESSIONAL EXPERIENCE", "EDUCATION", "CERTIFICATIONS")
 FORBIDDEN_RESUME_HEADINGS = ("TECHNICAL EXPERTISE",)
-X3_GEMINI_TIMEOUT_SECONDS = 90.0
-X3_GEMINI_MAX_TRANSPORT_ATTEMPTS = 2
-X3_GEMINI_RETRY_BACKOFF_BASE_SECONDS = 1.0
-X3_GEMINI_RETRY_BACKOFF_MAX_SECONDS = 3.0
+X3_JUDGE_TIMEOUT_SECONDS = 90.0
+X3_JUDGE_MAX_TRANSPORT_ATTEMPTS = 2
+X3_JUDGE_RETRY_BACKOFF_BASE_SECONDS = 1.0
+X3_JUDGE_RETRY_BACKOFF_MAX_SECONDS = 3.0
 X3_RESUME_MANIFEST_FILENAME = "x3_resume_manifest.json"
 X3_RESUME_JD_FILENAME = "x3_input_jd.txt"
 X3_RESUME_BASE_RESUME_FILENAME = "x3_input_base_resume.txt"
@@ -820,7 +820,7 @@ def _first_json_object(text: str) -> str | None:
     return None
 
 
-def _run_gemini_evaluation(
+def _run_x3_evaluation(
     *,
     run_dir: Path,
     jd_text: str,
@@ -877,12 +877,12 @@ def _run_gemini_evaluation(
             prompt=prompt,
             json_schema=schema,
             thinking_level=pin.reasoning_effort,
-            timeout=X3_GEMINI_TIMEOUT_SECONDS,
+            timeout=X3_JUDGE_TIMEOUT_SECONDS,
             application_validator=lambda text: str(text or "").strip(),
             artifact_dir=str(run_dir),
-            max_transport_attempts=X3_GEMINI_MAX_TRANSPORT_ATTEMPTS,
-            retry_backoff_base_seconds=X3_GEMINI_RETRY_BACKOFF_BASE_SECONDS,
-            retry_backoff_max_seconds=X3_GEMINI_RETRY_BACKOFF_MAX_SECONDS,
+            max_transport_attempts=X3_JUDGE_MAX_TRANSPORT_ATTEMPTS,
+            retry_backoff_base_seconds=X3_JUDGE_RETRY_BACKOFF_BASE_SECONDS,
+            retry_backoff_max_seconds=X3_JUDGE_RETRY_BACKOFF_MAX_SECONDS,
         )
     except AppsResearchProviderGatewayError as exc:
         raise BarePipelineError(f"X3 Codex evaluation failed: {exc}") from exc
@@ -1392,7 +1392,7 @@ def run_bare_live_e2e(
         result["section_checks"] = x1
 
         def x3() -> tuple[dict[str, Any], dict[str, Any]]:
-            decision, provider = _run_gemini_evaluation(
+            decision, provider = _run_x3_evaluation(
                 run_dir=run_dir,
                 jd_text=jd_text,
                 resume_source=resume_source,
@@ -1407,10 +1407,10 @@ def run_bare_live_e2e(
                 )
             return decision, provider
 
-        evaluation, _gemini_provider = run_stage(
+        evaluation, _x3_provider = run_stage(
             "X3",
             lambda: capture_provider_call(
-                provider_id="x3_gemini",
+                provider_id="x3_judge",
                 provider=apps_rg_handoff_judge_pin().provider,
                 requested_model=apps_rg_handoff_judge_pin().model,
                 action=x3,
@@ -1429,7 +1429,7 @@ def run_bare_live_e2e(
             {
                 "verdict": evaluation["verdict"],
                 "score": evaluation["score"],
-                "provider": "x3_gemini",
+                "provider": "x3_judge",
             },
         )
         outputs["x3_raw"] = "x3_raw.txt"
@@ -1517,7 +1517,7 @@ def resume_bare_live_x3(*, resume_run_dir: str | Path) -> dict[str, Any]:
         if str(name) and str(value)
     }
     prior_x3 = dict(stages[-1])
-    prior_x3_provider = dict(providers.get("x3_gemini") or {})
+    prior_x3_provider = dict(providers.get("x3_judge") or {})
     resume_started_at = _utc_now()
     resume_history = list(result.get("resume_history") or [])
     resume_history.append(
@@ -1546,12 +1546,12 @@ def resume_bare_live_x3(*, resume_run_dir: str | Path) -> dict[str, Any]:
     current_stage = "X3"
 
     def capture_x3() -> tuple[dict[str, Any], Mapping[str, Any]]:
-        providers["x3_gemini"] = _provider_attempt_summary(
+        providers["x3_judge"] = _provider_attempt_summary(
             provider=apps_rg_handoff_judge_pin().provider,
             requested_model=apps_rg_handoff_judge_pin().model,
         )
         try:
-            decision, receipt = _run_gemini_evaluation(
+            decision, receipt = _run_x3_evaluation(
                 run_dir=run_dir,
                 jd_text=jd_text,
                 resume_source=resume_source,
@@ -1561,13 +1561,13 @@ def resume_bare_live_x3(*, resume_run_dir: str | Path) -> dict[str, Any]:
                 sources=sources,
             )
         except Exception as exc:
-            providers["x3_gemini"] = _provider_failure_summary(
+            providers["x3_judge"] = _provider_failure_summary(
                 provider=apps_rg_handoff_judge_pin().provider,
                 requested_model=apps_rg_handoff_judge_pin().model,
                 error=exc,
             )
             raise
-        providers["x3_gemini"] = _provider_summary(receipt)
+        providers["x3_judge"] = _provider_summary(receipt)
         return decision, receipt
 
     try:
@@ -1615,7 +1615,7 @@ def resume_bare_live_x3(*, resume_run_dir: str | Path) -> dict[str, Any]:
             "details": {
                 "verdict": evaluation["verdict"],
                 "score": evaluation["score"],
-                "provider": "x3_gemini",
+                "provider": "x3_judge",
                 "resumed": True,
                 "prior_failure_stage": "X3",
             },
@@ -1738,7 +1738,7 @@ def run_bare_deterministic_e2e(
     """Run the complete no-provider Apps RG contract from fixed local inputs.
 
     This is an offline repeatability proof, not a replacement for a live
-    OpenAI/Gemini product run. It does not read provider credentials or invoke
+    live product run. It does not read provider credentials or invoke
     provider/retrieval code.
     """
 
@@ -2206,7 +2206,7 @@ def _live_provider_check(root: Path, summary: Mapping[str, Any]) -> dict[str, An
     providers = summary.get("providers")
     if not isinstance(providers, Mapping):
         return {"status": "FAIL", "error": "live run has no provider receipts"}
-    required = ("apps_research_openai", "l2_openai", "x3_gemini")
+    required = ("apps_research_openai", "l2_openai", "x3_judge")
     missing = [name for name in required if not isinstance(providers.get(name), Mapping)]
     invalid: list[str] = []
     for name in required:

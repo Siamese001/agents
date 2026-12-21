@@ -1,8 +1,7 @@
 """Canonical keyless SDK wrapper factories (LiteRT, local OpenAI-compatible servers).
 
 Commercial provider keys are never read. Hosted models are reached only through the keyless CLI transports
-(Claude CLI drafting, OpenAI CLI judging); the Antigravity/Gemini agent-config factories were retired with agy
-(12/20/2026).
+(Claude CLI drafting, OpenAI CLI judging).
 """
 
 from __future__ import annotations

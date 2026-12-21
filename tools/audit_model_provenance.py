@@ -39,6 +39,7 @@ _EFFORT_RANK = {
     "xhigh": 4,
     "max": 5,
 }
+# Retired agy family names, kept only to refuse: two recorded ids sharing one collide as a single family.
 _IDE_FAMILY_TOKENS = ("carbon", "neon", "hydrogen")
 _EFFORT_SUFFIXES = ("-xhigh", "-high", "-medium", "-low", "-max")
 # Judges and selectors run on the OpenAI CLI only; the writer's family is always forbidden for them.
@@ -263,7 +264,7 @@ def _allowed_models_for_section(section_id: str, ssot: Mapping[str, Any]) -> tup
     if expected:
         allowed.add(expected)
     if expected and _drafting_label(expected):
-        # Claude CLI drafting has no agy quota fallback: only the pinned drafting model is allowed.
+        # Claude CLI drafting has no quota fallback model: only the pinned drafting model is allowed.
         return expected, allowed
     for b in (ssot["section_backups"] or {}).get(section_id, ()):
         allowed.add(b)

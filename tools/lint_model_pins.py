@@ -32,7 +32,7 @@ except ImportError:
     yaml = None  # type: ignore
 
 from tools.hitl_governance import load_approved_provider_models  # noqa: E402
-from infrastructure.sdks_mcps.drafting_model_ssot import APPROVED_CODEX_JUDGE_MODELS  # noqa: E402
+from infrastructure.sdks_mcps.drafting_model_ssot import APPROVED_CODEX_JUDGE_MODELS, model_family  # noqa: E402
 
 RE_LATEST = re.compile(r"-[lL]atest$")
 RE_PREVIEW = re.compile(r"-[pP]review$")
@@ -40,6 +40,14 @@ BARE_FAMILY_ALIASES: frozenset[str] = frozenset(
     {"gpt", "gpt-3.5", "gpt-4", "claude", "claude-2", "claude-3", "gemini", "gemini-pro"}
 )
 CLAUDE_TIERS: tuple[str, ...] = ("haiku", "sonnet", "opus")
+#: Vendor families that are permanently retired: any pin or catalog model of one of them is refused.
+RETIRED_VENDOR_FAMILIES: frozenset[str] = frozenset({"google"})
+
+
+def _retired_vendor_family(value: Any) -> str:
+    """The retired vendor family a model id or provider label belongs to (``google`` for any Gemini id), or ``""``."""
+    fam = model_family(value)
+    return fam if fam in RETIRED_VENDOR_FAMILIES else ""
 
 
 def _detect_alias_mismatch(key_path: str, val_clean: str) -> str | None:
@@ -57,8 +65,6 @@ def _detect_alias_mismatch(key_path: str, val_clean: str) -> str | None:
         return f"Key '{key_path}' declares OpenAI family but resolves to '{val_clean}'"
     if leaf_key.startswith("anthropic_") and any(p in val_low for p in ("gpt-", "gemini-")):
         return f"Key '{key_path}' declares Anthropic family but resolves to '{val_clean}'"
-    if leaf_key.startswith("gemini_") and any(p in val_low for p in ("gpt-", "claude-")):
-        return f"Key '{key_path}' declares Gemini family but resolves to '{val_clean}'"
     return None
 
 
@@ -116,6 +122,16 @@ def scan_catalog_json(path: Path) -> list[dict[str, Any]]:
                     "message": f"Generic unpinned family alias '{val_clean}' at '{key_path}'",
                 }
             )
+        if _retired_vendor_family(val_clean):
+            findings.append(
+                {
+                    "file": str(path),
+                    "key": key_path,
+                    "val": val_clean,
+                    "category": "RETIRED_VENDOR_PIN",
+                    "message": f"Retired vendor model or provider '{val_clean}' at '{key_path}'",
+                }
+            )
         mismatch = _detect_alias_mismatch(key_path, val_clean)
         if mismatch:
             findings.append(
@@ -143,6 +159,19 @@ def scan_catalog_json(path: Path) -> list[dict[str, Any]]:
                 check_val(curr_path, v)
 
     if isinstance(data, dict):
+        models = data.get("models")
+        if isinstance(models, dict):
+            for model_id in models:
+                if _retired_vendor_family(model_id):
+                    findings.append(
+                        {
+                            "file": str(path),
+                            "key": f"models.{model_id}",
+                            "val": str(model_id),
+                            "category": "RETIRED_VENDOR_MODEL",
+                            "message": f"Catalog registers retired vendor model '{model_id}'",
+                        }
+                    )
         walk_dict(data)
 
     return findings
@@ -228,6 +257,16 @@ def scan_provider_profiles_yaml(
                     "val": clean,
                     "category": "BARE_FAMILY_ALIAS",
                     "message": f"Generic unpinned family alias at '{key_path}': '{clean}'",
+                }
+            )
+        if _retired_vendor_family(clean):
+            findings.append(
+                {
+                    "file": str(path),
+                    "key": key_path,
+                    "val": clean,
+                    "category": "RETIRED_VENDOR_PIN",
+                    "message": f"Retired vendor model pin '{clean}' at '{key_path}'",
                 }
             )
         if approved_models and clean.lower() not in approved_models:

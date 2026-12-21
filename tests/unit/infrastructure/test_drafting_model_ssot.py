@@ -310,6 +310,14 @@ def test_live_execution_blocks_commercial_providers_and_keeps_keyless() -> None:
         live_execution.require_live_pipeline(["anthropic"], environ={})
 
 
+@pytest.mark.parametrize("provider", ["agy", "antigravity_ide", "gemini"])
+def test_live_pipeline_refuses_retired_agy_provider_names(provider: str) -> None:
+    # agy and the Antigravity IDE are gone: their names are no longer aliases of the Codex CLI readiness
+    # check, so asking for one fails closed instead of passing as a judge transport.
+    with pytest.raises(CommercialLLMEgressBlocked):
+        live_execution.require_live_pipeline([provider], environ={"CODEX_CLI_BIN": "/mock/bin/codex"})
+
+
 def test_load_agent_environment_skips_commercial_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     home = tmp_path / "home"
     repo = tmp_path / "repo"

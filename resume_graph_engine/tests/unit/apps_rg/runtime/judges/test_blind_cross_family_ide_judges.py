@@ -70,10 +70,10 @@ def test_blind_judge_packet_strips_allocation_and_slot_plumbing() -> None:
 
 def test_ide_cli_judge_effort_comes_from_the_pairing_and_is_never_low() -> None:
     """Slot 1 runs high and Slot 2 medium; the effort is a separate argument, never a slug step down to low."""
-    assert judge_slot_effort("gemini_pro", "enhanced") == _PAIRING.slot1("enhanced").effort == "high"
-    assert judge_slot_effort("gemini_pro", "standard") == _PAIRING.slot1("standard").effort == "high"
+    assert judge_slot_effort("slot1_judge", "enhanced") == _PAIRING.slot1("enhanced").effort == "high"
+    assert judge_slot_effort("slot1_judge", "standard") == _PAIRING.slot1("standard").effort == "high"
     assert judge_slot_effort("openai_chatgpt", "enhanced") == _PAIRING.slot2().effort == "medium"
-    assert "low" not in {judge_slot_effort(k, t) for k in ("gemini_pro", "openai_chatgpt") for t in ("standard", "enhanced")}
+    assert "low" not in {judge_slot_effort(k, t) for k in ("slot1_judge", "openai_chatgpt") for t in ("standard", "enhanced")}
 
 
 def test_two_independent_codex_judge_slots_never_share_the_writer_family(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -98,7 +98,7 @@ def test_two_independent_codex_judge_slots_never_share_the_writer_family(monkeyp
     ):
         actual_writer = actual_lane_writer_model(lane)
         assert model_family(actual_writer) == "anthropic", (lane, actual_writer)
-        slot1 = resolve_section_proof_judge_model(lane, "gemini_pro")
+        slot1 = resolve_section_proof_judge_model(lane, "slot1_judge")
         slot2 = resolve_section_proof_judge_model(lane, "openai_chatgpt")
         assert not slot1.blocked and not slot2.blocked, (slot1.block_reason, slot2.block_reason)
         assert slot1.model_actual == _PAIRING.slot1("enhanced").model
@@ -150,7 +150,7 @@ def test_real_anthropic_ibm_allocated_metric_overlap_receipt_fails_closed(tmp_pa
     assert "section_judge_veto_code:differentiated_edge:MINOR_ALLOCATED_METRIC_OVERLAP" in reasons
 
     out = _make_model_backed_output(
-        "gemini_pro",
+        "slot1_judge",
         "28e6ca77d7001615",
         _PAIRING.slot1("standard").model,
         real_anthropic_ibm_judge_payload,
@@ -222,7 +222,7 @@ def test_section_specific_dimension_verdicts_preserved_without_exec_summary_over
     assert ensured["dimension_verdicts"]["cross_bullet_outcome_diversity"]["pass"] is False
 
     out = _make_model_backed_output(
-        "gemini_pro",
+        "slot1_judge",
         "h-ibm",
         _PAIRING.slot1("standard").model,
         payload,

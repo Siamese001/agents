@@ -49,13 +49,16 @@ class ModelNeutralNamingTests(unittest.TestCase):
             Path("resume_graph_engine/src/apps_rg/runtime/judges/bullet_pool_claude_selector.py"),
             Path("resume_graph_engine/src/apps_rg/runtime/judges/bullet_pool_claude_selector/__init__.py"),
             Path("resume_graph_engine/src/apps_rg/runtime/judges/bullet_pool_claude_selector/scoring.py"),
-            Path("infrastructure/sdks_mcps/gemini_client/transport.py"),
             Path("tools/run_luna_antipattern_review/worker.py"),
         ]
         for p in exempt_paths:
             self.assertTrue(is_path_exempt(str(p)), f"Expected '{p}' to be exempt")
             violations = check_path_model_neutrality(p, ROOT)
             self.assertEqual(violations, [], f"Expected '{p}' to pass neutrality, got: {violations}")
+        # The retired Gemini client package keeps no exemption: a revived gemini_client path is a naming violation.
+        revived = Path("infrastructure/sdks_mcps/gemini_client/transport.py")
+        self.assertFalse(is_path_exempt(str(revived)))
+        self.assertTrue(check_path_model_neutrality(revived, ROOT))
 
     def test_exempt_package_rejects_new_prohibited_child_tokens(self) -> None:
         """Child submodules under exempt packages must not smuggle new prohibited model tokens."""

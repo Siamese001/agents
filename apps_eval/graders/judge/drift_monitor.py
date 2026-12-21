@@ -80,8 +80,7 @@ def _slug_base(model_slug: str) -> str:
 def extract_active_ide_judge_pins(repo_root: Path | str) -> dict[str, list[str]]:
     """Extract all active primary and quota-backup Codex judge model slugs from SSOT provider profiles.
 
-    ``judge_models.<tier>.gemini_pro`` / ``openai_chatgpt`` are historical slot labels (Slot 1 / Slot 2) kept
-    because stored receipts carry them; their values are Codex models.
+    ``judge_models.<tier>.slot1_judge`` / ``openai_chatgpt`` name Slot 1 / Slot 2; both values are Codex models.
     """
     root = Path(repo_root).resolve()
     pins: dict[str, list[str]] = {"resume_engine": [], "outreach_engine": []}
@@ -102,7 +101,7 @@ def extract_active_ide_judge_pins(repo_root: Path | str) -> dict[str, list[str]]
         doc = yaml.safe_load(root_cfg.read_text(encoding="utf-8")) or {}
         jm = doc.get("judge_models") or {}
         for tier in ("enhanced", "standard"):
-            _add("resume_engine", (jm.get(tier) or {}).get("gemini_pro"))
+            _add("resume_engine", (jm.get(tier) or {}).get("slot1_judge"))
         ide_j = doc.get("ide_cli_judging") or {}
         _add("resume_engine", ide_j.get("second_judge_by_writer_maker"))
         _add("resume_engine", ide_j.get("quota_backup_first_judge_by_tier"))

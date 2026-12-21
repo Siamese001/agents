@@ -17,7 +17,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from infrastructure.config.core_governance_paths import core_governance_mcp_dir  # noqa: E402
 
-from tools.antigravity_sdk_hooks import build_antigravity_sandbox_config, build_antigravity_sdk_hooks
 from tools.pr_governance_core.common import bootstrap_shared_venv
 from tools.validate_implementation_plan import (
     extract_wave_summary_entries,

@@ -393,7 +393,7 @@ def run_generation_probe(args: argparse.Namespace) -> int:
     gen_calls_made = len(raw_results)
     total_gen_tokens = sum(int(r.get("tokens") or 0) for r in raw_results)
 
-    # Judge the median run per lane with Slot 1 Argon if requested (--judge-median)
+    # Judge the median run per lane with the Slot 1 judge if requested (--judge-median)
     judge_calls_made = 0
     total_judge_tokens = 0
     per_lane_report: dict[str, Any] = {}
@@ -423,7 +423,7 @@ def run_generation_probe(args: argparse.Namespace) -> int:
         median_judge_summary = None
         if args.judge_median and median_run and median_run.get("parsed") and lane_inputs[lane]["judge_template"]:
             if judge_calls_made + 1 <= args.max_judge_calls:
-                j_res = resolve_section_proof_judge_model(lane, "gemini_pro")
+                j_res = resolve_section_proof_judge_model(lane, "slot1_judge")
                 j_prompt = _replace_candidate_in_judge_prompt(lane_inputs[lane]["judge_template"], median_run["parsed"])
                 j_dir = out_dir / "median_judges" / lane
                 j_dir.mkdir(parents=True, exist_ok=True)
@@ -432,7 +432,7 @@ def run_generation_probe(args: argparse.Namespace) -> int:
                     prompt=j_prompt,
                     model=j_res.model_actual,
                     input_hash=hashlib.sha256(j_prompt.encode("utf-8")).hexdigest()[:16],
-                    provider_key="gemini_pro",
+                    provider_key="slot1_judge",
                     artifact_base=j_dir,
                     model_requested=j_res.model_requested,
                     reasoning_effort=j_res.reasoning_effort,

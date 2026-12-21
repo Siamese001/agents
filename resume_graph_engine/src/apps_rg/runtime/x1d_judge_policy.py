@@ -6,7 +6,7 @@ provider key is named or read, and no silent substitution of providers).
 
 Generation drafts with approved Claude models on the headless Claude CLI; proof X1D judges run only on
 the keyless headless Codex CLI (Slot 1 and Slot 2 from ``codex_judge_pairing``, two independent calls) and are
-never Claude (the writer's family) or Gemini models.
+never Claude (the writer's family) or Google models.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ APPS_RG_E2E_DEFAULT_X1D_JUDGES = ",".join(REQUIRED_JUDGE_PROVIDER_KEYS)
 X1D_JUDGE_PREFLIGHT_AUTHORITY_SCOPE = "apps_rg_x1d_judge_preflight_not_core_x1_gate"
 
 _PROVIDER_TYPES: dict[str, str] = {
-    "gemini_pro": "external_cloud_llm_judge",
+    "slot1_judge": "external_cloud_llm_judge",
     "openai_chatgpt": "external_cloud_llm_judge",
 }
 

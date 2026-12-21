@@ -7,12 +7,12 @@ Operator policy (12/13/2026, mirrors the DIE 12/11/2026 policy) for ``resume_gra
    :func:`block_commercial_llm`, which raises :class:`CommercialLLMEgressBlocked` with the
    ``FAIL_CLOSED_NO_COMMERCIAL_LLM`` code.
 2. Drafting happens in the operator's host Claude chat (a Claude Code session), and only with an
-   approved model: Claude Haiku 4.5, Sonnet 5.5 or Opus 5.5. Any other model (Fable, Gemini, an
-   unapproved Claude version, unknown or missing) fails closed with
+   approved model: Claude Haiku 4.5, Sonnet 5.5 or Opus 5.5. Any other model (Fable, a non-Claude
+   model, an unapproved Claude version, unknown or missing) fails closed with
    :class:`UnapprovedDraftingModelError` (code ``UNAPPROVED_DRAFTING_MODEL``).
 3. Judging, selecting and auditing run only on the keyless headless OpenAI Codex CLI
    (``infrastructure.sdks_mcps.codex_cli_transport``) on the operator's ChatGPT sign-in (operator
-   decision 12/18/2026: Gemini and the agy CLI are permanently unavailable), with only the models in
+   decision 12/18/2026), with only the models in
    :data:`APPROVED_CODEX_JUDGE_MODELS` (operator decision 12/20/2026: ``gpt-6.2-sol`` only; the gpt-5.6
    models are retired); anything else fails closed with :class:`UnapprovedJudgeModelError`
    (code ``UNAPPROVED_JUDGE_MODEL``).
@@ -321,7 +321,7 @@ def assert_codex_judge_model(model: object, *, writer_family: str = WRITER_MODEL
     """Return the canonical slug of one judge-style model, or fail closed.
 
     The model must be on :data:`APPROVED_CODEX_JUDGE_MODELS` and must not belong to the writer's family.
-    ``writer_family`` may be a family (``anthropic``, ``openai``, ``google_gemini``) or the writer's model
+    ``writer_family`` may be a family (``anthropic``, ``openai``) or the writer's model
     or author label (``gpt-5.6-sol``, ``codex``); both normalise through :func:`model_family`.
     """
     where = f" ({context})" if context else ""

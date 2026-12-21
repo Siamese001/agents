@@ -28,17 +28,9 @@ from typing import Any, Callable, Sequence
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-class AntigravityValidationError(ValueError):
-    """SDK validation error surfaced to OnToolErrorHook."""
-
-
-class AntigravityConnectionError(ConnectionError):
-    """SDK connection error surfaced to OnToolErrorHook."""
-
-
 @dataclass(frozen=True)
 class RetryConfig:
-    """Antigravity SDK RetryConfig contract."""
+    """Agent runtime retry contract (API and model-output retries)."""
 
     api_retry: int = 3
     model_output_retry: int = 2
@@ -51,14 +43,14 @@ class RetryConfig:
 
 @dataclass(frozen=True)
 class CompactionConfig:
-    """Antigravity SDK CompactionConfig contract."""
+    """Agent runtime context-compaction contract."""
 
     token_threshold: int = 1200
 
 
 @dataclass(frozen=True)
 class OnToolErrorHook:
-    """Antigravity SDK OnToolErrorHook wrapper."""
+    """Agent runtime tool-error hook wrapper."""
 
     handler: Callable[[Exception], dict[str, Any]]
 

@@ -32,15 +32,14 @@ _PROVIDER_BY_KEY = {
     "codex_cli": "openai",
     "external_claude": "anthropic",
     "external_openai": "openai",
-    "gemini_pro": "google_gemini",
-    "google_gemini": "google_gemini",
     "openai_chatgpt": "openai",
+    "slot1_judge": "openai",
 }
 
 
 _KEYLESS_CLI_TRANSPORTS = frozenset({"ide_cli", "claude_cli"})
 #: Families no judge, selector or reviewer may use, whatever the config says: the writer's family (Claude
-#: drafts) and Gemini (permanently unavailable since 12/18/2026).
+#: drafts) and Google (refused since 12/18/2026).
 _DEFAULT_JUDGE_FORBIDDEN_FAMILIES = frozenset({"anthropic", "google_gemini"})
 #: Endpoint of every non-drafting pin on the keyless Codex CLI.
 _CODEX_ENDPOINT = "codex_cli"
@@ -168,10 +167,8 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
     use_ide_judges = isinstance(judge_cfg, dict) and str(judge_cfg.get("transport") or "").strip().lower() == "ide_cli"
     judge_governance = profiles.get("judge_model_governance") or {}
     judge_limits = ((profiles.get("runtime_limits") or {}).get("judge") or {})
-    judge_effort_by_provider = {
-        "gemini_pro": str(judge_limits.get("gemini_proof_thinking_level") or ""),
-        "openai_chatgpt": str(judge_limits.get("openai_proof_reasoning_effort") or ""),
-    }
+    # Both judge slots are OpenAI judges: off the Codex CLI pairing, each falls back to the shared proof effort.
+    judge_fallback_effort = str(judge_limits.get("openai_proof_reasoning_effort") or "")
     try:
         pairing = parse_codex_judge_pairing(profiles, source="apps_rg/config/provider_profiles.yaml")
     except UnapprovedJudgeModelError:
@@ -186,7 +183,7 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
             if on_ide_cli and pairing is not None:
                 try:
                     pairing_effort = (
-                        pairing.slot1(str(tier)).effort if provider_key == "gemini_pro" else pairing.slot2().effort
+                        pairing.slot1(str(tier)).effort if provider_key == "slot1_judge" else pairing.slot2().effort
                     )
                 except UnapprovedJudgeModelError:
                     pairing_effort = ""
@@ -197,14 +194,8 @@ def build_active_model_manifest() -> tuple[dict[str, Any], ...]:
                     "role_id": f"{tier}.{provider_key}",
                     "provider_key": str(provider_key),
                     "model": str(model),
-                    "effort": pairing_effort or judge_effort_by_provider.get(str(provider_key), ""),
-                    "endpoint": (
-                        _CODEX_ENDPOINT
-                        if on_ide_cli
-                        else "responses"
-                        if provider_key == "openai_chatgpt"
-                        else "gemini_generate_content_v1beta"
-                    ),
+                    "effort": pairing_effort or judge_fallback_effort,
+                    "endpoint": _CODEX_ENDPOINT if on_ide_cli else "responses",
                     "structured_output_required": True,
                     "owner": str(judge_governance.get("owner") or ""),
                     "review_after": str(judge_governance.get("review_after") or ""),
@@ -444,7 +435,7 @@ def audit_model_pin_ownership() -> tuple[ModelPinOwnershipViolation, ...]:
                 if str(item).strip()
             }
         else:
-            # Judges, selectors and reviewers run on Codex: never Claude (the writer) or Gemini, whatever the
+            # Judges, selectors and reviewers run on Codex: never Claude (the writer) or Google, whatever the
             # config says, and only an approved Codex model (INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING).
             if row.get("endpoint") == _CODEX_ENDPOINT:
                 try:

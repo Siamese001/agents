@@ -40,7 +40,7 @@ class LaneExecutionContext:
     lane_provider: Any
     # str (same provider for every lane) OR Callable[[lane_id], str] for per-lane defaults.
     # str (same judges for every lane) OR Callable[[lane_id], str] for per-lane composite-judge
-    # defaults (competencies -> openai_chatgpt; bullets/narratives -> gemini_pro;
+    # defaults (competencies -> openai_chatgpt; bullets/narratives -> slot1_judge;
     # summaries/headline -> panel).
     lane_x1d_judges: Any
     lane_mock_judges: bool

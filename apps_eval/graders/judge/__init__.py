@@ -23,7 +23,6 @@ from apps_eval.graders.judge.blind_protocol import (
     is_synthetic_model_id,
     load_approved_judge_families,
     resolve_orthogonal_judge_family,
-    select_ide_judge_route,
     validate_blind_judge_verdict_provenance,
     verify_sealed_v3_bundle_and_verdict,
 )

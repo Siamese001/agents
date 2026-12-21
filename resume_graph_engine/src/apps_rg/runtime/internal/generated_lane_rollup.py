@@ -384,7 +384,7 @@ def collect_lane(
         "x2_failed": x2n["x2_failed"],
         "x2_failed_gate_ids": list(x2n["failed_gate_ids"]),
         "x2_artifact_failed_gates": list(x2n["artifact_failed_gates"]),
-        "gemini_provider_status": triple.get("gemini_pro", "NOT_REQUIRED"),
+        "slot1_provider_status": triple.get("slot1_judge", "NOT_REQUIRED"),
         "openai_provider_status": triple.get("openai_chatgpt", "NOT_REQUIRED"),
         "soft_failed_judges": soft,
         "blocked_judges": blocked,
@@ -522,7 +522,7 @@ def collect_lane_from_run_dir(lane: str, base: Path, *, repo: Path) -> dict[str,
         "x2_failed": x2n["x2_failed"],
         "x2_failed_gate_ids": list(x2n["failed_gate_ids"]),
         "x2_artifact_failed_gates": list(x2n["artifact_failed_gates"]),
-        "gemini_provider_status": triple.get("gemini_pro", "NOT_REQUIRED"),
+        "slot1_provider_status": triple.get("slot1_judge", "NOT_REQUIRED"),
         "openai_provider_status": triple.get("openai_chatgpt", "NOT_REQUIRED"),
         "soft_failed_judges": soft,
         "blocked_judges": blocked,
@@ -748,7 +748,7 @@ def render_markdown(data: dict[str, Any]) -> str:
     lines.append("")
     header = (
         "| lane | section_id | runtime_gen | x3_code | x2 pass/fail/total | "
-        "Gemini | OpenAI | proceed | L6 offline | blocked | soft_fail |"
+        "Slot 1 | Slot 2 | proceed | L6 offline | blocked | soft_fail |"
     )
     sep = "|---|---|:---:|---|---:|---|---|:---:|---|---|---|"
     lines.append(header)
@@ -762,7 +762,7 @@ def render_markdown(data: dict[str, Any]) -> str:
             row["runtime_generation_status"],
             row["x3_code"],
             x2s,
-            row["gemini_provider_status"],
+            row["slot1_provider_status"],
             row["openai_provider_status"],
             str(row["proceed_to_runtime"]),
             str(row["l6_offline_only"]),

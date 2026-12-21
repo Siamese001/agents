@@ -200,6 +200,18 @@ def test_model_pins_and_scratch_secret_scanner_fail_closed(tmp_path: Path) -> No
         "codex_judge_pairing.slot2.model",
         "ide_cli_judging.second_judge_by_writer_maker.anthropic[0]",
     }
+    # Gemini is a retired vendor family: a Gemini pin or catalog model is refused by family, not by an id table.
+    retired_pins = {f["key"] for f in scan_provider_profiles_yaml(judge_path) if f["category"] == "RETIRED_VENDOR_PIN"}
+    assert retired_pins == {"codex_judge_pairing.slot2.model"}
+    retired_cat_path = tmp_path / "retired_catalog.json"
+    retired_cat_path.write_text(
+        json.dumps({"models": {"gemini-9-future-pro": {"provider": "google_gemini"}, "gpt-6.2-sol": {"provider": "openai"}}}),
+        encoding="utf-8",
+    )
+    retired_cat = {(f["category"], f["key"]) for f in scan_catalog_json(retired_cat_path)}
+    assert ("RETIRED_VENDOR_MODEL", "models.gemini-9-future-pro") in retired_cat
+    assert ("RETIRED_VENDOR_PIN", "models.gemini-9-future-pro.provider") in retired_cat
+    assert not any("gpt-6.2-sol" in key for _, key in retired_cat)
 
     scratch_dir = tmp_path / "scratch"
     scratch_dir.mkdir()

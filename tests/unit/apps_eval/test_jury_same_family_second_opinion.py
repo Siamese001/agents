@@ -27,7 +27,9 @@ from apps_eval.graders.judge.multi_judge_jury import aggregate_disjoint_ide_jury
 from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
 
 SOL = load_codex_judge_pairing().slot1().model
-CARBON = "gemini-4-carbon-high"  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+# A non-OpenAI juror family for the distinct-family cases (agy families are retired and refused).
+OPEN_WEIGHTS = "open_weights"
+OTHER_KIND = "llm_subagent_blind_judge"
 # A Claude-written draft is recorded with the writer's vendor family.
 AUTHOR = "anthropic"
 PROFILE = "executive_summary"
@@ -168,30 +170,47 @@ def _agg(members: list[dict[str, Any]], **kw: Any) -> Any:
 # --- runs under any plugin --------------------------------------------------------------------------------------
 
 
-def test_two_carbon_verdicts_are_still_refused() -> None:
-    kind = "antigravity_ide_blind_subagent_judge"
-    with pytest.raises(ValueError, match="duplicate model family 'carbon'"):
-        _agg([_plain("carbon", CARBON, call="a", kind=kind), _plain("carbon", CARBON, call="b", kind=kind)])
+def test_two_verdicts_of_one_non_openai_family_are_still_refused() -> None:
+    with pytest.raises(ValueError, match="duplicate model family 'open_weights'"):
+        _agg(
+            [
+                _plain(OPEN_WEIGHTS, "", call="a", kind=OTHER_KIND),
+                _plain(OPEN_WEIGHTS, "", call="b", kind=OTHER_KIND),
+            ]
+        )
+
+
+@pytest.mark.parametrize(
+    ("family", "model", "kind"),
+    [
+        ("carbon", "gemini-4-carbon-high", "antigravity_ide_blind_subagent_judge"),  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        ("neon", "", OTHER_KIND),
+        (OPEN_WEIGHTS, "", "antigravity_headless_blind_judge"),
+    ],
+)
+def test_a_retired_agy_juror_is_refused(family: str, model: str, kind: str) -> None:
+    # No agy family (or Antigravity runner kind) sits on a jury, even beside an approved OpenAI CLI member.
+    with pytest.raises(ValueError, match="RETIRED_JUDGE_(FAMILY|EVALUATOR_KIND)_REFUSED"):
+        _agg([_plain("openai", f"{SOL}-high", call="a"), _plain(family, model, call="b", kind=kind)])
 
 
 def test_an_openai_verdict_naming_only_its_family_is_refused() -> None:
-    carbon = _plain("carbon", CARBON, call="b", kind="antigravity_ide_blind_subagent_judge")
+    other = _plain(OPEN_WEIGHTS, "", call="b", kind=OTHER_KIND)
     with pytest.raises(ValueError, match="must name its approved model id"):
-        _agg([_plain("openai", "", call="a"), carbon])
+        _agg([_plain("openai", "", call="a"), other])
     with pytest.raises(ValueError, match="must name its approved model id"):
-        _agg([_plain("openai", "gpt-6.2-sol-ultra", call="a"), carbon])
+        _agg([_plain("openai", "gpt-6.2-sol-ultra", call="a"), other])
 
 
 def test_the_evaluator_kind_must_match_the_family() -> None:
-    carbon_kind = "antigravity_ide_blind_subagent_judge"
-    carbon = _plain("carbon", CARBON, call="b", kind=carbon_kind)
+    other = _plain(OPEN_WEIGHTS, "", call="b", kind=OTHER_KIND)
     with pytest.raises(ValueError, match="must carry evaluator_kind"):
-        _agg([_plain("openai", SOL, call="a", kind="antigravity_headless_blind_judge"), carbon])
+        _agg([_plain("openai", SOL, call="a", kind=OTHER_KIND), other])
     with pytest.raises(ValueError, match="carries the OpenAI CLI evaluator kind"):
-        _agg([_plain("openai", SOL, call="a"), _plain("carbon", CARBON, call="b")])
+        _agg([_plain("openai", SOL, call="a"), _plain(OPEN_WEIGHTS, "", call="b")])
     # The effort-suffixed model id names the approved model.
-    pooled = _agg([_plain("openai", f"{SOL}-high", call="a"), carbon], author_model_family=AUTHOR)
-    assert pooled.verdict == "PASS" and set(pooled.member_families) == {"openai", "carbon"}
+    pooled = _agg([_plain("openai", f"{SOL}-high", call="a"), other], author_model_family=AUTHOR)
+    assert pooled.verdict == "PASS" and set(pooled.member_families) == {"openai", OPEN_WEIGHTS}
 
 
 def test_a_sol_pair_without_the_sealed_packet_is_refused() -> None:

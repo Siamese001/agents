@@ -23,4 +23,4 @@ __all__ = [
 ]
 
 __version__ = "2.0.0"
-__description__ = "Keyless Antigravity IDE and local OpenAI/LiteRT wrappers"
+__description__ = "Keyless local OpenAI-compatible and LiteRT wrappers"

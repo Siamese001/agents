@@ -28,8 +28,8 @@ def test_judge_models_block_present_and_complete():
     jm = _judge_models()
     assert set(jm) >= {"enhanced", "standard"}
     for tier in ("enhanced", "standard"):
-        assert set(jm[tier]) == {"gemini_pro", "openai_chatgpt"}
-        assert jm[tier]["gemini_pro"] == load_codex_judge_pairing().slot1(tier).model
+        assert set(jm[tier]) == {"slot1_judge", "openai_chatgpt"}
+        assert jm[tier]["slot1_judge"] == load_codex_judge_pairing().slot1(tier).model
         assert jm[tier]["openai_chatgpt"] == load_codex_judge_pairing().slot2().model
 
 
@@ -54,19 +54,19 @@ def test_resolver_sources_enhanced_gemini_from_yaml_when_env_absent(monkeypatch)
     # the executive summary is drafted by Claude, so the Codex Slot 1 judge has no writer family to avoid.
     from apps_rg.runtime.judges.section_judge_profile import resolve_section_proof_judge_model
 
-    res = resolve_section_proof_judge_model("executive_summary", "gemini_pro", environ={})
-    assert res.model_actual == _judge_models()["enhanced"]["gemini_pro"]
+    res = resolve_section_proof_judge_model("executive_summary", "slot1_judge", environ={})
+    assert res.model_actual == _judge_models()["enhanced"]["slot1_judge"]
     assert res.model_source == "yaml_judge_models"
     assert not res.blocked
 
     monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")
-    exec_res = resolve_section_proof_judge_model("executive_summary", "gemini_pro", environ={})
+    exec_res = resolve_section_proof_judge_model("executive_summary", "slot1_judge", environ={})
     assert exec_res.model_actual == load_codex_judge_pairing().slot1("enhanced").model
     assert exec_res.model_source == "yaml_judge_models"
     assert not exec_res.blocked
 
-    nar_res = resolve_section_proof_judge_model("unify_narrative", "gemini_pro", environ={})
-    assert nar_res.model_actual == _judge_models()["standard"]["gemini_pro"]
+    nar_res = resolve_section_proof_judge_model("unify_narrative", "slot1_judge", environ={})
+    assert nar_res.model_actual == _judge_models()["standard"]["slot1_judge"]
     assert nar_res.model_source == "yaml_judge_models"
     assert not nar_res.blocked
 

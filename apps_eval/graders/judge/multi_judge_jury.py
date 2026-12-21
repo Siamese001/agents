@@ -4,10 +4,11 @@ Implements 2025-2026 Anthropic multi-judge consensus ("Demystifying Evals for AI
 Agents") and OpenAI HealthBench (2025) meta-evaluation alignment across disjoint jury
 members with zero commercial API egress (`$0.00`).
 
-Members are keyless OpenAI CLI judges (jury family ``openai``); a member of a retired agy family is
-refused, never counted. No member may share the author's vendor family. Every family needs a second, distinct family to make a jury, except the families the
-core-governance router lists in ``SAME_FAMILY_SECOND_OPINION_FAMILIES`` (``openai`` from plugin 1.4.2,
-operator decision 12/20/2026): two ``openai`` verdicts count as two opinions only when they name their
+Members are keyless OpenAI CLI judges (jury family ``openai``); a member of a retired agy/Gemini family, or one
+stamped with a retired Antigravity runner kind, fails provenance and is refused, never counted (nor is a retired
+author family accepted). No member may share the author's vendor family. Every family needs a second, distinct
+family to make a jury, except the families the core-governance router lists in
+``SAME_FAMILY_SECOND_OPINION_FAMILIES`` (``openai`` from plugin 1.4.2, operator decision 12/20/2026): two ``openai`` verdicts count as two opinions only when they name their
 approved model ids and come from two separate calls (distinct call or attempt ids, distinct raw responses)
 on one sealed blind packet, and neither call saw the other (the plugin's
 ``same_family_second_opinion_defects``, which needs the sealed bundle). A router without that list (plugin
@@ -36,6 +37,7 @@ from apps_eval.graders.judge.ide_judge_drift_evaluator import (
 from apps_eval.graders.judge.blind_protocol import (
     OPENAI_CLI_EVALUATOR_KIND,
     plugin_openai_cli_evaluator_kind,
+    retired_judge_family,
     same_family_second_opinion_families,
 )
 from infrastructure.sdks_mcps.drafting_model_ssot import (
@@ -46,6 +48,9 @@ from infrastructure.sdks_mcps.drafting_model_ssot import (
 
 _jury_v3 = get_judge_disjoint_jury_v3()
 _ide_rtr = get_judge_ide_router_v3()
+
+#: ``evaluator_kind`` of a pooled jury verdict: core-governance's execution-attested jury kind (1.4.1 and 1.4.2).
+JURY_EVALUATOR_KIND = "disjoint_multi_judge_jury"
 
 # Verdict fields the plugin's same-family check reads (call ids, blind-prompt hashes, cold read).
 _SECOND_OPINION_PASSTHROUGH_KEYS: tuple[str, ...] = (
@@ -117,7 +122,7 @@ def _same_family_pair_defects(
 
 @dataclass(frozen=True)
 class JuryAggregatedVerdict:
-    """Provenance-sealed verdict pooled across >= 2 disjoint IDE model families."""
+    """Provenance-sealed verdict pooled across >= 2 independent judge opinions."""
 
     case_id: str
     artifact_sha256: str
@@ -230,10 +235,11 @@ def aggregate_disjoint_ide_jury_verdicts(
     shas: set[str] = set()
     any_crit_veto = False
     bundle_digests: set[str] = set()
-    # Central core-governance approves the judge families; it retired local (offline) jurors.
-    canonical_ide_set = set(getattr(_ide_rtr, "APPROVED_JUDGE_FAMILIES", _ide_rtr.APPROVED_IDE_FAMILIES)) | set(
-        _ide_rtr.APPROVED_IDE_FAMILIES
-    )
+    # Central core-governance approves the judge families (``openai`` from 1.4.2); it retired local (offline)
+    # jurors. Its agy IDE families are retired here and never route a jury to the plugin.
+    canonical_ide_set = {
+        str(f) for f in (getattr(_ide_rtr, "APPROVED_JUDGE_FAMILIES", ()) or ()) if not retired_judge_family(f)
+    }
     same_family_pairs: list[str] = []
 
     for mv in member_verdicts:
@@ -318,7 +324,7 @@ def aggregate_disjoint_ide_jury_verdicts(
             passed=central_res.passed,
             inter_judge_alpha=central_res.inter_judge_alpha,
             jury_split_detected=central_res.jury_split_detected,
-            evaluator_kind="antigravity_ide_blind_subagent_judge",
+            evaluator_kind=JURY_EVALUATOR_KIND,
             judge_model_family="disjoint_jury",
             bundle_digest=central_res.bundle_digest,
             external_http_call_count=0,
@@ -355,7 +361,7 @@ def aggregate_disjoint_ide_jury_verdicts(
         passed=passed,
         inter_judge_alpha=alpha,
         jury_split_detected=split_detected,
-        evaluator_kind="antigravity_ide_blind_subagent_judge",
+        evaluator_kind=JURY_EVALUATOR_KIND,
         judge_model_family="disjoint_jury",
         bundle_digest=bundle_digest,
         external_http_call_count=0,

@@ -1,7 +1,7 @@
 """Keyless headless OpenAI Codex CLI transport for judge-style calls (``codex exec``).
 
-Operator decision 12/18/2026: Gemini (reached through ``agy``) is permanently unavailable, so judge-style
-calls move to the headless Codex CLI signed in with the operator's ChatGPT account. Every judge, selector,
+Operator decision 12/18/2026: judge-style calls run only on the headless Codex CLI signed in with the
+operator's ChatGPT account. Every judge, selector,
 auditor and research call reaches the CLI through this module (:func:`run_codex` for a strict schema,
 :func:`run_codex_structured` for an ordinary one); the model pairing per role is
 ``infrastructure.sdks_mcps.codex_judge_pairing``.

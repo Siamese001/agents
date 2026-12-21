@@ -55,13 +55,14 @@ def _ctx(provider_key: str = "openai_chatgpt", *, section_id: str = "executive_s
 
 def test_panel_adapter_declared_policy_uses_provider_json_lock() -> None:
     openai_policy = AppsRgX1dPanelAdapter(_ctx("openai_chatgpt")).declared_policy(attempt=2)
-    gemini_policy = AppsRgX1dPanelAdapter(_ctx("gemini_pro")).declared_policy(attempt=1)
+    slot1_policy = AppsRgX1dPanelAdapter(_ctx("slot1_judge")).declared_policy(attempt=1)
 
-    assert openai_policy.max_output_tokens >= gemini_policy.max_output_tokens
+    # Both slots are the same Codex CLI judge call: one JSON lock, no vendor thinking level.
+    assert openai_policy.max_output_tokens >= slot1_policy.max_output_tokens
     assert openai_policy.json_output_lock == "json_object"
-    assert gemini_policy.json_output_lock == "responseSchema"
-    assert gemini_policy.temperature is None
-    assert gemini_policy.thinking_level == "high"
+    assert slot1_policy.json_output_lock == "json_object"
+    assert slot1_policy.temperature == openai_policy.temperature
+    assert slot1_policy.thinking_level is None and openai_policy.thinking_level is None
 
 
 def test_panel_adapter_declared_policy_scales_by_section_profile() -> None:

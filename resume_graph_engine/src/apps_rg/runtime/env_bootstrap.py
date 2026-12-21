@@ -179,13 +179,11 @@ def assert_live_credentials_present(
 ) -> None:
     """Validate keyless live readiness: the headless Codex CLI that judges, selects and reviews.
 
-    ``ide_cli`` (and the historical aliases ``agy`` / ``antigravity_ide``, which name the same keyless judge
-    readiness check) never read a provider key. Any other provider would
-    need a commercial LLM key, so it fails closed with ``CommercialLLMEgressBlocked``
-    (``FAIL_CLOSED_NO_COMMERCIAL_LLM``) before any env lookup.
+    ``ide_cli`` never reads a provider key. Any other provider would need a commercial LLM key (or names a
+    retired CLI), so it fails closed with ``CommercialLLMEgressBlocked`` (``FAIL_CLOSED_NO_COMMERCIAL_LLM``)
+    before any env lookup.
     """
-    ide_cli_aliases = {"ide_cli", "agy", "antigravity_ide"}
-    keyed = [p for p in providers if p.lower().strip() not in ide_cli_aliases]
+    keyed = [p for p in providers if p.lower().strip() != "ide_cli"]
     if keyed:
         block_commercial_llm(f"assert_live_credentials_present(providers={sorted(keyed)!r})")
 
@@ -255,11 +253,7 @@ def apply_route_signing_posture(repo_root: Path | str | None = None) -> str | No
             common_root_str = _git_common_checkout_root_str(str(search_base))
             canonical_root = Path(common_root_str).resolve() if common_root_str else search_base
             wt_local = search_base / ".local"
-            base_local = (
-                Path(os.environ["AGY_LOCAL_STATE_DIR"]).resolve()
-                if os.environ.get("AGY_LOCAL_STATE_DIR")
-                else (wt_local if wt_local.is_dir() and not wt_local.is_symlink() else canonical_root / ".local")
-            )
+            base_local = wt_local if wt_local.is_dir() and not wt_local.is_symlink() else canonical_root / ".local"
             key_file = base_local / "governance" / "ephemeral_dev_route_hmac.json"
             lock_file = base_local / "governance" / ".ephemeral_dev_route_hmac.lock"
             loaded_secret = ""

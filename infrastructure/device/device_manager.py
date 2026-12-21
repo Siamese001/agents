@@ -85,7 +85,7 @@ def resolve_optimal_device(requested: str | None = None) -> str:
 
 
 def resolve_litert_backend(requested: str | None = None) -> str:
-    """Resolve the optimal Antigravity LiteRTBackend ('GPU', 'NPU', or 'CPU') for .litertlm execution."""
+    """Resolve the optimal LiteRTBackend ('GPU', 'NPU', or 'CPU') for .litertlm execution."""
     raw = (requested or os.environ.get("LITERT_BACKEND") or "").strip().upper()
     if raw in {"GPU", "NPU", "CPU"}:
         return raw

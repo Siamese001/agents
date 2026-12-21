@@ -69,7 +69,7 @@ def test_pairing_lives_in_one_place_and_every_apps_rg_judge_pin_aliases_it() -> 
         *[row["model"] for row in doc["reasoning_models"].values()],
     ]
     assert pins and set(pins) <= allowed
-    assert doc["judge_models"]["enhanced"] == {"gemini_pro": pairing.slot1_model, "openai_chatgpt": pairing.slot2_model}
+    assert doc["judge_models"]["enhanced"] == {"slot1_judge": pairing.slot1_model, "openai_chatgpt": pairing.slot2_model}
 
 
 @pytest.mark.parametrize(

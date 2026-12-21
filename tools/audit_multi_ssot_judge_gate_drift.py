@@ -435,6 +435,9 @@ def audit_multi_ssot_judge_gate_drift(repo_root: Path) -> dict[str, Any]:
             registry=reg,
             repo_root=root,
         )
+        # The probe judge is the live Slot 1 Codex judge, so the only thing that can refuse the verdict is the
+        # missing evidence span (not an unapproved judge identity).
+        probe_judge = load_codex_judge_pairing(root / "config" / "provider_profiles.yaml").slot1_model
         try:
             parse_and_seal_v3_verdict(
                 {
@@ -448,8 +451,8 @@ def audit_multi_ssot_judge_gate_drift(repo_root: Path) -> dict[str, Any]:
                 bundle=probe_bundle,
                 profile=probe_prof,
                 rubric_sha256=reg.rubric_sha256,
-                judge_model_id="gemini-4-carbon-medium",
-                judge_model_family="carbon",
+                judge_model_id=probe_judge,
+                judge_model_family="openai",
             )
             v8_errs.append("v3_evaluator_accepted_missing_evidence_span_on_no")
         except JudgeV3SchemaError:

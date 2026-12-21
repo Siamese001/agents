@@ -283,9 +283,9 @@ def test_headline_gates_final_display_text_blocks_overlap_and_rejects_bad_voice_
         judge_calls.append(kwargs)
         return [
             JudgeOutput(
-                judge_id="x1d_gemini_pro_headline",
-                provider_name="gemini_pro",
-                provider_key="gemini_pro",
+                judge_id="x1d_slot1_judge_headline",
+                provider_name="slot1_judge",
+                provider_key="slot1_judge",
                 evaluator_mode="MOCKED",
                 provider_status="MODEL_BACKED_FAIL",
                 model_name="stub",
@@ -313,7 +313,7 @@ def test_headline_gates_final_display_text_blocks_overlap_and_rejects_bad_voice_
         allowed_fact_ids=allowed,
         proof_pool_metadata=None,
         runtime_payload=runtime_payload,
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         companion_context="",
         judge_mode="mocked",
         judge_allowed_mock=True,
@@ -367,7 +367,7 @@ def test_headline_gates_final_display_text_blocks_overlap_and_rejects_bad_voice_
         allowed_fact_ids=allowed,
         proof_pool_metadata=None,
         runtime_payload=runtime_payload,
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         companion_context="",
         judge_mode="mocked",
         judge_allowed_mock=True,

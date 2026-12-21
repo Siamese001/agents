@@ -108,7 +108,7 @@ def test_wave1_ide_cli_frozen_allocation_defaults_self_consistency_to_single_dra
     for section in ("headline", "executive_summary"):
         judges = required_judges_for_section(section)
         assert len(judges) == 2
-        assert set(judges) == {"gemini_pro", "openai_chatgpt"}
+        assert set(judges) == {"slot1_judge", "openai_chatgpt"}
     for section in ("unify_bullets", "competencies"):
         assert len(required_judges_for_section(section)) >= 1
 
@@ -180,7 +180,7 @@ def test_wave1_phase1_dispatcher_caps_ide_cli_parallelism_to_3_unless_pinned(
         job_description_text="Lead enterprise AI platforms.",
         manual_brief="",
         lane_provider=lambda _lane: "external_claude",
-        lane_x1d_judges="gemini_pro,openai_chatgpt",
+        lane_x1d_judges="slot1_judge,openai_chatgpt",
         lane_mock_judges=False,
     )
 
@@ -288,7 +288,7 @@ def _headline_gate_kwargs(headline: str, **overrides: Any) -> dict[str, Any]:
         "provider_attempted": "mock",
         "raw_output": json.dumps(parsed),
         "x1d_judges": [
-            {"provider_key": "gemini_pro", "evaluator_mode": "MOCKED", "provider_blocked": False},
+            {"provider_key": "slot1_judge", "evaluator_mode": "MOCKED", "provider_blocked": False},
             {"provider_key": "openai_chatgpt", "evaluator_mode": "MOCKED", "provider_blocked": False},
         ],
         "companion_context": "",
@@ -1075,7 +1075,7 @@ def test_wave5_competencies_judge_packet_populates_categories_and_display_text(t
     outputs = competencies_x1d.run_competencies_judges(
         competencies=sample_categories,
         claim_ledger=[{"claim_text": "Cloud & Partner Ecosystems", "source_fact_ids": ["fact_solutions_001"]}],
-        judge_keys=["gemini_pro"],
+        judge_keys=["slot1_judge"],
         mode="mocked",
         artifact_base=tmp_path,
     )
@@ -2828,21 +2828,21 @@ def test_wave13_competencies_x2_vs_judge_v3_catch22_closer() -> None:
     # 3. Transient provider-timeout guard & repair prompt rules
     timeout_panel = [
         {"provider_key": "openai_chatgpt", "pass": True, "score": 1.0, "decisive_failure": False, "provider_blocked": False, "evaluator_mode": "MODEL_BACKED"},
-        {"provider_key": "gemini_pro", "pass": False, "score": None, "decisive_failure": False, "provider_blocked": True, "evaluator_mode": "BLOCKED_PROVIDER_UNAVAILABLE"},
+        {"provider_key": "slot1_judge", "pass": False, "score": None, "decisive_failure": False, "provider_blocked": True, "evaluator_mode": "BLOCKED_PROVIDER_UNAVAILABLE"},
     ]
     assert _is_transient_provider_blocked_judge(timeout_panel[1]) is True
     assert _is_transient_provider_blocked_judge(timeout_panel[0]) is False
     blocked_k, content_k = _partition_competencies_judge_failures(timeout_panel)
-    assert blocked_k == ["gemini_pro"]
+    assert blocked_k == ["slot1_judge"]
     assert content_k == []
 
     content_fail_panel = [
         {"provider_key": "openai_chatgpt", "pass": False, "score": 0.4, "decisive_failure": True, "provider_blocked": False, "evaluator_mode": "MODEL_BACKED"},
-        {"provider_key": "gemini_pro", "pass": False, "score": 0.0, "decisive_failure": True, "provider_blocked": False, "evaluator_mode": "MODEL_BACKED"},
+        {"provider_key": "slot1_judge", "pass": False, "score": 0.0, "decisive_failure": True, "provider_blocked": False, "evaluator_mode": "MODEL_BACKED"},
     ]
     blocked_k2, content_k2 = _partition_competencies_judge_failures(content_fail_panel)
     assert blocked_k2 == []
-    assert content_k2 == ["openai_chatgpt", "gemini_pro"]
+    assert content_k2 == ["openai_chatgpt", "slot1_judge"]
 
     repair_prompt = ExecutiveVoiceRepairAgent._build_competencies_repair_prompt(
         exec_cats,
@@ -4937,7 +4937,7 @@ def test_wave21_slalom_narrative_anti_keyword_dump_header_grounding_and_420s_tim
 
 
 def test_wave22_competencies_no_licensing_gtm_board_or_datascience_stretch() -> None:
-    """Wave 22 regression guard against all 3 cold-start competencies gemini_pro vetoes:
+    """Wave 22 regression guard against all 3 cold-start competencies slot1_judge vetoes:
     1. Bans vendor GTM / licensing / alliance / monetization leakage ('licensing expansion',
        'hyperscaler alliance', 'monetization', 'co-sell', 'vendor licensing') in non-partner
        ccb_partner_applied_ai_architecture (including allocated terms while preserving

@@ -160,7 +160,7 @@ def test_x1d_preflight_and_l6_shadow_are_advisory_scoped(tmp_path: Path) -> None
         preflight_x1d_judge_policy,
     )
 
-    preflight = preflight_x1d_judge_policy(environ={}, configured_judge_csv="gemini_pro")
+    preflight = preflight_x1d_judge_policy(environ={}, configured_judge_csv="slot1_judge")
     assert preflight["authority_scope"] == X1D_JUDGE_PREFLIGHT_AUTHORITY_SCOPE
     assert preflight["core_x1_gate_authority"] is False
 

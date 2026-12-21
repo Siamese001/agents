@@ -422,7 +422,7 @@ def _causal_allocation(section: dict[str, Any]) -> dict[str, Any]:
                 _allocation_row(
                     domain="Provider artifact persistence",
                     causal_role="PRIMARY",
-                    root_cause_link=quorum_gate or "Provider request artifact writes failed before Gemini/OpenAI could produce model-backed verdicts.",
+                    root_cause_link=quorum_gate or "Provider request artifact writes failed before the judges could produce model-backed verdicts.",
                     work_share="45%",
                     evidence_refs=[
                         "coherence_judge_providers/*provider_request*.json",
@@ -436,7 +436,7 @@ def _causal_allocation(section: dict[str, Any]) -> dict[str, Any]:
                     root_cause_link="The aggregation contract requires two model-backed pass verdicts; blocked providers do not count toward quorum.",
                     work_share="25%",
                     evidence_refs=["full_resume_llm_coherence_review.json"],
-                    required_work="Preserve fail-closed quorum semantics and rerun the required Gemini/OpenAI full-resume judges after artifact persistence is repaired.",
+                    required_work="Preserve fail-closed quorum semantics and rerun the required Slot 1 and Slot 2 full-resume judges after artifact persistence is repaired.",
                 ),
                 _allocation_row(
                     domain="Product authorization gate",

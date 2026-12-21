@@ -212,7 +212,7 @@ def test_check_x1d_judge_packet_hash_uniform_fails_on_drift() -> None:
     ok, reason = check_x1d_judge_packet_hash_uniform(
         [
             {
-                "provider_key": "gemini_pro",
+                "provider_key": "slot1_judge",
                 "evaluator_mode": "MODEL_BACKED",
                 "judge_packet_hash": "aaaaaaaaaaaaaaaa",
             },

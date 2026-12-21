@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "description": "Fail-closed 3-lane risk classification policy for Antigravity Agents AI-SDLC governance.",
+  "description": "Fail-closed 3-lane risk classification policy for Agents AI-SDLC governance.",
   "default_unrecognized_lane": 2,
   "self_referential_immutable_paths": [
     "config/governance/risk_lanes_policy.json",

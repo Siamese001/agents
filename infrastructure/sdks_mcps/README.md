@@ -1,6 +1,6 @@
 # SDKs & MCPs - Single Source of Truth
 
-**Production-grade SDK implementations and Model Context Protocol specifications for OpenAI, Anthropic, and Google Vertex AI.**
+**Production-grade SDK implementations and Model Context Protocol specifications for OpenAI and Anthropic.**
 
 > ⚡ **Zero stubs, zero TODOs, zero fake data** - All files are immediately executable and production-ready.
 
@@ -24,27 +24,17 @@ data/sdks_mcps/
 │   │   └── exact_tool_format_we_send.json   # Computer use + bash tools
 │   └── prompt_caching_examples/
 │       └── cache_hit_miss_demo.py           # Cache optimization demo
-├── google_vertex_sdk/v1.68.0/
-│   ├── gemini_1.5_pro_cookbook/
-│   │   └── full_grounded_response.py        # Grounding with citations
-│   ├── code_execution_tool_spec/
-│   │   └── gemini_code_interpreter_v2.json  # Secure sandbox execution
-│   └── client_examples/
-│       └── vertex_streaming_with_safety_settings.py
 ├── mcp_catalog/
 │   ├── openai_mcp_v3.json                   # OpenAI protocol spec
 │   ├── anthropic_mcp_v2.json                # Anthropic protocol spec
-│   ├── google_mcp_v1.json                   # Vertex AI protocol spec
 │   └── schema_evolution_log.md              # Complete version history
 ├── client_wrappers/
 │   ├── openai_client.py                     # Production OpenAI wrapper
 │   ├── anthropic_client.py                  # Production Anthropic wrapper
-│   ├── vertex_client.py                     # Production Vertex wrapper
 │   └── multi_provider_router.py             # Failover + load balancing
 ├── reference_clients/
 │   ├── minimal_openai.py                    # Quick integration
-│   ├── minimal_anthropic.py                 # Quick integration
-│   └── minimal_vertex.py                    # Quick integration
+│   └── minimal_anthropic.py                 # Quick integration
 ├── validation/
 │   ├── validate_mcps.py                     # Schema validation
 │   └── test_all_clients.py                  # Integration tests
@@ -123,28 +113,18 @@ cached_response = client.cached_message(
     system=[{"type": "text", "text": "You are an expert recruiter"}],
     cache_system=True
 )
-
-# Google Vertex with grounding
-from data.sdks_mcps.client_wrappers.vertex_client import create_vertex_client
-
-client = create_vertex_client(enable_grounding=True)
-grounded = client.grounded_response(
-    "What are the latest AI developments?",
-    grounding_threshold=0.7
-)
 ```
 
 ## 📊 Provider Capabilities
 
-| Feature | OpenAI v1.53.0 | Anthropic v0.34.2 | Google Vertex v1.68.0 |
-|---------|----------------|-------------------|----------------------|
-| Structured Output | ✅ JSON Schema | ❌ Manual parsing | ❌ Manual parsing |
-| Prompt Caching | ✅ 50% savings | ✅ 87% savings | ✅ 87% savings |
-| Tool Calling | ✅ Parallel | ✅ Computer Use | ✅ Code Execution |
-| Streaming | ✅ Low latency | ✅ Low latency | ✅ Low latency |
-| Grounding | ❌ N/A | ❌ N/A | ✅ Google Search |
-| Safety Settings | ❌ N/A | ✅ Constitutional | ✅ Configurable |
-| Batch Processing | ✅ 50k requests | ✅ Custom batching | ❌ Sequential |
+| Feature | OpenAI v1.53.0 | Anthropic v0.34.2 |
+|---------|----------------|-------------------|
+| Structured Output | ✅ JSON Schema | ❌ Manual parsing |
+| Prompt Caching | ✅ 50% savings | ✅ 87% savings |
+| Tool Calling | ✅ Parallel | ✅ Computer Use |
+| Streaming | ✅ Low latency | ✅ Low latency |
+| Safety Settings | ❌ N/A | ✅ Constitutional |
+| Batch Processing | ✅ 50k requests | ✅ Custom batching |
 
 ## 🔧 Integration Patterns
 
@@ -200,13 +180,13 @@ def simple_completion(prompt):
 
 ## 📈 Performance Benchmarks
 
-| Operation | OpenAI | Anthropic | Google Vertex |
-|-----------|--------|-----------|---------------|
-| Simple Completion | ~50ms | ~40ms | ~45ms |
-| Structured Output | ~60ms | ~80ms* | ~75ms* |
-| Cached Response | ~45ms | ~25ms | ~30ms |
-| Tool Calling | ~70ms | ~60ms | ~65ms |
-| Batch 100 Requests | ~2s | ~1.5s | ~3s |
+| Operation | OpenAI | Anthropic |
+|-----------|--------|-----------|
+| Simple Completion | ~50ms | ~40ms |
+| Structured Output | ~60ms | ~80ms* |
+| Cached Response | ~45ms | ~25ms |
+| Tool Calling | ~70ms | ~60ms |
+| Batch 100 Requests | ~2s | ~1.5s |
 
 *Manual JSON parsing required
 

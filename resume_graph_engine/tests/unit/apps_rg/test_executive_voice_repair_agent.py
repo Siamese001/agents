@@ -26,7 +26,7 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
 
     def test_extract_x1d_diagnostic_from_panel_run_result(self) -> None:
         outcome1 = PanelJudgeOutcome(
-            provider_key="gemini_pro",
+            provider_key="slot1_judge",
             contract_hash="abc",
             input_hash="abc1",
             evaluator_mode="MODEL_BACKED",
@@ -69,7 +69,7 @@ class TestExecutiveVoiceRepairAgent(unittest.TestCase):
 
     def test_extract_x1d_diagnostic_all_pass(self) -> None:
         outcome1 = PanelJudgeOutcome(
-            provider_key="gemini_pro",
+            provider_key="slot1_judge",
             contract_hash="abc",
             input_hash="abc1",
             evaluator_mode="MODEL_BACKED",

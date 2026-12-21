@@ -1,6 +1,6 @@
-"""X1D judge transport parity contract for Gemini and OpenAI proof providers.
+"""X1D judge transport parity contract for the two proof judge slots (both on the keyless Codex CLI).
 
-Audits that both proof providers receive the same grading objectives, user packet,
+Audits that both proof judge slots receive the same grading objectives, user packet,
 score normalization, and comparable token/JSON/system constraints.
 
 Transport wiring audits (system/json/truncation/token parity) delegate to the
@@ -13,14 +13,12 @@ from __future__ import annotations
 import inspect
 import json
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from apps_rg.runtime.judges.executive_summary_x1d import (
-    GEMINI_JUDGE_RESPONSE_SCHEMA,
     JUDGE_REQUIRED_FIELDS,
+    JUDGE_RESPONSE_SCHEMA,
     PROVIDERS,
-    _call_gemini,
     _call_openai,
     _make_model_backed_output,
     run_llm_judges,
@@ -32,7 +30,6 @@ from apps_rg.runtime.section_judge_policy import (
 from apps_rg.runtime.section_model_limits import (
     SectionModelSSOTError,
     runtime_limit_int,
-    runtime_limit_str,
 )
 
 PROOF_JUDGE_PROVIDER_KEYS: tuple[str, ...] = REQUIRED_JUDGE_PROVIDER_KEYS
@@ -86,7 +83,7 @@ class ProviderTransportProfile:
 
 
 def resolved_provider_max_output_tokens(provider_key: str, *, attempt: int = 1) -> int:
-    """Resolved max output token budget for the Gemini/OpenAI proof panel."""
+    """Resolved max output token budget for the proof judge panel."""
     from apps_rg.runtime.judges.executive_summary_x1d import _resolved_x1d_judge_max_output_tokens
 
     if provider_key in PROOF_JUDGE_PROVIDER_KEYS:
@@ -100,38 +97,26 @@ def _call_uses_shared_judge_system(fn: Any) -> bool:
 
 
 def build_provider_transport_profile(provider_key: str) -> ProviderTransportProfile:
-    """Static profile from _call_* source (transport wiring SSOT for tests)."""
-    if provider_key == "gemini_pro":
-        src = inspect.getsource(_call_gemini)
-        mod_src = Path(__file__).with_name("executive_summary_x1d.py").read_text(encoding="utf-8")
-        shared = _call_uses_shared_judge_system(_call_gemini)
-        return ProviderTransportProfile(
-            provider_key=provider_key,
-            max_output_tokens=resolved_provider_max_output_tokens(provider_key, attempt=1),
-            system_includes_score_schema=shared or "JUDGE_SCORE_SCHEMA" in mod_src,
-            system_includes_compact_output=shared or "JUDGE_COMPACT_OUTPUT" in mod_src,
-            system_includes_compact_system=shared or "JUDGE_COMPACT_SYSTEM" in mod_src,
-            has_json_output_lock="_gemini_generation_config" in src
-            or "responseSchema" in mod_src,
-            temperature=None,
-            thinking_level=runtime_limit_str("judge.gemini_proof_thinking_level"),
-            checks_truncation_stop_reason="finishReason" in mod_src,
-        )
-    if provider_key == "openai_chatgpt":
-        src = inspect.getsource(_call_openai)
-        shared = _call_uses_shared_judge_system(_call_openai)
-        return ProviderTransportProfile(
-            provider_key=provider_key,
-            max_output_tokens=resolved_provider_max_output_tokens(provider_key, attempt=1),
-            system_includes_score_schema=shared or "JUDGE_SCORE_SCHEMA" in src,
-            system_includes_compact_output=shared or "JUDGE_COMPACT_OUTPUT" in src,
-            system_includes_compact_system=shared or "JUDGE_COMPACT_SYSTEM" in src,
-            has_json_output_lock="json_schema" in src,
-            temperature=None,
-            thinking_level=None,
-            checks_truncation_stop_reason="finish_reason" in src,
-        )
-    raise KeyError(provider_key)
+    """Static profile from the judge caller's source (transport wiring SSOT for tests).
+
+    Both judge slots call the same keyless Codex CLI judge (``_call_openai``), so they share one profile.
+    """
+    if provider_key not in PROOF_JUDGE_PROVIDER_KEYS:
+        raise KeyError(provider_key)
+    src = inspect.getsource(_call_openai)
+    shared = _call_uses_shared_judge_system(_call_openai)
+    return ProviderTransportProfile(
+        provider_key=provider_key,
+        max_output_tokens=resolved_provider_max_output_tokens(provider_key, attempt=1),
+        system_includes_score_schema=shared or "JUDGE_SCORE_SCHEMA" in src,
+        system_includes_compact_output=shared or "JUDGE_COMPACT_OUTPUT" in src,
+        system_includes_compact_system=shared or "JUDGE_COMPACT_SYSTEM" in src,
+        # The Codex CLI judge always runs with a JSON schema (``call_ide_cli_judge`` -> ``json_schema=``).
+        has_json_output_lock="call_ide_cli_judge" in src or "json_schema" in src,
+        temperature=None,
+        thinking_level=None,
+        checks_truncation_stop_reason="finish_reason" in src,
+    )
 
 
 def audit_unified_token_budget_env() -> list[TransportViolation]:
@@ -314,7 +299,7 @@ def audit_run_llm_judges_single_prompt_assignment() -> list[TransportViolation]:
                 path="apps_rg/runtime/judges/executive_summary_x1d.py",
             )
         ]
-    for callee in ("_call_openai", "_call_gemini"):
+    for callee in ("_call_openai",):
         if callee not in src:
             continue
         if "_prompt=prompt" not in src.replace(" ", ""):
@@ -328,14 +313,14 @@ def audit_run_llm_judges_single_prompt_assignment() -> list[TransportViolation]:
     return []
 
 
-def audit_gemini_schema_covers_required_fields() -> list[TransportViolation]:
-    """Gemini responseSchema required fields must cover JUDGE_REQUIRED_FIELDS."""
-    required = set(GEMINI_JUDGE_RESPONSE_SCHEMA.get("required") or [])
+def audit_judge_schema_covers_required_fields() -> list[TransportViolation]:
+    """The judge response schema's required fields must cover JUDGE_REQUIRED_FIELDS."""
+    required = set(JUDGE_RESPONSE_SCHEMA.get("required") or [])
     missing = [f for f in JUDGE_REQUIRED_FIELDS if f not in required]
     if missing:
         return [
             TransportViolation(
-                code="gemini_schema_missing_required_fields",
+                code="judge_schema_missing_required_fields",
                 detail=f"schema missing {missing}",
                 path="apps_rg/runtime/judges/executive_summary_x1d.py",
             )
@@ -450,15 +435,15 @@ def audit_providers_registry_complete() -> list[TransportViolation]:
 
 
 def audit_openai_retry_system_escalation_only() -> list[TransportViolation]:
-    """Document: only OpenAI changes system prompt on attempt>=2 (parity risk)."""
+    """Document: the judge caller must not change its system prompt on attempt>=2 (parity risk)."""
     src = inspect.getsource(_call_openai)
     if "attempt >= 2" in src and "compact" in src:
         return [
             TransportViolation(
                 code="openai_retry_system_prompt_asymmetry",
                 detail=(
-                    "OpenAI escalates system prompt on attempt>=2 (JUDGE_COMPACT_OUTPUT); "
-                    "Gemini/Anthropic do not — retry semantics differ across providers."
+                    "the judge caller escalates its system prompt on attempt>=2 (JUDGE_COMPACT_OUTPUT); "
+                    "the panel path does not, so retry semantics would differ between the two paths."
                 ),
                 path="apps_rg/runtime/judges/executive_summary_x1d.py",
             )
@@ -487,7 +472,7 @@ def audit_x1d_judge_transport_parity(
     violations.extend(audit_packet_grade_only_objectives(pkt))
     violations.extend(audit_rendered_user_prompt_objectives_and_schema(pkt, rendered))
     violations.extend(audit_run_llm_judges_single_prompt_assignment())
-    violations.extend(audit_gemini_schema_covers_required_fields())
+    violations.extend(audit_judge_schema_covers_required_fields())
     violations.extend(audit_score_normalization_provider_neutral())
     violations.extend(audit_policy_sections_proof_judge_roster())
     violations.extend(audit_providers_registry_complete())
@@ -515,8 +500,8 @@ __all__ = [
     "UNIFIED_MAX_OUTPUT_TOKENS_DEFAULT",
     "UNIFIED_MAX_OUTPUT_TOKENS_SSOT_PATH",
     "assert_x1d_judge_transport_parity",
-    "audit_gemini_schema_covers_required_fields",
     "audit_json_output_lock_all_providers",
+    "audit_judge_schema_covers_required_fields",
     "audit_packet_grade_only_objectives",
     "audit_policy_sections_proof_judge_roster",
     "audit_rendered_user_prompt_objectives_and_schema",

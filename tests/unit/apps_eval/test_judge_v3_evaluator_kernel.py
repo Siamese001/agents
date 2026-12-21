@@ -27,8 +27,12 @@ from apps_eval.graders.judge import (
     validate_failure_tags,
     verify_verbatim_failure_span,
 )
+from apps_eval.graders.judge.blind_protocol import OPENAI_CLI_EVALUATOR_KIND, RetiredJudgeFamilyError
+from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+# The approved Codex judge (pairing Slot 1); every judge runs on the keyless OpenAI CLI.
+SOL = load_codex_judge_pairing().slot1().model
 
 
 def test_stage_a_preflight_lint_emits_null_unit_score_and_blocks_buzzwords_links_and_injection() -> None:
@@ -88,7 +92,7 @@ def test_stage_b_v3_evaluator_enforces_cold_read_first_critical_veto_and_verbati
         bundle=bundle,
         profile=profile,
         rubric_sha256=reg.rubric_sha256,
-        judge_model_id="gemini-4-neon-medium",
+        judge_model_id=f"{SOL}-medium",
         artifact_disk_path=art_file,
         verify_verbatim_in=candidate_text,
     )
@@ -138,7 +142,7 @@ def test_stage_b_v3_evaluator_enforces_cold_read_first_critical_veto_and_verbati
             bundle=bundle,
             profile=profile,
             rubric_sha256=reg.rubric_sha256,
-            judge_model_id="gemini-4-neon-medium",
+            judge_model_id=f"{SOL}-medium",
         )
 
     # 4. Non-verbatim fabricated span fails closed when verify_verbatim_in is supplied
@@ -159,7 +163,7 @@ def test_stage_b_v3_evaluator_enforces_cold_read_first_critical_veto_and_verbati
             bundle=bundle,
             profile=profile,
             rubric_sha256=reg.rubric_sha256,
-            judge_model_id="gemini-4-neon-medium",
+            judge_model_id=f"{SOL}-medium",
             verify_verbatim_in=candidate_text,
         )
 
@@ -171,7 +175,7 @@ def test_stage_b_v3_evaluator_enforces_cold_read_first_critical_veto_and_verbati
             bundle=bundle,
             profile=profile,
             rubric_sha256=reg.rubric_sha256,
-            judge_model_id="gemini-4-neon-medium",
+            judge_model_id=f"{SOL}-medium",
             artifact_disk_path=art_file,
         )
 
@@ -187,49 +191,67 @@ def test_unit_score_normalization_and_jury_preserve_zero_to_one_scale_without_di
         {
             "normalized_unit_score": 0.85,
             "verdict": "PASS",
-            "judge_model_family": "neon",
+            "judge_model_family": SOL,
         }
     )
     assert u_v3 == 0.85
     assert verd_v3 == "PASS"
-    assert fam_v3 == "neon"
+    assert fam_v3 == SOL
 
     u_5, _, _ = normalize_ide_judge_score(
-        {"overall_score": 4.5, "score_scale": "0_to_5", "verdict": "PASS", "judge_model_family": "carbon"}
+        {"overall_score": 4.5, "score_scale": "0_to_5", "verdict": "PASS", "judge_model_family": SOL}
     )
     assert u_5 == 0.90
 
+    # A retired agy/Gemini family is refused, and a verdict naming no family is never given a default one.
+    for retired in ("neon", "carbon", "hydrogen", "argon", "gemini-4-neon-medium", "gemini-2.5-pro"):  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        with pytest.raises(RetiredJudgeFamilyError, match="RETIRED_JUDGE_FAMILY_REFUSED"):
+            normalize_ide_judge_score({"normalized_unit_score": 0.85, "verdict": "PASS", "judge_model_family": retired})
+    with pytest.raises(ValueError, match="MISSING_JUDGE_MODEL_FAMILY"):
+        normalize_ide_judge_score({"normalized_unit_score": 0.85, "verdict": "PASS"})
+
     sha = "d" * 64
+    sol_member = {
+        "case_id": "case-unit-1",
+        "artifact_sha256": sha,
+        "verdict": "PASS",
+        "normalized_unit_score": 0.85,
+        "evaluator_kind": OPENAI_CLI_EVALUATOR_KIND,
+        "judge_model_family": "openai",
+        "requested_model_id": f"{SOL}-high",
+        "bundle_digest": "1" * 64,
+        "external_http_call_count": 0,
+    }
+    open_weights_member = {
+        "case_id": "case-unit-1",
+        "artifact_sha256": sha,
+        "verdict": "PASS",
+        "normalized_unit_score": 0.95,
+        "evaluator_kind": "llm_subagent_blind_judge",
+        "judge_model_family": "open_weights",
+        "bundle_digest": "2" * 64,
+        "external_http_call_count": 0,
+    }
     pooled = aggregate_disjoint_ide_jury_verdicts(
-        "case-unit-1",
-        [
-            {
-                "case_id": "case-unit-1",
-                "artifact_sha256": sha,
-                "verdict": "PASS",
-                "normalized_unit_score": 0.85,
-                "evaluator_kind": "antigravity_ide_blind_subagent_judge",
-                "judge_model_family": "neon",
-                "bundle_digest": "1" * 64,
-                "external_http_call_count": 0,
-            },
-            {
-                "case_id": "case-unit-1",
-                "artifact_sha256": sha,
-                "verdict": "PASS",
-                "normalized_unit_score": 0.95,
-                "evaluator_kind": "antigravity_ide_blind_subagent_judge",
-                "judge_model_family": "open_weights",
-                "bundle_digest": "2" * 64,
-                "external_http_call_count": 0,
-            },
-        ],
-        expected_artifact_sha256=sha,
+        "case-unit-1", [sol_member, open_weights_member], expected_artifact_sha256=sha
     )
     assert pooled.normalized_unit_score == 0.90
     assert pooled.overall_score == 0.90
+    assert pooled.evaluator_kind == "disjoint_multi_judge_jury"
     roundtrip_u, _, _ = normalize_ide_judge_score(pooled.to_verdict_dict())
     assert roundtrip_u == 0.90
+
+    # No agy family may sit on a jury, nor an Antigravity runner kind under any family.
+    for retired_member in (
+        {**open_weights_member, "judge_model_family": "neon"},
+        {**open_weights_member, "judge_model_family": "gemini-4-carbon-high"},  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        {**open_weights_member, "evaluator_kind": "antigravity_ide_blind_subagent_judge"},
+        {**open_weights_member, "evaluator_kind": "antigravity_headless_blind_judge"},
+    ):
+        with pytest.raises(ValueError, match="RETIRED_JUDGE_(FAMILY|EVALUATOR_KIND)_REFUSED"):
+            aggregate_disjoint_ide_jury_verdicts(
+                "case-unit-1", [sol_member, retired_member], expected_artifact_sha256=sha
+            )
 
     assert is_borderline_judge_result(0.82, {"verified_claim_entailment": 0.85}, pass_threshold=0.80) is True
     assert is_borderline_judge_result(0.95, {"verified_claim_entailment": 1.0}, pass_threshold=0.80) is False
@@ -260,9 +282,11 @@ def test_centralized_core_governance_taxonomy_omission_spans_priming_and_jury_ve
     assert "pre_judge_qa_scorecard" in FORBIDDEN_DETERMINISTIC_PRIMING_KEYS
     assert len(validate_failure_tags(sorted(VALID_FAILURE_TAG_IDS))) == 13
 
-    assert infer_provider_family("gemini-4-neon-medium") == "neon"
-    assert infer_provider_family("antigravity-carbon-high") == "carbon"
-    assert infer_provider_family("antigravity-carbon-high") == "carbon"
+    # A retired agy/Gemini model id or family is recognised only to be refused, never mapped to a family.
+    for retired in ("gemini-4-neon-medium", "antigravity-carbon-high", "hydrogen", "gemini-2.5-pro"):  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        with pytest.raises(RetiredJudgeFamilyError, match="RETIRED_JUDGE_FAMILY_REFUSED"):
+            infer_provider_family(retired)
+    assert infer_provider_family(SOL) == "openai"
 
     assert verify_verbatim_failure_span(
         "OMISSION: missing required seniority boundary",
@@ -278,7 +302,7 @@ def test_centralized_core_governance_taxonomy_omission_spans_priming_and_jury_ve
         profile_token="executive_summary",
         artifact_id="art-omission-1",
         raw_input={"text": draft_text, "pre_judge_qa_scorecard": {"score": 1.0}},
-        author_model_family="carbon",
+        author_model_family="anthropic",
         registry=reg,
         artifact_path=art_file,
     )
@@ -302,75 +326,54 @@ def test_centralized_core_governance_taxonomy_omission_spans_priming_and_jury_ve
         bundle=bundle,
         profile=profile,
         rubric_sha256=reg.rubric_sha256,
-        judge_model_id="antigravity-neon-high",
+        judge_model_id=f"{SOL}-high",
         artifact_disk_path=art_file,
         verify_verbatim_in=draft_text,
     )
     assert card.passed is True
     assert is_borderline_judge_result(card.normalized_unit_score or 0.0, profile=profile) is True
+    # A verdict from a retired agy/Gemini judge is refused at provenance, never sealed.
+    for retired_judge in ("gemini-4-neon-medium", "antigravity-carbon-high", "gemini-2.5-pro"):  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        with pytest.raises(JudgeV3ProvenanceError, match="RETIRED_JUDGE_FAMILY_REFUSED"):
+            parse_and_seal_v3_verdict(
+                omission_resp,
+                bundle=bundle,
+                profile=profile,
+                rubric_sha256=reg.rubric_sha256,
+                judge_model_id=retired_judge,
+            )
 
     # Disjoint jury fails closed when any member triggers a critical veto or median falls below pass_threshold
     sha = "e" * 64
     shared_bd = "f" * 64
-    def _mk_runner_rec(model_id: str, fam: str, raw_sha: str) -> dict[str, object]:
-        return {
-            "requested_model_id": model_id,
-            "judge_model_family": fam,
-            "stream_init_model": model_id,
-            "cli_binary_sha256": "b" * 64,
-            "echo_nonce": "nonce-1",
-            "echo_nonce_verified": True,
-            "pass1_completed_before_pass2": True,
-            "tool_calls_attempted": 0,
-            "raw_response_sha256": raw_sha,
-        }
-
+    sol_pass = {
+        "case_id": "case-veto-1",
+        "artifact_sha256": sha,
+        "verdict": "PASS",
+        "normalized_unit_score": 0.90,
+        "critical_veto_triggered": False,
+        "evaluator_kind": OPENAI_CLI_EVALUATOR_KIND,
+        "requested_model_id": f"{SOL}-high",
+        "raw_response_sha256": "1" * 64,
+        "judge_model_family": "openai",
+        "bundle_digest": shared_bd,
+        "external_http_call_count": 0,
+    }
+    open_weights_veto = {
+        "case_id": "case-veto-1",
+        "artifact_sha256": sha,
+        "verdict": "FAIL",
+        "normalized_unit_score": 0.75,
+        "critical_veto_triggered": True,
+        "evaluator_kind": "llm_subagent_blind_judge",
+        "raw_response_sha256": "3" * 64,
+        "judge_model_family": "open_weights",
+        "bundle_digest": shared_bd,
+        "external_http_call_count": 0,
+    }
     veto_pooled = aggregate_disjoint_ide_jury_verdicts(
         "case-veto-1",
-        [
-            {
-                "case_id": "case-veto-1",
-                "artifact_sha256": sha,
-                "verdict": "PASS",
-                "normalized_unit_score": 0.90,
-                "critical_veto_triggered": False,
-                "evaluator_kind": "antigravity_headless_blind_judge",
-                "requested_model_id": "antigravity-neon-high",
-                "raw_response_sha256": "1" * 64,
-                "runner_invocation_record": _mk_runner_rec("antigravity-neon-high", "neon", "1" * 64),
-                "judge_model_family": "neon",
-                "bundle_digest": shared_bd,
-                "external_http_call_count": 0,
-            },
-            {
-                "case_id": "case-veto-1",
-                "artifact_sha256": sha,
-                "verdict": "PASS",
-                "normalized_unit_score": 0.90,
-                "critical_veto_triggered": False,
-                "evaluator_kind": "antigravity_headless_blind_judge",
-                "requested_model_id": "antigravity-carbon-high",
-                "raw_response_sha256": "2" * 64,
-                "runner_invocation_record": _mk_runner_rec("antigravity-carbon-high", "carbon", "2" * 64),
-                "judge_model_family": "carbon",
-                "bundle_digest": shared_bd,
-                "external_http_call_count": 0,
-            },
-            {
-                "case_id": "case-veto-1",
-                "artifact_sha256": sha,
-                "verdict": "FAIL",
-                "normalized_unit_score": 0.75,
-                "critical_veto_triggered": True,
-                "evaluator_kind": "antigravity_headless_blind_judge",
-                "requested_model_id": "antigravity-hydrogen-high",
-                "raw_response_sha256": "3" * 64,
-                "runner_invocation_record": _mk_runner_rec("antigravity-hydrogen-high", "hydrogen", "3" * 64),
-                "judge_model_family": "hydrogen",
-                "bundle_digest": shared_bd,
-                "external_http_call_count": 0,
-            },
-        ],
+        [sol_pass, open_weights_veto],
         expected_artifact_sha256=sha,
         expected_bundle_digest=shared_bd,
         pass_threshold=0.80,
@@ -380,31 +383,24 @@ def test_centralized_core_governance_taxonomy_omission_spans_priming_and_jury_ve
     assert veto_pooled.passed is False
 
     # Self-grading author_model_family in jury raises fail-closed
+    open_weights_pass = {
+        **open_weights_veto,
+        "verdict": "PASS",
+        "normalized_unit_score": 0.90,
+        "critical_veto_triggered": False,
+    }
     with pytest.raises(ValueError, match="self-grading"):
         aggregate_disjoint_ide_jury_verdicts(
             "case-self-grade",
-            [
-                {
-                    "case_id": "case-self-grade",
-                    "artifact_sha256": sha,
-                    "verdict": "PASS",
-                    "normalized_unit_score": 0.90,
-                    "evaluator_kind": "antigravity_ide_blind_subagent_judge",
-                    "judge_model_family": "neon",
-                    "bundle_digest": shared_bd,
-                    "external_http_call_count": 0,
-                },
-                {
-                    "case_id": "case-self-grade",
-                    "artifact_sha256": sha,
-                    "verdict": "PASS",
-                    "normalized_unit_score": 0.90,
-                    "evaluator_kind": "antigravity_ide_blind_subagent_judge",
-                    "judge_model_family": "carbon",
-                    "bundle_digest": shared_bd,
-                    "external_http_call_count": 0,
-                },
-            ],
+            [sol_pass, open_weights_pass],
+            expected_artifact_sha256=sha,
+            author_model_family="gpt-5.6-luna",  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        )
+    # A retired agy/Gemini author family is refused, not graded.
+    with pytest.raises(RetiredJudgeFamilyError, match="RETIRED_JUDGE_FAMILY_REFUSED"):
+        aggregate_disjoint_ide_jury_verdicts(
+            "case-self-grade",
+            [sol_pass, open_weights_pass],
             expected_artifact_sha256=sha,
             author_model_family="neon",
         )

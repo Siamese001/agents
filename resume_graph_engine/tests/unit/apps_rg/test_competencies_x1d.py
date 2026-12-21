@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from apps_rg.runtime.judges import competencies_x1d
-from apps_rg.runtime.judges.executive_summary_x1d import _gemini_generation_config
 
 
 def test_competencies_structured_output_schema_is_strict_and_section_specific() -> None:
@@ -15,18 +14,6 @@ def test_competencies_structured_output_schema_is_strict_and_section_specific() 
     for verdict in checks["properties"].values():
         assert verdict["additionalProperties"] is False
         assert set(verdict["required"]) == {"reason", "verdict", "evidence_span"}
-
-
-def test_gemini_schema_keeps_competencies_checks_clean() -> None:
-    config = _gemini_generation_config(
-        thinking_level="high",
-        section_id="competencies",
-        response_schema=competencies_x1d.COMPETENCIES_JUDGE_RESPONSE_SCHEMA,
-    )
-    schema = config["responseSchema"]
-    assert tuple(schema["properties"]["checks"]["required"]) == (
-        competencies_x1d.COMPETENCIES_RUBRIC_DIMENSION_IDS
-    )
 
 
 def test_competencies_rubric_v3_stays_under_300_words_and_checks_grounding() -> None:

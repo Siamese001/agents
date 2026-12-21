@@ -14,7 +14,7 @@ from apps_rg.runtime.section_judge_policy import REQUIRED_JUDGE_PROVIDER_KEYS
 
 # Rollup column -> provider_key (matches generated_lane_rollup judge_rows)
 _COL_TO_PROVIDER: dict[str, str] = {
-    "gemini": "gemini_pro",
+    "slot1": "slot1_judge",
     "openai": "openai_chatgpt",
 }
 _PROVIDER_TO_COL: dict[str, str] = {provider: col for col, provider in _COL_TO_PROVIDER.items()}
@@ -187,32 +187,32 @@ def _rollup_proof_provider_notes(
     lanes_out: Mapping[str, Any],
     lane_blobs_map: Mapping[str, list[dict[str, Any]]],
 ) -> dict[str, Any]:
-    gem_seen: dict[str, int] = {}
+    slot1_seen: dict[str, int] = {}
     fixes: list[str] = []
 
     for lane_key, lj in lane_blobs_map.items():
         by_pk = _judge_blob_by_key(list(lj))
-        g = by_pk.get("gemini_pro")
+        g = by_pk.get("slot1_judge")
         if isinstance(g, dict):
             ecc, ech = _error_code_and_class_from_blob(g)
             err = str(g.get("exact_provider_error") or "").lower()
             if "429" in err or "resource_exhausted" in err or ecc == "HTTP_429":
-                gem_seen["OBSERVED_HTTP_429_OR_QUOTA"] = gem_seen.get("OBSERVED_HTTP_429_OR_QUOTA", 0) + 1
+                slot1_seen["OBSERVED_HTTP_429_OR_QUOTA"] = slot1_seen.get("OBSERVED_HTTP_429_OR_QUOTA", 0) + 1
             elif "401" in err or "403" in err:
-                gem_seen["OBSERVED_HTTP_401_OR_403"] = gem_seen.get("OBSERVED_HTTP_401_OR_403", 0) + 1
+                slot1_seen["OBSERVED_HTTP_401_OR_403"] = slot1_seen.get("OBSERVED_HTTP_401_OR_403", 0) + 1
             elif ecc:
-                gem_seen.setdefault(ecc, 0)
-                gem_seen[ecc] += 1
+                slot1_seen.setdefault(ecc, 0)
+                slot1_seen[ecc] += 1
     fixes.append(
         "Preflight (x1d_judge_policy) checks non-empty primary API env vars only — it does "
         "not certify live quota, RPM/RPD tiers, billing, model allowlists, or network reachability."
     )
     fixes.append(
-        "Gemini judge HTTP 429 with RESOURCE_EXHAUSTED/free-tier quotas is classified as BLOCKED_RATE_LIMIT "
-        "(apps_rg.runtime.judges.executive_summary_x1d) with bounded retries (APPS_RG_GEMINI_JUDGE_MAX_RETRIES)."
+        "A Codex CLI judge quota failure is classified as BLOCKED_RATE_LIMIT "
+        "(apps_rg.runtime.judges.x1d_ide_cli); a quota backup runs only when it is a different approved model."
     )
     return {
-        "gemini_signals_observed": gem_seen if gem_seen else {"UNKNOWN": "no_gemini_failure_blob_signal"},
+        "slot1_signals_observed": slot1_seen if slot1_seen else {"UNKNOWN": "no_slot1_failure_blob_signal"},
         "fix_applied": fixes,
         "lanes_inspected_keys": sorted(lanes_out.keys()),
     }
@@ -225,7 +225,7 @@ def build_x1d_lane_judge_diagnostics(
 ) -> dict[str, Any]:
     """Build ``x1d_lane_judge_diagnostics`` for CI artifact + whole-run breakdown.
 
-    ``judge_rows`` entries match prove harness: keys ``lane``, ``gemini``, and ``openai``,
+    ``judge_rows`` entries match prove harness: keys ``lane``, ``slot1``, and ``openai``,
     optional ``blocked_judges``, ``soft_failed_judges``, ``x3_code``.
 
     When ``lane_x1d_judge_blobs`` maps lane -> judges list (from ``x1d_llm_judge_outputs.json``),

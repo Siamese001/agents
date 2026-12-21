@@ -1,6 +1,6 @@
 """Keyless CLI provider gateway for apps_research (Claude CLI drafts the brief, Codex CLI judges it).
 
-Gemini and the agy CLI are permanently gone (operator, 12/18/2026). The research brief is drafting, so
+Operator decision 12/18/2026: the research brief is drafting, so
 :func:`invoke_ide_cli_company_brief` runs the pinned approved Claude model through the operator's
 signed-in headless Claude CLI (``host_cli_drafting_transport.run_claude``). Judging is a non-drafting
 role, so :func:`invoke_ide_cli_judge` runs the pinned Codex judge through the headless Codex CLI
@@ -193,8 +193,8 @@ def _message_text(content: Any) -> str:
 def _body_parts(body: Any) -> tuple[str, str]:
     """Split a request body into ``(system, user)`` text.
 
-    The apps_rg handoff judge (``apps_rg_handoff.py``) still builds its request with a Gemini-shaped
-    body (``systemInstruction`` and ``contents``), so that shape is read here; any other body is
+    The apps_rg handoff judge (``apps_rg_handoff.py``) still builds its request body from
+    ``systemInstruction`` and ``contents`` parts, so that shape is read here; any other body is
     treated as the user text.
     """
     raw_body = body.decode("utf-8", errors="replace") if isinstance(body, (bytes, bytearray)) else str(body)
@@ -256,7 +256,7 @@ def _combined_prompt(system: str, user: str) -> str:
 
 
 def _json_schema(schema: Any) -> Any:
-    """Lower-case Gemini-style ``type`` names (``OBJECT``, ``STRING``) so the schema is JSON Schema."""
+    """Lower-case upper-case ``type`` names (``OBJECT``, ``STRING``) so the schema is JSON Schema."""
     if isinstance(schema, list):
         return [_json_schema(item) for item in schema]
     if not isinstance(schema, Mapping):
@@ -792,7 +792,7 @@ def invoke_ide_cli_judge(
 ) -> GatewayInvocationResult:
     """Run the pinned apps_rg handoff judge (Codex) on the keyless headless Codex CLI.
 
-    ``json_schema`` may be an ordinary or Gemini-style schema; it is sent as a strict copy and the
+    ``json_schema`` may use lower- or upper-case ``type`` names; it is sent as a strict copy and the
     answer is validated against it. One transport attempt per call: retries belong to the caller.
     """
     _ = (

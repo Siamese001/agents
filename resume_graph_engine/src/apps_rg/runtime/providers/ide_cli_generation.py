@@ -88,7 +88,7 @@ def _resolved_drafting_effort(requested: str | None, section_id: str | None) -> 
         return floor
     return effort
 #: Vendor families every Codex call (judges, selectors, reasoning reviewers) refuses whatever the config says:
-#: the writer's family (no self-grading) and the permanently retired Gemini family. Never ``openai``: every
+#: the writer's family (no self-grading) and the refused Google family. Never ``openai``: every
 #: approved Codex model is an OpenAI model, so forbidding it would forbid every judge.
 _DEFAULT_CODEX_FORBIDDEN_FAMILIES = (WRITER_MODEL_FAMILY, "google_gemini")
 #: The family of every Codex judge, selector and reviewer; never a forbidden judge family.
@@ -159,15 +159,16 @@ def _judging_cfg() -> dict[str, Any]:
 
 
 def _canonical_family(name: str) -> str:
-    """Normalise a configured family name: ``google`` and ``gemini`` are the ``google_gemini`` family."""
+    """Normalise a configured family name: any Google family name (``drafting_model_ssot.model_family``) is
+    the refused ``google_gemini`` family the provider profiles name."""
     low = str(name or "").strip().lower()
-    return "google_gemini" if low in {"google", "gemini", "google_gemini"} else low
+    return "google_gemini" if model_family(low) == "google" else low
 
 
 def codex_forbidden_vendor_families() -> tuple[str, ...]:
     """Vendor families no Codex call may use: judges, selectors and reasoning reviewers never grade their writer.
 
-    Read from ``ide_cli_judging.forbid_vendor_families``; the writer family (``anthropic``) and the retired
+    Read from ``ide_cli_judging.forbid_vendor_families``; the writer family (``anthropic``) and the refused
     ``google_gemini`` family are always included (fail closed even when the config is silent or malformed).
     ``openai`` is never included: it is the family of every Codex model. A Codex-written draft is refused by
     the writer-family check on the judge (``drafting_model_ssot.assert_codex_judge_model``), not here.
@@ -255,7 +256,7 @@ def assert_vendor_family_allowed(model: str | None, *, context: str = "") -> Non
 
 
 def assert_codex_vendor_family_allowed(model: str | None, *, context: str = "") -> None:
-    """Fail closed when a Codex judge, selector or reviewer model is a Claude (writer) or Gemini model."""
+    """Fail closed when a Codex judge, selector or reviewer model is a Claude (writer) or Google model."""
     _assert_family_not_in(model, set(codex_forbidden_vendor_families()), context=context)
 
 
@@ -309,7 +310,7 @@ def block_keyed_llm(context: str) -> None:
 def high_reasoning_roles() -> frozenset[str]:
     path = get_provider_profiles_path()
     data = _profiles_cached(str(path), path.stat().st_mtime_ns)
-    policy = data.get("ide_carbon4_routing_policy") or {}
+    policy = data.get("cli_routing_policy") or {}
     raw = policy.get("high_reasoning_roles") if isinstance(policy, Mapping) else None
     if not isinstance(raw, list):
         return frozenset()

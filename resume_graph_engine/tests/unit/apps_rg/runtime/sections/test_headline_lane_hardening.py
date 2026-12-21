@@ -393,7 +393,7 @@ def test_build_headline_allowed_fact_packet_includes_facts_and_anchor() -> None:
 
 def _fake_judges() -> list[dict]:
     return [
-        {"provider_key": "gemini_pro", "evaluator_mode": "MOCKED", "provider_blocked": False},
+        {"provider_key": "slot1_judge", "evaluator_mode": "MOCKED", "provider_blocked": False},
         {"provider_key": "openai_chatgpt", "evaluator_mode": "MOCKED", "provider_blocked": False},
         {"provider_key": "anthropic_claude", "evaluator_mode": "MOCKED", "provider_blocked": False},
     ]

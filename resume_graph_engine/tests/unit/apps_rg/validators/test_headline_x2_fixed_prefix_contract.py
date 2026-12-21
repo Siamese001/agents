@@ -20,7 +20,7 @@ from apps_rg.runtime.validators.headline_x2 import check_headline_xyz_literal_gr
 
 def _fake_judges() -> list[dict[str, Any]]:
     return [
-        {"provider_key": "gemini_pro", "evaluator_mode": "MOCKED", "provider_blocked": False},
+        {"provider_key": "slot1_judge", "evaluator_mode": "MOCKED", "provider_blocked": False},
         {"provider_key": "openai_chatgpt", "evaluator_mode": "MOCKED", "provider_blocked": False},
         {"provider_key": "anthropic_claude", "evaluator_mode": "MOCKED", "provider_blocked": False},
     ]

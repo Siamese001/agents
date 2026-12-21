@@ -77,7 +77,7 @@ def test_dimension_matrix_consensus_fail() -> None:
     judges = [
         {
             "evaluator_mode": "MODEL_BACKED",
-            "provider_key": "gemini_pro",
+            "provider_key": "slot1_judge",
             "provider_name": "Gemini",
             "pass": False,
             "dimension_verdicts": {

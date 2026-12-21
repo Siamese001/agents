@@ -241,7 +241,7 @@ def test_bounded_loop_skips_judge_on_x2_fail_and_forwards_decisive_judge_feedbac
                     "dimension_verdicts": bad_dims,
                 },
                 {
-                    "provider_key": "gemini_pro",
+                    "provider_key": "slot1_judge",
                     "provider_name": "Slot2",
                     "evaluator_mode": "MODEL_BACKED",
                     "provider_status": "MODEL_BACKED_PASS",
@@ -266,7 +266,7 @@ def test_bounded_loop_skips_judge_on_x2_fail_and_forwards_decisive_judge_feedbac
                 "decisive_failure": False,
                 "dimension_verdicts": all_pass_dims,
             }
-            for k in ("openai_chatgpt", "gemini_pro")
+            for k in ("openai_chatgpt", "slot1_judge")
         ], {}
 
     outcome = run_bounded_v2_generation_and_judge_loop(
@@ -446,7 +446,7 @@ def test_contract_emitter_writes_all_15_required_lane_contract_artifacts(
                 "remediation_suggestions": [],
                 "dimension_verdicts": dims,
             }
-            for k in ("openai_chatgpt", "gemini_pro")
+            for k in ("openai_chatgpt", "slot1_judge")
         ], pkt
 
     args = argparse.Namespace(

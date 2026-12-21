@@ -26,7 +26,8 @@ What is not replayed:
 * the dense BGE channel of the overlap engine: inside the guard every dense cosine is 0, so the
   lexical channels decide (``transport_guard.DENSE_CHANNEL_NOTE``);
 * anything a model produced: the drafts, repair turns and the X1D judge rows are read as recorded
-  and fed to X2 unchanged, so judge-presence gates check the recorded rows;
+  and fed to X2 unchanged (one rename: a saved Slot 1 row's old provider key, see
+  ``LEGACY_SAVED_SLOT1_JUDGE_KEY``), so judge-presence gates check the recorded rows;
 * gates whose inputs the run did not save. Each lane reports them in ``not_replayed`` with the
   reason (for example the headline's pre-normalize snapshot after an accepted repair turn).
 
@@ -103,10 +104,20 @@ _BINDING_L2_KEYS: tuple[str, ...] = (
     "narrative_sentence",
 )
 RAW_OUTPUT_FILE = "raw_model_output.txt"
+#: Runs saved before 12/20/2026 name the Slot 1 judge by its retired key. Read-only legacy alias: only rows read
+#: back from a saved run are renamed to ``slot1_judge``; the live path never emits or accepts this key.
+LEGACY_SAVED_SLOT1_JUDGE_KEY = "gemini_pro"  # ssot: exempt(HARDCODED_MODEL_LITERAL)
 # command_output.txt is the lane's closeout transcript. Competencies writes it after
 # finalize_section_lane_x3 has bound its claims, so the live binding never saw it; it is not copied.
 _BINDING_EXCLUDED_TEXT = frozenset({"command_output.txt", RAW_OUTPUT_FILE})
 _REDACTION_STUB_RE = re.compile(r"^REDACTED_PRODUCT_DIAGNOSTIC\nsha256=([0-9a-f]{64})\nbyte_length=(\d+)\n?$")
+
+
+def _with_live_slot1_key(row: dict[str, Any]) -> dict[str, Any]:
+    """A saved judge row, with the Slot 1 provider key under its live name (the saved file is not changed)."""
+    if row.get("provider_key") != LEGACY_SAVED_SLOT1_JUDGE_KEY:
+        return row
+    return {**row, "provider_key": "slot1_judge"}
 
 
 class LaneReplayUnavailable(RuntimeError):
@@ -280,7 +291,7 @@ class _SavedLane:
         judges = doc.get("judges") if isinstance(doc, dict) else doc
         if not isinstance(judges, list):
             raise LaneReplayUnavailable(f"{self.section_id}: x1d_llm_judge_outputs.json has no judges list")
-        return [row for row in judges if isinstance(row, dict)]
+        return [_with_live_slot1_key(row) for row in judges if isinstance(row, dict)]
 
     def provider_requested(self) -> str:
         request = self.mapping("provider_request.json")

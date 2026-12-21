@@ -81,7 +81,7 @@ def test_categorize_finding_by_lens():
 def test_aggregate_full_resume_coherence_extracts_structured_lens_analysis():
     judges = [
         _make_judge(
-            key="gemini_pro",
+            key="slot1_judge",
             pass_=True,
             score=0.92,
             findings=[
@@ -128,7 +128,7 @@ def test_aggregate_full_resume_coherence_extracts_structured_lens_analysis():
 
 def test_aggregate_full_resume_coherence_flags_lens_blocker_when_decisive():
     judges = [
-        _make_judge(key="gemini_pro", pass_=True),
+        _make_judge(key="slot1_judge", pass_=True),
         _make_judge(
             key="openai_chatgpt",
             pass_=False,

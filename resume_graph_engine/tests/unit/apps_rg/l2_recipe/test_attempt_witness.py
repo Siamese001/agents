@@ -62,8 +62,8 @@ def test_build_runtime_execution_witness_rejects_noncontiguous_judge_attempts(
             {
                 "schema_version": "apps_rg.judge_attempt_ledger.v1",
                 "attempts": [
-                    {"provider_key": "gemini_pro", "attempt": 1},
-                    {"provider_key": "gemini_pro", "attempt": 3},
+                    {"provider_key": "slot1_judge", "attempt": 1},
+                    {"provider_key": "slot1_judge", "attempt": 3},
                 ],
             }
         ),

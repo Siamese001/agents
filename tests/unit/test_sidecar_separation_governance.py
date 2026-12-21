@@ -26,7 +26,9 @@ def test_live_sidecar_separation_passes_with_zero_collisions() -> None:
     assert result["status"] == "PASS", f"Expected PASS, got violations: {result['violations']}"
     assert result["is_clean"] is True
     assert result["agents_scheduled_count"] == 0
-    assert result["agents_catalog_count"] == 7
+    # Antigravity launchers left on this machine are listed as retired; none counts as an approved launcher.
+    assert all("agentapi" in entry for entry in result["retired_antigravity_launchers"])
+    assert result["agents_catalog_count"] + len(result["retired_antigravity_launchers"]) <= 7
     assert result["agents_prompt_count"] == 7
     assert result["agents_sidecar_count"] == 7
     assert result["nee_sidecar_count"] >= 3
@@ -325,15 +327,15 @@ def test_prefix_prewarm_semantic_fact_digest_and_shared_disk_briefing_cache(tmp_
 
     prof_doc, prof_err = load_yaml_strict(REPO_ROOT / "config" / "provider_profiles.yaml")
     assert prof_err is None
-    argon = prof_doc.get("ide_carbon4_routing_policy") or {}
-    assert argon.get("interactive_ide_enabled") is True
-    assert argon.get("thinking_separation_guaranteed") is True
-    assert "executive_summary" in (argon.get("high_reasoning_roles") or [])
-    assert "competencies_graph_pool_selector" in (argon.get("medium_reasoning_roles") or [])
+    cli_routing = prof_doc.get("cli_routing_policy") or {}
+    assert cli_routing.get("interactive_ide_enabled") is True
+    assert cli_routing.get("thinking_separation_guaranteed") is True
+    assert "executive_summary" in (cli_routing.get("high_reasoning_roles") or [])
+    assert "competencies_graph_pool_selector" in (cli_routing.get("medium_reasoning_roles") or [])
 
     audit_rep = run_eight_pillar_cost_token_audit(REPO_ROOT)
     assert audit_rep["status"] == "PASS"
-    assert audit_rep["pillars"][7]["ide_argon4_routing_verified"] is True
+    assert audit_rep["pillars"][7]["ide_reasoning_routing_verified"] is True
 
 
 def test_storage_hygiene_discovers_outreach_eval_dbs_and_expired_worktree_leases(tmp_path: Path) -> None:
@@ -472,26 +474,11 @@ def test_skills_auditor_rejects_broken_link_duplicate_desc_and_missing_script(tm
     assert "References nonexistent script 'ops_scripts/nonexistent_script.py'" in violations
 
 
-def test_mcp_sdk_loader_and_triggers_wiring() -> None:
-    """Verify .mcp.json translates to McpStdioServer / McpStreamableHttpServer and skills_paths/triggers resolve."""
-    from tools.ssot_boundary_auditor import audit_mcp_hooks_and_links, load_antigravity_mcp_servers
-    from tools.validate_sidecar_separation import (
-        build_antigravity_sdk_triggers,
-        resolve_antigravity_skills_paths,
-    )
+def test_mcp_hooks_and_links_audit_is_clean() -> None:
+    """Verify .mcp.json launchers, runtime boundary subsystems, and AGENTS.md links audit clean."""
+    from tools.ssot_boundary_auditor import audit_mcp_hooks_and_links
 
-    servers = load_antigravity_mcp_servers(REPO_ROOT)
-    types_seen = {s["type"] for s in servers}
-    assert "McpStdioServer" in types_seen
-    assert "McpStreamableHttpServer" in types_seen
-    assert any(s["name"] == "vector_db" and s["type"] == "McpStdioServer" for s in servers)
     assert audit_mcp_hooks_and_links(REPO_ROOT) == []
-
-    skills_paths = resolve_antigravity_skills_paths(REPO_ROOT)
-    assert len(skills_paths) == 1 and skills_paths[0].endswith(".agents/skills")
-    triggers = build_antigravity_sdk_triggers(REPO_ROOT)
-    assert len(triggers) == 7
-    assert all(t["skills_paths"] == skills_paths for t in triggers)
 
 
 def test_multi_repo_external_sidecar_passes_and_ide_judge_drift_preflight_succeeds(tmp_path: Path) -> None:

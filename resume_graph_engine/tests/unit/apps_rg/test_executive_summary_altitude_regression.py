@@ -654,7 +654,7 @@ def test_wave25_exec_summary_claim01_allocation_binding(tmp_path: Path) -> None:
                 "pass": True,
                 "decisive_failure": False,
             }
-            for k in ("gemini_pro", "openai_chatgpt")
+            for k in ("slot1_judge", "openai_chatgpt")
         ], {}
 
     outcome = run_bounded_v2_generation_and_judge_loop(

@@ -59,7 +59,7 @@ def test_model_pin_ownership_contract_passes() -> None:
 
 def test_proof_registry_is_gemini_and_openai_only() -> None:
     assert set(executive_summary_x1d.PROVIDERS) == set(REQUIRED_JUDGE_PROVIDER_KEYS)
-    assert set(REQUIRED_JUDGE_PROVIDER_KEYS) == {"gemini_pro", "openai_chatgpt"}
+    assert set(REQUIRED_JUDGE_PROVIDER_KEYS) == {"slot1_judge", "openai_chatgpt"}
 
 
 def test_claude_transport_cannot_execute_as_proof_judge() -> None:
@@ -138,8 +138,8 @@ def test_active_manifest_includes_governed_selectors_and_apps_research() -> None
     }
     slot1, slot2 = _PAIRING.slot1("enhanced"), _PAIRING.slot2()
     assert judges == {
-        ("apps_rg", "enhanced.gemini_pro"): (slot1.model, "high", "codex_cli"),
-        ("apps_rg", "standard.gemini_pro"): (_PAIRING.slot1("standard").model, "high", "codex_cli"),
+        ("apps_rg", "enhanced.slot1_judge"): (slot1.model, "high", "codex_cli"),
+        ("apps_rg", "standard.slot1_judge"): (_PAIRING.slot1("standard").model, "high", "codex_cli"),
         ("apps_rg", "enhanced.openai_chatgpt"): (slot2.model, "medium", "codex_cli"),
         ("apps_rg", "standard.openai_chatgpt"): (slot2.model, "medium", "codex_cli"),
         ("apps_research", "apps_rg_handoff_judge"): (slot1.model, "high", "codex_cli"),

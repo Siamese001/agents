@@ -846,15 +846,6 @@ class DistributedStateManager:
             snapshot = snapshots[0] if snapshots else None
         return snapshot.data if snapshot and snapshot.verify_integrity() else None
 
-    @staticmethod
-    def build_antigravity_session_persistence_config(
-        save_dir: str = "artifacts/sessions",
-        conversation_id: str | None = None,
-        app_data_dir: str = ".antigravity/app_data",
-    ) -> dict[str, Any]:
-        """Build Antigravity SDK LocalAgentConfig persistence parameters (save_dir, conversation_id, app_data_dir)."""
-        return {"save_dir": save_dir, "conversation_id": conversation_id, "app_data_dir": app_data_dir, "workspaces": ["."]}
-
     async def create_system_backup(self) -> str:
         """Create complete system backup."""
         backup_data = {}

@@ -404,7 +404,7 @@ def test_rewrite_block_quotes_every_judge_span_and_names_the_words_evidence_lack
 
     evidence = " ".join([ROLE_HEADER["employer"], ROLE_HEADER["title"], *[f["raw_chunk"] for f in NARRATIVE_FACTS]])
     first_pass = [
-        _judge_row("gemini_pro", FIRST_DRAFT_SPAN, ["HALLUCINATED_FACT", "UNSUPPORTED_EXTRAPOLATION"]),
+        _judge_row("slot1_judge", FIRST_DRAFT_SPAN, ["HALLUCINATED_FACT", "UNSUPPORTED_EXTRAPOLATION"]),
         _judge_row("openai_chatgpt", FIRST_DRAFT_SPAN_SECOND_JUDGE, ["UNSUPPORTED_EXTRAPOLATION"]),
     ]
     spans = judge_quoted_failure_spans(first_pass)
@@ -418,7 +418,7 @@ def test_rewrite_block_quotes_every_judge_span_and_names_the_words_evidence_lack
     assert "do not replace them with a different descriptor" in block
 
     second = judge_quoted_span_rewrite_block(
-        [_judge_row("gemini_pro", SECOND_DRAFT_SPAN, ["UNSUPPORTED_EXTRAPOLATION"])], evidence_text=evidence
+        [_judge_row("slot1_judge", SECOND_DRAFT_SPAN, ["UNSUPPORTED_EXTRAPOLATION"])], evidence_text=evidence
     )
     assert f'"{SECOND_DRAFT_SPAN}"' in second
     assert "does not contain: consultancy, clients" in second
@@ -471,10 +471,10 @@ def test_role_episode_narrative_rewrite_turn_carries_the_judges_quoted_span(
         return _result(rewrite)
 
     failing = [
-        _judge_row("gemini_pro", FIRST_DRAFT_SPAN, ["HALLUCINATED_FACT", "UNSUPPORTED_EXTRAPOLATION"]),
+        _judge_row("slot1_judge", FIRST_DRAFT_SPAN, ["HALLUCINATED_FACT", "UNSUPPORTED_EXTRAPOLATION"]),
         _judge_row("openai_chatgpt", FIRST_DRAFT_SPAN_SECOND_JUDGE, ["UNSUPPORTED_EXTRAPOLATION"]),
     ]
-    passing = [{"provider_key": "gemini_pro", "pass": True, "score": 1.0, "advisory_only": False, "findings": []}]
+    passing = [{"provider_key": "slot1_judge", "pass": True, "score": 1.0, "advisory_only": False, "findings": []}]
 
     def _judges(**kwargs: Any) -> list[dict[str, Any]]:
         return failing if "middle-market" in str(kwargs["l2"].get("narrative_sentence")) else passing
@@ -536,7 +536,7 @@ def test_role_episode_narrative_rewrite_turn_carries_the_judges_quoted_span(
 def test_unify_and_ibm_narrative_rewrites_lead_with_the_quoted_span() -> None:
     from apps_rg.runtime.sections.role_narrative_v2.blind_judge_and_loop import _format_judge_findings
 
-    rows = [_judge_row("gemini_pro", SECOND_DRAFT_SPAN, ["UNSUPPORTED_EXTRAPOLATION"])]
+    rows = [_judge_row("slot1_judge", SECOND_DRAFT_SPAN, ["UNSUPPORTED_EXTRAPOLATION"])]
     findings, _suggestions = _format_judge_findings(rows)
     assert findings[0] == (
         "JUDGE_QUOTED_SPAN narrative_episode_grounding [HALLUCINATED_FACT] (verbatim from the draft): "

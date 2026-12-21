@@ -14,13 +14,8 @@ _PROVIDER_ALIASES: Final[dict[str, str]] = {
     "gpt": "openai",
     "azure_openai": "openai",
     "openai_chatgpt": "openai",
+    "slot1_judge": "openai",
     "external_openai": "openai",
-    "google": "google_gemini",
-    "gemini": "google_gemini",
-    "gemini_pro": "google_gemini",
-    "google_gemini": "google_gemini",
-    "external_gemini": "google_gemini",
-    "external_google_gemini": "google_gemini",
     "local_local_model_server": "local_local_model_server",
     "local_model_server": "local_local_model_server",
     "local_vllm": "local_local_model_server",
@@ -32,9 +27,8 @@ _PROVIDER_ALIASES: Final[dict[str, str]] = {
     "test": "stub",
 }
 
-_EXTERNAL_CANONICAL: Final[frozenset[str]] = frozenset(
-    {"anthropic", "openai", "google_gemini"}
-)
+# Google is not a governed provider: a Google alias stays unknown and is rejected as non-external.
+_EXTERNAL_CANONICAL: Final[frozenset[str]] = frozenset({"anthropic", "openai"})
 _LOCAL_OR_STUB_CANONICAL: Final[frozenset[str]] = frozenset(
     {"local_local_model_server", "stub"}
 )

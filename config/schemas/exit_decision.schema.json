@@ -42,7 +42,7 @@
 
     "final_response": {
       "type": "object",
-      "description": "Final-response metrics (Google Vertex + Anthropic rubric spine).",
+      "description": "Final-response metrics (rubric spine).",
       "required": ["groundedness", "answer_relevancy", "faithfulness", "completeness", "hallucination"],
       "additionalProperties": false,
       "properties": {
@@ -53,7 +53,7 @@
         "completeness":    { "$ref": "#/$defs/score_or_unknown" },
         "hallucination": {
           "type": "object",
-          "description": "Vertex-style hallucination: grounded to agent config + tool usage, distinct from LLM-rubric groundedness.",
+          "description": "Agent hallucination: grounded to agent config + tool usage, distinct from LLM-rubric groundedness.",
           "required": ["score_0_1", "unsupported_claim_count"],
           "additionalProperties": false,
           "properties": {
@@ -67,7 +67,7 @@
 
     "trajectory": {
       "type": "object",
-      "description": "Trajectory metrics (Google Vertex). Reference trajectory optional — when absent, only latency/failure/tool_call_count are populated.",
+      "description": "Trajectory metrics. Reference trajectory optional — when absent, only latency/failure/tool_call_count are populated.",
       "required": ["failure", "latency_ms", "tool_call_count"],
       "additionalProperties": false,
       "properties": {

@@ -109,7 +109,7 @@ def load_agent_environment(repo_root: Path | None = None, override: bool = False
 def api_key(provider: str, environ: Mapping[str, str] | None = None) -> str:
     """Return the keyless marker for local providers; fail closed for every commercial provider.
 
-    No provider key is ever read: keyed providers (openai, anthropic, gemini, google, ...) raise
+    No provider key is ever read: keyed providers (openai, anthropic, google, ...) raise
     ``CommercialLLMEgressBlocked`` (``FAIL_CLOSED_NO_COMMERCIAL_LLM``). ``environ`` is accepted for
     signature compatibility and is never consulted.
     """
@@ -159,9 +159,8 @@ def require_live_pipeline(
 ) -> dict[str, str]:
     """Ensure mock environment is clean and all requested providers have keyless live readiness.
 
-    Supported: the keyless headless Codex CLI (``ide_cli``; the historical aliases ``agy`` and
-    ``antigravity_ide`` name the same keyless judge readiness check) and explicit local servers. Any commercial
-    provider fails closed with ``CommercialLLMEgressBlocked``. The Codex CLI comes from ``CODEX_CLI_BIN`` (the
+    Supported: the keyless headless Codex CLI (``ide_cli``) and explicit local servers. Any other provider name
+    fails closed with ``CommercialLLMEgressBlocked``. The Codex CLI comes from ``CODEX_CLI_BIN`` (the
     given environment, then the process environment); only a real process environment (``environ=None``) may
     fall back to the ChatGPT app's bundled CLI. ``PATH`` is never searched.
 
@@ -171,7 +170,7 @@ def require_live_pipeline(
     reject_mock_environment(environ=environ)
     fingerprints: dict[str, str] = {}
     keyless_providers = KEYLESS_LOCAL_PROVIDERS
-    ide_cli_providers = {"ide_cli", "agy", "antigravity_ide"}
+    ide_cli_providers = {"ide_cli"}
     env = os.environ if environ is None else environ
     for p in sorted(set(providers)):
         p_norm = p.lower().strip()

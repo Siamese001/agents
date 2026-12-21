@@ -60,7 +60,7 @@ MIN_JUDGE_RESERVE_S = 240.0
 def lane_budget_allows_regen(turn_seconds: Sequence[float], judge_seconds: Sequence[float] = ()) -> bool:
     """True when the current lane can afford another generate (+ judge) turn before its deadline.
 
-    Deadline-aware regen: a third ~600s carbon-high executive_summary turn started near the lane
+    Deadline-aware regen: a third ~600s executive_summary turn started near the lane
     deadline turned two finished drafts into a LANE_TIMEOUT. Requires the remaining budget to cover
     the slowest turn so far (with headroom) plus a judge pass; unbounded lanes always allow.
     """

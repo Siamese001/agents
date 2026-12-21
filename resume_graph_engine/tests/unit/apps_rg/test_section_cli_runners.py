@@ -94,7 +94,7 @@ def test_competencies_spine_uses_generated_raw_request_brief(tmp_path: Path, mon
         artifact_dir=str(tmp_path / "out"),
         lane_provider="external_openai",
         lane_temperature=0.38,
-        lane_x1d_judges="gemini_pro",
+        lane_x1d_judges="slot1_judge",
         lane_mock_judges=False,
         lane_allow_test_mock_judges=False,
     )
@@ -148,7 +148,7 @@ def test_competencies_whole_run_fails_closed_without_run_specific_brief(
         artifact_dir=str(tmp_path / "out"),
         lane_provider="external_openai",
         lane_temperature=0.38,
-        lane_x1d_judges="gemini_pro",
+        lane_x1d_judges="slot1_judge",
         lane_mock_judges=False,
         lane_allow_test_mock_judges=False,
     )

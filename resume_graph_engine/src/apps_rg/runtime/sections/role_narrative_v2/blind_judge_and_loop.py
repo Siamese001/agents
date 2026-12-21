@@ -117,7 +117,7 @@ def run_unify_narrative_v2_healing_loop(
                 elif usage_snap is not None:
                     usage_path.write_bytes(usage_snap)
     if pre_failed and judge_mode != "mocked":
-        default_judges = tuple(get_section_judge_policy("unify_narrative").required_judge_providers) or ("gemini_pro", "openai_chatgpt")
+        default_judges = tuple(get_section_judge_policy("unify_narrative").required_judge_providers) or ("slot1_judge", "openai_chatgpt")
         return cur_raw, cur_parsed, build_blocked_pre_judge_rows(section_id="unify_narrative", judge_keys=judge_keys, failed_gate_ids=pre_failed, rubric_version=UNIFY_NARRATIVE_RUBRIC_VERSION, default_judge_keys=default_judges), any_accepted
     x1d = [j.to_dict() for j in run_unify_narrative_judges(narrative_sentence=str(cur_parsed.get("narrative_sentence") or "").strip(), claim_ledger=list(cur_parsed.get("claim_ledger") or []), judge_keys=judge_keys, companion_bullets_context=companion_text, mode=judge_mode, artifact_base=artifact_dir, allowed_fact_packet=allowed_fact_packet, targeting_context=targeting_context)]
     if not healing_on or judge_mode == "mocked" or all(bool(j.get("pass", True)) for j in x1d if not j.get("advisory_only")):

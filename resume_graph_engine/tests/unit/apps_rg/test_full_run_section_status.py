@@ -86,7 +86,7 @@ def _write_final_aggregation(root: Path) -> None:
                     {
                         "judge_id": "gemini",
                         "provider_name": "Google Gemini 3.6 Flash",
-                        "provider_key": "gemini_pro",
+                        "provider_key": "slot1_judge",
                         "model_name": pins.GEMINI_PROOF_JUDGE_MODEL,
                         "score": 5.0,
                         "threshold": 4.0,
@@ -440,7 +440,7 @@ def test_judge_summary_formats_normalized_scales_and_advisory_tag(tmp_path: Path
         json.dumps({
             "judges": [
                 {
-                    "judge_id": "x1d_gemini_pro_slalom_bullets",
+                    "judge_id": "x1d_slot1_judge_slalom_bullets",
                     "provider_name": "Google Gemini 3.6 Flash",
                     "model_name": "gemini-3.8-flash",
                     "score": 5.0,

@@ -4,8 +4,7 @@ The provider and judge profiles are the routing source of truth. Downstream
 consumers must use emitted observations from handoff receipts rather than
 importing these requested pins.
 
-Gemini and the agy CLI are permanently gone (operator, 12/18/2026). The
-research brief is drafting, so it is written by an approved Claude model on the
+Operator decision 12/18/2026: the research brief is drafting, so it is written by an approved Claude model on the
 keyless headless Claude CLI (``claude_cli``). Both research judges run on the
 keyless headless Codex CLI (``codex_cli``) and never share the writer's family:
 

@@ -59,7 +59,6 @@ def test_section_judge_policy_matrix() -> None:
         "max_attempts": 3,
         "retry_backoff_base_seconds": 0.5,
         "retry_backoff_max_seconds": 2.0,
-        "gemini_thinking_level": "high",
     }
     assert matrix["headline"]["judge_tier"] == JudgeTier.STANDARD_REASONING.value
     assert matrix["headline"]["judge_runtime_profile"] == {
@@ -69,7 +68,6 @@ def test_section_judge_policy_matrix() -> None:
         "max_attempts": 2,
         "retry_backoff_base_seconds": 0.5,
         "retry_backoff_max_seconds": 1.0,
-        "gemini_thinking_level": "medium",
     }
     assert matrix["slalom_bullets"]["judge_tier"] == JudgeTier.BULLET_REWRITE_QUALITY.value
     assert matrix["unify_bullets"]["judge_tier"] == JudgeTier.BULLET_REWRITE_QUALITY.value
@@ -83,7 +81,6 @@ def test_section_judge_policy_matrix() -> None:
         "max_attempts": 2,
         "retry_backoff_base_seconds": 0.5,
         "retry_backoff_max_seconds": 1.0,
-        "gemini_thinking_level": "medium",
     }
     assert matrix["slalom_narrative"]["judge_tier"] == JudgeTier.STANDARD_REASONING.value
     assert matrix["unify_narrative"]["judge_tier"] == JudgeTier.STANDARD_REASONING.value
@@ -94,7 +91,7 @@ def test_section_judge_policy_matrix() -> None:
     assert matrix["competencies"]["judge_required_for_proof"] is True
     assert matrix["competencies"]["judge_tier"] == JudgeTier.STANDARD_REASONING.value
     assert matrix["competencies"]["generator_model_class"] == "EXTERNAL_CLAUDE"
-    assert matrix["competencies"]["required_judge_providers"] == ["gemini_pro", "openai_chatgpt"]
+    assert matrix["competencies"]["required_judge_providers"] == ["slot1_judge", "openai_chatgpt"]
     assert matrix["final_aggregate_resume"]["judge_tier"] == JudgeTier.ENHANCED_REASONING.value
     assert matrix["final_aggregate_resume"]["judge_runtime_profile"] == matrix["executive_summary"]["judge_runtime_profile"]
 
@@ -121,7 +118,7 @@ def test_allow_non_allow_exit_zero_does_not_force_plumbing_when_product_passes()
         "provider_key": "openai_chatgpt",
         "proof_eligible_judge": True,
     }
-    gemini_judge = {**openai_judge, "provider_key": "gemini_pro"}
+    gemini_judge = {**openai_judge, "provider_key": "slot1_judge"}
     bundle = compute_lane_proof_bundle(
         args,
         section_id="executive_summary",
@@ -183,7 +180,7 @@ def test_optional_advisory_selector_does_not_invalidate_required_bullet_judge() 
         "evaluator_mode": "MODEL_BACKED",
         "provider_status": "MODEL_BACKED_PASS",
         "pass": True,
-        "provider_key": "gemini_pro",
+        "provider_key": "slot1_judge",
         "proof_eligible_judge": True,
         "advisory_only": False,
     }
@@ -223,7 +220,7 @@ def test_executive_summary_mapping_x3_is_proof_eligible_without_recalling_judges
             "proof_eligible_judge": True,
             "advisory_only": False,
         }
-        for provider in ("gemini_pro", "openai_chatgpt")
+        for provider in ("slot1_judge", "openai_chatgpt")
     ]
 
     bundle = compute_lane_proof_bundle(
@@ -250,10 +247,10 @@ def test_forbidden_models_fail_proof_resolution() -> None:
     assert is_forbidden_proof_judge_model("gpt-4o-mini")
     r = resolve_section_proof_judge_model(
         "headline",
-        "gemini_pro",
+        "slot1_judge",
         {"APPS_RG_GOOGLE_JUDGE_MODEL": "gemini-2.0-flash"},
     )
-    assert r.model_actual == _yaml_judge_model("standard", "gemini_pro")
+    assert r.model_actual == _yaml_judge_model("standard", "slot1_judge")
     assert r.model_source == "yaml_judge_models"
 
 
@@ -300,18 +297,18 @@ def test_google_judge_tier_yaml_ssot_ignores_env() -> None:
         "APPS_RG_GOOGLE_JUDGE_MODEL_STANDARD": "gemini-2.5-pro",
         "GOOGLE_AI_PRO_MODEL": "gemini-2.5-flash",
     }
-    enhanced = resolve_section_proof_judge_model("executive_summary", "gemini_pro", env)
-    assert enhanced.model_actual == _yaml_judge_model("enhanced", "gemini_pro")
+    enhanced = resolve_section_proof_judge_model("executive_summary", "slot1_judge", env)
+    assert enhanced.model_actual == _yaml_judge_model("enhanced", "slot1_judge")
     assert enhanced.model_source == "yaml_judge_models"
     assert enhanced.reasoning_effort == "high"
     # Slot 1 runs high on both the enhanced and the standard tier (codex_judge_pairing, operator decision
     # 12/20/2026); the effort is the pairing's, never a slug suffix.
-    standard = resolve_section_proof_judge_model("headline", "gemini_pro", env)
-    assert standard.model_actual == _yaml_judge_model("standard", "gemini_pro")
+    standard = resolve_section_proof_judge_model("headline", "slot1_judge", env)
+    assert standard.model_actual == _yaml_judge_model("standard", "slot1_judge")
     assert standard.model_source == "yaml_judge_models"
     assert standard.reasoning_effort == "high"
-    bullet = resolve_section_proof_judge_model("ibm_bullets", "gemini_pro", env)
-    assert bullet.model_actual == _yaml_judge_model("standard", "gemini_pro")
+    bullet = resolve_section_proof_judge_model("ibm_bullets", "slot1_judge", env)
+    assert bullet.model_actual == _yaml_judge_model("standard", "slot1_judge")
     assert bullet.model_source == "yaml_judge_models"
     assert bullet.reasoning_effort == "high"
 
@@ -362,10 +359,10 @@ def test_competencies_x3_blocks_without_required_judges() -> None:
 def test_competencies_policy_requires_llm_judge_for_proof() -> None:
     p = get_section_judge_policy("competencies")
     assert p.judge_required_for_proof is True
-    assert p.required_judge_providers == ("gemini_pro", "openai_chatgpt")
+    assert p.required_judge_providers == ("slot1_judge", "openai_chatgpt")
     assert "anthropic_claude" not in p.required_judge_providers
-    gemini = resolve_section_proof_judge_model("competencies", "gemini_pro", {})
-    assert gemini.model_actual == _yaml_judge_model("standard", "gemini_pro")
+    gemini = resolve_section_proof_judge_model("competencies", "slot1_judge", {})
+    assert gemini.model_actual == _yaml_judge_model("standard", "slot1_judge")
     assert gemini.reasoning_effort == "high"
     assert gemini.proof_eligible_judge is True
     openai = resolve_section_proof_judge_model("competencies", "openai_chatgpt", {})

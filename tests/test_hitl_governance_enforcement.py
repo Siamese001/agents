@@ -274,8 +274,12 @@ class HitlGovernanceEnforcementTests(unittest.TestCase):
         models = load_approved_provider_models(ROOT)
         self.assertIn("gpt-5.6-luna", models)
         self.assertIn("claude-sonnet-5", models)
-        self.assertIn("gemini-3.8-flash", models)
         self.assertNotIn("gpt-6.5-luna", models)
+        # Gemini is permanently retired: no Gemini id is ever approved, so a Gemini token is refused.
+        self.assertFalse(any(m.lower().startswith("gemini") for m in models))
+        is_valid, unapproved, _ = validate_model_token_registry("Judge with gemini-3.8-flash", repo_root=ROOT)
+        self.assertFalse(is_valid)
+        self.assertEqual(unapproved, ["gemini-3.8-flash"])
 
     def test_validate_model_token_registry(self) -> None:
         """Verify that unapproved model tokens are detected and approved tokens pass."""

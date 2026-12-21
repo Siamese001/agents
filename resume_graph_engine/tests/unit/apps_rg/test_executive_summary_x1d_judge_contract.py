@@ -170,12 +170,12 @@ def test_make_model_backed_output_parity_explicit() -> None:
     }
     gate_summary = {"x2_exec_summary_no_credential_dump": {"pass": True, "detail": "ok"}}
     statuses = {}
-    for key in ("gemini_pro", "openai_chatgpt"):
+    for key in ("slot1_judge", "openai_chatgpt"):
         out = _make_model_backed_output(
             key, "h", "m", dict(body), deterministic_gate_summary=gate_summary
         )
         statuses[key] = (out.provider_status, out.normalized_score, out.pass_)
-    assert statuses["gemini_pro"] == statuses["openai_chatgpt"]
+    assert statuses["slot1_judge"] == statuses["openai_chatgpt"]
 
 
 def test_reconcile_strips_retired_criteria_findings_gemini_openai_class() -> None:

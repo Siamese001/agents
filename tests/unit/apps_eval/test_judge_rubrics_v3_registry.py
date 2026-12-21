@@ -98,14 +98,23 @@ def test_anti_bloat_validator_rejects_bloated_checks_employer_nouns_and_tampered
     assert any("Slalom" in e or "BCBS 239" in e for e in errs_contam)
 
 
-def test_ide_blind_protocol_orthogonality_routes_argon_to_neon_zero_egress() -> None:
-    from apps_eval.graders.judge.blind_protocol import build_sealed_blind_judge_bundle
+def test_blind_protocol_orthogonality_routes_claude_work_to_codex_and_refuses_agy_authors() -> None:
+    from apps_eval.graders.judge.blind_protocol import RetiredJudgeFamilyError, build_sealed_blind_judge_bundle
 
     bundle = build_sealed_blind_judge_bundle(
         artifact_id="art-ide-1",
         raw_input={"text": "Grounded executive headline."},
-        author_model_family="carbon",
+        author_model_family="anthropic",
         rubric_id="resume_sections:headline",
     )
-    assert bundle.author_model_family == "carbon"
-    assert bundle.required_judge_family == "neon"
+    assert bundle.author_model_family == "anthropic"
+    assert bundle.required_judge_family == "openai"
+    # A retired agy family is never routed to an orthogonal judge: the author label itself is refused.
+    for retired in ("carbon", "neon", "hydrogen", "argon", "gemini-4-carbon-high"):  # ssot: exempt(HARDCODED_MODEL_LITERAL)
+        with pytest.raises(RetiredJudgeFamilyError, match="RETIRED_JUDGE_FAMILY_REFUSED"):
+            build_sealed_blind_judge_bundle(
+                artifact_id="art-ide-1",
+                raw_input={"text": "Grounded executive headline."},
+                author_model_family=retired,
+                rubric_id="resume_sections:headline",
+            )

@@ -20,6 +20,7 @@ from apps_eval.graders.judge._core_governance_bridge import get_judge_v3_rigor_e
 from apps_eval.contracts.digests import canonical_sha256
 from apps_eval.graders.judge.blind_protocol import (
     BlindJudgeBundle,
+    RetiredJudgeFamilyError,
     build_sealed_blind_judge_bundle,
     infer_provider_family,
     judge_evaluator_kind,
@@ -300,7 +301,10 @@ def parse_and_seal_v3_verdict(
     if not isinstance(parsed, Mapping):
         raise JudgeV3SchemaError("Judge v3 response must be a JSON object.")
 
-    resolved_judge_fam = infer_provider_family(judge_model_family or judge_model_id)
+    try:
+        resolved_judge_fam = infer_provider_family(judge_model_family or judge_model_id)
+    except RetiredJudgeFamilyError as exc:
+        raise JudgeV3ProvenanceError(f"BlindJudgeProvenanceError: {exc}") from exc
     verdict_kind = judge_evaluator_kind(resolved_judge_fam, other_kind="llm_judge")
     prov_probe = {
         "evaluator_kind": verdict_kind,

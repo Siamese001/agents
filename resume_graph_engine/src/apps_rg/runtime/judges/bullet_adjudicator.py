@@ -43,7 +43,7 @@ TRIGGER_METRIC_BULLET_BORDERLINE = "METRIC_BULLET_BORDERLINE"
 TRIGGER_TOP_TWO_WITHIN_MARGIN = "TOP_TWO_WITHIN_MARGIN"
 
 # The optional adjudicator panel. Reached ONLY when a trigger fires. Judge panel SSOT =
-# section_judge_policy.REQUIRED_JUDGE_PROVIDER_KEYS (cross-provider gemini_pro + openai_chatgpt;
+# section_judge_policy.REQUIRED_JUDGE_PROVIDER_KEYS (cross-provider slot1_judge + openai_chatgpt;
 # anthropic_claude dropped as a self-judge since Claude is the generator). Sourced from the SSOT.
 ADJUDICATOR_PANEL_PROVIDER_KEYS: tuple[str, ...] = REQUIRED_JUDGE_PROVIDER_KEYS
 

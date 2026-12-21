@@ -19,7 +19,7 @@ from apps_rg.runtime.section_model_limits import (
 CLAUDE_GENERATOR_MODEL = resolve_section_generation_model("competencies")
 OPENAI_GENERATOR_MODEL = resolve_section_generation_model("unify_narrative")
 _GEMINI_PROOF_JUDGE = resolve_section_proof_judge_model(
-    "executive_summary", "gemini_pro"
+    "executive_summary", "slot1_judge"
 )
 GEMINI_PROOF_JUDGE_MODEL = _GEMINI_PROOF_JUDGE.model_requested
 GEMINI_PROOF_JUDGE_REASONING_EFFORT = _GEMINI_PROOF_JUDGE.reasoning_effort

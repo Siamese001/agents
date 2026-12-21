@@ -1057,7 +1057,7 @@ def test_canonical_competencies_cli_uses_required_openai_judge() -> None:
 
     cmd = canonical_lane_command("competencies")
     assert "--x1d-judges openai_chatgpt" in cmd
-    assert "gemini_pro" not in cmd
+    assert "slot1_judge" not in cmd
     assert "anthropic_claude" not in cmd
 
 

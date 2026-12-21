@@ -41,7 +41,7 @@ defaults:
   # overrides below can shift it.
   r5_abstain_confidence: 0.50
 
-  # New surface — Vertex dynamic-retrieval default is 0.7; W0 fixture
+  # New surface — the common dynamic-retrieval default is 0.7; W0 fixture
   # max-F1 = 0.720, so 0.70 is correct. Consumed by W3.P1 R3 gate.
   r3_grounding_need: 0.70
 

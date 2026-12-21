@@ -292,7 +292,7 @@ def demote_hold_metrics(parsed: dict[str, Any]) -> None:
 def scrub_cross_slot_plan_metrics(parsed: dict[str, Any], plan_facts: list[dict[str, Any]]) -> None:
     """Remove a slot's plan-fact metric token from every OTHER slot's bullet text.
 
-    W4-residual (plan apps-rg-aig-remaining-lanes-closeout-d4e1f7): the gemini X1D judge
+    W4-residual (plan apps-rg-aig-remaining-lanes-closeout-d4e1f7): the Slot 1 X1D judge
     decisive-failed ibm_bullets because a bullet carried ANOTHER slot's metric. The canonical-anchor scrub
     only covers IBM_METRIC_ANCHOR_RULES tokens; plan-fact metrics (graph-selected) were not
     scrubbed cross-slot. A metric claim not supported by the slot's own source fact is

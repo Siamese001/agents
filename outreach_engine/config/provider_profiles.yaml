@@ -11,7 +11,7 @@ model_pin_ownership:
   environment_model_override_allowed: false
   receipt_identity_source: observed_provider_response
 
-ide_carbon4_routing_policy:
+cli_routing_policy:
   interactive_ide_enabled: true
   marginal_api_cost_per_mtok_usd: 0.0
   context_window_tokens: 131072
@@ -30,8 +30,7 @@ ide_carbon4_routing_policy:
     - ExecutiveOutreachJudgePanel
     - sanitize_briefing_content
 
-# Operator policy (12/18/2026, replacing the 12/13 agy policy; Gemini and the agy CLI are permanently gone):
-# Claude models draft, Codex models judge, no commercial API.
+# Operator policy (12/18/2026): Claude models draft, Codex models judge, no commercial API.
 # Drafts are written by an approved Claude model (Haiku 4.5, Sonnet 5.5, Opus 5.5) through the
 # operator's signed-in Claude Code CLI run headlessly (keyless, infrastructure/sdks_mcps/
 # host_cli_drafting_transport.py). The deterministic template composer runs ONLY for

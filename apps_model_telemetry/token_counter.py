@@ -3,7 +3,7 @@
 Picks the tokenizer per `tokenizer_family` from the single model registry SSOT.
 - OpenAI families: exact token count from lazily-imported `tiktoken` if installed,
   otherwise calibrated heuristic.
-- Anthropic/Gemini: calibrated offline heuristic with provider family ratios.
+- Anthropic: calibrated offline heuristic with provider family ratios.
 - BGE: HF tokenizer if available, otherwise calibrated BGE heuristic.
 - Tokenizer instances are cached.
 """
@@ -20,7 +20,6 @@ _FAMILY_CHARS_PER_TOKEN: dict[str, float] = {
     "cl100k_base": 3.8,
     "p50k_base": 3.8,
     "claude_bpe": 3.5,
-    "gemini_tokenizer": 3.7,
     "bert_bge": 3.2,
 }
 _DEFAULT_CHARS_PER_TOKEN: float = 3.6

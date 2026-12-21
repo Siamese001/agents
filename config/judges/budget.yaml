@@ -20,10 +20,6 @@ global:
   unknown_on_budget_exhaustion: true
 
 judges:
-  gemini:
-    est_cost_per_eval_usd: 0.002
-    max_calls_per_eval: 8  # 4 dims * 2 (retry headroom)
-
   claude:
     est_cost_per_eval_usd: 0.020
     max_calls_per_eval: 8

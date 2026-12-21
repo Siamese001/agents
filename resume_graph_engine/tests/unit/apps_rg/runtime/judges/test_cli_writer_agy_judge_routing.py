@@ -95,14 +95,14 @@ def test_claude_writer_gets_two_codex_judge_slots(section_id: str) -> None:
 
 @pytest.mark.parametrize("section_id", _judged_sections())
 def test_judge_profile_resolution_and_quota_backups_stay_codex(codex_judges, section_id: str) -> None:
-    one = resolve_section_proof_judge_model(section_id, "gemini_pro")
+    one = resolve_section_proof_judge_model(section_id, "slot1_judge")
     two = resolve_section_proof_judge_model(section_id, "openai_chatgpt")
     assert not one.blocked and one.model_actual == SLOT_ONE_BY_TIER[_tier(section_id)]
     assert one.reasoning_effort == SLOT_ONE_EFFORT_BY_TIER[_tier(section_id)]
     assert not two.blocked and two.model_actual == PAIRING.slot2().model
     assert two.reasoning_effort == PAIRING.slot2().effort
     assert "writer_maker=anthropic" in two.model_source
-    for provider_key, primary in (("gemini_pro", one.model_actual), ("openai_chatgpt", two.model_actual)):
+    for provider_key, primary in (("slot1_judge", one.model_actual), ("openai_chatgpt", two.model_actual)):
         backups = ide._governed_judge_quota_backups(section_id, provider_key, primary)
         # A backup is never the slot's own model: with one approved model there is none, so quota blocks.
         assert primary not in backups
@@ -114,8 +114,8 @@ def test_judge_profile_resolution_and_quota_backups_stay_codex(codex_judges, sec
 def test_final_coherence_slot_one_backups_follow_the_enhanced_tier(codex_judges) -> None:
     """The whole-resume review is an enhanced-tier judge, so its Slot 1 quota backups match executive_summary's."""
     primary = SLOT_ONE_BY_TIER["enhanced"]
-    coherence = ide._governed_judge_quota_backups("full_resume_coherence", "gemini_pro", primary)
-    assert coherence == ide._governed_judge_quota_backups("executive_summary", "gemini_pro", primary)
+    coherence = ide._governed_judge_quota_backups("full_resume_coherence", "slot1_judge", primary)
+    assert coherence == ide._governed_judge_quota_backups("executive_summary", "slot1_judge", primary)
 
 
 def test_no_configured_judge_pin_is_claude_or_gemini(codex_judges) -> None:
@@ -153,7 +153,7 @@ def test_claude_judge_request_is_blocked_before_codex_runs(codex_judges, monkeyp
         prompt="JUDGE",
         model="claude-opus-5-5",
         input_hash="h1",
-        provider_key="gemini_pro",
+        provider_key="slot1_judge",
         artifact_base=tmp_path,
         section_id="headline",
     )
@@ -189,14 +189,14 @@ def test_enhanced_slot_one_call_runs_the_pairing_model_and_effort_on_codex(codex
 
     monkeypatch.setattr(ide, "run_codex_structured", fake)
     slot_one, _ = ide.first_judge_model("executive_summary", "enhanced")
-    out = x._call_gemini(
+    out = x._call_openai(
         ide.IDE_CLI_SESSION_MARKER,
         "JUDGE PROMPT",
         slot_one,
         "h2",
-        "gemini_pro",
+        "slot1_judge",
         artifact_base=tmp_path,
-        thinking_level=SLOT_ONE_EFFORT_BY_TIER["enhanced"],
+        reasoning_effort=SLOT_ONE_EFFORT_BY_TIER["enhanced"],
         section_id="executive_summary",
     )
     assert calls == [(SLOT_ONE_BY_TIER["enhanced"], SLOT_ONE_EFFORT_BY_TIER["enhanced"])]

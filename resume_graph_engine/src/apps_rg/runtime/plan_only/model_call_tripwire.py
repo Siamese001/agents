@@ -6,10 +6,10 @@ import of a model SDK or local model library. Each attempt is recorded with the 
 (``research`` inside :func:`research_phase`, which wraps the research stage's dispatch; ``apps_rg``
 otherwise) and the app frames that made it. Kinds:
 
-* ``model_call``: a model command line asked for a completion (``agy``/``claude``/``gemini``/... with a
-  prompt flag), a lookup of a model provider's API host, or a loopback connection to a local model
-  server port;
-* ``model_cli_probe``: a model command line run without a prompt (``agy models``, ``claude --version``);
+* ``model_call``: a model command line asked for a completion (``claude``/``codex``/... with a prompt
+  flag; ``MODEL_CLI_NAMES`` also catches retired model CLIs so they can never run unseen), a lookup of a
+  model provider's API host, or a loopback connection to a local model server port;
+* ``model_cli_probe``: a model command line run without a prompt (``codex --version``, ``claude --version``);
 * ``network``: a connection to a host other than this machine (web search, page fetches, telemetry);
 * ``subprocess`` / ``local_connection``: any other child process, or a loopback/unix-socket connection;
 * ``model_library_import``: a model SDK or local model library imported (an import is not a call;

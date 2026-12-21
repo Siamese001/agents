@@ -5,7 +5,7 @@ Covers:
    with breakout neutralization, untagged/unallocated C0 fact rejection, R0 JSON schema, and deterministic prompt_hash.
 2. Zero synthetic placeholder PII ("Jane Doe", "Sarah Jenkins", "WidgetCorp") in outreach_engine/config/prompt_templates/*.yaml.
 3. OutreachProviderGateway model pin resolution (Claude Sonnet 5.5 on the keyless Claude CLI with no keyed backup,
-   agy Carbon advisory panel, agy Carbon + Hydrogen proof judges) and thinking_budget_tokens cap enforcement.
+   Codex advisory panel, dual Codex proof judges) and thinking_budget_tokens cap enforcement.
 4. R1AExactCacheAdapter exact hit/miss/--no-cache bypass and R1BSemanticCacheAdapter opt-in gate, >=0.95 cosine threshold,
    and mandatory allocation_plan_digest + candidate_graph_db_sha256 + model_id match check.
 """

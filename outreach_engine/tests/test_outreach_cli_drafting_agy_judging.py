@@ -161,7 +161,7 @@ def _opportunity() -> TargetOpportunity:
 def test_profiles_route_drafting_to_cli_and_every_judge_to_codex() -> None:
     OutreachModelRegistry.clear_cache()
     doc = yaml.safe_load(PROFILES.read_text(encoding="utf-8"))
-    assert doc["ide_carbon4_routing_policy"]["external_api_retained_only_for"] == []
+    assert doc["cli_routing_policy"]["external_api_retained_only_for"] == []
     assert doc["cli_drafting"]["transport"] == "claude_cli"
     assert doc["ide_cli_judging"]["cli_env_var"] == "CODEX_CLI_BIN"
     for role in ("executive_outreach_generator", "recruiter_outreach_generator"):
