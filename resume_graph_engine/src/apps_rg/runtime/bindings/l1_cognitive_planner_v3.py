@@ -176,6 +176,29 @@ _VALID_CONSTRAINT_RESOLUTION_REASONS: Final[frozenset[str]] = frozenset(
 )
 class L1CognitivePlanError(ValueError):
     """Raised when an L1 v3 cognitive plan or bounded revision is invalid."""
+
+
+class L1PlannerPinMismatchError(L1CognitivePlanError):
+    """The plan's goal decomposition ledger is stamped with a planner pin other than today's.
+
+    Carries the stamped and expected ``provider``/``model`` so a caller can name the stamp (the
+    model-free preflight reports a saved plan stamped by a retired pin as not replayable).
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        stamped_provider: str,
+        stamped_model: str,
+        expected_provider: str,
+        expected_model: str,
+    ) -> None:
+        super().__init__(message)
+        self.stamped_provider = stamped_provider
+        self.stamped_model = stamped_model
+        self.expected_provider = expected_provider
+        self.expected_model = expected_model
 def _canonical_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 def _sha256(value: Any) -> str:
@@ -2399,7 +2422,13 @@ def _validate_goal_decomposition_ledger(
         provenance.get("provider") != resolved.provider
         or provenance.get("model") != resolved.model
     ):
-        raise L1CognitivePlanError("goal decomposition ledger model provenance is unapproved")
+        raise L1PlannerPinMismatchError(
+            "goal decomposition ledger model provenance is unapproved",
+            stamped_provider=str(provenance.get("provider") or ""),
+            stamped_model=str(provenance.get("model") or ""),
+            expected_provider=str(resolved.provider),
+            expected_model=str(resolved.model),
+        )
     subgoals = ledger.get("subgoals")
     if not isinstance(subgoals, Sequence) or isinstance(subgoals, (str, bytes)):
         raise L1CognitivePlanError("goal decomposition subgoals are invalid")
@@ -3101,6 +3130,7 @@ def validate_l1_cognitive_revision_v3(
 
 __all__ = [
     "L1CognitivePlanError",
+    "L1PlannerPinMismatchError",
     "L1_COGNITIVE_V3_REVISION_SCHEMA_VERSION",
     "L1_COGNITIVE_V3_SCHEMA_VERSION",
     "build_l1_cognitive_plan_v3",
