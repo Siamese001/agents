@@ -154,12 +154,16 @@ def test_e2e_stale_receipt_and_unqualified_backup_pin_block_promotion_gate(tmp_p
     assert ok_stale is False
     assert any("DRIFT_RECEIPT_STALE" in v for v in viols_stale)
 
-    # Also test missing quota-backup model base (e.g., removing gpt-oss-120b from Outreach results)
+    # Also test a missing quota-backup model: the outreach quota backup is the Codex pairing's selector, and
+    # dropping its predictions must leave the receipt unqualified.
+    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+
+    backup = load_codex_judge_pairing().selector_model
     active_bases = extract_active_ide_judge_bases(REPO_ROOT)
-    assert "gemini-4-hydrogen" in active_bases["outreach_engine"]
+    assert backup in active_bases["outreach_engine"]
     pruned_preds = json.loads(json.dumps(preds_by_eng))
     for slug in list(pruned_preds["outreach_engine"].keys()):
-        if "gemini-4-hydrogen" in slug:
+        if backup in slug:
             pruned_preds["outreach_engine"].pop(slug)
     unqualified_receipt = evaluate_full_drift_suite(
         human_gold_by_engine=human_by_eng,
@@ -168,7 +172,7 @@ def test_e2e_stale_receipt_and_unqualified_backup_pin_block_promotion_gate(tmp_p
         repo_root=REPO_ROOT,
     )
     assert unqualified_receipt["passed"] is False
-    assert any("gemini-4-hydrogen" in v for v in unqualified_receipt["violations"])
+    assert any(backup in v for v in unqualified_receipt["violations"])
 
     # Verify promotion_gate blocks when require_ide_judge_drift=True and receipt is stale
     manifest_path = tmp_path / "evidence_manifest.json"

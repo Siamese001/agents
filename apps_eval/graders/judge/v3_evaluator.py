@@ -22,6 +22,7 @@ from apps_eval.graders.judge.blind_protocol import (
     BlindJudgeBundle,
     build_sealed_blind_judge_bundle,
     infer_provider_family,
+    judge_evaluator_kind,
     validate_blind_judge_verdict_provenance,
 )
 from apps_eval.graders.judge.frontier_rubric_contract import validate_failure_tags
@@ -300,8 +301,9 @@ def parse_and_seal_v3_verdict(
         raise JudgeV3SchemaError("Judge v3 response must be a JSON object.")
 
     resolved_judge_fam = infer_provider_family(judge_model_family or judge_model_id)
+    verdict_kind = judge_evaluator_kind(resolved_judge_fam, other_kind="llm_judge")
     prov_probe = {
-        "evaluator_kind": "llm_judge",
+        "evaluator_kind": verdict_kind,
         "judge_model_id": judge_model_id,
         "author_model_family": bundle.author_model_family,
         "judge_model_family": resolved_judge_fam,
@@ -379,7 +381,7 @@ def parse_and_seal_v3_verdict(
         author_model_family=bundle.author_model_family,
         judge_model_id=judge_model_id,
         judge_model_family=resolved_judge_fam,
-        evaluator_kind="llm_judge",
+        evaluator_kind=verdict_kind,
         llm_judge_executed=True,
         status="PASSED" if passed else "FAILED",
         passed=passed,

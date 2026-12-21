@@ -1,7 +1,7 @@
 """IDE LLM-as-a-Judge External-Rubric Drift Evaluator (DIE Parity).
 
-Compares provenance-verified in-editor Blind Subagent Judge verdicts (`neon`,
-`carbon`, `argon`, `gpt-oss`) against human external-rubric gold labels (`1..5` + `PASS`/`FAIL`)
+Compares provenance-verified keyless Codex CLI judge verdicts (and historical in-editor `neon` /
+`carbon` / `hydrogen` receipts) against human external-rubric gold labels (`1..5` + `PASS`/`FAIL`)
 to detect agreement degradation, rank inversion, leniency inflation, severity
 collapse, and pairwise position bias.
 """
@@ -14,10 +14,7 @@ import math
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from apps_eval.graders.judge._core_governance_bridge import (
-    get_judge_ide_router_v3,
-    get_judge_v3_rigor_engine,
-)
+from apps_eval.graders.judge._core_governance_bridge import get_judge_v3_rigor_engine
 from apps_eval.graders.judge.blind_protocol import NON_LLM_EVALUATOR_KINDS, is_synthetic_model_id
 from apps_eval.graders.judge.calibration import PositionSwapDebiaser
 from apps_eval.graders.judge.external_rubric_store import ExternalHumanLabelRecord, compute_payload_sha256
@@ -30,7 +27,12 @@ from apps_eval.graders.judge.frontier_calibration_stats import (
 
 
 def normalize_judge_family(raw_family: str) -> str:
-    """Normalize IDE judge family label to a canonical slug via centralized `core-governance` router."""
+    """Normalize a judge label to the slug drift is grouped by.
+
+    All Codex judges share the OpenAI vendor family, so the unit that must stay distinct (and that drift
+    is tracked per) is the model itself: a Codex model slug is returned as-is. Historical agy receipts keep
+    their IDE family tokens (`neon` / `carbon` / `hydrogen`); `argon` stays prohibited.
+    """
     low = str(raw_family or "").strip().lower()
     if low == "disjoint_jury":
         return "disjoint_jury"
@@ -41,11 +43,7 @@ def normalize_judge_family(raw_family: str) -> str:
             return tok
     if not low:
         return "neon"
-    try:
-        fam = get_judge_ide_router_v3().normalize_judge_model_family(low)
-        return {"google": "neon", "anthropic": "carbon", "open_weights": "open_weights"}.get(fam, fam)
-    except (ValueError, KeyError, AttributeError):
-        return low
+    return low
 
 
 def verify_ide_judge_receipt_provenance(verdict_obj: Mapping[str, Any]) -> list[str]:

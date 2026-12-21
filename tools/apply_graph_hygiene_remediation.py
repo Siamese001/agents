@@ -41,6 +41,7 @@ from tools.audit_graph_hygiene_and_consolidation import (  # noqa: E402
     run_graph_hygiene_audit,
     run_pre_promotion_regression_gates,
 )
+import tools.graph_hygiene_judge_v3 as _ghj  # noqa: E402
 from tools.graph_hygiene_judge_v3 import (  # noqa: E402
     draft_grounded_skill_descriptions,
     evaluate_hygiene_promotion_jury_v3,
@@ -2245,7 +2246,10 @@ def apply_graph_hygiene_remediation(
         judge_ok = (
             judge_receipt.get("status") == "PASS"
             and judge_receipt.get("passed") is True
-            and int(judge_receipt.get("distinct_families") or 0) >= 2
+            # Two independent opinions under the core-governance jury rule (two families, or two separate blind
+            # calls of a family the plugin allows); the floor lives in graph_hygiene_judge_v3.MIN_JURY_OPINIONS.
+            and int(judge_receipt.get("jury_opinions") or 0) >= _ghj.MIN_JURY_OPINIONS
+            and int(judge_receipt.get("independent_judge_calls") or 0) >= 2
         )
     else:
         receipt["judge_promotion_gate"] = {

@@ -1,18 +1,29 @@
 """Disjoint Multi-Judge Jury Aggregator (2025-2026 Zero-Egress Consensus Panel, DIE Parity).
 
 Implements 2025-2026 Anthropic multi-judge consensus ("Demystifying Evals for AI
-Agents") and OpenAI HealthBench (2025) meta-evaluation alignment across disjoint
-Antigravity IDE subagent model families (`neon`, `carbon`, `argon`, `gpt-oss`) with zero
-commercial API egress (`$0.00`).
+Agents") and OpenAI HealthBench (2025) meta-evaluation alignment across disjoint jury
+members with zero commercial API egress (`$0.00`).
+
+Members are keyless Codex CLI judges (jury family ``openai``) or, for historical receipts,
+Antigravity IDE families (`neon`, `carbon`, `hydrogen`). No member may share the author's vendor
+family. Every family needs a second, distinct family to make a jury, except the families the
+core-governance router lists in ``SAME_FAMILY_SECOND_OPINION_FAMILIES`` (``openai`` from plugin 1.4.2,
+operator decision 12/20/2026): two ``openai`` verdicts count as two opinions only when they name their
+approved model ids and come from two separate calls (distinct call or attempt ids, distinct raw responses)
+on one sealed blind packet, and neither call saw the other (the plugin's
+``same_family_second_opinion_defects``, which needs the sealed bundle). A router without that list (plugin
+1.4.1) allows no same-family pair, so the pair fails closed.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
+import inspect
 import json
 from statistics import median
 from typing import Any, Callable, Mapping, Sequence
 
 from apps_eval.graders.judge._core_governance_bridge import (
+    get_judge_blind_protocol_v3,
     get_judge_disjoint_jury_v3,
     get_judge_ide_router_v3,
 )
@@ -23,9 +34,86 @@ from apps_eval.graders.judge.ide_judge_drift_evaluator import (
     normalize_ide_judge_score,
     verify_ide_judge_receipt_provenance,
 )
+from apps_eval.graders.judge.blind_protocol import (
+    OPENAI_CLI_EVALUATOR_KIND,
+    judge_evaluator_kind,
+    same_family_second_opinion_families,
+)
+from infrastructure.sdks_mcps.drafting_model_ssot import (
+    UnapprovedJudgeModelError,
+    approved_codex_verdict_model,
+    model_family,
+)
 
 _jury_v3 = get_judge_disjoint_jury_v3()
 _ide_rtr = get_judge_ide_router_v3()
+
+# Verdict fields the plugin's same-family check reads (call ids, blind-prompt hashes, cold read).
+_SECOND_OPINION_PASSTHROUGH_KEYS: tuple[str, ...] = (
+    "call_id",
+    "attempt_id",
+    "pass1_conversation_id",
+    "pass2_conversation_id",
+    "ledger_entry_sha256",
+    "cold_read_takeaway",
+    "reasoning_effort",
+    "question_order",
+)
+
+
+def _plugin_takes_sealed_bundle() -> bool:
+    """The 1.4.2 jury takes the sealed bundle; a 1.4.1 jury does not (and admits no same-family pair)."""
+    return "sealed_bundle" in inspect.signature(_jury_v3.aggregate_disjoint_v3_jury).parameters
+
+
+def _jury_family(case_id: str, family: str, verdict_obj: Mapping[str, Any]) -> str:
+    """The jury family of a member: ``openai`` for an OpenAI CLI member.
+
+    An OpenAI CLI member must name its approved model id (an effort suffix such as ``-high`` is allowed) and,
+    when it states a kind, carry the OpenAI CLI ``evaluator_kind``; no other family's member may carry that kind.
+    """
+    kind = str(verdict_obj.get("evaluator_kind") or "").strip().lower()
+    if model_family(family) != "openai":
+        if kind == OPENAI_CLI_EVALUATOR_KIND:
+            raise ValueError(f"Jury member for '{case_id}' in family {family!r} carries the OpenAI CLI evaluator kind.")
+        return family
+    model_id = str(verdict_obj.get("requested_model_id") or verdict_obj.get("judge_model_id") or "").strip()
+    try:
+        approved_codex_verdict_model(model_id)
+    except UnapprovedJudgeModelError as exc:
+        raise ValueError(
+            f"Jury member for '{case_id}' in the openai family must name its approved model id "
+            f"(requested_model_id), got {model_id!r}: {exc}"
+        ) from exc
+    if kind and kind != OPENAI_CLI_EVALUATOR_KIND:
+        raise ValueError(
+            f"Jury member for '{case_id}' in the openai family must carry evaluator_kind "
+            f"{OPENAI_CLI_EVALUATOR_KIND!r}, got {kind!r}."
+        )
+    return "openai"
+
+
+def _same_family_pair_defects(
+    first: Mapping[str, Any],
+    second: Mapping[str, Any],
+    *,
+    family: str,
+    author_fam: str,
+    sealed_bundle: Mapping[str, Any] | None,
+) -> list[str]:
+    """Why two same-family verdicts are not two opinions (empty when they are), using the plugin's own check."""
+    allowed = getattr(_ide_rtr, "same_family_second_opinion_allowed", None)
+    if family not in same_family_second_opinion_families() or allowed is None:
+        return ["SECOND_OPINION_FAMILY_NOT_ALLOWED"]
+    if not allowed(family, author_fam or None):
+        return ["SECOND_OPINION_AUTHOR_NOT_ORTHOGONAL"]
+    if sealed_bundle is None:
+        return ["SECOND_OPINION_BLIND_PACKET_REQUIRED"]
+    check = getattr(get_judge_blind_protocol_v3(), "same_family_second_opinion_defects", None)
+    if check is None:
+        return ["SECOND_OPINION_CHECK_UNAVAILABLE"]
+    defects, _record = check(dict(first), dict(second), sealed_bundle=sealed_bundle)
+    return list(defects)
 
 
 @dataclass(frozen=True)
@@ -48,11 +136,17 @@ class JuryAggregatedVerdict:
     critical_veto_triggered: bool = False
     passed: bool = False
     external_http_call_count: int = 0
+    # core-governance's record of a same-family second opinion (kind ``same_family_openai_call``); None otherwise.
+    second_opinion: Mapping[str, Any] | None = field(default=None, hash=False, compare=False)
 
     def to_verdict_dict(self) -> dict[str, Any]:
         """Serialize as a drift-evaluator-compatible IDE judge verdict receipt."""
         out = asdict(self)
         out["member_families"] = list(self.member_families)
+        if self.second_opinion is None:
+            out.pop("second_opinion", None)
+        else:
+            out["second_opinion"] = dict(self.second_opinion)
         return out
 
 
@@ -82,7 +176,8 @@ def _validate_jury_member(
     )
     member_author = infer_provider_family(str(verdict_obj.get("author_model_family") or ""))
     eff_author = author_fam or (member_author if member_author != "unknown" else "")
-    if eff_author and family == eff_author:
+    # An OpenAI CLI member may be labelled by family or model id; its vendor family must still differ from the author's.
+    if eff_author and (family == eff_author or model_family(family) == eff_author):
         raise ValueError(
             f"Disjoint jury rejected self-grading member family '{family}' == author '{eff_author}' for '{case_id}'."
         )
@@ -117,8 +212,13 @@ def aggregate_disjoint_ide_jury_verdicts(
     author_model_family: str | None = None,
     pass_threshold: float = 0.80,
     tie_breaker_fn: Callable[[Sequence[Mapping[str, Any]]], str] | None = None,
+    sealed_bundle: Mapping[str, Any] | None = None,
 ) -> JuryAggregatedVerdict:
-    """Delegate disjoint IDE jury consensus to centralized `core-governance` with critical-veto and threshold locks."""
+    """Delegate disjoint IDE jury consensus to centralized `core-governance` with critical-veto and threshold locks.
+
+    ``sealed_bundle`` is the sealed blind packet every member judged; it is passed to the plugin, which needs it
+    to accept two separate ``openai`` calls as two opinions (and the same pair is checked here first).
+    """
     if len(member_verdicts) < 2:
         raise ValueError("Disjoint multi-judge jury requires at least 2 member verdicts.")
     author_fam = infer_provider_family(author_model_family) if author_model_family else ""
@@ -131,14 +231,29 @@ def aggregate_disjoint_ide_jury_verdicts(
     shas: set[str] = set()
     any_crit_veto = False
     bundle_digests: set[str] = set()
-    canonical_ide_set = set(_ide_rtr.APPROVED_IDE_FAMILIES) | set(_ide_rtr.APPROVED_OFFLINE_LOCAL_FAMILIES)
+    canonical_ide_set = (
+        set(getattr(_ide_rtr, "APPROVED_JUDGE_FAMILIES", _ide_rtr.APPROVED_IDE_FAMILIES))
+        | set(_ide_rtr.APPROVED_IDE_FAMILIES)
+        | set(_ide_rtr.APPROVED_OFFLINE_LOCAL_FAMILIES)
+    )
+    same_family_pairs: list[str] = []
 
     for mv in member_verdicts:
         fam, u_score, verd, sha, crit = _validate_jury_member(case_id, mv, expected_artifact_sha256, author_fam)
+        fam = _jury_family(case_id, fam, mv)
         if fam in families:
-            raise ValueError(
-                f"Disjoint jury rejected duplicate model family '{fam}' for '{case_id}'; members must come from distinct families."
-            )
+            first = member_verdicts[families.index(fam)]
+            if families.count(fam) >= 2:
+                raise ValueError(
+                    f"Disjoint jury accepts at most two separate '{fam}' calls as two opinions for '{case_id}'."
+                )
+            defects = _same_family_pair_defects(first, mv, family=fam, author_fam=author_fam, sealed_bundle=sealed_bundle)
+            if defects:
+                raise ValueError(
+                    f"Disjoint jury rejected duplicate model family '{fam}' for '{case_id}'; members must come from "
+                    f"distinct families unless they are two separate blind '{fam}' calls ({defects})."
+                )
+            same_family_pairs.append(fam)
         families.append(fam)
         unit_scores.append(u_score)
         verdicts.append(verd)
@@ -154,15 +269,19 @@ def aggregate_disjoint_ide_jury_verdicts(
     canonical_sha = next(iter(shas))
 
     shared_bd = expected_bundle_digest or (next(iter(bundle_digests)) if len(bundle_digests) == 1 else "")
+    if same_family_pairs and tie_breaker_fn is not None:
+        raise ValueError(f"Jury for '{case_id}' with a same-family second opinion must aggregate in core-governance.")
     if (
         tie_breaker_fn is None
         and len(shared_bd) == 64
         and all(f in canonical_ide_set for f in families)
-        and (not author_fam or author_fam in canonical_ide_set)
+        and (not author_fam or author_fam in canonical_ide_set or bool(same_family_pairs))
     ):
         central_members = [
             {
-                "evaluator_kind": str(mv.get("evaluator_kind") or "antigravity_headless_blind_judge"),
+                "evaluator_kind": str(
+                    mv.get("evaluator_kind") or judge_evaluator_kind(fam, other_kind="antigravity_headless_blind_judge")
+                ),
                 "requested_model_id": str(mv.get("requested_model_id") or mv.get("judge_model_id") or ""),
                 "raw_response_sha256": str(mv.get("raw_response_sha256") or ""),
                 "runner_invocation_record": mv.get("runner_invocation_record"),
@@ -175,6 +294,7 @@ def aggregate_disjoint_ide_jury_verdicts(
                 "verdict": v_str,
                 "critical_veto_triggered": bool(mv.get("critical_veto_triggered", False)),
                 "external_http_call_count": int(mv.get("external_http_call_count", 0)),
+                **{k: mv[k] for k in _SECOND_OPINION_PASSTHROUGH_KEYS if k in mv},
             }
             for mv, fam, u_sc, v_str in zip(member_verdicts, families, unit_scores, verdicts)
         ]
@@ -187,6 +307,7 @@ def aggregate_disjoint_ide_jury_verdicts(
             author_model_family=author_fam or None,
             pass_threshold=pass_threshold,
             min_disjoint_families=2,
+            **({"sealed_bundle": sealed_bundle} if sealed_bundle is not None and _plugin_takes_sealed_bundle() else {}),
         )
         return JuryAggregatedVerdict(
             case_id=case_id,
@@ -205,6 +326,7 @@ def aggregate_disjoint_ide_jury_verdicts(
             judge_model_family="disjoint_jury",
             bundle_digest=central_res.bundle_digest,
             external_http_call_count=0,
+            second_opinion=getattr(central_res, "second_opinion", None),
         )
 
     majority_verdict, split_detected = _resolve_jury_majority(verdicts, member_verdicts, tie_breaker_fn)

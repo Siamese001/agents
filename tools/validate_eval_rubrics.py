@@ -236,14 +236,14 @@ def _validate_judge_rubrics_and_profiles(repo_root: Path) -> list[str]:
                     approved_drafting_model_label(omodel)
                 except UnapprovedDraftingModelError:
                     violations.append(f"outreach_engine/config/provider_profiles.yaml::{kname}: unapproved drafting model '{omodel}'")
-            elif "judge" in kname and not (otransport == "ide_cli" and omodel.lower().startswith("gemini-")):
-                violations.append(f"outreach_engine/config/provider_profiles.yaml::{kname}: judge must run on agy (ide_cli, gemini-*), got '{omodel}'")
-        for jslug in [
-            str((odoc.get("ide_cli_judging") or {}).get(k) or "")
-            for k in ("primary_judge_model", "rubric_panel_judge_model")
-        ] + [str(v) for v in ((odoc.get("ide_cli_judging") or {}).get("second_judge_by_writer_maker") or {}).values()]:
-            if jslug and not jslug.lower().startswith("gemini-"):
-                violations.append(f"outreach_engine/config/provider_profiles.yaml::ide_cli_judging: non-agy judge '{jslug}'")
+            elif "judge" in kname:
+                violations.extend(_outreach_judge_violations(repo_root, kname, kcfg))
+        for key in ("primary_judge_model", "rubric_panel_judge_model", "second_judge_by_writer_maker"):
+            if (odoc.get("ide_cli_judging") or {}).get(key):
+                violations.append(
+                    f"outreach_engine/config/provider_profiles.yaml::ide_cli_judging.{key}: judge slugs live only in "
+                    "the shared Codex judge pairing (name pairing roles instead)"
+                )
 
     for rel_p, top_key in (
         ("outreach_engine/config/provider_profiles.yaml", "profiles"),
@@ -266,11 +266,84 @@ def _validate_judge_rubrics_and_profiles(repo_root: Path) -> list[str]:
 
     res_jprof = repo_root / "apps_research" / "config" / "domain_contract" / "judge_profile.company_brief.v1.yaml"
     if res_jprof.is_file():
-        doc = yaml.safe_load(res_jprof.read_text(encoding="utf-8")) or {}
-        hj = (doc.get("apps_rg_handoff_judge") or {}) if isinstance(doc, dict) else {}
-        if isinstance(hj, dict) and hj.get("model") and str(hj["model"]).lower() not in approved:
-            violations.append(f"{res_jprof.relative_to(repo_root)}::apps_rg_handoff_judge: unapproved '{hj['model']}'")
+        violations.extend(_research_judge_violations(repo_root, res_jprof))
 
+    return violations
+
+
+def _outreach_judge_violations(repo_root: Path, kname: str, kcfg: dict[str, Any]) -> list[str]:
+    """An outreach judge profile names a Codex pairing slot (never a slug) on the Codex CLI, outside the
+    Claude writer's family."""
+    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing  # noqa: PLC0415
+    from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: PLC0415
+        WRITER_MODEL_FAMILY,
+        UnapprovedJudgeModelError,
+        assert_codex_judge_model,
+    )
+
+    where = f"outreach_engine/config/provider_profiles.yaml::{kname}"
+    if kcfg.get("model"):
+        return [f"{where}: names model '{kcfg['model']}'; an outreach judge names a pairing_role"]
+    if str(kcfg.get("transport") or "").strip().lower() != "codex_cli":
+        return [f"{where}: judge must run on the Codex CLI (codex_cli), got {kcfg.get('transport')!r}"]
+    slot = str(kcfg.get("pairing_role") or "").strip().lower()
+    tier = str(kcfg.get("judge_tier") or "standard").strip().lower()
+    try:
+        pairing = load_codex_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
+        pins = {"slot1": lambda: pairing.slot1(tier), "slot2": pairing.slot2, "selector": pairing.selector}
+        if slot not in pins:
+            return [f"{where}: pairing_role must be one of {sorted(pins)}, got {slot!r}"]
+        assert_codex_judge_model(pins[slot]().model, writer_family=WRITER_MODEL_FAMILY, context=where)
+    except UnapprovedJudgeModelError as exc:
+        return [f"{where}: {exc}"]
+    return []
+
+
+def _research_judge_violations(repo_root: Path, res_jprof: Path) -> list[str]:
+    """apps_research judges: a Codex pairing slot (never a slug) on the Codex CLI, outside the writer's family.
+
+    The brief writer is the drafting lane of the research provider profile; both judges must resolve to
+    approved Codex models from ``config/provider_profiles.yaml`` under ``repo_root``, on different pairing
+    slots (two independent calls; both slots may use the same model, operator decision 12/20/2026).
+    """
+    from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing  # noqa: PLC0415
+    from infrastructure.sdks_mcps.drafting_model_ssot import (  # noqa: PLC0415
+        UnapprovedJudgeModelError,
+        assert_codex_judge_model,
+        model_family,
+    )
+
+    rel = res_jprof.relative_to(repo_root)
+    violations: list[str] = []
+    doc = yaml.safe_load(res_jprof.read_text(encoding="utf-8")) or {}
+    prov_path = res_jprof.with_name("provider_profile.company_brief.v1.yaml")
+    prov = (yaml.safe_load(prov_path.read_text(encoding="utf-8")) or {}) if prov_path.is_file() else {}
+    writer_model = str((((prov.get("approved_model_lanes") or {}).get("primary")) or {}).get("model") or "")
+    writer = model_family(writer_model)
+    judge_slots: list[str] = []
+    for role in ("apps_rg_handoff_judge", "research_brief_judge"):
+        row = doc.get(role) if isinstance(doc, dict) else None
+        where = f"{rel}::{role}"
+        if not isinstance(row, dict):
+            violations.append(f"{where}: missing research judge row")
+            continue
+        if row.get("model"):
+            violations.append(f"{where}: names model '{row['model']}'; a research judge names a pairing_role")
+        if (row.get("provider"), row.get("provider_key")) != ("codex_cli", "codex_cli"):
+            violations.append(f"{where}: judge must run on the Codex CLI (codex_cli), got {row.get('provider')!r}")
+        slot = str(row.get("pairing_role") or "").strip().lower()
+        if slot not in {"slot1", "slot2"}:
+            violations.append(f"{where}: pairing_role must be slot1 or slot2, got {slot!r}")
+            continue
+        try:
+            pairing = load_codex_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
+            model = pairing.slot1().model if slot == "slot1" else pairing.slot2().model
+            assert_codex_judge_model(model, writer_family=writer, context=str(where))
+            judge_slots.append(slot)
+        except UnapprovedJudgeModelError as exc:
+            violations.append(f"{where}: {exc}")
+    if len(set(judge_slots)) != len(judge_slots):
+        violations.append(f"{rel}: research judges must name different pairing slots, got {judge_slots}")
     return violations
 
 

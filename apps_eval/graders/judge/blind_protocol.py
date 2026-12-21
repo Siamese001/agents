@@ -25,10 +25,117 @@ from apps_eval.graders.judge._core_governance_bridge import (
     get_judge_ide_router_v3,
 )
 from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing
+from infrastructure.sdks_mcps.drafting_model_ssot import OPENAI_CLI_EVALUATOR_KIND as _SSOT_OPENAI_CLI_KIND
 from infrastructure.sdks_mcps.drafting_model_ssot import model_family
 
 _ide_rtr = get_judge_ide_router_v3()
 _blind_v3 = get_judge_blind_protocol_v3()
+
+
+def _resolve_openai_cli_evaluator_kind() -> str:
+    """The OpenAI CLI verdict kind: core-governance's export when it has one, else the repo SSOT copy.
+
+    A plugin export that differs from the repo copy fails closed here, since every verdict this repo stamps
+    would then be refused by the plugin.
+    """
+    exported = getattr(_blind_v3, "OPENAI_CLI_EVALUATOR_KIND", None) or getattr(_ide_rtr, "OPENAI_CLI_EVALUATOR_KIND", None)
+    if exported is None:
+        return _SSOT_OPENAI_CLI_KIND
+    if str(exported) != _SSOT_OPENAI_CLI_KIND:
+        raise RuntimeError(
+            f"core-governance OPENAI_CLI_EVALUATOR_KIND={exported!r} differs from the repo's "
+            f"{_SSOT_OPENAI_CLI_KIND!r} (infrastructure/sdks_mcps/drafting_model_ssot.py); align them."
+        )
+    return str(exported)
+
+
+#: ``evaluator_kind`` every OpenAI CLI judge verdict carries (decision-intelligence-engine's kind). Producers
+#: stamp it from here, never from a literal.
+OPENAI_CLI_EVALUATOR_KIND: str = _resolve_openai_cli_evaluator_kind()
+
+
+def judge_evaluator_kind(judge_model_or_family: object, *, other_kind: str) -> str:
+    """The OpenAI CLI kind for an OpenAI judge's verdict, ``other_kind`` for any other family's."""
+    return OPENAI_CLI_EVALUATOR_KIND if model_family(judge_model_or_family) == "openai" else other_kind
+
+
+def same_family_second_opinion_families() -> frozenset[str]:
+    """Families whose second opinion may be a second, separate call (``openai`` from core-governance 1.4.2).
+
+    Read from the loaded core-governance router; a router without the list (1.4.1) gives none, so every
+    same-family jury fails closed there.
+    """
+    return frozenset(str(f) for f in (getattr(_ide_rtr, "SAME_FAMILY_SECOND_OPINION_FAMILIES", ()) or ()))
+
+
+def same_family_second_opinion_kind() -> str:
+    """Kind recorded for a same-family second opinion (core-governance's string; empty under a 1.4.1 router)."""
+    return str(getattr(_ide_rtr, "SAME_FAMILY_SECOND_OPINION_KIND", "") or "")
+
+_JUROR_CALL_ID_KEYS: tuple[str, ...] = ("thread_id", "call_id", "attempt_id", "pass2_conversation_id")
+
+
+def _juror_family(juror: Mapping[str, Any]) -> str:
+    model = str(juror.get("requested_model_id") or juror.get("judge_model_id") or "")
+    fam = model_family(model) or str(juror.get("judge_model_family") or "").strip().lower()
+    return "openai" if model_family(fam) == "openai" else fam
+
+
+def _juror_call_id(juror: Mapping[str, Any]) -> str:
+    for key in _JUROR_CALL_ID_KEYS:
+        val = str(juror.get(key) or "").strip()
+        if val:
+            return val
+    record = juror.get("runner_invocation_record")
+    if isinstance(record, Mapping):
+        return str(record.get("pass2_conversation_id") or record.get("pass1_conversation_id") or "").strip()
+    return ""
+
+
+def count_jury_opinions(
+    jurors: Sequence[Mapping[str, Any]], *, author_model_family: str | None
+) -> tuple[int, list[str]]:
+    """How many independent opinions a jury's jurors give, under the core-governance jury rule.
+
+    Each distinct judge family gives one opinion. A family core-governance lists in
+    ``SAME_FAMILY_SECOND_OPINION_FAMILIES`` (``openai``, operator decision 12/20/2026) gives a second opinion from
+    a second juror only when the author is known and outside that family and the two jurors are separate calls:
+    distinct non-empty call ids, distinct non-empty raw response hashes, and the same non-empty blind prompt hash
+    (each call saw only the blind packet, never the other's verdict). A family never gives more than two.
+    Returns ``(opinions, notes)``; a note names each same-family pair that did not count and why.
+    """
+    by_family: dict[str, list[Mapping[str, Any]]] = {}
+    for juror in jurors:
+        fam = _juror_family(juror)
+        if fam:
+            by_family.setdefault(fam, []).append(juror)
+    allowed = same_family_second_opinion_families()
+    author = model_family(str(author_model_family or "")) or str(author_model_family or "").strip().lower()
+    opinions = 0
+    notes: list[str] = []
+    for fam, members in sorted(by_family.items()):
+        opinions += 1
+        if len(members) < 2:
+            continue
+        if fam not in allowed:
+            notes.append(f"SECOND_OPINION_FAMILY_NOT_ALLOWED:{fam}")
+            continue
+        if not author or author == "unknown" or author == fam:
+            notes.append(f"SECOND_OPINION_AUTHOR_NOT_ORTHOGONAL:{fam}:{author or 'unknown'}")
+            continue
+        first, second = members[0], members[1]
+        ids = (_juror_call_id(first), _juror_call_id(second))
+        raws = (str(first.get("raw_response_sha256") or ""), str(second.get("raw_response_sha256") or ""))
+        prompts = (str(first.get("prompt_sha256") or ""), str(second.get("prompt_sha256") or ""))
+        if not all(ids) or ids[0] == ids[1]:
+            notes.append(f"SECOND_OPINION_NOT_SEPARATE_CALLS:{fam}")
+        elif not all(raws) or raws[0] == raws[1]:
+            notes.append(f"SECOND_OPINION_DUPLICATE_RESPONSE:{fam}")
+        elif not all(prompts) or prompts[0] != prompts[1]:
+            notes.append(f"SECOND_OPINION_NOT_BLIND:{fam}")
+        else:
+            opinions += 1
+    return opinions, notes
 
 FORBIDDEN_DETERMINISTIC_PRIMING_KEYS: frozenset[str] = frozenset(
     _blind_v3.FORBIDDEN_DETERMINISTIC_PRIMING_KEYS
@@ -286,7 +393,11 @@ def validate_blind_judge_verdict_provenance(
     allow_external_http: bool = False,
     min_distinct_families: int = 1,
 ) -> tuple[bool, list[str]]:
-    """Fail-closed provenance verification for blind LLM judge verdicts."""
+    """Fail-closed provenance verification for blind LLM judge verdicts.
+
+    ``min_distinct_families`` is a floor on independent opinions (:func:`count_jury_opinions`): distinct judge
+    families, where a core-governance-allowed family also counts a second separate blind call.
+    """
     reasons: list[str] = []
 
     evaluator_kind = str(verdict.get("evaluator_kind") or "").strip().lower()
@@ -307,12 +418,16 @@ def validate_blind_judge_verdict_provenance(
         reasons.append(f"SELF_GRADING_FORBIDDEN:{author_fam}=={judge_fam}")
 
     families_list = verdict.get("judge_model_families")
+    jurors = [j for j in (verdict.get("jury_scorecards") or []) if isinstance(j, Mapping)]
     if isinstance(families_list, list) and families_list:
         distinct = {infer_provider_family(str(f)) for f in families_list if str(f).strip()}
         if author_fam in distinct:
             reasons.append(f"SELF_GRADING_IN_PANEL:{author_fam}")
-        if len(distinct) < min_distinct_families:
-            reasons.append(f"INSUFFICIENT_DISTINCT_FAMILIES:{len(distinct)}<{min_distinct_families}")
+        # The floor counts opinions: distinct families, plus a core-governance-allowed second opinion from a
+        # separate call of the same family (count_jury_opinions).
+        opinions = max(len(distinct), count_jury_opinions(jurors, author_model_family=author_fam)[0])
+        if opinions < min_distinct_families:
+            reasons.append(f"INSUFFICIENT_DISTINCT_FAMILIES:{opinions}<{min_distinct_families}")
     elif min_distinct_families > 1:
         reasons.append(f"INSUFFICIENT_DISTINCT_FAMILIES:1<{min_distinct_families}")
 

@@ -15,7 +15,7 @@ import yaml
 
 _CACHED_REGISTRY_MTIME: float = -1.0
 _CACHED_REGISTRY_DATA: dict[str, Any] | None = None
-_CACHED_OUTREACH_MTIME: float = -1.0
+_CACHED_OUTREACH_MTIME: tuple[float, float] = (-1.0, -1.0)
 _CACHED_OUTREACH_ROLES: dict[str, str] | None = None
 
 
@@ -37,12 +37,19 @@ def _load_yaml_pricing_registry() -> dict[str, Any]:
 
 
 def _load_outreach_role_models() -> dict[str, str]:
+    """Outreach role -> model. A judge role names a Codex judge pairing role, resolved through the shared pairing."""
     global _CACHED_OUTREACH_MTIME, _CACHED_OUTREACH_ROLES
+    from infrastructure.sdks_mcps.codex_judge_pairing import (  # noqa: PLC0415
+        default_provider_profiles_path,
+        load_codex_judge_pairing,
+    )
+
     repo_root = Path(__file__).resolve().parents[1]
     prof_path = repo_root / "outreach_engine" / "config" / "provider_profiles.yaml"
     if not prof_path.is_file():
         return {}
-    mtime = prof_path.stat().st_mtime
+    pairing_path = default_provider_profiles_path()
+    mtime = (prof_path.stat().st_mtime, pairing_path.stat().st_mtime if pairing_path.is_file() else -1.0)
     if _CACHED_OUTREACH_ROLES is not None and _CACHED_OUTREACH_MTIME == mtime:
         return _CACHED_OUTREACH_ROLES
     doc = yaml.safe_load(prof_path.read_text(encoding="utf-8")) or {}
@@ -51,7 +58,15 @@ def _load_outreach_role_models() -> dict[str, str]:
         profiles = doc.get("profiles") or {}
         if isinstance(profiles, dict):
             for rname, rcfg in profiles.items():
-                if isinstance(rcfg, dict) and rcfg.get("model"):
+                if not isinstance(rcfg, dict):
+                    continue
+                role = str(rcfg.get("pairing_role") or "").strip().lower()
+                if role:
+                    pairing = load_codex_judge_pairing(pairing_path)
+                    pins = {"slot1": pairing.slot1_model, "slot2": pairing.slot2_model, "selector": pairing.selector_model}
+                    if role in pins:
+                        roles_map[str(rname)] = pins[role]
+                elif rcfg.get("model"):
                     roles_map[str(rname)] = str(rcfg["model"]).strip()
     _CACHED_OUTREACH_ROLES = roles_map
     _CACHED_OUTREACH_MTIME = mtime

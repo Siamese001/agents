@@ -124,13 +124,22 @@ def _is_cli_drafting_model(model_id: str) -> bool:
 def _first_metered_model(candidates: Sequence[str], pricing_map: dict[str, dict[str, float]], default: str) -> str:
     """First candidate with a non-zero metered input price.
 
-    Keyless CLI drafting lanes are registered at $0 (subscription, no per-token spend), so the
-    spend-governor pricing probes replay their token volumes against the first metered pin instead.
+    Keyless CLI lanes (Claude drafting and Codex judging) are registered at $0 (subscription, no per-token
+    spend), so the spend-governor pricing probes replay their token volumes against the first metered pin
+    instead; with no metered pin configured, against the registry's first metered model.
     """
     for cand in candidates:
         spec = pricing_map.get(str(cand or "").strip())
         if spec and float(spec.get("input_cost_per_mtok") or 0.0) > 0.0:
             return str(cand).strip()
+    return _metered_reference_model(pricing_map, default)
+
+
+def _metered_reference_model(pricing_map: dict[str, dict[str, float]], default: str) -> str:
+    """The registry's first model with a metered input and cached-input price (registry order), else ``default``."""
+    for model_id, spec in pricing_map.items():
+        if float(spec.get("input_cost_per_mtok") or 0.0) > 0.0 and float(spec.get("cached_input_cost_per_mtok") or 0.0) > 0.0:
+            return model_id
     return default
 
 
@@ -216,9 +225,19 @@ def _audit_pillar_1_provider_pinning_and_effort(
             approved_drafting_model_label,
         )
 
-        # Operator policy 12/13/2026: Claude drafts through the keyless subscription CLI (no per-token
-        # API spend, so no pricing pin), and every judge runs on the local agy CLI.
-        outreach_judge_roles = ("rubric_judge_panel", "x1d_proof_judge_primary", "x1d_proof_judge_secondary", "handoff_judge")
+        # Operator policy (12/18/2026, replacing 12/13): Claude drafts through the keyless subscription CLI
+        # (no per-token API spend, so no pricing pin), and every judge runs on the keyless Codex CLI, naming a
+        # role of the shared Codex judge pairing (never a model slug) whose model is priced in the registry.
+        from infrastructure.sdks_mcps.codex_judge_pairing import load_codex_judge_pairing  # noqa: PLC0415
+        from infrastructure.sdks_mcps.drafting_model_ssot import UnapprovedJudgeModelError  # noqa: PLC0415
+
+        outreach_judge_roles = ("rubric_judge_panel", "x1d_proof_judge_primary", "x1d_proof_judge_secondary")
+        pairing_pins: dict[str, Any] = {}
+        try:
+            judge_pairing = load_codex_judge_pairing(repo_root / "config" / "provider_profiles.yaml")
+            pairing_pins = {"slot1": judge_pairing.slot1, "slot2": lambda _tier: judge_pairing.slot2(), "selector": lambda _tier: judge_pairing.selector()}
+        except UnapprovedJudgeModelError as exc:
+            gaps.append(f"config/provider_profiles.yaml codex_judge_pairing invalid: {exc}")
         for role_name, role_cfg in (outreach_profiles.get("profiles") or {}).items():
             if not isinstance(role_cfg, dict):
                 continue
@@ -233,12 +252,19 @@ def _audit_pillar_1_provider_pinning_and_effort(
                     approved_drafting_model_label(rmodel)
                 except UnapprovedDraftingModelError:
                     gaps.append(f"outreach_engine.{role_name} drafts with unapproved model '{rmodel}'")
+            elif role_name in outreach_judge_roles:
+                slot = str(role_cfg.get("pairing_role") or "").strip().lower()
+                if rmodel or rtransport != "codex_cli" or slot not in pairing_pins:
+                    gaps.append(
+                        f"outreach_engine.{role_name} must be a Codex CLI judge naming a pairing_role (slot1, slot2, "
+                        f"selector) and no model, got model '{rmodel}', pairing_role '{slot}' on '{rtransport or 'unset'}'"
+                    )
+                else:
+                    jmodel = pairing_pins[slot](str(role_cfg.get("judge_tier") or "standard")).model
+                    if pricing_map and jmodel not in pricing_map:
+                        gaps.append(f"outreach_engine.{role_name} resolves to unpriced judge model '{jmodel}'")
             elif not rmodel or (pricing_map and rmodel not in pricing_map):
                 gaps.append(f"outreach_engine.{role_name} pins unpriced or legacy model '{rmodel}'")
-            if role_name in outreach_judge_roles and (rtransport != "ide_cli" or not rmodel.lower().startswith("gemini-")):
-                gaps.append(
-                    f"outreach_engine.{role_name} must be an agy judge (transport ide_cli, gemini-* slug), got '{rmodel}' on '{rtransport or 'unset'}'"
-                )
             raw_or_rev = str(role_cfg.get("pin_review_after") or "").strip()
             if raw_or_rev:
                 try:
@@ -274,9 +300,10 @@ def _audit_pillar_1_provider_pinning_and_effort(
         try:
             gen_pin = pins_mod.company_brief_generation_pin()
             judge_pin = pins_mod.apps_rg_handoff_judge_pin()
-            if gen_pin.provider != "ide_cli" or not gen_pin.model:
+            # Keyless CLIs only ($0 marginal API cost): Claude drafts the brief, Codex judges it.
+            if gen_pin.provider != "claude_cli" or not gen_pin.model:
                 gaps.append(f"company_brief_generation_pin invalid: {gen_pin}")
-            if judge_pin.provider != "ide_cli" or judge_pin.reasoning_effort != "high":
+            if judge_pin.provider != "codex_cli" or judge_pin.reasoning_effort != "high":
                 gaps.append(f"apps_rg_handoff_judge_pin invalid: {judge_pin}")
         except Exception as exc:  # guardian: allow-broad-exception -- report pin resolver failure
             gaps.append(f"apps_research/config/model_pins.py execution failed: {type(exc).__name__}: {exc}")
@@ -332,8 +359,9 @@ def compute_caching_roi_benchmark(repo_root: Path = REPO_ROOT) -> dict[str, Any]
     # against the IDE generator pin in that case instead of failing on an empty mapping.
     openai_model = str(next(iter(openai_sections.values()), "") or claude_model)
     judge_cfg = ((profiles_data.get("judge_models") or {}).get("standard")) or {}
-    gemini_judge_model = str(judge_cfg.get("gemini_pro") or openai_model)
-    openai_judge_model = str(judge_cfg.get("openai_chatgpt") or openai_model)
+    # Judges run on the keyless Codex CLI ($0 per token); their token volumes replay against a metered pin.
+    gemini_judge_model = _first_metered_model([str(judge_cfg.get("gemini_pro") or "")], pricing_map, openai_model)
+    openai_judge_model = _first_metered_model([str(judge_cfg.get("openai_chatgpt") or "")], pricing_map, openai_model)
 
     tc_mod, tc_err = load_repo_module(root, "apps_model_telemetry/token_counter.py")
     apc_mod, apc_err = load_repo_module(

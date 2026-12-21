@@ -46,13 +46,16 @@ __all__ = [
     "CODEX_JUDGE_FAMILY",
     "HOST_DRAFTING_HANDOFF",
     "INV_CLAUDE_DRAFTING_CODEX_JUDGING",
+    "OPENAI_CLI_EVALUATOR_KIND",
     "UNAPPROVED_DRAFTING_MODEL",
     "UNAPPROVED_JUDGE_MODEL",
+    "VERDICT_MODEL_EFFORT_SUFFIXES",
     "UnapprovedDraftingModelError",
     "UnapprovedJudgeModelError",
     "WRITER_MODEL_FAMILY",
     "approved_codex_judge_model",
     "approved_codex_judge_model_label",
+    "approved_codex_verdict_model",
     "approved_drafting_model_label",
     "assert_codex_judge_model",
     "assert_codex_judge_panel",
@@ -248,6 +251,28 @@ def approved_codex_judge_model(text: object) -> str:
     return slug
 
 
+#: Effort suffixes a recorded verdict's ``judge_model_id`` / ``requested_model_id`` may carry
+#: (``"gpt-6.2-sol-high"``), the form decision-intelligence-engine's runner records and core-governance 1.4.2
+#: accepts. Model pins and transport calls stay bare (:func:`approved_codex_judge_model`).
+VERDICT_MODEL_EFFORT_SUFFIXES: tuple[str, ...] = ("low", "medium", "high", "xhigh")
+
+
+def approved_codex_verdict_model(text: object) -> str:
+    """Approved base slug named by a recorded verdict's model id, which may carry one effort suffix.
+
+    ``"gpt-6.2-sol"`` and ``"gpt-6.2-sol-high"`` both return ``"gpt-6.2-sol"``. Anything else (an unapproved
+    model, two suffixes, an unknown suffix, an empty id) raises :class:`UnapprovedJudgeModelError`.
+    """
+    try:
+        return approved_codex_judge_model(text)
+    except UnapprovedJudgeModelError:
+        low = text.strip().lower() if isinstance(text, str) else ""
+        base, sep, suffix = low.rpartition("-")
+        if sep and suffix in VERDICT_MODEL_EFFORT_SUFFIXES and base in APPROVED_CODEX_JUDGE_MODELS:
+            return base
+        raise
+
+
 def approved_codex_judge_model_label(text: object) -> str:
     """Display label of an approved Codex judge model (``"gpt-6.2-sol"`` -> ``"GPT-6.2 Sol"``)."""
     slug = approved_codex_judge_model(text)
@@ -267,6 +292,11 @@ INV_CLAUDE_DRAFTING_CODEX_JUDGING = "INV-CLAUDE-CLI-DRAFTING-CODEX-JUDGING"  # s
 WRITER_MODEL_FAMILY = "anthropic"
 #: Family of every approved Codex judge model.
 CODEX_JUDGE_FAMILY = "openai"
+#: ``evaluator_kind`` of every verdict an OpenAI CLI judge produces, exactly as decision-intelligence-engine's
+#: verdicts carry it; core-governance 1.4.2 refuses any other kind on an OpenAI runner record (and this kind on
+#: any other family's record). The one copy in this repo: ``apps_eval.graders.judge.blind_protocol`` takes the
+#: plugin's ``OPENAI_CLI_EVALUATOR_KIND`` instead when the plugin exports it, and refuses a mismatch.
+OPENAI_CLI_EVALUATOR_KIND = "openai_cli_headless_blind_judge"
 
 
 def model_family(model: object) -> str:
