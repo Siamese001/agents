@@ -104,8 +104,8 @@ def build_v2_prompt_messages(
     user_body = str(tpl.get("user_template") or "").strip().format(
         target_company=target_company, target_title=target_title,
         credential_elevation_ids_json=json.dumps(list(filter_executive_summary_credential_elevation_ids(credential_elevation_ids)), ensure_ascii=False),
-        jd_excerpt=" ".join(str(jd_text or "").split())[:900],
-        briefing_excerpt=" ".join(str(briefing_text or "").split())[:500] or "None provided.",
+        jd_text=str(jd_text or "").strip() or "None provided.",
+        briefing_text=str(briefing_text or "").strip() or "None provided.",
         required_allocation_fact_ids_json=json.dumps(req_alloc, ensure_ascii=False), **allocated_claim_prompt_fields(selected_fact_plan, credential_elevation_ids, req_alloc),
         allowed_fact_ids_json=json.dumps(citable_ids, ensure_ascii=False),
         verified_facts_json=json.dumps(list(compact_verified_facts), ensure_ascii=False, separators=(",", ":")),
