@@ -602,6 +602,7 @@ def fetch_wikidata_official_site(
 
 
 _NEWSROOM_SEGMENTS = ("/news/", "/newsroom/", "/press/", "/blog/")
+_MAX_ROBOTS_BYTES = 200_000
 _MAX_SITEMAP_BYTES = 3_000_000
 _MAX_ARTICLE_BYTES = 2_000_000
 _MAX_ARTICLE_CHARS = 3000
@@ -644,7 +645,7 @@ def _newsroom_index(site: str, *, timeout: float) -> list[tuple[str, str]]:
         return list(cached_val)
     robots = urllib.robotparser.RobotFileParser()
     try:
-        robots_text = _fetch_site_text(f"{root}/robots.txt", timeout=timeout, max_bytes=200_000)
+        robots_text = _fetch_site_text(f"{root}/robots.txt", timeout=timeout, max_bytes=_MAX_ROBOTS_BYTES)
     except (ValueError, RuntimeError, PublicWebTransportError) as exc:
         _log.debug("[official_newsroom] no robots.txt, skipping %s: %s", root, exc)
         return []

@@ -265,14 +265,12 @@ def _probe_citation_and_provenance_contract(repo_root: Path) -> dict[str, Any]:
     )
     leak_verdict_lic = contract_mod.validate_targeting_brief_text(raw_citation_leak, profile="apps_lic")
     leak_verdict_rg = contract_mod.validate_targeting_brief_text(raw_citation_leak, profile="apps_rg")
-    leak_rejected = (
-        not bool(leak_verdict_lic.valid)
-        and "link_present" in leak_verdict_lic.violations
-        and "citation_present" in leak_verdict_lic.violations
-        and not bool(leak_verdict_rg.valid)
-        and "link_present" in leak_verdict_rg.violations
-        and "citation_present" in leak_verdict_rg.violations
-    )
+    def _rejects_leak(verdict: Any) -> bool:
+        # A bare [n] with no matching Sources entry is an unlisted citation.
+        cited = "citation_present" in verdict.violations or "undefined_source_marker" in verdict.violations
+        return not bool(verdict.valid) and "link_present" in verdict.violations and cited
+
+    leak_rejected = _rejects_leak(leak_verdict_lic) and _rejects_leak(leak_verdict_rg)
     gaps = [] if leak_rejected else ["validate_targeting_brief_text failed to reject raw URL/citation leakage across apps_lic/apps_rg"]
     return {"passed": len(gaps) == 0, "gaps": gaps, "raw_leak_rejected": leak_rejected}
 
