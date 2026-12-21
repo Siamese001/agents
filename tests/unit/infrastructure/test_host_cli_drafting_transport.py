@@ -107,7 +107,7 @@ def test_claude_child_gets_no_token_or_secret_but_keeps_its_sign_in_and_ca_setti
     assert {"CLAUDE_CODE_OAUTH_TOKEN", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "FAKE_CLAUDE_LOG"} <= keys
 
 
-@pytest.mark.parametrize("model", ["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6"])
+@pytest.mark.parametrize("model", ["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"])
 def test_run_claude_returns_structured_output(fake_claude: Path, model: str) -> None:
     result = cct.run_claude("x", model=model, json_schema={"type": "object"}, timeout_s=30)
     assert result.structured_output == {"ok": True}

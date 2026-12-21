@@ -68,7 +68,7 @@ def test_ssot_pins_claude_drafting_and_openai_cli_only_judging() -> None:
     assert gen_cfg["transport"] == "claude_cli"
     assert gen_cfg["forbid_vendor_families"] == ["openai"]
     assert gen_cfg["forbid_external_api"] is True
-    assert sorted(gen_cfg["drafting_models"]) == [EXEC_WRITER, "claude-opus-5-6", LANE_WRITER, "claude-sonnet-5-6"]
+    assert sorted(gen_cfg["drafting_models"]) == ["claude-haiku-5-5", EXEC_WRITER, "claude-opus-5-6", LANE_WRITER, "claude-sonnet-5-6"]
     assert set(gen_cfg["ide_models"]) <= APPROVED_OPENAI_CLI_JUDGE_MODELS
     assert set(gen_cfg["quota_backup_models"]) <= APPROVED_OPENAI_CLI_JUDGE_MODELS
     assert not (gen_cfg.get("model_map") or {})
