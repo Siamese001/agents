@@ -268,12 +268,7 @@ def test_bullet_judge_llm_rewrite_reverts_when_rejudge_does_not_improve(
 def test_executive_voice_repair_agent_structured_competencies_preserves_source_fact_ids(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # Live repair needs the keyless Claude CLI drafter, not a provider key.
-    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
-    monkeypatch.setattr(
-        "apps_rg.runtime.providers.ide_cli_generation.cli_drafting_unavailable_reason",
-        lambda environ=None, claude_bin=None: "",
-    )
+    _claude_cli_drafter_ready(monkeypatch)
     comps = [
         {
             "category": f"Cat {i}",
@@ -665,6 +660,7 @@ def test_feature2_real_llm_prose_mutators_are_gated_across_lanes() -> None:
 def test_competencies_x1d_embeds_fact_packet_briefing_and_writes_packet(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    from apps_rg.runtime.c0.allocation.section_role_needs import SECTION_ROLE_NEEDS_KEY
     from apps_rg.runtime.judges import competencies_x1d
     from apps_rg.runtime.sections.lane_perf_sync_helpers import extract_lane_targeting_kwargs
 
@@ -678,28 +674,24 @@ def test_competencies_x1d_embeds_fact_packet_briefing_and_writes_packet(
     )
     assert t_kw["briefing"] == "Emphasize governed platforms."
 
-    captured: dict[str, Any] = {}
+    captured: list[dict[str, Any]] = []
+    supported_yes = {"reason": "The draft names this skill directly.", "verdict": "YES", "evidence_span": "Agentic Control Planes"}
 
-    def _fake_call_gemini(
-        api_key: str,
-        prompt: str,
-        model: str,
-        input_hash: str,
-        provider_key: str,
-        **kwargs: Any,
-    ) -> JudgeOutput:
-        captured["prompt"] = prompt
-        captured["judge_receipt"] = kwargs.get("judge_receipt")
-        captured["response_schema"] = kwargs.get("response_schema")
-        out = competencies_x1d._mocked(provider_key, input_hash)
-        out.evaluator_mode = "MODEL_BACKED"
-        out.provider_status = "MODEL_BACKED_PASS"
-        out.provider_available = True
-        out.pass_ = True
-        return out
+    def _fake_openai_cli(prompt: str, *, model: str, json_schema: Any, effort: str | None = None, **_kw: Any) -> OpenAICliResult:
+        captured.append({"prompt": prompt, "schema": json_schema})
+        reply = {
+            "cold_read_takeaway": "Governed agentic platform skills.",
+            "checks": {check_id: supported_yes for check_id in competencies_x1d.COMPETENCIES_RUBRIC_DIMENSION_IDS},
+            "failure_tags": [],
+        }
+        return OpenAICliResult(
+            model_requested=model, judge_model_label=model, effort=effort or "low", status="SUCCESS",
+            response=json.dumps(reply), structured_output=reply, thread_id="thread-competencies",
+        )
 
-    monkeypatch.setattr(competencies_x1d, "resolve_x1d_provider_credentials", lambda _k, _e: ("fake-key", ["GOOGLE_API_KEY"]))
-    monkeypatch.setattr(competencies_x1d, "_call_gemini", _fake_call_gemini)
+    monkeypatch.setenv("APPS_RG_JUDGE_TRANSPORT", "ide_cli")
+    monkeypatch.setattr(ide_judge, "run_openai_cli_structured", _fake_openai_cli)
+    monkeypatch.setattr(ide_judge, "ide_cli_unavailable_reason", lambda environ=None: "")
 
     fact_packet = {
         "allowed_fact_ids": ["bul_unify_001"],
@@ -713,30 +705,41 @@ def test_competencies_x1d_embeds_fact_packet_briefing_and_writes_packet(
         artifact_base=tmp_path,
         allowed_fact_packet=fact_packet,
         deterministic_gate_summary={"pass": True, "failed_gates": []},
-        **t_kw,
+        targeting_context={
+            "target_title": t_kw["target_role"],
+            **t_kw,
+            # The allocation seals each section's asks; a live judge call without them is refused.
+            SECTION_ROLE_NEEDS_KEY: [{"source": "job_posting", "ask": "Lead agentic AI.", "answered_part": ["Lead agentic AI"], "statement": "Scaled governed agentic platform."}],
+        },
     )
-    assert len(outputs) == 1 and outputs[0].pass_ is True
-    assert "BRIEFING: Emphasize governed platforms." in captured["prompt"]
-    assert "ALLOWED_FACT_PACKET:" in captured["prompt"]
-    assert "Scaled governed agentic platform." in captured["prompt"]
-    assert captured["response_schema"] == competencies_x1d.COMPETENCIES_JUDGE_RESPONSE_SCHEMA
-    assert captured["judge_receipt"]["judge_packet_hash"]
+    assert outputs and all(out.pass_ is True for out in outputs), [out.to_dict() for out in outputs]
+    assert len(captured) == len(outputs)
+    for call in captured:
+        assert '"briefing": "Emphasize governed platforms."' in call["prompt"]
+        assert "ALLOWED_FACT_PACKET:" in call["prompt"]
+        assert "Scaled governed agentic platform." in call["prompt"]
+        assert call["schema"] == competencies_x1d.COMPETENCIES_JUDGE_RESPONSE_SCHEMA
     packet_file = tmp_path / "competencies_judge_packet.json"
     assert packet_file.is_file()
     pkt = json.loads(packet_file.read_text(encoding="utf-8"))
+    assert pkt["judge_packet_hash"]
     assert pkt["targeting_context"]["briefing"] == "Emphasize governed platforms."
     assert pkt["allowed_fact_packet"] == fact_packet
 
 
-def test_evra_competencies_6_to_8_and_headline_prefixes_with_fact_prompts(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    # Live repair needs the keyless Claude CLI drafter, not a provider key.
+def _claude_cli_drafter_ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Live repair needs the keyless Claude CLI drafter, not a provider key; without it a test run gets the mock repair."""
     monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
     monkeypatch.setattr(
         "apps_rg.runtime.providers.ide_cli_generation.cli_drafting_unavailable_reason",
         lambda environ=None, claude_bin=None: "",
     )
+
+
+def test_evra_competencies_6_to_8_and_headline_prefixes_with_fact_prompts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _claude_cli_drafter_ready(monkeypatch)
     captured_prompts: list[str] = []
 
     comps_6 = [
@@ -975,7 +978,8 @@ def test_unify_narrative_line979_runs_x1d_rewrite_after_pre_judge_rewrite_and_pr
             "claim_ledger": [{"claim_text": x1d_rw_narr, "source_fact_ids": ["bul_unify_001"]}],
         }
     )
-    responses = iter([pre_rw_raw, x1d_rw_raw])
+    # The judge-feedback rewrite has two attempts; neither beats the pre-judge draft's score.
+    responses = iter([pre_rw_raw, x1d_rw_raw, x1d_rw_raw])
     monkeypatch.setattr(
         "apps_rg.runtime.sections.role_narrative_v2.blind_judge_and_loop.call_section_model_provider",
         lambda *_a, **_k: ProviderResult(
@@ -989,7 +993,7 @@ def test_unify_narrative_line979_runs_x1d_rewrite_after_pre_judge_rewrite_and_pr
             provider_response={},
         ),
     )
-    judge_scores = iter([3.7, 3.5])
+    judge_scores = iter([3.7, 3.5, 3.6])
     monkeypatch.setattr(
         "apps_rg.runtime.sections.role_narrative_v2.blind_judge_and_loop.run_unify_narrative_judges",
         lambda **_kw: [
@@ -1040,6 +1044,7 @@ def test_unify_narrative_line979_runs_x1d_rewrite_after_pre_judge_rewrite_and_pr
     assert receipt["pre_judge_rewrite"]["attempted"] is True, receipt["pre_judge_rewrite"]
     assert receipt["pre_judge_rewrite"]["accepted"] is True, receipt["pre_judge_rewrite"]
     assert receipt["judge_feedback_rewrite"]["attempted"] is True
+    assert receipt["judge_feedback_rewrite"]["attempts_used"] == 2
     assert receipt["judge_feedback_rewrite"]["accepted"] is False
     assert receipt["judge_feedback_rewrite"]["rejected_reason"] == "rejudge_not_improved"
 
@@ -2305,6 +2310,7 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
             },
         ]
     }
+    _claude_cli_drafter_ready(monkeypatch)
     monkeypatch.setattr(evra, "_call_llm_repair", lambda *_a, **_k: rep_payload)
     upd, rec = evra.repair_section_with_executive_voice_agent(
         section_id="competencies",
@@ -2324,7 +2330,8 @@ def test_evra_competencies_parity_and_judge_packet_rollback_on_rejudge_not_impro
     unmatched_cat = upd["competencies"][5]
     assert unmatched_cat["category_label"] == "Brand New Unmatched Category"
     assert "category_id" not in unmatched_cat
-    assert "competency_bundle_id" not in unmatched_cat
+    # It fills the one capability family no repaired category claimed, so every required bundle survives once.
+    assert [c["competency_bundle_id"] for c in upd["competencies"]] == [f"orig_bundle_{i}" for i in range(6)]
 
     # 2. headline_judge_packet.json byte-exact restore on rejudge_not_improved
     hl_dir = tmp_path / "hl_pkt"
@@ -2886,7 +2893,7 @@ def test_competencies_normalize_parsed_output_preserves_certification_terms_when
 def test_competencies_real_llm_with_bundle_consumption_and_allocation_preserves_prose_verbatim(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """REAL_LLM competencies with bundle_consumption=True and allocation_assignments preserves prose/labels/casing while keeping metadata."""
+    """REAL_LLM competencies keep the writer's terms word for word; category headers come from the governed catalog."""
     from apps_rg.runtime.c0 import section_proof_loader as spl
     from apps_rg.runtime.judges import competencies_x1d as comp_x1d_mod
     from apps_rg.runtime.sections import ExecutiveVoiceRepairAgent as ev_mod
@@ -2969,6 +2976,7 @@ def test_competencies_real_llm_with_bundle_consumption_and_allocation_preserves_
         {
             "category_id": "ai_platform_leadership",
             "category_label": "AI Platform Leadership",
+            "competency_bundle_id": "ccb_agentic_platforms",
             "resume_display_label": "Custom LLM Display Header",
             "source_fact_ids": ["bul_unify_001"],
             "terms": [
@@ -2979,6 +2987,7 @@ def test_competencies_real_llm_with_bundle_consumption_and_allocation_preserves_
         {
             "category_id": "tech_strategy_innovation",
             "category_label": "Technology Strategy & Innovation",
+            "competency_bundle_id": "ccb_retrieval_context_engineering",
             "resume_display_label": "Custom Strategy Credentials",
             "source_fact_ids": ["bul_unify_003"],
             "terms": [
@@ -3035,12 +3044,13 @@ def test_competencies_real_llm_with_bundle_consumption_and_allocation_preserves_
     by_cid = {c["category_id"]: c for c in emitted_comps}
     c0 = by_cid["ai_platform_leadership"]
     c1 = by_cid["tech_strategy_innovation"]
-    assert c0["resume_display_label"] == "Custom LLM Display Header"
+    # A header is a governed label its bundle's skills back, never the writer's own wording.
+    assert c0["resume_display_label"] == "Governed Agentic AI Platform Architecture"
     assert [t["term"] for t in c0["terms"]] == [
         "Enterprise orchestration controls",
         "Custom platform scaling",
     ]
-    assert c1["resume_display_label"] == "Custom Strategy Credentials"
+    assert c1["resume_display_label"] == "Enterprise AI & Knowledge Systems"
     assert [t["term"] for t in c1["terms"]] == [
         "AWS Certified Solutions Architect",
         "AWS Certified Machine Learning Engineer",
@@ -3076,6 +3086,7 @@ def test_evra_competencies_two_pass_matching_preserves_reordered_identity_when_u
             ],
         ]
     }
+    _claude_cli_drafter_ready(monkeypatch)
     monkeypatch.setattr(evra, "_call_llm_repair", lambda *_a, **_k: rep_payload)
     upd, rec = evra.repair_section_with_executive_voice_agent(
         section_id="competencies",
@@ -3091,7 +3102,8 @@ def test_evra_competencies_two_pass_matching_preserves_reordered_identity_when_u
     assert len(repaired) == 6
     assert repaired[0]["category_label"] == "Brand New Unmatched First"
     assert "category_id" not in repaired[0]
-    assert "competency_bundle_id" not in repaired[0]
+    # The unmatched category takes the family nobody claimed (5), never the one at its own position (0).
+    assert repaired[0]["competency_bundle_id"] == "orig_bundle_5"
     assert repaired[0]["source_fact_ids"] == ["fact_5"]
     for i in range(5):
         assert repaired[i + 1]["category_label"] == f"Orig Label {i}"
@@ -3527,12 +3539,7 @@ def test_headline_voice_repair_ignores_pipe_separators_and_recovery_uses_low_eff
     from apps_rg.runtime.orchestration.ResumeRunRecoveryAgent import ResumeRunRecoveryAgent
     from apps_rg.runtime.sections import ExecutiveVoiceRepairAgent as evra
 
-    # Live repair needs the keyless Claude CLI drafter, not a provider key.
-    monkeypatch.setenv("APPS_RG_GENERATION_TRANSPORT", "claude_cli")
-    monkeypatch.setattr(
-        "apps_rg.runtime.providers.ide_cli_generation.cli_drafting_unavailable_reason",
-        lambda environ=None, claude_bin=None: "",
-    )
+    _claude_cli_drafter_ready(monkeypatch)
     monkeypatch.setattr(
         evra,
         "_call_llm_repair",

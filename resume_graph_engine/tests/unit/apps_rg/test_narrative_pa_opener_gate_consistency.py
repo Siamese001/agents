@@ -31,14 +31,30 @@ def _suggested_openers(source_text: str) -> set[str]:
     return suggested
 
 
+def _rendered_opener_prompts() -> dict[str, str]:
+    """The prompt text each writer reads. The openers are filled in per run, so the source never lists them."""
+    unify_payload = {
+        "unify_header": {
+            "employer": "Unify Consulting",
+            "title": "SVP Engineering",
+            "location": "Remote",
+            "start_date": "2023",
+            "end_date": "2026",
+        }
+    }
+    return {
+        "unify_narrative": unify_narrative_pa._legacy_i0(unify_payload),
+        "ibm_narrative": ibm_narrative_pa._theme_budget_block(""),
+    }
+
+
 def test_narrative_pa_prompts_do_not_suggest_forbidden_openers() -> None:
-    for module in (unify_narrative_pa, ibm_narrative_pa):
-        text = Path(module.__file__).read_text(encoding="utf-8")
+    for section_id, text in _rendered_opener_prompts().items():
         suggested = _suggested_openers(text)
-        assert suggested, f"{Path(module.__file__).name}: no suggested-opener clause found"
+        assert {"owned", "drove"} <= suggested, f"{section_id}: no suggested-opener clause found"
         bad = sorted(suggested & _FORBIDDEN)
         assert not bad, (
-            f"{Path(module.__file__).name} suggests gate-forbidden opener(s): {bad} "
+            f"{section_id} suggests gate-forbidden opener(s): {bad} "
             f"(forbidden set: {sorted(_FORBIDDEN)})"
         )
 
@@ -73,11 +89,17 @@ def test_unify_narrative_template_matches_product_quality_dependency_design() ->
     assert "read-only anti-repetition context" not in template
 
 
+def _assert_rubric_grades_remit_not_recap(rubric: str) -> None:
+    """The shared Judge v3 narrative questions: a remit above the bullets, entailed by this employer only."""
+    assert "without duplicating bullets" in rubric
+    assert "- remit_and_mandate_framing: " in rubric and "leaving granular wins to bullets" in rubric
+    assert "- narrative_episode_grounding: " in rubric and "strictly entailed by this employer episode facts" in rubric
+    assert "- episode_boundary_isolation: " in rubric
+    assert "- natural_narrative_flow: " in rubric and "readable on first pass" in rubric
+
+
 def test_unify_narrative_judge_rubric_enforces_thesis_not_sideways_spin() -> None:
-    assert "executive thesis" in NARRATIVE_RUBRIC
-    assert "bullets prove" in NARRATIVE_RUBRIC
-    assert "spins a different role story not entailed" in NARRATIVE_RUBRIC
-    assert "comma-packed mechanism list" in NARRATIVE_RUBRIC
+    _assert_rubric_grades_remit_not_recap(NARRATIVE_RUBRIC)
 
 
 def test_ibm_narrative_pa_is_companion_bullet_synthesis_step() -> None:
@@ -107,10 +129,7 @@ def test_ibm_narrative_template_matches_product_quality_dependency_design() -> N
 
 
 def test_ibm_narrative_judge_rubric_enforces_thesis_not_sideways_spin() -> None:
-    assert "executive thesis" in IBM_NARRATIVE_RUBRIC
-    assert "bullets prove" in IBM_NARRATIVE_RUBRIC
-    assert "spins a different role story not entailed" in IBM_NARRATIVE_RUBRIC
-    assert "comma-packed mechanism list" in IBM_NARRATIVE_RUBRIC
+    _assert_rubric_grades_remit_not_recap(IBM_NARRATIVE_RUBRIC)
 
 
 def test_clean_unify_role_thesis_sentence_passes_shape_gates() -> None:

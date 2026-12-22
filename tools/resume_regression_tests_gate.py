@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Tier 2 readiness stage 14: the resume contract tests that no other stage runs.
 
-These eight files pin the six-archetype resume planner, the section judges' questions and pass marks,
-the executive summary's packaging, the IBM narrative remit, the product entry and the retired research
-delegation. Until 12/22/2026 no readiness stage ran them, and 17 of their tests went red on ``main``
-unnoticed while the engine changed underneath them.
+These files pin the resume planner across job archetypes, the section judges' questions and pass marks,
+judge-driven repair, the executive summary's lane contract and packaging, the role narratives, the
+research bridge, the product entry and the retired research delegation. Until 12/22/2026 no readiness
+stage ran them, and 30 of their tests went red on ``main`` unnoticed while the engine changed
+underneath them.
 
 Applies when the branch changes anything stage 13 applies to (``resume_graph_engine/`` with its tests,
 ``resume_engine/``, or a module the engine imports) or this gate, and always with ``--all``. Each file
-runs in its own pytest process, ``MAX_WORKERS`` at a time: about a minute of wall clock on a busy host,
-with no model calls.
+runs in its own pytest process, ``MAX_WORKERS`` at a time: a minute or two of wall clock on a busy
+host, with no model calls.
 
 It fails closed: a listed file that is missing, collects no test, is killed by the time limit or cannot
 start fails the stage.
@@ -39,16 +40,22 @@ TEST_FILES: tuple[str, ...] = (
     "resume_graph_engine/tests/end_to_end/test_full_career_six_archetype_senior_resumes_e2e.py",
     "resume_graph_engine/tests/unit/apps_rg/test_failure_evidence_w1.py",
     "resume_graph_engine/tests/unit/apps_rg/test_executive_summary_altitude_regression.py",
+    "resume_graph_engine/tests/unit/apps_rg/test_executive_summary_v2_engine.py",
+    "resume_graph_engine/tests/unit/apps_rg/runtime/c0/test_adaptive_two_page_allocation_w3.py",
+    "resume_graph_engine/tests/unit/apps_rg/test_judge_healing_and_cold_sla.py",
     "resume_graph_engine/tests/unit/apps_rg/test_apps_research_delegation_removed.py",
     "resume_graph_engine/tests/end_to_end/test_judge_v3_resume_sections_and_coherence_e2e.py",
     "resume_graph_engine/tests/unit/apps_rg/validators/test_x2_x1d_mandate_differentiation_blocking_w5.py",
     "resume_graph_engine/tests/unit/apps_rg/test_executive_summary_x1d_dimension_verdicts.py",
     "resume_graph_engine/tests/unit/apps_rg/test_product_entry.py",
+    "resume_graph_engine/tests/unit/apps_rg/test_narrative_pa_opener_gate_consistency.py",
+    "resume_graph_engine/tests/unit/apps_rg/test_apps_research_bridge_contract_gate.py",
+    "resume_graph_engine/tests/unit/apps_rg/runtime/sections/test_role_narrative_v2.py",
 )
-MAX_WORKERS = 4
-PER_TEST_TIMEOUT_S = 180
-# One file's cap: two waves of four files stay inside the stage's budget in tools/verify_main_readiness.py.
-FILE_TIMEOUT_S = 270
+MAX_WORKERS = 5
+PER_TEST_TIMEOUT_S = 120
+# One file's cap: every wave of ``MAX_WORKERS`` files at its cap still stays inside the stage's budget in tools/verify_main_readiness.py.
+FILE_TIMEOUT_S = 180
 OUTPUT_TAIL_CHARS = 3000
 LOG_PREFIX = "[resume-regression-tests]"
 

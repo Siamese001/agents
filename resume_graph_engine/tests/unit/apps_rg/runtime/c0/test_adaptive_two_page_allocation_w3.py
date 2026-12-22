@@ -26,7 +26,7 @@ def _bullet_counts(plan: dict) -> dict[str, int]:
     return counts
 
 
-def test_ethos_insurer_cto_allocates_three_eras_and_expands_actuarial_insurance_slots() -> None:
+def test_ethos_insurer_cto_proves_the_elevated_credential_and_expands_actuarial_insurance_slots() -> None:
     repo = _repo_root()
     bundle = build_whole_resume_graph_allocation(
         repo_root=repo,
@@ -48,8 +48,11 @@ def test_ethos_insurer_cto_allocates_three_eras_and_expands_actuarial_insurance_
         for row in plan["assignments"]
         if row["section_id"] == "executive_summary"
     }
-    assert {"slalom", "unify", "ibm"}.issubset(exec_lanes)
-    assert exec_lanes & {"early_career", "ey", "insurtech"}
+    # No lane is preset beyond the two current roles; the fourth claim proves the FSA credential this JD elevates.
+    assert {"slalom", "unify"}.issubset(exec_lanes)
+    (gap,) = plan["optional_slot_decisions"]
+    assert (gap["decision"], gap["reason"]) == ("filled", "covers_uncovered_credential")
+    assert gap["employer_lane"] in exec_lanes & {"early_career", "ey", "insurtech"}
 
     headline_lanes = {
         row["employer_lane"]
@@ -127,7 +130,7 @@ def test_bank_caio_mrm_and_healthcare_payer_cdao_dynamic_sizing_and_credentials(
     assert "reb_early_career_credentials_quantitative_pedigree" in payer_early_roots
 
 
-def test_saas_svp_engineering_compresses_early_career_and_ey_while_keeping_three_eras() -> None:
+def test_saas_svp_engineering_compresses_early_career_and_ey_and_drops_the_unneeded_fourth_claim() -> None:
     repo = _repo_root()
     saas_bundle = build_whole_resume_graph_allocation(
         repo_root=repo,
@@ -145,14 +148,15 @@ def test_saas_svp_engineering_compresses_early_career_and_ey_while_keeping_three
     assert counts["slalom_bullets"] == 4
     assert counts["unify_bullets"] == 6
     assert plan["mandate_route"]["requires_commercial_pairing"] is True
-    # Three-era top-section weaving remains present even on SaaS SVP Engineering.
-    exec_lanes = {
-        row["employer_lane"]
-        for row in plan["assignments"]
-        if row["section_id"] == "executive_summary"
-    }
-    assert len(exec_lanes) == 4
-    assert exec_lanes & {"early_career", "ey", "insurtech"}
+    # This JD elevates no summary credential, so no early-career claim is forced in: the fourth claim is
+    # dropped with its reason recorded and the three required claims cover both current roles.
+    exec_rows = [row for row in plan["assignments"] if row["section_id"] == "executive_summary"]
+    assert len(exec_rows) == 3
+    assert {row["employer_lane"] for row in exec_rows} == {"slalom", "unify"}
+    (gap,) = plan["optional_slot_decisions"]
+    assert gap["decision"] == "dropped"
+    assert gap["reason"]
+    assert gap["elevated_credential_ids"] == []
 
 
 def test_proof_strength_no_longer_clamps_medium_085_to_high_10() -> None:

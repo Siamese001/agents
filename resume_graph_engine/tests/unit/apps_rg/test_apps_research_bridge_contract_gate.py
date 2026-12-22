@@ -326,6 +326,7 @@ def test_delegation_fails_closed_on_blocked_brief() -> None:
 
 
 def test_bridge_falls_back_to_canonical_brief_on_retrieval_failure(tmp_path: Path) -> None:
+    """The checked-in brief replaces failed research only when the caller opts in; otherwise the run blocks."""
     runs_root = tmp_path / "apps_research"
     runs_root.mkdir(parents=True)
     raw = SimpleNamespace(
@@ -346,15 +347,21 @@ def test_bridge_falls_back_to_canonical_brief_on_retrieval_failure(tmp_path: Pat
     )
     bridge = AppsResearchBridge(artifact_runs_root=runs_root)
 
-    result = bridge._translate(
-        raw=raw,
-        run_id="parent-run",
-        trace_id="trace-1",
-        request_id="request-1",
-        t_start=0.0,
-        company_name="Blend360",
-        job_title="SVP, Agentic Transformation",
-    )
+    call = {
+        "raw": raw,
+        "run_id": "parent-run",
+        "trace_id": "trace-1",
+        "request_id": "request-1",
+        "t_start": 0.0,
+        "company_name": "Blend360",
+        "job_title": "SVP, Agentic Transformation",
+    }
+    blocked = bridge._translate(**call)
+    assert blocked.is_blocked is True
+    assert blocked.company_brief_text == ""
+    assert "no grounded findings" in blocked.block_reason
+
+    result = bridge._translate(**call, allow_static_brief_opt_in=True)
 
     assert result.is_blocked is False
     assert result.company_brief_text != ""
