@@ -21,7 +21,6 @@ from apps_rg.runtime.judges.executive_summary_x1d import (
     PROVIDERS,
     _call_openai,
     _make_model_backed_output,
-    run_llm_judges,
 )
 from apps_rg.runtime.section_judge_policy import (
     REQUIRED_JUDGE_PROVIDER_KEYS,
@@ -39,11 +38,10 @@ UNIFIED_MAX_OUTPUT_TOKENS_DEFAULT = runtime_limit_int("judge.x1d_max_output_toke
 
 GRADE_ONLY_OBJECTIVE_MARKERS: tuple[str, ...] = (
     "grade_only",
-    "do not write",
-    "do not rewrite",
-    "targeting context only",
-    "never proof",
+    "do not write replacement prose",
 )
+# The answer format every judge is asked for (Judge v3: a cold read, then quoted YES/NO checks).
+VERDICT_FORMAT_MARKERS: tuple[str, ...] = ("cold_read_takeaway", "yes|no", "evidence_span")
 
 PACKET_REQUIRED_TOP_LEVEL_KEYS: frozenset[str] = frozenset(
     {
@@ -74,8 +72,6 @@ class ProviderTransportProfile:
     provider_key: str
     max_output_tokens: int
     system_includes_score_schema: bool
-    system_includes_compact_output: bool
-    system_includes_compact_system: bool
     has_json_output_lock: bool
     temperature: float | None
     thinking_level: str | None
@@ -91,11 +87,6 @@ def resolved_provider_max_output_tokens(provider_key: str, *, attempt: int = 1) 
     return 0
 
 
-def _call_uses_shared_judge_system(fn: Any) -> bool:
-    src = inspect.getsource(fn)
-    return "build_x1d_judge_system_prompt" in src or "JUDGE_SCORE_SCHEMA" in src
-
-
 def build_provider_transport_profile(provider_key: str) -> ProviderTransportProfile:
     """Static profile from the judge caller's source (transport wiring SSOT for tests).
 
@@ -103,16 +94,15 @@ def build_provider_transport_profile(provider_key: str) -> ProviderTransportProf
     """
     if provider_key not in PROOF_JUDGE_PROVIDER_KEYS:
         raise KeyError(provider_key)
-    src = inspect.getsource(_call_openai)
-    shared = _call_uses_shared_judge_system(_call_openai)
+    from apps_rg.runtime.judges.x1d_ide_cli import call_ide_cli_judge
+
+    caller = inspect.getsource(_call_openai)
+    src = inspect.getsource(call_ide_cli_judge) if "call_ide_cli_judge" in caller else ""
     return ProviderTransportProfile(
         provider_key=provider_key,
         max_output_tokens=resolved_provider_max_output_tokens(provider_key, attempt=1),
-        system_includes_score_schema=shared or "JUDGE_SCORE_SCHEMA" in src,
-        system_includes_compact_output=shared or "JUDGE_COMPACT_OUTPUT" in src,
-        system_includes_compact_system=shared or "JUDGE_COMPACT_SYSTEM" in src,
-        # The OpenAI CLI judge always runs with a JSON schema (``call_ide_cli_judge`` -> ``json_schema=``).
-        has_json_output_lock="call_ide_cli_judge" in src or "json_schema" in src,
+        system_includes_score_schema="V3_JUDGE_SYSTEM_PROMPT" in src and "build_section_v3_response_schema" in src,
+        has_json_output_lock="json_schema=schema" in src,
         temperature=None,
         thinking_level=None,
         checks_truncation_stop_reason="finish_reason" in src,
@@ -162,27 +152,8 @@ def _core_preflight_codes(*codes: str) -> list[TransportViolation]:
 
 
 def audit_system_prompt_anchor_parity() -> list[TransportViolation]:
-    """Score schema via core preflight; compact anchors via static provider profile."""
-    violations = list(_core_preflight_codes("system_missing_score_schema"))
-    for key in PROOF_JUDGE_PROVIDER_KEYS:
-        p = build_provider_transport_profile(key)
-        if not p.system_includes_compact_output:
-            violations.append(
-                TransportViolation(
-                    code="system_missing_judge_compact_output",
-                    detail=f"{key} _call_* does not wire JUDGE_COMPACT_OUTPUT into system path",
-                    path="apps_rg/runtime/judges/executive_summary_x1d.py",
-                )
-            )
-        if not p.system_includes_compact_system:
-            violations.append(
-                TransportViolation(
-                    code="system_missing_judge_compact_system",
-                    detail=f"{key} _call_* does not wire JUDGE_COMPACT_SYSTEM",
-                    path="apps_rg/runtime/judges/executive_summary_x1d.py",
-                )
-            )
-    return violations
+    """Both slots must send the shared judge system prompt with the section's verdict schema."""
+    return _core_preflight_codes("system_missing_score_schema")
 
 
 def audit_json_output_lock_all_providers() -> list[TransportViolation]:
@@ -222,17 +193,6 @@ def audit_packet_grade_only_objectives(packet: dict[str, Any]) -> list[Transport
                     detail=f"{flag} expected {expected} got {boundary.get(flag)!r}",
                 )
             )
-    instruction_blob = " ".join(
-        str(packet.get(k) or "")
-        for k in ("grading_instruction", "grading_only_instructions", "section_specific_rubric", "rubric")
-    ).lower()
-    if not all(m in instruction_blob or m in json.dumps(packet).lower() for m in ("grade_only", "do not rewrite")):
-        violations.append(
-            TransportViolation(
-                code="packet_missing_grade_only_objective_markers",
-                detail="grading instructions must forbid rewrite/replacement",
-            )
-        )
     return violations
 
 
@@ -241,42 +201,28 @@ def audit_rendered_user_prompt_objectives_and_schema(packet: dict[str, Any], pro
     violations: list[TransportViolation] = []
     pl = prompt.lower()
     section = str(packet.get("section") or "executive_summary").strip()
-    if section == "executive_summary":
-        if "deterministic_gate_summary" in pl:
-            violations.append(
-                TransportViolation(
-                    code="prompt_leaks_deterministic_gate_summary",
-                    detail="executive_summary LLM judge prompt must be blind to deterministic_gate_summary (frontier-lab grader separation)",
-                )
-            )
-        if "score between 4.5 and 4.9" in pl or "score between **4.5 and 4.9**" in pl:
-            violations.append(
-                TransportViolation(
-                    code="prompt_contains_score_inflation_anchor",
-                    detail="executive_summary judge prompt must not contain 4.5-4.9 score inflation anchor",
-                )
-            )
-    else:
-        if "deterministic_gate_summary" not in pl:
-            violations.append(
-                TransportViolation(code="prompt_missing_gate_summary", detail="no deterministic_gate_summary block")
-            )
-        if "authoritative" not in pl and "do not contradict" not in pl:
-            violations.append(
-                TransportViolation(
-                    code="prompt_missing_gate_authority_language",
-                    detail="prompt lacks authoritative gate instruction",
-                )
-            )
-    if "0_to_5" not in prompt and "0_to_1" not in prompt:
+    if "deterministic_gate_summary" in pl:
         violations.append(
-            TransportViolation(code="prompt_missing_score_scale", detail="no score_scale in rendered prompt")
+            TransportViolation(
+                code="prompt_leaks_deterministic_gate_summary",
+                detail=f"{section} judge prompt must be blind to deterministic_gate_summary",
+            )
         )
-    if "threshold" not in pl:
+    if "score between 4.5 and 4.9" in pl or "score between **4.5 and 4.9**" in pl:
         violations.append(
-            TransportViolation(code="prompt_missing_threshold", detail="no threshold in rendered prompt")
+            TransportViolation(
+                code="prompt_contains_score_inflation_anchor",
+                detail=f"{section} judge prompt must not contain a 4.5-4.9 score inflation anchor",
+            )
         )
-    for marker in GRADE_ONLY_OBJECTIVE_MARKERS[:4]:
+    for marker in VERDICT_FORMAT_MARKERS:
+        if marker not in pl:
+            violations.append(
+                TransportViolation(
+                    code="prompt_missing_verdict_format", detail=f"missing verdict format marker {marker!r}"
+                )
+            )
+    for marker in GRADE_ONLY_OBJECTIVE_MARKERS:
         if marker not in pl:
             violations.append(
                 TransportViolation(
@@ -284,33 +230,7 @@ def audit_rendered_user_prompt_objectives_and_schema(packet: dict[str, Any], pro
                     detail=f"missing objective marker {marker!r}",
                 )
             )
-            break
     return violations
-
-
-def audit_run_llm_judges_single_prompt_assignment() -> list[TransportViolation]:
-    """run_llm_judges must build one rendered prompt reused for every provider key."""
-    src = inspect.getsource(run_llm_judges)
-    if "prompt = render_packet(judge_packet)" not in src:
-        return [
-            TransportViolation(
-                code="run_llm_judges_no_single_prompt_assign",
-                detail="expected single prompt = render_packet(judge_packet) before provider loop",
-                path="apps_rg/runtime/judges/executive_summary_x1d.py",
-            )
-        ]
-    for callee in ("_call_openai",):
-        if callee not in src:
-            continue
-        if "_prompt=prompt" not in src.replace(" ", ""):
-            return [
-                TransportViolation(
-                    code="provider_loop_may_not_share_prompt",
-                    detail=f"{callee} may not receive shared prompt= variable",
-                    path="apps_rg/runtime/judges/executive_summary_x1d.py",
-                )
-            ]
-    return []
 
 
 def audit_judge_schema_covers_required_fields() -> list[TransportViolation]:
@@ -437,12 +357,12 @@ def audit_providers_registry_complete() -> list[TransportViolation]:
 def audit_openai_retry_system_escalation_only() -> list[TransportViolation]:
     """Document: the judge caller must not change its system prompt on attempt>=2 (parity risk)."""
     src = inspect.getsource(_call_openai)
-    if "attempt >= 2" in src and "compact" in src:
+    if "attempt >= 2" in src:
         return [
             TransportViolation(
                 code="openai_retry_system_prompt_asymmetry",
                 detail=(
-                    "the judge caller escalates its system prompt on attempt>=2 (JUDGE_COMPACT_OUTPUT); "
+                    "the judge caller escalates its system prompt on attempt>=2; "
                     "the panel path does not, so retry semantics would differ between the two paths."
                 ),
                 path="apps_rg/runtime/judges/executive_summary_x1d.py",
@@ -471,7 +391,6 @@ def audit_x1d_judge_transport_parity(
     violations.extend(audit_truncation_guard_all_providers())
     violations.extend(audit_packet_grade_only_objectives(pkt))
     violations.extend(audit_rendered_user_prompt_objectives_and_schema(pkt, rendered))
-    violations.extend(audit_run_llm_judges_single_prompt_assignment())
     violations.extend(audit_judge_schema_covers_required_fields())
     violations.extend(audit_score_normalization_provider_neutral())
     violations.extend(audit_policy_sections_proof_judge_roster())

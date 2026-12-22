@@ -192,7 +192,7 @@ def test_only_the_binding_code_with_a_retired_pin_cause_qualifies() -> None:
         stamped_provider=RETIRED_STAMP["provider"],
         stamped_model=RETIRED_STAMP["model"],
         expected_provider="external_openai",
-        expected_model="gpt-6.2-sol",
+        expected_model="approved-planner-model",
     )
 
     def _raised(code: str) -> PromptAssemblyError:

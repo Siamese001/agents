@@ -17,10 +17,12 @@ from apps_rg.runtime.assembly.full_resume_llm_coherence import (
     _finding_is_negative_assertion,
 )
 from apps_rg.runtime.judges.executive_summary_x1d import (
+    IDE_CLI_SESSION_MARKER,
     JudgeOutput,
     _filesystem_path,
     _write_artifact,
 )
+from apps_rg.runtime.providers.openai_cli_transport import OpenAICliTransportError
 
 
 def _judge(
@@ -273,7 +275,15 @@ def test_full_resume_coherence_judge_request_artifact_survives_long_run_root(
     while len(str((base / filename).resolve(strict=False))) <= 260:
         base = base / f"deep_segment_{len(base.parts):02d}"
     artifact_base = base / "coherence_judge_providers"
-    monkeypatch.setenv("GOOGLE_API_KEY", "AIzaSyFakeSecret01234567890123456789012")
+    monkeypatch.setattr(
+        "apps_rg.runtime.assembly.full_resume_llm_coherence.resolve_x1d_provider_credentials",
+        lambda *_a, **_k: (IDE_CLI_SESSION_MARKER, []),
+    )
+
+    def _cli_down(*_args, **_kwargs):
+        raise OpenAICliTransportError("backend down")
+
+    monkeypatch.setattr("apps_rg.runtime.judges.x1d_ide_cli.run_openai_cli_structured", _cli_down)
 
     judges = run_full_resume_coherence_judges(
         full_resume_text="SVP agentic AI platform engineering resume.",
@@ -283,7 +293,7 @@ def test_full_resume_coherence_judge_request_artifact_survives_long_run_root(
         artifact_base=artifact_base,
     )
 
-    assert judges[0].provider_status == "NETWORK_TESTS_NOT_ENABLED"
+    assert judges[0].provider_blocked is True
     assert "No such file or directory" not in str(judges[0].exact_provider_error)
     request_artifacts = sorted(Path(_filesystem_path(artifact_base)).glob("*provider_request*.json"))
     assert request_artifacts

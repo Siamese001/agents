@@ -29,7 +29,7 @@ from apps_rg.runtime.sections.section_prompt_drift_audit import _repo_path
 
 
 def _rubric_dimension_ids(rubric: str) -> set[str]:
-    return set(re.findall(r"^\s*\d+\.\s*([\w]+):", rubric, flags=re.MULTILINE))
+    return set(re.findall(r"^\s*-\s*([\w]+):", rubric, flags=re.MULTILINE))
 
 
 def test_exec_summary_x1d_rubric_lists_all_ssot_dimensions() -> None:

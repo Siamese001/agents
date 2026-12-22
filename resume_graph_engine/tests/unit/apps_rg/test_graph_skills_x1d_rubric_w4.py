@@ -21,6 +21,7 @@ def test_all_lane_rubrics_meet_w4_markers() -> None:
         assert snap.default_threshold >= MIN_PASS_THRESHOLD, snap.lane_id
         assert not snap.missing_markers, f"{snap.lane_id} missing {snap.missing_markers}"
         assert not snap.forbidden_markers_found
+        assert snap.decisive_trigger_count >= 1, snap.lane_id
 
 
 def test_rubric_port_diff_passes_against_baseline(tmp_path: Path) -> None:

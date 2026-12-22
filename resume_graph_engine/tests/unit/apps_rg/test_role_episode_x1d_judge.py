@@ -33,7 +33,6 @@ def test_role_episode_rubric_covers_proof_and_shape_invariants() -> None:
         "episode_boundary_isolation",
         "remit_and_mandate_framing",
         "natural_narrative_flow",
-        "[critical",
     ):
         assert marker in lowered, f"missing rubric marker: {marker}"
 

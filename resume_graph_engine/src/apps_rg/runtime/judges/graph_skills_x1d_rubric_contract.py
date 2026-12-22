@@ -4,12 +4,12 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from apps_rg.runtime.internal.generated_lane_rollup import GENERATED_LANES
+from apps_rg.runtime.judges.v3_section_judge import get_apps_rg_v3_profile
 
 PLAN_ID = "graph-skills-quality-enhancement-c4e8a1"
 MIN_PASS_THRESHOLD = 0.80
@@ -25,7 +25,6 @@ FAMILY_MARKER_GROUPS: dict[str, tuple[tuple[str, ...], ...]] = {
         ("jd-as-proof", "jd/briefing", "jd as proof", "proof_boundary_integrity", "target-company"),
         ("briefing-as-proof", "briefing", "mandate", "target"),
         ("keyword", "stuffing", "clutter", "noun soup"),
-        ("decisive_failure", "[critical"),
         ("source_fact", "source fact", "source facts"),
     ),
     "headline": (
@@ -34,7 +33,6 @@ FAMILY_MARKER_GROUPS: dict[str, tuple[tuple[str, ...], ...]] = {
         ("jd-as-proof", "jd ", "targeting", "no_target_as_experience", "target company"),
         ("briefing", "mandate", "target role"),
         ("keyword", "stuffing", "buzzword"),
-        ("decisive_failure", "[critical"),
         ("source_fact", "bul_", "fact_", "career facts"),
     ),
     "narrative": (
@@ -42,7 +40,6 @@ FAMILY_MARKER_GROUPS: dict[str, tuple[tuple[str, ...], ...]] = {
         ("claim_ledger", "claim ledger", "episode facts", "verified"),
         ("jd-as-proof", "jd/briefing", "jd ", "briefing", "episode_boundary_isolation", "mandate"),
         ("keyword", "stuffing", "without_stuffing", "without becoming proof", "not proof", "duplicating", "artificial"),
-        ("decisive_failure", "[critical"),
         ("source_fact", "source fact", "bul_", "resume facts", "episode facts"),
     ),
     "bullets": (
@@ -51,7 +48,6 @@ FAMILY_MARKER_GROUPS: dict[str, tuple[tuple[str, ...], ...]] = {
         ("jd-as-proof", "cross_employer_scope_purity", "target-company"),
         ("briefing-as-proof", "briefing", "mandate", "scope"),
         ("keyword", "stuffing", "non-duplicate", "boilerplate"),
-        ("decisive_failure", "[critical"),
         ("source_fact", "bul_", "verified facts"),
     ),
     "competencies": (
@@ -60,7 +56,6 @@ FAMILY_MARKER_GROUPS: dict[str, tuple[tuple[str, ...], ...]] = {
         ("jd-as-proof", "no_unverified_domain_stretch", "unverified"),
         ("briefing", "target_role_relevance", "mandate", "target role"),
         ("keyword", "stuffing", "restatement", "buzzword"),
-        ("decisive_failure", "[critical"),
         ("source_fact", "bul_", "source facts", "career evidence"),
     ),
     "role_episode": (
@@ -68,7 +63,6 @@ FAMILY_MARKER_GROUPS: dict[str, tuple[tuple[str, ...], ...]] = {
         ("claim_ledger", "claim ledger", "episode facts", "verified facts"),
         ("jd-as-proof", "jd as proof", "episode_boundary_isolation", "cross_employer_scope_purity", "mandate"),
         ("briefing", "mandate", "scope"),
-        ("decisive_failure", "[critical"),
         ("source_fact", "source fact", "bul_", "episode facts", "verified facts"),
     ),
 }
@@ -138,24 +132,6 @@ def _sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _count_dimensions(rubric: str) -> int:
-    v3_checks = re.findall(r"^\s*-\s*\w+\s*\[(?:CRITICAL|WEIGHTED)\b", rubric, flags=re.MULTILINE)
-    if v3_checks:
-        return len(v3_checks)
-    return len(re.findall(r"^\s*\d+\.\s+\w+", rubric, flags=re.MULTILINE))
-
-
-def _count_decisive_triggers(rubric: str) -> int:
-    v3_crit = re.findall(r"^\s*-\s*\w+\s*\[CRITICAL\b", rubric, flags=re.MULTILINE)
-    if v3_crit:
-        return len(v3_crit)
-    block = rubric.lower()
-    if "decisive failure" not in block:
-        return 0
-    tail = block.split("decisive failure", 1)[-1]
-    return len(re.findall(r"^\s*-\s+", tail, flags=re.MULTILINE))
-
-
 def _missing_markers(rubric: str, *, lane_family: str) -> list[str]:
     lower = rubric.lower()
     groups = FAMILY_MARKER_GROUPS.get(lane_family, FAMILY_MARKER_GROUPS["executive_summary"])
@@ -191,6 +167,8 @@ def load_lane_rubric_source(family: str, lane_id: str, module_path: str) -> Lane
     threshold = float(getattr(mod, "DEFAULT_THRESHOLD", MIN_PASS_THRESHOLD))
     missing = _missing_markers(rubric, lane_family=family)
     forbidden = _forbidden_markers(rubric)
+    # The judge is not told which checks veto; the Judge v3 profile records it.
+    checks = get_apps_rg_v3_profile(lane_id).checks
     return LaneRubricSource(
         lane_family=family,
         lane_id=lane_id,
@@ -199,8 +177,8 @@ def load_lane_rubric_source(family: str, lane_id: str, module_path: str) -> Lane
         rubric_text=rubric,
         default_threshold=threshold,
         rubric_sha256=_sha256_text(rubric),
-        dimension_count=_count_dimensions(rubric),
-        decisive_trigger_count=_count_decisive_triggers(rubric),
+        dimension_count=len(checks),
+        decisive_trigger_count=sum(1 for c in checks if c.critical),
         missing_markers=tuple(missing),
         forbidden_markers_found=tuple(forbidden),
     )
@@ -269,6 +247,8 @@ def build_rubric_port_diff(
             invariant_failures.append(f"{snap.lane_id}: threshold {snap.default_threshold} < {MIN_PASS_THRESHOLD}")
         if snap.missing_markers:
             invariant_failures.append(f"{snap.lane_id}: missing markers {snap.missing_markers}")
+        if snap.decisive_trigger_count < 1:
+            invariant_failures.append(f"{snap.lane_id}: no critical check can fail the draft")
         if snap.forbidden_markers_found:
             invariant_failures.append(f"{snap.lane_id}: forbidden markers {snap.forbidden_markers_found}")
 

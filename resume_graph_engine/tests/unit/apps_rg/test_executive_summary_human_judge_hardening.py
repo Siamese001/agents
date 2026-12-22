@@ -3,7 +3,6 @@
 - Spoken human voice X2 checks (no AI bridge crutches, no abstract noun soup, rhythm & cadence variety)
 - Prompt template & E0 cleanup (zero 6-sentence or AI bridge prescriptions)
 - Frontier-lab grader separation (blind executive_summary LLM judge, zero score-inflation anchor, zero score coercion)
-- 4.7/5.0 threshold + 6 pure human hiring-committee dimensions with zero-defect floor on conviction & authenticity
 """
 
 from __future__ import annotations
@@ -23,13 +22,10 @@ from apps_rg.runtime.judges.executive_summary_judge_packet import (
 )
 from apps_rg.runtime.judges.executive_summary_x1d import (
     _make_model_backed_output,
-    build_judge_response_schema,
     build_x1d_judge_system_prompt,
 )
 from apps_rg.runtime.judges.executive_summary_x1d_dimension_verdicts import (
     EXEC_SUMMARY_RUBRIC_DIMENSION_IDS,
-    EXEC_SUMMARY_STRICT_ZERO_DEFECT_DIMENSIONS,
-    executive_summary_human_dimension_floor_passes,
 )
 from apps_rg.runtime.sections.executive_summary_x1d_judge_contract import (
     assert_executive_summary_x1d_judge_coherence,
@@ -217,25 +213,7 @@ class TestWave2PromptTemplateAndE0Cleanup:
         assert "520 to 980" in text or "520-980" in text
 
 
-class TestWave3BlindHumanJudgeAndThreshold47:
-    def test_rubric_and_schema_have_6_human_dimensions_and_rationale_first(self) -> None:
-        assert EXEC_SUMMARY_RUBRIC_DIMENSION_IDS == (
-            "immediate_call_conviction",
-            "spoken_executive_authenticity",
-            "differentiated_edge",
-            "six_second_scannability",
-            "strategic_mandate_resonance",
-            "factual_truth_and_non_exaggeration",
-        )
-        assert EXEC_SUMMARY_STRICT_ZERO_DEFECT_DIMENSIONS == frozenset(
-            {"immediate_call_conviction", "spoken_executive_authenticity"}
-        )
-        schema = build_judge_response_schema()
-        keys = list(schema["properties"].keys())
-        assert keys[0] == "rationale"
-        assert keys.index("rationale") < keys.index("score")
-        dim_keys = tuple(schema["properties"]["dimension_verdicts"]["properties"].keys())
-        assert dim_keys == EXEC_SUMMARY_RUBRIC_DIMENSION_IDS
+class TestWave3BlindHumanJudge:
 
     def test_blind_judge_prompt_and_system_prompt_omit_deterministic_gate_summary_and_inflation(self) -> None:
         packet = build_executive_summary_judge_packet(
@@ -263,104 +241,10 @@ class TestWave3BlindHumanJudgeAndThreshold47:
         assert "4.5 and 4.9" not in SRFS_GRADE_ONLY_RUBRIC.lower()
         assert "4.5 and 4.9" not in GRAPH_ONLY_GRADE_ONLY_RUBRIC.lower()
 
-        sys_exec = build_x1d_judge_system_prompt(compact=True, section_id="executive_summary")
-        assert "deterministic_gate_summary" not in sys_exec.lower()
-        assert "4.7" in sys_exec
+        for section_id in ("executive_summary", "headline"):
+            system = build_x1d_judge_system_prompt(compact=True, section_id=section_id)
+            assert "deterministic_gate_summary" not in system.lower()
 
-        sys_other = build_x1d_judge_system_prompt(compact=True, section_id="headline")
-        assert "deterministic_gate_summary" in sys_other.lower()
-
-    def test_threshold_47_and_zero_defect_floor_enforced(self) -> None:
-        # 4.69 -> FAIL
-        out_469 = _make_model_backed_output(
-            "slot1_judge",
-            "h1",
-            "test-model",
-            {
-                "rationale": "Strong but just shy of immediate call.",
-                "score_scale": "0_to_5",
-                "score": 4.69,
-                "threshold": 4.0,  # even if model emits 4.0, floor clamps to 4.7
-                "pass": True,
-                "decisive_failure": False,
-                "findings": [],
-                "cited_sentence_indexes": [],
-                "remediation_suggestions": [],
-                "dimension_verdicts": _all_6_human_verdicts(),
-            },
-            section_id="executive_summary",
-        )
-        assert out_469.threshold == pytest.approx(4.7)
-        assert out_469.pass_ is False
-        assert out_469.provider_status == "MODEL_BACKED_FAIL"
-
-        # 4.70 clean -> PASS
-        out_470 = _make_model_backed_output(
-            "slot1_judge",
-            "h2",
-            "test-model",
-            {
-                "rationale": "Unmistakable high-caliber executive we must call today.",
-                "score_scale": "0_to_5",
-                "score": 4.70,
-                "threshold": 4.7,
-                "pass": True,
-                "decisive_failure": False,
-                "findings": [],
-                "cited_sentence_indexes": [],
-                "remediation_suggestions": [],
-                "dimension_verdicts": _all_6_human_verdicts(),
-            },
-            section_id="executive_summary",
-        )
-        assert out_470.pass_ is True
-        assert out_470.provider_status == "MODEL_BACKED_PASS"
-
-        # 4.85 with minor ding on spoken_executive_authenticity -> FAIL
-        out_minor_voice = _make_model_backed_output(
-            "openai_chatgpt",
-            "h3",
-            "test-model",
-            {
-                "rationale": "Great scale, slight robotic phrasing in S3.",
-                "score_scale": "0_to_5",
-                "score": 4.85,
-                "threshold": 4.7,
-                "pass": True,
-                "decisive_failure": False,
-                "findings": [],
-                "cited_sentence_indexes": [3],
-                "remediation_suggestions": [],
-                "dimension_verdicts": _all_6_human_verdicts(
-                    override={
-                        "spoken_executive_authenticity": {
-                            "pass": True,
-                            "severity": "minor",
-                            "codes": ["stiff_essay_cadence"],
-                        }
-                    }
-                ),
-            },
-            section_id="executive_summary",
-        )
-        assert out_minor_voice.pass_ is False
-        assert out_minor_voice.provider_status == "MODEL_BACKED_FAIL"
-        assert any("spoken_executive_authenticity=minor" in f for f in out_minor_voice.findings)
-
-        # 4.85 with minor ding on immediate_call_conviction -> FAIL
-        ok_conv, reasons_conv = executive_summary_human_dimension_floor_passes(
-            _all_6_human_verdicts(
-                override={
-                    "immediate_call_conviction": {
-                        "pass": True,
-                        "severity": "minor",
-                        "codes": ["not_immediate_call"],
-                    }
-                }
-            )
-        )
-        assert ok_conv is False
-        assert any("immediate_call_conviction=minor" in r for r in reasons_conv)
 
     def test_zero_score_upward_coercion_for_executive_summary(self) -> None:
         raw_fail = {
@@ -467,10 +351,3 @@ class TestWave3BlindHumanJudgeAndThreshold47:
         g6 = _sentence_gate("One. Two. Three. Four. Five. Six.")
         assert g6["pass"] is False
         assert "sentence_count=6" in str(g6["failure_reason"])
-
-    def test_non_exec_summary_system_prompt_keeps_4_0_threshold_not_4_7(self) -> None:
-        sys_comp = build_x1d_judge_system_prompt(compact=True, section_id="competencies")
-        assert '"threshold":4.0' in sys_comp
-        assert '"threshold":4.7' not in sys_comp
-        sys_exec = build_x1d_judge_system_prompt(compact=True, section_id="executive_summary")
-        assert '"threshold":4.7' in sys_exec

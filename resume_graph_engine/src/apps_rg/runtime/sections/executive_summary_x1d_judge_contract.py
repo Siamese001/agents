@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,38 +11,10 @@ from apps_rg.runtime.judges import executive_summary_judge_packet as judge_packe
 from apps_rg.runtime.judges.executive_summary_judge_packet import (
     GRAPH_ONLY_GRADE_ONLY_RUBRIC,
     build_executive_summary_judge_packet,
-    render_judge_prompt_from_packet,
 )
-from apps_rg.runtime.judges.executive_summary_x1d import (
-    _call_openai,
-    _make_model_backed_output,
-)
+from apps_rg.runtime.judges.executive_summary_x1d import _make_model_backed_output
+from apps_rg.runtime.judges.v3_section_judge import build_section_v3_response_schema
 from apps_rg.runtime.sections.section_x2_x1d_contract import X2X1dDriftViolation
-
-# SRFS dim-8 authority text (active graph rubric must include equivalent).
-X2_SUPREMACY_PHRASES: tuple[str, ...] = (
-    "penalize gates that show",
-    "deterministic_alignment",
-    '"pass": false',
-    "pass\": false",
-)
-
-# When these X2 gates are pass:true, active rubric must not instruct soft-fail on that axis.
-GATE_PASSED_FORBIDDEN_RUBRIC_PHRASES: dict[str, tuple[str, ...]] = {
-    "x2_exec_summary_no_credential_dump": (
-        "credential inventory",
-        "credential dump",
-        "credential/certification inventory",
-        "bare credential inventory",
-    ),
-    "x2_exec_summary_evidence_utilization": (
-        "penalize under-use",
-        "penalize under-use of allowed_fact_packet when unused_fact_ids",
-    ),
-    "x2_exec_summary_no_mechanism_inventory": (
-        "mechanism inventory",
-    ),
-}
 
 @dataclass(frozen=True)
 class JudgePacketCoherenceViolation:
@@ -52,24 +23,21 @@ class JudgePacketCoherenceViolation:
     path: str = ""
 
 
-def _all_x2_gates_pass(deterministic_gate_summary: dict[str, Any]) -> bool:
-    entries = [
-        v
-        for v in (deterministic_gate_summary or {}).values()
-        if isinstance(v, dict) and "pass" in v
-    ]
-    return bool(entries) and all(bool(v.get("pass")) for v in entries)
+def _summary_judge_check_ids() -> list[str]:
+    """The checks the summary judge must answer, read from its Judge v3 response schema."""
+    return list(build_section_v3_response_schema("executive_summary")["properties"]["checks"]["properties"])
 
 
 def audit_active_graph_rubric_x2_supremacy() -> list[JudgePacketCoherenceViolation]:
     """Active GRAPH rubric must enforce blind human hiring-committee separation (no X2 anchoring or inflation)."""
     rubric = GRAPH_ONLY_GRADE_ONLY_RUBRIC.lower()
     violations: list[JudgePacketCoherenceViolation] = []
-    if "immediate_call_conviction" not in rubric or "spoken_executive_authenticity" not in rubric:
+    missing = [c for c in _summary_judge_check_ids() if c.lower() not in rubric]
+    if missing:
         violations.append(
             JudgePacketCoherenceViolation(
-                code="graph_rubric_missing_human_committee_dimensions",
-                detail="GRAPH_ONLY_GRADE_ONLY_RUBRIC missing immediate_call_conviction or spoken_executive_authenticity",
+                code="graph_rubric_missing_judge_checks",
+                detail=f"GRAPH_ONLY_GRADE_ONLY_RUBRIC does not ask {missing}",
                 path=judge_packet_mod.__file__ or "",
             )
         )
@@ -90,123 +58,6 @@ def audit_active_graph_rubric_x2_supremacy() -> list[JudgePacketCoherenceViolati
             )
         )
     return violations
-
-
-def audit_rubric_soft_penalties_when_gates_pass(
-    packet: dict[str, Any],
-) -> list[JudgePacketCoherenceViolation]:
-    """When gate pass:true, active rubric must not instruct penalizing that axis."""
-    summary = packet.get("deterministic_gate_summary") or {}
-    if not _all_x2_gates_pass(summary):
-        return []
-    rubric_lower = str(packet.get("rubric") or "").lower()
-    out: list[JudgePacketCoherenceViolation] = []
-    for gate_id, required_fragments in GATE_PASSED_FORBIDDEN_RUBRIC_PHRASES.items():
-        entry = summary.get(gate_id)
-        if not isinstance(entry, dict) or not entry.get("pass"):
-            continue
-        hits: list[str] = []
-        for frag in required_fragments:
-            idx = rubric_lower.find(frag.lower())
-            if idx < 0:
-                continue
-            window_before = rubric_lower[max(0, idx - 24) : idx]
-            window_after = rubric_lower[idx : idx + 80]
-            if "do not" in window_before or "must not" in window_before:
-                continue
-            if "only when" in window_after and '"pass": false' in window_after:
-                continue
-            hits.append(frag)
-        if not hits:
-            continue
-        out.append(
-            JudgePacketCoherenceViolation(
-                code="rubric_soft_penalty_conflicts_with_passed_x2_gate",
-                detail=(
-                    f"{gate_id} pass:true but rubric still mentions penalizing: {hits!r}"
-                ),
-                path=judge_packet_mod.__file__ or "",
-            )
-        )
-    return out
-
-
-def audit_evidence_utilization_prompt_coherence(
-    packet: dict[str, Any],
-) -> list[JudgePacketCoherenceViolation]:
-    """When util gate passes but unused_fact_ids non-empty, prompt must not imply defect."""
-    summary = packet.get("deterministic_gate_summary") or {}
-    util = summary.get("x2_exec_summary_evidence_utilization")
-    if not isinstance(util, dict) or not util.get("pass"):
-        return []
-    eu = packet.get("evidence_utilization") or {}
-    unused = eu.get("unused_fact_ids") or []
-    if not unused:
-        return []
-    rubric_lower = str(packet.get("rubric") or "").lower()
-    util_penalty_unconditional = "penalize under-use" in rubric_lower and (
-        "only when" not in rubric_lower or '"pass": false' not in rubric_lower
-    )
-    weave_optional = "optional weave" in rubric_lower or "not proof gaps" in rubric_lower
-    if util_penalty_unconditional or (
-        not weave_optional
-        and "unused_fact_ids" in rubric_lower
-        and "penalize under-use" in rubric_lower
-    ):
-        return [
-            JudgePacketCoherenceViolation(
-                code="evidence_util_rubric_penalizes_unused_when_x2_util_pass",
-                detail=(
-                    f"x2_exec_summary_evidence_utilization pass:true but unused_fact_ids={unused!r} "
-                    "and rubric still penalizes under-use (X2 structural util does not require citing all facts)."
-                ),
-                path=judge_packet_mod.__file__ or "",
-            )
-        ]
-    prompt = render_judge_prompt_from_packet(packet)
-    if "EVIDENCE_UTILIZATION" not in prompt:
-        return []
-    start = prompt.index("EVIDENCE_UTILIZATION")
-    end = prompt.index("CANDIDATE_OUTPUT:", start) if "CANDIDATE_OUTPUT:" in prompt[start:] else len(prompt)
-    section = prompt[start:end].lower()
-    optional_markers = ("optional", "not a defect", "not proof gaps", "weave target")
-    if not any(m in section for m in optional_markers):
-        return [
-            JudgePacketCoherenceViolation(
-                code="evidence_util_section_missing_optional_weave_semantics",
-                detail=(
-                    "Rendered EVIDENCE_UTILIZATION block lacks optional-weave semantics "
-                    f"while util gate passed and unused_fact_ids={unused!r}."
-                ),
-                path=judge_packet_mod.__file__ or "",
-            )
-        ]
-    return []
-
-
-def audit_judge_packet_coherence(packet: dict[str, Any]) -> list[JudgePacketCoherenceViolation]:
-    """Full packet coherence audit (rubric + rendered prompt)."""
-    violations: list[JudgePacketCoherenceViolation] = []
-    violations.extend(audit_active_graph_rubric_x2_supremacy())
-    violations.extend(audit_rubric_soft_penalties_when_gates_pass(packet))
-    violations.extend(audit_evidence_utilization_prompt_coherence(packet))
-    return violations
-
-
-def audit_provider_transport_parity() -> list[JudgePacketCoherenceViolation]:
-    """The judge caller (both judge slots) must lock its output to the JSON schema."""
-    out: list[JudgePacketCoherenceViolation] = []
-    openai_src = inspect.getsource(_call_openai)
-
-    if "json_schema" not in openai_src:
-        out.append(
-            JudgePacketCoherenceViolation(
-                code="openai_missing_json_mode",
-                detail="_call_openai missing Responses JSON schema lock",
-                path="apps_rg/runtime/judges/executive_summary_x1d.py",
-            )
-        )
-    return out
 
 
 def audit_identical_judge_json_same_pass_all_providers() -> list[JudgePacketCoherenceViolation]:
@@ -318,8 +169,7 @@ def audit_executive_summary_x1d_judge_coherence(
     pkt = packet or build_brown_brown_six_sentence_packet()
     rendered = render_judge_prompt_from_packet(pkt)
     raw: list[JudgePacketCoherenceViolation] = []
-    raw.extend(audit_judge_packet_coherence(pkt))
-    raw.extend(audit_provider_transport_parity())
+    raw.extend(audit_active_graph_rubric_x2_supremacy())
     raw.extend(audit_identical_judge_json_same_pass_all_providers())
     transport_violations = audit_x1d_judge_transport_parity(pkt, prompt=rendered)
     merged = list(raw) + [
@@ -346,12 +196,8 @@ def assert_executive_summary_x1d_judge_coherence(packet: dict[str, Any] | None =
 __all__ = [
     "JudgePacketCoherenceViolation",
     "audit_active_graph_rubric_x2_supremacy",
-    "audit_evidence_utilization_prompt_coherence",
     "audit_executive_summary_x1d_judge_coherence",
     "audit_identical_judge_json_same_pass_all_providers",
-    "audit_judge_packet_coherence",
-    "audit_provider_transport_parity",
-    "audit_rubric_soft_penalties_when_gates_pass",
     "assert_executive_summary_x1d_judge_coherence",
     "build_brown_brown_six_sentence_packet",
     "load_frozen_post_x2_packet",

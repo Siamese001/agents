@@ -44,7 +44,7 @@ from apps_rg.runtime.section_model_limits import runtime_limit_float, runtime_li
 
 JUDGE_INPUT_PROMPT_VERSION = "judge_v3_cold_read_v1"
 VALID_SCORE_SCALES = frozenset({"0_to_1", "0_to_5"})
-JUDGE_REQUIRED_FIELDS = ("score_scale", "score", "threshold", "pass")
+JUDGE_REQUIRED_FIELDS = ("cold_read_takeaway", "checks", "failure_tags")
 JUDGE_COMPACT_SYSTEM = V3_JUDGE_SYSTEM_PROMPT
 JUDGE_GRADE_ONLY_AUTHORITY = "GRADE_ONLY blind evaluation: evaluate candidate_output strictly against allowed_fact_packet."
 JUDGE_SCORE_SCHEMA = "Return strict JSON with cold_read_takeaway first, atomic YES/NO checks, and failure_tags."
