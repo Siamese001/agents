@@ -73,7 +73,7 @@ def run_gate_subprocess(
 ) -> BoundedResult:
     """Run a heavy gate child (readiness, `verify_commit --all`) for a promoter.
 
-    Takes the host-wide lease first (R-LEASE: queue time is never charged to `timeout_s`), then `run_bounded`
+    Takes the agents-only lease first (R-LEASE: queue time is never charged to `timeout_s`), then `run_bounded`
     (R-GROUP, R-TRIAGE, R-CONTAIN), and echoes the child's output tails so the operator still sees the summary.
     """
     try:
@@ -678,7 +678,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.dry_run:
         return verify_main_readiness(repo_root, **run_kwargs)
     install_stack_dump_handler()
-    # R-LEASE: serialize with every other heavy gate on this host; inherited when a promoter already holds it.
+    # R-LEASE: serialize with this repository's other heavy gates (never another repository's); inherited when a promoter already holds it.
     with HostGateLease(HOST_GATE_LEASE_NAME) as lease:
         if lease.wait_seconds >= 1.0:
             print(f"[host-gate] acquired after {lease.wait_seconds:.1f}s in queue (not charged to any stage budget)")

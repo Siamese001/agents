@@ -446,3 +446,26 @@ def test_one_crashed_pillar_does_not_lose_the_other_pillars(monkeypatch: pytest.
     assert report["total_pillars"] == 4 and report["passing_pillars"] == 3
     assert report["pillars"]["pillar_1_vector_db_mcp_stdio"]["crashed"] is True
     assert report["status"] == "FAIL"
+
+
+# ---------------------------------------------------------------- agents gates queue apart from other repositories
+
+
+def test_agents_gates_never_wait_behind_another_repository(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Another repository holding the shared host lease must not delay agents; agents gates still take turns."""
+    from tools import run_drift_gate, verify_main_readiness
+    from tools.bounded_execution import HOLDER_PID_ENV, HOST_GATE_DIR_ENV, LEASE_ID_ENV, HostGateLease
+
+    monkeypatch.setenv(HOST_GATE_DIR_ENV, str(tmp_path))
+    for name in (LEASE_ID_ENV, HOLDER_PID_ENV):
+        monkeypatch.delenv(name, raising=False)
+    assert verify_main_readiness.HostGateLease is HostGateLease
+    assert run_drift_gate.HostGateLease is HostGateLease
+
+    with bounded_mod.HostGateLease("die-readiness"):
+        with HostGateLease("agents-readiness", timeout_sec=0.0) as mine:
+            assert mine.inherited is False
+            for name in (LEASE_ID_ENV, HOLDER_PID_ENV):
+                monkeypatch.delenv(name)
+            with pytest.raises(TimeoutError):
+                HostGateLease("agents-drift-gate", timeout_sec=0.0).acquire()
