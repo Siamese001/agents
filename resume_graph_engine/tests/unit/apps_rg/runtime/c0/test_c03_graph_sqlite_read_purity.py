@@ -114,7 +114,7 @@ def test_ensure_remains_the_explicit_projection_setup_writer(tmp_path: Path) -> 
     assert require_c03_graph_sqlite(REPO, db_path) == db_path
 
 
-def test_production_assembly_rebuilds_stale_materializer_version(
+def test_assembly_rejects_stale_materializer_version_until_an_explicit_rebuild(
     sqlite_db: Path,
 ) -> None:
     conn = sqlite3.connect(str(sqlite_db))
@@ -130,15 +130,23 @@ def test_production_assembly_rebuilds_stale_materializer_version(
     finally:
         conn.close()
 
-    bundle = assemble_c03_graph_sqlite_context(
-        role_family_key=ROLE_FAMILY,
-        section_id="executive_summary",
-        selected_fact_ids=[FACT_ID],
-        repo_root=REPO,
-        db_path=sqlite_db,
-    )
+    def assemble() -> dict:
+        return assemble_c03_graph_sqlite_context(
+            role_family_key=ROLE_FAMILY,
+            section_id="executive_summary",
+            selected_fact_ids=[FACT_ID],
+            repo_root=REPO,
+            db_path=sqlite_db,
+        )
 
-    assert bundle["receipt"]["c03_integration_status"] == "SQLITE_CONTEXT_AVAILABLE"
+    # Reading never rebuilds; only the explicit ensure step does.
+    before = _projection_state(sqlite_db)
+    with pytest.raises(C03GraphProjectionUnavailableError, match="materializer_version_mismatch"):
+        assemble()
+    assert _projection_state(sqlite_db) == before
+
+    assert ensure_c03_graph_sqlite(REPO, sqlite_db) == sqlite_db
+    assert assemble()["receipt"]["c03_integration_status"] == "SQLITE_CONTEXT_AVAILABLE"
     conn = sqlite3.connect(str(sqlite_db))
     try:
         rebuilt_summary = json.loads(
@@ -147,7 +155,6 @@ def test_production_assembly_rebuilds_stale_materializer_version(
     finally:
         conn.close()
     assert rebuilt_summary["c03_sqlite_materializer_code_version"] == C03_SQLITE_MATERIALIZER_CODE_VERSION
-    assert require_c03_graph_sqlite(REPO, sqlite_db) == sqlite_db
 
 
 def test_stale_runtime_projection_preserves_database_bytes(sqlite_db: Path) -> None:

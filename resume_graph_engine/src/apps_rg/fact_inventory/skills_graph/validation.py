@@ -444,7 +444,8 @@ def validate_hardened_materialized_sqlite(
             has_fact_link=bool(row.get("fact_id_links")),
             candidate_registry=registry,
         )
-        derived = str(row.get("confidence_grade_derived") or resolved["derived_grade"] or "").upper()
+        # The stored confidence_grade_derived goes stale when a row is promoted; apply the rule itself.
+        derived = str(resolved["derived_grade"] or "").upper()
         effective = str(row.get("confidence_grade") or resolved["effective_grade"] or "").upper()
         if (
             derived

@@ -1043,7 +1043,7 @@ def enrich_c03_bound_with_sqlite_context(
     except (C03GraphProjectionUnavailableError, OSError, ValueError) as exc:
         raise C03GraphProjectionUnavailableError(
             f"{sec}: the C0.3 skills graph SQLite context cannot be attached ({type(exc).__name__}: {exc}); "
-            "no lane drafts without it. Rebuild the projection (python -m apps_rg graph materialize) or start "
+            "no lane drafts without it. Rebuild the projection (python -m apps_rg.fact_inventory.run_materialize_augmented_skills_graph_sqlite) or start "
             "a new run, whose PRE_RUN step rebuilds it."
         ) from exc
 

@@ -94,7 +94,7 @@ def _check_graph_projection(sink: Any, repo_root: Path) -> None:
         reasons=(
             f"the skills graph projection at {path} cannot be read ({detail}); every lane's graph context "
             "reads it, so no lane drafts. PRE_RUN rebuilds a missing or stale projection: start a new run, "
-            "or rebuild it (python -m apps_rg graph materialize)",
+            "or rebuild it (python -m apps_rg.fact_inventory.run_materialize_augmented_skills_graph_sqlite)",
         ),
         detail={"path": str(path)},
     )
